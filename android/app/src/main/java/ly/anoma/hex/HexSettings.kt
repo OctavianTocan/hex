@@ -49,8 +49,10 @@ import ly.anoma.hex.keyboard.VoiceOnly
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.HoldSpace
 import ly.anoma.hex.keyboard.KeyboardHeight
+import ly.anoma.hex.own.Models
 import ly.anoma.hex.own.ModelPage
 import ly.anoma.hex.own.ThemePage
+import ly.anoma.hex.own.Themes
 import ly.anoma.hex.speech.*
 import ly.anoma.hex.typing.AdaptiveTouchModel
 import ly.anoma.hex.typing.AdaptiveTouchStore
@@ -379,7 +381,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         Card {
                             listOf(Page.Theme, Page.Model, Page.Dictation, Page.Keyboard, Page.Privacy, Page.Labs).forEachIndexed { i, dest ->
                                 if (i != 0) Rule()
-                                Entry(stringResource(dest.title), action = { open(dest) })
+                                Entry(stringResource(dest.title), value = own(dest), action = { open(dest) })
                             }
                         }
                         Card {
@@ -922,6 +924,16 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                 }
             }
         }
+    }
+}
+
+/** What is chosen on a page of ours, before the arrow. */
+@Composable private fun own(page: Page): String {
+    val context = LocalContext.current
+    return when (page) {
+        Page.Theme -> Themes.name(context) + "  ›"
+        Page.Model -> Models.name(context) + "  ›"
+        else -> "›"
     }
 }
 

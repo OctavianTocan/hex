@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import ly.anoma.hex.R
 import ly.anoma.hex.speech.ModelStore
 import ly.anoma.hex.speech.SpeechOptions
 
@@ -39,6 +40,8 @@ internal object Models {
     /** The chosen model's id, "" for Hex's own. */
     fun chosen(context: Context) = shown ?: (kept(context).getString(CHOSEN, "") ?: "").also { shown = it }
     fun choose(context: Context, id: String) { kept(context).edit().putString(CHOSEN, id).apply(); shown = id }
+
+    fun name(context: Context) = chosen(context).let { id -> all(context).firstOrNull { it.id == id }?.name } ?: context.getString(R.string.app_name)
 
     /** The model for this dictation, or null when it is Hex's own: none chosen, not downloaded, or not one of its languages.
      * Read from storage each time, as the keyboard may run in another process than Settings. */

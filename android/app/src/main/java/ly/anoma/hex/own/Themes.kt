@@ -64,6 +64,8 @@ internal object Themes {
 
     fun chosen(context: Context): String = saved(context).getString("id", HEX) ?: HEX
 
+    fun name(context: Context) = chosen(context).let { id -> all(context).firstOrNull { it.id == id }?.name }.orEmpty()
+
     fun shade(context: Context): Shade = Shade.entries[saved(context).getInt("shade", 0).coerceIn(Shade.entries.indices)]
 
     /** Whether the colours are a theme's, whose accent then marks the Enter key. */
