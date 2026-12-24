@@ -44,9 +44,8 @@ add_custom_command(TARGET hexspeech POST_BUILD VERBATIM
 
 # Faster English dictation (Labs): transcribe.cpp at the commit desktop Hex pins, in a library of its own,
 # libhexenglish.so, loaded only when that switch is on. It vendors its own ggml, which builds whisper.cpp's targets'
-# names, so it is a separate CMake build. The same patch keeps ggml_abort in process, and a second one leaves only
-# Parakeet in transcribe.cpp's model registry, so the linker drops the other families. Either failing to apply fails
-# the build.
+# names, so it is a separate CMake build. The same patch keeps ggml_abort in process; failing to apply fails the build.
+# Every family of models stays in: Settings › Dictation model runs the Mac app's (own.cpp).
 include(ExternalProject)
 set(HEXENGLISH_FLAGS "-fvisibility=hidden -ffunction-sections -fdata-sections")
 ExternalProject_Add(transcribe_cpp
@@ -55,7 +54,6 @@ ExternalProject_Add(transcribe_cpp
     TLS_VERIFY ON
     DOWNLOAD_EXTRACT_TIMESTAMP ON
     PATCH_COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/ggml-no-debugger.patch
-        COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/transcribe-parakeet-only.patch
     CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DANDROID_ABI=${ANDROID_ABI}
         -DANDROID_PLATFORM=${ANDROID_PLATFORM} -DANDROID_STL=${ANDROID_STL}
         -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=${ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES}
@@ -69,7 +67,7 @@ ExternalProject_Add(transcribe_cpp
     BUILD_BYPRODUCTS <BINARY_DIR>/src/libtranscribe.a <BINARY_DIR>/ggml/src/libggml.a
         <BINARY_DIR>/ggml/src/libggml-cpu.a <BINARY_DIR>/ggml/src/libggml-base.a)
 ExternalProject_Get_Property(transcribe_cpp SOURCE_DIR BINARY_DIR)
-add_library(hexenglish SHARED hexenglish.cpp)
+add_library(hexenglish SHARED hexenglish.cpp own.cpp)
 add_dependencies(hexenglish transcribe_cpp)
 target_compile_features(hexenglish PRIVATE cxx_std_17)
 target_include_directories(hexenglish PRIVATE ${SOURCE_DIR}/include)

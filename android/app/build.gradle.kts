@@ -88,6 +88,11 @@ val requirePreviewKey by tasks.registering {
 }
 // A Hex Preview build's number: android/scripts/preview-release.sh passes the count of dev's commits up to the
 // commit it builds, which only grows. A local build without it is build 1 and updates to any published one.
+// Our own build (scripts/own): its key, its version number (minutes since 1970) and where it finds newer versions.
+val ownFolder = File(System.getProperty("user.home"), ".config/hex-own/signing")
+val ownKey = Properties().apply { ownFolder.resolve("keystore.properties").takeIf { it.isFile }?.inputStream()?.use(::load) }
+val ownBuild = providers.gradleProperty("ownBuild").orNull?.toInt() ?: 1
+val ownName = providers.gradleProperty("ownName").orNull ?: "own"
 val previewBuild = providers.gradleProperty("hexPreviewBuild").orNull?.toInt() ?: 1
 val previewChannel = providers.gradleProperty("hexPreviewChannel").orNull
     ?: "https://raw.githubusercontent.com/anomalyco/hex/android-preview/latest.json"
@@ -133,6 +138,12 @@ android {
             keyAlias = previewKey.getProperty("keyAlias")
             keyPassword = previewKey.getProperty("keyPassword")
         }
+        create("own") {
+            storeFile = ownKey.getProperty("storeFile")?.let(ownFolder::resolve)
+            storePassword = ownKey.getProperty("storePassword")
+            keyAlias = ownKey.getProperty("keyAlias")
+            keyPassword = ownKey.getProperty("storePassword")
+        }
     }
     buildTypes {
         debug { buildConfigField("boolean", "DIAGNOSTICS", "true") }
@@ -153,6 +164,12 @@ android {
             matchingFallbacks += "release"
             resValue("string", "update_channel", previewChannel)
             buildConfigField("boolean", "DIAGNOSTICS", "true")
+        }
+        create("own") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("own")
+            matchingFallbacks += "release"
+            resValue("string", "own_update_server", providers.gradleProperty("ownServer").orNull ?: "https://localhost/")
         }
     }
     sourceSets["debug"].java.srcDir("src/play/java")
@@ -178,6 +195,10 @@ android {
 }
 
 androidComponents {
+    onVariants(selector().withBuildType("own")) { variant ->
+        variant.applicationId.set("com.octaviantocan.hex")
+        variant.outputs.forEach { it.versionCode.set(ownBuild); it.versionName.set(ownName) }
+    }
     onVariants(selector().withBuildType("preview")) { variant ->
         val name = "${android.defaultConfig.versionName}-preview.$previewBuild"
         variant.outputs.forEach { it.versionCode.set(previewBuild); it.versionName.set(name) }
@@ -218,7 +239,7 @@ tasks.named("preBuild").configure { dependsOn(prepareSpeechModel, prepareDictati
 // Every native library the APK ships, Hex's own and AndroidX's prebuilt ones, gets the check Hex's get when they are built
 // (src/main/cpp/check-imports.cmake): no call that starts, replaces or traces a process or loads a shared object, and
 // nothing exported but JNI entry points.
-tasks.matching { it.name.matches(Regex("merge(Debug|Release|Preview)NativeLibs")) }.configureEach {
+tasks.matching { it.name.matches(Regex("merge(Debug|Release|Preview|Own)NativeLibs")) }.configureEach {
     val script = file("src/main/cpp/check-imports.cmake")
     val cmake = android.sdkDirectory.resolve("cmake/3.22.1/bin/cmake")
     val nm = android.ndkDirectory.resolve("toolchains/llvm/prebuilt").listFiles().orEmpty().map { it.resolve("bin/llvm-nm") }

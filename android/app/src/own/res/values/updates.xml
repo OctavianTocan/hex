@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="own_update_title">Hex has a new version</string>
+    <string name="own_update_do">Update</string>
+    <string name="own_update_again">Try again</string>
+    <string name="own_update_loading">Downloading, %1$d%%</string>
+    <string name="own_update_installing">Installing</string>
+    <string name="own_update_allow">Allow updates from Hex in Android’s settings, then come back.</string>
+    <string name="own_update_offline">No connection to the update server.</string>
+    <string name="own_update_failed">Android didn’t install it.</string>
+    <string name="own_update_strip">Hex has a new version</string>
+    <string name="own_update_hide">Hide</string>
+    <string name="own_update_auto">Update by itself</string>
+    <string name="own_update_auto_note">On Wi-Fi, while you aren’t using the phone</string>
+    <string name="own_update_check">Check for updates</string>
+    <string name="own_update_version">Version %1$s</string>
+    <string name="own_update_checking">Checking</string>
+    <string name="own_update_current">Up to date</string>
+    <string name="own_update_unknown">No connection</string>
+</resources>

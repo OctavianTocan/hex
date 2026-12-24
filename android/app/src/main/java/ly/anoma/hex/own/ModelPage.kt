@@ -1,0 +1,128 @@
+package ly.anoma.hex.own
+
+import android.content.Context
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.util.Locale
+import ly.anoma.hex.Action
+import ly.anoma.hex.Card
+import ly.anoma.hex.Label
+import ly.anoma.hex.R
+import ly.anoma.hex.Rule
+import ly.anoma.hex.speech.DictationLanguage
+import ly.anoma.hex.speech.ModelStore
+import ly.anoma.hex.speech.ModelStore.State
+
+/** Settings › Dictation model. A tap on a model chooses it, and fetches it the first time; until it is here, and for a
+ * language it doesn't write, Hex's own model listens. */
+@Composable
+internal fun ModelPage() {
+    val context = LocalContext.current
+    val chosen = Models.chosen(context)
+    val all = Models.all(context)
+    LaunchedEffect(Unit) { all.forEach { it.store.refresh(context) } }
+    Card(Modifier.selectableGroup()) {
+        Line(stringResource(R.string.app_name), stringResource(R.string.own_model_hex), chosen == "") { Models.choose(context, "") }
+    }
+    val (many, one) = all.sortedBy { it.errors ?: Double.MAX_VALUE }.partition { it.languages.size > 1 || "*" in it.languages }
+    Group(R.string.own_model_many, many, chosen)
+    Group(R.string.own_model_one, one, chosen)
+}
+
+@Composable
+private fun Group(title: Int, models: List<Model>, chosen: String) {
+    Label(stringResource(title), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
+    Card(Modifier.selectableGroup()) {
+        models.forEachIndexed { i, model ->
+            if (i != 0) Rule()
+            Choice(model, model.id == chosen)
+        }
+    }
+}
+
+@Composable
+private fun Choice(model: Model, on: Boolean) {
+    val context = LocalContext.current
+    val state by model.store.state.collectAsState()
+    val size = stringResource(R.string.own_model_size, model.bytes / 1_000_000)
+    val note = when (val now = state) {
+        is State.Loading -> stringResource(R.string.own_model_loading, now.percent, size)
+        State.WaitingForWifi -> stringResource(R.string.own_model_wifi, size)
+        is State.Retry -> stringResource(when (now.problem) {
+            ModelStore.Problem.Connection -> R.string.own_model_offline
+            ModelStore.Problem.Space -> R.string.own_model_space
+            ModelStore.Problem.Server -> R.string.own_model_stopped
+        }, size)
+        else -> listOfNotNull(languages(model), size).joinToString(" · ")
+    }
+    Column {
+        Line(model.name, note, on) {
+            Models.choose(context, model.id)
+            if (state != State.Ready && state !is State.Loading) model.store.download(context)
+        }
+        when (state) {
+            State.Ready -> Extra(R.string.own_model_delete) { remove(context, model, on) }
+            is State.Loading -> Extra(R.string.own_model_stop) { remove(context, model, on) }
+            State.WaitingForWifi -> Extra(R.string.own_model_mobile) { model.store.useMobileData(context) }
+            is State.Retry -> Extra(R.string.own_model_again) { model.store.download(context) }
+            State.Available -> Unit
+        }
+    }
+}
+
+private fun remove(context: Context, model: Model, on: Boolean) {
+    if (on) Models.choose(context, "")
+    model.store.delete(context)
+}
+
+@Composable
+private fun Extra(text: Int, act: () -> Unit) = Row(Modifier.padding(start = 36.dp, bottom = 4.dp)) { Action(stringResource(text), act) }
+
+/** The one language by name, else how many of the languages Hex offers. */
+@Composable
+private fun languages(model: Model): String {
+    if (model.languages.size == 1 && "*" !in model.languages) {
+        val here = Locale.getDefault()
+        return Locale.forLanguageTag(model.languages[0]).getDisplayLanguage(here).replaceFirstChar { it.titlecase(here) }
+    }
+    val count = if ("*" in model.languages) DictationLanguage.entries.size else DictationLanguage.entries.count { it.code in model.languages }
+    return pluralStringResource(R.plurals.own_model_languages, count, count)
+}
+
+@Composable
+private fun Line(name: String, note: String, on: Boolean, choose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().selectable(on, role = Role.RadioButton, onClick = choose).heightIn(min = 60.dp)
+        .padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        val ring = colorResource(if (on) R.color.accent else R.color.quiet)
+        Canvas(Modifier.size(20.dp)) {
+            drawCircle(ring, radius = size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
+            if (on) drawCircle(ring, radius = 5.dp.toPx())
+        }
+        Column(Modifier.weight(1f)) {
+            Label(name, lines = 2)
+            Label(note, size = 14, muted = true, lines = 3)
+        }
+    }
+}

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the themes add to colors.xml: the colour of what is on and of an Enter key that sends. -->
+<resources>
+    <color name="accent">@color/ink</color>
+    <color name="accent_ink">@color/page</color>
+    <string name="own_theme">Theme</string>
+    <string name="own_theme_hex">Hex</string>
+    <string name="own_theme_automatic">Automatic</string>
+    <string name="own_theme_light">Light</string>
+    <string name="own_theme_dark">Dark</string>
+    <string name="own_edit">Text editing</string>
+    <string name="own_edit_select">Select</string>
+    <string name="own_edit_all">Select all</string>
+    <string name="own_edit_cut">Cut</string>
+    <string name="own_edit_copy">Copy</string>
+    <string name="own_edit_paste">Paste</string>
+    <string name="own_edit_delete">Delete</string>
+    <string name="own_edit_up">Up</string>
+    <string name="own_edit_down">Down</string>
+    <string name="own_edit_left">Left</string>
+    <string name="own_edit_right">Right</string>
+    <string name="own_edit_start">Start</string>
+    <string name="own_edit_end">End</string>
+    <string name="own_model">Dictation model</string>
+    <string name="own_model_hex">Every language, 190 MB. It also listens when the model you chose can’t.</string>
+    <string name="own_model_many">Several languages</string>
+    <string name="own_model_one">One language</string>
+    <string name="own_model_size">%1$d MB</string>
+    <string name="own_model_loading">Downloading, %1$d%% of %2$s</string>
+    <string name="own_model_wifi">%1$s, waiting for Wi-Fi</string>
+    <string name="own_model_offline">No connection. %1$s to download</string>
+    <string name="own_model_space">Not enough space. It needs %1$s</string>
+    <string name="own_model_stopped">The download stopped. %1$s in all</string>
+    <string name="own_model_delete">Delete</string>
+    <string name="own_model_stop">Stop</string>
+    <string name="own_model_mobile">Use mobile data</string>
+    <string name="own_model_again">Try again</string>
+    <plurals name="own_model_languages">
+        <item quantity="one">%1$d language</item>
+        <item quantity="other">%1$d languages</item>
+    </plurals>
+</resources>

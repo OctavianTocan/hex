@@ -166,7 +166,7 @@ private fun Pictures(enabled: Boolean) {
                 Box(Modifier.align(Alignment.TopEnd).size(44.dp).clickable(enabled, role = Role.Button) {
                     Feedback.pictures.remove(picture); Feedback.edited()
                 }.semantics { contentDescription = remove }, contentAlignment = Alignment.TopEnd) {
-                    Box(Modifier.padding(4.dp).size(24.dp).background(colorResource(R.color.ink), CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.padding(4.dp).size(24.dp).background(colorResource(R.color.accent), CircleShape), contentAlignment = Alignment.Center) {
                         Label("✕", size = 11, weight = FontWeight.Bold, inverted = true)
                     }
                 }

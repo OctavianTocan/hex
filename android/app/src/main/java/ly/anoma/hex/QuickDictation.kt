@@ -234,7 +234,7 @@ private fun QuickSheet(phase: SpeechPhase, note: String?, copied: Boolean, micNe
                 if (copied && note != null) Label(stringResource(R.string.quick_copied), muted = true, size = 14,
                     lines = 2, mod = Modifier.padding(horizontal = 4.dp))
                 // Home's Dictate bar: the main action, and ✕ beside it.
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.ink))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.accent))
                     .height(52.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).fillMaxHeight().clickable(phase != SpeechPhase.Transcribing, role = Role.Button,
                         onClick = primary), contentAlignment = Alignment.Center) {

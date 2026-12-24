@@ -1,5 +1,7 @@
 package ly.anoma.hex.speech
 
+import ly.anoma.hex.own.Models
+import ly.anoma.hex.own.OwnSpeech
 import android.app.ActivityManager
 import android.content.Context
 import android.content.res.AssetManager
@@ -35,7 +37,7 @@ internal interface Recognizer {
 internal const val LOW_MEMORY_NOTE = "Low on memory: used standard dictation."
 
 internal class LocalSpeech(private val app: Context) : Recognizer {
-    override fun prepare(options: SpeechOptions) = SpeechModel.prepare(app, engineFor(options))
+    override fun prepare(options: SpeechOptions) = SpeechModel.prepareOwn(app, options) ?: SpeechModel.prepare(app, engineFor(options))
     override fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Heard {
         val decoded = SpeechModel.decode(app, pcm, count, options, job)
         return Heard(decoded.text, if (decoded.lowMemory && lowMemoryNoteDue()) LOW_MEMORY_NOTE else null,
@@ -140,7 +142,7 @@ internal object SpeechModel {
     @Synchronized fun decode(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Decoded {
         val before = opened
         decodeAt = 0L; decodeCpu = -1L; whisperRan = false
-        val decoded = transcribe(engineFor(options), pcm, count, { abandoned == job },
+        val decoded = decodeOwn(app, pcm, count, options, job) ?: transcribe(engineFor(options), pcm, count, { abandoned == job },
             english = { audio, n -> openEnglish(app) ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
             standard = { audio, n -> decodeStandard(app, audio, n, options.languages.joinToString(",") { it.code }, options.translate,
                 whisperPrompt(options.recognitionHints), job) })
@@ -162,6 +164,34 @@ internal object SpeechModel {
         val chosen = made?.takeIf { it.size >= 2 + candidates.size }?.get(0)?.toInt() ?: return null
         if (chosen !in candidates.indices) return null
         return LanguageChoice(candidates, chosen, candidates.indices.map { made[2 + it] / 1e6 }, made[1])
+    }
+
+    /** [prepare] for the model chosen in Settings › Dictation model; null when Hex's own will listen. */
+    @Synchronized fun prepareOwn(app: Context, options: SpeechOptions): Boolean? {
+        val model = Models.of(app, options) ?: return null
+        val loads = !OwnSpeech.holds(model)
+        if (loads) {
+            unload(); freeEnglish()
+            if (!OwnSpeech.fits(app, model) || !OwnSpeech.open(app, model, threads)) return null
+            opened++
+        }
+        keep()
+        return loads
+    }
+
+    /** The model chosen in Settings › Dictation model; null leaves the dictation to Hex's own. */
+    private fun decodeOwn(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Decoded? {
+        val model = Models.of(app, options) ?: return null
+        if (!OwnSpeech.holds(model)) {
+            unload(); freeEnglish()
+            if (!OwnSpeech.fits(app, model)) return decodeStandard(app, pcm, count, options.languages.joinToString(",") { it.code },
+                options.translate, whisperPrompt(options.recognitionHints), job).let { Decoded(it, RanOn.LowMemory) }
+            opened++
+            if (!OwnSpeech.open(app, model, threads)) return null
+        }
+        decodeStarts()
+        val text = OwnSpeech.decode(pcm, count, model.language(options), options.recognitionHints, job)
+        return if (text != null || abandoned == job) Decoded(text) else null
     }
 
     private fun decodeEnglish(app: Context, pcm: ShortArray, count: Int, vocabulary: List<String>, job: Long): EnglishResult {
@@ -253,7 +283,7 @@ internal object SpeechModel {
 
     /** Ends [job]'s decode at whisper.cpp's next check (after an encoder pass or a token). Not under the lock,
      * which that decode holds. */
-    fun abort(job: Long) { abandoned = job; Whisper.abort(job); if (englishUsed) Parakeet.abort(job) }
+    fun abort(job: Long) { abandoned = job; Whisper.abort(job); OwnSpeech.abort(job); if (englishUsed) Parakeet.abort(job) }
 
     /** Frees the model off the caller's thread (it may wait for a dictation in progress). */
     fun releaseSoon() { timer.execute(::release) }
@@ -284,7 +314,7 @@ internal object SpeechModel {
         return handle != 0L
     }
 
-    private fun unload() { if (handle != 0L) Whisper.free(handle); handle = 0L; loaded = null }
+    private fun unload() { OwnSpeech.free(); if (handle != 0L) Whisper.free(handle); handle = 0L; loaded = null }
 
     /** Opens Faster English dictation's model, freeing today's; null when it is ready, else why it can't run. Its file is
      * hashed once per process ([ModelStore.verified]): one that is missing or fails goes unused, silently. */

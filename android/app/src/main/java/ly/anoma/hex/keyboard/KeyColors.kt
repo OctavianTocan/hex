@@ -3,7 +3,9 @@ package ly.anoma.hex.keyboard
 import android.content.Context
 import android.graphics.Color
 import android.view.inputmethod.EditorInfo
+import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.R
+import ly.anoma.hex.own.Themes
 
 /** Labs › Keyboard › Key colors: iPhone Hex's key themes (KeyboardTheme.swift), in the same colours so the two apps
  * match. A theme colours the keys only: every keycap, the special keys included, a pressed key, the pop-up and the
@@ -75,8 +77,12 @@ internal class KeyPaints(context: Context, val color: KeyColor) {
     val choiceInk = set?.ink ?: context.getColor(R.color.page)
     /** Enter in a field whose action is Send, Go, Search or Done (iPhone Hex's action keys): the theme's action
      * colour under a white symbol. Null for Automatic, whose enter key stays a special key. */
-    fun action(editorAction: Int): Int? = set?.actionFill?.takeIf { isAction(editorAction) }
-    val actionPressed get() = set?.actionPressedFill ?: pressed
+    fun action(editorAction: Int): Int? = (set?.actionFill ?: accent)?.takeIf { isAction(editorAction) }
+    val actionPressed get() = set?.actionPressedFill ?: accent?.let { ColorUtils.blendARGB(it, ink, 0.18f) } ?: pressed
+    /** With one of [Themes] on, Automatic's Enter key has its accent. */
+    private val accent = if (set == null && Themes.worn(context)) context.getColor(R.color.accent) else null
+    val actionInk = if (accent != null) context.getColor(R.color.accent_ink) else Color.WHITE
+    val actions get() = set != null || accent != null
 
     companion object {
         fun isAction(editorAction: Int) = editorAction == EditorInfo.IME_ACTION_SEND || editorAction == EditorInfo.IME_ACTION_GO ||

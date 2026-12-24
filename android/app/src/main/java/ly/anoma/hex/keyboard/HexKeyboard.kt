@@ -44,6 +44,7 @@ import kotlin.math.roundToInt
 import ly.anoma.hex.BuildConfig
 import ly.anoma.hex.MainActivity
 import ly.anoma.hex.R
+import ly.anoma.hex.own.Themes
 import ly.anoma.hex.diagnostics.Diagnostics
 import ly.anoma.hex.speech.LOW_MEMORY_NOTE
 import ly.anoma.hex.speech.MIC_MUTED_NOTE
@@ -270,9 +271,17 @@ class HexKeyboard : InputMethodService() {
         if (currentInputConnection?.commitText(text, 1) == true) engine.pasted()
     }
 
+    /** Another of [Themes] was chosen while this keyboard lives: what is shown is made again in its colours. */
+    private val themeChanged = {
+        matchNavigationBar()
+        if (bar != null) setInputView(inputView()) else rebuildView()
+    }
+
     override fun onCreate() {
+        Themes.wear(this)
         setTheme(R.style.HexIme)
         super.onCreate()
+        Themes.watch(themeChanged)
         getSharedPreferences("typing", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(typingChanged)
         contentResolver.registerContentObserver(UserDictionary.Words.CONTENT_URI, true, dictionaryChanged)
         capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Keyboard, update = ::showStatus, meter = ::showLevel,
@@ -468,6 +477,7 @@ class HexKeyboard : InputMethodService() {
                                    candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         engine.updateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd)
+        view?.selectionMoved(newSelStart, newSelEnd)
     }
 
     // Android 11's inline autofill suggestions (Labs › Keyboard › Password manager suggestions): the
@@ -882,6 +892,7 @@ class HexKeyboard : InputMethodService() {
         if (level >= TRIM_MEMORY_RUNNING_LOW) SpeechModel.releaseSoon()
     }
     override fun onDestroy() {
+        Themes.unwatch(themeChanged)
         dropKept()
         getSharedPreferences("typing", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(typingChanged)
         contentResolver.unregisterContentObserver(dictionaryChanged); words.shutdownNow()

@@ -1,0 +1,86 @@
+#include <jni.h>
+
+#include <algorithm>
+#include <atomic>
+#include <string>
+#include <vector>
+
+#include "transcribe.h"
+
+// The Mac app's models on the phone's processor, through the same transcribe.cpp as hexenglish.cpp. Beside that file
+// this one takes a language, and works for every family of models.
+
+static std::atomic<jlong> dropped{0};
+
+static std::string text(JNIEnv *env, jstring from) {
+    std::string out;
+    if (!from) return out;
+    if (const char *chars = env->GetStringUTFChars(from, nullptr)) { out = chars; env->ReleaseStringUTFChars(from, chars); }
+    return out;
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_ly_anoma_hex_own_OwnSpeech_00024Native_load(JNIEnv *env, jobject, jstring file, jint threads) {
+    try {
+        // Some of what transcribe.cpp logs names words it heard.
+        transcribe_log_set([](transcribe_log_level, const char *, void *) {}, nullptr);
+        transcribe_model_load_params load;
+        transcribe_model_load_params_init(&load);
+        load.backend = TRANSCRIBE_BACKEND_CPU;
+        transcribe_session_params options;
+        transcribe_session_params_init(&options);
+        options.n_threads = std::clamp<int>(threads, 1, 4);
+        transcribe_session *session = nullptr;
+        const auto status = transcribe_open(text(env, file).c_str(), &load, &options, &session);
+        return status == TRANSCRIBE_OK ? reinterpret_cast<jlong>(session) : 0;
+    } catch (...) { return 0; }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_ly_anoma_hex_own_OwnSpeech_00024Native_free(JNIEnv *, jobject, jlong session) {
+    try { transcribe_close(reinterpret_cast<transcribe_session *>(session)); } catch (...) {}
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_ly_anoma_hex_own_OwnSpeech_00024Native_abort(JNIEnv *, jobject, jlong job) { dropped.store(job); }
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_ly_anoma_hex_own_OwnSpeech_00024Native_decode(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint count,
+                                                   jstring language, jobjectArray vocabulary, jlong job) {
+    try {
+        auto session = reinterpret_cast<transcribe_session *>(handle);
+        if (!session || !samples || count < 1 || count > env->GetArrayLength(samples)) return nullptr;
+        std::vector<jshort> sound(count);
+        env->GetShortArrayRegion(samples, 0, count, sound.data());
+        if (env->ExceptionCheck()) return nullptr;
+        std::vector<float> pcm(count);
+        std::transform(sound.begin(), sound.end(), pcm.begin(), [](jshort s) { return s / 32768.0f; });
+        std::vector<std::string> terms;
+        for (jsize i = 0, n = vocabulary ? env->GetArrayLength(vocabulary) : 0; i < n; ++i) {
+            auto term = static_cast<jstring>(env->GetObjectArrayElement(vocabulary, i));
+            terms.push_back(text(env, term));
+            env->DeleteLocalRef(term);
+        }
+        std::vector<const char *> words;
+        for (const auto &term : terms) words.push_back(term.c_str());
+        const std::string spoken = text(env, language);
+        transcribe_run_params params;
+        transcribe_run_params_init(&params);
+        params.language = spoken.empty() ? nullptr : spoken.c_str();
+        params.vocabulary = words.empty() ? nullptr : words.data();
+        params.n_vocabulary = static_cast<int32_t>(words.size());
+        struct Guard {
+            transcribe_session *s;
+            ~Guard() { transcribe_set_abort_callback(s, nullptr, nullptr); }
+        } guard{session};
+        transcribe_set_abort_callback(session, [](void *mine) { return dropped.load() == *static_cast<const jlong *>(mine); }, &job);
+        if (transcribe_run(session, pcm.data(), count, &params) != TRANSCRIBE_OK) return nullptr;
+        const char *heard = transcribe_full_text(session);
+        if (!heard) return nullptr;
+        // Bytes, as JNI's own UTF-8 isn't the standard one.
+        const auto size = static_cast<jsize>(std::char_traits<char>::length(heard));
+        auto result = env->NewByteArray(size);
+        if (result) env->SetByteArrayRegion(result, 0, size, reinterpret_cast<const jbyte *>(heard));
+        return result;
+    } catch (...) { return nullptr; }
+}

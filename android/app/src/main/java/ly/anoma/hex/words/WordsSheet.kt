@@ -173,7 +173,7 @@ private fun Review(model: WordsModel, review: WordsModel.State.Review, cancel: (
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalAlignment = Alignment.CenterVertically) {
         if (secondary != null) Action(secondary, onSecondary)
-        Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.ink))
+        Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.accent))
             .clickable(role = Role.Button, onClick = onPrimary).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
             Label(primary, inverted = true, weight = FontWeight.SemiBold)
         }
