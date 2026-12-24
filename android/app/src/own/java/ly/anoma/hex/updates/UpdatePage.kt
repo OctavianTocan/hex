@@ -38,7 +38,7 @@ internal fun UpdatePage() {
     val release = Updates.offer.collectAsState().value ?: return
     val phase = Updates.phase.collectAsState().value
     val percent = Updates.percent.collectAsState().value
-    Dialog({ activity(c)?.moveTaskToBack(true) }, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
+    Dialog({ activity(c)?.moveTaskToBack(true) }, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(colorResource(R.color.page)).systemBarsPadding().padding(24.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 Spacer(Modifier.height(40.dp))
