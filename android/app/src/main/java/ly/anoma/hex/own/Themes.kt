@@ -96,7 +96,7 @@ internal object Themes {
     /** Whether the colours are a theme's, whose accent then marks the Enter key. */
     fun worn(context: Context) = chosen(context) != HEX
 
-    /** Whether the keys are to be coloured by Gboard's rules: Enter always in the accent, a pop-up like its key. */
+    /** Whether the keys are to be coloured by Gboard's rules: Enter like ?123 or always in the accent, a pop-up like its key. */
     fun gboard(context: Context) = chosen(context).let { it == GoogleThemes.PHONE || it.startsWith("google") }
 
     private fun saved(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)

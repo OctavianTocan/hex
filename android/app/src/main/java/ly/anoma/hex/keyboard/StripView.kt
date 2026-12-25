@@ -26,6 +26,7 @@ import ly.anoma.hex.R
 import ly.anoma.hex.own.BAR_ICON
 import ly.anoma.hex.own.BarRow
 import ly.anoma.hex.own.BarTool
+import ly.anoma.hex.own.Themes
 import ly.anoma.hex.own.appear
 import ly.anoma.hex.own.turnInto
 import ly.anoma.hex.own.use
@@ -583,7 +584,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         well.visibility = if (idle) GONE else VISIBLE
         cancelKey.visibility = if (idle) GONE else VISIBLE
         mark.visibility = if (idle) VISIBLE else GONE
-        hexFace.background = if (idle) pressable(android.graphics.Color.TRANSPARENT) else pressable(key)
+        hexFace.background = if (idle && !Themes.gboard(context)) pressable(android.graphics.Color.TRANSPARENT) else pressable(key)
         well.clipBounds = null
         if (idle || !ValueAnimator.areAnimatorsEnabled()) return
         cancelKey.alpha = 0f

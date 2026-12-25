@@ -45,7 +45,7 @@ internal fun KeyPicture(ground: Ground, veil: Int, borders: Boolean, round: Bool
     val chosen = Themes.chosen(context)
     val theme = Themes.all(context).firstOrNull { it.id == chosen } ?: return
     val colours = if (dark) theme.night else theme.day
-    val marked = Themes.worn(context)
+    val marked = Themes.worn(context) && !(borders && Themes.gboard(context))
     val ink = Color(colours.ink)
     val measurer = rememberTextMeasurer(64)
     val font = if (phoneFont) FontFamily.SansSerif else inter
@@ -100,11 +100,11 @@ internal fun KeyPicture(ground: Ground, veil: Int, borders: Boolean, round: Bool
         "zxcvbnm".forEachIndexed { i, c -> written("$c", cap(row, i + 1.5f, 1f, colours.key), 5.4f) }
         drawn(delete, cap(row, 8.5f, 1.5f, plain)); row++
         written("?123", cap(row, 0f, 1.5f, colours.modifier, special = true), 3.8f)
-        written(",", cap(row, 1.5f, 1f, colours.key), 5.4f)
+        written(",", cap(row, 1.5f, 1f, colours.modifier), 5.4f)
         if (emojiKey) drawn(emoji, cap(row, 2.5f, 1f, colours.key))
         val space = if (emojiKey) 3.5f else 2.5f
         cap(row, space, 7.5f - space, if (borders) colours.key else colours.ink and 0xffffff or 0x1a000000, space = true)
-        written(".", cap(row, 7.5f, 1f, colours.key), 5.4f)
+        written(".", cap(row, 7.5f, 1f, colours.modifier), 5.4f)
         drawn(enter, cap(row, 8.5f, 1.5f, if (marked) colours.accent else colours.modifier, special = true),
             if (marked) Color(colours.accentInk) else ink)
     }

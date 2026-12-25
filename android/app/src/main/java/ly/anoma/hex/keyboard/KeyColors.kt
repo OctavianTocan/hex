@@ -84,7 +84,11 @@ internal class KeyPaints(context: Context, val color: KeyColor) {
     val choiceInk = set?.ink ?: context.getColor(if (gboard) R.color.accent_ink else R.color.page)
     /** Enter in a field whose action is Send, Go, Search or Done (iPhone Hex's action keys): the theme's action
      * colour under a white symbol. Null for Automatic, whose enter key stays a special key. */
-    fun action(editorAction: Int): Int? = (set?.actionFill ?: accent)?.takeIf { gboard || isAction(editorAction) }
+    fun action(editorAction: Int): Int? = when {
+        // Gboard's Enter is one of its function keys among keycaps, and the one coloured key without them.
+        gboard -> accent.takeIf { !borders }
+        else -> (set?.actionFill ?: accent)?.takeIf { isAction(editorAction) }
+    }
     val actionPressed get() = set?.actionPressedFill ?: accent?.let { ColorUtils.blendARGB(it, ink, 0.18f) } ?: pressed
     /** With one of [Themes] on, Automatic's Enter key has its accent. */
     private val accent = if (set == null && Themes.worn(context)) context.getColor(R.color.accent) else null
