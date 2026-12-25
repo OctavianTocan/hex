@@ -24,6 +24,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import ly.anoma.hex.R
 import ly.anoma.hex.own.BAR_ICON
+import ly.anoma.hex.own.BAR_ICON_SOLID
 import ly.anoma.hex.own.BarRow
 import ly.anoma.hex.own.BarTool
 import ly.anoma.hex.own.Themes
@@ -53,6 +54,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val ink = color(R.color.ink)
     private val quiet = color(R.color.quiet)
     private val key = color(R.color.key)
+    private val barIcon = if (host.paints.solid) BAR_ICON_SOLID else BAR_ICON
     private val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val stripHeight = px(if (landscape) KeyboardMetrics.STRIP_LANDSCAPE else KeyboardMetrics.STRIP)
     private val centre = px(if (landscape) KeyboardMetrics.STRIP_CENTER_LANDSCAPE else KeyboardMetrics.STRIP_CENTER)
@@ -81,13 +83,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     // Keyboard tools): emoji, paste, Hex's settings and undo of the last autocorrection.
     // Ours are more, and spread over the line (BarTools.kt).
     private val toolsRow = BarRow(context, BarTool.entries.associateWith { tool ->
-        toolButton(tool.icon, tool.title, BAR_ICON) { host.use(tool, ime) }
+        toolButton(tool.icon, tool.title, barIcon) { host.use(tool, ime) }
     })
     private val clipboard = context.getSystemService(ClipboardManager::class.java)
     // Labs › Keyboard › Keyboard tools between words: a key at the line's start that swaps the suggestions for the
     // tools and back. The tools stay until the suggestions change (typing, a pick, another field).
     // In our Hex the key is always there: otherwise it opens the Hex menu, and goes back a page while that is open.
-    private val toolsKey = toolButton(R.drawable.ic_tools, R.string.keyboard_menu, BAR_ICON) {
+    private val toolsKey = toolButton(R.drawable.ic_tools, R.string.keyboard_menu, barIcon) {
         when {
             choosing -> host.backInMenu()
             swapping -> { toolsPinned = !toolsPinned; update() }
@@ -162,7 +164,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             setOnClickListener { if (choosing) host.backInMenu() }
         }
         toolsKey.visibility = GONE
-        toolsKey.addView(toolsBack, LayoutParams(dp(BAR_ICON), dp(BAR_ICON), Gravity.CENTER))
+        toolsKey.addView(toolsBack, LayoutParams(dp(barIcon), dp(barIcon), Gravity.CENTER))
         idleRow.addView(toolsKey, LinearLayout.LayoutParams(dp(44), -1))
         idleRow.addView(statusText, LinearLayout.LayoutParams(0, -1, 1f))
         noticeText.apply {
@@ -647,7 +649,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         setOnClickListener { host.flushRollover(); action() }
     }
     private fun icon(button: FrameLayout) = button.getChildAt(1)
-    private fun icon(res: Int) = ImageView(context).apply { setImageResource(res); imageTintList = ColorStateList.valueOf(ink) }
+    private fun icon(res: Int) = ImageView(context).apply { setImageResource(host.paints.icon(res)); imageTintList = ColorStateList.valueOf(ink) }
     private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(fill); cornerRadius = radius }
     private fun pressable(fill: Int) = android.graphics.drawable.StateListDrawable().apply {
         addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color(R.color.pressed)) })

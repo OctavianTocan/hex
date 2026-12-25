@@ -71,12 +71,17 @@ internal class KeyPaints(context: Context, val color: KeyColor) {
     val borders = look.borders
     val round = look.round
     val letters = look.letters / 100f
+    val corner = look.corner
+    val solid = look.solid
+    fun icon(drawable: Int) = look.icon(drawable)
     val key = Backdrop.cap(look, set?.keyFill ?: context.getColor(R.color.key))
     /** Shift, delete, ?123, enter and the other special keys: one colour with the letters under a theme, as on iPhone. */
     val modifier = Backdrop.cap(look, set?.keyFill ?: context.getColor(R.color.modifier))
     val pressed = set?.keyPressedFill ?: context.getColor(R.color.pressed)
     val ink = set?.ink ?: context.getColor(R.color.ink)
     val quiet = set?.quiet ?: context.getColor(R.color.quiet)
+    /** What stands on a special key: Gboard draws it softer than its letters. */
+    val modifierInk = if (gboard && modifier != key) quiet else ink
     val popup = set?.bubbleFill ?: context.getColor(if (gboard) R.color.key else R.color.sheet)
     val popupRim = set?.functionHeldFill ?: context.getColor(R.color.modifier)
     /** A held key's chosen option: Automatic inverts it; a theme puts it on a lighter square, as on iPhone. */

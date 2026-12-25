@@ -171,6 +171,7 @@ internal class KeyCaps(private val context: Context, val paints: KeyPaints, priv
     val ink = paints.ink
     val key = paints.key
     val modifier = paints.modifier
+    private fun on(fill: Int) = if (fill == modifier) paints.modifierInk else ink
 
     /** Letters are Gboard's size (19.4 dp capitals) on its Pixel 8 keycap; labels such as ?123 are smaller. [size]
      * is in dp at that keycap: the drawn size follows each key's own ([KeyLabels]). */
@@ -180,15 +181,15 @@ internal class KeyCaps(private val context: Context, val paints: KeyPaints, priv
         c.label = TextView(context).apply {
             text = s; useInter(if (size >= 20f) 400 else 500)
             gravity = Gravity.CENTER; includeFontPadding = false
-            maxLines = 1; setTextColor(ink)
+            maxLines = 1; setTextColor(on(fill))
             c.face.addView(this, FrameLayout.LayoutParams(-1, -1))
         }
         return c
     }
-    fun icon(res: Int, desc: String, fill: Int, click: () -> Unit, tint: Int = ink, size: Int = 24): KeyCap {
+    fun icon(res: Int, desc: String, fill: Int, click: () -> Unit, tint: Int = on(fill), size: Int = 24): KeyCap {
         val c = KeyCap(context, fill, paints, desc, haptics, clickPercent, vibrationPercent, click)
         val image = ImageView(context).apply {
-            setImageResource(res); imageTintList = ColorStateList.valueOf(tint)
+            setImageResource(paints.icon(res)); imageTintList = ColorStateList.valueOf(tint)
         }
         c.face.addView(image, FrameLayout.LayoutParams(dp(size), dp(size), Gravity.CENTER))
         return c

@@ -6,7 +6,6 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import ly.anoma.hex.keyboard.KeyPaints
 import ly.anoma.hex.keyboard.KeyShape
-import ly.anoma.hex.keyboard.KeyboardMetrics
 
 /** A key's drawn background in [KeyLook]'s way. Pressed it changes at once, and lifted it fades back. */
 internal class KeyFace private constructor(pressed: Drawable, resting: Drawable) : StateListDrawable() {
@@ -40,7 +39,7 @@ internal class KeyFace private constructor(pressed: Drawable, resting: Drawable)
             fun drawn(colour: Int) = when {
                 !paints.borders && shape != KeyShape.Plain -> Pill((PILL * density).toInt())
                 paints.round && shape == KeyShape.Round -> Pill(Int.MAX_VALUE)
-                else -> GradientDrawable().apply { cornerRadius = KeyboardMetrics.CORNER * density }
+                else -> GradientDrawable().apply { cornerRadius = paints.corner * density }
             }.apply { setColor(colour) }
             return when {
                 own -> KeyFace(drawn(pressed), drawn(colour))

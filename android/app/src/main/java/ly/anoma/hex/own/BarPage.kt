@@ -43,6 +43,7 @@ private val ROW = 56.dp
 @Composable
 internal fun BarPage() {
     val context = LocalContext.current
+    val look = remember { KeyLook(context) }
     var tools by remember { mutableStateOf(BarTool.arranged(context)) }
     var held by remember { mutableStateOf<BarTool?>(null) }
     var pulled by remember { mutableFloatStateOf(0f) }
@@ -81,7 +82,7 @@ internal fun BarPage() {
                             Image(painterResource(R.drawable.ic_own_grip), null, Modifier.size(22.dp),
                                 colorFilter = ColorFilter.tint(colorResource(R.color.quiet)))
                         }
-                        Image(painterResource(tool.icon), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
+                        Image(painterResource(look.icon(tool.icon)), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
                         Box(Modifier.weight(1f)) {
                             Toggle(stringResource(tool.title), null, on) { now ->
                                 save(tools.map { if (it.first == tool) tool to now else it })

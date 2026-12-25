@@ -10,7 +10,12 @@
     <string name="own_round">Round Enter and symbol keys</string>
     <string name="own_phone_font">Phone’s font</string>
     <string name="own_letter_size">Letter size</string>
-    <string name="own_emoji_key">Emoji key</string>
+    <string name="own_corners">Key corners</string>
+    <string name="own_solid">Bold icons</string>
+    <string name="own_space_name">Language on the space bar</string>
+    <string name="own_side_key">Key beside the space bar</string>
+    <string name="own_side_switch">Next keyboard</string>
+    <string name="own_side_none">None</string>
     <string name="own_background">Background</string>
     <string name="own_background_plain">Plain</string>
     <string name="own_background_gradient">Gradient</string>

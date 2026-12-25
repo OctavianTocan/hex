@@ -44,7 +44,10 @@ internal class HandColumn private constructor(context: Context, private val hand
         /** None for both hands, and none on a screen no thumb reaches across anyway. */
         fun of(context: Context, paints: KeyPaints): HandColumn? {
             val hand = KeyLook(context).hand
-            return if (hand == Hand.Both || context.resources.configuration.screenWidthDp >= WIDEST_DP) null else HandColumn(context, hand, paints)
+            return if (hand == Hand.Both || !reachable(context)) null else HandColumn(context, hand, paints)
         }
+
+        /** Whether a thumb gets across this screen once the keys keep to one side. */
+        fun reachable(context: Context) = context.resources.configuration.screenWidthDp < WIDEST_DP
     }
 }

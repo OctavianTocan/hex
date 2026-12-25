@@ -189,14 +189,14 @@ internal object Updates {
 
     private fun ready() { phase.value = Phase.Ready }
 
-    /** At night: only once Android lets this app replace itself without asking, which it does after the first time. */
+    /** At night. Android lets an app the person allowed to install replace itself without asking, however it came here first;
+     * should it want to ask after all, the question waits until Hex is open. */
     fun quietly(context: Context, done: () -> Unit) {
         val c = context.applicationContext
         worker.execute {
             try {
-                val from = c.packageManager.getInstallSourceInfo(c.packageName).installingPackageName
                 val new = ask(c)
-                if (new != null && from == c.packageName && allowed(c)) { open = false; put(c) }
+                if (new != null && allowed(c)) { open = false; put(c) }
             } catch (_: Exception) {} finally { done() }
         }
     }

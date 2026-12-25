@@ -17,7 +17,15 @@ Everything lies in `android/app/src/main/java/ly/anoma/hex/own`, `cpp/own.cpp`, 
 updater, for our build only). Hex's files only call it, so little can collide:
 
 - **Themes**: `KeyColors`, `KeyPlaneView`, `HexKeyboard`, `MainActivity`, `QuickDictation`, `FeedbackForm`, `WordsSheet`
-- **Text editing**: `HexKeyboard` and its tools
+- **Looks**: `KeyLook` keeps them, `AppearancePage` sets them, and `KeyPaints`, `KeyCap` and `KeyPlaneView` draw them. "Gboard"
+  there is one step that sets several. `GoogleThemes` makes the phone's colours; `assets/themes/google.txt` holds Gboard's others
+- **Backgrounds**: `Backdrop`, behind `KeyboardView`
+- **Key pops**: `PopMotion`, called by `LetterFeedback`
+- **Top bar**: `BarTools` has its tools and the menu's tiles, `BarPage` their order, `StripView` shows them
+- **Text editing and clipboard**: `EditPage` in `SpeechMenu`; Hex's own `ClipboardPage`, in two columns
+- **One-handed**: `HandColumn`, beside the keys in `KeyboardView`
+- **On from the start, off in Hex**: keyboard tools, clipboard history, offering what was just copied, emoji search and
+  suggestions (`TypingPreferences`)
 - **Dictation models**: `Whisper.kt` asks `Models` first; `ModelStore` can be created for them. `CMakeLists.txt` leaves out
   Hex's patch that keeps only Parakeet in transcribe.cpp
 - **Settings pages**: `HexSettings`
@@ -28,6 +36,7 @@ updater, for our build only). Hex's files only call it, so little can collide:
 ## Never an accessibility service
 
 Play Protect refuses an app from outside Google Play that declares one, or that asks for SMS or notification access.
+Permission to install apps is fine: the same build passed its scan with it, and updates need it.
 `build.sh` stops when one of them comes in. Vocabulary and word replacements move from the original with Hex's own words file:
 export it there, open it here (Dictation, Custom vocabulary, Words file).
 

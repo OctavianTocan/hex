@@ -38,7 +38,8 @@ import ly.anoma.hex.inter
 
 /** The keyboard with the chosen colours and shapes, drawn small. */
 @Composable
-internal fun KeyPicture(ground: Ground, veil: Int, borders: Boolean, round: Boolean, phoneFont: Boolean, letters: Int, emojiKey: Boolean, numberRow: Boolean, hand: Hand) {
+internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boolean, round: Boolean, phoneFont: Boolean, letters: Int, corners: Int,
+                        sideKey: SideKey, numberRow: Boolean, hand: Hand) {
     val context = LocalContext.current
     val shade = Themes.shade(context)
     val dark = shade == Shade.Dark || shade == Shade.Automatic && isSystemInDarkTheme()
@@ -47,12 +48,13 @@ internal fun KeyPicture(ground: Ground, veil: Int, borders: Boolean, round: Bool
     val colours = if (dark) theme.night else theme.day
     val marked = Themes.worn(context) && !(borders && Themes.gboard(context))
     val ink = Color(colours.ink)
+    val soft = if (Themes.gboard(context)) Color(colours.quiet) else ink
     val measurer = rememberTextMeasurer(64)
     val font = if (phoneFont) FontFamily.SansSerif else inter
-    val shift = painterResource(R.drawable.ic_shift)
-    val delete = painterResource(R.drawable.ic_delete)
-    val enter = painterResource(R.drawable.ic_enter)
-    val emoji = painterResource(R.drawable.ic_emoji)
+    val shift = painterResource(look.icon(R.drawable.ic_shift))
+    val delete = painterResource(look.icon(R.drawable.ic_delete))
+    val enter = painterResource(look.icon(R.drawable.ic_enter))
+    val side = painterResource(look.icon(if (sideKey == SideKey.Switch) R.drawable.ic_own_globe else R.drawable.ic_emoji))
     val rows = if (numberRow) 5 else 4
     val photo = if (ground == Ground.Photo) Backdrop.photo(context)?.asImageBitmap() else null
     Canvas(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(100f / (rows * ROW + 5f)).clip(RoundedCornerShape(14.dp))) {
@@ -81,7 +83,7 @@ internal fun KeyPicture(ground: Ground, veil: Int, borders: Boolean, round: Bool
             val pill = !borders && (special || space)
             if (borders || pill) {
                 val tall = if (pill) minOf(box.height, PILL * whole) else box.height
-                val corner = if (pill || round && special) tall / 2 else 1.5f * whole
+                val corner = if (pill || round && special) tall / 2 else corners * ROUNDEST * whole
                 drawRoundRect(Color(colour).let { if (it.alpha == 1f && !(special && marked)) it.copy(alpha = through) else it }, Offset(at.x, at.y + (box.height - tall) / 2), Size(box.width, tall), CornerRadius(corner))
             }
             return at to box
@@ -96,17 +98,17 @@ internal fun KeyPicture(ground: Ground, veil: Int, borders: Boolean, round: Bool
         "qwertyuiop".forEachIndexed { i, c -> written("$c", cap(row, i.toFloat(), 1f, colours.key), 5.4f) }; row++
         "asdfghjkl".forEachIndexed { i, c -> written("$c", cap(row, i + 0.5f, 1f, colours.key), 5.4f) }; row++
         val plain = colours.modifier
-        drawn(shift, cap(row, 0f, 1.5f, plain))
+        drawn(shift, cap(row, 0f, 1.5f, plain), soft)
         "zxcvbnm".forEachIndexed { i, c -> written("$c", cap(row, i + 1.5f, 1f, colours.key), 5.4f) }
-        drawn(delete, cap(row, 8.5f, 1.5f, plain)); row++
-        written("?123", cap(row, 0f, 1.5f, colours.modifier, special = true), 3.8f)
-        written(",", cap(row, 1.5f, 1f, colours.modifier), 5.4f)
-        if (emojiKey) drawn(emoji, cap(row, 2.5f, 1f, colours.key))
-        val space = if (emojiKey) 3.5f else 2.5f
+        drawn(delete, cap(row, 8.5f, 1.5f, plain), soft); row++
+        written("?123", cap(row, 0f, 1.5f, colours.modifier, special = true), 3.8f, soft)
+        written(",", cap(row, 1.5f, 1f, colours.modifier), 5.4f, soft)
+        if (sideKey != SideKey.None) drawn(side, cap(row, 2.5f, 1f, colours.key))
+        val space = if (sideKey != SideKey.None) 3.5f else 2.5f
         cap(row, space, 7.5f - space, if (borders) colours.key else colours.ink and 0xffffff or 0x1a000000, space = true)
-        written(".", cap(row, 7.5f, 1f, colours.modifier), 5.4f)
+        written(".", cap(row, 7.5f, 1f, colours.modifier), 5.4f, soft)
         drawn(enter, cap(row, 8.5f, 1.5f, if (marked) colours.accent else colours.modifier, special = true),
-            if (marked) Color(colours.accentInk) else ink)
+            if (marked) Color(colours.accentInk) else soft)
     }
 }
 
@@ -134,3 +136,5 @@ private fun DrawScope.icon(icon: Painter, place: Pair<Offset, Size>, side: Float
 private const val ROW = 13.6f
 private const val PILL = 9f
 private const val FREE = 0.17f
+/** A keycap's corner for each percent of [KeyLook.corners], in hundredths of the width. */
+private const val ROUNDEST = 0.043f

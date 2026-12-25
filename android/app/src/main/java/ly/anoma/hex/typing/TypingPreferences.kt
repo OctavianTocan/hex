@@ -57,11 +57,11 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var localCurrency: Boolean
         get() = prefs.getBoolean(LOCAL_CURRENCY, false)
         set(value) { prefs.edit().putBoolean(LOCAL_CURRENCY, value).apply() }
-    /** Labs › Keyboard › Emoji suggestions: the word being typed's emoji in the strip, off by default. */
+    /** Labs › Keyboard › Emoji suggestions: the word being typed's emoji in the strip, on by default in our Hex. */
     var emojiSuggestions: Boolean
         get() = prefs.getBoolean(EMOJI_SUGGESTIONS, true)
         set(value) { prefs.edit().putBoolean(EMOJI_SUGGESTIONS, value).apply() }
-    /** Labs › Keyboard › Emoji search: a search bar atop the emoji panel, the keys typing into it. Off by default. */
+    /** Labs › Keyboard › Emoji search: a search bar atop the emoji panel, the keys typing into it. On by default in our Hex. */
     var emojiSearch: Boolean
         get() = prefs.getBoolean(EMOJI_SEARCH, true)
         set(value) { prefs.edit().putBoolean(EMOJI_SEARCH, value).apply() }
@@ -75,7 +75,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var pinnedEmoji: List<String>
         get() = prefs.getString(PINNED_EMOJI, null)?.split(",")?.filter { it.isNotEmpty() }.orEmpty()
         set(value) { prefs.edit().putString(PINNED_EMOJI, value.joinToString(",")).apply() }
-    /** Labs › Keyboard › Keyboard tools: emoji, paste, settings and undo in the strip, off by default. */
+    /** Labs › Keyboard › Keyboard tools: emoji, paste, settings and undo in the strip, on by default in our Hex. */
     var keyboardTools: Boolean
         get() = prefs.getBoolean(KEYBOARD_TOOLS, true)
         set(value) { prefs.edit().putBoolean(KEYBOARD_TOOLS, value).apply() }
@@ -208,12 +208,12 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(SHIFTED_WORDS, false)
         set(value) { prefs.edit().putBoolean(SHIFTED_WORDS, value).apply() }
     /** Labs › Keyboard › Clipboard history: the last texts copied, kept on this phone and offered in the Hex menu
-     * ([ly.anoma.hex.keyboard.ClipboardHistory]). Off by default; off, the clipboard is never read for it. */
+     * ([ly.anoma.hex.keyboard.ClipboardHistory]). On by default in our Hex; off, the clipboard is never read for it. */
     var clipboardHistory: Boolean
         get() = prefs.getBoolean(CLIPBOARD_HISTORY, true)
         set(value) { prefs.edit().putBoolean(CLIPBOARD_HISTORY, value).apply() }
     /** Labs › Keyboard › Offer what I just copied: with Clipboard history and Keyboard tools on, the text copied in the
-     * last 2 minutes shows once as a chip in the tools' place ([ly.anoma.hex.keyboard.JustCopied], #3188). Off by default. */
+     * last 2 minutes shows once as a chip in the tools' place ([ly.anoma.hex.keyboard.JustCopied], #3188). On by default in our Hex. */
     var offerCopied: Boolean
         get() = prefs.getBoolean(OFFER_COPIED, true)
         set(value) { prefs.edit().putBoolean(OFFER_COPIED, value).apply() }

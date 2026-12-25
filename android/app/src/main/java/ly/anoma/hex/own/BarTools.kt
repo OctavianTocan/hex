@@ -21,13 +21,15 @@ import ly.anoma.hex.keyboard.KeyboardView
 import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
-/** What the top bar and the Hex menu offer besides typing, in the order they stand in. */
-internal enum class BarTool(val icon: Int, val title: Int) {
+/** What the top bar and the Hex menu offer besides typing, in the order they stand in. One that isn't [standing] is only in
+ * the menu until it is put in the bar. */
+internal enum class BarTool(val icon: Int, val title: Int, private val standing: Boolean = true) {
     Emoji(R.drawable.ic_emoji, R.string.keyboard_emoji),
     Edit(R.drawable.ic_own_edit, R.string.own_edit),
     Clipboard(R.drawable.ic_clipboard, R.string.keyboard_menu_clipboard),
     Theme(R.drawable.ic_own_theme, R.string.own_theme),
     Settings(R.drawable.ic_settings, R.string.own_tool_settings),
+    OneHanded(R.drawable.ic_own_hand, R.string.own_one_handed, standing = false),
     Paste(R.drawable.ic_paste, R.string.keyboard_tool_paste),
     Undo(R.drawable.ic_undo, R.string.own_tool_undo);
 
@@ -40,17 +42,18 @@ internal enum class BarTool(val icon: Int, val title: Int) {
                 Edit -> !compact
                 Clipboard -> !compact && ime.feedback.clipboardHistory && !ime.engine.secure
                 Theme, Settings -> true
+                OneHanded -> !compact && HandColumn.reachable(ime)
                 Paste -> ime.hasClipboard()
                 Undo -> ime.engine.canUndoAutocorrection
             }
         }
 
-        /** Every tool in the chosen order, with whether it is in the bar. One that is new since then comes last. */
+        /** Every tool in the chosen order, with whether it is in the bar. One that is new since then comes last, as it comes. */
         fun arranged(context: Context): List<Pair<BarTool, Boolean>> {
             val saved = KeyLook(context).tools.split(',').mapNotNull { word ->
                 entries.firstOrNull { it.name == word.removePrefix("-") }?.let { it to !word.startsWith("-") }
             }
-            return saved + entries.filter { tool -> saved.none { it.first == tool } }.map { it to true }
+            return saved + entries.filter { tool -> saved.none { it.first == tool } }.map { it to it.standing }
         }
 
         fun arrange(context: Context, tools: List<Pair<BarTool, Boolean>>) {
@@ -68,13 +71,17 @@ internal fun KeyboardView.use(tool: BarTool, ime: HexKeyboard) {
         BarTool.Clipboard -> openClipboard(direct = !menu)
         BarTool.Theme -> { closeMenu(); ime.openSettings(MainActivity.PAGE_THEME) }
         BarTool.Settings -> { closeMenu(); ime.openSettings(null) }
+        BarTool.OneHanded -> {
+            closeMenu()
+            val look = KeyLook(ime)
+            look.hand = if (look.hand == Hand.Both) Hand.Right else Hand.Both
+        }
         BarTool.Paste -> { ime.pasteClipboard(); closeMenu() }
         BarTool.Undo -> { ime.engine.undoAutocorrection(); closeMenu() }
     }
 }
 
-/** The tools in the top bar. Each has its own place, so one that comes or goes moves no other. The ones that don't fit
- * are in the Hex menu. */
+/** The tools in the top bar, spread evenly over it as Gboard's are. The ones that don't fit are in the Hex menu. */
 internal class BarRow(context: Context, private val buttons: Map<BarTool, View>) : ViewGroup(context) {
     private val density = resources.displayMetrics.density
     private var tools = emptyList<BarTool>()
@@ -90,10 +97,15 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>)
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec); val height = MeasureSpec.getSize(heightMeasureSpec)
-        val room = (width / (LEAST * density)).toInt().coerceIn(1, buttons.size)
-        place = minOf(width / room, (MOST * density).roundToInt())
-        // Undo matters most while it can be done, so it takes the last place when they don't all fit.
-        val shown = if (BarTool.Undo in tools && tools.size > room) tools.take(room - 1) + BarTool.Undo else tools.take(room)
+        val room = (width / (LEAST * density)).toInt().coerceAtLeast(1)
+        // Undo is there only for a moment: it takes a free place or else the last one, so that no other tool moves.
+        val steady = (tools - BarTool.Undo).take(room)
+        place = minOf(width / steady.size.coerceAtLeast(1), (MOST * density).roundToInt())
+        val shown = when {
+            BarTool.Undo !in tools -> steady
+            (steady.size + 1) * place <= width -> steady + BarTool.Undo
+            else -> steady.dropLast(1) + BarTool.Undo
+        }
         this.shown = shown
         for (tool in shown) buttons.getValue(tool).measure(MeasureSpec.makeMeasureSpec(place, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
@@ -105,15 +117,17 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>)
         if (at < 0) button.layout(0, 0, 0, 0) else button.layout(at * place, 0, (at + 1) * place, b - t)
     }
 
-    private companion object { const val LEAST = 44f; const val MOST = 64f }
+    private companion object { const val LEAST = 44f; const val MOST = 96f }
 }
 
 /** The top bar's icons, in dp. */
 internal const val BAR_ICON = 22
+internal const val BAR_ICON_SOLID = 24
 
 /** Every tool with its name, four across, at the top of the Hex menu. */
 internal fun toolGrid(context: Context, tools: List<BarTool>, use: (BarTool) -> Unit): View {
     val density = context.resources.displayMetrics.density
+    val look = KeyLook(context)
     fun dp(n: Int) = (n * density).roundToInt()
     fun face(color: Int) = GradientDrawable().apply { cornerRadius = 16 * density; setColor(context.getColor(color)) }
     fun tile(tool: BarTool) = LinearLayout(context).apply {
@@ -127,7 +141,7 @@ internal fun toolGrid(context: Context, tools: List<BarTool>, use: (BarTool) -> 
                 addState(intArrayOf(), face(R.color.key))
             }
             addView(ImageView(context).apply {
-                setImageResource(tool.icon); imageTintList = ColorStateList.valueOf(context.getColor(R.color.ink))
+                setImageResource(look.icon(tool.icon)); imageTintList = ColorStateList.valueOf(context.getColor(R.color.ink))
             }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }, LinearLayout.LayoutParams(-1, dp(48)))
         addView(TextView(context).apply {

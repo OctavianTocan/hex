@@ -28,6 +28,7 @@ import android.widget.TextView
 import androidx.core.view.children
 import androidx.emoji2.emojipicker.EmojiPickerView
 import ly.anoma.hex.own.KeyLook
+import ly.anoma.hex.own.SideKey
 import ly.anoma.hex.R
 import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.LetterCase
@@ -113,7 +114,11 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private val spaceKey: KeyCap
     private var deleteKey: KeyCap? = null
     private val comma: KeyCap
+    /** Emoji, or on [SideKey.Switch] the next keyboard. */
     private val emojiKey: KeyCap
+    private val look = KeyLook(context)
+    private val switches = look.sideKey == SideKey.Switch
+    private val sideName = if (switches) R.string.keyboard_next else R.string.keyboard_emoji
     private val period: KeyCap
     // SwiftKey layout's {&= page: four marks between space and enter, gone on every other page.
     private val markKeys = ArrayList<KeyCap>()
@@ -239,8 +244,8 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             type = { option -> if (option != null) ime.engine.type(option) else comma.performClick() })
         bottomSlides[comma] = { ime.engine.type(commaText(current)) }
         // Emoji on the letters; on the symbol pages Gboard's 1234 key, which opens its number pad.
-        emojiKey = caps.icon(R.drawable.ic_emoji, context.getString(R.string.keyboard_emoji), caps.key,
-            { if (current?.symbols == true) ime.engine.pad(Pad.Symbols) else host.openEmoji() })
+        emojiKey = caps.icon(if (switches) R.drawable.ic_own_globe else R.drawable.ic_emoji, context.getString(sideName), caps.key,
+            { if (current?.symbols == true) ime.engine.pad(Pad.Symbols) else if (switches) ime.nextIme() else host.openEmoji() })
         emojiKey.face.addView(TextView(context).apply {
             text = context.getString(R.string.keyboard_pad_label); setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f); useInter(500); setTextColor(ink)
             gravity = Gravity.CENTER; includeFontPadding = false; setLineSpacing(0f, 0.9f); visibility = GONE
@@ -346,8 +351,8 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         enterKey.sound = AudioManager.FX_KEYPRESS_RETURN
         enterKey.textEntry = false
         typesOnLift(enterKey, preview = { null }, holds = { emptyList() }, type = { enterKey.performClick() })
-        enterIcon.setImageResource(R.drawable.ic_enter)
-        enterIcon.imageTintList = ColorStateList.valueOf(ink)
+        enterIcon.setImageResource(caps.paints.icon(R.drawable.ic_enter))
+        enterIcon.imageTintList = ColorStateList.valueOf(caps.paints.modifierInk)
         enterKey.face.addView(enterIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         repeat(KeyboardLetters.SWIFTKEY_BOTTOM.length) { i ->
             val mark = KeyboardLetters.SWIFTKEY_BOTTOM[i].toString()
@@ -407,7 +412,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         for ((i, k) in markKeys.withIndex()) marks.getOrNull(i)?.let { k.label?.text = it.toString(); k.contentDescription = it.toString() }
     }
 
-    private val emojiShown = KeyLook(context).emojiKey
+    private val emojiShown get() = look.sideKey != SideKey.None
     /** The letters' [row], whose space bar has the emoji key's place when that key is off. */
     private fun withEmoji(row: List<Pair<KeyCap, Float>>) = if (emojiShown) row else row.filter { it.first != emojiKey }
         .map { (key, width) -> key to if (key == spaceKey) width + KeyboardMetrics.EMOJI else width }
@@ -572,7 +577,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         }
         (emojiKey.face.getChildAt(0)).visibility = if (symbols) GONE else VISIBLE
         (emojiKey.face.getChildAt(1)).visibility = if (symbols) VISIBLE else GONE
-        emojiKey.contentDescription = context.getString(if (symbols) R.string.keyboard_pad else R.string.keyboard_emoji)
+        emojiKey.contentDescription = context.getString(if (symbols) R.string.keyboard_pad else sideName)
         modeKey.label?.text = context.getString(if (symbols) R.string.keyboard_letters_label else R.string.keyboard_numbers_label)
         // العربية (Labs › Keyboard › Arabic layout) labels the two pages as Apple's Arabic keyboard does.
         if (page.arabic) modeKey.label?.text = context.getString(
@@ -709,7 +714,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private inner class PadBlock(private val cells: Float, private val top: Int, private val under: Int) : FrameLayout(context) {
         val lines = LinearLayout(context).apply { orientation = VERTICAL }
         private val column = ScrollView(context).apply {
-            background = GradientDrawable().apply { cornerRadius = KeyboardMetrics.CORNER * density; setColor(modifier) }
+            background = GradientDrawable().apply { cornerRadius = caps.paints.corner * density; setColor(modifier) }
             clipToOutline = true; isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER
         }
         private val items = LinearLayout(context).apply { orientation = VERTICAL }
@@ -1185,7 +1190,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         trail.draw(canvas)
     }
 
-    private fun shiftIconFor(page: KeyboardPage) = when { page.locked -> R.drawable.ic_caps_lock; page.shifted -> R.drawable.ic_shift_on; else -> R.drawable.ic_shift }
+    private fun shiftIconFor(page: KeyboardPage) = caps.paints.icon(when { page.locked -> R.drawable.ic_caps_lock; page.shifted -> R.drawable.ic_shift_on; else -> R.drawable.ic_shift })
     // As Gboard's: "Shift", "Shift enabled", "Caps lock enabled".
     private fun shiftDescription(page: KeyboardPage) = context.getString(when {
         page.locked -> R.string.keyboard_caps_lock_on; page.shifted -> R.string.keyboard_shift_on; else -> R.string.keyboard_shift
@@ -1203,7 +1208,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         if (!caps.paints.actions) return
         val action = caps.paints.action(page.enter.action)
         enter.fill(action ?: fill, if (action != null) caps.paints.actionPressed else caps.paints.pressed)
-        val tint = if (action != null) caps.paints.actionInk else ink
+        val tint = if (action != null) caps.paints.actionInk else caps.paints.modifierInk
         for (v in enter.face.children) when (v) {
             is ImageView -> v.imageTintList = ColorStateList.valueOf(tint)
             is TextView -> v.setTextColor(tint)
@@ -1220,7 +1225,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         else -> null
     }?.let(context::getString)
     // Gboard's symbols (Pixel 8 emulator): ✓ done, → go, →| next, |← previous, a magnifier, send, else return.
-    private fun actionIcon(action: Int) = when (action) {
+    private fun actionIcon(action: Int) = caps.paints.icon(when (action) {
         EditorInfo.IME_ACTION_DONE -> R.drawable.ic_action_done
         EditorInfo.IME_ACTION_GO -> R.drawable.ic_action_go
         EditorInfo.IME_ACTION_NEXT -> R.drawable.ic_action_next
@@ -1228,7 +1233,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         EditorInfo.IME_ACTION_SEARCH -> R.drawable.ic_action_search
         EditorInfo.IME_ACTION_SEND -> R.drawable.ic_action_send
         else -> R.drawable.ic_enter
-    }
+    })
 
     /** The letter a touch types: its own key's, or a neighbour's the word list makes likelier when the
      * touch is within TypingWord.REACH dp of that neighbour's touch area (never from a key's centre). */
@@ -1303,7 +1308,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         // What TalkBack's long click does, which follows Labs › Keyboard › Hold space: dictate on and off, or the list.
         spaceKey.longClickLabel = if (ime.feedback.holdSpace.hold == HoldSpace.Hold.Dictation)
             context.getString(R.string.keyboard_space_dictate_action) else context.getString(R.string.keyboard_space_language_action, label)
-        spaceKey.label?.text = label
+        spaceKey.label?.text = if (next.translate || look.spaceName) label else ""
         spaceKey.labelSize = if (next.translate) 12f else 14f
         spaceKey.requestLayout() // A longer language name is fitted to the bar again.
     }

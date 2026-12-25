@@ -28,6 +28,7 @@ import kotlin.math.roundToInt
  * While Select is on, the arrows and start and end extend the selection. Copy and Cut stay off in password fields. */
 internal class EditPage(private val context: Context, private val body: LinearLayout, private val ime: HexKeyboard) {
     private val density = context.resources.displayMetrics.density
+    private val look = KeyLook(context)
     private var selecting = false
     private var selected = false
     private var select: View? = null
@@ -143,7 +144,7 @@ internal class EditPage(private val context: Context, private val body: LinearLa
 
     private fun icon(picture: Int, words: Int, color: Int = R.color.key, repeats: Boolean = true, act: () -> Unit) =
         ImageView(context).apply {
-            setImageResource(picture)
+            setImageResource(look.icon(picture))
             setColorFilter(context.getColor(R.color.ink))
             scaleType = ImageView.ScaleType.CENTER
             contentDescription = context.getString(words)
@@ -178,7 +179,7 @@ internal class EditPage(private val context: Context, private val body: LinearLa
     private fun face(color: Int): StateListDrawable {
         val gap = dp(KeyboardMetrics.GAP / 2)
         fun shape(id: Int) = android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
-            cornerRadius = KeyboardMetrics.CORNER * density
+            cornerRadius = look.corner * density
             setColor(context.getColor(id))
         }, gap)
         return StateListDrawable().apply {
