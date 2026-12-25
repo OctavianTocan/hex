@@ -10,6 +10,9 @@ import android.widget.LinearLayout
 import androidx.core.view.children
 import androidx.core.view.doOnPreDraw
 import ly.anoma.hex.R
+import ly.anoma.hex.own.appear
+import ly.anoma.hex.own.fadeIn
+import ly.anoma.hex.own.use
 import ly.anoma.hex.speech.SpeechPhase
 import ly.anoma.hex.typing.Suggestion
 
@@ -50,7 +53,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         addView(strip, LayoutParams(LayoutParams.MATCH_PARENT, strip.stripHeight))
         addView(keys, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         if (compact) keys.visibility = GONE
-        menu = SpeechMenu(context, ime, strip::title, ::closeMenu).apply { visibility = GONE }
+        menu = SpeechMenu(context, ime, strip::title, ::closeMenu) { use(it, ime) }.apply { visibility = GONE }
         addView(menu, LayoutParams(-1, keys.menuHeight))
         status(SpeechPhase.Idle, if (compact) ime.feedback.hardwareShortcut.hint(context)
             else context.getString(R.string.keyboard_hint_hold))
@@ -82,13 +85,13 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun openEmoji() {
         if (compact || strip.recording) return
         closeMenu(); ime.engine.clearForDictation()
-        strip.visibility = GONE; keys.openEmoji(strip.stripHeight)
+        strip.visibility = GONE; keys.openEmoji(strip.stripHeight); keys.fadeIn()
     }
     /** Labs › Keyboard › Emoji search is open: Back leaves it. */
     val searchingEmoji get() = keys.emojiOpen && keys.searching
     fun closeEmoji() {
         if (!keys.emojiOpen) return
-        keys.closeEmoji(); strip.visibility = VISIBLE; strip.update()
+        keys.closeEmoji(); keys.fadeIn(); strip.appear(); strip.update()
     }
     /** The menu takes the keys' height for the page, the number row included: opening it never resizes. */
     private fun resizeMenu() {
@@ -101,13 +104,15 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (compact || strip.recording) return
         closeEmoji()
         resizeMenu()
-        keys.visibility = GONE; menu.visibility = VISIBLE
+        keys.visibility = GONE; menu.appear()
         strip.choosing = true; strip.menuOpened(); menu.home(); strip.update()
     }
     fun openLanguageMenu() { openMenu(); menu.language() }
     /** The strip's Clipboard tool: the menu's Clipboard page, which going back closes. */
-    fun openClipboard() { openMenu(); if (menu.visibility == VISIBLE) menu.clipboardPage(direct = true) }
-    fun openEditing() { openMenu(); if (menu.visibility == VISIBLE) menu.editPage(direct = true) }
+    fun openClipboard(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.clipboardPage(direct) }
+    fun openEditing(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.editPage(direct) }
+    /** The Hex menu or one of its pages stands in the keys' place. */
+    val choosing get() = menu.visibility == VISIBLE
     fun selectionMoved(start: Int, end: Int) { if (menu.visibility == VISIBLE) menu.selectionMoved(start, end) }
     fun openAccents(accents: List<String>, from: View) {
         openMenu(); if (menu.visibility != VISIBLE) return
@@ -118,7 +123,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** [configure] false: the caller sets typing up next (a new field), so the keys are drawn once. */
     fun closeMenu(configure: Boolean = true) {
         if (menu.visibility != VISIBLE) return
-        menu.visibility = GONE; keys.visibility = VISIBLE
+        menu.appear(false); keys.appear()
         strip.choosing = false; strip.menuClosed(); keys.refreshSpace()
         if (configure) ime.engine.configureTyping(keepWord = true)
         strip.update()

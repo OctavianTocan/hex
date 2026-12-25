@@ -63,9 +63,10 @@ internal enum class Next(val label: Int) {
 
 class MainActivity : ComponentActivity() {
     companion object {
-        /** The keyboard's Settings tool opens Hex on this page, not Home: [PAGE_KEYBOARD] names it. */
+        /** The page the keyboard's tools open Hex on, when it isn't Home. */
         const val EXTRA_PAGE = "ly.anoma.hex.extra.page"
         const val PAGE_KEYBOARD = "keyboard"
+        const val PAGE_THEME = "theme"
         /** The keyboard's "Speed test done" line opens Labs › Diagnostics. */
         const val PAGE_DIAGNOSTICS = "diagnostics"
     }

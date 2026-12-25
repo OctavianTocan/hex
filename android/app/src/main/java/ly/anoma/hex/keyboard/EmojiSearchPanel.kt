@@ -178,7 +178,7 @@ internal class EmojiSearchView(context: Context, ink: Int, quiet: Int, fill: Int
 }
 
 /** The panel's top line with the lab on: a field-like bar that opens the search. */
-internal class EmojiSearchBar(context: Context, quiet: Int, fill: Int, open: () -> Unit) : FrameLayout(context) {
+internal class EmojiSearchBar(context: Context, ink: Int, quiet: Int, fill: Int, back: () -> Unit, open: () -> Unit) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private fun dp(value: Float) = (value * density).roundToInt()
     init {
@@ -192,7 +192,14 @@ internal class EmojiSearchBar(context: Context, quiet: Int, fill: Int, open: () 
                 setTextColor(quiet); includeFontPadding = false
             }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8f) })
         }
-        addView(pill, LayoutParams(-1, dp(36f), Gravity.CENTER_VERTICAL).apply { leftMargin = dp(8f); rightMargin = dp(8f) })
+        // Back to the keys, where the top bar has its own way back.
+        addView(FrameLayout(context).apply {
+            contentDescription = context.getString(R.string.own_back); isFocusable = true
+            addView(ImageView(context).apply { setImageResource(R.drawable.ic_back); imageTintList = ColorStateList.valueOf(ink) },
+                LayoutParams(dp(22f), dp(22f), Gravity.CENTER))
+            setOnClickListener { back() }
+        }, LayoutParams(dp(44f), -1))
+        addView(pill, LayoutParams(-1, dp(36f), Gravity.CENTER_VERTICAL).apply { leftMargin = dp(46f); rightMargin = dp(8f) })
         contentDescription = context.getString(R.string.emoji_search_hint); isFocusable = true
         setOnClickListener { open() }
     }

@@ -3,7 +3,7 @@ package ly.anoma.hex.keyboard
 import ly.anoma.hex.typing.TypingWord
 
 /** A button the strip shows in its empty line (Labs › Keyboard › Keyboard tools), left to right. */
-internal enum class StripTool { Emoji, Edit, Paste, Clipboard, Settings, Undo }
+internal enum class StripTool { Emoji, Paste, Clipboard, Settings, Undo }
 
 /** Which tools the strip shows: none in a password field, while it has suggestions, Undo dictation, a
  * notice, the menu or a dictation to show instead, or with the lab off. Emoji needs the letters page,

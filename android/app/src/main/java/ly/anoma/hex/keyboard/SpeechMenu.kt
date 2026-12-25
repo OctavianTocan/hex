@@ -9,6 +9,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import ly.anoma.hex.R
 import ly.anoma.hex.label
+import ly.anoma.hex.own.BarTool
+import ly.anoma.hex.own.fadeIn
+import ly.anoma.hex.own.toolGrid
 import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.SpokenCleanup
 import ly.anoma.hex.speech.Style
@@ -17,7 +20,8 @@ import kotlin.math.roundToInt
 
 /** Stays inside the IME window; opening a choice never changes the active editor. */
 internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
-                          private val title: (String) -> Unit, private val close: () -> Unit) : ScrollView(context) {
+                          private val title: (String) -> Unit, private val close: () -> Unit,
+                          private val use: (BarTool) -> Unit) : ScrollView(context) {
     private enum class Page(val title: Int) {
         Home(R.string.keyboard_menu), Style(R.string.keyboard_menu_style), Language(R.string.keyboard_menu_language),
         NextDictation(R.string.keyboard_menu_next_dictation), Feedback(R.string.keyboard_menu_feedback),
@@ -64,13 +68,11 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     private fun show(next: Page) {
         // The Clipboard page redraws in place after a hold, Pin or Clear: it keeps its scroll.
         val again = next == Page.Clipboard && page == Page.Clipboard
+        if (next != page && alpha == 1f) body.fadeIn()
         page = next; title(s(next.title)); body.removeAllViews(); if (!again) scrollTo(0, 0)
         when (next) {
             Page.Home -> {
-                row(s(R.string.own_edit), s(R.string.keyboard_menu_arrow)) { editPage(direct = false) }
-                // Labs › Keyboard › Clipboard history; never in a password field.
-                if (ime.feedback.clipboardHistory && !ime.engine.secure)
-                    row(s(R.string.keyboard_menu_clipboard), s(R.string.keyboard_menu_arrow)) { clipboardPage(direct = false) }
+                body.addView(toolGrid(context, BarTool.now(ime, compact = false), use))
                 row(s(R.string.keyboard_menu_style), more(s(prefs.style.label))) { show(Page.Style) }
                 row(s(R.string.keyboard_menu_language), more(prefs.language?.label ?: automatic())) { show(Page.Language) }
                 if (prefs.translation && prefs.translatable)

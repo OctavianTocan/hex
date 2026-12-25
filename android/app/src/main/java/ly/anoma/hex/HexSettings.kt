@@ -145,6 +145,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     var page by rememberSaveable {
         mutableStateOf(when (startPage) {
             MainActivity.PAGE_KEYBOARD -> Page.Keyboard
+            MainActivity.PAGE_THEME -> Page.Theme
             MainActivity.PAGE_DIAGNOSTICS -> if (BuildConfig.DIAGNOSTICS) Page.Diagnostics else Page.Home
             else -> Page.Home
         })

@@ -563,9 +563,9 @@ class HexKeyboard : InputMethodService() {
         } ?: return
         clipboard?.setPrimaryClip(ClipData.newPlainText(null, text))
     }
-    /** The strip's Settings tool: Hex opens on its Keyboard page, not Home. */
-    internal fun openKeyboardSettings() = startActivity(Intent(this, MainActivity::class.java)
-        .putExtra(MainActivity.EXTRA_PAGE, MainActivity.PAGE_KEYBOARD)
+    /** Hex opens on [page], or on Home. */
+    internal fun openSettings(page: String?) = startActivity(Intent(this, MainActivity::class.java)
+        .putExtra(MainActivity.EXTRA_PAGE, page)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
 
     /** Settings › Keyboard › Height or Labs › Keyboard › Custom height changed: the keys are built again at the new size, at once unless a
