@@ -10,6 +10,8 @@ import android.widget.LinearLayout
 import androidx.core.view.children
 import androidx.core.view.doOnPreDraw
 import ly.anoma.hex.R
+import ly.anoma.hex.own.Backdrop
+import ly.anoma.hex.own.HandColumn
 import ly.anoma.hex.own.appear
 import ly.anoma.hex.own.fadeIn
 import ly.anoma.hex.own.use
@@ -21,6 +23,8 @@ import ly.anoma.hex.typing.Suggestion
 internal class KeyboardView(context: Context, private val ime: HexKeyboard, val compact: Boolean = false) : LinearLayout(context), KeyboardSurface {
     /** Labs › Keyboard › Key colors as these keys were built: another choice builds a new view. */
     val paints = KeyPaints(context, ime.feedback.drawnKeyColor)
+    private val hand = if (compact) null else HandColumn.of(context, paints)
+    private var edges = Rect()
     private val feedback = LetterFeedback(this, paints)
     /** The rows' height these keys were built at (Settings › Keyboard › Height, or Labs › Keyboard › Custom height,
      * on this screen). */
@@ -41,15 +45,18 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         // above it. Where the window already ends above the navigation bar (Android 12) it is 0.
         setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            if (paddingLeft != bars.left || paddingRight != bars.right || paddingBottom != bars.bottom) {
-                setPadding(bars.left, 0, bars.right, bars.bottom)
+            val now = Rect(bars.left, 0, bars.right, bars.bottom)
+            if (edges != now) {
+                edges = now; pad()
                 // Insets can arrive inside the layout pass that sized the window without them (a new view after
                 // a rotation): measure again after it, or the window keeps that height and clips the bottom row.
                 post { requestLayout() }
             }
             insets
         }
-        setBackgroundColor(context.getColor(R.color.keyboard))
+        pad()
+        background = Backdrop.of(context)
+        if (hand != null) { clipToPadding = false; addView(hand, LayoutParams(0, 0)) }
         addView(strip, LayoutParams(LayoutParams.MATCH_PARENT, strip.stripHeight))
         addView(keys, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         if (compact) keys.visibility = GONE
@@ -57,6 +64,12 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         addView(menu, LayoutParams(-1, keys.menuHeight))
         status(SpeechPhase.Idle, if (compact) ime.feedback.hardwareShortcut.hint(context)
             else context.getString(R.string.keyboard_hint_hold))
+    }
+
+    private fun pad() = setPadding(edges.left + (hand?.freeLeft ?: 0), 0, edges.right + (hand?.freeRight ?: 0), edges.bottom)
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        hand?.place(r - l, b - t - edges.bottom, edges.left, edges.right)
     }
 
     /** Whether these keys are still the size Settings asks for: a new height needs a new view. */

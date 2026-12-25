@@ -72,7 +72,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         page = next; title(s(next.title)); body.removeAllViews(); if (!again) scrollTo(0, 0)
         when (next) {
             Page.Home -> {
-                body.addView(toolGrid(context, BarTool.now(ime, compact = false), use))
+                body.addView(toolGrid(context, BarTool.now(ime, compact = false, all = true), use))
                 row(s(R.string.keyboard_menu_style), more(s(prefs.style.label))) { show(Page.Style) }
                 row(s(R.string.keyboard_menu_language), more(prefs.language?.label ?: automatic())) { show(Page.Language) }
                 if (prefs.translation && prefs.translatable)

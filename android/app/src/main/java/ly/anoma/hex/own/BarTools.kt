@@ -32,8 +32,9 @@ internal enum class BarTool(val icon: Int, val title: Int) {
     Undo(R.drawable.ic_undo, R.string.own_tool_undo);
 
     companion object {
-        /** The ones that would do something now. [compact]: the bar stands without keys, so nothing can open in their place. */
-        fun now(ime: HexKeyboard, compact: Boolean) = entries.filter {
+        /** The ones that would do something now, also those taken out of the bar if [all]. [compact]: the bar stands without
+         * keys, so nothing can open in their place. */
+        fun now(ime: HexKeyboard, compact: Boolean, all: Boolean = false) = arranged(ime).filter { (_, on) -> on || all }.map { it.first }.filter {
             when (it) {
                 Emoji -> !compact && ime.engine.emojiAvailable
                 Edit -> !compact
@@ -42,6 +43,18 @@ internal enum class BarTool(val icon: Int, val title: Int) {
                 Paste -> ime.hasClipboard()
                 Undo -> ime.engine.canUndoAutocorrection
             }
+        }
+
+        /** Every tool in the chosen order, with whether it is in the bar. One that is new since then comes last. */
+        fun arranged(context: Context): List<Pair<BarTool, Boolean>> {
+            val saved = KeyLook(context).tools.split(',').mapNotNull { word ->
+                entries.firstOrNull { it.name == word.removePrefix("-") }?.let { it to !word.startsWith("-") }
+            }
+            return saved + entries.filter { tool -> saved.none { it.first == tool } }.map { it to true }
+        }
+
+        fun arrange(context: Context, tools: List<Pair<BarTool, Boolean>>) {
+            KeyLook(context).tools = tools.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
         }
     }
 }

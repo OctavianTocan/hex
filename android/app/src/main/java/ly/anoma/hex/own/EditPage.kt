@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
+import android.media.AudioManager
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -15,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.HexKeyboard
+import ly.anoma.hex.keyboard.KeyClick
 import ly.anoma.hex.keyboard.KeyboardMetrics
 import ly.anoma.hex.keyboard.Tap
 import ly.anoma.hex.keyboard.tap
@@ -162,7 +164,8 @@ internal class EditPage(private val context: Context, private val body: LinearLa
                 MotionEvent.ACTION_DOWN -> if (view.isEnabled) {
                     view.isPressed = true
                     view.parent.requestDisallowInterceptTouchEvent(true)
-                    tap(context, ime.feedback.haptics, Tap.Press)
+                    tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent)
+                    KeyClick.play(context, AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent)
                     act()
                     if (repeats) view.postDelayed(again, HELD)
                 }

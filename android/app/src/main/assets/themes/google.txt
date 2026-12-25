@@ -1,0 +1,13 @@
+google	Google	f8f9fa ffffff 000000 5f6368 e3e5e8 e8eaed ffffff ccced5 e6e6e6 1a73e8 ffffff f8f9fa	1f2327 292e33 ffffff b4b8bc 3a3f45 292e33 484c4f 373c41 5a5e60 5e97f6 ffffff 363b40
+google-black	Black	000000 0d0d0d ffffff c7c7c7 2a2a2a 000000 2e2e2e 141414 626262 80cbc4 102020	000000 0d0d0d ffffff c7c7c7 2a2a2a 000000 2e2e2e 141414 626262 80cbc4 102020
+google-blue	Blue	05162a 142d4b ffffff ccddf1 304760 1565c0 3f80cb 2771c4 6fa0d8 2196f3 ffffff	05162a 142d4b ffffff ccddf1 304760 1565c0 3f80cb 2771c4 6fa0d8 2196f3 ffffff
+google-blue-gray	Blue gray	0c1011 1f2426 ffffff d3d7d8 393e40 37474f 5b686e 46555c 848e92 78909c ffffff	0c1011 1f2426 ffffff d3d7d8 393e40 37474f 5b686e 46555c 848e92 78909c ffffff
+google-brown	Brown	110b0a 261e1c ffffff d8d2d1 403937 4e342e 6d5853 5b433e 92827e 8d6e63 ffffff	110b0a 261e1c ffffff d8d2d1 403937 4e342e 6d5853 5b433e 92827e 8d6e63 ffffff
+google-cyan	Cyan	e6f8fb ffffff 333333 425558 b9edf3 80deea ace9f1 99e4ee 9aced4 00acc1 ffffff	e6f8fb ffffff 333333 425558 b9edf3 80deea ace9f1 99e4ee 9aced4 00acc1 ffffff
+google-purple	Purple	0f0923 231940 ffffff d6cfea 3d3557 4527a0 664db1 5337a7 8c7ac4 9575cd ffffff	0f0923 231940 ffffff d6cfea 3d3557 4527a0 664db1 5337a7 8c7ac4 9575cd ffffff
+google-green	Green	0f2310 224024 ffffff d6ead7 3d573e 43a047 64b168 51a755 8bc48e 2d7d32 ffffff	0f2310 224024 ffffff d6ead7 3d573e 43a047 64b168 51a755 8bc48e 2d7d32 ffffff
+google-light-pink	Light pink	fef1f6 ffffff 333333 5a4e52 fbdae5 f8bbd0 fad2e0 f9c8d9 dcbac6 e36087 ffffff	fef1f6 ffffff 333333 5a4e52 fbdae5 f8bbd0 fad2e0 f9c8d9 dcbac6 e36087 ffffff
+google-pink	Pink	260413 451329 ffffff edcbda 5b3043 ad1457 bb3e75 b32664 cc6e98 f50057 ffffff	260413 451329 ffffff edcbda 5b3043 ad1457 bb3e75 b32664 cc6e98 f50057 ffffff
+google-red	Red	2c0909 4d1a1a ffffff f2d0d0 623535 c62828 d04e4e ca3838 dc7a7a f44336 ffffff	2c0909 4d1a1a ffffff f2d0d0 623535 c62828 d04e4e ca3838 dc7a7a f44336 ffffff
+google-sand	Sand	f8f5f3 ffffff 1e1e1e 44413f ebe4df dacdc5 f0ebe7 e7dfda d0ccc9 ff7276 ffffff	f8f5f3 ffffff 1e1e1e 44413f ebe4df dacdc5 f0ebe7 e7dfda d0ccc9 ff7276 ffffff
+google-teal	Teal	001714 0d2f2a ffffff c7dedb 2a4844 00695c 2e8479 147468 62a39a 4db6ac ffffff	001714 0d2f2a ffffff c7dedb 2a4844 00695c 2e8479 147468 62a39a 4db6ac ffffff

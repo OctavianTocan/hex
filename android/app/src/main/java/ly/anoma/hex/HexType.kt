@@ -1,5 +1,6 @@
 package ly.anoma.hex
 
+import ly.anoma.hex.own.KeyLook
 import android.graphics.Typeface
 import android.graphics.fonts.FontFamily as NativeFontFamily
 import android.graphics.fonts.Font as NativeFont
@@ -44,7 +45,7 @@ internal val hexTypography = Typography().run {
 // were drawn, and the keyboard's native memory grew with each field it opened in.
 private val interWeights = HashMap<Int, Typeface>()
 internal fun TextView.useInter(weight: Int) {
-    typeface = interWeights.getOrPut(weight) {
+    typeface = if (KeyLook(context).phoneFont) Typeface.create(Typeface.SANS_SERIF, weight, false) else interWeights.getOrPut(weight) {
         val font = NativeFont.Builder(resources, R.font.inter_variable).setWeight(weight)
             .setFontVariationSettings("'wght' $weight, 'opsz' 14").build()
         Typeface.CustomFallbackBuilder(NativeFontFamily.Builder(font).build()).setSystemFallback("sans-serif").build()

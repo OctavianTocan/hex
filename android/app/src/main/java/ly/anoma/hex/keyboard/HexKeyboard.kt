@@ -44,6 +44,7 @@ import kotlin.math.roundToInt
 import ly.anoma.hex.BuildConfig
 import ly.anoma.hex.MainActivity
 import ly.anoma.hex.R
+import ly.anoma.hex.own.Backdrop
 import ly.anoma.hex.own.Themes
 import ly.anoma.hex.diagnostics.Diagnostics
 import ly.anoma.hex.speech.LOW_MEMORY_NOTE
@@ -316,7 +317,8 @@ class HexKeyboard : InputMethodService() {
     private fun matchNavigationBar() {
         val w = window?.window ?: return
         @Suppress("DEPRECATION") // Still the colour Android draws under the IME's back and switcher buttons.
-        w.navigationBarColor = getColor(R.color.keyboard)
+        w.navigationBarColor = Backdrop.bar(this)
+        w.isNavigationBarContrastEnforced = false
         val light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         w.insetsController?.setSystemBarsAppearance(if (resources.getBoolean(R.bool.light_bars)) light else 0, light)
     }

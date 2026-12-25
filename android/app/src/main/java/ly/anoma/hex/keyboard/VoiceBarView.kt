@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import ly.anoma.hex.R
+import ly.anoma.hex.own.Backdrop
 import ly.anoma.hex.speech.SpeechPhase
 import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
@@ -59,7 +60,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         orientation = HORIZONTAL
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         gravity = Gravity.CENTER_VERTICAL
-        setBackgroundColor(context.getColor(R.color.keyboard))
+        background = Backdrop.of(context)
         setPadding(dp(12), dp(12), dp(12), dp(12))
         // The system's back and switcher buttons and gesture handle sit at the bottom of the IME window.
         setOnApplyWindowInsetsListener { _, insets ->

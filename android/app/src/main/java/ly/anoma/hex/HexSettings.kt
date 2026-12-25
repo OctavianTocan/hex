@@ -49,6 +49,9 @@ import ly.anoma.hex.keyboard.VoiceOnly
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.HoldSpace
 import ly.anoma.hex.keyboard.KeyboardHeight
+import ly.anoma.hex.own.AppearancePage
+import ly.anoma.hex.own.BarPage
+import ly.anoma.hex.own.KeyLook
 import ly.anoma.hex.own.Models
 import ly.anoma.hex.own.ModelPage
 import ly.anoma.hex.own.ThemePage
@@ -65,7 +68,7 @@ import ly.anoma.hex.words.WordsRows
 import ly.anoma.hex.words.WordsStore
 
 private enum class Page(val title: Int) {
-    Home(R.string.app_name), Theme(R.string.own_theme), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
+    Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Bar(R.string.own_bar), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
     Labs(R.string.settings_labs),
     Language(R.string.settings_dictation_language), Layout(R.string.settings_keyboard_layout), Height(R.string.settings_keyboard_height),
     Styles(R.string.settings_style),
@@ -78,6 +81,7 @@ private enum class Page(val title: Int) {
         Diagnostics, KeyColors, HoldDelays, Holds, Sounds, HardwareShortcuts -> Labs
         Language, Styles, Replacements, WordsFile -> Dictation
         Layout, Height -> Keyboard
+        Theme, Bar -> Appearance
         Policy, Licences -> Privacy
         Licence -> Licences
         else -> Home
@@ -157,7 +161,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     // Observe them even while trying the keyboard inside this page.
     var revision by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
-        val stores = listOf("speech", "typing", AdaptiveTouchStore.FILE, ModelChoiceStore.FILE).map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
+        val stores = listOf("speech", "typing", AdaptiveTouchStore.FILE, ModelChoiceStore.FILE, KeyLook.FILE).map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
         val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
         stores.forEach { it.registerOnSharedPreferenceChangeListener(changed) }
         onDispose { stores.forEach { it.unregisterOnSharedPreferenceChangeListener(changed) } }
@@ -380,7 +384,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }) { practice = it }
                         Updates.HomeCard()
                         Card {
-                            listOf(Page.Theme, Page.Model, Page.Dictation, Page.Keyboard, Page.Privacy, Page.Labs).forEachIndexed { i, dest ->
+                            listOf(Page.Appearance, Page.Model, Page.Dictation, Page.Keyboard, Page.Privacy, Page.Labs).forEachIndexed { i, dest ->
                                 if (i != 0) Rule()
                                 Entry(stringResource(dest.title), value = own(dest), action = { open(dest) })
                             }
@@ -392,7 +396,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                         Updates.SettingsCard()
                     }
+                    Page.Appearance -> AppearancePage(typing, revision, { open(Page.Theme) }, { open(Page.Bar) }) {
+                        PracticeCard(practice) { practice = it }
+                    }
                     Page.Theme -> ThemePage()
+                    Page.Bar -> BarPage()
                     Page.Model -> ModelPage()
                     Page.Dictation -> {
                         Card {
@@ -932,7 +940,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
 @Composable private fun own(page: Page): String {
     val context = LocalContext.current
     return when (page) {
-        Page.Theme -> Themes.name(context) + "  ›"
+        Page.Appearance -> Themes.name(context) + "  ›"
         Page.Model -> Models.name(context) + "  ›"
         else -> "›"
     }

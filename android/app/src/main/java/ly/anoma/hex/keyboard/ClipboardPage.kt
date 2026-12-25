@@ -16,7 +16,7 @@ import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
 /** The Hex menu's Clipboard page (Labs › Keyboard › Clipboard history): a line saying what a tap and a hold do, with
- * Clear set apart at its end, then each kept text on a key-coloured tile, pinned first. A tap types the text and
+ * Clear set apart at its end, then the kept texts on key-coloured tiles in two columns, the pinned ones first. A tap types the text and
  * closes the menu; a hold keeps the text in view and adds Pin, Delete and Cancel under it. Clear asks first and says
  * that pinned texts stay. The tiles take the system's key colour, as the emoji panel does, whatever the key colours. */
 internal class ClipboardPage(private val context: Context, private val body: LinearLayout,
@@ -24,6 +24,7 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
     /** The text held for Pin and Delete, and whether Clear is asking. Both reset when the page opens. */
     var holding: String? = null
     var clearing = false
+    private companion object { const val LINES = 4 }
     private val density = context.resources.displayMetrics.density
     private fun dp(n: Float) = (density * n).roundToInt()
     private fun s(id: Int) = context.getString(id)
@@ -38,8 +39,30 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
             return
         }
         header(items.count { !it.pinned })
-        items.forEach(::tile)
+        val (pinned, recent) = items.partition { it.pinned }
+        section(R.string.keyboard_clipboard_pinned, pinned)
+        section(R.string.own_clipboard_recent, recent)
         body.addView(View(context), LinearLayout.LayoutParams(-1, dp(KeyboardMetrics.GAP)))
+    }
+
+    /** A heading and its texts in two columns, each text under the shorter column's last one as far as its length tells. */
+    private fun section(title: Int, items: List<CopiedText>) {
+        if (items.isEmpty()) return
+        body.addView(text(s(title), 13f, 500, R.color.quiet).apply {
+            setPadding(dp(16f), dp(10f), dp(16f), dp(2f)); ViewCompat.setAccessibilityHeading(this, true)
+        }, LinearLayout.LayoutParams(-1, -2))
+        val columns = List(2) { LinearLayout(context).apply { orientation = LinearLayout.VERTICAL } }
+        val lines = IntArray(2)
+        items.forEach { item ->
+            val at = if (lines[1] < lines[0]) 1 else 0
+            lines[at] += 2 + ClipboardRules.preview(item.text).let { maxOf(it.length / 22 + 1, it.lines().size) }.coerceAtMost(LINES)
+            tile(columns[at], item)
+        }
+        body.addView(LinearLayout(context).apply {
+            val side = dp(KeyboardMetrics.SIDE)
+            setPadding(side, 0, side, 0)
+            columns.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
+        }, LinearLayout.LayoutParams(-1, -2))
     }
 
     /** The line above the tiles: how to use them, and Clear at its end; while Clear asks, its question instead. */
@@ -62,7 +85,7 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
         body.addView(line, LinearLayout.LayoutParams(-1, -2))
     }
 
-    private fun tile(item: CopiedText) {
+    private fun tile(column: LinearLayout, item: CopiedText) {
         val held = item.text == holding
         val tile = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -83,17 +106,17 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
             }
         }
         face.addView(text(ClipboardRules.preview(item.text), 15f, 450, R.color.ink).apply {
-            maxLines = if (held) 2 else 3; ellipsize = TextUtils.TruncateAt.END
+            maxLines = if (held) 2 else LINES; ellipsize = TextUtils.TruncateAt.END
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        if (item.pinned) face.addView(text(s(R.string.keyboard_clipboard_pinned), 12f, 500, R.color.quiet).apply {
-            setPadding(dp(10f), 0, 0, 0); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        })
         tile.addView(face, LinearLayout.LayoutParams(-1, -2))
         if (held) {
             // The text stays in view above what is done to it.
             val actions = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-            fun add(label: Int, act: () -> Unit) = actions.addView(action(label) { act(); holding = null; redraw() },
+            fun add(label: Int, act: () -> Unit) = actions.addView(action(label) { act(); holding = null; redraw() }.apply {
+                setPadding(dp(4f), 0, dp(4f), 0); maxLines = 1
+                setAutoSizeTextTypeUniformWithConfiguration(10, 15, 1, TypedValue.COMPLEX_UNIT_DIP)
+            },
                 LinearLayout.LayoutParams(0, dp(44f), 1f))
             add(if (item.pinned) R.string.keyboard_clipboard_unpin else R.string.keyboard_clipboard_pin) {
                 ClipboardHistory.pin(context, item.text, !item.pinned)
@@ -106,8 +129,8 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
             // A tile held near the bottom scrolls up so Pin, Delete and Cancel are in view.
             tile.post { tile.requestRectangleOnScreen(Rect(0, 0, tile.width, tile.height)) }
         }
-        body.addView(tile, LinearLayout.LayoutParams(-1, -2).apply {
-            val side = dp(KeyboardMetrics.SIDE + KeyboardMetrics.GAP / 2)
+        column.addView(tile, LinearLayout.LayoutParams(-1, -2).apply {
+            val side = dp(KeyboardMetrics.GAP / 2)
             marginStart = side; marginEnd = side; topMargin = dp(KeyboardMetrics.GAP)
         })
     }

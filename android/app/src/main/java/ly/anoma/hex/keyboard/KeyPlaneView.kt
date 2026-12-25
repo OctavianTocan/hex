@@ -27,6 +27,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.children
 import androidx.emoji2.emojipicker.EmojiPickerView
+import ly.anoma.hex.own.KeyLook
 import ly.anoma.hex.R
 import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.LetterCase
@@ -212,6 +213,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, rowHeight + bottomExtra))
         modeKey = caps.cap(context.getString(R.string.keyboard_numbers_label), context.getString(R.string.keyboard_numbers),
             modifier, 17f, ime.engine::mode)
+        modeKey.shape = KeyShape.Round
         modeKey.textEntry = false
         // ?123 switches pages as it goes down, as Gboard's; a slide onto a key types it and comes back.
         modeKey.setOnTouchListener { v, e ->
@@ -248,6 +250,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         spaceKey = caps.cap("", context.getString(R.string.keyboard_space), caps.key, 14f) {
             ime.engine.space(spacePoint, if (current?.symbols == false) geometry() else null); spacePoint = null
         }
+        spaceKey.shape = KeyShape.Space
         spaceKey.sound = AudioManager.FX_KEYPRESS_SPACEBAR
         spaceKey.label?.setTextColor(quiet)
         // TalkBack's long click is one action, not a hold, so it follows the choice: dictate on and off while Hold space
@@ -339,6 +342,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             type = { option -> if (option != null) ime.engine.type(option) else period.performClick() })
         bottomSlides[period] = { ime.engine.type(periodText(current)) }
         enterKey = caps.cap("", context.getString(R.string.keyboard_return), modifier, 17f, ime.engine::enter)
+        enterKey.shape = KeyShape.Round
         enterKey.sound = AudioManager.FX_KEYPRESS_RETURN
         enterKey.textEntry = false
         typesOnLift(enterKey, preview = { null }, holds = { emptyList() }, type = { enterKey.performClick() })
@@ -360,9 +364,11 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         // Gboard's emoji panel ends with ABC and delete; Hex puts a space bar between them.
         val letters = caps.cap(context.getString(R.string.keyboard_letters_label), context.getString(R.string.keyboard_letters),
             modifier, 17f) { host.closeEmoji(); ime.engine.letters() }
+        letters.shape = KeyShape.Round
         letters.textEntry = false
         typesOnLift(letters, preview = { null }, holds = { emptyList() }, type = { letters.performClick() })
         val emojiSpace = caps.cap("", context.getString(R.string.keyboard_space), caps.key, 14f) { ime.engine.space() }
+        emojiSpace.shape = KeyShape.Space
         emojiSpace.sound = AudioManager.FX_KEYPRESS_SPACEBAR
         typesOnLift(emojiSpace, preview = { null }, holds = { emptyList() }, type = { emojiSpace.performClick() })
         emojiBottom.add(letters, 0f, KeyboardMetrics.MODE)
@@ -383,13 +389,13 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val marks = page.bottomMarks
         val mode = KeyboardMetrics.MODE; val enter = KeyboardMetrics.ENTER
         val keys: List<Pair<KeyCap, Float>> = when {
-            !page.swiftKey -> gboardBottom()
+            !page.swiftKey -> gboardBottom().let { if (page.symbols) it else withEmoji(it) }
             marks.isNotEmpty() -> listOf(modeKey to mode, spaceKey to 10f - mode - enter - marks.length) +
                 markKeys.take(marks.length).map { it to 1f } + (enterKey to enter)
             page.symbols -> listOf(modeKey to mode, comma to KeyboardMetrics.COMMA, spaceKey to KeyboardMetrics.SPACE + KeyboardMetrics.EMOJI,
                 period to KeyboardMetrics.PERIOD, enterKey to enter)
-            else -> listOf(modeKey to mode, emojiKey to KeyboardMetrics.EMOJI, comma to KeyboardMetrics.COMMA,
-                spaceKey to KeyboardMetrics.SPACE, period to KeyboardMetrics.PERIOD, enterKey to enter)
+            else -> withEmoji(listOf(modeKey to mode, emojiKey to KeyboardMetrics.EMOJI, comma to KeyboardMetrics.COMMA,
+                spaceKey to KeyboardMetrics.SPACE, period to KeyboardMetrics.PERIOD, enterKey to enter))
         }
         val shown = keys.mapTo(HashSet()) { it.first }
         for (k in listOf(modeKey, comma, emojiKey, spaceKey, period, enterKey) + markKeys) {
@@ -400,6 +406,11 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         for ((k, width) in keys) { bottom.place(k, at, width); at += width }
         for ((i, k) in markKeys.withIndex()) marks.getOrNull(i)?.let { k.label?.text = it.toString(); k.contentDescription = it.toString() }
     }
+
+    private val emojiShown = KeyLook(context).emojiKey
+    /** The letters' [row], whose space bar has the emoji key's place when that key is off. */
+    private fun withEmoji(row: List<Pair<KeyCap, Float>>) = if (emojiShown) row else row.filter { it.first != emojiKey }
+        .map { (key, width) -> key to if (key == spaceKey) width + KeyboardMetrics.EMOJI else width }
 
     private fun swiftKeyLetters(page: KeyboardPage?) = page != null && page.swiftKey && !page.symbols
 

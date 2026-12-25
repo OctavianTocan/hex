@@ -2,22 +2,19 @@ package ly.anoma.hex.own
 
 import android.app.Activity
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -25,7 +22,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,8 +35,9 @@ import ly.anoma.hex.R
 internal fun ThemePage() {
     val activity = LocalContext.current as? Activity ?: return
     val chosen = Themes.chosen(activity)
-    val dark = !booleanResource(R.bool.light_bars)
-    Shades(Themes.shade(activity)) { Themes.choose(activity, shade = it) }
+    val shade = Themes.shade(activity)
+    val dark = shade == Shade.Dark || shade == Shade.Automatic && isSystemInDarkTheme()
+    Shades(shade) { Themes.choose(activity, shade = it) }
     Themes.all(activity).groupBy { it.from }.forEach { (from, themes) ->
         Label(stringResource(from.title), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
         Tiles(themes, chosen, dark) { Themes.choose(activity, id = it) }
@@ -63,17 +60,8 @@ private fun Tiles(themes: List<Theme>, chosen: String, dark: Boolean, choose: (S
 
 @Composable
 private fun Shades(shade: Shade, choose: (Shade) -> Unit) {
-    val names = mapOf(Shade.Automatic to R.string.own_theme_automatic, Shade.Light to R.string.own_theme_light, Shade.Dark to R.string.own_theme_dark)
-    Row(Modifier.fillMaxWidth().selectableGroup().background(colorResource(R.color.sheet), RoundedCornerShape(14.dp)).padding(4.dp)) {
-        Shade.entries.forEach {
-            val on = it == shade
-            Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (on) colorResource(R.color.accent) else Color.Transparent)
-                .selectable(on, role = Role.RadioButton) { choose(it) }, contentAlignment = Alignment.Center) {
-                Label(stringResource(names.getValue(it)), size = 15, weight = FontWeight.Medium, inverted = on)
-            }
-        }
-    }
+    // In the order of Shade.
+    Choice(listOf(R.string.own_theme_automatic, R.string.own_theme_light, R.string.own_theme_dark), shade.ordinal) { choose(Shade.entries[it]) }
 }
 
 @Composable
