@@ -39,4 +39,18 @@
         <item quantity="one">%1$d language</item>
         <item quantity="other">%1$d languages</item>
     </plurals>
+    <string name="own_copy">Copy from Hex</string>
+    <string name="own_copy_how">Takes over your settings, vocabulary and word replacements from the original Hex on this phone. Android only lets this app see them through an accessibility switch. Turn it on once: Hex opens, its pages go by, and the switch turns itself off.</string>
+    <string name="own_copy_failed">Hex\'s settings couldn\'t be read. Nothing was changed. Open Hex once and finish its setup, then turn the switch on again.</string>
+    <string name="own_copy_open">Turn it on</string>
+    <string name="own_copy_open_detail">Under downloaded or installed apps, choose Copy from Hex</string>
+    <string name="own_copy_grey">The switch is grey</string>
+    <string name="own_copy_grey_detail">In App info, tap ⋮ and Allow restricted settings, then try again</string>
+    <plurals name="own_copy_done">
+        <item quantity="one">%1$d setting copied.</item>
+        <item quantity="other">%1$d settings copied.</item>
+    </plurals>
+    <string name="own_copy_missing">Not copied: %1$s</string>
+    <string name="own_copy_left">What Hex learned from your typing stays in the original, and so do imported words. Models are downloaded again here.</string>
+    <string name="own_copy_service">Reads the original Hex\'s settings pages once and copies them here, then turns itself off. It looks at no other app.</string>
 </resources>

@@ -21,6 +21,8 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **Dictation models**: `Whisper.kt` asks `Models` first; `ModelStore` can be created for them. `CMakeLists.txt` leaves out
   Hex's patch that keeps only Parakeet in transcribe.cpp
 - **Settings pages**: `HexSettings`
+- **Copy from Hex**: `HexSettings` (the row, its page and `Copy.Take` in `Toggle`). `CopyService` reads the original by the
+  names its pages show, so a renamed or new list of choices also goes into `Copy.choices`
 - **Build type `own`**: `build.gradle.kts`
 
 ## When the update stops
