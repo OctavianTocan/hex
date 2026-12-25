@@ -5,6 +5,8 @@
     <color name="accent_ink">@color/page</color>
     <string name="own_theme">Theme</string>
     <string name="own_theme_hex">Hex</string>
+    <string name="own_theme_desktop">OpenCode Desktop</string>
+    <string name="own_theme_cli">OpenCode in the terminal</string>
     <string name="own_theme_automatic">Automatic</string>
     <string name="own_theme_light">Light</string>
     <string name="own_theme_dark">Dark</string>

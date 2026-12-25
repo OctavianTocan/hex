@@ -1,0 +1,34 @@
+cli-aura	Aura	0f0f0f 1d1c22 edecee a7a6a7 2d2d2d 0f0f0f 2c2b32 3f3e45 504f56 a277ff 0f0f0f	0f0f0f 1d1c22 edecee a7a6a7 2d2d2d 0f0f0f 2c2b32 3f3e45 504f56 a277ff 0f0f0f
+cli-ayu	Ayu	0b0e14 1b1f26 bfbdb6 8d928b 6c7380 0b0e14 262931 383b41 484b4f 59c2ff 0b0e14	0b0e14 1b1f26 bfbdb6 8d928b 6c7380 0b0e14 262931 383b41 484b4f 59c2ff 0b0e14
+cli-catppuccin	Catppuccin	eff1f5 e2e5ea 4c4f69 555871 ccd0da ced1d9 eff1f5 bcbfc9 a6a9b6 1e66f5 ffffff	1e1e2e 272938 cdd6f4 989eb7 313244 1e1e2e 343543 464858 56596b 89b4fa 1e1e2e
+cli-catppuccin-frappe	Catppuccin Frappe	303446 393d4f c6d0f5 acb5d5 414559 303446 434759 53576c 61667c 8da4e2 303446	303446 393d4f c6d0f5 acb5d5 414559 303446 434759 53576c 61667c 8da4e2 303446
+cli-catppuccin-macchiato	Catppuccin Macchiato	24273a 2d3044 cad3f5 9fa7c5 363a4f 24273a 393c4e 4a4e62 595e74 8aadf4 24273a	24273a 2d3044 cad3f5 9fa7c5 363a4f 24273a 393c4e 4a4e62 595e74 8aadf4 24273a
+cli-cobalt2	Cobalt2	ffffff f0f2f5 193549 536376 d3dae3 dbdee3 ffffff c4cad1 acb5be 0066cc ffffff	193549 253f52 ffffff adb7c9 1f4662 193549 26475f 3c596f 506a7d 0088ff 000000
+cli-cursor	Cursor	fcfcfc efefef 141414 141414 dfdfdf dbdbdb fcfcfc c7c7c7 b2b2b2 6f9ba6 000000	181818 232323 e4e4e4 e4e4e4 2e2e2e 181818 303030 424242 525252 88c0d0 181818
+cli-dracula	Dracula	f8f8f2 ebebe5 282a36 515c83 c8c8c2 d8d8d2 f8f8f2 c3c3bf adaeac bd93f9 000000	282a36 32343f f8f8f2 b3bbb5 44475a 282a36 3a3c4b 4d4f5c 5e606b bd93f9 282a36
+cli-everforest	Everforest	fdf6e3 eeead3 5c6a72 5c6a72 939f91 e6e2ce fdf6e3 d0cfbf b6b9ae 8da101 000000	2d353b 353e43 d3c6aa b9b69c 859289 2d353b 40484d 555a5a 676965 a7c080 2d353b
+cli-flexoki	Flexoki	fffcf0 f1efe4 100f0f 4f4f4b b7b5ac dedbd1 fffcf0 c9c7be b3b1a9 205ea6 fffcf0	100f0f 1d1c1b cecdc3 93928b 575653 100f0f 2b2b29 3f3e3b 504f4b da702c 100f0f
+cli-github	GitHub	ffffff f0f2f4 24292f 57606a d0d7de dbdee1 ffffff c5c8cc aeb2b6 0969da ffffff	0d1117 181e26 c9d1d9 8b949e 30363d 0d1117 272c34 373d45 464c54 58a6ff 0d1117
+cli-gruvbox	Gruvbox	fbf1c7 f3e3b9 3c3836 615851 bdae93 e0d0ac fbf1c7 ccbe9e b5a98d 076678 fbf1c7	282828 333030 ebdbb2 b3a78b 665c54 282828 413d39 524d45 645e52 83a598 282828
+cli-kanagawa	Kanagawa	f2e9de e4ded1 54433a 64534a d4cbbf d2cac1 f2e9de c0b7ae ada299 2d4f67 f2e9de	1f1f28 292933 dcd7ba b19b8e 54546d 1f1f28 353541 494850 5b595d 7e9cd8 1f1f28
+cli-material	Material	fafafa ededed 263238 566065 e0e0e0 dad9d8 fafafa c4c5c5 aeb0b1 6182b8 000000	263238 313c41 eeffff b0c0c2 37474f 263238 36444c 48575e 59686e 82aaff 263238
+cli-matrix	Matrix	eef3ea e0e7dd 203022 515e50 748476 cdd4ca eef3ea b8c0b6 a3aca1 1cc24b 000000	0a0e0a 151d16 62ff94 8ca391 1e2a1b 0a0e0a 202e20 27432c 2d5636 2eff6a 0a0e0a
+cli-mercury	Mercury	ffffff f1f2f3 363644 61616e e4e5e9 dddee1 ffffff c9cace b1b2b8 5266eb ffffff	171721 22232d dddde5 9d9da8 30313c 171721 2f2f3d 40404e 50505d 8da4f5 171721
+cli-monokai	Monokai	fafafa ededed 272822 625f50 d0d0d0 dadada fafafa c5c5c4 afafad 66d9ef 000000	272822 31322d f8f8f2 b7b8b1 3e3d32 272822 3a3b32 4d4e45 5e5f56 66d9ef 272822
+cli-nightowl	Night Owl	011627 092236 d6deeb 94a0af 5f7e97 011627 183045 2b4156 3c5165 82aaff 011627	011627 092236 d6deeb 94a0af 5f7e97 011627 183045 2b4156 3c5165 82aaff 011627
+cli-nord	Nord	eceff4 dfe3e9 2e3440 3b4252 4c566a cad0da eceff4 b7bdc8 a1a7b2 5e81ac 000000	2e3440 373e4a eceff4 b3b7bf 434c5e 2e3440 414957 525a67 616975 88c0d0 2e3440
+cli-one-dark	One Dark	fafafa ededee 383a42 5d5f66 d1d1d2 dad9d8 fafafa c7c6c6 b0b0b1 4078f2 000000	282c34 31353c abb2bf a3aab7 393f4a 282c34 3a3f49 4a4f5a 5a5f6a 61afef 282c34
+cli-osaka-jade	Osaka Jade	f6f5dd eae9ce 111c18 4c6054 a8a78c d6d5b9 f6f5dd c2c3a9 a9ac95 1faa90 000000	111c18 1f2924 c1c497 909c7a 3d4a44 111c18 24342b 374538 485443 2dd5b7 111c18
+cli-orng	Orng	ffffff f8f1eb 1a1a1a 585858 ec5b2b e2ddd8 ffffff cecac5 b8b5b0 ec5b2b 000000	0a0a0a 191919 eeeeee a5a5a5 ec5b2b 0a0a0a 292929 3d3d3d 4f4f4f ec5b2b 0a0a0a
+cli-lucent-orng	Lucent Orng	fff5f0 f6ece7 1a1a1a 615f5d ec5b2b e8dfdb fff5f0 d3cbc8 bdb6b3 ec5b2b 000000	2a1a15 362722 eeeeee a9a2a0 ec5b2b 2a1a15 3e2f2b 50423f 605351 ec5b2b 0a0a0a
+cli-palenight	Palenight	fafafa ededed 292d3e 5b5f6c e0e0e0 dad9d8 fafafa c5c4c6 afafb3 4976eb 000000	292d3e 313547 a6accd a5abcc 32364a 292d3e 3b4053 4c5167 5a6077 82aaff 292d3e
+cli-rosepine	Rosé Pine	faf4ed ece8e1 575279 5f577c dfdad9 dcd3cc faf4ed c7bebf b1a8b1 31748f faf4ed	191724 252232 e0def4 a2a0b4 403d52 191724 2e2c40 403e52 504e62 9ccfd8 191724
+cli-solarized	Solarized	fdf6e3 f1ecd9 657b83 657b83 eee8d5 e7e2d1 fdf6e3 d0cfc3 b4b9b2 268bd2 000000	002b36 093540 839496 839496 073642 002b36 173f4a 2d5059 405f66 268bd2 000000
+cli-synthwave84	SynthWave '84	fafafa ededed 262335 5b5b88 e0e0e0 dadada fafafa c4c4c6 aeadb2 00bcd4 000000	262335 312d3f ffffff bcbbc2 495495 262335 3b354c 4f495e 5d586b 36f9f6 262335
+cli-tokyonight	Tokyo Night	e1e2e7 d9dbe0 3760bf 3760bf 737a8c cbced8 e1e2e7 b3bcd4 98a8cf 2e7de9 000000	1a1b26 232634 c8d3f5 9099c4 737aa2 1a1b26 303243 424558 52566b 82aaff 1a1b26
+cli-vesper	Vesper	ffffff f2f2f2 101010 505050 d0d0d0 dedede ffffff c9c9c9 b3b3b3 ffc799 000000	101010 1e1e1e ffffff a0a0a0 282828 101010 2d2d2d 3e3e3e 4d4d4d ffc799 101010
+cli-vercel	Vercel	ffffff f2f2f2 171717 616161 eaeaea dedede ffffff cacaca b5b5b5 0070f3 ffffff	000000 141414 ededed 8d8d8d 1f1f1f 000000 252525 393939 4b4b4b 0070f3 000000
+cli-zenburn	Zenburn	ffffef f2f2e2 3f3f3f 616161 d0d0c0 dedece ffffef cbcbbd b5b5a9 5f7f8f 000000	3f3f3f 484848 dcdccc c6c6bc 5f5f5f 3f3f3f 525251 636360 74746f 8cd0d3 3f3f3f
+cli-carbonfox	Carbonfox	ffffff f2f2f2 161616 555555 dcdcdc dedede ffffff cacaca b4b4b4 0043ce ffffff	161616 222222 f2f4f8 adaeb1 303030 161616 303030 434444 555656 33b1ff 161616
+cli-opencode	OpenCode	ffffff f2f2f2 101010 676767 b8b8b8 eaeaea ffffff d4d4d4 bcbcbc 6c8ffe 000000	080808 191919 ffffff 929292 484848 080808 292929 3e3e3e 4d4d4d 7699fe 080808
+cli-opencode-classic	OpenCode Classic	ffffff f6f6f6 1a1a1a 686868 b8b8b8 e8e8e8 ffffff d3d3d3 bdbdbd 3b7dd8 000000	0a0a0a 1d1d1d eeeeee 8d8d8d 484848 0a0a0a 262626 3a3a3a 4c4c4c fab283 0a0a0a

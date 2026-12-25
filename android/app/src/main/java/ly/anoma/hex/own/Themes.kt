@@ -17,8 +17,14 @@ import androidx.core.view.drawToBitmap
 import ly.anoma.hex.R
 import java.io.FileOutputStream
 
-/** One of OpenCode Desktop's themes in Hex's colours, by day and by night. scripts/own/themes.mjs makes them. */
-internal class Theme(val id: String, val name: String, val day: Palette, val night: Palette)
+/** One of OpenCode's themes in Hex's colours, by day and by night. scripts/own/themes.mjs makes them. */
+internal class Theme(val id: String, val name: String, val day: Palette, val night: Palette, val from: Source)
+
+/** Where a theme comes from. The desktop app and the command line draw most of theirs differently, so both are here. */
+internal enum class Source(val file: String, val title: Int) {
+    Desktop("opencode.txt", R.string.own_theme_desktop),
+    CommandLine("opencode-cli.txt", R.string.own_theme_cli),
+}
 
 /** Hex's colours in the order of `NAMES` in themes.mjs. */
 internal class Palette(private val colours: IntArray) {
@@ -53,11 +59,13 @@ internal object Themes {
     private val watchers = mutableSetOf<() -> Unit>()
 
     /** Hex's own colours first, then OpenCode's in its order. */
-    fun all(context: Context): List<Theme> = known ?: context.assets.open("themes/opencode.txt").bufferedReader().useLines { lines ->
-        lines.map { line ->
-            val (id, name, day, night) = line.split('\t')
-            Theme(id, name, palette(day), palette(night))
-        }.toList()
+    fun all(context: Context): List<Theme> = known ?: Source.entries.flatMap { from ->
+        context.assets.open("themes/${from.file}").bufferedReader().useLines { lines ->
+            lines.map { line ->
+                val (id, name, day, night) = line.split('\t')
+                Theme(id, name, palette(day), palette(night), from)
+            }.toList()
+        }
     }.also { known = it }
 
     private fun palette(words: String) = Palette(words.split(' ').map { Color.parseColor("#$it") }.toIntArray())

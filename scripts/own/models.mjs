@@ -8,10 +8,9 @@ const read = (name) => readFileSync(`${root}src/transcription/${name}.rs`, "utf8
 const artifacts = read("artifacts")
 const definitions = read("definitions")
 
-// A model lives in memory whole while it listens. Above this a phone would close it, or everything else.
-const LARGEST = 900_000_000
-// The engine's families that run on a phone's processor from start to end of a recording.
-const FAMILIES = new Set(["parakeet", "whisper", "qwen3_asr", "cohere", "cohere_v2", "gigaam"])
+// The engine's families that listen to a whole recording at once. A phone downloads a model of any size; whether it has the
+// memory to run it is looked at when it is to listen (OwnSpeech.fits).
+const FAMILIES = new Set(["parakeet", "whisper", "qwen3_asr", "cohere_asr", "cohere_v2", "gigaam", "granite_speech5_ctc"])
 
 const files = new Map()
 for (const [, name, body] of artifacts.matchAll(/const (\w+): GgufArtifact = GgufArtifact \{([\s\S]*?)\n\};/g)) {
@@ -35,7 +34,6 @@ for (const [, body] of definitions.matchAll(/\n    ModelDefinition \{([\s\S]*?)\
   const spoken = body.match(/languages: languages\(([\s\S]*?)\),/)?.[1] ?? ""
   const languages = lists.get(spoken.trim()) ?? [...spoken.matchAll(/"([^"]+)"/g)].map((m) => m[1])
   if (!id || !name || !file?.sha256 || !file.bytes || !languages.length) { left.push(`${name ?? id}: not a single file`); continue }
-  if (file.bytes > LARGEST) { left.push(`${name}: ${Math.round(file.bytes / 1e6)} MB`); continue }
   if (!FAMILIES.has(file.family)) { left.push(`${name}: ${file.family}`); continue }
   const errors = body.match(/word_error_rate: Some\(([\d.]+)\)/)?.[1] ?? ""
   const hint = /accepts_language_hint: true/.test(body) ? "hint" : ""

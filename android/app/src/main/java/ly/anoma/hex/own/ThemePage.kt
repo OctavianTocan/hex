@@ -41,13 +41,19 @@ internal fun ThemePage() {
     val chosen = Themes.chosen(activity)
     val dark = !booleanResource(R.bool.light_bars)
     Shades(Themes.shade(activity)) { Themes.choose(activity, shade = it) }
+    Themes.all(activity).groupBy { it.from }.forEach { (from, themes) ->
+        Label(stringResource(from.title), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
+        Tiles(themes, chosen, dark) { Themes.choose(activity, id = it) }
+    }
+}
+
+@Composable
+private fun Tiles(themes: List<Theme>, chosen: String, dark: Boolean, choose: (String) -> Unit) {
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Themes.all(activity).chunked(2).forEach { pair ->
+        themes.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { theme ->
-                    Tile(theme.name, if (dark) theme.night else theme.day, theme.id == chosen, Modifier.weight(1f)) {
-                        Themes.choose(activity, id = theme.id)
-                    }
+                    Tile(theme.name, if (dark) theme.night else theme.day, theme.id == chosen, Modifier.weight(1f)) { choose(theme.id) }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
