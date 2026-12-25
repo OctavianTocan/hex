@@ -1,0 +1,16 @@
+auto	WhisperLargeV3Turbo Recommended	Qwen3Asr06B Fastest
+en	ParakeetUnifiedEnglish Recommended	CohereTranscribe2 MostAccurate	WhisperLargeV3Turbo Vocabulary
+es	ParakeetV3 Recommended	WhisperLargeV3Turbo Vocabulary
+de	ParakeetV3 Recommended	WhisperLargeV3Turbo Vocabulary
+no	NbWhisperMedium Recommended	WhisperLargeV3Turbo Vocabulary
+fr	ParakeetV3 Recommended	WhisperLargeV3Turbo Vocabulary
+it	ParakeetV3 Recommended	WhisperLargeV3Turbo Vocabulary
+nl	ParakeetV3 Recommended	WhisperLargeV3Turbo Vocabulary
+pt	ParakeetV3 Recommended	WhisperLargeV3Turbo Vocabulary
+pl	ParakeetV3 Recommended	WhisperLargeV3Turbo Vocabulary
+ru	GigaAmV3 Recommended	WhisperLargeV3Turbo Vocabulary
+hu	ParakeetV3 Recommended	WhisperLargeV3Turbo Vocabulary
+sv	KbWhisperMedium Recommended	ParakeetV3 Fastest	WhisperLargeV3Turbo Vocabulary
+tr	WhisperLargeV3Turbo Recommended
+zh	Qwen3Asr06B Recommended	Qwen3Asr17B MostAccurate
+id	Qwen3Asr06B Recommended	WhisperLargeV3Turbo Vocabulary

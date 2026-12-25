@@ -5,10 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ly.anoma.hex.R
+import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.ModelStore
 import ly.anoma.hex.speech.SpeechOptions
 
-/** A speech model from the Mac app's list that a phone has room for. */
+/** A speech model from the Mac app's list. */
 internal class Model(val id: String, val name: String, val bytes: Long, hash: String, path: String,
                      /** The languages it writes; "*" is all of Hex's. */
                      val languages: List<String>,
@@ -18,8 +19,15 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
                      private val hint: Boolean) {
     val store = ModelStore("own-$id", bytes, hash, "https://huggingface.co/$path", "gguf", wifiFirst = true)
 
-    fun writes(options: SpeechOptions) = !options.translate && options.languages.all { "*" in languages || it.code in languages }
+    fun writes(language: DictationLanguage) = "*" in languages || language.code in languages
+    fun writes(options: SpeechOptions) = !options.translate && options.languages.all(::writes)
     fun language(options: SpeechOptions) = options.languages.singleOrNull()?.code?.takeIf { hint }
+}
+
+/** What the Mac app says about a model it advises for a language. */
+internal enum class Badge(val title: Int) {
+    Recommended(R.string.own_badge_recommended), MostAccurate(R.string.own_badge_accurate),
+    Fastest(R.string.own_badge_fastest), Vocabulary(R.string.own_badge_words)
 }
 
 /** The models of assets/models/own.txt (scripts/own/models.mjs writes it) and the one chosen for dictation. */
@@ -34,6 +42,16 @@ internal object Models {
             Model(part[0], part[1], part[2].toLong(), part[3], part[4], part[5].split(' '), part[6].toDoubleOrNull(), part[7] == "hint")
         }.toList()
     }.also { read = it }
+
+    /** The Mac app's advice for this language, null while Automatic listens for it, best first (assets/models/advice.txt). */
+    fun advice(context: Context, language: DictationLanguage?): List<Pair<Model, Badge>> {
+        val code = language?.code ?: "auto"
+        val line = context.assets.open("models/advice.txt").bufferedReader().useLines { lines -> lines.firstOrNull { it.startsWith("$code\t") } }
+        return line.orEmpty().split('\t').drop(1).mapNotNull { choice ->
+            val (id, badge) = choice.split(' ')
+            all(context).firstOrNull { it.id == id }?.to(Badge.entries.firstOrNull { it.name == badge } ?: return@mapNotNull null)
+        }
+    }
 
     private fun kept(context: Context) = context.getSharedPreferences("own", Context.MODE_PRIVATE)
 

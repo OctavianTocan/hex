@@ -15,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -34,39 +36,50 @@ import ly.anoma.hex.Rule
 import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.ModelStore
 import ly.anoma.hex.speech.ModelStore.State
+import ly.anoma.hex.speech.SpeechPreferences
 
-/** Settings › Dictation model. A tap on a model chooses it, and fetches it the first time; until it is here, and for a
+/** Settings › Dictation model, in the Mac app's order for the language you dictate in: its advice, the other models that
+ * write it, then those that don't. A tap on a model chooses it, and fetches it the first time; until it is here, and for a
  * language it doesn't write, Hex's own model listens. */
 @Composable
 internal fun ModelPage() {
     val context = LocalContext.current
     val chosen = Models.chosen(context)
     val all = Models.all(context)
+    val speech = remember { SpeechPreferences(context) }
+    val among = remember { speech.candidates.ifEmpty { listOf(speech.spoken) } }
+    val language = among.singleOrNull()
+    val advice = remember { Models.advice(context, language) }
     LaunchedEffect(Unit) { all.forEach { it.store.refresh(context) } }
     Card(Modifier.selectableGroup()) {
         Line(stringResource(R.string.app_name), stringResource(R.string.own_model_hex), chosen == "") { Models.choose(context, "") }
     }
-    val (many, one) = all.sortedBy { it.errors ?: Double.MAX_VALUE }.partition { it.languages.size > 1 || "*" in it.languages }
-    Group(R.string.own_model_many, many, chosen)
-    Group(R.string.own_model_one, one, chosen)
+    val rest = all - advice.map { it.first }.toSet()
+    val (writes, others) = rest.partition { model -> among.all(model::writes) }
+    val name = among.joinToString { it.label }
+    Group(stringResource(R.string.own_model_advised, name), advice, chosen)
+    Label(stringResource(R.string.own_model_advice), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
+    Group(stringResource(R.string.own_model_also, name), writes.map { it to null }, chosen)
+    Group(stringResource(R.string.own_model_not, name), others.map { it to null }, chosen)
 }
 
 @Composable
-private fun Group(title: Int, models: List<Model>, chosen: String) {
-    Label(stringResource(title), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
+private fun Group(title: String, models: List<Pair<Model, Badge?>>, chosen: String) {
+    if (models.isEmpty()) return
+    Label(title, size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
     Card(Modifier.selectableGroup()) {
-        models.forEachIndexed { i, model ->
+        models.forEachIndexed { i, (model, badge) ->
             if (i != 0) Rule()
-            Choice(model, model.id == chosen)
+            key(model.id) { Choice(model, badge, model.id == chosen) }
         }
     }
 }
 
 @Composable
-private fun Choice(model: Model, on: Boolean) {
+private fun Choice(model: Model, badge: Badge?, on: Boolean) {
     val context = LocalContext.current
     val state by model.store.state.collectAsState()
-    val size = stringResource(R.string.own_model_size, model.bytes / 1_000_000)
+    val size = size(model.bytes)
     val note = when (val now = state) {
         is State.Loading -> stringResource(R.string.own_model_loading, now.percent, size)
         State.WaitingForWifi -> stringResource(R.string.own_model_wifi, size)
@@ -75,10 +88,10 @@ private fun Choice(model: Model, on: Boolean) {
             ModelStore.Problem.Space -> R.string.own_model_space
             ModelStore.Problem.Server -> R.string.own_model_stopped
         }, size)
-        else -> listOfNotNull(languages(model), size).joinToString(" · ")
+        else -> listOfNotNull(badge?.let { stringResource(it.title) }, languages(model), size).joinToString(" · ")
     }
     Column {
-        Line(model.name, note, on) {
+        Line(model.name, listOfNotNull(note, memory(context, model, on)).joinToString("\n"), on) {
             Models.choose(context, model.id)
             if (state != State.Ready && state !is State.Loading) model.store.download(context)
         }
@@ -89,6 +102,23 @@ private fun Choice(model: Model, on: Boolean) {
             is State.Retry -> Extra(R.string.own_model_again) { model.store.download(context) }
             State.Available -> Unit
         }
+    }
+}
+
+/** As the Mac app writes it: 640 MB, 2.4 GB. */
+@Composable
+private fun size(bytes: Long): String =
+    if (bytes < 1_000_000_000) stringResource(R.string.own_model_mb, (bytes / 1_000_000).toInt())
+    else stringResource(R.string.own_model_gb, bytes / 1_000_000_000f)
+
+/** Said before someone downloads 2 GB for nothing: the phone can never hold it, or can't right now. */
+@Composable
+private fun memory(context: Context, model: Model, on: Boolean): String? {
+    val needs = OwnSpeech.needs(model)
+    return when {
+        needs > OwnSpeech.whole(context) * 6 / 10 -> stringResource(R.string.own_model_large, size(needs), size(OwnSpeech.whole(context)))
+        on && !OwnSpeech.holds(model) && !OwnSpeech.fits(context, model) -> stringResource(R.string.own_model_full, size(needs), size(OwnSpeech.free(context)))
+        else -> null
     }
 }
 
@@ -122,7 +152,7 @@ private fun Line(name: String, note: String, on: Boolean, choose: () -> Unit) {
         }
         Column(Modifier.weight(1f)) {
             Label(name, lines = 2)
-            Label(note, size = 14, muted = true, lines = 3)
+            Label(note, size = 14, muted = true, lines = 6)
         }
     }
 }

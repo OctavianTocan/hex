@@ -13,12 +13,14 @@ internal object OwnSpeech {
 
     fun holds(model: Model) = session != 0L && held == model.id
 
+    fun needs(model: Model) = model.bytes + ROOM
+    private fun memory(context: Context) = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
+    /** The memory apps can have now, and what this phone has in all. */
+    fun free(context: Context) = memory(context).availMem
+    fun whole(context: Context) = memory(context).totalMem
+
     /** Whether the phone has the memory to load it now. */
-    fun fits(context: Context, model: Model): Boolean {
-        val memory = ActivityManager.MemoryInfo()
-        context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
-        return !memory.lowMemory && memory.availMem > model.bytes + ROOM
-    }
+    fun fits(context: Context, model: Model) = memory(context).let { !it.lowMemory && it.availMem > needs(model) }
 
     fun open(context: Context, model: Model, threads: Int): Boolean {
         if (holds(model)) return true

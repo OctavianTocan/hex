@@ -2,6 +2,7 @@
 # Merges the newest Hex into our branch, builds, publishes and pushes to our fork. When a step fails, nothing is
 # published and the branch goes back to where it was.
 source "$(dirname "$0")/env.sh"
+opencode_themes=https://raw.githubusercontent.com/anomalyco/opencode/HEAD/packages/cli-rs/crates/ui/src/theme/generated/themes.json
 [ "$(g branch --show-current)" = own ] || stop "Switch to the branch own."
 [ -z "$(g status --porcelain --untracked-files=no)" ] || stop "Commit the changes first."
 g fetch -q origin
@@ -11,6 +12,11 @@ back() { code=$?; [ $code = 0 ] && return; g merge --abort 2>/dev/null || true; 
 trap back EXIT
 # The merge is the newest commit, so the new version has a higher number.
 g merge -q --no-edit origin/HEAD || { g diff --name-only --diff-filter=U; stop "These files changed on both sides."; }
+# New models of the Mac app and new themes of OpenCode's command line come along in the same commit.
+node "$own/models.mjs"
+cli=$(mktemp -d)/themes.json
+if curl -fsSL --max-time 60 -o "$cli" "$opencode_themes"; then node "$own/themes.mjs" "$cli"; else say "OpenCode's themes could not be fetched: the last ones stay."; fi
+g diff --quiet || { g commit -q --amend --no-edit -- android/app/src/main/assets; say "The lists of models or themes changed too."; }
 "$own/build.sh"
 "$own/publish.sh"
 trap - EXIT

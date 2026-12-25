@@ -43,3 +43,22 @@ if (rows.length < 5) throw new Error("The Mac's list has changed its shape: only
 const out = `${root}android/app/src/main/assets/models/own.txt`
 writeFileSync(out, rows.join("\n") + "\n")
 console.log(`${rows.length} models written. Left out:\n  ${left.join("\n  ")}`)
+
+// Which models the Mac app advises for each language Android dictates, best first (choices_for_runtime): "es", then
+// "ParakeetV3 Recommended", and so on. "auto" is Automatic listening for the language.
+const spoken = readFileSync(`${root}android/app/src/main/java/ly/anoma/hex/speech/SpeechOptions.kt`, "utf8")
+const codes = [...spoken.slice(spoken.indexOf("enum class DictationLanguage")).matchAll(/\b[A-Z]\w+\("([a-z]{2})", "/g)].map((m) => m[1])
+const table = read("models").match(/let choices: [^=]*= match language \{([\s\S]*?)\n    \};/)?.[1] ?? ""
+const arms = [...table.matchAll(/^        (\S[^\n]*?) =>\s*(?:\{\s*)?&\[([\s\S]*?)\](?:,|\s*\})/gm)].map(([, when, body]) => {
+  const named = [...when.matchAll(/"([^"]+)"/g)].map((m) => m[1])
+  const list = when.match(/if (\w+)\.contains/)?.[1]
+  return {
+    takes: (code) => when === "_" || (when === "AUTO_LANGUAGE" ? code === "auto" : list ? lists.get(list)?.includes(code) : named.includes(code)),
+    choices: [...body.matchAll(/\((\w+), (\w+)\)/g)].map(([, id, badge]) => `${id} ${badge}`),
+  }
+})
+const known = new Set(rows.map((row) => row.split("\t")[0]))
+const advice = ["auto", ...codes].map((code) =>
+  [code, ...(arms.find((arm) => arm.takes(code))?.choices ?? []).filter((choice) => known.has(choice.split(" ")[0]))])
+if (codes.length < 10 || advice.some((line) => line.length < 2)) throw new Error("The Mac's advice has changed its shape")
+writeFileSync(`${root}android/app/src/main/assets/models/advice.txt`, advice.map((line) => line.join("\t")).join("\n") + "\n")
