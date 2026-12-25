@@ -11,12 +11,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.ViewGroup.LayoutParams
+import androidx.compose.ui.platform.ComposeView
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.MutableStateFlow
+import ly.anoma.hex.HexTheme
 import ly.anoma.hex.MainActivity
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.StripNotice
@@ -33,6 +38,10 @@ internal object Updates {
     val phase = MutableStateFlow(Phase.Ready)
     val check = MutableStateFlow(Check.None)
     val percent = MutableStateFlow(0)
+    /** What Android said when it didn't install a version. */
+    val why = MutableStateFlow("")
+    /** What this version brought, until the person has seen it. A first installation brings nothing new. */
+    val brought = MutableStateFlow(emptyList<News>())
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "Hex updates") }
     private const val MINUTE = 60_000L
     private const val JOB = 7101
@@ -54,9 +63,18 @@ internal object Updates {
     @Synchronized private fun load(c: Context) {
         if (loaded) return
         loaded = true
-        offer.value = runCatching { Release(org.json.JSONObject(kept(c).getString("release", null)!!)) }.getOrNull()?.let { fits(c, it) }
-        if (offer.value == null) Server(c).file.delete()
+        val said = runCatching { Release(org.json.JSONObject(kept(c).getString("release", null)!!)) }.getOrNull()
+        offer.value = said?.let { fits(c, it) }
+        if (offer.value == null) Server(c).clear()
+        val before = kept(c).getLong("seen", 0)
+        if (before != 0L) brought.value = said?.news(before, installed(c)).orEmpty()
+        if (brought.value.isEmpty()) seen(c)
         plan(c)
+    }
+
+    fun seen(c: Context) {
+        kept(c).edit().putLong("seen", installed(c)).apply()
+        brought.value = emptyList()
     }
 
     private fun plan(c: Context) {
@@ -73,8 +91,14 @@ internal object Updates {
         val c = context.applicationContext
         load(c)
         open = true
-        if (phase.value == Phase.Asking && allowed(c)) install(c) else if (due(c, 10)) look(c)
+        if (context is MainActivity && context.findViewById<ComposeView>(R.id.own_update) == null)
+            context.addContentView(ComposeView(context).apply { id = R.id.own_update; setContent { HexTheme { UpdateOver(context) } } },
+                LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        if (phase.value == Phase.Asking && allowed(c)) install(c) else lookIfDue(c)
     }
+
+    /** At most every ten minutes, also while the app stays on the screen. */
+    fun lookIfDue(c: Context) { if (due(c, 10)) look(c) }
 
     fun keyboardShown(context: Context, secure: Boolean, show: (StripNotice?) -> Unit) {
         if (secure) { keyboard = null; show(null); return }
@@ -99,8 +123,11 @@ internal object Updates {
         val c = context.applicationContext
         check.value = Check.Running
         worker.execute {
-            try { ask(c) } catch (_: IOException) { check.value = Check.Unknown }
+            val new = try { ask(c) } catch (_: IOException) { check.value = Check.Unknown; null }
             c.mainExecutor.execute { keyboard?.invoke(notice(c)) }
+            // Already here when the person taps Update. On mobile data only that tap downloads it.
+            if (new != null && !c.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
+                try { Server(c).download(new) { percent.value = it } } catch (_: IOException) {}
         }
     }
 
@@ -121,14 +148,18 @@ internal object Updates {
         }
         percent.value = 0
         phase.value = Phase.Loading
-        worker.execute { put(c, offer.value) }
+        worker.execute { put(c) }
     }
 
-    private fun put(c: Context, release: Release?) {
+    /** Installs the newest version. The server keeps only the last few, so it is asked again first. */
+    private fun put(c: Context, hinted: Boolean = true) {
         try {
             val server = Server(c)
-            try { server.download(release ?: ask(c) ?: return ready()) { percent.value = it } }
-            catch (_: IOException) { phase.value = Phase.Offline; return }
+            try {
+                val new = try { ask(c) ?: return ready() } catch (e: IOException) { offer.value?.takeIf(server::here) ?: throw e }
+                server.download(new) { percent.value = it }
+            } catch (_: IOException) { phase.value = Phase.Offline; return }
+            if (!hinted) server.hints.delete()
             phase.value = Phase.Installing
             val installer = c.packageManager.packageInstaller
             installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
@@ -139,11 +170,21 @@ internal object Updates {
                 setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             })
             installer.openSession(session).use { new ->
-                new.openWrite("hex.apk", 0, server.file.length()).use { to -> server.file.inputStream().use { it.copyTo(to) }; new.fsync(to) }
+                fun put(from: File, name: String) =
+                    new.openWrite(name, 0, from.length()).use { to -> from.inputStream().use { it.copyTo(to) }; new.fsync(to) }
+                put(server.file, "hex.apk")
+                if (server.hints.exists()) put(server.hints, "hex.dm")
                 new.commit(PendingIntent.getBroadcast(c, 0, Intent(c, Installed::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE).intentSender)
             }
-        } catch (_: Exception) { phase.value = Phase.Failed }
+        } catch (e: Exception) { failed(c, e.message) }
+    }
+
+    /** Tries once more without the hints, in case they were the reason. */
+    private fun failed(c: Context, reason: String?) {
+        if (Server(c).hints.exists()) return worker.execute { put(c, hinted = false) }
+        why.value = reason.orEmpty()
+        phase.value = Phase.Failed
     }
 
     private fun ready() { phase.value = Phase.Ready }
@@ -155,7 +196,7 @@ internal object Updates {
             try {
                 val from = c.packageManager.getInstallSourceInfo(c.packageName).installingPackageName
                 val new = ask(c)
-                if (new != null && from == c.packageName && allowed(c)) { open = false; put(c, new) }
+                if (new != null && from == c.packageName && allowed(c)) { open = false; put(c) }
             } catch (_: Exception) {} finally { done() }
         }
     }
@@ -169,11 +210,11 @@ internal object Updates {
                 if (question != null && open) c.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else ready()
             }
             PackageInstaller.STATUS_FAILURE_ABORTED -> ready()
-            else -> phase.value = Phase.Failed
+            else -> failed(c.applicationContext, said.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
         }
     }
 
-    @androidx.compose.runtime.Composable fun HomeCard() = UpdatePage()
+    @androidx.compose.runtime.Composable fun HomeCard() = Unit
     @androidx.compose.runtime.Composable fun SettingsCard() = UpdateSettings()
 }
 

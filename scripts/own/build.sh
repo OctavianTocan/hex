@@ -14,6 +14,10 @@ g diff --quiet || stop "The lists of themes or models changed: look at them and 
 (cd "$root/android" && ./gradlew --console=plain -q -Dorg.gradle.java.home="$JAVA_HOME" -PhexFeedbackKey= \
   -PownBuild="$code" -PownName="$name" -PownServer="$address" assembleOwn)
 apk=$out/app-own.apk
-"$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)"/apksigner verify "$apk"
+tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+"$tools/apksigner" verify "$apk"
+# Play Protect refuses apps from outside Google Play that declare one of these.
+declares=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk")
+if grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|(READ|RECEIVE)_SMS' <<< "$declares"; then stop "Play Protect would refuse this app."; fi
 printf '%s\n%s\n' "$code" "$name" > "$out/version"
 say "Built $name ($code), $(du -h "$apk" | cut -f1)"

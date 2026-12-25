@@ -3,22 +3,10 @@
     <!-- It replaces itself with newer versions from our own server (updates/Updates.kt). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-    <!-- The original Hex, whose settings Copy from Hex takes over (own/CopyService.kt). -->
-    <queries>
-        <package android:name="ly.anoma.hex" />
-        <package android:name="ly.anoma.hex.preview" />
-    </queries>
-    <application>
+    <application android:appComponentFactory="ly.anoma.hex.updates.Parts" tools:replace="android:appComponentFactory">
         <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove" />
         <receiver android:name="ly.anoma.hex.updates.Installed" android:exported="false" />
         <service android:name="ly.anoma.hex.updates.Quietly" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
-        <service android:name="ly.anoma.hex.own.CopyService" android:exported="false" android:label="@string/own_copy"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/own_copy" />
-        </service>
     </application>
 </manifest>

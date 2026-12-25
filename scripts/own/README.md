@@ -21,9 +21,15 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **Dictation models**: `Whisper.kt` asks `Models` first; `ModelStore` can be created for them. `CMakeLists.txt` leaves out
   Hex's patch that keeps only Parakeet in transcribe.cpp
 - **Settings pages**: `HexSettings`
-- **Copy from Hex**: `HexSettings` (the row, its page and `Copy.Take` in `Toggle`). `CopyService` reads the original by the
-  names its pages show, so a renamed or new list of choices also goes into `Copy.choices`
+- **Updates**: `src/own` puts its page over the whole app by itself (`Updates.appOpened`), and `Rescue` stands in when a version
+  dies at its start
 - **Build type `own`**: `build.gradle.kts`
+
+## Never an accessibility service
+
+Play Protect refuses an app from outside Google Play that declares one, or that asks for SMS or notification access.
+`build.sh` stops when one of them comes in. Vocabulary and word replacements move from the original with Hex's own words file:
+export it there, open it here (Dictation, Custom vocabulary, Words file).
 
 ## When the update stops
 

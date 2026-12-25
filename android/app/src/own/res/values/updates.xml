@@ -17,4 +17,12 @@
     <string name="own_update_checking">Checking</string>
     <string name="own_update_current">Up to date</string>
     <string name="own_update_unknown">No connection</string>
+    <string name="own_update_closes">Hex closes when it is done. Open it again then.</string>
+    <string name="own_update_slow">Android is still checking the new version. If nothing happens, try again.</string>
+    <string name="own_update_brought">New in Hex</string>
+    <string name="own_update_go_on">Continue</string>
+    <string name="own_broken_title">Hex did not open</string>
+    <string name="own_broken_note">It closed twice while starting. The keyboard may still work. If a new version helps, it will show up here.</string>
+    <string name="own_broken_open">Open Hex again</string>
+    <item name="own_update" type="id" />
 </resources>

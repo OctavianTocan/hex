@@ -49,8 +49,6 @@ import ly.anoma.hex.keyboard.VoiceOnly
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.HoldSpace
 import ly.anoma.hex.keyboard.KeyboardHeight
-import ly.anoma.hex.own.Copy
-import ly.anoma.hex.own.CopyPage
 import ly.anoma.hex.own.Models
 import ly.anoma.hex.own.ModelPage
 import ly.anoma.hex.own.ThemePage
@@ -67,7 +65,7 @@ import ly.anoma.hex.words.WordsRows
 import ly.anoma.hex.words.WordsStore
 
 private enum class Page(val title: Int) {
-    Home(R.string.app_name), Theme(R.string.own_theme), Model(R.string.own_model), Copy(R.string.own_copy), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
+    Home(R.string.app_name), Theme(R.string.own_theme), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
     Labs(R.string.settings_labs),
     Language(R.string.settings_dictation_language), Layout(R.string.settings_keyboard_layout), Height(R.string.settings_keyboard_height),
     Styles(R.string.settings_style),
@@ -280,12 +278,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
         if (phase != SpeechPhase.Idle) cancel(); page = next
     }
     BackHandler(page != Page.Home) { open(page.parent) }
-    LaunchedEffect(Copy.found) {
-        val found = Copy.found ?: return@LaunchedEffect
-        Copy.apply(context, found, listOf(Page.Dictation, Page.Keyboard, Page.Labs).map { { open(it) } })
-        Copy.found = null
-        open(Page.Copy)
-    }
     // Home's dictation result, painted over in the form's picture of Hex: a transcript never leaves the phone.
     var transcriptCard by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var transcriptCut by remember { mutableStateOf(false) }
@@ -387,8 +379,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }) { practice = it }
                         Updates.HomeCard()
                         Card {
-                            val copy = if (Copy.original(context) != null) listOf(Page.Copy) else emptyList()
-                            (listOf(Page.Theme, Page.Model, Page.Dictation, Page.Keyboard, Page.Privacy, Page.Labs) + copy).forEachIndexed { i, dest ->
+                            listOf(Page.Theme, Page.Model, Page.Dictation, Page.Keyboard, Page.Privacy, Page.Labs).forEachIndexed { i, dest ->
                                 if (i != 0) Rule()
                                 Entry(stringResource(dest.title), value = own(dest), action = { open(dest) })
                             }
@@ -402,7 +393,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Theme -> ThemePage()
                     Page.Model -> ModelPage()
-                    Page.Copy -> CopyPage()
                     Page.Dictation -> {
                         Card {
                             Entry(stringResource(R.string.settings_style), value = stringResource(style.label), action = { open(Page.Styles) })
@@ -1000,7 +990,6 @@ private fun reflow(lines: List<String>) = buildString {
 }
 @Composable internal fun Toggle(title: String, note: String?, on: Boolean, enabled: Boolean = true, noteLines: Int = 2,
                                 change: (Boolean) -> Unit) {
-    Copy.Take(title, on, enabled, change)
     Row(Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = change)
         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -1,0 +1,84 @@
+package ly.anoma.hex.updates
+
+import android.app.Activity
+import android.app.AppComponentFactory
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.Gravity
+import android.view.ViewGroup.LayoutParams
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import ly.anoma.hex.MainActivity
+import ly.anoma.hex.R
+import ly.anoma.hex.updates.Updates.Phase
+
+/** Counts the starts of the app that never reached a first picture, separately for every version. */
+internal object Starts {
+    private fun kept(c: Context) = c.getSharedPreferences("own-starts", Context.MODE_PRIVATE)
+    private fun key(c: Context) = Updates.installed(c).toString()
+    fun broken(c: Context) = kept(c).getInt(key(c), 0) >= 2
+    /** Written at once: the app may die right after. */
+    fun begin(c: Context) { val n = kept(c).getInt(key(c), 0); kept(c).edit().clear().putInt(key(c), n + 1).commit() }
+    fun worked(c: Context) = kept(c).edit().clear().apply()
+}
+
+/** Shows [Rescue] in place of the app when this version died at its last two starts. */
+class Parts : AppComponentFactory() {
+    private var app: Application? = null
+    override fun instantiateApplication(loader: ClassLoader, name: String) = super.instantiateApplication(loader, name).also { app = it }
+    override fun instantiateActivity(loader: ClassLoader, name: String, intent: Intent?): Activity {
+        val c = app
+        if (c != null && name == MainActivity::class.java.name) { if (Starts.broken(c)) return Rescue() else Starts.begin(c) }
+        return super.instantiateActivity(loader, name, intent)
+    }
+}
+
+/** The way to a newer version when this one doesn't open anymore. It needs nothing but Android and the updater. */
+class Rescue : Activity() {
+    private lateinit var says: TextView
+    private lateinit var update: Button
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(null)
+        val gap = (24 * resources.displayMetrics.density).toInt()
+        says = TextView(this).apply { textSize = 16f; setTextColor(getColor(R.color.quiet)); setPadding(0, gap / 2, 0, gap) }
+        update = Button(this).apply { setOnClickListener { if (Updates.offer.value == null) Updates.look(context) else Updates.install(context) } }
+        setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(gap, gap, gap, gap)
+            addView(TextView(context).apply { textSize = 30f; setTextColor(getColor(R.color.ink)); setText(R.string.own_broken_title) })
+            addView(says)
+            addView(update, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+            addView(Button(context).apply {
+                setText(R.string.own_broken_open)
+                setOnClickListener {
+                    Starts.worked(context)
+                    startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                }
+            }, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        })
+    }
+
+    override fun onResume() { super.onResume(); Updates.appOpened(this); show() }
+
+    private fun show() {
+        if (isDestroyed) return
+        val new = Updates.offer.value != null
+        val phase = Updates.phase.value
+        says.text = when (phase) {
+            Phase.Asking -> getString(R.string.own_update_allow)
+            Phase.Offline -> getString(R.string.own_update_offline)
+            Phase.Failed -> getString(R.string.own_update_failed) + "\n" + Updates.why.value
+            Phase.Installing -> getString(R.string.own_update_closes)
+            else -> getString(if (new) R.string.own_update_title else R.string.own_broken_note)
+        }
+        update.isEnabled = phase != Phase.Loading
+        update.text = if (phase == Phase.Loading) getString(R.string.own_update_loading, Updates.percent.value)
+            else getString(if (new) R.string.own_update_do else R.string.own_update_check)
+        update.postDelayed(::show, 500)
+    }
+}
