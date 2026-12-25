@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import ly.anoma.hex.R
+import ly.anoma.hex.own.PopMotion
 import ly.anoma.hex.speech.LetterCase
 import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
@@ -24,7 +25,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
     // While a held key's list is open the keys behind it fade, as Gboard's do, so the list's edges never
     // sit against half a key.
     private val scrim = View(context).apply {
-        setBackgroundColor(context.getColor(R.color.keyboard)); alpha = 0.67f
+        setBackgroundColor(context.getColor(R.color.keyboard))
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private var dimmed = false
@@ -40,10 +41,22 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
     private val rowHeight get() = dp(36)
     val choosing get() = holding
     fun selected() = rows.getOrNull(row)?.getOrNull(index)
+    /** The key whose pop-up shows, and the pop-ups still on their way out, by their keys. */
+    private var over: View? = null
+    private val leaving = mutableMapOf<View, View>()
     fun clear() {
-        panel?.let { host.overlay.remove(it) }; panel = null; rows = emptyList(); holding = false
-        if (dimmed) { host.overlay.remove(scrim); dimmed = false }
+        val bar = panel
+        val key = over
+        if (bar != null && key != null) {
+            // A letter stays a moment after its key lifts, as Gboard's do, so that a quick tap can still be read.
+            leaving.remove(key)?.let(::remove)
+            leaving[key] = bar
+            PopMotion.leave(bar, lingers = !holding) { remove(bar); leaving.remove(key, bar) }
+        }
+        panel = null; over = null; rows = emptyList(); holding = false
+        if (dimmed) { PopMotion.leave(scrim, lingers = false) { remove(scrim) }; dimmed = false }
     }
+    private fun remove(view: View) { view.animate().cancel(); host.overlay.remove(view) }
     /** A key the keys were drawn again without, while its finger was down, has nothing to show a pop-up over. */
     private fun inHost(key: View): Boolean {
         var parent = key.parent
@@ -84,11 +97,19 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
                 useInter(500); textSize = if (hold) 21f else 27f; includeFontPadding = false
             }, LinearLayout.LayoutParams(cell, -1))
         }, LinearLayout.LayoutParams(-1, rowHeight))
-        panel = bar; highlight()
+        // The key's last pop-up makes way at once: two of them over one key would show double.
+        leaving.remove(key)?.let(::remove)
+        panel = bar; over = key; highlight()
         bar.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         bar.layout(left, y, left + w, y + h)
-        if (hold) { scrim.layout(0, 0, host.width, host.height); host.overlay.add(scrim); dimmed = true }
+        if (hold) {
+            remove(scrim)
+            scrim.layout(0, 0, host.width, host.height); host.overlay.add(scrim); dimmed = true
+            PopMotion.dim(scrim, SCRIM)
+        }
         host.overlay.add(bar)
+        bar.pivotX = (r.centerX() - left).toFloat().coerceIn(0f, w.toFloat()); bar.pivotY = h.toFloat()
+        PopMotion.enter(bar, hold)
     }
     /** The finger moved to ([x], [y]) in the host's coordinates: the option under it, the nearest row's below the list. */
     fun move(x: Float, y: Float) {
@@ -110,6 +131,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         }
     }
     companion object {
+        private const val SCRIM = 0.67f
         private val accents = mapOf('e' to "eèéêëēėę", 'a' to "aàáâäæãåā", 'i' to "iìíîïīį",
             'o' to "oôöòóœøōõ", 'u' to "uûüùúū", 'y' to "yÿ", 'n' to "nñń", 'c' to "cçćč",
             's' to "sßśš", 'z' to "zžźż", 'l' to "lł", 'ñ' to "ñn")
