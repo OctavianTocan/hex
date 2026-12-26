@@ -72,7 +72,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
         }
         put(previous?.let(model::index) ?: -1, id, 1f)
         if (total > MOST) fade()
-        if (++unsaved >= SAVE_EVERY) save()
+        if (++unsaved == SAVE_EVERY) writer.execute(this::save)
         return false
     }
 
@@ -183,13 +183,14 @@ internal class HabitWatch {
     /** A word ended, and [text] is what stands before the cursor. [all] when nothing more follows, so the last one counts too.
      * [learned] hears of a spelling that has become a word of its own, and the text before it. */
     fun ended(text: String, habits: Habits, all: Boolean, learned: (String, String) -> Unit) {
-        val line = text.trimEnd().substringAfterLast('\n').takeLast(REACH)
+        val whole = text.trimEnd(); val line = whole.substringAfterLast('\n')
+        val cut = text.length >= REACH && line.length == whole.length
         val found = WORD.findAll(line).toList()
         val last = found.lastIndex - if (all) 0 else 1
         for (at in maxOf(0, if (all) last - 1 else last)..last) {
             val one = found[at]
             // The first of a cut line may be half a word.
-            if (one.range.first == 0 && line.length == REACH) continue
+            if (one.range.first == 0 && cut) continue
             val end = line.substring(0, one.range.last + 1).takeLast(MARK)
             if (end in told) continue
             told.addLast(end); if (told.size > 8) told.removeFirst()
@@ -209,7 +210,8 @@ internal class HabitWatch {
 
     private companion object {
         val WORD = Regex("\\p{L}[\\p{L}'’]*")
-        const val REACH = 160
+        /** As much of the text as the keyboard reads. */
+        const val REACH = 96
         const val MARK = 40
     }
 }
