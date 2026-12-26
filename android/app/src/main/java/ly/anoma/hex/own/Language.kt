@@ -27,6 +27,7 @@ internal class Language private constructor(private val name: String, val bytes:
     private var due: ScheduledFuture<*>? = null
     /** Nobody has asked for it since it was left. */
     @Volatile private var left = false
+    @Volatile private var leftAt = 0L
     private var app: Context? = null
     /** It is loaded and answers at once. */
     val awake get() = place != null
@@ -118,7 +119,8 @@ internal class Language private constructor(private val name: String, val bytes:
     /** Nobody needs it for now: it goes in a moment, unless it is asked again. */
     fun leave() {
         left = true
-        thread.schedule({ if (left) let() }, SOON, TimeUnit.SECONDS)
+        val at = System.nanoTime(); leftAt = at
+        thread.schedule({ if (left && leftAt == at) let() }, SOON, TimeUnit.SECONDS)
     }
 
     /** Gives its memory back once nobody asked for a while. */

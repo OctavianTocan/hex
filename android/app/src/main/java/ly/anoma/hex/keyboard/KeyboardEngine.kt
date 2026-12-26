@@ -676,7 +676,7 @@ internal class KeyboardEngine(
     private fun corrector(w: TypingWord): TypingWord {
         val twin = w.twin?.takeIf { it.token == w.token } ?: return w
         if (w.shortcut || w.owned || w.slang) return w
-        if (twin.shortcut || twin.owned) return twin
+        if (twin.shortcut || twin.owned || twin.slang && !ly.anoma.hex.own.TwoLanguages.has(w.decoder.model, w.token)) return twin
         return if (twin.fit(unfinished = false, near = true) + OTHER < w.fit(unfinished = false, near = true)) twin else w
     }
     /** Whether a word starts after [before] in either language: French has one after "l'". */
@@ -754,15 +754,15 @@ internal class KeyboardEngine(
     }
 
     /** Whether space leaves [typed] as it is: its fix was turned down before, or it is a word of the other language that the
-     * sentence doesn't speak against ("adn" is Spanish, but in English "and" was meant). */
+     * sentence doesn't speak against ("adn" is Spanish, but in English "and" was meant). In a sentence of its own language a
+     * word always stays, and there a missing accent is always put in ("version" is English, but in Spanish "versión"). */
     private fun keeps(language: String, typed: String, fix: String) = feedback.blocked(language, typed, fix) ||
         word?.let { w ->
             val both = listOfNotNull(w, w.twin)
             val by = both.firstOrNull { it.decoder.model.language == language }
             val other = both.firstOrNull { it !== by && ly.anoma.hex.own.TwoLanguages.has(it.decoder.model, typed) }
-            fun weigh(x: TypingWord, near: Boolean) = x.fit(unfinished = false, near = near) + if (x === w) 0.0 else OTHER
-            other != null && !(by != null && w.token == typed && by.token == typed && !other.owned &&
-                weigh(by, true) + CLEARLY <= weigh(other, false))
+            other != null && !(by === w && w.token == typed && !other.owned &&
+                (ly.anoma.hex.own.TwoLanguages.accents(typed, fix) || w.fit(unfinished = false, near = true) + CLEARLY <= other.fit(unfinished = false, near = false) + OTHER))
         } == true
 
     /** A word ended and [text] stands before the cursor: what was written before it is learned, and the next word is read in

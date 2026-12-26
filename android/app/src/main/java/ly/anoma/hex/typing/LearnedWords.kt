@@ -54,6 +54,7 @@ internal class PendingKeep {
         kept = null
         return k.takeIf { before == anchor && token == it.word && it.language in languages }
     }
+    fun ended(before: String, token: String?, language: String?) = ended(before, token, listOfNotNull(language))
 }
 
 /** Writes and removes Labs › Keyboard › Learn new words' entries in Android's personal dictionary, which the current

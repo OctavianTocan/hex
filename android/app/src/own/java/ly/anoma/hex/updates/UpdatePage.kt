@@ -149,7 +149,7 @@ private fun UpdatePage(release: Release, away: () -> Unit) {
         phase == Phase.Ready -> stringResource(R.string.own_update_do)
         else -> null
     }
-    Page(stringResource(R.string.own_update_title), says, remember(release) { release.news(Updates.installed(c)) }, act,
+    Page(stringResource(R.string.own_update_title), says, remember(release) { runCatching { release.news(Updates.installed(c)) }.getOrDefault(emptyList()) }, act,
         if (phase == Phase.Loading) percent / 100f else 1f, {
             if (phase == Phase.Offline || phase == Phase.Failed || phase == Phase.Asking || slow) away() else activity(c)?.moveTaskToBack(true)
         }) { slow = false; Updates.install(c) }

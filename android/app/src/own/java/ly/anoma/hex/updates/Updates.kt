@@ -67,7 +67,7 @@ internal object Updates {
         offer.value = said?.let { fits(c, it) }
         if (offer.value == null) Server(c).clear()
         val before = kept(c).getLong("seen", 0)
-        if (before != 0L) brought.value = said?.news(before, installed(c)).orEmpty()
+        if (before != 0L) brought.value = runCatching { said?.news(before, installed(c)) }.getOrNull().orEmpty()
         if (brought.value.isEmpty()) seen(c)
         plan(c)
     }

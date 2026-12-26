@@ -7,7 +7,7 @@ internal object SpaceRules {
     const val DOUBLE_SPACE_MS = 950L
 
     /** Marks that take the space a picked suggestion typed ("Hello" picked, then "," gives "Hello,"). */
-    const val CLAUSE_MARKS = ",.!?;:)"
+    const val CLAUSE_MARKS = ",.!?;:)]}"
 
     /** What goes against the word before rather than after a space a pick held (iPhone Hex's joiners).
      * The closing typographic quote and apostrophe (Labs › Keyboard › Smart quotes) join as their

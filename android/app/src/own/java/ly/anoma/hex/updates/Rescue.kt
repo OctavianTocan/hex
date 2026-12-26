@@ -85,6 +85,7 @@ class Rescue : Activity() {
 
     override fun onResume() { super.onResume(); Updates.appOpened(this); show() }
 
+    private val again = Runnable { show() }
     private fun show() {
         if (isDestroyed) return
         val new = Updates.offer.value != null
@@ -105,6 +106,7 @@ class Rescue : Activity() {
         update.isEnabled = phase != Phase.Loading
         update.text = if (phase == Phase.Loading) getString(R.string.own_update_loading, Updates.percent.value)
             else getString(if (new) R.string.own_update_do else R.string.own_update_check)
-        update.postDelayed(::show, 500)
+        update.removeCallbacks(again)
+        update.postDelayed(again, 500)
     }
 }

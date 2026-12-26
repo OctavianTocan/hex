@@ -41,6 +41,10 @@ internal object TwoLanguages {
         return word.length > 1 && id >= 0 && model.unigramCost(id) < 12.5
     }
 
+    /** Whether two spellings differ only in their accents ("version", "versión"). */
+    fun accents(one: String, two: String) = plain(one).equals(plain(two), ignoreCase = true)
+    private fun plain(word: String) = java.text.Normalizer.normalize(word, java.text.Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
+
     /** Whether [word] is rather [other]'s than [now]'s. */
     fun nearer(word: String, now: TypingModel, other: TypingModel): Boolean {
         val plain = word.lowercase().replace('’', '\'')

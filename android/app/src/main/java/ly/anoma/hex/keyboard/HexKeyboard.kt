@@ -331,7 +331,7 @@ class HexKeyboard : InputMethodService() {
     /** The strip and the keys swapped while the same field stays open ([KeyboardView] built again at once). */
     private fun rebuildView() {
         val old = view ?: return
-        old.cancelGestures(); old.reset()
+        ly.anoma.hex.own.Crashes.guard("old keys", Unit) { old.cancelGestures(); old.reset() }
         setInputView(inputView())
         if (!isInputViewShown) return
         engine.configureTyping(keepWord = true); view?.status(capture.phase, idleHint())
