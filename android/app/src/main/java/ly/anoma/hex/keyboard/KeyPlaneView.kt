@@ -929,7 +929,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         rows.visibility = VISIBLE; bottom.visibility = VISIBLE
         emojiOpen = false
     }
-    private val recents by lazy { RecentEmoji(context) { ime.engine.learnsTyping } }
+    private val recents by lazy { RecentEmoji(context) { ime.engine.learnsTyping && !ime.engine.secure } }
 
     /** Where the grid goes: after the search bar and the favourites row, the ones that are there. They are always the
      * panel's first views, so counting them gives the index. */

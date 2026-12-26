@@ -118,6 +118,9 @@ internal class KeyboardEngine(
     var learnsTyping = true
         private set
     private var fieldLearns = true
+    // Do not retain draft contents. Only remember which editor last had learning paused.
+    private val protectedEditors = mutableSetOf<Pair<String?, Int>>()
+    private val location get() = editor?.packageName to (editor?.fieldId ?: 0)
     private var protectedDraft = false
     fun privacyChanged() {
         protectDraft()
@@ -126,6 +129,7 @@ internal class KeyboardEngine(
     }
     // A word in progress can include letters entered privately before the switch changed.
     fun protectDraft() {
+        protectedEditors.add(location)
         protectedDraft = true
         learnsTyping = false
         tracker.discard()
@@ -137,6 +141,7 @@ internal class KeyboardEngine(
     private fun resumeIfEmpty() {
         if (protectedDraft && !privately() && fieldLearns && !secure && selStart == 0 && selEnd == 0 &&
             target.before(1) == "" && target.after(1) == "") {
+            protectedEditors.remove(location)
             protectedDraft = false
             learnsTyping = true
         }
@@ -320,7 +325,6 @@ internal class KeyboardEngine(
     private var toldSwipe = false
 
     fun startInput(attribute: EditorInfo) {
-        if (attribute.packageName != editor?.packageName) protectedDraft = false
         tracker.finish()
         edited()
         // The previous field's word, composing region and all, is gone with it.
@@ -333,7 +337,8 @@ internal class KeyboardEngine(
         exactField = field.exact
         keyEventEditor = field.keyEvents
         fieldLearns = field.learns
-        protectedDraft = protectedDraft || privately() || !fieldLearns
+        if (privately() || !fieldLearns || secure) protectedEditors.add(location)
+        protectedDraft = location in protectedEditors
         learnsTyping = fieldLearns && !protectedDraft
         resetTyping(); word = null; clearSpaces(); forgetSwipe(); toldSwipe = false; habitWatch.forget()
         adaptive = adaptiveTouch(); adaptive?.beginSession()
@@ -934,13 +939,26 @@ internal class KeyboardEngine(
     internal val quickGrammarAllowed get() = grammarAllowed && typingLanguage() != null && word?.standIn != true && writes == "en"
     internal val previewsAllowed get() = correctingField && learnsTyping && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
     internal fun atEnd() = previewsAllowed && target.after(1) == "" && target.selected().isNullOrEmpty()
-    internal fun predictPhrase(limit: Int, threshold: Int, ready: (String, () -> Unit) -> Unit) {
+    internal fun completion(typed: String, suffix: String): (() -> Boolean)? {
+        val w = word ?: return null
+        if (typed.length < 2 || typed != w.token || !hardwareTyping || !offered || swiping || !atEnd() ||
+            w.knows(typed) || w.twin?.knows(typed) == true) return null
+        val start = before()
+        if (!start.endsWith(typed)) return null
+        val generation = edits
+        return {
+            if (generation == edits && w === word && w.token == typed && hardwareTyping && !swiping &&
+                atEnd() && before() == start) chooseSuggestion(typed + suffix) else false
+        }
+    }
+
+    internal fun predictPhrase(limit: Int, threshold: Int, ready: (String, () -> Boolean) -> Unit) {
         val w = word ?: return
         val model = w.decoder.model
         val net = model.sentence ?: return
         if (!hardwareTyping || !previewsAllowed || !offered || w.token.isNotEmpty() || swiping || model.language != "en") return
         val start = before()
-        if (!start.endsWith(' ') || start.dropLast(1).lastOrNull()?.isLetter() != true || !atEnd()) return
+        if (start.isBlank() || start.last() !in " ,.!?:;\n" || start.none(Char::isLetter) || !atEnd()) return
         val generation = edits
         val swears = w.suggestSwearWords
         fun valid() = generation == edits && w === word && surface != null && offered && hardwareTyping && !swiping &&
@@ -950,7 +968,7 @@ internal class KeyboardEngine(
             main?.post {
                 if (valid()) {
                     val text = if (w.addsCapitals) phrase else phrase.lowercase()
-                    ready(text) { if (valid()) pickSuggestion(text) }
+                    ready(text) { valid() && chooseSuggestion(text) }
                 }
             }
         }
@@ -1414,18 +1432,20 @@ internal class KeyboardEngine(
      * where the strip offers next words ([showPredictions]: nothing letter-like after the cursor, so never
      * inside a word); and a word being typed with a letter after the cursor (Gmail's Smart Compose text)
      * goes in with its space before that text rather than a tap that does nothing. */
-    fun pickSuggestion(text: String) {
-        if (pickInstead(text)) return
-        val w = word ?: return
-        if (pickSwiped(text)) return
+    fun pickSuggestion(text: String) { chooseSuggestion(text) }
+
+    private fun chooseSuggestion(text: String): Boolean {
+        if (pickInstead(text)) return false
+        val w = word ?: return false
+        if (pickSwiped(text)) return false
         edited()
-        if (secure || (symbols && w.token.isEmpty())) return
+        if (secure || (symbols && w.token.isEmpty())) return false
         val old = w.token
         val b = before()
-        if (old.isNotEmpty() && !wordBeforeCursorMatches(w, b)) { resetTyping(); showStrip(emptyList()); return }
+        if (old.isNotEmpty() && !wordBeforeCursorMatches(w, b)) { resetTyping(); showStrip(emptyList()); return false }
         val lead = old.isEmpty() && canEndWord() && !starts(w, b) && TypingWord.endsBareWord(b)
         // A next word goes in only where the strip offers next words: never before a letter, as inside a word.
-        if (old.isEmpty() && (!canEndWord() || (!lead && !starts(w, b)))) return
+        if (old.isEmpty() && (!canEndWord() || (!lead && !starts(w, b)))) return false
         val holds = SpaceRules.separates(afterOnce())
         clearSpaces()
         val committed = smartWord(text)
@@ -1454,7 +1474,9 @@ internal class KeyboardEngine(
             wordEnded(after)
             showPredictions(after)
             inputDone()
+            return true
         }
+        return false
     }
 
     private fun sameSpelling(a: String, b: String) = a.replace('\u2019', '\'') == b.replace('\u2019', '\'')
@@ -1519,6 +1541,7 @@ internal class KeyboardEngine(
     fun space(point: KeyPoint? = null, grid: KeyGrid? = null) {
         if (searched(" ")) return
         if (!target.connected) return
+        if (surface?.acceptPrediction() == true) return
         keyIn()
         edited()
         // The word a physical keyboard typed is composing text: a space replaces it, so it becomes plain text first.

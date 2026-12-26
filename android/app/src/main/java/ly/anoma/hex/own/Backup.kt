@@ -36,8 +36,8 @@ internal object Backup {
     private const val LARGEST = 20_000_000
     /** What belongs to one phone or one version only. */
     private val LEFT_OUT = setOf("own-starts", "own-assistant", "own-updates", "own-language", "setup", "models", "feedback")
-    private fun portable(file: String, key: String) = when (file) {
-        "typing" -> key !in setOf("importedWordsCount", "importedWordsRevision", "useImportedWords", "voiceOnly")
+    internal fun portable(file: String, key: String) = when (file) {
+        "typing" -> key !in setOf("importedWordsCount", "importedWordsRevision", "importedWords", "voiceOnly")
         "own.look" -> key != "photo"
         else -> true
     }
@@ -48,6 +48,7 @@ internal object Backup {
 
     fun write(context: Context): ByteArray {
         Habits.saveNow()
+        val templates = Templates(context)
         val settings = JSONObject()
         for (name in names(context)) settings.put(name, JSONObject().apply {
             for ((key, value) in context.getSharedPreferences(name, Context.MODE_PRIVATE).all) if (portable(name, key)) when (value) {
@@ -55,7 +56,7 @@ internal object Backup {
                 is Int -> put(key, JSONArray(listOf("i", value)))
                 is Long -> put(key, JSONArray(listOf("l", value.toString())))
                 is Float -> put(key, JSONArray(listOf("f", value.toDouble())))
-                is String -> put(key, JSONArray(listOf("s", value)))
+                is String -> put(key, JSONArray(listOf("s", if (name == "own.templates") templates.sanitized(key, value, portable = true) else value)))
                 is Set<*> -> put(key, JSONArray(listOf("t", JSONArray(value.toList()))))
             }
         })
@@ -71,6 +72,7 @@ internal object Backup {
         val all = runCatching { JSONObject(String(bytes)) }.getOrNull()?.takeIf { it.optString("kind") == KIND } ?: return false
         val settings = all.optJSONObject("settings") ?: return false
         // Read whole before anything is written.
+        val templates = Templates(context)
         val read = runCatching {
             settings.keys().asSequence().filter { it !in LEFT_OUT && Regex("[\\w.-]{1,80}").matches(it) }.associateWith { name ->
                 val one = settings.getJSONObject(name)
@@ -81,7 +83,7 @@ internal object Backup {
                         "i" -> value.getInt(1)
                         "l" -> value.getString(1).toLong()
                         "f" -> value.getDouble(1).toFloat()
-                        "s" -> value.getString(1)
+                        "s" -> if (name == "own.templates") templates.sanitized(key, value.getString(1), portable = true) else value.getString(1)
                         else -> value.getJSONArray(1).let { list -> List(list.length(), list::getString).toSet() }
                     }
                 }

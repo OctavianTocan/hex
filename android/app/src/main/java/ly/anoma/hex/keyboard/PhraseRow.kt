@@ -15,7 +15,18 @@ import ly.anoma.hex.useInter
 
 internal class PhraseRow(context: Context, private val ime: HexKeyboard, private val preview: DraftPreview) : LinearLayout(context) {
     private val moves = Moves.of(context)
+    var changed: () -> Unit = {}
     private var revision = 0
+    private var acceptVisible: (() -> Boolean)? = null
+    fun acceptSpace(): Boolean {
+        val accept = acceptVisible ?: return false
+        if (!moves.acceptSpace || !moves.phrases || correcting || !preview.visiblePrediction ||
+            anchor != ime.engine.selectionStart) return false
+        clear()
+        return accept()
+    }
+    private var completing = false
+    private var anchor = -1
     private var correctedAt: Int? = null
     val correcting get() = correctedAt != null
     private val expire = Runnable { clear() }
@@ -52,13 +63,28 @@ internal class PhraseRow(context: Context, private val ime: HexKeyboard, private
                 label.setOnClickListener {
                     if (at == revision && moves.phrases) { clear(); accept() }
                 }
-                visibility = VISIBLE
+                anchor = ime.engine.selectionStart
+                acceptVisible = accept
+                visibility = VISIBLE; changed()
                 if (moves.phraseCursor) post { if (at == revision) preview.show(phrase, false) }
             }
         }
     }
     fun suggests(view: android.view.View) = !correcting && view === label
     fun schedule() { if (moves.phrases) postDelayed(predict, moves.phrasePause.toLong()) }
+    // A word in progress already has an acceptance target in the three suggestion slots.
+    fun completion(typed: String, suffix: String) {
+        if (!moves.phrases || !moves.phraseCursor || suffix.isBlank()) return
+        val at = revision
+        postDelayed({
+            if (at == revision && isAttachedToWindow && ime.engine.atEnd()) {
+                acceptVisible = ime.engine.completion(typed, suffix) ?: return@postDelayed
+                completing = true
+                anchor = ime.engine.selectionStart
+                preview.show(suffix, false)
+            }
+        }, minOf(100L, moves.phrasePause.toLong()))
+    }
     /** Some editors ignore the composing underline. Give the same correction an explicit undo target. */
     fun correction(changes: List<Pair<String, String>>, caret: Int) {
         clear()
@@ -82,15 +108,18 @@ internal class PhraseRow(context: Context, private val ime: HexKeyboard, private
         label.setOnClickListener {
             if (at == revision) { clear(); ime.engine.undoAutocorrection() }
         }
-        visibility = VISIBLE
+        visibility = VISIBLE; changed()
         postDelayed(expire, 2400)
     }
     fun selectionMoved(start: Int, end: Int) {
         // A punctuation press can report an intermediate caret before the replacement.
-        if (start != end || visibility == VISIBLE && start != correctedAt && !(correcting && ime.engine.canUndoAutocorrection)) clear()
+        if (start != end || (visibility == VISIBLE || completing) && start != (correctedAt ?: anchor) &&
+            !(correcting && ime.engine.canUndoAutocorrection)) clear()
     }
     fun clear() {
         revision++
+        acceptVisible = null
+        if (completing) { preview.clear(); completing = false }
         removeCallbacks(expire)
         if (correcting) {
             correctedAt = null
@@ -99,7 +128,7 @@ internal class PhraseRow(context: Context, private val ime: HexKeyboard, private
         }
         removeCallbacks(predict)
         if (visibility == VISIBLE) {
-            visibility = GONE
+            visibility = GONE; changed()
             label.text = ""; label.contentDescription = null; label.setOnClickListener(null)
             preview.clear()
         }

@@ -199,6 +199,8 @@ internal class MicCapture(
         private set
     /** Whether a new dictation can start: nothing holds the microphone. */
     val canStart get() = active == null
+    // Called while delivering a result, immediately after its ticket has left the queue.
+    val hasNewerRecording get() = active != null || queue.isNotEmpty()
 
     /** [field]: the keyboard's number for the field it is spoken in, handed back with the text. [end]: the recording
      * also stops by itself once the speech ends (null: only ✓ or the 1-minute stop end it). [audio]: the context the

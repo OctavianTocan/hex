@@ -77,7 +77,7 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Line
         val enabled = EditTool.order(look).filter { it.second }.map { it.first }
         val iconInset = if (enabled.size > 10) dp(2f) else dp(5f)
         for (tool in enabled) {
-            val button = ImageView(context).apply {
+            val button = ToolbarIcon(context).apply {
                 contentDescription = context.getString(tool.title)
                 setImageResource(look.icon(tool.icon))
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -88,8 +88,7 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Line
                 val fill = GradientDrawable().apply {
                     cornerRadius = dp(10f).toFloat()
                     setColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
-                        intArrayOf(context.getColor(R.color.accent), if (tool.direction != null || tool == EditTool.Select)
-                            ColorUtils.blendARGB(base, ink, .15f) else android.graphics.Color.TRANSPARENT)))
+                        intArrayOf(context.getColor(R.color.accent), android.graphics.Color.TRANSPARENT)))
                 }
                 background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 52)), fill,
                     GradientDrawable().apply { setColor(ink); cornerRadius = dp(10f).toFloat() })

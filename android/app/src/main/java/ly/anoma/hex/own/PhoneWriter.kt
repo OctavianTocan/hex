@@ -141,7 +141,7 @@ internal fun PhoneWriterCard(changed: () -> Unit) {
         if (state == PhoneWriter.Status.Getting) {
             val bytes by PhoneWriter.progress.collectAsState()
             ProgressMeter(bytes.received, bytes.total)
-        } else if (state == PhoneWriter.Status.Missing || state == PhoneWriter.Status.Ready)
+        } else if (state == PhoneWriter.Status.Missing)
             Entry(stringResource(R.string.models_system))
         if (state == PhoneWriter.Status.Missing) Action(stringResource(R.string.own_writing_get)) { PhoneWriter.check(true) }
         if (state == PhoneWriter.Status.DownloadFailed) Action(stringResource(R.string.grammar_again)) { PhoneWriter.check(true) }

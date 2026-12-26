@@ -14,6 +14,7 @@ import ly.anoma.hex.R
 
 internal object GrammarSettings {
     fun prefs(c: Context) = c.getSharedPreferences("own.typing", Context.MODE_PRIVATE)
+    fun automatic(c: Context) = prefs(c).getBoolean("autoGrammar", true)
     fun notice(c: Context) = prefs(c).getBoolean("correctionStrip", false)
     fun pause(c: Context) = prefs(c).getInt("grammarPause", 650).coerceIn(250, 2000)
     val groups = linkedMapOf(
@@ -44,6 +45,7 @@ internal fun GrammarSettingsPage(models: () -> Unit) {
     val c = LocalContext.current
     val prefs = GrammarSettings.prefs(c)
     var live by remember { mutableStateOf(Grammar.live(c)) }
+    var automatic by remember { mutableStateOf(GrammarSettings.automatic(c)) }
     var pause by remember { mutableIntStateOf(GrammarSettings.pause(c)) }
     var revision by remember { mutableIntStateOf(0) }
     var sample by remember { mutableStateOf(c.getString(R.string.grammar_example)) }
@@ -66,6 +68,11 @@ internal fun GrammarSettingsPage(models: () -> Unit) {
     }
     Heading(R.string.grammar_deeper)
     Card {
+        Toggle(stringResource(R.string.grammar_auto), stringResource(R.string.grammar_auto_note), automatic,
+            default = true, noteLines = Int.MAX_VALUE) {
+            automatic = it; prefs.edit().putBoolean("autoGrammar", it).apply()
+        }
+        Rule()
         key(nano) {
             Entry(stringResource(R.string.model_role), writingName(c, true) + "\n" + stringResource(R.string.grammar_deeper_note), action = models)
         }

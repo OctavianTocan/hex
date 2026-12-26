@@ -70,7 +70,7 @@ internal enum class DictationLanguage(val code: String, val label: String, val l
         /** Automatic: the keyboard's layout when one is chosen there, as iPhone dictation follows the
          * keyboard's language, else the first of the phone's languages Hex dictates, else English. */
         fun automatic(keyboard: Spoken?, system: List<String>): DictationLanguage =
-            entries.firstOrNull { keyboard != null && it.layout == keyboard }
+            entries.firstOrNull { keyboard != null && it.code == keyboard.code }
                 ?: system.firstNotNullOfOrNull(::matching) ?: English
         /** Labs › Automatic listens for the language: the languages Automatic chooses among, at most three. Its own
          * language ([keyboard], [automatic]'s) comes first and is kept unless the speech is clearly another; then the

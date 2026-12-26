@@ -81,6 +81,8 @@ internal object Rewriter {
     }
 
     /** Ends the text being written. */
+    @Synchronized fun cancelIfCurrent(id: Int) { if (turn == id) stop() }
+
     fun stop(): Int = synchronized(this) { ++turn }.also { PhoneWriter.stop(); Writer.entries.forEach { it.model.stop(true) } }
 
     /** What was written, without a letter that has only half arrived, a thought, or quotes that [asked] did not have. */

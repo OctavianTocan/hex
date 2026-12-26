@@ -80,40 +80,100 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     private var paused = false
     val muted get() = paused
     @Volatile private var generation = 0
+    private var automaticTurn: Int? = null
+    private var saved: Draft? = null
+    private var additions = emptyList<Issue>()
+    private var later: Runnable? = null
+    private fun active(at: Int) = generation == at && host.isShown && ime.isInputViewShown &&
+        ime.engine.grammarAllowed && !paused && Grammar.live(ime)
+    private fun combine(quick: List<Issue>, extra: List<Issue>) = (quick + extra.filter { item ->
+        item !in ignored && quick.none { it.start < item.end && item.start < it.end }
+    }).sortedBy { it.start }
+
+    private fun display(at: Int, source: Draft, found: List<Issue>) {
+        if (!active(at)) return
+        count(found.size)
+        if (found.isNotEmpty()) marks.show(source.offset, found) { active(at) && read() == source }
+    }
+
+    // Check just the sentence around the caret. Never send text away or apply model output automatically.
+    private fun automatic(at: Int, source: Draft, quick: List<Issue>) {
+        if (!active(at) || !GrammarSettings.automatic(ime) || read() != source ||
+            !PhoneWriter.available(ime, true)) return
+        val text = source.text
+        val caret = (source.start - source.offset).coerceIn(0, text.length)
+        val breaks = charArrayOf('.', '!', '?', '\n', '؟', '。')
+        val focus = if (source.selected) 0 else text.take(caret).trimEnd().trimEnd(*breaks).length
+        val start = if (source.selected) 0 else text.lastIndexOfAny(breaks, focus - 1) + 1
+        val end = if (source.selected) text.length else text.indexOfAny(breaks, focus).let { if (it < 0) text.length else it + 1 }
+        if (end - start !in 3..600) return
+        val sentence = text.substring(start, end)
+        if (sentence.count(Char::isLetter) < 3) return
+        var answer = ""
+        automaticTurn = Rewriter.start(ime, Way.Fix.asks, sentence, true, { answer = it }) { result ->
+            val edits = if (result == Rewriter.End.Done) GrammarEdits.compare(sentence, answer) else null
+            host.post {
+                if (!active(at)) return@post
+                automaticTurn = null
+                Language.leaveWriters()
+                if (edits == null || !GrammarSettings.automatic(ime) || read() != source) return@post
+                saved = source
+                additions = edits.map { it.copy(start = it.start + start) }
+                display(at, source, combine(quick, additions))
+            }
+        }
+    }
+
     private val check = Runnable {
-        if (!host.isShown || !ime.isInputViewShown || !ime.engine.quickGrammarAllowed || paused || !Grammar.live(ime)) return@Runnable
+        val at = generation
+        if (!active(at)) return@Runnable
         val input = ime.currentInputConnection ?: return@Runnable
         val start = ime.engine.selectionStart
         val end = ime.engine.selectionEnd
         val skipped = ignored
-        val at = generation
+        val quick = ime.engine.quickGrammarAllowed
         worker.execute {
             if (at != generation) return@execute
-            val read = runCatching { Draft.read(input, start, end) }.getOrNull()
-            val found = if (read == null || read.text.length > Draft.LIMIT) emptyList()
-                else runCatching { GrammarSettings.check(ime, read.text).filterNot { it in skipped } }.getOrDefault(emptyList())
+            val source = runCatching { Draft.read(input, start, end) }.getOrNull()
+            val found = if (!quick || source == null || source.text.length > Draft.LIMIT) emptyList()
+                else runCatching { GrammarSettings.check(ime, source.text).filterNot { it in skipped } }.getOrDefault(emptyList())
             host.post {
-                if (generation == at && host.isShown && ime.engine.quickGrammarAllowed && ime.currentInputConnection === input) {
-                    count(found.size)
-                    if (read != null && found.isNotEmpty()) marks.show(read.offset, found) { generation == at && this.read() == read }
+                if (!active(at) || ime.currentInputConnection !== input) return@post
+                if (source == null || source.text.isBlank() || source.text.length > Draft.LIMIT) {
+                    count(0); saved = null; additions = emptyList(); return@post
+                }
+                if (source == saved && GrammarSettings.automatic(ime)) {
+                    display(at, source, combine(found, additions))
+                } else {
+                    saved = null; additions = emptyList()
+                    display(at, source, found)
+                    if (GrammarSettings.automatic(ime)) {
+                        later = Runnable { automatic(at, source, found) }.also { host.postDelayed(it, 350) }
+                    }
                 }
             }
         }
     }
-    fun schedule() {
+    private fun stopLive() {
         marks.clear()
         generation++
         host.removeCallbacks(check)
-        if (!paused && ime.engine.quickGrammarAllowed && Grammar.live(ime)) host.postDelayed(check, GrammarSettings.pause(ime).toLong())
+        later?.let(host::removeCallbacks)
+        later = null
+        automaticTurn?.let(Rewriter::cancelIfCurrent)
+        automaticTurn = null
+    }
+    fun schedule() {
+        stopLive()
+        if (!paused && ime.engine.grammarAllowed && Grammar.live(ime)) host.postDelayed(check, GrammarSettings.pause(ime).toLong())
         else count(0)
     }
     fun cancel() {
-        marks.clear()
-        generation++
-        host.removeCallbacks(check)
+        stopLive()
         count(0)
     }
     fun reset() {
+        saved = null; additions = emptyList()
         cancel()
         leave()
         ignored = emptySet()
@@ -134,7 +194,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         feedback = null
     }
 
-    /** Only explicit requests use a model. Revalidate the editor after the asynchronous answer. */
+    /** Explicit review can check the full message. Revalidate the editor after the asynchronous answer. */
     fun deeper(redraw: () -> Unit) {
         val before = draft ?: return
         if (!canCheck || !ime.engine.grammarAllowed) return
@@ -206,7 +266,8 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         }
         if (state == State.Ready && now != null) {
             draft = now
-            issues = if (quick) GrammarSettings.check(ime, now.text) else emptyList()
+            val rules = if (quick) GrammarSettings.check(ime, now.text) else emptyList()
+            issues = if (now == saved && GrammarSettings.automatic(ime)) combine(rules, additions) else rules
             // Manually reopening the panel lets you reconsider an ignored suggestion.
             ignored = emptySet()
         }

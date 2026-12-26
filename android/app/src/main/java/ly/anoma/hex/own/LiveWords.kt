@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.SystemClock
-import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -55,7 +54,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     private var toScroll = 0f
     private var last = 0L
     private var thinking = 0L
-    /** The finished text is shown, and touches go to the keys again. */
+    /** The final preview still covers the keys. A tap dismisses it without typing. */
     private var settled = false
     /** Somebody wanted the keys: not again in this dictation. */
     private var refused = false
@@ -123,7 +122,8 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     fun think() { if (visibility == VISIBLE && thinking == 0L) { thinking = SystemClock.uptimeMillis(); invalidate() } }
     /** The finished text, which is in the field already. */
     fun settle(text: String) {
-        if (visibility != VISIBLE || !moves.liveWords) return
+        if (visibility != VISIBLE) return
+        if (moves.liveStay == 0 || !moves.liveWords || moves.liveCursor && words.isEmpty()) { clear(); return }
         thinking = 0L; settled = true
         become(text)
         removeCallbacks(leave); postDelayed(leave, moves.liveStay.toLong())
@@ -208,12 +208,24 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
             if (!word.placed) { word.placed = true; word.x = word.toX; word.y = word.toY }
         }
         val position = if (expanded) 1 else moves.livePosition
-        if (position != 0) {
-            val dy = (textHeight - y - line * .35f).coerceAtLeast(0f) * position / 2f
-            for (row in words.groupBy { it.toY }.values) {
-                val end = row.last()
-                val dx = (width - side - end.toX - paint.measureText(end.text)).coerceAtLeast(0f) / 2
-                for (word in row) { word.toX += dx; word.toY += dy }
+        val dy = (textHeight - y - line * .35f).coerceAtLeast(0f) * position / 2f
+        for (row in words.groupBy { it.toY }.values) {
+            val text = row.joinToString(" ") { it.text }
+            val bidi = java.text.Bidi(text, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT)
+            val visual = row.toTypedArray()
+            if (!bidi.isLeftToRight) {
+                var offset = 0
+                val levels = ByteArray(row.size) { i ->
+                    bidi.getLevelAt(offset).toByte().also { offset += row[i].text.length + 1 }
+                }
+                java.text.Bidi.reorderVisually(levels, 0, visual, 0, visual.size)
+            }
+            val slack = (width - side - row.last().toX - paint.measureText(row.last().text)).coerceAtLeast(0f)
+            var cursor = side + when { position != 0 -> slack / 2; bidi.baseIsLeftToRight() -> 0f; else -> slack }
+            for ((i, word) in visual.withIndex()) {
+                if (i > 0 && !word.glued) cursor += space
+                word.toX = cursor; word.toY += dy
+                cursor += paint.measureText(word.text)
             }
         }
         toScroll = maxOf(0f, y + line * .6f - textHeight)
@@ -228,7 +240,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         val near = if (still) 1f else 1 - exp(-passed * 16 * pace)
         scroll += (toScroll - scroll) * near
         var moves = kotlin.math.abs(toScroll - scroll) > .5f || glowOn && thinking != 0L
-        if (expanded) {
+        if (expanded && !settled) {
             signal.thinking = thinking != 0L && !settled
             signal.step(now)
             val button = minOf(height * .15f, 42 * density)
@@ -299,7 +311,6 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         canvas.drawText(text, x, y, paint)
     }
 
-    override fun onTouchEvent(event: MotionEvent) = if (settled) false else super.onTouchEvent(event)
 
     override fun onDetachedFromWindow() { removeCallbacks(leave); animate().cancel(); keys.animate().cancel(); keys.alpha = 1f; visibility = GONE; super.onDetachedFromWindow() }
 

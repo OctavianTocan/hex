@@ -75,10 +75,13 @@ private enum class Page(val title: Int) {
     Replacements(R.string.words_replacements), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
     HoldDelays(R.string.hold_delay), Holds(R.string.hold_space), Sounds(R.string.dictation_sound),
     Editing(R.string.own_editing_row), Live(R.string.own_live_style), Phrases(R.string.own_phrase_title),
+    SoundPacks(R.string.sound_pack), PredictionModel(R.string.models_predict), GrammarModel(R.string.grammar_model_title),
+    RewriteModel(R.string.rewrite_model_title), SoundMix(R.string.sound_mix_title),
     HardwareShortcuts(R.string.hardware_shortcut);
     val parent get() = when (this) {
         Diagnostics, KeyColors, Holds, HardwareShortcuts, Phrases -> Labs
-        Tonette, Sounds -> Audio
+        Tonette, Sounds, SoundMix, SoundPacks -> Audio
+        PredictionModel, GrammarModel, RewriteModel -> Writing
         Words, Motion, Scene -> Animations
         Editing -> Bar
         Live -> Scene
@@ -400,13 +403,13 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             (groups.flatMap { it.second } + listOf(Page.Theme, Page.Paint, Page.Model, Page.Motion, Page.Words, Page.Scene,
                                 Page.Live, Page.Phrases, Page.Language, Page.Layout, Page.Dictionary, Page.HoldDelays, Page.Backup,
                                 Page.Height, Page.Holds, Page.HardwareShortcuts, Page.Crashes, Page.Replacements, Page.WordsFile,
-                                Page.Tonette, Page.Sounds, Page.KeyColors, Page.Styles, Page.Policy, Page.Licences) + listOfNotNull(Page.Diagnostics.takeIf { BuildConfig.DIAGNOSTICS })).filter { dest ->
+                                Page.Tonette, Page.Sounds, Page.SoundPacks, Page.SoundMix, Page.PredictionModel, Page.GrammarModel, Page.RewriteModel, Page.KeyColors, Page.Styles, Page.Policy, Page.Licences) + listOfNotNull(Page.Diagnostics.takeIf { BuildConfig.DIAGNOSTICS })).filter { dest ->
                                     val labels = when (dest) {
                                         Page.Appearance -> listOf(R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
                                             R.string.own_font, R.string.own_key_style, R.string.own_shape, R.string.own_borders)
                                         Page.Keyboard -> listOf(R.string.honey_grid, R.string.own_voice_key, R.string.number_row,
                                             R.string.own_one_handed, R.string.clipboard_history, R.string.settings_swipe)
-                                        Page.Grammar -> listOf(R.string.grammar_mark, R.string.grammar_hints, R.string.grammar_pace) +
+                                        Page.Grammar -> listOf(R.string.grammar_mark, R.string.grammar_hints, R.string.grammar_auto, R.string.grammar_pace) +
                                             ly.anoma.hex.own.GrammarSettings.groups.values.flatten()
                                         Page.Suggestions -> listOf(R.string.own_habits, R.string.settings_autocorrect,
                                             R.string.settings_auto_capitalisation, R.string.own_sentence_check, R.string.notice_bar)
@@ -442,19 +445,27 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         Updates.SettingsCard()
                     }
                     Page.Tonette -> ly.anoma.hex.own.TonettePage()
+                    Page.SoundPacks -> ly.anoma.hex.own.SoundPacks(speech, revision)
                     Page.Audio -> {
-                        val count = ly.anoma.hex.own.Tonette.prefs(context).all.size
+                        val pack = remember(revision) { ly.anoma.hex.own.SoundPack.read(context, speech) }
                         Card {
-                            Entry(stringResource(R.string.tonette), stringResource(R.string.tonette_intro),
-                                value = if (count > 0) stringResource(R.string.tonette_active, count) else "›", action = { open(Page.Tonette) })
-                            if (count > 0) Entry(stringResource(R.string.tonette_regular))
-                            ly.anoma.hex.own.TonetteResets()
+                            Entry(stringResource(R.string.sound_pack), pack.title(context) + "\n" + stringResource(R.string.sound_pack_detail),
+                                noteLines = Int.MAX_VALUE, action = { open(Page.SoundPacks) })
                         }
-                        ly.anoma.hex.own.Heading(R.string.tonette_keys)
-                        ly.anoma.hex.own.AudioPage(typing, revision)
-                        ly.anoma.hex.own.Heading(R.string.settings_dictation)
-                        Card { DictationSoundRows(dictationSounds, soundSet, { speech.dictationSounds = it }) { open(Page.Sounds) } }
-                        ly.anoma.hex.own.CueLevels(dictationSounds, soundSet)
+                        Card { KeyClickRows(typing, revision) }
+                        Card {
+                            Toggle(stringResource(R.string.dictation_sounds), stringResource(R.string.dictation_sounds_detail),
+                                dictationSounds, noteLines = Int.MAX_VALUE) {
+                                speech.dictationSounds = it
+                                if (!it) ly.anoma.hex.speech.DictationSounds.release()
+                            }
+                        }
+                        ly.anoma.hex.own.Heading(R.string.sound_fine)
+                        Card {
+                            Entry(stringResource(R.string.sound_mix_title), stringResource(R.string.mix_detail), action = { open(Page.SoundMix) })
+                            Rule()
+                            Entry(stringResource(R.string.tonette), stringResource(R.string.effect_detail), action = { open(Page.Tonette) })
+                        }
                     }
                     Page.Haptics -> ly.anoma.hex.own.HapticsPage(typing, revision)
                     Page.Animations -> Card {
@@ -476,8 +487,22 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Bar -> BarPage { open(Page.Editing) }
                     Page.Editing -> ly.anoma.hex.own.EditingPage()
                     Page.Dictionary -> ly.anoma.hex.own.DictionaryPage()
-                    Page.Writing -> ly.anoma.hex.own.WritingPage({ open(Page.Model) }, { open(Page.Grammar) })
-                    Page.Grammar -> ly.anoma.hex.own.GrammarSettingsPage { open(Page.Writing) }
+                    Page.Writing -> ly.anoma.hex.own.WritingPage({ open(Page.Model) }, { open(Page.PredictionModel) },
+                        { open(Page.GrammarModel) }, { open(Page.RewriteModel) })
+                    Page.PredictionModel -> ly.anoma.hex.own.PredictionPage { open(Page.Phrases) }
+                    Page.GrammarModel, Page.RewriteModel -> ly.anoma.hex.own.WriterPage(page == Page.GrammarModel)
+                    Page.SoundMix -> {
+                        val count = ly.anoma.hex.own.Tonette.prefs(context).all.size
+                        if (count > 0) Card {
+                            Entry(stringResource(R.string.tonette_regular))
+                            ly.anoma.hex.own.TonetteResets()
+                        }
+                        ly.anoma.hex.own.AudioPage(typing, revision)
+                        ly.anoma.hex.own.SoundMix(typing, ly.anoma.hex.own.KeyLook(context).sounds)
+                        Card { Entry(stringResource(R.string.dictation_sound), value = stringResource(soundSet.label), action = { open(Page.Sounds) }) }
+                        ly.anoma.hex.own.CueLevels(dictationSounds, soundSet)
+                    }
+                    Page.Grammar -> ly.anoma.hex.own.GrammarSettingsPage { open(Page.GrammarModel) }
                     Page.Suggestions -> ly.anoma.hex.own.SuggestionsPage(typing, revision, { open(Page.Dictionary) },
                         { open(Page.Writing) }, { open(Page.Phrases) }, { open(Page.Words) })
                     Page.Templates -> ly.anoma.hex.own.TemplatePage()
@@ -541,7 +566,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             // Chosen for this phone (Labs › Pick the English model for this phone), the line says what is
                             // true now: waiting for Wi-Fi, downloading, stopped, or in use.
                             val size = ModelStore.english.megabytes
-                            val line = if (!fastEnglish || listening) null else if (chosenForPhone) when (english) {
+                            val fastInUse = ly.anoma.hex.own.speechRoute(speech).active == stringResource(R.string.model_fast)
+                            val line = if (!fastEnglish || listening || english == ModelStore.State.Ready && !fastInUse) null else if (chosenForPhone) when (english) {
                                 ModelStore.State.Ready -> stringResource(R.string.fast_english_chosen)
                                 ModelStore.State.WaitingForWifi -> stringResource(R.string.fast_english_chosen_waiting, size)
                                 is ModelStore.State.Loading -> stringResource(R.string.fast_english_chosen_loading, size, english.percent)

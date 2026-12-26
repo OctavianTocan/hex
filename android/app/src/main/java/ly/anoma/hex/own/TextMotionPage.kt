@@ -40,7 +40,7 @@ private fun Dial(title: Int, setting: KMutableProperty0<Int>, range: IntRange, m
             "wordPause" -> 130
             "wordGlideTime" -> 170
             "liveStep" -> 45
-            "liveStay" -> 520
+            "liveStay" -> 0
             "cursorOpacity" -> 60
             "phraseLength" -> 3
             "phrasePause" -> 200
@@ -82,7 +82,7 @@ private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: 
 @Composable
 private fun Switch(title: Int, setting: KMutableProperty0<Boolean>, detail: Int? = null, change: () -> Unit = {}) {
     var on by remember { mutableStateOf(setting.get()) }
-    Toggle(stringResource(title), detail?.let { stringResource(it) }, on, default = setting.name in listOf("wordsGlide", "liveGlow", "phraseCursor"), noteLines = Int.MAX_VALUE) {
+    Toggle(stringResource(title), detail?.let { stringResource(it) }, on, default = setting.name in listOf("wordsGlide", "liveGlow", "phrases", "liveCursor", "phraseCursor", "acceptSpace"), noteLines = Int.MAX_VALUE) {
         on = it; setting.set(it); change()
     }
 }
@@ -214,6 +214,7 @@ internal fun PhrasePage() {
     Card {
         Dial(R.string.own_phrase_pause, moves::phrasePause, 50..600, true)
         Rule(); Switch(R.string.own_live_cursor, moves::phraseCursor, R.string.own_phrase_cursor_detail) { cursor = moves.phraseCursor }
+        Rule(); Switch(R.string.accept_space, moves::acceptSpace, R.string.accept_space_detail)
         if (cursor) { Rule(); Dial(R.string.own_cursor_opacity, moves::cursorOpacity, 35..85) }
     }
 }

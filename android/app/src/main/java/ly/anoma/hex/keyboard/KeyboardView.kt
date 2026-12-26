@@ -69,7 +69,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         pad()
         background = Backdrop.of(context)
         if (hand != null) { clipToPadding = false; addView(hand, LayoutParams(0, 0)) }
-        addView(phrases, LayoutParams(-1, phrases.rowHeight))
+        strip.shareSuggestionSpace(phrases)
         if (edit != null) addView(edit, LayoutParams(-1, edit.rowHeight))
         addView(strip, LayoutParams(LayoutParams.MATCH_PARENT, strip.stripHeight))
         addView(keys, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -164,11 +164,18 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         checkGrammar()
         if (phrases.correcting && typed.isEmpty()) return
         phrases.clear()
-        if (!strip.recording && !strip.choosing && !keys.emojiOpen && typed.isEmpty() && slots.any { it?.kind == Suggestion.Kind.Next }) phrases.schedule()
+        if (!strip.recording && !strip.choosing && !keys.emojiOpen) {
+            if (typed.isEmpty()) phrases.schedule()
+            else slots.filterNotNull().firstOrNull {
+                it.kind in setOf(Suggestion.Kind.Word, Suggestion.Kind.Fix) && it.text.length > typed.length &&
+                    it.text.startsWith(typed, ignoreCase = true)
+            }?.let { phrases.completion(typed, it.text.drop(typed.length)) }
+        }
     }
     override fun corrected(changes: List<Pair<String, String>>, caret: Int) {
         if (!strip.recording && !strip.choosing && !keys.emojiOpen) phrases.correction(changes, caret)
     }
+    override fun acceptPrediction() = !strip.recording && !strip.choosing && !keys.emojiOpen && phrases.acceptSpace()
     override fun clearPrediction() = clearPreviews()
     fun clearPreviews() { phrases.clear(); draft.clear() }
     fun anchor(info: android.view.inputmethod.CursorAnchorInfo?) {
@@ -269,7 +276,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun status(phase: SpeechPhase, hint: String, note: Boolean = false) {
         if (this.phase != phase) clearPreviews()
         this.phase = phase
-        if (phase == SpeechPhase.Idle && !keys.emojiOpen) edit?.reset() else edit?.visibility = GONE
+        if (!keys.emojiOpen) {
+            if (phase == SpeechPhase.Idle) edit?.reset() else edit?.update()
+        }
         val idle = phase == SpeechPhase.Idle
         strip.prepare(phase, hint)
         if (!idle) { heldAt = null; closeMenu() }
@@ -297,7 +306,11 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         }
         if (!fallback && moves.liveCursor) draft.show(text, true, ::overKeys) else overKeys()
     }
-    fun settle(text: String) = live.settle(text)
+    fun settle(text: String) {
+        draft.clear()
+        strip.transcript("")
+        live.settle(text)
+    }
     fun setLevel(value: Float) { strip.setLevel(value); live.level(value) }
     fun flushRollover() = keys.flushRollover()
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }

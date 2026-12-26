@@ -144,7 +144,6 @@ internal fun AudioPage(typing: TypingPreferences, revision: Int) {
         look.sounds = Sounds.entries[it]
         if (KeyClick.audible(typing.clickPercent)) KeyClick.preview(context, typing.clickPercent ?: KeyClick.DEFAULT)
     }
-        SoundMix(typing, look.sounds)
     }
 }
 
@@ -203,7 +202,7 @@ private fun TouchRows(typing: TypingPreferences, revision: Int) {
 }
 
 @Composable
-private fun SoundMix(typing: TypingPreferences, family: Sounds) {
+internal fun SoundMix(typing: TypingPreferences, family: Sounds) {
     val context = LocalContext.current
     val saved = remember { KeySounds.pref(context) }
     var reset by remember { mutableIntStateOf(0) }

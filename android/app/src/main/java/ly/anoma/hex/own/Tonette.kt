@@ -18,6 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ly.anoma.hex.*
 import ly.anoma.hex.R
+import ly.anoma.hex.speech.SoundSet
+import ly.anoma.hex.speech.SpeechPreferences
 
 /** Offsets into the uncompressed bank. Only selected events enter the keyboard’s SoundPool. */
 internal object Tonette {
@@ -229,4 +231,68 @@ internal fun TonettePage() {
             }
         }
     }
+}
+
+/** A single selection owns both families. Mute switches and levels are independent. */
+internal data class SoundPack(val keys: Sounds = Sounds.Soft, val voice: SoundSet = SoundSet.Classic,
+                              val effects: Map<String, String> = emptyMap()) {
+    fun title(c: Context): String {
+        if (effects.isNotEmpty()) {
+            val group = effects.values.first().substringBefore('/')
+            return if (effects == Tonette.preset(group)) Tonette.pretty(group) else c.getString(R.string.mixed_pack)
+        }
+        if (this == SoundPack()) return c.getString(R.string.default_pack)
+        return if (keys.name == voice.name) c.getString(voice.label) else c.getString(R.string.mixed_pack)
+    }
+    fun select(c: Context, speech: SpeechPreferences) {
+        KeyLook(c).sounds = keys
+        speech.soundSet = voice
+        val editor = Tonette.prefs(c).edit().clear()
+        effects.forEach { (event, id) -> editor.putString(event, id) }
+        editor.apply()
+        Tonette.resetPlayers()
+    }
+    companion object {
+        fun read(c: Context, speech: SpeechPreferences) = SoundPack(KeyLook(c).sounds, speech.soundSet,
+            Tonette.prefs(c).all.mapValues { it.value.toString() })
+    }
+}
+
+@Composable
+internal fun SoundPacks(speech: SpeechPreferences, revision: Int) {
+    val context = LocalContext.current
+    val current = remember(revision) { SoundPack.read(context, speech) }
+    val player = remember { Audition(context) }
+    DisposableEffect(Unit) { onDispose { player.stop() } }
+    val catalog by produceState<Map<String, Tonette.Effect>>(emptyMap()) {
+        value = withContext(Dispatchers.IO) { Tonette.all(context) }
+    }
+    SettingTitle(R.string.sound_pack, current, SoundPack()) { it.select(context, speech) }
+    Label(stringResource(R.string.pack_note), size = 14, muted = true, mod = Modifier.padding(horizontal = 12.dp))
+    val builtIn = listOf(SoundPack()) + Sounds.entries.mapNotNull { keys ->
+        SoundSet.entries.find { it.name == keys.name }?.let { SoundPack(keys, it) }
+    }
+    Card {
+        builtIn.forEachIndexed { i, pack ->
+            if (i > 0) Rule()
+            Pick(pack.title(context), current == pack) { pack.select(context, speech) }
+        }
+    }
+    Heading(R.string.tonette)
+    val packs = remember(catalog) { catalog.values.map { it.group }.distinct().filter { it != "things" }.sorted() }
+    packs.chunked(7).forEach { batch ->
+        Card {
+            batch.forEachIndexed { i, group ->
+                if (i > 0) Rule()
+                val pack = SoundPack(effects = Tonette.preset(group))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        Pick(Tonette.pretty(group), current.effects == pack.effects) { pack.select(context, speech) }
+                    }
+                    Action(stringResource(R.string.tonette_preview)) { catalog["$group/key"]?.let(player::listen) }
+                }
+            }
+        }
+    }
+    Label(stringResource(R.string.tonette_credit), size = 14, muted = true)
 }

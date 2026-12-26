@@ -833,7 +833,7 @@ class HexKeyboard : InputMethodService() {
     /** A dictation's text, for the field it was spoken in ([spokenIn]): typed there even with the keyboard hidden, or
      * dropped when that field is gone. */
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
-        if (field.takes(spokenIn, currentInputConnection != null, engine.secure)) view?.settle(text)
+        if (!capture.hasNewerRecording && field.takes(spokenIn, currentInputConnection != null, engine.secure)) view?.settle(text)
         val change = changing
         changing = null
         if (change != null) {
@@ -875,7 +875,7 @@ class HexKeyboard : InputMethodService() {
     private val forgetKept = Runnable { dropKept() }
     private fun keep(text: String, heard: String, options: SpeechOptions, app: String?) {
         if (app == null) return
-        val earlier = kept?.takeIf { it.app == app && !it.offered }
+        val earlier = kept?.takeIf { it.app == app }
         kept = Kept(earlier?.let { it.text + " " + text } ?: text, earlier?.let { it.heard + " " + heard } ?: heard,
             options.copy(mayLearn = options.mayLearn && earlier?.options?.mayLearn != false), app)
         main.removeCallbacks(forgetKept)

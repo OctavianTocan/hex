@@ -77,18 +77,36 @@ internal fun ModelPage() {
     val context = LocalContext.current
     val chosen = Models.chosen(context)
     val all = Models.all(context)
-    val speech = remember { SpeechPreferences(context) }
-    val among = remember { speech.candidates.ifEmpty { listOf(speech.spoken) } }
+    val refresh = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val speech = remember(refresh.intValue) { SpeechPreferences(context) }
+    val options = remember(speech.language, speech.candidates, speech.translation) { speech.options(null) }
+    val among = options.languages
     val language = among.singleOrNull()
     val route = speechRoute(speech)
-    Card { ly.anoma.hex.Entry(stringResource(R.string.model_current), listOfNotNull(route.active, route.reason).joinToString("\n"), noteLines = Int.MAX_VALUE) }
-    val advice = remember { Models.advice(context, language) }
+    val selected = all.firstOrNull { it.id == chosen }
+    Card {
+        ly.anoma.hex.Entry(stringResource(R.string.voice_now, among.joinToString { it.label }),
+            listOfNotNull(selected?.let { stringResource(R.string.selected_model, it.name) },
+                stringResource(R.string.using_model, route.active), route.reason).joinToString("\n"), noteLines = Int.MAX_VALUE)
+        if (selected != null && !selected.writes(options)) {
+            val language = (among + DictationLanguage.entries).firstOrNull(selected::writes)
+            if (language != null) {
+                val text = stringResource(if (options.translate) R.string.voice_use_original else R.string.voice_switch, language.label)
+                Action(text) {
+                    speech.language = language
+                    if (options.translate) speech.translation = false
+                    refresh.intValue++
+                }
+            }
+        }
+    }
+    val advice = remember(options) { Models.advice(context, language).filter { it.first.writes(options) } }
     LaunchedEffect(Unit) { all.forEach { it.store.refresh(context) } }
     Card(Modifier.selectableGroup()) {
-        Line(stringResource(R.string.app_name), stringResource(R.string.own_model_hex), chosen == "") { Models.choose(context, "") }
+        Line(stringResource(R.string.models_auto), stringResource(R.string.own_model_hex), chosen == "") { Models.choose(context, "") }
     }
     val rest = all - advice.map { it.first }.toSet()
-    val (writes, others) = rest.partition { model -> among.all(model::writes) }
+    val (writes, others) = rest.partition { model -> model.writes(options) }
     val name = among.joinToString { it.label }
     Group(stringResource(R.string.own_model_advised, name), advice, chosen, route)
     Label(stringResource(R.string.own_model_advice), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
@@ -131,7 +149,9 @@ private fun Choice(model: Model, badge: Badge?, on: Boolean, route: SpeechRoute)
                 else stringResource(R.string.model_fallback, route.active) + "\n" + route.reason
             } else stringResource(R.string.model_selectable)
             Line(model.name, info + "\n" + status, on) { Models.choose(context, model.id) }
-        } else ly.anoma.hex.Entry(model.name, info, noteLines = Int.MAX_VALUE)
+        } else Line(model.name, info + "\n" + stringResource(if (on) R.string.voice_chosen_pending else R.string.voice_select_first), on) {
+            Models.choose(context, model.id)
+        }
         if (state is State.Loading) ProgressMeter((state as State.Loading).received, model.bytes)
         when (state) {
             State.Ready -> HoldAction(stringResource(R.string.own_model_delete)) { remove(context, model, on) }

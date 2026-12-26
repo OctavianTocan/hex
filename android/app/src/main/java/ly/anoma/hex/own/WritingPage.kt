@@ -42,59 +42,110 @@ internal fun writingName(context: android.content.Context, grammar: Boolean): St
     })
 }
 
+/** Every card opens the choices for just that task. Downloads are shared by both writing tools. */
 @Composable
-internal fun WritingPage(speech: () -> Unit, grammarPage: () -> Unit) {
+internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: () -> Unit, rewrite: () -> Unit) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { Language.refresh(context) }
-    var revision by remember { mutableIntStateOf(0) }
-    val changed = { revision++; Unit }
+    LaunchedEffect(Unit) { Language.refresh(context); PhoneWriter.check() }
     val nano by PhoneWriter.status.collectAsState()
     val words by Language.words.store.state.collectAsState()
     val files = Writer.entries.map { it.model.store.state.collectAsState().value }
-    Heading(R.string.models_roles)
-    Card {
-        val standard by ModelStore.small.state.collectAsState()
-        val fast by ModelStore.english.state.collectAsState()
-        val preferences = remember { ly.anoma.hex.speech.SpeechPreferences(context) }
-        val route = speechRoute(preferences)
-        Entry(stringResource(R.string.settings_dictation), listOfNotNull(route.active, route.reason).joinToString("\n"),
-            noteLines = Int.MAX_VALUE, action = speech)
-        if (standard is State.Loading) ProgressMeter((standard as State.Loading).received, 190085487L)
-        if (fast is State.Loading) ProgressMeter((fast as State.Loading).received, 135373280L)
-        Rule()
-        val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, preferences.spoken)
-        val installed = layout?.layoutCode in Sentence.KNOWN && words == State.Ready && Language.words.here(context)
-        Entry(stringResource(R.string.models_predict), stringResource(when {
-            !installed -> R.string.models_basic
-            Language.words.canLoad(context) -> R.string.models_words
-            else -> R.string.prediction_low_memory
-        }))
-        key(revision, nano, files) {
-            for (grammar in listOf(true, false)) {
-                Rule()
-                val choice = PhoneWriter.choice(context, grammar)
-                val note = if (choice == null) stringResource(R.string.models_auto) + " · " else ""
-                Entry(stringResource(if (grammar) R.string.models_grammar else R.string.own_rewrite),
-                    note + writingName(context, grammar), action = if (grammar) grammarPage else null)
-                if (choice != null) Action(stringResource(R.string.models_auto)) { PhoneWriter.choose(context, grammar, null); changed() }
-            }
+    val preferences = remember { ly.anoma.hex.speech.SpeechPreferences(context) }
+    val route = speechRoute(preferences)
+    val selected = Models.chosen(context)
+    val preferred = Models.all(context).find { it.id == selected }
+    @Composable fun task(title: Int, detail: Int, using: String, open: () -> Unit) {
+        Card {
+            Entry(stringResource(title), stringResource(detail) + "\n" + using, noteLines = Int.MAX_VALUE, action = open)
         }
     }
-    Heading(R.string.models_writing)
-    PhoneWriterCard(changed)
-    Label(stringResource(R.string.models_auto_detail), size = 14, muted = true, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 12.dp))
-    if (!Language.able) Card { Entry(stringResource(R.string.models_device)) }
-    Heading(R.string.models_predict)
-    Card { Fetch(Language.words, R.string.models_words, R.string.models_predict_detail, changed = changed) }
-    Heading(R.string.own_local_writing)
-    Writer.entries.forEach { writer ->
-        key(writer) { Card { Fetch(writer.model, writer.title, writer.detail, writer, changed, revision) } }
+    val voice = if (preferred != null && route.reason != null)
+        stringResource(R.string.voice_preference, preferred.name, route.active) else stringResource(R.string.using_model, route.active)
+    task(R.string.settings_dictation, R.string.role_voice, voice, speech)
+    val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, preferences.spoken)
+    val prediction = when {
+        !Sentence.useDownload(context) || layout?.layoutCode !in Sentence.KNOWN || words != State.Ready ||
+            !Language.words.here(context) -> R.string.models_basic
+        Language.words.canLoad(context) -> R.string.models_words
+        else -> R.string.prediction_low_memory
     }
-    Label(stringResource(R.string.own_writing_private), size = 14, muted = true, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 16.dp))
+    task(R.string.models_predict, R.string.role_predict, stringResource(R.string.using_model, stringResource(prediction)), predictions)
+    key(nano, files) {
+        for (review in listOf(true, false)) {
+            val name = writingName(context, review)
+            val chosen = PhoneWriter.choice(context, review)
+            val status = when {
+                chosen == null -> stringResource(R.string.role_auto, name)
+                name != stringResource(chosen.title) -> stringResource(chosen.title) + "\n" + name
+                else -> stringResource(R.string.using_model, name)
+            }
+            task(if (review) R.string.grammar else R.string.own_rewrite,
+                if (review) R.string.role_grammar else R.string.role_rewrite, status, if (review) grammar else rewrite)
+        }
+    }
+    Label(stringResource(R.string.own_writing_private), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
 }
 
 @Composable
-private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = null, changed: () -> Unit = {}, revision: Int = 0) {
+internal fun PredictionPage(phrases: () -> Unit) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { Language.words.store.refresh(context) }
+    var enabled by remember { mutableStateOf(Sentence.useDownload(context)) }
+    val state by Language.words.store.state.collectAsState()
+    Card {
+        Entry(stringResource(R.string.models_basic), stringResource(R.string.basic_detail), noteLines = Int.MAX_VALUE)
+        Rule()
+        Entry(stringResource(R.string.own_phrase_title), stringResource(R.string.phrase_model_detail), noteLines = Int.MAX_VALUE, action = phrases)
+    }
+    Heading(R.string.one_prediction_download)
+    Card {
+        Fetch(Language.words, R.string.models_words, R.string.prediction_detail)
+        if (state == State.Ready && Language.able) {
+            Rule()
+            Toggle(stringResource(R.string.use_prediction), stringResource(R.string.use_prediction_detail),
+                enabled, default = true, noteLines = Int.MAX_VALUE) {
+                enabled = it
+                context.getSharedPreferences("own.typing", 0).edit().putBoolean("usePredictionModel", it).apply()
+                if (!it) Language.words.free()
+            }
+        }
+    }
+    if (!Language.able) Card { Entry(stringResource(R.string.models_device)) }
+}
+
+@Composable
+internal fun WriterPage(grammar: Boolean) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { Language.refresh(context) }
+    var revision by remember(grammar) { mutableIntStateOf(0) }
+    val changed = { revision++; Unit }
+    val nano by PhoneWriter.status.collectAsState()
+    val files = Writer.entries.map { it.model.store.state.collectAsState().value }
+    val choice = remember(grammar, revision, files) { PhoneWriter.choice(context, grammar) }
+    val role = stringResource(if (grammar) R.string.grammar else R.string.own_rewrite)
+    key(nano, files, revision) {
+        Card {
+            Entry(stringResource(if (grammar) R.string.grammar_model_task else R.string.rewrite_model_task),
+                stringResource(if (grammar) R.string.grammar_model_detail else R.string.rewrite_model_detail), noteLines = Int.MAX_VALUE)
+            Rule()
+            Pick(stringResource(R.string.models_auto) + if (choice == null) " · " + writingName(context, grammar) else "", choice == null) {
+                PhoneWriter.choose(context, grammar, null); changed()
+            }
+            if (choice != null) Entry(stringResource(R.string.selected_model, stringResource(choice.title)), writingName(context, grammar), noteLines = Int.MAX_VALUE)
+        }
+    }
+    Heading(R.string.auto_options)
+    PhoneWriterCard(changed)
+    Heading(R.string.local_for_role)
+    Label(stringResource(R.string.local_explained, role), size = 14, muted = true, mod = Modifier.padding(horizontal = 12.dp))
+    if (!Language.able) Card { Entry(stringResource(R.string.models_device)) }
+    Writer.entries.filter { grammar || !it.grammarOnly }.sortedByDescending { it.model.store.state.value == State.Ready }.forEach { writer ->
+        key(writer) { Card { Fetch(writer.model, writer.title, writer.detail, writer, changed, revision, grammar) } }
+    }
+}
+
+@Composable
+private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = null, changed: () -> Unit = {}, revision: Int = 0, grammar: Boolean = false) {
     val context = LocalContext.current
     val state by model.store.state.collectAsState()
     var broken by remember { mutableStateOf(model.broken(context)) }
@@ -125,14 +176,13 @@ private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = nu
                 State.Ready -> {
                     if (broken) Action(stringResource(R.string.own_model_again)) { model.forgive(context); broken = false; changed() }
                     if (!broken && writer != null) {
-                        for (grammar in listOf(true, false)) {
-                            if (!grammar && writer.grammarOnly) continue
-                            val role = stringResource(if (grammar) R.string.grammar else R.string.own_rewrite)
-                            val chosen = remember(revision, state, grammar) { PhoneWriter.choice(context, grammar) == writer }
-                            Pick(stringResource(if (chosen) R.string.models_now else R.string.models_action, role), chosen) {
-                                PhoneWriter.choose(context, grammar, writer); changed()
-                            }
+                        val role = stringResource(if (grammar) R.string.grammar else R.string.own_rewrite)
+                        val chosen = remember(revision, state, grammar) { PhoneWriter.choice(context, grammar) == writer }
+                        Pick(stringResource(if (chosen) R.string.models_now else R.string.models_action, role), chosen) {
+                            PhoneWriter.choose(context, grammar, writer); changed()
                         }
+                        if (!writer.grammarOnly && PhoneWriter.choice(context, !grammar) == writer)
+                            Label(stringResource(R.string.used_by_other, stringResource(if (grammar) R.string.own_rewrite else R.string.grammar)), size = 14, muted = true)
                     }
                     HoldAction(stringResource(R.string.own_model_delete)) {
                         model.delete(context); broken = false

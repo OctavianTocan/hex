@@ -16,19 +16,41 @@ import ly.anoma.hex.*
 import ly.anoma.hex.R
 
 /** Only preferences owned by the keyboard. Never include the template library in a template. */
-private class Templates(val c: Context) {
+internal class Templates(val c: Context) {
     val library = c.getSharedPreferences("own.templates", Context.MODE_PRIVATE)
     private val files = listOf("own.look", "own.theme", "own.moves", "own.typing", "own.keyAudio",
         "own.haptics", "own.cues", "own.tonette", "typing", "speech", "own")
     private val skip = setOf("gboardFirst", "fastTapsGain", "pinnedEmoji", "recentLanguages",
         "vocabularyTerms", "wordReplacements", "clipboardHistory", "dictationFixes", "dictationFixesOff",
         "wordsUndo", "wordsImports", "importedWordsCount", "importedWordsRevision",
-        "private", "unwanted", "signatureText", "voiceOnly")
+        "private", "unwanted", "signatureText", "voiceOnly", "learnWords", "learnFixes")
     private fun prefs(file: String) = c.getSharedPreferences(file, Context.MODE_PRIVATE)
     // Pair rejection counters are stored under a base64-encoded digest in typing.
     private val refusal = Regex("[A-Za-z0-9+/]{43}=")
     private fun include(file: String, key: String) = key !in skip && (file != "own" || key == "model") &&
         !(file == "typing" && refusal.matches(key))
+    // Previous releases saved signature text in templates. Scrub saved items and both undo slots.
+    fun sanitized(key: String, data: String, portable: Boolean = false): String {
+        if (!key.startsWith("item.") && key != "undo" && key != "recover") return data
+        val root = JSONObject(data)
+        for (file in root.keys().asSequence().toList()) {
+            if (file !in files) { root.remove(file); continue }
+            val values = root.getJSONObject(file)
+            for (name in values.keys().asSequence().toList()) {
+                if (!include(file, name) || portable && !Backup.portable(file, name)) values.remove(name)
+            }
+            if (portable && file == "own.look" && values.optInt("ground") == Ground.Photo.ordinal) values.remove("ground")
+        }
+        return root.toString()
+    }
+    fun migrate() {
+        val updates = library.edit()
+        for ((key, data) in library.all) if (data is String) {
+            val safe = runCatching { sanitized(key, data) }.getOrNull() ?: continue
+            if (safe != data) updates.putString(key, safe)
+        }
+        updates.apply()
+    }
     private val picture = File(c.filesDir, "own-background.jpg")
     private fun photo(id: Long) = File(c.filesDir, "template-photo-$id.jpg")
 
@@ -96,7 +118,7 @@ private class Templates(val c: Context) {
 @Composable
 internal fun TemplatePage() {
     val c = LocalContext.current
-    val store = remember { Templates(c) }
+    val store = remember { Templates(c).apply { migrate() } }
     val library = store.library
     var name by remember { mutableStateOf("") }
     var revision by remember { mutableIntStateOf(0) }

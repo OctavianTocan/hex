@@ -276,7 +276,7 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
             Depth.Outline -> R.string.own_line_size
             else -> R.string.key_strength
         }
-        Card { Percent(finish, intensity, KeyLook.SHARES, setIntensity, default = if (depth == Depth.Flat) 0 else 50, done = saveIntensity) }
+        key(depth) { Card { Percent(finish, intensity, KeyLook.SHARES, setIntensity, default = if (depth == Depth.Flat) 0 else 50, done = saveIntensity) } }
     }
 }
 

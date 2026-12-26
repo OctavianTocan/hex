@@ -64,7 +64,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         // What it knew was about another text.
         val request = Request(said, reading)
         asked = request; heard = null
-        val general = model.language in KNOWN && Language.words.here(context)
+        val general = useDownload(context) && model.language in KNOWN && Language.words.here(context)
         if (net == null && !general) return
         worker.execute {
             if (asked !== request) return@execute
@@ -151,7 +151,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     /** The same by the language model. It tells one token of the next word, which is all of a common one; words that begin
      * alike share it as often as each is used. */
     private fun deep(text: String, reading: Reading): FloatArray? {
-        if (!Language.words.ready(context)) return null
+        if (!useDownload(context) || !Language.words.ready(context)) return null
         val starts = starts() ?: return null
         val chances = Language.words.next(context, reading.on(text)) ?: return null
         return FloatArray(model.words) {
@@ -187,6 +187,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         /** The model answers soon enough to wait for it, in nanoseconds. */
         private const val SOON = 90_000_000L
         /** The languages of the typing models that the language model was made for. */
+        fun useDownload(context: Context) = context.getSharedPreferences("own.typing", 0).getBoolean("usePredictionModel", true)
         val KNOWN = setOf("en", "es", "de", "fr", "pt")
         /** How many letters of the text before the cursor the language model reads: from where, and until it begins anew. */
         const val REACH = 240
