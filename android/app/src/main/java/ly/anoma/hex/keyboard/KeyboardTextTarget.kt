@@ -16,6 +16,8 @@ internal interface KeyboardTextTarget {
     fun compose(text: String): Boolean = commit(text)
     /** The composing text is done: the editor keeps it as its own text (Labs › Keyboard › Hardware keyboard). */
     fun finishComposing() {}
+    /** The editor underlines what stands from [start] to [end], until [finishComposing]. */
+    fun mark(start: Int, end: Int): Boolean = false
     fun deleteBefore(length: Int): Boolean
     fun deleteCodePointsBefore(count: Int): Boolean
     /** Deletes this much on both sides of the cursor. */
@@ -40,6 +42,7 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
     // The word a physical keyboard is typing (Labs › Keyboard › Hardware keyboard), replaced whole each letter.
     override fun compose(text: String) = ic?.setComposingText(text, 1) ?: false
     override fun finishComposing() { ic?.finishComposingText() }
+    override fun mark(start: Int, end: Int) = ic?.setComposingRegion(start, end) ?: false
     override fun deleteBefore(length: Int) = ic?.deleteSurroundingText(length, 0) ?: false
     override fun deleteCodePointsBefore(count: Int) = ic?.deleteSurroundingTextInCodePoints(count, 0) ?: false
     override fun deleteAround(before: Int, after: Int) = ic?.deleteSurroundingText(before, after) ?: false

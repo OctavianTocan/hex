@@ -7,6 +7,7 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.DisplayMetrics
@@ -27,8 +28,10 @@ import ly.anoma.hex.own.BAR_ICON
 import ly.anoma.hex.own.BAR_ICON_SOLID
 import ly.anoma.hex.own.BarRow
 import ly.anoma.hex.own.BarTool
+import ly.anoma.hex.own.Moves
 import ly.anoma.hex.own.PictureChip
 import ly.anoma.hex.own.Themes
+import ly.anoma.hex.own.WordMotion
 import ly.anoma.hex.own.appear
 import ly.anoma.hex.own.turnInto
 import ly.anoma.hex.own.use
@@ -77,6 +80,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val slotViews = List(3) { FrameLayout(context) }
     private val words = List(3) { Word(context) }
     private val measurePaint = TextPaint()
+    private val wordMotion = WordMotion(slotRow, words)
+    // While somebody types fast the suggestions can wait for a short pause (Moves.wordsWait).
+    private var askedAt = 0L
+    private var waitsSince = 0L
+    private var waiting: Pair<List<Suggestion?>, String>? = null
+    private val showWaiting = Runnable { waiting?.let { (slots, token) -> showSuggestions(slots, token) } }
     private val dividers = List(2) { View(context) }
     private var offered = arrayOfNulls<String>(3)
     private val refusable = BooleanArray(3)
@@ -387,6 +396,18 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
      * otherwise the likeliest word in the middle and the next on the left, as Gboard and iPhone place
      * them. The emoji always keeps the last slot (Labs › Keyboard › Emoji suggestions). */
     fun suggestions(slots: List<Suggestion?>, token: String = "") {
+        val now = SystemClock.uptimeMillis()
+        val quick = now - askedAt < 180
+        askedAt = now
+        if (quick && token.isNotEmpty() && slots.any { it != null } && offered.any { it != null } && !ime.engine.swiping && Moves.of(context).wordsWait &&
+            (waiting == null || now - waitsSince < 500)) {
+            if (waiting == null) waitsSince = now
+            waiting = slots to token
+            removeCallbacks(showWaiting); postDelayed(showWaiting, 130)
+        } else showSuggestions(slots, token)
+    }
+    private fun showSuggestions(slots: List<Suggestion?>, token: String) {
+        waiting = null; removeCallbacks(showWaiting)
         // Typing or swiping started: the suggestions (a swipe's word so far) matter more than the notice, which comes
         // back in the next field.
         if (slots.any { it?.kind == Suggestion.Kind.Typed } || ime.engine.swiping) { notice = null; ime.pictures.done() }
@@ -397,6 +418,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // New suggestions (a letter typed, a word picked, another field) bring them back from the tools key's swap.
         if (!next.contentEquals(offered)) toolsPinned = false
         offered = next
+        wordMotion.before()
         for (i in 0..2) {
             val slot = shown[i]
             val s = slot?.text.orEmpty()
@@ -425,6 +447,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         dividers[0].visibility = if (!filled[0] || !filled[1]) INVISIBLE else VISIBLE
         dividers[1].visibility = if (!filled[1] || !filled[2]) INVISIBLE else VISIBLE
         weigh()
+        wordMotion.after()
         update()
     }
     /** Whether [view] is one of the suggestions. */
@@ -656,6 +679,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val state = context.getString(if (processing) R.string.keyboard_transcribing else R.string.keyboard_recording)
         if (idle) scope.contentDescription = null else scope.postDelayed({ if (!this.idle) scope.contentDescription = state }, 200)
         if (idle || phase == SpeechPhase.Opening) scope.clear()
+        if (!idle) scope.run(processing)
     }
     /** Before [status]: this phase's hint and whether it is idle, so the caller can close the menu first. */
     fun prepare(phase: SpeechPhase, hint: String) { this.hint = hint; idle = phase == SpeechPhase.Idle }
@@ -699,6 +723,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
 
     override fun onDetachedFromWindow() {
         removeCallbacks(copyExpired)
+        removeCallbacks(showWaiting); waiting = null; wordMotion.stop()
         cancelGestures()
         reveal?.cancel(); reveal = null; well.clipBounds = null
         super.onDetachedFromWindow()

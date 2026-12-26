@@ -29,6 +29,7 @@ import androidx.core.view.children
 import androidx.emoji2.emojipicker.EmojiPickerView
 import ly.anoma.hex.own.KeyLook
 import ly.anoma.hex.own.SideKey
+import ly.anoma.hex.own.VoiceKey
 import ly.anoma.hex.R
 import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.LetterCase
@@ -189,7 +190,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private var stroke: SwipeStroke? = null
     private var strokeKey: KeyCap? = null
     private var swipe: KeyboardEngine.SwipeContext? = null
-    private val trail = SwipeTrail(this, (ink and 0xFFFFFF) or ((if (ink.isLight()) 0x80 else 0x66) shl 24), 6 * density)
+    private val trail = SwipeTrail(this, (ink and 0xFFFFFF) or ((if (ink.isLight()) 0x80 else 0x66) shl 24), context.getColor(R.color.accent), 6 * density)
     private val preview = SwipePreview { post(it) }
     // Labs › Keyboard › Delete words when held: the gap before the next word, or 0 while the held key repeats letters
     // (the lab off, or a field whose words can't be read, from the first repeat to the lift).
@@ -235,14 +236,16 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             }
             true
         }
-        comma = caps.cap(",", context.getString(R.string.keyboard_comma), modifier) { ime.engine.type(commaText(current)) }
+        comma = caps.cap(",", context.getString(R.string.keyboard_comma), modifier) {
+            if (voiceIs(VoiceKey.Comma)) ime.toggleSpeech() else ime.engine.type(commaText(current))
+        }
         // On the =< page the key is <, which that page's rows have no room for, so it keeps the holds the <
         // key had there. Elsewhere it is the field's mark or a comma, a plain key as before: the long click
         // is attached only while that page shows (showPage).
         typesOnLift(comma, preview = { null },
             holds = { if (current?.more == true && current?.swiftKey == false) listOf(LetterFeedback.symbolHolds('<')) else emptyList() },
             // SwiftKey layout: held on the letters, the comma dictates as the Hex key held does.
-            talks = { current?.let { it.swiftKey && !it.symbols } == true },
+            talks = { swiftKeyLetters(current) || voiceIs(VoiceKey.HoldComma) },
             opens = { if (commaEmoji(current)) ({ host.openEmoji() }) else null },
             type = { option -> if (option != null) ime.engine.type(option) else comma.performClick() })
         bottomSlides[comma] = { ime.engine.type(commaText(current)) }
@@ -336,17 +339,21 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             }
             true
         }
-        period = caps.cap(".", context.getString(R.string.keyboard_period), modifier) { ime.engine.type(periodText(current)) }
+        period = caps.cap(".", context.getString(R.string.keyboard_period), modifier) {
+            if (voiceIs(VoiceKey.Period)) ime.toggleSpeech() else ime.engine.type(periodText(current))
+        }
         // Held on the letters page, period offers Gboard's punctuation; on ?123 an ellipsis, and on =<
         // what its > holds.
         period.setOnLongClickListener {
-            host.openAccents(periodHolds(current).flatten(), it); true
+            if (voiceIs(VoiceKey.HoldPeriod)) ime.toggleSpeech() else host.openAccents(periodHolds(current).flatten(), it)
+            true
         }
         period.longClickLabel = context.getString(R.string.keyboard_more_characters)
         // SwiftKey layout's period on the letters: one row in its own order, and a sideways flick opens it at once.
         typesOnLift(period, preview = { null }, holds = { periodHolds(current) },
             default = { when { current?.symbols != false -> 0; current?.swiftKey == true -> LetterFeedback.SWIFTKEY_PERIOD_DEFAULT
                 else -> LetterFeedback.PERIOD_DEFAULT } },
+            talks = { voiceIs(VoiceKey.HoldPeriod) },
             ordered = { swiftKeyLetters(current) }, flicks = { swiftKeyLetters(current) },
             type = { option -> if (option != null) ime.engine.type(option) else period.performClick() })
         bottomSlides[period] = { ime.engine.type(periodText(current)) }
@@ -417,8 +424,11 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     }
 
     /** On the comma the emoji need no key, but SwiftKey layout's comma dictates when held, so there they keep it. */
-    private fun emojiShown(page: KeyboardPage) = look.sideKey != SideKey.None && (look.sideKey != SideKey.Comma || page.swiftKey)
-    private fun commaEmoji(page: KeyboardPage?) = look.sideKey == SideKey.Comma && page != null && !page.symbols && !page.swiftKey
+    private fun emojiShown(page: KeyboardPage) = look.sideKey != SideKey.None && (look.sideKey != SideKey.Comma || page.swiftKey || voiceIs(VoiceKey.HoldComma, page))
+    private fun commaEmoji(page: KeyboardPage?) = look.sideKey == SideKey.Comma && page != null && !page.symbols && !page.swiftKey && !voiceIs(VoiceKey.HoldComma, page)
+    /** Whether the microphone is on the letters in this way. An address keeps its marks: it needs them more. */
+    private fun voiceIs(way: VoiceKey, page: KeyboardPage? = current) = look.voiceKey == way && page != null && !page.symbols && !searching &&
+        (way == VoiceKey.HoldComma || way == VoiceKey.HoldPeriod || page.commaText == ",")
     /** The letters' [row], whose space bar has the emoji key's place when that key is off. */
     private fun withEmoji(row: List<Pair<KeyCap, Float>>, page: KeyboardPage) = if (emojiShown(page)) row else row.filter { it.first != emojiKey }
         .map { (key, width) -> key to if (key == spaceKey) width + KeyboardMetrics.EMOJI else width }
@@ -430,6 +440,8 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private fun periodHolds(page: KeyboardPage?): List<List<String>> = when {
         page == null || page.symbols -> listOf(LetterFeedback.symbolHolds(periodText(page)[0]))
         page.swiftKey -> LetterFeedback.swiftKeyPeriodHolds
+        // With the microphone in its place, the full stop itself is the one under the finger.
+        voiceIs(VoiceKey.Period, page) -> LetterFeedback.voicePeriodHolds
         else -> LetterFeedback.periodHolds
     }
 
@@ -594,14 +606,17 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         comma.labelSize = if (commaLabel == "@") 19f else KeyCaps.LETTER
         val commaHeld = page.more && !page.swiftKey
         val commaEmoji = commaEmoji(page)
-        comma.crown(if (commaEmoji) R.drawable.ic_emoji else null)
+        val commaVoice = voiceIs(VoiceKey.Comma, page); val holdsVoice = voiceIs(VoiceKey.HoldComma, page)
+        comma.crown(if (commaEmoji && !commaVoice) R.drawable.ic_emoji else null)
+        comma.instead(if (commaVoice) R.drawable.ic_mic else null)
         comma.longClickLabel = if (commaHeld) context.getString(R.string.keyboard_more_characters)
-            else if (commaEmoji) context.getString(R.string.keyboard_emoji) else null
-        comma.setOnLongClickListener(if (commaHeld) commaHolds else if (commaEmoji) View.OnLongClickListener { host.openEmoji(); true } else null)
-        comma.isLongClickable = commaHeld || commaEmoji
+            else if (commaEmoji) context.getString(R.string.keyboard_emoji) else if (holdsVoice) context.getString(R.string.own_voice_key) else null
+        comma.setOnLongClickListener(if (commaHeld) commaHolds else if (commaEmoji) View.OnLongClickListener { host.openEmoji(); true }
+            else if (holdsVoice) View.OnLongClickListener { ime.toggleSpeech(); true } else null)
+        comma.isLongClickable = commaHeld || commaEmoji || holdsVoice
         // SwiftKey layout: a microphone in the comma's corner says its hold dictates, as SwiftKey's does.
-        comma.hintIcon(if (swiftKeyLetters(page)) R.drawable.ic_mic else null)
-        comma.contentDescription = when (commaLabel) {
+        comma.hintIcon(if (commaVoice) (if (commaEmoji) R.drawable.ic_emoji else null) else if (swiftKeyLetters(page) || holdsVoice) R.drawable.ic_mic else null)
+        comma.contentDescription = if (commaVoice) context.getString(R.string.own_voice_key) else when (commaLabel) {
             "@" -> context.getString(R.string.keyboard_at)
             "/" -> context.getString(R.string.keyboard_slash)
             "," -> context.getString(R.string.keyboard_comma)
@@ -609,7 +624,10 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         }
         val periodLabel = page.periodText
         period.label?.text = periodLabel
-        period.contentDescription = if (periodLabel == ".") context.getString(R.string.keyboard_period) else periodLabel
+        val periodVoice = voiceIs(VoiceKey.Period, page)
+        period.instead(if (periodVoice) R.drawable.ic_mic else null)
+        period.hintIcon(if (voiceIs(VoiceKey.HoldPeriod, page)) R.drawable.ic_mic else null)
+        period.contentDescription = if (periodVoice) context.getString(R.string.own_voice_key) else if (periodLabel == ".") context.getString(R.string.keyboard_period) else periodLabel
         // An app's own label, else Gboard's symbol for the editor's action.
         val label = page.enter.label
         enterKey.label?.text = label.orEmpty(); enterKey.requestLayout()

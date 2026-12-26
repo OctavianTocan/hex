@@ -65,7 +65,7 @@ import ly.anoma.hex.words.WordsRows
 import ly.anoma.hex.words.WordsStore
 
 private enum class Page(val title: Int) {
-    Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Bar(R.string.own_bar), Dictionary(R.string.own_dictionary), Writing(R.string.own_writing), Crashes(R.string.own_crash), Backup(R.string.own_backup), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
+    Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Paint(R.string.own_paint), Motion(R.string.own_motion), Scene(R.string.own_scene), Words(R.string.own_word_motion), Bar(R.string.own_bar), Dictionary(R.string.own_dictionary), Writing(R.string.own_writing), Crashes(R.string.own_crash), Backup(R.string.own_backup), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
     Labs(R.string.settings_labs),
     Language(R.string.settings_dictation_language), Layout(R.string.settings_keyboard_layout), Height(R.string.settings_keyboard_height),
     Styles(R.string.settings_style),
@@ -75,10 +75,11 @@ private enum class Page(val title: Int) {
     HoldDelays(R.string.hold_delay), Holds(R.string.hold_space), Sounds(R.string.dictation_sound),
     HardwareShortcuts(R.string.hardware_shortcut);
     val parent get() = when (this) {
-        Diagnostics, KeyColors, Holds, Sounds, HardwareShortcuts -> Labs
-        Language, Styles, Replacements, WordsFile, Model -> Dictation
-        Layout, Height, Dictionary, Writing, Bar, HoldDelays -> Keyboard
+        Diagnostics, KeyColors, Holds, Sounds, HardwareShortcuts, Words -> Labs
+        Language, Styles, Replacements, WordsFile, Model, Scene -> Dictation
+        Layout, Height, Dictionary, Writing, Bar, HoldDelays, Motion -> Keyboard
         Theme -> Appearance
+        Paint -> Theme
         Policy, Licences -> Privacy
         Licence -> Licences
         else -> Home
@@ -368,7 +369,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Appearance -> AppearancePage(typing, revision, { open(Page.Theme) }) {
                         PracticeCard(practice) { practice = it }
                     }
-                    Page.Theme -> ThemePage()
+                    Page.Theme -> ThemePage { open(Page.Paint) }
+                    Page.Paint -> ly.anoma.hex.own.PaintPage()
+                    Page.Motion -> ly.anoma.hex.own.MotionPage(typing, revision) { PracticeCard(practice) { practice = it } }
+                    Page.Scene -> ly.anoma.hex.own.ScenePage()
+                    Page.Words -> ly.anoma.hex.own.WordsPage()
                     Page.Bar -> BarPage()
                     Page.Dictionary -> ly.anoma.hex.own.DictionaryPage()
                     Page.Writing -> ly.anoma.hex.own.WritingPage()
@@ -377,7 +382,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Model -> ModelPage()
                     Page.Dictation -> {
                         Card {
-                            Entry(stringResource(R.string.settings_style), value = stringResource(style.label), action = { open(Page.Styles) })
+                            Entry(stringResource(R.string.own_scene), value = own(Page.Scene), action = { open(Page.Scene) })
+                            Rule(); ly.anoma.hex.own.ScreenRows()
+                            Rule(); Entry(stringResource(R.string.settings_style), value = stringResource(style.label), action = { open(Page.Styles) })
                             Rule(); Toggle(stringResource(R.string.dictation_lowercase), stringResource(R.string.dictation_lowercase_detail),
                                 lowercase) { speech.lowercase = it }
                             Rule(); Toggle(stringResource(R.string.dictation_format_lists), stringResource(R.string.dictation_format_lists_detail),
@@ -447,7 +454,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Rule(); Entry(stringResource(R.string.settings_keyboard_height),
                                 value = if (customHeight != null) stringResource(R.string.custom_height_percent, customHeight) else stringResource(height.label),
                                 action = { open(Page.Height) })
-                        }, dictionary = { open(Page.Dictionary) }, writing = { open(Page.Writing) }, bar = { open(Page.Bar) }, holds = { open(Page.HoldDelays) })
+                        }, dictionary = { open(Page.Dictionary) }, writing = { open(Page.Writing) }, bar = { open(Page.Bar) }, holds = { open(Page.HoldDelays) }, motion = { open(Page.Motion) })
                     }
                     Page.Privacy -> {
                         // A statement, not rows that look tappable.
@@ -468,7 +475,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 R.string.clipboard_history to R.string.settings_privacy_lab_clipboard,
                                 R.string.imported_words to R.string.settings_privacy_lab_words,
                                 R.string.learn_words to R.string.settings_privacy_lab_learned,
-                                R.string.own_habits to R.string.own_habits_privacy).forEachIndexed { i, (name, keeps) ->
+                                R.string.own_habits to R.string.own_habits_privacy, R.string.own_screen to R.string.own_screen_privacy).forEachIndexed { i, (name, keeps) ->
                                 if (i != 0) Rule()
                                 Entry(stringResource(name), stringResource(keeps), titleLines = Int.MAX_VALUE, noteLines = Int.MAX_VALUE)
                             }
@@ -629,7 +636,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Label(stringResource(R.string.labs_keyboard), muted = true, size = 14,
                                 mod = Modifier.padding(start = 16.dp))
                             Card {
-                                HardwareKeyboardRows(typing, revision) { open(Page.HardwareShortcuts) }
+                                Entry(stringResource(R.string.own_word_motion), stringResource(R.string.own_word_motion_detail), own(Page.Words), { open(Page.Words) })
+                                Rule(); HardwareKeyboardRows(typing, revision) { open(Page.HardwareShortcuts) }
                                 Rule()
                                 // Labs › Keyboard › Emoji favourites: off, the panel is the picker's alone and no pins are read.
                                 Toggle(stringResource(R.string.emoji_favourites), stringResource(R.string.emoji_favourites_detail),
@@ -816,6 +824,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     return when (page) {
         Page.Appearance -> Themes.name(context) + "  ›"
         Page.Model -> Models.name(context) + "  ›"
+        Page.Scene -> stringResource(ly.anoma.hex.own.Moves.of(context).scene.title) + "  ›"
+        Page.Words -> stringResource(ly.anoma.hex.own.Moves.of(context).words.title) + "  ›"
         else -> "›"
     }
 }

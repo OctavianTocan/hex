@@ -12,8 +12,19 @@ internal enum class Hand { Both, Left, Right }
  * next keyboard's, or nothing. The order is what is saved. */
 internal enum class SideKey { Emoji, Switch, None, Comma }
 
+/** Where a microphone stands among the letters: held on a key that keeps its mark, or a key of its own in that mark's place. */
+internal enum class VoiceKey(val title: Int) {
+    None(R.string.own_voice_none), HoldComma(R.string.own_voice_hold_comma), HoldPeriod(R.string.own_voice_hold_period),
+    Comma(R.string.own_voice_comma), Period(R.string.own_voice_period)
+}
+
 /** Whose icons the keys and the top bar have: Gboard's bolder ones, Hex's own lines, or OpenCode's. */
 internal enum class Icons { Google, Hex, OpenCode }
+
+/** How a keycap stands on the keyboard. The order is what is saved. */
+internal enum class Depth(val title: Int) {
+    Flat(R.string.own_depth_flat), Edge(R.string.own_depth_edge), Shadow(R.string.own_depth_shadow), Outline(R.string.own_depth_outline)
+}
 
 /** How the keys look beyond their colours, in Gboard's terms. As it comes, every value is Gboard's look. */
 internal class KeyLook(private val context: Context) {
@@ -50,6 +61,9 @@ internal class KeyLook(private val context: Context) {
         set(value) = change { putInt("corners", value.coerceIn(SHARES)) }
     /** The same in dp. */
     val corner get() = corners * ROUNDEST / 100f
+    var depth: Depth
+        get() = Depth.entries[saved.getInt("depth", 0).coerceIn(Depth.entries.indices)]
+        set(value) = change { putInt("depth", value.ordinal) }
     /** What the keys sound like. */
     var sounds: Sounds
         get() = saved.getString("sounds", null).let { name -> Sounds.entries.firstOrNull { it.name == name } } ?: Sounds.Soft
@@ -66,6 +80,9 @@ internal class KeyLook(private val context: Context) {
     var sideKey: SideKey
         get() = SideKey.entries[saved.getInt("sideKey", SideKey.Comma.ordinal).coerceIn(SideKey.entries.indices)]
         set(value) = change { putInt("sideKey", value.ordinal) }
+    var voiceKey: VoiceKey
+        get() = saved.getString("voiceKey", null).let { name -> VoiceKey.entries.firstOrNull { it.name == name } } ?: VoiceKey.None
+        set(value) = change { putString("voiceKey", value.name) }
     var ground: Ground
         get() = Ground.entries[saved.getInt("ground", 0).coerceIn(Ground.entries.indices)]
         set(value) = change { putInt("ground", value.ordinal) }
@@ -88,7 +105,7 @@ internal class KeyLook(private val context: Context) {
             putInt("sideKey", SideKey.Emoji.ordinal)
         }
     }
-    private val usual get() = borders && letters == 100 && corners == CORNERS && ground == Ground.Plain
+    private val usual get() = borders && letters == 100 && corners == CORNERS && depth == Depth.Flat && ground == Ground.Plain
     val isHex get() = usual && !round && font == KeyFont.Inter && icons == Icons.Hex && sideKey == SideKey.Emoji
     val isGboard get() = usual && round && font == KeyFont.Google && icons == Icons.Google && sideKey == SideKey.Comma
 
@@ -113,7 +130,7 @@ internal class KeyLook(private val context: Context) {
         private const val ROUNDEST = 20
         /** [ly.anoma.hex.keyboard.KeyboardMetrics.CORNER] as a share of [ROUNDEST]. */
         private const val CORNERS = 35
-        private val SHAPES = listOf("borders", "round", "phoneFont", "font", "solid", "icons", "spaceName", "sideKey", "letters", "corners", "ground")
+        private val SHAPES = listOf("borders", "round", "phoneFont", "font", "solid", "icons", "spaceName", "sideKey", "letters", "corners", "depth", "ground")
         private val SOLID = mapOf(
             R.drawable.ic_emoji to R.drawable.ic_solid_emoji, R.drawable.ic_own_edit to R.drawable.ic_solid_edit, R.drawable.ic_own_rewrite to R.drawable.ic_solid_rewrite,
             R.drawable.ic_clipboard to R.drawable.ic_solid_clipboard, R.drawable.ic_own_theme to R.drawable.ic_solid_theme,

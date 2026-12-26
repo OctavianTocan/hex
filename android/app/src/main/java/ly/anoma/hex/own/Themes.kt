@@ -28,15 +28,18 @@ import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.R
 import java.io.FileOutputStream
 
-/** Somebody else's theme in Hex's colours, by day and by night. scripts/own/themes.mjs makes OpenCode's. */
-internal class Theme(val id: String, val name: String, val day: Palette, val night: Palette, val from: Source)
+/** Somebody else's theme in Hex's colours, by day and by night. scripts/own/themes.mjs makes all but Gboard's. */
+internal class Theme(val id: String, val name: String, val day: Palette, val night: Palette)
 
-/** Where a theme comes from. The desktop app and the command line draw most of theirs differently, so both are here. */
-internal enum class Source(val file: String, val title: Int) {
+/** Where a theme comes from, which its name tells when others are called the same. */
+private enum class Source(val file: String, val named: (String) -> String) {
     /** Gboard's own. The first of them, in the phone's colours, is not in the file: [GoogleThemes] makes it. */
-    Google("google.txt", R.string.own_theme_google),
-    Desktop("opencode.txt", R.string.own_theme_desktop),
-    CommandLine("opencode-cli.txt", R.string.own_theme_cli),
+    Google("google.txt", { if (it == "Google") "Gboard" else "Gboard $it" }),
+    /** OpenCode's desktop app and its command line draw most of theirs differently, so both are here. */
+    Desktop("opencode.txt", { it }),
+    CommandLine("opencode-cli.txt", { "$it Terminal" }),
+    /** Those people use most in their editors and terminals. */
+    Popular("popular.txt", { it }),
 }
 
 /** Hex's colours in the order of `NAMES` in themes.mjs. */
@@ -83,17 +86,27 @@ internal object Themes {
         private set
     private val watchers = mutableSetOf<() -> Unit>()
 
-    /** The phone's own colours, which follow its wallpaper, then those in the files. */
-    fun all(context: Context): List<Theme> = listOf(GoogleThemes.phone(context)) + filed(context)
+    /** The phone's own colours, which follow its wallpaper, then those in the files by their names, all as somebody painted them. */
+    fun all(context: Context): List<Theme> {
+        val painted = Paint.painted(saved(context))
+        return plain(context).map { one ->
+            if (one.id !in painted) one
+            else Theme(one.id, one.name, paint(context, one.id, night = false).on(one.day), paint(context, one.id, night = true).on(one.night))
+        }
+    }
+    /** The same as they come. */
+    fun plain(context: Context): List<Theme> = listOf(GoogleThemes.phone(context)) + filed(context)
+    fun paint(context: Context, id: String, night: Boolean) = Paint.of(saved(context), id, night)
+    fun paint(context: Context, id: String, night: Boolean, paint: Paint) { Paint.put(saved(context), id, night, paint); redress(context) }
 
     private fun filed(context: Context): List<Theme> = known ?: Source.entries.flatMap { from ->
         context.assets.open("themes/${from.file}").bufferedReader().useLines { lines ->
             lines.map { line ->
                 val (id, name, day, night) = line.split('\t')
-                Theme(id, name, palette(day), palette(night), from)
+                Theme(id, from.named(name), palette(day), palette(night))
             }.toList()
         }
-    }.also { known = it }
+    }.sortedBy { it.name.lowercase() }.also { known = it }
 
     private fun palette(words: String) = Palette(words.split(' ').map { Color.parseColor("#$it") }.toIntArray())
 
@@ -121,8 +134,9 @@ internal object Themes {
         app.registerComponentCallbacks(object : ComponentCallbacks {
             // A new wallpaper brings new phone colours.
             override fun onConfigurationChanged(configuration: Configuration) {
-                val phone = GoogleThemes.phone(app)
-                if (chosen(app) == GoogleThemes.PHONE && (phone.day != shown?.day || phone.night != shown?.night)) redress(app)
+                if (chosen(app) != GoogleThemes.PHONE) return
+                val phone = all(app).first()
+                if (phone.day != shown?.day || phone.night != shown?.night) redress(app)
             }
             @Deprecated("Deprecated in Java")
             override fun onLowMemory() = Unit
@@ -164,7 +178,7 @@ internal object Themes {
         val from = listOf(id, shade, theme?.day, theme?.night, KeyLook(context).borders)
         if (from == made) return
         // The ones before are not closed: what is still being drawn may look into them. They go once nothing does.
-        loader.providers = if (theme == null || (id == HEX && shade == Shade.Automatic)) emptyList() else listOf(provider(context, theme, shade))
+        loader.providers = if (theme == null || id == HEX && shade == Shade.Automatic && HEX !in Paint.painted(saved(context))) emptyList() else listOf(provider(context, theme, shade))
         made = from
     }
 

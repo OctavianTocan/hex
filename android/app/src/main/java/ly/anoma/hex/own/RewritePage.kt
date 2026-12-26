@@ -44,6 +44,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
 
     fun open() {
         leave()
+        ime.engine.unmark()
         written = ime.currentInputConnection?.takeIf { !ime.engine.secure }?.let(Written::of)
     }
 

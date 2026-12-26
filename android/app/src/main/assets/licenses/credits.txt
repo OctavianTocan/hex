@@ -96,6 +96,9 @@ SOFTWARE.
 The bold icons of the keys and the top bar: Google's Material Symbols, Rounded. Copyright Google LLC, Apache License 2.0
 (apache-2.0.txt). Changes: only their paths are kept, in white.
 
+Ninety of the themes, from Apprentice to Zenbones, are made from the color schemes of https://github.com/tinted-theming/schemes.
+MIT License, Copyright (c) 2022 Tinted Theming. See tinted-theming.txt. Changes: their colors are spread over Hex's own set.
+
 Hex's own key sounds are made from the recipes of Cuelume. MIT License, Copyright (c) 2026 Daniel Belyi. See cuelume.txt.
 Changes: one recipe is drier, and the sounds are made beforehand.
 

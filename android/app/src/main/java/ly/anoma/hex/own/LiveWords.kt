@@ -1,0 +1,205 @@
+package ly.anoma.hex.own
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import ly.anoma.hex.R
+import ly.anoma.hex.useInter
+import kotlin.math.exp
+import kotlin.math.sin
+
+/**
+ * What is said, in the keys' place while it is said. New words rise out of the theme's colour into the ink's; one that was heard
+ * wrong turns into the right one where it stands, and the others make room for it. At the end the finished text takes over the
+ * same way, stays long enough to be seen, and the keys come back. [keys] fade under it, and a tap brings them back at once.
+ */
+internal class LiveWords(context: Context, private val keys: View) : View(context) {
+    private class Word(var text: String, val glued: Boolean, val born: Long) {
+        var x = 0f; var y = 0f
+        var toX = 0f; var toY = 0f
+        var placed = false
+        /** When it became another word, and what it was. */
+        var turned = 0L
+        var was = ""
+        var gone = 0L
+    }
+    private val density = resources.displayMetrics.density
+    private val paint = Paint(TextView(context).apply { useInter(500) }.paint).apply { isAntiAlias = true; textSize = 21 * density }
+    private val ink = context.getColor(R.color.ink)
+    private val accent = context.getColor(R.color.accent)
+    private val words = ArrayList<Word>()
+    private val leaving = ArrayList<Word>()
+    private val line = 31 * density
+    private val side = 18 * density
+    private val space = paint.measureText(" ")
+    private var scroll = 0f
+    private var toScroll = 0f
+    private var last = 0L
+    private var thinking = 0L
+    /** The finished text is shown, and touches go to the keys again. */
+    private var settled = false
+    /** Somebody wanted the keys: not again in this dictation. */
+    private var refused = false
+    private val leave = Runnable { hide() }
+
+    init {
+        visibility = GONE
+        isClickable = true
+        setTag(R.id.own_felt, true)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        setOnClickListener { refused = true; hide() }
+    }
+
+    /** A dictation starts. */
+    fun begin() { removeCallbacks(leave); refused = false; settled = false; thinking = 0L; if (visibility == VISIBLE) { animate().cancel(); showKeys(1f) }; visibility = GONE; forget() }
+    /** What was understood so far. */
+    fun heard(text: String) {
+        if (refused || settled || text.isBlank()) return
+        if (visibility != VISIBLE) {
+            visibility = VISIBLE; alpha = 1f; last = 0L
+            showKeys(0f)
+        }
+        become(text)
+    }
+    /** The recording ended, and the finished text is being written. */
+    fun think() { if (visibility == VISIBLE && thinking == 0L) { thinking = SystemClock.uptimeMillis(); invalidate() } }
+    /** The finished text, which is in the field already. */
+    fun settle(text: String) {
+        if (visibility != VISIBLE) return
+        thinking = 0L; settled = true
+        become(text)
+        removeCallbacks(leave); postDelayed(leave, STAY)
+    }
+    /** Dictation rests. Unless the finished text is still to be seen, the keys come back. */
+    fun rest() { if (visibility == VISIBLE && !settled) hide() }
+
+    private fun hide() {
+        removeCallbacks(leave)
+        if (visibility != VISIBLE) return
+        settled = true
+        showKeys(1f)
+        if (!ValueAnimator.areAnimatorsEnabled()) { visibility = GONE; forget(); return }
+        animate().alpha(0f).setDuration(140).withEndAction { visibility = GONE; alpha = 1f; forget() }.start()
+    }
+    private fun showKeys(alpha: Float) {
+        keys.animate().cancel()
+        if (ValueAnimator.areAnimatorsEnabled()) keys.animate().alpha(alpha).setDuration(if (alpha == 0f) 120 else 180).start() else keys.alpha = alpha
+    }
+    private fun forget() { words.clear(); leaving.clear(); scroll = 0f; toScroll = 0f }
+
+    private fun split(text: String): List<Pair<String, Boolean>> = text.split(Regex("\\s+")).filter { it.isNotEmpty() }.flatMap { word ->
+        // Chinese has no spaces to part it at.
+        if (word.any { it.code in 0x2E80..0x9FFF }) word.mapIndexed { i, c -> c.toString() to (i > 0) } else listOf(word to false)
+    }.takeLast(MOST)
+    private fun plain(word: String) = word.lowercase().trim { !it.isLetterOrDigit() }
+
+    /** The words turn into those of [text]: what is in both stays, as much of it as possible in the same order. */
+    private fun become(text: String) {
+        val now = SystemClock.uptimeMillis()
+        val next = split(text)
+        val old = words.toList()
+        var same = 0
+        while (same < old.size && same < next.size && plain(old[same].text) == plain(next[same].first)) same++
+        val a = old.drop(same); val b = next.drop(same)
+        val best = Array(a.size + 1) { IntArray(b.size + 1) }
+        for (i in a.indices.reversed()) for (j in b.indices.reversed())
+            best[i][j] = if (plain(a[i].text) == plain(b[j].first)) best[i + 1][j + 1] + 1 else maxOf(best[i + 1][j], best[i][j + 1])
+        words.clear()
+        for (i in 0 until same) words += old[i].also { it.text = next[i].first }
+        var i = 0; var j = 0; var fresh = 0
+        while (i < a.size || j < b.size) {
+            if (i < a.size && j < b.size && plain(a[i].text) == plain(b[j].first)) { words += a[i].also { it.text = b[j].first }; i++; j++; continue }
+            // The stretch until the next word that stays: as many as can turn into each other do.
+            var toA = i; var toB = j
+            while (toA < a.size || toB < b.size) {
+                if (toA < a.size && toB < b.size && plain(a[toA].text) == plain(b[toB].first)) break
+                if (toB >= b.size || toA < a.size && best[toA + 1][toB] >= best[toA][toB + 1]) toA++ else toB++
+            }
+            while (i < toA && j < toB) {
+                words += a[i].also { it.was = it.text; it.text = b[j].first; it.turned = now }
+                i++; j++
+            }
+            while (i < toA) { leaving += a[i].also { it.gone = now }; i++ }
+            while (j < toB) { words += Word(b[j].first, b[j].second, now + fresh++ * STEP); j++ }
+        }
+        lay()
+        invalidate()
+    }
+
+    private fun lay() {
+        if (width == 0) return
+        var x = side; var y = line
+        for ((i, word) in words.withIndex()) {
+            val wide = paint.measureText(word.text)
+            if (i > 0 && !word.glued) x += space
+            if (x + wide > width - side && x > side) { x = side; y += line }
+            word.toX = x; word.toY = y; x += wide
+            if (!word.placed) { word.placed = true; word.x = word.toX; word.y = word.toY }
+        }
+        toScroll = maxOf(0f, y + line * .6f - height)
+    }
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { lay() }
+
+    override fun onDraw(canvas: Canvas) {
+        val now = SystemClock.uptimeMillis()
+        val still = !ValueAnimator.areAnimatorsEnabled()
+        val passed = if (last == 0L || still) 1f else ((now - last) / 1000f).coerceIn(0f, .1f)
+        last = now
+        val near = 1 - exp(-passed * 16)
+        scroll += (toScroll - scroll) * near
+        var moves = kotlin.math.abs(toScroll - scroll) > .5f || thinking != 0L
+        canvas.save(); canvas.translate(0f, -scroll)
+        for ((i, word) in words.withIndex()) {
+            word.x += (word.toX - word.x) * near; word.y += (word.toY - word.y) * near
+            if (kotlin.math.abs(word.toX - word.x) + kotlin.math.abs(word.toY - word.y) > .5f) moves = true
+            if (word.y - scroll < 0 || word.y - scroll > height + line) continue
+            val t = if (still) 1f else ((now - word.born) / COME).coerceIn(0f, 1f)
+            val out = 1 - (1 - t) * (1 - t) * (1 - t)
+            val warm = if (still) 1f else ((now - word.born) / WARM).coerceIn(0f, 1f)
+            if (warm < 1f) moves = true
+            // While the finished text is written, a soft light goes over the words.
+            val glow = if (thinking == 0L) 1f else .72f + .28f * sin((now - thinking) / 190f - i * .45f)
+            val turn = if (word.turned == 0L || still) 1f else ((now - word.turned) / TURN).coerceIn(0f, 1f)
+            if (turn < 1f) {
+                moves = true
+                write(canvas, word.was, word.x, word.y - 7 * density * turn, ink, (1 - turn) * (1 - turn))
+                write(canvas, word.text, word.x, word.y + 7 * density * (1 - turn) * (1 - turn), ColorUtils.blendARGB(accent, ink, turn), turn)
+            } else write(canvas, word.text, word.x, word.y + 9 * density * (1 - out), ColorUtils.blendARGB(accent, ink, warm), out * glow)
+        }
+        val each = leaving.iterator()
+        while (each.hasNext()) {
+            val word = each.next()
+            val t = if (still) 1f else (now - word.gone) / GO
+            if (t >= 1f) { each.remove(); continue }
+            moves = true
+            write(canvas, word.text, word.x, word.y - 6 * density * t, ink, 1 - t)
+        }
+        canvas.restore()
+        if (moves && isShown && !still) postInvalidateOnAnimation()
+    }
+    private fun write(canvas: Canvas, text: String, x: Float, y: Float, colour: Int, alpha: Float) {
+        paint.color = colour; paint.alpha = (255 * alpha.coerceIn(0f, 1f)).toInt()
+        canvas.drawText(text, x, y, paint)
+    }
+
+    override fun onTouchEvent(event: MotionEvent) = if (settled) false else super.onTouchEvent(event)
+
+    override fun onDetachedFromWindow() { removeCallbacks(leave); animate().cancel(); keys.animate().cancel(); keys.alpha = 1f; visibility = GONE; super.onDetachedFromWindow() }
+
+    private companion object {
+        const val MOST = 160
+        /** In milliseconds: how much later each new word starts, how it comes, cools down, turns into another and goes. */
+        const val STEP = 45L
+        const val COME = 260f
+        const val WARM = 900f
+        const val TURN = 240f
+        const val GO = 160f
+        const val STAY = 520L
+    }
+}

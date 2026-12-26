@@ -149,7 +149,10 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    val replacements: List<WordReplacement> = emptyList(),
                                    /** Labs › Automatic listens for the language's candidates, [spoken] first: empty unless
                                     * Automatic is chosen with the lab on. One candidate decodes as the lab off does. */
-                                   val candidates: List<DictationLanguage> = emptyList()) {
+                                   val candidates: List<DictationLanguage> = emptyList(),
+                                   /** The names around the cursor, asked for only when the words are worked out: those on the
+                                    * screen come while somebody speaks (own/Nearby.kt). Hints, never spellings. */
+                                   val nearby: () -> List<String> = { emptyList() }) {
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it
@@ -157,7 +160,7 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
     fun writtenIn(heard: DictationLanguage) = copy(spoken = heard, translate = translate && heard == DictationLanguage.Spanish)
     /** Whisper's prompt and Parakeet's vocabulary. A translated dictation gets only the custom terms, and off
      * the lab's hints are the terms exactly as they always were. */
-    val recognitionHints get() = if (!learnFixes || translate) vocabulary else hints
+    val recognitionHints get() = (if (!learnFixes || translate) vocabulary else hints).let { own -> if (translate) own else (own + nearby()).distinct() }
 }
 
 /** The recognizers' hints: the custom terms alone unless the lab is on and the dictation isn't translated,

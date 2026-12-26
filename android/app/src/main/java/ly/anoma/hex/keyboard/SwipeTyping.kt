@@ -2,7 +2,6 @@ package ly.anoma.hex.keyboard
 
 import android.animation.ValueAnimator
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.os.SystemClock
 import android.view.View
 import java.util.concurrent.Executor
@@ -74,18 +73,15 @@ internal class SwipeRetries {
 /** The light trail behind a swiping finger, drawn over the keys by [KeyPlaneView]: the last [TAIL_MS] of its path,
  * shortening behind the finger (iPhone Hex's), in the keys' ink; it fades out when the finger lifts, animated as the
  * strip's recording bar is, only while Android's animations are on. */
-internal class SwipeTrail(private val view: View, color: Int, width: Float) {
+internal class SwipeTrail(private val view: View, color: Int, accent: Int, width: Float) {
     private companion object {
         const val TAIL_MS = 450L
         const val FADE_MS = 200L
         const val MAX = 512
     }
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; strokeWidth = width; this.color = color
-    }
-    private val alpha = android.graphics.Color.alpha(color)
+    private val ink = ly.anoma.hex.own.SwipeInk(color, accent, width)
+    private var style = ly.anoma.hex.own.Trail.Line
     private val xs = FloatArray(MAX); private val ys = FloatArray(MAX); private val at = LongArray(MAX)
-    private val path = android.graphics.Path()
     private var count = 0
     private var live = false
     private var fade = 1f
@@ -95,7 +91,7 @@ internal class SwipeTrail(private val view: View, color: Int, width: Float) {
 
     fun begin(points: List<FloatArray>) {
         fading?.cancel(); fading = null; fade = 1f
-        count = 0; live = true
+        count = 0; live = true; style = ly.anoma.hex.own.Moves.of(view.context).trail
         val now = SystemClock.uptimeMillis()
         for (p in points) add(p[0], p[1], now)
     }
@@ -132,11 +128,7 @@ internal class SwipeTrail(private val view: View, color: Int, width: Float) {
         // Points older than the tail drop off behind the finger, down to its last stretch.
         var first = 0
         while (first < count - 2 && now - at[first] > TAIL_MS) first++
-        path.rewind()
-        path.moveTo(xs[first], ys[first])
-        for (i in first + 1 until count) path.lineTo(xs[i], ys[i])
-        paint.alpha = (alpha * fade).toInt().coerceIn(0, 255)
-        canvas.drawPath(path, paint)
+        ink.draw(canvas, style, xs, ys, first, count, fade)
         if (live) view.postInvalidateOnAnimation()
     }
 }

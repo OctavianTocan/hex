@@ -63,6 +63,8 @@ internal class KeyboardEngine(
     private val privately: () -> Boolean = { false },
     /** The emoji a name like the one after a colon finds. */
     private val emojiNamed: (String) -> List<String> = { emptyList() },
+    /** A full stop has the whole sentence looked through again (own/SentenceCheck.kt). */
+    private val wholeSentence: () -> Boolean = { false },
 ) {
     private companion object {
         /** The fix and the decoder's readings wait for this pause in typing: working them out costs a
@@ -82,6 +84,17 @@ internal class KeyboardEngine(
         const val NEAR = 6.0
         /** The cursor rests this long in a word before others are offered for it. */
         const val REVISIT_MS = 150L
+        /** How much of the text a full stop looks back over, and how many of its words. */
+        const val SENTENCE = 400
+        const val SENTENCE_WORDS = 40
+        /** A word that is only a guess has to be this common, in nats, to go into a finished sentence. */
+        const val COMMON = 10.0
+        /** How long the underline stays with each corrected word, and with the last. */
+        const val MARK_MS = 450L
+        const val LAST_MARK_MS = 1_600L
+        /** The field is asked again for its capital this long after it opened or was emptied. */
+        val CAPS_AGAIN_MS = longArrayOf(60, 250, 700)
+        val WORDS = Regex("\\p{L}[\\p{L}'’]*")
         val EMOJI_NAME = Regex("(?:^|\\s):([a-z_]{2,20}):?$")
     }
     private var pendingChip: Runnable? = null
@@ -283,7 +296,7 @@ internal class KeyboardEngine(
             editor = attribute
             selStart = attribute.initialSelStart; selEnd = attribute.initialSelEnd
             // An app that empties its field this way (a message sent) starts a sentence again.
-            edits++; refreshCaps()
+            edits++; refreshCaps(); capsSoon()
             return
         }
         tracker.finish()
@@ -305,7 +318,7 @@ internal class KeyboardEngine(
         symbols = pad != null
         more = false; shift.reset()
         selStart = attribute.initialSelStart; selEnd = attribute.initialSelEnd
-        refreshCaps(force = true)
+        refreshCaps(force = true); capsSoon()
     }
 
     fun updateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int) {
@@ -347,6 +360,8 @@ internal class KeyboardEngine(
                 forgetSwipe(); retries.forget(); showStrip(emptyList())
             }
             refreshCaps()
+            // Emptied, as when a message was sent.
+            if (newSelStart == 0 && newSelEnd == 0) capsSoon()
             if (word?.token?.isEmpty() == true && newSelStart == newSelEnd) revisitSoon()
             // The strip's Undo tool follows the autocorrection still being right before the cursor.
             if (feedback.keyboardTools && undo != null) surface?.toolsChanged()
@@ -444,7 +459,9 @@ internal class KeyboardEngine(
     private fun capsMask(): Int {
         val type = editor?.inputType ?: 0
         val mask = type and (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
-        val prose = correctingField && plainTextField() && type and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
+        val prose = correctingField && plainTextField() && (type and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0 ||
+            type and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE ||
+            (editor?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION == EditorInfo.IME_ACTION_SEND)
         return if (mask == 0 && prose) InputType.TYPE_TEXT_FLAG_CAP_SENTENCES else mask
     }
     /** The field's own answer, or ours where it is plain to see: some apps say no while they are still opening. */
@@ -454,6 +471,16 @@ internal class KeyboardEngine(
         val before = target.before(8) ?: return selStart == 0 && selEnd == 0
         return before.isEmpty() || before.last() == '\n' ||
             mask and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0 && before.last() == ' ' && before.trimEnd().lastOrNull()?.let { it in "!?" } == true
+    }
+    // An app that is still opening its field, or emptying it, may answer for the text of a moment ago: it is asked again.
+    private var capsAsked = -1
+    private val capsAgain = Runnable {
+        if (edits == capsAsked && target.connected && !shift.held) { capsCaret = -2; refreshCaps() }
+    }
+    private fun capsSoon() {
+        capsAsked = edits
+        main?.removeCallbacks(capsAgain)
+        for (wait in CAPS_AGAIN_MS) main?.postDelayed(capsAgain, wait)
     }
     private fun refreshCaps(force: Boolean = false) {
         val was = shift.uppercase
@@ -476,6 +503,7 @@ internal class KeyboardEngine(
     }
     /** Shift went down: it acts at once, so a held shift and a letter type a capital. */
     fun shiftDown() {
+        main?.removeCallbacks(capsAgain)
         if (symbols || recase()) return
         shift.down(clock()); showPlane()
     }
@@ -784,12 +812,206 @@ internal class KeyboardEngine(
         val w = word ?: return
         if (secure || exactField || keyEventEditor || w.standIn) return
         val model = w.decoder.model
-        val other = w.twin?.decoder?.model
-        // Each word is a habit of its own language.
-        fun habits(typed: String) = if (other != null && ly.anoma.hex.own.TwoLanguages.nearer(typed, model, other)) other.habits else model.habits
-        if (learnsTyping && model.habits != null) habitWatch.ended(text, ::habits, all) { typed, before -> learn(w, typed, before, wanted = true) }
+        settleChange(text)
+        if (learnsTyping && model.habits != null) habitWatch.ended(text, ::habitsOf, all) { typed, before -> learn(w, typed, before, wanted = true) }
         if (w.token.isEmpty()) follow(text)
     }
+    /** Each word is a habit of its own language. */
+    private fun habitsOf(typed: String): ly.anoma.hex.own.Habits? {
+        val model = word?.decoder?.model ?: return null
+        val other = word?.twin?.decoder?.model
+        return if (other != null && ly.anoma.hex.own.TwoLanguages.nearer(typed, model, other)) other.habits else model.habits
+    }
+
+    /** A word that is being deleted, with the text before it, until a word ends in its place. */
+    private class Dropped(val rest: String, val word: String)
+    private var dropping: Dropped? = null
+    /** The last corrections, for when one is deleted later than the Delete that would undo it. */
+    private val corrected = ArrayDeque<Undo>()
+    /** Spellings that were put back or kept as typed: no sentence check touches them again. */
+    private val leave = LinkedHashSet<String>()
+    /** The correction that was just undone, until its word is kept or changed. */
+    private var refused: Undo? = null
+
+    private fun part(c: Char) = c.isLetter() || c == '\'' || c == '’'
+    private fun plain(text: String) = text.lowercase().replace('’', '\'')
+    private fun sameEnd(a: String, b: String) = a.takeLast(48) == b.takeLast(48)
+    private fun leaveAlone(typed: String) { leave.add(plain(typed)); if (leave.size > 200) leave.remove(leave.first()) }
+    private fun fixed(fix: Undo) { corrected.addLast(fix); if (corrected.size > 12) corrected.removeFirst() }
+
+    /** Something at the end of [before] is being deleted: its last word doesn't count as written any more, and what is
+     * written in its place says what was meant. */
+    private fun dropWord(before: String) = guard("learning", Unit) { dropWordNow(before) }
+    private fun dropWordNow(before: String) {
+        val w = word
+        if (w == null || w.standIn || !learnsTyping || secure || exactField || keyEventEditor) { dropping = null; return }
+        val text = before.trimEnd()
+        val last = text.takeLastWhile(::part)
+        if (last.isEmpty()) return
+        val rest = text.dropLast(last.length)
+        val was = dropping
+        if (was != null && was.word.length >= last.length && sameEnd(was.rest, rest)) return
+        dropping = Dropped(rest, last)
+        habitWatch.dropped(text, ::habitsOf)
+    }
+    private fun settleChange(text: String) {
+        val was = dropping ?: return
+        dropping = null
+        if (!learnsTyping) return
+        val whole = text.trimEnd { !part(it) }
+        val now = whole.takeLastWhile(::part)
+        if (now.isNotEmpty() && sameEnd(was.rest, whole.dropLast(now.length))) changed(was.word, now)
+    }
+    /** [was] stood in the text and now [now] stands there, by hand. */
+    private fun changed(was: String, now: String) {
+        if (!learnsTyping || plain(was) == plain(now)) return
+        val ours = corrected.lastOrNull { plain(it.replacement.substringAfterLast(' ')) == plain(was) && ' ' !in it.original }
+        if (ours == null) { slipped(was, now); return }
+        corrected.remove(ours)
+        habitsOf(ours.replacement)?.unslipped(plain(ours.original), plain(ours.replacement))
+        if (plain(ours.original) == plain(now)) { refuse(ours); leaveAlone(now) }
+        else { feedback.undo(ours.language, ours.original, ours.replacement); slipped(ours.original, now) }
+    }
+    /** [typed], which no dictionary has, meant [meant], which one has. */
+    private fun slipped(typed: String, meant: String) {
+        val w = word ?: return
+        val from = plain(typed); val to = plain(meant)
+        fun known(one: String) = w.knows(one) || w.twin?.knows(one) == true
+        if (from.length < 3 || known(from) || !known(to) || !ly.anoma.hex.own.SentenceCheck.near(from, to)) return
+        habitsOf(to)?.slipped(from, if (meant.drop(1).any { it.isUpperCase() }) meant.replace('’', '\'') else to)
+    }
+    /** A correction that was wrong is not made again; one between two real words may be right another time. */
+    private fun refuse(fix: Undo) {
+        if (!learnsTyping) return
+        feedback.undo(fix.language, fix.original, fix.replacement)
+        val w = word ?: return
+        if (' ' !in fix.original && !w.knows(fix.original) && w.twin?.knows(fix.original) != true)
+            feedback.undo(fix.language, fix.original, fix.replacement)
+    }
+
+    // MARK: The whole sentence, once its full stop is typed
+
+    private class Sweep(val old: String, val new: String, val fixes: List<Undo>)
+    /** What the last full stop corrected, until anything else is typed. */
+    private var swept: Sweep? = null
+    private val marks = ArrayDeque<IntRange>()
+    private var marked = false
+    private val nextMark = object : Runnable {
+        override fun run() {
+            val one = marks.removeFirstOrNull() ?: return unmark()
+            marked = true
+            target.mark(one.first, one.last + 1)
+            main?.postDelayed(this, if (marks.isEmpty()) LAST_MARK_MS else MARK_MS)
+        }
+    }
+    /** The underline goes. Text put in while it is there would take the place of what it is under, so every edit calls this first. */
+    fun unmark() {
+        main?.removeCallbacks(nextMark); marks.clear()
+        if (marked) { marked = false; target.finishComposing() }
+    }
+
+    /** [mark] ended a sentence and went in as [put]: its words are looked through again right after the key. */
+    private fun sweepSoon(mark: String, put: String) {
+        if (mark.length != 1 || mark[0] !in ".!?" || !wholeSentence()) return
+        val at = edits
+        val run = Runnable { if (edits == at) guard("sentence check", Unit) { sweep(put) } }
+        main?.post(run) ?: run.run()
+    }
+    private fun sweep(put: String) {
+        val w = word ?: return
+        if (!feedback.autocorrect || !correctingField || !plainTextField() || exactField || keyEventEditor || w.standIn || w.token.isNotEmpty() ||
+            !target.connected || hasSelection()) return
+        val text = target.before(SENTENCE)?.takeIf { it.endsWith(put) } ?: return
+        val end = text.length - put.length
+        var from = end - 1
+        while (from >= 0 && text[from] != '\n' && !(text[from] in ".!?…" && text.getOrNull(from + 1)?.isWhitespace() == true)) from--
+        // The first word of a text that was cut may be half a word.
+        if (from < 0 && text.length >= SENTENCE) from = text.indexOf(' ').takeIf { it >= 0 } ?: return
+        val found = WORDS.findAll(text.substring(0, end)).filter { it.range.first > from }.toList().takeLast(SENTENCE_WORDS)
+        val fixes = ArrayList<Pair<IntRange, String>>(); val undos = ArrayList<Undo>()
+        for ((i, one) in found.withIndex()) {
+            val after = text.getOrNull(one.range.last + 1)
+            // Part of an address, a number, a name of a file.
+            if (listOf(text.getOrNull(one.range.first - 1), after).any { it != null && (it.isDigit() || it in "@/_#\\-") } ||
+                text.getOrNull(one.range.first - 1) == '.' || after == '.' && text.getOrNull(one.range.last + 2)?.isLetter() == true) continue
+            val next = found.getOrNull(i + 1)?.takeIf { text.substring(one.range.last + 1, it.range.first).isBlank() }?.value
+            val (language, fix) = mend(w, one.value, text.substring(0, one.range.first), next) ?: continue
+            fixes += one.range to fix
+            undos += Undo(language, one.value, fix, trailing = "")
+        }
+        if (fixes.isEmpty()) return
+        val start = fixes.first().first.first
+        val old = text.substring(start)
+        // A mention is more than its letters, which are all that would be put back.
+        if ('@' in old) return
+        val places = ArrayList<IntRange>()
+        val new = buildString {
+            var at = start
+            for ((range, fix) in fixes) {
+                append(text, at, range.first)
+                places += length until length + fix.length
+                append(fix); at = range.last + 1
+            }
+            append(text, at, text.length)
+        }
+        if (!swap(old, new)) return
+        val base = if (selStart >= 0 && selStart == selEnd) selStart - new.length else -1
+        if (learnsTyping) for (fix in undos) {
+            fixed(fix)
+            habitsOf(fix.original)?.unwrote(null, null, plain(fix.original))
+        }
+        swept = Sweep(old, new, undos)
+        if (feedback.keyboardTools) surface?.toolsChanged()
+        if (base >= 0) { places.forEach { marks.addLast(base + it.first..base + it.last) }; nextMark.run() }
+    }
+    /** What [typed] after [rest] should have been, with the language that says so, or null to leave it. */
+    private fun mend(w: TypingWord, typed: String, rest: String, next: String?): Pair<String, String>? {
+        val bare = plain(typed)
+        if (bare.length !in 2 until TypingWord.MAX_LENGTH || bare in leave || typed.drop(1).any { it.isUpperCase() }) return null
+        val both = listOfNotNull(w, w.twin)
+        val known = both.any { it.knows(bare) }
+        val starts = TypingWord.startsSentence(rest)
+        // A capital inside a sentence is a name.
+        if (!known && typed[0].isUpperCase() && !starts || both.any { !known && (it.decoder.model.habits?.strangers(bare) ?: 0) > 1 }) return null
+        for (one in both) {
+            val model = one.decoder.model
+            if (known && !one.knows(bare)) continue
+            val again = oneWord(model.language, standIn = false)
+            again.reset(rest)
+            typed.forEach { again.hardwareLetter(it.toString()) }
+            if (again.shortcut || again.owned) return null
+            val previous = TypingWord.previousWord(rest)
+            val fix = again.replacement()?.takeIf {
+                known || again.settled || model.index(plain(it)).let { id -> id >= 0 && model.languageCost(model.context(previous), id) <= COMMON }
+            } ?: if (known && next != null && '\'' !in bare && !ly.anoma.hex.typing.ContextWords.keepsTypedAccent(model.language, typed))
+                ly.anoma.hex.typing.ContextWords.choice(model, typed, previous.ifEmpty { null }, plain(next), starts) else null
+            if (fix != null && fix != typed && !keeps(model.language, typed, fix)) return model.language to smartWord(fix)
+            if (known) return null
+        }
+        return null
+    }
+    /** Changes the end of the text and all that was remembered of it. */
+    private fun swap(old: String, new: String): Boolean {
+        val was = before(); val base = selStart
+        if (!replace(old, new)) return false
+        val now = before()
+        fun moved(anchor: String?) = if (sameAnchor(anchor, was)) now else anchor
+        spaceAnchor = moved(spaceAnchor); pickedAnchor = moved(pickedAnchor); fixedAnchor = moved(fixedAnchor); pulledAnchor = moved(pulledAnchor)
+        if (expectedCaret >= 0) recordExpectedCaret(if (base >= 0) base - old.length + new.length else -1)
+        return true
+    }
+    /** Puts back what a full stop corrected. */
+    private fun unsweep(last: Sweep): Boolean {
+        if (hasSelection() || !swap(last.new, last.old)) return false
+        for (fix in last.fixes) {
+            refuse(fix); leaveAlone(fix.original); corrected.remove(fix)
+            habitsOf(fix.replacement)?.unslipped(plain(fix.original), plain(fix.replacement))
+        }
+        if (feedback.keyboardTools) surface?.toolsChanged()
+        showPredictions(before())
+        return true
+    }
+
     /** The next word is thought likelier in the language of the last ones in [text]. */
     private fun follow(text: String) {
         val w = word ?: return
@@ -939,6 +1161,7 @@ internal class KeyboardEngine(
         edited(); resetTyping(); clearSpaces()
         target.beginBatch()
         try { if (target.deleteAround(at.before.length, at.after.length)) target.commit(text) } finally { target.endBatch() }
+        if (!exactField) guard("learning", Unit) { changed(at.before + at.after, text) }
         showStrip(emptyList()); inputDone()
         return true
     }
@@ -1111,9 +1334,14 @@ internal class KeyboardEngine(
         }
         // Labs › Keyboard › Learn new words: what was typed, tapped as typed, is a spelling you keep.
         val keptBefore = if (old.isNotEmpty() && sameSpelling(text, old)) b.dropLast(old.length) else null
+        // Kept as typed over a correction: twice, and it is never made again.
+        val over = if (keptBefore != null && learnsTyping && feedback.autocorrect && correctingField && !exactField)
+            guard("fix", null) { corrector(w).let { by -> by.replacement()?.let { by.decoder.model.language to it } } } else null
         val inserted = (if (lead) " " else "") + (if (holds) committed else "$committed ")
         if (replace(old, inserted)) {
-            if (keptBefore != null) learn(w, old, keptBefore)
+            if (keptBefore != null) { learn(w, old, keptBefore); leaveAlone(old) }
+            over?.let { (language, fix) -> if (!sameSpelling(fix, old)) feedback.undo(language, old, fix) }
+            if (old.isNotEmpty() && !exactField) guard("learning", Unit) { changed(old, text) }
             // Looser fast taps: a correction picked for a fast word says its taps strayed further than they were read.
             if (old.isNotEmpty()) tuner?.picked(old, text, w.speed)
             resetTyping()
@@ -1131,7 +1359,11 @@ internal class KeyboardEngine(
      * before the cursor as it ends: it is a spelling you kept. */
     private fun learnKept(b: String) {
         val w = word
+        val not = refused; refused = null
         val k = kept.ended(b, w?.token, listOfNotNull(w, w?.twin).map { it.decoder.model.language }) ?: return
+        // Undone and then kept: once is enough.
+        if (not != null && learnsTyping && not.original == k.word && w?.knows(k.word) == false && w.twin?.knows(k.word) != true)
+            feedback.undo(not.language, not.original, not.replacement)
         learn(w ?: return, k.word, k.before)
     }
 
@@ -1206,7 +1438,7 @@ internal class KeyboardEngine(
             (word != null || (wordField && literalLayout)) && !exactField && sameAnchor(spaceAnchor, b) &&
                 now - spaceAt <= SpaceRules.DOUBLE_SPACE_MS && SpaceRules.periodFits(b) -> {
                 clearSpaces()
-                if (replace(" ", ". ")) { resetTyping(); showPredictions(advanceBefore(b, 1, ". ")); inputDone(); return }
+                if (replace(" ", ". ")) { resetTyping(); showPredictions(advanceBefore(b, 1, ". ")); inputDone(); sweepSoon(".", ". "); return }
             }
         }
         // Space never changes a swiped word: it is a reading, not a typo (iPhone Hex).
@@ -1232,7 +1464,7 @@ internal class KeyboardEngine(
                 val fix = guard("fix", null) { by.finish(' ', point, grid, ::smartWord) { orig, repl -> keeps(lang, orig, repl) } }
                 if (fix != null && replace(fix.original, fix.replacement + " ")) {
                     cancelChip()
-                    undo = Undo(lang, fix.original, fix.replacement, speed)
+                    undo = Undo(lang, fix.original, fix.replacement, speed).also(::fixed)
                     if (expectedCaret >= 0) recordExpectedCaret(expectedCaret + fix.replacement.length + 1 - fix.original.length)
                     teachEnd(b, fix); w.reset()
                     afterSpace(now, advanceBefore(b, fix.original.length, fix.replacement + " "))
@@ -1318,7 +1550,7 @@ internal class KeyboardEngine(
                 val after = advanceBefore(b, 1, inserted)
                 if (moves) pickedAnchor = after
                 if (strays) pulledAnchor = after
-                showPredictions(after); inputDone(); return
+                showPredictions(after); inputDone(); sweepSoon(value, inserted); return
             }
         }
         // Anything that starts another word puts a held space in first; marks go against the word.
@@ -1335,7 +1567,7 @@ internal class KeyboardEngine(
                     teachEnd(text, swap); resetTyping()
                     val after = advanceBefore(text, swap.original.length, inserted)
                     if (put != value) pickedAnchor = after
-                    showPredictions(after); inputDone(); return
+                    showPredictions(after); inputDone(); sweepSoon(value, put); return
                 }
             }
             if (feedback.autocorrect && correctingField && w.token.isNotEmpty() && wordBeforeCursorMatches(w, text)) {
@@ -1347,7 +1579,7 @@ internal class KeyboardEngine(
                     val caretBase = if (expectedCaret >= 0) expectedCaret else selStart
                     teachEnd(text, fix)
                     w.reset()
-                    undo = Undo(lang, fix.original, fix.replacement, speed, trailing = put)
+                    undo = Undo(lang, fix.original, fix.replacement, speed, trailing = put).also(::fixed)
                     if (caretBase >= 0) recordExpectedCaret(caretBase + fix.replacement.length + put.length - fix.original.length)
                     val after = advanceBefore(text, fix.original.length, fix.replacement + put)
                     if (put != value) pickedAnchor = after
@@ -1355,6 +1587,7 @@ internal class KeyboardEngine(
                     showPredictions(after)
                     if (feedback.keyboardTools) surface?.toolsChanged()
                     inputDone()
+                    sweepSoon(value, put)
                     return
                 }
             }
@@ -1369,6 +1602,7 @@ internal class KeyboardEngine(
         if (mark && ok) wordEnded(after)
         showPredictions(if (w != null && ok) after else null)
         inputDone()
+        if (ok) sweepSoon(value, put)
     }
     fun delete() {
         emojiQuery?.let { it.delete(); return }
@@ -1386,7 +1620,10 @@ internal class KeyboardEngine(
             return
         }
         if (deleteSwiped()) return
+        val sentence = swept
         edited()
+        // The first Delete after a full stop that corrected something puts your words back.
+        if (sentence != null && unsweep(sentence)) return
         val b = before()
         // Right after a pick held its space, delete takes that space back and deletes nothing.
         if (sameAnchor(heldAnchor, b)) { clearSpaces(); showStrip(emptyList()); return }
@@ -1403,6 +1640,7 @@ internal class KeyboardEngine(
             showStrip(listOf(Suggestion(last.original.substringAfterLast(' '), Suggestion.Kind.Typed))); return
         }
         val w = word
+        if (!hasSelection()) dropWord(b)
         val track = w != null && w.token.isNotEmpty() && !hasSelection() && wordBeforeCursorMatches(w, b)
         if (hasSelection()) { adaptive?.forget(); commitToTarget(""); resetTyping() }
         else {
@@ -1479,7 +1717,7 @@ internal class KeyboardEngine(
         if (emojiQuery != null || !feedback.deleteWords || secure || keyEventEditor || selStart < 0 || selStart != selEnd || !target.connected) return -1
         val before = target.before(2000) ?: return -1
         val length = DeleteSlide.wordLengths(before).firstOrNull() ?: return 0
-        tracker.keyboardRemoved()
+        tracker.keyboardRemoved(); dropWord(before)
         edited(); adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList())
         return if (deleteBeforeTarget(length)) length else -1
     }
@@ -1491,6 +1729,8 @@ internal class KeyboardEngine(
         commitToTarget(""); resetTyping(); showStrip(emptyList())
     }
 
+    /** The word lists that are loaded. */
+    val lists get() = models.values.map { it.model }
     /** The language that is typed now, as far as Hex knows. */
     val writes: String? get() = word?.decoder?.model?.language ?: leaning ?: typingLanguage()
     /** Dictation starts: the word in progress is left as typed. The signed dictation before still makes this
@@ -1574,7 +1814,7 @@ internal class KeyboardEngine(
 
     /** Whether the strip's Undo tool can revert the last autocorrection: it is still right before the
      * cursor with nothing selected. */
-    val canUndoAutocorrection get() = undo?.let {
+    val canUndoAutocorrection get() = swept?.let { !secure && target.connected && !hasSelection() && endsWith(it.new) } == true || undo?.let {
         !secure && target.connected && !hasSelection() && endsWith(it.committed)
     } == true
 
@@ -1582,7 +1822,10 @@ internal class KeyboardEngine(
      * right after it does, and what was typed shows as the literal chip. */
     fun undoAutocorrection() {
         if (!canUndoAutocorrection) { surface?.toolsChanged(); return }
-        edited(); clearSpaces()
+        val sentence = swept
+        edited()
+        if (sentence != null && unsweep(sentence)) return
+        clearSpaces()
         val last = undo ?: return
         undo = null
         if (!revert(last)) { surface?.toolsChanged(); return }
@@ -1594,7 +1837,11 @@ internal class KeyboardEngine(
         val b = before()
         if (!endsWith(last.committed) || !replace(last.committed, last.original)) return false
         // A no-learning field still takes the undo; only the rejection is not remembered for next time.
-        if (learnsTyping) feedback.undo(last.language, last.original, last.replacement)
+        if (learnsTyping) {
+            feedback.undo(last.language, last.original, last.replacement)
+            habitsOf(last.replacement)?.unslipped(plain(last.original), plain(last.replacement))
+        }
+        corrected.remove(last); refused = last; leaveAlone(last.original.substringAfterLast(' '))
         // Adaptive touch: the word kept as typed over the fix teaches where its taps meant to go.
         teacher?.undone(last.original)
         // Looser fast taps: an undone correction of a fast word says its taps were read too loosely.
@@ -1635,6 +1882,7 @@ internal class KeyboardEngine(
     private fun edited() {
         afterRead = false
         edits++
+        unmark(); swept = null
         if (dictated != null) offerUndo(null); continuation.clear(); forgetSwipe(); retries.forget()
     }
 

@@ -63,11 +63,16 @@ import ly.anoma.hex.speech.Spoken
 import ly.anoma.hex.speech.keepAwake
 import ly.anoma.hex.speech.swipeUnreadableIn
 import ly.anoma.hex.own.Habits
+import ly.anoma.hex.own.Moves
 import ly.anoma.hex.own.Names
+import ly.anoma.hex.own.Nearby
+import ly.anoma.hex.own.Crashes
+import ly.anoma.hex.own.ScreenReader
 import ly.anoma.hex.own.PrivateTyping
 import ly.anoma.hex.own.SaidAddress
 import ly.anoma.hex.own.SaidLately
 import ly.anoma.hex.own.Sentence
+import ly.anoma.hex.own.SentenceCheck
 import ly.anoma.hex.own.Unwanted
 import ly.anoma.hex.own.TwoLanguages
 import ly.anoma.hex.speech.typingLayout
@@ -168,6 +173,7 @@ class HexKeyboard : InputMethodService() {
             learnWord = ::learnWord,
             secondLanguage = { TwoLanguages.second(this, typingLanguage) },
             privately = { PrivateTyping.on(this) },
+            wholeSentence = { SentenceCheck.on(this) },
             emojiNamed = { name -> emojiSearchIndex.load {}; emojiSearchIndex.index?.search(name, 3).orEmpty() })
     }
     /** Labs › Keyboard › Emoji search's index, read the first time a search opens. */
@@ -287,6 +293,7 @@ class HexKeyboard : InputMethodService() {
     /** A text from the Hex menu's Clipboard page goes in as typed; never in a password field. */
     internal fun pasteCopied(text: String) {
         if (engine.secure) return
+        engine.unmark()
         if (currentInputConnection?.commitText(text, 1) == true) engine.pasted()
     }
 
@@ -304,7 +311,7 @@ class HexKeyboard : InputMethodService() {
         getSharedPreferences("typing", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(typingChanged)
         contentResolver.registerContentObserver(UserDictionary.Words.CONTENT_URI, true, dictionaryChanged)
         capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Keyboard, update = ::showStatus, meter = ::showLevel,
-            insert = ::commitSpeech)
+            insert = ::commitSpeech, partly = { view?.heard(it) })
         // The lab off is the keyboard it always was: never touch the system's subtype list for it.
         if (feedback.voiceOnly) VoiceOnly.setEnabled(this, true)
         collapsed = opensCollapsed()
@@ -453,6 +460,7 @@ class HexKeyboard : InputMethodService() {
             !typeChanged && attribute.packageName == fieldPackage && attribute.fieldId == fieldId &&
             !FieldTyping.of(attribute.inputType, attribute.imeOptions).secure &&
             (attribute.fieldId > 0 || (attribute.initialSelStart == engine.selectionStart && attribute.initialSelEnd == engine.selectionEnd))
+        if (attribute.packageName != fieldPackage) Nearby.forget()
         fieldPackage = attribute.packageName
         fieldId = attribute.fieldId
         if (!sameEditor) nextEnglish = null
@@ -465,6 +473,7 @@ class HexKeyboard : InputMethodService() {
     }
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (!restarting) main.post { if (isInputViewShown) lookAround(screen = false) }
         matchNavigationBar()
         expireClips()
         // A subtype or lab change may have arrived while no view existed: it shows the right one.
@@ -675,14 +684,26 @@ class HexKeyboard : InputMethodService() {
         view?.notice(note)
         main.postDelayed({ if (view?.shownNotice === note) view?.notice(null) }, REWRITTEN_NOTICE_MS)
     }
+    /** The names around the cursor, and with [screen] on the screen where that is allowed, for dictation and typing. */
+    private fun lookAround(screen: Boolean) {
+        if (engine.secure || PrivateTyping.on(this)) return
+        val models = engine.lists
+        val input = currentInputConnection ?: return
+        val text = input.getTextBeforeCursor(1_500, 0)?.toString().orEmpty() + input.getTextAfterCursor(500, 0)?.toString().orEmpty()
+        words.execute { Crashes.guard("nearby", Unit) { Nearby.inField(text, models) } }
+        val app = fieldPackage
+        if (screen) ScreenReader.look { texts ->
+            words.execute { Crashes.guard("nearby", Unit) { if (app == fieldPackage) Nearby.onScreen(texts, models) } }
+        }
+    }
     internal fun beginSpeech(): Boolean {
         if (engine.secure || currentInputConnection == null || !capture.canStart ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             view?.status(capture.phase, idleHint())
             return false
         }
-        engine.clearForDictation()
-        capture.start(preferences.options(nextEnglish), field.current)
+        engine.clearForDictation(); lookAround(screen = true)
+        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby::hints), field.current, live = view?.compact == false && Moves.of(this).liveWords)
         nextEnglish = null
         return true
     }
@@ -711,8 +732,8 @@ class HexKeyboard : InputMethodService() {
             else -> null
         }
         if (blocked != null) { voice.status(SpeechPhase.Idle, blocked); return }
-        engine.clearForDictation()
-        capture.start(preferences.options(nextEnglish), field.current)
+        engine.clearForDictation(); lookAround(screen = true)
+        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby::hints), field.current)
         nextEnglish = null
     }
     /** The bar's ✓: finish the dictation, or start one again after a blocked or failed start. */
@@ -790,6 +811,7 @@ class HexKeyboard : InputMethodService() {
     /** A dictation's text, for the field it was spoken in ([spokenIn]): typed there even with the keyboard hidden, or
      * dropped when that field is gone. */
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
+        view?.settle(text)
         val change = changing
         changing = null
         if (change != null) {

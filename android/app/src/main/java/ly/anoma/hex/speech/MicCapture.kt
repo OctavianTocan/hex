@@ -140,8 +140,10 @@ internal class MicCapture(
     private val insert: (String, String, SpeechOptions, Int) -> Unit,
     /** Speech began in a recording started with a [SpeechEnd] (Labs › Dictation › Speech recognizer for apps). */
     private val speaking: () -> Unit = {},
+    /** What was understood so far, while a recording started with `live` goes on. Only the finished text counts. */
+    private val partly: (String) -> Unit = {},
 ) {
-    private class Ticket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?) {
+    private class Ticket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?, val live: Boolean) {
         val job = jobs.incrementAndGet()
         @Volatile var finish = false
         @Volatile var cancelled = false
@@ -173,6 +175,16 @@ internal class MicCapture(
         @Volatile var startSounded = false
         var stopSoundAt = 0L
         var failed = false
+        // What is understood while the person speaks: whether a look is waiting or running, its decode, when the next may
+        // start, up to which sample the words no longer change, and those words.
+        @Volatile var looking = false
+        @Volatile var glance = 0L
+        @Volatile var nextLook = 0L
+        @Volatile var slow = false
+        @Volatile var settled = -1
+        @Volatile var words = ""
+        /** The recognizer's note comes with whichever decode is first. */
+        @Volatile var early: String? = null
     }
     private val main = Handler(Looper.getMainLooper())
     private val recorder = Executors.newSingleThreadExecutor { Thread(it, "Hex dictation") }
@@ -191,9 +203,9 @@ internal class MicCapture(
     /** [field]: the keyboard's number for the field it is spoken in, handed back with the text. [end]: the recording
      * also stops by itself once the speech ends (null: only ✓ or the 1-minute stop end it). [audio]: the context the
      * microphone is opened with, so Android counts it for the app that asked (null: Hex's own). */
-    fun start(options: SpeechOptions, field: Int = 0, end: SpeechEnd? = null, audio: Context? = null) {
+    fun start(options: SpeechOptions, field: Int = 0, end: SpeechEnd? = null, audio: Context? = null, live: Boolean = false) {
         if (active != null) return
-        val ticket = Ticket(options, field, end, audio)
+        val ticket = Ticket(options, field, end, audio, live)
         DictationSounds.prepare(context)?.let { ticket.sounds = true; ticket.guardMs = it; ticket.startPending = true }
         active = ticket
         publish(SpeechPhase.Opening)
@@ -220,6 +232,7 @@ internal class MicCapture(
         val ticket = active ?: return
         if (ticket.tickAt == 0L) ticket.tickAt = System.nanoTime()
         ticket.finish = true
+        stopLooking(ticket)
         publish(SpeechPhase.Transcribing)
     }
 
@@ -231,6 +244,7 @@ internal class MicCapture(
             // Like the stop sound, only once the start sound has played.
             if (ticket.sounds && ticket.startSounded) DictationSounds.play(SoundCue.Cancel)
             ticket.cancelled = true
+            stopLooking(ticket)
             active = null
             publish(current())
         } else cancel(sound = true)
@@ -250,7 +264,7 @@ internal class MicCapture(
         // A recording counts once its start sound played, like the stop sound; a transcribing one already sounded both.
         val discarded = active?.takeIf { it.startSounded } ?: queue.firstOrNull()
         if (sound && discarded?.sounds == true) DictationSounds.play(SoundCue.Cancel)
-        active?.cancelled = true
+        active?.let { it.cancelled = true; stopLooking(it) }
         active = null
         queue.forEach { it.cancelled = true }
         queue.clear()
@@ -344,7 +358,7 @@ internal class MicCapture(
                 when (val text = heard.text?.let { SpokenText.format(it, options) }) {
                     null -> complete(ticket, "Couldn’t transcribe. Try again.", failed = true)
                     "" -> complete(ticket, "No speech heard")
-                    else -> complete(ticket, dictationNote(note, heard.note), text, heard.text, options)
+                    else -> complete(ticket, dictationNote(note, heard.note ?: ticket.early), text, heard.text, options)
                 }
             } catch (_: UnsatisfiedLinkError) {
                 complete(ticket, "Speech model unavailable", failed = true)
@@ -356,6 +370,57 @@ internal class MicCapture(
         }
     }
 
+    /** A look at what was said so far, while [ticket] records: [pcm] up to [count], from where the words are settled. A long
+     * stretch is parted at a quiet spot, and what lies before it is read a last time. One at a time, never more than half of the
+     * time, and no more once the phone turns out to be slow at it. Called on the recording thread. */
+    private fun look(ticket: Ticket, pcm: ShortArray, count: Int, speechFrom: Int) {
+        ticket.looking = true
+        val from = if (ticket.settled >= 0) ticket.settled else maxOf(0, speechFrom - 16 * SPEECH_LEAD_MS)
+        val parts = count - from > LOOK
+        val to = if (parts) quietest(pcm, from + LOOK / 2, count - 16_000) else count
+        val part = pcm.copyOfRange(from, to).let { if (it.size < SHORTEST) it.copyOf(SHORTEST) else it }
+        transcriber.execute {
+            try {
+                val job = jobs.incrementAndGet()
+                ticket.glance = job
+                // Set before the check: whoever stops the recording either sees it, or is seen here.
+                if (ticket.finish || ticket.cancelled) return@execute
+                val began = SystemClock.elapsedRealtime()
+                val heard = recognizer.decode(part, part.size, ticket.options, job)
+                val took = SystemClock.elapsedRealtime() - began
+                ticket.early = ticket.early ?: heard.note
+                ticket.nextLook = SystemClock.elapsedRealtime() + took.coerceAtLeast(350)
+                if (took > 4_500) ticket.slow = true
+                if (ticket.finish || ticket.cancelled) return@execute
+                // Noises are named in brackets.
+                val said = heard.text?.trim()?.takeUnless { it.startsWith("[") || it.startsWith("(") }.orEmpty()
+                val all = listOf(ticket.words, said).filter { it.isNotEmpty() }.joinToString(" ")
+                if (parts) { ticket.words = all; ticket.settled = to }
+                if (all.isNotEmpty()) main.post { if (active === ticket && !ticket.finish && !ticket.cancelled) partly(all) }
+            } catch (_: Throwable) {
+                // The whole recording is still read at the end.
+                ticket.slow = true
+            } finally {
+                ticket.glance = 0L
+                ticket.looking = false
+            }
+        }
+    }
+    private fun stopLooking(ticket: Ticket) { ticket.glance.takeIf { it != 0L }?.let(recognizer::abort) }
+
+    /** The middle of the quietest [QUIET] samples of [pcm] between [from] and [to]. */
+    private fun quietest(pcm: ShortArray, from: Int, to: Int): Int {
+        var least = Double.MAX_VALUE
+        var best = to; var at = from
+        while (at + QUIET <= to) {
+            var loud = 0.0
+            for (i in at until at + QUIET) loud += pcm[i].toDouble() * pcm[i]
+            if (loud < least) { least = loud; best = at + QUIET / 2 }
+            at += QUIET / 4
+        }
+        return best
+    }
+
     /** A long dictation is read a minute or less at a time, parted where it was quietest, so it needs no more memory than a
      * short one and no word is cut. */
     private fun decode(ticket: Ticket, pcm: ShortArray, count: Int): Heard {
@@ -364,16 +429,7 @@ internal class MicCapture(
         var first: Heard? = null; var from = 0
         while (from < count && !ticket.cancelled) {
             var to = count
-            if (count - from > PART) {
-                var least = Double.MAX_VALUE
-                var at = from + PART * 2 / 3
-                while (at + QUIET <= from + PART) {
-                    var loud = 0.0
-                    for (i in at until at + QUIET) loud += pcm[i].toDouble() * pcm[i]
-                    if (loud < least) { least = loud; to = at + QUIET / 2 }
-                    at += QUIET / 4
-                }
-            }
+            if (count - from > PART) to = quietest(pcm, from + PART * 2 / 3, from + PART)
             // The rest may be too short to be read alone: silence fills it up.
             val part = pcm.copyOfRange(from, to).let { if (it.size < SHORTEST) it.copyOf(SHORTEST) else it }
             val heard = recognizer.decode(part, part.size, ticket.options, ticket.job)
@@ -492,6 +548,8 @@ internal class MicCapture(
                     if (end.reached(edges, count)) { if (ticket.tickAt == 0L) ticket.tickAt = System.nanoTime(); break }
                 }
                 val now = SystemClock.elapsedRealtime()
+                if (ticket.live && !ticket.looking && !ticket.slow && edges.first >= 0 && now >= ticket.nextLook && count - edges.first > rate / 2)
+                    look(ticket, pcm, count, edges.first)
                 if (now - lastUpdate >= 75) {
                     lastUpdate = now
                     main.post { if (active === ticket && phase == SpeechPhase.Listening) meter(rms.toFloat()) }
@@ -508,6 +566,7 @@ internal class MicCapture(
             }
         }
         ticket.stoppedAt = System.nanoTime()
+        stopLooking(ticket)
         // Labs › Dictation sounds: the stop sound once the microphone is closed, so the recording never holds it; a
         // dictation whose start sound never played (stopped before the microphone opened) stays silent.
         if (ticket.sounds && !ticket.cancelled) main.post {
@@ -543,3 +602,5 @@ private const val MOST_MINUTES = 10
 private const val PART = 16_000 * 55
 private const val SHORTEST = 17_600
 private const val QUIET = 3_200
+/** How much is read again each time while somebody still speaks, at most. */
+private const val LOOK = 16_000 * 12

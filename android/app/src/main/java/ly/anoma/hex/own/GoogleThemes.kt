@@ -46,6 +46,6 @@ internal object GoogleThemes {
             accent = colour(android.R.color.system_accent1_200),
             accentInk = colour(android.R.color.system_accent1_800),
         )
-        return Theme(PHONE, context.getString(R.string.own_theme_phone), day, night, Source.Google)
+        return Theme(PHONE, context.getString(R.string.own_theme_phone), day, night)
     }
 }

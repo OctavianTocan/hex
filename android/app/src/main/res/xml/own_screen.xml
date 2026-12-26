@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings › Dictation › Read the screen: Hex as the phone's digital assistant (own/Nearby.kt). Android wants a recognizer named beside it. -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="ly.anoma.hex.own.ScreenSessions"
+    android:recognitionService="ly.anoma.hex.HexRecognitionService"
+    android:supportsAssist="true" />

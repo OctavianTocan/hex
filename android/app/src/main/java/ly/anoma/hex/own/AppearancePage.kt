@@ -65,8 +65,10 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
     val font = remember(revision) { look.font }
     var corners by remember(revision) { mutableIntStateOf(look.corners) }
     val icons = remember(revision) { look.icons }
+    val depth = remember(revision) { look.depth }
     val spaceName = remember(revision) { look.spaceName }
     val sideKey = remember(revision) { look.sideKey }
+    val voice = remember(revision) { look.voiceKey }
     val hand = remember(revision) { look.hand }
     val numberRow = remember(revision) { typing.numberRow }
     val popups = remember(revision) { typing.popups }
@@ -79,7 +81,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
     }
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
-    key(icons) { KeyPicture(look, ground, veil, borders, round, font, letters, corners, sideKey, numberRow, hand) }
+    key(icons) { KeyPicture(look, ground, veil, borders, round, font, letters, corners, depth, sideKey, voice, numberRow, hand) }
     practice()
     val chosen = Themes.chosen(activity)
     Choice(listOf(R.string.own_look_gboard, R.string.app_name), when {
@@ -98,6 +100,10 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
         if (borders) { Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, { corners = it }) { look.corners = corners } }
         Rule(); Toggle(stringResource(R.string.own_round), null, round) { look.round = it }
         Rule(); Toggle(stringResource(R.string.own_space_name), null, spaceName) { look.spaceName = it }
+    }
+    if (borders) {
+        Label(stringResource(R.string.own_depth), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
+        Choice(Depth.entries.map { it.title }, depth.ordinal) { look.depth = Depth.entries[it] }
     }
     Label(stringResource(R.string.own_icons), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
     Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
@@ -149,15 +155,16 @@ internal fun Choice(names: List<Int>, chosen: Int, choose: (Int) -> Unit) {
     }
 }
 
+/** A slider with its value beside its name, usually in percent. [change] hears of every step and [done] of the last. */
 @Composable
-private fun Percent(title: Int, percent: Int, range: IntRange, change: (Int) -> Unit, done: () -> Unit) {
+internal fun Percent(title: Int, percent: Int, range: IntRange, change: (Int) -> Unit, unit: Int = R.string.key_click_volume_percent, done: () -> Unit) {
     val name = stringResource(title)
     val ink = colorResource(R.color.ink)
     val track = colorResource(R.color.modifier)
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
         Row {
             Label(name, weight = FontWeight.Medium, mod = Modifier.weight(1f))
-            Label(stringResource(R.string.key_click_volume_percent, percent), size = 15, muted = true, mod = Modifier.widthIn(min = 44.dp))
+            Label(stringResource(unit, percent), size = 15, muted = true, mod = Modifier.widthIn(min = 44.dp))
         }
         Slider(value = percent.toFloat(), onValueChange = { change((it / STEP).roundToInt() * STEP) }, onValueChangeFinished = done,
             valueRange = range.first.toFloat()..range.last.toFloat(),

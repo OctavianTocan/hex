@@ -129,6 +129,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         previousText = previousWord(before).takeIf { it.isNotEmpty() }
         previous = model.context(previousText.orEmpty())
         sentenceStart = startsSentence(before)
+        model.habits?.stand(before)
         finished = null
         if (before.isEmpty()) return
         finished = pending?.takeIf { sameText(before, it.anchor) }
@@ -152,6 +153,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
                 val finished = currentToken(text.dropLast(1)) ?: return emptyList()
                 val previous = lookup(finished.lowercase())
                 val index = model.context(previous)
+                model.habits?.stand(text)
                 val next = if (index >= 0) model.nextWords(index, suggestSwearWords, fill = false) else emptyList()
                 (next + commonWords[model.language].orEmpty()).filter {
                     it.lowercase() != previous && !model.neverSuggest.blocks(it.lowercase(), suggestSwearWords, index)
@@ -265,6 +267,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             if (pool.size < size && s != token && pool.none { p -> p.equals(s, ignoreCase = true) } && !blocked(s)) pool.add(s)
         }
         if (nearWords && fix == null && !standIn && model.language == "en") suggestOnly[lower]?.let { add(matchCase(token, it)) }
+        if (!standIn && !literalOnly) meant()?.let { add(it.first) }
+        if (!standIn && token.length >= 2) ly.anoma.hex.own.Nearby.completions(lower).forEach { add(it) }
         // An elision typed without its apostrophe ("laltro", "dellanno"): Italian and French write the
         // article against the word, so the strip offers the two joined up, as English's contractions are.
         // A whole-word decoder fix already reads the token ("diro" -> "dirò"), so the elision would only
@@ -498,6 +502,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         val allCaps = token.length >= 2 && token.all { it.isUpperCase() }
         if (token.drop(1).any { it.isUpperCase() } && !allCaps) return null
         if (model.language == "en" && lower in shorthand) return null
+        // What you changed this very spelling into before, more than once.
+        meant()?.takeIf { it.second && !allCaps }?.let { return it.first }
         // A Portuguese verb after a word that says a verb follows stays the verb ("ela pratica", not "prática").
         if (ContextWords.keepsVerb(model.language, lower, previousText)) return null
         // A word the same letters spell with an apostrophe or an accent, or one that sounds alike,
@@ -510,6 +516,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             } else cased(it) }
         }
         if (allCaps) return null
+        // A name that stands in the field or on the screen, as it is spelled there.
+        if (!knows(lower)) ly.anoma.hex.own.Nearby.spelling(lower)?.let { return it.takeIf { s -> s != token } }
         // A word typed on a physical keyboard has no taps to read: its spelling, the word before and the lists decide,
         // never the keys (Labs › Keyboard › Hardware keyboard).
         if (physical && taps.isEmpty()) return spellingFix() ?: capitalised(token)
@@ -527,6 +535,18 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             }.joinToString(" ")
         }
         return capitalised(fix) ?: fix
+    }
+
+    /** Whether [replacement] is one that lists or your own changes settle, not a guess from the letters. */
+    val settled get() = model.language == "en" && lookup(token.lowercase(Locale.ROOT)) in englishFixes || meant()?.second == true
+
+    /** What this spelling was changed into by hand before, and whether often enough to do it unasked. */
+    private fun meant(): Pair<String, Boolean>? {
+        val lower = lookup(token.lowercase(Locale.ROOT))
+        if (lower.length < 3 || knows(lower)) return null
+        val (word, sure) = model.habits?.meant(lower) ?: return null
+        if (blocked(word)) return null
+        return (capitalised(word) ?: cased(word)) to sure
     }
 
     /** Labs › Keyboard › Hardware keyboard: the word as space should spell it ([HardwareFixes]), cased as the strip shows

@@ -10,6 +10,7 @@ import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
+import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.keyboard.KeyPaints
 import ly.anoma.hex.keyboard.KeyShape
 
@@ -46,7 +47,7 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 
     /** As tall as it may be and in the middle of its key. */
-    private class Pill(private val most: Int) : GradientDrawable() {
+    private class Pill(val most: Int) : GradientDrawable() {
         override fun setBounds(left: Int, top: Int, right: Int, bottom: Int) {
             val spare = ((bottom - top - most) / 2).coerceAtLeast(0)
             super.setBounds(left, top + spare, right, bottom - spare)
@@ -54,7 +55,42 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
         }
     }
 
+    /** A keycap that stands on the keyboard in one of the ways of [Depth]. [down] it lies lower. */
+    private class Cap(private val cap: GradientDrawable, colour: Int, paints: KeyPaints, private val density: Float, private val down: Boolean) : Drawable() {
+        private val depth = paints.depth
+        private val under: GradientDrawable? = when (depth) {
+            Depth.Edge -> copy(ColorUtils.blendARGB(colour or (0xff shl 24), Color.BLACK, 0.26f))
+            Depth.Shadow -> copy(Color.BLACK)
+            else -> null
+        }
+        init { if (depth == Depth.Outline) cap.setStroke(maxOf(1, density.toInt()), ColorUtils.setAlphaComponent(paints.ink, if (down) 0x70 else 0x38)) }
+        private fun copy(colour: Int) = (if (cap is Pill) Pill(cap.most) else GradientDrawable().apply { cornerRadius = cap.cornerRadius }).apply { setColor(colour) }
+        private var seen = 255
+
+        override fun draw(canvas: Canvas) {
+            val low = if (down) LOW * density / 2 else 0f
+            when (depth) {
+                Depth.Edge -> under?.let { it.alpha = seen; it.draw(canvas) }
+                Depth.Shadow -> if (!down) under?.let {
+                    for (step in 1..3) { it.alpha = seen * 16 / 255; canvas.save(); canvas.translate(0f, step * 0.7f * density); it.draw(canvas); canvas.restore() }
+                }
+                else -> Unit
+            }
+            canvas.save(); canvas.translate(0f, if (depth == Depth.Edge) low else 0f); cap.alpha = seen; cap.draw(canvas); canvas.restore()
+        }
+        override fun onBoundsChange(bounds: Rect) {
+            under?.bounds = bounds
+            cap.setBounds(bounds.left, bounds.top, bounds.right, bounds.bottom - if (depth == Depth.Edge) (LOW * density).toInt() else 0)
+        }
+        override fun getOutline(outline: Outline) = cap.getOutline(outline)
+        override fun setAlpha(alpha: Int) { seen = alpha }
+        override fun setColorFilter(filter: ColorFilter?) = Unit
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
     companion object {
+        private const val LOW = 2.5f
         private const val FADE = 90L
         private const val PILL = 36f
 
@@ -67,6 +103,7 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
                 else -> GradientDrawable().apply { cornerRadius = paints.corner * density }
             }.apply { setColor(colour) }
             return when {
+                own && Color.alpha(colour) > 0 -> KeyFace(Cap(drawn(pressed), colour, paints, density, down = true), Cap(drawn(colour), colour, paints, density, down = false))
                 own -> KeyFace(drawn(pressed), drawn(colour))
                 shape == KeyShape.Space -> KeyFace(drawn(spacePressed), drawn(space))
                 else -> KeyFace(drawn(letter), drawn(Color.TRANSPARENT))

@@ -2,7 +2,14 @@ package ly.anoma.hex.own
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -46,7 +53,7 @@ import ly.anoma.hex.typing.TypingPreferences
  * the others open the pages of their names. */
 @Composable
 internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Composable () -> Unit, dictionary: () -> Unit,
-                          writing: () -> Unit, bar: () -> Unit, holds: () -> Unit) {
+                          writing: () -> Unit, bar: () -> Unit, holds: () -> Unit, motion: () -> Unit) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
 
@@ -59,6 +66,7 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         // Shown under Autocorrect while it is on, as on iPhone (it was alone on an Experiments page, on by default).
         if (autocorrect) {
             Rule(); Switch(R.string.settings_spatial, R.string.settings_spatial_detail, remember(revision) { typing.spatial }) { typing.spatial = it }
+            Rule(); SentenceCheckRow()
         }
         Rule(); Switch(R.string.settings_auto_capitalisation, R.string.settings_auto_capitalisation_detail,
             remember(revision) { typing.autoCapitalize }) { typing.autoCapitalize = it }
@@ -90,6 +98,9 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
     val sides = listOf(SideKey.Comma, SideKey.Emoji, SideKey.Switch, SideKey.None)
     Choice(listOf(R.string.own_side_comma, R.string.own_side_emoji, R.string.own_side_switch, R.string.own_side_none),
         sides.indexOf(remember(revision) { look.sideKey })) { look.sideKey = sides[it] }
+    Group(R.string.own_voice_key)
+    val voice = remember(revision) { look.voiceKey }
+    Card { VoiceKey.entries.forEachIndexed { i, one -> if (i > 0) Rule(); Pick(stringResource(one.title), one == voice) { look.voiceKey = one } } }
     Group(R.string.own_one_handed)
     val hands = listOf(Hand.Left, Hand.Both, Hand.Right)
     Choice(listOf(R.string.own_hand_left, R.string.own_hand_off, R.string.own_hand_right),
@@ -148,7 +159,7 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
 
     Group(R.string.own_group_press)
     Card {
-        Switch(R.string.settings_popups, R.string.settings_popups_detail, remember(revision) { typing.popups }) { typing.popups = it }
+        Entry(stringResource(R.string.own_motion), stringResource(R.string.own_motion_detail), action = motion)
         Rule(); KeyClickRows(typing, revision)
         Rule(); Switch(R.string.settings_haptics, R.string.settings_haptics_detail, remember(revision) { typing.haptics }) { typing.haptics = it }
         Rule(); KeyVibrationRows(typing, revision)
@@ -156,6 +167,14 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         Rule(); Switch(R.string.slide_ticks, R.string.slide_ticks_detail, remember(revision) { typing.slideTicks }) { typing.slideTicks = it }
     }
 }
+
+/** One of several, of which one is chosen. */
+@Composable
+internal fun Pick(name: String, on: Boolean, choose: () -> Unit) =
+    Row(Modifier.fillMaxWidth().selectable(on, role = Role.RadioButton, onClick = choose).heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Label(name, lines = 2, mod = Modifier.weight(1f).padding(vertical = 10.dp))
+        if (on) Image(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(colorResource(R.color.accent)))
+    }
 
 /** What the rows below it are about. */
 @Composable

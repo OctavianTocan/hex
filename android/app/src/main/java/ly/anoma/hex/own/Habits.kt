@@ -15,6 +15,7 @@ import ly.anoma.hex.R
 import ly.anoma.hex.Rule
 import ly.anoma.hex.Toggle
 import ly.anoma.hex.typing.TypingModel
+import ly.anoma.hex.typing.TypingWord
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -30,8 +31,18 @@ internal class Habits private constructor(private val model: TypingModel, privat
     /** For each word, what was written after it. */
     private val after = ConcurrentHashMap<Int, ConcurrentHashMap<Int, Float>>()
     private val firsts = ConcurrentHashMap<Int, Float>()
-    /** Spellings the model lacks, counted until they are worth keeping. Only in memory. */
-    private val strange = HashMap<String, Int>()
+    /** After which two words each word was written, by the pair of them. */
+    private val thrice = ConcurrentHashMap<Long, ConcurrentHashMap<Int, Float>>()
+    /** Spellings the model lacks, counted until they are worth keeping. */
+    private val strange = ConcurrentHashMap<String, Int>()
+    /** What a spelling no dictionary has was changed into by hand, and how often. */
+    private val slips = ConcurrentHashMap<String, ConcurrentHashMap<String, Float>>()
+    /** The last words written: whoever used a word a moment ago is likelier to use it again. */
+    private val lately = ArrayDeque<Int>()
+    private val fresh = ConcurrentHashMap<Int, Int>()
+    /** The two words before the cursor and what was written after both, looked up once and not for every word asked about. */
+    private class Place(val previous: Int, val seen: Map<Int, Float>, val all: Float)
+    @Volatile private var place: Place? = null
     @Volatile private var total = 0f
     /** One bit for each word of the model that was ever used, as this is asked thousands of times for one tap. */
     private val used = LongArray((model.words + 63) / 64)
@@ -49,32 +60,93 @@ internal class Habits private constructor(private val model: TypingModel, privat
             val sure = PAIRED * before / (before + PAIRED_AFTER)
             share = (1 - sure) * share + sure * (pairs[key(previous, word)] ?: 0f) / before
         }
+        val here = place
+        if (here != null && previous >= 0 && here.previous == previous) {
+            val sure = THRICE * here.all / (here.all + THRICE_AFTER)
+            share = (1 - sure) * share + sure * (here.seen[word] ?: 0f) / here.all
+        }
+        fresh[word]?.let { share += FRESH * it / LATELY }
         return minOf(cost, -ln(share.coerceAtLeast(1e-12)))
     }
 
-    /** What was written after [previous] more than once, the commonest first. */
-    fun next(previous: Int, most: Int = 6): List<Int> = after[previous]?.entries?.filter { it.value >= TWICE }
-        ?.sortedByDescending { it.value }?.take(most)?.map { it.key }.orEmpty()
+    /** [text] now stands before the cursor. */
+    fun stand(text: String) {
+        val last = TypingWord.previousWord(text)
+        val rest = text.trimEnd().dropLast(last.length)
+        val one = if (last.isEmpty() || rest.length == text.trimEnd().length) -1 else model.index(last)
+        val two = if (one < 0) -1 else TypingWord.previousWord(rest).let { if (it.isEmpty()) -1 else model.index(it) }
+        val seen = if (two < 0) null else thrice[key(two, one)]
+        place = seen?.values?.sum()?.takeIf { it > 0f }?.let { Place(one, seen, it) }
+    }
+
+    /** What was written after [previous] more than once, the commonest first; what came after the last two words before that. */
+    fun next(previous: Int, most: Int = 6): List<Int> {
+        val both = place?.takeIf { it.previous == previous }?.seen?.entries?.sortedByDescending { it.value }?.take(2)?.map { it.key }.orEmpty()
+        return (both + after[previous]?.entries?.filter { it.value >= TWICE }?.sortedByDescending { it.value }?.take(most)?.map { it.key }.orEmpty()).distinct().take(most)
+    }
 
     /** The words used more than once that go on from [prefix], the likeliest after [previous] first. */
     fun completions(prefix: String, previous: Int, most: Int = 2): List<Int> = if (prefix.isEmpty()) emptyList() else
         words.entries.asSequence().filter { it.value >= TWICE && model.begins(it.key, prefix) }
             .map { it.key }.toList().let { model.likeliest(it, previous, most) }
 
-    /** [word] was written after [previous], both lowercase. True when it is a spelling the model lacks that has now been
+    /** [word] was written after [previous], and that after [earlier], all lowercase. True when it is a spelling the model lacks that has now been
      * written often enough to be a word of its own. */
-    @Synchronized fun wrote(previous: String?, word: String): Boolean {
+    @Synchronized fun wrote(earlier: String?, previous: String?, word: String): Boolean {
         val id = model.index(word)
         if (id < 0) {
             if (strange.size > MOST_STRANGE) strange.clear()
-            val times = (strange[word] ?: 0) + 1
-            strange[word] = times
-            return times == OFTEN
+            unsaved++
+            return strange.merge(word, 1, Int::plus) == OFTEN
         }
-        put(previous?.let(model::index) ?: -1, id, 1f)
+        val before = previous?.let(model::index) ?: -1
+        val first = if (before >= 0) earlier?.let(model::index) ?: -1 else -1
+        put(before, id, 1f)
+        if (first >= 0) third(first, before, id, 1f)
+        lately.addLast(id); fresh.merge(id, 1, Int::plus)
+        if (lately.size > LATELY) lately.removeFirst().let { old -> fresh.computeIfPresent(old) { _, times -> (times - 1).takeIf { it > 0 } } }
         if (total > MOST) fade()
         if (++unsaved == SAVE_EVERY) writer.execute(this::save)
         return false
+    }
+
+    /** A word that was counted was deleted or changed after all. */
+    @Synchronized fun unwrote(earlier: String?, previous: String?, word: String) {
+        val id = model.index(word)
+        unsaved++
+        if (id < 0) { strange.computeIfPresent(word) { _, times -> (times - 1).takeIf { it > 0 } }; return }
+        fun less(now: Float) = (now - 1f).takeIf { it >= FAINT }
+        if (words[id] == null) return
+        words.computeIfPresent(id) { _, times -> less(times) }
+        total = (total - 1f).coerceAtLeast(0f)
+        val before = previous?.let(model::index) ?: -1
+        if (before < 0 || pairs[key(before, id)] == null) return
+        pairs.computeIfPresent(key(before, id)) { _, times -> less(times) }
+        firsts.computeIfPresent(before) { _, times -> less(times) }
+        after[before]?.computeIfPresent(id) { _, times -> less(times) }
+        val first = earlier?.let(model::index) ?: -1
+        if (first >= 0) thrice[key(first, before)]?.computeIfPresent(id) { _, times -> less(times) }
+    }
+
+    /** How often a spelling no dictionary has was written. */
+    fun strangers(word: String) = strange[word] ?: 0
+
+    /** [typed], which no dictionary has, was changed into [meant] by hand. */
+    @Synchronized fun slipped(typed: String, meant: String) {
+        if (slips.size > MOST_STRANGE) slips.clear()
+        slips.getOrPut(typed) { ConcurrentHashMap() }.merge(meant, 1f, Float::plus)
+        strange.remove(typed)
+        unsaved++
+    }
+    /** [typed] was what was meant after all. */
+    @Synchronized fun unslipped(typed: String, meant: String) {
+        if (slips[typed]?.remove(meant) != null) unsaved++
+    }
+    /** What [typed] was changed into before, and whether that happened often enough to do it unasked. */
+    fun meant(typed: String): Pair<String, Boolean>? {
+        val known = slips[typed]?.entries?.sortedByDescending { it.value } ?: return null
+        val best = known.firstOrNull() ?: return null
+        return best.key to (best.value >= SURE && best.value > known.drop(1).sumOf { it.value.toDouble() } * 2)
     }
 
     private fun put(previous: Int, id: Int, times: Float) {
@@ -87,13 +159,17 @@ internal class Habits private constructor(private val model: TypingModel, privat
         firsts.merge(previous, times, Float::plus)
         after.getOrPut(previous) { ConcurrentHashMap() }[id] = now
     }
+    private fun third(earlier: Int, previous: Int, id: Int, times: Float) {
+        thrice.getOrPut(key(earlier, previous)) { ConcurrentHashMap() }.merge(id, times, Float::plus)
+    }
 
     /** What was written long ago counts for less, and what was written once goes. */
     private fun fade() {
-        val oldWords = words.toMap(); val oldPairs = pairs.toMap()
-        words.clear(); pairs.clear(); after.clear(); firsts.clear(); total = 0f; used.fill(0)
+        val oldWords = words.toMap(); val oldPairs = pairs.toMap(); val oldThirds = thrice.toMap()
+        words.clear(); pairs.clear(); after.clear(); firsts.clear(); thrice.clear(); total = 0f; used.fill(0); place = null
         for ((id, times) in oldWords) if (times / 2 >= FAINT) put(-1, id, times / 2)
         for ((both, times) in oldPairs) if (times / 2 >= FAINT) pair((both ushr 32).toInt(), both.toInt(), times / 2)
+        for ((both, seen) in oldThirds) for ((id, times) in seen) if (times / 2 >= FAINT) third((both ushr 32).toInt(), both.toInt(), id, times / 2)
     }
 
     @Synchronized fun save() {
@@ -103,6 +179,10 @@ internal class Habits private constructor(private val model: TypingModel, privat
             for ((id, times) in words) append(model.text(id)).append('\t').append(times).append('\n')
             for ((both, times) in pairs) append(model.text((both ushr 32).toInt())).append('\t').append(model.text(both.toInt()))
                 .append('\t').append(times).append('\n')
+            for ((both, seen) in thrice) for ((id, times) in seen) append(model.text((both ushr 32).toInt())).append('\t').append(model.text(both.toInt()))
+                .append('\t').append(model.text(id)).append('\t').append(times).append('\n')
+            for ((word, times) in strange) append("?\t").append(word).append('\t').append(times).append('\n')
+            for ((typed, all) in slips) for ((meant, times) in all) append("!\t").append(typed).append('\t').append(meant).append('\t').append(times).append('\n')
         }
         writer.execute {
             val target = AtomicFile(file)
@@ -120,10 +200,16 @@ internal class Habits private constructor(private val model: TypingModel, privat
                 for (line in lines) {
                     val parts = line.split('\t')
                     val times = parts.last().toFloatOrNull() ?: continue
+                    if (parts.size < 2) continue
+                    if (parts[0] == "?") { strange[parts[1]] = times.toInt(); continue }
+                    if (parts[0] == "!" && parts.size == 4) { slips.getOrPut(parts[1]) { ConcurrentHashMap() }[parts[2]] = times; continue }
                     val id = model.index(parts[parts.size - 2])
                     if (id < 0) continue
-                    if (parts.size == 2) put(-1, id, times)
-                    else model.index(parts[0]).let { if (it >= 0) pair(it, id, times) }
+                    when (parts.size) {
+                        2 -> put(-1, id, times)
+                        3 -> model.index(parts[0]).let { if (it >= 0) pair(it, id, times) }
+                        4 -> { val one = model.index(parts[0]); val two = model.index(parts[1]); if (one >= 0 && two >= 0) third(one, two, id, times) }
+                    }
                 }
             }
         }
@@ -133,9 +219,16 @@ internal class Habits private constructor(private val model: TypingModel, privat
         /** How far a word's own count, and its count after the word before, may outweigh the model, and after how much writing
          * half of that is reached. */
         private const val ALONE = 0.25
-        private const val ALONE_AFTER = 800f
+        private const val ALONE_AFTER = 300f
         private const val PAIRED = 0.6
-        private const val PAIRED_AFTER = 6f
+        private const val PAIRED_AFTER = 3f
+        private const val THRICE = 0.7
+        private const val THRICE_AFTER = 2f
+        /** How much likelier the last words are, and how many of them count. */
+        private const val FRESH = 0.08
+        private const val LATELY = 40
+        /** So often a spelling has to be changed into the same word before that happens by itself. */
+        private const val SURE = 2f
         private const val TWICE = 1.5f
         private const val FAINT = 0.6f
         private const val MOST = 30_000f
@@ -215,13 +308,30 @@ internal class HabitWatch {
             val around = listOf(line.getOrNull(one.range.first - 1), line.getOrNull(one.range.last + 1))
             if (around.any { it != null && (it.isDigit() || it in "@/_#\\-") } || line.getOrNull(one.range.last + 2)?.isLetter() == true &&
                 around[1] == '.') continue
-            val before = found.getOrNull(at - 1)?.takeIf { line.substring(it.range.last + 1, one.range.first).isBlank() }
-            if (habits(one.value)?.wrote(before?.let(::plain), plain(one)) == true) learned(one.value, line.substring(0, one.range.first))
+            val (earlier, before) = beside(line, found, at)
+            if (habits(one.value)?.wrote(earlier, before, plain(one)) == true) learned(one.value, line.substring(0, one.range.first))
         }
         if (all) told.clear()
     }
 
     fun forget() = told.clear()
+
+    /** [text] ends in a word that is being deleted or changed: if it already counted, it doesn't any more. */
+    fun dropped(text: String, habits: (String) -> Habits?) {
+        val line = text.trimEnd().substringAfterLast('\n')
+        if (!told.remove(line.takeLast(MARK))) return
+        val found = WORD.findAll(line).toList()
+        val one = found.lastOrNull() ?: return
+        val (earlier, before) = beside(line, found, found.lastIndex)
+        habits(one.value)?.unwrote(earlier, before, plain(one))
+    }
+
+    /** The two words before the one [at], unless a mark stands between them. */
+    private fun beside(line: String, found: List<MatchResult>, at: Int): Pair<String?, String?> {
+        fun before(place: Int) = found.getOrNull(place - 1)?.takeIf { line.substring(it.range.last + 1, found[place].range.first).isBlank() }
+        val one = before(at)
+        return one?.let { before(at - 1) }?.let(::plain) to one?.let(::plain)
+    }
 
     private fun plain(word: MatchResult) = word.value.replace('’', '\'').lowercase()
 

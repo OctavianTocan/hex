@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
@@ -37,8 +38,8 @@ import ly.anoma.hex.R
 
 /** The keyboard with the chosen colours and shapes, drawn small. */
 @Composable
-internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boolean, round: Boolean, keyFont: KeyFont, letters: Int, corners: Int,
-                        sideKey: SideKey, numberRow: Boolean, hand: Hand) {
+internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boolean, round: Boolean, keyFont: KeyFont, letters: Int, corners: Int, depth: Depth,
+                        sideKey: SideKey, voice: VoiceKey, numberRow: Boolean, hand: Hand) {
     val context = LocalContext.current
     val shade = Themes.shade(context)
     val dark = shade == Shade.Dark || shade == Shade.Automatic && isSystemInDarkTheme()
@@ -54,6 +55,7 @@ internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boole
     val delete = painterResource(look.icon(R.drawable.ic_delete))
     val enter = painterResource(look.icon(R.drawable.ic_enter))
     val side = painterResource(look.icon(if (sideKey == SideKey.Switch) R.drawable.ic_own_globe else R.drawable.ic_emoji))
+    val mic = painterResource(look.icon(R.drawable.ic_mic))
     val rows = if (numberRow) 5 else 4
     val photo = if (ground == Ground.Photo) Backdrop.photo(context)?.asImageBitmap() else null
     Canvas(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(100f / (rows * ROW + 5f)).clip(RoundedCornerShape(14.dp))) {
@@ -83,7 +85,15 @@ internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boole
             if (borders || pill) {
                 val tall = if (pill) minOf(box.height, PILL * whole) else box.height
                 val corner = if (pill || round && special) tall / 2 else corners * ROUNDEST * whole
-                drawRoundRect(Color(colour).let { if (it.alpha == 1f && !(special && marked)) it.copy(alpha = through) else it }, Offset(at.x, at.y + (box.height - tall) / 2), Size(box.width, tall), CornerRadius(corner))
+                val shown = Color(colour).let { if (it.alpha == 1f && !(special && marked)) it.copy(alpha = through) else it }
+                val top = at.y + (box.height - tall) / 2; val low = if (depth == Depth.Edge && borders) 0.7f * whole else 0f
+                if (borders) when (depth) {
+                    Depth.Edge -> drawRoundRect(Color(ColorUtils.blendARGB(colour or (0xff shl 24), 0xff shl 24, 0.26f)), Offset(at.x, top), Size(box.width, tall), CornerRadius(corner))
+                    Depth.Shadow -> for (step in 1..3) drawRoundRect(Color.Black.copy(alpha = 0.06f), Offset(at.x, top + step * 0.2f * whole), Size(box.width, tall), CornerRadius(corner))
+                    else -> Unit
+                }
+                drawRoundRect(shown, Offset(at.x, top), Size(box.width, tall - low), CornerRadius(corner))
+                if (borders && depth == Depth.Outline) drawRoundRect(ink.copy(alpha = 0.22f), Offset(at.x, top), Size(box.width, tall), CornerRadius(corner), style = Stroke(1.dp.toPx()))
             }
             return at to box
         }
@@ -102,15 +112,16 @@ internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boole
         drawn(delete, cap(row, 8.5f, 1.5f, plain), soft); row++
         written("?123", cap(row, 0f, 1.5f, colours.modifier, special = true), 3.1f, soft)
         val comma = cap(row, 1.5f, 1f, colours.modifier)
-        if (sideKey == SideKey.Comma) {
+        if (voice == VoiceKey.Comma) drawn(mic, comma, soft)
+        else if (sideKey == SideKey.Comma && voice != VoiceKey.HoldComma) {
             icon(side, comma.first.copy(y = comma.first.y - 2.4f * whole) to comma.second, 3.4f * whole, soft)
             written(",", comma.first.copy(y = comma.first.y + whole) to comma.second, 5f, soft)
         } else written(",", comma, 5f, soft)
-        val beside = sideKey == SideKey.Emoji || sideKey == SideKey.Switch
+        val beside = sideKey == SideKey.Emoji || sideKey == SideKey.Switch || sideKey == SideKey.Comma && voice == VoiceKey.HoldComma
         if (beside) drawn(side, cap(row, 2.5f, 1f, colours.key))
         val space = if (beside) 3.5f else 2.5f
         cap(row, space, 7.5f - space, if (borders) colours.key else colours.ink and 0xffffff or 0x1a000000, space = true)
-        written(".", cap(row, 7.5f, 1f, colours.modifier), 5.4f, soft)
+        cap(row, 7.5f, 1f, colours.modifier).let { if (voice == VoiceKey.Period) drawn(mic, it, soft) else written(".", it, 5.4f, soft) }
         drawn(enter, cap(row, 8.5f, 1.5f, if (marked) colours.accent else colours.modifier, special = true),
             if (marked) Color(colours.accentInk) else soft)
     }

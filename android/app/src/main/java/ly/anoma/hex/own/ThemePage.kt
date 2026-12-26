@@ -2,59 +2,87 @@ package ly.anoma.hex.own
 
 import android.app.Activity
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ly.anoma.hex.Card
+import ly.anoma.hex.Entry
 import ly.anoma.hex.Label
 import ly.anoma.hex.R
 
 /** Settings › Theme: every theme as a small keyboard in its colours. A tap puts it on, here and on the keyboard. */
 @Composable
-internal fun ThemePage() {
+internal fun ThemePage(customize: () -> Unit) {
     val activity = LocalContext.current as? Activity ?: return
     val chosen = Themes.chosen(activity)
     val shade = Themes.shade(activity)
     val dark = shade == Shade.Dark || shade == Shade.Automatic && isSystemInDarkTheme()
     Shades(shade) { Themes.choose(activity, shade = it) }
-    Themes.all(activity).groupBy { it.from }.forEach { (from, themes) ->
-        Label(stringResource(from.title), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
-        Tiles(themes, chosen, dark) { Themes.choose(activity, id = it) }
-    }
+    val all = Themes.all(activity)
+    Card { Entry(stringResource(R.string.own_paint), value = all.firstOrNull { it.id == chosen }?.name.orEmpty() + "  ›", action = customize) }
+    var sought by rememberSaveable { mutableStateOf("") }
+    val ink = colorResource(R.color.ink)
+    BasicTextField(sought, { sought = it }, Modifier.fillMaxWidth().background(colorResource(R.color.sheet), RoundedCornerShape(14.dp))
+        .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 13.dp), singleLine = true,
+        textStyle = TextStyle(color = ink, fontSize = 16.sp), cursorBrush = SolidColor(ink),
+        decorationBox = { field -> Box { if (sought.isEmpty()) Label(stringResource(R.string.own_theme_search), muted = true); field() } })
+    // The first ones are there at once, the rest follow a few in each frame.
+    var many by remember { mutableIntStateOf(12) }
+    LaunchedEffect(all.size) { while (many < all.size) { withFrameNanos {}; many += 8 } }
+    val found = if (sought.isBlank()) all.take(many) else all.filter { sought.trim().lowercase() in it.name.lowercase() }
+    if (found.isEmpty()) Label(stringResource(R.string.own_theme_none), muted = true, mod = Modifier.padding(start = 7.dp))
+    Tiles(found, chosen, dark) { Themes.choose(activity, id = it) }
 }
 
 @Composable
 private fun Tiles(themes: List<Theme>, chosen: String, dark: Boolean, choose: (String) -> Unit) {
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        themes.chunked(2).forEach { pair ->
+        themes.chunked(2).forEach { pair -> key(pair.first().id) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { theme ->
                     Tile(theme.name, if (dark) theme.night else theme.day, theme.id == chosen, Modifier.weight(1f)) { choose(theme.id) }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
-        }
+        } }
     }
 }
 
@@ -78,7 +106,7 @@ private fun Tile(name: String, colours: Palette, on: Boolean, mod: Modifier, cho
 
 /** A line somebody has written above a keyboard whose Enter key sends it. */
 @Composable
-private fun Keys(colours: Palette, mod: Modifier) = Canvas(mod) {
+internal fun Keys(colours: Palette, mod: Modifier) = Canvas(mod) {
     val unit = size.width / 100f
     fun bar(x: Float, y: Float, wide: Float, high: Float, colour: Int, round: Float = 1.7f) =
         drawRoundRect(Color(colour), Offset(x * unit, y * unit), Size(wide * unit, high * unit), CornerRadius(round * unit))

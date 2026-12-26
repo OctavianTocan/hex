@@ -8,6 +8,8 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import ly.anoma.hex.R
+import ly.anoma.hex.own.Motion
+import ly.anoma.hex.own.Moves
 import ly.anoma.hex.own.PopMotion
 import ly.anoma.hex.speech.LetterCase
 import ly.anoma.hex.useInter
@@ -21,6 +23,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         setColor(color); cornerRadius = dp(radius).toFloat()
         if (border) setStroke(dp(1), paints.popupRim)
     }
+    private val moves = Moves.of(context)
     private var panel: LinearLayout? = null
     // While a held key's list is open the keys behind it fade, as Gboard's do, so the list's edges never
     // sit against half a key.
@@ -51,10 +54,11 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
             // A letter stays a moment after its key lifts, as Gboard's do, so that a quick tap can still be read.
             leaving.remove(key)?.let(::remove)
             leaving[key] = bar
-            PopMotion.leave(bar, lingers = !holding) { remove(bar); leaving.remove(key, bar) }
+            val gone = { remove(bar); leaving.remove(key, bar); Unit }
+            if (holding) PopMotion.fold(bar, gone) else PopMotion.leave(bar, gone)
         }
         panel = null; over = null; rows = emptyList(); holding = false
-        if (dimmed) { PopMotion.leave(scrim, lingers = false) { remove(scrim) }; dimmed = false }
+        if (dimmed) { PopMotion.fold(scrim) { remove(scrim) }; dimmed = false }
     }
     private fun remove(view: View) { PopMotion.halt(view); host.overlay.remove(view) }
     /** A key the keys were drawn again without, while its finger was down, has nothing to show a pop-up over. */
@@ -82,7 +86,8 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         val columns = rows.maxOf { it.size }
         // Gboard's shapes: a letter pops up in a circle, and a held key's options lie in a pill with a round choice.
         val edge = if (hold) dp(4) else dp(1)
-        val round = (key.width + dp(14)).coerceIn(dp(44), dp(50))
+        val scale = if (hold) 1f else moves.size / 100f
+        val round = ((key.width + dp(14)).coerceIn(dp(44), dp(50)) * scale).roundToInt()
         cell = if (hold) minOf(key.width.coerceIn(dp(28), dp(38)), (host.width - 2 * (edge + pad)) / columns) else round - 2 * pad
         val w = cell * columns + 2 * pad; val h = if (hold) rowHeight * rows.size + 2 * pad else round
         left = (r.centerX() - pad - cell * index - cell / 2).coerceIn(edge, host.width - w - edge)
@@ -90,17 +95,25 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         bottom = y + h
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = face(paints.popup, if (hold) 21 else 25, hold); setPadding(pad, pad, pad, pad)
+            background = face(paints.popup, if (hold) 21 else (25 * scale).roundToInt(), hold); setPadding(pad, pad, pad, pad)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
         for (line in rows.asReversed()) bar.addView(LinearLayout(context).apply {
             for (s in line) addView(TextView(context).apply {
                 text = s; gravity = Gravity.CENTER; setTextColor(paints.ink)
-                useInter(500); textSize = if (hold) 21f else 26f; includeFontPadding = false
+                useInter(500); textSize = if (hold) 21f else 26f * scale; includeFontPadding = false
             }, LinearLayout.LayoutParams(cell, -1))
         }, LinearLayout.LayoutParams(-1, if (hold) rowHeight else h - 2 * pad))
         // The key's last pop-up makes way at once: two of them over one key would show double.
         leaving.remove(key)?.let(::remove)
+        // The one that flies takes over from the last, wherever that was on its way out.
+        var fromX = 0f; var fromY = 0f
+        if (!hold && moves.popup == Motion.Glide) {
+            leaving.values.lastOrNull()?.let {
+                fromX = (it.left + it.width / 2f + it.translationX - left - w / 2f) / h; fromY = (it.top + it.height / 2f + it.translationY - y - h / 2f) / h
+            }
+            leaving.values.toList().forEach(::remove); leaving.clear()
+        }
         panel = bar; over = key; highlight()
         bar.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         bar.layout(left, y, left + w, y + h)
@@ -111,7 +124,9 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         }
         host.overlay.add(bar)
         bar.pivotX = (r.centerX() - left).toFloat().coerceIn(0f, w.toFloat()); bar.pivotY = h.toFloat()
-        PopMotion.enter(bar, hold)
+        // What moves or is blurred may reach past its own edges.
+        (bar.parent as? ViewGroup)?.clipChildren = false
+        if (hold) PopMotion.unfold(bar) else PopMotion.enter(bar, fromX, fromY)
     }
     /** The finger moved to ([x], [y]) in the host's coordinates: the option under it, the nearest row's below the list. */
     fun move(x: Float, y: Float) {
@@ -295,6 +310,8 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         val periodHolds = listOf(listOf("(", ")", "#", "!", ",", "?"), listOf("-", ":", "@", "'", "/", ";"),
             listOf("·", "_", "&", "%", "\"", "+"))
         const val PERIOD_DEFAULT = 4
+        /** The same with the full stop under the finger, where the key itself is a microphone. */
+        val voicePeriodHolds = listOf(listOf("(", ")", ",", "!", ".", "?")) + periodHolds.drop(1)
 
         /** SwiftKey layout's held period: one row, the period under the finger. A sideways flick picks at once. */
         val swiftKeyPeriodHolds = listOf(listOf("!", ",", ".", "?"))

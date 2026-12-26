@@ -38,7 +38,7 @@ internal class EditPage(private val context: Context, private val body: LinearLa
     private var paste: View? = null
     /** The keys that need some text in the field. */
     private var moving = emptyList<View>()
-    private val input: InputConnection? get() = ime.currentInputConnection
+    private val input: InputConnection? get() = ime.currentInputConnection.also { ime.engine.unmark() }
 
     private fun dp(n: Float) = (density * n).roundToInt()
 

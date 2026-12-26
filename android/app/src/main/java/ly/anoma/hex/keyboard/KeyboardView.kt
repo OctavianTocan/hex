@@ -14,6 +14,7 @@ import androidx.core.view.doOnPreDraw
 import ly.anoma.hex.R
 import ly.anoma.hex.own.Backdrop
 import ly.anoma.hex.own.HandColumn
+import ly.anoma.hex.own.LiveWords
 import ly.anoma.hex.own.Loudness
 import ly.anoma.hex.own.appear
 import ly.anoma.hex.own.fadeIn
@@ -36,6 +37,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private val keys = KeyPlaneView(context, ime, this, feedback, size)
     private val menu: SpeechMenu
     private var phase = SpeechPhase.Idle
+    /** What is said, over the keys while it is said. */
+    private val live = LiveWords(context, keys)
     /** Where the key held for More characters was, so TalkBack's focus can go back to it. */
     private var heldAt: IntArray? = null
 
@@ -65,6 +68,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (compact) keys.visibility = GONE
         menu = SpeechMenu(context, ime, strip::title, ::closeMenu) { use(it, ime) }.apply { visibility = GONE }
         addView(menu, LayoutParams(-1, keys.menuHeight))
+        // It takes no room of its own: it is laid over the keys once they have their place.
+        addView(live, LayoutParams(0, 0))
         status(SpeechPhase.Idle, if (compact) ime.feedback.hardwareShortcut.hint(context)
             else context.getString(R.string.keyboard_hint_hold))
     }
@@ -73,6 +78,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         Loudness.hush(this)
+        live.measure(MeasureSpec.makeMeasureSpec(keys.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(keys.height, MeasureSpec.EXACTLY))
+        live.layout(keys.left, keys.top, keys.right, keys.bottom)
         hand?.place(r - l, b - t - edges.bottom, edges.left, edges.right)
     }
 
@@ -223,6 +230,12 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         strip.prepare(phase, hint)
         if (!idle) { heldAt = null; closeMenu() }
         strip.status(phase, hint, menu.visibility == VISIBLE, note)
+        when (phase) {
+            SpeechPhase.Opening -> live.begin()
+            SpeechPhase.Listening -> Unit
+            SpeechPhase.Transcribing -> live.think()
+            SpeechPhase.Idle -> live.rest()
+        }
         // Keep the snapshotted paste language visible until this dictation has finished.
         if (idle) keys.refreshSpace()
         strip.update()
@@ -241,6 +254,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     /** Labs › Keyboard › Hex key on the left changed: the strip moves its Hex key to that end. */
     fun hexKeySideChanged() = strip.placeHexKey()
+    /** What was understood so far, and the finished text. */
+    fun heard(text: String) { if (strip.recording) live.heard(text) }
+    fun settle(text: String) = live.settle(text)
     fun setLevel(value: Float) = strip.setLevel(value)
     fun flushRollover() = keys.flushRollover()
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }

@@ -15,6 +15,8 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import ly.anoma.hex.own.KeyFace
+import ly.anoma.hex.own.Moves
+import ly.anoma.hex.own.Press
 import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
@@ -47,10 +49,15 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     private var colourPressed = paints.pressed
     var shape = KeyShape.Plain
         set(value) { if (field != value) { field = value; draw() } }
-    private companion object { const val ICON_SCALE = 1.15f }
+    private companion object {
+        const val ICON_SCALE = 1.15f
+        val GIVE = android.view.animation.DecelerateInterpolator()
+        val SPRING = android.view.animation.OvershootInterpolator(2.4f)
+    }
     init {
         contentDescription = description
         // The key click below replaces View's own, which would sound again as performClick runs on lifting.
+        clipChildren = false; clipToPadding = false
         isFocusable = true; isSoundEffectsEnabled = false; setOnClickListener { click() }
         face.isDuplicateParentStateEnabled = true
         face.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -67,7 +74,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     // sounds as iPhone Hex's follows Keyboard clicks; Labs › Keyboard › Key click volume sets its level ([KeyClick]).
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
-            downAt = event.eventTime
+            downAt = event.eventTime; touchX = event.getX(event.actionIndex); touchY = event.getY(event.actionIndex)
             tap(context, haptics(), Tap.Press, vibrationPercent(), this)
             KeyClick.play(context, sound, clickPercent(), if (textEntry || sound != AudioManager.FX_KEYPRESS_STANDARD)
                 ly.anoma.hex.own.Pressed.of(sound) else ly.anoma.hex.own.Pressed.Button)
@@ -102,6 +109,19 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         }.also { hintImage = it }
         image.setImageResource(paints.icon(res))
         if (image.visibility != VISIBLE) { image.visibility = VISIBLE; requestLayout() }
+    }
+
+    private var instead: ImageView? = null
+    /** An icon where the key's label stands, or the label again for null. */
+    fun instead(res: Int?) {
+        label?.visibility = if (res == null) VISIBLE else INVISIBLE
+        if (res == null) { instead?.visibility = GONE; return }
+        val side = (24 * resources.displayMetrics.density).roundToInt()
+        val image = instead ?: ImageView(context).apply {
+            imageTintList = ColorStateList.valueOf(paints.modifierInk)
+            face.addView(this, LayoutParams(side, side, Gravity.CENTER))
+        }.also { instead = it }
+        image.setImageResource(paints.icon(res)); image.visibility = VISIBLE
     }
 
     private var crown: ImageView? = null
@@ -157,6 +177,35 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     }
     // View normally posts its click after UP. Letter gestures commit on UP itself;
     // posting space or shift behind the next letter can reorder fast input.
+    /** The keycap answers the finger in the chosen way ([Press]); usually only its colour does. */
+    override fun setPressed(pressed: Boolean) {
+        val was = isPressed
+        super.setPressed(pressed)
+        if (was != isPressed) react(isPressed)
+    }
+    private fun react(down: Boolean) {
+        val way = Moves.of(context).press
+        if (way == Press.Still && face.scaleX == 1f && face.scaleY == 1f && face.translationY == 0f && face.rotationX == 0f && face.rotationY == 0f) return
+        val dp = resources.displayMetrics.density
+        var wide = 1f; var high = 1f; var sink = 0f; var lean = 0f; var spin = 0f
+        if (down) when (way) {
+            Press.Still -> Unit
+            Press.Sink -> { wide = .94f; high = .94f; sink = 1.5f * dp }
+            Press.Squash -> { wide = 1.05f; high = .84f; sink = 2 * dp }
+            Press.Pop -> { wide = 1.07f; high = 1.07f }
+            // It gives way on the side that was touched.
+            Press.Tilt -> {
+                val x = ((touchX / width.coerceAtLeast(1)) * 2 - 1).coerceIn(-1f, 1f); val y = ((touchY / height.coerceAtLeast(1)) * 2 - 1).coerceIn(-1f, 1f)
+                spin = 16 * x; lean = -16 * y; wide = .97f; high = .97f
+            }
+        }
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { wide = 1f; high = 1f; sink = 0f; lean = 0f; spin = 0f }
+        face.cameraDistance = 5000 * dp
+        face.animate().scaleX(wide).scaleY(high).translationY(sink).rotationX(lean).rotationY(spin).setDuration(if (down) 60 else 240)
+            .setInterpolator(if (down) GIVE else SPRING).start()
+    }
+    private var touchX = 0f
+    private var touchY = 0f
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!isEnabled) return false
         when (event.actionMasked) {
