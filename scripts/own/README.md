@@ -47,4 +47,5 @@ where the code went, then `update.sh --again`. Never drop one of our features. I
 say so.
 
 The signing key is in `~/.config/hex-own/signing`. Never make a new one, move, print or commit it: phones refuse a version
-signed with another key. The server that phones ask is in `~/.config/hex-own/server.env`. No GitHub Actions, no pull requests to Hex.
+signed with another key. The server that phones ask is in `~/.config/hex-own/server.env`,
+with `builder`, the computer that builds, if it isn't this one. No GitHub Actions, no pull requests to Hex.

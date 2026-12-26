@@ -167,7 +167,8 @@ android {
         }
         create("own") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("own")
+            // Without the key the app comes out unsigned: scripts/own/build.sh signs what another computer built.
+            signingConfig = signingConfigs.getByName("own").takeIf { it.storeFile != null }
             matchingFallbacks += "release"
             resValue("string", "own_update_server", providers.gradleProperty("ownServer").orNull ?: "https://localhost/")
         }

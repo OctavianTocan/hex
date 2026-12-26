@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the signed app from the last commit. Its number is that commit's time in minutes since 1970.
+# Builds the signed app from the last commit. Its number is that commit's time in minutes since 1970. With `builder` in
+# server.env that computer builds it. The signing key stays here.
 source "$(dirname "$0")/env.sh"
 [ -f "$key/keystore.properties" ] || stop "The signing key is missing: $key. Phones refuse a version signed with another one."
 [ -z "$(g status --porcelain --untracked-files=no)" ] || stop "Commit the changes first."
@@ -11,10 +12,23 @@ themes=$(ls "$root"/../*t3code-reader/packages/shared/src/reader/openCodeThemes.
 [ -z "$themes" ] || node "$own/themes.mjs" "$themes"
 node "$own/models.mjs"
 g diff --quiet || stop "The lists of themes or models changed: look at them and commit."
-(cd "$root/android" && ./gradlew --console=plain -q -Dorg.gradle.java.home="$JAVA_HOME" -PhexFeedbackKey= \
-  -PownBuild="$code" -PownName="$name" -PownServer="$address" assembleOwn)
 apk=$out/app-own.apk
 tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+ask=(-PhexFeedbackKey= -PownBuild="$code" -PownName="$name" -PownServer="$address" assembleOwn)
+if [ -z "${builder:-}" ]; then
+  (cd "$root/android" && ./gradlew --console=plain -q -Dorg.gradle.java.home="$JAVA_HOME" "${ask[@]}")
+else
+  # What is no longer in the repository goes there too; what Gradle keeps for the next time stays.
+  g archive HEAD android resources/audio/sounds | tailscale ssh "$builder" "mkdir -p hex-own-build && cd hex-own-build && rm -rf android/app/src resources && tar x"
+  tailscale ssh "$builder" "cd hex-own-build/android && rm -rf app/build/outputs/apk && export ANDROID_HOME=\$HOME/Android/Sdk JAVA_HOME=\$HOME/opt/jdk-21 && ./gradlew --no-daemon --console=plain -q $(printf '%q ' "${ask[@]}")" < /dev/null
+  rm -rf "$out"; mkdir -p "$out"
+  tailscale ssh "$builder" "cd hex-own-build/android/app/build/outputs/apk/own && tar c ." < /dev/null | tar x -C "$out"
+  for one in "$out"/baselineProfiles/*/app-own-unsigned.dm; do [ ! -f "$one" ] || mv "$one" "${one%-unsigned.dm}.dm"; done
+  secret() { sed -n "s/^$1=//p" "$key/keystore.properties"; }
+  OWN_PASS=$(secret storePassword) "$tools/apksigner" sign --ks "$key/$(secret storeFile)" --ks-key-alias "$(secret keyAlias)" \
+    --ks-pass env:OWN_PASS --key-pass env:OWN_PASS --out "$apk" "$out/app-own-unsigned.apk"
+  rm "$out/app-own-unsigned.apk"
+fi
 "$tools/apksigner" verify "$apk"
 # Play Protect refuses apps from outside Google Play that declare one of these.
 declares=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk")
