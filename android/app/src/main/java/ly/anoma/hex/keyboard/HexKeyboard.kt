@@ -223,7 +223,7 @@ class HexKeyboard : InputMethodService() {
     private var shortcutDown = false
     private var shortcutHolds = false
     /** A new screenshot or copied picture, which the strip offers to paste. */
-    internal val pictures: Pictures = Pictures(this) { view?.toolsChanged() }
+    internal val pictures: Pictures by lazy { Pictures(this) { view?.toolsChanged() } }
     private fun watchClipboard() {
         pictures.watch(viewing && bar == null)
         val watch = viewing && feedback.keyboardTools && bar == null

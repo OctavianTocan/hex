@@ -131,7 +131,8 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
         return Picture(uri, ime.contentResolver.getType(uri) ?: "image/png", at, screenshot, small)
     }
 
-    private val copies = File(ime.cacheDir, COPIES)
+    /** Only when it is needed: the keyboard makes this object before Android has given it any folder to ask for. */
+    private val copies by lazy { File(ime.cacheDir, COPIES) }
     /** The copied pictures of the last hour, the newest first, held small in memory once read. */
     private val kept = java.util.concurrent.CopyOnWriteArrayList<Picture>()
     /** Copies [picture], as what was copied can only be read while it is the last thing copied. */
@@ -142,11 +143,13 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
         ime.contentResolver.openInputStream(picture.uri)!!.use { from -> file.outputStream().use { from.copyTo(it) } }
         kept.add(0, Picture(Uri.fromFile(file), picture.type, picture.at, false, picture.small))
         while (kept.size > MOST) kept.removeAt(kept.size - 1)
-        copies.listFiles()?.filter { old -> kept.none { "${it.at}" == old.name } }?.forEach(File::delete)
+        tidy()
     }
+    /** No copy stays on the phone longer than it is offered. */
+    private fun tidy() { copies.listFiles()?.filter { old -> kept.none { "${it.at}" == old.name } }?.forEach(File::delete) }
     /** Those the open field takes. */
     fun recent(): List<Picture> {
-        kept.removeIf { System.currentTimeMillis() - it.at > KEEP_MS }
+        if ((kept.removeIf { System.currentTimeMillis() - it.at > KEEP_MS } || kept.isEmpty()) && !worker.isShutdown) worker.execute { tidy() }
         return kept.filter { takes(it.type) }
     }
 
