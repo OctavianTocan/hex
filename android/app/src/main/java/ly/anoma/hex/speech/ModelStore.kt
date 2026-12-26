@@ -225,7 +225,7 @@ internal class ModelStore internal constructor(private val name: String, private
             } catch (_: Deleted) { null }
             catch (e: Failure) { State.Retry(e.problem) }
             catch (_: IOException) { State.Retry(if (app.noBackupFilesDir.usableSpace < 8_000_000) Problem.Space else Problem.Connection) }
-            catch (_: Exception) { State.Retry(Problem.Server) }
+            catch (_: Throwable) { State.Retry(Problem.Server) }
             synchronized(this) {
                 if (endedStopped(mine, app.noBackupFilesDir)) {
                     // Deleted while it ran: a download asked for since says how it goes.

@@ -94,9 +94,9 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
         if (clipUri == null && !screens) return
         if (worker.isShutdown) return
         worker.execute {
-            val found = (if (screens) runCatching { screenshot() }.getOrNull() else null)
-                ?: clipUri?.let { uri -> runCatching { picture(uri, clip!!.timestamp, screenshot = false) }.getOrNull() }
-            if (found != null && !found.screenshot && !PrivateTyping.on(ime)) runCatching { keep(found) }
+            val copied = clipUri?.let { uri -> runCatching { picture(uri, clip!!.timestamp, screenshot = false) }.getOrNull() }
+            if (copied != null && !PrivateTyping.on(ime)) runCatching { keep(copied) }
+            val found = listOfNotNull(if (screens) runCatching { screenshot() }.getOrNull() else null, copied).maxByOrNull { it.at }
             if (found != null) main.post {
                 if (!watching || found.at <= past || found.uri == newest?.uri) return@post
                 newest = found
@@ -144,6 +144,7 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
         kept.add(0, Picture(Uri.fromFile(file), picture.type, picture.at, false, picture.small))
         while (kept.size > MOST) kept.removeAt(kept.size - 1)
         tidy()
+        main.postDelayed({ recent() }, KEEP_MS + 1000)
     }
     /** No copy stays on the phone longer than it is offered. */
     private fun tidy() { copies.listFiles()?.filter { old -> kept.none { "${it.at}" == old.name } }?.forEach(File::delete) }
@@ -186,6 +187,9 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
         private const val COPIES = "copied"
         private const val MOST = 6
         val PERMISSION = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+        /** Android 14 lets one choose single pictures: a new screenshot is never among them. */
+        fun partly(context: Context) = Build.VERSION.SDK_INT >= 34 && !allowed(context) &&
+            context.checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
         fun allowed(context: Context) = context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
     }
 }

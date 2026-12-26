@@ -48,6 +48,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     private val model = decoder.model
     var token = ""
         private set
+    /** The same word read in the other of two languages (own/TwoLanguages.kt), or null. It hears every letter this one does. */
+    var twin: TypingWord? = null
     private var previous = -1
     private var literalOnly = false
     private val taps = ArrayList<SpatialDecoder.Tap>()
@@ -114,6 +116,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     /** Starts a word after `before`. The word a space just finished stays revisable only when
      * `before` is still the text it left; an empty `before` keeps it for the next call. */
     fun reset(before: String = "") {
+        twin?.reset(before)
         token = ""; taps.clear(); drawn.clear(); points.clear(); loosening.clear(); speeds.clear(); personalized = false; decision = null; literalOnly = false
         physical = false; physicalFix = null
         this.before = before
@@ -287,11 +290,34 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         return if (showTyped) listOf(typed) + words else words
     }
 
+    /** Whether the word is yours: one you added, or English shorthand. No other language's reading changes it. */
+    val owned get() = lookup(token.lowercase()).let { (decoder.personal?.index(it) ?: -1) >= 0 || model.language == "en" && it in shorthand }
+    /** A text replacement of yours. */
+    val shortcut get() = decoder.personal?.shortcut(lookup(token)) != null
+    /** How well the word fits this language, in nats, less being better: as it is typed, as what its taps may mean ([near]), and as
+     * the beginning of a longer one ([unfinished]). */
+    fun fit(unfinished: Boolean, near: Boolean): Double {
+        if (standIn || token.isEmpty()) return Double.POSITIVE_INFINITY
+        val lower = lookup(token.lowercase())
+        val id = model.index(lower)
+        var best = when {
+            id >= 0 -> model.languageCost(previous, id)
+            model.known(lower) -> model.validCost(lower) ?: 14.0
+            else -> Double.POSITIVE_INFINITY
+        }
+        if (owned) best = minOf(best, SpatialDecoder.USER_WORD_COST)
+        if (model.language == "en" && lower in englishFixes) best = minOf(best, 9.0)
+        if (near && spatial && !protected()) decision().readings.firstOrNull()?.let { best = minOf(best, decoder.nats(it, previous)) }
+        if (unfinished) model.completions(lower, suggestSwearWords, previous).forEach { best = minOf(best, model.languageCost(previous, it) + UNFINISHED) }
+        return best
+    }
+
     // A candidate cased as the word was typed, with the capital the strip shows for names and brand spellings.
     private fun shown(word: String) = matchCase(token, displayed(word))
     /** A letter tapped at (x, y); [fast] is how fast it came after the last key (FastTaps.fast), read only while
      * Labs › Keyboard › Looser fast taps is on. */
     fun letter(text: String, x: Double, y: Double, grid: KeyGrid, fast: Double = 0.0) {
+        twin?.letter(text, x, y, grid, fast)
         token += text; decision = null
         if (spatial && !literalOnly && taps.size < MAX_LENGTH) {
             val loose = fastTaps?.loosening(fast) ?: 1.0
@@ -307,19 +333,23 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     }
     /** An apostrophe typed inside a contraction ("don't", "o'clock") keeps the word and its earlier letter taps. */
     fun apostrophe(mark: String) {
+        twin?.apostrophe(mark)
         token += mark; decision = null; physicalFix = null
     }
     /** Labs › Keyboard › Hardware keyboard: [text] as the physical keyboard made it (a capital, an accent). No tap says
      * which key was meant, so space and the closing marks read the spelling ([HardwareFixes]). */
     fun hardwareLetter(text: String) {
+        twin?.hardwareLetter(text)
         physical = true; physicalFix = null
         token += text; decision = null
     }
     fun explicit(text: String) {
+        twin?.explicit(text)
         token += text; taps.clear(); drawn.clear(); points.clear(); loosening.clear(); speeds.clear(); decision = null; literalOnly = true; physicalFix = null
     }
     fun pop() {
         if (token.isEmpty()) return
+        twin?.pop()
         physicalFix = null
         val last = token.last()
         val letterCount = token.count { it != '\'' && it != '\u2019' }
@@ -619,6 +649,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     }
     companion object {
         const val MAX_LENGTH = 32
+        /** What it costs a word, in nats, that it is only begun. */
+        private const val UNFINISHED = 1.0
         /** How far past its own touch area a likelier letter may reach, in dp, and the nats of odds
          * (ln of how many times likelier) it needs for each dp it claims (iOS letterReach, letterOddsPerPoint). */
         const val REACH = 5.0

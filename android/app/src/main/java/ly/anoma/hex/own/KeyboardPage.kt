@@ -100,11 +100,12 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         var pictures by remember(revision) { mutableStateOf(Pictures.allowed(context)) }
         // Android that answers at once didn't ask: then only the phone's own settings can allow it.
         var asked by remember { mutableLongStateOf(0L) }
+        fun phoneSettings() = runCatching {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+        }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             pictures = it
-            if (!it && SystemClock.elapsedRealtime() - asked < 400) runCatching {
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-            }
+            if (!it && SystemClock.elapsedRealtime() - asked < 400) phoneSettings()
         }
         Switch(R.string.keyboard_tools, R.string.keyboard_tools_detail, remember(revision) { typing.keyboardTools }) { typing.keyboardTools = it }
         Rule(); Entry(stringResource(R.string.own_bar), stringResource(R.string.own_bar_detail), action = bar)
@@ -117,7 +118,8 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         // Always offered, as Gboard does; a row only while Android keeps screenshots from Hex.
         if (!pictures) {
             Rule(); Entry(stringResource(R.string.own_pictures), stringResource(R.string.own_pictures_detail), action = {
-                asked = SystemClock.elapsedRealtime(); ask.launch(Pictures.PERMISSION)
+                if (Pictures.partly(context)) phoneSettings()
+                else { asked = SystemClock.elapsedRealtime(); ask.launch(Pictures.PERMISSION) }
             })
         }
         Rule(); Switch(R.string.password_manager_suggestions, R.string.password_manager_suggestions_detail,

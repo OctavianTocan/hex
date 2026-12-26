@@ -107,7 +107,7 @@
     <string name="own_habits_forgotten">Forgotten</string>
     <string name="own_habits_privacy">Counts of the words you type and which follow which, never whole sentences and never from passwords or private fields. They stay on this phone.</string>
     <string name="own_second">Second language</string>
-    <string name="own_second_detail">Type both without switching. Hex follows the language of your last words. Tap to change.</string>
+    <string name="own_second_detail">Type, swipe and dictate both without switching. Suggestions and corrections come from both languages. Tap to change.</string>
     <string name="own_second_none">None</string>
     <string name="own_futo">Powered by FUTO Swipe</string>
     <string name="own_futo_detail">Its models read your swipes and, in English, suggest words by the whole sentence. They run on this phone.</string>

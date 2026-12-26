@@ -94,9 +94,15 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
                 val found = pressable(this, event.x, event.y)
                 if (found != null) { if (scrolls(found)) waiting = true else pressed(found) }
             }
+            // A second finger, while the first is still on the last letter.
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                val at = event.actionIndex
+                pressable(this, event.getX(at), event.getY(at))?.takeIf { !scrolls(it) }?.let(::pressed)
+            }
             MotionEvent.ACTION_UP -> if (waiting) {
                 waiting = false
-                if (kotlin.math.hypot(event.x - downX, event.y - downY) < ViewConfiguration.get(context).scaledTouchSlop) pressed(null)
+                // A hold was felt already.
+                if (event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout() && kotlin.math.hypot(event.x - downX, event.y - downY) < ViewConfiguration.get(context).scaledTouchSlop) pressed(null)
             }
             MotionEvent.ACTION_CANCEL -> waiting = false
         }

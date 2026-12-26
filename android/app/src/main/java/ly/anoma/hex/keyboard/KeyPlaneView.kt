@@ -827,7 +827,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         searchGrow = grow; searchStrip = extra
         // Labs › Keyboard › Emoji search: its bar takes the top of the panel, the grid the rest.
         val bar = if (ime.feedback.emojiSearch) px(EmojiSearchBar.HEIGHT) else 0
-        val bars = searchBar ?: if (bar > 0) EmojiSearchBar(context, ink, quiet, caps.key, host::closeEmoji) { beginSearch() }.also { searchBar = it; addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, bar)) } else null
+        val bars = searchBar ?: if (bar > 0) EmojiSearchBar(context, ink, quiet, caps.key, { felt(); host.closeEmoji() }) { felt(); beginSearch() }.also { searchBar = it; addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, bar)) } else null
         bars?.visibility = if (bar > 0) VISIBLE else GONE
         // Labs › Keyboard › Emoji favourites: one row of emoji above the grid, the panel's height unchanged; nothing to
         // offer yet, and the grid keeps the whole panel.
@@ -856,6 +856,11 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         rows.visibility = GONE; bottom.visibility = GONE
         p.visibility = VISIBLE; emojiBottom.visibility = VISIBLE
         emojiOpen = true
+    }
+    /** A button of the emoji page is felt and heard as those of the top bar are. */
+    private fun felt() {
+        tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
+        KeyClick.play(context, AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent, ly.anoma.hex.own.Pressed.Button)
     }
     fun closeEmoji() {
         if (!emojiOpen) return
@@ -914,7 +919,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             KeyClick.play(context, AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent)
             ime.engine.typeIntoField(emoji)
             recents.recordSelection(emoji)
-        }, close = ::endSearch).also { search = it; addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, 0)) }
+        }, close = { felt(); endSearch() }).also { search = it; addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, 0)) }
         view.size(maxOf(searchGrow, px(KeyboardMetrics.EMOJI_CELL)), searchStrip)
         ime.engine.searchEmoji(EmojiQuery(changed = { refreshSearch() }, done = ::endSearch))
         ime.emojiSearchOpen(true)
@@ -1333,7 +1338,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         spaceKey.longClickLabel = if (ime.feedback.holdSpace.hold == HoldSpace.Hold.Dictation)
             context.getString(R.string.keyboard_space_dictate_action) else context.getString(R.string.keyboard_space_language_action, label)
         // Both languages, when two are typed, as Gboard names them.
-        val second = if (next.translate) null else ime.typingLanguage?.let { main -> ly.anoma.hex.own.TwoLanguages.second(context)?.takeIf { it != main }?.let { main to it } }
+        val second = if (next.translate) null else ime.typingLanguage?.let { main -> ly.anoma.hex.own.TwoLanguages.second(context, main)?.let { main to it } }
         val named = if (second == null) label else "${second.first.uppercase()} • ${second.second.uppercase()}"
         spaceKey.label?.text = if (next.translate || look.spaceName) named else ""
         spaceKey.labelSize = if (next.translate) 12f else 14f

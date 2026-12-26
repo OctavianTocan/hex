@@ -3,11 +3,11 @@ package ly.anoma.hex.own
 import android.content.Context
 import android.os.LocaleList
 import androidx.core.content.edit
+import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.typing.TypingModel
-import java.util.Locale
 
-/** A second language typed on the same keys, as Gboard has it: the words of both are left alone, and the one the last words
- * were in corrects and completes the next. */
+/** A second language typed on the same keys, as Gboard has it: every word is read in both ([TypingWord.twin]), whichever it fits
+ * better corrects it, the strip offers words of both, and the language of the last words is thought likelier for the next. */
 internal object TwoLanguages {
     val all = listOf("en", "es", "de", "fr", "it", "nb", "pt")
     private const val NONE = "none"
@@ -17,11 +17,15 @@ internal object TwoLanguages {
 
     private fun saved(context: Context) = context.getSharedPreferences("own.typing", Context.MODE_PRIVATE)
 
-    /** The chosen one, or until one is chosen the next of the phone's own languages that Hex can read. */
-    fun second(context: Context): String? = when (val chosen = saved(context).getString("second", null)) {
-        null -> LocaleList.getDefault().let { list -> (1 until list.size()).map { list[it].language } }
-            .map { if (it == "no" || it == "nn") "nb" else it }.firstOrNull { it in all && it != Locale.getDefault().language }
-        else -> chosen.takeIf { it in all }
+    /** The language typed beside [main]: the chosen one, or while none is chosen, or the keys were switched to that very one,
+     * the first other of the phone's own languages that Hex can read. */
+    fun second(context: Context, main: String?): String? {
+        val chosen = saved(context).getString("second", null)
+        if (chosen == NONE) return null
+        if (chosen != null && chosen != main && chosen in all) return chosen
+        val phone = LocaleList.getDefault()
+        return (0 until phone.size()).map { phone[it].language }.map { if (it == "no" || it == "nn") "nb" else it }
+            .firstOrNull { it in all && it != main }
     }
     fun choose(context: Context, language: String?) = saved(context).edit { putString("second", language ?: NONE) }
 
@@ -35,6 +39,34 @@ internal object TwoLanguages {
     fun has(model: TypingModel, word: String): Boolean {
         val id = model.index(word.lowercase().replace('’', '\''))
         return word.length > 1 && id >= 0 && model.unigramCost(id) < 12.5
+    }
+
+    /** Whether [word] is rather [other]'s than [now]'s. */
+    fun nearer(word: String, now: TypingModel, other: TypingModel): Boolean {
+        val plain = word.lowercase().replace('’', '\'')
+        return cost(other, plain) + 1.0 < cost(now, plain)
+    }
+
+    /** Which of the [among] a dictation was written in, by its words, when the model that wrote it doesn't say. The first one
+     * stays unless another fits clearly better. */
+    fun heard(context: Context, text: String, among: List<DictationLanguage>): DictationLanguage {
+        val first = among.first()
+        val letters = text.filter { it.isLetter() }
+        if (letters.isEmpty()) return first
+        fun mostly(script: Character.UnicodeScript) = letters.count { Character.UnicodeScript.of(it.code) == script } * 2 > letters.length
+        if (mostly(Character.UnicodeScript.CYRILLIC)) return DictationLanguage.Russian.takeIf { it in among } ?: first
+        if (mostly(Character.UnicodeScript.HAN)) return DictationLanguage.Chinese.takeIf { it in among } ?: first
+        val words = WORD.findAll(text).map { it.value.lowercase().replace('’', '\'') }.take(60).toList()
+        val fits = among.mapNotNull { one ->
+            val code = one.layout?.takeIf { it.hasModel }?.layoutCode ?: return@mapNotNull null
+            val model = TypingModel.sharedAsset(context.assets, code)
+            one to words.sumOf { cost(model, it) }
+        }
+        val best = fits.minByOrNull { it.second } ?: return first
+        // Words that no list has are of the one language without a list, if there is just one.
+        if (best.second / words.size.coerceAtLeast(1) > 14.0) return among.singleOrNull { one -> fits.none { it.first == one } } ?: first
+        val own = fits.firstOrNull { it.first == first }?.second ?: return best.first
+        return if (own - best.second > 3.0) best.first else first
     }
 
     /** By how much the end of [text] is more [other]'s than [now]'s, in nats, the last word counting most. */

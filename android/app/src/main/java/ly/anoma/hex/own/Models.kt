@@ -61,6 +61,8 @@ internal object Models {
 
     fun name(context: Context) = chosen(context).let { id -> all(context).firstOrNull { it.id == id }?.name } ?: context.getString(R.string.app_name)
 
+    fun picked(context: Context): Model? = kept(context).getString(CHOSEN, "").orEmpty().ifEmpty { null }?.let { id -> all(context).firstOrNull { it.id == id } }
+
     /** The model for this dictation, or null when it is Hex's own: none chosen, not downloaded, or not one of its languages.
      * Read from storage each time, as the keyboard may run in another process than Settings. */
     fun of(context: Context, options: SpeechOptions): Model? {

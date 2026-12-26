@@ -35,6 +35,7 @@ internal object Backdrop {
     fun of(context: Context): Drawable {
         val colour = context.getColor(R.color.keyboard)
         val look = KeyLook(context)
+        if (look.ground != Ground.Photo) held = null
         return when (look.ground) {
             Ground.Plain -> ColorDrawable(colour)
             Ground.Gradient -> GradientDrawable(GradientDrawable.Orientation.TL_BR,

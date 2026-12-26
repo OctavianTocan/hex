@@ -75,8 +75,9 @@ internal enum class DictationLanguage(val code: String, val label: String, val l
          * language ([keyboard], [automatic]'s) comes first and is kept unless the speech is clearly another; then the
          * phone's other languages Hex dictates, in the phone's order; then the last one picked by hand ([picked]). Bokmål
          * and Nynorsk are one ([matching]); Danish, which Hex doesn't dictate, never counts. */
-        fun candidates(keyboard: DictationLanguage, system: List<String>, picked: DictationLanguage?): List<DictationLanguage> =
-            (listOf(keyboard) + system.mapNotNull(::matching) + listOfNotNull(picked)).distinct().take(3)
+        fun candidates(keyboard: DictationLanguage, system: List<String>, picked: DictationLanguage?,
+                       typed: DictationLanguage? = null): List<DictationLanguage> =
+            (listOfNotNull(keyboard, typed) + system.mapNotNull(::matching) + listOfNotNull(picked)).distinct().take(3)
         /** Labs › Keyboard › Recent languages first: how many hand-picked languages lead the Hex menu's Language page. */
         const val RECENT_LIMIT = 3
         /** The Language page's order with the lab on: [recent] (newest first), then every other language in its usual order. */
@@ -209,7 +210,11 @@ internal class SpeechPreferences(private val context: Context) {
      * lab off. */
     val automaticCandidates: List<DictationLanguage>
         get() = if (!listenForLanguage) listOf(automaticLanguage)
-            else DictationLanguage.candidates(automaticLanguage, phoneLanguages(), DictationLanguage.matching(prefs.getString("picked", null)))
+            else DictationLanguage.candidates(automaticLanguage, phoneLanguages(), DictationLanguage.matching(prefs.getString("picked", null)), secondTyped)
+    /** The second language that is typed (own/TwoLanguages.kt), unless the model chosen for dictation can't write it. */
+    private val secondTyped: DictationLanguage?
+        get() = DictationLanguage.matching(ly.anoma.hex.own.TwoLanguages.second(context, automaticLanguage.layout?.layoutCode))
+            ?.takeIf { language -> ly.anoma.hex.own.Models.picked(context)?.writes(language) != false }
     /** What a dictation chooses among now ([SpeechOptions.candidates]): empty unless Automatic is chosen with the lab on. */
     val candidates: List<DictationLanguage>
         get() = if (language != null || !listenForLanguage) emptyList() else automaticCandidates

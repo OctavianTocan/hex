@@ -166,7 +166,7 @@ class HexKeyboard : InputMethodService() {
             fastTaps = { if (feedback.fastTaps) FastTaps(feedback.fastTapsGain) { feedback.fastTapsGain = it } else null },
             swipeUnavailable = ::swipeUnavailable,
             learnWord = ::learnWord,
-            secondLanguage = { TwoLanguages.second(this) },
+            secondLanguage = { TwoLanguages.second(this, typingLanguage) },
             privately = { PrivateTyping.on(this) },
             emojiNamed = { name -> emojiSearchIndex.load {}; emojiSearchIndex.index?.search(name, 3).orEmpty() })
     }
@@ -492,7 +492,7 @@ class HexKeyboard : InputMethodService() {
         view?.cancelGestures()
         // Another type in the same box: back to its keys, as a new field opens (configureTyping draws them).
         if (typeChanged) view?.closeMenu(configure = false)
-        if (KeyClick.audible(feedback.clickPercent)) ly.anoma.hex.own.Crashes.guard("key sounds", Unit) { ly.anoma.hex.own.KeySounds.prepare(this) }
+        if (KeyClick.heard(this, feedback.clickPercent)) ly.anoma.hex.own.Crashes.guard("key sounds", Unit) { ly.anoma.hex.own.KeySounds.prepare(this) }
         engine.configureTyping()
         // Settings or a backup changed the words that are never suggested.
         Unwanted.all(this).let { if (it !== unwanted) { val first = unwanted == null; unwanted = it; if (!first) engine.unwanted(it) } }
@@ -963,6 +963,7 @@ class HexKeyboard : InputMethodService() {
     }
     override fun onDestroy() {
         ly.anoma.hex.own.Crashes.recover = null
+        ly.anoma.hex.own.Language.freeAll(); ly.anoma.hex.own.KeySounds.leave()
         Themes.unwatch(themeChanged)
         dropKept()
         getSharedPreferences("typing", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(typingChanged)

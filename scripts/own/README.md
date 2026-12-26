@@ -39,7 +39,12 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **Copied things, dictionary, private typing**: `Copied` in `JustCopied`, `DictionaryPage`, `Typing`
 - **When something breaks**: `Crashes` notes it for Settings › Crash reports; `Backup` writes and reads one file with everything
   but the models
-- **Two languages**: `TwoLanguages`, asked by `KeyboardEngine`
+- **Two languages**: `TwoLanguages`. `TypingWord.twin` reads each word in the other language too; `KeyboardEngine.strip` and `corrector`
+  choose between them. Dictation listens for the second one as well (`SpeechPreferences.secondTyped`), and `TwoLanguages.heard` tells
+  which was spoken where a model doesn't say
+- **Key sounds and vibration**: `KeySounds` plays the files `sounds/make.py` makes, through Hex's `KeyClick`;
+  `KeyboardView.dispatchTouchEvent` has everything outside the keys felt and heard
+- **Spaces and capitals**: `SpaceRules` and `KeyboardEngine.type`: a space after a mark, a mark against the word past a space
 - **Settings pages**: `HexSettings` opens them. Each switch has one place: what the keyboard looks like is in Appearance, what it
   does in Keyboard (`KeyboardPage`), the dictation model in Dictation. What is on from the start moved there out of Labs, which
   keeps Hex's trials that are off. When Hex adds or moves a switch, sort it the same way

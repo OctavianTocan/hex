@@ -41,7 +41,10 @@ internal class LocalSpeech(private val app: Context) : Recognizer {
     override fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Heard {
         val decoded = SpeechModel.decode(app, pcm, count, options, job)
         return Heard(decoded.text, if (decoded.lowMemory && lowMemoryNoteDue()) LOW_MEMORY_NOTE else null,
-            decoded.choice?.takeIf { it.probabilities != null }?.language)
+            decoded.choice?.takeIf { it.probabilities != null }?.language
+                // The other models write several languages but don't say which they heard: the words do.
+                ?: decoded.text?.takeIf { options.candidates.size > 1 && it.isNotBlank() && !options.translate }
+                    ?.let { runCatching { ly.anoma.hex.own.TwoLanguages.heard(app, it, options.candidates) }.getOrNull() })
     }
     override fun abort(job: Long) = SpeechModel.abort(job)
     override fun spent(job: Long) = SpeechModel.spent(job)

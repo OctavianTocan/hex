@@ -106,12 +106,13 @@ internal class RewritePage(private val context: Context, private val body: Linea
         val name = Locale.forLanguageTag(language).getDisplayLanguage(here)
         keys += key(context.getString(R.string.own_rewrite_translate, name), false) { start(Rewriter.translate(language)) }
         keys += key(context.getString(R.string.own_rewrite_say), true) { val kept = written; close(); ime.listenForChange(kept) }
+            .apply { setTag(R.id.own_felt, true) } // Dictation has cues of its own.
         keys.chunked(2).forEach { two -> page.addView(line(two), LinearLayout.LayoutParams(-1, 0, 1f)) }
     }
 
     /** The language to translate into: the second one that is typed, unless the text is in it. */
     private fun other(first: String): String {
-        val second = TwoLanguages.second(context)?.takeIf { it != first } ?: return if (first == "en") "es" else "en"
+        val second = TwoLanguages.second(context, first) ?: return if (first == "en") "es" else "en"
         val writing = ime.engine.writes
         return if (writing == second) first else second
     }

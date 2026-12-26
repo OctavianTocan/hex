@@ -197,8 +197,9 @@ internal class HabitWatch {
     private val told = ArrayDeque<String>()
 
     /** A word ended, and [text] is what stands before the cursor. [all] when nothing more follows, so the last one counts too.
+     * [habits] are those of a word's own language.
      * [learned] hears of a spelling that has become a word of its own, and the text before it. */
-    fun ended(text: String, habits: Habits, all: Boolean, learned: (String, String) -> Unit) {
+    fun ended(text: String, habits: (String) -> Habits?, all: Boolean, learned: (String, String) -> Unit) {
         val whole = text.trimEnd(); val line = whole.substringAfterLast('\n')
         val cut = text.length >= REACH && line.length == whole.length
         val found = WORD.findAll(line).toList()
@@ -215,7 +216,7 @@ internal class HabitWatch {
             if (around.any { it != null && (it.isDigit() || it in "@/_#\\-") } || line.getOrNull(one.range.last + 2)?.isLetter() == true &&
                 around[1] == '.') continue
             val before = found.getOrNull(at - 1)?.takeIf { line.substring(it.range.last + 1, one.range.first).isBlank() }
-            if (habits.wrote(before?.let(::plain), plain(one))) learned(one.value, line.substring(0, one.range.first))
+            if (habits(one.value)?.wrote(before?.let(::plain), plain(one)) == true) learned(one.value, line.substring(0, one.range.first))
         }
         if (all) told.clear()
     }
@@ -249,8 +250,11 @@ internal fun HabitRows() {
 @Composable
 internal fun SecondLanguageRow() {
     val context = LocalContext.current
-    var now by remember { mutableStateOf(TwoLanguages.second(context)) }
-    val every = listOf<String?>(null) + TwoLanguages.all
+    val main = remember {
+        ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, ly.anoma.hex.speech.SpeechPreferences(context).spoken)?.layoutCode
+    }
+    var now by remember { mutableStateOf(TwoLanguages.second(context, main)) }
+    val every = listOf<String?>(null) + (TwoLanguages.all - listOfNotNull(main).toSet())
     fun name(language: String?) = language?.let { java.util.Locale.forLanguageTag(it) }?.let { it.getDisplayLanguage(it) }
         ?.replaceFirstChar { it.uppercase() }
     Entry(stringResource(R.string.own_second), stringResource(R.string.own_second_detail),

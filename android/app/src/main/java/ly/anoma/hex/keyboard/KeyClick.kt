@@ -34,6 +34,9 @@ internal object KeyClick {
     /** Whether a key plays any click at [percent]: everything but [SILENT]. */
     fun audible(percent: Int?) = percent != SILENT
 
+    /** Whether anything would be heard now, so that the sounds are read only then. */
+    fun heard(context: Context, percent: Int?) = audible(percent) && Loudness.share(context) > 0f && touchSounds(context)
+
     fun play(context: Context, sound: Int, percent: Int?, kind: Pressed = Pressed.of(sound), late: Boolean = false) {
         if (!audible(percent)) return
         val audio = context.getSystemService(AudioManager::class.java) ?: return
