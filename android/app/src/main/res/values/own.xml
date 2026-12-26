@@ -78,8 +78,8 @@
     <string name="own_model_not">Not for %1$s</string>
     <string name="own_model_mb">%1$d MB</string>
     <string name="own_model_gb">%1$.1f GB</string>
-    <string name="own_model_large">It needs %1$s of memory and this phone has %2$s in all, so Hex’s own model will often listen instead.</string>
-    <string name="own_model_full">It needs %1$s of free memory and there is %2$s now. Until then Hex’s own model listens.</string>
+    <string name="own_model_large">Needs %1$s of free memory. This phone has %2$s in total.</string>
+    <string name="own_model_full">Needs %1$s of free memory. %2$s is available.</string>
     <string name="own_badge_recommended">Recommended</string>
     <string name="own_badge_accurate">Most accurate</string>
     <string name="own_badge_fastest">Fastest</string>

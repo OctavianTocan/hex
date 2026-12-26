@@ -56,18 +56,9 @@ internal fun WritingPage(speech: () -> Unit, grammarPage: () -> Unit) {
         val standard by ModelStore.small.state.collectAsState()
         val fast by ModelStore.english.state.collectAsState()
         val preferences = remember { ly.anoma.hex.speech.SpeechPreferences(context) }
-        val options = remember { preferences.options(null) }
-        val picked = Models.picked(context)
-        val speechModel = Models.of(context, options)
-        val english = ly.anoma.hex.speech.engineFor(options) == ly.anoma.hex.speech.Engine.English && fast == State.Ready
-        val voice = speechModel?.name ?: stringResource(when {
-            english -> R.string.model_fast
-            standard == State.Ready -> R.string.model_whisper
-            else -> R.string.model_bundled
-        })
-        val fallback = if (speechModel == null && picked != null)
-            "\n" + stringResource(R.string.model_wrong_language, picked.name) else ""
-        Entry(stringResource(R.string.settings_dictation), voice + fallback, noteLines = Int.MAX_VALUE, action = speech)
+        val route = speechRoute(preferences)
+        Entry(stringResource(R.string.settings_dictation), listOfNotNull(route.active, route.reason).joinToString("\n"),
+            noteLines = Int.MAX_VALUE, action = speech)
         if (standard is State.Loading) ProgressMeter((standard as State.Loading).received, 190085487L)
         if (fast is State.Loading) ProgressMeter((fast as State.Loading).received, 135373280L)
         Rule()

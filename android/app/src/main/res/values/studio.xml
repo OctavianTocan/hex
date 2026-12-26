@@ -97,7 +97,7 @@
     <string name="template_stock">Included</string>
     <string name="template_restore">Undo switch</string>
     <string name="template_failed">Could not restore this setup. Your settings are unchanged.</string>
-    <string name="template_note">Includes layout, appearance, feedback, voice, writing and model choices. Leaves downloads, clipboard history and learned words alone.</string>
+    <string name="template_note">Includes layout, appearance, feedback, voice, writing and model choices. Keeps Private Typing, saved clips, downloads and personal words separate.</string>
     <string name="template_replace">replace saved setup</string>
     <string name="template_remove">delete template</string>
     <string name="template_duplicate">That name is taken. Choose a different name.</string>
@@ -242,4 +242,8 @@
     <string name="custom_key_sounds">Custom key sounds</string>
     <string name="custom_voice_sounds">Custom voice sounds</string>
     <string name="tonette_results">%1$d matching sounds</string>
+    <string name="model_not_installed">%1$s is selected but needs a download.</string>
+    <string name="model_voice_memory">There isn’t enough free memory for %1$s right now.</string>
+    <string name="model_current">Current dictation model</string>
+    <string name="model_fallback">Selected · using %1$s for now</string>
 </resources>

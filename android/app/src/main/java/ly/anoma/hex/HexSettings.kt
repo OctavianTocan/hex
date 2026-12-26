@@ -856,30 +856,30 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Entry(stringResource(it.label), value = if (ticked) "✓" else "", action = {
                                 typing.height = it
                                 if (customHeight != null) typing.customHeightPercent = it.percent
-                                open(Page.Keyboard)
+                                back()
                             })
                         }
                     }
                     Page.KeyColors -> Card {
                         KeyColor.entries.forEachIndexed { i, it ->
                             if (i != 0) Rule()
-                            Entry(stringResource(it.label), value = if (it == keyColor) "✓" else "", action = { typing.keyColor = it; open(Page.Labs) })
+                            Entry(stringResource(it.label), value = if (it == keyColor) "✓" else "", action = { typing.keyColor = it; back() })
                         }
                     }
-                    Page.HoldDelays -> HoldDelayPage(typing, revision, holdDelay) { open(Page.Keyboard) }
+                    Page.HoldDelays -> HoldDelayPage(typing, revision, holdDelay) { back() }
                     Page.Holds -> Card {
                         HoldSpace.entries.forEachIndexed { i, it ->
                             if (i != 0) Rule()
                             Entry(stringResource(it.label), stringResource(it.detail),
-                                value = if (it == holdSpace) "✓" else "", action = { typing.holdSpace = it; open(Page.Labs) })
+                                value = if (it == holdSpace) "✓" else "", action = { typing.holdSpace = it; back() })
                         }
                     }
                     Page.Sounds -> SoundSetPage(soundSet) { speech.soundSet = it }
-                    Page.HardwareShortcuts -> HardwareShortcutPage(typing, revision) { open(Page.Labs) }
+                    Page.HardwareShortcuts -> HardwareShortcutPage(typing, revision) { back() }
                     Page.Styles -> Card {
                         Style.entries.forEachIndexed { i, it ->
                             if (i != 0) Rule()
-                            Entry(stringResource(it.label), value = if (it == style) "✓" else "", action = { speech.style = it; open(Page.Dictation) })
+                            Entry(stringResource(it.label), value = if (it == style) "✓" else "", action = { speech.style = it; back() })
                         }
                     }
                     Page.Language, Page.Layout -> Card {
@@ -896,7 +896,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 if (label != null) null else if (layout) stringResource(R.string.settings_layout_automatic_detail)
                                 else if (automaticChoices.size > 1) languageList
                                 else languageList + " · " + stringResource(R.string.dictation_language_automatic_detail),
-                                if (chosen) "✓" else "", { pick(); open(page.parent) })
+                                if (chosen) "✓" else "", { pick(); back() })
                         }
                     }
                     Page.Policy, Page.Licences, Page.Licence -> {

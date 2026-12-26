@@ -611,6 +611,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                         ime.engine.space()
                         ime.engine.spaced()
                     }.also { space ->
+                        space.sound = AudioManager.FX_KEYPRESS_SPACEBAR
                         typesOnLift(space, preview = { null }, holds = { emptyList() }, type = { space.performClick() })
                     }
                     else -> letters.getValue(ch).also { it.hint(null) }
