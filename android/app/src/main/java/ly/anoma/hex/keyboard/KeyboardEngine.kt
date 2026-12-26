@@ -961,13 +961,28 @@ internal class KeyboardEngine(
     }
 
     /** [mark] ended a sentence and went in as [put]: its words are looked through again right after the key. */
-    private fun sweepSoon(mark: String, put: String) {
+    private fun sweepSoon(mark: String, put: String, last: Undo? = null) {
         if (mark.length != 1 || mark[0] !in ".!?" || !wholeSentence()) return
         val at = edits
-        val run = Runnable { if (edits == at) guard("sentence check", Unit) { sweep(put) } }
+        val run = Runnable {
+            if (edits == at) guard("sentence check", Unit) {
+                val ending = last?.takeIf { it === undo && endsWith(it.committed) && !hasSelection() }
+                sweep(put, ending)
+                // TypingWord.finish can already have corrected the previous word using the last one.
+                // Give that change the same feedback even when the rest of the sentence was fine.
+                if (ending != null && swept == null) {
+                    surface?.corrected(listOf(ending.original to ending.replacement), selStart)
+                    val start = selStart - ending.committed.length
+                    if (start >= 0) {
+                        marks.addLast(start until start + ending.replacement.length)
+                        nextMark.run()
+                    }
+                }
+            }
+        }
         main?.post(run) ?: run.run()
     }
-    private fun sweep(put: String) {
+    private fun sweep(put: String, ending: Undo?) {
         val w = word ?: return
         if (!feedback.autocorrect || !correctingField || !plainTextField() || exactField || keyEventEditor || w.standIn || w.token.isNotEmpty() ||
             !target.connected || hasSelection()) return
@@ -982,6 +997,7 @@ internal class KeyboardEngine(
         val found = WORDS.findAll(text.substring(0, end)).filter { it.range.first > from }.toList().takeLast(SENTENCE_WORDS)
         val fixes = ArrayList<Pair<IntRange, String>>(); val undos = ArrayList<Undo>()
         for ((i, one) in found.withIndex()) {
+            if (ending != null && one.range.last >= end - ending.replacement.length) continue
             val after = text.getOrNull(one.range.last + 1)
             // Part of an address, a number, a name of a file.
             if (listOf(text.getOrNull(one.range.first - 1), after).any { it != null && (it.isDigit() || it in "@/_#\\-") } ||
@@ -1013,7 +1029,14 @@ internal class KeyboardEngine(
             // The final word may not have been counted yet. Only retract a recorded occurrence.
             habitWatch.dropped(text.substring(0, fixes[i].first.last + 1), ::habitsOf)
         }
-        swept = Sweep(old, new, undos)
+        // The entire punctuation press has a single undo, including the last-word fix.
+        val original = if (ending != null && old.endsWith(ending.committed)) {
+            undos += ending
+            places += (new.length - ending.committed.length) until (new.length - put.length)
+            undo = null
+            old.dropLast(ending.committed.length) + ending.original + put
+        } else old
+        swept = Sweep(original, new, undos)
         surface?.corrected(undos.map { it.original to it.replacement }, selStart)
         if (feedback.keyboardTools) surface?.toolsChanged()
         if (base >= 0) { places.forEach { marks.addLast(base + it.first..base + it.last) }; nextMark.run() }
@@ -1650,7 +1673,7 @@ internal class KeyboardEngine(
                     showPredictions(after)
                     if (feedback.keyboardTools) surface?.toolsChanged()
                     inputDone()
-                    sweepSoon(value, put)
+                    sweepSoon(value, put, last = undo)
                     return
                 }
             }

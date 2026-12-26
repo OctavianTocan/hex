@@ -84,7 +84,8 @@ internal class PhraseRow(context: Context, private val ime: HexKeyboard, private
         postDelayed(expire, 2400)
     }
     fun selectionMoved(start: Int, end: Int) {
-        if (start != end || visibility == VISIBLE && start != correctedAt) clear()
+        // A punctuation press can report an intermediate caret before the replacement.
+        if (start != end || visibility == VISIBLE && start != correctedAt && !(correcting && ime.engine.canUndoAutocorrection)) clear()
     }
     fun clear() {
         revision++
