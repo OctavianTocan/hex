@@ -73,7 +73,7 @@
     <string name="own_model">Dictation model</string>
     <string name="own_model_hex">Every language, 190 MB. It also listens when the model you chose can’t.</string>
     <string name="own_model_advised">Best for %1$s</string>
-    <string name="own_model_advice">What Hex for Mac advises. A larger model takes longer on a phone.</string>
+    <string name="own_model_advice">Larger models can take longer on a phone.</string>
     <string name="own_model_also">Also for %1$s</string>
     <string name="own_model_not">Not for %1$s</string>
     <string name="own_model_mb">%1$d MB</string>

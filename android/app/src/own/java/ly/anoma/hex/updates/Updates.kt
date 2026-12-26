@@ -42,7 +42,7 @@ internal object Updates {
     val why = MutableStateFlow("")
     /** What this version brought, until the person has seen it. A first installation brings nothing new. */
     val brought = MutableStateFlow(emptyList<News>())
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "Hex updates") }
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "h4x updates") }
     private const val MINUTE = 60_000L
     private const val JOB = 7101
     private var loaded = false
@@ -181,8 +181,8 @@ internal object Updates {
             installer.openSession(session).use { new ->
                 fun put(from: File, name: String) =
                     new.openWrite(name, 0, from.length()).use { to -> from.inputStream().use { it.copyTo(to) }; new.fsync(to) }
-                put(server.file, "hex.apk")
-                if (server.hints.exists()) put(server.hints, "hex.dm")
+                put(server.file, "h4x.apk")
+                if (server.hints.exists()) put(server.hints, "h4x.dm")
                 new.commit(PendingIntent.getBroadcast(c, 0, Intent(c, Installed::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE).intentSender)
             }

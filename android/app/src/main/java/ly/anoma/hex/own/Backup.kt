@@ -145,7 +145,7 @@ internal fun BackupPage() {
     }
     Label(stringResource(R.string.own_backup_intro), muted = true, size = 14, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 16.dp))
     Card {
-        Entry(stringResource(R.string.own_backup_save), value = "", action = { save.launch("hex-backup.json") })
+        Entry(stringResource(R.string.own_backup_save), value = "", action = { save.launch(ly.anoma.hex.BuildConfig.APP_TITLE.lowercase() + "-backup.json") })
         Rule()
         Entry(stringResource(R.string.own_backup_open), value = "", action = { open.launch(arrayOf("*/*")) })
     }

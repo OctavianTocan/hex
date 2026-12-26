@@ -219,7 +219,7 @@ internal class MicCapture(
             try {
                 record(ticket)
             } catch (_: SecurityException) {
-                complete(ticket, "Allow the microphone in Hex", failed = true)
+                complete(ticket, "Allow the microphone in " + ly.anoma.hex.BuildConfig.APP_TITLE, failed = true)
             } catch (_: Throwable) {
                 complete(ticket, "Microphone unavailable. Try again.", failed = true)
             }

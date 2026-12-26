@@ -11,6 +11,46 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Override visible names only in the fork. New translations from upstream get the same treatment.
+abstract class KeyboardLabels : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val translations: ConfigurableFileCollection
+    @get:Input abstract val brand: Property<String>
+    @get:OutputDirectory abstract val resources: DirectoryProperty
+
+    @TaskAction fun generate() {
+        val out = resources.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        val name = brand.get()
+        val strings = Regex("""<string\s[^>]*>.*?</string>""", RegexOption.DOT_MATCHES_ALL)
+        val original = Regex("""\bHex\b""")
+        translations.files.sortedBy { it.path }.forEach { file ->
+            val changes = strings.findAll(file.readText()).mapNotNull { match ->
+                val row = match.value
+                val label = when {
+                    // These describe the source application and the actual recipient of feedback.
+                    "name=\"words_export_detail\"" in row -> row.replace("hex-words.hexwords", name + "-words.hexwords")
+                    "name=\"feedback_thanks" in row -> original.replace(row, "Anomaly")
+                    else -> original.replace(row, name)
+                }
+                label.takeIf { it != row }
+            }.toList()
+            if (changes.isNotEmpty()) {
+                val dir = out.resolve(file.parentFile.name).also { it.mkdirs() }
+                dir.resolve(file.name).writeText(changes.joinToString("\n", "<resources>\n", "\n</resources>\n"))
+            }
+        }
+    }
+}
+
+val forkName = "h4x"
+val keyboardLabels by tasks.registering(KeyboardLabels::class) {
+    translations.from(fileTree("src/main/res") { include("values*/*.xml") })
+    brand.set(forkName)
+    resources.set(layout.buildDirectory.dir("generated/keyboardLabels/res"))
+}
+
 // Resolved at build time only. A clean install works with airplane mode on.
 val modelAssets = layout.buildDirectory.dir("generated/whisper/assets")
 val modelRevision = "5359861c739e955e79d9a303bcbc70fb988958b1"
@@ -112,6 +152,7 @@ android {
         targetSdk = 36
         versionCode = 7
         versionName = "0.2.4"
+        buildConfigField("String", "APP_TITLE", "\"Hex\"")
         buildConfigField("String", "FEEDBACK_KEY", "\"$feedbackKey\"")
         // Labs › Diagnostics: Hex Preview and debug builds (below), never the Play release.
         buildConfigField("boolean", "DIAGNOSTICS", "false")
@@ -170,6 +211,7 @@ android {
             // Without the key the app comes out unsigned: scripts/own/build.sh signs what another computer built.
             signingConfig = signingConfigs.getByName("own").takeIf { it.storeFile != null }
             matchingFallbacks += "release"
+            buildConfigField("String", "APP_TITLE", "\"$forkName\"")
             resValue("string", "own_update_server", providers.gradleProperty("ownServer").orNull ?: "https://localhost/")
         }
     }
@@ -197,6 +239,7 @@ android {
 
 androidComponents {
     onVariants(selector().withBuildType("own")) { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(keyboardLabels, KeyboardLabels::resources)
         variant.applicationId.set("com.octaviantocan.hex")
         variant.outputs.forEach { it.versionCode.set(ownBuild); it.versionName.set(ownName) }
     }

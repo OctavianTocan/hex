@@ -109,7 +109,7 @@ internal object Crashes {
         folder.listFiles()?.sortedByDescending { it.name }?.drop(MOST - 1)?.forEach(File::delete)
         File(folder, "${System.currentTimeMillis()}.txt").writeText(buildString {
             append(why.javaClass.simpleName).append('\n')
-            append("Hex ").append(version).append(", Android ").append(Build.VERSION.RELEASE).append(", ")
+            append(ly.anoma.hex.BuildConfig.APP_TITLE).append(" ").append(version).append(", Android ").append(Build.VERSION.RELEASE).append(", ")
                 .append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
             append(kind).append(": ").append(where).append('\n')
             append(shape(why))
@@ -183,7 +183,7 @@ internal fun CrashPage() {
     if (stops.isEmpty()) return
     Card {
         Entry(stringResource(if (copied) R.string.own_crash_copied else R.string.own_crash_copy), value = "", action = {
-            context.getSystemService(ClipboardManager::class.java).setPrimaryClip(hexClip("Hex",
+            context.getSystemService(ClipboardManager::class.java).setPrimaryClip(hexClip(ly.anoma.hex.BuildConfig.APP_TITLE,
                 stops.joinToString("\n\n") { java.util.Date(it.at).toString() + "\n" + it.details }.take(100_000)))
             copied = true
         })

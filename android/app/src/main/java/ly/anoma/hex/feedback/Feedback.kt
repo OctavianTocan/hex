@@ -132,7 +132,7 @@ internal object Feedback {
         appendLine("Authorization: Bearer <report key>")
         request.headers.forEach { (name, value) -> appendLine("$name: $value") }
         appendLine("part payload (application/json, ${request.payload.toByteArray().size} bytes): ${request.payload}")
-        pictures.forEachIndexed { n, it -> appendLine("part screenshot hex-${n + 1}.jpg (image/jpeg, ${it.jpeg.size} bytes, ${it.width}×${it.height}${if (it.window) ", Hex's window" else ""})") }
+        pictures.forEachIndexed { n, it -> appendLine("part screenshot ${ly.anoma.hex.BuildConfig.APP_TITLE.lowercase()}-${n + 1}.jpg (image/jpeg, ${it.jpeg.size} bytes, ${it.width}×${it.height}${if (it.window) ", ${ly.anoma.hex.BuildConfig.APP_TITLE}’s window" else ""})") }
     }
 
     /** Hex's own window, drawn just before the form opens: never the whole screen, the keyboard or another app.

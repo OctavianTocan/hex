@@ -1,6 +1,6 @@
-# Our own Hex for Android
+# h4x for Android
 
-The branch `own` of this fork: our changes on top of the newest [Hex](https://github.com/anomalyco/hex). It is installed as
+The `own` branch builds h4x from the newest [Hex](https://github.com/anomalyco/hex). It is installed as
 `com.octaviantocan.hex`, beside Hex itself, and gets new versions from our server.
 
 | | |
@@ -11,6 +11,13 @@ The branch `own` of this fork: our changes on top of the newest [Hex](https://gi
 | `push.sh` | pushes the branch to the fork, the remote `fork` |
 | `themes.mjs`, `models.mjs` | write the lists of OpenCode's themes and of the Mac app's models |
 | `nets.py` | turns FUTO Swipe's models into `assets/nets`; run by hand, only for new models |
+
+## App name
+
+The Android name is **h4x**. The own build generates localized string overrides in `KeyboardLabels`
+from upstream resources. The launcher, keyboard picker and speech services use the same label.
+Keep the application ID, signing identity, update path, existing preference keys, backup format,
+word file extension and upstream attribution unchanged across renames.
 
 ## What is ours
 

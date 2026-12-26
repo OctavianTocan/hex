@@ -105,7 +105,7 @@ internal object Themes {
             lines.map { line ->
                 val parts = line.split('\t')
                 val (id, name, day, night) = parts
-                Theme(id, from.named(name), palette(day), palette(night), parts.getOrNull(4))
+                Theme(id, if (id == HEX) context.getString(R.string.app_name) else from.named(name), palette(day), palette(night), parts.getOrNull(4))
             }.toList()
         }
     }.sortedBy { it.name.lowercase() }.also { known = it }

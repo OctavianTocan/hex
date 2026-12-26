@@ -137,11 +137,11 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Box(Modifier.weight(.4f), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(.36f), contentAlignment = Alignment.Center) {
                         Action(stringResource(R.string.own_replay)) { replay++ }
                     }
                     val compare = stringResource(R.string.own_compare)
-                    Box(Modifier.weight(.6f).heightIn(min = 48.dp).pointerInput(Unit) {
+                    Box(Modifier.weight(.64f).heightIn(min = 48.dp).pointerInput(Unit) {
                         detectTapGestures(onPress = {
                             comparing = true
                             try { tryAwaitRelease() } finally { comparing = false }
@@ -150,7 +150,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                         role = Role.Button
                         onClick(compare) { comparing = !comparing; true }
                     }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                        Label(compare, size = 15, weight = FontWeight.Medium, muted = comparing)
+                        Label(compare, size = if (LocalDensity.current.fontScale > 1.25f) 13 else 15, weight = FontWeight.Medium, muted = comparing)
                     }
                 }
             }

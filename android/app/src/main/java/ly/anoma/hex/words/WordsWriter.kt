@@ -13,8 +13,8 @@ internal class WordsWritten(val bytes: ByteArray, val terms: Int, val replacemen
  * cleaned, and every entry a reader would skip is left out by the reader's own rules, in its order, and counted.
  * UTF-8 without a byte order mark, non-ASCII as itself rather than `\u` escapes. */
 internal object WordsWriter {
-    const val APP = "Hex for Android"
-    const val FILE_NAME = "hex-words.hexwords"
+    const val APP = ly.anoma.hex.BuildConfig.APP_TITLE + " for Android"
+    val FILE_NAME = ly.anoma.hex.BuildConfig.APP_TITLE.lowercase() + "-words.hexwords"
     const val MIME_TYPE = "application/vnd.anomaly.hex-words+json"
 
     fun phone(appVersion: String, terms: List<String>, replacements: List<WordReplacement>, learned: List<LearnedFix>,

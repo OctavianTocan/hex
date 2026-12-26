@@ -1,0 +1,27 @@
+h4x for Android
+Updated December 26, 2026
+
+h4x is an independent Android keyboard based on the open source Hex project. This page describes the fork.
+
+Typing and editing
+h4x uses the words around the cursor to offer suggestions and corrections. Grammar checks English after a pause when hints are on. For a deeper check or a rewrite, you choose when to run the model and which edits to apply. These tools run on the phone. The app you type into can still read and save the text you enter.
+
+Learning and personal words
+Depending on your settings, h4x can keep word counts, word pairs, corrections, learned dictation fixes and tap patterns on the phone. Private typing stops new learning. Grammar hints stay off in password and private fields. Android’s personal dictionary is shared with other keyboards and survives uninstalling h4x. You can manage those entries in Android’s dictionary settings.
+
+Dictation
+h4x uses the microphone when you start dictating. It processes speech on the phone. When another app asks for voice input and you use h4x to respond, that app receives the resulting text. You can turn off microphone access in Android settings.
+
+Clipboard and pictures
+Clipboard history keeps up to 20 recent texts and 20 pinned texts on the phone. Unpinned items expire after an hour. Turning history off clears it. You can paste a copied image, or allow the keyboard to offer recent screenshots. Names from a picture reads a recent image only when you request it. Recognition happens on the phone. Names expire after two minutes or when you leave the field.
+
+Downloads and updates
+h4x contacts the update service to check versions and download updates. Speech and writing models may come from Hugging Face and its delivery network. Android and Google Play services manage the files for Gemini Nano and picture recognition. Downloads can reveal your IP address and the requested file to the provider. You do not need to upload your draft or recording to use these tools.
+
+Reports and exports
+Crash reports stay on the phone unless you share them. If Send feedback is available and you tap Send, the form sends your message, the pictures you kept, the email you entered and app and device details to Anomaly’s feedback service. With an email address the form includes a random installation ID. Review the pictures and message before sending.
+
+Backup saves settings, learned words and your personal dictionary to a file you choose. It does not include downloaded models, clipboard history or recordings. Keep backups private. Clearing app storage or uninstalling h4x does not delete files you exported.
+
+Project
+https://github.com/OctavianTocan/hex
