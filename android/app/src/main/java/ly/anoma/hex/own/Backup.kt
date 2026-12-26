@@ -42,7 +42,7 @@ internal object Backup {
         .map { it.removeSuffix(".xml") }.filter { it !in LEFT_OUT && '/' !in it }
 
     fun write(context: Context): ByteArray {
-        Habits.saveAll()
+        Habits.saveNow()
         val settings = JSONObject()
         for (name in names(context)) settings.put(name, JSONObject().apply {
             for ((key, value) in context.getSharedPreferences(name, Context.MODE_PRIVATE).all) when (value) {

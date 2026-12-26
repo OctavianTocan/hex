@@ -183,14 +183,20 @@ Java_ly_anoma_hex_own_Language_00024Native_ask(JNIEnv *env, jobject, jlong handl
     } catch (...) { return 0; }
 }
 
-/** The next piece of the answer in UTF-8, which may end inside a letter; null at its end. */
+/** The next piece of the answer in UTF-8, which may end inside a letter; null at its end, and a single 0 when it broke off. */
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_ly_anoma_hex_own_Language_00024Native_more(JNIEnv *env, jobject, jlong handle) {
     try {
         auto &with = *reinterpret_cast<Language *>(handle);
-        if (with.stopped.load() || with.read.empty()) return nullptr;
+        const auto broken = [&] {
+            const jbyte zero = 0;
+            auto one = env->NewByteArray(1);
+            if (one) env->SetByteArrayRegion(one, 0, 1, &zero);
+            return one;
+        };
+        if (with.stopped.load() || with.read.empty()) return broken();
         const float *scores = llama_get_logits_ith(with.context, -1);
-        if (!scores) return nullptr;
+        if (!scores) return broken();
         // Always the likeliest: a text that is put right should come out the same every time.
         const auto best = static_cast<llama_token>(std::max_element(scores, scores + llama_vocab_n_tokens(with.vocab)) - scores);
         if (llama_vocab_is_eog(with.vocab, best)) return nullptr;
@@ -198,7 +204,7 @@ Java_ly_anoma_hex_own_Language_00024Native_more(JNIEnv *env, jobject, jlong hand
         const int size = std::max(0, llama_token_to_piece(with.vocab, best, piece, sizeof piece, 0, true));
         auto all = with.read;
         all.push_back(best);
-        // Without room for more, this piece is the last one: the next call finds nothing read.
+        // Without room for more, this piece is the last one: the next call finds nothing read and says so.
         if (!read(with, all)) forget(with);
         auto result = env->NewByteArray(size);
         if (result) env->SetByteArrayRegion(result, 0, size, reinterpret_cast<const jbyte *>(piece));

@@ -51,6 +51,8 @@ internal object Rewriter {
                     while (mine == turn) {
                         val piece = model.more(app)
                         if (piece == null) { end = End.Done; break }
+                        // Broken off: half a text must not replace a whole one.
+                        if (piece.size == 1 && piece[0] == 0.toByte()) break
                         bytes += piece
                         tell(clean(bytes, text))
                     }

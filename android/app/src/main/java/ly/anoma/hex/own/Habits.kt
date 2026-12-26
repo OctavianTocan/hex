@@ -160,6 +160,9 @@ internal class Habits private constructor(private val model: TypingModel, privat
 
         fun saveAll() { for (model in models.values) model.habits?.let { writer.execute(it::save) } }
 
+        /** The same, done when this returns. */
+        fun saveNow() { saveAll(); writer.submit {}.get() }
+
         fun want(context: Context, on: Boolean) {
             saved(context).edit { putBoolean("habits", on) }
             if (!on) forget(context)

@@ -41,7 +41,7 @@ internal class Server(private val context: Context) {
 
     fun clear() { file.delete(); hints.delete() }
 
-    fun latest() = try { Release(JSONObject(open("latest.json").inputStream.use { String(it.readNBytes(100_000)) })) }
+    fun latest() = try { Release(JSONObject(open("latest.json").inputStream.use { String(it.most(100_000)) })) }
         catch (e: JSONException) { throw IOException(e) }
 
     /** Whether the whole package is on this phone. */
@@ -50,7 +50,7 @@ internal class Server(private val context: Context) {
     fun download(release: Release, progress: (Int) -> Unit) {
         if (here(release)) return
         clear()
-        try { open(release.file.replace(".apk", ".dm")).inputStream.use { from -> hints.writeBytes(from.readNBytes(1_000_000)) } }
+        try { open(release.file.replace(".apk", ".dm")).inputStream.use { from -> hints.writeBytes(from.most(1_000_000)) } }
         catch (_: IOException) { hints.delete() }
         open(release.file).inputStream.use { from -> file.outputStream().use { to ->
             val part = ByteArray(65536)
@@ -67,6 +67,18 @@ internal class Server(private val context: Context) {
             }
         } }
         if (!here(release)) { clear(); throw IOException("damaged") }
+    }
+
+    /** What it holds, up to [size] bytes. Android has this itself only since 13. */
+    private fun java.io.InputStream.most(size: Int): ByteArray {
+        val all = java.io.ByteArrayOutputStream()
+        val part = ByteArray(8192)
+        while (all.size() < size) {
+            val count = read(part, 0, minOf(part.size, size - all.size()))
+            if (count < 0) break
+            all.write(part, 0, count)
+        }
+        return all.toByteArray()
     }
 
     private fun open(name: String) = (URL(context.getString(R.string.own_update_server) + name).openConnection() as HttpURLConnection).apply {

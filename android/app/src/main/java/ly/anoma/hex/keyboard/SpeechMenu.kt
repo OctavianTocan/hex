@@ -72,6 +72,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     fun rewriteSaid(kept: ly.anoma.hex.own.Written?, what: String) = rewrite.said(kept, what)
     /** The menu is gone: nothing goes on behind it. */
     fun closed() = rewrite.leave()
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); closed() }
     fun selectionMoved(start: Int, end: Int) { if (page == Page.Edit) edit.moved(start, end) }
 
     private fun show(next: Page) {
