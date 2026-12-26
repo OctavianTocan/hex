@@ -82,14 +82,16 @@ internal fun GrammarSettingsPage(models: () -> Unit) {
                 setTextColor(ink)
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                     android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-                filters = arrayOf(android.text.InputFilter.LengthFilter(500))
                 setText(sample)
                 doAfterTextChanged { sample = it.toString() }
             }
         }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
         Rule()
-        val findings = remember(sample, revision) { GrammarSettings.check(c, sample) }
-        if (findings.isEmpty()) Entry(stringResource(R.string.grammar_clear))
+        val findings = remember(sample, revision) {
+            if (sample.length <= 4000) GrammarSettings.check(c, sample) else emptyList()
+        }
+        if (sample.length > 4000) Entry(stringResource(R.string.grammar_long))
+        else if (findings.isEmpty()) Entry(stringResource(R.string.grammar_clear))
         else for (item in findings.take(5)) {
             if (item.kind == R.string.grammar_spacing) Entry(stringResource(item.why), stringResource(item.kind))
             else Entry(item.original + " → " + item.suggestion, stringResource(item.kind))

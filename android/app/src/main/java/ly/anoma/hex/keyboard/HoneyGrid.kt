@@ -55,24 +55,40 @@ internal class HoneyGrid(context: Context, private val reach: Int) : ViewGroup(c
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             val index = e.actionIndex
             val key = nearest(e.getX(index), e.getY(index)) ?: return false
-            if (key !in targets.values) targets[e.getPointerId(index)] = key
+            targets[e.getPointerId(index)] = key
         }
-        // Split a two-thumb chord into independent streams, preserving raw positions for slides and holds.
-        for (i in 0 until e.pointerCount) {
-            val id = e.getPointerId(i)
-            val key = targets[id] ?: continue
+        // Keep all fingers on a given cap together. The lift handler relies on pointer IDs for double letters.
+        val changed = e.actionIndex
+        val changedId = e.getPointerId(changed)
+        for (key in targets.values.distinct()) {
+            val indices = (0 until e.pointerCount).filter { targets[e.getPointerId(it)] === key }
+            if (indices.isEmpty()) continue
+            val index = indices.indexOf(changed)
             val event = when {
                 action == MotionEvent.ACTION_CANCEL -> MotionEvent.ACTION_CANCEL
-                i != e.actionIndex -> MotionEvent.ACTION_MOVE
-                action == MotionEvent.ACTION_POINTER_DOWN -> MotionEvent.ACTION_DOWN
-                action == MotionEvent.ACTION_POINTER_UP -> MotionEvent.ACTION_UP
+                index < 0 -> MotionEvent.ACTION_MOVE
+                action == MotionEvent.ACTION_POINTER_DOWN && indices.size == 1 -> MotionEvent.ACTION_DOWN
+                action == MotionEvent.ACTION_POINTER_UP && indices.size == 1 -> MotionEvent.ACTION_UP
+                action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP ->
+                    action or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
                 else -> action
             }
-            val single = MotionEvent.obtain(e.downTime, e.eventTime, event, e.getRawX(i), e.getRawY(i), e.metaState)
-            single.setLocation(e.getX(i) - key.left, e.getY(i) - key.top)
-            try { key.dispatchTouchEvent(single) } finally { single.recycle() }
-            if (event == MotionEvent.ACTION_UP) targets.remove(id)
+            val first = indices.first()
+            val local = if (indices.size == 1 && e.pointerCount == 1) MotionEvent.obtain(e) else {
+                val props = Array(indices.size) { i -> MotionEvent.PointerProperties().also { e.getPointerProperties(indices[i], it) } }
+                val coords = Array(indices.size) { i ->
+                    MotionEvent.PointerCoords().also {
+                        e.getPointerCoords(indices[i], it)
+                        it.x = e.getRawX(indices[i]); it.y = e.getRawY(indices[i])
+                    }
+                }
+                MotionEvent.obtain(e.downTime, e.eventTime, event, indices.size, props, coords, e.metaState, e.buttonState,
+                    e.xPrecision, e.yPrecision, e.deviceId, e.edgeFlags, e.source, e.flags)
+            }
+            local.setLocation(e.getX(first) - key.left, e.getY(first) - key.top)
+            try { key.dispatchTouchEvent(local) } finally { local.recycle() }
         }
+        if (action == MotionEvent.ACTION_POINTER_UP) targets.remove(changedId)
         if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP) targets.clear()
         return true
     }

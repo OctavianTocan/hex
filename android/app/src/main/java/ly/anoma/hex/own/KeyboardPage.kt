@@ -141,11 +141,11 @@ internal fun AudioPage(typing: TypingPreferences, revision: Int) {
     Choice(listOf(R.string.own_sound_soft, R.string.own_sound_click, R.string.own_sound_bubble, R.string.own_sound_press, R.string.own_sound_phone,
         R.string.sfx_chip, R.string.sfx_laser, R.string.sfx_switch, R.string.sfx_forge, R.string.sfx_mana, R.string.sfx_bubblejet, R.string.sfx_glitch, R.string.sfx_radar, R.string.sfx_astro, R.string.sfx_rune),
         remember(revision) { look.sounds }.ordinal) {
-        Tonette.clear(context, true)
         look.sounds = Sounds.entries[it]
         if (KeyClick.audible(typing.clickPercent)) KeyClick.preview(context, typing.clickPercent ?: KeyClick.DEFAULT)
     }
-        if (look.sounds != Sounds.Phone) SoundMix(typing, look.sounds)
+        if (look.sounds != Sounds.Phone || Tonette.keys.keys.any(Tonette.prefs(context)::contains))
+            SoundMix(typing, look.sounds)
     }
 }
 
@@ -211,7 +211,7 @@ private fun SoundMix(typing: TypingPreferences, family: Sounds) {
     @Composable fun slider(title: Int, name: String, limits: IntRange, initial: Int, kind: Pressed = Pressed.Letter) {
         var current by remember(reset, name) { mutableIntStateOf(saved.getInt(name, initial)) }
         Percent(title, current, limits, { current = it }, default = initial) {
-            saved.edit().putInt(name, current).apply()
+            saved.edit().putInt(name, current).apply(); reset++
             if (KeyClick.audible(typing.clickPercent) && KeyLook(context).sounds == family)
                 KeyClick.play(context, android.media.AudioManager.FX_KEYPRESS_STANDARD, typing.clickPercent ?: KeyClick.DEFAULT, kind, true)
         }
@@ -229,7 +229,17 @@ private fun SoundMix(typing: TypingPreferences, family: Sounds) {
             slider(titles[at], kind.file, 0..100, 100, kind)
         }
         Rule()
-        ly.anoma.hex.Action(stringResource(R.string.own_mix_restore)) { saved.edit().clear().apply(); reset++ }
+        val values = remember(reset) {
+            saved.all.mapNotNull { (name, value) ->
+                if (value is Int && value != (if (name == "variation") 3 else 100)) name to value else null
+            }.toMap()
+        }
+        SettingTitle(R.string.own_mix_restore, values, emptyMap()) { previous ->
+            val editor = saved.edit().clear()
+            previous.forEach { (name, value) -> editor.putInt(name, value) }
+            editor.apply()
+            reset++
+        }
     }
 }
 

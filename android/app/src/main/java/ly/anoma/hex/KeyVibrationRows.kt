@@ -48,7 +48,7 @@ internal fun KeyVibrationRows(typing: TypingPreferences, revision: Int) {
         ly.anoma.hex.own.ResetValue(name, percent, KeyVibration.DEFAULT) {
             percent = it; typing.keyVibrationPercent = it
         }
-        Slider(value = percent.toFloat(),
+        Slider(value = percent.toFloat(), enabled = on && typing.haptics,
             onValueChange = { v ->
                 val p = KeyVibration.clamp((v / KeyVibration.STEP).roundToInt() * KeyVibration.STEP)
                 if (p != percent) { percent = p; tap(context, typing.haptics, Tap.Press, p) }

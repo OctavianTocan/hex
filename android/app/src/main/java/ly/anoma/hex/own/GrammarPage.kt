@@ -36,11 +36,12 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
     val heading = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
     val title = one?.kind ?: if (selected) R.string.grammar_selection else R.string.grammar
     val position = if (one != null && issues.size > 1) "   ·   " + context.getString(R.string.grammar_position, index + 1, issues.size) else ""
-    heading.addView(label(context.getString(title) + position, 14f, R.color.ink, 600), LinearLayout.LayoutParams(0, -2, 1f))
+    if (one != null || selected)
+        heading.addView(label(context.getString(title) + position, 14f, R.color.ink, 600), LinearLayout.LayoutParams(0, -2, 1f))
     if (canUndo) heading.addView(button(R.string.own_tool_undo) { change(true); redraw() })
     if (issues.size > 1) heading.addView(button(R.string.grammar_next) { next(); redraw() },
         LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
-    page.addView(heading)
+    if (heading.childCount > 0) page.addView(heading)
     if (one != null) {
         val (left, right) = this.context(one)
         val card = LinearLayout(context).apply {
@@ -58,10 +59,9 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
             paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
             gravity = Gravity.CENTER
         }
-        val to = label(visible(one.suggestion), 18f, R.color.accent_ink, 650).apply {
+        val to = label(visible(one.suggestion), 19f, R.color.ink, 700).apply {
             gravity = Gravity.CENTER
             setPadding(dp(7), dp(6), dp(7), dp(6))
-            background = GradientDrawable().apply { cornerRadius = dp(11).toFloat(); setColor(context.getColor(R.color.accent)) }
         }
         pair.contentDescription = context.getString(R.string.grammar_change, one.original, one.suggestion)
         pair.addView(from, LinearLayout.LayoutParams(0, -2, 1f))

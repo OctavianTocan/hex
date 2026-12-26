@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 
 /** A touch-through mark at bounds the editor actually returned. Never reinsert the message or take
  * over its composing region. Each new edit invalidates all callbacks for the old draft. */
-internal class GrammarMarks(private val ime: HexKeyboard, private val host: View) {
+internal class GrammarMarks(private val ime: HexKeyboard, private val host: View, private val watchingCursor: () -> Boolean) {
     private val dp = host.resources.displayMetrics.density
     private var revision = 0
     private val marks = mutableListOf<PopupWindow>()
@@ -55,62 +55,73 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
             host.getLocationOnScreen(origin)
             val screen = RectF(0f, 0f, host.resources.displayMetrics.widthPixels.toFloat(), origin[1].toFloat())
             if (screen.isEmpty) return@Runnable clear()
-            // Some editors only expose the current composing word through cursor updates.
-            // Never estimate bounds from our font or create a composition to get them.
-            fun cursorFallback() {
-                if (!valid()) return
-                anchor = { info ->
-                    if (valid() && matches() && info.selectionStart == ime.engine.selectionStart &&
-                        info.selectionEnd == ime.engine.selectionEnd) {
-                        val rects = ranges.mapNotNull { range ->
-                            var rect: RectF? = null
-                            for (i in range) {
-                                if (info.getCharacterBoundsFlags(i) and CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION == 0)
-                                    return@mapNotNull null
-                                val box = info.getCharacterBounds(i) ?: return@mapNotNull null
-                                if (!info.matrix.mapRect(box) || !screen.contains(box) || box.isEmpty ||
-                                    box.height() !in 7*dp..96*dp) return@mapNotNull null
-                                if (rect == null) rect = box
-                                else if (abs(rect.bottom - box.bottom) < dp * 2) rect.union(box)
-                                else return@mapNotNull null
-                            }
-                            rect
-                        }
-                        display(rects)
-                        if (rects.isNotEmpty()) follow?.let { host.postDelayed(it, 550) }
-                    } else clear()
+            // The screen alone includes lines scrolled out of a small editor. Ask for the field's
+            // actual viewport first. Do not steal the insertion marker monitor from the draft preview.
+            anchor = receive@{ cursor ->
+                if (!valid() || cursor.selectionStart != ime.engine.selectionStart ||
+                    cursor.selectionEnd != ime.engine.selectionEnd) return@receive clear()
+                val editor = cursor.editorBoundsInfo?.editorBounds?.let { RectF(it) }
+                if (editor != null) {
+                    if (!cursor.matrix.mapRect(editor)) return@receive clear()
+                    editor.inset(-1f, -1f)
+                    if (!screen.intersect(editor)) return@receive clear()
                 }
-                if (!runCatching { input.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE,
-                        InputConnection.CURSOR_UPDATE_FILTER_CHARACTER_BOUNDS) }.getOrDefault(false)) clear()
+                // A composition can supply individual visible glyphs even without text bounds.
+                fun cursorFallback() {
+                    if (!valid() || !matches()) return clear()
+                    val info = cursor
+                    val rects = ranges.mapNotNull { range ->
+                        var rect: RectF? = null
+                        for (i in range) {
+                            if (info.getCharacterBoundsFlags(i) and CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION == 0)
+                                return@mapNotNull null
+                            val box = info.getCharacterBounds(i) ?: return@mapNotNull null
+                            if (!info.matrix.mapRect(box) || !screen.contains(box) || box.isEmpty ||
+                                box.height() !in 7*dp..96*dp) return@mapNotNull null
+                            if (rect == null) rect = box
+                            else if (abs(rect.bottom - box.bottom) < dp * 2) rect.union(box)
+                            else return@mapNotNull null
+                        }
+                        rect
+                    }
+                    display(rects)
+                    if (rects.isNotEmpty()) follow?.let { host.postDelayed(it, 550) }
+                }
+                if (editor == null) return@receive cursorFallback()
+                runCatching {
+                    input.requestTextBoundsInfo(screen, host.context.mainExecutor) { result ->
+                        if (id != revision) return@requestTextBoundsInfo
+                        val info = result.textBoundsInfo
+                        if (!valid()) return@requestTextBoundsInfo clear()
+                        if (info == null) return@requestTextBoundsInfo cursorFallback()
+                        if (!matches()) return@requestTextBoundsInfo clear()
+                        runCatching {
+                            val matrix = Matrix().also { info.getMatrix(it) }
+                            val lines = mutableListOf<RectF>()
+                            for (range in ranges) {
+                                if (range.first < info.startIndex || range.last >= info.endIndex) continue
+                                var line: RectF? = null
+                                for (index in range) {
+                                    val box = RectF()
+                                    info.getCharacterBounds(index, box)
+                                    if (!matrix.mapRect(box) || !screen.contains(box) || box.isEmpty || box.height() !in 7*dp..96*dp) continue
+                                    val previous = line
+                                    if (previous != null && abs(previous.bottom - box.bottom) < dp * 2 &&
+                                        previous.right >= box.left - 2*dp && box.right >= previous.left - 2*dp) previous.union(box)
+                                    else { line = box; lines.add(box) }
+                                }
+                            }
+                            display(lines.take(8))
+                            if (lines.isNotEmpty()) follow?.let { host.postDelayed(it, 550) }
+                        }.onFailure { clear() }
+                    }
+                }.onFailure { cursorFallback() }
             }
-            runCatching {
-                input.requestTextBoundsInfo(screen, host.context.mainExecutor) { result ->
-                    if (id != revision) return@requestTextBoundsInfo
-                    val info = result.textBoundsInfo
-                    if (!valid()) return@requestTextBoundsInfo clear()
-                    if (info == null) return@requestTextBoundsInfo cursorFallback()
-                    if (!matches()) return@requestTextBoundsInfo clear()
-                    runCatching {
-                        val matrix = Matrix().also { info.getMatrix(it) }
-                        val lines = mutableListOf<RectF>()
-                        for (range in ranges) {
-                            if (range.first < info.startIndex || range.last >= info.endIndex) continue
-                            var line: RectF? = null
-                            for (index in range) {
-                                val box = RectF()
-                                info.getCharacterBounds(index, box)
-                                if (!matrix.mapRect(box) || !screen.contains(box) || box.isEmpty || box.height() !in 7*dp..96*dp) continue
-                                val previous = line
-                                if (previous != null && abs(previous.bottom - box.bottom) < dp * 2 &&
-                                    previous.right >= box.left - 2*dp && box.right >= previous.left - 2*dp) previous.union(box)
-                                else { line = box; lines.add(box) }
-                            }
-                        }
-                        display(lines.take(8))
-                        if (lines.isNotEmpty()) follow?.let { host.postDelayed(it, 550) }
-                    }.onFailure { clear() }
-                }
-            }.onFailure { cursorFallback() }
+            val mode = InputConnection.CURSOR_UPDATE_IMMEDIATE or
+                (if (watchingCursor()) InputConnection.CURSOR_UPDATE_MONITOR else 0)
+            val filter = InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS or
+                InputConnection.CURSOR_UPDATE_FILTER_CHARACTER_BOUNDS or InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER
+            if (!runCatching { input.requestCursorUpdates(mode, filter) }.getOrDefault(false)) clear()
         }
         follow = request
         host.postDelayed(expire, 10000)

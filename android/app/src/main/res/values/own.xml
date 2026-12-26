@@ -407,7 +407,7 @@
     <string name="own_mix_enter">Enter</string>
     <string name="own_mix_word">Suggestions</string>
     <string name="own_mix_button">Shortcuts</string>
-    <string name="own_mix_restore">Reset sound mix</string>
+    <string name="own_mix_restore">Sound mix</string>
     <string name="own_screen">Names from a picture</string>
     <string name="own_screen_detail">Copy a screenshot, then choose Names from a picture in the Hex menu. Text recognition runs on this phone. Google Play services may need a first download.</string>
     <string name="own_screen_privacy">Only when you ask. Names expire after two minutes or when you leave the field.</string>

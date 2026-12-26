@@ -166,7 +166,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     // Observe them even while trying the keyboard inside this page.
     var revision by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
-        val stores = listOf("speech", "typing", AdaptiveTouchStore.FILE, ModelChoiceStore.FILE, KeyLook.FILE, "own", "own.typing").map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
+        val stores = listOf("speech", "typing", AdaptiveTouchStore.FILE, ModelChoiceStore.FILE, KeyLook.FILE, "own", "own.typing", "own.tonette").map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
         val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
         stores.forEach { it.registerOnSharedPreferenceChangeListener(changed) }
         onDispose { stores.forEach { it.unregisterOnSharedPreferenceChangeListener(changed) } }
@@ -428,6 +428,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Entry(stringResource(R.string.tonette), stringResource(R.string.tonette_intro),
                                 value = if (count > 0) stringResource(R.string.tonette_active, count) else "›", action = { open(Page.Tonette) })
                             if (count > 0) Entry(stringResource(R.string.tonette_regular))
+                            ly.anoma.hex.own.TonetteResets()
                         }
                         ly.anoma.hex.own.Heading(R.string.tonette_keys)
                         ly.anoma.hex.own.AudioPage(typing, revision)
@@ -530,12 +531,25 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         // With Labs › Keyboard › Test keyboard on Home, the field is on Home instead.
                         if (!testOnHome) PracticeCard(practice) { practice = it }
                         ly.anoma.hex.own.KeyboardPage(typing, revision, layout = {
-                            Entry(stringResource(R.string.settings_keyboard_layout),
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { Entry(stringResource(R.string.settings_keyboard_layout),
                                 if (selectedLayout == null) stringResource(R.string.settings_layout_follows, automatic.label) else null,
-                                selectedLayout?.label ?: stringResource(R.string.settings_automatic), { open(Page.Layout) })
-                            Rule(); Entry(stringResource(R.string.settings_keyboard_height),
+                                selectedLayout?.label ?: stringResource(R.string.settings_automatic), { open(Page.Layout) }) }
+                            ly.anoma.hex.own.ResetValue(stringResource(R.string.settings_keyboard_layout),
+                                selectedLayout?.layoutCode.orEmpty(), "") { typing.layout = Spoken.matching(it.ifEmpty { null }) }
+                            }
+                            Rule()
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { Entry(stringResource(R.string.settings_keyboard_height),
                                 value = if (customHeight != null) stringResource(R.string.custom_height_percent, customHeight) else stringResource(height.label),
-                                action = { open(Page.Height) })
+                                action = { open(Page.Height) }) }
+                            ly.anoma.hex.own.ResetValue(stringResource(R.string.settings_keyboard_height), height to customHeight,
+                                ly.anoma.hex.keyboard.KeyboardHeight.Normal to (null as Int?)) { (value, percent) ->
+                                typing.height = value
+                                typing.customHeight = percent != null
+                                if (percent != null) typing.customHeightPercent = percent
+                            }
+                            }
                         }, suggestions = { open(Page.Suggestions) }, grammar = { open(Page.Grammar) }, bar = { open(Page.Bar) }, holds = { open(Page.HoldDelays) })
                     }
                     Page.Privacy -> {
@@ -619,14 +633,15 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     }
                                 }
                                 Rule()
-                                // Labs › Pick the English model for this phone: off, nothing is measured or kept, and turning it
-                                // off deletes its numbers. A setting or download it already made stays, as an ordinary one.
+                                // Off pauses sampling. Erasing existing samples requires a separate hold.
                                 // On is a new request: an earlier by-hand off of faster English dictation no longer holds it.
                                 Toggle(stringResource(R.string.pick_model), stringResource(R.string.pick_model_detail, size),
                                     pickModel, noteLines = Int.MAX_VALUE) {
                                     speech.fastEnglishOffByHand = ModelChoice.offByHandWhenLabTurned(it, speech.fastEnglishOffByHand)
                                     speech.pickModel = it
-                                    if (!it) ModelChoiceStore(context).clear()
+                                }
+                                if (!pickModel) ly.anoma.hex.own.HoldAction(stringResource(R.string.forget_timings)) {
+                                    ModelChoiceStore(context).clear()
                                 }
                                 Rule()
                                 // Labs › Automatic listens for the language: off, Automatic dictates in one language, as before.
@@ -650,7 +665,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                             Rule()
                                             Toggle(fix.heard + " → " + fix.meant,
                                                 stringResource(R.string.learn_fixes_count, fix.count),
-                                                fix.id !in disabledFixes) { on -> fixStore.disable(fix.id, !on) }
+                                                fix.id !in disabledFixes, default = true) { on -> fixStore.disable(fix.id, !on) }
                                         }
                                     }
                                 }
@@ -761,10 +776,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Toggle(stringResource(R.string.korean_layout), stringResource(R.string.korean_layout_detail),
                                     koreanLayout, noteLines = Int.MAX_VALUE) { typing.koreanLayout = it }
                                 Rule()
-                                // Labs › Keyboard › Looser fast taps: off, every tap is read with the same spread, nothing is tuned,
-                                // and what it tuned is forgotten.
+                                // Turning the feature off does not discard its tuning.
                                 Toggle(stringResource(R.string.fast_taps), stringResource(R.string.fast_taps_detail),
-                                    fastTaps, noteLines = Int.MAX_VALUE) { typing.fastTaps = it; if (!it) typing.forgetFastTapsGain() }
+                                    fastTaps, noteLines = Int.MAX_VALUE) { typing.fastTaps = it }
+                                if (!fastTaps) ly.anoma.hex.own.HoldAction(stringResource(R.string.forget_gain)) {
+                                    typing.forgetFastTapsGain()
+                                }
                                 Rule()
                                 Toggle(stringResource(R.string.letter_spaces), stringResource(R.string.letter_spaces_detail),
                                     letterSpaces) { typing.letterSpaces = it }
@@ -857,7 +874,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 value = if (it == holdSpace) "✓" else "", action = { typing.holdSpace = it; open(Page.Labs) })
                         }
                     }
-                    Page.Sounds -> SoundSetPage(soundSet) { ly.anoma.hex.own.Tonette.clear(context, false); speech.soundSet = it }
+                    Page.Sounds -> SoundSetPage(soundSet) { speech.soundSet = it }
                     Page.HardwareShortcuts -> HardwareShortcutPage(typing, revision) { open(Page.Labs) }
                     Page.Styles -> Card {
                         Style.entries.forEachIndexed { i, it ->

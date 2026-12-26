@@ -40,7 +40,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private val phrases = PhraseRow(context, ime, draft)
     private var fallback = false
     private val keys = KeyPlaneView(context, ime, this, feedback, size)
-    private val grammar = ly.anoma.hex.own.GrammarReview(ime, this, ime.grammarWorker, strip::issueCount)
+    private val grammar = ly.anoma.hex.own.GrammarReview(ime, this, ime.grammarWorker, strip::issueCount) { draft.watching }
     private val menu: SpeechMenu
     private var phase = SpeechPhase.Idle
     /** What is said, over the keys while it is said. */
@@ -176,7 +176,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         grammar.anchor(info)
     }
     private fun checkGrammar() {
-        if (!compact && !strip.recording && !strip.choosing && !keys.emojiOpen) grammar.schedule()
+        if (menu.visibility == VISIBLE && menu.reviewing) grammar.highlight()
+        else if (!compact && !strip.recording && !strip.choosing && !keys.emojiOpen) grammar.schedule()
         else grammar.cancel()
     }
     fun newGrammarField() {

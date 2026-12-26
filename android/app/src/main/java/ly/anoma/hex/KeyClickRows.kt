@@ -42,7 +42,7 @@ internal fun KeyClickRows(typing: TypingPreferences, revision: Int) {
         ly.anoma.hex.own.ResetValue(name, percent, KeyClick.DEFAULT) {
             percent = it; typing.keyClickPercent = it
         }
-        Slider(value = percent.toFloat(),
+        Slider(value = percent.toFloat(), enabled = on && !silent,
             onValueChange = { v ->
                 val p = KeyClick.clamp((v / KeyClick.STEP).roundToInt() * KeyClick.STEP)
                 if (p != percent) { percent = p; if (!silent && on) KeyClick.preview(context, p) }

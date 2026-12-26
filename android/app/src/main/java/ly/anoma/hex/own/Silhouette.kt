@@ -58,17 +58,20 @@ internal enum class Silhouette(val title: Int) {
                 moveTo(0f,0f); lineTo(w,0f); lineTo(w,h-r)
                 quadTo(w,h-b,w/2,h); quadTo(0f,h-b,0f,h-r)
             }
-            Hexagon, Point -> {
-                val dh = if (this@Silhouette == Point) h * (.125f + .25f * share) else h * .25f
-                val dx = if (this@Silhouette == Point) 0f else minOf(w * .34f, s * (.08f + .22f * share))
-                val extent = if (w > h * 1.3f) minOf(h * .42f, w/2) else w/2
-                if (this@Silhouette == Hexagon && w > h * 1.3f) {
+            Hexagon -> {
+                if (w > h * 1.3f) {
+                    val dx = minOf(w * .34f, s * (.08f + .22f * share))
                     moveTo(dx,0f); lineTo(w-dx,0f); lineTo(w,h/2); lineTo(w-dx,h); lineTo(dx,h); lineTo(0f,h/2)
                 } else {
-                    val point = if (this@Silhouette == Point) dh else h * (.12f + share * .26f)
-                    moveTo(extent, 0f); lineTo(w-extent, 0f); lineTo(w,point); lineTo(w,h-point)
-                    lineTo(w-extent,h); lineTo(extent,h); lineTo(0f,h-point); lineTo(0f,point)
+                    val point = h * (.12f + share * .26f)
+                    moveTo(w/2,0f); lineTo(w,point); lineTo(w,h-point)
+                    lineTo(w/2,h); lineTo(0f,h-point); lineTo(0f,point)
                 }
+            }
+            Point -> {
+                val point = h * (.12f + share * .32f)
+                moveTo(w/2,0f); lineTo(w,point); lineTo(w,h-b)
+                lineTo(w-b,h); lineTo(b,h); lineTo(0f,h-b); lineTo(0f,point)
             }
             Ticket -> {
                 moveTo(0f,0f); lineTo(w,0f); lineTo(w,h/2-b); quadTo(w-2*b,h/2,w,h/2+b)

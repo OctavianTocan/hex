@@ -35,6 +35,7 @@ internal fun writingName(context: android.content.Context, grammar: Boolean): St
     return context.getString(when {
         PhoneWriter.ready(context, grammar) -> R.string.models_nano
         writer != null -> writer.title
+        PhoneWriter.shortOfMemory(context, grammar) -> if (grammar) R.string.model_rules_memory else R.string.model_low_memory
         PhoneWriter.choice(context, grammar) != null -> R.string.models_missing
         grammar -> R.string.models_rules
         else -> R.string.models_none
@@ -54,13 +55,25 @@ internal fun WritingPage(speech: () -> Unit, grammarPage: () -> Unit) {
     Card {
         val standard by ModelStore.small.state.collectAsState()
         val fast by ModelStore.english.state.collectAsState()
-        val voice = Models.picked(context)?.name ?: stringResource(if (standard == State.Ready) R.string.model_whisper else R.string.model_bundled)
-        val english = ly.anoma.hex.speech.SpeechPreferences(context).fastEnglish && fast == State.Ready
-        Entry(stringResource(R.string.settings_dictation), if (english) voice + "\n" + stringResource(R.string.model_fast) else voice, action = speech)
+        val preferences = remember { ly.anoma.hex.speech.SpeechPreferences(context) }
+        val options = remember { preferences.options(null) }
+        val picked = Models.picked(context)
+        val speechModel = Models.of(context, options)
+        val english = ly.anoma.hex.speech.engineFor(options) == ly.anoma.hex.speech.Engine.English && fast == State.Ready
+        val voice = speechModel?.name ?: stringResource(when {
+            english -> R.string.model_fast
+            standard == State.Ready -> R.string.model_whisper
+            else -> R.string.model_bundled
+        })
+        val fallback = if (speechModel == null && picked != null)
+            "\n" + stringResource(R.string.model_wrong_language, picked.name) else ""
+        Entry(stringResource(R.string.settings_dictation), voice + fallback, noteLines = Int.MAX_VALUE, action = speech)
         if (standard is State.Loading) ProgressMeter((standard as State.Loading).received, 190085487L)
         if (fast is State.Loading) ProgressMeter((fast as State.Loading).received, 135373280L)
         Rule()
-        Entry(stringResource(R.string.models_predict), stringResource(if (words == State.Ready && Language.words.here(context))
+        val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, preferences.spoken)
+        Entry(stringResource(R.string.models_predict), stringResource(if (layout?.layoutCode in Sentence.KNOWN &&
+            words == State.Ready && Language.words.here(context))
             R.string.models_words else R.string.models_basic))
         key(revision, nano, files) {
             for (grammar in listOf(true, false)) {
@@ -95,7 +108,11 @@ private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = nu
         else stringResource(R.string.own_model_gb, model.bytes / 1_000_000_000f)
     val note = when (val now = state) {
         State.Available -> if (!model.roomy(context)) stringResource(R.string.own_writing_small, size) else size
-        State.Ready -> stringResource(R.string.models_installed, size) + if (broken) " · " + stringResource(R.string.own_writing_broken) else ""
+        State.Ready -> stringResource(R.string.models_installed, size) + when {
+            broken -> " · " + stringResource(R.string.own_writing_broken)
+            !model.canLoad(context) -> " · " + stringResource(R.string.model_low_memory)
+            else -> ""
+        }
         State.WaitingForWifi -> stringResource(R.string.own_model_wifi, size)
         is State.Loading -> stringResource(R.string.own_model_loading, now.percent, size)
         is State.Retry -> stringResource(when (now.problem) {

@@ -52,13 +52,25 @@ internal object Tonette {
         "done" to R.string.cue_done, "cancel" to R.string.cue_cancel, "error" to R.string.cue_error)
     private val map = listOf("key", "press", "backspace", "enter", "suggestion", "click", "mic-on", "mic-off", "complete", "close", "error")
     fun preset(group: String) = (keys.keys + cues.keys).zip(map).associate { (event, name) -> event to "$group/$name" }
-    fun clear(c: Context, keysOnly: Boolean) {
-        val edit = prefs(c).edit()
-        (if (keysOnly) keys else cues).keys.forEach { edit.remove(it) }
-        edit.apply()
-        if (keysOnly) KeySounds.resetBank() else ly.anoma.hex.speech.DictationSounds.release()
-    }
     fun resetPlayers() { KeySounds.resetBank(); ly.anoma.hex.speech.DictationSounds.release() }
+}
+
+/** Regular families and event overrides have independent resets, each with its own Undo. */
+@Composable
+internal fun TonetteResets() {
+    val prefs = Tonette.prefs(LocalContext.current)
+    for ((title, events) in listOf(R.string.custom_key_sounds to Tonette.keys, R.string.custom_voice_sounds to Tonette.cues)) {
+        var changed by remember { mutableStateOf(false) }
+        val assignments = events.keys.mapNotNull { key -> prefs.getString(key, null)?.let { key to it } }.toMap()
+        if (changed || assignments.isNotEmpty()) SettingTitle(title, assignments, emptyMap()) { previous ->
+            val editor = prefs.edit()
+            events.keys.forEach { editor.remove(it) }
+            previous.forEach { (key, id) -> editor.putString(key, id) }
+            editor.apply()
+            changed = previous.isEmpty()
+            Tonette.resetPlayers()
+        }
+    }
 }
 
 private class Audition(private val context: Context) {
@@ -139,7 +151,7 @@ internal fun TonettePage() {
         val query = search.trim().lowercase()
         val groups = remember(catalog) { catalog.values.groupBy { it.group } }
         val matches = remember(query, group, catalog, choosing) {
-            if (!choosing) emptyList() else catalog.values.filter { (group.isEmpty() || it.group == group) &&
+            if (!choosing && query.isEmpty()) emptyList() else catalog.values.filter { (group.isEmpty() || it.group == group) &&
                 (it.name.contains(query, true) || it.path.contains(query, true) || Tonette.pretty(it.group).contains(query, true)) }
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f), state = if (targetMenu) menu else if (choosing) scroll else home,
@@ -152,7 +164,10 @@ internal fun TonettePage() {
                 }
             } else if (!choosing) {
                 if (query.isNotEmpty()) item {
-                    Card { Entry(stringResource(R.string.tonette_all), stringResource(R.string.tonette_pick, stringResource(R.string.own_mix_letter)), action = { event = "letter" }) }
+                    Card {
+                        Entry(stringResource(R.string.tonette_results, matches.size), stringResource(R.string.tonette_choose),
+                            action = if (matches.isEmpty()) null else ({ event = "letter"; targetMenu = true }))
+                    }
                 }
                 item {
                     Label(stringResource(R.string.tonette_preset_note), muted = true, size = 14)

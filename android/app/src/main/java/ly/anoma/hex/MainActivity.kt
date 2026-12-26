@@ -121,6 +121,8 @@ class MainActivity : ComponentActivity() {
         ModelStore.small.refresh(this)
         ModelStore.english.refresh(this)
         ly.anoma.hex.own.Language.refresh(this)
+        // Register before this activity starts so partial speech downloads can resume on Wi-Fi.
+        ly.anoma.hex.own.Models.all(this).forEach { it.store.refresh(this) }
         setContent {
             HexTheme {
                 ly.anoma.hex.own.DressWindow(this)

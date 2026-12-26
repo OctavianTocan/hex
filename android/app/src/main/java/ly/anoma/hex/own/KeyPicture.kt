@@ -108,29 +108,28 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
         val high = ROW * whole
         val gap = 0.6f * whole
 
-        fun cap(row: Int, from: Float, keys: Float, colour: Int, special: Boolean = false, space: Boolean = false): Pair<Offset, Size> {
-            val at = Offset(left + from * key + gap, 2.5f * whole + row * high + gap * 1.4f)
-            val box = Size(keys * key - 2 * gap, high - 2.8f * gap)
-            val pill = !borders && (special || space)
-            if (borders || pill) {
+        fun surface(at: Offset, box: Size, colour: Int, special: Boolean = false, space: Boolean = false, honey: Boolean = false) {
+            val framed = borders || honey
+            val pill = !framed && (special || space)
+            if (framed || pill) {
                 val tall = if (pill) minOf(box.height, PILL * whole) else box.height
                 val corner = if (pill || round && special) tall / 2 else corners * ROUNDEST * whole
                 val shown = Color(colour).let { if (it.alpha == 1f && !(special && marked)) it.copy(alpha = through) else it }
-                val top = at.y + (box.height - tall) / 2; val low = if (depth == Depth.Edge && borders) 0.7f * whole * amount else 0f
-                val cut = if (pill || round && special) Silhouette.Capsule else silhouette
+                val top = at.y + (box.height - tall) / 2; val low = if (depth == Depth.Edge && framed) 0.7f * whole * amount else 0f
+                val cut = if (honey) Silhouette.Hexagon else if (pill || round && special) Silhouette.Capsule else silhouette
                 fun face(fill: Color, y: Float = top, height: Float = tall, style: DrawStyle = Fill) {
-                    cut.trace(contour, at.x, y, box.width, height, corner, if (pill || round && special) 100 else sample.detail)
+                    cut.trace(contour, at.x, y, box.width, height, corner, if (honey) 50 else if (pill || round && special) 100 else sample.detail)
                     drawPath(shape, fill, style = style)
                 }
-                if (borders) when (depth) {
+                if (framed) when (depth) {
                     Depth.Edge -> face(Color(ColorUtils.blendARGB(colour or (0xff shl 24), 0xff shl 24, 0.26f)))
                     Depth.Shadow -> for (step in 1..3) face(Color.Black.copy(alpha = 0.06f), top + step * 0.2f * whole * amount)
                     else -> Unit
                 }
-                val tint = if (depth == Depth.Flat && !space && !special && borders)
+                val tint = if (depth == Depth.Flat && !space && !special && framed)
                     Color(ColorUtils.blendARGB(shown.toArgb(), colours.ink, sample.intensity * .0016f)) else shown
                 face(tint, height = tall - low)
-                if (borders && depth in listOf(Depth.Neon, Depth.DoubleLine, Depth.Glass, Depth.Arcade)) {
+                if (framed && depth in listOf(Depth.Neon, Depth.DoubleLine, Depth.Glass, Depth.Arcade)) {
                     val edge = when (depth) {
                         Depth.Glass -> Color.White.copy(alpha = .6f)
                         Depth.DoubleLine -> ink.copy(alpha = .4f)
@@ -149,8 +148,13 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                         }
                     }
                 }
-                if (borders && depth == Depth.Outline) face(ink.copy(alpha = 0.22f), style = Stroke((1.dp.toPx() * amount).coerceAtLeast(1f)))
+                if (framed && depth == Depth.Outline) face(ink.copy(alpha = 0.22f), style = Stroke((1.dp.toPx() * amount).coerceAtLeast(1f)))
             }
+        }
+        fun cap(row: Int, from: Float, keys: Float, colour: Int, special: Boolean = false, space: Boolean = false): Pair<Offset, Size> {
+            val at = Offset(left + from * key + gap, 2.5f * whole + row * high + gap * 1.4f)
+            val box = Size(keys * key - 2 * gap, high - 2.8f * gap)
+            surface(at, box, colour, special, space)
             return at to box
         }
         fun written(text: String, place: Pair<Offset, Size>, size: Float, colour: Color = ink) =
@@ -160,8 +164,8 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
 
         fun letter(row: Int, index: Float, c: Char) {
             val down = c == pressed
-            val place = cap(row, index, 1f, if (down) colours.accent else colours.key)
-            val tone = if (down) Color(colours.accentInk) else ink
+            val place = cap(row, index, 1f, if (down) colours.pressed else colours.key)
+            val tone = ink
             val digit = "qwertyuiop".indexOf(c)
             val hint = when {
                 digit >= 0 && !numberRow -> "1234567890"[digit]
@@ -188,13 +192,12 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                     val y = 2.5f * whole + (row + 1.5f) * high + (n - 1.5f) * pitch * .8660254f
                     val w = pitch * .93f; val h = w * 1.1547f
                     val bounds = Offset(x-w/2, y-h/2) to Size(w,h)
-                    Silhouette.Point.trace(contour, x-w/2, y-h/2, w, h)
-                    drawPath(shape, Color(if (c == pressed) colours.accent else if (c.isLetter()) colours.key else plain))
+                    surface(bounds.first, bounds.second, if (c == pressed) colours.pressed else if (c.isLetter()) colours.key else plain, honey = true)
                     when (c) {
                         '^' -> drawn(shift, bounds, soft)
                         '<' -> drawn(delete, bounds, soft)
                         ' ' -> written("␣", bounds, 4f, soft)
-                        else -> written(c.toString(), bounds, 5f, if (c == pressed) Color(colours.accentInk) else ink)
+                        else -> written(c.toString(), bounds, 5f, ink)
                     }
                 }
             }

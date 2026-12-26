@@ -2,7 +2,7 @@
     <string name="reset_one">Reset %1$s to default</string>
     <string name="undo_one">Undo reset of %1$s</string>
     <string name="models_title">Models</string>
-    <string name="models_roles">What runs on this phone</string>
+    <string name="models_roles">Models for your current settings</string>
     <string name="models_auto">Automatic</string>
     <string name="models_auto_detail">Try Gemini Nano when preferred, then an installed model that fits in memory. Choose a model below to override this for either tool.</string>
     <string name="models_grammar">Deeper grammar check</string>
@@ -17,7 +17,7 @@
     <string name="models_installed">Installed · %1$s</string>
     <string name="models_device">This processor can’t run the optional files below. Quick grammar checks still work.</string>
     <string name="models_system">Android manages this download. Size unavailable.</string>
-    <string name="models_pending">Android reports a download. Waiting for the byte count.</string>
+    <string name="models_pending">Android hasn’t shared the file size or progress for this download. This status refreshes every 3 seconds.</string>
     <string name="models_waiting">Waiting for Android to report progress.</string>
     <string name="models_received">%1$s received · total unknown</string>
     <string name="models_bytes">%1$s of %2$s · %3$d%%</string>
@@ -32,7 +32,7 @@
     <string name="own_qwen35">Qwen3.5 0.8B</string>
     <string name="own_qwen35_detail">Smallest general writer. Try it for short messages.</string>
     <string name="own_loqira">Loqira 0.8B</string>
-    <string name="own_loqira_detail">Grammar only. Restores punctuation and spelling in short English, Russian and Kazakh drafts.</string>
+    <string name="own_loqira_detail">Grammar only · English, Russian and Kazakh. Try short punctuation edits. It can miss English grammar errors.</string>
     <string name="own_liquid">LFM2.5 1.2B</string>
     <string name="own_liquid_detail">A compact option for everyday edits in several languages.</string>
     <string name="own_qwen25">Qwen2.5 1.5B</string>
@@ -97,7 +97,7 @@
     <string name="template_stock">Included</string>
     <string name="template_restore">Undo switch</string>
     <string name="template_failed">Could not restore this setup. Your settings are unchanged.</string>
-    <string name="template_note">Includes layout, appearance, feedback, voice, writing and model choices. Keeps downloads, clipboard contents and personal words separate.</string>
+    <string name="template_note">Includes layout, appearance, feedback, voice, writing and model choices. Leaves downloads, clipboard history and learned words alone.</string>
     <string name="template_replace">replace saved setup</string>
     <string name="template_remove">delete template</string>
     <string name="template_duplicate">That name is taken. Choose a different name.</string>
@@ -224,7 +224,7 @@
     <string name="tonette_preset_note">Apply to keys, voice or both. Your volume and mute settings stay the same.</string>
     <string name="tonette_change">Change event</string>
     <string name="tonette_choose">Choose an event</string>
-    <string name="tonette_regular">Choosing a regular set replaces the custom sounds for this group.</string>
+    <string name="tonette_regular">Custom sounds take priority. Reset them here to hear the regular set.</string>
     <string name="tonette_count">%1$d takes</string>
     <string name="model_whisper">Whisper Small · 190 MB</string>
     <string name="model_bundled">Built-in speech model</string>
@@ -233,4 +233,13 @@
     <string name="model_selectable">Select to use for dictation</string>
     <string name="tonette_assignments">Assignments</string>
     <string name="tonette_title">Sound library</string>
+    <string name="forget_gain">reset learned tap timing</string>
+    <string name="forget_timings">delete past dictation timings</string>
+    <string name="model_rules_memory">Quick checks only · low memory</string>
+    <string name="model_low_memory">Free up memory to use this model</string>
+    <string name="model_wrong_language">%1$s can’t handle this language combination or translation.</string>
+    <string name="nano_failed">Gemini Nano didn’t finish downloading. Check your connection and free space.</string>
+    <string name="custom_key_sounds">Custom key sounds</string>
+    <string name="custom_voice_sounds">Custom voice sounds</string>
+    <string name="tonette_results">%1$d matching sounds</string>
 </resources>

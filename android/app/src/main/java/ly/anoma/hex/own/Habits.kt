@@ -268,8 +268,16 @@ internal class Habits private constructor(private val model: TypingModel, privat
 
         fun want(context: Context, on: Boolean) {
             saved(context).edit { putBoolean("habits", on) }
-            if (!on) forget(context)
-            else for (model in models.values) join(context, model)
+            refresh(context)
+        }
+
+        /** Turning learning off pauses it. Only the separate Forget action erases the files. */
+        @Synchronized fun refresh(context: Context) {
+            if (wanted(context)) for (model in models.values) join(context, model)
+            else for (model in models.values) {
+                model.habits?.save()
+                model.habits = null
+            }
         }
 
         /** What was learned becomes what the [files] of a backup hold. */
@@ -357,7 +365,7 @@ internal fun HabitRows() {
     var on by remember { mutableStateOf(Habits.wanted(context)) }
     var forgotten by remember { mutableStateOf(false) }
     Toggle(stringResource(R.string.own_habits), stringResource(R.string.own_habits_detail), on, default = true, noteLines = Int.MAX_VALUE) { on = it; Habits.want(context, it) }
-    if (on) {
+    run {
         Rule()
         if (forgotten) Entry(stringResource(R.string.own_habits_forgotten)) else HoldAction(stringResource(R.string.own_habits_forget), onConfirm = { Habits.forget(context); forgotten = true })
     }
@@ -374,9 +382,17 @@ internal fun SecondLanguageRow() {
     val every = listOf<String?>(null) + (TwoLanguages.all - listOfNotNull(main).toSet())
     fun name(language: String?) = language?.let { java.util.Locale.forLanguageTag(it) }?.let { it.getDisplayLanguage(it) }
         ?.replaceFirstChar { it.uppercase() }
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
     Entry(stringResource(R.string.own_second), stringResource(R.string.own_second_detail),
         name(now) ?: stringResource(R.string.own_second_none), {
             now = every[(every.indexOf(now) + 1) % every.size]
             TwoLanguages.choose(context, now)
         }, noteLines = Int.MAX_VALUE)
+    }
+    ResetValue(stringResource(R.string.own_second), now.orEmpty(), "") {
+        now = it.ifEmpty { null }
+        TwoLanguages.choose(context, now)
+    }
+    }
 }

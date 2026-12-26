@@ -15,7 +15,7 @@ import ly.anoma.hex.R
 
 /** AICore owns the model. Probing availability never starts a download or sends any text. */
 internal object PhoneWriter {
-    enum class Status { Checking, Ready, Missing, Getting, Unsupported, Retry }
+    enum class Status { Checking, Ready, Missing, Getting, Unsupported, Retry, DownloadFailed }
     val status = MutableStateFlow(Status.Checking)
     data class Bytes(val received: Long = 0, val total: Long = 0)
     val progress = MutableStateFlow(Bytes())
@@ -43,17 +43,26 @@ internal object PhoneWriter {
 
     /** Automatic keeps the previous preference. A manually chosen model never silently changes. */
     fun local(context: Context, grammar: Boolean = false): Writer? {
-        choice(context, grammar)?.let { return it.takeIf { it.model.here(context) } }
+        choice(context, grammar)?.let { return it.takeIf { it.model.here(context) && it.model.canLoad(context) } }
         if (!Language.able) return null
         val first = if (prefs(context).getBoolean("preferGemma", true)) Writer.Gemma else Writer.Lfm
         val order = listOf(first, Writer.Lfm, Writer.Gemma, Writer.Liquid, Writer.QwenChat, Writer.Qwen,
             Writer.QwenSmall, Writer.Loqira).distinct().filter { (grammar || !it.grammarOnly) && it.model.here(context) }
-        return order.firstOrNull { it.model.canLoad(context) } ?: order.firstOrNull()
+        return order.firstOrNull { it.model.canLoad(context) }
+    }
+    fun shortOfMemory(context: Context, grammar: Boolean): Boolean {
+        val selected = choice(context, grammar)
+        return Writer.entries.any {
+            (selected == null || it == selected) && (grammar || !it.grammarOnly) &&
+                it.model.here(context) && !it.model.canLoad(context)
+        }
     }
     fun available(context: Context, grammar: Boolean = false) = ready(context, grammar) || local(context, grammar) != null
 
     @Synchronized fun check(download: Boolean = false) {
         if (probe?.isActive == true) return
+        // Bytes belong to one download observation only. AICore can own a transfer started elsewhere.
+        progress.value = Bytes()
         if (download) status.value = Status.Getting
         probe = scope.launch {
             status.value = try {
@@ -61,7 +70,6 @@ internal object PhoneWriter {
                     val model = Generation.getClient()
                     try {
                         if (download && model.checkStatus() == FeatureStatus.DOWNLOADABLE) {
-                            progress.value = Bytes()
                             model.download().collect { event ->
                                 when (event) {
                                     is DownloadStatus.DownloadStarted -> progress.value = Bytes(0, event.bytesToDownload)
@@ -80,7 +88,7 @@ internal object PhoneWriter {
                         }
                     } finally { model.close() }
                 }
-            } catch (_: Exception) { Status.Retry } catch (_: LinkageError) { Status.Unsupported }
+            } catch (_: Exception) { if (download) Status.DownloadFailed else Status.Retry } catch (_: LinkageError) { Status.Unsupported }
         }
     }
 
@@ -128,6 +136,7 @@ internal fun PhoneWriterCard(changed: () -> Unit) {
             PhoneWriter.Status.Getting -> R.string.own_nano_getting
             PhoneWriter.Status.Unsupported -> R.string.own_nano_unsupported
             PhoneWriter.Status.Retry -> R.string.own_nano_retry
+            PhoneWriter.Status.DownloadFailed -> R.string.nano_failed
         }))
         if (state == PhoneWriter.Status.Getting) {
             val bytes by PhoneWriter.progress.collectAsState()
@@ -135,6 +144,7 @@ internal fun PhoneWriterCard(changed: () -> Unit) {
         } else if (state == PhoneWriter.Status.Missing || state == PhoneWriter.Status.Ready)
             Entry(stringResource(R.string.models_system))
         if (state == PhoneWriter.Status.Missing) Action(stringResource(R.string.own_writing_get)) { PhoneWriter.check(true) }
+        if (state == PhoneWriter.Status.DownloadFailed) Action(stringResource(R.string.grammar_again)) { PhoneWriter.check(true) }
         if (state == PhoneWriter.Status.Retry || state == PhoneWriter.Status.Unsupported)
             Action(stringResource(R.string.grammar_again)) { PhoneWriter.check() }
     }

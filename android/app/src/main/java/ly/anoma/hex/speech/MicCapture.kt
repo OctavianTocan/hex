@@ -166,13 +166,13 @@ internal class MicCapture(
         var spent: SpeechModel.Spent? = null
         // Labs › Dictation sounds, as it was when the dictation started: whether it plays them, the start sound's length
         // plus START_GUARD_EXTRA_MS, whether the start sound is still to play or be dropped, when the zeroed head of the
-        // recording ends (uptime ms: when the start sound played plus that guard; 0: nothing to zero), whether the start
-        // sound played, when the stop sound played (uptime ms, 0: not) and whether the dictation failed (the error sound).
+        // recording ends (uptime ms: when the start sound played plus that guard; 0: nothing to zero), whether the microphone
+        // opened, when the stop sound played (uptime ms, 0: not) and whether the dictation failed (the error sound).
         var sounds = false
         var guardMs = 0L
         @Volatile var startPending = false
         @Volatile var muteEndsAt = 0L
-        @Volatile var startSounded = false
+        @Volatile var listeningBegan = false
         var stopSoundAt = 0L
         var failed = false
         // What is understood while the person speaks: whether a look is waiting or running, its decode, when the next may
@@ -241,8 +241,8 @@ internal class MicCapture(
     fun cancelLatest() {
         val ticket = active
         if (ticket != null) {
-            // Like the stop sound, only once the start sound has played.
-            if (ticket.sounds && ticket.startSounded) DictationSounds.play(SoundCue.Cancel)
+            // Like the stop sound, only once the microphone has opened.
+            if (ticket.sounds && ticket.listeningBegan) DictationSounds.play(SoundCue.Cancel)
             ticket.cancelled = true
             stopLooking(ticket)
             active = null
@@ -261,8 +261,8 @@ internal class MicCapture(
     fun cancel(sound: Boolean = false) {
         // Labs › Dictation sounds: the cancel sound only when the person discards a dictation (✕, Cancel, Home's pages)
         // and something was discarded; Hex closing, the screen going off or a field going away discard silently.
-        // A recording counts once its start sound played, like the stop sound; a transcribing one already sounded both.
-        val discarded = active?.takeIf { it.startSounded } ?: queue.firstOrNull()
+        // A recording counts once the microphone opened, like the stop sound; a transcribing one already sounded both.
+        val discarded = active?.takeIf { it.listeningBegan } ?: queue.firstOrNull()
         if (sound && discarded?.sounds == true) DictationSounds.play(SoundCue.Cancel)
         active?.let { it.cancelled = true; stopLooking(it) }
         active = null
@@ -324,7 +324,7 @@ internal class MicCapture(
     /** The start sound played at [at] (uptime ms), or never (null): the recorder zeroes up to its end and the guard, and
      * stops zeroing everything it reads. */
     private fun startPlayed(ticket: Ticket, at: Long?) {
-        if (at != null) { ticket.muteEndsAt = at + ticket.guardMs; ticket.startSounded = true }
+        if (at != null) ticket.muteEndsAt = at + ticket.guardMs
         ticket.startPending = false
     }
 
@@ -504,6 +504,7 @@ internal class MicCapture(
                 check(record.recordingState == AudioRecord.RECORDSTATE_RECORDING)
                 main.post {
                     if (active === ticket && !ticket.finish) {
+                        ticket.listeningBegan = true
                         publish(SpeechPhase.Listening)
                         // Labs › Dictation sounds: the microphone is open. What it hears of this is zeroed below.
                         // A start sound still waiting for its set is dropped once the dictation stopped or was discarded,
@@ -568,9 +569,9 @@ internal class MicCapture(
         ticket.stoppedAt = System.nanoTime()
         stopLooking(ticket)
         // Labs › Dictation sounds: the stop sound once the microphone is closed, so the recording never holds it; a
-        // dictation whose start sound never played (stopped before the microphone opened) stays silent.
+        // dictation stopped before the microphone opened stays silent.
         if (ticket.sounds && !ticket.cancelled) main.post {
-            if (ticket.startSounded && !ticket.cancelled) { ticket.stopSoundAt = SystemClock.uptimeMillis(); DictationSounds.play(SoundCue.Stop) }
+            if (ticket.listeningBegan && !ticket.cancelled) { ticket.stopSoundAt = SystemClock.uptimeMillis(); DictationSounds.play(SoundCue.Stop) }
         }
         ticket.recorded = count
         val span = speechSpan(edges.first, edges.last, count, rate)

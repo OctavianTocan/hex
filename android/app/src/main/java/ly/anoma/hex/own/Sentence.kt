@@ -173,7 +173,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         /** The model answers soon enough to wait for it, in nanoseconds. */
         private const val SOON = 90_000_000L
         /** The languages of the typing models that the language model was made for. */
-        private val KNOWN = setOf("en", "es", "de", "fr", "pt")
+        val KNOWN = setOf("en", "es", "de", "fr", "pt")
         /** How many letters of the text before the cursor the language model reads: from where, and until it begins anew. */
         const val REACH = 240
         private const val LONGEST = 700

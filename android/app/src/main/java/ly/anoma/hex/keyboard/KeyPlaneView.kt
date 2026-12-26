@@ -607,7 +607,12 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                 val cap = when (ch) {
                     '^' -> shift
                     '<' -> requireNotNull(deleteKey)
-                    ' ' -> caps.cap("␣", context.getString(R.string.keyboard_space), modifier, 19f) { ime.engine.space() }
+                    ' ' -> caps.cap("␣", context.getString(R.string.keyboard_space), modifier, 19f) {
+                        ime.engine.space()
+                        ime.engine.spaced()
+                    }.also { space ->
+                        typesOnLift(space, preview = { null }, holds = { emptyList() }, type = { space.performClick() })
+                    }
                     else -> letters.getValue(ch).also { it.hint(null) }
                 }
                 (cap.parent as? android.view.ViewGroup)?.removeView(cap)

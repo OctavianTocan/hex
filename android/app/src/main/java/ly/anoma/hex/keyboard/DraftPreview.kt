@@ -34,6 +34,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         animationStyle = 0
     }
     private var connection: InputConnection? = null
+    val watching get() = connection != null
     private var speech = false
     private var fallback: (() -> Unit)? = null
     private val timeout = Runnable { unavailable() }

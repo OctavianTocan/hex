@@ -61,7 +61,8 @@ private data class Draft(val text: String, val offset: Int, val start: Int, val 
 /** Live checks run after a pause on the existing word worker. The review re-reads on open, before
  * each edit and before undo. Dropping the keyboard or switching editors drops every draft. */
 internal class GrammarReview(private val ime: HexKeyboard, private val host: View,
-                             private val worker: Executor, private val count: (Int) -> Unit) {
+                             private val worker: Executor, private val count: (Int) -> Unit,
+                             watchingCursor: () -> Boolean) {
     enum class State { Ready, Empty, Unavailable, TooLong, Changed, Applied, Ignored }
     var state = State.Ready
         private set
@@ -70,7 +71,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     var index = 0
         private set
     private var draft: Draft? = null
-    private val marks = GrammarMarks(ime, host)
+    private val marks = GrammarMarks(ime, host, watchingCursor)
     private val undo = ArrayDeque<Issue>()
     private var ignored = emptySet<Issue>()
     val canUndo get() = undo.isNotEmpty()
