@@ -63,7 +63,7 @@ internal fun ThemePage(customize: () -> Unit) {
     BasicTextField(sought, { sought = it }, Modifier.fillMaxWidth().background(colorResource(R.color.sheet), RoundedCornerShape(14.dp))
         .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 13.dp), singleLine = true,
         textStyle = TextStyle(color = ink, fontSize = 16.sp), cursorBrush = SolidColor(ink),
-        decorationBox = { field -> Box { if (sought.isEmpty()) Label(stringResource(R.string.own_theme_search), muted = true); field() } })
+        decorationBox = { field -> Box(propagateMinConstraints = true) { if (sought.isEmpty()) Label(stringResource(R.string.own_theme_search), muted = true); field() } })
     // The first ones are there at once, the rest follow a few in each frame.
     var many by remember { mutableIntStateOf(12) }
     LaunchedEffect(all.size) { while (many < all.size) { withFrameNanos {}; many += 8 } }

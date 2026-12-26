@@ -107,6 +107,8 @@ internal class Sentence(private val context: Context, private val net: SentenceN
             output += word
             context += "$word "
         }
+        // Prefer “not sure” over dangling words like “not sure if the” when the budget runs out.
+        while (output.size > 2 && output.last() in UNFINISHED) output.removeAt(output.lastIndex)
         return output.takeIf { it.size >= 2 && current() }?.joinToString(" ") { word ->
             if (word == "i" || word.startsWith("i'")) word.replaceFirstChar { it.uppercase() } else word
         }
@@ -162,6 +164,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     }
 
     companion object {
+        private val UNFINISHED = setOf("the", "a", "an", "if", "and", "or", "that", "but", "of", "my", "your", "our")
         private const val LIKELIEST = 8
         private const val QUICK_SHARE = 0.55
         private const val DEEP_SHARE = 0.75

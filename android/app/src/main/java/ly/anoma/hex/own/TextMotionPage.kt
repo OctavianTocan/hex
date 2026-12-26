@@ -169,6 +169,8 @@ internal fun PhrasePage() {
     var cursor by remember { mutableStateOf(moves.phraseCursor) }
     Card { Switch(R.string.own_phrase_on, moves::phrases, R.string.own_phrase_detail) { enabled = moves.phrases } }
     if (!enabled) return
+    val status = ly.anoma.hex.keyboard.DraftPreview.lastStatus
+    if (cursor && status != 0) Label(stringResource(status), size = 14, muted = true, lines = 4, mod = Modifier.padding(horizontal = 8.dp))
     val context = LocalContext.current
     var revision by remember { mutableIntStateOf(0) }
     val start = stringResource(R.string.own_phrase_example)

@@ -95,7 +95,6 @@ internal class KeyLook(private val context: Context) {
     var veil: Int
         get() = saved.getInt("veil", 45).coerceIn(VEILS)
         set(value) = change { putInt("veil", value.coerceIn(VEILS)) }
-    /** The top bar's tools in their order, a hidden one with a minus before it. Empty is as they come. */
     var editing by setting("editing", false)
     var repeatArrows by setting("repeatArrows", true)
     var editHeight: Int
@@ -109,6 +108,7 @@ internal class KeyLook(private val context: Context) {
         override fun setValue(thisRef: KeyLook, property: kotlin.reflect.KProperty<*>, value: Boolean) = change { putBoolean(key, value) }
     }
 
+    /** A hidden tool has a minus before it. Empty means the default order. */
     var tools: String
         get() = saved.getString("tools", "").orEmpty()
         set(value) = change { putString("tools", value) }

@@ -163,7 +163,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         phrases.clear()
         if (!strip.recording && !strip.choosing && !keys.emojiOpen && typed.isEmpty() && slots.any { it?.kind == Suggestion.Kind.Next }) phrases.schedule()
     }
-    override fun clearPrediction() = phrases.clear()
+    override fun clearPrediction() = clearPreviews()
     fun clearPreviews() { phrases.clear(); draft.clear() }
     fun anchor(info: android.view.inputmethod.CursorAnchorInfo?) = draft.position(info)
     override fun onDetachedFromWindow() { clearPreviews(); super.onDetachedFromWindow() }
@@ -217,6 +217,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     val choosing get() = menu.visibility == VISIBLE
     fun selectionMoved(start: Int, end: Int) {
         if (start != end || phrases.visibility == VISIBLE) phrases.clear()
+        if (strip.recording) draft.clear()
         if (!keys.emojiOpen && !strip.recording) edit?.moved(start, end)
         if (menu.visibility == VISIBLE) menu.selectionMoved(start, end)
     }

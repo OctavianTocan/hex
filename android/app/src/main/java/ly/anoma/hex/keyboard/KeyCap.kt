@@ -159,16 +159,24 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         val sizes = KeyLabels.sizes(width.toFloat(), height.toFloat(), resources.displayMetrics.density, labelBase, labelSize * paints.letters,
             label?.let { shape(it, it.text?.toString().orEmpty()) }, shown?.let { shape(it, it.text?.toString().orEmpty()) })
         if (label != null && label.textSize != sizes.label) label.setTextSize(TypedValue.COMPLEX_UNIT_PX, sizes.label)
+        // Keep corner legends inside the painted contour on clipped and tapered keycaps.
+        val inset = if (!paints.borders) 0f else when (paints.silhouette) {
+            ly.anoma.hex.own.Silhouette.Slash, ly.anoma.hex.own.Silhouette.Capsule,
+            ly.anoma.hex.own.Silhouette.Leaf -> .11f
+            ly.anoma.hex.own.Silhouette.Hexagon, ly.anoma.hex.own.Silhouette.Bevel,
+            ly.anoma.hex.own.Silhouette.Pixel -> .065f
+            else -> 0f
+        } * minOf(width, height)
         shown?.let { h ->
             if (h.textSize != sizes.hint) h.setTextSize(TypedValue.COMPLEX_UNIT_PX, sizes.hint)
             val params = h.layoutParams as LayoutParams
-            val top = sizes.hintTop.roundToInt(); val end = sizes.hintEnd.roundToInt()
+            val top = sizes.hintTop.roundToInt(); val end = (sizes.hintEnd + inset).roundToInt()
             if (params.topMargin != top || params.marginEnd != end) { params.topMargin = top; params.marginEnd = end; h.layoutParams = params }
         }
         hintImage?.takeIf { it.visibility == VISIBLE }?.let { image ->
             // As tall as a hint's capitals would stand, a little more so its outline reads.
             val side = (sizes.hint * ICON_SCALE).roundToInt()
-            val top = sizes.hintTop.roundToInt(); val end = sizes.hintEnd.roundToInt()
+            val top = sizes.hintTop.roundToInt(); val end = (sizes.hintEnd + inset).roundToInt()
             val params = image.layoutParams as LayoutParams
             if (params.width != side || params.topMargin != top || params.marginEnd != end) {
                 params.width = side; params.height = side; params.topMargin = top; params.marginEnd = end; image.layoutParams = params

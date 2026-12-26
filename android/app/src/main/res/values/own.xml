@@ -365,4 +365,9 @@
     <string name="own_phrase_example_empty">No confident continuation for this example.</string>
     <string name="own_hardware_full">Show all keys</string>
     <string name="own_hardware_full_detail">Keep the full Hex keyboard open when a physical keyboard is connected.</string>
+    <string name="own_preview_bounds">Last preview stayed on the keyboard. The app did not share its text field bounds.</string>
+    <string name="own_preview_blocked">Last preview stayed on the keyboard. The app did not report a visible cursor.</string>
+    <string name="own_preview_width">Last preview stayed on the keyboard. There was too little room next to the cursor.</string>
+    <string name="own_preview_window">Android could not show the last cursor preview.</string>
+    <string name="own_preview_success">The last preview appeared at the cursor.</string>
 </resources>

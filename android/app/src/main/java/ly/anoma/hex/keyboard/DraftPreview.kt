@@ -11,9 +11,15 @@ import android.view.inputmethod.InputConnection
 import android.widget.PopupWindow
 import android.widget.TextView
 import ly.anoma.hex.own.Moves
+import ly.anoma.hex.R
 
 /** An IME-owned, touch-through window. Composing text would be real editor content, even after focus loss. */
 internal class DraftPreview(private val ime: HexKeyboard, private val host: View) {
+    companion object {
+        // Only a resource ID. No text, coordinates or app identity are kept after dismissal.
+        var lastStatus = 0
+            private set
+    }
     private val label = TextView(host.context).apply {
         isSingleLine = true
         includeFontPadding = false
@@ -36,7 +42,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         if (Build.VERSION.SDK_INT < 33 || !host.isShown || !ime.engine.atEnd()) {
             clear(); otherwise(); return
         }
-        val ic = ime.currentInputConnection ?: return otherwise()
+        val ic = ime.currentInputConnection ?: run { clear(); return otherwise() }
         speech = dictating
         label.text = text
         label.alpha = Moves.of(host.context).cursorOpacity / 100f
@@ -45,10 +51,11 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         connection = ic
         val accepted = runCatching {
             ic.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR,
-                InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER or InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS)
+                InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER or InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS) ||
+                ic.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR)
         }.getOrDefault(false)
         if (!accepted) unavailable() else if (!window.isShowing) {
-            host.removeCallbacks(timeout); host.postDelayed(timeout, 180)
+            host.removeCallbacks(timeout); host.postDelayed(timeout, 400)
         }
     }
 
@@ -58,7 +65,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
             info.selectionStart < 0 || info.selectionStart != info.selectionEnd || info.selectionStart != ime.engine.selectionStart ||
             info.insertionMarkerFlags and CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION == 0 ||
             info.insertionMarkerFlags and CursorAnchorInfo.FLAG_IS_RTL != 0 || !ime.engine.atEnd()) return unavailable()
-        val bounds = info.editorBoundsInfo?.editorBounds?.let { RectF(it) } ?: return unavailable()
+        val bounds = info.editorBoundsInfo?.editorBounds?.let { RectF(it) } ?: return unavailable(R.string.own_preview_bounds)
         val xy = floatArrayOf(info.insertionMarkerHorizontal, info.insertionMarkerTop,
             info.insertionMarkerHorizontal, info.insertionMarkerBottom)
         val matrix = info.matrix
@@ -69,11 +76,13 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         val y = xy[1]
         val h = xy[3] - y
         val width = minOf(bounds.right - x - 6 * d, 320 * d)
+        // The text baseline reported by some editors is rounded to a physical pixel.
+        bounds.inset(-1f, -1f)
         val location = IntArray(2)
         host.getLocationOnScreen(location)
         if (!xy.all { it.isFinite() } || !width.isFinite() || !bounds.contains(x, y, x + width, xy[3]) ||
             x < 0 || y < 0 || x + width > host.resources.displayMetrics.widthPixels || xy[3] > location[1] ||
-            width < 48 * d || h !in 10*d..48*d) return unavailable()
+            width < 48 * d || h !in 10*d..48*d) return unavailable(R.string.own_preview_width)
         host.removeCallbacks(timeout)
         label.setTextSize(TypedValue.COMPLEX_UNIT_PX, h * .76f)
         try {
@@ -82,10 +91,12 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
                 window.width = width.toInt(); window.height = h.toInt()
                 window.showAtLocation(host, Gravity.TOP or Gravity.LEFT, x.toInt(), y.toInt())
             }
-        } catch (_: RuntimeException) { unavailable() }
+            lastStatus = R.string.own_preview_success
+        } catch (_: RuntimeException) { unavailable(R.string.own_preview_window) }
     }
 
-    private fun unavailable() {
+    private fun unavailable(reason: Int = R.string.own_preview_blocked) {
+        lastStatus = reason
         val action = fallback
         clear()
         action?.invoke()

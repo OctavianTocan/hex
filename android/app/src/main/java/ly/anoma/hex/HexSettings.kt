@@ -913,7 +913,7 @@ private fun PracticeCard(practice: String, mod: Modifier = Modifier, change: (St
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             textStyle = TextStyle(color = ink, fontFamily = inter, fontSize = 16.sp),
             cursorBrush = SolidColor(ink), decorationBox = { field ->
-                Box { if (practice.isEmpty()) Label(stringResource(R.string.settings_test_keyboard), muted = true); field() }
+                Box(propagateMinConstraints = true) { if (practice.isEmpty()) Label(stringResource(R.string.settings_test_keyboard), muted = true); field() }
             })
     }
 }

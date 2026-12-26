@@ -267,7 +267,13 @@ internal class WordShow(context: Context) : LinearLayout(context) {
     private val motion = WordMotion(this, words)
     private var at = 0
     private val step = object : Runnable {
-        override fun run() { put(STEPS[at]); at = (at + 1) % STEPS.size; postDelayed(this, if (at == 0) 1500L else if (at == STEPS.size - 1) 700L else 330L) }
+        override fun run() {
+            put(STEPS[at])
+            at = (at + 1) % STEPS.size
+            val moves = Moves.of(context)
+            val gap = if (moves.wordsWait) moves.wordPause.toLong() else 0L
+            postDelayed(this, when (at) { 0 -> 1500L; STEPS.size - 1 -> 700L; else -> 330L + gap })
+        }
     }
     init {
         val density = resources.displayMetrics.density
