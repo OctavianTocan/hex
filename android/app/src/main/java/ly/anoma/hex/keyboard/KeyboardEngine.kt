@@ -131,6 +131,8 @@ internal class KeyboardEngine(
     private val shift = ShiftState()
     private var symbols = false
     private var more = false
+    /** Something was typed on the symbol page since it opened. */
+    private var symbolTyped = false
     // A number, phone or date field's pad, or the number pad the symbol page's 1234 key opens.
     private var pad: Pad? = null
     // Whether the keys' emoji key was on the page the strip's Emoji tool mirrors (the letters).
@@ -520,10 +522,15 @@ internal class KeyboardEngine(
             shift.up()
             if (!shift.locked) shift.auto(capsWanted())
         }
-        symbols = !symbols; more = false; shift.forgetTap(); showPlane()
+        symbols = !symbols; more = false; symbolTyped = false; shift.forgetTap(); showPlane()
         val w = word
         if (w != null && w.token.isNotEmpty() && wordBeforeCursorMatches(w)) { showSuggestions(w); return }
         resetTyping(); clearSpaces(); showStrip(emptyList())
+    }
+    /** As on Gboard, a space after a symbol goes back to the letters. */
+    fun spaced() {
+        if (!symbols || pad != null || !symbolTyped) return
+        symbols = false; more = false; symbolTyped = false; shift.forgetTap(); showPlane()
     }
     /** Back to the letters page from wherever (the emoji panel's and the symbol pad's ABC). */
     fun letters() {
@@ -763,10 +770,10 @@ internal class KeyboardEngine(
             val both = listOfNotNull(w, w.twin)
             val by = both.firstOrNull { it.decoder.model.language == language }
             val other = both.firstOrNull { it !== by && ly.anoma.hex.own.TwoLanguages.has(it.decoder.model, typed) }
-            // A frequent word of the other language stays ("Im Moment", begun after English).
+            // At the very start of a text a frequent word of the other language stays ("Im Moment").
             other != null && !(by === w && w.token == typed && !other.owned &&
                 (ly.anoma.hex.own.TwoLanguages.accents(typed, fix) || other.fit(unfinished = false, near = false).let {
-                    it > OFTEN && w.fit(unfinished = false, near = true) + CLEARLY <= it + OTHER
+                    (it > OFTEN || prefix.isNotBlank()) && w.fit(unfinished = false, near = true) + CLEARLY <= it + OTHER
                 }))
         } == true
 
@@ -1282,6 +1289,7 @@ internal class KeyboardEngine(
     fun type(value: String, physical: Boolean = false) {
         if (searched(value)) return
         if (!target.connected) return
+        if (symbols && !physical && value.isNotBlank()) symbolTyped = true
         keyIn()
         edited()
         // A mark or digit committed over a physical keyboard's word would replace it, as commitText does.
@@ -1533,22 +1541,24 @@ internal class KeyboardEngine(
         val spaced = dictationInsertion(shaped, before, after?.firstOrNull(), standalone)
         val said = if (smartQuotesHere()) SmartQuotes.text(spaced, before?.lastOrNull()) else spaced
         // At the end of the text a space follows, as after a picked word: the next word stands apart, and a mark takes the space.
-        val apart = before != null && !signature && after == "" && correctingField && plainTextField() &&
+        val apart = before != null && !signature && (after == "" || after?.startsWith("\n") == true) && correctingField && plainTextField() &&
             said.lastOrNull()?.let { (it.isLetterOrDigit() || it in ".,!?…") && !joinsWithoutSpace(it, it) } == true
         val result = if (apart) "$said " else said
         // The dictation before is judged against the field as it is now, never the one this call is about to add.
         tracker.settle()
-        if (result.isNotEmpty() && commitToTarget(result)) {
+        // "Question mark" said alone goes against the word before, as it does typed.
+        val pulls = before != null && plainTextField() && result.firstOrNull()?.let { SpaceRules.takesTypedSpace(it, before, language == "fr") } == true
+        if (result.isNotEmpty() && (if (pulls) replace(" ", result) else commitToTarget(result))) {
             adaptive?.forget()
             continuation.record(if (signature) result else null)
             if (!secure) offerUndo(Dictated(result, target.after(16).orEmpty()))
             // What is typed next goes on in the language that was spoken.
             if (language != null) lean(if (language == "no") "nb" else language)
-            if (apart) { clearSpaces(); pickedAnchor = advanceBefore(before.orEmpty(), 0, result) }
+            if (apart) { clearSpaces(); pickedAnchor = advanceBefore(before.orEmpty(), if (pulls) 1 else 0, result) }
             val words = DictationText.words(result).size
             // A signed dictation carries a line Hex added, not just what was said: it is never tracked.
             if (learn && !signature && heard != null && !secure && wordField && !keyEventEditor && learnsTyping &&
-                words in 1..DictationEdits.maxWords) tracker.inserted(heard, result, before, after)
+                words in 1..DictationEdits.maxWords) tracker.inserted(heard, result, if (pulls) before?.dropLast(1) else before, after)
             scheduleDictationCheck()
         }
     }

@@ -92,8 +92,11 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 waiting = false; downX = event.x; downY = event.y
+                // The emoji grid makes new cells as it scrolls.
+                if (keys.emojiOpen) Loudness.hush(keys)
                 val found = pressable(this, event.x, event.y)
                 if (found != null) { if (scrolls(found)) { waiting = true; holds = found.isLongClickable } else pressed(found) }
+                else if (keys.onEmojiTab(event.x - keys.left, event.y - keys.top)) pressed(null)
             }
             // A second finger, while the first is still on the last letter.
             MotionEvent.ACTION_POINTER_DOWN -> {

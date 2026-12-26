@@ -137,11 +137,13 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         Rule(); TouchRows(typing, revision)
     }
 
+    if (remember(revision) { KeyClick.audible(typing.clickPercent) }) {
     Group(R.string.own_sounds)
     Choice(listOf(R.string.own_sound_soft, R.string.own_sound_click, R.string.own_sound_bubble, R.string.own_sound_press, R.string.own_sound_phone),
         remember(revision) { look.sounds }.ordinal) {
         look.sounds = Sounds.entries[it]
         KeyClick.preview(context, typing.clickPercent ?: KeyClick.DEFAULT)
+    }
     }
 
     Group(R.string.own_group_press)

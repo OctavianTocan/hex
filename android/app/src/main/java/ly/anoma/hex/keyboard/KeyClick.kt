@@ -41,7 +41,8 @@ internal object KeyClick {
         if (!audible(percent)) return
         val audio = context.getSystemService(AudioManager::class.java) ?: return
         // Ours follow the media volume too, and without a level of one's own they have the slider's middle one.
-        val share = Loudness.share(context)
+        // Its square root: the system volume turns them down once more.
+        val share = kotlin.math.sqrt(Loudness.share(context))
         if (share <= 0f || !touchSounds(context)) return
         val chosen = KeyLook(context).sounds
         if (chosen != Sounds.Phone) KeySounds.play(context, chosen, kind, scalar(percent ?: DEFAULT).pow(OWN) * share, late)

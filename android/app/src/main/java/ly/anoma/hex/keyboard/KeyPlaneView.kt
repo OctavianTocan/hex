@@ -257,6 +257,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         typesOnLift(emojiKey, preview = { null }, holds = { emptyList() }, type = { emojiKey.performClick() })
         spaceKey = caps.cap("", context.getString(R.string.keyboard_space), caps.key, 14f) {
             ime.engine.space(spacePoint, if (current?.symbols == false) geometry() else null); spacePoint = null
+            ime.engine.spaced()
         }
         spaceKey.shape = KeyShape.Space
         spaceKey.sound = AudioManager.FX_KEYPRESS_SPACEBAR
@@ -856,6 +857,11 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         rows.visibility = GONE; bottom.visibility = GONE
         p.visibility = VISIBLE; emojiBottom.visibility = VISIBLE
         emojiOpen = true
+    }
+    /** Whether the point is on the emoji page's row of categories. */
+    fun onEmojiTab(x: Float, y: Float): Boolean {
+        val p = picker?.takeIf { emojiOpen && !searching && it.visibility == VISIBLE } ?: return false
+        return x >= p.left && x < p.right && y >= p.top && y < p.top + KeyboardMetrics.EMOJI_HEADER * density
     }
     /** A button of the emoji page is felt and heard as those of the top bar are. */
     private fun felt() {

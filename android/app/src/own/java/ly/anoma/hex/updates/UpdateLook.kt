@@ -20,7 +20,7 @@ import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
 
-// The update screen's moving parts, as in our other apps (Strata's Renew.kt), in Hex's colours.
+// The update screen's moving parts, as in our other apps, in Hex's colours.
 
 /** The colours a part is drawn in: [main] with [on] on it, [deep] while pressed, [track] for what is still to come. */
 internal data class Ink(val main: Int, val on: Int, val deep: Int, val track: Int)

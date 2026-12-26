@@ -92,6 +92,8 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
         }
         val clipUri = if (clip == null) null else runCatching { clipboard?.primaryClip?.getItemAt(0)?.uri }.getOrNull()
         val screens = allowed(ime)
+        // A copied picture can only be read while it is the last thing copied.
+        newest?.takeIf { !it.screenshot && clip == null && (clipboard?.primaryClipDescription?.timestamp ?: 0) > it.at }?.let { newest = null; changed() }
         if (clipUri == null && !screens) return
         if (worker.isShutdown) return
         worker.execute {
