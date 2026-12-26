@@ -76,6 +76,8 @@ internal class KeyboardEngine(
         const val OTHER = 3.0
         /** How much better the correcting language must fit before a word of the other one is changed. */
         const val CLEARLY = 2.0
+        /** What a word costs at most, in nats, that its language uses often. */
+        const val OFTEN = 7.0
         /** The strip leaves the other language's word out when it is this much worse. */
         const val NEAR = 6.0
         /** The cursor rests this long in a word before others are offered for it. */
@@ -676,7 +678,7 @@ internal class KeyboardEngine(
     private fun corrector(w: TypingWord): TypingWord {
         val twin = w.twin?.takeIf { it.token == w.token } ?: return w
         if (w.shortcut || w.owned || w.slang) return w
-        if (twin.shortcut || twin.owned || twin.slang && !ly.anoma.hex.own.TwoLanguages.has(w.decoder.model, w.token)) return twin
+        if (twin.shortcut || twin.owned || twin.slang && (w.token.length > 2 || w.token.equals("ok", ignoreCase = true)) && !ly.anoma.hex.own.TwoLanguages.has(w.decoder.model, w.token)) return twin
         return if (twin.fit(unfinished = false, near = true) + OTHER < w.fit(unfinished = false, near = true)) twin else w
     }
     /** Whether a word starts after [before] in either language: French has one after "l'". */
@@ -761,8 +763,11 @@ internal class KeyboardEngine(
             val both = listOfNotNull(w, w.twin)
             val by = both.firstOrNull { it.decoder.model.language == language }
             val other = both.firstOrNull { it !== by && ly.anoma.hex.own.TwoLanguages.has(it.decoder.model, typed) }
+            // A frequent word of the other language stays ("Im Moment", begun after English).
             other != null && !(by === w && w.token == typed && !other.owned &&
-                (ly.anoma.hex.own.TwoLanguages.accents(typed, fix) || w.fit(unfinished = false, near = true) + CLEARLY <= other.fit(unfinished = false, near = false) + OTHER))
+                (ly.anoma.hex.own.TwoLanguages.accents(typed, fix) || other.fit(unfinished = false, near = false).let {
+                    it > OFTEN && w.fit(unfinished = false, near = true) + CLEARLY <= it + OTHER
+                }))
         } == true
 
     /** A word ended and [text] stands before the cursor: what was written before it is learned, and the next word is read in
@@ -1526,7 +1531,11 @@ internal class KeyboardEngine(
         // Spacing is decided on the straight quotes, as it always was, so a dictation's spacing is
         // unchanged: the same smart quotes as the keys and the strip then go in with their spacing.
         val spaced = dictationInsertion(shaped, before, after?.firstOrNull(), standalone)
-        val result = if (smartQuotesHere()) SmartQuotes.text(spaced, before?.lastOrNull()) else spaced
+        val said = if (smartQuotesHere()) SmartQuotes.text(spaced, before?.lastOrNull()) else spaced
+        // At the end of the text a space follows, as after a picked word: the next word stands apart, and a mark takes the space.
+        val apart = before != null && !signature && after == "" && correctingField && plainTextField() &&
+            said.lastOrNull()?.let { (it.isLetterOrDigit() || it in ".,!?…") && !joinsWithoutSpace(it, it) } == true
+        val result = if (apart) "$said " else said
         // The dictation before is judged against the field as it is now, never the one this call is about to add.
         tracker.settle()
         if (result.isNotEmpty() && commitToTarget(result)) {
@@ -1535,6 +1544,7 @@ internal class KeyboardEngine(
             if (!secure) offerUndo(Dictated(result, target.after(16).orEmpty()))
             // What is typed next goes on in the language that was spoken.
             if (language != null) lean(if (language == "no") "nb" else language)
+            if (apart) { clearSpaces(); pickedAnchor = advanceBefore(before.orEmpty(), 0, result) }
             val words = DictationText.words(result).size
             // A signed dictation carries a line Hex added, not just what was said: it is never tracked.
             if (learn && !signature && heard != null && !secure && wordField && !keyEventEditor && learnsTyping &&

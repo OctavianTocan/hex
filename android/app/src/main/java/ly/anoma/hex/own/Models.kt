@@ -21,7 +21,9 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
 
     fun writes(language: DictationLanguage) = "*" in languages || language.code in languages
     fun writes(options: SpeechOptions) = !options.translate && options.languages.all(::writes)
-    fun language(options: SpeechOptions) = options.languages.singleOrNull()?.code?.takeIf { hint }
+    /** Cohere's can't find out by itself: with several languages it is told the first. */
+    fun language(options: SpeechOptions) =
+        (if (id.startsWith("Cohere")) options.languages.firstOrNull() else options.languages.singleOrNull())?.code?.takeIf { hint }
 }
 
 /** What the Mac app says about a model it advises for a language. */

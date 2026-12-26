@@ -1019,7 +1019,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                             if (v.isPressed && ime.beginSpeech()) { talkingKey = k; roll.up(k); clearCallout() }
                         }
                         postDelayed(pendingTalk!!, KeyboardMetrics.TALK_HOLD_MS)
-                    } else if (opens() != null) {
+                    } else if (opens() != null && !host.talking) {
                         // The hold opens a page in the keys' place, so the press is over and types nothing.
                         val open = opens()
                         pendingAccents = Runnable {

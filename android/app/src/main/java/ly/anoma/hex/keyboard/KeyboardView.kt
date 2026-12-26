@@ -151,6 +151,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun inlineSuggestions(unpinned: List<View>, pinned: List<View>) =
         strip.inlineSuggestions(unpinned, pinned)
 
+    /** A dictation is running, and no page opens over it. */
+    val talking get() = strip.recording
     /** Emoji in place of the strip and the keys, the window's height unchanged (Gboard's panel
      * replaces its toolbar too); ABC brings both back. Never in the strip without keys, which has no page for it. */
     fun openEmoji() {

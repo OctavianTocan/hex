@@ -84,6 +84,7 @@ class Rescue : Activity() {
     }
 
     override fun onResume() { super.onResume(); Updates.appOpened(this); show() }
+    override fun onPause() { super.onPause(); update.removeCallbacks(again) }
 
     private val again = Runnable { show() }
     private fun show() {

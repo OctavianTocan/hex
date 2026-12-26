@@ -52,7 +52,8 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         val said = text.trimEnd()
         if (previous < 0 || said.isEmpty()) { asked = null; heard = null; return }
         if (said == asked) return
-        asked = said
+        // What it knew was about another text.
+        asked = said; heard = null
         val general = model.language in KNOWN && Language.words.here(context)
         if (net == null && !general) return
         worker.execute {
