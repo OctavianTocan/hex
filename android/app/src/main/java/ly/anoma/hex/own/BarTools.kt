@@ -88,9 +88,7 @@ internal fun KeyboardView.use(tool: BarTool, ime: HexKeyboard) {
             look.hand = if (look.hand == Hand.Both) Hand.Right else Hand.Both
         }
         BarTool.Private -> {
-            Pictures.excludeThrough(System.currentTimeMillis())
             PrivateTyping.turn(ime, !PrivateTyping.on(ime))
-            if (PrivateTyping.on(ime)) SaidLately.forget()
             ime.engine.privacyChanged()
             closeMenu()
         }

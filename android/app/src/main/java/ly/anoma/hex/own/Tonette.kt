@@ -54,6 +54,13 @@ internal object Tonette {
         "done" to R.string.cue_done, "cancel" to R.string.cue_cancel, "error" to R.string.cue_error)
     private val map = listOf("key", "press", "backspace", "enter", "suggestion", "click", "mic-on", "mic-off", "complete", "close", "error")
     fun preset(group: String) = (keys.keys + cues.keys).zip(map).associate { (event, name) -> event to "$group/$name" }
+    fun clearFamily(context: Context, events: Set<String>) {
+        val prefs = prefs(context)
+        val editor = prefs.edit()
+        events.forEach { editor.remove(it) }
+        editor.apply()
+        resetPlayers()
+    }
     fun resetPlayers() { KeySounds.resetBank(); ly.anoma.hex.speech.DictationSounds.release() }
 }
 

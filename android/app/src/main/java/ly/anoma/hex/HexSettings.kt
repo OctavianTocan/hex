@@ -75,18 +75,26 @@ private enum class Page(val title: Int) {
     Replacements(R.string.words_replacements), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
     HoldDelays(R.string.hold_delay), Holds(R.string.hold_space), Sounds(R.string.dictation_sound),
     Editing(R.string.own_editing_row), Live(R.string.own_live_style), Phrases(R.string.own_phrase_title),
+    Clipboard(R.string.keyboard_menu_clipboard), Gestures(R.string.gestures_title), VoiceBehavior(R.string.voice_behavior),
     SoundPacks(R.string.sound_pack), PredictionModel(R.string.models_predict), GrammarModel(R.string.grammar_model_title),
     RewriteModel(R.string.rewrite_model_title), SoundMix(R.string.sound_mix_title),
     HardwareShortcuts(R.string.hardware_shortcut);
     val parent get() = when (this) {
-        Diagnostics, KeyColors, Holds, HardwareShortcuts, Phrases -> Labs
+        Diagnostics -> Labs
+        KeyColors -> Appearance
+        Holds, HardwareShortcuts -> Gestures
+        Gestures -> Keyboard
+        Phrases -> Suggestions
+        Clipboard -> Privacy
+        VoiceBehavior -> Dictation
         Tonette, Sounds, SoundMix, SoundPacks -> Audio
         PredictionModel, GrammarModel, RewriteModel -> Writing
         Words, Motion, Scene -> Animations
         Editing -> Bar
         Live -> Scene
         Language, Styles, Replacements, WordsFile, Model -> Dictation
-        Layout, Height, Dictionary, Writing, Bar, HoldDelays -> Keyboard
+        Layout, Height, HoldDelays -> Keyboard
+        Dictionary -> Suggestions
         Theme -> Appearance
         Paint -> Theme
         Policy, Licences -> Privacy
@@ -389,38 +397,44 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 } })
                         }
                         val groups = listOf(
+                            R.string.group_keys to listOf(Page.Keyboard, Page.Bar, Page.Dictation),
                             R.string.group_write to listOf(Page.Grammar, Page.Suggestions, Page.Writing),
                             R.string.group_device to listOf(Page.Templates, Page.Appearance, Page.Animations, Page.Audio, Page.Haptics),
-                            R.string.group_keys to listOf(Page.Keyboard, Page.Editing, Page.Bar, Page.Dictation),
                             R.string.group_data to listOf(Page.Privacy, Page.Labs)
                         )
-                        val notes = mapOf(Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note,
+                        val notes = mapOf(Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note,
                             Page.Writing to R.string.shortcut_model, Page.Templates to R.string.shortcut_templates,
                             Page.Appearance to R.string.shortcut_appearance, Page.Animations to R.string.shortcut_motion,
                             Page.Audio to R.string.shortcut_sounds, Page.Haptics to R.string.shortcut_haptics,
                             Page.Keyboard to R.string.shortcut_keyboard, Page.Editing to R.string.shortcut_edit, Page.Dictation to R.string.shortcut_voice)
                         val shown = if (find.isBlank()) groups else listOf(R.string.find_options to
                             (groups.flatMap { it.second } + listOf(Page.Theme, Page.Paint, Page.Model, Page.Motion, Page.Words, Page.Scene,
-                                Page.Live, Page.Phrases, Page.Language, Page.Layout, Page.Dictionary, Page.HoldDelays, Page.Backup,
+                                Page.Live, Page.Editing, Page.Clipboard, Page.Gestures, Page.VoiceBehavior, Page.Phrases, Page.Language, Page.Layout, Page.Dictionary, Page.HoldDelays, Page.Backup,
                                 Page.Height, Page.Holds, Page.HardwareShortcuts, Page.Crashes, Page.Replacements, Page.WordsFile,
                                 Page.Tonette, Page.Sounds, Page.SoundPacks, Page.SoundMix, Page.PredictionModel, Page.GrammarModel, Page.RewriteModel, Page.KeyColors, Page.Styles, Page.Policy, Page.Licences) + listOfNotNull(Page.Diagnostics.takeIf { BuildConfig.DIAGNOSTICS })).filter { dest ->
                                     val labels = when (dest) {
                                         Page.Appearance -> listOf(R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
                                             R.string.own_font, R.string.own_key_style, R.string.own_shape, R.string.own_borders)
                                         Page.Keyboard -> listOf(R.string.honey_grid, R.string.own_voice_key, R.string.number_row,
-                                            R.string.own_one_handed, R.string.clipboard_history, R.string.settings_swipe)
+                                            R.string.own_one_handed, R.string.fast_taps, R.string.custom_height, R.string.settings_swipe, R.string.own_second)
+                                        Page.Bar -> listOf(R.string.clipboard_keys, R.string.tools_between_words, R.string.keyboard_tools, R.string.hex_key_left)
+                                        Page.Clipboard -> listOf(R.string.clipboard_history, R.string.offer_copied, R.string.own_pictures, R.string.password_manager_suggestions)
+                                        Page.Privacy -> listOf(R.string.own_private)
+                                        Page.Phrases -> listOf(R.string.accept_space, R.string.own_phrase_on, R.string.own_cursor_opacity, R.string.own_phrase_pause)
+                                        Page.Layout -> listOf(R.string.swiftkey_layout, R.string.compact_german, R.string.hungarian_qwerty, R.string.arabic_layout, R.string.korean_layout)
+                                        Page.Gestures -> listOf(R.string.delete_words, R.string.hardware_keyboard, R.string.hold_space, R.string.swipe_delete_letters)
+                                        Page.VoiceBehavior -> listOf(R.string.voice_only_mode, R.string.voice_bar_first, R.string.voice_bar_from_menu, R.string.speech_requests)
                                         Page.Grammar -> listOf(R.string.grammar_mark, R.string.grammar_hints, R.string.grammar_auto, R.string.grammar_pace) +
                                             ly.anoma.hex.own.GrammarSettings.groups.values.flatten()
-                                        Page.Suggestions -> listOf(R.string.own_habits, R.string.settings_autocorrect,
+                                        Page.Suggestions -> listOf(R.string.smart_quotes, R.string.imported_words, R.string.own_habits, R.string.settings_autocorrect,
                                             R.string.settings_auto_capitalisation, R.string.own_sentence_check, R.string.notice_bar)
                                         Page.Scene -> listOf(R.string.own_live, R.string.own_voice_slim, R.string.voice_layout, R.string.voice_expanded)
                                         Page.Motion -> listOf(R.string.settings_popups)
-                                        Page.Dictation -> listOf(R.string.own_screen, R.string.dictation_vocabulary)
+                                        Page.Dictation -> listOf(R.string.listen_for_language, R.string.own_screen, R.string.dictation_vocabulary)
                                         Page.Haptics -> listOf(R.string.key_vibration, R.string.hold_click, R.string.slide_ticks)
-                                        Page.Audio -> listOf(R.string.silent_keys, R.string.dictation_sounds,
-                                            R.string.own_pitch, R.string.own_variation, R.string.key_click_volume)
-                                        Page.Labs -> listOf(R.string.delete_words, R.string.custom_height, R.string.hardware_keyboard,
-                                            R.string.signature, R.string.smart_quotes, R.string.voice_only_mode)
+                                        Page.Audio -> listOf(R.string.silent_keys, R.string.dictation_sounds, R.string.key_click_volume)
+                                        Page.SoundMix -> listOf(R.string.own_pitch, R.string.own_variation, R.string.own_mix)
+                                        Page.Labs -> listOf(R.string.signature, R.string.fast_english, R.string.test_keyboard_on_home)
                                         else -> emptyList()
                                     }
                                     (listOfNotNull(dest.title, notes[dest]) + labels).any { context.getString(it).contains(find.trim(), true) }
@@ -435,6 +449,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 }
                             }
                         }
+                        if (find.isBlank()) {
                         Card {
                             Entry(stringResource(R.string.home_keyboard_settings), value = "↗", action = systemSettings)
                             Rule(); Entry(stringResource(R.string.home_run_setup), action = { setupPage(1) })
@@ -443,6 +458,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             if (Feedback.available) { Rule(); Entry(stringResource(R.string.feedback_send_feedback), action = ::sendFeedback) }
                         }
                         Updates.SettingsCard()
+                        }
                     }
                     Page.Tonette -> ly.anoma.hex.own.TonettePage()
                     Page.SoundPacks -> ly.anoma.hex.own.SoundPacks(speech, revision)
@@ -477,14 +493,82 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Appearance -> AppearancePage(typing, revision, part, { part = it }, { open(Page.Theme) }, { open(Page.Paint) }) {
                         PracticeCard(practice) { practice = it }
                     }
-                    Page.Theme -> ThemePage { open(Page.Paint) }
+                    Page.Theme -> {
+                        Card {
+                            Toggle(stringResource(R.string.key_colors), null, keyColors) { typing.keyColors = it }
+                            if (keyColors) {
+                                Rule()
+                                ly.anoma.hex.own.ResetEntry(R.string.key_color, null, stringResource(keyColor.label),
+                                    keyColor, KeyColor.Automatic, { open(Page.KeyColors) }) { typing.keyColor = it }
+                            }
+                        }
+                        ThemePage { open(Page.Paint) }
+                    }
                     Page.Paint -> ly.anoma.hex.own.PaintPage()
                     Page.Motion -> ly.anoma.hex.own.MotionPage(typing, revision) { PracticeCard(practice) { practice = it } }
                     Page.Scene -> ly.anoma.hex.own.ScenePage { open(Page.Live) }
                     Page.Live -> ly.anoma.hex.own.LivePage()
                     Page.Phrases -> ly.anoma.hex.own.PhrasePage()
                     Page.Words -> ly.anoma.hex.own.WordsPage()
-                    Page.Bar -> BarPage { open(Page.Editing) }
+                    Page.Bar -> {
+                        Card {
+                            Toggle(stringResource(R.string.keyboard_tools), stringResource(R.string.keyboard_tools_detail),
+                                typing.keyboardTools, noteLines = Int.MAX_VALUE) { typing.keyboardTools = it }
+                            Rule()
+                            Toggle(stringResource(R.string.tools_between_words), stringResource(R.string.tools_between_words_detail),
+                                toolsBetweenWords, noteLines = Int.MAX_VALUE) { typing.toolsBetweenWords = it }
+                            Rule()
+                            Toggle(stringResource(R.string.clipboard_keys), stringResource(R.string.clipboard_keys_detail),
+                                clipboardKeys, noteLines = Int.MAX_VALUE) { typing.clipboardKeys = it }
+                            Rule()
+                            Toggle(stringResource(R.string.hex_key_left), stringResource(R.string.hex_key_left_detail),
+                                hexKeyLeft) { typing.hexKeyLeft = it }
+                            Rule()
+                            Toggle(stringResource(R.string.volume_in_menu), stringResource(R.string.volume_in_menu_detail),
+                                volumeInMenu) { typing.volumeInMenu = it }
+                        }
+                        BarPage { open(Page.Editing) }
+                    }
+                    Page.Clipboard -> ly.anoma.hex.own.ClipboardOptions(typing, revision)
+                    Page.Gestures -> {
+                        Card {
+                            Toggle(stringResource(R.string.swipe_delete_letters), stringResource(R.string.swipe_delete_letters_detail),
+                                swipeDeleteLetters) { typing.swipeDeleteLetters = it }
+                            Rule()
+                            DeleteWordsRows(typing, revision)
+                            Rule()
+                            ly.anoma.hex.own.ResetEntry(R.string.hold_space, stringResource(R.string.hold_space_detail),
+                                stringResource(holdSpace.label), holdSpace, HoldSpace.Languages, { open(Page.Holds) }) {
+                                typing.holdSpace = it
+                            }
+                        }
+                        Card {
+                            HardwareKeyboardRows(typing, revision) { open(Page.HardwareShortcuts) }
+                        }
+                    }
+                    Page.VoiceBehavior -> {
+                        Card {
+                            Toggle(stringResource(R.string.recent_languages_first),
+                                stringResource(R.string.recent_languages_first_detail),
+                                recentLanguagesFirst) { typing.recentLanguagesFirst = it }
+                            Rule()
+                            Toggle(stringResource(R.string.voice_only_mode), stringResource(R.string.voice_only_detail),
+                                voiceOnly, noteLines = Int.MAX_VALUE) {
+                                typing.voiceOnly = it; VoiceOnly.setEnabledFromSettings(context, it)
+                            }
+                            Rule()
+                            Toggle(stringResource(R.string.speech_requests), stringResource(R.string.speech_requests_detail),
+                                speechRequests, noteLines = Int.MAX_VALUE) {
+                                SpeechRequests.setEnabled(context, it); speechRequests = it
+                            }
+                            Rule()
+                            Toggle(stringResource(R.string.voice_bar_from_menu), stringResource(R.string.voice_bar_from_menu_detail),
+                                voiceBarFromMenu) { typing.voiceBarFromMenu = it }
+                            Rule()
+                            Toggle(stringResource(R.string.voice_bar_first), stringResource(R.string.voice_bar_first_detail),
+                                voiceBarFirst, noteLines = Int.MAX_VALUE) { typing.voiceBarFirst = it }
+                        }
+                    }
                     Page.Editing -> ly.anoma.hex.own.EditingPage()
                     Page.Dictionary -> ly.anoma.hex.own.DictionaryPage()
                     Page.Writing -> ly.anoma.hex.own.WritingPage({ open(Page.Model) }, { open(Page.PredictionModel) },
@@ -503,13 +587,26 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         ly.anoma.hex.own.CueLevels(dictationSounds, soundSet)
                     }
                     Page.Grammar -> ly.anoma.hex.own.GrammarSettingsPage { open(Page.GrammarModel) }
-                    Page.Suggestions -> ly.anoma.hex.own.SuggestionsPage(typing, revision, { open(Page.Dictionary) },
-                        { open(Page.Writing) }, { open(Page.Phrases) }, { open(Page.Words) })
+                    Page.Suggestions -> {
+                        ly.anoma.hex.own.SuggestionsPage(typing, revision, { open(Page.Dictionary) },
+                            { open(Page.PredictionModel) }, { open(Page.Phrases) }, { open(Page.Words) })
+                        Card {
+                            Toggle(stringResource(R.string.smart_quotes), stringResource(R.string.smart_quotes_detail),
+                                smartQuotes) { typing.smartQuotes = it }
+                            Rule()
+                            ImportedWordsRows(typing, revision)
+                        }
+                    }
                     Page.Templates -> ly.anoma.hex.own.TemplatePage()
                     Page.Crashes -> ly.anoma.hex.own.CrashPage()
                     Page.Backup -> ly.anoma.hex.own.BackupPage()
                     Page.Model -> ModelPage()
                     Page.Dictation -> {
+                        Card {
+                            Entry(stringResource(R.string.voice_layout), stringResource(R.string.voice_visuals), action = { open(Page.Scene) })
+                            Rule(); Entry(stringResource(R.string.own_live_style), stringResource(R.string.voice_preview_note), action = { open(Page.Live) })
+                            Rule(); Entry(stringResource(R.string.voice_behavior), action = { open(Page.VoiceBehavior) })
+                        }
                         Card {
                             ly.anoma.hex.own.ScreenRows()
                             Rule(); ly.anoma.hex.own.ResetEntry(R.string.settings_style, null, stringResource(style.label),
@@ -528,6 +625,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 selectedLanguage?.code.orEmpty(), "", { open(Page.Language) }) {
                                 speech.language = DictationLanguage.matching(it)
                             }
+                            Rule()
+                            Toggle(stringResource(R.string.listen_for_language), stringResource(R.string.listen_for_language_detail),
+                                listenForLanguage, noteLines = Int.MAX_VALUE, default = !fastEnglish) { speech.listenForLanguage = it }
                         }
                         Card {
                             // Whisper translates only into English, and Hex offers it only for Spanish: say which pair, and when
@@ -578,6 +678,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                     }
                     Page.Keyboard -> {
+                        Card {
+                            Entry(stringResource(R.string.gestures_title), stringResource(R.string.gestures_detail), action = { open(Page.Gestures) })
+                        }
                         // With Labs › Keyboard › Test keyboard on Home, the field is on Home instead.
                         if (!testOnHome) PracticeCard(practice) { practice = it }
                         ly.anoma.hex.own.KeyboardPage(typing, revision, layout = {
@@ -600,9 +703,33 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 if (percent != null) typing.customHeightPercent = percent
                             }
                             }
-                        }, suggestions = { open(Page.Suggestions) }, grammar = { open(Page.Grammar) }, bar = { open(Page.Bar) }, holds = { open(Page.HoldDelays) })
+                        }, holds = { open(Page.HoldDelays) })
+                        Card {
+                            Toggle(stringResource(R.string.emoji_favourites), stringResource(R.string.emoji_favourites_detail),
+                                emojiFavourites, noteLines = Int.MAX_VALUE) { typing.emojiFavourites = it }
+                            Rule()
+                            Toggle(stringResource(R.string.fast_taps), stringResource(R.string.fast_taps_detail),
+                                fastTaps, noteLines = Int.MAX_VALUE) { typing.fastTaps = it }
+                            if (!fastTaps) ly.anoma.hex.own.HoldAction(stringResource(R.string.forget_gain)) {
+                                typing.forgetFastTapsGain()
+                            }
+                            Rule()
+                            Toggle(stringResource(R.string.letter_spaces), stringResource(R.string.letter_spaces_detail),
+                                letterSpaces) { typing.letterSpaces = it }
+                            Rule()
+                            Toggle(stringResource(R.string.shifted_words), stringResource(R.string.shifted_words_detail),
+                                shiftedWords) { typing.shiftedWords = it }
+                        }
                     }
                     Page.Privacy -> {
+                        Card {
+                            Toggle(stringResource(R.string.own_private), stringResource(R.string.private_note),
+                                ly.anoma.hex.own.PrivateTyping.on(context), noteLines = Int.MAX_VALUE, default = false) {
+                                ly.anoma.hex.own.PrivateTyping.turn(context, it)
+                            }
+                            Rule()
+                            Entry(stringResource(R.string.keyboard_menu_clipboard), stringResource(R.string.clipboard_note), action = { open(Page.Clipboard) })
+                        }
                         // A statement, not rows that look tappable.
                         // The promise is never cut short: it wraps, with the lock beside its first line.
                         Row(verticalAlignment = Alignment.Top) {
@@ -694,10 +821,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     ModelChoiceStore(context).clear()
                                 }
                                 Rule()
-                                // Labs › Automatic listens for the language: off, Automatic dictates in one language, as before.
-                                Toggle(stringResource(R.string.listen_for_language), stringResource(R.string.listen_for_language_detail),
-                                    listenForLanguage, noteLines = Int.MAX_VALUE, default = !fastEnglish) { speech.listenForLanguage = it }
-                                Rule()
                                 // Labs › Learn from my fixes: off, the keyboard tracks nothing, applies nothing and
                                 // offers no hints; on, the learned word pairs are listed with a switch each.
                                 Toggle(stringResource(R.string.learn_fixes), stringResource(R.string.learn_fixes_detail),
@@ -780,111 +903,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         signatureSameLine) { speech.signatureSameLine = it }
                                 }
                             }
-                            Label(stringResource(R.string.labs_keyboard), muted = true, size = 14,
-                                mod = Modifier.padding(start = 16.dp))
                             Card {
-                                Entry(stringResource(R.string.own_phrase_title), stringResource(R.string.own_phrase_summary), "›", { open(Page.Phrases) })
-                                Rule(); HardwareKeyboardRows(typing, revision) { open(Page.HardwareShortcuts) }
-                                Rule()
-                                // Labs › Keyboard › Emoji favourites: off, the panel is the picker's alone and no pins are read.
-                                Toggle(stringResource(R.string.emoji_favourites), stringResource(R.string.emoji_favourites_detail),
-                                    emojiFavourites, noteLines = Int.MAX_VALUE) { typing.emojiFavourites = it }
-                                Rule()
-                                // Labs › Keyboard › Keyboard tools between words: needs Keyboard tools; off, the strip is as before.
-                                Toggle(stringResource(R.string.tools_between_words), stringResource(R.string.tools_between_words_detail),
-                                    toolsBetweenWords, noteLines = Int.MAX_VALUE) { typing.toolsBetweenWords = it }
-                                Rule()
-                                Toggle(stringResource(R.string.smart_quotes), stringResource(R.string.smart_quotes_detail),
-                                    smartQuotes) { typing.smartQuotes = it }
-                                Rule()
-                                Toggle(stringResource(R.string.swipe_delete_letters), stringResource(R.string.swipe_delete_letters_detail),
-                                    swipeDeleteLetters) { typing.swipeDeleteLetters = it }
-                                Rule()
-                                DeleteWordsRows(typing, revision)
-                                Rule()
-                                // Labs › Keyboard › Hold space: Change language is what a hold has always done, so it is the lab off.
-                                ly.anoma.hex.own.ResetEntry(R.string.hold_space, stringResource(R.string.hold_space_detail),
-                                    stringResource(holdSpace.label), holdSpace, HoldSpace.Languages, { open(Page.Holds) }) {
-                                    typing.holdSpace = it
-                                }
-                                Rule()
-                                ImportedWordsRows(typing, revision)
-                                Rule()
-                                Toggle(stringResource(R.string.swiftkey_layout), stringResource(R.string.swiftkey_layout_detail),
-                                    swiftKeyLayout) { typing.swiftKeyLayout = it }
-                                Rule()
-                                Toggle(stringResource(R.string.compact_german), stringResource(R.string.compact_german_detail),
-                                    compactGerman) { typing.compactGerman = it }
-                                Rule()
-                                Toggle(stringResource(R.string.hungarian_qwerty), stringResource(R.string.hungarian_qwerty_detail),
-                                    hungarianQwerty) { typing.hungarianQwerty = it }
-                                // Labs › Keyboard › Arabic layout: off, العربية is not listed in Keyboard › Keyboard layout,
-                                // and a layout chosen before is kept until the lab is on again.
-                                Toggle(stringResource(R.string.arabic_layout), stringResource(R.string.arabic_layout_detail),
-                                    arabicLayout, noteLines = Int.MAX_VALUE) { typing.arabicLayout = it }
-                                Rule()
-                                // Labs › Keyboard › Korean layout (#4252): off, 한국어 is not listed in Keyboard › Keyboard
-                                // layout, and a layout chosen before is kept until the lab is on again.
-                                Toggle(stringResource(R.string.korean_layout), stringResource(R.string.korean_layout_detail),
-                                    koreanLayout, noteLines = Int.MAX_VALUE) { typing.koreanLayout = it }
-                                Rule()
-                                // Turning the feature off does not discard its tuning.
-                                Toggle(stringResource(R.string.fast_taps), stringResource(R.string.fast_taps_detail),
-                                    fastTaps, noteLines = Int.MAX_VALUE) { typing.fastTaps = it }
-                                if (!fastTaps) ly.anoma.hex.own.HoldAction(stringResource(R.string.forget_gain)) {
-                                    typing.forgetFastTapsGain()
-                                }
-                                Rule()
-                                Toggle(stringResource(R.string.letter_spaces), stringResource(R.string.letter_spaces_detail),
-                                    letterSpaces) { typing.letterSpaces = it }
-                                Rule()
-                                Toggle(stringResource(R.string.shifted_words), stringResource(R.string.shifted_words_detail),
-                                    shiftedWords) { typing.shiftedWords = it }
-                                Rule()
-                                // Labs › Keyboard › Clipboard keys: off, the strip is as before; it never turns Clipboard history on.
-                                Toggle(stringResource(R.string.clipboard_keys), stringResource(R.string.clipboard_keys_detail),
-                                    clipboardKeys, noteLines = Int.MAX_VALUE) { typing.clipboardKeys = it }
-                                Rule()
-                                Toggle(stringResource(R.string.voice_only_mode), stringResource(R.string.voice_only_detail),
-                                    voiceOnly, noteLines = Int.MAX_VALUE) {
-                                    typing.voiceOnly = it; VoiceOnly.setEnabledFromSettings(context, it)
-                                }
-                                Rule()
-                                Toggle(stringResource(R.string.speech_requests), stringResource(R.string.speech_requests_detail),
-                                    speechRequests, noteLines = Int.MAX_VALUE) {
-                                    SpeechRequests.setEnabled(context, it); speechRequests = it
-                                }
-                                Rule()
-                                // Labs › Keyboard › Voice bar from the Hex menu: off, the Hex menu has no Voice only.
-                                Toggle(stringResource(R.string.voice_bar_from_menu), stringResource(R.string.voice_bar_from_menu_detail),
-                                    voiceBarFromMenu) { typing.voiceBarFromMenu = it }
-                                Rule()
-                                // Labs › Keyboard › Open as the voice bar: needs Voice bar from the Hex menu; off, the keys show as before.
-                                Toggle(stringResource(R.string.voice_bar_first), stringResource(R.string.voice_bar_first_detail),
-                                    voiceBarFirst, noteLines = Int.MAX_VALUE) { typing.voiceBarFirst = it }
-                                Rule()
-                                // Labs › Keyboard › Hex key on the left: off, the Hex key stays at the strip's right end.
-                                Toggle(stringResource(R.string.hex_key_left), stringResource(R.string.hex_key_left_detail),
-                                    hexKeyLeft) { typing.hexKeyLeft = it }
-                                Rule()
-                                // Labs › Keyboard › Volume in the Hex menu: off, the Hex menu has no Volume row.
-                                Toggle(stringResource(R.string.volume_in_menu), stringResource(R.string.volume_in_menu_detail),
-                                    volumeInMenu) { typing.volumeInMenu = it }
-                                Rule()
-                                // Labs › Keyboard › Recent languages first: off, the Language page keeps its fixed order.
-                                Toggle(stringResource(R.string.recent_languages_first),
-                                    stringResource(R.string.recent_languages_first_detail),
-                                    recentLanguagesFirst) { typing.recentLanguagesFirst = it }
-                                Rule()
-                                // Labs › Keyboard › Key colors: iPhone Hex's key themes, the keys only. Off, the keys are
-                                // Automatic's whatever Color says; the choice is kept for the next time it is on.
-                                Toggle(stringResource(R.string.key_colors), null, keyColors) { typing.keyColors = it }
-                                if (keyColors) {
-                                    Rule()
-                                    ly.anoma.hex.own.ResetEntry(R.string.key_color, null, stringResource(keyColor.label),
-                                        keyColor, KeyColor.Automatic, { open(Page.KeyColors) }) { typing.keyColor = it }
-                                }
-                                Rule()
                                 Toggle(stringResource(R.string.test_keyboard_on_home), stringResource(R.string.test_keyboard_on_home_detail),
                                     testOnHome) { typing.testKeyboardOnHome = it }
                             }
@@ -926,7 +945,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 value = if (it == holdSpace) "✓" else "", action = { typing.holdSpace = it; back() })
                         }
                     }
-                    Page.Sounds -> SoundSetPage(soundSet) { speech.soundSet = it }
+                    Page.Sounds -> SoundSetPage(soundSet) {
+                        ly.anoma.hex.own.Tonette.clearFamily(context, ly.anoma.hex.own.Tonette.cues.keys)
+                        speech.soundSet = it
+                    }
                     Page.HardwareShortcuts -> HardwareShortcutPage(typing, revision) { back() }
                     Page.Styles -> Card {
                         Style.entries.forEachIndexed { i, it ->
@@ -934,7 +956,24 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Entry(stringResource(it.label), value = if (it == style) "✓" else "", action = { speech.style = it; back() })
                         }
                     }
-                    Page.Language, Page.Layout -> Card {
+                    Page.Language, Page.Layout -> {
+                        if (page == Page.Layout) Card {
+                            Toggle(stringResource(R.string.swiftkey_layout), stringResource(R.string.swiftkey_layout_detail),
+                                swiftKeyLayout) { typing.swiftKeyLayout = it }
+                            Rule()
+                            Toggle(stringResource(R.string.compact_german), stringResource(R.string.compact_german_detail),
+                                compactGerman) { typing.compactGerman = it }
+                            Rule()
+                            Toggle(stringResource(R.string.hungarian_qwerty), stringResource(R.string.hungarian_qwerty_detail),
+                                hungarianQwerty) { typing.hungarianQwerty = it }
+                            Rule()
+                            Toggle(stringResource(R.string.arabic_layout), stringResource(R.string.arabic_layout_detail),
+                                arabicLayout, noteLines = Int.MAX_VALUE) { typing.arabicLayout = it }
+                            Rule()
+                            Toggle(stringResource(R.string.korean_layout), stringResource(R.string.korean_layout_detail),
+                                koreanLayout, noteLines = Int.MAX_VALUE) { typing.koreanLayout = it }
+                        }
+                        Card {
                         val layout = page == Page.Layout
                         // Layouts and dictation languages are separate lists that happen to match today.
                         val choices: List<Triple<String?, Boolean, () -> Unit>> =
@@ -950,6 +989,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 else languageList + " · " + stringResource(R.string.dictation_language_automatic_detail),
                                 if (chosen) "✓" else "", { pick(); back() })
                         }
+                    }
                     }
                     Page.Policy, Page.Licences, Page.Licence -> {
                         val asset = when (page) { Page.Policy -> "privacy-policy.txt"; Page.Licences -> "licenses/credits.txt"; else -> "licenses/$licence" }

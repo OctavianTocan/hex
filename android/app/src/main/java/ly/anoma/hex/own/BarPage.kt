@@ -51,7 +51,7 @@ internal fun BarPage(editing: () -> Unit) {
         tools = list
     }
     SettingTitle(R.string.own_edit_order, tools, factory, ::apply)
-    ToolOrder(tools, { it.icon }, { it.title }, ::apply)
+    ToolOrder(tools, { it.icon }, { if (it == BarTool.Private) R.string.private_shortcut else it.title }, ::apply)
 }
 
 @Composable

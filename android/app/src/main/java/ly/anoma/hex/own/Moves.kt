@@ -100,7 +100,8 @@ internal class Moves private constructor(context: Context) {
     var phraseThreshold by percent("phraseThreshold", 0..2, 1)
     var phrasePause by percent("phrasePause", 50..600, 200)
     var cursorOpacity by percent("cursorOpacity", 35..85, 60)
-    fun resetLive() = saved.edit { for (name in saved.all.keys) if (name.startsWith("live") || name == "cursorOpacity") remove(name) }
+    var liveOpacity by percent("liveOpacity", 35..85, 60)
+    fun resetLive() = saved.edit { for (name in saved.all.keys) if (name.startsWith("live") && name != "liveWords") remove(name) }
 
     /** The pop-ups as they come. */
     fun usual() = saved.edit { for (one in listOf("popup", "speed", "strength", "size", "stay")) remove(one) }

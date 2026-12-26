@@ -257,7 +257,7 @@
     <string name="prediction_low_memory">Built-in suggestions · too little free memory for LFM2.5</string>
     <string name="clear_history_scope">Clear unpinned text, pictures and recent dictations?</string>
     <string name="rewrite_model_title">Rewrite model</string>
-    <string name="sound_mix_title">Volume by action</string>
+    <string name="sound_mix_title">Customize sounds</string>
     <string name="role_voice">Turns your speech into text.</string>
     <string name="role_predict">Suggests words as you type.</string>
     <string name="role_grammar">Finds mistakes as you write.</string>
@@ -297,4 +297,14 @@
     <string name="accept_space_detail">Press Space to finish a visible suggestion. Keep typing to dismiss it. Voice previews are never accepted this way.</string>
     <string name="grammar_auto">Check automatically</string>
     <string name="grammar_auto_note">After a brief pause, check the sentence at the cursor with your on-device model. Suggestions wait for you to accept them.</string>
+    <string name="private_shortcut">Show private typing shortcut</string>
+    <string name="private_note">Pause learning and history. After you turn this off, learning resumes in a fresh draft.</string>
+    <string name="privacy_note">Private typing and clipboard history</string>
+    <string name="top_edit_note">Shortcuts and editing row</string>
+    <string name="clipboard_note">History, copied items and screenshots</string>
+    <string name="gestures_title">Gestures and shortcuts</string>
+    <string name="gestures_detail">Spacebar, swipe to delete and physical keyboards</string>
+    <string name="voice_behavior">Voice shortcuts and startup</string>
+    <string name="voice_visuals">Choose the recording bar and animation</string>
+    <string name="voice_preview_note">Where words appear, speed and fade</string>
 </resources>

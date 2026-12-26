@@ -41,7 +41,7 @@ private fun Dial(title: Int, setting: KMutableProperty0<Int>, range: IntRange, m
             "wordGlideTime" -> 170
             "liveStep" -> 45
             "liveStay" -> 0
-            "cursorOpacity" -> 60
+            "cursorOpacity", "liveOpacity" -> 60
             "phraseLength" -> 3
             "phrasePause" -> 200
             else -> 100
@@ -176,7 +176,7 @@ internal fun LivePage() {
         }
         Card {
             Switch(R.string.own_live_cursor, moves::liveCursor, R.string.own_live_cursor_detail, refresh)
-            if (remember(revision) { moves.liveCursor }) { Rule(); Dial(R.string.own_cursor_opacity, moves::cursorOpacity, 35..85) }
+            if (remember(revision) { moves.liveCursor }) { Rule(); Dial(R.string.own_cursor_opacity, moves::liveOpacity, 35..85) }
         }
     }
 }

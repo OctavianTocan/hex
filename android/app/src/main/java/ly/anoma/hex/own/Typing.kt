@@ -12,7 +12,11 @@ internal object PrivateTyping {
     private const val KEY = "private"
     private fun saved(context: Context) = context.getSharedPreferences("own.typing", Context.MODE_PRIVATE)
     fun on(context: Context) = saved(context).getBoolean(KEY, false)
-    fun turn(context: Context, on: Boolean) = saved(context).edit { putBoolean(KEY, on) }
+    fun turn(context: Context, on: Boolean) {
+        Pictures.excludeThrough(System.currentTimeMillis())
+        if (on) SaidLately.forget()
+        saved(context).edit { putBoolean(KEY, on) }
+    }
 }
 
 /** The words that were held in the top bar and taken out: never suggested again, nor put in as a correction. */

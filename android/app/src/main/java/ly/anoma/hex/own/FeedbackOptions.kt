@@ -38,13 +38,13 @@ internal fun HapticChoices(enabled: Boolean, strength: Int?) {
         stringResource(R.string.tap_intro))
     val events = listOf(R.string.tap_press, R.string.tap_release, R.string.tap_start, R.string.tap_end, R.string.tap_word)
     val options = listOf(R.string.tap_default, R.string.tap_light, R.string.tap_click, R.string.tap_heavy, R.string.tap_double, R.string.tap_mute)
-    for (event in Tap.entries) key(event) {
+    for (event in listOf(Tap.Press, Tap.Release, Tap.Word, Tap.Start, Tap.End)) key(event) {
         var choice by remember { mutableIntStateOf(prefs.getInt(event.name, 0)) }
         Heading(events[event.ordinal])
         Choice(options, choice) {
             choice = it
             prefs.edit().putInt(event.name, it).apply()
-            tap(c, enabled, event, strength)
+            if (enabled) tap(c, true, event, strength)
         }
     }
 }

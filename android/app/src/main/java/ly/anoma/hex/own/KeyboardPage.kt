@@ -53,20 +53,14 @@ import ly.anoma.hex.typing.TypingPreferences
  * Hex's own trials, which are off until somebody wants them, stay in Labs. [layout] is Hex's rows for the layout and the height;
  * the others open the pages of their names. */
 @Composable
-internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Composable () -> Unit, suggestions: () -> Unit,
-                          grammar: () -> Unit, bar: () -> Unit, holds: () -> Unit) {
+internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Composable () -> Unit, holds: () -> Unit) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
-
-    Card {
-        Entry(stringResource(R.string.suggestions_home), stringResource(R.string.suggestions_note), action = suggestions)
-        Rule(); Entry(stringResource(R.string.grammar), stringResource(R.string.shortcut_grammar), action = grammar)
-    }
     Group(R.string.own_group_layout)
     Card {
-        HoneyOption(look)
+        layout()
         Rule(); SecondLanguageRow()
-        Rule(); layout()
+        Rule(); HoneyOption(look)
         Rule(); CustomHeightRows(typing, revision)
         Rule(); Switch(R.string.number_row, R.string.number_row_detail, remember(revision) { typing.numberRow }) { typing.numberRow = it }
         Rule(); Switch(R.string.letter_symbols, R.string.letter_symbols_detail, remember(revision) { typing.letterSymbols }) { typing.letterSymbols = it }
@@ -83,40 +77,6 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
     val hands = listOf(Hand.Left, Hand.Both, Hand.Right)
     Choice(listOf(R.string.own_hand_left, R.string.own_hand_off, R.string.own_hand_right),
         hands.indexOf(remember(revision) { look.hand }), default = 1) { look.hand = hands[it] }
-
-    Group(R.string.own_group_bar)
-    Card {
-        var pictures by remember(revision) { mutableStateOf(Pictures.allowed(context)) }
-        // Android that answers at once didn't ask: then only the phone's own settings can allow it.
-        var asked by remember { mutableLongStateOf(0L) }
-        fun phoneSettings() = runCatching {
-            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-        }
-        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            pictures = it
-            if (!it && SystemClock.elapsedRealtime() - asked < 400) phoneSettings()
-        }
-        Switch(R.string.keyboard_tools, R.string.keyboard_tools_detail, remember(revision) { typing.keyboardTools }) { typing.keyboardTools = it }
-        Rule(); Entry(stringResource(R.string.own_bar), stringResource(R.string.own_bar_detail), action = bar)
-        // Off deletes every kept text at once, as its line says.
-        var confirmOff by remember { mutableStateOf(false) }
-        Rule(); Switch(R.string.clipboard_history, R.string.clipboard_history_detail, remember(revision) { typing.clipboardHistory }) {
-            if (it) { typing.clipboardHistory = true; ClipboardHistory.begin(context) } else confirmOff = !confirmOff
-        }
-        if (confirmOff) HoldAction(stringResource(R.string.confirm_history)) {
-            typing.clipboardHistory = false; ClipboardHistory.deleteAll(context); confirmOff = false
-        }
-        Rule(); Switch(R.string.offer_copied, R.string.offer_copied_detail, remember(revision) { typing.offerCopied }) { typing.offerCopied = it }
-        // Always offered, as Gboard does; a row only while Android keeps screenshots from Hex.
-        if (!pictures) {
-            Rule(); Entry(stringResource(R.string.own_pictures), stringResource(R.string.own_pictures_detail), action = {
-                if (Pictures.partly(context)) phoneSettings()
-                else { asked = SystemClock.elapsedRealtime(); ask.launch(Pictures.PERMISSION) }
-            })
-        }
-        Rule(); Switch(R.string.password_manager_suggestions, R.string.password_manager_suggestions_detail,
-            remember(revision) { typing.passwordManagerSuggestions }) { typing.passwordManagerSuggestions = it }
-    }
 
     Group(R.string.own_group_touch)
     Card {
@@ -135,12 +95,12 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
 internal fun AudioPage(typing: TypingPreferences, revision: Int) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
-    Card { KeyClickRows(typing, revision) }
     run {
     Group(R.string.own_sounds)
     Choice(listOf(R.string.own_sound_soft, R.string.own_sound_click, R.string.own_sound_bubble, R.string.own_sound_press, R.string.own_sound_phone,
         R.string.sfx_chip, R.string.sfx_laser, R.string.sfx_switch, R.string.sfx_forge, R.string.sfx_mana, R.string.sfx_bubblejet, R.string.sfx_glitch, R.string.sfx_radar, R.string.sfx_astro, R.string.sfx_rune),
         remember(revision) { look.sounds }.ordinal) {
+        Tonette.clearFamily(context, Tonette.keys.keys)
         look.sounds = Sounds.entries[it]
         if (KeyClick.audible(typing.clickPercent)) KeyClick.preview(context, typing.clickPercent ?: KeyClick.DEFAULT)
     }
@@ -286,5 +246,39 @@ internal fun HoneyOption(look: KeyLook) {
     Toggle(stringResource(R.string.honey_grid), stringResource(R.string.honey_help), look.honeycomb, default = false) {
         look.honeycomb = it
         Themes.redress(context)
+    }
+}
+
+@Composable
+internal fun ClipboardOptions(typing: TypingPreferences, revision: Int) {
+    val context = LocalContext.current
+    Card {
+        var pictures by remember(revision) { mutableStateOf(Pictures.allowed(context)) }
+        // Android that answers at once didn't ask: then only the phone's own settings can allow it.
+        var asked by remember { mutableLongStateOf(0L) }
+        fun phoneSettings() = runCatching {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+        }
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            pictures = it
+            if (!it && SystemClock.elapsedRealtime() - asked < 400) phoneSettings()
+        }
+        var confirmOff by remember { mutableStateOf(false) }
+        Switch(R.string.clipboard_history, R.string.clipboard_history_detail, remember(revision) { typing.clipboardHistory }) {
+            if (it) { typing.clipboardHistory = true; ClipboardHistory.begin(context) } else confirmOff = !confirmOff
+        }
+        if (confirmOff) HoldAction(stringResource(R.string.confirm_history)) {
+            typing.clipboardHistory = false; ClipboardHistory.deleteAll(context); confirmOff = false
+        }
+        Rule(); Switch(R.string.offer_copied, R.string.offer_copied_detail, remember(revision) { typing.offerCopied }) { typing.offerCopied = it }
+        // Always offered, as Gboard does; a row only while Android keeps screenshots from Hex.
+        if (!pictures) {
+            Rule(); Entry(stringResource(R.string.own_pictures), stringResource(R.string.own_pictures_detail), action = {
+                if (Pictures.partly(context)) phoneSettings()
+                else { asked = SystemClock.elapsedRealtime(); ask.launch(Pictures.PERMISSION) }
+            })
+        }
+        Rule(); Switch(R.string.password_manager_suggestions, R.string.password_manager_suggestions_detail,
+            remember(revision) { typing.passwordManagerSuggestions }) { typing.passwordManagerSuggestions = it }
     }
 }

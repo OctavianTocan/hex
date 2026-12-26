@@ -383,7 +383,7 @@ internal fun SecondLanguageRow() {
     fun name(language: String) = java.util.Locale.forLanguageTag(language).getDisplayLanguage(java.util.Locale.forLanguageTag(language))
         .replaceFirstChar { it.uppercase() }
     val automatic = stringResource(R.string.settings_automatic)
-    val label = when (choice) {
+    val label = when (if (choice == main) "" else choice) {
         "" -> TwoLanguages.second(context, main)?.let { "$automatic · ${name(it)}" } ?: automatic
         "none" -> stringResource(R.string.own_second_none)
         else -> name(choice)

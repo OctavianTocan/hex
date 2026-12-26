@@ -51,7 +51,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         if (!dictating && window.isShowing && draft != text) window.dismiss()
         speech = dictating
         draft = text
-        label.alpha = Moves.of(host.context).cursorOpacity / 100f
+        label.alpha = Moves.of(host.context).run { if (dictating) liveOpacity else cursorOpacity } / 100f
         label.ellipsize = TextUtils.TruncateAt.END
         fallback = otherwise
         connection = ic

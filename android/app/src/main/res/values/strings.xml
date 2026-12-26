@@ -306,7 +306,7 @@
     <string name="adaptive_touch_reset_confirm">Reset touch learning?</string>
     <string name="adaptive_touch_reset_action">Reset</string>
     <string name="clipboard_history">Clipboard history</string>
-    <string name="clipboard_history_detail">Reads what you copy and keeps the last 20 texts on this phone, each for an hour unless you pin it. Skips text an app marks as sensitive. Turning it off erases every saved clip, including pinned ones.</string>
+    <string name="clipboard_history_detail">Keeps up to 20 text clips, 6 pictures and 5 recent dictations. Turning this off clears all history, including pinned clips.</string>
     <string name="offer_copied">Offer what I just copied</string>
     <string name="offer_copied_detail">With Clipboard history on, what you just copied shows in the strip until you type. A link, address or number in it gets a button of its own. Tap it to type it, or ✕ to hide it.</string>
     <string name="clipboard_keys">Clipboard keys</string>
