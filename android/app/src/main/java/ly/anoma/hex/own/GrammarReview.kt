@@ -44,7 +44,7 @@ private data class Draft(val text: String, val offset: Int, val start: Int, val 
 
     companion object {
         const val LIMIT = 4000
-        fun read(input: InputConnection, start: Int, end: Int): Draft? {
+        fun read(input: InputConnection, start: Int, end: Int, preview: ly.anoma.hex.keyboard.EditorPreview? = null): Draft? {
             if (start < 0 || end < 0 || kotlin.math.abs(end - start) > LIMIT) return null
             val reach = if (start == end) LIMIT + 1 else 0
             val window = input.getSurroundingText(reach, reach, 0) ?: return null
@@ -53,7 +53,8 @@ private data class Draft(val text: String, val offset: Int, val start: Int, val 
             val offset = if (window.offset >= 0) window.offset else minOf(start, end) - left
             if (offset < 0 || offset + left != minOf(start, end) || offset + right != maxOf(start, end)) return null
             if (left != right) return Draft(window.text.subSequence(left, right).toString(), offset + left, start, end)
-            return Draft(window.text.toString(), offset, start, end)
+            val text = window.text.toString()
+            return Draft(preview?.original(input, offset, text) ?: text, offset, start, end)
         }
     }
 }
@@ -152,7 +153,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         val quick = ime.engine.quickGrammarAllowed && Grammar.live(ime)
         worker.execute {
             if (at != generation) return@execute
-            val source = runCatching { Draft.read(input, start, end) }.getOrNull()
+            val source = runCatching { Draft.read(input, start, end, ime.editorPreview) }.getOrNull()
             val found = if (!quick || source == null || source.text.length > Draft.LIMIT) emptyList()
                 else runCatching { GrammarSettings.check(ime, source.text).filterNot { it in skipped } }.getOrDefault(emptyList())
             host.post {
@@ -268,7 +269,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     private fun read(): Draft? {
         if (!ime.engine.grammarAllowed) return null
         val input = ime.currentInputConnection ?: return null
-        return runCatching { Draft.read(input, ime.engine.selectionStart, ime.engine.selectionEnd) }.getOrNull()
+        return runCatching { Draft.read(input, ime.engine.selectionStart, ime.engine.selectionEnd, ime.editorPreview) }.getOrNull()
     }
     fun open() {
         leave()

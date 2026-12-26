@@ -66,7 +66,7 @@ internal class PhraseRow(context: Context, private val ime: HexKeyboard, private
                 anchor = ime.engine.selectionStart
                 acceptVisible = accept
                 visibility = VISIBLE; changed()
-                if (moves.phraseCursor) post { if (at == revision) preview.show(phrase, false) }
+                if (moves.phraseCursor) post { if (at == revision) preview.show(phrase, false, phrase = true) }
             }
         }
     }

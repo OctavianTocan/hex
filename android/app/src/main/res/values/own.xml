@@ -229,7 +229,7 @@
     <string name="own_scene_accent">Theme’s accent color</string>
     <string name="own_scene_gain">Answers your voice</string>
     <string name="own_live">Show words as you say them</string>
-    <string name="own_live_detail">Follow the draft as it changes. Hex inserts only the final text.</string>
+    <string name="own_live_detail">Follow the words as you speak.</string>
     <string name="own_depth">Key style</string>
     <string name="own_depth_flat">Flat</string>
     <string name="own_depth_edge">Edge</string>
@@ -314,7 +314,7 @@
     <string name="own_live_size">Text size</string>
     <string name="own_live_glow">Shimmer while finishing</string>
     <string name="own_live_cursor">Preview at the cursor</string>
-    <string name="own_live_cursor_detail">Show a faint preview where space allows. The compact bar follows the latest words. Only finished text goes into the app.</string>
+    <string name="own_live_cursor_detail">Show a faint draft in the message. The compact bar follows your latest words.</string>
     <string name="own_live_float">Drift</string>
     <string name="own_live_pop">Bloom</string>
     <string name="own_live_drift">Fall</string>

@@ -161,6 +161,7 @@ class HexKeyboard : InputMethodService() {
         }
     }
     internal val grammarWorker: java.util.concurrent.Executor get() = words
+    internal val editorPreview = EditorPreview(this)
     internal val engine by lazy {
         KeyboardEngine(InputConnectionTarget(this), feedback, { layoutLanguage }, { typingLanguage },
             { SpatialDecoder(Sentence.join(this, Habits.join(this, TypingModel.sharedAsset(assets, it))).also { model -> model.leaveOut(Unwanted.all(this)) })
@@ -521,6 +522,7 @@ class HexKeyboard : InputMethodService() {
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
                                    candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (editorPreview.moved(newSelStart, newSelEnd)) return
         engine.updateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd)
         view?.selectionMoved(newSelStart, newSelEnd, oldSelStart != newSelStart || oldSelEnd != newSelEnd)
     }
@@ -709,6 +711,7 @@ class HexKeyboard : InputMethodService() {
             view?.status(capture.phase, idleHint())
             return false
         }
+        view?.clearPreviews()
         engine.clearForDictation(); lookAround()
         capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
         nextEnglish = null
@@ -744,6 +747,7 @@ class HexKeyboard : InputMethodService() {
             else -> null
         }
         if (blocked != null) { voice.status(SpeechPhase.Idle, blocked); return }
+        view?.clearPreviews()
         engine.clearForDictation(); lookAround()
         capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current)
         nextEnglish = null
@@ -858,6 +862,8 @@ class HexKeyboard : InputMethodService() {
         leaveVoiceOnly()
     }
     private fun insertSpoken(text: String, heard: String, options: SpeechOptions) {
+        // An older queued take can finish while the next take is showing partials.
+        editorPreview.clear()
         // Read now, so a toggle or text changed while it transcribed applies to this dictation. Hex's own
         // fields, such as Settings' practice box, never get the signature.
         val own = currentInputEditorInfo?.packageName == packageName
@@ -945,6 +951,8 @@ class HexKeyboard : InputMethodService() {
         else dispatcher.unregisterOnBackInvokedCallback(callback)
     }
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (editorPreview.active && (keyCode != KeyEvent.KEYCODE_SPACE || !event.hasNoModifiers() ||
+                !keysOfHardwareKeyboard() || !typesHardwareKeys())) view?.clearPreviews()
         if (keyCode == KeyEvent.KEYCODE_BACK && view?.searchingEmoji == true) { event.startTracking(); return true }
         // Labs › Keyboard › Hardware keyboard: Ctrl+Space (or the shortcut picked) dictates and, in a field Hex can
         // correct, letters, spaces and marks are typed through its own model; every other key stays the app's. The

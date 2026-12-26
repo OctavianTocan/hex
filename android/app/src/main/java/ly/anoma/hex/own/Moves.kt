@@ -92,6 +92,8 @@ internal class Moves private constructor(context: Context) {
     var liveStep by percent("liveStep", 0..100, 45)
     var liveStay by percent("liveStay", 0..2000, 0)
     var liveGlow by switch("liveGlow", true)
+    var liveCompose by switch("liveCompose", true)
+    var phraseCompose by switch("phraseCompose", false)
     var liveCursor by switch("liveCursor", true)
     var phrases by switch("phrases", true)
     var acceptSpace by switch("acceptSpace", true)

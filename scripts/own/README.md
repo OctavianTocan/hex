@@ -35,7 +35,7 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **Live text**: `TextMotionPage` adjusts `WordMotion` and `LiveWords`. The optional compact voice bar stays in `StripView`.
 - **Phrase predictions**: the built-in English network, LFM2.5 230M or Gemini Nano can suggest a continuation.
   `PhraseRow` checks the field again before insertion. Space requires a visible prediction. `DraftPreview` draws a noninteractive IME window
-  at the cursor when Android 13+ reports visible editor bounds. It never writes provisional text to the editor.
+  at the cursor when Android 13+ reports visible editor bounds. For multiline fields, `EditorPreview` can instead use temporary composing text for speech and optional phrase predictions.
 - **Backgrounds**: `Backdrop`, behind `KeyboardView`
 - **Key pops**: `PopMotion`, called by `LetterFeedback`
 - **Top bar**: `BarTools` has its tools and the menu's tiles, `BarPage` their order, `StripView` shows them. The optional `EditingRow` uses the same order controls and shares actions with `EditPage`

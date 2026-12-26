@@ -14,7 +14,7 @@ import android.widget.TextView
 import ly.anoma.hex.own.Moves
 import ly.anoma.hex.R
 
-/** An IME-owned, touch-through window. Composing text would be real editor content, even after focus loss. */
+/** Use native composition when allowed. A touch-through preview covers other compatible fields. */
 internal class DraftPreview(private val ime: HexKeyboard, private val host: View) {
     companion object {
         // Only a resource ID. No text, coordinates or app identity are kept after dismissal.
@@ -42,7 +42,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     }
     private var connection: InputConnection? = null
     val watching get() = connection != null
-    val visiblePrediction get() = !speech && painted && window.isShowing && label.isShown && draft.isNotBlank() &&
+    val visiblePrediction get() = ime.editorPreview.predicting || !speech && painted && window.isShowing && label.isShown && draft.isNotBlank() &&
         connection === ime.currentInputConnection
     private var speech = false
     private var anchor = -1
@@ -53,7 +53,18 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     private var fallback: (() -> Unit)? = null
     private val timeout = Runnable { unavailable() }
 
-    fun show(text: String, dictating: Boolean, otherwise: () -> Unit = {}) {
+    fun show(text: String, dictating: Boolean, phrase: Boolean = false, otherwise: () -> Unit = {}) {
+        val moves = Moves.of(host.context)
+        val native = if (dictating) moves.liveCompose else phrase && moves.phraseCompose
+        if (native && host.isShown) {
+            val opacity = if (dictating) moves.liveOpacity else moves.cursorOpacity
+            if (ime.editorPreview.show(text, dictating, opacity)) {
+                dismissWindow()
+                lastStatus = R.string.preview_composing
+                return
+            }
+            ime.editorPreview.clear()
+        }
         if (Build.VERSION.SDK_INT < 33 || !host.isShown || !ime.engine.atEnd()) {
             clear(); otherwise(); return
         }
@@ -100,7 +111,6 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         if (draft.isBlank() || !xy.all { it.isFinite() } || !bounds.contains(cursor, top) || top < 0 || xy[3] > location[1] ||
             height !in 10*d..64*d || !bounds.right.isFinite() || !bounds.bottom.isFinite()) return unavailable()
         // The app owns the editor. Reuse its baseline, line height and remaining visible lines.
-        // Never insert provisional text to force a third-party editor to resize.
         val baseline = xy[5]
         // Line spacing and glyph size are independent. Android 14+ can report the actual
         // text metrics. Never carry the previous editor’s style into an unstyled field.
@@ -189,6 +199,11 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     }
 
     fun clear() {
+        ime.editorPreview.clear()
+        dismissWindow()
+    }
+
+    private fun dismissWindow() {
         host.removeCallbacks(timeout)
         val ic = connection
         connection = null; fallback = null; anchor = -1

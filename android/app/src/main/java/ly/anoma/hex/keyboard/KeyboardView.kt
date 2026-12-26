@@ -105,6 +105,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (ime.editorPreview.active && (strip.recording || event.y < keys.top)) ime.editorPreview.clear()
                 waiting = false; downX = event.x; downY = event.y
                 // The emoji grid makes new cells as it scrolls.
                 if (keys.emojiOpen) Loudness.hush(keys)
@@ -309,7 +310,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             if (!slim && !compact && phase == SpeechPhase.Listening && isShown) live.heard(text)
         }
         // A cursor can become usable again after a selection or scroll. Retry on each partial.
-        if (moves.liveCursor) draft.show(text, true, ::overKeys) else overKeys()
+        if (moves.liveCursor) draft.show(text, true, otherwise = ::overKeys) else overKeys()
     }
     fun settle(text: String) {
         draft.clear()

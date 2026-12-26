@@ -319,4 +319,8 @@
     <string name="role_ghost">Offers a short continuation at the cursor.</string>
     <string name="ghost_example">English preview</string>
     <string name="no_prediction_layout">Predictions are unavailable for this layout. Your choice is saved.</string>
+    <string name="preview_composing">The last preview used the app’s text layout.</string>
+    <string name="preview_expand">Let the message box grow</string>
+    <string name="preview_expand_voice">Show temporary words as you speak. Cancel removes them. Some apps may save unfinished drafts.</string>
+    <string name="preview_expand_phrase">Insert a temporary phrase in multiline fields. Keep typing to dismiss it. The app can see or save it before you accept.</string>
 </resources>

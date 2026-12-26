@@ -938,6 +938,7 @@ internal class KeyboardEngine(
         !keyEventEditor && plainTextField() && target.connected
     internal val quickGrammarAllowed get() = grammarAllowed && typingLanguage() != null && word?.standIn != true && writes == "en"
     internal val previewsAllowed get() = correctingField && learnsTyping && !privately() && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
+    internal val canPreviewInEditor get() = previewsAllowed && !composing && !marked && !swiping && plainTextField()
     internal fun atEnd() = previewsAllowed && target.after(1) == "" && target.selected().isNullOrEmpty()
     internal fun completion(typed: String, suffix: String): (() -> Boolean)? {
         val w = word ?: return null
@@ -1734,6 +1735,7 @@ internal class KeyboardEngine(
         if (ok) sweepSoon(value, put)
     }
     fun delete() {
+        surface?.clearEditFeedback()
         emojiQuery?.let { it.delete(); return }
         if (!target.connected) return
         if (composeHangul(null)) return
