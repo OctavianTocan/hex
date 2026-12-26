@@ -34,6 +34,12 @@
     <string name="own_hand_right">Right</string>
     <string name="own_clipboard_recent">Recent</string>
     <string name="own_bar">Top bar</string>
+    <string name="own_sounds">Key sounds</string>
+    <string name="own_sound_soft">Soft</string>
+    <string name="own_sound_click">Click</string>
+    <string name="own_sound_bubble">Bubble</string>
+    <string name="own_sound_press">Press</string>
+    <string name="own_sound_phone">Phone</string>
     <string name="own_marks_against">A comma, a period or a question mark goes against the word, also past a space</string>
     <string name="own_marks_space">Hex adds the space after a comma, a period, a question mark or an exclamation mark</string>
     <string name="own_pictures">Allow screenshots</string>

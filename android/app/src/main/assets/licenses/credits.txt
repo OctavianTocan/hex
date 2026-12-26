@@ -96,6 +96,9 @@ SOFTWARE.
 The bold icons of the keys and the top bar: Google's Material Symbols, Rounded. Copyright Google LLC, Apache License 2.0
 (apache-2.0.txt). Changes: only their paths are kept, in white.
 
+Hex's own key sounds are made from the recipes of Cuelume. MIT License, Copyright (c) 2026 Daniel Belyi. See cuelume.txt.
+Changes: one recipe is drier, and the sounds are made beforehand.
+
 OpenCode's icons, offered in Appearance, from https://github.com/anomalyco/opencode. MIT License, Copyright (c) 2025
 opencode. See opencode.txt. Changes: only their paths are kept, in white; some are turned or mirrored, and the shift arrow is
 also filled.

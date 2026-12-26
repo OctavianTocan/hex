@@ -69,7 +69,8 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
             downAt = event.eventTime
             tap(context, haptics(), Tap.Press, vibrationPercent(), this)
-            KeyClick.play(context, sound, clickPercent())
+            KeyClick.play(context, sound, clickPercent(), if (textEntry || sound != AudioManager.FX_KEYPRESS_STANDARD)
+                ly.anoma.hex.own.Pressed.of(sound) else ly.anoma.hex.own.Pressed.Button)
         }
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_POINTER_UP) liftAt = event.eventTime
         return super.dispatchTouchEvent(event)

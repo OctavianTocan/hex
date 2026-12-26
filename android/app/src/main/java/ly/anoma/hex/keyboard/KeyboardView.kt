@@ -92,19 +92,20 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             MotionEvent.ACTION_DOWN -> {
                 waiting = false; downX = event.x; downY = event.y
                 val found = pressable(this, event.x, event.y)
-                if (found != null) { if (scrolls(found)) waiting = true else pressed() }
+                if (found != null) { if (scrolls(found)) waiting = true else pressed(found) }
             }
             MotionEvent.ACTION_UP -> if (waiting) {
                 waiting = false
-                if (kotlin.math.hypot(event.x - downX, event.y - downY) < ViewConfiguration.get(context).scaledTouchSlop) pressed()
+                if (kotlin.math.hypot(event.x - downX, event.y - downY) < ViewConfiguration.get(context).scaledTouchSlop) pressed(null)
             }
             MotionEvent.ACTION_CANCEL -> waiting = false
         }
         return super.dispatchTouchEvent(event)
     }
-    private fun pressed() {
+    private fun pressed(on: View?) {
         tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
-        KeyClick.play(context, android.media.AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent)
+        KeyClick.play(context, android.media.AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent,
+            if (on != null && strip.suggests(on)) ly.anoma.hex.own.Pressed.Word else ly.anoma.hex.own.Pressed.Button)
     }
     private fun pressable(group: ViewGroup, x: Float, y: Float): View? {
         for (i in group.childCount - 1 downTo 0) {

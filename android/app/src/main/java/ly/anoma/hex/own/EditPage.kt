@@ -195,7 +195,7 @@ internal class EditPage(private val context: Context, private val body: LinearLa
                     view.isPressed = true
                     view.parent.requestDisallowInterceptTouchEvent(true)
                     tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, view)
-                    KeyClick.play(context, AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent)
+                    KeyClick.play(context, AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent, Pressed.Button)
                     act()
                     if (repeats) view.postDelayed(again, HELD)
                 }

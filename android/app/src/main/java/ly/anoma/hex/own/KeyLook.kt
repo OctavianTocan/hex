@@ -50,6 +50,10 @@ internal class KeyLook(private val context: Context) {
         set(value) = change { putInt("corners", value.coerceIn(SHARES)) }
     /** The same in dp. */
     val corner get() = corners * ROUNDEST / 100f
+    /** What the keys sound like. */
+    var sounds: Sounds
+        get() = saved.getString("sounds", null).let { name -> Sounds.entries.firstOrNull { it.name == name } } ?: Sounds.Soft
+        set(value) = saved.edit().putString("sounds", value.name).apply()
     /** Before the choice of icons there was a switch for the bold ones. */
     var icons: Icons
         get() = saved.getString("icons", null).let { name -> Icons.entries.firstOrNull { it.name == name } }

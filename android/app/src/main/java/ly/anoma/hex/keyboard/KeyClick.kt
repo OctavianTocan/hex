@@ -3,7 +3,11 @@ package ly.anoma.hex.keyboard
 import android.content.Context
 import android.media.AudioManager
 import android.provider.Settings
+import ly.anoma.hex.own.KeyLook
+import ly.anoma.hex.own.KeySounds
 import ly.anoma.hex.own.Loudness
+import ly.anoma.hex.own.Pressed
+import ly.anoma.hex.own.Sounds
 import kotlin.math.pow
 
 /** The key click each key plays as it goes down. With Labs › Keyboard › Key click volume off ([percent] null) it is
@@ -19,6 +23,8 @@ internal object KeyClick {
     const val DEFAULT = 50
     /** Each 10% below 100 is this many dB quieter, so 50% is -15 dB and 5% is -28.5 dB. */
     private const val DB_PER_TEN = 3f
+    /** Hex's own sounds are recorded softer than the phone's click. */
+    private const val OWN = 2f
 
     fun clamp(percent: Int) = percent.coerceIn(MIN, MAX)
 
@@ -28,17 +34,20 @@ internal object KeyClick {
     /** Whether a key plays any click at [percent]: everything but [SILENT]. */
     fun audible(percent: Int?) = percent != SILENT
 
-    fun play(context: Context, sound: Int, percent: Int?) {
+    fun play(context: Context, sound: Int, percent: Int?, kind: Pressed = Pressed.of(sound), late: Boolean = false) {
         if (!audible(percent)) return
         val audio = context.getSystemService(AudioManager::class.java) ?: return
         // Ours follow the media volume too, and without a level of one's own they have the slider's middle one.
         val share = Loudness.share(context)
-        if (share > 0f && touchSounds(context)) audio.playSoundEffect(sound, scalar(percent ?: DEFAULT) * share)
+        if (share <= 0f || !touchSounds(context)) return
+        val chosen = KeyLook(context).sounds
+        if (chosen != Sounds.Phone) KeySounds.play(context, chosen, kind, OWN * scalar(percent ?: DEFAULT) * share, late)
+        else audio.playSoundEffect(sound, scalar(percent ?: DEFAULT) * share)
     }
 
     /** Labs › Key click volume's slider: one standard click at the level shown, through the same gate as the keys, so
      * it sounds exactly as they will (nothing with Touch sounds off). */
-    fun preview(context: Context, percent: Int) = play(context, AudioManager.FX_KEYPRESS_STANDARD, percent)
+    fun preview(context: Context, percent: Int) = play(context, AudioManager.FX_KEYPRESS_STANDARD, percent, late = true)
 
     /** Android's Touch sounds (Sound & vibration › Touch sounds), on unless the phone says off. */
     private fun touchSounds(context: Context) =

@@ -492,6 +492,7 @@ class HexKeyboard : InputMethodService() {
         view?.cancelGestures()
         // Another type in the same box: back to its keys, as a new field opens (configureTyping draws them).
         if (typeChanged) view?.closeMenu(configure = false)
+        if (KeyClick.audible(feedback.clickPercent)) ly.anoma.hex.own.Crashes.guard("key sounds", Unit) { ly.anoma.hex.own.KeySounds.prepare(this) }
         engine.configureTyping()
         // Settings or a backup changed the words that are never suggested.
         Unwanted.all(this).let { if (it !== unwanted) { val first = unwanted == null; unwanted = it; if (!first) engine.unwanted(it) } }
@@ -951,7 +952,7 @@ class HexKeyboard : InputMethodService() {
     }
     // The keyboard dismissed: the next showing has its keys again (Labs › Keyboard › Voice bar from the Hex menu), or
     // the bar with Labs › Keyboard › Open as the voice bar on.
-    override fun onWindowHidden() { leaveEditor(fieldGone = false); collapsed = opensCollapsed(); ly.anoma.hex.own.Language.leaveAll(); super.onWindowHidden() }
+    override fun onWindowHidden() { leaveEditor(fieldGone = false); collapsed = opensCollapsed(); ly.anoma.hex.own.Language.leaveAll(); ly.anoma.hex.own.KeySounds.leave(); super.onWindowHidden() }
     // The speech model is a few hundred MB while loaded; give it back on memory pressure or background/hidden trim
     // (Android 14+ delivers TRIM_MEMORY_UI_HIDDEN and TRIM_MEMORY_BACKGROUND rather than RUNNING_*).
     override fun onTrimMemory(level: Int) {

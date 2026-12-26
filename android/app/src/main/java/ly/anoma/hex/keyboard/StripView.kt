@@ -427,6 +427,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         weigh()
         update()
     }
+    /** Whether [view] is one of the suggestions. */
+    fun suggests(view: View) = slotViews.any { it === view }
     /** How many letters [word] has in common with what was typed, from the start: without regard for capitals and accents,
      * and past an apostrophe that was left out. */
     private fun begunWith(word: String, typed: String): Int {

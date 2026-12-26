@@ -35,6 +35,7 @@ import android.net.Uri
 import android.provider.Settings
 import ly.anoma.hex.keyboard.ClipboardHistory
 import ly.anoma.hex.keyboard.HoldDelay
+import ly.anoma.hex.keyboard.KeyClick
 import ly.anoma.hex.label
 import ly.anoma.hex.typing.AdaptiveTouchModel
 import ly.anoma.hex.typing.AdaptiveTouchStore
@@ -115,9 +116,9 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         Rule(); Switch(R.string.offer_copied, R.string.offer_copied_detail, remember(revision) { typing.offerCopied }) { typing.offerCopied = it }
         // Always offered, as Gboard does; a row only while Android keeps screenshots from Hex.
         if (!pictures) {
-            Rule(); Entry(stringResource(R.string.own_pictures), stringResource(R.string.own_pictures_detail)) {
+            Rule(); Entry(stringResource(R.string.own_pictures), stringResource(R.string.own_pictures_detail), action = {
                 asked = SystemClock.elapsedRealtime(); ask.launch(Pictures.PERMISSION)
-            }
+            })
         }
         Rule(); Switch(R.string.password_manager_suggestions, R.string.password_manager_suggestions_detail,
             remember(revision) { typing.passwordManagerSuggestions }) { typing.passwordManagerSuggestions = it }
@@ -132,6 +133,13 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
             value = if (delay == HoldDelay.Custom) stringResource(R.string.hold_delay_millis, typing.holdKeysMillis) else stringResource(delay.label),
             action = holds)
         Rule(); TouchRows(typing, revision)
+    }
+
+    Group(R.string.own_sounds)
+    Choice(listOf(R.string.own_sound_soft, R.string.own_sound_click, R.string.own_sound_bubble, R.string.own_sound_press, R.string.own_sound_phone),
+        remember(revision) { look.sounds }.ordinal) {
+        look.sounds = Sounds.entries[it]
+        KeyClick.preview(context, typing.clickPercent ?: KeyClick.DEFAULT)
     }
 
     Group(R.string.own_group_press)

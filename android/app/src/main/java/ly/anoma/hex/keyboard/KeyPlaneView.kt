@@ -838,6 +838,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             p.setOnEmojiPickedListener { item ->
                 // Gboard's tap as an emoji is chosen; the picker's own view plays the click.
                 tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
+                KeyClick.play(context, AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent)
                 ime.engine.type(item.emoji)
             }
             picker = p; addView(p, headerCount(), LayoutParams(LayoutParams.MATCH_PARENT, gridHeight))
@@ -879,12 +880,14 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             val row = favourites ?: EmojiFavouritesRow(context, quiet).also { row ->
                 row.onPick = { emoji ->
                     tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
+                    KeyClick.play(context, AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent)
                     ime.engine.type(emoji)
                     recents.recordSelection(emoji)
                     row.show(EmojiFavourites.chips(ime.feedback.pinnedEmoji, recents.recent()))
                 }
                 row.onToggle = { emoji ->
                     tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
+                    KeyClick.play(context, AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent)
                     ime.feedback.pinnedEmoji = EmojiFavourites.toggle(ime.feedback.pinnedEmoji, emoji)
                     row.show(EmojiFavourites.chips(ime.feedback.pinnedEmoji, recents.recent()))
                 }
@@ -908,6 +911,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         cancelGestures()
         val view = search ?: EmojiSearchView(context, ink, quiet, caps.key, pick = { emoji ->
             tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
+            KeyClick.play(context, AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent)
             ime.engine.typeIntoField(emoji)
             recents.recordSelection(emoji)
         }, close = ::endSearch).also { search = it; addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, 0)) }
