@@ -247,7 +247,15 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             useInter(500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false; isFocusable = true
-            background = shape(key, dp(15).toFloat()); setPadding(dp(12), 0, dp(14), 0)
+            // As tall as the line to the finger, a pill to the eye.
+            fun capsule(fill: Int) = android.graphics.drawable.LayerDrawable(arrayOf(shape(fill, dp(16).toFloat()))).apply {
+                setLayerHeight(0, dp(32)); setLayerGravity(0, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL)
+            }
+            background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), capsule(color(R.color.pressed)))
+                addState(intArrayOf(), capsule(key))
+            }
+            setPadding(dp(12), 0, dp(14), 0)
             compoundDrawablePadding = dp(6)
             setOnClickListener {
                 host.flushRollover()
@@ -261,7 +269,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             setOnClickListener { copy?.let { ClipboardHistory.offered(it.copiedAt); copy = null; update() } }
         }
         copyRow.gravity = Gravity.CENTER_VERTICAL
-        copyChips.forEach { copyRow.addView(it, LinearLayout.LayoutParams(0, dp(32), 1f).apply { marginStart = dp(4) }) }
+        copyChips.forEach { copyRow.addView(it, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(4) }) }
         copyRow.addView(copyClose, LinearLayout.LayoutParams(dp(40), -1))
         copyRow.visibility = GONE
         idleRow.addView(copyRow, LinearLayout.LayoutParams(0, -1, 1f))

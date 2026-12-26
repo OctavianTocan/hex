@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,7 +105,7 @@ internal fun DictionaryPage() {
         }
     }
 
-    Label(stringResource(R.string.own_dictionary_intro), muted = true, size = 14, lines = Int.MAX_VALUE)
+    Label(stringResource(R.string.own_dictionary_intro), muted = true, size = 14, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 16.dp))
     if (read && words == null) { Card { Entry(stringResource(R.string.own_dictionary_closed), titleLines = 4) }; return }
     val all = words.orEmpty()
 
@@ -147,11 +149,12 @@ internal fun DictionaryPage() {
                 action = { edit(entry) }, titleLines = 3)
         }
     }
-    if (found.size > SHOWN) Label(stringResource(R.string.own_dictionary_more, SHOWN, found.size), muted = true, size = 13, lines = 2)
+    if (found.size > SHOWN) Label(stringResource(R.string.own_dictionary_more, SHOWN, found.size), muted = true, size = 14, lines = 2,
+        mod = Modifier.padding(horizontal = 16.dp))
     if (read && found.isEmpty()) Label(stringResource(if (looked.isBlank()) R.string.own_dictionary_empty else R.string.own_dictionary_none),
-        muted = true, size = 14, lines = Int.MAX_VALUE)
+        muted = true, size = 14, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 16.dp))
     if (refused.isNotEmpty()) {
-        Label(stringResource(R.string.own_unwanted), muted = true, size = 14)
+        Label(stringResource(R.string.own_unwanted), muted = true, size = 14, mod = Modifier.padding(horizontal = 16.dp).semantics { heading() })
         Card {
             refused.sorted().forEachIndexed { i, one ->
                 if (i > 0) Rule()

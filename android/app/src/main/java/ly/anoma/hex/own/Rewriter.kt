@@ -77,7 +77,8 @@ internal class Written private constructor(private val before: String, private v
     private val all = before + after
     /** Without the space around it, which stays. */
     val text = all.trim()
-    val long = text.length > Rewriter.LONGEST
+    /** Also when the field goes on beyond what was read of it. */
+    val long = text.length > Rewriter.LONGEST || !selected && (before.length >= MOST || after.length >= MOST)
 
     /** Puts [new] in its place, unless the field changed since. */
     fun replace(input: InputConnection, new: String): (() -> Boolean)? {

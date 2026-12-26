@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -75,6 +76,8 @@ private fun Page(title: String, says: String?, news: List<News>, act: String?, g
         blend(page.toArgb(), accent.toArgb(), 0.2f))
     val glow = Color(blend(page.toArgb(), accent.toArgb(), 0.12f))
     val now by rememberUpdatedState(tap)
+    // A line of the news: its dot stands in the middle of the first one, whatever the font size.
+    val line = with(LocalDensity.current) { 21.sp.toDp() }
     Dialog(back, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(page, glow))).safeDrawingPadding(),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -89,7 +92,7 @@ private fun Page(title: String, says: String?, news: List<News>, act: String?, g
                         Label(day, weight = FontWeight.Bold, mod = Modifier.semantics { heading() })
                         brought.flatMap { it.notes }.forEach { note ->
                             Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(12.dp)) {
-                                Box(Modifier.padding(top = 8.dp).size(6.dp).background(accent, CircleShape))
+                                Box(Modifier.height(line), Alignment.Center) { Box(Modifier.size(6.dp).background(accent, CircleShape)) }
                                 Label(note, lines = Int.MAX_VALUE, mod = Modifier.weight(1f))
                             }
                         }

@@ -1363,11 +1363,11 @@ internal class KeyboardEngine(
         commitToTarget(""); resetTyping(); showStrip(emptyList())
     }
 
+    /** The language that is typed now, as far as Hex knows. */
+    val writes: String? get() = word?.decoder?.model?.language ?: leaning ?: typingLanguage()
     /** Dictation starts: the word in progress is left as typed. The signed dictation before still makes this
      * one stand alone, so its continuation is kept. The dictation before is judged now, before this one's text
      * reaches the field. */
-    /** The language that is typed now, as far as Hex knows. */
-    val writes: String? get() = word?.decoder?.model?.language ?: leaning ?: typingLanguage()
     fun clearForDictation() {
         tracker.settle(); scheduleDictationCheck()
         offerUndo(null); adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList())

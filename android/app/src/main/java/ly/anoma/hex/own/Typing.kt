@@ -21,6 +21,8 @@ internal object Unwanted {
     private fun saved(context: Context) = context.getSharedPreferences("own.typing", Context.MODE_PRIVATE)
     @Volatile private var known: Set<String>? = null
     fun all(context: Context): Set<String> = known ?: saved(context).getStringSet(KEY, null).orEmpty().toSet().also { known = it }
+    /** A backup put others in their place. */
+    fun reread() { known = null }
     fun change(context: Context, word: String, unwanted: Boolean) {
         val plain = word.lowercase().replace('’', '\'')
         val next = if (unwanted) all(context) + plain else all(context) - plain

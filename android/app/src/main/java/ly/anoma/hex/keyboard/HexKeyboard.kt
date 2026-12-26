@@ -648,9 +648,12 @@ class HexKeyboard : InputMethodService() {
         view?.notice(StripNotice(getString(R.string.keyboard_note_swipe, language), getString(R.string.keyboard_note_dismiss),
             tap = {}, dismiss = {}))
     }
-    /** What is said next tells how to rewrite this text; it isn't typed (own/RewritePage.kt). */
+    /** What is said next tells how to rewrite this text; it isn't typed (own/RewritePage.kt). Only while nothing else is
+     * still being written down, whose text would be taken for it; [showStatus] forgets it once dictation rests. */
     private var changing: ly.anoma.hex.own.Written? = null
-    internal fun listenForChange(text: ly.anoma.hex.own.Written?) { if (text != null && beginSpeech()) changing = text }
+    internal fun listenForChange(text: ly.anoma.hex.own.Written?) {
+        if (text != null && capture.phase == SpeechPhase.Idle && beginSpeech()) changing = text
+    }
     /** The new text is in the field, and [undo] brings the old one back; null when the field changed meanwhile. */
     internal fun rewritten(undo: (() -> Boolean)?) {
         if (undo != null) engine.pasted()
@@ -660,7 +663,6 @@ class HexKeyboard : InputMethodService() {
         main.postDelayed({ if (view?.shownNotice === note) view?.notice(null) }, REWRITTEN_NOTICE_MS)
     }
     internal fun beginSpeech(): Boolean {
-        changing = null
         if (engine.secure || currentInputConnection == null || !capture.canStart ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             view?.status(capture.phase, idleHint())
@@ -741,6 +743,7 @@ class HexKeyboard : InputMethodService() {
         if (!switchToPreviousInputMethod()) getSystemService(InputMethodManager::class.java).showInputMethodPicker()
     }
     private fun showStatus(phase: SpeechPhase, note: String?) {
+        if (phase == SpeechPhase.Idle) changing = null
         // Hands-free dictation can outlast the display timeout; a hidden IME would cancel it.
         window?.window.keepAwake(phase)
         val spoken = speechNote(note)
@@ -851,7 +854,6 @@ class HexKeyboard : InputMethodService() {
         taken.clear()
         // The chord's Space may lift elsewhere: a later plain Space must neither be swallowed nor finish a dictation.
         shortcutDown = false; shortcutHolds = false
-        changing = null
         clearInline(); view?.reset(); view?.cancelGestures(); engine.leave(); nextEnglish = null
         if (fieldGone) capture.leave() else finishSpeech()
         if (kept?.offered == true) { dropKept(); view?.notice(null) }

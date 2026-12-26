@@ -108,7 +108,7 @@
     <string name="own_clipboard_said">Dictated</string>
     <string name="own_dictionary">Dictionary</string>
     <string name="own_dictionary_detail">Your own words, and shortcuts that turn into longer texts</string>
-    <string name="own_dictionary_intro">Hex never corrects these words and completes them as you wrote them. New words you keep writing land here by themselves. A shortcut turns into its text on space: omw into on my way.</string>
+    <string name="own_dictionary_intro">Hex never corrects these words and completes them as you wrote them. New words you keep writing are added by themselves. A shortcut turns into its text when you tap space: omw becomes on my way.</string>
     <string name="own_dictionary_closed">Android opens the dictionary only to the keyboard you use. Choose Hex as your keyboard first.</string>
     <string name="own_dictionary_add">Add a word</string>
     <string name="own_dictionary_word">Word or text</string>
@@ -124,7 +124,7 @@
     <string name="own_dictionary_empty">No words yet.</string>
     <string name="own_dictionary_none">No such word.</string>
     <string name="own_writing">Suggestions and rewriting</string>
-    <string name="own_writing_detail">Two language models that run on this phone</string>
+    <string name="own_writing_detail">Two optional downloads that run on this phone</string>
     <string name="own_writing_get">Download</string>
     <string name="own_writing_ready">On this phone</string>
     <string name="own_writing_small">%1$s. This phone may have too little memory for it.</string>
@@ -133,7 +133,7 @@
     <string name="own_words">Smarter suggestions</string>
     <string name="own_words_detail">Next words, completions and corrections follow everything you wrote so far, in English, Spanish, German, French and Portuguese.</string>
     <string name="own_rewrite">Rewrite</string>
-    <string name="own_rewrite_detail">Fixes, shortens, changes the tone of or translates what you wrote. The pen in the top bar opens it.</string>
+    <string name="own_rewrite_detail">Fixes, shortens or translates what you wrote, or changes its tone. The pen in the top bar opens it.</string>
     <string name="own_rewrite_fix">Fix mistakes</string>
     <string name="own_rewrite_clearer">Clearer</string>
     <string name="own_rewrite_shorter">Shorter</string>
@@ -149,15 +149,15 @@
     <string name="own_rewrite_other">Something else</string>
     <string name="own_rewrite_replace">Replace</string>
     <string name="own_rewrite_done">Replaced. Tap to undo</string>
-    <string name="own_rewrite_changed">The text changed meanwhile, so nothing was replaced</string>
+    <string name="own_rewrite_changed">The text changed, so nothing was replaced</string>
     <string name="own_rewrite_empty">Write something first.</string>
     <string name="own_rewrite_long">This text is too long to rewrite at once. Select a part of it.</string>
     <string name="own_rewrite_long_selected">Select a shorter part.</string>
     <string name="own_rewrite_get">Rewriting needs its model on this phone first. It is about 1 GB.</string>
     <string name="own_rewrite_open">Open the download</string>
-    <string name="own_rewrite_unable">This phone’s processor can’t run the language models.</string>
+    <string name="own_rewrite_unable">This phone’s processor can’t run rewriting or smarter suggestions.</string>
     <string name="own_rewrite_memory">Too little free memory right now. Close an app and try again.</string>
-    <string name="own_rewrite_failed">Nothing came of it. Try again.</string>
+    <string name="own_rewrite_failed">That didn’t work. Try again.</string>
     <string name="own_backup">Backup</string>
     <string name="own_backup_intro">One file with all your settings, the words Hex learned and your dictionary. It holds words you typed, so keep it somewhere private. The models are not in it.</string>
     <string name="own_backup_save">Save a backup</string>
@@ -168,7 +168,7 @@
     <string name="own_backup_wrong">That file is not a Hex backup.</string>
     <string name="own_crash">Crash reports</string>
     <string name="own_crash_none">Hex hasn’t crashed.</string>
-    <string name="own_crash_intro">When and where Hex stopped, or got over a mistake. They hold nothing you typed and stay on this phone unless you copy them.</string>
+    <string name="own_crash_intro">When and where Hex stopped, or recovered from an error. The reports hold nothing you typed and stay on this phone unless you copy them.</string>
     <string name="own_crash_copy">Copy all</string>
     <string name="own_crash_copied">Copied</string>
     <string name="own_crash_forget">Delete Hex’s notes</string>

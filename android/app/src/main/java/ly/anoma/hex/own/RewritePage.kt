@@ -2,6 +2,7 @@ package ly.anoma.hex.own
 
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Handler
 import android.os.Looper
@@ -13,6 +14,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.MainActivity
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.HexKeyboard
@@ -35,6 +37,8 @@ internal class RewritePage(private val context: Context, private val body: Linea
     private var text = ""
     private var end: Rewriter.End? = null
     private var shown: TextView? = null
+    /** The main key while a finger is on it. */
+    private val pressedAccent = ColorUtils.blendARGB(context.getColor(R.color.accent), context.getColor(R.color.accent_ink), 0.18f)
 
     private fun dp(n: Float) = (density * n).roundToInt()
 
@@ -84,14 +88,14 @@ internal class RewritePage(private val context: Context, private val body: Linea
     }
 
     private fun tells(page: LinearLayout, words: Int, act: Int? = null, tap: () -> Unit = {}) {
-        page.addView(label(context.getString(words), 15f, R.color.quiet).apply { gravity = Gravity.CENTER; setPadding(dp(24f), 0, dp(24f), 0) },
+        page.addView(label(context.getString(words), 14f, R.color.quiet).apply { gravity = Gravity.CENTER; setPadding(dp(24f), 0, dp(24f), 0) },
             LinearLayout.LayoutParams(-1, 0, 1f))
         if (act != null) page.addView(key(context.getString(act), true, tap), LinearLayout.LayoutParams(-1, dp(52f)))
     }
 
     private fun choices(page: LinearLayout, now: Written) {
         page.addView(label(context.getString(if (now.selected) R.string.own_rewrite_selected else R.string.own_rewrite_whole,
-            now.text.replace(SPACE, " ")), 14f, R.color.quiet).apply {
+            now.text.replace(SPACE, " ")), 13f, R.color.quiet).apply {
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8f), 0, dp(8f), 0)
         }, LinearLayout.LayoutParams(-1, dp(28f)))
         val keys = Way.entries.map { way -> key(context.getString(way.title), false) { start(way.asks) } }.toMutableList()
@@ -115,8 +119,9 @@ internal class RewritePage(private val context: Context, private val body: Linea
         asks = what; text = ""; end = null
         redraw()
         var mine = 0
-        mine = Rewriter.start(context, what, now.text, tell = { so -> main.post { if (turn == mine) { text = so; shown?.text = so } } },
-            done = { how -> main.post { if (turn == mine) { end = how; redraw() } } })
+        mine = Rewriter.start(context, what, now.text, tell = { so ->
+            main.post { if (turn == mine) { text = so; shown?.apply { setText(so); setTextColor(context.getColor(R.color.ink)) } } }
+        }, done = { how -> main.post { if (turn == mine) { end = how; redraw() } } })
         turn = mine
     }
 
@@ -167,16 +172,16 @@ internal class RewritePage(private val context: Context, private val body: Linea
     private fun key(words: String, main: Boolean, act: () -> Unit) = TextView(context).apply {
         text = words
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f); useInter(500); gravity = Gravity.CENTER
-        maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(12f), 0, dp(12f), 0)
+        maxLines = 2; ellipsize = TextUtils.TruncateAt.END
         setTextColor(context.getColor(if (main) R.color.accent_ink else R.color.ink))
         val gap = dp(3.5f)
-        fun shape(id: Int) = android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
-            cornerRadius = look.corner * density; setColor(context.getColor(id))
-        }, gap)
+        fun shape(color: Int) = InsetDrawable(GradientDrawable().apply { cornerRadius = look.corner * density; setColor(color) }, gap)
         background = StateListDrawable().apply {
-            if (!main) addState(intArrayOf(android.R.attr.state_pressed), shape(R.color.pressed))
-            addState(intArrayOf(), shape(if (main) R.color.accent else R.color.key))
+            addState(intArrayOf(android.R.attr.state_pressed), shape(if (main) pressedAccent else context.getColor(R.color.pressed)))
+            addState(intArrayOf(), shape(context.getColor(if (main) R.color.accent else R.color.key)))
         }
+        // After the background, which brings its own: the words keep off the key's edge.
+        setPadding(gap + dp(12f), 0, gap + dp(12f), 0)
         isFocusable = true
         setOnClickListener { act() }
     }

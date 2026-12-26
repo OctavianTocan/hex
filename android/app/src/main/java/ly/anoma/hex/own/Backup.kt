@@ -9,8 +9,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -88,6 +94,7 @@ internal object Backup {
             }
             edit.commit()
         }
+        Unwanted.reread()
         all.optJSONObject("habits")?.let { habits ->
             Habits.replace(context, habits.keys().asSequence().filter(HABITS::matches).associateWith(habits::getString))
         }
@@ -103,7 +110,11 @@ internal object Backup {
     }
 
     fun load(context: Context, from: android.net.Uri): Boolean {
-        val bytes = context.contentResolver.openInputStream(from)?.use { it.readNBytes(LARGEST + 1) } ?: return false
+        val bytes = context.contentResolver.openInputStream(from)?.use { input ->
+            val all = java.io.ByteArrayOutputStream(); val some = ByteArray(65_536)
+            while (all.size() <= LARGEST) { val count = input.read(some); if (count < 0) break; all.write(some, 0, count) }
+            all.toByteArray()
+        } ?: return false
         return bytes.size <= LARGEST && read(context, bytes)
     }
 }
@@ -125,11 +136,14 @@ internal fun BackupPage() {
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from ->
         if (from != null) run(R.string.own_backup_read, R.string.own_backup_wrong) { Backup.load(context, from) }
     }
-    Label(stringResource(R.string.own_backup_intro), muted = true, size = 14, lines = Int.MAX_VALUE)
+    Label(stringResource(R.string.own_backup_intro), muted = true, size = 14, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 16.dp))
     Card {
         Entry(stringResource(R.string.own_backup_save), value = "", action = { save.launch("hex-backup.json") })
         Rule()
         Entry(stringResource(R.string.own_backup_open), value = "", action = { open.launch(arrayOf("*/*")) })
     }
-    says?.let { Label(stringResource(it), size = 14, lines = Int.MAX_VALUE) }
+    says?.let {
+        Label(stringResource(it), size = 14, lines = Int.MAX_VALUE,
+            mod = Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite })
+    }
 }

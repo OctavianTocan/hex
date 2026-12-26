@@ -8,7 +8,9 @@ import android.os.Build
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -16,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import ly.anoma.hex.Card
 import ly.anoma.hex.Entry
 import ly.anoma.hex.Label
@@ -128,10 +132,15 @@ internal object Crashes {
 @Composable
 internal fun CrashPage() {
     val context = LocalContext.current
-    var stops by remember { mutableStateOf(Crashes.all(context)) }
+    var read by remember { mutableIntStateOf(0) }
+    var known by remember { mutableStateOf<List<Crashes.Stop>?>(null) }
     var open by remember { mutableStateOf<Long?>(null) }
     var copied by remember { mutableStateOf(false) }
-    Label(stringResource(if (stops.isEmpty()) R.string.own_crash_none else R.string.own_crash_intro), muted = true, size = 14, lines = Int.MAX_VALUE)
+    // What Android noted can be long to read.
+    LaunchedEffect(read) { known = withContext(Dispatchers.IO) { Crashes.all(context) } }
+    val stops = known ?: return
+    Label(stringResource(if (stops.isEmpty()) R.string.own_crash_none else R.string.own_crash_intro), muted = true, size = 14, lines = Int.MAX_VALUE,
+        mod = Modifier.padding(horizontal = 16.dp))
     if (stops.isEmpty()) return
     Card {
         Entry(stringResource(if (copied) R.string.own_crash_copied else R.string.own_crash_copy), value = "", action = {
@@ -140,7 +149,7 @@ internal fun CrashPage() {
             copied = true
         })
         Rule()
-        Entry(stringResource(R.string.own_crash_forget), value = "", action = { Crashes.forget(context); stops = Crashes.all(context); open = null })
+        Entry(stringResource(R.string.own_crash_forget), value = "", action = { Crashes.forget(context); read++; open = null; copied = false })
     }
     Card {
         stops.forEachIndexed { i, stop ->
@@ -148,7 +157,7 @@ internal fun CrashPage() {
             Entry(stop.title, DateUtils.formatDateTime(context, stop.at,
                 DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL),
                 value = if (open == stop.at) "⌃" else "⌄", action = { open = if (open == stop.at) null else stop.at }, titleLines = 2)
-            if (open == stop.at) Label(stop.details.take(6_000), muted = true, size = 12, lines = Int.MAX_VALUE,
+            if (open == stop.at) Label(stop.details.take(6_000), muted = true, size = 13, lines = Int.MAX_VALUE,
                 mod = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
         }
     }
