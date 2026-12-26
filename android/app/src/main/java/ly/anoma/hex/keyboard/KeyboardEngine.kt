@@ -541,7 +541,7 @@ internal class KeyboardEngine(
     /** A pad's own switches: the phone pad's symbols and back, the symbol page's 1234 key. */
     fun pad(next: Pad) { adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList()); pad = next; symbols = true; more = false; showPlane() }
     /** The symbol pad's !?#: back to the symbol page. */
-    fun symbolsPage() { adaptive?.forget(); resetTyping(); pad = null; symbols = true; more = false; showPlane() }
+    fun symbolsPage() { adaptive?.forget(); resetTyping(); pad = null; symbols = true; more = false; symbolTyped = false; showPlane() }
     private fun resetTyping() {
         endComposing()
         cancelChip(); word?.reset(); undo = null; expectedCaret = -1; pendingCarets.clear(); prefix = ""; kept.drop()
@@ -1547,7 +1547,7 @@ internal class KeyboardEngine(
         // The dictation before is judged against the field as it is now, never the one this call is about to add.
         tracker.settle()
         // "Question mark" said alone goes against the word before, as it does typed.
-        val pulls = before != null && plainTextField() && result.firstOrNull()?.let { SpaceRules.takesTypedSpace(it, before, language == "fr") } == true
+        val pulls = before != null && feedback.marksTakeFixSpace && correctingField && plainTextField() && !hasSelection() && result.firstOrNull()?.let { SpaceRules.takesTypedSpace(it, before, language == "fr") } == true
         if (result.isNotEmpty() && (if (pulls) replace(" ", result) else commitToTarget(result))) {
             adaptive?.forget()
             continuation.record(if (signature) result else null)
