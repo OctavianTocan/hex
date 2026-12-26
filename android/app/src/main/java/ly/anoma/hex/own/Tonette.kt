@@ -66,10 +66,12 @@ internal object Tonette {
 
 /** Resetting a family must restore its custom assignments on Undo, without touching the other family. */
 @Composable
-internal fun <T : Any> SoundFamilyTitle(title: Int, value: T, default: T, events: Set<String>, set: (T) -> Unit) {
+internal fun <T : Any> SoundFamilyTitle(title: Int, value: T, default: T, events: Set<String>, revision: Int, set: (T) -> Unit) {
     val context = LocalContext.current
     val prefs = Tonette.prefs(context)
-    val overrides = events.mapNotNull { event -> prefs.getString(event, null)?.let { event to it } }.toMap()
+    val overrides = remember(revision, events) {
+        events.mapNotNull { event -> prefs.getString(event, null)?.let { event to it } }.toMap()
+    }
     SettingTitle(title, value to overrides, default to emptyMap<String, String>()) { (family, saved) ->
         set(family)
         val edit = prefs.edit()
@@ -82,11 +84,13 @@ internal fun <T : Any> SoundFamilyTitle(title: Int, value: T, default: T, events
 
 /** Regular families and event overrides have independent resets, each with its own Undo. */
 @Composable
-internal fun TonetteResets() {
+internal fun TonetteResets(revision: Int) {
     val prefs = Tonette.prefs(LocalContext.current)
     for ((title, events) in listOf(R.string.custom_key_sounds to Tonette.keys, R.string.custom_voice_sounds to Tonette.cues)) {
         var changed by remember { mutableStateOf(false) }
-        val assignments = events.keys.mapNotNull { key -> prefs.getString(key, null)?.let { key to it } }.toMap()
+        val assignments = remember(revision, events) {
+            events.keys.mapNotNull { key -> prefs.getString(key, null)?.let { key to it } }.toMap()
+        }
         if (changed || assignments.isNotEmpty()) SettingTitle(title, assignments, emptyMap()) { previous ->
             val editor = prefs.edit()
             events.keys.forEach { editor.remove(it) }

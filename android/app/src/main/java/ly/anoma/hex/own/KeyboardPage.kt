@@ -96,7 +96,7 @@ internal fun AudioPage(typing: TypingPreferences, revision: Int) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
     run {
-    SoundFamilyTitle(R.string.own_sounds, look.sounds, Sounds.Soft, Tonette.keys.keys) { look.sounds = it }
+    SoundFamilyTitle(R.string.own_sounds, look.sounds, Sounds.Soft, Tonette.keys.keys, revision) { look.sounds = it }
     Choice(listOf(R.string.own_sound_soft, R.string.own_sound_click, R.string.own_sound_bubble, R.string.own_sound_press, R.string.own_sound_phone,
         R.string.sfx_chip, R.string.sfx_laser, R.string.sfx_switch, R.string.sfx_forge, R.string.sfx_mana, R.string.sfx_bubblejet, R.string.sfx_glitch, R.string.sfx_radar, R.string.sfx_astro, R.string.sfx_rune),
         remember(revision) { look.sounds }.ordinal, showReset = false) {

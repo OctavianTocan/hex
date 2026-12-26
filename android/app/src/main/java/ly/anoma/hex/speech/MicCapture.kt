@@ -169,7 +169,7 @@ internal class MicCapture(
     // The recorder only appends samples. On one ticket the same unpadded range,
     // start, options and padding therefore describe exactly the same decoder input.
     private class Preview(val first: Int, val end: Int, val heard: Heard, val spent: SpeechModel.Spent?)
-    private class Ticket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?, val live: Boolean) {
+    private class Ticket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?, val live: Boolean, val command: ((String, Int) -> Unit)?) {
         val job = jobs.incrementAndGet()
         @Volatile var finish = false
         @Volatile var cancelled = false
@@ -232,9 +232,10 @@ internal class MicCapture(
     /** [field]: the keyboard's number for the field it is spoken in, handed back with the text. [end]: the recording
      * also stops by itself once the speech ends (null: only ✓ or the 1-minute stop end it). [audio]: the context the
      * microphone is opened with, so Android counts it for the app that asked (null: Hex's own). */
-    fun start(options: SpeechOptions, field: Int = 0, end: SpeechEnd? = null, audio: Context? = null, live: Boolean = false) {
+    fun start(options: SpeechOptions, field: Int = 0, end: SpeechEnd? = null, audio: Context? = null, live: Boolean = false,
+              command: ((String, Int) -> Unit)? = null) {
         if (active != null) return
-        val ticket = Ticket(options, field, end, audio, live)
+        val ticket = Ticket(options, field, end, audio, live && command == null, command)
         DictationSounds.prepare(context)?.let { ticket.sounds = true; ticket.guardMs = it; ticket.startPending = true }
         active = ticket
         publish(SpeechPhase.Opening)
@@ -339,7 +340,12 @@ internal class MicCapture(
         while (queue.firstOrNull()?.done == true) {
             val next = queue.removeFirst()
             if (!next.left) shown = next.note ?: shown
-            next.text?.let { insert(it, next.heard ?: it, next.written ?: next.options, next.field) }
+            next.text?.let { text ->
+                // A spoken instruction belongs only to its own recording. Never type it
+                // as a transcript, including after its original editor has gone away.
+                if (next.command == null) insert(text, next.heard ?: text, next.written ?: next.options, next.field)
+                else if (!next.left) next.command.invoke(text, next.field)
+            }
             sound(next)
             next.spent?.let {
                 val times = durations(next, it, if (next.text != null) System.nanoTime() else 0L)

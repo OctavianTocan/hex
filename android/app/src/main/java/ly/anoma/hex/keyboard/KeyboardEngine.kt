@@ -1352,8 +1352,11 @@ internal class KeyboardEngine(
         }
         // The editor never said where its cursor is: the letter is committed as text, and space still reads the spelling
         // from the text before it.
-        if (at < 0) {
+        // A token started by touch, or interrupted by an apostrophe, already exists as
+        // ordinary text. Replaying the whole token here would duplicate that prefix.
+        if (at < 0 || !composing && w.token.isNotEmpty()) {
             if (!commitToTarget(text)) { resetTyping(); return false }
+            if (at >= 0) recordExpectedCaret(at + text.length)
         } else if (composeToTarget(w.token + text, at)) {
             composing = true; composingStart = at
             recordExpectedCaret(at + w.token.length + text.length)

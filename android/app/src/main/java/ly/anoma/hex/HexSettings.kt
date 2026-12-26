@@ -415,12 +415,16 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     val labels = when (dest) {
                                         Page.Appearance -> listOf(R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
                                             R.string.own_font, R.string.own_key_style, R.string.own_shape, R.string.own_borders)
-                                        Page.Keyboard -> listOf(R.string.honey_grid, R.string.own_voice_key, R.string.number_row,
+                                        Page.Keyboard -> listOf(R.string.honey_grid, R.string.own_voice_key, R.string.number_row, R.string.letter_symbols,
                                             R.string.own_one_handed, R.string.fast_taps, R.string.custom_height, R.string.settings_swipe, R.string.own_second)
                                         Page.Bar -> listOf(R.string.clipboard_keys, R.string.tools_between_words, R.string.keyboard_tools, R.string.hex_key_left)
                                         Page.Clipboard -> listOf(R.string.clipboard_history, R.string.offer_copied, R.string.own_pictures, R.string.password_manager_suggestions)
                                         Page.Privacy -> listOf(R.string.own_private)
-                                        Page.Phrases -> listOf(R.string.ghost_engine, R.string.accept_space, R.string.own_phrase_on, R.string.own_cursor_opacity, R.string.own_phrase_pause)
+                                        Page.Live -> listOf(R.string.preview_expand, R.string.own_live_cursor, R.string.own_cursor_opacity,
+                                            R.string.own_live_style, R.string.own_edit_position, R.string.own_live_size, R.string.own_motion_speed,
+                                            R.string.own_live_fade, R.string.own_live_tint, R.string.own_live_step, R.string.own_live_glow, R.string.own_live_stay)
+                                        Page.Phrases -> listOf(R.string.preview_expand, R.string.own_live_cursor, R.string.own_phrase_length,
+                                            R.string.own_phrase_confidence, R.string.ghost_engine, R.string.accept_space, R.string.own_phrase_on, R.string.own_cursor_opacity, R.string.own_phrase_pause)
                                         Page.Layout -> listOf(R.string.swiftkey_layout, R.string.compact_german, R.string.hungarian_qwerty, R.string.arabic_layout, R.string.korean_layout)
                                         Page.Gestures -> listOf(R.string.delete_words, R.string.own_hardware_full, R.string.hardware_keyboard, R.string.hold_space, R.string.swipe_delete_letters)
                                         Page.VoiceBehavior -> listOf(R.string.voice_only_mode, R.string.voice_bar_first, R.string.voice_bar_from_menu, R.string.speech_requests)
@@ -433,7 +437,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         Page.Suggestions -> listOf(R.string.smart_quotes, R.string.imported_words, R.string.own_habits, R.string.settings_autocorrect,
                                             R.string.settings_auto_capitalisation, R.string.own_sentence_check, R.string.notice_bar,
                                             R.string.emoji_search, R.string.emoji_suggestions, R.string.learn_words, R.string.settings_swear_words,
-                                            R.string.marks_keep_space, R.string.closing_quote_takes_space)
+                                            R.string.marks_keep_space, R.string.closing_quote_takes_space, R.string.settings_spatial, R.string.marks_take_fix_space)
                                         Page.Scene -> listOf(R.string.own_live, R.string.own_voice_slim, R.string.voice_layout, R.string.voice_expanded)
                                         Page.Motion -> listOf(R.string.settings_popups)
                                         Page.Dictation -> listOf(R.string.listen_for_language, R.string.own_screen, R.string.dictation_vocabulary)
@@ -587,7 +591,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         val custom = remember { count > 0 }
                         if (count > 0 || custom) Card {
                             if (count > 0) Entry(stringResource(R.string.tonette_regular))
-                            ly.anoma.hex.own.TonetteResets()
+                            ly.anoma.hex.own.TonetteResets(revision)
                         }
                         ly.anoma.hex.own.AudioPage(typing, revision)
                         ly.anoma.hex.own.SoundMix(typing, ly.anoma.hex.own.KeyLook(context).sounds)
@@ -953,7 +957,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 value = if (it == holdSpace) "✓" else "", action = { typing.holdSpace = it; back() })
                         }
                     }
-                    Page.Sounds -> SoundSetPage(soundSet) {
+                    Page.Sounds -> SoundSetPage(soundSet, revision) {
                         ly.anoma.hex.own.Tonette.clearFamily(context, ly.anoma.hex.own.Tonette.cues.keys)
                         speech.soundSet = it
                     }

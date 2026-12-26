@@ -17,18 +17,32 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         val end get() = start + text.length
         val caret get() = if (speech) end else start
 
-        fun inspect(): SurroundingText? {
-            val window = input.getSurroundingText(text.length + CONTEXT, text.length + 1, 0) ?: return null
-            val left = start - prefix.length - window.offset
-            if (window.offset < 0 || left < 0 || window.offset + window.text.length != end) return null
-            if (!window.text.toString().regionMatches(left, prefix + text, 0, prefix.length + text.length)) return null
-            return window
+        // A tap can move the selection all the way to the start of the message.
+        // Include the complete original range even when it is now far beyond the caret.
+        fun window(): SurroundingText? {
+            val near = input.getSurroundingText(text.length + CONTEXT, text.length + 1, 0) ?: return null
+            if (near.offset < 0) return null
+            if (near.offset + near.text.length >= end) return near
+            val after = end - near.offset - maxOf(near.selectionStart, near.selectionEnd) + 1
+            if (after <= text.length + 1 || after > MAX_START + LIMIT + 1) return near
+            return input.getSurroundingText(text.length + CONTEXT, after, 0)
         }
+
+        fun suffix(window: SurroundingText): String? {
+            val left = start - prefix.length - window.offset
+            if (window.offset < 0 || left < 0) return null
+            val value = window.text.toString()
+            if (!value.regionMatches(left, prefix, 0, prefix.length)) return null
+            return value.substring(left + prefix.length)
+        }
+
+        fun inspect() = window()?.takeIf { suffix(it) == text }
     }
 
     private companion object {
         const val CONTEXT = 48
         const val LIMIT = 1500
+        const val MAX_START = 8000
     }
 
     @Volatile private var tail: Tail? = null
@@ -46,7 +60,7 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         val input = ime.currentInputConnection ?: return false
         val start = ime.engine.selectionStart
         val type = ime.currentInputEditorInfo?.inputType ?: return false
-        if (value.isBlank() || value.length > LIMIT || !ime.engine.canPreviewInEditor || start < 0 ||
+        if (value.isBlank() || value.length > LIMIT || !ime.engine.canPreviewInEditor || start !in 0..MAX_START ||
             type and InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0) return false
         val old = tail
         val prefix = if (old == null) {
@@ -75,8 +89,12 @@ internal class EditorPreview(private val ime: HexKeyboard) {
             tail = next
             if (!input.setComposingText(styled, if (speech) 1 else 0)) { tail = old; return false }
         } finally { input.endBatchEdit() }
-        val placed = next.inspect()
-        if (placed == null || placed.selectionStart != placed.selectionEnd || placed.offset + placed.selectionEnd != next.caret) {
+        val placed = next.window()
+        val written = placed?.let(next::suffix)
+        if (placed == null || written != text || placed.selectionStart != placed.selectionEnd || placed.offset + placed.selectionEnd != next.caret) {
+            // A length filter may have accepted only the first few characters. Only the
+            // immediate readback may establish ownership of a shortened composition.
+            if (!written.isNullOrEmpty() && text.startsWith(written)) tail = next.copy(text = written)
             clear()
             return false
         }
@@ -92,27 +110,40 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         val current = old.inspect()
         if (current != null && current.selectionStart == current.selectionEnd &&
             current.selectionEnd + current.offset == old.caret) return true
-        val removed = clear()
+        val removed = clear(current)
         // Let the engine see edits that moved back into the real draft even if
         // removal leaves the selection unchanged and Android sends no second update.
         return removed && (start > old.start || end > old.start)
     }
 
     /** Only delete the exact suffix still attached to its original context. */
-    fun clear(): Boolean {
+    fun clear(): Boolean = clear(null)
+
+    private fun clear(verified: SurroundingText?): Boolean {
         val old = tail ?: return false
+        if (old.input !== ime.currentInputConnection) { tail = null; return false }
+        val current = verified ?: old.inspect() ?: old.inspect()
+        if (current == null) {
+            // Never replace an unrelated edit. Release any composing range before
+            // the next key so Android cannot overwrite the user's own changes.
+            tail = null
+            old.input.finishComposingText()
+            return false
+        }
         tail = null
-        if (old.input !== ime.currentInputConnection) return false
-        val current = old.inspect() ?: return false
         val a = current.offset + current.selectionStart
         val b = current.offset + current.selectionEnd
         val input = old.input
         input.beginBatchEdit()
         try {
             input.finishComposingText()
-            if (a == b && a == old.end) return input.deleteSurroundingText(old.text.length, 0)
-            if (a == b && a == old.start) return input.deleteSurroundingText(0, old.text.length)
-            if (!input.setSelection(old.start, old.end) || !input.commitText("", 1)) return false
+            if (a == b && a == old.end && input.deleteSurroundingText(old.text.length, 0)) return true
+            if (a == b && a == old.start && input.deleteSurroundingText(0, old.text.length)) return true
+            if (!input.setSelection(old.start, old.end)) return false
+            if (!input.commitText("", 1)) {
+                input.setSelection(a, b)
+                return false
+            }
             input.setSelection(minOf(a, old.start), minOf(b, old.start))
             return true
         } finally { input.endBatchEdit() }

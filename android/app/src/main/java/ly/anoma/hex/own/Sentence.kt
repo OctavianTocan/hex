@@ -112,7 +112,8 @@ internal class Sentence(private val context: Context, private val net: SentenceN
             // Do not suggest an English mistake that our own quick checks already recognize.
             val safe = result?.takeUnless { phrase ->
                 val prefix = text.takeLast(120)
-                model.language == "en" && Grammar.check(prefix + phrase).any { it.end > prefix.length }
+                model.language == "en" && (Grammar.check(phrase).isNotEmpty() ||
+                    Grammar.check(prefix + phrase).any { it.end > prefix.length })
             }
             if (current()) receive(safe)
         }

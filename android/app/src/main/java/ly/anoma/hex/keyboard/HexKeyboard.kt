@@ -679,11 +679,15 @@ class HexKeyboard : InputMethodService() {
         view?.notice(StripNotice(getString(R.string.keyboard_note_swipe, language), getString(R.string.keyboard_note_dismiss),
             tap = {}, dismiss = {}))
     }
-    /** What is said next tells how to rewrite this text; it isn't typed (own/RewritePage.kt). Only while nothing else is
-     * still being written down, whose text would be taken for it; [showStatus] forgets it once dictation rests. */
-    private var changing: ly.anoma.hex.own.Written? = null
+    /** A spoken Rewrite instruction never enters the draft or recent dictations. */
     internal fun listenForChange(text: ly.anoma.hex.own.Written?) {
-        if (text != null && capture.phase == SpeechPhase.Idle && beginSpeech()) changing = text
+        if (text == null || capture.phase != SpeechPhase.Idle) return
+        beginSpeech { instruction, owner ->
+            main.post {
+                if (capture.phase == SpeechPhase.Idle && field.takes(owner, currentInputConnection != null, engine.secure))
+                    view?.rewriteSaid(text, instruction)
+            }
+        }
     }
     /** The new text is in the field, and [undo] brings the old one back; null when the field changed meanwhile. */
     internal fun rewritten(undo: (() -> Boolean)?) {
@@ -705,15 +709,15 @@ class HexKeyboard : InputMethodService() {
             Nearby.read(at, listOf(text), models, fromScreen = false)
         } }
     }
-    internal fun beginSpeech(): Boolean {
-        if (engine.secure || currentInputConnection == null || !capture.canStart ||
+    internal fun beginSpeech(command: ((String, Int) -> Unit)? = null): Boolean {
+        if (engine.emojiQuery != null || engine.secure || currentInputConnection == null || !capture.canStart ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             view?.status(capture.phase, idleHint())
             return false
         }
         view?.clearPreviews()
         engine.clearForDictation(); lookAround()
-        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
+        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current, command = command, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
         nextEnglish = null
         return true
     }
@@ -811,7 +815,6 @@ class HexKeyboard : InputMethodService() {
     private fun showStatus(phase: SpeechPhase, note: String?) {
         cue(feedbackPhase, phase)
         feedbackPhase = phase
-        if (phase == SpeechPhase.Idle) changing = null
         // Hands-free dictation can outlast the display timeout; a hidden IME would cancel it.
         window?.window.keepAwake(phase)
         val spoken = speechNote(note)
@@ -845,21 +848,13 @@ class HexKeyboard : InputMethodService() {
     /** A dictation's text, for the field it was spoken in ([spokenIn]): typed there even with the keyboard hidden, or
      * dropped when that field is gone. */
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
-        if (!capture.hasNewerRecording && field.takes(spokenIn, currentInputConnection != null, engine.secure)) view?.settle(text)
-        val change = changing
-        changing = null
-        if (change != null) {
-            if (field.takes(spokenIn, currentInputConnection != null, engine.secure))
-                // Once dictation rests: until then the strip doesn't open the menu.
-                main.post {
-                    if (capture.phase == SpeechPhase.Idle && field.takes(spokenIn, currentInputConnection != null, engine.secure))
-                        view?.rewriteSaid(change, text)
-                }
+        if (!field.takes(spokenIn, currentInputConnection != null, engine.secure)) {
+            keep(text, heard, options, field.appOf(spokenIn))
             return
         }
-        if (field.takes(spokenIn, currentInputConnection != null, engine.secure)) insertSpoken(text, heard, options)
-        else keep(text, heard, options, field.appOf(spokenIn))
-        leaveVoiceOnly()
+        if (!capture.hasNewerRecording) view?.settle(text)
+        insertSpoken(text, heard, options)
+        if (!capture.hasNewerRecording) leaveVoiceOnly()
     }
     private fun insertSpoken(text: String, heard: String, options: SpeechOptions) {
         // An older queued take can finish while the next take is showing partials.

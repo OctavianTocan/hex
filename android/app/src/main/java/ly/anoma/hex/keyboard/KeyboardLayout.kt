@@ -100,6 +100,14 @@ internal data class KeyboardPage(
     /** The ten digits above the letter rows while the number row shows; ?123 and the pads keep their own. */
     val digits: String? get() = if (numberRow && !symbols && pad == null) digitSet else null
 
+    /** The same layout, row and currency determine hints in the settings preview and on the keys. */
+    fun symbolHint(c: Char, row: Int, enabled: Boolean) = when {
+        symbols -> null
+        swiftKey -> LetterFeedback.swiftKeySymbol(c, topRow = row == 0, currency = currency)
+        enabled -> LetterFeedback.letterSymbol(c, topRow = row == 0, currency = currency)
+        else -> null
+    }
+
     /** Row 1's digit corner hint, or none while the number row already shows the digit, and none on Arabic's
      * letters: Arabic's row-1 keys hold their hamza seats and forms first, as Apple's Arabic keyboard's do. */
     fun hint(row: Int, index: Int): Char? =

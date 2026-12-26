@@ -249,7 +249,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         typesOnLift(comma, preview = { null },
             holds = { if (current?.more == true && current?.swiftKey == false) listOf(LetterFeedback.symbolHolds('<')) else emptyList() },
             // SwiftKey layout: held on the letters, the comma dictates as the Hex key held does.
-            talks = { swiftKeyLetters(current) || voiceIs(VoiceKey.HoldComma) },
+            talks = { !searching && (swiftKeyLetters(current) || voiceIs(VoiceKey.HoldComma)) },
             opens = { if (commaEmoji(current)) ({ host.openEmoji() }) else null },
             type = { option -> if (option != null) ime.engine.type(option) else comma.performClick() })
         bottomSlides[comma] = { ime.engine.type(commaText(current)) }
@@ -566,11 +566,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                 // Gboard's top-row set is only a fallback for a row-1 letter with no home- or bottom-row
                 // symbol of its own (AZERTY a and z keep @ and *); rows 2 and 3 always keep Gboard's,
                 // wherever a layout draws their letters. A local currency takes $'s place on d.
-                val symbol = when {
-                    swift -> LetterFeedback.swiftKeySymbol(c, topRow = index == 0, currency = currency)
-                    letterHolds -> LetterFeedback.letterSymbol(c, topRow = index == 0, currency = currency)
-                    else -> null
-                }
+                val symbol = page.symbolHint(c, index, letterHolds)
                 k.hint(digit?.toString() ?: symbol?.toString())
                 fun holds() = if (symbols) LetterFeedback.symbolHolds(c, currency)
                     else LetterFeedback.holds(cased(c).single(), page.letterLayout, digit, letterHolds,
@@ -652,7 +648,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             else if (holdsVoice) View.OnLongClickListener { ime.toggleSpeech(); true } else null)
         comma.isLongClickable = commaHeld || commaEmoji || holdsVoice
         // SwiftKey layout: a microphone in the comma's corner says its hold dictates, as SwiftKey's does.
-        comma.hintIcon(if (commaVoice) (if (commaEmoji) R.drawable.ic_emoji else null) else if (swiftKeyLetters(page) || holdsVoice) R.drawable.ic_mic else null)
+        comma.hintIcon(if (commaVoice) (if (commaEmoji) R.drawable.ic_emoji else null) else if (!searching && (swiftKeyLetters(page) || holdsVoice)) R.drawable.ic_mic else null)
         comma.contentDescription = if (commaVoice) context.getString(R.string.own_voice_key) else when (commaLabel) {
             "@" -> context.getString(R.string.keyboard_at)
             "/" -> context.getString(R.string.keyboard_slash)

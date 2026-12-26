@@ -63,10 +63,10 @@ private val SoundSet.character get() = when (this) {
 
 /** The Sound page: desktop Hex's seven sets in its order. A tap chooses the set and plays a short dictation in it, and
  * the page stays open to try another, as desktop's picker does. */
-@Composable internal fun SoundSetPage(chosen: SoundSet, choose: (SoundSet) -> Unit) {
+@Composable internal fun SoundSetPage(chosen: SoundSet, revision: Int, choose: (SoundSet) -> Unit) {
     val context = LocalContext.current
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { DictationSounds.endPreview() } }
-    ly.anoma.hex.own.SoundFamilyTitle(R.string.dictation_sound, chosen, SoundSet.Classic, ly.anoma.hex.own.Tonette.cues.keys, choose)
+    ly.anoma.hex.own.SoundFamilyTitle(R.string.dictation_sound, chosen, SoundSet.Classic, ly.anoma.hex.own.Tonette.cues.keys, revision, choose)
     Card {
         SoundSet.entries.forEachIndexed { i, it ->
             if (i != 0) Rule()

@@ -191,6 +191,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         else grammar.cancel()
     }
     fun newGrammarField() {
+        // Search owns the letter keys until it is explicitly closed, even on a restart.
+        closeEmoji()
         if (menu.visibility == VISIBLE && menu.usesDraft) closeMenu(configure = false)
         grammar.reset()
     }

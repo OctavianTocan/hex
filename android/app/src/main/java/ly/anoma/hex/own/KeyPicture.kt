@@ -65,7 +65,8 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
     val colours = if (dark) theme.night else theme.day
     val layout = typing.pinnedLayout ?: SpeechPreferences(context).spoken.layout ?: Spoken.English
     val page = ly.anoma.hex.keyboard.KeyboardPage(layout, false, false, false, false, EnterKey.from(null),
-        numberRow = numberRow, swiftKey = typing.swiftKeyLayout, compactGerman = typing.compactGerman, hungarianQwerty = typing.hungarianQwerty)
+        numberRow = numberRow, swiftKey = typing.swiftKeyLayout,
+        currency = if (typing.localCurrency) ly.anoma.hex.keyboard.LocalCurrency.local() else null, compactGerman = typing.compactGerman, hungarianQwerty = typing.hungarianQwerty)
     val lines = page.lines
     val alphabet = lines.joinToString("")
     val language = TwoLanguages.second(context, layout.layoutCode)?.let {
@@ -179,11 +180,11 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 fontSize = (size * whole * letters / 100f).toSp()))
         fun drawn(icon: Painter, place: Pair<Offset, Size>, colour: Color = ink) = icon(icon, place, 5.4f * whole, colour)
 
-        fun letter(row: Int, index: Float, span: Float, c: Char, digit: Char?) {
+        fun letter(row: Int, letterRow: Int, index: Float, span: Float, c: Char, digit: Char?) {
             val down = c == pressed
             val place = cap(row, index, span, if (down) pushed else keyFill)
             val tone = ink
-            val hint = digit ?: if (sample.hints) ly.anoma.hex.keyboard.LetterFeedback.letterSymbol(c, row == 0) else null
+            val hint = digit ?: page.symbolHint(c, letterRow, sample.hints)
             if (hint != null) {
                 val (at, bounds) = place
                 val inset = if (borders) silhouette.hintInset(sample.detail) * bounds.width else 0f
@@ -226,7 +227,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                     drawn(delete, cap(row, 10f - sideWidth, sideWidth, plain), soft)
                 }
                 val start = (columns - line.length) * span / 2f
-                line.forEachIndexed { i, c -> letter(row, start + i * span, span, c, page.hint(n, i)) }
+                line.forEachIndexed { i, c -> letter(row, n, start + i * span, span, c, page.hint(n, i)) }
                 row++
             }
         }
