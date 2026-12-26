@@ -36,6 +36,11 @@ internal object Backup {
     private const val LARGEST = 20_000_000
     /** What belongs to one phone or one version only. */
     private val LEFT_OUT = setOf("own-starts", "own-assistant", "own-updates", "own-language", "setup", "models", "feedback")
+    private fun portable(file: String, key: String) = when (file) {
+        "typing" -> key !in setOf("importedWordsCount", "importedWordsRevision", "useImportedWords", "voiceOnly")
+        "own.look" -> key != "photo"
+        else -> true
+    }
     private val HABITS = Regex("habits-[a-z]{2,3}\\.tsv")
 
     private fun names(context: Context) = File(context.dataDir, "shared_prefs").list().orEmpty().filter { it.endsWith(".xml") }
@@ -45,7 +50,7 @@ internal object Backup {
         Habits.saveNow()
         val settings = JSONObject()
         for (name in names(context)) settings.put(name, JSONObject().apply {
-            for ((key, value) in context.getSharedPreferences(name, Context.MODE_PRIVATE).all) when (value) {
+            for ((key, value) in context.getSharedPreferences(name, Context.MODE_PRIVATE).all) if (portable(name, key)) when (value) {
                 is Boolean -> put(key, JSONArray(listOf("b", value)))
                 is Int -> put(key, JSONArray(listOf("i", value)))
                 is Long -> put(key, JSONArray(listOf("l", value.toString())))
@@ -69,7 +74,7 @@ internal object Backup {
         val read = runCatching {
             settings.keys().asSequence().filter { it !in LEFT_OUT && Regex("[\\w.-]{1,80}").matches(it) }.associateWith { name ->
                 val one = settings.getJSONObject(name)
-                one.keys().asSequence().associateWith { key ->
+                one.keys().asSequence().filter { portable(name, it) }.associateWith { key ->
                     val (kind, value) = one.getJSONArray(key).let { it.getString(0) to it }
                     when (kind) {
                         "b" -> value.getBoolean(1)
@@ -92,8 +97,11 @@ internal object Backup {
                 is String -> edit.putString(key, value)
                 is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
             }
-            edit.commit()
+            if (name == "own.look" && entries["ground"] == Ground.Photo.ordinal)
+                edit.remove("ground").remove("photo")
+            if (!edit.commit()) return false
         }
+        Models.choose(context, context.getSharedPreferences("own", Context.MODE_PRIVATE).getString("model", "").orEmpty())
         Unwanted.reread()
         all.optJSONObject("habits")?.let { habits ->
             Habits.replace(context, habits.keys().asSequence().filter(HABITS::matches).associateWith(habits::getString))

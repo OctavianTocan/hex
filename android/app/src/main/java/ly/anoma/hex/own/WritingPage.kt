@@ -63,9 +63,12 @@ internal fun WritingPage(speech: () -> Unit, grammarPage: () -> Unit) {
         if (fast is State.Loading) ProgressMeter((fast as State.Loading).received, 135373280L)
         Rule()
         val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, preferences.spoken)
-        Entry(stringResource(R.string.models_predict), stringResource(if (layout?.layoutCode in Sentence.KNOWN &&
-            words == State.Ready && Language.words.here(context))
-            R.string.models_words else R.string.models_basic))
+        val installed = layout?.layoutCode in Sentence.KNOWN && words == State.Ready && Language.words.here(context)
+        Entry(stringResource(R.string.models_predict), stringResource(when {
+            !installed -> R.string.models_basic
+            Language.words.canLoad(context) -> R.string.models_words
+            else -> R.string.prediction_low_memory
+        }))
         key(revision, nano, files) {
             for (grammar in listOf(true, false)) {
                 Rule()

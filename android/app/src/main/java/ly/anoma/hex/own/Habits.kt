@@ -378,21 +378,17 @@ internal fun SecondLanguageRow() {
     val main = remember {
         ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, ly.anoma.hex.speech.SpeechPreferences(context).spoken)?.layoutCode
     }
-    var now by remember { mutableStateOf(TwoLanguages.second(context, main)) }
-    val every = listOf<String?>(null) + (TwoLanguages.all - listOfNotNull(main).toSet())
-    fun name(language: String?) = language?.let { java.util.Locale.forLanguageTag(it) }?.let { it.getDisplayLanguage(it) }
-        ?.replaceFirstChar { it.uppercase() }
-    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
-    Entry(stringResource(R.string.own_second), stringResource(R.string.own_second_detail),
-        name(now) ?: stringResource(R.string.own_second_none), {
-            now = every[(every.indexOf(now) + 1) % every.size]
-            TwoLanguages.choose(context, now)
-        }, noteLines = Int.MAX_VALUE)
+    var choice by remember { mutableStateOf(TwoLanguages.choice(context)) }
+    val every = listOf("", "none") + (TwoLanguages.all - listOfNotNull(main).toSet())
+    fun name(language: String) = java.util.Locale.forLanguageTag(language).getDisplayLanguage(java.util.Locale.forLanguageTag(language))
+        .replaceFirstChar { it.uppercase() }
+    val automatic = stringResource(R.string.settings_automatic)
+    val label = when (choice) {
+        "" -> TwoLanguages.second(context, main)?.let { "$automatic · ${name(it)}" } ?: automatic
+        "none" -> stringResource(R.string.own_second_none)
+        else -> name(choice)
     }
-    ResetValue(stringResource(R.string.own_second), now.orEmpty(), "") {
-        now = it.ifEmpty { null }
-        TwoLanguages.choose(context, now)
-    }
-    }
+    fun set(value: String) { choice = value; TwoLanguages.choose(context, value) }
+    ResetEntry(R.string.own_second, stringResource(R.string.own_second_detail), label, choice, "",
+        { set(every[(every.indexOf(choice) + 1) % every.size]) }, ::set)
 }

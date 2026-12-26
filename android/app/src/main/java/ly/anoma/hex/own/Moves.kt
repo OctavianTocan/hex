@@ -80,6 +80,7 @@ internal class Moves private constructor(context: Context) {
     /** What is said shows while it is said. */
     var fullKeys by switch("fullKeys", false)
     var slimVoice by switch("slimVoice", false)
+    var expandedVoice by switch("expandedVoice", false)
     var liveWords by switch("liveWords", true)
 
     var livePosition by percent("livePosition", 0..2, 0)

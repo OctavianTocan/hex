@@ -95,6 +95,7 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Line
                     GradientDrawable().apply { setColor(ink); cornerRadius = dp(10f).toFloat() })
                 setOnClickListener { actions.run(tool); update() }
                 if (look.repeatArrows && tool.direction != null) setOnLongClickListener {
+                    isHapticFeedbackEnabled = ime.feedback.haptics
                     val repeat = object : Runnable {
                         override fun run() {
                             if (!isPressed || !isShown || !isAttachedToWindow) return

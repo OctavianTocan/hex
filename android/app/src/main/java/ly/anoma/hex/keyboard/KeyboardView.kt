@@ -276,7 +276,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         strip.status(phase, hint, menu.visibility == VISIBLE, note)
         checkGrammar()
         when (phase) {
-            SpeechPhase.Opening -> { fallback = false; live.begin() }
+            SpeechPhase.Opening -> { fallback = false; live.begin(full = !compact) }
             SpeechPhase.Listening -> Unit
             SpeechPhase.Transcribing -> live.think()
             SpeechPhase.Idle -> live.rest()
@@ -298,7 +298,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (!fallback && moves.liveCursor) draft.show(text, true, ::overKeys) else overKeys()
     }
     fun settle(text: String) = live.settle(text)
-    fun setLevel(value: Float) = strip.setLevel(value)
+    fun setLevel(value: Float) { strip.setLevel(value); live.level(value) }
     fun flushRollover() = keys.flushRollover()
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }
     /** The editor went away: the next one starts on the letters. */

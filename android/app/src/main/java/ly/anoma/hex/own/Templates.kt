@@ -25,7 +25,10 @@ private class Templates(val c: Context) {
         "wordsUndo", "wordsImports", "importedWordsCount", "importedWordsRevision",
         "private", "unwanted", "signatureText", "voiceOnly")
     private fun prefs(file: String) = c.getSharedPreferences(file, Context.MODE_PRIVATE)
-    private fun include(file: String, key: String) = key !in skip && (file != "own" || key == "model")
+    // Pair rejection counters are stored under a base64-encoded digest in typing.
+    private val refusal = Regex("[A-Za-z0-9+/]{43}=")
+    private fun include(file: String, key: String) = key !in skip && (file != "own" || key == "model") &&
+        !(file == "typing" && refusal.matches(key))
     private val picture = File(c.filesDir, "own-background.jpg")
     private fun photo(id: Long) = File(c.filesDir, "template-photo-$id.jpg")
 
@@ -70,6 +73,10 @@ private class Templates(val c: Context) {
         if (stamp > 0 && photo(stamp).isFile) {
             val temp = File.createTempFile("restore", ".tmp", c.filesDir)
             try { photo(stamp).copyTo(temp, overwrite = true); check(temp.renameTo(picture)) } finally { temp.delete() }
+        }
+        if (root.optJSONObject("own.look")?.optInt("ground") == Ground.Photo.ordinal &&
+            (stamp <= 0 || !photo(stamp).isFile)) {
+            edits[files.indexOf("own.look")].remove("ground").remove("photo")
         }
         edits.forEach { it.apply() }
         Models.choose(c, prefs("own").getString("model", "").orEmpty())

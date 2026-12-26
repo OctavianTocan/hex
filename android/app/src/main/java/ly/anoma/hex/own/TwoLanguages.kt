@@ -27,7 +27,10 @@ internal object TwoLanguages {
         return (0 until phone.size()).map { phone[it].language }.map { if (it == "no" || it == "nn") "nb" else it }
             .firstOrNull { it in all && it != main }
     }
-    fun choose(context: Context, language: String?) = saved(context).edit { putString("second", language ?: NONE) }
+    fun choice(context: Context) = saved(context).getString("second", null).orEmpty()
+    fun choose(context: Context, choice: String) = saved(context).edit {
+        if (choice.isEmpty()) remove("second") else putString("second", choice)
+    }
 
     /** How strange [word] is to [model], in nats. */
     private fun cost(model: TypingModel, word: String): Double {

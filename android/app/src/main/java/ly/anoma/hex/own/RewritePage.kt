@@ -109,7 +109,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
         }, LinearLayout.LayoutParams(-1, dp(28f)))
         val keys = Way.entries.map { way -> key(context.getString(way.title), false) { start(way.asks) } }.toMutableList()
         val here = Locale.getDefault()
-        val language = other(here.language)
+        val language = other(ime.typingLanguage ?: ime.preferences.spoken.code)
         val name = Locale.forLanguageTag(language).getDisplayLanguage(here)
         keys += key(context.getString(R.string.own_rewrite_translate, name), false) { start(Rewriter.translate(language)) }
         keys += key(context.getString(R.string.own_rewrite_say), true) { val kept = written; close(); ime.listenForChange(kept) }

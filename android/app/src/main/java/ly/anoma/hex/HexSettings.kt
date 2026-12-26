@@ -400,20 +400,22 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             (groups.flatMap { it.second } + listOf(Page.Theme, Page.Paint, Page.Model, Page.Motion, Page.Words, Page.Scene,
                                 Page.Live, Page.Phrases, Page.Language, Page.Layout, Page.Dictionary, Page.HoldDelays, Page.Backup,
                                 Page.Height, Page.Holds, Page.HardwareShortcuts, Page.Crashes, Page.Replacements, Page.WordsFile,
-                                Page.Tonette, Page.Sounds, Page.KeyColors, Page.Styles, Page.Policy, Page.Licences, Page.Diagnostics)).filter { dest ->
+                                Page.Tonette, Page.Sounds, Page.KeyColors, Page.Styles, Page.Policy, Page.Licences) + listOfNotNull(Page.Diagnostics.takeIf { BuildConfig.DIAGNOSTICS })).filter { dest ->
                                     val labels = when (dest) {
                                         Page.Appearance -> listOf(R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
                                             R.string.own_font, R.string.own_key_style, R.string.own_shape, R.string.own_borders)
                                         Page.Keyboard -> listOf(R.string.honey_grid, R.string.own_voice_key, R.string.number_row,
                                             R.string.own_one_handed, R.string.clipboard_history, R.string.settings_swipe)
-                                        Page.Grammar -> listOf(R.string.grammar_mark, R.string.grammar_hints) +
+                                        Page.Grammar -> listOf(R.string.grammar_mark, R.string.grammar_hints, R.string.grammar_pace) +
                                             ly.anoma.hex.own.GrammarSettings.groups.values.flatten()
                                         Page.Suggestions -> listOf(R.string.own_habits, R.string.settings_autocorrect,
-                                            R.string.settings_auto_capitalisation, R.string.own_sentence_check)
-                                        Page.Scene -> listOf(R.string.own_live, R.string.own_voice_slim)
+                                            R.string.settings_auto_capitalisation, R.string.own_sentence_check, R.string.notice_bar)
+                                        Page.Scene -> listOf(R.string.own_live, R.string.own_voice_slim, R.string.voice_layout, R.string.voice_expanded)
                                         Page.Motion -> listOf(R.string.settings_popups)
                                         Page.Dictation -> listOf(R.string.own_screen, R.string.dictation_vocabulary)
-                                        Page.Audio -> listOf(R.string.silent_keys, R.string.dictation_sounds)
+                                        Page.Haptics -> listOf(R.string.key_vibration, R.string.hold_click, R.string.slide_ticks)
+                                        Page.Audio -> listOf(R.string.silent_keys, R.string.dictation_sounds,
+                                            R.string.own_pitch, R.string.own_variation, R.string.key_click_volume)
                                         Page.Labs -> listOf(R.string.delete_words, R.string.custom_height, R.string.hardware_keyboard,
                                             R.string.signature, R.string.smart_quotes, R.string.voice_only_mode)
                                         else -> emptyList()
@@ -668,7 +670,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Rule()
                                 // Labs › Automatic listens for the language: off, Automatic dictates in one language, as before.
                                 Toggle(stringResource(R.string.listen_for_language), stringResource(R.string.listen_for_language_detail),
-                                    listenForLanguage, noteLines = Int.MAX_VALUE, default = true) { speech.listenForLanguage = it }
+                                    listenForLanguage, noteLines = Int.MAX_VALUE, default = !fastEnglish) { speech.listenForLanguage = it }
                                 Rule()
                                 // Labs › Learn from my fixes: off, the keyboard tracks nothing, applies nothing and
                                 // offers no hints; on, the learned word pairs are listed with a switch each.

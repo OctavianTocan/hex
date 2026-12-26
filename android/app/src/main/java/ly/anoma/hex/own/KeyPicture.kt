@@ -44,11 +44,16 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.R
+import ly.anoma.hex.keyboard.EnterKey
+import ly.anoma.hex.keyboard.HoneyGrid
+import ly.anoma.hex.keyboard.KeyboardMetrics
+import ly.anoma.hex.speech.SpeechPreferences
+import ly.anoma.hex.speech.Spoken
 
 /** The keyboard with the chosen colours and shapes, drawn small. */
 @Composable
 internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voice: VoiceKey, numberRow: Boolean, hand: Hand,
-                        language: String, pressed: Char?, edit: (LookPart) -> Unit) {
+                        typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, edit: (LookPart) -> Unit) {
     val (ground, veil, borders, round, keyFont, letters, corners, depth, icons, silhouette) = sample
     val amount = .3f + sample.intensity * .014f
     fun symbol(drawable: Int) = look.icon(drawable, icons)
@@ -58,9 +63,19 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
     val chosen = Themes.chosen(context)
     val theme = Themes.all(context).firstOrNull { it.id == chosen } ?: return
     val colours = if (dark) theme.night else theme.day
-    val marked = Themes.worn(context) && !(borders && Themes.gboard(context))
-    val ink = Color(colours.ink)
-    val soft = if (Themes.gboard(context)) Color(colours.quiet) else ink
+    val layout = typing.pinnedLayout ?: SpeechPreferences(context).spoken.layout ?: Spoken.English
+    val page = ly.anoma.hex.keyboard.KeyboardPage(layout, false, false, false, false, EnterKey.from(null),
+        numberRow = numberRow, compactGerman = typing.compactGerman, hungarianQwerty = typing.hungarianQwerty)
+    val lines = page.lines
+    val alphabet = lines.joinToString("")
+    val language = layout.label
+    val overrideKeys = typing.drawnKeyColor.keys
+    val marked = overrideKeys == null && Themes.worn(context) && !(borders && Themes.gboard(context))
+    val ink = Color(overrideKeys?.ink ?: colours.ink)
+    val keyFill = overrideKeys?.keyFill ?: colours.key
+    val plain = overrideKeys?.keyFill ?: colours.modifier
+    val pushed = overrideKeys?.keyPressedFill ?: colours.pressed
+    val soft = if (overrideKeys == null && Themes.gboard(context)) Color(colours.quiet) else ink
     val measurer = rememberTextMeasurer(64)
     val font = remember(keyFont) { keyFont.family }
     val shift = painterResource(symbol(R.drawable.ic_shift))
@@ -162,16 +177,11 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 fontSize = (size * whole * letters / 100f).toSp()))
         fun drawn(icon: Painter, place: Pair<Offset, Size>, colour: Color = ink) = icon(icon, place, 5.4f * whole, colour)
 
-        fun letter(row: Int, index: Float, c: Char) {
+        fun letter(row: Int, index: Float, span: Float, c: Char, digit: Char?) {
             val down = c == pressed
-            val place = cap(row, index, 1f, if (down) colours.pressed else colours.key)
+            val place = cap(row, index, span, if (down) pushed else keyFill)
             val tone = ink
-            val digit = "qwertyuiop".indexOf(c)
-            val hint = when {
-                digit >= 0 && !numberRow -> "1234567890"[digit]
-                sample.hints -> ly.anoma.hex.keyboard.LetterFeedback.letterSymbol(c, digit >= 0)
-                else -> null
-            }
+            val hint = digit ?: if (sample.hints) ly.anoma.hex.keyboard.LetterFeedback.letterSymbol(c, row == 0) else null
             if (hint != null) {
                 val (at, bounds) = place
                 val inset = if (borders) silhouette.hintInset(sample.detail) * bounds.width else 0f
@@ -182,17 +192,19 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
             } else written("$c", place, 5f, tone)
         }
         var row = 0
-        if (numberRow) { "1234567890".forEachIndexed { i, c -> written("$c", cap(row, i.toFloat(), 1f, colours.key), 4.4f) }; row++ }
-        val plain = colours.modifier
-        if (sample.honeycomb) {
+        page.digits?.let { digits ->
+            digits.forEachIndexed { i, c -> written("$c", cap(row, i.toFloat(), 1f, keyFill), 4.4f) }
+            row++
+        }
+        if (sample.honeycomb && HoneyGrid.supports(alphabet)) {
             val pitch = minOf(wide / 8, high * 3 / 3.753f)
-            ly.anoma.hex.keyboard.HoneyGrid.lines("qwertyuiopasdfghjklzxcvbnm").forEachIndexed { n, line ->
+            HoneyGrid.lines(alphabet).forEachIndexed { n, line ->
                 line.forEachIndexed { index, c ->
                     val x = left + wide/2 + (index - (line.length-1)/2f) * pitch
                     val y = 2.5f * whole + (row + 1.5f) * high + (n - 1.5f) * pitch * .8660254f
                     val w = pitch * .93f; val h = w * 1.1547f
                     val bounds = Offset(x-w/2, y-h/2) to Size(w,h)
-                    surface(bounds.first, bounds.second, if (c == pressed) colours.pressed else if (c.isLetter()) colours.key else plain, honey = true)
+                    surface(bounds.first, bounds.second, if (c == pressed) pushed else if (c.isLetter()) keyFill else plain, honey = true)
                     when (c) {
                         '^' -> drawn(shift, bounds, soft)
                         '<' -> drawn(delete, bounds, soft)
@@ -203,26 +215,33 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
             }
             row += 3
         } else {
-        "qwertyuiop".forEachIndexed { i, c -> letter(row, i.toFloat(), c) }; row++
-        "asdfghjkl".forEachIndexed { i, c -> letter(row, i + 0.5f, c) }; row++
-        drawn(shift, cap(row, 0f, 1.5f, plain), soft)
-        "zxcvbnm".forEachIndexed { i, c -> letter(row, i + 1.5f, c) }
-        drawn(delete, cap(row, 8.5f, 1.5f, plain), soft); row++
+            val columns = KeyboardMetrics.columns(lines)
+            val span = 10f / columns
+            val sideWidth = KeyboardMetrics.sideWidth(page, lines) * span
+            lines.forEachIndexed { n, line ->
+                if (n == 2) {
+                    drawn(shift, cap(row, 0f, sideWidth, plain), soft)
+                    drawn(delete, cap(row, 10f - sideWidth, sideWidth, plain), soft)
+                }
+                val start = (columns - line.length) * span / 2f
+                line.forEachIndexed { i, c -> letter(row, start + i * span, span, c, page.hint(n, i)) }
+                row++
+            }
         }
-        written("?123", cap(row, 0f, 1.5f, colours.modifier, special = true), 3.1f, soft)
-        val comma = cap(row, 1.5f, 1f, colours.modifier)
+        written("?123", cap(row, 0f, 1.5f, plain, special = true), 3.1f, soft)
+        val comma = cap(row, 1.5f, 1f, plain)
         if (voice == VoiceKey.Comma) drawn(mic, comma, soft)
         else if (sideKey == SideKey.Comma && voice != VoiceKey.HoldComma) {
             icon(side, comma.first.copy(y = comma.first.y - 2.4f * whole) to comma.second, 3.4f * whole, soft)
             written(",", comma.first.copy(y = comma.first.y + whole) to comma.second, 5f, soft)
         } else written(",", comma, 5f, soft)
         val beside = sideKey == SideKey.Emoji || sideKey == SideKey.Switch || sideKey == SideKey.Comma && voice == VoiceKey.HoldComma
-        if (beside) drawn(side, cap(row, 2.5f, 1f, colours.key))
+        if (beside) drawn(side, cap(row, 2.5f, 1f, keyFill))
         val space = if (beside) 3.5f else 2.5f
-        val bar = cap(row, space, 7.5f - space, if (borders) colours.key else colours.ink and 0xffffff or 0x1a000000, space = true)
+        val bar = cap(row, space, 7.5f - space, if (borders) keyFill else ink.toArgb() and 0xffffff or 0x1a000000, space = true)
         if (sample.spaceName) written(language, bar, 2.8f, soft)
-        cap(row, 7.5f, 1f, colours.modifier).let { if (voice == VoiceKey.Period) drawn(mic, it, soft) else written(".", it, 5.4f, soft) }
-        drawn(enter, cap(row, 8.5f, 1.5f, if (marked) colours.accent else colours.modifier, special = true),
+        cap(row, 7.5f, 1f, plain).let { if (voice == VoiceKey.Period) drawn(mic, it, soft) else written(".", it, 5.4f, soft) }
+        drawn(enter, cap(row, 8.5f, 1.5f, if (marked) colours.accent else plain, special = true),
             if (marked) Color(colours.accentInk) else soft)
     }
 }

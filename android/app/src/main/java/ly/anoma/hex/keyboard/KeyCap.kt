@@ -72,6 +72,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     // sounds as iPhone Hex's follows Keyboard clicks; Labs › Keyboard › Key click volume sets its level ([KeyClick]).
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+            isHapticFeedbackEnabled = haptics()
             downAt = event.eventTime; touchX = event.getX(event.actionIndex); touchY = event.getY(event.actionIndex)
             tap(context, haptics(), Tap.Press, vibrationPercent(), this)
             KeyClick.play(context, sound, clickPercent(), if (textEntry || sound != AudioManager.FX_KEYPRESS_STANDARD)

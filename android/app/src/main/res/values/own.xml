@@ -167,7 +167,7 @@
     <string name="own_rewrite_memory">Too little free memory right now. Close an app and try again.</string>
     <string name="own_rewrite_failed">That didn’t work. Try again.</string>
     <string name="own_backup">Backup</string>
-    <string name="own_backup_intro">One file with all your settings, the words Hex learned and your dictionary. It holds words you typed, so keep it somewhere private. The models are not in it.</string>
+    <string name="own_backup_intro">Settings, learned words and your dictionary. Keep the file private. Photos, imported word lists, clipboard items and downloaded models stay on this phone.</string>
     <string name="own_backup_save">Save a backup</string>
     <string name="own_backup_open">Restore a backup</string>
     <string name="own_backup_saved">Saved.</string>

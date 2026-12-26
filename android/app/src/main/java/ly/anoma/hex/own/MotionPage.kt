@@ -271,11 +271,23 @@ internal fun ScenePage(customize: () -> Unit) {
     var decay by remember { mutableIntStateOf(moves.sceneDecay) }
     var scale by remember { mutableIntStateOf(moves.sceneScale) }
     var mirror by remember { mutableStateOf(moves.sceneMirror) }
-    var slim by remember { mutableStateOf(moves.slimVoice) }
+    var layout by remember { mutableIntStateOf(when {
+        moves.slimVoice -> 1
+        moves.expandedVoice -> 2
+        else -> 0
+    }) }
     var live by remember { mutableStateOf(moves.liveWords) }
-    Card {
-        Toggle(stringResource(R.string.own_voice_slim), stringResource(R.string.own_voice_slim_detail), slim, noteLines = Int.MAX_VALUE) { slim = it; moves.slimVoice = it }
+    Heading(R.string.voice_layout)
+    Choice(listOf(R.string.voice_standard, R.string.voice_compact, R.string.voice_expanded), layout) {
+        layout = it
+        moves.slimVoice = it == 1
+        moves.expandedVoice = it == 2
     }
+    Label(stringResource(when (layout) {
+        1 -> R.string.own_voice_slim_detail
+        2 -> R.string.voice_expanded_detail
+        else -> R.string.voice_standard_detail
+    }), size = 14, muted = true, mod = Modifier.padding(horizontal = 10.dp))
     Card {
         Toggle(stringResource(R.string.own_live), stringResource(R.string.own_live_detail), live, default = true, noteLines = Int.MAX_VALUE) { live = it; moves.liveWords = it }
         run { Rule(); Entry(stringResource(R.string.own_live_style), value = "›", action = customize) }
@@ -296,6 +308,23 @@ internal fun ScenePage(customize: () -> Unit) {
             }
             heard.step(now); picture++
         } while (ValueAnimator.areAnimatorsEnabled() || now - began < 1500)
+    }
+    if (layout == 2) {
+        val dp = LocalDensity.current.density
+        val stage = remember(dp) { Stage(dp) }
+        val ink = colorResource(R.color.ink).toArgb()
+        val tint = if (accent) colorResource(R.color.accent).toArgb() else ink
+        Card {
+            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                Label(stringResource(if (live) R.string.own_live_sample_final else R.string.own_voice_heard), size = 19)
+            }
+            Canvas(Modifier.fillMaxWidth().height(80.dp).padding(horizontal = 16.dp, vertical = 6.dp)) {
+                if (picture >= 0) drawIntoCanvas {
+                    stage.wide = size.width; stage.high = size.height; stage.ink = ink; stage.accent = tint
+                    chosen.render(it.nativeCanvas, stage, heard)
+                }
+            }
+        }
     }
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SettingTitle(R.string.own_scene, chosen, Scene.Dots) { chosen = it; moves.scene = it }

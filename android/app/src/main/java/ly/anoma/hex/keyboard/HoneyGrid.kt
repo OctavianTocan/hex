@@ -8,6 +8,7 @@ import kotlin.math.roundToInt
 /** Point-up hexagons. Each touch belongs to the nearest centre, including the triangular row overlaps. */
 internal class HoneyGrid(context: Context, private val reach: Int) : ViewGroup(context) {
     companion object {
+        fun supports(letters: String) = letters.length == 26 && letters.all(Char::isLetter) && letters.toSet().size == 26
         fun lines(letters: String) = listOf(letters.take(8), letters.substring(8, 15),
             letters.substring(15, 17) + " " + letters.substring(17, 19) + " " + letters.substring(19, 21),
             "^" + letters.substring(21) + "<")

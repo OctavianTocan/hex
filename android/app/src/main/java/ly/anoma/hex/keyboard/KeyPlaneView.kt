@@ -599,7 +599,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             if (index == 2) deleteKey = newDeleteKey().also { row.add(it, columns - side, side) }
         }
         val alphabet = lines.joinToString("")
-        if (look.honeycomb && !symbols && alphabet.length == 26 && letters.size == 26 && alphabet.all { it.isLetter() }) {
+        if (look.honeycomb && !symbols && HoneyGrid.supports(alphabet) && letters.size == 26) {
             val shift = (rows.getChildAt(rows.childCount - 1) as android.view.ViewGroup).getChildAt(0) as KeyCap
             val start = if (page.digits == null) reach else 0
             val grid = HoneyGrid(context, start)

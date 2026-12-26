@@ -20,10 +20,10 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
     val store = ModelStore("own-$id", bytes, hash, "https://huggingface.co/$path", "gguf", wifiFirst = true)
 
     fun writes(language: DictationLanguage) = "*" in languages || language.code in languages
-    fun writes(options: SpeechOptions) = !options.translate && options.languages.all(::writes)
-    /** Cohere's can't find out by itself: with several languages it is told the first. */
-    fun language(options: SpeechOptions) =
-        (if (id.startsWith("Cohere")) options.languages.firstOrNull() else options.languages.singleOrNull())?.code?.takeIf { hint }
+    // Cohere needs a single language hint. Preserve bilingual detection by using the fallback.
+    fun writes(options: SpeechOptions) = !options.translate && options.languages.all(::writes) &&
+        (!id.startsWith("Cohere") || options.languages.size == 1)
+    fun language(options: SpeechOptions) = options.languages.singleOrNull()?.code?.takeIf { hint }
 }
 
 /** What the Mac app says about a model it advises for a language. */

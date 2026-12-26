@@ -36,13 +36,14 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
     fun fill() {
         val items = ClipboardHistory.items(context)
         val said = if (secureField()) emptyList() else ly.anoma.hex.own.SaidLately.recent()
-        if (items.isEmpty() && said.isEmpty() && pictures().isEmpty()) {
+        val images = if (secureField()) 0 else ly.anoma.hex.own.Pictures.historyCount()
+        if (items.isEmpty() && said.isEmpty() && images == 0) {
             body.addView(text(s(R.string.keyboard_clipboard_empty), 14f, 450, R.color.quiet).apply {
                 gravity = Gravity.CENTER; setPadding(dp(16f), dp(28f), dp(16f), dp(28f))
             }, LinearLayout.LayoutParams(-1, -2))
             return
         }
-        header(items.count { !it.pinned } + said.size + pictures().size)
+        header(items.count { !it.pinned } + said.size + images)
         val (pinned, recent) = items.partition { it.pinned }
         section(R.string.keyboard_clipboard_pinned, pinned)
         section(R.string.own_clipboard_recent, recent)
@@ -114,8 +115,10 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
             gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(40f); setPadding(dp(16f), 0, dp(4f), 0)
         }
         if (clearing && unpinned > 0) {
-            line.addView(text(context.resources.getQuantityString(R.plurals.keyboard_clipboard_clear_confirm, unpinned, unpinned),
-                13f, 500, R.color.ink).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
+            body.addView(text(s(R.string.clear_history_scope), 14f, 500, R.color.ink).apply {
+                setPadding(dp(16f), dp(10f), dp(16f), 0)
+            }, LinearLayout.LayoutParams(-1, -2))
+            line.gravity = Gravity.END or Gravity.CENTER_VERTICAL
             line.addView(action(R.string.keyboard_clipboard_cancel) { clearing = false; redraw() })
             line.addView(action(R.string.keyboard_clipboard_clear) {
                 ClipboardHistory.clearUnpinned(context)

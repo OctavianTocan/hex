@@ -118,15 +118,28 @@ internal class KeyboardEngine(
     var learnsTyping = true
         private set
     private var fieldLearns = true
-    /** Private typing was turned on or off. */
+    private var protectedDraft = false
     fun privacyChanged() {
+        protectDraft()
+        resumeIfEmpty()
+        surface?.toolsChanged()
+    }
+    // A word in progress can include letters entered privately before the switch changed.
+    fun protectDraft() {
+        protectedDraft = true
+        learnsTyping = false
         tracker.discard()
         main?.removeCallbacks(checkDictation)
         surface?.clearPrediction()
-        learnsTyping = fieldLearns && !privately()
         ly.anoma.hex.own.Nearby.forget()
         forgetFieldWords()
-        surface?.toolsChanged()
+    }
+    private fun resumeIfEmpty() {
+        if (protectedDraft && !privately() && fieldLearns && !secure && selStart == 0 && selEnd == 0 &&
+            target.before(1) == "" && target.after(1) == "") {
+            protectedDraft = false
+            learnsTyping = true
+        }
     }
     private var prefix = ""
     private var expectedCaret = -1
@@ -306,15 +319,8 @@ internal class KeyboardEngine(
     /** The strip already said, in this field, that its swipes can't be read. */
     private var toldSwipe = false
 
-    @JvmOverloads
-    fun startInput(attribute: EditorInfo, keepState: Boolean = false) {
-        if (keepState) {
-            editor = attribute
-            selStart = attribute.initialSelStart; selEnd = attribute.initialSelEnd
-            // An app that empties its field this way (a message sent) starts a sentence again.
-            edits++; refreshCaps(); capsSoon()
-            return
-        }
+    fun startInput(attribute: EditorInfo) {
+        if (attribute.packageName != editor?.packageName) protectedDraft = false
         tracker.finish()
         edited()
         // The previous field's word, composing region and all, is gone with it.
@@ -326,7 +332,9 @@ internal class KeyboardEngine(
         correctingField = field.corrects
         exactField = field.exact
         keyEventEditor = field.keyEvents
-        fieldLearns = field.learns; learnsTyping = fieldLearns && !privately()
+        fieldLearns = field.learns
+        protectedDraft = protectedDraft || privately() || !fieldLearns
+        learnsTyping = fieldLearns && !protectedDraft
         resetTyping(); word = null; clearSpaces(); forgetSwipe(); toldSwipe = false; habitWatch.forget()
         adaptive = adaptiveTouch(); adaptive?.beginSession()
         fast = fastTaps()
@@ -334,6 +342,7 @@ internal class KeyboardEngine(
         symbols = pad != null
         more = false; shift.reset()
         selStart = attribute.initialSelStart; selEnd = attribute.initialSelEnd
+        resumeIfEmpty()
         forgetFieldWords()
         refreshCaps(force = true); capsSoon()
     }
@@ -342,6 +351,7 @@ internal class KeyboardEngine(
         tracker.observe()
         selectionSeq++
         selStart = newSelStart; selEnd = newSelEnd
+        resumeIfEmpty()
         dictated?.let { if (!undoable(it)) offerUndo(null) }
         if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) {
             if (expectedCaret >= 0) {
@@ -921,7 +931,7 @@ internal class KeyboardEngine(
     }
     internal val grammarAllowed get() = correctingField && learnsTyping && !privately() && !secure && !exactField &&
         !keyEventEditor && plainTextField() && target.connected
-    internal val quickGrammarAllowed get() = grammarAllowed && writes == "en"
+    internal val quickGrammarAllowed get() = grammarAllowed && typingLanguage() != null && word?.standIn != true && writes == "en"
     internal val previewsAllowed get() = correctingField && learnsTyping && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
     internal fun atEnd() = previewsAllowed && target.after(1) == "" && target.selected().isNullOrEmpty()
     internal fun predictPhrase(limit: Int, threshold: Int, ready: (String, () -> Unit) -> Unit) {
@@ -947,6 +957,7 @@ internal class KeyboardEngine(
     }
 
     private fun forgetFieldWords() {
+        leaning = null
         models.values.forEach { it.model.sentence?.forget() }
         typedTail = ""; dropping = null; refused = null
         corrected.clear(); leave.clear(); habitWatch.forget()

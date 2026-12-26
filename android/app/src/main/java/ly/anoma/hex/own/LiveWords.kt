@@ -33,6 +33,13 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     private val paint = Paint(TextView(context).apply { useInter(500) }.paint).apply { isAntiAlias = true; textSize = 21 * density }
     private val ink = context.getColor(R.color.ink)
     private val moves = Moves.of(context)
+    private val signal = Heard()
+    private val stage = Stage(density)
+    private var expanded = false
+    private var scene = Scene.Dots
+    private var gain = 1f
+    private val textHeight get() = if (expanded) height * .64f else height.toFloat()
+    private val returnIcon = context.getDrawable(R.drawable.ic_keyboard)?.mutate()?.also { it.setTint(ink) }
     private var style = 0
     private var pace = 1f
     private var fade = 1f
@@ -63,7 +70,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     }
 
     /** A dictation starts. */
-    fun begin() {
+    fun begin(full: Boolean = false) {
         removeCallbacks(leave)
         refused = false; settled = false; thinking = 0L
         style = moves.liveStyle
@@ -76,6 +83,32 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         space = paint.measureText(" ")
         if (visibility == VISIBLE) { animate().cancel(); showKeys(1f) }
         visibility = GONE; forget()
+        expanded = full && moves.expandedVoice && !moves.slimVoice
+        if (expanded) {
+            signal.clear()
+            scene = moves.scene
+            gain = moves.sceneGain / 100f
+            signal.speed = moves.sceneSpeed / 100f
+            signal.decay = moves.sceneDecay / 100f
+            signal.scale = moves.sceneScale / 100f
+            signal.mirror = moves.sceneMirror
+            stage.ink = ink
+            stage.accent = if (moves.sceneAccent) context.getColor(R.color.accent) else ink
+            contentDescription = context.getString(R.string.voice_show_keys)
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+            visibility = VISIBLE; alpha = 1f; last = 0L
+            showKeys(0f)
+            invalidate()
+        } else {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            contentDescription = null
+        }
+    }
+    fun level(rms: Float) {
+        if (expanded && visibility == VISIBLE && !settled) {
+            signal.push(Heard.loudness(rms) * gain, SystemClock.uptimeMillis())
+            invalidate()
+        }
     }
     /** What was understood so far. */
     fun heard(text: String) {
@@ -90,7 +123,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     fun think() { if (visibility == VISIBLE && thinking == 0L) { thinking = SystemClock.uptimeMillis(); invalidate() } }
     /** The finished text, which is in the field already. */
     fun settle(text: String) {
-        if (visibility != VISIBLE) return
+        if (visibility != VISIBLE || !moves.liveWords) return
         thinking = 0L; settled = true
         become(text)
         removeCallbacks(leave); postDelayed(leave, moves.liveStay.toLong())
@@ -174,16 +207,16 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
             word.toX = x; word.toY = y; x += wide
             if (!word.placed) { word.placed = true; word.x = word.toX; word.y = word.toY }
         }
-        val position = moves.livePosition
+        val position = if (expanded) 1 else moves.livePosition
         if (position != 0) {
-            val dy = (height - y - line * .35f).coerceAtLeast(0f) * position / 2f
+            val dy = (textHeight - y - line * .35f).coerceAtLeast(0f) * position / 2f
             for (row in words.groupBy { it.toY }.values) {
                 val end = row.last()
                 val dx = (width - side - end.toX - paint.measureText(end.text)).coerceAtLeast(0f) / 2
                 for (word in row) { word.toX += dx; word.toY += dy }
             }
         }
-        toScroll = maxOf(0f, y + line * .6f - height)
+        toScroll = maxOf(0f, y + line * .6f - textHeight)
     }
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { lay() }
 
@@ -195,7 +228,32 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         val near = if (still) 1f else 1 - exp(-passed * 16 * pace)
         scroll += (toScroll - scroll) * near
         var moves = kotlin.math.abs(toScroll - scroll) > .5f || glowOn && thinking != 0L
-        canvas.save(); canvas.translate(0f, -scroll)
+        if (expanded) {
+            signal.thinking = thinking != 0L && !settled
+            signal.step(now)
+            val button = minOf(height * .15f, 42 * density)
+            val waveHeight = height - textHeight - button
+            stage.wide = width - 2 * side
+            stage.high = waveHeight
+            canvas.save()
+            canvas.translate(side, textHeight)
+            canvas.clipRect(0f, 0f, stage.wide, stage.high)
+            scene.render(canvas, stage, signal)
+            canvas.restore()
+            val x = width / 2
+            val y = height - (button / 2).toInt()
+            val half = (button * .29f).toInt()
+            returnIcon?.setBounds(x - half, y - half, x + half, y + half)
+            returnIcon?.draw(canvas)
+            if (words.isEmpty() && !settled) {
+                val status = context.getString(if (signal.thinking) R.string.keyboard_transcribing else R.string.own_voice_heard)
+                write(canvas, status, (width - paint.measureText(status)) / 2, textHeight / 2 + line / 3, ink, .72f)
+            }
+            if (!settled && isShown && ValueAnimator.areAnimatorsEnabled()) postInvalidateOnAnimation()
+        }
+        canvas.save()
+        if (expanded) canvas.clipRect(0f, 0f, width.toFloat(), textHeight)
+        canvas.translate(0f, -scroll)
         for ((i, word) in words.withIndex()) {
             word.x += (word.toX - word.x) * near; word.y += (word.toY - word.y) * near
             if (kotlin.math.abs(word.toX - word.x) + kotlin.math.abs(word.toY - word.y) > .5f) moves = true

@@ -247,4 +247,13 @@
     <string name="model_current">Current dictation model</string>
     <string name="model_fallback">Selected · using %1$s for now</string>
     <string name="grammar_manual">Quick checks are English only. Use a writing model that supports your language.</string>
+    <string name="voice_layout">Recording view</string>
+    <string name="voice_standard">Standard</string>
+    <string name="voice_compact">Compact</string>
+    <string name="voice_expanded">Expanded</string>
+    <string name="voice_show_keys">Show keyboard</string>
+    <string name="voice_expanded_detail">See the animation below the transcript. Tap the panel to bring back the keys.</string>
+    <string name="voice_standard_detail">Show the animation in the bar above the keys.</string>
+    <string name="prediction_low_memory">Built-in suggestions · too little free memory for LFM2.5</string>
+    <string name="clear_history_scope">Clear unpinned text, pictures and recent dictations?</string>
 </resources>

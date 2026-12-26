@@ -133,7 +133,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
             if (!tight) {
                 Box(Modifier.width(width)) {
                     KeyPicture(look, if (comparing) before else now, sideKey, voice, numberRow, hand,
-                        typing.pinnedLayout?.label ?: java.util.Locale.getDefault().displayLanguage, pressed, edit)
+                        typing, pressed, edit)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -202,7 +202,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 Label(stringResource(R.string.own_background), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
                 Choice(listOf(R.string.own_background_plain, R.string.own_background_gradient, R.string.own_background_photo), ground.ordinal) {
                     if (it != Ground.Photo.ordinal) look.ground = Ground.entries[it]
-                    else if (Backdrop.photo(activity) == null) pick() else look.ground = Ground.Photo
+                    else if (Backdrop.photo(activity) == null) pick() else look.photo()
                 }
                 if (ground == Ground.Photo) Card {
                     Entry(stringResource(R.string.own_background_another), action = pick)

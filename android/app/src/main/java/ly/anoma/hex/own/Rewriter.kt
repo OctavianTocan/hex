@@ -54,7 +54,10 @@ internal object Rewriter {
                 Language.freeOthers(model)
                 // Recover the dictation model's memory before loading a local writer.
                 SpeechModel.releaseNow()
-                if (!model.ready(app)) { end = End.NoRoom; return@run }
+                if (!model.ready(app)) {
+                    end = if (model.here(app) && !model.canLoad(app)) End.NoRoom else End.Failed
+                    return@run
+                }
                 model.stop(false)
                 if (mine != turn) { end = End.Stopped; return@run }
                 val format = chosen.prompt

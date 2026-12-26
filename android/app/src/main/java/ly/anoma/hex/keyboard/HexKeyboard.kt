@@ -454,8 +454,6 @@ class HexKeyboard : InputMethodService() {
 
     /** The field's type as Hex last started in it: an app can change it in place (restarting the same box). */
     private var fieldType = 0 to 0
-    private var fieldPackage: String? = null
-    private var fieldId = 0
     private var typeChanged = false
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
@@ -463,19 +461,14 @@ class HexKeyboard : InputMethodService() {
         view?.newGrammarField()
         typeChanged = restarting && fieldType != attribute.inputType to attribute.imeOptions
         fieldType = attribute.inputType to attribute.imeOptions
-        val sameEditor = restarting && inField && capture.phase != SpeechPhase.Idle &&
-            !typeChanged && attribute.packageName == fieldPackage && attribute.fieldId == fieldId &&
-            !FieldTyping.of(attribute.inputType, attribute.imeOptions).secure &&
-            (attribute.fieldId > 0 || (attribute.initialSelStart == engine.selectionStart && attribute.initialSelEnd == engine.selectionEnd))
-        if (!sameEditor) { Nearby.forget(); view?.clearTranscript() }
-        fieldPackage = attribute.packageName
-        fieldId = attribute.fieldId
-        if (!sameEditor) nextEnglish = null
-        // Another field never receives an old result: its dictation is kept to offer. An in-place restart on the
-        // exact same editor while dictating (Compose recomposition, window resize) preserves the active dictation.
-        field.started(attribute.packageName, sameField = sameEditor)
-        if (!sameEditor) capture.leave()
-        engine.startInput(attribute, keepState = sameEditor)
+        // A web view can restart input with the very same id and cursor for a different field.
+        // Retire that destination and offer a pending transcript for explicit recovery instead.
+        Nearby.forget()
+        view?.clearTranscript()
+        nextEnglish = null
+        field.started(attribute.packageName)
+        capture.leave()
+        engine.startInput(attribute)
         inField = true
     }
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
@@ -717,7 +710,7 @@ class HexKeyboard : InputMethodService() {
             return false
         }
         engine.clearForDictation(); lookAround()
-        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession()), field.current, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
+        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
         nextEnglish = null
         return true
     }
@@ -747,7 +740,7 @@ class HexKeyboard : InputMethodService() {
         }
         if (blocked != null) { voice.status(SpeechPhase.Idle, blocked); return }
         engine.clearForDictation(); lookAround()
-        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession()), field.current)
+        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current)
         nextEnglish = null
     }
     /** The bar's ✓: finish the dictation, or start one again after a blocked or failed start. */
@@ -864,6 +857,7 @@ class HexKeyboard : InputMethodService() {
             preferences.signatureSameLine)
         val kind = currentInputEditorInfo?.inputType ?: 0
         val address = if (FieldKind.of(kind) == FieldKind.Email) SaidAddress.of(text) else null
+        if (!options.mayLearn) engine.protectDraft()
         if (feedback.clipboardHistory && engine.learnsTyping && !engine.secure && !PrivateTyping.on(this)) SaidLately.said(address ?: text)
         if (address != null) { engine.typeAddress(address); return }
         engine.insertDictation(signed ?: text, if (options.translate) "en" else options.spoken.code, signed != null,
@@ -882,7 +876,8 @@ class HexKeyboard : InputMethodService() {
     private fun keep(text: String, heard: String, options: SpeechOptions, app: String?) {
         if (app == null) return
         val earlier = kept?.takeIf { it.app == app && !it.offered }
-        kept = Kept(earlier?.let { it.text + " " + text } ?: text, earlier?.let { it.heard + " " + heard } ?: heard, options, app)
+        kept = Kept(earlier?.let { it.text + " " + text } ?: text, earlier?.let { it.heard + " " + heard } ?: heard,
+            options.copy(mayLearn = options.mayLearn && earlier?.options?.mayLearn != false), app)
         main.removeCallbacks(forgetKept)
         main.postDelayed(forgetKept, KEPT_MS)
         offerKept()
@@ -1002,7 +997,7 @@ class HexKeyboard : InputMethodService() {
     private fun typesHardwareKeys() = bar == null && engine.hardwareTyping
     override fun onFinishInputView(finishingInput: Boolean) { leaveEditor(finishingInput); super.onFinishInputView(finishingInput) }
     override fun onFinishInput() {
-        field.finished(); Nearby.forget(); fieldPackage = null; fieldId = 0; Habits.saveAll()
+        field.finished(); Nearby.forget(); Habits.saveAll()
         leaveEditor(fieldGone = true); inField = false; super.onFinishInput()
     }
     // The keyboard dismissed: the next showing has its keys again (Labs › Keyboard › Voice bar from the Hex menu), or

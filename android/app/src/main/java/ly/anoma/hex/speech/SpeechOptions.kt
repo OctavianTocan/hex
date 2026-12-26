@@ -57,13 +57,14 @@ internal enum class DictationLanguage(val code: String, val label: String, val l
     Chinese("zh", "中文", null),
     // Indonesian is typed on the English keys, with no typing model of its own yet, as Polski is. Its name is the one
     // Android gives it in its own language.
-    Indonesian("id", "Indonesia", null);
+    Indonesian("id", "Indonesia", null), Arabic("ar", "العربية", null), Hebrew("he", "עברית", null);
 
     companion object {
         fun matching(code: String?): DictationLanguage? = when (code) {
             "no", "nb", "nn" -> Norwegian
             // Android's Locale still names Indonesian by its legacy ISO 639 code, "in".
             "in" -> Indonesian
+            "iw" -> Hebrew
             else -> entries.firstOrNull { it.code == code }
         }
         /** Automatic: the keyboard's layout when one is chosen there, as iPhone dictation follows the
@@ -152,7 +153,8 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    val candidates: List<DictationLanguage> = emptyList(),
                                    /** The names around the cursor, asked for only when the words are worked out: those on the
                                     * screen come while somebody speaks (own/Nearby.kt). Hints, never spellings. */
-                                   val nearby: () -> List<String> = { emptyList() }) {
+                                   val nearby: () -> List<String> = { emptyList() },
+                                   val mayLearn: Boolean = true) {
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it
@@ -208,16 +210,19 @@ internal class SpeechPreferences(private val context: Context) {
     // Labs › Automatic listens for the language, on by default unless Faster English dictation is on.
     var listenForLanguage: Boolean
         get() = prefs.getBoolean("listenForLanguage", !fastEnglish)
-        set(value) { prefs.edit().putBoolean("listenForLanguage", value).apply() }
+        set(value) {
+            val edit = prefs.edit()
+            if (value == !fastEnglish) edit.remove("listenForLanguage") else edit.putBoolean("listenForLanguage", value)
+            edit.apply()
+        }
     /** What Automatic chooses among, whether or not it is the language chosen now: [automaticLanguage] alone with the
      * lab off. */
     val automaticCandidates: List<DictationLanguage>
         get() = if (!listenForLanguage) listOf(automaticLanguage)
             else DictationLanguage.candidates(automaticLanguage, phoneLanguages(), DictationLanguage.matching(prefs.getString("picked", null)), secondTyped)
-    /** The second language that is typed (own/TwoLanguages.kt), unless the model chosen for dictation can't write it. */
+    /** The second language that is typed (own/TwoLanguages.kt). */
     private val secondTyped: DictationLanguage?
         get() = DictationLanguage.matching(ly.anoma.hex.own.TwoLanguages.second(context, automaticLanguage.layout?.layoutCode))
-            ?.takeIf { language -> ly.anoma.hex.own.Models.picked(context)?.writes(language) != false }
     /** What a dictation chooses among now ([SpeechOptions.candidates]): empty unless Automatic is chosen with the lab on. */
     val candidates: List<DictationLanguage>
         get() = if (language != null || !listenForLanguage) emptyList() else automaticCandidates

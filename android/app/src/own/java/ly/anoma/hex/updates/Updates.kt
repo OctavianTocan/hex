@@ -49,6 +49,7 @@ internal object Updates {
     /** The keyboard's field now, unless it is a password field. */
     private var keyboard: ((StripNotice?) -> Unit)? = null
     @Volatile private var session = 0
+    @Volatile private var scheduled = false
     /** Android's question for the first installation shows only over an open app. */
     @Volatile private var open = false
 
@@ -156,18 +157,25 @@ internal object Updates {
     }
 
     /** Installs the newest version. The server keeps only the last few, so it is asked again first. */
-    private fun put(c: Context, hinted: Boolean = true) {
+    private fun put(c: Context, hinted: Boolean = true, permitted: (() -> Boolean)? = null) {
+        fun proceed() {
+            if (permitted?.invoke() == false) throw java.util.concurrent.CancellationException()
+        }
+        var pending = 0
         try {
+            proceed()
             val server = Server(c)
             full = false
             try {
                 val new = try { ask(c) ?: return ready() } catch (e: IOException) { offer.value?.takeIf(server::here) ?: throw e }
-                server.download(new) { percent.value = it }
+                proceed()
+                server.download(new) { proceed(); percent.value = it }
             } catch (_: IOException) {
                 if ((offer.value?.size ?: 0) > c.cacheDir.usableSpace) { full = true; why.value = c.getString(R.string.own_update_full); phase.value = Phase.Failed }
                 else phase.value = Phase.Offline
                 return
             }
+            proceed()
             if (!hinted) server.hints.delete()
             phase.value = Phase.Installing
             val installer = c.packageManager.packageInstaller
@@ -178,15 +186,27 @@ internal object Updates {
                 setInstallReason(PackageManager.INSTALL_REASON_USER)
                 setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             })
+            scheduled = permitted != null
+            pending = session
             installer.openSession(session).use { new ->
                 fun put(from: File, name: String) =
                     new.openWrite(name, 0, from.length()).use { to -> from.inputStream().use { it.copyTo(to) }; new.fsync(to) }
                 put(server.file, "h4x.apk")
                 if (server.hints.exists()) put(server.hints, "h4x.dm")
+                proceed()
                 new.commit(PendingIntent.getBroadcast(c, 0, Intent(c, Installed::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE).intentSender)
+                pending = 0
             }
-        } catch (e: Exception) { failed(c, e.message) }
+        } catch (e: Exception) {
+            if (pending != 0) {
+                val id = pending
+                session = 0
+                runCatching { c.packageManager.packageInstaller.abandonSession(id) }
+            }
+            if (permitted == null) failed(c, e.message)
+            else ready()
+        }
     }
 
     /** Tries once more without the hints, in case they were the reason. */
@@ -200,12 +220,18 @@ internal object Updates {
 
     /** At night. Android lets an app the person allowed to install replace itself without asking, however it came here first;
      * should it want to ask after all, the question waits until Hex is open. */
-    fun quietly(context: Context, done: () -> Unit) {
+    fun quietly(context: Context, active: () -> Boolean, done: () -> Unit) {
         val c = context.applicationContext
         worker.execute {
             try {
+                fun idle() = active() && automatic(c) && !c.getSystemService(android.os.PowerManager::class.java).isInteractive
+                fun available() = phase.value in listOf(Phase.Ready, Phase.Offline, Phase.Failed)
+                if (!idle() || !available()) return@execute
                 val new = ask(c)
-                if (new != null && allowed(c)) { open = false; put(c) }
+                if (new != null && allowed(c) && idle() && available()) {
+                    open = false
+                    put(c, permitted = { idle() && allowed(c) })
+                }
             } catch (_: Exception) {} finally { done() }
         }
     }
@@ -219,7 +245,8 @@ internal object Updates {
                 if (question != null && open) c.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else ready()
             }
             PackageInstaller.STATUS_FAILURE_ABORTED -> ready()
-            else -> failed(c.applicationContext, said.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
+            // The idle job has ended. A retry needs a new scheduled window.
+            else -> if (scheduled) ready() else failed(c.applicationContext, said.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
         }
     }
 
@@ -234,6 +261,21 @@ class Installed : BroadcastReceiver() {
 
 /** The nightly look for a new version. */
 class Quietly : JobService() {
-    override fun onStartJob(params: JobParameters): Boolean { Updates.quietly(this) { jobFinished(params, false) }; return true }
-    override fun onStopJob(params: JobParameters) = false
+    @Volatile private var running: JobParameters? = null
+    override fun onStartJob(params: JobParameters): Boolean {
+        running = params
+        Updates.quietly(this, { running === params }) {
+            android.os.Handler(mainLooper).post {
+                if (running === params) {
+                    running = null
+                    jobFinished(params, false)
+                }
+            }
+        }
+        return true
+    }
+    override fun onStopJob(params: JobParameters): Boolean {
+        running = null
+        return false
+    }
 }
