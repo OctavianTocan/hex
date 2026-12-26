@@ -1,0 +1,4 @@
+<!-- OpenCode's align-right (MIT, see assets/licenses/credits.txt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="20" android:viewportHeight="20">
+    <path android:pathData="M12.292 6.04167L16.2503 9.99998L12.292 13.9583M2.91699 9.99998H15.6253M17.0837 3.75V16.25" android:strokeColor="#FFFFFF" android:strokeWidth="1.25" android:strokeLineCap="square" />
+</vector>

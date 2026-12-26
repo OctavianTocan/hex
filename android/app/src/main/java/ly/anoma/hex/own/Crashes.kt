@@ -5,6 +5,9 @@ import android.app.ApplicationExitInfo
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -47,16 +50,49 @@ internal object Crashes {
         folder = File(context.noBackupFilesDir, FOLDER)
         version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
         val before = Thread.getDefaultUncaughtExceptionHandler()
+        val main = Looper.getMainLooper()
         Thread.setDefaultUncaughtExceptionHandler { thread, why ->
+            // The thread is gone, but nothing says the keyboard has to go with it.
+            if (thread !== main.thread && forgivable(why)) { note(thread.name, why); mend(true); return@setDefaultUncaughtExceptionHandler }
             runCatching { write("stopped", thread.name, why) }
             before?.uncaughtException(thread, why)
         }
+        // Everything the main thread does from here on it does inside this: a touch, a drawing or a timer that fails is
+        // written down and left, instead of closing the keyboard while someone types.
+        Handler(main).post {
+            while (true) try { Looper.loop(); return@post } catch (why: Throwable) {
+                if (!forgivable(why)) throw why
+                note("main", why); mend(false)
+            }
+        }
     }
+
+    /** Set while the keyboard lives: makes it afresh after a failure. Told whether one of its other threads ended by it. */
+    @Volatile var recover: ((Boolean) -> Unit)? = null
+    private fun mend(ownThread: Boolean) { Handler(Looper.getMainLooper()).post { recover?.invoke(ownThread) } }
+
+    private val failed = ArrayDeque<Long>()
+    /** Whether Hex can go on after [why]: while the keyboard lives, for a few failures in a row and no more, and never where
+     * Android was only starting a part of the app, or in the app's own pages, which don't draw again after a failure. */
+    private fun forgivable(why: Throwable): Boolean {
+        if (recover == null) return false
+        if (generateSequence(why) { it.cause }.take(5).flatMap { it.stackTrace.asSequence() }.any {
+                it.className.startsWith("androidx.compose.") || it.className == "android.app.ActivityThread" && it.methodName in STARTING }) return false
+        val now = SystemClock.uptimeMillis()
+        return synchronized(failed) {
+            while (failed.isNotEmpty() && now - failed.first() > ROW_MS) failed.removeFirst()
+            failed.addLast(now)
+            failed.size <= ROW
+        }
+    }
+    private val STARTING = setOf("performLaunchActivity", "performResumeActivity", "handleStartActivity", "handleCreateService", "handleBindApplication")
+    private const val ROW = 4
+    private const val ROW_MS = 10_000L
 
     /** Runs [block]; when it fails, the failure is written down and [instead] stands in for its answer, so that a suggestion
      * which can't be worked out never takes the keyboard away from under the fingers. */
     inline fun <T> guard(what: String, instead: T, block: () -> T): T =
-        try { block() } catch (why: Exception) { note(what, why); instead }
+        try { block() } catch (why: Throwable) { note(what, why); instead }
 
     /** The same failure is written once for each time Hex runs. */
     fun note(what: String, why: Throwable) {
@@ -101,7 +137,8 @@ internal object Crashes {
             context.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 32)
         }.getOrDefault(emptyList()).mapNotNull { exit -> name(exit)?.let { it to exit } }
             .filter { (_, exit) -> own.none { abs(it.at - exit.timestamp) < SAME_MS } }
-            .map { (name, exit) ->
+            .map { (what, exit) ->
+                val name = if (exit.processName?.endsWith(":models") == true) "$what, language model" else what
                 val trace = if (exit.reason != ApplicationExitInfo.REASON_ANR) null else runCatching {
                     exit.traceInputStream?.bufferedReader()?.use { it.readText() }
                 }.getOrNull()?.let { all ->

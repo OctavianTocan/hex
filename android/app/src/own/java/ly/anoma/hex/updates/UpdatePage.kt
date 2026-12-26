@@ -62,7 +62,10 @@ internal fun UpdateOver(activity: ComponentActivity) {
     }
     val release = Updates.offer.collectAsState().value
     val brought = Updates.brought.collectAsState().value
-    if (release != null) UpdatePage(release)
+    // When it can't go in now, Back leads into the app until the next look at it.
+    var later by remember(release) { mutableStateOf(false) }
+    if (release != null && !later) UpdatePage(release) { later = true }
+    else if (release != null) Unit
     else if (brought.isNotEmpty()) Page(stringResource(R.string.own_update_brought), null, brought, stringResource(R.string.own_update_go_on), 1f,
         { Updates.seen(activity) }) { Updates.seen(activity) }
 }
@@ -120,9 +123,9 @@ private fun Modifier.fadesOut() = graphicsLayer { compositingStrategy = Composit
 /** "Today", "Yesterday", then the date, of a minute since 1970. */
 private fun day(minute: Long) = DateUtils.getRelativeTimeSpanString(minute * 60_000, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString()
 
-/** Fills the app while a newer version waits. Back leaves the app. */
+/** Fills the app while a newer version waits. Back leaves the app, or only the page ([away]) when it can't be had now. */
 @Composable
-private fun UpdatePage(release: Release) {
+private fun UpdatePage(release: Release, away: () -> Unit) {
     val c = LocalContext.current
     val phase = Updates.phase.collectAsState().value
     val percent = Updates.percent.collectAsState().value
@@ -146,7 +149,9 @@ private fun UpdatePage(release: Release) {
         else -> null
     }
     Page(stringResource(R.string.own_update_title), says, remember(release) { release.news(Updates.installed(c)) }, act,
-        if (phase == Phase.Loading) percent / 100f else 1f, { activity(c)?.moveTaskToBack(true) }) { slow = false; Updates.install(c) }
+        if (phase == Phase.Loading) percent / 100f else 1f, {
+            if (phase == Phase.Offline || phase == Phase.Failed || phase == Phase.Asking || slow) away() else activity(c)?.moveTaskToBack(true)
+        }) { slow = false; Updates.install(c) }
 }
 
 private tailrec fun activity(c: Context): Activity? = when (c) { is Activity -> c; is ContextWrapper -> activity(c.baseContext); else -> null }

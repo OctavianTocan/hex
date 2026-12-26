@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
 internal class Picture(val uri: Uri, val type: String, val at: Long, val screenshot: Boolean, val small: Bitmap)
 
 /** The newest screenshot or copied picture, for two minutes and until it is used or typed past. Screenshots are looked for only
- * with the phone's permission for pictures, which the switch in Appearance asks for; a copied picture needs none. Nothing is
+ * with the phone's permission for pictures, which Hex asks for once when it is opened; a copied picture needs none. Nothing is
  * looked at while the keyboard is away, and nothing but the picture that is tapped is ever read whole. */
 internal class Pictures(private val ime: HexKeyboard, private val changed: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
@@ -84,7 +84,7 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
     private fun takes(type: String) = ime.currentInputEditorInfo?.contentMimeTypes?.any { ClipDescription.compareMimeTypes(type, it) } == true
 
     private fun look() {
-        if (!watching || !KeyLook(ime).pictures) return
+        if (!watching) return
         // The clipboard answers only to the keyboard that is open, so it is asked here and not on the worker.
         val clip = clipboard?.primaryClipDescription?.takeIf {
             it.hasMimeType("image/*") && fresh(it.timestamp) && it.extras?.getBoolean(ClipboardRules.SENSITIVE) != true

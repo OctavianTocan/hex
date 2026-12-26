@@ -19,7 +19,7 @@ internal class HandColumn private constructor(context: Context, private val hand
         orientation = VERTICAL
         gravity = Gravity.CENTER
         fun key(icon: Int, name: Int, turned: Boolean, next: Hand) = ImageButton(context).apply {
-            setImageResource(icon); imageTintList = ColorStateList.valueOf(paints.quiet)
+            setImageResource(paints.icon(icon)); imageTintList = ColorStateList.valueOf(paints.quiet)
             if (turned) scaleX = -1f
             setBackgroundResource(android.R.color.transparent)
             contentDescription = context.getString(name)

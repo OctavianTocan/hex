@@ -61,6 +61,8 @@
             </intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/input_method" />
         </service>
+        <!-- The language models run in a process of their own, there only while one is loaded (own/Thinker.kt). -->
+        <service android:name=".own.Thinker" android:exported="false" android:process=":models" />
         <!-- Labs › Dictate from Quick Settings. Off in the manifest: the Labs switch enables the tile service, so with the
              lab off Android offers no Hex tile. The sheet is Hex's own (not exported), in a task of its own so it opens
              over the app in front rather than bringing Hex forward, and kept out of Recents. -->

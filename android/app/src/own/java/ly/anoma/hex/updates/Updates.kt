@@ -158,7 +158,11 @@ internal object Updates {
             try {
                 val new = try { ask(c) ?: return ready() } catch (e: IOException) { offer.value?.takeIf(server::here) ?: throw e }
                 server.download(new) { percent.value = it }
-            } catch (_: IOException) { phase.value = Phase.Offline; return }
+            } catch (_: IOException) {
+                if ((offer.value?.size ?: 0) > c.cacheDir.usableSpace) { why.value = c.getString(R.string.own_update_full); phase.value = Phase.Failed }
+                else phase.value = Phase.Offline
+                return
+            }
             if (!hinted) server.hints.delete()
             phase.value = Phase.Installing
             val installer = c.packageManager.packageInstaller

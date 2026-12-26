@@ -56,7 +56,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         panel = null; over = null; rows = emptyList(); holding = false
         if (dimmed) { PopMotion.leave(scrim, lingers = false) { remove(scrim) }; dimmed = false }
     }
-    private fun remove(view: View) { view.animate().cancel(); host.overlay.remove(view) }
+    private fun remove(view: View) { PopMotion.halt(view); host.overlay.remove(view) }
     /** A key the keys were drawn again without, while its finger was down, has nothing to show a pop-up over. */
     private fun inHost(key: View): Boolean {
         var parent = key.parent

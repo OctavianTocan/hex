@@ -18,7 +18,14 @@ internal data class NumberRows(val letters: RowSize, val digits: RowSize)
  * size. From 400 dp wide, 46.9 dp keys every 59 dp (a Pixel 8); from 360, 40.3 every 50.3 (most Samsung and
  * 360-393 dp phones); below, 37.7 every 48 (a foldable's cover screen). Turned, 39.2 every 43. */
 internal object KeyRows {
-    fun of(smallestWidthDp: Float, landscape: Boolean): RowSize = when {
+    fun of(smallestWidthDp: Float, landscape: Boolean): RowSize =
+        measured(smallestWidthDp, landscape).let { if (landscape) it else KeyboardHeight.scaled(it, TALLER) }
+
+    /** Upright, the keys stand this much taller than Gboard's measured ones as they come: beside Gboard on a real phone
+     * those still looked short. The gaps stay, as with every height. */
+    private const val TALLER = 1.08f
+
+    private fun measured(smallestWidthDp: Float, landscape: Boolean): RowSize = when {
         landscape -> RowSize(KeyboardMetrics.ROW_LANDSCAPE, KeyboardMetrics.KEY_HEIGHT_LANDSCAPE)
         smallestWidthDp >= 400f -> RowSize(KeyboardMetrics.ROW, KeyboardMetrics.KEY_HEIGHT)
         // Gboard 18 on a 384 dp Galaxy, beside our Hex: taller rows than the emulator's of the same width.

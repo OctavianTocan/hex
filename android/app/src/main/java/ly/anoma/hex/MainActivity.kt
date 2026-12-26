@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import ly.anoma.hex.keyboard.speechNote
+import ly.anoma.hex.own.Pictures
 import ly.anoma.hex.speech.*
 import ly.anoma.hex.typing.TypingPreferences
 import ly.anoma.hex.updates.Updates
@@ -180,6 +181,13 @@ class MainActivity : ComponentActivity() {
         super.onResume(); refresh(); Updates.appOpened(this)
         // Labs › Pick the English model for this phone acts here, on a Hex screen, never from the keyboard.
         ModelChoiceStore(this).opened()
+        askForPictures()
+    }
+    /** Once, after setup: a new screenshot shows in the keyboard's top bar only if Android lets Hex see pictures. */
+    private fun askForPictures() {
+        if (page != 3 || !setup.chosen || prefs.getBoolean("asked-pictures", false) || Pictures.allowed(this)) return
+        prefs.edit().putBoolean("asked-pictures", true).apply()
+        permission.launch(Pictures.PERMISSION)
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

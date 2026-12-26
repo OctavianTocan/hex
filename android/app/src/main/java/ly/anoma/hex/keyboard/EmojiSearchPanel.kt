@@ -89,6 +89,7 @@ internal fun searchBoost(recent: List<String>): (String) -> Float {
 internal class EmojiSearchView(context: Context, ink: Int, quiet: Int, fill: Int,
                                private val pick: (String) -> Unit, close: () -> Unit) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
+    private val look = ly.anoma.hex.own.KeyLook(context)
     private fun dp(value: Float) = (value * density).roundToInt()
     private val ink = ink
     private val quiet = quiet
@@ -125,7 +126,7 @@ internal class EmojiSearchView(context: Context, ink: Int, quiet: Int, fill: Int
             background = GradientDrawable().apply { cornerRadius = dp(20f).toFloat(); setColor(fill) }
             setPadding(dp(12f), 0, dp(4f), 0)
             addView(ImageView(context).apply {
-                setImageResource(R.drawable.ic_action_search); imageTintList = ColorStateList.valueOf(quiet)
+                setImageResource(look.icon(R.drawable.ic_action_search)); imageTintList = ColorStateList.valueOf(quiet)
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LayoutParams(dp(20f), dp(20f)))
             addView(query, LayoutParams(-2, -2).apply { leftMargin = dp(8f) })
@@ -135,7 +136,7 @@ internal class EmojiSearchView(context: Context, ink: Int, quiet: Int, fill: Int
             addView(FrameLayout(context).apply {
                 contentDescription = context.getString(R.string.emoji_search_close); isFocusable = true
                 setOnClickListener { close() }
-                addView(ImageView(context).apply { setImageResource(R.drawable.ic_cancel); imageTintList = ColorStateList.valueOf(quiet) },
+                addView(ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_cancel)); imageTintList = ColorStateList.valueOf(quiet) },
                     FrameLayout.LayoutParams(dp(18f), dp(18f), Gravity.CENTER))
             }, LayoutParams(dp(40f), dp(40f)))
         }
@@ -179,12 +180,13 @@ internal class EmojiSearchView(context: Context, ink: Int, quiet: Int, fill: Int
 /** The panel's top line with the lab on: a field-like bar that opens the search. */
 internal class EmojiSearchBar(context: Context, ink: Int, quiet: Int, fill: Int, back: () -> Unit, open: () -> Unit) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
+    private val look = ly.anoma.hex.own.KeyLook(context)
     private fun dp(value: Float) = (value * density).roundToInt()
     init {
         val pill = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12f), 0, dp(12f), 0)
             background = GradientDrawable().apply { cornerRadius = dp(18f).toFloat(); setColor(fill) }
-            addView(ImageView(context).apply { setImageResource(R.drawable.ic_action_search); imageTintList = ColorStateList.valueOf(quiet) },
+            addView(ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_action_search)); imageTintList = ColorStateList.valueOf(quiet) },
                 LinearLayout.LayoutParams(dp(20f), dp(20f)))
             addView(TextView(context).apply {
                 text = context.getString(R.string.emoji_search_hint); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f); useInter(450)
@@ -194,7 +196,7 @@ internal class EmojiSearchBar(context: Context, ink: Int, quiet: Int, fill: Int,
         // Back to the keys, where the top bar has its own way back.
         addView(FrameLayout(context).apply {
             contentDescription = context.getString(R.string.own_back); isFocusable = true
-            addView(ImageView(context).apply { setImageResource(R.drawable.ic_back); imageTintList = ColorStateList.valueOf(ink) },
+            addView(ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_back)); imageTintList = ColorStateList.valueOf(ink) },
                 LayoutParams(dp(22f), dp(22f), Gravity.CENTER))
             setOnClickListener { back() }
         }, LayoutParams(dp(44f), -1))

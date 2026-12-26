@@ -55,7 +55,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val ink = color(R.color.ink)
     private val quiet = color(R.color.quiet)
     private val key = color(R.color.key)
-    private val barIcon = if (host.paints.solid) BAR_ICON_SOLID else BAR_ICON
+    private val barIcon = if (host.paints.google) BAR_ICON_SOLID else BAR_ICON
     private val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val stripHeight = px(if (landscape) KeyboardMetrics.STRIP_LANDSCAPE else KeyboardMetrics.STRIP)
     private val centre = px(if (landscape) KeyboardMetrics.STRIP_CENTER_LANDSCAPE else KeyboardMetrics.STRIP_CENTER)
@@ -234,7 +234,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 gravity = Gravity.CENTER; includeFontPadding = false; isFocusable = true
                 background = shape(key, dp(15).toFloat()); setPadding(dp(12), 0, dp(14), 0)
                 compoundDrawablePadding = dp(6)
-                setCompoundDrawablesRelativeWithIntrinsicBounds(context.getDrawable(R.drawable.ic_undo)?.mutate()?.apply {
+                setCompoundDrawablesRelativeWithIntrinsicBounds(context.getDrawable(host.paints.icon(R.drawable.ic_undo))?.mutate()?.apply {
                     setTint(ink); setBounds(0, 0, dp(16), dp(16))
                 }, null, null, null)
                 setOnClickListener { host.flushRollover(); ime.engine.undoDictation() }
@@ -312,7 +312,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             addView(hexFace, LayoutParams(pill, pill, Gravity.CENTER))
             mark.setImageResource(R.drawable.hex_mark); mark.imageTintList = ColorStateList.valueOf(ink)
             addView(mark, LayoutParams(px(KeyboardMetrics.MARK), px(KeyboardMetrics.MARK), Gravity.CENTER))
-            check.setImageResource(R.drawable.ic_check); check.imageTintList = ColorStateList.valueOf(ink)
+            check.setImageResource(host.paints.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
             addView(check, LayoutParams(dp(19), dp(19), Gravity.CENTER))
             spinner.indeterminateTintList = ColorStateList.valueOf(ink)
             spinner.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -384,7 +384,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
      * them, typed in quotes on the left then the fix (in a chip) or the likeliest word in the middle;
      * otherwise the likeliest word in the middle and the next on the left, as Gboard and iPhone place
      * them. The emoji always keeps the last slot (Labs › Keyboard › Emoji suggestions). */
-    fun suggestions(slots: List<Suggestion?>) {
+    fun suggestions(slots: List<Suggestion?>, token: String = "") {
         // Typing or swiping started: the suggestions (a swipe's word so far) matter more than the notice, which comes
         // back in the next field.
         if (slots.any { it?.kind == Suggestion.Kind.Typed } || ime.engine.swiping) { notice = null; ime.pictures.done() }
@@ -402,9 +402,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             val fix = slot?.kind == Suggestion.Kind.Fix
             val emoji = slot?.kind == Suggestion.Kind.Emoji
             refusable[i] = slot != null && !typed && !emoji && ' ' !in s
-            // As in Gboard: no quotes and no chip, the word that will go in is only bolder.
-            this.words[i].text = s
-            this.words[i].useInter(if (fix) 600 else 450)
+            // As in Gboard: no quotes and no chip. The word in the middle is bold, and a line under each says which of its
+            // letters are the ones typed so far.
+            val same = if (slot == null || typed || emoji) 0 else begunWith(s, token)
+            this.words[i].text = if (same == 0) s else android.text.SpannableString(s).apply {
+                setSpan(android.text.style.UnderlineSpan(), 0, same, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            this.words[i].useInter(if (i == 1 && !emoji) 700 else 450)
             slotViews[i].contentDescription = when {
                 s.isEmpty() -> null
                 typed -> context.getString(R.string.keyboard_keep, s)
@@ -420,6 +424,18 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         dividers[1].visibility = if (!filled[1] || !filled[2]) INVISIBLE else VISIBLE
         weigh()
         update()
+    }
+    /** How many letters [word] has in common with what was typed, from the start: without regard for capitals and accents,
+     * and past an apostrophe that was left out. */
+    private fun begunWith(word: String, typed: String): Int {
+        fun plain(c: Char) = if (c == '’') '\'' else
+            java.text.Normalizer.normalize(c.lowercaseChar().toString(), java.text.Normalizer.Form.NFD).first()
+        var at = 0; var next = 0; var same = 0
+        while (at < word.length && next < typed.length) {
+            val letter = plain(word[at])
+            if (letter == plain(typed[next])) { at++; next++; same = at } else if (letter == '\'') at++ else break
+        }
+        return same
     }
     /** Each slot's share of the row follows its word's width, so a short word leaves the room a long
      * one needs; a word still wider than its share shrinks ([Word]) before it is ellipsized. A slot
@@ -589,7 +605,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                     }
                     chip.text = label
                     chip.contentDescription = context.getString(R.string.keyboard_paste_copied, label)
-                    chip.setCompoundDrawablesRelative(context.getDrawable(part.kind.icon)?.mutate()?.apply {
+                    chip.setCompoundDrawablesRelative(context.getDrawable(host.paints.icon(part.kind.icon))?.mutate()?.apply {
                         setTint(ink); setBounds(0, 0, dp(16), dp(16))
                     }, null, null, null)
                 }

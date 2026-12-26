@@ -311,6 +311,14 @@ class HexKeyboard : InputMethodService() {
         clipKeeper.sync()
         ClipboardHistory.changed = { expiry.post(expire) }
         expireClips()
+        ly.anoma.hex.own.Crashes.recover = ::recover
+    }
+
+    /** Something failed and was got over: whatever it left half done goes, and the keys are made afresh. After a thread of
+     * its own ended, a dictation has nobody left to finish it. */
+    private fun recover(ownThread: Boolean) {
+        if (ownThread && capture.phase != SpeechPhase.Idle) capture.cancel()
+        if (bar != null) { setInputView(inputView()); bar?.status(capture.phase, barText(capture.phase)) } else rebuildView()
     }
     override fun onEvaluateFullscreenMode() = false
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -943,7 +951,7 @@ class HexKeyboard : InputMethodService() {
     }
     // The keyboard dismissed: the next showing has its keys again (Labs › Keyboard › Voice bar from the Hex menu), or
     // the bar with Labs › Keyboard › Open as the voice bar on.
-    override fun onWindowHidden() { leaveEditor(fieldGone = false); collapsed = opensCollapsed(); super.onWindowHidden() }
+    override fun onWindowHidden() { leaveEditor(fieldGone = false); collapsed = opensCollapsed(); ly.anoma.hex.own.Language.leaveAll(); super.onWindowHidden() }
     // The speech model is a few hundred MB while loaded; give it back on memory pressure or background/hidden trim
     // (Android 14+ delivers TRIM_MEMORY_UI_HIDDEN and TRIM_MEMORY_BACKGROUND rather than RUNNING_*).
     override fun onTrimMemory(level: Int) {
@@ -953,6 +961,7 @@ class HexKeyboard : InputMethodService() {
         if (level >= TRIM_MEMORY_BACKGROUND || level in TRIM_MEMORY_RUNNING_LOW until TRIM_MEMORY_UI_HIDDEN) ly.anoma.hex.own.Language.freeAll()
     }
     override fun onDestroy() {
+        ly.anoma.hex.own.Crashes.recover = null
         Themes.unwatch(themeChanged)
         dropKept()
         getSharedPreferences("typing", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(typingChanged)

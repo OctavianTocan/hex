@@ -60,7 +60,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
             Crashes.guard("sentence", Unit) {
                 val near = net?.let { quick(it, said) }
                 // The strip changes once, not twice, while the language model keeps up.
-                if (near != null && !(general && keepsUp)) tell(said, previous, near, QUICK_SHARE, ready)
+                if (near != null && !(general && keepsUp && Language.words.awake)) tell(said, previous, near, QUICK_SHARE, ready)
                 if (general) Language.words.run {
                     if (asked != said) return@run
                     val from = System.nanoTime()

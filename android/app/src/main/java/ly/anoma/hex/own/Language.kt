@@ -2,22 +2,32 @@ package ly.anoma.hex.own
 
 import android.app.ActivityManager
 import android.content.Context
+import android.os.IBinder
+import android.os.Parcel
 import androidx.core.content.edit
 import ly.anoma.hex.speech.ModelStore
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
-/** A language model on this phone, run by llama.cpp (cpp/words.cpp). Each has a thread of its own and is only touched there;
- * [stop] may come from anywhere. It is loaded when it is first asked for, and what it is told is kept nowhere. */
+/** A language model on this phone, run by llama.cpp (cpp/words.cpp) in a process of its own ([Thinker]), so that neither its
+ * memory nor a mistake in it is the keyboard's. Each has a thread of its own and is only touched there; [stop] may come from
+ * anywhere. It is loaded when it is first asked for, given back soon after, and what it is told is kept nowhere. */
 internal class Language private constructor(private val name: String, val bytes: Long, hash: String, path: String,
-                                            private val threads: Int, private val room: Int, private val idle: Long) {
+                                            private val threads: Int, private val room: Int, private val idle: Long,
+                                            /** With this much memory in the phone it may take twice its size to be quicker. */
+                                            private val roomy: Long) {
     val store = ModelStore(name, bytes, hash, "https://huggingface.co/$path", "gguf", wifiFirst = true)
     private val thread = Executors.newSingleThreadScheduledExecutor { Thread(it, "Hex $name").apply { isDaemon = true } }
-    private var handle = 0L
+    /** Where it is loaded: the process it lives in and its number there. */
+    private class Place(val far: IBinder, val handle: Long)
+    @Volatile private var place: Place? = null
     private var used = 0L
-    /** The same as [handle], for [stop], which must not reach one that is being freed. */
-    private val lock = Any()
+    private var due: ScheduledFuture<*>? = null
+    private var app: Context? = null
+    /** It is loaded and answers at once. */
+    val awake get() = place != null
 
     fun run(work: () -> Unit) { thread.execute { Crashes.guard(name, Unit) { work() } } }
 
@@ -27,15 +37,21 @@ internal class Language private constructor(private val name: String, val bytes:
     /** Loads it if need be. Only on its own thread, as everything below but [stop]. */
     fun ready(context: Context): Boolean {
         used = System.nanoTime()
-        if (handle != 0L) return true
+        place?.let { if (it.far.isBinderAlive) return true else lost() }
         if (!here(context) || !fits(context)) return false
         val file = store.verified(context) ?: return false
+        app = context.applicationContext
+        val far = Thinking.open(context, name) ?: return false
         // The process ends if the phone can't do it after all. After two such ends it is left alone.
         val kept = kept(context)
         kept.edit(commit = true) { putInt(name, kept.getInt(name, 0) + 1) }
-        val made = try { Native.load(file.absolutePath.toByteArray(), threads, room, memory(context).totalMem > ROOMY) } catch (_: LinkageError) { 0L }
-        if (made == 0L) { kept.edit { remove(name) }; return false }
-        synchronized(lock) { handle = made }
+        val made = Thinking.call(far, Thinker.LOAD, {
+            writeByteArray(file.absolutePath.toByteArray()); writeInt(threads); writeInt(room)
+            writeInt(if (memory(context).totalMem > roomy) 1 else 0)
+        }) { readLong() }
+        if (made == null) { Thinking.close(context, name); return false }
+        if (made == 0L) { kept.edit { remove(name) }; Thinking.close(context, name); return false }
+        place = Place(far, made)
         rest()
         return true
     }
@@ -43,30 +59,67 @@ internal class Language private constructor(private val name: String, val bytes:
     /** It has done something once: it can run here. */
     private fun worked(context: Context) { if (kept(context).contains(name)) kept(context).edit { remove(name) } }
 
-    fun starts(words: List<String>): IntArray? = Native.starts(handle, words.joinToString("\n").toByteArray())
-    fun next(context: Context, said: String): FloatArray? = Native.next(handle, said.toByteArray())?.also { worked(context) }
+    private fun <T> ask(code: Int, put: Parcel.() -> Unit = {}, get: Parcel.() -> T?): T? {
+        val at = place ?: return null
+        val answer = Thinking.call(at.far, code, { writeLong(at.handle); put() }, get)
+        used = System.nanoTime()
+        if (!at.far.isBinderAlive) lost()
+        return answer
+    }
+
+    /** The first token of each of [words]. They go over in parts, as one message holds only so much. */
+    fun starts(words: List<String>): IntArray? {
+        val all = IntArray(words.size)
+        var at = 0
+        for (part in words.chunked(PART)) {
+            val some = ask(Thinker.STARTS, { writeByteArray(part.joinToString("\n").toByteArray()) }) { createIntArray() } ?: return null
+            if (some.size != part.size) return null
+            some.copyInto(all, at); at += some.size
+        }
+        return all
+    }
+    fun next(context: Context, said: String): FloatArray? =
+        ask(Thinker.NEXT, { writeByteArray(said.toByteArray()) }) { createFloatArray() }?.also { worked(context) }
     /** Reads a task: above 0 when it did, below when it is too long. */
-    fun ask(context: Context, head: String, body: String, tail: String, longer: Float) =
-        Native.ask(handle, head.toByteArray(), body.toByteArray(), tail.toByteArray(), longer).also { worked(context) }
-    fun more(context: Context): ByteArray? = Native.more(handle)?.also { worked(context) }
+    fun ask(context: Context, head: String, body: String, tail: String, longer: Float): Int = ask(Thinker.ASK, {
+        writeByteArray(head.toByteArray()); writeByteArray(body.toByteArray()); writeByteArray(tail.toByteArray()); writeFloat(longer)
+    }) { readInt() }?.also { worked(context) } ?: 0
+    /** The next piece of what it writes, null at the end, or a lone 0 when it broke off. */
+    fun more(context: Context): ByteArray? {
+        val piece = ask(Thinker.MORE) { if (readInt() == 0) END else createByteArray() } ?: return byteArrayOf(0)
+        worked(context)
+        return if (piece === END) null else piece
+    }
 
     /** Ends what it is doing now, until [on] is false again. */
-    fun stop(on: Boolean) = synchronized(lock) { if (handle != 0L) Native.stop(handle, on) }
+    fun stop(on: Boolean) {
+        val at = place ?: return
+        Thinking.call(at.far, Thinker.STOP, { writeLong(at.handle); writeInt(if (on) 1 else 0) }) { }
+    }
 
     /** Gives its memory back. */
     fun free() = thread.execute { let() }
     private fun let() {
-        val old = handle
-        if (old == 0L) return
-        synchronized(lock) { handle = 0L }
-        Native.free(old)
+        val old = place ?: return
+        place = null
+        Thinking.call(old.far, Thinker.FREE, { writeLong(old.handle) }) { }
+        app?.let { Thinking.close(it, name) }
+    }
+    /** Its process is gone, and everything it had with it. */
+    private fun lost() { place = null; app?.let { Thinking.close(it, name) } }
+
+    /** Nobody needs it for now: it goes in a moment, unless it is asked again. */
+    fun leave() {
+        if (place == null) return
+        thread.schedule({ if (System.nanoTime() - used >= SOON * 1_000_000_000) let() }, SOON, TimeUnit.SECONDS)
     }
 
     /** Gives its memory back once nobody asked for a while. */
     private fun rest() {
-        thread.schedule({
-            if (handle == 0L) return@schedule
-            if (System.nanoTime() - used > idle * 1_000_000_000) let() else rest()
+        due?.cancel(false)
+        due = thread.schedule({
+            if (place == null) return@schedule
+            if (System.nanoTime() - used >= idle * 1_000_000_000) let() else rest()
         }, idle, TimeUnit.SECONDS)
     }
 
@@ -79,8 +132,10 @@ internal class Language private constructor(private val name: String, val bytes:
 
     companion object {
         private const val SPARE = 200_000_000L
-        /** With this much memory a model may take twice its size to be quicker. */
-        private const val ROOMY = 7_000_000_000L
+        /** How long one stays after it was left, in seconds. */
+        private const val SOON = 10L
+        private const val PART = 20_000
+        private val END = ByteArray(0)
         private fun kept(context: Context) = context.getSharedPreferences("own-language", Context.MODE_PRIVATE)
         private fun memory(context: Context) = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
         /** The processor has the instructions the library is built with. */
@@ -92,17 +147,20 @@ internal class Language private constructor(private val name: String, val bytes:
         /** What comes next while typing. */
         val words = Language("lfm2.5-230m", 149081056L, "e75f83268de11b2a1bcfab5f3b5c5c0c97569ddbbc0990aad88437e45b8ba292",
             "LiquidAI/LFM2.5-230M-GGUF/resolve/03502067c64ce32ac4fe87b0cec0310a1a13d3e9/LFM2.5-230M-QAD-Q4_0.gguf",
-            threads = 2, room = 384, idle = 300)
+            threads = 2, room = 384, idle = 60, roomy = 7_000_000_000L)
         /** Rewriting. */
         val writer = Language("lfm3-1.7b", 1049615680L, "43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452",
             "LiquidAI/LFM3-1.7B-GGUF/resolve/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-QAD-Q4_0.gguf",
-            threads = 4, room = 4096, idle = 90)
+            threads = 4, room = 4096, idle = 25, roomy = 11_000_000_000L)
 
         /** The phone is short of memory. */
         fun freeAll() { words.free(); writer.free() }
+        /** The keyboard went away. */
+        fun leaveAll() { words.leave(); writer.leave() }
     }
 
-    private object Native {
+    /** Only ever used in [Thinker]'s process. */
+    internal object Native {
         init { System.loadLibrary("hexwords") }
         external fun load(file: ByteArray, threads: Int, room: Int, quick: Boolean): Long
         external fun free(handle: Long)

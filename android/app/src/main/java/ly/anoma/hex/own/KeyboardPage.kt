@@ -28,12 +28,20 @@ import ly.anoma.hex.Label
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
 import ly.anoma.hex.Toggle
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import ly.anoma.hex.keyboard.ClipboardHistory
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.label
 import ly.anoma.hex.typing.AdaptiveTouchModel
 import ly.anoma.hex.typing.AdaptiveTouchStore
 import ly.anoma.hex.typing.TypingPreferences
+
+private tailrec fun activity(c: Context): Activity? = when (c) { is Activity -> c; is ContextWrapper -> activity(c.baseContext); else -> null }
 
 /** Settings › Keyboard: everything the keyboard does while you type, by what it is about. How it looks is in Appearance, and
  * Hex's own trials, which are off until somebody wants them, stay in Labs. [layout] is Hex's rows for the layout and the height;
@@ -89,8 +97,14 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
 
     Group(R.string.own_group_bar)
     Card {
-        val pictures = remember(revision) { look.pictures && Pictures.allowed(context) }
-        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) look.pictures = true }
+        var pictures by remember(revision) { mutableStateOf(Pictures.allowed(context)) }
+        // Once Android no longer asks, only the phone's own settings can allow it.
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            pictures = it
+            if (!it && activity(context)?.shouldShowRequestPermissionRationale(Pictures.PERMISSION) == false) runCatching {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+            }
+        }
         Switch(R.string.keyboard_tools, R.string.keyboard_tools_detail, remember(revision) { typing.keyboardTools }) { typing.keyboardTools = it }
         Rule(); Entry(stringResource(R.string.own_bar), stringResource(R.string.own_bar_detail), action = bar)
         // Off deletes every kept text at once, as its line says.
@@ -99,8 +113,9 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
             if (it) ClipboardHistory.begin(context) else ClipboardHistory.deleteAll(context)
         }
         Rule(); Switch(R.string.offer_copied, R.string.offer_copied_detail, remember(revision) { typing.offerCopied }) { typing.offerCopied = it }
-        Rule(); Toggle(stringResource(R.string.own_pictures), null, pictures) {
-            if (it && !Pictures.allowed(context)) ask.launch(Pictures.PERMISSION) else look.pictures = it
+        // Always offered, as Gboard does; a row only while Android keeps screenshots from Hex.
+        if (!pictures) {
+            Rule(); Entry(stringResource(R.string.own_pictures), stringResource(R.string.own_pictures_detail)) { ask.launch(Pictures.PERMISSION) }
         }
         Rule(); Switch(R.string.password_manager_suggestions, R.string.password_manager_suggestions_detail,
             remember(revision) { typing.passwordManagerSuggestions }) { typing.passwordManagerSuggestions = it }

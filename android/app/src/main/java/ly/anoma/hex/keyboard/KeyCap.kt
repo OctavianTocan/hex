@@ -99,7 +99,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
             imageTintList = ColorStateList.valueOf(paints.quiet)
             face.addView(this, LayoutParams(0, 0, Gravity.TOP or Gravity.END))
         }.also { hintImage = it }
-        image.setImageResource(res)
+        image.setImageResource(paints.icon(res))
         if (image.visibility != VISIBLE) { image.visibility = VISIBLE; requestLayout() }
     }
 
@@ -114,7 +114,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
             imageTintList = ColorStateList.valueOf(paints.modifierInk)
             face.addView(this, LayoutParams(side, side, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (7 * dp).roundToInt() })
         }.also { crown = it }
-        image.setImageResource(res); image.visibility = VISIBLE
+        image.setImageResource(paints.icon(res)); image.visibility = VISIBLE
     }
 
     // The label and hint are sized for the keycap here, before they are measured: KeyRowLayout has set the

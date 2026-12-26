@@ -50,6 +50,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
     /** The page closes or another one opens. */
     fun leave() {
         if (asks != null && end == null) Rewriter.stop()
+        Language.writer.leave()
         asks = null; end = null; text = ""; shown = null; written = null; turn = 0
     }
 
@@ -77,7 +78,8 @@ internal class RewritePage(private val context: Context, private val body: Linea
         body.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
         when {
             !Language.able -> tells(page, R.string.own_rewrite_unable)
-            !Language.writer.here(context) -> tells(page, R.string.own_rewrite_get, R.string.own_rewrite_open) {
+            !Language.writer.here(context) -> tells(page,
+                if (Language.writer.broken(context)) R.string.own_writing_broken else R.string.own_rewrite_get, R.string.own_rewrite_open) {
                 close(); ime.openSettings(MainActivity.PAGE_WRITING)
             }
             now == null || now.text.isEmpty() -> tells(page, R.string.own_rewrite_empty)

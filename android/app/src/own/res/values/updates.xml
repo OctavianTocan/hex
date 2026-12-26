@@ -8,6 +8,7 @@
     <string name="own_update_let">Allow updates</string>
     <string name="own_update_allow">Android first wants to know that Hex may install its own updates.</string>
     <string name="own_update_offline">The download stopped. Is the phone online?</string>
+    <string name="own_update_full">The phone is full.</string>
     <string name="own_update_failed">Android didn’t install it.</string>
     <string name="own_update_strip">Hex has a new version</string>
     <string name="own_update_hide">Hide</string>

@@ -26,6 +26,7 @@ import kotlin.math.roundToInt
 internal class VoiceBarView(context: Context, private val tap: () -> Unit, private val cancel: () -> Unit,
                             val collapsed: Boolean = false) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
+    private val look = ly.anoma.hex.own.KeyLook(context)
     private fun dp(value: Int) = (value * density).roundToInt()
     private fun px(value: Float) = (value * density).roundToInt()
     private val ink = context.getColor(R.color.ink)
@@ -47,7 +48,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         contentDescription = context.getString(R.string.keyboard_finish_dictation); isFocusable = true
         addView(View(context).apply { isDuplicateParentStateEnabled = true; background = pressable(R.color.key) },
             FrameLayout.LayoutParams(pill, pill, Gravity.CENTER))
-        check.setImageResource(R.drawable.ic_check); check.imageTintList = ColorStateList.valueOf(ink)
+        check.setImageResource(look.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
         addView(check, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
         spinner.indeterminateTintList = ColorStateList.valueOf(ink)
         spinner.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -100,7 +101,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         if (!recording) scope.clear()
         check.visibility = if (phase == SpeechPhase.Transcribing) GONE else VISIBLE
         // The collapsed bar starts nothing by itself: idle, its key is the Hex key that starts a dictation.
-        check.setImageResource(if (collapsed && phase == SpeechPhase.Idle) R.drawable.hex_mark else R.drawable.ic_check)
+        check.setImageResource(if (collapsed && phase == SpeechPhase.Idle) R.drawable.hex_mark else look.icon(R.drawable.ic_check))
         doneKey.contentDescription = context.getString(when {
             recording -> R.string.keyboard_finish_dictation
             phase == SpeechPhase.Transcribing -> R.string.keyboard_transcribing
@@ -111,7 +112,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
 
     fun setLevel(value: Float) = scope.push(value)
 
-    private fun icon(res: Int) = ImageView(context).apply { setImageResource(res); imageTintList = ColorStateList.valueOf(ink) }
+    private fun icon(res: Int) = ImageView(context).apply { setImageResource(look.icon(res)); imageTintList = ColorStateList.valueOf(ink) }
     private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(context.getColor(fill)); cornerRadius = radius }
     private fun pressable(fill: Int) = android.graphics.drawable.StateListDrawable().apply {
         addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(context.getColor(R.color.pressed)) })

@@ -12,6 +12,9 @@ internal enum class Hand { Both, Left, Right }
  * next keyboard's, or nothing. The order is what is saved. */
 internal enum class SideKey { Emoji, Switch, None, Comma }
 
+/** Whose icons the keys and the top bar have: Gboard's bolder ones, Hex's own lines, or OpenCode's. */
+internal enum class Icons { Google, Hex, OpenCode }
+
 /** How the keys look beyond their colours, in Gboard's terms. As it comes, every value is Gboard's look. */
 internal class KeyLook(private val context: Context) {
     private val saved: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -35,7 +38,7 @@ internal class KeyLook(private val context: Context) {
     private val earlierFont get() = when {
         !saved.contains("phoneFont") -> KeyFont.Google
         !saved.getBoolean("phoneFont", false) -> KeyFont.Inter
-        round && solid -> KeyFont.Google
+        round && icons == Icons.Google -> KeyFont.Google
         else -> KeyFont.Phone
     }
     var hand: Hand
@@ -47,10 +50,11 @@ internal class KeyLook(private val context: Context) {
         set(value) = change { putInt("corners", value.coerceIn(SHARES)) }
     /** The same in dp. */
     val corner get() = corners * ROUNDEST / 100f
-    /** Bolder icons, most of them filled, as Gboard has. */
-    var solid: Boolean
-        get() = saved.getBoolean("solid", true)
-        set(value) = change { putBoolean("solid", value) }
+    /** Before the choice of icons there was a switch for the bold ones. */
+    var icons: Icons
+        get() = saved.getString("icons", null).let { name -> Icons.entries.firstOrNull { it.name == name } }
+            ?: if (saved.getBoolean("solid", true)) Icons.Google else Icons.Hex
+        set(value) = change { putString("icons", value.name) }
     /** The language's name on the space bar. A translation is always named there. */
     var spaceName: Boolean
         get() = saved.getBoolean("spaceName", true)
@@ -58,10 +62,6 @@ internal class KeyLook(private val context: Context) {
     var sideKey: SideKey
         get() = SideKey.entries[saved.getInt("sideKey", SideKey.Comma.ordinal).coerceIn(SideKey.entries.indices)]
         set(value) = change { putInt("sideKey", value.ordinal) }
-    /** New screenshots and copied pictures in the top bar, ready to paste. */
-    var pictures: Boolean
-        get() = saved.getBoolean("pictures", true)
-        set(value) = change { putBoolean("pictures", value) }
     var ground: Ground
         get() = Ground.entries[saved.getInt("ground", 0).coerceIn(Ground.entries.indices)]
         set(value) = change { putInt("ground", value.ordinal) }
@@ -80,16 +80,21 @@ internal class KeyLook(private val context: Context) {
     fun shape(gboard: Boolean) = saved.edit {
         for (one in SHAPES) remove(one)
         if (!gboard) {
-            putBoolean("round", false); putBoolean("solid", false); putString("font", KeyFont.Inter.name)
+            putBoolean("round", false); putString("icons", Icons.Hex.name); putString("font", KeyFont.Inter.name)
             putInt("sideKey", SideKey.Emoji.ordinal)
         }
     }
     private val usual get() = borders && letters == 100 && corners == CORNERS && ground == Ground.Plain
-    val isHex get() = usual && !round && font == KeyFont.Inter && !solid && sideKey == SideKey.Emoji
-    val isGboard get() = usual && round && font == KeyFont.Google && solid && sideKey == SideKey.Comma
+    val isHex get() = usual && !round && font == KeyFont.Inter && icons == Icons.Hex && sideKey == SideKey.Emoji
+    val isGboard get() = usual && round && font == KeyFont.Google && icons == Icons.Google && sideKey == SideKey.Comma
 
-    /** [drawable], or the bolder one that stands for it with [solid]. */
-    fun icon(drawable: Int) = if (solid) SOLID[drawable] ?: drawable else drawable
+    /** [drawable], which is Hex's, or what stands for it in the chosen [icons]. OpenCode draws no emoji, microphone or
+     * backspace; there Hex's own lines, by the same people, fill in. */
+    fun icon(drawable: Int) = when (icons) {
+        Icons.Google -> SOLID[drawable]
+        Icons.Hex -> null
+        Icons.OpenCode -> OPEN[drawable]
+    } ?: drawable
 
     private fun change(put: SharedPreferences.Editor.() -> Unit) {
         saved.edit(action = put)
@@ -104,7 +109,7 @@ internal class KeyLook(private val context: Context) {
         private const val ROUNDEST = 20
         /** [ly.anoma.hex.keyboard.KeyboardMetrics.CORNER] as a share of [ROUNDEST]. */
         private const val CORNERS = 35
-        private val SHAPES = listOf("borders", "round", "phoneFont", "font", "solid", "spaceName", "sideKey", "letters", "corners", "ground")
+        private val SHAPES = listOf("borders", "round", "phoneFont", "font", "solid", "icons", "spaceName", "sideKey", "letters", "corners", "ground")
         private val SOLID = mapOf(
             R.drawable.ic_emoji to R.drawable.ic_solid_emoji, R.drawable.ic_own_edit to R.drawable.ic_solid_edit, R.drawable.ic_own_rewrite to R.drawable.ic_solid_rewrite,
             R.drawable.ic_clipboard to R.drawable.ic_solid_clipboard, R.drawable.ic_own_theme to R.drawable.ic_solid_theme,
@@ -117,5 +122,23 @@ internal class KeyLook(private val context: Context) {
             R.drawable.ic_action_search to R.drawable.ic_solid_search, R.drawable.ic_action_go to R.drawable.ic_solid_go,
             R.drawable.ic_action_next to R.drawable.ic_solid_next, R.drawable.ic_action_done to R.drawable.ic_solid_done,
             R.drawable.ic_action_send to R.drawable.ic_solid_send)
+        private val OPEN = mapOf(
+            R.drawable.ic_own_edit to R.drawable.ic_open_edit, R.drawable.ic_own_rewrite to R.drawable.ic_open_rewrite,
+            R.drawable.ic_clipboard to R.drawable.ic_open_clipboard, R.drawable.ic_own_theme to R.drawable.ic_open_theme,
+            R.drawable.ic_settings to R.drawable.ic_open_settings, R.drawable.ic_own_hand to R.drawable.ic_open_hand,
+            R.drawable.ic_own_private to R.drawable.ic_open_private, R.drawable.ic_undo to R.drawable.ic_open_undo,
+            R.drawable.ic_own_redo to R.drawable.ic_open_redo, R.drawable.ic_tools to R.drawable.ic_open_tools,
+            R.drawable.ic_back to R.drawable.ic_open_left, R.drawable.ic_own_left to R.drawable.ic_open_left,
+            R.drawable.ic_own_right to R.drawable.ic_open_right, R.drawable.ic_own_up to R.drawable.ic_open_up,
+            R.drawable.ic_own_down to R.drawable.ic_open_down, R.drawable.ic_own_start to R.drawable.ic_open_start,
+            R.drawable.ic_own_end to R.drawable.ic_open_end, R.drawable.ic_cancel to R.drawable.ic_open_cancel,
+            R.drawable.ic_check to R.drawable.ic_open_check, R.drawable.ic_copy to R.drawable.ic_open_copy,
+            R.drawable.ic_own_globe to R.drawable.ic_open_globe, R.drawable.ic_own_link to R.drawable.ic_open_link,
+            R.drawable.ic_own_full_width to R.drawable.ic_open_full_width,
+            R.drawable.ic_shift to R.drawable.ic_open_shift, R.drawable.ic_shift_on to R.drawable.ic_open_shift_on,
+            R.drawable.ic_caps_lock to R.drawable.ic_open_caps_lock, R.drawable.ic_enter to R.drawable.ic_open_enter,
+            R.drawable.ic_action_search to R.drawable.ic_open_search, R.drawable.ic_action_go to R.drawable.ic_open_right,
+            R.drawable.ic_action_next to R.drawable.ic_open_end, R.drawable.ic_action_previous to R.drawable.ic_open_start,
+            R.drawable.ic_action_done to R.drawable.ic_open_check, R.drawable.ic_action_send to R.drawable.ic_open_up)
     }
 }

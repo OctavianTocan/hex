@@ -64,7 +64,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
     val round = remember(revision) { look.round }
     val font = remember(revision) { look.font }
     var corners by remember(revision) { mutableIntStateOf(look.corners) }
-    val solid = remember(revision) { look.solid }
+    val icons = remember(revision) { look.icons }
     val spaceName = remember(revision) { look.spaceName }
     val sideKey = remember(revision) { look.sideKey }
     val hand = remember(revision) { look.hand }
@@ -79,7 +79,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
     }
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
-    key(solid) { KeyPicture(look, ground, veil, borders, round, font, letters, corners, sideKey, numberRow, hand) }
+    key(icons) { KeyPicture(look, ground, veil, borders, round, font, letters, corners, sideKey, numberRow, hand) }
     practice()
     val chosen = Themes.chosen(activity)
     Choice(listOf(R.string.own_look_gboard, R.string.app_name), when {
@@ -97,9 +97,10 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
         Toggle(stringResource(R.string.own_borders), null, borders) { look.borders = it }
         if (borders) { Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, { corners = it }) { look.corners = corners } }
         Rule(); Toggle(stringResource(R.string.own_round), null, round) { look.round = it }
-        Rule(); Toggle(stringResource(R.string.own_solid), null, solid) { look.solid = it }
         Rule(); Toggle(stringResource(R.string.own_space_name), null, spaceName) { look.spaceName = it }
     }
+    Label(stringResource(R.string.own_icons), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
+    Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
     Label(stringResource(R.string.own_font), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
     FontChoice(font) { look.font = it }
     Card {

@@ -623,7 +623,7 @@ internal class KeyboardEngine(
     }
     /** The word being typed's strip, its words kept in their slots ([SteadyStrip]). */
     private fun showWord(token: String, slots: List<Suggestion>, typed: Suggestion?, early: Boolean = false) =
-        surface?.shown(steady.arrange(token, slots, typed, early)).also { instead = null }
+        surface?.shown(steady.arrange(token, slots, typed, early), token).also { instead = null }
     /** Any other strip (next words, a swipe's, nothing): the next word's strip is laid out afresh. */
     private fun showStrip(slots: List<Suggestion>) {
         steady.forget(); offered = false; instead = null

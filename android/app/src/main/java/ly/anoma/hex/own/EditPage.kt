@@ -159,7 +159,11 @@ internal class EditPage(private val context: Context, private val body: LinearLa
         useInter(400)
         setTextColor(inkOn(color))
         gravity = Gravity.CENTER
-        maxLines = 1
+        // All of it, whatever the key's width: on a second line or smaller, never a word short.
+        maxLines = 2
+        includeFontPadding = false
+        setPadding(0, 0, 0, 0)
+        setAutoSizeTextTypeUniformWithConfiguration(10, 15, 1, TypedValue.COMPLEX_UNIT_DIP)
         key(this, color, repeats = false, act)
     }
 
