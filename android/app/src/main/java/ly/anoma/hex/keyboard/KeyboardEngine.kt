@@ -232,6 +232,8 @@ internal class KeyboardEngine(
     // A space typed after an unchanged word keeps it. Off, it is never set, so nothing changes.
     private var fixedAnchor: String? = null
     private var heldAnchor: String? = null
+    /** A mark that just went against the word past a space typed by hand: Delete puts it back after that space. */
+    private var pulledAnchor: String? = null
     var secure = true
         private set
     // Undo dictation, as iPhone Hex's: the dictation just inserted and the text after it then, offered
@@ -529,7 +531,7 @@ internal class KeyboardEngine(
         endComposing()
         cancelChip(); word?.reset(); undo = null; expectedCaret = -1; pendingCarets.clear(); prefix = ""; kept.drop()
     }
-    private fun clearSpaces() { spaceAnchor = null; pickedAnchor = null; fixedAnchor = null; heldAnchor = null; swipeAnchor = null }
+    private fun clearSpaces() { pulledAnchor = null; spaceAnchor = null; pickedAnchor = null; fixedAnchor = null; heldAnchor = null; swipeAnchor = null }
 
     // Labs › Keyboard › Adaptive touch while it is on: the word reads your own key centres once it has them.
     private var adaptive: AdaptiveTouch? = null
@@ -1225,7 +1227,9 @@ internal class KeyboardEngine(
         // As Gboard, a mark also goes against the word past a space typed by hand.
         val strays = value.length == 1 && !typedSpace && !physical && feedback.marksTakeFixSpace && pad == null && correctingField && plainTextField() &&
             SpaceRules.takesTypedSpace(value[0], b, layoutLanguage() == Spoken.French)
-        if (strays || value.length == 1 && SpaceRules.takesPickedSpace(value[0], exactField) && typedSpace && b.endsWith(" ")) {
+        // After a sentence or a corrected word these begin a smiley, which keeps its space.
+        val smiley = value in ":;" && !exactField && (sameAnchor(fixedAnchor, b) || b.dropLast(1).lastOrNull()?.let { it in ",.!?;" } == true)
+        if (strays || value.length == 1 && SpaceRules.takesPickedSpace(value[0], exactField) && typedSpace && b.endsWith(" ") && !smiley) {
             clearSpaces()
             // Labs › Keyboard › Space after punctuation: the space goes after the mark instead ("here, "), and a space
             // typed next is swallowed as one after a pick is.
@@ -1235,6 +1239,7 @@ internal class KeyboardEngine(
                 resetTyping()
                 val after = advanceBefore(b, 1, inserted)
                 if (moves) pickedAnchor = after
+                if (strays) pulledAnchor = after
                 showPredictions(after); inputDone(); return
             }
         }
@@ -1307,6 +1312,11 @@ internal class KeyboardEngine(
         val b = before()
         // Right after a pick held its space, delete takes that space back and deletes nothing.
         if (sameAnchor(heldAnchor, b)) { clearSpaces(); showStrip(emptyList()); return }
+        if (sameAnchor(pulledAnchor, b)) {
+            val pulled = b.trimEnd().takeLast(1) + b.takeLastWhile { it == ' ' }
+            clearSpaces()
+            if (replace(pulled, " " + pulled.take(1))) { resetTyping(); showPredictions(null); return }
+        }
         clearSpaces()
         val last = undo
         undo = null

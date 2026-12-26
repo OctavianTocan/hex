@@ -61,7 +61,7 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         }
         Rule(); Switch(R.string.settings_auto_capitalisation, R.string.settings_auto_capitalisation_detail,
             remember(revision) { typing.autoCapitalize }) { typing.autoCapitalize = it }
-        Rule(); Switch(R.string.marks_take_fix_space, R.string.marks_take_fix_space_detail,
+        Rule(); Switch(R.string.marks_take_fix_space, R.string.own_marks_against,
             remember(revision) { typing.marksTakeFixSpace }) { typing.marksTakeFixSpace = it }
         Rule(); Switch(R.string.marks_keep_space, R.string.own_marks_space,
             remember(revision) { typing.marksKeepSpace }) { typing.marksKeepSpace = it }

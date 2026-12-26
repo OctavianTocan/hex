@@ -34,6 +34,7 @@
     <string name="own_hand_right">Right</string>
     <string name="own_clipboard_recent">Recent</string>
     <string name="own_bar">Top bar</string>
+    <string name="own_marks_against">A comma, a period or a question mark goes against the word, also past a space</string>
     <string name="own_marks_space">Hex adds the space after a comma, a period, a question mark or an exclamation mark</string>
     <string name="own_pictures">Allow screenshots</string>
     <string name="own_pictures_detail">New screenshots show in the top bar once Android lets Hex see all pictures. Copied pictures already do.</string>
