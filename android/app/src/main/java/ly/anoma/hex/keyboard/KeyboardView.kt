@@ -12,6 +12,7 @@ import androidx.core.view.doOnPreDraw
 import ly.anoma.hex.R
 import ly.anoma.hex.own.Backdrop
 import ly.anoma.hex.own.HandColumn
+import ly.anoma.hex.own.Loudness
 import ly.anoma.hex.own.appear
 import ly.anoma.hex.own.fadeIn
 import ly.anoma.hex.own.use
@@ -69,6 +70,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private fun pad() = setPadding(edges.left + (hand?.freeLeft ?: 0), 0, edges.right + (hand?.freeRight ?: 0), edges.bottom)
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        Loudness.hush(this)
         hand?.place(r - l, b - t - edges.bottom, edges.left, edges.right)
     }
 

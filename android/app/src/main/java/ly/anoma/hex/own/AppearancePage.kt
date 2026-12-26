@@ -5,6 +5,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +19,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -36,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ly.anoma.hex.Card
 import ly.anoma.hex.CustomHeightRows
 import ly.anoma.hex.Entry
@@ -63,7 +67,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
     var letters by remember(revision) { mutableIntStateOf(look.letters) }
     val borders = remember(revision) { look.borders }
     val round = remember(revision) { look.round }
-    val phoneFont = remember(revision) { look.phoneFont }
+    val font = remember(revision) { look.font }
     var corners by remember(revision) { mutableIntStateOf(look.corners) }
     val solid = remember(revision) { look.solid }
     val spaceName = remember(revision) { look.spaceName }
@@ -82,28 +86,36 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
     }
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
-    key(solid) { KeyPicture(look, ground, veil, borders, round, phoneFont, letters, corners, sideKey, numberRow, hand) }
+    key(solid) { KeyPicture(look, ground, veil, borders, round, font, letters, corners, sideKey, numberRow, hand) }
     practice()
+    val pictures = remember(revision) { look.pictures && Pictures.allowed(activity) }
+    val askPictures = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) look.pictures = true }
     val chosen = Themes.chosen(activity)
-    Choice(listOf(R.string.app_name, R.string.own_look_gboard), when {
-        look.isHex && chosen == Themes.HEX -> 0
-        look.isGboard && popups && chosen == GoogleThemes.PHONE -> 1
+    Choice(listOf(R.string.own_look_gboard, R.string.app_name), when {
+        look.isHex && chosen == Themes.HEX -> 1
+        look.isGboard && popups && chosen == GoogleThemes.PHONE -> 0
         else -> -1
     }) {
-        if (it == 0) look.hex() else { look.gboard(); typing.popups = true }
-        Themes.choose(activity, id = if (it == 0) Themes.HEX else GoogleThemes.PHONE)
+        if (it == 1) look.hex() else { look.gboard(); typing.popups = true }
+        Themes.choose(activity, id = if (it == 1) Themes.HEX else GoogleThemes.PHONE)
     }
     Card {
         Entry(stringResource(R.string.own_theme), value = Themes.name(activity) + "  ›", action = theme)
         Rule(); Entry(stringResource(R.string.own_bar), action = bar)
+        Rule(); Toggle(stringResource(R.string.own_pictures), null, pictures) {
+            if (it && !Pictures.allowed(activity)) askPictures.launch(Pictures.PERMISSION) else look.pictures = it
+        }
     }
     Card {
         Toggle(stringResource(R.string.own_borders), null, borders) { look.borders = it }
         if (borders) { Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, { corners = it }) { look.corners = corners } }
         Rule(); Toggle(stringResource(R.string.own_round), null, round) { look.round = it }
         Rule(); Toggle(stringResource(R.string.own_solid), null, solid) { look.solid = it }
-        Rule(); Toggle(stringResource(R.string.own_phone_font), null, phoneFont) { look.phoneFont = it }
-        Rule(); Percent(R.string.own_letter_size, letters, KeyLook.SIZES, { letters = it }) { look.letters = letters }
+    }
+    Label(stringResource(R.string.own_font), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
+    FontChoice(font) { look.font = it }
+    Card {
+        Percent(R.string.own_letter_size, letters, KeyLook.SIZES, { letters = it }) { look.letters = letters }
     }
     Label(stringResource(R.string.own_background), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
     Choice(listOf(R.string.own_background_plain, R.string.own_background_gradient, R.string.own_background_photo), ground.ordinal) {
@@ -121,7 +133,8 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
         Rule(); CustomHeightRows(typing, revision)
     }
     Label(stringResource(R.string.own_side_key), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
-    Choice(listOf(R.string.keyboard_emoji, R.string.own_side_switch, R.string.own_side_none), sideKey.ordinal) { look.sideKey = SideKey.entries[it] }
+    val sides = listOf(SideKey.Comma, SideKey.Emoji, SideKey.Switch, SideKey.None)
+    Choice(listOf(R.string.own_side_comma, R.string.own_side_emoji, R.string.own_side_switch, R.string.own_side_none), sides.indexOf(sideKey)) { look.sideKey = sides[it] }
     Label(stringResource(R.string.own_one_handed), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
     val hands = listOf(Hand.Left, Hand.Both, Hand.Right)
     Choice(listOf(R.string.own_hand_left, R.string.own_hand_off, R.string.own_hand_right), hands.indexOf(hand)) { look.hand = hands[it] }
@@ -134,6 +147,23 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
     // One's own number of milliseconds stays in Labs; with it none of these is marked.
     val delays = HoldDelay.entries - HoldDelay.Custom
     Choice(delays.map { it.label }, delays.indexOf(delay)) { typing.holdDelay = delays[it] }
+}
+
+/** The fonts, each written in itself, in a row to scroll through. */
+@Composable
+private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.sheet))
+        .horizontalScroll(rememberScrollState()).selectableGroup().padding(4.dp)) {
+        for (font in KeyFont.entries) {
+            val on = font == chosen
+            Box(Modifier.height(44.dp).clip(RoundedCornerShape(10.dp))
+                .background(if (on) colorResource(R.color.accent) else Color.Transparent)
+                .selectable(on, role = Role.RadioButton) { choose(font) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                Text(font.title ?: stringResource(R.string.own_phone_font), fontSize = 16.sp, maxLines = 1,
+                    fontFamily = remember(font) { font.family }, color = colorResource(if (on) R.color.accent_ink else R.color.ink))
+            }
+        }
+    }
 }
 
 /** One of a few, side by side. */

@@ -27,6 +27,7 @@ import ly.anoma.hex.own.BAR_ICON
 import ly.anoma.hex.own.BAR_ICON_SOLID
 import ly.anoma.hex.own.BarRow
 import ly.anoma.hex.own.BarTool
+import ly.anoma.hex.own.PictureChip
 import ly.anoma.hex.own.Themes
 import ly.anoma.hex.own.appear
 import ly.anoma.hex.own.turnInto
@@ -121,6 +122,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val copyClose = FrameLayout(context)
     private var copy: CopiedText? = null
     private val copyExpired = Runnable { update() }
+
+    /** A new screenshot or copied picture, in the suggestions' place until something is typed. */
+    private val pictureChip = PictureChip(context) { host.flushRollover(); ime.pictures.paste(it) }
 
     private val well = FrameLayout(context)
     private val scope = DotScopeView(context)
@@ -251,6 +255,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         copyRow.addView(copyClose, LinearLayout.LayoutParams(dp(40), -1))
         copyRow.visibility = GONE
         idleRow.addView(copyRow, LinearLayout.LayoutParams(0, -1, 1f))
+        pictureChip.visibility = GONE
+        idleRow.addView(pictureChip, LinearLayout.LayoutParams(0, -1, 1f))
         menuKey.apply {
             useInter(550); gravity = Gravity.CENTER; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
             setOnClickListener { host.flushRollover(); if (choosing) host.closeMenu() else host.openMenu() }
@@ -363,22 +369,21 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     fun suggestions(slots: List<Suggestion?>) {
         // Typing or swiping started: the suggestions (a swipe's word so far) matter more than the notice, which comes
         // back in the next field.
-        if (slots.any { it?.kind == Suggestion.Kind.Typed } || ime.engine.swiping) notice = null
+        if (slots.any { it?.kind == Suggestion.Kind.Typed } || ime.engine.swiping) { notice = null; ime.pictures.done() }
         val shown = List(Suggestion.SLOTS) { slots.getOrNull(it) }
         val next = Array(Suggestion.SLOTS) { shown[it]?.text }
         // New suggestions (a letter typed, a word picked, another field) bring them back from the tools key's swap.
         if (!next.contentEquals(offered)) toolsPinned = false
         offered = next
-        var chip = -1
         for (i in 0..2) {
             val slot = shown[i]
             val s = slot?.text.orEmpty()
             val typed = slot?.kind == Suggestion.Kind.Typed
             val fix = slot?.kind == Suggestion.Kind.Fix
             val emoji = slot?.kind == Suggestion.Kind.Emoji
-            if (fix) chip = i
-            this.words[i].text = if (typed) context.getString(R.string.keyboard_literal, s) else s
-            this.words[i].background = if (fix) shape(key, dp(15).toFloat()) else null
+            // As in Gboard: no quotes and no chip, the word that will go in is only bolder.
+            this.words[i].text = s
+            this.words[i].useInter(if (fix) 600 else 450)
             slotViews[i].contentDescription = when {
                 s.isEmpty() -> null
                 typed -> context.getString(R.string.keyboard_keep, s)
@@ -388,10 +393,10 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }
             slotViews[i].isEnabled = s.isNotEmpty()
         }
-        // A divider only between two filled slots, and never beside the chip.
+        // A divider only between two filled slots.
         val filled = (0..2).map { words[it].text.isNotEmpty() }
-        dividers[0].visibility = if (chip == 0 || chip == 1 || !filled[0] || !filled[1]) INVISIBLE else VISIBLE
-        dividers[1].visibility = if (chip == 1 || chip == 2 || !filled[1] || !filled[2]) INVISIBLE else VISIBLE
+        dividers[0].visibility = if (!filled[0] || !filled[1]) INVISIBLE else VISIBLE
+        dividers[1].visibility = if (!filled[1] || !filled[2]) INVISIBLE else VISIBLE
         weigh()
         update()
     }
@@ -399,10 +404,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
      * one needs; a word still wider than its share shrinks ([Word]) before it is ellipsized. A slot
      * never falls below a tappable width. */
     private fun weigh() {
+        // Equal shares, as Gboard's, while every word fits its own.
+        val filled = words.filter { it.text.isNotEmpty() }
+        val share = if (filled.isEmpty()) 0f else slotRow.width.toFloat() / filled.size
+        val equal = slotRow.width == 0 || filled.all { naturalWidth(it) + it.paddingLeft + it.paddingRight <= share }
         for (i in 0..2) {
             val word = words[i]
             val params = slotViews[i].layoutParams as LinearLayout.LayoutParams
-            val weight = if (word.text.isEmpty()) 0f else maxOf(
+            val weight = if (word.text.isEmpty()) 0f else if (equal) 1f else maxOf(
                 naturalWidth(word) + word.paddingLeft + word.paddingRight, dp(56).toFloat())
             if (params.weight == weight) continue
             params.weight = weight; slotViews[i].layoutParams = params
@@ -453,13 +462,15 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val undo = idle && !choosing && undoing && !noted
         // The service's own chips take the slots' place while it has any, and the strip shows nothing
         // else beside them.
-        val chips = idle && !choosing && !spoken && !noted && !undo &&
+        val picture = if (idle && !choosing && !spoken && !noted && !undo && !compact && !ime.engine.secure) ime.pictures.offer() else null
+        pictureChip.show(picture)
+        val chips = idle && !choosing && !spoken && !noted && !undo && picture == null &&
             (inlineChips.childCount > 0 || inlinePinned.childCount > 0)
-        val line = idle && !choosing && !chips && !undo && !noted && offered.any { it != null }
+        val line = idle && !choosing && picture == null && !chips && !undo && !noted && offered.any { it != null }
         val swap = line && ime.feedback.toolsBetweenWords && ime.feedback.keyboardTools && !ime.engine.secure && !compact
         val pinned = swap && toolsPinned
         val show = line && !pinned
-        val busy = !idle || choosing || show || chips || undo || noted || hint != holdHint
+        val busy = !idle || choosing || show || chips || undo || noted || picture != null || hint != holdHint
         // Suggestions taking the line (typing started) use up the copy it offered, as a tap or its ✕ does.
         if (show) copy?.let { ClipboardHistory.offered(it.copiedAt) }
         val fresh = JustCopied.offer(enabled = ime.feedback.offerCopied, history = ime.feedback.clipboardHistory,
@@ -474,8 +485,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // Labs › Keyboard › Clipboard keys: only beside the hint, suggestions or Undo dictation, never doubling Keyboard
         // tools or the copy chip, nor squeezing a note, a notice or the password manager's chips; the strip without keys
         // has none.
-        val clipKeys = ClipboardKeys.keys(enabled = ime.feedback.clipboardKeys && !compact,
-            free = idle && !choosing && !spoken && !noted && !chips && tools.isEmpty() && fresh == null,
+        val clipKeys = ClipboardKeys.keys(enabled = ime.feedback.clipboardKeys && !compact && !show,
+            free = idle && !choosing && !spoken && !noted && !chips && picture == null && tools.isEmpty() && fresh == null,
             secure = { ime.engine.secure }, history = { ime.feedback.clipboardHistory })
         clipKeysRow.visibility = if (clipKeys.isNotEmpty()) VISIBLE else GONE
         clipCopy.visibility = if (ClipKey.Copy in clipKeys) VISIBLE else GONE
@@ -523,9 +534,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         slotRow.appear(show)
         if (tools.isNotEmpty()) toolsRow.show(BarTool.now(ime, compact))
         toolsRow.appear(tools.isNotEmpty())
-        statusText.appear(idle && !show && !chips && (!undo || spoken) && !noted && tools.isEmpty() && fresh == null)
+        statusText.appear(idle && !show && !chips && (!undo || spoken) && !noted && picture == null && tools.isEmpty() && fresh == null)
         statusText.setTextColor(if (choosing) ink else quiet)
-        menuKey.visibility = if (compact || lead && !swap) GONE else VISIBLE
+        menuKey.visibility = if (compact || lead && (!swap || show)) GONE else VISIBLE
         menuKey.text = context.getString(when {
             choosing -> R.string.keyboard_menu_done
             show || shared || chips || clipKeys.isNotEmpty() -> R.string.keyboard_menu_more

@@ -87,7 +87,7 @@ internal object Themes {
 
     private fun palette(words: String) = Palette(words.split(' ').map { Color.parseColor("#$it") }.toIntArray())
 
-    fun chosen(context: Context): String = saved(context).getString("id", HEX) ?: HEX
+    fun chosen(context: Context): String = saved(context).getString("id", GoogleThemes.PHONE) ?: GoogleThemes.PHONE
 
     fun name(context: Context) = chosen(context).let { id -> all(context).firstOrNull { it.id == id }?.name }.orEmpty()
 
@@ -103,6 +103,8 @@ internal object Themes {
 
     /** Once, when the app's process starts. */
     fun start(app: Application) {
+        // Hex's colours were the ones everybody began with. Now Gboard's are, so whoever still had them moves along once.
+        saved(app).let { if (!it.getBoolean("gboardFirst", false)) it.edit { putBoolean("gboardFirst", true); if (chosen(app) == HEX) remove("id") } }
         put(app)
         wear(app)
         app.registerActivityLifecycleCallbacks(Dress)

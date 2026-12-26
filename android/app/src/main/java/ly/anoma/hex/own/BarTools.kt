@@ -17,6 +17,7 @@ import android.widget.TextView
 import ly.anoma.hex.MainActivity
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.HexKeyboard
+import ly.anoma.hex.keyboard.KeyboardMetrics
 import ly.anoma.hex.keyboard.KeyboardView
 import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
@@ -81,12 +82,16 @@ internal fun KeyboardView.use(tool: BarTool, ime: HexKeyboard) {
     }
 }
 
-/** The tools in the top bar, spread evenly over it as Gboard's are. The ones that don't fit are in the Hex menu. */
+/** The tools in the top bar, as Gboard's with one distance between them all, the menu before them and the Hex key after them
+ * included, so that fewer of them stand further apart. The ones that don't fit are in the Hex menu. */
 internal class BarRow(context: Context, private val buttons: Map<BarTool, View>) : ViewGroup(context) {
     private val density = resources.displayMetrics.density
     private var tools = emptyList<BarTool>()
     private var shown = emptyList<BarTool>()
     private var place = 0
+    /** From the menu's middle, which is this far before the row, to the Hex key's, in steps from one tool to the next. */
+    private val before = MENU / 2 * density
+    private var step = 0f
     init { buttons.values.forEach(::addView) }
 
     fun show(now: List<BarTool>) {
@@ -97,16 +102,14 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>)
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec); val height = MeasureSpec.getSize(heightMeasureSpec)
-        val room = (width / (LEAST * density)).toInt().coerceAtLeast(1)
-        // Undo is there only for a moment: it takes a free place or else the last one, so that no other tool moves.
-        val steady = (tools - BarTool.Undo).take(room)
-        place = minOf(width / steady.size.coerceAtLeast(1), (MOST * density).roundToInt())
-        val shown = when {
-            BarTool.Undo !in tools -> steady
-            (steady.size + 1) * place <= width -> steady + BarTool.Undo
-            else -> steady.dropLast(1) + BarTool.Undo
-        }
+        val whole = before + width + KeyboardMetrics.HEX_KEY / 2 * density
+        val room = ((whole / (LEAST * density)).toInt() - 1).coerceAtLeast(1)
+        // Undo is there only for a moment, so it comes last, and takes the last place when there is no other.
+        val steady = tools - BarTool.Undo
+        val shown = if (BarTool.Undo in tools) steady.take(room - 1) + BarTool.Undo else steady.take(room)
         this.shown = shown
+        step = whole / (shown.size + 1)
+        place = minOf(step, WIDEST * density).roundToInt()
         for (tool in shown) buttons.getValue(tool).measure(MeasureSpec.makeMeasureSpec(place, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
         setMeasuredDimension(width, height)
@@ -114,10 +117,10 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>)
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) = buttons.forEach { (tool, button) ->
         val at = shown.indexOf(tool)
-        if (at < 0) button.layout(0, 0, 0, 0) else button.layout(at * place, 0, (at + 1) * place, b - t)
+        if (at < 0) button.layout(0, 0, 0, 0) else (step * (at + 1) - before - place / 2f).roundToInt().let { button.layout(it, 0, it + place, b - t) }
     }
 
-    private companion object { const val LEAST = 44f; const val MOST = 96f }
+    private companion object { const val LEAST = 44f; const val WIDEST = 64f; const val MENU = 44f }
 }
 
 /** The top bar's icons, in dp. */

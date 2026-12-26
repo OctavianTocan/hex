@@ -8,10 +8,11 @@ import ly.anoma.hex.R
 /** Which side the keys keep to for one thumb. */
 internal enum class Hand { Both, Left, Right }
 
-/** What the key beside the space bar does on the letters. */
-internal enum class SideKey { Emoji, Switch, None }
+/** Where the emoji are on the letters: on a key of their own, or as in Gboard held on the comma. That key can also be the
+ * next keyboard's, or nothing. The order is what is saved. */
+internal enum class SideKey { Emoji, Switch, None, Comma }
 
-/** How the keys look beyond their colours, in Gboard's terms. As it comes, every value is Hex's own look. */
+/** How the keys look beyond their colours, in Gboard's terms. As it comes, every value is Gboard's look. */
 internal class KeyLook(private val context: Context) {
     private val saved: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -21,16 +22,22 @@ internal class KeyLook(private val context: Context) {
         set(value) = change { putBoolean("borders", value) }
     /** Enter and ?123 fully round, as in Gboard on newer phones. */
     var round: Boolean
-        get() = saved.getBoolean("round", false)
+        get() = saved.getBoolean("round", true)
         set(value) = change { putBoolean("round", value) }
     /** The size of the letters in percent. */
     var letters: Int
         get() = saved.getInt("letters", 100).coerceIn(SIZES)
         set(value) = change { putInt("letters", value.coerceIn(SIZES)) }
-    /** The phone's own font on the keys in place of Inter. */
-    var phoneFont: Boolean
-        get() = saved.getBoolean("phoneFont", false)
-        set(value) = change { putBoolean("phoneFont", value) }
+    var font: KeyFont
+        get() = saved.getString("font", null).let { name -> KeyFont.entries.firstOrNull { it.name == name } } ?: earlierFont
+        set(value) = change { putString("font", value.name) }
+    /** What the switch before the choice of fonts said. With Gboard's look it stood for Gboard's font. */
+    private val earlierFont get() = when {
+        !saved.contains("phoneFont") -> KeyFont.Google
+        !saved.getBoolean("phoneFont", false) -> KeyFont.Inter
+        round && solid -> KeyFont.Google
+        else -> KeyFont.Phone
+    }
     var hand: Hand
         get() = Hand.entries[saved.getInt("hand", 0).coerceIn(Hand.entries.indices)]
         set(value) = change { putInt("hand", value.ordinal) }
@@ -42,15 +49,19 @@ internal class KeyLook(private val context: Context) {
     val corner get() = corners * ROUNDEST / 100f
     /** Bolder icons, most of them filled, as Gboard has. */
     var solid: Boolean
-        get() = saved.getBoolean("solid", false)
+        get() = saved.getBoolean("solid", true)
         set(value) = change { putBoolean("solid", value) }
     /** The language's name on the space bar. A translation is always named there. */
     var spaceName: Boolean
         get() = saved.getBoolean("spaceName", true)
         set(value) = change { putBoolean("spaceName", value) }
     var sideKey: SideKey
-        get() = SideKey.entries[saved.getInt("sideKey", 0).coerceIn(SideKey.entries.indices)]
+        get() = SideKey.entries[saved.getInt("sideKey", SideKey.Comma.ordinal).coerceIn(SideKey.entries.indices)]
         set(value) = change { putInt("sideKey", value.ordinal) }
+    /** New screenshots and copied pictures in the top bar, ready to paste. */
+    var pictures: Boolean
+        get() = saved.getBoolean("pictures", true)
+        set(value) = change { putBoolean("pictures", value) }
     var ground: Ground
         get() = Ground.entries[saved.getInt("ground", 0).coerceIn(Ground.entries.indices)]
         set(value) = change { putInt("ground", value.ordinal) }
@@ -67,20 +78,21 @@ internal class KeyLook(private val context: Context) {
 
     /** Everything that makes the keys look like Gboard's, in one step. */
     fun gboard() {
-        saved.edit {
-            putBoolean("round", true); putBoolean("phoneFont", true); putBoolean("solid", true); putBoolean("spaceName", false)
-            remove("borders"); remove("letters"); remove("corners"); remove("ground")
-        }
+        saved.edit { for (one in SHAPES) remove(one) }
         Themes.redress(context)
     }
     /** Hex's own shapes and font again. */
     fun hex() {
-        saved.edit { for (one in SHAPES) remove(one) }
+        saved.edit {
+            for (one in SHAPES) remove(one)
+            putBoolean("round", false); putBoolean("solid", false); putString("font", KeyFont.Inter.name)
+            putInt("sideKey", SideKey.Emoji.ordinal)
+        }
         Themes.redress(context)
     }
     private val usual get() = borders && letters == 100 && corners == CORNERS && ground == Ground.Plain
-    val isHex get() = usual && !round && !phoneFont && !solid && spaceName
-    val isGboard get() = usual && round && phoneFont && solid && !spaceName
+    val isHex get() = usual && !round && font == KeyFont.Inter && !solid && sideKey == SideKey.Emoji
+    val isGboard get() = usual && round && font == KeyFont.Google && solid && sideKey == SideKey.Comma
 
     /** [drawable], or the bolder one that stands for it with [solid]. */
     fun icon(drawable: Int) = if (solid) SOLID[drawable] ?: drawable else drawable
@@ -98,7 +110,7 @@ internal class KeyLook(private val context: Context) {
         private const val ROUNDEST = 20
         /** [ly.anoma.hex.keyboard.KeyboardMetrics.CORNER] as a share of [ROUNDEST]. */
         private const val CORNERS = 35
-        private val SHAPES = listOf("borders", "round", "phoneFont", "solid", "spaceName", "letters", "corners", "ground")
+        private val SHAPES = listOf("borders", "round", "phoneFont", "font", "solid", "spaceName", "sideKey", "letters", "corners", "ground")
         private val SOLID = mapOf(
             R.drawable.ic_emoji to R.drawable.ic_solid_emoji, R.drawable.ic_own_edit to R.drawable.ic_solid_edit,
             R.drawable.ic_clipboard to R.drawable.ic_solid_clipboard, R.drawable.ic_own_theme to R.drawable.ic_solid_theme,

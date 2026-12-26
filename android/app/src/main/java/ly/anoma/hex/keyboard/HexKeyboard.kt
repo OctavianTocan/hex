@@ -45,6 +45,7 @@ import ly.anoma.hex.BuildConfig
 import ly.anoma.hex.MainActivity
 import ly.anoma.hex.R
 import ly.anoma.hex.own.Backdrop
+import ly.anoma.hex.own.Pictures
 import ly.anoma.hex.own.Themes
 import ly.anoma.hex.diagnostics.Diagnostics
 import ly.anoma.hex.speech.LOW_MEMORY_NOTE
@@ -162,7 +163,7 @@ class HexKeyboard : InputMethodService() {
     private val typingChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == TypingPreferences.SUGGEST_SWEAR_WORDS) engine.swearWordsChanged()
         if (key == TypingPreferences.KEY_COLORS || key == TypingPreferences.KEY_COLOR) recolor()
-        if (key == TypingPreferences.NUMBER_ROW) engine.numberRowChanged()
+        if (key == TypingPreferences.NUMBER_ROW) { engine.numberRowChanged(); rebuildView() }
         if (key == TypingPreferences.SWIFTKEY_LAYOUT) engine.swiftKeyLayoutChanged()
         if (key == TypingPreferences.COMPACT_GERMAN) engine.compactGermanChanged()
         if (key == TypingPreferences.HUNGARIAN_QWERTY) engine.hungarianQwertyChanged()
@@ -209,7 +210,10 @@ class HexKeyboard : InputMethodService() {
     // the shortcut to talk).
     private var shortcutDown = false
     private var shortcutHolds = false
+    /** A new screenshot or copied picture, which the strip offers to paste. */
+    internal val pictures = Pictures(this) { view?.toolsChanged() }
     private fun watchClipboard() {
+        pictures.watch(viewing && bar == null)
         val watch = viewing && feedback.keyboardTools && bar == null
         if (watch == watchingClipboard) return
         watchingClipboard = watch
@@ -899,7 +903,7 @@ class HexKeyboard : InputMethodService() {
         getSharedPreferences("typing", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(typingChanged)
         contentResolver.unregisterContentObserver(dictionaryChanged); words.shutdownNow()
         viewing = false; watchClipboard()
-        clipKeeper.stop()
+        clipKeeper.stop(); pictures.close()
         ClipboardHistory.changed = null; expiry.removeCallbacks(expire); awaitExpiry(false)
         bar?.removeCallbacks(pendingLeave)
         view?.cancelGestures(); view = null; bar = null; engine.surface = null; capture.close(); super.onDestroy()

@@ -66,8 +66,10 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     // full height (KeyRowLayout), so the targets, and the keycap centres the typing model and swipe read
     // (geometry()), follow the rows.
     private val rowSize = size.rows
-    private val rowHeight = px(rowSize.pitch)
-    private val keyHeight = px(rowSize.key)
+    // The bottom row's own, which the number row makes taller.
+    private val bottomSize = if (ime.feedback.numberRow && !landscape) KeyRows.bottom(rowSize) else rowSize
+    private val rowHeight = px(bottomSize.pitch)
+    private val keyHeight = px(bottomSize.key)
     private val insetTop = (rowHeight - keyHeight) / 2
     private val insetBottom = rowHeight - keyHeight - insetTop
     /** One row above the bottom row, in px: its step and its keycaps', and where the keycaps sit in it. */
@@ -75,7 +77,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val top = (pitch - key) / 2
         val under = pitch - key - top
     }
-    private val plain = Band(rowHeight, keyHeight)
+    private val plain = Band(px(rowSize.pitch), px(rowSize.key))
     // Labs › Keyboard › Number row: Gboard's sizes for it and for the letter rows under it ([KeyRows.withNumberRow]).
     private val numberRows = KeyRows.withNumberRow(rowSize, landscape)
     private val digitBand = Band(px(numberRows.digits.pitch), px(numberRows.digits.key))
@@ -217,7 +219,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         addView(rows, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, rowHeight + bottomExtra))
         modeKey = caps.cap(context.getString(R.string.keyboard_numbers_label), context.getString(R.string.keyboard_numbers),
-            modifier, 17f, ime.engine::mode)
+            modifier, KeyCaps.MODE, ime.engine::mode)
         modeKey.shape = KeyShape.Round
         modeKey.textEntry = false
         // ?123 switches pages as it goes down, as Gboard's; a slide onto a key types it and comes back.
@@ -241,6 +243,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             holds = { if (current?.more == true && current?.swiftKey == false) listOf(LetterFeedback.symbolHolds('<')) else emptyList() },
             // SwiftKey layout: held on the letters, the comma dictates as the Hex key held does.
             talks = { current?.let { it.swiftKey && !it.symbols } == true },
+            opens = { if (commaEmoji(current)) ({ host.openEmoji() }) else null },
             type = { option -> if (option != null) ime.engine.type(option) else comma.performClick() })
         bottomSlides[comma] = { ime.engine.type(commaText(current)) }
         // Emoji on the letters; on the symbol pages Gboard's 1234 key, which opens its number pad.
@@ -394,13 +397,13 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val marks = page.bottomMarks
         val mode = KeyboardMetrics.MODE; val enter = KeyboardMetrics.ENTER
         val keys: List<Pair<KeyCap, Float>> = when {
-            !page.swiftKey -> gboardBottom().let { if (page.symbols) it else withEmoji(it) }
+            !page.swiftKey -> gboardBottom().let { if (page.symbols) it else withEmoji(it, page) }
             marks.isNotEmpty() -> listOf(modeKey to mode, spaceKey to 10f - mode - enter - marks.length) +
                 markKeys.take(marks.length).map { it to 1f } + (enterKey to enter)
             page.symbols -> listOf(modeKey to mode, comma to KeyboardMetrics.COMMA, spaceKey to KeyboardMetrics.SPACE + KeyboardMetrics.EMOJI,
                 period to KeyboardMetrics.PERIOD, enterKey to enter)
             else -> withEmoji(listOf(modeKey to mode, emojiKey to KeyboardMetrics.EMOJI, comma to KeyboardMetrics.COMMA,
-                spaceKey to KeyboardMetrics.SPACE, period to KeyboardMetrics.PERIOD, enterKey to enter))
+                spaceKey to KeyboardMetrics.SPACE, period to KeyboardMetrics.PERIOD, enterKey to enter), page)
         }
         val shown = keys.mapTo(HashSet()) { it.first }
         for (k in listOf(modeKey, comma, emojiKey, spaceKey, period, enterKey) + markKeys) {
@@ -412,9 +415,11 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         for ((i, k) in markKeys.withIndex()) marks.getOrNull(i)?.let { k.label?.text = it.toString(); k.contentDescription = it.toString() }
     }
 
-    private val emojiShown get() = look.sideKey != SideKey.None
+    /** On the comma the emoji need no key, but SwiftKey layout's comma dictates when held, so there they keep it. */
+    private fun emojiShown(page: KeyboardPage) = look.sideKey != SideKey.None && (look.sideKey != SideKey.Comma || page.swiftKey)
+    private fun commaEmoji(page: KeyboardPage?) = look.sideKey == SideKey.Comma && page != null && !page.symbols && !page.swiftKey
     /** The letters' [row], whose space bar has the emoji key's place when that key is off. */
-    private fun withEmoji(row: List<Pair<KeyCap, Float>>) = if (emojiShown) row else row.filter { it.first != emojiKey }
+    private fun withEmoji(row: List<Pair<KeyCap, Float>>, page: KeyboardPage) = if (emojiShown(page)) row else row.filter { it.first != emojiKey }
         .map { (key, width) -> key to if (key == spaceKey) width + KeyboardMetrics.EMOJI else width }
 
     private fun swiftKeyLetters(page: KeyboardPage?) = page != null && page.swiftKey && !page.symbols
@@ -585,11 +590,14 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         modeKey.contentDescription = context.getString(if (symbols) R.string.keyboard_letters else R.string.keyboard_numbers)
         val commaLabel = page.commaText
         comma.label?.text = commaLabel
-        comma.labelSize = if (commaLabel == "@") 21f else 26f
+        comma.labelSize = if (commaLabel == "@") 19f else KeyCaps.LETTER
         val commaHeld = page.more && !page.swiftKey
-        comma.longClickLabel = if (commaHeld) context.getString(R.string.keyboard_more_characters) else null
-        comma.setOnLongClickListener(if (commaHeld) commaHolds else null)
-        comma.isLongClickable = commaHeld
+        val commaEmoji = commaEmoji(page)
+        comma.crown(if (commaEmoji) R.drawable.ic_emoji else null)
+        comma.longClickLabel = if (commaHeld) context.getString(R.string.keyboard_more_characters)
+            else if (commaEmoji) context.getString(R.string.keyboard_emoji) else null
+        comma.setOnLongClickListener(if (commaHeld) commaHolds else if (commaEmoji) View.OnLongClickListener { host.openEmoji(); true } else null)
+        comma.isLongClickable = commaHeld || commaEmoji
         // SwiftKey layout: a microphone in the comma's corner says its hold dictates, as SwiftKey's does.
         comma.hintIcon(if (swiftKeyLetters(page)) R.drawable.ic_mic else null)
         comma.contentDescription = when (commaLabel) {
@@ -618,7 +626,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val width = columns / digits.length
         for ((position, c) in digits.withIndex()) {
             val text = c.toString()
-            val k = caps.cap(text, text) { ime.engine.type(text) }
+            val k = caps.cap(text, text, size = KeyCaps.DIGIT) { ime.engine.type(text) }
             row.add(k, position * width, width)
             fun holds() = LetterFeedback.symbolHolds(c)
             if (holds().isNotEmpty()) {
@@ -638,7 +646,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         // With the number row on, the symbol pad's three rows take the number row's height too ([bands]).
         val steps = bands(page).map { it.pitch }
         val step = steps[0]
-        val padKey = maxOf(keyHeight, step - px(KeyboardMetrics.PAD_ROW_GAP))
+        val padKey = maxOf(plain.key, step - px(KeyboardMetrics.PAD_ROW_GAP))
         val top = (step - padKey) / 2; val under = step - padKey - top
         val lines = KeyPads.rows(pad)
         // The symbol pad's operators stand in one column beside its first three rows.
@@ -956,7 +964,8 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
      * dictates as the Hex key held does, finished as it lifts, and types nothing (SwiftKey layout's comma). */
     private fun typesOnLift(k: KeyCap, preview: () -> String?, holds: () -> List<List<String>>, default: () -> Int = { 0 },
                             swipes: Boolean = false, down: (MotionEvent) -> Unit = {}, type: (String?) -> Unit, done: () -> Unit = {},
-                            ordered: () -> Boolean = { false }, flicks: () -> Boolean = { false }, talks: () -> Boolean = { false }) {
+                            ordered: () -> Boolean = { false }, flicks: () -> Boolean = { false }, talks: () -> Boolean = { false },
+                            opens: () -> (() -> Unit)? = { null }) {
         var activePointer = MotionEvent.INVALID_POINTER_ID
         var downX = 0f
         var downY = 0f
@@ -1001,6 +1010,17 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                             if (v.isPressed && ime.beginSpeech()) { talkingKey = k; roll.up(k); clearCallout() }
                         }
                         postDelayed(pendingTalk!!, KeyboardMetrics.TALK_HOLD_MS)
+                    } else if (opens() != null) {
+                        // The hold opens a page in the keys' place, so the press is over and types nothing.
+                        val open = opens()
+                        pendingAccents = Runnable {
+                            pendingAccents = null
+                            if (!v.isPressed) return@Runnable
+                            v.isPressed = false; roll.up(k); done()
+                            if (ime.feedback.haptics) tap(context, true, Tap.Press, ime.feedback.vibrationPercent)
+                            open?.invoke()
+                        }
+                        postDelayed(pendingAccents!!, ime.feedback.holdKeysMillis)
                     } else if (options.firstOrNull().isNullOrEmpty().not()) {
                         pendingAccents = Runnable {
                             if (!v.isPressed) return@Runnable

@@ -115,11 +115,11 @@ internal data class KeyboardPage(
 internal object KeyboardMetrics {
     const val SIDE = 1.9f
     const val GAP = 5.33f
-    const val STRIP = 44.25f
+    const val STRIP = 46.9f
     /** Row 1's touch targets reach this far above its cell, into the strip (Gboard's reach about 2 dp). */
     const val ROW1_REACH = 2f
     /** Where the strip's words and the Hex mark centre, from its top (Gboard's mic: 21.7 dp). */
-    const val STRIP_CENTER = 21.7f
+    const val STRIP_CENTER = 22.5f
     const val ROW = 58.9f
     const val KEY_HEIGHT = 47f
     /** Under row 4's cell, above the system's bar: with half a row gap it is Gboard's 12.2 dp. */

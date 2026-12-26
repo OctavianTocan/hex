@@ -5,6 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -25,7 +26,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,11 +34,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.R
-import ly.anoma.hex.inter
 
 /** The keyboard with the chosen colours and shapes, drawn small. */
 @Composable
-internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boolean, round: Boolean, phoneFont: Boolean, letters: Int, corners: Int,
+internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boolean, round: Boolean, keyFont: KeyFont, letters: Int, corners: Int,
                         sideKey: SideKey, numberRow: Boolean, hand: Hand) {
     val context = LocalContext.current
     val shade = Themes.shade(context)
@@ -50,7 +49,7 @@ internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boole
     val ink = Color(colours.ink)
     val soft = if (Themes.gboard(context)) Color(colours.quiet) else ink
     val measurer = rememberTextMeasurer(64)
-    val font = if (phoneFont) FontFamily.SansSerif else inter
+    val font = remember(keyFont) { keyFont.family }
     val shift = painterResource(look.icon(R.drawable.ic_shift))
     val delete = painterResource(look.icon(R.drawable.ic_delete))
     val enter = painterResource(look.icon(R.drawable.ic_enter))
@@ -94,17 +93,22 @@ internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boole
         fun drawn(icon: Painter, place: Pair<Offset, Size>, colour: Color = ink) = icon(icon, place, 5.4f * whole, colour)
 
         var row = 0
-        if (numberRow) { "1234567890".forEachIndexed { i, c -> written("$c", cap(row, i.toFloat(), 1f, colours.key), 4.6f) }; row++ }
-        "qwertyuiop".forEachIndexed { i, c -> written("$c", cap(row, i.toFloat(), 1f, colours.key), 5.4f) }; row++
-        "asdfghjkl".forEachIndexed { i, c -> written("$c", cap(row, i + 0.5f, 1f, colours.key), 5.4f) }; row++
+        if (numberRow) { "1234567890".forEachIndexed { i, c -> written("$c", cap(row, i.toFloat(), 1f, colours.key), 4.4f) }; row++ }
+        "qwertyuiop".forEachIndexed { i, c -> written("$c", cap(row, i.toFloat(), 1f, colours.key), 5f) }; row++
+        "asdfghjkl".forEachIndexed { i, c -> written("$c", cap(row, i + 0.5f, 1f, colours.key), 5f) }; row++
         val plain = colours.modifier
         drawn(shift, cap(row, 0f, 1.5f, plain), soft)
-        "zxcvbnm".forEachIndexed { i, c -> written("$c", cap(row, i + 1.5f, 1f, colours.key), 5.4f) }
+        "zxcvbnm".forEachIndexed { i, c -> written("$c", cap(row, i + 1.5f, 1f, colours.key), 5f) }
         drawn(delete, cap(row, 8.5f, 1.5f, plain), soft); row++
-        written("?123", cap(row, 0f, 1.5f, colours.modifier, special = true), 3.8f, soft)
-        written(",", cap(row, 1.5f, 1f, colours.modifier), 5.4f, soft)
-        if (sideKey != SideKey.None) drawn(side, cap(row, 2.5f, 1f, colours.key))
-        val space = if (sideKey != SideKey.None) 3.5f else 2.5f
+        written("?123", cap(row, 0f, 1.5f, colours.modifier, special = true), 3.1f, soft)
+        val comma = cap(row, 1.5f, 1f, colours.modifier)
+        if (sideKey == SideKey.Comma) {
+            icon(side, comma.first.copy(y = comma.first.y - 2.4f * whole) to comma.second, 3.4f * whole, soft)
+            written(",", comma.first.copy(y = comma.first.y + whole) to comma.second, 5f, soft)
+        } else written(",", comma, 5f, soft)
+        val beside = sideKey == SideKey.Emoji || sideKey == SideKey.Switch
+        if (beside) drawn(side, cap(row, 2.5f, 1f, colours.key))
+        val space = if (beside) 3.5f else 2.5f
         cap(row, space, 7.5f - space, if (borders) colours.key else colours.ink and 0xffffff or 0x1a000000, space = true)
         written(".", cap(row, 7.5f, 1f, colours.modifier), 5.4f, soft)
         drawn(enter, cap(row, 8.5f, 1.5f, if (marked) colours.accent else colours.modifier, special = true),

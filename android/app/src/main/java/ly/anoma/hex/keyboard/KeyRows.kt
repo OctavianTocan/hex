@@ -4,7 +4,9 @@ import android.content.res.Configuration
 import android.content.res.Resources
 
 /** One row's height in dp: [pitch] from its top to the next row's top, and its keycaps' [key] height. */
-internal data class RowSize(val pitch: Float, val key: Float) {
+internal data class RowSize(val pitch: Float, val key: Float, val besideDigits: Float = KeyRows.NUMBER_ROW_LETTERS,
+                            /** The number row's step as a share of [pitch], as [besideDigits] is the letters' under it. */
+                            val digits: Float = KeyRows.NUMBER_ROW) {
     val gap get() = pitch - key
 }
 
@@ -19,6 +21,8 @@ internal object KeyRows {
     fun of(smallestWidthDp: Float, landscape: Boolean): RowSize = when {
         landscape -> RowSize(KeyboardMetrics.ROW_LANDSCAPE, KeyboardMetrics.KEY_HEIGHT_LANDSCAPE)
         smallestWidthDp >= 400f -> RowSize(KeyboardMetrics.ROW, KeyboardMetrics.KEY_HEIGHT)
+        // Gboard 18 on a 384 dp Galaxy, beside our Hex: taller rows than the emulator's of the same width.
+        smallestWidthDp in 376f..392f -> RowSize(53f, 42.6f, besideDigits = 0.934f, digits = 0.875f)
         smallestWidthDp >= 360f -> RowSize(50.3f, 40.3f)
         else -> RowSize(48f, 37.7f)
     }
@@ -29,11 +33,13 @@ internal object KeyRows {
      * letters go every 56.4 dp and its digits every 52.6 dp (43.1 dp keys): the keyboard grows by 45 dp, not a
      * whole 59 dp row (Gboard: 47, its bottom row 2 dp taller too), and turned by 30 dp, not 43. [letters] is how the rows are without it. */
     fun withNumberRow(letters: RowSize, landscape: Boolean): NumberRows {
-        val pitch = letters.pitch * NUMBER_ROW_LETTERS
+        val pitch = letters.pitch * letters.besideDigits
         val gap = maxOf(pitch - letters.key, MIN_GAP)
-        val digits = letters.pitch * if (landscape) NUMBER_ROW_LANDSCAPE else NUMBER_ROW
+        val digits = letters.pitch * if (landscape) NUMBER_ROW_LANDSCAPE else letters.digits
         return NumberRows(RowSize(pitch, pitch - gap), RowSize(digits, digits - gap))
     }
+    /** The bottom row under the number row, upright: a little taller than the letters'. */
+    fun bottom(letters: RowSize) = letters.copy(pitch = letters.pitch + 1.6f, key = letters.key + 2.6f)
     const val NUMBER_ROW_LETTERS = 0.956f
     const val NUMBER_ROW = 0.892f
     const val NUMBER_ROW_LANDSCAPE = 0.814f

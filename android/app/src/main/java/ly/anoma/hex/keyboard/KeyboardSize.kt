@@ -27,7 +27,7 @@ internal enum class KeyboardHeight(val key: String, val share: Float) {
         /** [rows] with their step at [share] of the screen's, the gap under the keys kept. */
         fun scaled(rows: RowSize, share: Float): RowSize {
             val pitch = rows.pitch * share
-            return RowSize(pitch, pitch - rows.gap)
+            return rows.copy(pitch = pitch, key = pitch - rows.gap)
         }
     }
 }

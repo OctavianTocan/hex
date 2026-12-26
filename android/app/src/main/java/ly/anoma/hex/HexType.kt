@@ -1,9 +1,6 @@
 package ly.anoma.hex
 
 import ly.anoma.hex.own.KeyLook
-import android.graphics.Typeface
-import android.graphics.fonts.FontFamily as NativeFontFamily
-import android.graphics.fonts.Font as NativeFont
 import android.widget.TextView
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -41,14 +38,8 @@ internal val hexTypography = Typography().run {
 }
 
 // Android supplies missing script/emoji glyphs; all Hex-owned Latin labels use the same resource.
-// One typeface per weight: fontVariationSettings on each label made a new native typeface every time the keys
-// were drawn, and the keyboard's native memory grew with each field it opened in.
-private val interWeights = HashMap<Int, Typeface>()
+// In our Hex the font is the one chosen in Appearance (KeyFont.kt).
 internal fun TextView.useInter(weight: Int) {
-    typeface = if (KeyLook(context).phoneFont) Typeface.create(Typeface.SANS_SERIF, weight, false) else interWeights.getOrPut(weight) {
-        val font = NativeFont.Builder(resources, R.font.inter_variable).setWeight(weight)
-            .setFontVariationSettings("'wght' $weight, 'opsz' 14").build()
-        Typeface.CustomFallbackBuilder(NativeFontFamily.Builder(font).build()).setSystemFallback("sans-serif").build()
-    }
+    typeface = KeyLook(context).font.typeface(resources, weight)
     fontFeatureSettings = "tnum"
 }

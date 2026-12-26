@@ -6,6 +6,7 @@ import android.media.SoundPool
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import ly.anoma.hex.own.Loudness
 
 /** Labs › Dictation sounds' sets: desktop Hex's, in its picker order. Each folder is desktop's own
  * `resources/audio/sounds/<folder>`, packed as assets at build time. Classic and Thock have no done sound. */
@@ -103,7 +104,7 @@ internal object DictationSounds {
         val id = ids[cue]
         when {
             pool == null || id == null -> played?.invoke(null)
-            id in loaded -> { pool.play(id, 1f, 1f, 1, 0, 1f); played?.invoke(SystemClock.uptimeMillis()) }
+            id in loaded -> { sound(pool, id); played?.invoke(SystemClock.uptimeMillis()) }
             else -> {
                 waiting.remove(id)?.played?.invoke(null)
                 val wait = Waiting(played, wanted)
@@ -135,7 +136,14 @@ internal object DictationSounds {
         startGuardMs = 0
     }
 
+    private var app: Context? = null
+    private fun sound(pool: SoundPool, id: Int) {
+        val level = Loudness.DICTATION * (app?.let(Loudness::share) ?: 0f)
+        if (level > 0f) pool.play(id, level, level, 1, 0, 1f)
+    }
+
     private fun load(context: Context, chosen: SoundSet) {
+        app = context.applicationContext
         if (pool != null && set == chosen) return
         release()
         val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
@@ -147,7 +155,7 @@ internal object DictationSounds {
             // A sound asked for while it loaded still plays: it is at most SOUND_WAIT_MS late, else it was dropped.
             waiting.remove(id)?.let {
                 if (!it.wanted()) { it.played?.invoke(null); return@let }
-                loading.play(id, 1f, 1f, 1, 0, 1f); it.played?.invoke(SystemClock.uptimeMillis())
+                sound(loading, id); it.played?.invoke(SystemClock.uptimeMillis())
             }
         }
         pool = next; set = chosen

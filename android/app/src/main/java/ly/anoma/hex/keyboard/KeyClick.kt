@@ -3,6 +3,7 @@ package ly.anoma.hex.keyboard
 import android.content.Context
 import android.media.AudioManager
 import android.provider.Settings
+import ly.anoma.hex.own.Loudness
 import kotlin.math.pow
 
 /** The key click each key plays as it goes down. With Labs › Keyboard › Key click volume off ([percent] null) it is
@@ -30,8 +31,9 @@ internal object KeyClick {
     fun play(context: Context, sound: Int, percent: Int?) {
         if (!audible(percent)) return
         val audio = context.getSystemService(AudioManager::class.java) ?: return
-        if (percent == null) { audio.playSoundEffect(sound); return }
-        if (touchSounds(context)) audio.playSoundEffect(sound, scalar(percent))
+        // Ours follow the media volume too, and without a level of one's own they have the slider's middle one.
+        val share = Loudness.share(context)
+        if (share > 0f && touchSounds(context)) audio.playSoundEffect(sound, scalar(percent ?: DEFAULT) * share)
     }
 
     /** Labs › Key click volume's slider: one standard click at the level shown, through the same gate as the keys, so

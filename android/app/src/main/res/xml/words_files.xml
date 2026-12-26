@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the exported words file's folder is ever shared (Settings › Custom vocabulary › Words file › Share…). -->
+<!-- Only the exported words file's folder is ever shared (Settings › Custom vocabulary › Words file › Share…), and in our Hex
+     the copy of a picture that is pasted, with the app it is pasted into. -->
 <paths>
     <cache-path name="words" path="words-out/" />
+    <cache-path name="pictures" path="pictures/" />
 </paths>

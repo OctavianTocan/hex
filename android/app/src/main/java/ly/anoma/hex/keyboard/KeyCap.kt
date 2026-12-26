@@ -103,6 +103,20 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         if (image.visibility != VISIBLE) { image.visibility = VISIBLE; requestLayout() }
     }
 
+    private var crown: ImageView? = null
+    /** A small icon at the top of the key with its label moved down under it, as Gboard's emoji over the comma. */
+    fun crown(res: Int?) {
+        val dp = resources.displayMetrics.density
+        label?.translationY = if (res == null) 0f else 4 * dp
+        if (res == null) { crown?.visibility = GONE; return }
+        val side = (13.5f * dp).roundToInt()
+        val image = crown ?: ImageView(context).apply {
+            imageTintList = ColorStateList.valueOf(paints.modifierInk)
+            face.addView(this, LayoutParams(side, side, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (7 * dp).roundToInt() })
+        }.also { crown = it }
+        image.setImageResource(res); image.visibility = VISIBLE
+    }
+
     // The label and hint are sized for the keycap here, before they are measured: KeyRowLayout has set the
     // padding that places the keycap inside the touch target.
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -168,6 +182,12 @@ internal class KeyCaps(private val context: Context, val paints: KeyPaints, priv
                        private val haptics: () -> Boolean, private val clickPercent: () -> Int? = { null },
                        private val vibrationPercent: () -> Int? = { null }) {
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
+    companion object {
+        /** Gboard 18's letters and digits; its earlier ones were 26. */
+        const val LETTER = 23.5f
+        const val DIGIT = 21.5f
+        const val MODE = 14f
+    }
     val ink = paints.ink
     val key = paints.key
     val modifier = paints.modifier
@@ -175,7 +195,7 @@ internal class KeyCaps(private val context: Context, val paints: KeyPaints, priv
 
     /** Letters are Gboard's size (19.4 dp capitals) on its Pixel 8 keycap; labels such as ?123 are smaller. [size]
      * is in dp at that keycap: the drawn size follows each key's own ([KeyLabels]). */
-    fun cap(s: String, desc: String, fill: Int = key, size: Float = 26f, click: () -> Unit): KeyCap {
+    fun cap(s: String, desc: String, fill: Int = key, size: Float = LETTER, click: () -> Unit): KeyCap {
         val c = KeyCap(context, fill, paints, desc, haptics, clickPercent, vibrationPercent, click)
         c.labelSize = size; c.labelBase = labelBase
         c.label = TextView(context).apply {

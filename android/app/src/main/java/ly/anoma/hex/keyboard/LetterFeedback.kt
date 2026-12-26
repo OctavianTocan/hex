@@ -80,23 +80,25 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         holding = hold; row = 0
         index = (if (reverse) rows[0].lastIndex - default else default).coerceIn(0, rows[0].lastIndex)
         val columns = rows.maxOf { it.size }
-        val edge = dp(4)
-        cell = if (hold) minOf(key.width.coerceIn(dp(28), dp(38)), (host.width - 2 * (edge + pad)) / columns) else key.width + dp(6)
-        val w = cell * columns + 2 * pad; val h = rowHeight * rows.size + 2 * pad
+        // Gboard's shapes: a letter pops up in a circle, and a held key's options lie in a pill with a round choice.
+        val edge = if (hold) dp(4) else dp(1)
+        val round = (key.width + dp(14)).coerceIn(dp(44), dp(50))
+        cell = if (hold) minOf(key.width.coerceIn(dp(28), dp(38)), (host.width - 2 * (edge + pad)) / columns) else round - 2 * pad
+        val w = cell * columns + 2 * pad; val h = if (hold) rowHeight * rows.size + 2 * pad else round
         left = (r.centerX() - pad - cell * index - cell / 2).coerceIn(edge, host.width - w - edge)
         val y = (r.top - h - dp(2)).coerceAtLeast(0)
         bottom = y + h
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = face(paints.popup, 10, true); setPadding(pad, pad, pad, pad)
+            background = face(paints.popup, if (hold) 21 else 25, hold); setPadding(pad, pad, pad, pad)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
         for (line in rows.asReversed()) bar.addView(LinearLayout(context).apply {
             for (s in line) addView(TextView(context).apply {
                 text = s; gravity = Gravity.CENTER; setTextColor(paints.ink)
-                useInter(500); textSize = if (hold) 21f else 27f; includeFontPadding = false
+                useInter(500); textSize = if (hold) 21f else 26f; includeFontPadding = false
             }, LinearLayout.LayoutParams(cell, -1))
-        }, LinearLayout.LayoutParams(-1, rowHeight))
+        }, LinearLayout.LayoutParams(-1, if (hold) rowHeight else h - 2 * pad))
         // The key's last pop-up makes way at once: two of them over one key would show double.
         leaving.remove(key)?.let(::remove)
         panel = bar; over = key; highlight()
@@ -125,7 +127,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
             for (i in line.indices) {
                 val label = cells.getChildAt(i) as TextView
                 val on = holding && r == row && i == index
-                label.background = if (on) face(paints.choice, 7) else null
+                label.background = if (on) face(paints.choice, 18) else null
                 label.setTextColor(if (on) paints.choiceInk else paints.ink)
             }
         }
