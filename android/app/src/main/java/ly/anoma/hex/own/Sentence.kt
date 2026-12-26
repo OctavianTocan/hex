@@ -17,15 +17,13 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     /** The typing model's number of each of the net's words. */
     private val known = IntArray(vocabulary.size) { model.index(vocabulary[it].lowercase()) }
     @Volatile private var heard: Heard? = null
-    private class Request(val text: String, val reading: Reading)
+    private class Request(val text: String)
     @Volatile private var asked: Request? = null
-    private var reading = Reading()
 
     /** Called even when the next field happens to have exactly the same text. */
     @Synchronized fun forget() {
         asked = null
         heard = null
-        reading = Reading()
     }
 
     /** What [word] costs after [previous] when the word pairs say [cost], in nats. */
@@ -62,7 +60,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         if (previous < 0 || said.isEmpty()) { forget(); return }
         if (said == asked?.text) return
         // What it knew was about another text.
-        val request = Request(said, reading)
+        val request = Request(said)
         asked = request; heard = null
         val general = useDownload(context) && model.language in KNOWN && Language.words.here(context)
         if (net == null && !general) return
@@ -75,7 +73,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
                 if (general) Language.words.run {
                     if (asked !== request) return@run
                     val from = System.nanoTime()
-                    val far = deep(said, request.reading)
+                    val far = if (useDownload(context)) deep(said) else null
                     keepsUp = far != null && System.nanoTime() - from < SOON
                     if (far != null && near != null) for (i in far.indices) far[i] = DEEP * far[i] + (1 - DEEP) * near[i]
                     if (far != null) tell(request, previous, far, DEEP_SHARE, ready) else if (near != null) tell(request, previous, near, QUICK_SHARE, ready)
@@ -115,7 +113,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         }
         if (!current()) return
         when {
-            choice == 1 && model.language in KNOWN && useDownload(context) && Language.words.here(context) ->
+            choice == 1 && model.language in KNOWN && Language.words.here(context) ->
                 Language.words.run {
                     if (current()) deliver(continuation(text, limit, threshold, swears, true, current))
                 }
@@ -154,13 +152,12 @@ internal class Sentence(private val context: Context, private val net: SentenceN
                      current: () -> Boolean): String? {
         val network = net
         if (!downloaded && network == null) return null
-        val local = Reading()
         val minimum = when (threshold) { 0 -> .025f; 1 -> .07f; else -> .16f }
         var context = text
         val output = mutableListOf<String>()
         while (output.size < limit && current()) {
             val previous = model.context(WORD.findAll(context).lastOrNull()?.value?.lowercase() ?: break)
-            val scores = (if (downloaded) deep(context.trimEnd(), local) else network?.let { quick(it, context) }) ?: break
+            val scores = (if (downloaded) deep(context.trimEnd()) else network?.let { quick(it, context) }) ?: break
             if (!current()) break
             val id = best(scores, 1, scores.indices).firstOrNull() ?: break
             if (scores[id] < minimum || model.neverSuggest.blocks(id, swears, previous)) break
@@ -198,10 +195,10 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     /** The same by the language model. It tells one token of the next word, which is all of a common one; words that begin
      * alike share it as often as each is used. */
-    private fun deep(text: String, reading: Reading): FloatArray? {
-        if (!useDownload(context) || !Language.words.ready(context)) return null
+    private fun deep(text: String): FloatArray? {
+        if (!Language.words.ready(context)) return null
         val starts = starts() ?: return null
-        val chances = Language.words.next(context, reading.on(text)) ?: return null
+        val chances = Language.words.next(context, contextWindow(text)) ?: return null
         return FloatArray(model.words) {
             val small = starts.small[it]; val large = starts.large[it]
             (if (small in chances.indices) chances[small] * starts.smallPart[it] else 0f) +
@@ -209,23 +206,13 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         }
     }
 
-    /** What the language model was given last. The field tells only the end of a long text, and the model reads a text that
-     * merely went on many times quicker than one that begins elsewhere, so the beginning is kept. */
-    private class Reading {
-        private var last = ""
-        fun on(text: String): String {
-            val end = last.takeLast(OVERLAP)
-            val at = if (end.length == OVERLAP && last.length < LONGEST) text.lastIndexOf(end) else -1
-            val shared = at + OVERLAP
-            // The prefix may have changed even if the last few words match.
-            val extendsContext = at >= 0 && shared <= last.length && last.endsWith(text.substring(0, shared))
-            last = if (extendsContext) last + text.substring(shared) else if (text.length <= REACH) text else {
-                // From the start of a word.
-                val from = text.length - REACH
-                text.substring(text.indexOf(' ', from).takeIf { it in from until text.length - 1 }?.plus(1) ?: from)
-            }
-            return last
-        }
+    /** Only the editor knows what survived a paste, a selection or an external edit.
+     * Keep the input bounded and let the runtime reuse the matching token prefix. */
+    private fun contextWindow(text: String): String {
+        if (text.length <= REACH) return text
+        val from = text.length - REACH
+        val boundary = text.indexOf(' ', from).takeIf { it in from until text.length - 1 }
+        return text.substring(boundary?.plus(1) ?: if (text[from].isLowSurrogate()) from + 1 else from)
     }
 
     companion object {
@@ -242,8 +229,6 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         val KNOWN = setOf("en", "es", "de", "fr", "pt")
         /** How many letters of the text before the cursor the language model reads: from where, and until it begins anew. */
         const val REACH = 240
-        private const val LONGEST = 700
-        private const val OVERLAP = 24
         /** Enough for the strip after those that may never be suggested are left out. */
         private const val SHOWN = 6
         private val WORD = Regex("\\p{L}[\\p{L}'’]*")

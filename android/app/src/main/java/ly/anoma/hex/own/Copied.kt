@@ -59,17 +59,26 @@ internal object SaidLately {
     private const val MOST = 5
     private const val LIFETIME_MS = 60 * 60 * 1000L
     private val said = ArrayDeque<Pair<Long, String>>()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val expire = Runnable { recent() }
+    private fun scheduleExpiry() {
+        main.removeCallbacks(expire)
+        val time = said.lastOrNull()?.first ?: return
+        main.postDelayed(expire, (time + LIFETIME_MS - System.currentTimeMillis()).coerceIn(1L, LIFETIME_MS))
+    }
     @Synchronized fun said(text: String) {
         val plain = text.trim()
         if (plain.isEmpty()) return
         said.removeAll { it.second == plain }
         said.addFirst(System.currentTimeMillis() to plain)
         while (said.size > MOST) said.removeLast()
+        scheduleExpiry()
     }
     @Synchronized fun recent(): List<String> {
         val now = System.currentTimeMillis()
         said.removeAll { now - it.first !in 0 until LIFETIME_MS }
+        scheduleExpiry()
         return said.map { it.second }
     }
-    @Synchronized fun forget() = said.clear()
+    @Synchronized fun forget() { said.clear(); main.removeCallbacks(expire) }
 }

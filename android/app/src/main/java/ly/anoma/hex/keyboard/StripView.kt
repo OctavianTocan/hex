@@ -638,7 +638,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         clipCopy.visibility = if (ClipKey.Copy in clipKeys) VISIBLE else GONE
         clipPaste.visibility = if (ClipKey.Paste in clipKeys) VISIBLE else GONE
         clipHistory.visibility = if (ClipKey.Clipboard in clipKeys) VISIBLE else GONE
-        review.appear(issues > 0 && !compact && idle && !choosing && !spoken && !chips && !noted &&
+        review.appear(issues > 0 && idle && !choosing && !spoken && !chips && !noted &&
             picture == null && fresh == null && clipKeys.isEmpty() && ime.engine.grammarAllowed)
         noticeRow.appear(noted)
         undoBox.appear(undo)
@@ -689,7 +689,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         toolsRow.appear(tools.isNotEmpty())
         statusText.appear(idle && !show && !chips && (!undo || spoken) && !noted && picture == null && tools.isEmpty() && fresh == null)
         statusText.setTextColor(if (choosing) ink else quiet)
-        menuKey.visibility = if (compact || lead && (!swap || show)) GONE else VISIBLE
+        menuKey.visibility = if (compact && !choosing || lead && (!swap || show)) GONE else VISIBLE
         menuKey.text = context.getString(when {
             choosing -> R.string.keyboard_menu_done
             show || shared || chips || clipKeys.isNotEmpty() -> R.string.keyboard_menu_more

@@ -143,6 +143,9 @@ internal class MicCapture(
     /** What was understood so far, while a recording started with `live` goes on. Only the finished text counts. */
     private val partly: (String, Int) -> Unit = { _, _ -> },
 ) {
+    // The recorder only appends samples. On one ticket the same unpadded range,
+    // start, options and padding therefore describe exactly the same decoder input.
+    private class Preview(val first: Int, val end: Int, val heard: Heard, val spent: SpeechModel.Spent?)
     private class Ticket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?, val live: Boolean) {
         val job = jobs.incrementAndGet()
         @Volatile var finish = false
@@ -177,6 +180,7 @@ internal class MicCapture(
         var failed = false
         // What is understood while the person speaks: whether a look is waiting or running, its decode, when the next may
         // start, up to which sample the words no longer change, and those words.
+        @Volatile var preview: Preview? = null
         @Volatile var looking = false
         @Volatile var glance = 0L
         @Volatile var nextLook = 0L
@@ -245,11 +249,12 @@ internal class MicCapture(
         val ticket = active
         if (ticket != null) {
             // Like the stop sound, only once the microphone has opened.
-            if (ticket.sounds && ticket.listeningBegan) DictationSounds.play(SoundCue.Cancel)
+            val cue = ticket.sounds && ticket.listeningBegan
             ticket.cancelled = true
             stopLooking(ticket)
             active = null
             publish(current())
+            if (cue) DictationSounds.play(SoundCue.Cancel)
         } else {
             val latest = queue.lastOrNull() ?: return
             queue.removeLast()
@@ -351,7 +356,7 @@ internal class MicCapture(
     }
 
     /** Recording stopped with audio to transcribe: queue it behind earlier dictations. [note] goes with its text. */
-    private fun transcribe(ticket: Ticket, pcm: ShortArray, count: Int, note: String?) = main.post {
+    private fun transcribe(ticket: Ticket, pcm: ShortArray, count: Int, note: String?, preview: Preview?) = main.post {
         if (active === ticket) active = null
         if (ticket.cancelled) return@post
         queue.addLast(ticket)
@@ -361,8 +366,8 @@ internal class MicCapture(
             decoding = ticket
             try {
                 if (ticket.cancelled) return@execute
-                val heard = decode(ticket, pcm, count)
-                ticket.spent = recognizer.spent(ticket.job)
+                val heard = preview?.heard ?: decode(ticket, pcm, count)
+                ticket.spent = if (preview != null) preview.spent else recognizer.spent(ticket.job)
                 if (ticket.cancelled) return@execute
                 // Labs › Automatic listens for the language: formatted and inserted in the language it was written in.
                 val options = heard.spoken?.let(ticket.options::writtenIn) ?: ticket.options
@@ -385,8 +390,10 @@ internal class MicCapture(
      * stretch is parted at a quiet spot, and what lies before it is read a last time. One at a time, never more than half of the
      * time, and no more once the phone turns out to be slow at it. Called on the recording thread. */
     private fun look(ticket: Ticket, pcm: ShortArray, count: Int, speechFrom: Int) {
+        if (ticket.preview?.end == count || ticket.settled >= count) return
         ticket.looking = true
-        val from = if (ticket.settled >= 0) ticket.settled else maxOf(0, speechFrom - 16 * SPEECH_LEAD_MS)
+        val whole = ticket.settled < 0
+        val from = if (!whole) ticket.settled else maxOf(0, speechFrom - 16 * SPEECH_LEAD_MS)
         val parts = count - from > LOOK
         val to = if (parts) quietest(pcm, from + LOOK / 2, count - 16_000) else count
         val part = pcm.copyOfRange(from, to).let { if (it.size < SHORTEST) it.copyOf(SHORTEST) else it }
@@ -405,6 +412,7 @@ internal class MicCapture(
                 if (ticket.finish || ticket.cancelled) return@execute
                 // Noises are named in brackets.
                 val said = heard.text?.trim()?.takeUnless { it.startsWith("[") || it.startsWith("(") }.orEmpty()
+                if (whole && !parts && said.isNotEmpty()) ticket.preview = Preview(from, to, heard, recognizer.spent(job))
                 val all = listOf(ticket.words, said).filter { it.isNotEmpty() }.joinToString(" ")
                 if (parts) { ticket.words = all; ticket.settled = to }
                 if (all.isNotEmpty()) main.post { if (active === ticket && !ticket.finish && !ticket.cancelled) partly(all, ticket.field) }
@@ -561,7 +569,7 @@ internal class MicCapture(
                 }
                 val now = SystemClock.elapsedRealtime()
                 if (ticket.live && !ticket.looking && !ticket.slow && edges.first >= 0 && now >= ticket.nextLook && count - edges.first > rate / 2)
-                    look(ticket, pcm, count, edges.first)
+                    look(ticket, pcm, minOf(count, edges.last + rate * SPEECH_TAIL_MS / 1000), edges.first)
                 if (now - lastUpdate >= 75) {
                     lastUpdate = now
                     main.post { if (active === ticket && phase == SpeechPhase.Listening) meter(rms.toFloat()) }
@@ -594,7 +602,7 @@ internal class MicCapture(
             complete(ticket, MIC_MUTED_NOTE, failed = true)
             return
         }
-        if (voiced < rate / 10 || count < rate / 4) {
+        if (edges.first < 0 || count < rate / 4) {
             complete(ticket, "No speech heard")
             return
         }
@@ -604,7 +612,11 @@ internal class MicCapture(
         val padded = maxOf(kept, rate + rate / 10)
         val trimmed = ShortArray(padded)
         pcm.copyInto(trimmed, 0, span.first, span.last + 1)
-        transcribe(ticket, trimmed, padded, if (count == most) "Stopped at 10 minutes" else null)
+        // A pause after a complete partial often leaves no new speech. Only reuse
+        // a result for the exact final span. Even one added sample forces a new pass.
+        val preview = ticket.preview?.takeIf { it.first == span.first && it.end == span.last + 1 }
+        ticket.preview = null
+        transcribe(ticket, trimmed, padded, if (count == most) "Stopped at 10 minutes" else null, preview)
     }
 }
 

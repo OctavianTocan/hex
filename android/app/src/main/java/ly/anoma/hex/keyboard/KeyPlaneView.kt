@@ -428,7 +428,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private fun commaEmoji(page: KeyboardPage?) = look.sideKey == SideKey.Comma && page != null && !page.symbols && !page.swiftKey && !voiceIs(VoiceKey.HoldComma, page)
     /** Whether the microphone is on the letters in this way. An address keeps its marks: it needs them more. */
     private fun voiceIs(way: VoiceKey, page: KeyboardPage? = current) = look.voiceKey == way && page != null && !page.symbols && !searching &&
-        (way == VoiceKey.HoldComma || way == VoiceKey.HoldPeriod || page.commaText == ",")
+        (way == VoiceKey.HoldComma || way == VoiceKey.HoldPeriod || page.kind == FieldKind.Text)
     /** The letters' [row], whose space bar has the emoji key's place when that key is off. */
     private fun withEmoji(row: List<Pair<KeyCap, Float>>, page: KeyboardPage) = if (emojiShown(page)) row else row.filter { it.first != emojiKey }
         .map { (key, width) -> key to if (key == spaceKey) width + KeyboardMetrics.EMOJI else width }

@@ -263,7 +263,9 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
                 Silhouette.Hexagon -> R.string.own_shape_hex_side
                 else -> R.string.own_style_size
             }
-            Percent(name, detail, KeyLook.SHARES, setDetail, default = if (silhouette == Silhouette.Capsule) 100 else 50, done = saveDetail)
+            key(silhouette) {
+                Percent(name, detail, KeyLook.SHARES, setDetail, default = if (silhouette == Silhouette.Capsule) 100 else 50, done = saveDetail)
+            }
         }
     }
     if (borders) {

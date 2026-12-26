@@ -69,7 +69,9 @@ internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: (
         Language.words.canLoad(context) -> R.string.models_words
         else -> R.string.prediction_low_memory
     }
-    task(R.string.models_predict, R.string.role_predict, stringResource(R.string.using_model, stringResource(prediction)), predictions)
+    task(R.string.models_predict, R.string.role_predict,
+        if (layout == null) stringResource(R.string.no_prediction_layout)
+        else stringResource(R.string.using_model, stringResource(prediction)), predictions)
     val moves = Moves.of(context)
     val preference = moves.phraseModel
     task(R.string.own_phrase_title, R.string.role_ghost, when {
@@ -104,11 +106,12 @@ internal fun phraseStatus(choice: Int, nano: PhoneWriter.Status, words: State, l
         else -> R.string.ghost_local
     })
     val available = when (choice) {
-        1 -> Sentence.useDownload(context) && words == State.Ready && Language.words.here(context) && Language.words.canLoad(context)
+        1 -> words == State.Ready && Language.words.here(context) && Language.words.canLoad(context)
         2 -> nano == PhoneWriter.Status.Ready
         else -> true
     }
     return when {
+        language == null -> stringResource(R.string.no_prediction_layout)
         language !in Sentence.KNOWN || choice == 0 && language != "en" -> stringResource(R.string.ghost_word_only, preferred)
         !available -> stringResource(if (language == "en") R.string.ghost_backup else R.string.ghost_word_only, preferred)
         else -> stringResource(R.string.using_model, preferred)

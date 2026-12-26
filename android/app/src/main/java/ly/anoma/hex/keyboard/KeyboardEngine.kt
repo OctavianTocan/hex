@@ -295,7 +295,7 @@ internal class KeyboardEngine(
         private set
     // Undo dictation, as iPhone Hex's: the dictation just inserted and the text after it then, offered
     // back until the next edit, 12 s, or the cursor leaving its end, so the chip never does nothing.
-    private data class Dictated(val text: String, val after: String)
+    private data class Dictated(val text: String, val after: String, val original: String)
     private var dictated: Dictated? = null
     private val dropDictation = Runnable { offerUndo(null) }
     private val continuation = DictationContinuation()
@@ -1917,10 +1917,21 @@ internal class KeyboardEngine(
         tracker.settle()
         // "Question mark" said alone goes against the word before, as it does typed.
         val pulls = before != null && feedback.marksTakeFixSpace && correctingField && plainTextField() && !hasSelection() && result.firstOrNull()?.let { SpaceRules.takesTypedSpace(it, before, language == "fr") } == true
+        // Keep only the displaced text for the lifetime of this field’s undo offer. Some
+        // editors refuse selected text or return a truncated selection. Never offer an
+        // undo that would erase the replacement without restoring the original.
+        val displaced = when {
+            secure -> null
+            pulls -> " "
+            !hasSelection() -> ""
+            else -> target.selected()?.takeIf {
+                it.isNotEmpty() && (selStart < 0 || selEnd < 0 || it.length == kotlin.math.abs(selEnd - selStart))
+            }
+        }
         if (result.isNotEmpty() && (if (pulls) replace(" ", result) else commitToTarget(result))) {
             adaptive?.forget()
             continuation.record(if (signature) result else null)
-            if (!secure) offerUndo(Dictated(result, target.after(16).orEmpty()))
+            offerUndo(displaced?.let { Dictated(result, target.after(16).orEmpty(), it) })
             typedTail = ""
             // What is typed next goes on in the language that was spoken.
             if (language != null) lean(if (language == "no") "nb" else language)
@@ -1990,7 +2001,7 @@ internal class KeyboardEngine(
     fun undoDictation() {
         val d = dictated ?: return
         offerUndo(null)
-        if (undoable(d) && replace(d.text, "")) {
+        if (undoable(d) && replace(d.text, d.original)) {
             tracker.undone()
             resetTyping(); clearSpaces(); showPredictions(before())
         }

@@ -125,7 +125,7 @@
     <string name="settings_test_keyboard">Klavyeyi test et…</string>
     <string name="settings_privacy_line">Sesiniz ve sözleriniz bu telefonda kalır</string>
     <!-- Hex Preview has its own copy, with its update check (src/preview/res/values-tr): edit both. -->
-    <string name="settings_privacy_detail">Hex konuşmayı bu telefonda metne dönüştürür; sesinizi veya klavyesiyle yazdıklarınızı asla yüklemez. Tuş vuruşlarını ya da dökümleri saklamaz.</string>
+    <string name="settings_privacy_detail">Hex, konuşmayı ve yazdıklarınızı bu telefonda işler. Pano geçmişi açıksa son beş dikte bir saat boyunca bellekte kalır. Daha erken silmek için pano geçmişini temizleyin.</string>
     <string name="settings_privacy_labs">Bazı Labs özellikleri, yalnızca siz açtığınızda bu telefonda bir şeyler saklar ve bunları asla göndermez:</string>
     <string name="settings_privacy_lab_fixes">Dikte ettikten sonra düzelttiğiniz kelime çiftleri. Labs\'taki “Hex\'in öğrendiklerini sil” bunları kaldırır.</string>
     <string name="settings_privacy_lab_touch">Her tuşa dokunduğunuz yerin ortalaması. Labs\'taki “Hex\'in öğrendiklerini sil” bunu kaldırır.</string>

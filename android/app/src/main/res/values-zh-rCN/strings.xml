@@ -124,7 +124,7 @@
     <string name="settings_test_keyboard">测试键盘…</string>
     <string name="settings_privacy_line">你的声音和文字都保留在这台手机上</string>
     <!-- Hex Preview has its own copy, with its update check (src/preview/res/values-zh-rCN): edit both. -->
-    <string name="settings_privacy_detail">Hex 在这台手机上将语音转换为文字，绝不上传你的声音或用它的键盘输入的内容，也不保存任何按键记录或转录内容。</string>
+    <string name="settings_privacy_detail">Hex 在手机上处理语音和文字。开启剪贴板历史记录后，最近的五条听写内容会在内存中保留一小时。你可以提前清空剪贴板历史记录来删除它们。</string>
     <string name="settings_privacy_labs">部分实验功能只有在你开启后，才会在这台手机上保存内容，并且绝不发送：</string>
     <string name="settings_privacy_lab_fixes">你听写后改正的词对。在实验室中点按“删除 Hex 学到的内容”即可删除。</string>
     <string name="settings_privacy_lab_touch">你点击每个按键的平均位置。在实验室中点按“删除 Hex 学到的内容”即可删除。</string>

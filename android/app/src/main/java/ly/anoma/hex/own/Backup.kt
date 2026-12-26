@@ -89,8 +89,17 @@ internal object Backup {
                 }
             }
         }.getOrNull() ?: return false
-        for ((name, entries) in read) {
+        // An absent sound key means the default, including backups made before custom
+        // effects existed. Leave unrelated settings and device-specific keys intact.
+        val incoming = read.toMutableMap()
+        for (name in listOf("own.tonette", "own.look", "speech")) incoming.putIfAbsent(name, emptyMap())
+        for ((name, entries) in incoming) {
             val edit = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
+            when (name) {
+                "own.tonette" -> edit.clear()
+                "own.look" -> edit.remove("sounds")
+                "speech" -> edit.remove("soundSet")
+            }
             for ((key, value) in entries) when (value) {
                 is Boolean -> edit.putBoolean(key, value)
                 is Int -> edit.putInt(key, value)
@@ -103,6 +112,7 @@ internal object Backup {
                 edit.remove("ground").remove("photo")
             if (!edit.commit()) return false
         }
+        android.os.Handler(android.os.Looper.getMainLooper()).post { Tonette.resetPlayers() }
         Models.choose(context, context.getSharedPreferences("own", Context.MODE_PRIVATE).getString("model", "").orEmpty())
         Unwanted.reread()
         all.optJSONObject("habits")?.let { habits ->

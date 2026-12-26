@@ -138,7 +138,7 @@
     <string name="settings_test_keyboard">Test keyboard…</string>
     <string name="settings_privacy_line">Your voice and words stay on this phone</string>
     <!-- Hex Preview has its own copy, with its update check (src/preview/res/values): edit both. -->
-    <string name="settings_privacy_detail">Hex turns speech into text on this phone and never uploads your voice or what you type with its keyboard. It keeps no keystrokes or transcripts.</string>
+    <string name="settings_privacy_detail">Hex processes speech and typing on this phone. With clipboard history on, up to five recent dictations are available in memory for one hour. Use Clear in Clipboard to remove them sooner.</string>
     <string name="settings_privacy_labs">Some labs keep something on this phone, only once you turn them on, and never send it:</string>
     <string name="settings_privacy_lab_fixes">The word pairs you corrected after dictating. Delete what Hex learned in Labs removes them.</string>
     <string name="settings_privacy_lab_touch">An average of where you tap each key. Delete what Hex learned in Labs removes it.</string>

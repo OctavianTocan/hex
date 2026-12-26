@@ -132,7 +132,7 @@
     <string name="settings_haptics_detail">Ein leichtes Tippen, wenn du die Tasten von Hex drückst</string>
     <string name="settings_test_keyboard">Tastatur testen…</string>
     <string name="settings_privacy_line">Deine Stimme und deine Worte bleiben auf diesem Telefon</string>
-    <string name="settings_privacy_detail">Hex wandelt Sprache auf diesem Telefon in Text um und lädt nie deine Stimme hoch oder das, was du mit seiner Tastatur tippst. Es speichert keine Tastenanschläge und keine Transkripte.</string>
+    <string name="settings_privacy_detail">Hex verarbeitet Sprache und Eingaben auf diesem Gerät. Bei aktiviertem Zwischenablageverlauf bleiben bis zu fünf Diktate eine Stunde lang im Arbeitsspeicher. Du kannst sie in der Zwischenablage früher löschen.</string>
     <string name="settings_privacy_labs">Manche Labs speichern etwas auf diesem Telefon, erst wenn du sie einschaltest, und senden es nie:</string>
     <string name="settings_privacy_lab_fixes">Die Wortpaare, die du nach dem Diktieren korrigiert hast. „Löschen, was Hex gelernt hat“ in Labs entfernt sie.</string>
     <string name="settings_privacy_lab_touch">Ein Durchschnitt davon, wo du jede Taste antippst. „Löschen, was Hex gelernt hat“ in Labs entfernt ihn.</string>

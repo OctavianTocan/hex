@@ -1,6 +1,7 @@
 package ly.anoma.hex.keyboard
 
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Build
 import android.text.TextUtils
 import android.util.TypedValue
@@ -20,7 +21,13 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         var lastStatus = 0
             private set
     }
-    private val label = TextView(host.context).apply {
+    private var painted = false
+    private val label = object : TextView(host.context) {
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            painted = true
+        }
+    }.apply {
         isSingleLine = false
         includeFontPadding = false
         gravity = Gravity.TOP or Gravity.LEFT
@@ -35,9 +42,8 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     }
     private var connection: InputConnection? = null
     val watching get() = connection != null
-    private var paintedAt = 0L
-    val visiblePrediction get() = !speech && window.isShowing && label.isShown && draft.isNotBlank() &&
-        connection === ime.currentInputConnection && android.os.SystemClock.uptimeMillis() - paintedAt >= 150
+    val visiblePrediction get() = !speech && painted && window.isShowing && label.isShown && draft.isNotBlank() &&
+        connection === ime.currentInputConnection
     private var speech = false
     private var anchor = -1
     fun moved(start: Int, end: Int) {
@@ -62,9 +68,10 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         fallback = otherwise
         connection = ic
         val accepted = runCatching {
-            ic.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR,
-                InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER or InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS) ||
-                ic.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR)
+            val mode = InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR
+            val geometry = InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER or InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS
+            (Build.VERSION.SDK_INT >= 34 && ic.requestCursorUpdates(mode, geometry or InputConnection.CURSOR_UPDATE_FILTER_TEXT_APPEARANCE)) ||
+                ic.requestCursorUpdates(mode, geometry) || ic.requestCursorUpdates(mode)
         }.getOrDefault(false)
         if (!accepted) unavailable() else {
             host.removeCallbacks(timeout); host.postDelayed(timeout, 400)
@@ -95,14 +102,26 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         // The app owns the editor. Reuse its baseline, line height and remaining visible lines.
         // Never insert provisional text to force a third-party editor to resize.
         val baseline = xy[5]
-        label.setTextSize(TypedValue.COMPLEX_UNIT_PX, 100f)
-        val metrics = label.paint.fontMetrics
-        // The marker includes any extra line spacing the host app uses. Let the baseline cap
-        // the font size and leave the rest as leading, rather than stretching each glyph.
+        // Line spacing and glyph size are independent. Android 14+ can report the actual
+        // text metrics. Never carry the previous editor’s style into an unstyled field.
         val hasBaseline = baseline > top + height * .5f && baseline < xy[3]
-        val size = minOf(height / (metrics.descent - metrics.ascent),
-            if (hasBaseline) (baseline - top) / -metrics.ascent else Float.MAX_VALUE)
-        label.setTextSize(TypedValue.COMPLEX_UNIT_PX, 100f * size)
+        var pixels = height * .75f
+        var typeface = Typeface.DEFAULT
+        var spacing = 0f
+        var stretch = 1f
+        if (Build.VERSION.SDK_INT >= 34) info.textAppearanceInfo?.let { style ->
+            val px = matrix.mapRadius(style.textSize)
+            if (px.isFinite() && px in height * .35f..height * 1.15f) pixels = px
+            val family = Typeface.create(style.systemFontFamilyName, style.textStyle)
+            typeface = if (style.textFontWeight in 1..1000)
+                Typeface.create(family, style.textFontWeight, family.isItalic) else family
+            spacing = style.letterSpacing.takeIf { it in -.2f..1f } ?: 0f
+            stretch = style.textScaleX.takeIf { it in .5f..2f } ?: 1f
+        }
+        label.typeface = typeface
+        label.letterSpacing = spacing
+        label.textScaleX = stretch
+        label.setTextSize(TypedValue.COMPLEX_UNIT_PX, pixels)
         val y = if (hasBaseline) baseline + label.paint.ascent() else top
         val font = label.paint.fontMetrics
         val extra = (height - (font.descent - font.ascent)).coerceAtLeast(0f)
@@ -120,14 +139,31 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
             rows--; lineTop += height; indent = 0
         }
         val width = (right - left).toInt()
-        val content = android.text.SpannableString(draft.replace('\n', ' ')).apply {
+        fun indented(value: String) = android.text.SpannableString(value).apply {
             setSpan(android.text.style.LeadingMarginSpan.Standard(indent, 0), 0, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        val layout = android.text.StaticLayout.Builder.obtain(content, 0, content.length, label.paint, width)
+        fun measure(value: CharSequence) = android.text.StaticLayout.Builder.obtain(value, 0, value.length, label.paint, width)
             .setIncludePad(false).setLineSpacing(extra, 1f)
             .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE).build()
-        if (layout.lineCount > rows && (!speech || !Moves.of(host.context).slimVoice))
-            return unavailable(R.string.own_preview_width)
+        val words = draft.replace('\n', ' ')
+        var content = indented(words)
+        var layout = measure(content)
+        if (layout.lineCount > rows) {
+            if (!speech || !Moves.of(host.context).slimVoice) return unavailable(R.string.own_preview_width)
+            // Show a rolling end, never a frozen first line. Keep whole words where possible.
+            var start = layout.getLineStart(layout.lineCount - rows)
+            var attempts = 0
+            while (layout.lineCount > rows && attempts++ < 8) {
+                content = indented("… " + words.substring(start))
+                layout = measure(content)
+                if (layout.lineCount > rows) {
+                    val next = words.indexOf(' ', start)
+                    if (next < 0) return unavailable(R.string.own_preview_width)
+                    start = next + 1
+                }
+            }
+            if (layout.lineCount > rows) return unavailable(R.string.own_preview_width)
+        }
         label.breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
         label.maxLines = rows
         label.text = content
@@ -137,8 +173,8 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         try {
             if (window.isShowing) window.update(left.toInt(), lineTop.toInt(), width, box)
             else {
+                painted = false
                 window.width = width; window.height = box
-                paintedAt = android.os.SystemClock.uptimeMillis()
                 window.showAtLocation(host, Gravity.TOP or Gravity.LEFT, left.toInt(), lineTop.toInt())
             }
             lastStatus = R.string.own_preview_success

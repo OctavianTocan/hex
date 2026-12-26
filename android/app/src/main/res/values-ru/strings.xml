@@ -129,7 +129,7 @@
     <string name="settings_test_keyboard">Проверить клавиатуру…</string>
     <string name="settings_privacy_line">Ваш голос и слова остаются на этом телефоне</string>
     <!-- Hex Preview has its own copy, with its update check (src/preview/res/values-ru): edit both. -->
-    <string name="settings_privacy_detail">Hex превращает речь в текст на этом телефоне и никогда не отправляет ваш голос или то, что вы печатаете на его клавиатуре. Он не хранит нажатия клавиш и расшифровки.</string>
+    <string name="settings_privacy_detail">Hex обрабатывает речь и ввод на этом телефоне. Если включена история буфера обмена, в памяти до часа доступны пять последних диктовок. Чтобы удалить их раньше, очистите историю буфера обмена.</string>
     <string name="settings_privacy_labs">Некоторые функции Лаборатории хранят кое-что на этом телефоне, только когда вы их включаете, и никогда это не отправляют:</string>
     <string name="settings_privacy_lab_fixes">Пары слов, которые вы исправили после диктовки. Их удаляет «Удалить то, чему научился Hex» в Лаборатории.</string>
     <string name="settings_privacy_lab_touch">Усреднённое место, куда вы нажимаете на каждую клавишу. Его удаляет «Удалить то, чему научился Hex» в Лаборатории.</string>

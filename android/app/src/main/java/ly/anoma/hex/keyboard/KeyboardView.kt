@@ -38,7 +38,6 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private val edit = if (ly.anoma.hex.own.KeyLook(context).editing) ly.anoma.hex.own.EditingRow(context, ime) else null
     private val draft = DraftPreview(ime, this)
     private val phrases = PhraseRow(context, ime, draft)
-    private var fallback = false
     private val keys = KeyPlaneView(context, ime, this, feedback, size)
     private val grammar = ly.anoma.hex.own.GrammarReview(ime, this, ime.grammarWorker, strip::issueCount) { draft.watching }
     private val menu: SpeechMenu
@@ -184,7 +183,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     private fun checkGrammar() {
         if (menu.visibility == VISIBLE && menu.reviewing) grammar.highlight()
-        else if (!compact && !strip.recording && !strip.choosing && !keys.emojiOpen) grammar.schedule()
+        else if (!strip.recording && !strip.choosing && !keys.emojiOpen) grammar.schedule()
         else grammar.cancel()
     }
     fun newGrammarField() {
@@ -224,8 +223,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         params.height = keys.menuHeight
         menu.layoutParams = params
     }
-    fun openMenu() {
-        if (compact || strip.recording) return
+    fun openMenu() = showMenu(false)
+    // A hardware strip stays short during checks. Expand only on an explicit review tap.
+    private fun showMenu(review: Boolean) {
+        if ((compact && !review) || strip.recording) return
         grammar.cancel(); clearPreviews(); closeEmoji()
         resizeMenu()
         keys.visibility = GONE; menu.appear()
@@ -235,7 +236,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** The strip's Clipboard tool: the menu's Clipboard page, which going back closes. */
     fun openClipboard(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.clipboardPage(direct) }
     fun openEditing(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.editPage(direct) }
-    fun openGrammar(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.grammarPage(direct) }
+    fun openGrammar(direct: Boolean = true) { showMenu(true); if (menu.visibility == VISIBLE) menu.grammarPage(direct) }
     fun openRewriting(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.rewritePage(direct) }
     /** Somebody said what to change on the page above. */
     fun rewriteSaid(kept: ly.anoma.hex.own.Written?, what: String) { openRewriting(); if (menu.visibility == VISIBLE) menu.rewriteSaid(kept, what) }
@@ -257,7 +258,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** [configure] false: the caller sets typing up next (a new field), so the keys are drawn once. */
     fun closeMenu(configure: Boolean = true) {
         if (menu.visibility != VISIBLE) return
-        menu.appear(false); menu.closed(); keys.appear()
+        menu.appear(false); menu.closed(); if (!compact) keys.appear()
         strip.choosing = false; strip.menuClosed(); keys.refreshSpace()
         if (configure) ime.engine.configureTyping(keepWord = true)
         strip.update()
@@ -285,7 +286,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         strip.status(phase, hint, menu.visibility == VISIBLE, note)
         checkGrammar()
         when (phase) {
-            SpeechPhase.Opening -> { fallback = false; live.begin(full = !compact) }
+            SpeechPhase.Opening -> live.begin(full = !compact)
             SpeechPhase.Listening -> Unit
             SpeechPhase.Transcribing -> live.think()
             SpeechPhase.Idle -> live.rest()
@@ -301,10 +302,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (!strip.recording || phase != SpeechPhase.Listening || !moves.liveWords) return
         val slim = strip.transcript(text)
         fun overKeys() {
-            fallback = true
             if (!slim && !compact && phase == SpeechPhase.Listening && isShown) live.heard(text)
         }
-        if (!fallback && moves.liveCursor) draft.show(text, true, ::overKeys) else overKeys()
+        // A cursor can become usable again after a selection or scroll. Retry on each partial.
+        if (moves.liveCursor) draft.show(text, true, ::overKeys) else overKeys()
     }
     fun settle(text: String) {
         draft.clear()
