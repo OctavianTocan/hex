@@ -63,6 +63,13 @@ internal class KeyColorSet(val darkLabels: Boolean = false, keyFill: Int, keyPre
     private companion object { fun opaque(rgb: Int) = rgb or 0xFF000000.toInt() }
 }
 
+/** Borderless letters sit on the keyboard itself, independently of the chosen cap palette. */
+internal fun legibleOnKeyboard(background: Int, preferred: Int): Int {
+    val base = background or Color.BLACK
+    if (ColorUtils.calculateContrast(preferred, base) >= 4.5) return preferred
+    return if (ColorUtils.calculateContrast(Color.WHITE, base) >= 4.5) Color.WHITE else Color.BLACK
+}
+
 /** What the keys are drawn with: a theme's colours, or Automatic's own (the resources, light or dark with the phone). */
 internal class KeyPaints(context: Context, val color: KeyColor) {
     private val set = color.keys
@@ -86,6 +93,10 @@ internal class KeyPaints(context: Context, val color: KeyColor) {
     val quiet = set?.quiet ?: context.getColor(R.color.quiet)
     /** What stands on a special key: Gboard draws it softer than its letters. */
     val modifierInk = if (gboard && modifier != key) quiet else ink
+    private val base = context.getColor(R.color.keyboard)
+    val letterInk = if (borders) ink else legibleOnKeyboard(base, ink)
+    val hintInk = if (borders) quiet else legibleOnKeyboard(base, quiet)
+    val plainModifierInk = if (borders) modifierInk else legibleOnKeyboard(base, modifierInk)
     val popup = set?.bubbleFill ?: context.getColor(if (gboard) R.color.key else R.color.sheet)
     val popupRim = set?.functionHeldFill ?: context.getColor(R.color.modifier)
     /** A held key's chosen option: Automatic inverts it; a theme puts it on a lighter square, as on iPhone. */
@@ -103,8 +114,8 @@ internal class KeyPaints(context: Context, val color: KeyColor) {
     private val accent = if (set == null && Themes.worn(context)) context.getColor(R.color.accent) else null
     val actionInk = if (accent != null) context.getColor(R.color.accent_ink) else Color.WHITE
     /** Without keycaps: a pressed letter, then the space bar and the space bar pressed. */
-    val bareFill = floatArrayOf(0.12f, if (ColorUtils.calculateLuminance(ink) > 0.5) 0.16f else 0.10f, 0.3f)
-        .map { ColorUtils.setAlphaComponent(ink, (it * 255).toInt()) }
+    val bareFill = floatArrayOf(0.12f, if (ColorUtils.calculateLuminance(letterInk) > 0.5) 0.16f else 0.10f, 0.3f)
+        .map { ColorUtils.setAlphaComponent(letterInk, (it * 255).toInt()) }
     val actions get() = set != null || accent != null
 
     companion object {

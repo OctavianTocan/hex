@@ -74,11 +74,16 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
     } ?: layout.label
     val overrideKeys = typing.drawnKeyColor.keys
     val marked = overrideKeys == null && Themes.worn(context) && !(borders && Themes.gboard(context))
-    val ink = Color(overrideKeys?.ink ?: colours.ink)
+    val filledInk = Color(overrideKeys?.ink ?: colours.ink)
+    fun readable(value: Color) = if (borders) value else
+        Color(ly.anoma.hex.keyboard.legibleOnKeyboard(colours.bare, value.toArgb()))
+    val ink = readable(filledInk)
     val keyFill = overrideKeys?.keyFill ?: colours.key
     val plain = overrideKeys?.keyFill ?: colours.modifier
     val pushed = overrideKeys?.keyPressedFill ?: colours.pressed
-    val soft = if (overrideKeys == null && Themes.gboard(context)) Color(colours.quiet) else ink
+    val filledSoft = if (overrideKeys == null && Themes.gboard(context)) Color(colours.quiet) else filledInk
+    val soft = readable(filledSoft)
+    val hintInk = readable(Color(overrideKeys?.quiet ?: colours.quiet))
     val measurer = rememberTextMeasurer(64)
     val font = remember(keyFont) { keyFont.family }
     val shift = painterResource(symbol(R.drawable.ic_shift))
@@ -190,7 +195,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 val inset = if (borders) silhouette.hintInset(sample.detail) * bounds.width else 0f
                 val hintAt = Offset(at.x + bounds.width - 3.35f * whole - inset, at.y + .45f * whole)
                 write(measurer, hint.toString(), hintAt to Size(2.6f * whole, 2.8f * whole),
-                    TextStyle(color = tone.copy(alpha = .76f), fontFamily = font, fontSize = (2.1f * whole).toSp()))
+                    TextStyle(color = hintInk, fontFamily = font, fontSize = (2.1f * whole).toSp()))
                 written("$c", at.copy(y = at.y + .55f * whole) to bounds, minOf(5f, 615f / letters), tone)
             } else written("$c", place, 5f, tone)
         }
@@ -209,10 +214,10 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                     val bounds = Offset(x-w/2, y-h/2) to Size(w,h)
                     surface(bounds.first, bounds.second, if (c == pressed) pushed else if (c.isLetter()) keyFill else plain, honey = true)
                     when (c) {
-                        '^' -> drawn(shift, bounds, soft)
-                        '<' -> drawn(delete, bounds, soft)
-                        ' ' -> written("␣", bounds, 4f, soft)
-                        else -> written(c.toString(), bounds, 5f, ink)
+                        '^' -> drawn(shift, bounds, filledSoft)
+                        '<' -> drawn(delete, bounds, filledSoft)
+                        ' ' -> written("␣", bounds, 4f, filledSoft)
+                        else -> written(c.toString(), bounds, 5f, filledInk)
                     }
                 }
             }
@@ -231,7 +236,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 row++
             }
         }
-        written(if (page.swiftKey) "123" else "?123", cap(row, 0f, 1.5f, plain, special = true), 3.1f, soft)
+        written(if (page.swiftKey) "123" else "?123", cap(row, 0f, 1.5f, plain, special = true), 3.1f, filledSoft)
         val combined = sideKey == SideKey.Comma && !page.swiftKey && voice != VoiceKey.HoldComma
         val beside = sideKey != SideKey.None && !combined
         val first = beside && page.swiftKey
@@ -259,7 +264,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
             if (voice == VoiceKey.HoldPeriod) hint(it, mic)
         } }
         drawn(enter, cap(row, 8.5f, 1.5f, if (marked) colours.accent else plain, special = true),
-            if (marked) Color(colours.accentInk) else soft)
+            if (marked) Color(colours.accentInk) else filledSoft)
     }
 }
 

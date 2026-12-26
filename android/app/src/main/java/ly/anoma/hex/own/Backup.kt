@@ -99,10 +99,12 @@ internal object Backup {
                 "own.tonette" -> edit.clear()
                 "own.look" -> edit.remove("sounds")
                 "speech" -> edit.remove("soundSet").remove("signature").remove("signatureText").remove("signatureSameLine")
-                    .remove("spoken").remove("picked").remove("translation")
+                    .remove("spoken").remove("picked").remove("translation").remove("listenForLanguage")
+                    .remove("customVocabulary").remove("vocabularyTerms").remove("wordReplacements")
+                    .remove("fastEnglish").remove("fastEnglishOffByHand").remove("pickModel")
                 "typing" -> edit.remove("layout")
                 "own.moves" -> edit.remove("phraseModel")
-                "own.typing" -> edit.remove("grammarModel").remove("rewriteModel").remove("nano").remove("usePredictionModel")
+                "own.typing" -> edit.remove("grammarModel").remove("rewriteModel").remove("nano").remove("usePredictionModel").remove("second")
                 "own" -> edit.remove("model")
             }
             for ((key, value) in entries) when (value) {

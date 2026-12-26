@@ -268,7 +268,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         }
         spaceKey.shape = KeyShape.Space
         spaceKey.sound = AudioManager.FX_KEYPRESS_SPACEBAR
-        spaceKey.label?.setTextColor(quiet)
+        spaceKey.label?.setTextColor(caps.paints.hintInk)
         // TalkBack's long click is one action, not a hold, so it follows the choice: dictate on and off while Hold space
         // is Dictate (as the Hex key's tap does), and the language list otherwise.
         spaceKey.setOnLongClickListener {
@@ -746,7 +746,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         key.letters?.let { letters ->
             k.label?.text = SpannableString("$label  $letters").apply {
                 setSpan(RelativeSizeSpan(0.46f), label.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                setSpan(ForegroundColorSpan(quiet), label.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(ForegroundColorSpan(caps.paints.hintInk), label.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 setSpan(Centred, label.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
@@ -892,7 +892,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         searchGrow = grow; searchStrip = extra
         // Labs › Keyboard › Emoji search: its bar takes the top of the panel, the grid the rest.
         val bar = if (ime.feedback.emojiSearch) px(EmojiSearchBar.HEIGHT) else 0
-        val bars = searchBar ?: if (bar > 0) EmojiSearchBar(context, ink, quiet, caps.key, { felt(); host.closeEmoji() }) { felt(); beginSearch() }.also { searchBar = it; addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, bar)) } else null
+        val bars = searchBar ?: if (bar > 0) EmojiSearchBar(context, caps.paints.ink, quiet, caps.key, { felt(); host.closeEmoji() }) { felt(); beginSearch() }.also { searchBar = it; addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, bar)) } else null
         bars?.visibility = if (bar > 0) VISIBLE else GONE
         // Labs › Keyboard › Emoji favourites: one row of emoji above the grid, the panel's height unchanged; nothing to
         // offer yet, and the grid keeps the whole panel.
@@ -984,7 +984,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private fun beginSearch() {
         if (!emojiOpen || searching) return
         cancelGestures()
-        val view = search ?: EmojiSearchView(context, ink, quiet, caps.key, pick = { emoji ->
+        val view = search ?: EmojiSearchView(context, caps.paints.ink, quiet, caps.key, pick = { emoji ->
             tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
             KeyClick.play(context, AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent)
             ime.engine.typeIntoField(emoji)

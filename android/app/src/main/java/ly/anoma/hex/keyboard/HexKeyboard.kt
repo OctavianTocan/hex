@@ -459,6 +459,7 @@ class HexKeyboard : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         view?.clearPreviews()
+        editorPreview.newField()
         view?.newGrammarField()
         typeChanged = restarting && fieldType != attribute.inputType to attribute.imeOptions
         fieldType = attribute.inputType to attribute.imeOptions
@@ -643,6 +644,7 @@ class HexKeyboard : InputMethodService() {
     /** Labs › Keyboard › Learn new words: [word] joins Android's personal dictionary off the main thread (the content
      * observer then reads it back), and the strip says so until typing starts; a tap on the line takes it out again. */
     private fun learnWord(word: String, language: String) {
+        val owner = field.current
         words.execute {
             if (!feedback.learnWords || PrivateTyping.on(this)) return@execute
             // The same word kept twice before the dictionary is read back (its chip tapped again) is added once.
@@ -652,6 +654,8 @@ class HexKeyboard : InputMethodService() {
             main.post {
                 // Another notice (Hex Preview's update line) keeps the line, and this one gives the strip back to its
                 // suggestions after a few seconds if no key took it away first.
+                if (!field.takes(owner, currentInputConnection != null, engine.secure) || !viewing ||
+                    !engine.learnsTyping || PrivateTyping.on(this)) return@post
                 val strip = view ?: return@post
                 if (strip.shownNotice != null) return@post
                 val note = StripNotice(getString(R.string.keyboard_note_learned, word), getString(R.string.keyboard_note_dismiss),
@@ -870,9 +874,13 @@ class HexKeyboard : InputMethodService() {
         val address = if (FieldKind.of(kind) == FieldKind.Email) SaidAddress.of(text) else null
         if (!options.mayLearn) engine.protectDraft()
         if (feedback.clipboardHistory && engine.learnsTyping && !engine.secure && !PrivateTyping.on(this)) SaidLately.said(address ?: text)
-        if (address != null) { engine.typeAddress(address); return }
-        engine.insertDictation(signed ?: text, if (options.translate) "en" else options.spoken.code, signed != null,
+        val inserted = if (address != null) engine.typeAddress(address)
+        else engine.insertDictation(signed ?: text, if (options.translate) "en" else options.spoken.code, signed != null,
             heard, options.learnFixes && preferences.learnFixes && !options.translate)
+        if (!inserted) {
+            android.widget.Toast.makeText(this, R.string.speech_edit_refused, android.widget.Toast.LENGTH_SHORT).show()
+            keep(text, heard, options, currentInputEditorInfo?.packageName)
+        }
     }
 
     /** A dictation whose field went away, held in memory only for [KEPT_MS], never written to disk, the clipboard or a
@@ -955,6 +963,23 @@ class HexKeyboard : InputMethodService() {
         // correct, letters, spaces and marks are typed through its own model; every other key stays the app's. The
         // lab off, no key is looked at.
         if (keysOfHardwareKeyboard()) {
+            // Search owns text input until it closes. Never send a query or a held
+            // Return through to the underlying app, including in an exact field.
+            if (keyCode in taken && event.repeatCount > 0 &&
+                (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) return true
+            engine.emojiQuery?.let { query ->
+                when {
+                    keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER -> query.enter()
+                    keyCode == KeyEvent.KEYCODE_DEL -> query.delete()
+                    keyCode == KeyEvent.KEYCODE_ESCAPE -> leaveEmojiSearch()
+                    HardwareKeyboard.dictates(keyCode, event.metaState, feedback.hardwareShortcut) -> return@let
+                    event.unicodeChar >= 32 && event.unicodeChar != 127 && Character.isValidCodePoint(event.unicodeChar) ->
+                        query.type(String(Character.toChars(event.unicodeChar)))
+                    else -> return@let
+                }
+                taken.add(keyCode)
+                return true
+            }
             if (shortcutDown && keyCode == KeyEvent.KEYCODE_SPACE && event.repeatCount > 0) return true
             when (HardwareKeyboard.action(keyCode, event.metaState, event.unicodeChar, feedback.hardwareShortcut)) {
                 HardwareKeyboard.Action.Dictate -> {

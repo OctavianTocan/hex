@@ -3,6 +3,7 @@ package ly.anoma.hex.own
 import android.content.Context
 import android.view.inputmethod.InputConnection
 import ly.anoma.hex.R
+import ly.anoma.hex.keyboard.exchange
 import ly.anoma.hex.speech.SpeechModel
 import java.util.Locale
 
@@ -114,51 +115,14 @@ internal class Written private constructor(private val before: String, private v
         if (now.before != before || now.after != after || now.selected != selected) return null
         val whole = all.takeWhile { it.isWhitespace() } + new + all.takeLastWhile { it.isWhitespace() }
         val at = if (selected) minOf(start, end) else 0
-        if (!exchange(input, at, all, whole, start, end)) return null
+        if (exchange(input, at, all, whole, start, end) != true) return null
         return {
             val cursorAfter = at + whole.length
             val window = input.getSurroundingText(whole.length, 0, 0)
             window != null && window.selectionStart == window.selectionEnd && window.selectionStart == whole.length &&
                 (window.offset < 0 || window.offset == at) && window.text.toString() == whole &&
-                exchange(input, at, whole, all, cursorAfter, cursorAfter)
+                exchange(input, at, whole, all, cursorAfter, cursorAfter) == true
         }
-    }
-
-    /** Commit over the verified selection. A refused write must leave the original text intact. */
-    private fun exchange(input: InputConnection, at: Int, from: String, to: String, cursor: Int, anchor: Int): Boolean {
-        input.beginBatchEdit()
-        try {
-            if (!input.finishComposingText() || !input.setSelection(at, at + from.length)) return false
-            val context = input.getSurroundingText(32, 32, 0)
-            if (context == null || input.getSelectedText(0)?.toString() != from) {
-                input.setSelection(cursor, anchor)
-                return false
-            }
-            val left = minOf(context.selectionStart, context.selectionEnd)
-            val right = maxOf(context.selectionStart, context.selectionEnd)
-            val original = context.text.toString()
-            if (context.offset < 0 || context.offset + left != at || original.substring(left, right) != from ||
-                !input.commitText(to, 1)) {
-                input.setSelection(cursor, anchor)
-                return false
-            }
-            // Android can report success when a length filter only accepted a prefix.
-            // Identify exactly what arrived between the same two neighbors before offering Undo.
-            val result = input.getSurroundingText(to.length + left, 32, 0) ?: return false
-            val caret = result.selectionStart
-            val first = at - result.offset
-            val actual = result.text.toString()
-            if (result.offset < 0 || caret != result.selectionEnd || first !in left..caret ||
-                actual.substring(first - left, first) != original.substring(0, left) ||
-                actual.substring(caret) != original.substring(right)) return false
-            val received = actual.substring(first, caret)
-            if (received == to) return true
-            if (to.startsWith(received) && input.setSelection(at, at + received.length) &&
-                input.getSelectedText(0)?.toString().orEmpty() == received && input.commitText(from, 1)) {
-                input.setSelection(cursor, anchor)
-            }
-            return false
-        } finally { input.endBatchEdit() }
     }
 
     companion object {

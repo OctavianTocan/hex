@@ -1,6 +1,6 @@
 package ly.anoma.hex.own
 
-import android.os.Build
+import ly.anoma.hex.keyboard.exchange
 import android.view.View
 import android.view.inputmethod.InputConnection
 import ly.anoma.hex.keyboard.HexKeyboard
@@ -23,24 +23,8 @@ private data class Draft(val text: String, val offset: Int, val start: Int, val 
         return copy(text = text.replaceRange(issue.start, issue.end, issue.suggestion), start = moved(start), end = moved(end))
     }
 
-    fun apply(input: InputConnection, issue: Issue, next: Draft): Boolean {
-        val from = offset + issue.start
-        val to = offset + issue.end
-        input.beginBatchEdit()
-        try {
-            if (Build.VERSION.SDK_INT >= 34) {
-                if (!input.replaceText(from, to, issue.suggestion, 1, null)) return false
-            } else {
-                if (!input.finishComposingText() || !input.setSelection(from, to)) return false
-                if (input.getSelectedText(0)?.toString() != issue.original || !input.commitText(issue.suggestion, 1)) {
-                    input.setSelection(start, end)
-                    return false
-                }
-            }
-            input.setSelection(next.start, next.end)
-        } finally { input.endBatchEdit() }
-        return true
-    }
+    fun apply(input: InputConnection, issue: Issue, next: Draft): Boolean =
+        exchange(input, offset + issue.start, issue.original, issue.suggestion, start, end, next.start, next.end) == true
 
     companion object {
         const val LIMIT = 4000
@@ -310,7 +294,14 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         val after = before.changed(one)
         ime.engine.pasted()
         val done = runCatching { before.apply(input, one, after) }.getOrDefault(false)
-        if (!done || runCatching { Draft.read(input, after.start, after.end) }.getOrNull() != after) { leave(); state = State.Unavailable; return }
+        if (!done && runCatching { Draft.read(input, before.start, before.end) }.getOrNull() == before) {
+            // The edit was refused or rolled back. Earlier corrections remain undoable.
+            android.widget.Toast.makeText(ime, R.string.grammar_edit_refused, android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!done || runCatching { Draft.read(input, after.start, after.end) }.getOrNull() != after) {
+            leave(); state = State.Unavailable; return
+        }
         if (revert) undo.removeLast()
         else undo.addLast(one.copy(original = one.suggestion, suggestion = one.original))
         // Rebase ignored ranges for an edit before them. No saved grammar decisions across fields.

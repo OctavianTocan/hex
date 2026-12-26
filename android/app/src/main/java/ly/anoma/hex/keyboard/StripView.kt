@@ -85,7 +85,34 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val inlineChips = LinearLayout(context)
     // Pinned suggestions may not scroll (Android's inline contract), so they sit at the area's edge.
     private val inlinePinned = LinearLayout(context)
-    private val slotViews = List(3) { FrameLayout(context) }
+    // Android can post a click after ACTION_UP. Bind it to the word under the
+    // finger, including long presses, even if a delayed refresh arrives meanwhile.
+    private inner class SuggestionSlot(val index: Int) : FrameLayout(this@StripView.context) {
+        private var held: (() -> String?)? = null
+        fun choice() = if (held == null) offered[index] else held?.invoke()
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                val word = offered[index]
+                val owner = ime.editorSession
+                val revision = ime.engine.editRevision
+                val start = ime.engine.selectionStart
+                val end = ime.engine.selectionEnd
+                held = {
+                    word?.takeIf { owner == ime.editorSession && revision == ime.engine.editRevision &&
+                        start == ime.engine.selectionStart && end == ime.engine.selectionEnd && !ime.engine.secure &&
+                        offered[index] == it && isShown }
+                }
+            }
+            val handled = super.dispatchTouchEvent(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP) {
+                val action = held
+                post { if (held === action) held = null }
+            } else if (event.actionMasked == MotionEvent.ACTION_CANCEL || !handled) held = null
+            return handled
+        }
+    }
+    private val slotViews = List(3) { SuggestionSlot(it) }
     private val words = List(3) { Word(context) }
     private val measurePaint = TextPaint()
     private val wordMotion = WordMotion(slotRow, words)
@@ -259,12 +286,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }
             slotViews[i].apply {
                 isFocusable = true
-                setOnClickListener { host.flushRollover(); offered[i]?.let(ime.engine::pickSuggestion) }
+                setOnClickListener { host.flushRollover(); choice()?.let(ime.engine::pickSuggestion) }
                 // Held, a word is never suggested again. What was typed itself and emoji are no suggestions to refuse.
                 // Android supplies one long-press tick after a handled long click.
                 setOnLongClickListener {
                     isHapticFeedbackEnabled = ime.feedback.haptics
-                    val word = offered[i]
+                    val word = choice()
                     if (word == null || !refusable[i]) false
                     else { ime.leaveOut(word); true }
                 }

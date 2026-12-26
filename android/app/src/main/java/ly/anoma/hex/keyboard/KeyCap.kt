@@ -48,7 +48,18 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     private var colour = fill
     private var colourPressed = paints.pressed
     var shape = KeyShape.Plain
-        set(value) { if (field != value) { field = value; draw() } }
+        set(value) {
+            if (field == value) return
+            field = value
+            // Round controls and honeycomb cells keep their fill even without borders.
+            if (!paints.borders && (value == KeyShape.Round || value == KeyShape.Honey)) {
+                val tint = if (colour == paints.modifier) paints.modifierInk else paints.ink
+                label?.setTextColor(tint)
+                for (i in 0 until face.childCount)
+                    (face.getChildAt(i) as? ImageView)?.imageTintList = ColorStateList.valueOf(tint)
+            }
+            draw()
+        }
     private companion object {
         const val ICON_SCALE = 1.15f
     }
@@ -90,7 +101,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     fun hint(text: String?) {
         if (text == null) { if (hint?.visibility == VISIBLE) { hint?.visibility = GONE; requestLayout() }; return }
         val h = hint ?: TextView(context).apply {
-            useInter(500); includeFontPadding = false; setTextColor(paints.quiet)
+            useInter(500); includeFontPadding = false; setTextColor(paints.hintInk)
             face.addView(this, LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
         }.also { hint = it }
         if (h.text != text || h.visibility != VISIBLE) requestLayout()
@@ -103,7 +114,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     fun hintIcon(res: Int?) {
         if (res == null) { if (hintImage?.visibility == VISIBLE) { hintImage?.visibility = GONE; requestLayout() }; return }
         val image = hintImage ?: ImageView(context).apply {
-            imageTintList = ColorStateList.valueOf(paints.quiet)
+            imageTintList = ColorStateList.valueOf(paints.hintInk)
             face.addView(this, LayoutParams(0, 0, Gravity.TOP or Gravity.END))
         }.also { hintImage = it }
         image.setImageResource(paints.icon(res))
@@ -117,7 +128,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         if (res == null) { instead?.visibility = GONE; return }
         val side = (24 * resources.displayMetrics.density).roundToInt()
         val image = instead ?: ImageView(context).apply {
-            imageTintList = ColorStateList.valueOf(paints.modifierInk)
+            imageTintList = ColorStateList.valueOf(paints.plainModifierInk)
             face.addView(this, LayoutParams(side, side, Gravity.CENTER))
         }.also { instead = it }
         image.setImageResource(paints.icon(res)); image.visibility = VISIBLE
@@ -131,7 +142,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         if (res == null) { crown?.visibility = GONE; return }
         val side = (13.5f * dp).roundToInt()
         val image = crown ?: ImageView(context).apply {
-            imageTintList = ColorStateList.valueOf(paints.modifierInk)
+            imageTintList = ColorStateList.valueOf(paints.plainModifierInk)
             face.addView(this, LayoutParams(side, side, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (7 * dp).roundToInt() })
         }.also { crown = it }
         image.setImageResource(paints.icon(res)); image.visibility = VISIBLE
@@ -223,10 +234,10 @@ internal class KeyCaps(private val context: Context, val paints: KeyPaints, priv
         const val DIGIT = 21.5f
         const val MODE = 14f
     }
-    val ink = paints.ink
+    val ink = paints.letterInk
     val key = paints.key
     val modifier = paints.modifier
-    private fun on(fill: Int) = if (fill == modifier) paints.modifierInk else ink
+    private fun on(fill: Int) = if (fill == modifier) paints.plainModifierInk else ink
 
     /** Letters are Gboard's size (19.4 dp capitals) on its Pixel 8 keycap; labels such as ?123 are smaller. [size]
      * is in dp at that keycap: the drawn size follows each key's own ([KeyLabels]). */

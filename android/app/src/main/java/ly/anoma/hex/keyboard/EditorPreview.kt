@@ -46,6 +46,8 @@ internal class EditorPreview(private val ime: HexKeyboard) {
     }
 
     @Volatile private var tail: Tail? = null
+    private var filtered = false
+    fun newField() { filtered = false }
     val active get() = tail != null
     val predicting get() = tail?.let { !it.speech && it.input === ime.currentInputConnection } == true
 
@@ -60,7 +62,7 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         val input = ime.currentInputConnection ?: return false
         val start = ime.engine.selectionStart
         val type = ime.currentInputEditorInfo?.inputType ?: return false
-        if (value.isBlank() || value.length > LIMIT || !ime.engine.canPreviewInEditor || start !in 0..MAX_START ||
+        if (filtered || value.isBlank() || value.length > LIMIT || !ime.engine.canPreviewInEditor || start !in 0..MAX_START ||
             type and InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0) return false
         val old = tail
         val prefix = if (old == null) {
@@ -92,9 +94,15 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         val placed = next.window()
         val written = placed?.let(next::suffix)
         if (placed == null || written != text || placed.selectionStart != placed.selectionEnd || placed.offset + placed.selectionEnd != next.caret) {
-            // A length filter may have accepted only the first few characters. Only the
-            // immediate readback may establish ownership of a shortened composition.
-            if (!written.isNullOrEmpty() && text.startsWith(written)) tail = next.copy(text = written)
+            // Only the immediate readback at the original boundary can establish
+            // ownership after a length or capitalization filter. Fall back to the
+            // visual preview for subsequent partials in this editor.
+            filtered = true
+            if (!written.isNullOrEmpty() && placed != null && placed.selectionStart == placed.selectionEnd &&
+                placed.offset + placed.selectionEnd == (if (speech) start + written.length else start) &&
+                (text.startsWith(written, ignoreCase = true) || text.uppercase().startsWith(written))) {
+                tail = next.copy(text = written)
+            }
             clear()
             return false
         }

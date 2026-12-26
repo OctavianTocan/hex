@@ -15,6 +15,7 @@ internal interface KeyboardTextTarget {
     fun selected(): String?
     fun capsMode(mask: Int): Int
     fun commit(text: String): Boolean
+    fun exchangeAt(at: Int, from: String, to: String, cursor: Int, anchor: Int): Boolean? = null
     /** Sets [text] as the editor's composing text, to be replaced whole by a later [commit] or finished as text
      * ([finishComposing]). A target that keeps no composing region (a fake, a terminal) commits it instead. */
     fun compose(text: String): Boolean = commit(text)
@@ -45,6 +46,10 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
     override fun selected() = ic?.getSelectedText(0)?.toString()
     override fun capsMode(mask: Int) = ic?.getCursorCapsMode(mask) ?: 0
     override fun commit(text: String) = ic?.commitText(text, 1) ?: false
+    override fun exchangeAt(at: Int, from: String, to: String, cursor: Int, anchor: Int): Boolean? {
+        val input = ic ?: return false
+        return exchange(input, at, from, to, cursor, anchor)
+    }
     // The word a physical keyboard is typing (Labs › Keyboard › Hardware keyboard), replaced whole each letter.
     override fun compose(text: String) = ic?.setComposingText(text, 1) ?: false
     override fun finishComposing() { ic?.finishComposingText() }

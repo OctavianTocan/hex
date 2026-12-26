@@ -481,6 +481,7 @@ internal class KeyboardEngine(
     private var capsEdits = -1
     private var capsAnswer = false
     @Volatile private var edits = 0
+    internal val editRevision get() = edits
     /** Whether the field asks for a capital here (with Auto-capitalisation on), or caps lock is on: what shift would show. */
     private fun capsWanted(): Boolean {
         if (shift.locked) return true
@@ -1896,6 +1897,21 @@ internal class KeyboardEngine(
         edited(); resetTyping(); clearSpaces(); word = null; forgetFieldWords(); showStrip(emptyList())
     }
 
+    private fun replaceSpoken(previous: String?, text: String): Boolean {
+        if (previous == null || secure || !target.connected) return false
+        unmark(); endComposing(); swept = null
+        val at = if (hasSelection()) minOf(selStart, selEnd) else selStart - previous.length
+        val seq = selectionSeq
+        val result = target.exchangeAt(at, previous, text, selStart, selEnd)
+            // Some editors cannot read back text. Only allow a simple insertion there.
+            ?: return previous.isEmpty() && !hasSelection() && commitToTarget(text)
+        if (result) {
+            typedTail = ""
+            if (seq == selectionSeq) { selStart = at + text.length; selEnd = selStart }
+        }
+        return result
+    }
+
     /** Dictated text with only the separators missing at the cursor; mid-sentence its first word loses
      * the capital Whisper gave it ([SpokenText.continuing], [language] as dictated or "en" translated).
      * [signature] says a signature was appended (Labs › Signature): it joins the text at the cursor as
@@ -1903,8 +1919,8 @@ internal class KeyboardEngine(
      * signature while the signed text is still right before the cursor, so it is never lowercased or
      * spaced onto the signature line. */
     fun insertDictation(text: String, language: String?, signature: Boolean = false, heard: String? = null,
-                        learn: Boolean = false) {
-        if (!target.connected) return
+                        learn: Boolean = false): Boolean {
+        if (!target.connected) return false
         endComposing()
         val before = if (secure) null else target.before(maxOf(64, continuation.reach))
         // The lab's anchors; off, the single character spacing has always read.
@@ -1945,7 +1961,7 @@ internal class KeyboardEngine(
                 it.isNotEmpty() && (selStart < 0 || selEnd < 0 || it.length == kotlin.math.abs(selEnd - selStart))
             }
         }
-        if (result.isNotEmpty() && (if (pulls) replace(" ", result) else commitToTarget(result))) {
+        if (result.isNotEmpty() && replaceSpoken(displaced, result)) {
             adaptive?.forget()
             continuation.record(if (signature) result else null)
             offerUndo(displaced?.let { Dictated(selStart, result, target.after(16).orEmpty(), it) })
@@ -1958,20 +1974,23 @@ internal class KeyboardEngine(
             if (learn && !signature && heard != null && !secure && wordField && !keyEventEditor && learnsTyping &&
                 words in 1..DictationEdits.maxWords) tracker.inserted(heard, result, if (pulls) before?.dropLast(1) else before, after)
             scheduleDictationCheck()
+            return true
         }
+        return false
     }
 
     /** An address that was said goes in as it is written. */
-    fun typeAddress(address: String) {
+    fun typeAddress(address: String): Boolean {
         edited(); resetTyping(); clearSpaces()
         val previous = when {
             secure -> null
             !hasSelection() -> ""
             else -> target.selected()?.takeIf { it.length == kotlin.math.abs(selStart - selEnd) }
         }
-        if (!commitToTarget(address)) return
+        if (!replaceSpoken(previous, address)) return false
         showStrip(emptyList())
         offerUndo(previous?.let { Dictated(selStart, address, target.after(16).orEmpty(), it) })
+        return true
     }
 
     /** Keeps the tracker's clock while it follows a dictation or holds one for a redictation. */
@@ -2028,7 +2047,7 @@ internal class KeyboardEngine(
     fun undoDictation() {
         val d = dictated ?: return
         offerUndo(null)
-        if (undoable(d) && replace(d.text, d.original)) {
+        if (undoable(d) && replaceSpoken(d.text, d.original)) {
             tracker.undone()
             resetTyping(); clearSpaces(); showPredictions(before())
         }
