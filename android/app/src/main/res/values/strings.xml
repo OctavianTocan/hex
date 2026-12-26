@@ -338,9 +338,9 @@
     <string name="recent_languages_first">Recent languages first</string>
     <string name="recent_languages_first_detail">Lists the languages you last picked in the Hex menu first, after Automatic</string>
     <string name="silent_keys">Silent keys</string>
-    <string name="silent_keys_detail">The keys make no click. Haptics and dictation sounds stay</string>
+    <string name="silent_keys_detail">Mute typing clicks only.</string>
     <string name="key_click_volume">Key click volume</string>
-    <string name="key_click_volume_detail">Set the click level. Follows the phone’s touch sounds.</string>
+    <string name="key_click_volume_detail">Set a custom level for key clicks. Android’s touch sound setting still applies.</string>
     <string name="key_click_volume_percent">%1$d%%</string>
     <string name="key_vibration">Tap strength</string>
     <string name="key_vibration_detail">Set the strength of each tap. Follows the phone’s touch feedback.</string>
@@ -469,7 +469,7 @@
     <string name="quick_dictation_detail">Adds a Hex tile to Quick Settings. Tap it in any app, speak, and Hex copies the text for you to paste. For apps where Hex can’t be your keyboard, such as work apps.</string>
     <!-- Labs › Dictation sounds: desktop Hex's sound sets, with its names. -->
     <string name="dictation_sounds">Dictation sounds</string>
-    <string name="dictation_sounds_detail">A sound when Hex starts listening, when you finish, when you cancel and when a dictation fails, and another when slow text arrives. Silent and vibrate mute them.</string>
+    <string name="dictation_sounds_detail">Play cues for start, finish, cancel, errors and delayed results. Silent and vibrate modes mute them.</string>
     <string name="dictation_sound">Sound</string>
     <string name="sound_set_classic">Classic keys</string>
     <string name="sound_set_classic_detail">Two clicks to start, a swish to stop</string>

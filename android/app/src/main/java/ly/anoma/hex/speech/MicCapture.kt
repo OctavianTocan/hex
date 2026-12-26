@@ -37,6 +37,29 @@ internal fun speechSpan(first: Int, last: Int, count: Int, rate: Int = 16_000): 
     if (first < 0) 0 until count
     else maxOf(0, first - rate * SPEECH_LEAD_MS / 1000) until minOf(count, last + rate * SPEECH_TAIL_MS / 1000)
 
+/** An open audio path can return a continuous line tone instead of silence. Its level
+ * alone can trigger dictation and make the decoder invent words. For a pure sinusoid
+ * x[i-k] + x[i+k] is a fixed multiple of x[i]. Require a close fit at two different
+ * lags, without assuming a frequency or rejecting normal changes in speech level. */
+private fun steadyTone(samples: ShortArray, start: Int, length: Int): Boolean {
+    if (length < 160) return false
+    fun fits(lag: Int): Boolean {
+        var energy = 0.0
+        var adjacent = 0.0
+        var cross = 0.0
+        for (i in start + lag until start + length - lag) {
+            val x = samples[i].toDouble()
+            val sum = (samples[i - lag] + samples[i + lag]).toDouble()
+            energy += x * x
+            adjacent += sum * sum
+            cross += x * sum
+        }
+        // Less than 0.01% unexplained energy, even for near-zero sums.
+        return energy > 0 && adjacent - cross * cross / energy < energy * .0001
+    }
+    return fits(5) && fits(13)
+}
+
 /** Voiced 40 ms blocks less than SPEECH_GAP_MS apart form a stretch, which is speech once it holds SPEECH_MIN_MS of
  * voice. A click, a knock or the tap on ✓ (one or two loud blocks) away from the speech never is, so it doesn't stretch
  * what Whisper hears; any word is longer. */
@@ -555,8 +578,9 @@ internal class MicCapture(
                 var energy = 0.0
                 for (i in count until count + n) energy += pcm[i].toDouble() * pcm[i]
                 val rms = sqrt(energy / n) / 32768.0
-                if (rms > .004) voiced += n
-                edges.block(count, n, rms > .004)
+                val voice = rms > .004 && !steadyTone(pcm, count, n)
+                if (voice) voiced += n
+                edges.block(count, n, voice)
                 count += n
                 val end = ticket.end
                 if (end != null) {
