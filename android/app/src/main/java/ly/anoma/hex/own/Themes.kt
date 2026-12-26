@@ -8,15 +8,23 @@ import android.content.res.Configuration
 import android.content.res.loader.ResourcesLoader
 import android.content.res.loader.ResourcesProvider
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.system.Os
-import android.view.View
-import android.view.ViewGroup
-import android.widget.ImageView
+import android.view.WindowInsetsController
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.booleanResource
+import androidx.compose.ui.res.colorResource
 import androidx.core.content.edit
 import androidx.core.graphics.ColorUtils
-import androidx.core.view.drawToBitmap
 import ly.anoma.hex.R
 import java.io.FileOutputStream
 
@@ -68,8 +76,10 @@ internal object Themes {
     private val loader = ResourcesLoader()
     private var known: List<Theme>? = null
     private var shown: Theme? = null
-    /** Counts the changes, so that the keyboard knows when what it shows is old. */
-    var changes = 0
+    /** What the colours in [loader] were made from. */
+    private var made: List<Any?>? = null
+    /** Counts the changes, for the pages that are open ([Dressed]). */
+    var changes by mutableIntStateOf(0)
         private set
     private val watchers = mutableSetOf<() -> Unit>()
 
@@ -122,12 +132,17 @@ internal object Themes {
     /** Has `context` look its colours up in the chosen theme. */
     fun wear(context: Context) = context.resources.addLoaders(loader)
 
-    fun choose(activity: Activity, id: String = chosen(activity), shade: Shade = shade(activity)) {
-        if (id == chosen(activity) && shade == shade(activity)) return
-        saved(activity).edit { putString("id", id); putInt("shade", shade.ordinal) }
-        Dress.keep(activity)
-        redress(activity)
-        activity.recreate()
+    fun choose(context: Context, id: String = chosen(context), shade: Shade = shade(context)) {
+        if (id == chosen(context) && shade == shade(context)) return
+        saved(context).edit { putString("id", id); putInt("shade", shade.ordinal) }
+        redress(context)
+    }
+
+    /** Gboard's whole look or Hex's own, keys and colours at once: the page and the keyboard change a single time. */
+    fun wholeLook(context: Context, gboard: Boolean) {
+        KeyLook(context).shape(gboard)
+        saved(context).edit { putString("id", if (gboard) GoogleThemes.PHONE else HEX) }
+        redress(context)
     }
 
     /** Has the colours and the keyboard follow a change of theme or of [KeyLook]. */
@@ -145,9 +160,12 @@ internal object Themes {
         val shade = shade(context)
         val theme = all(context).firstOrNull { it.id == id }
         shown = theme
-        val before = loader.providers
+        // Another set of colours makes Android build all of the app's resources anew, so only when they are others.
+        val from = listOf(id, shade, theme?.day, theme?.night, KeyLook(context).borders)
+        if (from == made) return
+        // The ones before are not closed: what is still being drawn may look into them. They go once nothing does.
         loader.providers = if (theme == null || (id == HEX && shade == Shade.Automatic)) emptyList() else listOf(provider(context, theme, shade))
-        before.forEach(ResourcesProvider::close)
+        made = from
     }
 
     private fun provider(context: Context, theme: Theme, shade: Shade): ResourcesProvider {
@@ -178,27 +196,9 @@ internal object Themes {
         }
     }
 
-    /** Puts the theme on every screen before it is made, and fades from the old colours to the new ones. */
+    /** Puts the theme on every screen before it is made. */
     private object Dress : Application.ActivityLifecycleCallbacks {
-        private var before: ImageView? = null
-
-        fun keep(activity: Activity) {
-            val shown = activity.window.decorView
-            if (!shown.isLaidOut) return
-            before = ImageView(activity.applicationContext).apply { setImageBitmap(shown.drawToBitmap()) }
-        }
-
         override fun onActivityPreCreated(activity: Activity, state: Bundle?) = wear(activity)
-
-        override fun onActivityPostResumed(activity: Activity) {
-            val picture = before ?: return
-            before = null
-            val shown = activity.window.decorView as? ViewGroup ?: return
-            picture.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            shown.addView(picture, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            picture.animate().alpha(0f).setDuration(320).withEndAction { shown.removeView(picture) }.start()
-        }
-
         override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
         override fun onActivityStarted(activity: Activity) = Unit
         override fun onActivityResumed(activity: Activity) = Unit
@@ -206,5 +206,25 @@ internal object Themes {
         override fun onActivityStopped(activity: Activity) = Unit
         override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
         override fun onActivityDestroyed(activity: Activity) = Unit
+    }
+}
+
+/** Counts [Themes.changes] for what is inside: everything there is drawn again when it moves on, and keeps its state. */
+private val LocalChange = staticCompositionLocalOf { 0 }
+
+/** Has [content] follow the colours while it is open. Android doesn't tell a page that its colours have changed. */
+@Composable
+internal fun Dressed(content: @Composable () -> Unit) = CompositionLocalProvider(LocalChange provides Themes.changes, content = content)
+
+/** The window behind the page and the phone's icons over it, in the theme's colours. */
+@Composable
+internal fun DressWindow(activity: Activity) {
+    val page = colorResource(R.color.page).toArgb()
+    val light = booleanResource(R.bool.light_bars)
+    LaunchedEffect(page, light) {
+        val window = activity.window
+        window.setBackgroundDrawable(ColorDrawable(page))
+        val both = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if (light) both else 0, both)
     }
 }

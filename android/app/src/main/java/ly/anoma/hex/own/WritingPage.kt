@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import ly.anoma.hex.Action
 import ly.anoma.hex.Card
 import ly.anoma.hex.Entry
@@ -37,11 +38,14 @@ internal fun WritingPage() {
 private fun Fetch(model: Language, title: Int, detail: Int) {
     val context = LocalContext.current
     val state by model.store.state.collectAsState()
+    var sure by remember { mutableStateOf(false) }
+    // A gigabyte is not deleted by one touch in passing.
+    LaunchedEffect(sure) { if (sure) { delay(4_000); sure = false } }
     var broken by remember { mutableStateOf(model.broken(context)) }
     val size = if (model.bytes < 1_000_000_000) stringResource(R.string.own_model_mb, model.store.megabytes)
         else stringResource(R.string.own_model_gb, model.bytes / 1_000_000_000f)
     val note = when (val now = state) {
-        State.Available -> if (model.small(context)) stringResource(R.string.own_writing_small, size) else size
+        State.Available -> if (!model.roomy(context)) stringResource(R.string.own_writing_small, size) else size
         State.Ready -> stringResource(if (broken) R.string.own_writing_broken else R.string.own_writing_ready)
         State.WaitingForWifi -> stringResource(R.string.own_model_wifi, size)
         is State.Loading -> stringResource(R.string.own_model_loading, now.percent, size)
@@ -58,7 +62,10 @@ private fun Fetch(model: Language, title: Int, detail: Int) {
                 State.Available -> Action(stringResource(R.string.own_writing_get)) { model.store.download(context) }
                 State.Ready -> {
                     if (broken) Action(stringResource(R.string.own_model_again)) { model.forgive(context); broken = false }
-                    Action(stringResource(R.string.own_model_delete)) { model.delete(context); broken = false }
+                    Action(stringResource(if (sure) R.string.own_model_sure else R.string.own_model_delete)) {
+                        if (sure) { model.delete(context); broken = false }
+                        sure = !sure
+                    }
                 }
                 State.WaitingForWifi -> {
                     Action(stringResource(R.string.own_model_mobile)) { model.store.useMobileData(context) }

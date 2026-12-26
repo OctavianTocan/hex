@@ -17,7 +17,7 @@ The branch `own` of this fork: our changes on top of the newest [Hex](https://gi
 Everything lies in `android/app/src/main/java/ly/anoma/hex/own`, `cpp/own.cpp`, `cpp/words.cpp`, `res/values/own.xml` and `src/own` (the
 updater, for our build only). Hex's files only call it, so little can collide:
 
-- **Themes**: `KeyColors`, `KeyPlaneView`, `HexKeyboard`, `MainActivity`, `QuickDictation`, `FeedbackForm`, `WordsSheet`
+- **Themes**: `Themes` changes the colours of what is open in place, without restarting a page; `KeyColors`, `KeyPlaneView`, `HexKeyboard`, `MainActivity`, `QuickDictation`, `FeedbackForm`, `WordsSheet`
 - **Looks**: `KeyLook` keeps them, `AppearancePage` sets them, and `KeyPaints`, `KeyCap` and `KeyPlaneView` draw them. "Gboard"
   there is one step that sets several. `GoogleThemes` makes the phone's colours; `assets/themes/google.txt` holds Gboard's others
 - **Backgrounds**: `Backdrop`, behind `KeyboardView`
@@ -40,7 +40,9 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **When something breaks**: `Crashes` notes it for Settings › Crash reports; `Backup` writes and reads one file with everything
   but the models
 - **Two languages**: `TwoLanguages`, asked by `KeyboardEngine`
-- **Settings pages**: `HexSettings`
+- **Settings pages**: `HexSettings` opens them. Each switch has one place: what the keyboard looks like is in Appearance, what it
+  does in Keyboard (`KeyboardPage`), the dictation model in Dictation. What is on from the start moved there out of Labs, which
+  keeps Hex's trials that are off. When Hex adds or moves a switch, sort it the same way
 - **Updates**: `src/own` puts its page over the whole app by itself (`Updates.appOpened`), and `Rescue` stands in when a version
   dies at its start. `UpdateLook` has the parts it shares with our other apps: the turning cookie and the button that becomes a wave
 - **Build type `own`**: `build.gradle.kts`

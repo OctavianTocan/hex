@@ -129,6 +129,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
         val how = end
         val words = label(when {
             how == Rewriter.End.NoRoom -> context.getString(R.string.own_rewrite_memory)
+            how == Rewriter.End.TooLong -> context.getString(if (written?.selected == true) R.string.own_rewrite_long_selected else R.string.own_rewrite_long)
             how == Rewriter.End.Failed || how == Rewriter.End.Done && text.isEmpty() -> context.getString(R.string.own_rewrite_failed)
             text.isEmpty() -> context.getString(R.string.own_rewrite_reading)
             else -> text

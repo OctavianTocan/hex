@@ -45,8 +45,9 @@ internal class Language private constructor(private val name: String, val bytes:
 
     fun starts(words: List<String>): IntArray? = Native.starts(handle, words.joinToString("\n").toByteArray())
     fun next(context: Context, said: String): FloatArray? = Native.next(handle, said.toByteArray())?.also { worked(context) }
-    fun ask(head: String, body: String, tail: String, longer: Float) =
-        Native.ask(handle, head.toByteArray(), body.toByteArray(), tail.toByteArray(), longer) > 0
+    /** Reads a task: above 0 when it did, below when it is too long. */
+    fun ask(context: Context, head: String, body: String, tail: String, longer: Float) =
+        Native.ask(handle, head.toByteArray(), body.toByteArray(), tail.toByteArray(), longer).also { worked(context) }
     fun more(context: Context): ByteArray? = Native.more(handle)?.also { worked(context) }
 
     /** Ends what it is doing now, until [on] is false again. */
@@ -71,7 +72,7 @@ internal class Language private constructor(private val name: String, val bytes:
 
     private fun fits(context: Context) = memory(context).let { !it.lowMemory && it.availMem > bytes + bytes / 4 + SPARE }
     /** Whether this phone could ever hold it. */
-    fun small(context: Context) = bytes + SPARE < memory(context).totalMem / 3
+    fun roomy(context: Context) = bytes + SPARE < memory(context).totalMem / 3
     fun broken(context: Context) = kept(context).getInt(name, 0) >= 2
     fun forgive(context: Context) = kept(context).edit { remove(name) }
     fun delete(context: Context) { forgive(context); free(); store.delete(context) }

@@ -122,6 +122,7 @@ class MainActivity : ComponentActivity() {
         ly.anoma.hex.own.Language.words.store.refresh(this); ly.anoma.hex.own.Language.writer.store.refresh(this)
         setContent {
             HexTheme {
+                ly.anoma.hex.own.DressWindow(this)
                 BackHandler(page == 2) { go(1) }
                 BackHandler(page == 1 && setup.ready) { go(3) }
                 val model = ModelStore.small.state.collectAsState().value
@@ -198,7 +199,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun HexTheme(content: @Composable () -> Unit) {
+internal fun HexTheme(content: @Composable () -> Unit) = ly.anoma.hex.own.Dressed {
     val ink = colorResource(R.color.ink)
     val page = colorResource(R.color.page)
     val scheme = if (booleanResource(R.bool.light_bars)) lightColorScheme() else darkColorScheme()

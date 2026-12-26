@@ -41,26 +41,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ly.anoma.hex.Card
-import ly.anoma.hex.CustomHeightRows
 import ly.anoma.hex.Entry
-import ly.anoma.hex.KeyClickRows
-import ly.anoma.hex.KeyVibrationRows
 import ly.anoma.hex.Label
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
 import ly.anoma.hex.Toggle
-import ly.anoma.hex.keyboard.HoldDelay
-import ly.anoma.hex.label
 import ly.anoma.hex.typing.TypingPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-/** Settings › Appearance: how the keyboard looks, sounds and feels, under a picture of it that follows every change.
- * [practice] is Hex's field to try the keyboard in, [theme] and [bar] open the pages of those names. */
+/** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
+ * [practice] is Hex's field to try the keyboard in, [theme] opens that page. What the keys do is in Settings › Keyboard. */
 @Composable
-internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () -> Unit, bar: () -> Unit, practice: @Composable () -> Unit) {
+internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () -> Unit, practice: @Composable () -> Unit) {
     val activity = LocalContext.current as? Activity ?: return
     val look = remember { KeyLook(activity) }
     // The picture follows the slider while it moves; what it chose is saved when it is let go.
@@ -72,10 +67,8 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
     val solid = remember(revision) { look.solid }
     val spaceName = remember(revision) { look.spaceName }
     val sideKey = remember(revision) { look.sideKey }
-    val delay = remember(revision) { typing.holdDelay }
     val hand = remember(revision) { look.hand }
     val numberRow = remember(revision) { typing.numberRow }
-    val symbols = remember(revision) { typing.letterSymbols }
     val popups = remember(revision) { typing.popups }
 
     val ground = remember(revision) { look.ground }
@@ -88,29 +81,24 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
 
     key(solid) { KeyPicture(look, ground, veil, borders, round, font, letters, corners, sideKey, numberRow, hand) }
     practice()
-    val pictures = remember(revision) { look.pictures && Pictures.allowed(activity) }
-    val askPictures = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) look.pictures = true }
     val chosen = Themes.chosen(activity)
     Choice(listOf(R.string.own_look_gboard, R.string.app_name), when {
         look.isHex && chosen == Themes.HEX -> 1
         look.isGboard && popups && chosen == GoogleThemes.PHONE -> 0
         else -> -1
     }) {
-        if (it == 1) look.hex() else { look.gboard(); typing.popups = true }
-        Themes.choose(activity, id = if (it == 1) Themes.HEX else GoogleThemes.PHONE)
+        if (it == 0) typing.popups = true
+        Themes.wholeLook(activity, gboard = it == 0)
     }
     Card {
         Entry(stringResource(R.string.own_theme), value = Themes.name(activity) + "  ›", action = theme)
-        Rule(); Entry(stringResource(R.string.own_bar), action = bar)
-        Rule(); Toggle(stringResource(R.string.own_pictures), null, pictures) {
-            if (it && !Pictures.allowed(activity)) askPictures.launch(Pictures.PERMISSION) else look.pictures = it
-        }
     }
     Card {
         Toggle(stringResource(R.string.own_borders), null, borders) { look.borders = it }
         if (borders) { Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, { corners = it }) { look.corners = corners } }
         Rule(); Toggle(stringResource(R.string.own_round), null, round) { look.round = it }
         Rule(); Toggle(stringResource(R.string.own_solid), null, solid) { look.solid = it }
+        Rule(); Toggle(stringResource(R.string.own_space_name), null, spaceName) { look.spaceName = it }
     }
     Label(stringResource(R.string.own_font), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
     FontChoice(font) { look.font = it }
@@ -126,27 +114,6 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
         Entry(stringResource(R.string.own_background_another), action = pick)
         Rule(); Percent(R.string.own_background_fade, veil, KeyLook.VEILS, { veil = it }) { look.veil = veil }
     }
-    Card {
-        Toggle(stringResource(R.string.number_row), null, numberRow) { typing.numberRow = it }
-        Rule(); Toggle(stringResource(R.string.letter_symbols), null, symbols) { typing.letterSymbols = it }
-        Rule(); Toggle(stringResource(R.string.own_space_name), null, spaceName) { look.spaceName = it }
-        Rule(); CustomHeightRows(typing, revision)
-    }
-    Label(stringResource(R.string.own_side_key), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
-    val sides = listOf(SideKey.Comma, SideKey.Emoji, SideKey.Switch, SideKey.None)
-    Choice(listOf(R.string.own_side_comma, R.string.own_side_emoji, R.string.own_side_switch, R.string.own_side_none), sides.indexOf(sideKey)) { look.sideKey = sides[it] }
-    Label(stringResource(R.string.own_one_handed), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
-    val hands = listOf(Hand.Left, Hand.Both, Hand.Right)
-    Choice(listOf(R.string.own_hand_left, R.string.own_hand_off, R.string.own_hand_right), hands.indexOf(hand)) { look.hand = hands[it] }
-    Card {
-        Toggle(stringResource(R.string.settings_popups), null, popups) { typing.popups = it }
-        Rule(); KeyClickRows(typing, revision)
-        Rule(); KeyVibrationRows(typing, revision)
-    }
-    Label(stringResource(R.string.hold_delay), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
-    // One's own number of milliseconds stays in Labs; with it none of these is marked.
-    val delays = HoldDelay.entries - HoldDelay.Custom
-    Choice(delays.map { it.label }, delays.indexOf(delay)) { typing.holdDelay = delays[it] }
 }
 
 /** The fonts, each written in itself, in a row to scroll through. */

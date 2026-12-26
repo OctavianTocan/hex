@@ -797,27 +797,35 @@ internal class KeyboardEngine(
      * whose name stands after a colon. */
     private class Instead(val words: List<String>, val before: String, val after: String)
     private var instead: Instead? = null
-    private val revisit = Runnable { guard("earlier word", Unit) { lookAgain() } }
+    private val revisit = Runnable { guard("earlier word", Unit) {
+        // The cursor left the word whose others are shown.
+        if (!lookAgain() && instead != null) showStrip(emptyList())
+    } }
+    /** The strip is being given other words for one that was typed before. */
+    var revisiting = false
+        private set
     private fun revisitSoon() { main?.removeCallbacks(revisit); main?.postDelayed(revisit, REVISIT_MS) }
-    private fun lookAgain() {
-        val w = word ?: return
+    private fun lookAgain(): Boolean {
+        val w = word ?: return false
         if (w.standIn || w.token.isNotEmpty() || !wordField || secure || symbols || keyEventEditor || emojiQuery != null || swiping ||
-            swiped != null || takenBack != null || heldAnchor != null || selStart < 0 || selStart != selEnd || !target.connected) return
+            swiped != null || takenBack != null || heldAnchor != null || selStart < 0 || selStart != selEnd || !target.connected) return false
         fun part(c: Char) = c.isLetter() || c == '\'' || c == '’'
         val b = before(); val head = b.takeLastWhile(::part)
-        if (head.isEmpty()) return
+        if (head.isEmpty()) return false
         val a = target.after(40).orEmpty(); val tail = a.takeWhile(::part)
         val whole = head + tail; val rest = b.dropLast(head.length)
         if (whole.length !in 2 until TypingWord.MAX_LENGTH || !whole.first().isLetter() || !w.startsWord(rest) ||
-            a.getOrNull(tail.length)?.let { it.isDigit() || it in "@_/" } == true) return
+            a.getOrNull(tail.length)?.let { it.isDigit() || it in "@_/" } == true) return false
         val again = newWord(w.decoder.model.language, standIn = false)
         again.reset(rest)
         whole.forEach { again.hardwareLetter(it.toString()) }
         val others = again.strip(autocorrect = false, nearWords = true)
             .filter { it.kind != Suggestion.Kind.Typed && !it.text.equals(whole, ignoreCase = true) }.map { smartWord(it.text) }.distinct().take(3)
-        if (others.isEmpty()) return
-        showStrip(others.map { Suggestion(it, Suggestion.Kind.Word) })
+        if (others.isEmpty()) return false
+        revisiting = true
+        try { showStrip(others.map { Suggestion(it, Suggestion.Kind.Word) }) } finally { revisiting = false }
         instead = Instead(others, head, tail)
+        return true
     }
     /** The emoji for ":fire", once there are enough letters to tell. */
     private fun named(before: String): Boolean {

@@ -39,7 +39,7 @@ import kotlin.math.roundToInt
 
 private val ROW = 56.dp
 
-/** Settings › Appearance › Top bar: which tools stand there and in which order. The others stay in the Hex menu. */
+/** Settings › Keyboard › Top bar: which tools stand there and in which order. The others stay in the Hex menu. */
 @Composable
 internal fun BarPage() {
     val context = LocalContext.current

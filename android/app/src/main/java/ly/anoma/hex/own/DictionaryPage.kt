@@ -4,6 +4,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.provider.UserDictionary
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,9 +50,10 @@ internal class OwnWord(val id: Long, val word: String, val shortcut: String, val
 internal object OwnWords {
     private const val FREQUENCY = 250
 
-    /** Null when Android doesn't let Hex read it, as before the keyboard is turned on. */
+    /** Null when Android doesn't let Hex read it, as before the keyboard is turned on: it answers with nothing then. */
     fun all(context: Context): List<OwnWord>? = try {
-        context.contentResolver.query(UserDictionary.Words.CONTENT_URI, arrayOf(UserDictionary.Words._ID, UserDictionary.Words.WORD,
+        val on = context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.any { it.packageName == context.packageName }
+        if (!on) null else context.contentResolver.query(UserDictionary.Words.CONTENT_URI, arrayOf(UserDictionary.Words._ID, UserDictionary.Words.WORD,
             UserDictionary.Words.SHORTCUT, UserDictionary.Words.LOCALE), null, null, "${UserDictionary.Words.WORD} COLLATE NOCASE")?.use {
             buildList { while (it.moveToNext()) add(OwnWord(it.getLong(0), it.getString(1).orEmpty(), it.getString(2).orEmpty(), it.getString(3))) }
         }
@@ -92,6 +94,8 @@ internal fun DictionaryPage() {
     var shortcut by rememberSaveable { mutableStateOf("") }
     var locale by rememberSaveable { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
+    /** The entry deleted last, to bring back. */
+    var gone by remember { mutableStateOf<OwnWord?>(null) }
     var refused by remember { mutableStateOf(Unwanted.all(context)) }
     LaunchedEffect(version) { words = withContext(Dispatchers.IO) { OwnWords.all(context) }; read = true }
     fun edit(entry: OwnWord?, start: String = "") {
@@ -127,7 +131,10 @@ internal fun DictionaryPage() {
             Action(stringResource(R.string.own_dictionary_cancel)) { open = null }
             open?.takeIf { it != 0L }?.let { id ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    Action(stringResource(R.string.own_dictionary_delete)) { change { OwnWords.delete(context, id) } }
+                    Action(stringResource(R.string.own_dictionary_delete)) {
+                        val entry = all.firstOrNull { it.id == id }
+                        change { OwnWords.delete(context, id).also { if (it) gone = entry } }
+                    }
                 }
             }
         }
@@ -135,6 +142,13 @@ internal fun DictionaryPage() {
 
     Card {
         if (open == 0L) editor() else Entry(stringResource(R.string.own_dictionary_add), value = "+", action = { edit(null) })
+    }
+    gone?.let { entry ->
+        Card {
+            Entry(stringResource(R.string.own_gone, entry.shortcut.ifEmpty { entry.word }), value = stringResource(R.string.own_gone_back), titleLines = 2, action = {
+                change { OwnWords.save(context, null, entry.word, entry.shortcut, entry.locale).also { if (it) gone = null } }
+            })
+        }
     }
     if (all.size > 8) Card { Field(looked, stringResource(R.string.own_dictionary_search)) { looked = it } }
     val found = remember(all, looked) {

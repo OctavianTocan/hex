@@ -178,7 +178,7 @@ Java_ly_anoma_hex_own_Language_00024Native_ask(JNIEnv *env, jobject, jlong handl
         tokens(with, text(env, body), false, all);
         const size_t own = all.size() - before;
         tokens(with, text(env, tail), true, all);
-        if (all.size() + static_cast<size_t>(static_cast<float>(own) * longer) + 64 > llama_n_ctx(with.context)) return 0;
+        if (all.size() + static_cast<size_t>(static_cast<float>(own) * longer) + 64 > llama_n_ctx(with.context)) return -1;
         return read(with, all) ? static_cast<jint>(own) : 0;
     } catch (...) { return 0; }
 }

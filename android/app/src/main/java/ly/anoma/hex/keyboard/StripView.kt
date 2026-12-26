@@ -389,7 +389,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // back in the next field.
         if (slots.any { it?.kind == Suggestion.Kind.Typed } || ime.engine.swiping) { notice = null; ime.pictures.done() }
         val shown = List(Suggestion.SLOTS) { slots.getOrNull(it) }
-        onlyNext = shown.all { it == null || it.kind == Suggestion.Kind.Next } && !ime.engine.swiping
+        // Other words for one the cursor was put in are no typing either.
+        onlyNext = ime.engine.revisiting || shown.all { it == null || it.kind == Suggestion.Kind.Next } && !ime.engine.swiping
         val next = Array(Suggestion.SLOTS) { shown[it]?.text }
         // New suggestions (a letter typed, a word picked, another field) bring them back from the tools key's swap.
         if (!next.contentEquals(offered)) toolsPinned = false

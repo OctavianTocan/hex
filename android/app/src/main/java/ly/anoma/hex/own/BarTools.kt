@@ -82,7 +82,7 @@ internal fun KeyboardView.use(tool: BarTool, ime: HexKeyboard) {
             look.hand = if (look.hand == Hand.Both) Hand.Right else Hand.Both
         }
         BarTool.Private -> {
-            PrivateTyping.turn(ime, !PrivateTyping.on(ime)); ime.engine.privacyChanged(); closeMenu()
+            PrivateTyping.turn(ime, !PrivateTyping.on(ime)); if (PrivateTyping.on(ime)) SaidLately.forget(); ime.engine.privacyChanged(); closeMenu()
         }
         BarTool.Paste -> { ime.pasteClipboard(); closeMenu() }
         BarTool.Undo -> { ime.engine.undoAutocorrection(); closeMenu() }

@@ -172,4 +172,14 @@
     <string name="own_crash_copy">Copy all</string>
     <string name="own_crash_copied">Copied</string>
     <string name="own_crash_forget">Delete Hex’s notes</string>
+    <string name="own_group_words">Words and corrections</string>
+    <string name="own_group_layout">Languages and layout</string>
+    <string name="own_group_bar">Top bar and clipboard</string>
+    <string name="own_group_touch">Swiping and tapping</string>
+    <string name="own_group_press">Sound and vibration</string>
+    <string name="own_bar_detail">Which tools stand there, and their order</string>
+    <string name="own_privacy_keeps">What these settings keep on this phone while they are on. None of it is sent:</string>
+    <string name="own_gone">“%1$s” deleted</string>
+    <string name="own_gone_back">Undo</string>
+    <string name="own_model_sure">Tap again to delete</string>
 </resources>

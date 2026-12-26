@@ -118,7 +118,7 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
                 13f, 500, R.color.ink).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
             line.addView(action(R.string.keyboard_clipboard_cancel) { clearing = false; redraw() })
             line.addView(action(R.string.keyboard_clipboard_clear) {
-                ClipboardHistory.clearUnpinned(context); clearing = false; redraw()
+                ClipboardHistory.clearUnpinned(context); ly.anoma.hex.own.SaidLately.forget(); clearing = false; redraw()
             })
         } else {
             line.addView(text(s(R.string.keyboard_clipboard_hint), 13f, 450, R.color.quiet).apply { maxLines = 2 },

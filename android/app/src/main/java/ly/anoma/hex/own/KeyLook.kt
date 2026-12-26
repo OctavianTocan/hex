@@ -76,19 +76,13 @@ internal class KeyLook(private val context: Context) {
         get() = saved.getString("tools", "").orEmpty()
         set(value) = change { putString("tools", value) }
 
-    /** Everything that makes the keys look like Gboard's, in one step. */
-    fun gboard() {
-        saved.edit { for (one in SHAPES) remove(one) }
-        Themes.redress(context)
-    }
-    /** Hex's own shapes and font again. */
-    fun hex() {
-        saved.edit {
-            for (one in SHAPES) remove(one)
+    /** Everything that makes the keys look like [gboard]'s, or Hex's own shapes and font. [Themes.wholeLook] shows it. */
+    fun shape(gboard: Boolean) = saved.edit {
+        for (one in SHAPES) remove(one)
+        if (!gboard) {
             putBoolean("round", false); putBoolean("solid", false); putString("font", KeyFont.Inter.name)
             putInt("sideKey", SideKey.Emoji.ordinal)
         }
-        Themes.redress(context)
     }
     private val usual get() = borders && letters == 100 && corners == CORNERS && ground == Ground.Plain
     val isHex get() = usual && !round && font == KeyFont.Inter && !solid && sideKey == SideKey.Emoji

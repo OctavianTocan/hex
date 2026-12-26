@@ -26,7 +26,7 @@ internal object Rewriter {
 
     fun translate(language: String) = "Translate it into ${Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH)}. Keep its tone."
 
-    enum class End { Done, Stopped, Failed, NoRoom }
+    enum class End { Done, Stopped, Failed, NoRoom, TooLong }
     /** Which text is being written: one that isn't the newest any more ends. */
     @Volatile private var turn = 0
 
@@ -46,7 +46,9 @@ internal object Rewriter {
                 if (mine != turn) { end = End.Stopped; return@run }
                 val head = "<|im_start|>system\n$SYSTEM<|im_end|>\n<|im_start|>user\n"
                 // Its answer begins after an empty thought: it writes at once.
-                if (model.ask(head, "Task: $asks\n\nText:\n$text", "<|im_end|>\n<|im_start|>assistant\n<think></think>", 1.3f)) {
+                val read = model.ask(app, head, "Task: $asks\n\nText:\n$text", "<|im_end|>\n<|im_start|>assistant\n<think></think>", 1.3f)
+                if (read < 0) end = End.TooLong
+                if (read > 0) {
                     var bytes = ByteArray(0)
                     while (mine == turn) {
                         val piece = model.more(app)

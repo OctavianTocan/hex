@@ -485,6 +485,8 @@ class HexKeyboard : InputMethodService() {
         // Another type in the same box: back to its keys, as a new field opens (configureTyping draws them).
         if (typeChanged) view?.closeMenu(configure = false)
         engine.configureTyping()
+        // Settings or a backup changed the words that are never suggested.
+        Unwanted.all(this).let { if (it !== unwanted) { unwanted = it; engine.unwanted(it) } }
         view?.status(capture.phase, idleHint())
         // Hex Preview's update line (Play builds have none); never in a password field.
         Updates.keyboardShown(this, engine.secure) { view?.notice(it) }
@@ -633,6 +635,8 @@ class HexKeyboard : InputMethodService() {
             }
         }
     }
+    /** The ones the loaded models know of. */
+    private var unwanted: Set<String>? = null
     /** A word held in the strip is never suggested again, unless the line that says so is tapped. */
     internal fun leaveOut(word: String) {
         Unwanted.change(this, word, true); engine.unwanted(Unwanted.all(this))
@@ -780,7 +784,9 @@ class HexKeyboard : InputMethodService() {
         val change = changing
         changing = null
         if (change != null) {
-            if (field.takes(spokenIn, currentInputConnection != null, engine.secure)) view?.rewriteSaid(change, text)
+            if (field.takes(spokenIn, currentInputConnection != null, engine.secure))
+                // Once dictation rests: until then the strip doesn't open the menu.
+                main.post { if (capture.phase == SpeechPhase.Idle) view?.rewriteSaid(change, text) }
             return
         }
         if (field.takes(spokenIn, currentInputConnection != null, engine.secure)) insertSpoken(text, heard, options)
