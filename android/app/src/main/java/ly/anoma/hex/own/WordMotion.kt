@@ -32,6 +32,8 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
     private var fade = 1f
     private var spread = .5f
     private var curve = 0
+    private var direction = 1f
+    private var zoom = 1f
     private var glides = 170f
 
     /** What one word is doing: coming since [began], and on its way since [glided]. */
@@ -83,6 +85,8 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
         fade = moves.wordFade / 100f
         spread = moves.wordStagger / 100f
         curve = moves.wordCurve
+        direction = if (moves.wordDirection == 0) 1f else -1f
+        zoom = moves.wordZoom / 100f
         glides = moves.wordGlideTime / pace
         val exit = when (moves.wordDeparture) { 1 -> WordMove.Fade; 2 -> WordMove.Still; else -> style }
         val duration = GONE[exit.ordinal] * moves.wordExit / 100f / pace
@@ -191,13 +195,17 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
         when (move) {
             WordMove.Rise -> view.translationY = 11 * density * left
             WordMove.Drop -> view.translationY = -11 * density * left
-            WordMove.Slide -> view.translationX += 16 * density * left
-            WordMove.Zoom -> { view.scaleX = 1 - .28f * left; view.scaleY = view.scaleX }
+            WordMove.Slide -> view.translationX += 16 * density * left * direction
+            WordMove.Zoom -> { view.scaleX = 1 - .28f * left * zoom; view.scaleY = view.scaleX }
             WordMove.Flip -> {
                 // It turns up once the other has turned away.
                 val half = ((t - .4f) / .6f).coerceIn(0f, 1f)
                 view.cameraDistance = 4000 * density; view.rotationX = -80 * (1 - out(half)) * minOf(distance, 1.1f); view.alpha = if (half > 0f) minOf(1f, half * 2 / fade) else 0f
             }
+            WordMove.Spring -> view.translationY = 13f * density * left * kotlin.math.cos(t * 7.5f)
+            WordMove.Fan -> { view.rotation = -13 * left * direction; view.translationY = 7 * left * density }
+            WordMove.Stretch -> { view.scaleX = 1 - .35f * left * zoom; view.scaleY = 1 + .12f * left * zoom }
+            WordMove.Arc -> { view.translationX += 21 * density * left * direction; view.translationY = -9 * density * kotlin.math.sin(t * 3.14159f) * distance }
             WordMove.Focus -> PopMotion.blur(view, 7 * left)
             else -> Unit
         }
@@ -208,15 +216,19 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
         when (move) {
             WordMove.Rise, WordMove.Cascade -> view.translationY = -9 * density * s
             WordMove.Drop -> view.translationY = 9 * density * s
-            WordMove.Slide -> view.translationX = -14 * density * s
-            WordMove.Zoom -> { view.scaleX = 1 + .18f * s; view.scaleY = view.scaleX }
+            WordMove.Slide -> view.translationX = -14 * density * s * direction
+            WordMove.Zoom -> { view.scaleX = 1 + .18f * s * zoom; view.scaleY = view.scaleX }
             WordMove.Flip -> { view.cameraDistance = 4000 * density; view.rotationX = minOf(88f, 80 * s) }
+            WordMove.Spring -> view.translationY = -6f * density * s
+            WordMove.Fan -> { view.rotation = 12 * s * direction; view.translationY = 5 * density * s }
+            WordMove.Stretch -> view.scaleX = 1 + .23f * s * zoom
+            WordMove.Arc -> { view.translationX = -16 * density * s * direction; view.translationY = 7 * density * s }
             WordMove.Focus -> PopMotion.blur(view, 6 * t * distance)
             else -> Unit
         }
     }
     private fun rest(view: View) {
-        view.alpha = 1f; view.translationX = 0f; view.translationY = 0f; view.scaleX = 1f; view.scaleY = 1f; view.rotationX = 0f
+        view.alpha = 1f; view.translationX = 0f; view.translationY = 0f; view.scaleX = 1f; view.scaleY = 1f; view.rotationX = 0f; view.rotation = 0f
         view.setRenderEffect(null)
     }
     private fun out(t: Float) = when (curve) {
@@ -256,8 +268,8 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
 
     private companion object {
         /** In the order of [WordMove], in milliseconds. */
-        val LONG = floatArrayOf(130f, 220f, 140f, 170f, 170f, 170f, 170f, 230f, 180f, 1f)
-        val GONE = floatArrayOf(80f, 90f, 100f, 110f, 110f, 110f, 100f, 100f, 110f, 1f)
+        val LONG = floatArrayOf(130f, 220f, 140f, 170f, 170f, 170f, 170f, 230f, 180f, 1f, 265f, 200f, 185f, 220f)
+        val GONE = floatArrayOf(80f, 90f, 100f, 110f, 110f, 110f, 100f, 100f, 110f, 1f, 95f, 115f, 100f, 120f)
     }
 }
 

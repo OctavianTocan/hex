@@ -25,7 +25,11 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -40,8 +44,11 @@ import ly.anoma.hex.R
 
 /** The keyboard with the chosen colours and shapes, drawn small. */
 @Composable
-internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boolean, round: Boolean, keyFont: KeyFont, letters: Int, corners: Int, depth: Depth,
-                        sideKey: SideKey, voice: VoiceKey, numberRow: Boolean, hand: Hand) {
+internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voice: VoiceKey, numberRow: Boolean, hand: Hand,
+                        language: String, pressed: Char?, edit: (LookPart) -> Unit) {
+    val (ground, veil, borders, round, keyFont, letters, corners, depth, icons, silhouette) = sample
+    val amount = .3f + sample.intensity * .014f
+    fun symbol(drawable: Int) = look.icon(drawable, icons)
     val context = LocalContext.current
     val shade = Themes.shade(context)
     val dark = shade == Shade.Dark || shade == Shade.Automatic && isSystemInDarkTheme()
@@ -53,21 +60,36 @@ internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boole
     val soft = if (Themes.gboard(context)) Color(colours.quiet) else ink
     val measurer = rememberTextMeasurer(64)
     val font = remember(keyFont) { keyFont.family }
-    val shift = painterResource(look.icon(R.drawable.ic_shift))
-    val delete = painterResource(look.icon(R.drawable.ic_delete))
-    val enter = painterResource(look.icon(R.drawable.ic_enter))
-    val side = painterResource(look.icon(if (sideKey == SideKey.Switch) R.drawable.ic_own_globe else R.drawable.ic_emoji))
-    val mic = painterResource(look.icon(R.drawable.ic_mic))
+    val shift = painterResource(symbol(R.drawable.ic_shift))
+    val delete = painterResource(symbol(R.drawable.ic_delete))
+    val enter = painterResource(symbol(R.drawable.ic_enter))
+    val side = painterResource(symbol(if (sideKey == SideKey.Switch) R.drawable.ic_own_globe else R.drawable.ic_emoji))
+    val mic = painterResource(symbol(R.drawable.ic_mic))
     val rows = if (numberRow) 5 else 4
     val photo = if (ground == Ground.Photo) Backdrop.photo(context)?.asImageBitmap() else null
     val contour = remember { android.graphics.Path() }
     val shape = remember { contour.asComposePath() }
-    val silhouette = look.silhouette
-    Canvas(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(100f / (rows * ROW + 5f)).clip(RoundedCornerShape(14.dp))) {
+    val description = context.getString(R.string.own_preview_keys)
+    Canvas(Modifier.fillMaxWidth().semantics {
+        contentDescription = description
+        onClick { edit(LookPart.Keys); true }
+    }.pointerInput(rows, hand) {
+        detectTapGestures { point ->
+            val share = if (hand == Hand.Both) 1f else 1f - FREE
+            val start = .02f + if (hand == Hand.Right) .96f * FREE else 0f
+            val x = (point.x / size.width - start) / (.96f * share)
+            val row = ((point.y / size.height * (rows * ROW + 5f) - 2.5f) / ROW).toInt()
+            edit(when {
+                x !in 0f..1f || row == rows - 1 && x in .35f.. .75f -> LookPart.Background
+                row == rows - 1 || row == rows - 2 && (x < .15f || x > .85f) -> LookPart.Letters
+                else -> LookPart.Keys
+            })
+        }
+    }.aspectRatio(100f / (rows * ROW + 5f)).clip(RoundedCornerShape(14.dp))) {
         val base = Color(if (borders) colours.keyboard else colours.bare)
         when (ground) {
             Ground.Plain -> drawRect(base)
-            Ground.Gradient -> drawRect(Brush.linearGradient(listOf(base, Color(ColorUtils.blendARGB(base.toArgb(), colours.accent, Backdrop.TINT)))))
+            Ground.Gradient -> drawRect(Brush.linearGradient(listOf(base, Color(ColorUtils.blendARGB(base.toArgb(), colours.accent, sample.gradient / 100f)))))
             Ground.Photo -> {
                 photo?.let { drawCovering(it) }
                 drawRect(base, alpha = if (photo == null) 1f else veil / 100f)
@@ -91,19 +113,21 @@ internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boole
                 val tall = if (pill) minOf(box.height, PILL * whole) else box.height
                 val corner = if (pill || round && special) tall / 2 else corners * ROUNDEST * whole
                 val shown = Color(colour).let { if (it.alpha == 1f && !(special && marked)) it.copy(alpha = through) else it }
-                val top = at.y + (box.height - tall) / 2; val low = if (depth == Depth.Edge && borders) 0.7f * whole else 0f
+                val top = at.y + (box.height - tall) / 2; val low = if (depth == Depth.Edge && borders) 0.7f * whole * amount else 0f
                 val cut = if (pill || round && special) Silhouette.Capsule else silhouette
                 fun face(fill: Color, y: Float = top, height: Float = tall, style: DrawStyle = Fill) {
-                    cut.trace(contour, at.x, y, box.width, height, corner)
+                    cut.trace(contour, at.x, y, box.width, height, corner, if (pill || round && special) 100 else sample.detail)
                     drawPath(shape, fill, style = style)
                 }
                 if (borders) when (depth) {
                     Depth.Edge -> face(Color(ColorUtils.blendARGB(colour or (0xff shl 24), 0xff shl 24, 0.26f)))
-                    Depth.Shadow -> for (step in 1..3) face(Color.Black.copy(alpha = 0.06f), top + step * 0.2f * whole)
+                    Depth.Shadow -> for (step in 1..3) face(Color.Black.copy(alpha = 0.06f), top + step * 0.2f * whole * amount)
                     else -> Unit
                 }
-                face(shown, height = tall - low)
-                if (borders && depth == Depth.Outline) face(ink.copy(alpha = 0.22f), style = Stroke(1.dp.toPx()))
+                val tint = if (depth == Depth.Flat && !space && !special && borders)
+                    Color(ColorUtils.blendARGB(shown.toArgb(), colours.ink, sample.intensity * .0016f)) else shown
+                face(tint, height = tall - low)
+                if (borders && depth == Depth.Outline) face(ink.copy(alpha = 0.22f), style = Stroke((1.dp.toPx() * amount).coerceAtLeast(1f)))
             }
             return at to box
         }
@@ -112,13 +136,25 @@ internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boole
                 fontSize = (size * whole * letters / 100f).toSp()))
         fun drawn(icon: Painter, place: Pair<Offset, Size>, colour: Color = ink) = icon(icon, place, 5.4f * whole, colour)
 
+        fun letter(row: Int, index: Float, c: Char) {
+            val down = c == pressed
+            val place = cap(row, index, 1f, if (down) colours.accent else colours.key)
+            val tone = if (down) Color(colours.accentInk) else ink
+            val digit = "qwertyuiop".indexOf(c)
+            if (sample.hints && !numberRow && digit >= 0 && letters <= 125) {
+                val (at, bounds) = place
+                write(measurer, "1234567890"[digit].toString(), at.copy(y = at.y - 3.4f * whole) to bounds,
+                    TextStyle(color = tone.copy(alpha = .76f), fontFamily = font, fontSize = (2.1f * whole).toSp()))
+            }
+            written("$c", place, 5f, tone)
+        }
         var row = 0
         if (numberRow) { "1234567890".forEachIndexed { i, c -> written("$c", cap(row, i.toFloat(), 1f, colours.key), 4.4f) }; row++ }
-        "qwertyuiop".forEachIndexed { i, c -> written("$c", cap(row, i.toFloat(), 1f, colours.key), 5f) }; row++
-        "asdfghjkl".forEachIndexed { i, c -> written("$c", cap(row, i + 0.5f, 1f, colours.key), 5f) }; row++
+        "qwertyuiop".forEachIndexed { i, c -> letter(row, i.toFloat(), c) }; row++
+        "asdfghjkl".forEachIndexed { i, c -> letter(row, i + 0.5f, c) }; row++
         val plain = colours.modifier
         drawn(shift, cap(row, 0f, 1.5f, plain), soft)
-        "zxcvbnm".forEachIndexed { i, c -> written("$c", cap(row, i + 1.5f, 1f, colours.key), 5f) }
+        "zxcvbnm".forEachIndexed { i, c -> letter(row, i + 1.5f, c) }
         drawn(delete, cap(row, 8.5f, 1.5f, plain), soft); row++
         written("?123", cap(row, 0f, 1.5f, colours.modifier, special = true), 3.1f, soft)
         val comma = cap(row, 1.5f, 1f, colours.modifier)
@@ -130,7 +166,8 @@ internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boole
         val beside = sideKey == SideKey.Emoji || sideKey == SideKey.Switch || sideKey == SideKey.Comma && voice == VoiceKey.HoldComma
         if (beside) drawn(side, cap(row, 2.5f, 1f, colours.key))
         val space = if (beside) 3.5f else 2.5f
-        cap(row, space, 7.5f - space, if (borders) colours.key else colours.ink and 0xffffff or 0x1a000000, space = true)
+        val bar = cap(row, space, 7.5f - space, if (borders) colours.key else colours.ink and 0xffffff or 0x1a000000, space = true)
+        if (sample.spaceName) written(language, bar, 2.8f, soft)
         cap(row, 7.5f, 1f, colours.modifier).let { if (voice == VoiceKey.Period) drawn(mic, it, soft) else written(".", it, 5.4f, soft) }
         drawn(enter, cap(row, 8.5f, 1.5f, if (marked) colours.accent else colours.modifier, special = true),
             if (marked) Color(colours.accentInk) else soft)
@@ -145,8 +182,10 @@ private fun DrawScope.drawCovering(photo: ImageBitmap) {
 }
 
 private fun DrawScope.write(measurer: TextMeasurer, text: String, place: Pair<Offset, Size>, style: TextStyle) {
-    val laid = measurer.measure(text, style, softWrap = false, maxLines = 1)
     val (at, box) = place
+    val measured = measurer.measure(text, style, softWrap = false, maxLines = 1)
+    val ratio = minOf(1f, box.width * .94f / measured.size.width.coerceAtLeast(1), box.height / measured.size.height.coerceAtLeast(1))
+    val laid = if (ratio == 1f) measured else measurer.measure(text, style.copy(fontSize = style.fontSize * ratio), softWrap = false, maxLines = 1)
     drawText(laid, topLeft = Offset(at.x + (box.width - laid.size.width) / 2, at.y + (box.height - laid.size.height) / 2))
 }
 

@@ -9,7 +9,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import kotlinx.coroutines.delay
+import ly.anoma.hex.Action
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,10 +70,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
+internal enum class LookPart(val title: Int) {
+    Start(R.string.own_appearance), Keys(R.string.own_key_style), Letters(R.string.own_lettering),
+    Background(R.string.own_background), Profiles(R.string.own_profiles)
+}
+
+internal data class KeySample(
+    val ground: Ground, val veil: Int, val borders: Boolean, val round: Boolean, val font: KeyFont,
+    val letters: Int, val corners: Int, val depth: Depth, val icons: Icons, val silhouette: Silhouette,
+    val spaceName: Boolean, val detail: Int, val intensity: Int, val gradient: Int, val hints: Boolean
+)
+
 /** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
  * [practice] is Hex's field to try the keyboard in, [theme] opens that page. What the keys do is in Settings › Keyboard. */
 @Composable
-internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () -> Unit, practice: @Composable () -> Unit) {
+internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: LookPart, edit: (LookPart) -> Unit, theme: () -> Unit, practice: @Composable () -> Unit) {
     val activity = LocalContext.current as? Activity ?: return
     val look = remember { KeyLook(activity) }
     // The picture follows the slider while it moves; what it chose is saved when it is let go.
@@ -76,7 +101,10 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
     val voice = remember(revision) { look.voiceKey }
     val hand = remember(revision) { look.hand }
     val numberRow = remember(revision) { typing.numberRow }
-    val popups = remember(revision) { typing.popups }
+    val hints = remember(revision) { typing.letterSymbols }
+    var detail by remember(revision) { mutableIntStateOf(look.detail) }
+    var intensity by remember(revision) { mutableIntStateOf(look.intensity) }
+    var gradient by remember(revision) { mutableIntStateOf(look.gradient) }
 
     val ground = remember(revision) { look.ground }
     var veil by remember(revision) { mutableIntStateOf(look.veil) }
@@ -86,24 +114,123 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
     }
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
-    key(icons, silhouette) { KeyPicture(look, ground, veil, borders, round, font, letters, corners, depth, sideKey, voice, numberRow, hand) }
-    practice()
-    val chosen = Themes.chosen(activity)
-    Choice(listOf(R.string.own_look_gboard, R.string.app_name), when {
-        look.isHex && chosen == Themes.HEX -> 1
-        look.isGboard && popups && chosen == GoogleThemes.PHONE -> 0
-        else -> -1
-    }) {
-        if (it == 0) typing.popups = true
-        Themes.wholeLook(activity, gboard = it == 0)
+    val now = KeySample(ground, veil, borders, round, font, letters, corners, depth, icons, silhouette,
+        spaceName, detail, intensity, gradient, hints)
+    val before = remember { now }
+    var comparing by remember { mutableStateOf(false) }
+    var replay by remember { mutableIntStateOf(0) }
+    var pressed by remember { mutableStateOf<Char?>(null) }
+    LaunchedEffect(replay) {
+        if (replay > 0) for (c in "hello") {
+            pressed = c; delay(145); pressed = null; delay(60)
+        }
     }
-    Card {
-        Entry(stringResource(R.string.own_theme), value = Themes.name(activity) + "  ›", action = theme)
+    // Reserve room for the controls even with a large system font or a keyboard in front.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val tight = maxHeight < 320.dp
+        val width = minOf(maxWidth, maxHeight * (if (numberRow) .56f else .68f))
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!tight) {
+                Box(Modifier.width(width)) {
+                    KeyPicture(look, if (comparing) before else now, sideKey, voice, numberRow, hand,
+                        typing.pinnedLayout?.label ?: java.util.Locale.getDefault().displayLanguage, pressed, edit)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Action(stringResource(R.string.own_replay)) { replay++ }
+                    val compare = stringResource(R.string.own_compare)
+                    Box(Modifier.heightIn(min = 48.dp).pointerInput(Unit) {
+                        detectTapGestures(onPress = {
+                            comparing = true
+                            try { tryAwaitRelease() } finally { comparing = false }
+                        })
+                    }.semantics {
+                        role = Role.Button
+                        onClick(compare) { comparing = !comparing; true }
+                    }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                        Label(if (comparing) stringResource(R.string.own_before) else compare, size = 15, weight = FontWeight.Medium)
+                    }
+                }
+            }
+            key(part) {
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when (part) {
+                        LookPart.Start -> {
+                            Card {
+                                Entry(stringResource(R.string.own_theme), value = Themes.name(activity) + "  ›", action = theme)
+                                for (item in LookPart.entries.drop(1)) {
+                                    Rule()
+                                    val value = when (item) {
+                                        LookPart.Keys -> if (borders) stringResource(silhouette.title) else stringResource(R.string.own_bare)
+                                        LookPart.Letters -> font.title ?: stringResource(R.string.own_phone_font)
+                                        LookPart.Background -> stringResource(listOf(R.string.own_background_plain,
+                                            R.string.own_background_gradient, R.string.own_background_photo)[ground.ordinal])
+                                        else -> ""
+                                    }
+                                    Entry(stringResource(item.title), value = if (value.isEmpty()) "›" else "$value  ›", action = { edit(item) })
+                                }
+                            }
+                            if (!tight) Label(stringResource(R.string.own_studio_hint), size = 14, muted = true, mod = Modifier.padding(horizontal = 10.dp))
+                            practice()
+                        }
+                        LookPart.Keys -> KeyControls(look, borders, silhouette, round, corners, depth, detail, intensity,
+                            { corners = it }, { detail = it }, { intensity = it })
+                        LookPart.Letters -> {
+                Label(stringResource(R.string.own_icons), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
+                Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
+                Label(stringResource(R.string.own_font), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
+                FontChoice(font) { look.font = it }
+                Card {
+                    Percent(R.string.own_letter_size, letters, KeyLook.SIZES, { letters = it }) { look.letters = letters }
+                }
+                Card {
+                    Toggle(stringResource(R.string.own_space_name), null, spaceName) { look.spaceName = it }
+                    Rule(); Toggle(stringResource(R.string.own_caps_hint), null, hints) { typing.letterSymbols = it }
+                }
+                        }
+                        LookPart.Background -> {
+                Label(stringResource(R.string.own_background), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
+                Choice(listOf(R.string.own_background_plain, R.string.own_background_gradient, R.string.own_background_photo), ground.ordinal) {
+                    if (it != Ground.Photo.ordinal) look.ground = Ground.entries[it]
+                    else if (Backdrop.photo(activity) == null) pick() else look.ground = Ground.Photo
+                }
+                if (ground == Ground.Photo) Card {
+                    Entry(stringResource(R.string.own_background_another), action = pick)
+                    Rule(); Percent(R.string.own_background_fade, veil, KeyLook.VEILS, { veil = it }) { look.veil = veil }
+                }
+                if (ground == Ground.Gradient) Card {
+                    Percent(R.string.own_gradient_amount, gradient, 0..65, { gradient = it }) { look.gradient = gradient }
+                }
+                        }
+                        LookPart.Profiles -> {
+                            Label(stringResource(R.string.own_style_start), size = 14, muted = true)
+                            Card {
+                                KeyProfile.entries.forEachIndexed { index, profile ->
+                                    if (index > 0) Rule()
+                                    Entry(stringResource(profile.title), stringResource(profile.shape.title) + " · " +
+                                        profile.font.title + " · " + stringResource(profile.depth.title),
+                                        value = if (profile.shape == silhouette && profile.font == font && profile.icons == icons &&
+                                            profile.round == round && profile.depth == depth && borders) "✓" else "›",
+                                        action = { look.profile(profile) })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette, round: Boolean, corners: Int,
+                        depth: Depth, detail: Int, intensity: Int, setCorners: (Int) -> Unit, setDetail: (Int) -> Unit,
+                        setIntensity: (Int) -> Unit) {
     if (borders) {
         Label(stringResource(R.string.own_shape), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp))
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (row in Silhouette.entries.chunked(4)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (row in Silhouette.entries.chunked(if (LocalDensity.current.fontScale > 1.15f) 2 else 4)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (cut in row) {
                     val on = cut == silhouette
                     val tint = colorResource(if (on) R.color.accent_ink else R.color.ink)
@@ -116,7 +243,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
                             cut.trace(path, 0f, 0f, size.width, size.height)
                             drawPath(path.asComposePath(), tint)
                         }
-                        Label(stringResource(cut.title), size = 13, inverted = on, lines = 2)
+                        Label(stringResource(cut.title), size = 13, inverted = on)
                     }
                 }
             }
@@ -124,59 +251,72 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, theme: () 
     }
     Card {
         Toggle(stringResource(R.string.own_borders), null, borders) { look.borders = it }
-        if (borders && silhouette == Silhouette.Classic) { Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, { corners = it }) { look.corners = corners } }
+        if (borders && silhouette == Silhouette.Classic) { Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners) { look.corners = corners } }
         Rule(); Toggle(stringResource(R.string.own_round), null, round) { look.round = it }
-        Rule(); Toggle(stringResource(R.string.own_space_name), null, spaceName) { look.spaceName = it }
+        if (borders && silhouette != Silhouette.Classic) {
+            Rule()
+            val name = when (silhouette) {
+                Silhouette.Capsule -> R.string.own_shape_curve
+                Silhouette.Bevel -> R.string.own_shape_cut
+                Silhouette.Pixel -> R.string.own_shape_pixel_step
+                Silhouette.Slash -> R.string.own_shape_slant
+                Silhouette.Leaf -> R.string.own_shape_leaf_tip
+                Silhouette.Shield -> R.string.own_shape_shield_tip
+                Silhouette.Hexagon -> R.string.own_shape_hex_side
+                else -> R.string.own_style_size
+            }
+            Percent(name, detail, KeyLook.SHARES, setDetail) { look.detail = detail }
+        }
     }
     if (borders) {
         Label(stringResource(R.string.own_depth), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
         Choice(Depth.entries.map { it.title }, depth.ordinal) { look.depth = Depth.entries[it] }
-    }
-    Label(stringResource(R.string.own_icons), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
-    Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
-    Label(stringResource(R.string.own_font), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
-    FontChoice(font) { look.font = it }
-    Card {
-        Percent(R.string.own_letter_size, letters, KeyLook.SIZES, { letters = it }) { look.letters = letters }
-    }
-    Label(stringResource(R.string.own_background), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
-    Choice(listOf(R.string.own_background_plain, R.string.own_background_gradient, R.string.own_background_photo), ground.ordinal) {
-        if (it != Ground.Photo.ordinal) look.ground = Ground.entries[it]
-        else if (Backdrop.photo(activity) == null) pick() else look.ground = Ground.Photo
-    }
-    if (ground == Ground.Photo) Card {
-        Entry(stringResource(R.string.own_background_another), action = pick)
-        Rule(); Percent(R.string.own_background_fade, veil, KeyLook.VEILS, { veil = it }) { look.veil = veil }
+        val finish = when (depth) {
+            Depth.Flat -> R.string.own_key_tint
+            Depth.Shadow -> R.string.own_shade_size
+            Depth.Edge -> R.string.own_edge_size
+            Depth.Outline -> R.string.own_line_size
+        }
+        Card { Percent(finish, intensity, KeyLook.SHARES, setIntensity) { look.intensity = intensity } }
     }
 }
 
-/** The fonts, each written in itself, in a row to scroll through. */
 @Composable
 private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.sheet))
-        .horizontalScroll(rememberScrollState()).selectableGroup().padding(4.dp)) {
-        for (font in KeyFont.entries) {
-            val on = font == chosen
-            Box(Modifier.height(44.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (on) colorResource(R.color.accent) else Color.Transparent)
-                .selectable(on, role = Role.RadioButton) { choose(font) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                Text(font.title ?: stringResource(R.string.own_phone_font), fontSize = 16.sp, maxLines = 1,
-                    fontFamily = remember(font) { font.family }, color = colorResource(if (on) R.color.accent_ink else R.color.ink))
+    val cols = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
+    Card {
+        for (row in KeyFont.entries.chunked(cols)) Row(Modifier.fillMaxWidth().padding(3.dp)) {
+            for (font in row) {
+                val on = font == chosen
+                Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (on) colorResource(R.color.accent) else Color.Transparent)
+                    .selectable(on, role = Role.RadioButton) { choose(font) }.padding(6.dp), contentAlignment = Alignment.Center) {
+                    Text(font.title ?: stringResource(R.string.own_phone_font), fontSize = 16.sp,
+                        fontFamily = remember(font) { font.family }, color = colorResource(if (on) R.color.accent_ink else R.color.ink))
+                }
             }
+            if (row.size < cols) Spacer(Modifier.weight(1f))
         }
     }
 }
 
-/** One of a few, side by side. */
 @Composable
 internal fun Choice(names: List<Int>, chosen: Int, choose: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().selectableGroup().background(colorResource(R.color.sheet), RoundedCornerShape(14.dp)).padding(4.dp)) {
-        names.forEachIndexed { at, name ->
-            val on = at == chosen
-            Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (on) colorResource(R.color.accent) else Color.Transparent)
-                .selectable(on, role = Role.RadioButton) { choose(at) }, contentAlignment = Alignment.Center) {
-                Label(stringResource(name), size = 15, weight = FontWeight.Medium, inverted = on)
+    val scale = LocalDensity.current.fontScale
+    val labels = names.map { stringResource(it) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val widest = (labels.maxOfOrNull { it.length } ?: 0) * 8f + 24f
+        val cols = (maxWidth.value / (widest * scale)).toInt().coerceIn(1, if (names.size == 4) 2 else 3)
+        Column(Modifier.fillMaxWidth().selectableGroup().background(colorResource(R.color.sheet), RoundedCornerShape(14.dp)).padding(4.dp)) {
+            for (indexes in names.indices.chunked(cols)) Row(Modifier.fillMaxWidth()) {
+                for (at in indexes) {
+                    val on = at == chosen
+                    Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(10.dp))
+                        .background(if (on) colorResource(R.color.accent) else Color.Transparent)
+                        .selectable(on, role = Role.RadioButton) { choose(at) }.padding(6.dp), contentAlignment = Alignment.Center) {
+                        Label(labels[at], size = 15, weight = FontWeight.Medium, inverted = on)
+                    }
+                }
             }
         }
     }

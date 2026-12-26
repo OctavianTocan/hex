@@ -23,6 +23,8 @@ internal class DotScopeView(context: Context) : View(context) {
     fun clear() {
         running = false; heard.clear()
         scene = moves.scene; gain = moves.sceneGain / 100f
+        heard.speed = moves.sceneSpeed / 100f; heard.decay = moves.sceneDecay / 100f
+        heard.scale = moves.sceneScale / 100f; heard.mirror = moves.sceneMirror
         stage.ink = context.getColor(R.color.ink)
         stage.accent = if (moves.sceneAccent) context.getColor(R.color.accent) else stage.ink
         invalidate()
@@ -34,7 +36,7 @@ internal class DotScopeView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         heard.step(SystemClock.uptimeMillis())
         stage.wide = width.toFloat(); stage.high = height.toFloat()
-        scene.draw(canvas, stage, heard)
+        scene.render(canvas, stage, heard)
         if (running && isShown && ValueAnimator.areAnimatorsEnabled()) postInvalidateOnAnimation()
     }
     override fun onVisibilityAggregated(visible: Boolean) { super.onVisibilityAggregated(visible); if (visible) invalidate() }

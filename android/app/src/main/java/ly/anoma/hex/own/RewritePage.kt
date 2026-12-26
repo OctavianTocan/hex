@@ -66,7 +66,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
     fun said(kept: Written?, what: String) {
         // The field is as it was: nothing was typed while somebody spoke.
         if (kept != null) written = kept
-        if (Language.writer.here(context) && written?.let { it.text.isNotEmpty() && !it.long } == true) start(what) else redraw()
+        if (PhoneWriter.available(context) && written?.let { it.text.isNotEmpty() && !it.long } == true) start(what) else redraw()
     }
 
     fun fill() {
@@ -78,8 +78,8 @@ internal class RewritePage(private val context: Context, private val body: Linea
         }
         body.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
         when {
-            !Language.able -> tells(page, R.string.own_rewrite_unable)
-            !Language.writer.here(context) -> tells(page,
+            !Language.able && !PhoneWriter.ready(context) -> tells(page, R.string.own_rewrite_unable)
+            !PhoneWriter.available(context) -> tells(page,
                 if (Language.writer.broken(context)) R.string.own_writing_broken else R.string.own_rewrite_get, R.string.own_rewrite_open) {
                 close(); ime.openSettings(MainActivity.PAGE_WRITING)
             }

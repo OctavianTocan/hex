@@ -28,7 +28,6 @@ internal enum class Ground { Plain, Gradient, Photo }
 internal object Backdrop {
     /** As large as the widest phone screens need, so that a camera's picture takes no more memory than it must. */
     private const val LONGEST = 1600
-    const val TINT = 0.32f
     const val CAP = 0xD0
     private var held: Pair<Long, Bitmap>? = null
 
@@ -39,7 +38,7 @@ internal object Backdrop {
         return when (look.ground) {
             Ground.Plain -> ColorDrawable(colour)
             Ground.Gradient -> GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(colour, ColorUtils.blendARGB(colour, context.getColor(R.color.accent), TINT)))
+                intArrayOf(colour, ColorUtils.blendARGB(colour, context.getColor(R.color.accent), look.gradient / 100f)))
             Ground.Photo -> photo(context)?.let { Picture(it, ColorUtils.setAlphaComponent(colour, look.veil * 255 / 100)) } ?: ColorDrawable(colour)
         }
     }

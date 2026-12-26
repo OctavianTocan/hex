@@ -154,13 +154,6 @@ internal object Themes {
         redress(context)
     }
 
-    /** Gboard's whole look or Hex's own, keys and colours at once: the page and the keyboard change a single time. */
-    fun wholeLook(context: Context, gboard: Boolean) {
-        KeyLook(context).shape(gboard)
-        saved(context).edit { putString("id", if (gboard) GoogleThemes.PHONE else HEX) }
-        redress(context)
-    }
-
     /** Has the colours and the keyboard follow a change of theme or of [KeyLook]. */
     fun redress(context: Context) {
         put(context)

@@ -67,7 +67,6 @@ import ly.anoma.hex.own.Moves
 import ly.anoma.hex.own.Names
 import ly.anoma.hex.own.Nearby
 import ly.anoma.hex.own.Crashes
-import ly.anoma.hex.own.ScreenReader
 import ly.anoma.hex.own.PrivateTyping
 import ly.anoma.hex.own.SaidAddress
 import ly.anoma.hex.own.SaidLately
@@ -159,6 +158,7 @@ class HexKeyboard : InputMethodService() {
             words.execute { added.clear() }
         }
     }
+    internal val grammarWorker: java.util.concurrent.Executor get() = words
     internal val engine by lazy {
         KeyboardEngine(InputConnectionTarget(this), feedback, { layoutLanguage }, { typingLanguage },
             { SpatialDecoder(Sentence.join(this, Habits.join(this, TypingModel.sharedAsset(assets, it))).also { model -> model.leaveOut(Unwanted.all(this)) })
@@ -456,6 +456,7 @@ class HexKeyboard : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         view?.clearPreviews()
+        view?.newGrammarField()
         typeChanged = restarting && fieldType != attribute.inputType to attribute.imeOptions
         fieldType = attribute.inputType to attribute.imeOptions
         val sameEditor = restarting && inField && capture.phase != SpeechPhase.Idle &&
@@ -475,7 +476,7 @@ class HexKeyboard : InputMethodService() {
     }
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        if (!restarting) main.post { if (isInputViewShown) lookAround(screen = false) }
+        if (!restarting) main.post { if (isInputViewShown) lookAround() }
         matchNavigationBar()
         expireClips()
         // A subtype or lab change may have arrived while no view existed: it shows the right one.
@@ -692,8 +693,8 @@ class HexKeyboard : InputMethodService() {
         view?.notice(note)
         main.postDelayed({ if (view?.shownNotice === note) view?.notice(null) }, REWRITTEN_NOTICE_MS)
     }
-    /** The names around the cursor, and with [screen] on the screen where that is allowed, for dictation and typing. */
-    private fun lookAround(screen: Boolean) {
+    /** Names around the cursor for dictation and typing. */
+    private fun lookAround() {
         if (engine.secure || !engine.learnsTyping) { Nearby.forget(); return }
         val models = engine.lists
         val input = currentInputConnection ?: return
@@ -703,9 +704,6 @@ class HexKeyboard : InputMethodService() {
             val text = input.getTextBeforeCursor(1_000, 0)?.toString().orEmpty() + input.getTextAfterCursor(300, 0)?.toString().orEmpty()
             Nearby.read(at, listOf(text), models, fromScreen = false)
         } }
-        if (screen) ScreenReader.look { texts ->
-            words.execute { Crashes.guard("nearby", Unit) { Nearby.read(at, texts, models, fromScreen = true) } }
-        }
     }
     internal fun beginSpeech(): Boolean {
         if (engine.secure || currentInputConnection == null || !capture.canStart ||
@@ -713,7 +711,7 @@ class HexKeyboard : InputMethodService() {
             view?.status(capture.phase, idleHint())
             return false
         }
-        engine.clearForDictation(); lookAround(screen = true)
+        engine.clearForDictation(); lookAround()
         capture.start(preferences.options(nextEnglish).copy(nearby = Nearby::hints), field.current, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
         nextEnglish = null
         return true
@@ -743,7 +741,7 @@ class HexKeyboard : InputMethodService() {
             else -> null
         }
         if (blocked != null) { voice.status(SpeechPhase.Idle, blocked); return }
-        engine.clearForDictation(); lookAround(screen = true)
+        engine.clearForDictation(); lookAround()
         capture.start(preferences.options(nextEnglish).copy(nearby = Nearby::hints), field.current)
         nextEnglish = null
     }

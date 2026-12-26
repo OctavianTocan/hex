@@ -1,20 +1,11 @@
 package ly.anoma.hex.own
 
-import android.app.assist.AssistStructure
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Bundle
+import android.graphics.ImageDecoder
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
-import android.service.voice.VoiceInteractionService
-import android.service.voice.VoiceInteractionSession
-import android.service.voice.VoiceInteractionSessionService
-import android.text.InputType
+import android.widget.Toast
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,10 +13,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
-import ly.anoma.hex.Entry
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import ly.anoma.hex.keyboard.HexKeyboard
 import ly.anoma.hex.R
-import ly.anoma.hex.Rule
-import ly.anoma.hex.SpeechRecognizerLab
 import ly.anoma.hex.Toggle
 import ly.anoma.hex.typing.TypingModel
 import ly.anoma.hex.typing.TypingWord
@@ -54,8 +46,12 @@ internal object Nearby {
             join()
         }
     }
+    @Synchronized fun clearPicture(at: Any) {
+        if (at === session) { screen = emptyList(); join() }
+    }
     private fun join() { spelled = (screen + field).associateBy { it.lowercase().replace('’', '\'') } }
 
+    fun hasNames() = screen.isNotEmpty()
     fun hints(): List<String> = (field.take(SAID / 2) + screen).distinct().take(SAID)
     fun spelling(word: String): String? = spelled[word]
     fun completions(prefix: String): List<String> = if (spelled.isEmpty()) emptyList() else
@@ -84,156 +80,59 @@ internal object Nearby {
     }
 }
 
-/** Reading the screen as Android lets the phone's digital assistant do it, without the accessibility permission. Nothing of it
- * is there until it is turned on, and Android asks every app whether it may be read: one that hides itself stays hidden. */
-internal object ScreenReader {
-    internal const val OURS = "ours"
-    private fun service(context: Context) = ComponentName(context, ScreenService::class.java)
-    @Volatile internal var running: ScreenService? = null
-    @Volatile internal var waiting: ((List<String>) -> Unit)? = null
-
-    fun wanted(context: Context) =
-        context.packageManager.getComponentEnabledSetting(service(context)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-    /** Whether Hex is the phone's assistant. */
-    fun works(context: Context) = wanted(context) && VoiceInteractionService.isActiveService(context, service(context))
-
-    fun want(context: Context, on: Boolean) {
-        // Android makes an assistant's recognizer the one other apps use, so there has to be one.
-        val prefs = context.getSharedPreferences("own-assistant", Context.MODE_PRIVATE)
-        if (on && !SpeechRecognizerLab.enabled(context)) {
-            prefs.edit { putBoolean("enabledRecognizer", true) }
-            SpeechRecognizerLab.setEnabled(context, true)
-        }
-        context.packageManager.setComponentEnabledSetting(service(context),
-            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
-        if (!on) {
-            waiting = null
-            Nearby.forget()
-            // Leave an independently enabled recognizer alone, including on upgrade from an older build.
-            if (prefs.getBoolean("enabledRecognizer", false)) {
-                SpeechRecognizerLab.setEnabled(context, false)
-                prefs.edit { remove("enabledRecognizer") }
-            }
-        }
+/** A deliberate request from the current input field, using only a picture already available for paste.
+ * No continuous screen capture. Never write OCR results into the clipboard or personal dictionary. */
+internal object PictureNames {
+    private val main = Handler(Looper.getMainLooper())
+    private var request = 0
+    private fun saved(context: Context) = context.getSharedPreferences("own.typing", Context.MODE_PRIVATE)
+    fun allowed(context: Context) = saved(context).getBoolean("pictureNames", false)
+    fun allow(context: Context, on: Boolean) {
+        saved(context).edit { putBoolean("pictureNames", on) }
+        if (!on) { request++; Nearby.clearPicture(Nearby.session) }
     }
-
-    /** [heard] gets the texts on the screen a moment later, on the main thread, or nothing where that can't be. */
-    fun look(heard: (List<String>) -> Unit) {
-        val service = running ?: return
-        if (!works(service)) return
-        waiting = heard
-        Crashes.guard("screen", Unit) {
-            service.showSession(Bundle().apply { putBoolean(OURS, true) }, VoiceInteractionSession.SHOW_WITH_ASSIST)
-        }
-    }
-
-    internal fun texts(structure: AssistStructure): List<String> {
-        val texts = ArrayList<String>(); var left = MOST_VIEWS
-        fun read(view: AssistStructure.ViewNode) {
-            if (left-- <= 0 || view.visibility != android.view.View.VISIBLE || view.isAssistBlocked) return
-            val type = view.inputType
-            val kind = type and InputType.TYPE_MASK_VARIATION
-            val secret = when (type and InputType.TYPE_MASK_CLASS) {
-                InputType.TYPE_CLASS_TEXT -> kind == InputType.TYPE_TEXT_VARIATION_PASSWORD || kind == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
-                    kind == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                InputType.TYPE_CLASS_NUMBER -> kind == InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                else -> false
-            }
-            if (!secret) {
-                view.text?.takeIf { it.isNotBlank() }?.let { texts += it.toString() }
-                    ?: view.contentDescription?.takeIf { it.isNotBlank() }?.let { texts += it.toString() }
-            }
-            for (i in 0 until view.childCount) read(view.getChildAt(i))
-        }
-        for (i in 0 until structure.windowNodeCount) read(structure.getWindowNodeAt(i).rootViewNode)
-        return texts
-    }
-    private const val MOST_VIEWS = 3_000
-}
-
-/** Android keeps this running while Hex is the assistant. */
-class ScreenService : VoiceInteractionService() {
-    override fun onReady() {
-        super.onReady()
-        // The words are enough: no pictures.
-        Crashes.guard("screen", Unit) { setDisabledShowContext(VoiceInteractionSession.SHOW_WITH_SCREENSHOT) }
-        ScreenReader.running = this
-    }
-    override fun onShutdown() { ScreenReader.running = null; super.onShutdown() }
-    override fun onDestroy() { ScreenReader.running = null; super.onDestroy() }
-}
-
-class ScreenSessions : VoiceInteractionSessionService() {
-    override fun onNewSession(args: Bundle?): VoiceInteractionSession = Look(this)
-
-    private class Look(context: Context) : VoiceInteractionSession(context) {
-        private val main = Handler(Looper.getMainLooper())
-        private val texts = ArrayList<String>()
-        private var recipient: ((List<String>) -> Unit)? = null
-        private val leave = Runnable { Crashes.guard("screen", Unit) { hide() } }
-        private var ours = false
-
-        override fun onPrepareShow(args: Bundle?, showFlags: Int) {
-            super.onPrepareShow(args, showFlags)
-            ours = args?.getBoolean(ScreenReader.OURS) == true
-            recipient = if (ours) ScreenReader.waiting else null
-            // There is nothing to see, and the keyboard keeps the field.
-            setUiEnabled(false)
-        }
-        override fun onShow(args: Bundle?, showFlags: Int) {
-            super.onShow(args, showFlags)
-            texts.clear()
-            main.removeCallbacks(leave)
-            if (ours) main.postDelayed(leave, PATIENCE_MS) else {
-                // Somebody called the assistant: that is still Google's, where it is installed.
-                runCatching { startAssistantActivity(Intent(Intent.ACTION_VOICE_COMMAND).setPackage("com.google.android.googlequicksearchbox").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                main.postDelayed(leave, 300)
-            }
-        }
-        override fun onHandleAssist(state: VoiceInteractionSession.AssistState) {
-            val deliver = recipient ?: return
-            val structure = state.assistStructure ?: return
-            Thread {
-                val found = Crashes.guard("screen", emptyList()) { ScreenReader.texts(structure) }
-                main.post {
-                    if (deliver !== recipient || deliver !== ScreenReader.waiting) return@post
-                    texts += found
-                    deliver(texts.toList())
-                    main.removeCallbacks(leave); main.postDelayed(leave, 150)
+    fun scan(ime: HexKeyboard) {
+        fun say(message: Int) = Toast.makeText(ime, message, Toast.LENGTH_SHORT).show()
+        val at = Nearby.session
+        val id = ++request
+        fun valid() = id == request && at === Nearby.session && ime.isInputViewShown &&
+            allowed(ime) && !ime.engine.secure && ime.engine.learnsTyping && !PrivateTyping.on(ime)
+        if (!valid()) return
+        val photo = ime.pictures.forNames() ?: return say(R.string.own_screen_missing)
+        val models = ime.engine.lists
+        Nearby.clearPicture(at)
+        say(R.string.own_screen_scanning)
+        Thread({
+            val names = runCatching {
+                val source = ImageDecoder.createSource(ime.contentResolver, photo.uri)
+                val image = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val longest = maxOf(info.size.width, info.size.height)
+                    if (longest > 2048) decoder.setTargetSampleSize((longest + 2047) / 2048)
                 }
-            }.start()
-        }
-        override fun onHide() {
-            super.onHide()
-            main.removeCallbacks(leave)
-            texts.clear()
-            if (ScreenReader.waiting === recipient) ScreenReader.waiting = null
-            recipient = null
-        }
+                val reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                try {
+                    val task = reader.process(InputImage.fromBitmap(image, 0))
+                    com.google.android.gms.tasks.Tasks.await(task, 15, java.util.concurrent.TimeUnit.SECONDS)
+                        .textBlocks.take(60).map { it.text.take(500) }
+                } finally { reader.close() }
+            }.getOrNull()
+            main.post {
+                if (!valid()) return@post
+                if (names.isNullOrEmpty()) { say(R.string.own_screen_empty); return@post }
+                Nearby.read(at, names, models, fromScreen = true)
+                say(if (Nearby.hasNames()) R.string.own_screen_ready else R.string.own_screen_empty)
+                main.postDelayed({ if (id == request) Nearby.clearPicture(at) }, 120_000L)
+            }
+        }, "Hex picture names").start()
     }
-    private companion object { const val PATIENCE_MS = 2_000L }
 }
 
-/** The switch for [ScreenReader], and the way to where Android has the assistant chosen. */
 @Composable
 internal fun ScreenRows() {
     val context = LocalContext.current
-    var on by remember { mutableStateOf(ScreenReader.wanted(context)) }
-    var works by remember { mutableStateOf(ScreenReader.works(context)) }
-    // Coming back from Android's settings.
-    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(life) {
-        val watch = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) works = ScreenReader.works(context)
-        }
-        life.addObserver(watch)
-        onDispose { life.removeObserver(watch) }
+    var on by remember { mutableStateOf(PictureNames.allowed(context)) }
+    Toggle(stringResource(R.string.own_screen), stringResource(R.string.own_screen_detail), on) {
+        on = it; PictureNames.allow(context, it)
     }
-    fun choose() { runCatching { context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) } }
-    Toggle(stringResource(R.string.own_screen), stringResource(R.string.own_screen_detail), on, noteLines = Int.MAX_VALUE) {
-        on = it; ScreenReader.want(context, it)
-        works = ScreenReader.works(context)
-        if (it && !works) choose()
-    }
-    if (on && !works) { Rule(); Entry(stringResource(R.string.own_screen_choose), stringResource(R.string.own_screen_choose_detail), action = ::choose, noteLines = Int.MAX_VALUE) }
 }

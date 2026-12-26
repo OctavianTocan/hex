@@ -10,16 +10,19 @@ internal enum class Silhouette(val title: Int) {
     Slash(R.string.own_shape_slash), Leaf(R.string.own_shape_leaf),
     Shield(R.string.own_shape_shield), Hexagon(R.string.own_shape_hexagon);
 
-    fun trace(path: Path, x: Float, y: Float, w: Float, h: Float, corner: Float = minOf(w, h) * .2f) = with(path) {
+    fun trace(path: Path, x: Float, y: Float, w: Float, h: Float, corner: Float = minOf(w, h) * .2f, detail: Int = 50) = with(path) {
         rewind()
         if (w <= 0 || h <= 0) return@with
         val s = minOf(w, h)
-        val r = s * .22f
-        val b = s * .1f
+        val share = detail.coerceIn(0, 100) / 100f
+        val r = s * (.055f + .33f * share)
+        val b = s * (.03f + .14f * share)
+        val radius = s * (.2f + .3f * share)
+        val tip = s * (.02f + .16f * share)
         when (this@Silhouette) {
             Classic -> addRoundRect(0f, 0f, w, h, corner, corner, Path.Direction.CW)
-            Capsule -> addRoundRect(0f, 0f, w, h, s / 2, s / 2, Path.Direction.CW)
-            Leaf -> addRoundRect(0f, 0f, w, h, floatArrayOf(b,b,s*.48f,s*.48f,b,b,s*.48f,s*.48f), Path.Direction.CW)
+            Capsule -> addRoundRect(0f, 0f, w, h, radius, radius, Path.Direction.CW)
+            Leaf -> addRoundRect(0f, 0f, w, h, floatArrayOf(tip,tip,s*.48f,s*.48f,tip,tip,s*.48f,s*.48f), Path.Direction.CW)
             Bevel -> {
                 moveTo(r, 0f); lineTo(w-r, 0f); lineTo(w, r); lineTo(w, h-r)
                 lineTo(w-r, h); lineTo(r, h); lineTo(0f, h-r); lineTo(0f, r)

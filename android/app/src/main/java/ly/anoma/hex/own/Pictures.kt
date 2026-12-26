@@ -77,6 +77,7 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
     fun close() { watch(false); main.removeCallbacks(forget); worker.shutdownNow() }
 
     /** What to offer in the field that is open now, if it takes pictures. */
+    fun forNames() = newest?.takeIf { fresh(it.at) }
     fun offer(): Picture? = newest?.takeIf { it.at > past && System.currentTimeMillis() - it.at in 0 until FRESH_MS && takes(it.type) }
 
     /** It was used, or something was typed instead. */

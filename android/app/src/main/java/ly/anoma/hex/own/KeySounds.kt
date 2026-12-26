@@ -33,7 +33,7 @@ internal enum class Pressed(val file: String, val takes: Int = 1) {
 internal object KeySounds {
     /** How long they stay after the keyboard went away. */
     private const val STAY_MS = 20_000L
-    private const val ALIKE = 0.03f
+    fun pref(context: Context) = context.getSharedPreferences("own.keyAudio", Context.MODE_PRIVATE)
     private var pool: SoundPool? = null
     private var family: Sounds? = null
     private val ids = HashMap<Pressed, List<Int>>()
@@ -42,7 +42,7 @@ internal object KeySounds {
     private val drop = Runnable { release() }
     private var last = 0
     /** One asked for before it was read, and how loud: the settings play each family as it is chosen. */
-    private var waiting: Pair<Int, Float>? = null
+    private var waiting: Triple<Int, Float, Float>? = null
 
     private var up = false
 
@@ -59,7 +59,7 @@ internal object KeySounds {
         new.setOnLoadCompleteListener { from, id, status ->
             if (from !== pool || status != 0) return@setOnLoadCompleteListener
             ready.add(id)
-            waiting?.takeIf { it.first == id }?.let { waiting = null; from.play(id, it.second, it.second, 1, 0, 1f) }
+            waiting?.takeIf { it.first == id }?.let { waiting = null; from.play(id, it.second, it.second, 1, 0, it.third) }
         }
         pool = new
         val assets = context.applicationContext.assets
@@ -76,9 +76,12 @@ internal object KeySounds {
         if (takes.isEmpty() || level <= 0f) return
         last = (last + 1 + (0 until maxOf(1, takes.size - 1)).random()) % takes.size
         val id = takes[last]
-        val loud = level.coerceAtMost(1f)
-        if (id in ready) pool?.play(id, loud, loud, 1, 0, 1f + (Math.random().toFloat() * 2 - 1) * ALIKE)
-        else if (late) waiting = id to loud
+        val pref = pref(context)
+        val loud = (level * pref.getInt(kind.file, 100) / 100f).coerceIn(0f, 1f)
+        val rate = ((pref.getInt("pitch", 100) + (Math.random().toFloat() * 2 - 1) *
+            pref.getInt("variation", 3)) / 100f).coerceIn(.5f, 2f)
+        if (id in ready) pool?.play(id, loud, loud, 1, 0, rate)
+        else if (late) waiting = Triple(id, loud, rate)
     }
 
     /** The keyboard went away. */

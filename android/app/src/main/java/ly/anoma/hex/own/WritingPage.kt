@@ -28,6 +28,7 @@ import ly.anoma.hex.speech.ModelStore.State
 internal fun WritingPage() {
     val context = LocalContext.current
     LaunchedEffect(Unit) { Language.words.store.refresh(context); Language.writer.store.refresh(context) }
+    PhoneWriterCard()
     if (!Language.able) { Card { Entry(stringResource(R.string.own_rewrite_unable), titleLines = 3) }; return }
     Card { Fetch(Language.words, R.string.own_words, R.string.own_words_detail) }
     Card { Fetch(Language.writer, R.string.own_rewrite, R.string.own_rewrite_detail) }

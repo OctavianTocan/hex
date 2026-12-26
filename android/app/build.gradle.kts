@@ -258,6 +258,8 @@ tasks.matching { it.name.matches(Regex("merge(Debug|Release|Preview|Own)NativeLi
 }
 
 dependencies {
+    implementation("com.google.mlkit:genai-prompt:1.0.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("androidx.activity:activity-compose:1.10.1")
     // The style bundle Android's password managers require to render inline suggestions in the strip.
     implementation("androidx.autofill:autofill:1.1.0")

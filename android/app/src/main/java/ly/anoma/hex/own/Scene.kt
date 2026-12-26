@@ -29,6 +29,10 @@ internal class Heard {
     var level = 0f
         private set
     /** What was said is being written down: nothing is heard any more, and a quiet wave goes through instead. */
+    var speed = 1f
+    var decay = 1f
+    var scale = 1f
+    var mirror = false
     var thinking = false
 
     fun clear() { levels.fill(0f); level = 0f; target = 0f; time = 0f; newest = 0L; last = 0L; thinking = false }
@@ -39,9 +43,9 @@ internal class Heard {
     /** The picture for [now] comes next. */
     fun step(now: Long) {
         val passed = if (last == 0L) 0f else ((now - last) / 1000f).coerceIn(0f, .1f)
-        last = now; time += passed
+        last = now; time += passed * speed
         val to = if (thinking) .3f + .12f * sin(time * 4) else target
-        level += (to - level) * (1 - exp(-passed * if (to > level) 24f else 7f))
+        level += (to - level) * (1 - exp(-passed * if (to > level) 24f else 7f / decay))
     }
     /** How loud it was [steps] ago, each [EVERY] milliseconds long. It moves on evenly between two sounds. */
     fun ago(steps: Float): Float {
@@ -282,7 +286,63 @@ internal enum class Scene(val title: Int) {
                 canvas.drawCircle(x, y, reach, stage.paint); stage.paint.shader = null
             }
         }
+    },
+    Lanterns(R.string.own_scene_lanterns) {
+        override fun draw(canvas: Canvas, stage: Stage, heard: Heard) = with(stage) {
+            for (i in 0..29) {
+                val phase = (heard.time * (.21f + .03f * (i % 5)) + i * .618f) % 1f
+                val strength = heard.ago((phase * 24f + i % 4) / heard.decay)
+                val x = wide * ((i * .382f + .024f * sin(phase * 6f + i) + .1f) % 1f)
+                fill(between(strength), sin(phase * 3.14159f) * (.28f + strength))
+                canvas.drawCircle(x, high * (1f - phase), dp * (.7f + strength * 2.8f), paint)
+            }
+        }
+    },
+    Eclipse(R.string.own_scene_eclipse) {
+        override fun draw(canvas: Canvas, stage: Stage, heard: Heard) = with(stage) {
+            for (i in 0..3) {
+                val n = heard.ago(i * 3f)
+                val radius = minOf(high, wide) * (.10f + .066f * i + .14f * n)
+                line(between(i / 3f), .95f - i * .13f, dp * (1 + n))
+                val angle = heard.time * (if (i % 2 == 0) 84f else -56f) + i * 95f
+                canvas.drawArc(wide/2-radius, middle-radius, wide/2+radius, middle+radius, angle, 80 + 235 * n, false, paint)
+            }
+        }
+    },
+    Ridge(R.string.own_scene_ridge) {
+        override fun draw(canvas: Canvas, stage: Stage, heard: Heard) = with(stage) {
+            for (i in 3 downTo 0) {
+                line(between(1f - i / 3f), .9f - .18f * i, dp * 1.25f)
+                curve(stage) { x ->
+                    val level = heard.ago(x * 43f + i * 3)
+                    middle + high * (.28f - i * .11f - level * (.27f + .16f * cos(x * 25f + heard.time * 2f)))
+                }
+                canvas.drawPath(path, paint)
+            }
+        }
+    },
+    Loom(R.string.own_scene_loom) {
+        override fun draw(canvas: Canvas, stage: Stage, heard: Heard) = with(stage) {
+            val count = (wide / (dp * 8)).toInt().coerceIn(3, 42)
+            for (i in 0 until count) {
+                val x = (i + .5f) * wide / count
+                val voice = heard.ago((count - i) * .85f)
+                val angle = heard.time * 3f + i * .6f
+                val y = middle * (.12f + .78f * voice) * cos(angle)
+                val lean = dp * 3 * sin(angle)
+                line(between(voice), .4f + .55f * voice, 1.7f * dp)
+                canvas.drawLine(x - lean, middle - y, x + lean, middle + y, paint)
+            }
+        }
     };
+
+    fun render(canvas: Canvas, stage: Stage, heard: Heard) {
+        val saved = canvas.save()
+        canvas.clipRect(0f, 0f, stage.wide, stage.high)
+        canvas.scale(if (heard.mirror) -1f else 1f, heard.scale, stage.wide / 2f, stage.middle)
+        draw(canvas, stage, heard)
+        canvas.restoreToCount(saved)
+    }
 
     abstract fun draw(canvas: Canvas, stage: Stage, heard: Heard)
 

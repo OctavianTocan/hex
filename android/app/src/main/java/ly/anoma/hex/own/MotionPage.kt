@@ -73,6 +73,8 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
     var strength by remember { mutableIntStateOf(moves.strength) }
     var size by remember { mutableIntStateOf(moves.size) }
     var stay by remember { mutableIntStateOf(moves.stay) }
+    var release by remember { mutableIntStateOf(moves.pressRelease) }
+    var force by remember { mutableIntStateOf(moves.pressStrength) }
     var press by remember { mutableStateOf(moves.press) }
     var trail by remember { mutableStateOf(moves.trail) }
     // Counts how often the chosen one was to be shown again.
@@ -106,6 +108,10 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
     }
     Heading(R.string.own_press)
     Choice(Press.entries.map { it.title }, press.ordinal) { press = Press.entries[it]; moves.press = press }
+    if (press != Press.Still) Card {
+        Percent(R.string.own_motion_strength, force, 25..150, { force = it }) { moves.pressStrength = force }
+        Rule(); Percent(R.string.own_release, release, 60..400, { release = it }, R.string.hold_delay_millis) { moves.pressRelease = release }
+    }
     Heading(R.string.own_trail)
     Choice(Trail.entries.map { it.title }, trail.ordinal) { trail = Trail.entries[it]; moves.trail = trail }
 }
@@ -188,6 +194,10 @@ internal fun ScenePage(customize: () -> Unit) {
     var chosen by remember { mutableStateOf(moves.scene) }
     var accent by remember { mutableStateOf(moves.sceneAccent) }
     var gain by remember { mutableIntStateOf(moves.sceneGain) }
+    var pace by remember { mutableIntStateOf(moves.sceneSpeed) }
+    var decay by remember { mutableIntStateOf(moves.sceneDecay) }
+    var scale by remember { mutableIntStateOf(moves.sceneScale) }
+    var mirror by remember { mutableStateOf(moves.sceneMirror) }
     var slim by remember { mutableStateOf(moves.slimVoice) }
     var live by remember { mutableStateOf(moves.liveWords) }
     Card {
@@ -200,7 +210,8 @@ internal fun ScenePage(customize: () -> Unit) {
     // One clock and one voice for them all.
     val heard = remember { Heard() }
     var picture by remember { mutableIntStateOf(0) }
-    LaunchedEffect(gain) {
+    LaunchedEffect(gain, pace, decay, scale, mirror) {
+        heard.speed = pace / 100f; heard.decay = decay / 100f; heard.scale = scale / 100f; heard.mirror = mirror
         val began = withFrameMillis { it }; var pushed = 0L
         do {
             val now = withFrameMillis { it }
@@ -221,9 +232,14 @@ internal fun ScenePage(customize: () -> Unit) {
             }
         }
     }
+    SceneTile(chosen, true, accent, heard, { picture }, Modifier.fillMaxWidth()) { heard.clear() }
     Card {
         Toggle(stringResource(R.string.own_scene_accent), null, accent) { accent = it; moves.sceneAccent = it }
         Rule(); Percent(R.string.own_scene_gain, gain, Moves.GAINS, { gain = it }) { moves.sceneGain = gain }
+        Rule(); Percent(R.string.own_motion_speed, pace, Moves.SPEEDS, { pace = it }) { moves.sceneSpeed = pace }
+        Rule(); Percent(R.string.own_scene_scale, scale, 50..135, { scale = it }) { moves.sceneScale = scale }
+        Rule(); Percent(R.string.own_scene_decay, decay, 35..200, { decay = it }) { moves.sceneDecay = decay }
+        Rule(); Toggle(stringResource(R.string.own_scene_mirror), null, mirror) { mirror = it; moves.sceneMirror = it }
     }
 }
 
@@ -238,7 +254,7 @@ private fun SceneTile(scene: Scene, on: Boolean, accent: Boolean, heard: Heard, 
             Canvas(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.sheet)).padding(horizontal = 8.dp)) {
                 if (picture() >= 0) drawIntoCanvas {
                     stage.wide = size.width; stage.high = size.height; stage.ink = ink; stage.accent = other
-                    scene.draw(it.nativeCanvas, stage, heard)
+                    scene.render(it.nativeCanvas, stage, heard)
                 }
             }
         }

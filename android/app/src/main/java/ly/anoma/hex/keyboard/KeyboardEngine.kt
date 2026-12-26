@@ -916,6 +916,8 @@ internal class KeyboardEngine(
         if (secure || !correctingField || !feedback.autocorrect || !wholeSentence()) { typedTail = ""; return }
         typedTail = (typedTail.dropLast(removed) + text).takeLast(SENTENCE)
     }
+    internal val grammarAllowed get() = correctingField && learnsTyping && !privately() && !secure && !exactField &&
+        !keyEventEditor && plainTextField() && target.connected && writes == "en"
     internal val previewsAllowed get() = correctingField && learnsTyping && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
     internal fun atEnd() = previewsAllowed && target.after(1) == "" && target.selected().isNullOrEmpty()
     internal fun predictPhrase(limit: Int, threshold: Int, ready: (String, () -> Unit) -> Unit) {

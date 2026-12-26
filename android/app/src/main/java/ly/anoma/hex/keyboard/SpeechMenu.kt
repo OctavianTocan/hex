@@ -11,6 +11,7 @@ import ly.anoma.hex.R
 import ly.anoma.hex.label
 import ly.anoma.hex.own.BarTool
 import ly.anoma.hex.own.fadeIn
+import ly.anoma.hex.own.fill
 import ly.anoma.hex.own.toolGrid
 import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.SpokenCleanup
@@ -20,13 +21,14 @@ import kotlin.math.roundToInt
 
 /** Stays inside the IME window; opening a choice never changes the active editor. */
 internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
+                          private val grammar: ly.anoma.hex.own.GrammarReview,
                           private val title: (String) -> Unit, private val close: () -> Unit,
                           private val use: (BarTool) -> Unit) : ScrollView(context) {
     private enum class Page(val title: Int) {
         Home(R.string.keyboard_menu), Style(R.string.keyboard_menu_style), Language(R.string.keyboard_menu_language),
         NextDictation(R.string.keyboard_menu_next_dictation), Feedback(R.string.keyboard_menu_feedback),
         Accents(R.string.keyboard_menu_accents), Clipboard(R.string.keyboard_menu_clipboard),
-        Edit(R.string.own_edit), Rewrite(R.string.own_rewrite),
+        Grammar(R.string.grammar), Edit(R.string.own_edit), Rewrite(R.string.own_rewrite),
     }
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var page = Page.Home
@@ -61,17 +63,22 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     /** More characters came from a key, so going back leaves the menu. */
     fun back() {
         if (page == Page.Rewrite && rewrite.back()) return
-        if (page == Page.Home || page == Page.Accents || (page == Page.Clipboard || page == Page.Edit || page == Page.Rewrite) && direct) close() else home()
+        if (page == Page.Home || page == Page.Accents || (page == Page.Clipboard || page == Page.Edit || page == Page.Rewrite || reviewing) && direct) close() else home()
     }
     fun clipboardPage(direct: Boolean) {
         this.direct = direct; clipboard.holding = null; clipboard.clearing = false; show(Page.Clipboard)
     }
 
     fun editPage(direct: Boolean) { this.direct = direct; edit.open(); show(Page.Edit) }
+    val reviewing get() = page == Page.Grammar
+    fun grammarPage(direct: Boolean) { this.direct = direct; grammar.open(); show(Page.Grammar) }
     fun rewritePage(direct: Boolean) { this.direct = direct; rewrite.open(); show(Page.Rewrite) }
     fun rewriteSaid(kept: ly.anoma.hex.own.Written?, what: String) = rewrite.said(kept, what)
     /** The menu is gone: nothing goes on behind it. */
-    fun closed() = rewrite.leave()
+    fun closed() {
+        rewrite.leave(); grammar.leave()
+        if (reviewing) body.removeAllViews()
+    }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); closed() }
     fun selectionMoved(start: Int, end: Int) { if (page == Page.Edit) edit.moved(start, end) }
 
@@ -79,6 +86,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         // The Clipboard page redraws in place after a hold, Pin or Clear: it keeps its scroll.
         val again = next == Page.Clipboard && page == Page.Clipboard
         if (next != page && alpha == 1f) body.fadeIn()
+        if (reviewing && next != page) grammar.leave()
         if (page == Page.Rewrite && next != page) rewrite.leave()
         page = next; title(s(next.title)); body.removeAllViews(); if (!again) scrollTo(0, 0)
         when (next) {
@@ -139,6 +147,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
             Page.Accents -> Unit
             Page.Clipboard -> clipboard.fill()
             Page.Edit -> edit.fill()
+            Page.Grammar -> grammar.fill(body, { show(Page.Grammar) }, close)
             Page.Rewrite -> rewrite.fill()
         }
     }

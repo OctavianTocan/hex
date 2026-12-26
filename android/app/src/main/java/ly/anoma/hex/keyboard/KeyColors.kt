@@ -74,6 +74,8 @@ internal class KeyPaints(context: Context, val color: KeyColor) {
     val corner = look.corner
     val silhouette = look.silhouette
     val depth = look.depth
+    val detail = look.detail
+    val intensity = look.intensity
     val google = look.icons == ly.anoma.hex.own.Icons.Google
     fun icon(drawable: Int) = look.icon(drawable)
     val key = Backdrop.cap(look, set?.keyFill ?: context.getColor(R.color.key))

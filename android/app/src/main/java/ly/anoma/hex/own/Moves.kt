@@ -6,7 +6,7 @@ import ly.anoma.hex.R
 
 /** What a key itself does under the finger, besides changing its colour. */
 internal enum class Press(val title: Int) {
-    Still(R.string.own_press_still), Sink(R.string.own_press_sink), Squash(R.string.own_press_squash), Pop(R.string.own_press_pop), Tilt(R.string.own_press_tilt)
+    Still(R.string.own_press_still), Sink(R.string.own_press_sink), Squash(R.string.own_press_squash), Pop(R.string.own_press_pop), Tilt(R.string.own_press_tilt), Lift(R.string.own_press_lift), Pinch(R.string.own_press_pinch)
 }
 
 /** What follows a finger that swipes over the keys. */
@@ -18,7 +18,8 @@ internal enum class Trail(val title: Int) {
 internal enum class WordMove(val title: Int) {
     Letters(R.string.own_word_letters), Cascade(R.string.own_word_cascade), Fade(R.string.own_word_fade), Rise(R.string.own_word_rise),
     Drop(R.string.own_word_drop), Slide(R.string.own_word_slide), Zoom(R.string.own_word_zoom), Flip(R.string.own_word_flip),
-    Focus(R.string.own_word_focus), Still(R.string.own_word_still)
+    Focus(R.string.own_word_focus), Still(R.string.own_word_still),
+    Spring(R.string.own_word_spring), Fan(R.string.own_word_fan), Stretch(R.string.own_word_stretch), Arc(R.string.own_word_arc)
 }
 
 /** Everything about how the keyboard moves. Nothing here needs the keys to be made again: each is looked at when it is used. */
@@ -35,6 +36,8 @@ internal class Moves private constructor(context: Context) {
     var stay: Int
         get() = saved.getInt("stay", STAY).coerceIn(STAYS)
         set(value) = saved.edit { putInt("stay", value.coerceIn(STAYS)) }
+    var pressStrength by percent("pressStrength", 25..150)
+    var pressRelease by percent("pressRelease", 60..400, 240)
     var press: Press
         get() = Press.entries[saved.getInt("press", 0).coerceIn(Press.entries.indices)]
         set(value) = saved.edit { putInt("press", value.ordinal) }
@@ -47,6 +50,8 @@ internal class Moves private constructor(context: Context) {
         set(value) = saved.edit { putString("words", value.name) }
     var wordSpeed by percent("wordSpeed", SPEEDS)
     var wordDistance by percent("wordDistance", 0..150)
+    var wordDirection by percent("wordDirection", 0..1, 0)
+    var wordZoom by percent("wordZoom", 20..150)
     var wordFade by percent("wordFade", 10..160)
     var wordExit by percent("wordExit", 25..200)
     var wordGlideTime by percent("wordGlideTime", 50..400, 170)
@@ -64,6 +69,10 @@ internal class Moves private constructor(context: Context) {
         get() = saved.getString("scene", null).let { name -> Scene.entries.firstOrNull { it.name == name } } ?: Scene.Dots
         set(value) = saved.edit { putString("scene", value.name) }
     var sceneAccent by switch("sceneAccent", false)
+    var sceneSpeed by percent("sceneSpeed", SPEEDS)
+    var sceneDecay by percent("sceneDecay", 35..200)
+    var sceneScale by percent("sceneScale", 50..135)
+    var sceneMirror by switch("sceneMirror", false)
     var sceneGain by percent("sceneGain", GAINS)
     /** What is said shows while it is said. */
     var fullKeys by switch("fullKeys", false)

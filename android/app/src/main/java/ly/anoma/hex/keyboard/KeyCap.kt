@@ -192,7 +192,8 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         if (was != isPressed) react(isPressed)
     }
     private fun react(down: Boolean) {
-        val way = Moves.of(context).press
+        val moves = Moves.of(context)
+        val way = moves.press
         if (way == Press.Still && face.scaleX == 1f && face.scaleY == 1f && face.translationY == 0f && face.rotationX == 0f && face.rotationY == 0f) return
         val dp = resources.displayMetrics.density
         var wide = 1f; var high = 1f; var sink = 0f; var lean = 0f; var spin = 0f
@@ -200,6 +201,8 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
             Press.Still -> Unit
             Press.Sink -> { wide = .94f; high = .94f; sink = 1.5f * dp }
             Press.Squash -> { wide = 1.05f; high = .84f; sink = 2 * dp }
+            Press.Lift -> { sink = -3f * dp; wide = .97f; high = 1.03f }
+            Press.Pinch -> { wide = .82f; high = 1.04f; lean = 6f }
             Press.Pop -> { wide = 1.07f; high = 1.07f }
             // It gives way on the side that was touched.
             Press.Tilt -> {
@@ -208,8 +211,11 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
             }
         }
         if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { wide = 1f; high = 1f; sink = 0f; lean = 0f; spin = 0f }
+        val strength = moves.pressStrength / 100f
+        wide = 1 + (wide - 1) * strength; high = 1 + (high - 1) * strength
+        sink *= strength; lean *= strength; spin *= strength
         face.cameraDistance = 5000 * dp
-        face.animate().scaleX(wide).scaleY(high).translationY(sink).rotationX(lean).rotationY(spin).setDuration(if (down) 60 else 240)
+        face.animate().scaleX(wide).scaleY(high).translationY(sink).rotationX(lean).rotationY(spin).setDuration(if (down) 60L else moves.pressRelease.toLong())
             .setInterpolator(if (down) GIVE else SPRING).start()
     }
     private var touchX = 0f

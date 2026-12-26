@@ -107,6 +107,24 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             else -> host.openMenu()
         }
     }
+    private val review = FrameLayout(context).apply {
+        isFocusable = true; visibility = GONE
+        setOnClickListener { host.flushRollover(); host.openGrammar() }
+    }
+    private val badge = TextView(context).apply {
+        gravity = Gravity.CENTER; useInter(650); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+        setTextColor(color(R.color.accent_ink))
+        background = shape(color(R.color.accent), dp(12).toFloat())
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private var issues = 0
+    fun issueCount(number: Int) {
+        if (number == issues) return
+        issues = number
+        badge.text = if (number > 9) "9+" else number.toString()
+        review.contentDescription = context.getString(R.string.grammar_count, number)
+        update()
+    }
     private val toolsBack = icon(R.drawable.ic_back).apply { alpha = 0f }
     private var swapping = false
     private var toolsPinned = false
@@ -187,6 +205,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         toolsKey.visibility = GONE
         toolsKey.addView(toolsBack, LayoutParams(dp(barIcon), dp(barIcon), Gravity.CENTER))
         idleRow.addView(toolsKey, LinearLayout.LayoutParams(dp(44), -1))
+        review.addView(badge, LayoutParams(dp(28), dp(24), Gravity.CENTER))
+        idleRow.addView(review, LinearLayout.LayoutParams(dp(44), -1))
         idleRow.addView(statusText, LinearLayout.LayoutParams(0, -1, 1f))
         noticeText.apply {
             // Two lines when it must, shrinking from 14 dp down to 10 only as far as it must, as a dictation's note beside
@@ -575,6 +595,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         clipCopy.visibility = if (ClipKey.Copy in clipKeys) VISIBLE else GONE
         clipPaste.visibility = if (ClipKey.Paste in clipKeys) VISIBLE else GONE
         clipHistory.visibility = if (ClipKey.Clipboard in clipKeys) VISIBLE else GONE
+        review.appear(issues > 0 && !compact && idle && !choosing && !spoken && !chips && !noted &&
+            picture == null && fresh == null && clipKeys.isEmpty() && ime.engine.grammarAllowed)
         noticeRow.appear(noted)
         undoBox.appear(undo)
         // A note that came with text ("Stopped at 10 minutes") shares the line with Undo, which then takes only its width,

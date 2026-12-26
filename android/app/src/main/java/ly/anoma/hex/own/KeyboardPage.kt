@@ -14,10 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -53,7 +54,7 @@ import ly.anoma.hex.typing.TypingPreferences
  * the others open the pages of their names. */
 @Composable
 internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Composable () -> Unit, dictionary: () -> Unit,
-                          writing: () -> Unit, bar: () -> Unit, holds: () -> Unit, motion: () -> Unit) {
+                          writing: () -> Unit, bar: () -> Unit, holds: () -> Unit) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
 
@@ -61,6 +62,10 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
     Card {
         Entry(stringResource(R.string.own_dictionary), stringResource(R.string.own_dictionary_detail), action = dictionary)
         Rule(); Entry(stringResource(R.string.own_writing), stringResource(R.string.own_writing_detail), action = writing)
+        var hints by remember { mutableStateOf(Grammar.live(context)) }
+        Rule(); Toggle(stringResource(R.string.grammar_hints), stringResource(R.string.grammar_detail), hints, noteLines = Int.MAX_VALUE) {
+            hints = it; Grammar.live(context, it)
+        }
         val autocorrect = remember(revision) { typing.autocorrect }
         Rule(); Switch(R.string.settings_autocorrect, R.string.settings_autocorrect_detail, autocorrect) { typing.autocorrect = it }
         // Shown under Autocorrect while it is on, as on iPhone (it was alone on an Experiments page, on by default).
@@ -148,6 +153,13 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         Rule(); TouchRows(typing, revision)
     }
 
+}
+
+@Composable
+internal fun AudioPage(typing: TypingPreferences, revision: Int) {
+    val context = LocalContext.current
+    val look = remember { KeyLook(context) }
+    Card { KeyClickRows(typing, revision) }
     if (remember(revision) { KeyClick.audible(typing.clickPercent) }) {
     Group(R.string.own_sounds)
     Choice(listOf(R.string.own_sound_soft, R.string.own_sound_click, R.string.own_sound_bubble, R.string.own_sound_press, R.string.own_sound_phone),
@@ -155,13 +167,14 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         look.sounds = Sounds.entries[it]
         KeyClick.preview(context, typing.clickPercent ?: KeyClick.DEFAULT)
     }
+        if (look.sounds != Sounds.Phone) SoundMix(typing, look.sounds)
     }
+}
 
-    Group(R.string.own_group_press)
+@Composable
+internal fun HapticsPage(typing: TypingPreferences, revision: Int) {
     Card {
-        Entry(stringResource(R.string.own_motion), stringResource(R.string.own_motion_detail), action = motion)
-        Rule(); KeyClickRows(typing, revision)
-        Rule(); Switch(R.string.settings_haptics, R.string.settings_haptics_detail, remember(revision) { typing.haptics }) { typing.haptics = it }
+        Switch(R.string.settings_haptics, R.string.settings_haptics_detail, remember(revision) { typing.haptics }) { typing.haptics = it }
         Rule(); KeyVibrationRows(typing, revision)
         Rule(); Switch(R.string.hold_click, R.string.hold_click_detail, remember(revision) { typing.holdClick }) { typing.holdClick = it }
         Rule(); Switch(R.string.slide_ticks, R.string.slide_ticks_detail, remember(revision) { typing.slideTicks }) { typing.slideTicks = it }
@@ -208,4 +221,34 @@ private fun TouchRows(typing: TypingPreferences, revision: Int) {
         Action(stringResource(R.string.learn_fixes_cancel)) { resetting = false }
         Action(stringResource(R.string.adaptive_touch_reset_action)) { AdaptiveTouchStore.clear(context); resetting = false }
     } else Entry(stringResource(R.string.adaptive_touch_reset), action = { resetting = true })
+}
+
+@Composable
+private fun SoundMix(typing: TypingPreferences, family: Sounds) {
+    val context = LocalContext.current
+    val saved = remember { KeySounds.pref(context) }
+    var reset by remember { mutableIntStateOf(0) }
+    @Composable fun slider(title: Int, name: String, limits: IntRange, initial: Int, kind: Pressed = Pressed.Letter) {
+        var current by remember(reset, name) { mutableIntStateOf(saved.getInt(name, initial)) }
+        Percent(title, current, limits, { current = it }) {
+            saved.edit().putInt(name, current).apply()
+            if (KeyLook(context).sounds == family)
+                KeyClick.play(context, android.media.AudioManager.FX_KEYPRESS_STANDARD, typing.clickPercent ?: KeyClick.DEFAULT, kind, true)
+        }
+    }
+    Card {
+        slider(R.string.own_pitch, "pitch", 65..150, 100)
+        Rule(); slider(R.string.own_variation, "variation", 0..15, 3)
+    }
+    Group(R.string.own_mix)
+    Card {
+        val titles = listOf(R.string.own_mix_letter, R.string.own_mix_space, R.string.own_mix_delete,
+            R.string.own_mix_enter, R.string.own_mix_word, R.string.own_mix_button)
+        Pressed.entries.forEachIndexed { at, kind ->
+            if (at > 0) Rule()
+            slider(titles[at], kind.file, 0..100, 100, kind)
+        }
+        Rule()
+        ly.anoma.hex.Action(stringResource(R.string.own_mix_restore)) { saved.edit().clear().apply(); reset++ }
+    }
 }

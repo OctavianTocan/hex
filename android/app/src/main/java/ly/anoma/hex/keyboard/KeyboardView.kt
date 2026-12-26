@@ -40,6 +40,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private val phrases = PhraseRow(context, ime, draft)
     private var fallback = false
     private val keys = KeyPlaneView(context, ime, this, feedback, size)
+    private val grammar = ly.anoma.hex.own.GrammarReview(ime, this, ime.grammarWorker, strip::issueCount)
     private val menu: SpeechMenu
     private var phase = SpeechPhase.Idle
     /** What is said, over the keys while it is said. */
@@ -73,7 +74,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         addView(strip, LayoutParams(LayoutParams.MATCH_PARENT, strip.stripHeight))
         addView(keys, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         if (compact) keys.visibility = GONE
-        menu = SpeechMenu(context, ime, strip::title, ::closeMenu) { use(it, ime) }.apply { visibility = GONE }
+        menu = SpeechMenu(context, ime, grammar, strip::title, ::closeMenu) { use(it, ime) }.apply { visibility = GONE }
         addView(menu, LayoutParams(-1, keys.menuHeight))
         // It takes no room of its own: it is laid over the keys once they have their place.
         addView(live, LayoutParams(0, 0))
@@ -160,6 +161,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     override fun shown(slots: List<Suggestion?>, typed: String) {
         strip.suggestions(slots, typed)
+        checkGrammar()
         if (phrases.correcting && typed.isEmpty()) return
         phrases.clear()
         if (!strip.recording && !strip.choosing && !keys.emojiOpen && typed.isEmpty() && slots.any { it?.kind == Suggestion.Kind.Next }) phrases.schedule()
@@ -170,7 +172,15 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     override fun clearPrediction() = clearPreviews()
     fun clearPreviews() { phrases.clear(); draft.clear() }
     fun anchor(info: android.view.inputmethod.CursorAnchorInfo?) = draft.position(info)
-    override fun onDetachedFromWindow() { clearPreviews(); super.onDetachedFromWindow() }
+    private fun checkGrammar() {
+        if (!compact && !strip.recording && !strip.choosing && !keys.emojiOpen) grammar.schedule()
+        else grammar.cancel()
+    }
+    fun newGrammarField() {
+        if (menu.visibility == VISIBLE && menu.reviewing) closeMenu(configure = false)
+        grammar.reset()
+    }
+    override fun onDetachedFromWindow() { grammar.reset(); clearPreviews(); super.onDetachedFromWindow() }
     override fun undoDictation(shown: Boolean) = strip.undo(shown)
     override fun toolsChanged() = strip.update()
     fun notice(notice: StripNotice?) = strip.notice(notice)
@@ -186,7 +196,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
      * replaces its toolbar too); ABC brings both back. Never in the strip without keys, which has no page for it. */
     fun openEmoji() {
         if (compact || strip.recording) return
-        clearPreviews(); edit?.visibility = GONE
+        grammar.cancel(); clearPreviews(); edit?.visibility = GONE
         closeMenu(); ime.engine.clearForDictation()
         strip.visibility = GONE; keys.openEmoji(strip.stripHeight); keys.fadeIn()
     }
@@ -205,7 +215,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     fun openMenu() {
         if (compact || strip.recording) return
-        clearPreviews(); closeEmoji()
+        grammar.cancel(); clearPreviews(); closeEmoji()
         resizeMenu()
         keys.visibility = GONE; menu.appear()
         strip.choosing = true; strip.menuOpened(); menu.home(); strip.update()
@@ -214,6 +224,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** The strip's Clipboard tool: the menu's Clipboard page, which going back closes. */
     fun openClipboard(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.clipboardPage(direct) }
     fun openEditing(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.editPage(direct) }
+    fun openGrammar(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.grammarPage(direct) }
     fun openRewriting(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.rewritePage(direct) }
     /** Somebody said what to change on the page above. */
     fun rewriteSaid(kept: ly.anoma.hex.own.Written?, what: String) { openRewriting(); if (menu.visibility == VISIBLE) menu.rewriteSaid(kept, what) }
@@ -221,6 +232,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     val choosing get() = menu.visibility == VISIBLE
     fun selectionMoved(start: Int, end: Int) {
         phrases.selectionMoved(start, end)
+        checkGrammar()
         if (strip.recording) draft.clear()
         if (!keys.emojiOpen && !strip.recording) edit?.moved(start, end)
         if (menu.visibility == VISIBLE) menu.selectionMoved(start, end)
@@ -238,6 +250,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         strip.choosing = false; strip.menuClosed(); keys.refreshSpace()
         if (configure) ime.engine.configureTyping(keepWord = true)
         strip.update()
+        if (configure) checkGrammar()
         // TalkBack's focus goes back to the key that was held, as on Gboard, not to the first suggestion.
         // By place: typing on a symbol page draws its keys again.
         val at = heldAt ?: return
@@ -257,6 +270,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         strip.prepare(phase, hint)
         if (!idle) { heldAt = null; closeMenu() }
         strip.status(phase, hint, menu.visibility == VISIBLE, note)
+        checkGrammar()
         when (phase) {
             SpeechPhase.Opening -> { fallback = false; live.begin() }
             SpeechPhase.Listening -> Unit
@@ -296,5 +310,5 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun flushRollover() = keys.flushRollover()
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }
     /** The editor went away: the next one starts on the letters. */
-    fun reset() { clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji() }
+    fun reset() { clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); grammar.reset() }
 }

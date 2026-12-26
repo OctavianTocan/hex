@@ -56,14 +56,14 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
     }
 
     /** Cached until layout changes. The same contour draws the pressed key and its edge. */
-    private class Cut(val shape: Silhouette) : GradientDrawable() {
+    private class Cut(val shape: Silhouette, val detail: Int) : GradientDrawable() {
         private val path = android.graphics.Path()
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         private var line = 0
         private var tint = 0
         override fun onBoundsChange(bounds: Rect) {
             super.onBoundsChange(bounds)
-            shape.trace(path, bounds.left.toFloat(), bounds.top.toFloat(), bounds.width().toFloat(), bounds.height().toFloat())
+            shape.trace(path, bounds.left.toFloat(), bounds.top.toFloat(), bounds.width().toFloat(), bounds.height().toFloat(), detail = detail)
         }
         override fun setStroke(width: Int, color: Int) { line = width; tint = color }
         override fun getOutline(outline: Outline) = outline.setPath(path)
@@ -85,21 +85,22 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
     /** A keycap that stands on the keyboard in one of the ways of [Depth]. [down] it lies lower. */
     private class Cap(private val cap: GradientDrawable, colour: Int, paints: KeyPaints, private val density: Float, private val down: Boolean) : Drawable() {
         private val depth = paints.depth
+        private val amount = .3f + paints.intensity * .014f
         private val under: GradientDrawable? = when (depth) {
             Depth.Edge -> copy(ColorUtils.blendARGB(colour or (0xff shl 24), Color.BLACK, 0.26f))
             Depth.Shadow -> copy(Color.BLACK)
             else -> null
         }
-        init { if (depth == Depth.Outline) cap.setStroke(maxOf(1, density.toInt()), ColorUtils.setAlphaComponent(paints.ink, if (down) 0x70 else 0x38)) }
-        private fun copy(colour: Int) = (if (cap is Pill) Pill(cap.most) else if (cap is Cut) Cut(cap.shape) else GradientDrawable().apply { cornerRadius = cap.cornerRadius }).apply { setColor(colour) }
+        init { if (depth == Depth.Outline) cap.setStroke(maxOf(1, (amount * density).toInt()), ColorUtils.setAlphaComponent(paints.ink, if (down) 0x70 else 0x38)) }
+        private fun copy(colour: Int) = (if (cap is Pill) Pill(cap.most) else if (cap is Cut) Cut(cap.shape, cap.detail) else GradientDrawable().apply { cornerRadius = cap.cornerRadius }).apply { setColor(colour) }
         private var seen = 255
 
         override fun draw(canvas: Canvas) {
-            val low = if (down) LOW * density / 2 else 0f
+            val low = if (down) LOW * density * amount / 2 else 0f
             when (depth) {
                 Depth.Edge -> under?.let { it.alpha = seen; it.draw(canvas) }
                 Depth.Shadow -> if (!down) under?.let {
-                    for (step in 1..3) { it.alpha = seen * 16 / 255; canvas.save(); canvas.translate(0f, step * 0.7f * density); it.draw(canvas); canvas.restore() }
+                    for (step in 1..3) { it.alpha = seen * 16 / 255; canvas.save(); canvas.translate(0f, step * 0.7f * density * amount); it.draw(canvas); canvas.restore() }
                 }
                 else -> Unit
             }
@@ -107,7 +108,7 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
         }
         override fun onBoundsChange(bounds: Rect) {
             under?.bounds = bounds
-            cap.setBounds(bounds.left, bounds.top, bounds.right, bounds.bottom - if (depth == Depth.Edge) (LOW * density).toInt() else 0)
+            cap.setBounds(bounds.left, bounds.top, bounds.right, bounds.bottom - if (depth == Depth.Edge) (LOW * density * amount).toInt() else 0)
         }
         override fun getOutline(outline: Outline) = cap.getOutline(outline)
         override fun setAlpha(alpha: Int) { seen = alpha }
@@ -127,11 +128,12 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
             fun drawn(colour: Int) = when {
                 !paints.borders && shape != KeyShape.Plain -> Pill((PILL * density).toInt())
                 paints.round && shape == KeyShape.Round -> Pill(Int.MAX_VALUE)
-                paints.borders && paints.silhouette != Silhouette.Classic -> Cut(paints.silhouette)
+                paints.borders && paints.silhouette != Silhouette.Classic -> Cut(paints.silhouette, paints.detail)
                 else -> GradientDrawable().apply { cornerRadius = paints.corner * density }
             }.apply { setColor(colour) }
             return when {
-                own && Color.alpha(colour) > 0 -> KeyFace(Cap(drawn(pressed), colour, paints, density, down = true), Cap(drawn(colour), colour, paints, density, down = false))
+                own && Color.alpha(colour) > 0 -> KeyFace(Cap(drawn(pressed), colour, paints, density, down = true), Cap(drawn(if (paints.depth == Depth.Flat && paints.intensity > 0 && shape == KeyShape.Plain)
+                    ColorUtils.blendARGB(colour, paints.ink, paints.intensity * .0016f) else colour), colour, paints, density, down = false))
                 own -> KeyFace(drawn(pressed), drawn(colour))
                 shape == KeyShape.Space -> KeyFace(drawn(spacePressed), drawn(space))
                 else -> KeyFace(drawn(letter), drawn(Color.TRANSPARENT))

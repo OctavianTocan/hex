@@ -45,7 +45,7 @@ private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: 
     var chosen by remember { mutableIntStateOf(setting.get()) }
     Label(stringResource(title), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp))
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val columns = if (labels.size == 4) 4 else minOf(3, labels.size)
+        val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f || labels.size == 4) 2 else minOf(3, labels.size)
         labels.toList().chunked(columns).forEachIndexed { index, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEachIndexed { i, label ->
@@ -55,7 +55,7 @@ private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: 
                         .background(colorResource(if (on) R.color.accent else R.color.sheet))
                         .selectable(on, role = Role.RadioButton) { chosen = at; setting.set(at); change() }
                         .heightIn(min = 48.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                        Label(stringResource(label), size = 15, weight = FontWeight.Medium, inverted = on, lines = 2)
+                        Label(stringResource(label), size = 15, weight = FontWeight.Medium, inverted = on)
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -100,6 +100,10 @@ internal fun WordsPage() {
                 }
                 if (chosen == WordMove.Cascade) { Rule(); Dial(R.string.own_word_stagger, moves::wordStagger, 0..85) }
             }
+            if (chosen in setOf(WordMove.Slide, WordMove.Arc, WordMove.Fan))
+                Options(R.string.own_word_direction, moves::wordDirection, R.string.own_word_forward, R.string.own_word_reverse, change = refresh)
+            if (chosen == WordMove.Zoom || chosen == WordMove.Stretch)
+                Card { Dial(R.string.own_word_zoom_amount, moves::wordZoom, 20..150, change = refresh) }
             Options(R.string.own_word_curve, moves::wordCurve, R.string.own_word_out, R.string.own_word_smooth, R.string.own_word_linear)
             Options(R.string.own_word_exit, moves::wordDeparture, R.string.own_word_match, R.string.own_word_fade, R.string.own_word_still, change = refresh)
             if (remember(revision) { moves.wordDeparture } != 2) Card { Dial(R.string.own_word_exit_duration, moves::wordExit, 25..200) }

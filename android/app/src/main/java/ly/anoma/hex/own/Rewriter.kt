@@ -39,6 +39,15 @@ internal object Rewriter {
             var end = End.Failed
             try {
                 if (mine != turn) { end = End.Stopped; return@run }
+                if (PhoneWriter.ready(app)) {
+                    val result = PhoneWriter.answer("$SYSTEM\nTask: $asks\n\nText:\n$text") { mine == turn }
+                    if (mine != turn) { end = End.Stopped; return@run }
+                    if (result != null) {
+                        tell(clean(result.toByteArray(), text)); end = End.Done
+                        return@run
+                    }
+                    if (!model.here(app)) return@run
+                }
                 // Both don't fit in most phones, and nobody dictates while this writes.
                 SpeechModel.releaseNow()
                 if (!model.ready(app)) { end = End.NoRoom; return@run }
@@ -66,7 +75,7 @@ internal object Rewriter {
     }
 
     /** Ends the text being written. */
-    fun stop(): Int = synchronized(this) { ++turn }.also { Language.writer.stop(true) }
+    fun stop(): Int = synchronized(this) { ++turn }.also { PhoneWriter.stop(); Language.writer.stop(true) }
 
     /** What was written, without a letter that has only half arrived, a thought, or quotes that [asked] did not have. */
     private fun clean(bytes: ByteArray, asked: String): String {

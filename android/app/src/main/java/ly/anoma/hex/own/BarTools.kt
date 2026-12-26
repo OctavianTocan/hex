@@ -28,6 +28,8 @@ internal enum class BarTool(val icon: Int, val title: Int, private val standing:
     Emoji(R.drawable.ic_emoji, R.string.keyboard_emoji),
     Edit(R.drawable.ic_own_edit, R.string.own_edit),
     Clipboard(R.drawable.ic_clipboard, R.string.keyboard_menu_clipboard),
+    Names(R.drawable.ic_own_names, R.string.own_screen, standing = false),
+    Grammar(R.drawable.ic_own_grammar, R.string.grammar, standing = false),
     Rewrite(R.drawable.ic_own_rewrite, R.string.own_rewrite),
     Theme(R.drawable.ic_own_theme, R.string.own_theme),
     Settings(R.drawable.ic_settings, R.string.own_tool_settings),
@@ -44,7 +46,9 @@ internal enum class BarTool(val icon: Int, val title: Int, private val standing:
                 Emoji -> !compact && ime.engine.emojiAvailable
                 Edit -> !compact
                 Clipboard -> !compact && ime.feedback.clipboardHistory && !ime.engine.secure
-                Rewrite -> !compact && !ime.engine.secure && Language.able
+                Names -> PictureNames.allowed(ime) && !ime.engine.secure && ime.engine.learnsTyping && !PrivateTyping.on(ime)
+                Grammar -> !compact && ime.engine.grammarAllowed
+                Rewrite -> !compact && !ime.engine.secure && (Language.able || PhoneWriter.ready(ime))
                 Theme, Settings, Private -> true
                 OneHanded -> !compact && HandColumn.reachable(ime)
                 Paste -> ime.hasClipboard()
@@ -73,6 +77,8 @@ internal fun KeyboardView.use(tool: BarTool, ime: HexKeyboard) {
         BarTool.Emoji -> openEmoji()
         BarTool.Edit -> openEditing(direct = !menu)
         BarTool.Clipboard -> openClipboard(direct = !menu)
+        BarTool.Names -> { closeMenu(); PictureNames.scan(ime) }
+        BarTool.Grammar -> openGrammar(direct = !menu)
         BarTool.Rewrite -> openRewriting(direct = !menu)
         BarTool.Theme -> { closeMenu(); ime.openSettings(MainActivity.PAGE_THEME) }
         BarTool.Settings -> { closeMenu(); ime.openSettings(null) }

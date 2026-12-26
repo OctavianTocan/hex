@@ -66,7 +66,7 @@ import ly.anoma.hex.words.WordsStore
 
 private enum class Page(val title: Int) {
     Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Paint(R.string.own_paint), Motion(R.string.own_motion), Scene(R.string.own_scene), Words(R.string.own_word_motion), Bar(R.string.own_bar), Dictionary(R.string.own_dictionary), Writing(R.string.own_writing), Crashes(R.string.own_crash), Backup(R.string.own_backup), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
-    Labs(R.string.settings_labs),
+    Labs(R.string.settings_labs), Animations(R.string.own_animations), Audio(R.string.own_audio), Haptics(R.string.own_vibration),
     Language(R.string.settings_dictation_language), Layout(R.string.settings_keyboard_layout), Height(R.string.settings_keyboard_height),
     Styles(R.string.settings_style),
     Policy(R.string.settings_privacy_policy), Licences(R.string.settings_licences), Licence(R.string.settings_licences),
@@ -76,11 +76,13 @@ private enum class Page(val title: Int) {
     Editing(R.string.own_editing_row), Live(R.string.own_live_style), Phrases(R.string.own_phrase_title),
     HardwareShortcuts(R.string.hardware_shortcut);
     val parent get() = when (this) {
-        Diagnostics, KeyColors, Holds, Sounds, HardwareShortcuts, Words, Phrases -> Labs
+        Diagnostics, KeyColors, Holds, HardwareShortcuts, Phrases -> Labs
+        Sounds -> Audio
+        Words, Motion, Scene -> Animations
         Editing -> Bar
         Live -> Scene
-        Language, Styles, Replacements, WordsFile, Model, Scene -> Dictation
-        Layout, Height, Dictionary, Writing, Bar, HoldDelays, Motion -> Keyboard
+        Language, Styles, Replacements, WordsFile, Model -> Dictation
+        Layout, Height, Dictionary, Writing, Bar, HoldDelays -> Keyboard
         Theme -> Appearance
         Paint -> Theme
         Policy, Licences -> Privacy
@@ -251,7 +253,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
         if (page == Page.Feedback && next != Page.Feedback) { if (Feedback.sending) return; Feedback.close() }
         if (phase != SpeechPhase.Idle) cancel(); page = next
     }
-    BackHandler(page != Page.Home) { open(page.parent) }
+    var part by rememberSaveable { mutableStateOf(ly.anoma.hex.own.LookPart.Start) }
+    fun back() {
+        if (page == Page.Appearance && part != ly.anoma.hex.own.LookPart.Start) part = ly.anoma.hex.own.LookPart.Start
+        else open(page.parent)
+    }
+    BackHandler(page != Page.Home) { back() }
     // Home's dictation result, painted over in the form's picture of Hex: a transcript never leaves the phone.
     var transcriptCard by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var transcriptCut by remember { mutableStateOf(false) }
@@ -280,25 +287,25 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
         contentAlignment = Alignment.TopCenter) {
         key(page) {
             Column(Modifier.widthIn(max = 520.dp).fillMaxWidth()
-                .then(if (page == Page.Words || page == Page.Live) Modifier else Modifier.verticalScroll(rememberScrollState()))
-                .padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 24.dp),
+                .padding(horizontal = 18.dp).padding(top = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column {
                     Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (page == Page.Home) Image(painterResource(R.drawable.hex_mark), null, Modifier.size(27.dp),
                             colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
-                        else Box(Modifier.size(44.dp).clickable(role = Role.Button) { open(page.parent) },
+                        else Box(Modifier.size(44.dp).clickable(role = Role.Button) { back() },
                             contentAlignment = Alignment.CenterStart) {
                             Image(painterResource(R.drawable.ic_back), stringResource(R.string.back), Modifier.size(24.dp),
                                 colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
                         }
                         if (page == Page.Home) Spacer(Modifier.width(10.dp))
                         Label(when {
+                            page == Page.Appearance -> stringResource(part.title)
                             page == Page.Licence -> licence
                             page == Page.Feedback && Feedback.phase is Feedback.Phase.Sent -> stringResource(R.string.feedback_thanks_title)
                             else -> stringResource(page.title)
-                        }, size = 26, weight = FontWeight.SemiBold,
-                            lines = 2, mod = Modifier.semantics { heading() })
+                        }, size = if (LocalDensity.current.fontScale > 1.25f) 21 else 25, weight = FontWeight.SemiBold,
+                            lines = 3, mod = Modifier.semantics { heading() })
                     }
                     if (page == Page.Home) {
                         val steps = listOf(setup.mic, setup.chosen).count { !it }
@@ -317,6 +324,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                     }
                 }
+                val selfScroll = page in setOf(Page.Words, Page.Live, Page.Appearance)
+                Column(Modifier.fillMaxWidth().weight(1f)
+                    .then(if (selfScroll) Modifier else Modifier.verticalScroll(rememberScrollState()))
+                    .padding(bottom = if (selfScroll) 0.dp else 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (page) {
                     Page.Home -> {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.accent))
@@ -354,7 +366,13 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }) { practice = it }
                         Updates.HomeCard()
                         Card {
-                            listOf(Page.Appearance, Page.Keyboard, Page.Dictation, Page.Privacy, Page.Labs).forEachIndexed { i, dest ->
+                            listOf(Page.Appearance, Page.Animations, Page.Audio, Page.Haptics).forEachIndexed { i, dest ->
+                                if (i != 0) Rule()
+                                Entry(stringResource(dest.title), value = own(dest), action = { open(dest) })
+                            }
+                        }
+                        Card {
+                            listOf(Page.Keyboard, Page.Dictation, Page.Privacy, Page.Labs).forEachIndexed { i, dest ->
                                 if (i != 0) Rule()
                                 Entry(stringResource(dest.title), value = own(dest), action = { open(dest) })
                             }
@@ -368,7 +386,19 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                         Updates.SettingsCard()
                     }
-                    Page.Appearance -> AppearancePage(typing, revision, { open(Page.Theme) }) {
+                    Page.Audio -> {
+                        ly.anoma.hex.own.AudioPage(typing, revision)
+                        ly.anoma.hex.own.Heading(R.string.settings_dictation)
+                        Card { DictationSoundRows(dictationSounds, soundSet, { speech.dictationSounds = it }) { open(Page.Sounds) } }
+                    }
+                    Page.Haptics -> ly.anoma.hex.own.HapticsPage(typing, revision)
+                    Page.Animations -> Card {
+                        listOf(Page.Motion, Page.Words, Page.Scene).forEachIndexed { i, dest ->
+                            if (i != 0) Rule()
+                            Entry(stringResource(dest.title), value = own(dest), action = { open(dest) })
+                        }
+                    }
+                    Page.Appearance -> AppearancePage(typing, revision, part, { part = it }, { open(Page.Theme) }) {
                         PracticeCard(practice) { practice = it }
                     }
                     Page.Theme -> ThemePage { open(Page.Paint) }
@@ -387,8 +417,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Model -> ModelPage()
                     Page.Dictation -> {
                         Card {
-                            Entry(stringResource(R.string.own_scene), value = own(Page.Scene), action = { open(Page.Scene) })
-                            Rule(); ly.anoma.hex.own.ScreenRows()
+                            ly.anoma.hex.own.ScreenRows()
                             Rule(); Entry(stringResource(R.string.settings_style), value = stringResource(style.label), action = { open(Page.Styles) })
                             Rule(); Toggle(stringResource(R.string.dictation_lowercase), stringResource(R.string.dictation_lowercase_detail),
                                 lowercase) { speech.lowercase = it }
@@ -459,7 +488,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Rule(); Entry(stringResource(R.string.settings_keyboard_height),
                                 value = if (customHeight != null) stringResource(R.string.custom_height_percent, customHeight) else stringResource(height.label),
                                 action = { open(Page.Height) })
-                        }, dictionary = { open(Page.Dictionary) }, writing = { open(Page.Writing) }, bar = { open(Page.Bar) }, holds = { open(Page.HoldDelays) }, motion = { open(Page.Motion) })
+                        }, dictionary = { open(Page.Dictionary) }, writing = { open(Page.Writing) }, bar = { open(Page.Bar) }, holds = { open(Page.HoldDelays) })
                     }
                     Page.Privacy -> {
                         // A statement, not rows that look tappable.
@@ -600,17 +629,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     QuickDictation.setEnabled(context, it); quickDictation = it
                                 }
                                 Rule()
-                                // The assistant can also enable this service while Labs is closed.
-                                val required = remember { ly.anoma.hex.own.ScreenReader.wanted(context) }
                                 var speechRecognizer by remember { mutableStateOf(SpeechRecognizerLab.enabled(context)) }
                                 Toggle(stringResource(R.string.speech_recognizer),
-                                    stringResource(if (required) R.string.own_screen_recognizer else R.string.speech_recognizer_detail),
-                                    speechRecognizer, enabled = !required, noteLines = Int.MAX_VALUE) {
+                                    stringResource(R.string.speech_recognizer_detail),
+                                    speechRecognizer, noteLines = Int.MAX_VALUE) {
                                     SpeechRecognizerLab.setEnabled(context, it); speechRecognizer = it
                                 }
-                                Rule()
-                                // Labs › Dictation sounds: off, dictation is silent and no sound is loaded.
-                                DictationSoundRows(dictationSounds, soundSet, { speech.dictationSounds = it }) { open(Page.Sounds) }
                             }
                             Label(stringResource(R.string.labs_output), muted = true, size = 14,
                                 mod = Modifier.padding(start = 16.dp))
@@ -645,8 +669,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Label(stringResource(R.string.labs_keyboard), muted = true, size = 14,
                                 mod = Modifier.padding(start = 16.dp))
                             Card {
-                                Entry(stringResource(R.string.own_word_motion), stringResource(R.string.own_word_motion_detail), own(Page.Words), { open(Page.Words) })
-                                Rule(); Entry(stringResource(R.string.own_phrase_title), stringResource(R.string.own_phrase_summary), "›", { open(Page.Phrases) })
+                                Entry(stringResource(R.string.own_phrase_title), stringResource(R.string.own_phrase_summary), "›", { open(Page.Phrases) })
                                 Rule(); HardwareKeyboardRows(typing, revision) { open(Page.HardwareShortcuts) }
                                 Rule()
                                 // Labs › Keyboard › Emoji favourites: off, the panel is the picker's alone and no pins are read.
@@ -826,6 +849,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
             }
         }
     }
+    }
 }
 
 /** What is chosen on a page of ours, before the arrow. */
@@ -841,7 +865,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
 }
 
 @Composable internal fun Label(text: String, size: Int = 16, weight: FontWeight = FontWeight.Normal,
-                              muted: Boolean = false, inverted: Boolean = false, lines: Int = 1, mod: Modifier = Modifier) {
+                              muted: Boolean = false, inverted: Boolean = false, lines: Int = Int.MAX_VALUE, mod: Modifier = Modifier) {
     BasicText(text, mod, style = TextStyle(fontFamily = inter, fontWeight = weight, fontSize = size.sp,
         lineHeight = (size + 5).sp, color = colorResource(if (inverted) R.color.accent_ink else if (muted) R.color.quiet else R.color.ink)),
         maxLines = lines, overflow = TextOverflow.Ellipsis)
@@ -876,22 +900,32 @@ private fun reflow(lines: List<String>) = buildString {
 @Composable internal fun Rule() {
     Spacer(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(colorResource(R.color.rule)))
 }
-@Composable private fun RowScope.RowTitle(title: String, note: String?, noteLines: Int = 2, titleLines: Int = 1) {
+@Composable private fun RowScope.RowTitle(title: String, note: String?, noteLines: Int = Int.MAX_VALUE, titleLines: Int = Int.MAX_VALUE) {
     Column(Modifier.weight(1f)) {
         Label(title, weight = FontWeight.Medium, lines = titleLines)
         if (note != null) Label(note, size = 13, muted = true, lines = noteLines)
     }
 }
 @Composable internal fun Entry(title: String, note: String? = null, value: String = "›", action: (() -> Unit)? = null,
-                               titleLines: Int = 1, noteLines: Int = 2) {
+                               titleLines: Int = Int.MAX_VALUE, noteLines: Int = Int.MAX_VALUE) {
     val click = if (action != null) Modifier.clickable(role = Role.Button, onClick = action) else Modifier
     Row(Modifier.fillMaxWidth().then(click).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        RowTitle(title, note, noteLines, titleLines)
-        if (action != null && value.isNotEmpty()) Label(value, muted = true, size = if (value == "›") 22 else 15)
+        val stacked = action != null && value.length > 2 &&
+            (value.length > 12 || (title.length + value.length) * LocalDensity.current.fontScale > 29)
+        if (stacked) {
+            Column(Modifier.weight(1f)) {
+                Label(title, weight = FontWeight.Medium, lines = titleLines)
+                if (note != null) Label(note, size = 13, muted = true, lines = noteLines)
+                Label(value, muted = true, size = 15)
+            }
+        } else {
+            RowTitle(title, note, noteLines, titleLines)
+            if (action != null && value.isNotEmpty()) Label(value, muted = true, size = if (value == "›") 22 else 15)
+        }
     }
 }
-@Composable internal fun Toggle(title: String, note: String?, on: Boolean, enabled: Boolean = true, noteLines: Int = 2,
+@Composable internal fun Toggle(title: String, note: String?, on: Boolean, enabled: Boolean = true, noteLines: Int = Int.MAX_VALUE,
                                 change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = change)
         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),

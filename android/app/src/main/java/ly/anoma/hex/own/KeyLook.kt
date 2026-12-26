@@ -113,21 +113,30 @@ internal class KeyLook(private val context: Context) {
         get() = saved.getString("tools", "").orEmpty()
         set(value) = change { putString("tools", value) }
 
-    /** Everything that makes the keys look like [gboard]'s, or Hex's own shapes and font. [Themes.wholeLook] shows it. */
-    fun shape(gboard: Boolean) = saved.edit {
-        for (one in SHAPES) remove(one)
-        if (!gboard) {
-            putBoolean("round", false); putString("icons", Icons.Hex.name); putString("font", KeyFont.Inter.name)
-            putInt("sideKey", SideKey.Emoji.ordinal)
-        }
+    /** Per-shape and per-finish tuning survives switching between designs. */
+    var detail: Int
+        get() = saved.getInt("cut.$silhouette", if (silhouette == Silhouette.Capsule) 100 else 50).coerceIn(SHARES)
+        set(value) = change { putInt("cut.$silhouette", value.coerceIn(SHARES)) }
+    var intensity: Int
+        get() = saved.getInt("finish.$depth", if (depth == Depth.Flat) 0 else 50).coerceIn(SHARES)
+        set(value) = change { putInt("finish.$depth", value.coerceIn(SHARES)) }
+    var gradient: Int
+        get() = saved.getInt("gradient", 32).coerceIn(0..65)
+        set(value) = change { putInt("gradient", value.coerceIn(0..65)) }
+
+    fun profile(style: KeyProfile) = change {
+        putBoolean("borders", true)
+        putBoolean("round", style.round)
+        putString("icons", style.icons.name)
+        putString("font", style.font.name)
+        putString("silhouette", style.shape.name)
+        putInt("depth", style.depth.ordinal)
+        putInt("corners", CORNERS)
     }
-    private val usual get() = borders && silhouette == Silhouette.Classic && letters == 100 && corners == CORNERS && depth == Depth.Flat && ground == Ground.Plain
-    val isHex get() = usual && !round && font == KeyFont.Inter && icons == Icons.Hex && sideKey == SideKey.Emoji
-    val isGboard get() = usual && round && font == KeyFont.Google && icons == Icons.Google && sideKey == SideKey.Comma
 
     /** [drawable], which is Hex's, or what stands for it in the chosen [icons]. OpenCode draws no emoji, microphone or
      * backspace; there Hex's own lines, by the same people, fill in. */
-    fun icon(drawable: Int) = when (icons) {
+    fun icon(drawable: Int, set: Icons = icons) = when (set) {
         Icons.Google -> SOLID[drawable]
         Icons.Hex -> null
         Icons.OpenCode -> OPEN[drawable]
@@ -146,7 +155,6 @@ internal class KeyLook(private val context: Context) {
         private const val ROUNDEST = 20
         /** [ly.anoma.hex.keyboard.KeyboardMetrics.CORNER] as a share of [ROUNDEST]. */
         private const val CORNERS = 35
-        private val SHAPES = listOf("borders", "round", "phoneFont", "font", "solid", "icons", "spaceName", "sideKey", "letters", "corners", "silhouette", "depth", "ground")
         private val SOLID = mapOf(
             R.drawable.ic_emoji to R.drawable.ic_solid_emoji, R.drawable.ic_own_edit to R.drawable.ic_solid_edit, R.drawable.ic_own_rewrite to R.drawable.ic_solid_rewrite,
             R.drawable.ic_clipboard to R.drawable.ic_solid_clipboard, R.drawable.ic_own_theme to R.drawable.ic_solid_theme,
@@ -178,4 +186,12 @@ internal class KeyLook(private val context: Context) {
             R.drawable.ic_action_next to R.drawable.ic_open_end, R.drawable.ic_action_previous to R.drawable.ic_open_start,
             R.drawable.ic_action_done to R.drawable.ic_open_check, R.drawable.ic_action_send to R.drawable.ic_open_up)
     }
+}
+
+
+internal enum class KeyProfile(val title: Int, val shape: Silhouette, val font: KeyFont, val icons: Icons, val depth: Depth, val round: Boolean) {
+    Soft(R.string.own_style_soft, Silhouette.Classic, KeyFont.Google, Icons.Google, Depth.Flat, true),
+    Minimal(R.string.own_style_line, Silhouette.Classic, KeyFont.Inter, Icons.Hex, Depth.Flat, false),
+    Arcade(R.string.own_style_arcade, Silhouette.Pixel, KeyFont.OpenCode, Icons.OpenCode, Depth.Edge, false),
+    Botanical(R.string.own_style_leaf, Silhouette.Leaf, KeyFont.Nunito, Icons.Hex, Depth.Shadow, true)
 }
