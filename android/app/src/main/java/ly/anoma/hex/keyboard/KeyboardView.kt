@@ -171,7 +171,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     override fun clearPrediction() = clearPreviews()
     fun clearPreviews() { phrases.clear(); draft.clear() }
-    fun anchor(info: android.view.inputmethod.CursorAnchorInfo?) = draft.position(info)
+    fun anchor(info: android.view.inputmethod.CursorAnchorInfo?) {
+        draft.position(info)
+        grammar.anchor(info)
+    }
     private fun checkGrammar() {
         if (!compact && !strip.recording && !strip.choosing && !keys.emojiOpen) grammar.schedule()
         else grammar.cancel()

@@ -52,7 +52,13 @@ internal fun WritingPage(speech: () -> Unit, grammarPage: () -> Unit) {
     val files = Writer.entries.map { it.model.store.state.collectAsState().value }
     Heading(R.string.models_roles)
     Card {
-        Entry(stringResource(R.string.settings_dictation), Models.picked(context)?.name ?: stringResource(R.string.own_model_hex), action = speech)
+        val standard by ModelStore.small.state.collectAsState()
+        val fast by ModelStore.english.state.collectAsState()
+        val voice = Models.picked(context)?.name ?: stringResource(if (standard == State.Ready) R.string.model_whisper else R.string.model_bundled)
+        val english = ly.anoma.hex.speech.SpeechPreferences(context).fastEnglish && fast == State.Ready
+        Entry(stringResource(R.string.settings_dictation), if (english) voice + "\n" + stringResource(R.string.model_fast) else voice, action = speech)
+        if (standard is State.Loading) ProgressMeter((standard as State.Loading).received, 190085487L)
+        if (fast is State.Loading) ProgressMeter((fast as State.Loading).received, 135373280L)
         Rule()
         Entry(stringResource(R.string.models_predict), stringResource(if (words == State.Ready && Language.words.here(context))
             R.string.models_words else R.string.models_basic))

@@ -79,17 +79,18 @@ internal fun EditingPage() {
         }
         if (tools.none { it.second }) ly.anoma.hex.Label(stringResource(R.string.own_no_tools))
     }
-    key(order.isEmpty()) { ToolOrder(tools, { it.icon }, { it.title }) { list ->
-        order = list.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
+    ToolOrder(tools, { it.icon }, { it.title }) { list ->
+        order = if (list == EditTool.entries.map { it to (it.ordinal <= EditTool.End.ordinal) }) ""
+            else list.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
         look.editOrder = order
-    } }
+    }
 }
 
 @Composable
 private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> Int, title: (T) -> Int, arrange: (List<Pair<T, Boolean>>) -> Unit) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
-    var tools by remember { mutableStateOf(initial) }
+    var tools by remember(initial) { mutableStateOf(initial) }
     var held by remember { mutableStateOf<T?>(null) }
     var pulled by remember { mutableFloatStateOf(0f) }
     val row = with(LocalDensity.current) { ROW.toPx() }
@@ -129,7 +130,12 @@ private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> In
                         }
                         Image(painterResource(look.icon(icon(tool))), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
                         Box(Modifier.weight(1f)) {
-                            Toggle(stringResource(title(tool)), null, on) { now ->
+                            val standard = when (tool) {
+                                is EditTool -> tool.ordinal <= EditTool.End.ordinal
+                                is BarTool -> tool.standing
+                                else -> false
+                            }
+                            Toggle(stringResource(title(tool)), null, on, default = standard) { now ->
                                 save(tools.map { if (it.first == tool) tool to now else it })
                             }
                         }

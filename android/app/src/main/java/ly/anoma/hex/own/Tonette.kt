@@ -113,11 +113,12 @@ internal fun TonettePage() {
     val choosing = group.isNotEmpty() || event.isNotEmpty()
     val scroll = rememberLazyListState()
     val home = rememberLazyListState()
+    val menu = rememberLazyListState()
     LaunchedEffect(group, event, search) { scroll.scrollToItem(0); if (!choosing && search.isNotEmpty()) home.scrollToItem(0) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         if (choosing) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Action(stringResource(R.string.back)) { back() }
+                Action(stringResource(R.string.tonette_back)) { back() }
                 Label(if (group.isEmpty()) stringResource(R.string.tonette_all) else Tonette.pretty(group), mod = Modifier.weight(1f), lines = 2)
             }
         }
@@ -126,7 +127,7 @@ internal fun TonettePage() {
                 textStyle = TextStyle(color = colorResource(R.color.ink), fontSize = 16.sp),
                 decorationBox = { input -> Box { if (search.isEmpty()) Label(stringResource(R.string.tonette_search), muted = true); input() } })
         }
-        if (event.isNotEmpty()) {
+        if (event.isNotEmpty() && !targetMenu) {
             val assigned = selection[event]
             SettingTitle(events.getValue(event), assigned.orEmpty(), "") { apply(if (it.isBlank()) selection - event else selection + (event to it)) }
             Card { Entry(assigned?.let { catalog[it] }?.let { Tonette.pretty(it.group) + " · " + it.name } ?:
@@ -134,14 +135,14 @@ internal fun TonettePage() {
             if (event == "start") Label(stringResource(R.string.tonette_hint), muted = true, size = 13)
 
         }
-        if (last.isNotEmpty()) Label(last, size = 14, muted = true, lines = 2)
+        if (last.isNotEmpty() && !targetMenu) Label(last, size = 14, muted = true, lines = 2)
         val query = search.trim().lowercase()
         val groups = remember(catalog) { catalog.values.groupBy { it.group } }
         val matches = remember(query, group, catalog, choosing) {
             if (!choosing) emptyList() else catalog.values.filter { (group.isEmpty() || it.group == group) &&
                 (it.name.contains(query, true) || it.path.contains(query, true) || Tonette.pretty(it.group).contains(query, true)) }
         }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = if (choosing) scroll else home,
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = if (targetMenu) menu else if (choosing) scroll else home,
             contentPadding = PaddingValues(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (catalog.isEmpty()) return@LazyColumn
             if (targetMenu) {

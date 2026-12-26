@@ -165,6 +165,8 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         }
     }
 
+    fun anchor(info: android.view.inputmethod.CursorAnchorInfo?) = marks.cursor(info)
+
     fun highlight() {
         marks.clear()
         val snapshot = draft ?: return

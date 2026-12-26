@@ -39,8 +39,7 @@ import ly.anoma.hex.speech.ModelStore.State
 import ly.anoma.hex.speech.SpeechPreferences
 
 /** Settings › Dictation model, in the Mac app's order for the language you dictate in: its advice, the other models that
- * write it, then those that don't. A tap on a model chooses it, and fetches it the first time; until it is here, and for a
- * language it doesn't write, Hex's own model listens. */
+ * write it, then those that don't. Download explicitly, then select an installed model. */
 @Composable
 internal fun ModelPage() {
     val context = LocalContext.current
@@ -91,17 +90,17 @@ private fun Choice(model: Model, badge: Badge?, on: Boolean) {
         else -> listOfNotNull(if (now == State.Ready) stringResource(R.string.own_writing_ready) else null, badge?.let { stringResource(it.title) }, languages(model), size).joinToString(" · ")
     }
     Column {
-        Line(model.name, listOfNotNull(note, memory(context, model, on)).joinToString("\n"), on) {
-            if (state == State.Ready) Models.choose(context, model.id) else model.store.download(context)
-
-        }
+        val info = listOfNotNull(note, memory(context, model, on)).joinToString("\n")
+        if (state == State.Ready) Line(model.name, info + "\n" + stringResource(
+            if (on) R.string.model_voice_ready else R.string.model_selectable), on) { Models.choose(context, model.id) }
+        else ly.anoma.hex.Entry(model.name, info)
         if (state is State.Loading) ProgressMeter((state as State.Loading).received, model.bytes)
         when (state) {
             State.Ready -> HoldAction(stringResource(R.string.own_model_delete)) { remove(context, model, on) }
             is State.Loading -> Extra(R.string.own_model_stop) { remove(context, model, on) }
             State.WaitingForWifi -> Extra(R.string.own_model_mobile) { model.store.useMobileData(context) }
             is State.Retry -> Extra(R.string.own_model_again) { model.store.download(context) }
-            State.Available -> Extra(R.string.own_writing_get) { model.store.download(context) }
+            State.Available -> Action(stringResource(R.string.models_download, size)) { model.store.download(context) }
         }
     }
 }

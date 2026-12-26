@@ -2,12 +2,12 @@ package ly.anoma.hex.own
 
 import android.content.Context
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.widget.doAfterTextChanged
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.*
 import ly.anoma.hex.*
 import ly.anoma.hex.R
@@ -73,12 +73,27 @@ internal fun GrammarSettingsPage(models: () -> Unit) {
     Heading(R.string.rule_demo)
     Card {
         Entry(stringResource(R.string.try_grammar))
-        BasicTextField(sample, { sample = it.take(500) }, Modifier.fillMaxWidth().padding(16.dp),
-            textStyle = TextStyle(color = colorResource(R.color.ink), fontSize = 17.sp))
+        // Use Android’s native editor here so the keyboard can request exact glyph bounds.
+        val ink = colorResource(R.color.ink).toArgb()
+        androidx.compose.ui.viewinterop.AndroidView(factory = { context ->
+            android.widget.EditText(context).apply {
+                background = null
+                textSize = 17f
+                setTextColor(ink)
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                    android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                filters = arrayOf(android.text.InputFilter.LengthFilter(500))
+                setText(sample)
+                doAfterTextChanged { sample = it.toString() }
+            }
+        }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
         Rule()
         val findings = remember(sample, revision) { GrammarSettings.check(c, sample) }
         if (findings.isEmpty()) Entry(stringResource(R.string.grammar_clear))
-        else for (item in findings.take(5)) Entry(item.original + " → " + item.suggestion, stringResource(item.kind))
+        else for (item in findings.take(5)) {
+            if (item.kind == R.string.grammar_spacing) Entry(stringResource(item.why), stringResource(item.kind))
+            else Entry(item.original + " → " + item.suggestion, stringResource(item.kind))
+        }
     }
     for ((title, kinds) in GrammarSettings.groups) {
         Heading(title)

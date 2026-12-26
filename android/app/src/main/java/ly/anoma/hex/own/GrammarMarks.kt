@@ -6,6 +6,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
 import android.view.Gravity
+import android.view.inputmethod.CursorAnchorInfo
+import android.view.inputmethod.InputConnection
 import android.view.View
 import android.widget.PopupWindow
 import ly.anoma.hex.keyboard.HexKeyboard
@@ -20,9 +22,17 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
     private val marks = mutableListOf<PopupWindow>()
     private val expire = Runnable { clear() }
     private var follow: Runnable? = null
+    private var anchor: ((CursorAnchorInfo) -> Unit)? = null
+
+    fun cursor(info: CursorAnchorInfo?) {
+        val receive = anchor ?: return
+        anchor = null
+        if (info != null) runCatching { receive(info) }.onFailure { clear() }
+    }
 
     fun clear() {
         revision++
+        anchor = null
         host.removeCallbacks(expire)
         follow?.let(host::removeCallbacks)
         follow = null
@@ -45,11 +55,41 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
             host.getLocationOnScreen(origin)
             val screen = RectF(0f, 0f, host.resources.displayMetrics.widthPixels.toFloat(), origin[1].toFloat())
             if (screen.isEmpty) return@Runnable clear()
+            // Some editors only expose the current composing word through cursor updates.
+            // Never estimate bounds from our font or create a composition to get them.
+            fun cursorFallback() {
+                if (!valid()) return
+                anchor = { info ->
+                    if (valid() && matches() && info.selectionStart == ime.engine.selectionStart &&
+                        info.selectionEnd == ime.engine.selectionEnd) {
+                        val rects = ranges.mapNotNull { range ->
+                            var rect: RectF? = null
+                            for (i in range) {
+                                if (info.getCharacterBoundsFlags(i) and CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION == 0)
+                                    return@mapNotNull null
+                                val box = info.getCharacterBounds(i) ?: return@mapNotNull null
+                                if (!info.matrix.mapRect(box) || !screen.contains(box) || box.isEmpty ||
+                                    box.height() !in 7*dp..96*dp) return@mapNotNull null
+                                if (rect == null) rect = box
+                                else if (abs(rect.bottom - box.bottom) < dp * 2) rect.union(box)
+                                else return@mapNotNull null
+                            }
+                            rect
+                        }
+                        display(rects)
+                        if (rects.isNotEmpty()) follow?.let { host.postDelayed(it, 550) }
+                    } else clear()
+                }
+                if (!runCatching { input.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE,
+                        InputConnection.CURSOR_UPDATE_FILTER_CHARACTER_BOUNDS) }.getOrDefault(false)) clear()
+            }
             runCatching {
                 input.requestTextBoundsInfo(screen, host.context.mainExecutor) { result ->
                     if (id != revision) return@requestTextBoundsInfo
                     val info = result.textBoundsInfo
-                    if (info == null || !valid() || !matches()) return@requestTextBoundsInfo clear()
+                    if (!valid()) return@requestTextBoundsInfo clear()
+                    if (info == null) return@requestTextBoundsInfo cursorFallback()
+                    if (!matches()) return@requestTextBoundsInfo clear()
                     runCatching {
                         val matrix = Matrix().also { info.getMatrix(it) }
                         val lines = mutableListOf<RectF>()
@@ -70,7 +110,7 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
                         if (lines.isNotEmpty()) follow?.let { host.postDelayed(it, 550) }
                     }.onFailure { clear() }
                 }
-            }.onFailure { clear() }
+            }.onFailure { cursorFallback() }
         }
         follow = request
         host.postDelayed(expire, 10000)

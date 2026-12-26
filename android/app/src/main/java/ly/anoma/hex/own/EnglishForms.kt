@@ -302,6 +302,25 @@ internal object EnglishForms {
         reading readding
         really reallly
         receive recieve receve
+        received recieved receved
+        receiving recieving receving
+        receives recieves
+        believed beleived
+        believing beleiving
+        achieved acheived
+        achieving acheiving
+        occurring occuring
+        referred refered
+        referring refering
+        recommended reccomended recomended
+        getting geting
+        running runing
+        stopped stoped
+        tried tryed
+        written writen
+        happening happenning
+        needed neded
+        decided desided
         recommend recomend reccommend reccomend
         relevant relevent
         remember remeber rember
@@ -343,7 +362,6 @@ internal object EnglishForms {
         world wolrd wrold
         would woud wuold
         writing writting writeing
-        written writen
         years yaers
         you yuo
     """.trimIndent().lines().flatMap { row ->

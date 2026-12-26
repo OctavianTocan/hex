@@ -226,4 +226,11 @@
     <string name="tonette_choose">Choose an event</string>
     <string name="tonette_regular">Choosing a regular set replaces the custom sounds for this group.</string>
     <string name="tonette_count">%1$d takes</string>
+    <string name="model_whisper">Whisper Small · 190 MB</string>
+    <string name="model_bundled">Built-in speech model</string>
+    <string name="model_fast">Parakeet · English only · 135 MB</string>
+    <string name="model_voice_ready">Ready for dictation</string>
+    <string name="model_selectable">Select to use for dictation</string>
+    <string name="tonette_assignments">Assignments</string>
+    <string name="tonette_title">Sound library</string>
 </resources>

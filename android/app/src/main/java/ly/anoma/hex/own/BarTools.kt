@@ -24,7 +24,7 @@ import kotlin.math.roundToInt
 
 /** What the top bar and the Hex menu offer besides typing, in the order they stand in. One that isn't [standing] is only in
  * the menu until it is put in the bar. */
-internal enum class BarTool(val icon: Int, val title: Int, private val standing: Boolean = true) {
+internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean = true) {
     Emoji(R.drawable.ic_emoji, R.string.keyboard_emoji),
     Edit(R.drawable.ic_own_edit, R.string.own_edit),
     Clipboard(R.drawable.ic_clipboard, R.string.keyboard_menu_clipboard),
