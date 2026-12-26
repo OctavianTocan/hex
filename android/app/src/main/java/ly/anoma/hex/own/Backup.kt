@@ -35,7 +35,7 @@ internal object Backup {
     private const val KIND = "hex-own-backup"
     private const val LARGEST = 20_000_000
     /** What belongs to one phone or one version only. */
-    private val LEFT_OUT = setOf("own-starts", "own-updates", "own-language", "setup", "models", "feedback")
+    private val LEFT_OUT = setOf("own-starts", "own-assistant", "own-updates", "own-language", "setup", "models", "feedback")
     private val HABITS = Regex("habits-[a-z]{2,3}\\.tsv")
 
     private fun names(context: Context) = File(context.dataDir, "shared_prefs").list().orEmpty().filter { it.endsWith(".xml") }

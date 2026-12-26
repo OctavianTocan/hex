@@ -460,7 +460,7 @@ class HexKeyboard : InputMethodService() {
             !typeChanged && attribute.packageName == fieldPackage && attribute.fieldId == fieldId &&
             !FieldTyping.of(attribute.inputType, attribute.imeOptions).secure &&
             (attribute.fieldId > 0 || (attribute.initialSelStart == engine.selectionStart && attribute.initialSelEnd == engine.selectionEnd))
-        if (attribute.packageName != fieldPackage) Nearby.forget()
+        if (!sameEditor) Nearby.forget()
         fieldPackage = attribute.packageName
         fieldId = attribute.fieldId
         if (!sameEditor) nextEnglish = null
@@ -690,14 +690,14 @@ class HexKeyboard : InputMethodService() {
         if (engine.secure || !engine.learnsTyping) { Nearby.forget(); return }
         val models = engine.lists
         val input = currentInputConnection ?: return
-        val app = fieldPackage
+        val at = Nearby.session
         // Away from the main thread, as the app may still be opening.
         words.execute { Crashes.guard("nearby", Unit) {
             val text = input.getTextBeforeCursor(1_000, 0)?.toString().orEmpty() + input.getTextAfterCursor(300, 0)?.toString().orEmpty()
-            if (app == fieldPackage) Nearby.inField(text, models)
+            Nearby.read(at, listOf(text), models, fromScreen = false)
         } }
         if (screen) ScreenReader.look { texts ->
-            words.execute { Crashes.guard("nearby", Unit) { if (app == fieldPackage) Nearby.onScreen(texts, models) } }
+            words.execute { Crashes.guard("nearby", Unit) { Nearby.read(at, texts, models, fromScreen = true) } }
         }
     }
     internal fun beginSpeech(): Boolean {
@@ -973,7 +973,7 @@ class HexKeyboard : InputMethodService() {
     private fun typesHardwareKeys() = bar == null && engine.hardwareTyping
     override fun onFinishInputView(finishingInput: Boolean) { leaveEditor(finishingInput); super.onFinishInputView(finishingInput) }
     override fun onFinishInput() {
-        field.finished(); fieldPackage = null; fieldId = 0; Habits.saveAll()
+        field.finished(); Nearby.forget(); fieldPackage = null; fieldId = 0; Habits.saveAll()
         leaveEditor(fieldGone = true); inField = false; super.onFinishInput()
     }
     // The keyboard dismissed: the next showing has its keys again (Labs › Keyboard › Voice bar from the Hex menu), or

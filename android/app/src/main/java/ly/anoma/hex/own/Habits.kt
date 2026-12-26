@@ -104,10 +104,14 @@ internal class Habits private constructor(private val model: TypingModel, privat
         put(before, id, 1f)
         if (first >= 0) third(first, before, id, 1f)
         lately.addLast(id); fresh.merge(id, 1, Int::plus)
-        if (lately.size > LATELY) lately.removeFirst().let { old -> fresh.computeIfPresent(old) { _, times -> (times - 1).takeIf { it > 0 } } }
+        if (lately.size > LATELY) lessRecent(lately.removeFirst())
         if (total > MOST) fade()
         if (++unsaved == SAVE_EVERY) writer.execute(this::save)
         return false
+    }
+
+    private fun lessRecent(id: Int) {
+        fresh.computeIfPresent(id) { _, times -> (times - 1).takeIf { it > 0 } }
     }
 
     /** A word that was counted was deleted or changed after all. */
@@ -116,6 +120,8 @@ internal class Habits private constructor(private val model: TypingModel, privat
         unsaved++
         if (id < 0) { strange.computeIfPresent(word) { _, times -> (times - 1).takeIf { it > 0 } }; return }
         fun less(now: Float) = (now - 1f).takeIf { it >= FAINT }
+        val recent = lately.lastIndexOf(id)
+        if (recent >= 0) lessRecent(lately.removeAt(recent))
         if (words[id] == null) return
         words.computeIfPresent(id) { _, times -> less(times) }
         total = (total - 1f).coerceAtLeast(0f)
@@ -303,13 +309,14 @@ internal class HabitWatch {
             if (one.range.first == 0 && cut) continue
             val end = line.substring(0, one.range.last + 1).takeLast(MARK)
             if (end in told) continue
-            told.addLast(end); if (told.size > 8) told.removeFirst()
             // Part of an address, a number or a name of a file.
             val around = listOf(line.getOrNull(one.range.first - 1), line.getOrNull(one.range.last + 1))
             if (around.any { it != null && (it.isDigit() || it in "@/_#\\-") } || line.getOrNull(one.range.last + 2)?.isLetter() == true &&
                 around[1] == '.') continue
+            val counts = habits(one.value) ?: continue
+            told.addLast(end); if (told.size > 8) told.removeFirst()
             val (earlier, before) = beside(line, found, at)
-            if (habits(one.value)?.wrote(earlier, before, plain(one)) == true) learned(one.value, line.substring(0, one.range.first))
+            if (counts.wrote(earlier, before, plain(one))) learned(one.value, line.substring(0, one.range.first))
         }
         if (all) told.clear()
     }

@@ -119,7 +119,12 @@ internal class KeyboardEngine(
         private set
     private var fieldLearns = true
     /** Private typing was turned on or off. */
-    fun privacyChanged() { learnsTyping = fieldLearns && !privately(); habitWatch.forget(); surface?.toolsChanged() }
+    fun privacyChanged() {
+        learnsTyping = fieldLearns && !privately()
+        ly.anoma.hex.own.Nearby.forget()
+        forgetFieldWords()
+        surface?.toolsChanged()
+    }
     private var prefix = ""
     private var expectedCaret = -1
     private val pendingCarets = ArrayDeque<Int>()
@@ -191,7 +196,10 @@ internal class KeyboardEngine(
         val seq = selectionSeq
         val hadKnown = selStart >= 0 && selEnd >= 0
         val base = minOf(selStart, selEnd)
+        val replacingSelection = selStart != selEnd
         if (!target.commit(text)) return false
+        if (replacingSelection) typedTail = ""
+        written(text)
         if (selectionSeq == seq && hadKnown) {
             val caret = base + text.length
             selStart = caret; selEnd = caret
@@ -205,6 +213,7 @@ internal class KeyboardEngine(
         val beforeCaret = selStart
         val ok = if (codePoints) target.deleteCodePointsBefore(length) else target.deleteBefore(length)
         if (!ok) return false
+        typedTail = typedTail.dropLast(length)
         if (selectionSeq == seq && hadKnown) {
             val delta = if (codePoints) 1 else length
             val caret = (beforeCaret - delta).coerceAtLeast(0)
@@ -218,7 +227,9 @@ internal class KeyboardEngine(
     private fun composeToTarget(text: String, at: Int): Boolean {
         unmark()
         val seq = selectionSeq
+        val removed = if (composing && at in 0..selStart) selStart - at else 0
         if (!target.compose(text)) return false
+        written(text, removed)
         if (selectionSeq == seq) { selStart = at + text.length; selEnd = selStart }
         return true
     }
@@ -320,7 +331,7 @@ internal class KeyboardEngine(
         symbols = pad != null
         more = false; shift.reset()
         selStart = attribute.initialSelStart; selEnd = attribute.initialSelEnd
-        typedFrom = null; dropping = null; refused = null
+        forgetFieldWords()
         refreshCaps(force = true); capsSoon()
     }
 
@@ -897,8 +908,17 @@ internal class KeyboardEngine(
     private class Sweep(val old: String, val new: String, val fixes: List<Undo>)
     /** What the last full stop corrected, until anything else is typed. */
     private var swept: Sweep? = null
-    /** The end of the text before the first key here, or null until there is one. */
-    private var typedFrom: String? = null
+    /** Only the contiguous text written here is eligible. An app's Paste menu, cursor jump or
+     * independent rewrite can change the editor without calling pasted(). Fail closed on a mismatch. */
+    private var typedTail = ""
+    private fun written(text: String, removed: Int = 0) {
+        if (secure || !correctingField || !feedback.autocorrect || !wholeSentence()) { typedTail = ""; return }
+        typedTail = (typedTail.dropLast(removed) + text).takeLast(SENTENCE)
+    }
+    private fun forgetFieldWords() {
+        typedTail = ""; dropping = null; refused = null
+        corrected.clear(); leave.clear(); habitWatch.forget()
+    }
     private val marks = ArrayDeque<IntRange>()
     private var marked = false
     private val nextMark = object : Runnable {
@@ -932,8 +952,8 @@ internal class KeyboardEngine(
         while (from >= 0 && text[from] != '\n' && !(text[from] in ".!?…" && text.getOrNull(from + 1)?.isWhitespace() == true)) from--
         // The first word of a text that was cut may be half a word.
         if (from < 0 && text.length >= SENTENCE) from = text.indexOf(' ').takeIf { it >= 0 } ?: return
-        // What was there before anything was typed here, pasted or said is not looked through.
-        typedFrom?.takeIf { it.isNotEmpty() }?.let { there -> text.lastIndexOf(there).takeIf { it >= 0 }?.let { from = maxOf(from, it + there.length - 1) } }
+        if (typedTail.isEmpty() || !text.endsWith(typedTail)) { typedTail = ""; return }
+        from = maxOf(from, text.length - typedTail.length - 1)
         val found = WORDS.findAll(text.substring(0, end)).filter { it.range.first > from }.toList().takeLast(SENTENCE_WORDS)
         val fixes = ArrayList<Pair<IntRange, String>>(); val undos = ArrayList<Undo>()
         for ((i, one) in found.withIndex()) {
@@ -965,7 +985,8 @@ internal class KeyboardEngine(
         val base = if (selStart >= 0 && selStart == selEnd) selStart - new.length else -1
         if (learnsTyping) for ((i, fix) in undos.withIndex()) {
             fixed(fix, text.substring(0, start) + new.substring(0, places[i].first))
-            habitsOf(fix.original)?.unwrote(null, null, plain(fix.original))
+            // The final word may not have been counted yet. Only retract a recorded occurrence.
+            habitWatch.dropped(text.substring(0, fixes[i].first.last + 1), ::habitsOf)
         }
         swept = Sweep(old, new, undos)
         if (feedback.keyboardTools) surface?.toolsChanged()
@@ -1307,6 +1328,10 @@ internal class KeyboardEngine(
         val ok = try {
             (old.isEmpty() || target.deleteBefore(old.length)) && target.commit(new)
         } finally { target.endBatch() }
+        if (ok) {
+            if (!typedTail.endsWith(old)) typedTail = ""
+            else written(new, old.length)
+        }
         if (ok && selectionSeq == seq && hadKnown) {
             val caret = (base - old.length).coerceAtLeast(0) + new.length
             selStart = caret; selEnd = caret
@@ -1672,7 +1697,7 @@ internal class KeyboardEngine(
     }
     /** Text went in through the editor's own paste (the strip's Paste tool): the word in progress is not
      * what is before the cursor any more. */
-    fun pasted() { edited(); typedFrom = null; adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList()) }
+    fun pasted() { edited(); typedTail = ""; adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList()) }
 
     fun enter() {
         emojiQuery?.let { it.enter(); return }
@@ -1759,7 +1784,7 @@ internal class KeyboardEngine(
         tracker.finish(); main?.removeCallbacks(checkDictation)
         adaptive?.forget(); adaptive?.save()
         shift.reset()
-        edited(); resetTyping(); clearSpaces(); word = null; showStrip(emptyList())
+        edited(); resetTyping(); clearSpaces(); word = null; forgetFieldWords(); showStrip(emptyList())
     }
 
     /** Dictated text with only the separators missing at the cursor; mid-sentence its first word loses
@@ -1804,7 +1829,7 @@ internal class KeyboardEngine(
             adaptive?.forget()
             continuation.record(if (signature) result else null)
             if (!secure) offerUndo(Dictated(result, target.after(16).orEmpty()))
-            typedFrom = null
+            typedTail = ""
             // What is typed next goes on in the language that was spoken.
             if (language != null) lean(if (language == "no") "nb" else language)
             if (apart) { clearSpaces(); pickedAnchor = advanceBefore(before.orEmpty(), if (pulls) 1 else 0, result) }
@@ -1896,7 +1921,6 @@ internal class KeyboardEngine(
         afterRead = false
         edits++
         unmark(); swept = null
-        if (typedFrom == null) typedFrom = before().takeLast(48)
         if (dictated != null) offerUndo(null); continuation.clear(); forgetSwipe(); retries.forget()
     }
 

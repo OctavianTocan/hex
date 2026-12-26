@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.edit
 import ly.anoma.hex.Entry
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
@@ -41,9 +42,18 @@ internal object Nearby {
     @Volatile private var screen = emptyList<String>()
     @Volatile private var spelled = emptyMap<String, String>()
 
-    fun forget() { field = emptyList(); screen = emptyList(); spelled = emptyMap() }
-    fun inField(text: String, models: List<TypingModel>) { field = pick(listOf(text), models, titles = false); join() }
-    fun onScreen(texts: List<String>, models: List<TypingModel>) { screen = pick(texts, models, titles = true); join() }
+    // A worker still reading an old field must never refill the next field, even in the same app.
+    @Volatile var session = Any()
+        private set
+    @Synchronized fun forget() { session = Any(); field = emptyList(); screen = emptyList(); spelled = emptyMap() }
+    fun read(at: Any, texts: List<String>, models: List<TypingModel>, fromScreen: Boolean) {
+        val found = pick(texts, models, titles = fromScreen)
+        synchronized(this) {
+            if (at !== session) return
+            if (fromScreen) screen = found else field = found
+            join()
+        }
+    }
     private fun join() { spelled = (screen + field).associateBy { it.lowercase().replace('’', '\'') } }
 
     fun hints(): List<String> = (field.take(SAID / 2) + screen).distinct().take(SAID)
@@ -89,15 +99,28 @@ internal object ScreenReader {
 
     fun want(context: Context, on: Boolean) {
         // Android makes an assistant's recognizer the one other apps use, so there has to be one.
-        if (on) SpeechRecognizerLab.setEnabled(context, true)
+        val prefs = context.getSharedPreferences("own-assistant", Context.MODE_PRIVATE)
+        if (on && !SpeechRecognizerLab.enabled(context)) {
+            prefs.edit { putBoolean("enabledRecognizer", true) }
+            SpeechRecognizerLab.setEnabled(context, true)
+        }
         context.packageManager.setComponentEnabledSetting(service(context),
             if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
-        if (!on) waiting = null
+        if (!on) {
+            waiting = null
+            Nearby.forget()
+            // Leave an independently enabled recognizer alone, including on upgrade from an older build.
+            if (prefs.getBoolean("enabledRecognizer", false)) {
+                SpeechRecognizerLab.setEnabled(context, false)
+                prefs.edit { remove("enabledRecognizer") }
+            }
+        }
     }
 
     /** [heard] gets the texts on the screen a moment later, on the main thread, or nothing where that can't be. */
     fun look(heard: (List<String>) -> Unit) {
         val service = running ?: return
+        if (!works(service)) return
         waiting = heard
         Crashes.guard("screen", Unit) {
             service.showSession(Bundle().apply { putBoolean(OURS, true) }, VoiceInteractionSession.SHOW_WITH_ASSIST)
@@ -146,12 +169,14 @@ class ScreenSessions : VoiceInteractionSessionService() {
     private class Look(context: Context) : VoiceInteractionSession(context) {
         private val main = Handler(Looper.getMainLooper())
         private val texts = ArrayList<String>()
+        private var recipient: ((List<String>) -> Unit)? = null
         private val leave = Runnable { Crashes.guard("screen", Unit) { hide() } }
         private var ours = false
 
         override fun onPrepareShow(args: Bundle?, showFlags: Int) {
             super.onPrepareShow(args, showFlags)
             ours = args?.getBoolean(ScreenReader.OURS) == true
+            recipient = if (ours) ScreenReader.waiting else null
             // There is nothing to see, and the keyboard keeps the field.
             setUiEnabled(false)
         }
@@ -166,18 +191,25 @@ class ScreenSessions : VoiceInteractionSessionService() {
             }
         }
         override fun onHandleAssist(state: VoiceInteractionSession.AssistState) {
-            if (!ours) return
+            val deliver = recipient ?: return
             val structure = state.assistStructure ?: return
             Thread {
                 val found = Crashes.guard("screen", emptyList()) { ScreenReader.texts(structure) }
                 main.post {
+                    if (deliver !== recipient || deliver !== ScreenReader.waiting) return@post
                     texts += found
-                    ScreenReader.waiting?.invoke(texts.toList())
+                    deliver(texts.toList())
                     main.removeCallbacks(leave); main.postDelayed(leave, 150)
                 }
             }.start()
         }
-        override fun onHide() { super.onHide(); texts.clear(); ScreenReader.waiting = null }
+        override fun onHide() {
+            super.onHide()
+            main.removeCallbacks(leave)
+            texts.clear()
+            if (ScreenReader.waiting === recipient) ScreenReader.waiting = null
+            recipient = null
+        }
     }
     private companion object { const val PATIENCE_MS = 2_000L }
 }

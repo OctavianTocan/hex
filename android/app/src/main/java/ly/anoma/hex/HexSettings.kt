@@ -233,8 +233,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     var quickDictation by remember { mutableStateOf(QuickDictation.enabled(context)) }
     // Labs › Keyboard › Answer apps' speech requests is the speech activity's enabled state, not a preference.
     var speechRequests by remember { mutableStateOf(SpeechRequests.enabled(context)) }
-    // Labs › Dictation › Speech recognizer for apps is the recognition service's enabled state, not a preference.
-    var speechRecognizer by remember { mutableStateOf(SpeechRecognizerLab.enabled(context)) }
     val dictationSounds = remember(revision) { speech.dictationSounds }
     val soundSet = remember(revision) { speech.soundSet }
     val keyColors = remember(revision) { typing.keyColors }
@@ -595,8 +593,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     QuickDictation.setEnabled(context, it); quickDictation = it
                                 }
                                 Rule()
-                                Toggle(stringResource(R.string.speech_recognizer), stringResource(R.string.speech_recognizer_detail),
-                                    speechRecognizer, noteLines = Int.MAX_VALUE) {
+                                // The assistant can also enable this service while Labs is closed.
+                                val required = remember { ly.anoma.hex.own.ScreenReader.wanted(context) }
+                                var speechRecognizer by remember { mutableStateOf(SpeechRecognizerLab.enabled(context)) }
+                                Toggle(stringResource(R.string.speech_recognizer),
+                                    stringResource(if (required) R.string.own_screen_recognizer else R.string.speech_recognizer_detail),
+                                    speechRecognizer, enabled = !required, noteLines = Int.MAX_VALUE) {
                                     SpeechRecognizerLab.setEnabled(context, it); speechRecognizer = it
                                 }
                                 Rule()

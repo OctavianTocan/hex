@@ -257,6 +257,7 @@
     <string name="own_sentence_check_detail">A full stop, question mark or exclamation mark corrects misspelled words anywhere in the sentence and underlines them for a moment. Delete right after puts yours back.</string>
     <string name="own_screen">Read names on the screen</string>
     <string name="own_screen_detail">While you dictate, Hex looks at the text on the screen for names and terms, so it writes them right. For this Hex has to be the phone’s digital assistant, and Android may flash the edges of the screen each time. Other apps’ speech input then uses Hex too. The words are never saved or sent.</string>
+    <string name="own_screen_recognizer">Required while Read names on the screen is on. You can turn it off in Dictation.</string>
     <string name="own_screen_choose">Choose Hex as the assistant</string>
     <string name="own_screen_choose_detail">Opens Android’s settings. Tap the digital assistant app there.</string>
     <string name="own_screen_privacy">Off until you turn it on. Names and terms from the screen stay in memory until you change apps. Password fields and apps that hide their screen are left out.</string>
