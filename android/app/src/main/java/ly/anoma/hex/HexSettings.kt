@@ -214,7 +214,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val smartQuotes = remember(revision) { typing.smartQuotes }
     val swipeDeleteLetters = remember(revision) { typing.swipeDeleteLetters }
     val holdSpace = remember(revision) { typing.holdSpace }
-    val marksKeepSpace = remember(revision) { typing.marksKeepSpace }
     val swiftKeyLayout = remember(revision) { typing.swiftKeyLayout }
     val compactGerman = remember(revision) { typing.compactGerman }
     val hungarianQwerty = remember(revision) { typing.hungarianQwerty }
@@ -653,9 +652,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     value = stringResource(holdSpace.label), action = { open(Page.Holds) })
                                 Rule()
                                 ImportedWordsRows(typing, revision)
-                                Rule()
-                                Toggle(stringResource(R.string.marks_keep_space), stringResource(R.string.marks_keep_space_detail),
-                                    marksKeepSpace) { typing.marksKeepSpace = it }
                                 Rule()
                                 Toggle(stringResource(R.string.swiftkey_layout), stringResource(R.string.swiftkey_layout_detail),
                                     swiftKeyLayout) { typing.swiftKeyLayout = it }

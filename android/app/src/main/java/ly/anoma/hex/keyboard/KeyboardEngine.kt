@@ -270,6 +270,8 @@ internal class KeyboardEngine(
         if (keepState) {
             editor = attribute
             selStart = attribute.initialSelStart; selEnd = attribute.initialSelEnd
+            // An app that empties its field this way (a message sent) starts a sentence again.
+            edits++; refreshCaps()
             return
         }
         tracker.finish()
@@ -416,15 +418,30 @@ internal class KeyboardEngine(
         if (shift.locked) return true
         // Korean has no capitals: its shift doubles a consonant, so it never comes on by itself.
         if (!feedback.autoCapitalize || layoutLanguage() == Spoken.Korean) return false
-        val mask = (editor?.inputType ?: 0) and
-            (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        val mask = capsMask()
         if (emojiQuery != null || secure || mask == 0) return false
         // A field that never told us where its cursor is has no "same cursor" to keep: ask it every time.
-        if (selStart < 0) return target.capsMode(mask) != 0
+        if (selStart < 0) return capsAt(mask)
         if (capsCaret == selStart && capsMask == mask && capsEdits == edits) return capsAnswer
-        capsAnswer = target.capsMode(mask) != 0
+        capsAnswer = capsAt(mask)
         capsCaret = selStart; capsMask = mask; capsEdits = edits
         return capsAnswer
+    }
+    /** What the field wants in capitals. One for longer writing that takes corrections but says nothing starts its sentences
+     * with one all the same. */
+    private fun capsMask(): Int {
+        val type = editor?.inputType ?: 0
+        val mask = type and (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        val prose = correctingField && plainTextField() && type and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
+        return if (mask == 0 && prose) InputType.TYPE_TEXT_FLAG_CAP_SENTENCES else mask
+    }
+    /** The field's own answer, or ours where it is plain to see: some apps say no while they are still opening. */
+    private fun capsAt(mask: Int): Boolean {
+        if (target.capsMode(mask) != 0) return true
+        if (!target.connected) return false
+        val before = target.before(8) ?: return selStart == 0 && selEnd == 0
+        return before.isEmpty() || before.last() == '\n' ||
+            mask and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0 && before.last() == ' ' && before.trimEnd().lastOrNull()?.let { it in "!?" } == true
     }
     private fun refreshCaps(force: Boolean = false) {
         val was = shift.uppercase
@@ -1185,7 +1202,12 @@ internal class KeyboardEngine(
         type(placed.toString())
     }
 
-    fun type(value: String) {
+    /** Whether [mark] typed after [before] brings a space, as with Gboard's Autospace after punctuation: where words are written,
+     * and nothing after the cursor already keeps them apart. */
+    private fun bringsSpace(mark: String, before: String) = feedback.marksKeepSpace && mark.length == 1 && pad == null && correctingField &&
+        plainTextField() && SpaceRules.bringsSpace(mark[0], before) && !SpaceRules.separates(afterOnce())
+
+    fun type(value: String, physical: Boolean = false) {
         if (searched(value)) return
         if (!target.connected) return
         keyIn()
@@ -1200,11 +1222,14 @@ internal class KeyboardEngine(
         // ("Hello,", or "Hello, " with Space after punctuation); in a URL field, so does any mark that joins a word
         // ("github." and "github/", never "github /").
         val typedSpace = sameAnchor(pickedAnchor, b) || sameAnchor(fixedAnchor, b)
-        if (value.length == 1 && SpaceRules.takesPickedSpace(value[0], exactField) && typedSpace && b.endsWith(" ")) {
+        // As Gboard, a mark also goes against the word past a space typed by hand.
+        val strays = value.length == 1 && !typedSpace && !physical && feedback.marksTakeFixSpace && pad == null && correctingField && plainTextField() &&
+            SpaceRules.takesTypedSpace(value[0], b, layoutLanguage() == Spoken.French)
+        if (strays || value.length == 1 && SpaceRules.takesPickedSpace(value[0], exactField) && typedSpace && b.endsWith(" ")) {
             clearSpaces()
             // Labs › Keyboard › Space after punctuation: the space goes after the mark instead ("here, "), and a space
             // typed next is swallowed as one after a pick is.
-            val moves = feedback.marksKeepSpace && SpaceRules.movesPickedSpace(value[0], exactField)
+            val moves = feedback.marksKeepSpace && SpaceRules.movesPickedSpace(value[0], exactField) && !SpaceRules.separates(afterOnce())
             val inserted = if (moves) "$value " else value
             if (replace(" ", inserted)) {
                 resetTyping()
@@ -1218,28 +1243,33 @@ internal class KeyboardEngine(
         val text = if (value.any { it in SpaceRules.JOINERS || it.isWhitespace() }) b else takeHeldSpace(b)
         clearSpaces()
         val w = word
+        val put = if (!physical && bringsSpace(value, text)) "$value " else value
         if (mark && w != null && pad == null && !exactField && canEndWord() && !afterSwipe) {
             val swap = w.textReplacement(text)
             if (swap != null) {
-                val inserted = smartWord(swap.replacement) + value
+                val inserted = smartWord(swap.replacement) + put
                 if (replace(swap.original, inserted)) {
                     teachEnd(text, swap); resetTyping()
-                    showPredictions(advanceBefore(text, swap.original.length, inserted)); inputDone(); return
+                    val after = advanceBefore(text, swap.original.length, inserted)
+                    if (put != value) pickedAnchor = after
+                    showPredictions(after); inputDone(); return
                 }
             }
             if (feedback.autocorrect && correctingField && w.token.isNotEmpty() && wordBeforeCursorMatches(w, text)) {
                 val lang = w.decoder.model.language
                 val speed = w.speed
                 val fix = guard("fix", null) { w.finish(value[0], commit = ::smartWord) { orig, repl -> keeps(lang, orig, repl) } }
-                if (fix != null && replace(fix.original, fix.replacement + value)) {
+                if (fix != null && replace(fix.original, fix.replacement + put)) {
                     cancelChip()
                     val caretBase = if (expectedCaret >= 0) expectedCaret else selStart
                     teachEnd(text, fix)
                     w.reset()
-                    undo = Undo(lang, fix.original, fix.replacement, speed, trailing = value)
-                    if (caretBase >= 0) recordExpectedCaret(caretBase + fix.replacement.length + value.length - fix.original.length)
-                    wordEnded(advanceBefore(text, fix.original.length, fix.replacement + value))
-                    showPredictions(advanceBefore(text, fix.original.length, fix.replacement + value))
+                    undo = Undo(lang, fix.original, fix.replacement, speed, trailing = put)
+                    if (caretBase >= 0) recordExpectedCaret(caretBase + fix.replacement.length + put.length - fix.original.length)
+                    val after = advanceBefore(text, fix.original.length, fix.replacement + put)
+                    if (put != value) pickedAnchor = after
+                    wordEnded(after)
+                    showPredictions(after)
                     if (feedback.keyboardTools) surface?.toolsChanged()
                     inputDone()
                     return
@@ -1250,9 +1280,11 @@ internal class KeyboardEngine(
         if (value.length == 1 && !value[0].isLetter()) teachEnd(text) else adaptive?.forget()
         if (mark) learnKept(b)
         resetTyping()
-        val ok = commitToTarget(value)
-        if (mark && ok) wordEnded(advanceBefore(text, 0, value))
-        showPredictions(if (w != null && ok) advanceBefore(text, 0, value) else null)
+        val ok = commitToTarget(put)
+        val after = advanceBefore(text, 0, put)
+        if (ok && put != value) pickedAnchor = after
+        if (mark && ok) wordEnded(after)
+        showPredictions(if (w != null && ok) after else null)
         inputDone()
     }
     fun delete() {
@@ -1603,8 +1635,7 @@ internal class KeyboardEngine(
     private fun swipeCapital(before: String, space: Boolean): Boolean {
         if (shift.uppercase) return true
         if (!space || !feedback.autoCapitalize) return false
-        val mask = (editor?.inputType ?: 0) and
-            (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        val mask = capsMask()
         if (mask == 0) return false
         return mask != InputType.TYPE_TEXT_FLAG_CAP_SENTENCES || TypingWord.startsSentence("$before ")
     }

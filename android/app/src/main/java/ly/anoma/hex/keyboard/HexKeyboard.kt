@@ -293,7 +293,7 @@ class HexKeyboard : InputMethodService() {
     /** Another of [Themes] was chosen while this keyboard lives: what is shown is made again in its colours. */
     private val themeChanged = {
         matchNavigationBar()
-        if (bar != null) setInputView(inputView()) else rebuildView()
+        if (bar != null) { setInputView(inputView()); bar?.status(capture.phase, barText(capture.phase)) } else rebuildView()
     }
 
     override fun onCreate() {
@@ -914,7 +914,7 @@ class HexKeyboard : InputMethodService() {
                         char.isLetter() -> engine.hardwareLetter(char.toString())
                         // A quote inside a word joins it, as the keys' own quote does.
                         char == '\'' || char == '"' -> { engine.quote(char); true }
-                        else -> { engine.type(char.toString()); true }
+                        else -> { engine.type(char.toString(), physical = true); true }
                     }
                     if (typed) { taken.add(keyCode); return true }
                 }

@@ -22,6 +22,21 @@ internal object SpaceRules {
      * punctuation on ("here" picked, then "," gives "here, "): a clause mark outside a URL field, which keeps joining. */
     fun movesPickedSpace(mark: Char, url: Boolean) = !url && mark in CLAUSE_MARKS
 
+    /** Whether [mark], typed after a space of the person's own, goes against the word before it: "hello" space "?" is "hello?".
+     * French writes a space before its ? and !. */
+    fun takesTypedSpace(mark: Char, before: String, french: Boolean) = mark in (if (french) ",." else ",.!?") && before.length >= 2 &&
+        before.last() == ' ' && before[before.length - 2].let { it.isLetterOrDigit() || it in ")]\"'»”’" }
+
+    /** Whether [mark], typed right against the end of [before], brings its own space. Not in an address, a number, a file's
+     * path or initials ("e.g.", "U.S."). */
+    fun bringsSpace(mark: Char, before: String): Boolean {
+        if (mark !in ",.!?;") return false
+        val last = before.takeLastWhile { !it.isWhitespace() }
+        val word = last.trimEnd('"', '”', '’', '\'')
+        if (word.lastOrNull()?.isLetter() != true || word.any { it in "@/\\:._#=<>{}()[]&%$" || it.isDigit() }) return false
+        return mark != '.' || word.length > 1 && !word.startsWith("www", ignoreCase = true)
+    }
+
     /** How much text before the cursor Labs › Keyboard › Closing quotes take the space reads for its paragraph. */
     const val QUOTE_LOOKBACK = 1000
 

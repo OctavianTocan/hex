@@ -172,7 +172,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         if (!spaceKey.isPressed || !spaceGesture.still || searching) return@Runnable
         when (ime.feedback.holdSpace.hold) {
             HoldSpace.Hold.LanguageList -> { spaceKey.isPressed = false; spaceKey.performLongClick() }
-            HoldSpace.Hold.Trackpad -> { spaceGesture.hold(); tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent) }
+            HoldSpace.Hold.Trackpad -> { spaceGesture.hold(); tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this) }
             // As the Hex key held: the key leaves the rollover, so other keys type around it, and it types no space.
             HoldSpace.Hold.Dictation -> if (ime.beginSpeech()) { talkingSpace = true; roll.up(spaceKey); clearCallout() }
         }
@@ -182,7 +182,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private var deleteSlide: DeleteSlide? = null
     /** Labs › Keyboard › Tick while sliding: a release tick for each step of a space bar or Delete slide, with Haptics on. */
     private fun slideTick() {
-        if (ime.feedback.slideTicks && ime.feedback.haptics) tap(context, true, Tap.Release, ime.feedback.vibrationPercent)
+        if (ime.feedback.slideTicks && ime.feedback.haptics) tap(context, true, Tap.Release, ime.feedback.vibrationPercent, this)
     }
     // Keyboard › Swipe typing: the letter touch that may become a swipe (the latest finger down on a letter), the
     // swipe it became, and its trail over the keys.
@@ -837,7 +837,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             p.setRecentEmojiProvider(recents)
             p.setOnEmojiPickedListener { item ->
                 // Gboard's tap as an emoji is chosen; the picker's own view plays the click.
-                tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent)
+                tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
                 ime.engine.type(item.emoji)
             }
             picker = p; addView(p, headerCount(), LayoutParams(LayoutParams.MATCH_PARENT, gridHeight))
@@ -878,13 +878,13 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         if (ime.feedback.emojiFavourites) {
             val row = favourites ?: EmojiFavouritesRow(context, quiet).also { row ->
                 row.onPick = { emoji ->
-                    tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent)
+                    tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
                     ime.engine.type(emoji)
                     recents.recordSelection(emoji)
                     row.show(EmojiFavourites.chips(ime.feedback.pinnedEmoji, recents.recent()))
                 }
                 row.onToggle = { emoji ->
-                    tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent)
+                    tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
                     ime.feedback.pinnedEmoji = EmojiFavourites.toggle(ime.feedback.pinnedEmoji, emoji)
                     row.show(EmojiFavourites.chips(ime.feedback.pinnedEmoji, recents.recent()))
                 }
@@ -907,7 +907,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         if (!emojiOpen || searching) return
         cancelGestures()
         val view = search ?: EmojiSearchView(context, ink, quiet, caps.key, pick = { emoji ->
-            tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent)
+            tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
             ime.engine.typeIntoField(emoji)
             recents.recordSelection(emoji)
         }, close = ::endSearch).also { search = it; addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, 0)) }
@@ -1017,7 +1017,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                             pendingAccents = null
                             if (!v.isPressed) return@Runnable
                             v.isPressed = false; roll.up(k); done()
-                            if (ime.feedback.haptics) tap(context, true, Tap.Press, ime.feedback.vibrationPercent)
+                            if (ime.feedback.haptics) tap(context, true, Tap.Press, ime.feedback.vibrationPercent, this)
                             open?.invoke()
                         }
                         postDelayed(pendingAccents!!, ime.feedback.holdKeysMillis)
@@ -1026,7 +1026,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                             if (!v.isPressed) return@Runnable
                             feedback.hold(k.face, options, default(), ordered())
                             // Labs › Keyboard › Click when a hold opens: the press's click, felt as the options appear.
-                            if (ime.feedback.holdClick && ime.feedback.haptics) tap(context, true, Tap.Press, ime.feedback.vibrationPercent)
+                            if (ime.feedback.holdClick && ime.feedback.haptics) tap(context, true, Tap.Press, ime.feedback.vibrationPercent, this)
                         }
                         postDelayed(pendingAccents!!, ime.feedback.holdKeysMillis)
                     }

@@ -77,7 +77,9 @@ internal object Crashes {
     private fun forgivable(why: Throwable): Boolean {
         if (recover == null) return false
         if (generateSequence(why) { it.cause }.take(5).flatMap { it.stackTrace.asSequence() }.any {
-                it.className.startsWith("androidx.compose.") || it.className == "android.app.ActivityThread" && it.methodName in STARTING }) return false
+                it.className.startsWith("androidx.compose.") || it.className == "android.app.ActivityThread" && it.methodName in STARTING ||
+                // Cut short while it opens the keyboard, Android thinks it is still at it and never opens it again.
+                it.className == "android.inputmethodservice.InputMethodService" && it.methodName == "showWindow" }) return false
         val now = SystemClock.uptimeMillis()
         return synchronized(failed) {
             while (failed.isNotEmpty() && now - failed.first() > ROW_MS) failed.removeFirst()

@@ -141,9 +141,9 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         set(value) { prefs.edit().putBoolean(MARKS_TAKE_FIX_SPACE, value).apply() }
     /** Labs › Keyboard › Space after punctuation: outside URL fields, a clause mark that takes a pick's space (or, with
      * Punctuation after autocorrect, a fix's) puts it back after itself ("here", ",", gives "here, "), and a space typed
-     * straight after is swallowed as one after a pick is (#3000). Off by default. */
+     * straight after is swallowed as one after a pick is (#3000). A mark typed against a word brings its space too. */
     var marksKeepSpace: Boolean
-        get() = prefs.getBoolean(MARKS_KEEP_SPACE, false)
+        get() = prefs.getBoolean(MARKS_KEEP_SPACE, true)
         set(value) { prefs.edit().putBoolean(MARKS_KEEP_SPACE, value).apply() }
     /** Labs › Keyboard › Click when a hold opens: with Haptics on, a held key plays a key press's click the moment its
      * symbols or accents open (#3006). Off by default. */

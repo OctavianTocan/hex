@@ -2,7 +2,9 @@ package ly.anoma.hex.keyboard
 
 import android.content.Context
 import android.graphics.Rect
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
@@ -77,6 +79,52 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** Whether these keys are still the size Settings asks for: a new height needs a new view. */
     fun sized(share: Float) = size.share == share
     fun colored(color: KeyColor) = paints.color == color
+
+    /** What the finger is on outside the keys, felt once it lifts there, as the touch may still become a scroll. */
+    private var waiting = false
+    private var downX = 0f
+    private var downY = 0f
+
+    /** Everything that can be pressed is felt and heard as a key is: suggestions, the top bar, the pages. The keys and the
+     * emoji see to themselves, and so does whatever is marked own_felt. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                waiting = false; downX = event.x; downY = event.y
+                val found = pressable(this, event.x, event.y)
+                if (found != null) { if (scrolls(found)) waiting = true else pressed() }
+            }
+            MotionEvent.ACTION_UP -> if (waiting) {
+                waiting = false
+                if (kotlin.math.hypot(event.x - downX, event.y - downY) < ViewConfiguration.get(context).scaledTouchSlop) pressed()
+            }
+            MotionEvent.ACTION_CANCEL -> waiting = false
+        }
+        return super.dispatchTouchEvent(event)
+    }
+    private fun pressed() {
+        tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
+        KeyClick.play(context, android.media.AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent)
+    }
+    private fun pressable(group: ViewGroup, x: Float, y: Float): View? {
+        for (i in group.childCount - 1 downTo 0) {
+            val view = group.getChildAt(i)
+            val inX = x - view.left - view.translationX; val inY = y - view.top - view.translationY
+            if (view.visibility != VISIBLE || view === keys || inX < 0 || inY < 0 || inX >= view.width || inY >= view.height) continue
+            if (view.getTag(R.id.own_felt) != null) return null
+            (view as? ViewGroup)?.let { pressable(it, inX + it.scrollX, inY + it.scrollY) }?.let { return it }
+            if (view.isClickable && view.isEnabled) return view
+        }
+        return null
+    }
+    private fun scrolls(view: View): Boolean {
+        var at = view.parent as? View
+        while (at != null && at !== this) {
+            if (at.canScrollVertically(1) || at.canScrollVertically(-1) || at.canScrollHorizontally(1) || at.canScrollHorizontally(-1)) return true
+            at = at.parent as? View
+        }
+        return false
+    }
 
     override fun showPage(page: KeyboardPage) {
         keys.showPage(page)

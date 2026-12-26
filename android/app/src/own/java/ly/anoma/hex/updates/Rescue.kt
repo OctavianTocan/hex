@@ -92,7 +92,7 @@ class Rescue : Activity() {
         says.text = when (phase) {
             Phase.Asking -> getString(R.string.own_update_allow)
             Phase.Offline -> getString(R.string.own_update_offline)
-            Phase.Failed -> getString(R.string.own_update_failed) + "\n" + Updates.why.value
+            Phase.Failed -> if (Updates.full) Updates.why.value else getString(R.string.own_update_failed) + "\n" + Updates.why.value
             Phase.Installing -> getString(R.string.own_update_closes)
             else -> getString(when {
                 new -> R.string.own_update_title

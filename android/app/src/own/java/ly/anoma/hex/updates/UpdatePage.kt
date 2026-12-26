@@ -137,6 +137,7 @@ private fun UpdatePage(release: Release, away: () -> Unit) {
         phase == Phase.Asking -> stringResource(R.string.own_update_allow)
         phase == Phase.Loading -> stringResource(R.string.own_update_downloading)
         phase == Phase.Offline -> stringResource(R.string.own_update_offline)
+        phase == Phase.Failed && Updates.full -> why
         phase == Phase.Failed -> stringResource(R.string.own_update_failed) + if (why.isEmpty()) "" else "\n$why"
         slow -> stringResource(R.string.own_update_slow)
         phase == Phase.Installing -> stringResource(R.string.own_update_closes)

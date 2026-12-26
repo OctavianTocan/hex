@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Binder
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.Parcel
 import android.os.Process
 import java.util.concurrent.CountDownLatch
@@ -46,11 +48,13 @@ class Thinker : Service() {
         }
     }
 
-    override fun onBind(intent: Intent): IBinder = line
-    /** Nobody has a model any more, so the process has nothing left to be there for. */
-    override fun onDestroy() { super.onDestroy(); Process.killProcess(Process.myPid()) }
+    override fun onBind(intent: Intent): IBinder { ending.removeCallbacks(end); return line }
+    /** Nobody has a model any more, so the process has nothing left to be there for, unless it is asked for again just then. */
+    override fun onDestroy() { super.onDestroy(); ending.postDelayed(end, 500) }
 
     internal companion object {
+        private val ending = Handler(Looper.getMainLooper())
+        private val end = Runnable { Process.killProcess(Process.myPid()) }
         const val LOAD = IBinder.FIRST_CALL_TRANSACTION
         const val FREE = LOAD + 1
         const val STARTS = LOAD + 2

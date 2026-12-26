@@ -68,7 +68,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
             downAt = event.eventTime
-            tap(context, haptics(), Tap.Press, vibrationPercent())
+            tap(context, haptics(), Tap.Press, vibrationPercent(), this)
             KeyClick.play(context, sound, clickPercent())
         }
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_POINTER_UP) liftAt = event.eventTime
@@ -77,7 +77,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     /** A key that acts as it lifts lifted: Gboard's second, lighter tick, only after a press of
      * [KeyboardMetrics.RELEASE_TICK_MS] or more (Gboard: none at 190 ms, one at 200 ms). */
     fun typedOnLift() {
-        if (liftAt - downAt >= KeyboardMetrics.RELEASE_TICK_MS) tap(context, haptics(), Tap.Release, vibrationPercent())
+        if (liftAt - downAt >= KeyboardMetrics.RELEASE_TICK_MS) tap(context, haptics(), Tap.Release, vibrationPercent(), this)
     }
     /** Row 1's digit, small in the corner, quiet enough that the key still reads as its letter. */
     fun hint(text: String?) {

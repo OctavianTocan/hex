@@ -28,10 +28,9 @@ import ly.anoma.hex.Label
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
 import ly.anoma.hex.Toggle
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
+import android.os.SystemClock
+import androidx.compose.runtime.mutableLongStateOf
 import android.net.Uri
 import android.provider.Settings
 import ly.anoma.hex.keyboard.ClipboardHistory
@@ -40,8 +39,6 @@ import ly.anoma.hex.label
 import ly.anoma.hex.typing.AdaptiveTouchModel
 import ly.anoma.hex.typing.AdaptiveTouchStore
 import ly.anoma.hex.typing.TypingPreferences
-
-private tailrec fun activity(c: Context): Activity? = when (c) { is Activity -> c; is ContextWrapper -> activity(c.baseContext); else -> null }
 
 /** Settings › Keyboard: everything the keyboard does while you type, by what it is about. How it looks is in Appearance, and
  * Hex's own trials, which are off until somebody wants them, stay in Labs. [layout] is Hex's rows for the layout and the height;
@@ -66,6 +63,8 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
             remember(revision) { typing.autoCapitalize }) { typing.autoCapitalize = it }
         Rule(); Switch(R.string.marks_take_fix_space, R.string.marks_take_fix_space_detail,
             remember(revision) { typing.marksTakeFixSpace }) { typing.marksTakeFixSpace = it }
+        Rule(); Switch(R.string.marks_keep_space, R.string.own_marks_space,
+            remember(revision) { typing.marksKeepSpace }) { typing.marksKeepSpace = it }
         Rule(); Switch(R.string.closing_quote_takes_space, R.string.closing_quote_takes_space_detail,
             remember(revision) { typing.closingQuoteTakesSpace }) { typing.closingQuoteTakesSpace = it }
         Rule(); HabitRows()
@@ -98,10 +97,11 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
     Group(R.string.own_group_bar)
     Card {
         var pictures by remember(revision) { mutableStateOf(Pictures.allowed(context)) }
-        // Once Android no longer asks, only the phone's own settings can allow it.
+        // Android that answers at once didn't ask: then only the phone's own settings can allow it.
+        var asked by remember { mutableLongStateOf(0L) }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             pictures = it
-            if (!it && activity(context)?.shouldShowRequestPermissionRationale(Pictures.PERMISSION) == false) runCatching {
+            if (!it && SystemClock.elapsedRealtime() - asked < 400) runCatching {
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             }
         }
@@ -115,7 +115,9 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         Rule(); Switch(R.string.offer_copied, R.string.offer_copied_detail, remember(revision) { typing.offerCopied }) { typing.offerCopied = it }
         // Always offered, as Gboard does; a row only while Android keeps screenshots from Hex.
         if (!pictures) {
-            Rule(); Entry(stringResource(R.string.own_pictures), stringResource(R.string.own_pictures_detail)) { ask.launch(Pictures.PERMISSION) }
+            Rule(); Entry(stringResource(R.string.own_pictures), stringResource(R.string.own_pictures_detail)) {
+                asked = SystemClock.elapsedRealtime(); ask.launch(Pictures.PERMISSION)
+            }
         }
         Rule(); Switch(R.string.password_manager_suggestions, R.string.password_manager_suggestions_detail,
             remember(revision) { typing.passwordManagerSuggestions }) { typing.passwordManagerSuggestions = it }

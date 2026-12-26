@@ -3,6 +3,9 @@ package ly.anoma.hex.keyboard
 import android.content.Context
 import android.media.AudioAttributes
 import android.os.Build
+import android.provider.Settings
+import android.view.HapticFeedbackConstants
+import android.view.View
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -56,13 +59,25 @@ internal sealed interface TapPlay {
  * feedback setting, strength and Do Not Disturb still apply, through the taps' touch usage. */
 internal fun vibrates(haptics: Boolean) = haptics
 
-/** Plays [tap] on the vibrator itself rather than through View.performHapticFeedback, whose keyboard
+/** Whether the phone's own keyboard feedback is felt: not where its setting for that is off, which One UI writes for its own
+ * keyboard only. There, and where it can't be read on a Samsung, Hex plays the taps itself. */
+private fun phoneTaps(context: Context): Boolean {
+    val on = runCatching { Settings.System.getInt(context.contentResolver, "keyboard_vibration_enabled", -1) }.getOrDefault(-1)
+    return if (on >= 0) on != 0 else !Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+}
+
+/** Without a view that can ask the phone for its keyboard feedback, plays [tap] on the vibrator itself rather than through View.performHapticFeedback, whose keyboard
  * effects each phone maker may tie to its own keyboard's settings (One UI does), so the Haptics switch is
  * felt on every phone; only this path plays, so a press is never felt twice. The taps are touch feedback
  * (USAGE_TOUCH; before Android 13, sonification audio attributes, which Android maps to it), so the
  * system's touch vibration setting and Do Not Disturb apply to them as to Android's own. */
-internal fun tap(context: Context, haptics: Boolean, tap: Tap, strength: Int? = null) {
+internal fun tap(context: Context, haptics: Boolean, tap: Tap, strength: Int? = null, view: View? = null) {
     if (!vibrates(haptics)) { TapCounts.stopped.incrementAndGet(); return }
+    // As it comes, a key feels as the phone's maker tuned it for keyboards: the same feedback Android's own keyboard asks for.
+    if (view != null && strength == null && tap.typing && phoneTaps(context) && view.performHapticFeedback(
+            if (tap == Tap.Release) HapticFeedbackConstants.KEYBOARD_RELEASE else HapticFeedbackConstants.KEYBOARD_PRESS)) {
+        TapCounts.asked.incrementAndGet(); return
+    }
     val vibrator = context.getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return
     if (!vibrator.hasVibrator()) return
     val effect = tap.effect(vibrator, strength)

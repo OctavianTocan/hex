@@ -25,6 +25,8 @@ internal class Language private constructor(private val name: String, val bytes:
     @Volatile private var place: Place? = null
     private var used = 0L
     private var due: ScheduledFuture<*>? = null
+    /** Nobody has asked for it since it was left. */
+    @Volatile private var left = false
     private var app: Context? = null
     /** It is loaded and answers at once. */
     val awake get() = place != null
@@ -37,6 +39,7 @@ internal class Language private constructor(private val name: String, val bytes:
     /** Loads it if need be. Only on its own thread, as everything below but [stop]. */
     fun ready(context: Context): Boolean {
         used = System.nanoTime()
+        left = false
         place?.let { if (it.far.isBinderAlive) return true else lost() }
         if (!here(context) || !fits(context)) return false
         val file = store.verified(context) ?: return false
@@ -103,24 +106,29 @@ internal class Language private constructor(private val name: String, val bytes:
         val old = place ?: return
         place = null
         Thinking.call(old.far, Thinker.FREE, { writeLong(old.handle) }) { }
-        app?.let { Thinking.close(it, name) }
+        app?.let {
+            // Given back by a process that is still there: whatever it was starting didn't end it.
+            if (old.far.isBinderAlive) worked(it)
+            Thinking.close(it, name)
+        }
     }
     /** Its process is gone, and everything it had with it. */
     private fun lost() { place = null; app?.let { Thinking.close(it, name) } }
 
     /** Nobody needs it for now: it goes in a moment, unless it is asked again. */
     fun leave() {
-        if (place == null) return
-        thread.schedule({ if (System.nanoTime() - used >= SOON * 1_000_000_000) let() }, SOON, TimeUnit.SECONDS)
+        left = true
+        thread.schedule({ if (left) let() }, SOON, TimeUnit.SECONDS)
     }
 
     /** Gives its memory back once nobody asked for a while. */
-    private fun rest() {
+    private fun rest(wait: Long = idle * 1_000_000_000) {
         due?.cancel(false)
         due = thread.schedule({
             if (place == null) return@schedule
-            if (System.nanoTime() - used >= idle * 1_000_000_000) let() else rest()
-        }, idle, TimeUnit.SECONDS)
+            val more = idle * 1_000_000_000 - (System.nanoTime() - used)
+            if (more <= 0) let() else rest(more)
+        }, wait, TimeUnit.NANOSECONDS)
     }
 
     private fun fits(context: Context) = memory(context).let { !it.lowMemory && it.availMem > bytes + bytes / 4 + SPARE }

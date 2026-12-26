@@ -299,6 +299,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
 
         cancelKey.apply {
             contentDescription = context.getString(R.string.keyboard_cancel_dictation); isFocusable = true
+            setTag(R.id.own_felt, true) // Dictation has cues of its own.
             setOnClickListener { ime.cancelSpeech() }
             addView(View(context).apply { isDuplicateParentStateEnabled = true; background = pressable(color(R.color.modifier)) },
                 LayoutParams(pill, pill, Gravity.CENTER))
@@ -317,6 +318,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             spinner.indeterminateTintList = ColorStateList.valueOf(ink)
             spinner.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             addView(spinner, LayoutParams(dp(18), dp(18), Gravity.CENTER))
+            setTag(R.id.own_felt, true)
             setOnClickListener { ime.toggleSpeech() }
             setOnTouchListener { v, e -> hexTouch(v, e) }
         }

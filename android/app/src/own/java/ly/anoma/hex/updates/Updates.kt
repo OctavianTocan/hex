@@ -97,6 +97,10 @@ internal object Updates {
         if (phase.value == Phase.Asking && allowed(c)) install(c) else lookIfDue(c)
     }
 
+    /** The last try ended for want of room, not at Android. */
+    @Volatile var full = false
+        private set
+
     /** At most every ten minutes, also while the app stays on the screen. */
     fun lookIfDue(c: Context) { if (due(c, 10)) look(c) }
 
@@ -123,11 +127,11 @@ internal object Updates {
         val c = context.applicationContext
         check.value = Check.Running
         worker.execute {
-            val new = try { ask(c) } catch (_: IOException) { check.value = Check.Unknown; null }
+            val new = try { ask(c) } catch (_: Exception) { check.value = Check.Unknown; null }
             c.mainExecutor.execute { keyboard?.invoke(notice(c)) }
             // Already here when the person taps Update. On mobile data only that tap downloads it.
             if (new != null && !c.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
-                try { Server(c).download(new) { percent.value = it } } catch (_: IOException) {}
+                try { Server(c).download(new) { percent.value = it } } catch (_: Exception) {}
         }
     }
 
@@ -155,11 +159,12 @@ internal object Updates {
     private fun put(c: Context, hinted: Boolean = true) {
         try {
             val server = Server(c)
+            full = false
             try {
                 val new = try { ask(c) ?: return ready() } catch (e: IOException) { offer.value?.takeIf(server::here) ?: throw e }
                 server.download(new) { percent.value = it }
             } catch (_: IOException) {
-                if ((offer.value?.size ?: 0) > c.cacheDir.usableSpace) { why.value = c.getString(R.string.own_update_full); phase.value = Phase.Failed }
+                if ((offer.value?.size ?: 0) > c.cacheDir.usableSpace) { full = true; why.value = c.getString(R.string.own_update_full); phase.value = Phase.Failed }
                 else phase.value = Phase.Offline
                 return
             }

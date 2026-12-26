@@ -184,6 +184,7 @@ internal class EditPage(private val context: Context, private val body: LinearLa
     private fun key(view: View, color: Int, repeats: Boolean, act: () -> Unit) {
         view.background = face(color)
         view.isFocusable = true
+        view.setTag(R.id.own_felt, true)
         view.setOnClickListener { act() }
         val again = object : Runnable {
             override fun run() { if (view.isPressed && view.isAttachedToWindow) { act(); view.postDelayed(this, AGAIN) } }
@@ -193,7 +194,7 @@ internal class EditPage(private val context: Context, private val body: LinearLa
                 MotionEvent.ACTION_DOWN -> if (view.isEnabled) {
                     view.isPressed = true
                     view.parent.requestDisallowInterceptTouchEvent(true)
-                    tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent)
+                    tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, view)
                     KeyClick.play(context, AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent)
                     act()
                     if (repeats) view.postDelayed(again, HELD)
