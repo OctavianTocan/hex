@@ -100,3 +100,9 @@ The keys' other fonts, all under the SIL Open Font License 1.1 (fonts-ofl.txt): 
 Hyperlegible Next and JetBrains Mono, from https://github.com/google/fonts, and OpenMono, OpenCode's font, from
 https://github.com/anomalyco/opencode. Google Sans is cut to the Latin, Greek and Cyrillic letters and to its weights from
 400 to 700; the others are unchanged.
+
+Powered by FUTO Swipe. Two of FUTO Holdings' models, from https://huggingface.co/futo-org/futo-swipe, under the FUTO Model
+Weights License 1.0 (futo-swipe.txt): honorable_sturgeon, which reads swipes, and chosen_planarian, which suggests English
+words by the sentence, with its word list. Modified: their numbers are stored as half floats in another order, and the
+sentence model leaves out its table for words that aren't on its list. The files in assets/nets are derived from FUTO Swipe and
+subject to that license, not to Hex's.

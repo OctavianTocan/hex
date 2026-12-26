@@ -56,6 +56,8 @@ internal class KeyboardEngine(
     private val fastTaps: () -> FastTaps? = { null },
     /** Labs › Keyboard › Learn new words: adds a spelling (and its model's language) to Android's personal dictionary. */
     private val learnWord: ((String, String) -> Unit)? = null,
+    /** The other language these keys type, or null (own/TwoLanguages.kt). */
+    private val secondLanguage: () -> String? = { null },
 ) {
     private companion object {
         /** The fix and the decoder's readings wait for this pause in typing: working them out costs a
@@ -63,6 +65,8 @@ internal class KeyboardEngine(
         const val CHIP_PAUSE_MS = 100L
         /** Undo dictation stays this long unless something else happens first (iPhone Hex: 12 s). */
         const val UNDO_MS = 12_000L
+        /** How much more the last words must be the other language's for it to read the next, in nats. */
+        const val SWITCH = 4.0
     }
     private var pendingChip: Runnable? = null
     private val steady = SteadyStrip()
@@ -269,7 +273,7 @@ internal class KeyboardEngine(
         exactField = field.exact
         keyEventEditor = field.keyEvents
         learnsTyping = field.learns
-        resetTyping(); word = null; clearSpaces(); forgetSwipe(); toldSwipe = false
+        resetTyping(); word = null; clearSpaces(); forgetSwipe(); toldSwipe = false; habitWatch.forget()
         adaptive = adaptiveTouch(); adaptive?.beginSession()
         fast = fastTaps()
         pad = Pad.of(attribute.inputType)
@@ -526,13 +530,25 @@ internal class KeyboardEngine(
     private fun keyIn(): Double = fast?.key(clock()) ?: 0.0
     private fun forgetSwipe() { swiped = null; takenBack = null }
     private fun cancelChip() { pendingChip?.let { main?.removeCallbacks(it) }; pendingChip = null }
+    private fun newWord(language: String, standIn: Boolean) =
+        TypingWord(models.getOrPut(language) { loadDecoder(language).also(::loadPersonal) }, feedback.spatial)
+            .also {
+                it.standIn = standIn
+                it.suggestSwearWords = feedback.suggestSwearWords
+                it.letterSpaces = feedback.letterSpaces
+                it.shiftedWords = feedback.shiftedWords
+                it.addsCapitals = feedback.autoCapitalize
+                it.adaptive = adaptive
+                it.fastTaps = fast
+            }
+
     fun configureTyping(keepWord: Boolean = false) {
         val typing = typingLanguage()
         // No model of its own: English's word list still gives the keys their geometry and your personal
         // dictionary, marked as a stand-in so none of English's words reach the strip or autocorrect. A layout
         // with keys of its own but no model yet (Русский) reads no words: its letters type as tapped.
         val layout = layoutLanguage()
-        val language = typing ?: layout.layoutCode
+        val language = typing?.let { main -> leaning?.takeIf { it == secondLanguage() && it != main } ?: main } ?: layout.layoutCode
         val standIn = typing == null
         literalLayout = typing == null && !layout.hasModel
         val active = word
@@ -544,16 +560,7 @@ internal class KeyboardEngine(
         resetTyping()
         word = if (wordField && !literalLayout) {
             try {
-                TypingWord(models.getOrPut(language) { loadDecoder(language).also(::loadPersonal) }, feedback.spatial)
-                    .also {
-                        it.standIn = standIn
-                        it.suggestSwearWords = feedback.suggestSwearWords
-                        it.letterSpaces = feedback.letterSpaces
-                        it.shiftedWords = feedback.shiftedWords
-                        it.addsCapitals = feedback.autoCapitalize
-                        it.adaptive = adaptive
-                        it.fastTaps = fast
-                    }
+                newWord(language, standIn)
             } catch (_: java.io.IOException) { null } // The editor can still type if its assets cannot be read.
         } else null
         showPlane()
@@ -579,7 +586,7 @@ internal class KeyboardEngine(
             pendingChip = Runnable {
                 pendingChip = null
                 if (word === w && w.token == token) showWord(token, Suggestion.withEmoji(w.strip(fixes, nearWords = true).map {
-                    if (it.kind == Suggestion.Kind.Fix && feedback.blocked(w.decoder.model.language, token, it.text))
+                    if (it.kind == Suggestion.Kind.Fix && keeps(w.decoder.model.language, token, it.text))
                         Suggestion(it.text, Suggestion.Kind.Word) else it
                 }.map(::shown), emojiFor(w)), typed)
             }.also { main?.postDelayed(it, CHIP_PAUSE_MS) ?: it.run() }
@@ -593,7 +600,7 @@ internal class KeyboardEngine(
         surface?.shown(steady.arrange(token, slots, typed, early))
     /** Any other strip (next words, a swipe's, nothing): the next word's strip is laid out afresh. */
     private fun showStrip(slots: List<Suggestion>) {
-        steady.forget()
+        steady.forget(); offered = false
         surface?.suggestions(slots)
     }
     /** The current word's emoji when Labs › Keyboard › Emoji suggestions is on and the word names
@@ -620,10 +627,61 @@ internal class KeyboardEngine(
      * sentence's end with Labs › Keyboard › Keyboard tools between words on too. */
     private fun showPredictions(before: String?) {
         val w = word
-        showStrip(if (w != null && before != null && !symbols && canEndWord() &&
+        if (w != null && before != null) listen(before)
+        val next = if (w != null && before != null && !symbols && canEndWord() &&
             !KeyboardTools.showsInEmptyField(feedback.keyboardTools, before) { afterOnce() } &&
             !KeyboardTools.showsAfterSentence(feedback.keyboardTools && feedback.toolsBetweenWords, before))
-            w.predictions(before, capitalize = capsWanted()).map { shown(Suggestion(it, Suggestion.Kind.Next)) } else emptyList())
+            w.predictions(before, capitalize = capsWanted()).map { shown(Suggestion(it, Suggestion.Kind.Next)) } else emptyList()
+        showStrip(next)
+        offered = next.isNotEmpty()
+    }
+
+    /** The sentence model hears what now stands before the cursor, and the next words come again once it knows better ones
+     * (own/Sentence.kt). */
+    private fun listen(before: String) {
+        val w = word?.takeIf { !it.standIn } ?: return
+        val sentence = w.decoder.model.sentence ?: return
+        if (!TypingWord.boundary(before.lastOrNull())) return
+        val at = edits
+        sentence.follow(before, w.decoder.model.context(TypingWord.previousWord(before))) {
+            main?.post { if (word === w && edits == at && w.token.isEmpty() && swiped == null && !swiping && offered) showPredictions(before()) }
+        }
+    }
+
+    /** The strip offers next words now. */
+    private var offered = false
+    private val habitWatch = ly.anoma.hex.own.HabitWatch()
+    /** The language the last words were in, when it is the second one. */
+    private var leaning: String? = null
+
+    /** The other of the two languages than the one [w] is read in, or null with one language only. */
+    private fun other(w: TypingWord): SpatialDecoder? {
+        if (w.standIn) return null
+        val main = typingLanguage() ?: return null
+        val second = secondLanguage()?.takeIf { it != main } ?: return null
+        val language = if (w.decoder.model.language == main) second else main
+        return try { models.getOrPut(language) { loadDecoder(language).also(::loadPersonal) } } catch (_: java.io.IOException) { null }
+    }
+
+    /** Whether space leaves [typed] as it is: its fix was turned down before, or it is a word of the other language. */
+    private fun keeps(language: String, typed: String, fix: String) = feedback.blocked(language, typed, fix) ||
+        word?.let(::other)?.model?.let { ly.anoma.hex.own.TwoLanguages.has(it, typed) } == true
+
+    /** A word ended and [text] stands before the cursor: what was written before it is learned, and the next word is read in
+     * the language of the last ones. [all] when the text ends here. */
+    private fun wordEnded(text: String, all: Boolean = false) {
+        val w = word ?: return
+        if (secure || exactField || keyEventEditor || w.standIn) return
+        val model = w.decoder.model
+        val other = other(w)
+        val habits = model.habits
+        if (learnsTyping && habits != null) habitWatch.ended(text, habits, all) { typed, before ->
+            if (other?.model?.known(typed.lowercase()) != true && (other?.model?.index(typed.lowercase()) ?: -1) < 0) learn(w, typed, before, wanted = true)
+        }
+        if (other != null && w.token.isEmpty() && ly.anoma.hex.own.TwoLanguages.lean(text, model, other.model) > SWITCH) {
+            leaning = other.model.language
+            word = newWord(other.model.language, standIn = false)
+        }
     }
 
     /** A slot as the strip shows it: with Labs › Keyboard › Smart quotes on, a word shows the ’ it
@@ -871,6 +929,7 @@ internal class KeyboardEngine(
             resetTyping()
             val after = advanceBefore(b, old.length, inserted)
             if (holds) heldAnchor = after else pickedAnchor = after
+            wordEnded(after)
             showPredictions(after)
             inputDone()
         }
@@ -890,8 +949,11 @@ internal class KeyboardEngine(
      * dictionary knows it. Only in a field Hex may learn from that reads words with a model of its own: never a
      * password, URL or incognito field, nor a stand-in's keys. */
     private fun learn(w: TypingWord, typed: String, before: String) {
+        learn(w, typed, before, feedback.learnWords)
+    }
+    private fun learn(w: TypingWord, typed: String, before: String, wanted: Boolean) {
         val add = learnWord ?: return
-        if (!LearnedWords.allowed(feedback.learnWords, secure, exactField, keyEventEditor, learnsTyping, w.standIn)) return
+        if (!LearnedWords.allowed(wanted, secure, exactField, keyEventEditor, learnsTyping, w.standIn)) return
         val spelling = LearnedWords.candidate(typed, before, { w.decoder.model.code(it) != 0 }, w::knows,
             blocked = { w.decoder.model.neverSuggest.blocks(it, false, -1) }) ?: return
         add(spelling, w.decoder.model.language)
@@ -976,7 +1038,7 @@ internal class KeyboardEngine(
             }
             if (feedback.autocorrect && correctingField && old.isNotEmpty() && wordBeforeCursorMatches(w, b)) {
                 val speed = w.speed
-                val fix = w.finish(' ', point, grid, ::smartWord) { orig, repl -> feedback.blocked(lang, orig, repl) }
+                val fix = w.finish(' ', point, grid, ::smartWord) { orig, repl -> keeps(lang, orig, repl) }
                 if (fix != null && replace(fix.original, fix.replacement + " ")) {
                     cancelChip()
                     undo = Undo(lang, fix.original, fix.replacement, speed)
@@ -996,6 +1058,7 @@ internal class KeyboardEngine(
     }
     private fun afterSpace(now: Long, after: String) {
         spaceAnchor = after; spaceAt = now
+        wordEnded(after)
         showPredictions(after); inputDone()
     }
 
@@ -1072,7 +1135,7 @@ internal class KeyboardEngine(
             if (feedback.autocorrect && correctingField && w.token.isNotEmpty() && wordBeforeCursorMatches(w, text)) {
                 val lang = w.decoder.model.language
                 val speed = w.speed
-                val fix = w.finish(value[0], commit = ::smartWord) { orig, repl -> feedback.blocked(lang, orig, repl) }
+                val fix = w.finish(value[0], commit = ::smartWord) { orig, repl -> keeps(lang, orig, repl) }
                 if (fix != null && replace(fix.original, fix.replacement + value)) {
                     cancelChip()
                     val caretBase = if (expectedCaret >= 0) expectedCaret else selStart
@@ -1080,6 +1143,7 @@ internal class KeyboardEngine(
                     w.reset()
                     undo = Undo(lang, fix.original, fix.replacement, speed, trailing = value)
                     if (caretBase >= 0) recordExpectedCaret(caretBase + fix.replacement.length + value.length - fix.original.length)
+                    wordEnded(advanceBefore(text, fix.original.length, fix.replacement + value))
                     showPredictions(advanceBefore(text, fix.original.length, fix.replacement + value))
                     if (feedback.keyboardTools) surface?.toolsChanged()
                     inputDone()
@@ -1092,6 +1156,7 @@ internal class KeyboardEngine(
         if (mark) learnKept(b)
         resetTyping()
         val ok = commitToTarget(value)
+        if (mark && ok) wordEnded(advanceBefore(text, 0, value))
         showPredictions(if (w != null && ok) advanceBefore(text, 0, value) else null)
         inputDone()
     }
@@ -1159,6 +1224,7 @@ internal class KeyboardEngine(
             if (!keyEventEditor) teachEnd(b)
             b
         }
+        if (!keyEventEditor) wordEnded(afterSwap, all = true)
         resetTyping(); clearSpaces(); showStrip(emptyList())
         val info = editor
         // Only a multi-line field takes "\n" as text; a one-line field without an action gets the Enter key (#2864).
@@ -1345,7 +1411,16 @@ internal class KeyboardEngine(
     // MARK: Swipe typing (Keyboard › Swipe typing; SwipeTyping.kt and KeyPlaneView)
 
     /** What a swipe here is read with: the layout's reader and the word before. */
-    class SwipeContext(val reader: SwipeReader, val previous: String?)
+    class SwipeContext(val reader: SwipeReader, val previous: String?, private val second: SwipeReader? = null) {
+        /** The words the whole swipe reads as, best first, the second language's among them when they fit clearly better. */
+        fun read(xs: DoubleArray, ys: DoubleArray, times: DoubleArray, count: Int, grid: ly.anoma.hex.typing.KeyGrid, limit: Int): List<String> {
+            fun by(one: SwipeReader, after: String?) = one.priced(one.decode(xs, ys, times, count, grid, after, limit).candidates)
+            val own = by(reader, previous)
+            val others = second?.let { by(it, null) }.orEmpty().map { it.copy(cost = it.cost + OTHER_LANGUAGE) }
+            return (own + others).sortedBy { it.cost }.map { it.text }.distinct().take(limit)
+        }
+        private companion object { const val OTHER_LANGUAGE = 3.0 }
+    }
 
     /** Whether a letter touch may become a swipe now: the setting on, on the letters page of a word field
      * (not a password, email address or number, where Hex reads no words), with its typing model loaded and not
@@ -1372,7 +1447,8 @@ internal class KeyboardEngine(
         swiping = true
         showStrip(emptyList())
         val b = before()
-        return SwipeContext(reader, TypingWord.previousWord(if (SwipeText.needsSpace(b)) "$b " else b).takeIf { it.isNotEmpty() })
+        val second = other(w)?.swipe?.also { it.prepare(feedback.suggestSwearWords) }
+        return SwipeContext(reader, TypingWord.previousWord(if (SwipeText.needsSpace(b)) "$b " else b).takeIf { it.isNotEmpty() }, second)
     }
 
     /** The swipe under way reads as [readings] so far, best first: the strip shows the first, as it would go in. */
@@ -1403,6 +1479,7 @@ internal class KeyboardEngine(
         if (!commitToTarget(inserted)) return
         swiped = Swiped(text, alternatives); takenBack = null
         swipeAnchor = advanceBefore(b, 0, inserted)
+        wordEnded(swipeAnchor.orEmpty()); listen("$swipeAnchor ")
         showStrip(alternatives.map { Suggestion(it, Suggestion.Kind.Word) })
         inputDone()
     }

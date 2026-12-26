@@ -62,6 +62,9 @@ import ly.anoma.hex.speech.SpeechPreferences
 import ly.anoma.hex.speech.Spoken
 import ly.anoma.hex.speech.keepAwake
 import ly.anoma.hex.speech.swipeUnreadableIn
+import ly.anoma.hex.own.Habits
+import ly.anoma.hex.own.Sentence
+import ly.anoma.hex.own.TwoLanguages
 import ly.anoma.hex.speech.typingLayout
 import ly.anoma.hex.typing.AdaptiveTouchStore
 import ly.anoma.hex.typing.FastTaps
@@ -148,7 +151,7 @@ class HexKeyboard : InputMethodService() {
     }
     internal val engine by lazy {
         KeyboardEngine(InputConnectionTarget(this), feedback, { layoutLanguage }, { typingLanguage },
-            { SpatialDecoder(TypingModel.sharedAsset(assets, it)) },
+            { SpatialDecoder(Sentence.join(this, Habits.join(this, TypingModel.sharedAsset(assets, it)))).also { Sentence.loadSwipeNet(this) } },
             readPersonal = { PersonalWords.read(contentResolver, it, if (feedback.importedWords) ImportedWords.read(this) else emptyList()) },
             background = words,
             emoji = EmojiWords(assets, words),
@@ -156,7 +159,8 @@ class HexKeyboard : InputMethodService() {
             adaptiveTouch = { if (feedback.adaptiveTouch) AdaptiveTouchStore.get(this) else null },
             fastTaps = { if (feedback.fastTaps) FastTaps(feedback.fastTapsGain) { feedback.fastTapsGain = it } else null },
             swipeUnavailable = ::swipeUnavailable,
-            learnWord = ::learnWord)
+            learnWord = ::learnWord,
+            secondLanguage = { TwoLanguages.second(this) })
     }
     /** Labs › Keyboard › Emoji search's index, read the first time a search opens. */
     internal val emojiSearchIndex by lazy { EmojiSearchIndex(assets, words) }
@@ -885,7 +889,7 @@ class HexKeyboard : InputMethodService() {
     private fun typesHardwareKeys() = bar == null && engine.hardwareTyping
     override fun onFinishInputView(finishingInput: Boolean) { leaveEditor(finishingInput); super.onFinishInputView(finishingInput) }
     override fun onFinishInput() {
-        field.finished(); fieldPackage = null; fieldId = 0
+        field.finished(); fieldPackage = null; fieldId = 0; Habits.saveAll()
         leaveEditor(fieldGone = true); inField = false; super.onFinishInput()
     }
     // The keyboard dismissed: the next showing has its keys again (Labs › Keyboard › Voice bar from the Hex menu), or

@@ -8,6 +8,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 
 /** HXTM v3: sorted letter-code spellings, quantized unigram costs and CSR bigram rows.
  * All large tables stay in the read-only file mapping, including when mapped inside the APK. */
@@ -69,7 +70,14 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     fun languageCost(prev: Int, word: Int): Double {
         val backoff = 0.92 + frequencyCost(word) * 0.125
         val pair = pair(prev, word)
-        return if (pair >= 0) minOf(backoff, u8(bi + pair) * 0.125) else backoff
+        return told(prev, word, if (pair >= 0) minOf(backoff, u8(bi + pair) * 0.125) else backoff)
+    }
+    /** How the person writes, and what the sentence so far calls for, where they are known (own/). */
+    @Volatile var habits: ly.anoma.hex.own.Habits? = null
+    @Volatile var sentence: ly.anoma.hex.own.Sentence? = null
+    private fun told(prev: Int, word: Int, cost: Double): Double {
+        val said = sentence?.cost(prev, word, cost) ?: cost
+        return habits?.cost(prev, word, said) ?: said
     }
     // The stored pair's slot, or -1.
     private fun pair(prev: Int, word: Int): Int {
@@ -133,7 +141,11 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
             if (i >= 0) best.add(i, at) else if (best.size < 3) best.add(at)
             if (best.size > 3) best.removeAt(3)
         }
-        val result = best.mapTo(ArrayList()) { text(int(seconds + 4 * it)) }
+        val more = (habits?.next(previous).orEmpty() + sentence?.next(previous).orEmpty()).filter { !neverSuggest.blocks(it, swears, previous) }
+        val likeliest = best.map { int(seconds + 4 * it) }.let { own ->
+            if (more.isEmpty()) own else (own + more).distinct().sortedBy { languageCost(previous, it) }.take(3)
+        }
+        val result = likeliest.mapTo(ArrayList()) { text(it) }
         if (fill && result.size < 3) for (i in completions("", swears, previous)) { val w = text(i); if (w !in result) result.add(w); if (result.size == 3) break }
         return result
     }
@@ -166,8 +178,10 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
                 link++
                 next = if (link < end) int(seconds + 4 * link) else hi
             }
+            if (length(i) <= prefix.length || length(i) > prefix.length + 8) continue
+            if (habits != null || sentence != null) cost = (told(previous, i, cost * 0.125) * 8).roundToInt()
             val rank = cost * 256 + unigram
-            if (length(i) <= prefix.length || length(i) > prefix.length + 8 || rank >= ranks[1]) continue
+            if (rank >= ranks[1]) continue
             if (neverSuggest.blocks(i, swears, context)) continue
             if (rank < ranks[0]) { best[1] = best[0]; ranks[1] = ranks[0]; best[0] = i; ranks[0] = rank }
             else { best[1] = i; ranks[1] = rank }
@@ -259,8 +273,15 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     }
     @Synchronized fun completions(prefix: String, swears: Boolean, previous: Int): IntArray {
         val key = Prefix(prefix, swears, neverSuggest.restrictedContext(previous))
-        return prefixCache.getOrPut(key) { rankCompletions(key) }
+        val plain = prefixCache.getOrPut(key) { rankCompletions(key) }
+        if (prefix.isEmpty()) return plain
+        // What the person or the sentence makes likelier goes among the commonest.
+        val more = habits?.completions(prefix, previous).orEmpty() + sentence?.next(previous).orEmpty().filter { begins(it, prefix) }
+        if (more.isEmpty()) return plain
+        return (plain.toList() + more.filter { !neverSuggest.blocks(it, swears, key.context) }).distinct()
+            .sortedBy { languageCost(previous, it) }.take(3).toIntArray()
     }
+    fun begins(word: Int, prefix: String) = length(word) > prefix.length && prefix.indices.all { byte(word, it) == code(prefix[it]) }
     private fun rankCompletions(key: Prefix): IntArray {
         val r = range(key.text)
         val best = IntArray(3) { -1 }

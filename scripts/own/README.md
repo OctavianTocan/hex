@@ -10,6 +10,7 @@ The branch `own` of this fork: our changes on top of the newest [Hex](https://gi
 | `status.sh` | whether phones are offered the newest |
 | `push.sh` | pushes the branch to the fork, the remote `fork` |
 | `themes.mjs`, `models.mjs` | write the lists of OpenCode's themes and of the Mac app's models |
+| `nets.py` | turns FUTO Swipe's models into `assets/nets`; run by hand, only for new models |
 
 ## What is ours
 
@@ -28,6 +29,11 @@ updater, for our build only). Hex's files only call it, so little can collide:
   suggestions (`TypingPreferences`)
 - **Dictation models**: `Whisper.kt` asks `Models` first; `ModelStore` can be created for them. `CMakeLists.txt` leaves out
   Hex's patch that keeps only Parakeet in transcribe.cpp
+- **Learning**: `Habits` counts words and word pairs, `Sentence` asks the sentence model. `TypingModel.languageCost` asks both,
+  so corrections, completions, next words and swipes follow them; `KeyboardEngine.wordEnded` and `listen` tell them the text
+- **Swipes**: `SwipeNet` in `Nets.kt` reads the path, `SwipeDecoder` weighs its words with it. FUTO's model license wants
+  "Powered by FUTO Swipe" to stay in the settings
+- **Two languages**: `TwoLanguages`, asked by `KeyboardEngine`
 - **Settings pages**: `HexSettings`
 - **Updates**: `src/own` puts its page over the whole app by itself (`Updates.appOpened`), and `Rescue` stands in when a version
   dies at its start

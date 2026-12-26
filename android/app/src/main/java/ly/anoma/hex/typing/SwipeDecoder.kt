@@ -1,5 +1,6 @@
 package ly.anoma.hex.typing
 
+import ly.anoma.hex.own.SwipeNet
 import java.text.Normalizer
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -147,6 +148,13 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
 
     /** Swear words may be read (Keyboard › Suggest swear words); slurs never are. */
     @Volatile var swears = false
+    /** The net that reads the path (own/Nets.kt). With it the shapes only choose which words it looks at, more loosely, and
+     * weigh little; without it they decide alone, as in Hex. */
+    var net: () -> SwipeNet? = { null }
+    var withNet = parameters.copy(startRadius = 2.2, endRadius = 2.6, maxStartKeys = 6, maxEndKeys = 10, nearRadius = 2.0,
+        minLengthRatio = 0.3, maxLengthRatio = 2.2, shortlist = 400, prefilter = 3000)
+    var netWeight = 0.7
+    var shapeShare = 0.1
     @Volatile var extra: ExtraWords? = null
         set(value) {
             field = value
@@ -159,7 +167,8 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
      * coordinates), best first; empty when it can't be read as one. [times] (seconds, each point's) show
      * where the finger paused; without them only its turns count. [previous] is the word before, lowercase. */
     fun read(xs: DoubleArray, ys: DoubleArray, times: DoubleArray?, count: Int, grid: KeyGrid, previous: String?, limit: Int = 4): Reading {
-        val p = parameters
+        val net = net()
+        val p = if (net != null) withNet else parameters
         val none = Reading(emptyList(), 0)
         if (grid.pitchX <= 0 || grid.pitchY <= 0 || count < 2 || limit <= 0 || p.samples < 4) return none
         val keys = Keys(grid)
@@ -262,15 +271,48 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
 
         val previousWord = previous?.let { model.index(it.lowercase()) } ?: -1
         val scored = ArrayList<Pair<Int, Double>>()
+        val chances = net?.let { heard(it, xs, ys, times, count, grid, keys) }
+        val room = DoubleArray(2 * codes.size + 1)
+        // The net's cost of a word.
+        fun netCost(id: Int): Double {
+            val length = if (id >= 0) model.codes(id, codes) else extras!!.codes[-1 - id].also { it.copyInto(codes) }.size
+            var n = 0
+            for (i in 0 until length) {
+                if (keys.skips(codes[i])) continue
+                val second = keys.second(codes[i])
+                if (n + 2 > scratch.size) return Double.POSITIVE_INFINITY
+                scratch[n++] = keys.first(codes[i])
+                if (second >= 0) scratch[n++] = second
+            }
+            val whole = SwipeNet.cost(chances!!, scratch, n, room)
+            // Few fingers show that a letter comes twice, so both ways of writing it are believed.
+            var once = 0
+            for (i in 0 until n) if (once == 0 || scratch[once - 1] != scratch[i]) scratch[once++] = scratch[i]
+            return if (once == n) whole else min(whole, SwipeNet.cost(chances, scratch, once, room))
+        }
         for (q in order.take(max(limit, p.shortlist))) {
             val c = pool[q]
             val word = words[c]
             if (word >= 0 && model.neverSuggest.blocksFollowing(word, swears, previousWord)) continue
-            scored.add(word to spatial(c, aligned = true) + p.lmWeight * lmCost(word, previousWord, extras))
+            val shape = spatial(c, aligned = true)
+            scored.add(word to (if (chances != null) netWeight * netCost(word) + shapeShare * shape else shape) +
+                p.lmWeight * lmCost(word, previousWord, extras))
         }
         scored.sortBy { it.second }
         val candidates = scored.take(limit).map { (word, cost) -> Candidate(if (word >= 0) model.text(word) else extras!!.texts[-1 - word], cost) }
         return Reading(candidates, words.size)
+    }
+
+    /** What [net] hears in the path, with the letters filling 0 to 1 both ways, half a key beyond the outer ones' centres. */
+    private fun heard(net: SwipeNet, xs: DoubleArray, ys: DoubleArray, times: DoubleArray?, count: Int, grid: KeyGrid, keys: Keys): Array<DoubleArray> {
+        val left = keys.x.min() - 0.5; val wide = keys.x.max() + 0.5 - left
+        val top = keys.y.min() - 0.5; val high = keys.y.max() + 0.5 - top
+        // Two languages read the same swipe one after the other.
+        val same = listOf(count, wide, high, left, top, (0 until count).sumOf { (it + 1) * (xs[it] + 3 * ys[it] + 7 * (times?.get(it) ?: 0.0)) })
+        lastHeard?.let { if (it.first == same) return it.second }
+        return net.read(DoubleArray(count) { (xs[it] / grid.pitchX - left) / wide }, DoubleArray(count) { (ys[it] / grid.pitchY - top) / high },
+            times, count, DoubleArray(keys.size) { (keys.x[it] - left) / wide }, DoubleArray(keys.size) { (keys.y[it] - top) / high })
+            .also { lastHeard = same to it }
     }
 
     /** -ln P(word | previous) with the unigram backoff, as the tap decoder's; an extra word's own cost when lower. */
@@ -371,6 +413,7 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
             else -> CONTRACTION_COST + 2
         }
 
+        @Volatile private var lastHeard: Pair<List<Any>, Array<DoubleArray>>? = null
         private const val SKIP = -1
         private const val MISSING = -2
 
@@ -618,7 +661,7 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
  * main thread before a swipe; [decode] and [ranked] may then run on any thread. */
 internal class SwipeReader(private val spatial: SpatialDecoder) {
     val model get() = spatial.model
-    private val decoder = SwipeDecoder(spatial.model)
+    private val decoder = SwipeDecoder(spatial.model).also { it.net = { ly.anoma.hex.own.Sentence.swipeNet() } }
     private var builtFrom: PersonalWords? = null
     private var built = false
 
@@ -640,7 +683,9 @@ internal class SwipeReader(private val spatial: SpatialDecoder) {
      * the model's lowercase list holds names ("kent", "ut") a loose swipe of a common word could read as, and they
      * would go in capitalised mid-sentence. Common ones ("john", "york") and your own words cost nothing more, and nor
      * does any in English, whose model holds SCOWL's names at their own counts (benchmark/typing/README.md › Swipe typing). */
-    fun ranked(candidates: List<SwipeDecoder.Candidate>): List<String> {
+    fun ranked(candidates: List<SwipeDecoder.Candidate>): List<String> = priced(candidates).map { it.text }
+
+    fun priced(candidates: List<SwipeDecoder.Candidate>): List<SwipeDecoder.Candidate> {
         fun rareName(text: String): Boolean {
             // German's capitals list marks its nouns, not names, and English's names are words at their own counts.
             if (model.language == "de" || model.language == "en") return false
@@ -649,9 +694,7 @@ internal class SwipeReader(private val spatial: SpatialDecoder) {
             val i = model.index(text)
             return i < 0 || model.unigramCost(i) > COMMON_NAME_COST
         }
-        return candidates.withIndex().sortedWith(compareBy<IndexedValue<SwipeDecoder.Candidate>> {
-            it.value.cost + if (rareName(it.value.text)) NAME_COST else 0.0
-        }.thenBy { it.index }).map { it.value.text }
+        return candidates.map { if (rareName(it.text)) it.copy(cost = it.cost + NAME_COST) else it }.sortedBy { it.cost }
     }
 
     companion object {
