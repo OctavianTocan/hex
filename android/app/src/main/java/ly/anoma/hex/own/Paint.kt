@@ -60,7 +60,9 @@ import ly.anoma.hex.Rule
 /** The parts of a theme that can have another colour. The order is what is saved. */
 internal enum class Part(val title: Int, val of: (Palette) -> Int) {
     Background(R.string.own_paint_background, { it.keyboard }), Keys(R.string.own_paint_keys, { it.key }),
-    Special(R.string.own_paint_special, { it.modifier }), Letters(R.string.own_paint_letters, { it.ink }), Accent(R.string.own_paint_accent, { it.accent })
+    Special(R.string.own_paint_special, { it.modifier }), Letters(R.string.own_paint_letters, { it.ink }), Accent(R.string.own_paint_accent, { it.accent }),
+    Pressed(R.string.paint_pressed, { it.pressed }), Highlight(R.string.paint_highlight, { it.accentInk }),
+    Note(R.string.paint_note, { it.quiet }), Sheet(R.string.paint_sheet, { it.sheet }), Page(R.string.paint_page, { it.page })
 }
 
 /** What somebody changed about one theme, by day or by night: colours of their own, how strong all of them are, and how much
@@ -82,8 +84,8 @@ internal data class Paint(val colours: Map<Part, Int> = emptyMap(), val vivid: I
         val key = colours[Part.Keys] ?: plane(old.key)
         val ground = colours[Part.Background]
         val keyboard = ground ?: plane(old.keyboard)
-        var page = ground ?: plane(old.page)
-        var sheet = if (ground != null) ColorUtils.blendARGB(ground, ink, 0.05f) else plane(old.sheet)
+        var page = colours[Part.Page] ?: ground ?: plane(old.page)
+        var sheet = colours[Part.Sheet] ?: if (ground != null) ColorUtils.blendARGB(ground, ink, 0.05f) else plane(old.sheet)
         // The app writes with the same colour as the keys: where that would be lost on the background, the keys' own lies there.
         fun lost(on: Int) = ColorUtils.calculateContrast(ink, on) < READABLE
         if (lost(page) || lost(sheet)) {
@@ -91,10 +93,10 @@ internal data class Paint(val colours: Map<Part, Int> = emptyMap(), val vivid: I
             sheet = ColorUtils.blendARGB(page, ink, 0.05f)
         }
         return Palette(intArrayOf(page, sheet, ink,
-            if (Part.Letters in colours || page != plane(old.page)) ColorUtils.blendARGB(ink, page, 0.28f) else old.quiet,
+            colours[Part.Note]?.takeIf { ColorUtils.calculateContrast(it, sheet) >= 4.5 && ColorUtils.calculateContrast(it, page) >= 4.5 } ?: if (Part.Letters in colours || page != plane(old.page)) ColorUtils.blendARGB(ink, page, 0.28f) else old.quiet,
             ColorUtils.blendARGB(sheet, ink, 0.12f), keyboard, key, colours[Part.Special] ?: plane(old.modifier),
-            ColorUtils.blendARGB(key, ink, 0.18f), accent,
-            if (Part.Accent in colours || vivid != 100) listOf(android.graphics.Color.WHITE, android.graphics.Color.BLACK)
+            colours[Part.Pressed] ?: ColorUtils.blendARGB(key, ink, 0.18f), accent,
+            colours[Part.Highlight]?.takeIf { ColorUtils.calculateContrast(it, accent) >= 4.5 } ?: if (Part.Accent in colours || vivid != 100) listOf(android.graphics.Color.WHITE, android.graphics.Color.BLACK)
                 .maxBy { ColorUtils.calculateContrast(it, accent) + if (it == android.graphics.Color.WHITE) 1.5 else 0.0 } else old.accentInk,
             ground ?: plane(old.bare)))
     }
@@ -110,8 +112,8 @@ internal data class Paint(val colours: Map<Part, Int> = emptyMap(), val vivid: I
         private fun key(id: String, night: Boolean) = "paint.$id." + if (night) "night" else "day"
 
         fun of(saved: SharedPreferences, id: String, night: Boolean): Paint {
-            val words = saved.getString(key(id, night), null)?.split(' ')?.takeIf { it.size == Part.entries.size + 2 } ?: return Paint()
-            return Paint(Part.entries.mapNotNull { part -> colour(words[part.ordinal])?.let { part to it } }.toMap(),
+            val words = saved.getString(key(id, night), null)?.split(' ')?.takeIf { it.size == 7 || it.size == Part.entries.size + 2 } ?: return Paint()
+            return Paint(Part.entries.take(words.size - 2).mapNotNull { part -> colour(words[part.ordinal])?.let { part to it } }.toMap(),
                 words[words.size - 2].toIntOrNull()?.coerceIn(0, 200) ?: 100, words.last().toIntOrNull()?.coerceIn(0, 100) ?: 0)
         }
         fun put(saved: SharedPreferences, id: String, night: Boolean, paint: Paint) = saved.edit().run {
@@ -151,6 +153,11 @@ internal fun PaintPage() {
                 Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open = if (open == part) null else part }.heightIn(min = 56.dp)
                     .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Label(stringResource(part.title), weight = FontWeight.Medium, mod = Modifier.weight(1f))
+                    ResetValue(stringResource(part.title), paint.colours[part]?.let { Paint.hex(it) }.orEmpty(), "") { hex ->
+                        val value = Paint.colour(hex)
+                        open = null
+                        save(paint.copy(colours = if (value == null) paint.colours - part else paint.colours + (part to value)))
+                    }
                     Spacer(Modifier.size(30.dp).background(Color(colour), CircleShape).border(1.dp, colorResource(R.color.rule), CircleShape))
                 }
                 if (open == part) Picker(colour, { paint = paint.copy(colours = paint.colours + (part to it)) }) { save(paint) }
@@ -158,9 +165,9 @@ internal fun PaintPage() {
         }
         Card {
             Percent(R.string.own_paint_vivid, paint.vivid, 0..200, { paint = paint.copy(vivid = it) }) { save(paint) }
-            Rule(); Percent(R.string.own_paint_tint, paint.tint, 0..100, { paint = paint.copy(tint = it) }) { save(paint) }
+            Rule(); Percent(R.string.own_paint_tint, paint.tint, 0..100, { paint = paint.copy(tint = it) }, default = 0) { save(paint) }
         }
-        if (!paint.plain) Card { Entry(stringResource(R.string.own_paint_reset), action = { open = null; save(Paint()) }) }
+        SettingTitle(R.string.own_paint_reset, paint, Paint()) { open = null; save(it) }
     }
 }
 

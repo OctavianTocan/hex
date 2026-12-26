@@ -12,7 +12,8 @@ import ly.anoma.hex.own.Loudness
  * `resources/audio/sounds/<folder>`, packed as assets at build time. Classic and Thock have no done sound. */
 internal enum class SoundSet(val folder: String, val hasDone: Boolean) {
     Classic("classic", false), Signature("signature", true), Click("click", true), Soft("soft", true),
-    Wood("wood", true), Analog("analog", true), Thock("thock", false);
+    Wood("wood", true), Analog("analog", true), Thock("thock", false),
+    Chip("chip", true), Laser("laser", true), Switch("switch", true), Forge("forge", true), Mana("mana", true), BubbleJet("bubblejet", true), Glitch("glitch", true), Radar("radar", true), Astro("astro", true), Rune("rune", true);
 
     companion object {
         /** Desktop Hex's default, Classic, for nothing saved or a name this build doesn't know. */
@@ -85,11 +86,13 @@ internal object DictationSounds {
     private class Waiting(val played: ((Long?) -> Unit)?, val wanted: () -> Boolean)
     private val waiting = HashMap<Int, Waiting>()
     private var startGuardMs = 0L
+    private var trimStart = false
     private val main = Handler(Looper.getMainLooper())
 
     /** Before a dictation: loads the chosen set when the lab is on and returns how long to zero the recording's start
      * for (the start sound and [START_GUARD_EXTRA_MS]); null with the lab off, which also frees the sounds. */
     fun prepare(context: Context): Long? {
+        endPreview()
         val prefs = SpeechPreferences(context)
         if (!prefs.dictationSounds) { release(); return null }
         load(context, prefs.soundSet)
@@ -103,8 +106,8 @@ internal object DictationSounds {
         val pool = pool
         val id = ids[cue]
         when {
-            pool == null || id == null -> played?.invoke(null)
-            id in loaded -> { sound(pool, id); played?.invoke(SystemClock.uptimeMillis()) }
+            pool == null || id == null || volume(cue) <= 0f -> played?.invoke(null)
+            id in loaded -> { val time = sound(pool, id, cue); played?.invoke(time) }
             else -> {
                 waiting.remove(id)?.played?.invoke(null)
                 val wait = Waiting(played, wanted)
@@ -116,15 +119,19 @@ internal object DictationSounds {
     }
 
     /** The sound picker: a short dictation in [set], start, stop and done, at desktop Hex's moments. */
-    fun audition(context: Context, set: SoundSet) {
-        main.removeCallbacksAndMessages(this)
+    private val preview = Any()
+    fun endPreview() { main.removeCallbacksAndMessages(preview) }
+    fun audition(context: Context, set: SoundSet, cue: SoundCue? = null) {
+        endPreview()
+        if (cue != null) { load(context, set); play(cue); return }
         load(context, set)
         play(SoundCue.Start)
-        main.postAtTime({ play(SoundCue.Stop) }, this, SystemClock.uptimeMillis() + 1_400)
-        main.postAtTime({ play(SoundCue.Done) }, this, SystemClock.uptimeMillis() + 2_100)
+        main.postAtTime({ play(SoundCue.Stop) }, preview, SystemClock.uptimeMillis() + 1_400)
+        main.postAtTime({ play(SoundCue.Done) }, preview, SystemClock.uptimeMillis() + 2_100)
     }
 
     fun release() {
+        endPreview()
         main.removeCallbacksAndMessages(this)
         pool?.release()
         pool = null; set = null
@@ -134,12 +141,23 @@ internal object DictationSounds {
         waiting.clear()
         dropped.forEach { it.played?.invoke(null) }
         startGuardMs = 0
+        trimStart = false
     }
 
     private var app: Context? = null
-    private fun sound(pool: SoundPool, id: Int) {
-        val level = Loudness.DICTATION * (app?.let(Loudness::share) ?: 0f)
-        if (level > 0f) pool.play(id, level, level, 1, 0, 1f)
+    private fun volume(cue: SoundCue) = app?.let {
+        Loudness.DICTATION * Loudness.share(it) * it.getSharedPreferences("own.cues", 0).getInt(cue.file, 100).coerceIn(0, 100) / 100f
+    } ?: 0f
+    private fun sound(pool: SoundPool, id: Int, cue: SoundCue): Long? {
+        val level = volume(cue)
+        if (level <= 0f) return null
+        val stream = pool.play(id, level, level, 1, 0, 1f)
+        if (stream == 0) return null
+        val now = SystemClock.uptimeMillis()
+        if (cue == SoundCue.Start && trimStart) {
+            main.postAtTime({ if (this.pool === pool) pool.stop(stream) }, this, now + startGuardMs)
+        }
+        return now
     }
 
     private fun load(context: Context, chosen: SoundSet) {
@@ -155,12 +173,25 @@ internal object DictationSounds {
             // A sound asked for while it loaded still plays: it is at most SOUND_WAIT_MS late, else it was dropped.
             waiting.remove(id)?.let {
                 if (!it.wanted()) { it.played?.invoke(null); return@let }
-                sound(loading, id); it.played?.invoke(SystemClock.uptimeMillis())
+                val time = ids.entries.firstOrNull { entry -> entry.value == id }?.let { entry -> sound(loading, id, entry.key) }; it.played?.invoke(time)
             }
         }
         pool = next; set = chosen
         val assets = context.applicationContext.assets
         for (cue in SoundCue.entries) {
+            val custom = ly.anoma.hex.own.Tonette.assigned(context, cue.file)
+            if (custom != null) {
+                val id = runCatching { custom.load(context, next) }.getOrDefault(0)
+                if (id > 0) {
+                    ids[cue] = id
+                    if (cue == SoundCue.Start) {
+                        // Never let a long sample obscure the first words of the recording.
+                        startGuardMs = custom.ms.coerceAtMost(160L)
+                        trimStart = custom.ms > startGuardMs
+                    }
+                }
+                continue
+            }
             val path = soundAsset(chosen, cue) ?: continue
             try {
                 assets.openFd(path).use { ids[cue] = next.load(it, 1) }

@@ -82,7 +82,7 @@ internal fun ImportedWordsRows(typing: TypingPreferences, revision: Int) {
                 verticalAlignment = Alignment.CenterVertically) {
                 Label(stringResource(R.string.imported_words_remove_confirm), size = 14, lines = 2, mod = Modifier.weight(1f))
                 Action(stringResource(R.string.learn_fixes_cancel)) { removing = false }
-                Action(stringResource(R.string.imported_words_remove_action)) {
+                ly.anoma.hex.own.HoldAction(stringResource(R.string.imported_words_remove_action)) {
                     ImportedWords.clear(context); removing = false; status = null
                 }
             }

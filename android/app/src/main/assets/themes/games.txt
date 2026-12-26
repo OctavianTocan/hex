@@ -10,3 +10,35 @@ game-district	Rust District	f8ebd8 fff8eb 311f22 674b40 d9bfa5 b4baa4 fff0cf e29
 game-ash	Ash Scroll	f2e4bc fff6d8 251f15 645135 cfb67a b79b5d f4dfaa d4ab62 c09144 5b391c fff3cb	14110d 241e14 f5e4ba cfaf74 574728 0d0b09 322719 564324 71542a dcb25f 201907	Morrowind
 game-ink	Ink Parade	fff5d5 fffdee 25191d 644738 eec978 ffcb29 fff7db 81c7e2 ff9375 b32417 ffffff	221b22 352831 fff1cf ddb688 61433a 1b1721 443137 23516d 853723 ffc82e 24160c	Cuphead
 game-orbit	Last Orbit	fff3e7 fffffb 142536 415866 e3c9b2 e8b28a fff3da 7dc4c8 f29459 93400c ffffff	090f16 14232c fff5e7 b0c8cc 364b54 071219 193340 205550 694034 ff9b4a 241506	Outer Wilds
+game-bathysphere	Bathysphere	fdf7ef f6fefc 061f28 46575c d3d5d0 f3d7b3 eafcf8 8fefda efc998 29776a ffffff	051a20 082d39 fdf7ef f6e2c7 3e4d46 06242e 1c393e 4e574a 216c69 52e6c6 031217	BioShock
+game-red-dust	Red Dust	fff9f0 fff6f5 290d0a 614a46 ded2ca ffe4b7 ffeae7 ff8d80 ffda9e c43d2e ffffff	220a08 3b120e fff9f0 ffebca 6a3f27 2f0e0b 4d2318 784c2f 7e271d ff503b 180706	Red Dead Redemption 2
+game-radio-tower	Radio Tower	ffeee9 fffbf5 2f0c18 65474e dfc8c7 ffab93 fff6e7 ffcf80 ff8d6d 9a6628 ffffff	260a13 431122 ffeee9 ffc1b0 702426 360e1b 541824 7d2928 83492a ffb53b 1b070e	Firewatch
+game-afterburn	Afterburn	feeaee f4fdff 06142e 464c60 d4c7d1 f898ad e5fbff 71eaff f67390 137187 ffffff	051125 091d41 feeaee fab3c3 41244a 071734 1e2044 51274c 125f82 24dfff 040c1a	WipEout
+game-glass-city	Glass City	eefbff fff6f5 221f27 57585f ced8dd aeebff ffe8e8 ff8481 92e4ff c13c3c ffffff	1b1a20 302d38 eefbff c4f0ff 3d5668 26242d 353c4a 416276 76343a ff423d 131216	Mirror’s Edge
+game-old-growth	Old Growth	fdf9ef f7fefb 0f251d 4d5c54 d6d8cd f3e2b2 ebfcf5 93efc8 efd896 30795a ffffff	0d1e17 163529 fdf9ef f6eac6 495939 122a21 29422f 57633e 2d7255 59e7ab 091510	The Legend of Zelda
+game-snow-ledger	Snow Ledger	f2f7fa fdfdfe 11181f 4c5258 cdd3d7 c2dae8 f9fbfd e0eaf4 accddf 68717a ffffff	0e1319 18222c f2f7fa d2e4ee 344654 131b23 22303b 3c5160 56626e cfdeee 0a0e12	Skyrim
+game-bonfire	Bonfire	f9f7f4 fff9f5 171210 524e4b d4d1ce e4daca fff1e6 ffb179 dacdb7 a55a24 ffffff	130f0d 211a17 f9f7f4 ebe4d8 4a4037 1a1512 302823 564b40 6c3f20 ff8731 0d0a09	Dark Souls
+game-gilded-tree	Gilded Tree	eff8f5 fefdf8 181c10 50554c ccd5cf b0dbcd fcfaef f0e6a6 94cfbb 766f3e ffffff	14170d 232817 eff8f5 c5e5da 344c38 1c2012 293523 395641 666437 e8d876 0e1009	Elden Ring
+game-deep-bloom	Deep Bloom	f5f1ff f6fdff 0f0e2f 4b4965 cfcbdf cebcfd e9fbff 89eaff bca4fd 2d7d9a ffffff	0c0b26 151443 f5f1ff dbcefe 372e6f 111036 221e54 41367c 275983 4adeff 08081b	Ori and the Blind Forest
+game-sun-station	Sun Station	ebfbff fffcf4 051c39 41566c c4d7e1 9eeefd fff8e5 ffd971 7be7fd 7b6622 ffffff	04172e 072851 ebfbff b8f2fe 17547a 062041 0d3860 1b6086 5b5d42 ffc524 031020	Super Mario Sunshine
+game-lemon-drift	Lemon Drift	feebee fefef5 1f0d2e 594760 dac6d1 fa9fab fefde8 f8f482 f97c8d 7e752b ffffff	190a26 2c1242 feebee fbb8c1 5c1f49 230e35 3e1745 6b234c 705d41 f4ee3f 12071a	Mario Kart 8
+game-grass-block	Grass Block	faf3ee fafdf6 192516 545b4e d6d3cb e8c6ae f2fbea bbea8c dfb291 4f752b ffffff	151e12 24351f faf3ee eed5c3 4e4c30 1d2a19 343e25 5a5235 4b6f2f 96df4e 0e150c	Minecraft
+game-ink-rush	Ink Rush	faeafe fdfff4 190c33 544668 d6c5df e99bfc fbfee6 eafa75 e177fb 717a23 ffffff	150a2a 241149 faeafe efb5fd 4f1d73 1d0e3a 341559 5b2080 63603f def82b 0e071d	Splatoon 3
+game-beach-radio	Beach Radio	fff8f3 f7fefd 112427 4f5b5c d8d7d3 ffdbc4 edfef9 9bf8e0 ffcfae 367f6f ffffff	0e1e20 183438 fff8f3 ffe5d3 4f554d 132a2d 2d4040 605e53 32756c 65f4d0 0a1516	Animal Crossing
+game-peak-signal	Peak Signal	ecfaff fdfcfb 111a25 4a545e c8d6dd a3e4ff fbf9f4 ebddc5 82dbff 70695a ffffff	0e151e 182535 ecfaff bbecff 264d65 131e2a 1d3447 2a5974 5c5d5b e0cba6 0a0f15	Death Stranding
+game-night-drive	Night Drive	eafffb fff6fb 1b0624 51475c c9d5d9 98ffec ffeaf5 fd8dc9 73ffe6 bc3a88 ffffff	16051e 270834 eafffb b3fff1 2c435c 1f062a 291e43 2e5568 6f205d fc50ac 100315	Hotline Miami
+game-dust-circuit	Dust Circuit	f9ecff f6ffff 0f0c2b 4c4662 d2c7de e1a3ff eafeff 8ef9ff d782ff 2a7986 ffffff	0d0a23 16113e f9ecff e9bcff 40216c 120e32 26174f 4d257a 2a5f80 51f6ff 090719	F-Zero
+game-steel-hall	Steel Hall	f6fbea fff8f5 260f0c 5c4c46 d6d4c5 d5ee9a ffeee7 ffa57c c5e875 ac4d26 ffffff	1f0d0a 371611 f6fbea e0f3b5 54461c 2c120e 422815 5c5420 7b361e ff7436 160907	DOOM
+game-rail-yard	Rail Yard	f3f8f9 fffbf6 1e1914 555350 d1d4d3 c5dbe4 fff5e9 ffca8a b1ceda 946630 ffffff	191510 2b241c f3f8f9 d4e4eb 444846 221d16 34322c 4b5353 73532c ffad4b 110e0b	Half-Life 2
+game-amethyst-rift	Amethyst Rift	fcf6ec f6fdfd 0f1b2c 4d545e d5d3cf f1d5a4 eafaf9 90e2df ecc583 327b7e ffffff	0c1624 15263f fcf6ec f4e0bc 474744 111e32 283241 555045 2a6170 54d3ce 080f19	League of Legends
+game-golden-age	Golden Age	ecf9fe fefcf7 0f1826 48525e c7d5dc a4e2f8 fcf7ed efd39c 83d7f6 826d44 ffffff	0c141f 152336 ecf9fe bceafa 244b63 111c2b 1b3247 285670 5c5747 e7bb67 080e16	Civilization VI
+game-rain-market	Rain Market	ecfdfb fff9f7 140f1f 4c4d58 c9d6d8 a2f4ec fff1ec feb196 81f1e6 a45945 ffffff	110c19 1d152c ecfdfb bbf7f1 294856 171123 22283c 2d5763 693c3d fd875d 0c0812	Stray
+game-white-lotus	White Lotus	fcfcfa fef6f7 231019 5b4d54 dad5d6 f1f0e5 fdeaeb f39091 eceadc b54247 ffffff	1d0d15 321724 fcfcfa f5f4ec 5d484d 28121d 422933 695659 722c35 ed5456 14090e	Ghost of Tsushima
+game-portside	Portside	fdf7ec f7fdfc 0d2729 4b5d5c d5d7ce f6d9a4 ebfbf7 93e8d3 f3cc84 2f7465 ffffff	0a2021 12383a fdf7ec f8e3bc 475740 0e2d2e 26443c 566042 2a6f66 59dbbc 071617	Sea of Thieves
+game-star-map	Star Map	f0fcfd fff8f7 221426 58505e cfd6db b9eff7 ffefec ffa698 a0e9f3 aa504a ffffff	1b111f 301d37 f0fcfd ccf3f9 424c63 26172c 372f48 475a70 763b45 ff7660 130c16	No Man’s Sky
+game-rose-quartz	Rose Quartz	f2f7fa fefafb 261929 5b535f d2d3da c1d7e9 fdf2f6 f5bbcd abc9e1 8e5a6e ffffff	1f1522 36243b f2f7fa d1e2ef 4a4760 2b1d2f 3e3149 50516b 754b63 ef96b2 160e18	GRIS
+game-lab-sector	Lab Sector	faf9fa fff5f6 191519 545054 d6d4d6 e7e1e6 ffe7e8 ff7c85 ded7dd bd2f3a ffffff	151115 241e24 faf9fa ede9ed 4e474d 1d181d 342d33 5a5259 6e262f ff3643 0e0c0e	Control
+game-ocean-floor	Ocean Floor	fff5ed f5feff 001b32 425463 d4d2d1 ffcfa9 e8fdff 83f5ff ffbe8a 1f7a88 ffffff	001628 002647 fff5ed ffdcbf 3d444c 001e39 173149 4f4d4e 166b86 40f0ff 000f1c	Subnautica
+game-green-room	Green Room	eff9f1 f8fff8 0a1910 46534a c9d5cc b0e0bd eeffef a1fea9 93d5a5 37803e ffffff	09150d 0f2417 eff9f1 c4e8ce 254a31 0c1d12 173221 2b5638 2f6e39 6efd7a 060e09	Fallout
+game-moon-dust	Moon Dust	fef8f2 fcfcff 16152b 52505f d8d3d3 f8dbbf f9f7ff dcd5ff f6cfa8 746e98 ffffff	121123 201e3e fef8f2 fae5d0 52444f 1a1832 332c44 614f54 595480 c9beff 0d0c19	Destiny 2
+game-copper-sky	Copper Sky	fef1ec fffcf8 2e1513 644e4b decdc8 fcbda3 fff8ee ffdba3 fba682 87653c ffffff	25110f 411e1b fef1ec fdcfbc 6d3628 341816 522720 7a3d2c 825839 ffc872 1a0c0b	Journey

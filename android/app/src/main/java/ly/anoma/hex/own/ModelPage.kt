@@ -88,19 +88,20 @@ private fun Choice(model: Model, badge: Badge?, on: Boolean) {
             ModelStore.Problem.Space -> R.string.own_model_space
             ModelStore.Problem.Server -> R.string.own_model_stopped
         }, size)
-        else -> listOfNotNull(badge?.let { stringResource(it.title) }, languages(model), size).joinToString(" · ")
+        else -> listOfNotNull(if (now == State.Ready) stringResource(R.string.own_writing_ready) else null, badge?.let { stringResource(it.title) }, languages(model), size).joinToString(" · ")
     }
     Column {
         Line(model.name, listOfNotNull(note, memory(context, model, on)).joinToString("\n"), on) {
-            Models.choose(context, model.id)
-            if (state != State.Ready && state !is State.Loading) model.store.download(context)
+            if (state == State.Ready) Models.choose(context, model.id) else model.store.download(context)
+
         }
+        if (state is State.Loading) ProgressMeter((state as State.Loading).received, model.bytes)
         when (state) {
-            State.Ready -> Extra(R.string.own_model_delete) { remove(context, model, on) }
+            State.Ready -> HoldAction(stringResource(R.string.own_model_delete)) { remove(context, model, on) }
             is State.Loading -> Extra(R.string.own_model_stop) { remove(context, model, on) }
             State.WaitingForWifi -> Extra(R.string.own_model_mobile) { model.store.useMobileData(context) }
             is State.Retry -> Extra(R.string.own_model_again) { model.store.download(context) }
-            State.Available -> Unit
+            State.Available -> Extra(R.string.own_writing_get) { model.store.download(context) }
         }
     }
 }

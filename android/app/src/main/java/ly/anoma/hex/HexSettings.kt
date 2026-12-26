@@ -65,6 +65,7 @@ import ly.anoma.hex.words.WordsRows
 import ly.anoma.hex.words.WordsStore
 
 private enum class Page(val title: Int) {
+    Tonette(R.string.tonette), Templates(R.string.templates), Grammar(R.string.grammar), Suggestions(R.string.suggestions_home),
     Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Paint(R.string.own_paint), Motion(R.string.own_motion), Scene(R.string.own_scene), Words(R.string.own_suggestions_title), Bar(R.string.own_bar), Dictionary(R.string.own_dictionary), Writing(R.string.own_writing), Crashes(R.string.own_crash), Backup(R.string.own_backup), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
     Labs(R.string.settings_labs), Animations(R.string.own_animations), Audio(R.string.own_audio), Haptics(R.string.own_vibration),
     Language(R.string.settings_dictation_language), Layout(R.string.settings_keyboard_layout), Height(R.string.settings_keyboard_height),
@@ -77,7 +78,7 @@ private enum class Page(val title: Int) {
     HardwareShortcuts(R.string.hardware_shortcut);
     val parent get() = when (this) {
         Diagnostics, KeyColors, Holds, HardwareShortcuts, Phrases -> Labs
-        Sounds -> Audio
+        Tonette, Sounds -> Audio
         Words, Motion, Scene -> Animations
         Editing -> Bar
         Live -> Scene
@@ -248,15 +249,25 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     LaunchedEffect(page, signature) { if (page != Page.Labs || !signature) signatureDraft = speech.signatureText }
     LaunchedEffect(page, learnFixes) { if (page != Page.Labs || !learnFixes) forgetting = false }
     var copied by remember(transcript) { mutableStateOf(false) }
-    fun open(next: Page) {
+    var history by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val positions = remember { mutableMapOf<Page, androidx.compose.foundation.ScrollState>() }
+    var find by rememberSaveable { mutableStateOf("") }
+    fun open(next: Page, returning: Boolean = false) {
         // A send in progress keeps the form; leaving it otherwise drops what was written.
         if (page == Page.Feedback && next != Page.Feedback) { if (Feedback.sending) return; Feedback.close() }
-        if (phase != SpeechPhase.Idle) cancel(); page = next
+        if (phase != SpeechPhase.Idle) cancel()
+        if (next == Page.Home) history = arrayListOf()
+        else if (!returning && page != next) history = ArrayList(history + page.name)
+        page = next
     }
     var part by rememberSaveable { mutableStateOf(ly.anoma.hex.own.LookPart.Start) }
     fun back() {
         if (page == Page.Appearance && part != ly.anoma.hex.own.LookPart.Start) part = ly.anoma.hex.own.LookPart.Start
-        else open(page.parent)
+        else {
+            val parent = history.lastOrNull()?.let { Page.valueOf(it) } ?: page.parent
+            history = ArrayList(history.dropLast(1))
+            open(parent, returning = true)
+        }
     }
     BackHandler(page != Page.Home) { back() }
     // Home's dictation result, painted over in the form's picture of Hex: a transcript never leaves the phone.
@@ -324,9 +335,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                     }
                 }
-                val selfScroll = page in setOf(Page.Words, Page.Live, Page.Appearance)
+                val selfScroll = page in setOf(Page.Words, Page.Live, Page.Appearance, Page.Tonette)
                 Column(Modifier.fillMaxWidth().weight(1f)
-                    .then(if (selfScroll) Modifier else Modifier.verticalScroll(rememberScrollState()))
+                    .then(if (selfScroll) Modifier else Modifier.verticalScroll(positions.getOrPut(page) { androidx.compose.foundation.ScrollState(0) }))
                     .padding(bottom = if (selfScroll) 0.dp else 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (page) {
@@ -356,7 +367,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         ?.setPrimaryClip(hexClip(context.getString(R.string.app_name), transcript))
                                     copied = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
                                 }
-                                Action(stringResource(R.string.home_clear), clear)
+                                ly.anoma.hex.own.HoldAction(stringResource(R.string.home_clear), clear)
                             }
                         }
                         if (notice != null) Label(notice, muted = true, size = 14, lines = 3)
@@ -366,15 +377,39 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }) { practice = it }
                         Updates.HomeCard()
                         Card {
-                            listOf(Page.Appearance, Page.Animations, Page.Audio, Page.Haptics).forEachIndexed { i, dest ->
-                                if (i != 0) Rule()
-                                Entry(stringResource(dest.title), value = own(dest), action = { open(dest) })
-                            }
+                            androidx.compose.foundation.text.BasicTextField(find, { find = it.take(70) },
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp), singleLine = true,
+                                textStyle = androidx.compose.ui.text.TextStyle(color = colorResource(R.color.ink), fontSize = 16.sp),
+                                decorationBox = { input -> Box {
+                                    if (find.isEmpty()) Label(stringResource(R.string.find_options), muted = true)
+                                    input()
+                                } })
                         }
-                        Card {
-                            listOf(Page.Keyboard, Page.Dictation, Page.Privacy, Page.Labs).forEachIndexed { i, dest ->
-                                if (i != 0) Rule()
-                                Entry(stringResource(dest.title), value = own(dest), action = { open(dest) })
+                        val groups = listOf(
+                            R.string.group_write to listOf(Page.Grammar, Page.Suggestions, Page.Writing),
+                            R.string.group_device to listOf(Page.Templates, Page.Appearance, Page.Animations, Page.Audio, Page.Haptics),
+                            R.string.group_keys to listOf(Page.Keyboard, Page.Editing, Page.Bar, Page.Dictation),
+                            R.string.group_data to listOf(Page.Privacy, Page.Labs)
+                        )
+                        val notes = mapOf(Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note,
+                            Page.Writing to R.string.shortcut_model, Page.Templates to R.string.shortcut_templates,
+                            Page.Appearance to R.string.shortcut_appearance, Page.Animations to R.string.shortcut_motion,
+                            Page.Audio to R.string.shortcut_sounds, Page.Haptics to R.string.shortcut_haptics,
+                            Page.Keyboard to R.string.shortcut_keyboard, Page.Editing to R.string.shortcut_edit, Page.Dictation to R.string.shortcut_voice)
+                        val shown = if (find.isBlank()) groups else listOf(R.string.find_options to
+                            (groups.flatMap { it.second } + listOf(Page.Theme, Page.Paint, Page.Model, Page.Motion, Page.Words, Page.Scene,
+                                Page.Live, Page.Phrases, Page.Language, Page.Layout, Page.Dictionary, Page.HoldDelays, Page.Backup,
+                                Page.Crashes, Page.Replacements, Page.WordsFile, Page.Tonette, Page.Sounds, Page.KeyColors, Page.Styles)).filter {
+                                    (context.getString(it.title) + " " + notes[it]?.let { id -> context.getString(id) }.orEmpty()).contains(find.trim(), true)
+                                })
+                        for ((title, destinations) in shown) {
+                            if (destinations.isEmpty()) { Label(stringResource(R.string.find_none)); continue }
+                            if (find.isBlank()) ly.anoma.hex.own.Heading(title)
+                            Card {
+                                destinations.forEachIndexed { i, dest ->
+                                    if (i != 0) Rule()
+                                    Entry(stringResource(dest.title), notes[dest]?.let { stringResource(it) }, action = { open(dest) })
+                                }
                             }
                         }
                         Card {
@@ -386,19 +421,28 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                         Updates.SettingsCard()
                     }
+                    Page.Tonette -> ly.anoma.hex.own.TonettePage()
                     Page.Audio -> {
+                        val count = ly.anoma.hex.own.Tonette.prefs(context).all.size
+                        Card {
+                            Entry(stringResource(R.string.tonette), stringResource(R.string.tonette_intro),
+                                value = if (count > 0) stringResource(R.string.tonette_active, count) else "›", action = { open(Page.Tonette) })
+                            if (count > 0) Entry(stringResource(R.string.tonette_regular))
+                        }
+                        ly.anoma.hex.own.Heading(R.string.tonette_keys)
                         ly.anoma.hex.own.AudioPage(typing, revision)
                         ly.anoma.hex.own.Heading(R.string.settings_dictation)
                         Card { DictationSoundRows(dictationSounds, soundSet, { speech.dictationSounds = it }) { open(Page.Sounds) } }
+                        ly.anoma.hex.own.CueLevels(dictationSounds, soundSet)
                     }
                     Page.Haptics -> ly.anoma.hex.own.HapticsPage(typing, revision)
                     Page.Animations -> Card {
-                        listOf(Page.Motion, Page.Words, Page.Scene).forEachIndexed { i, dest ->
+                        listOf(Page.Motion, Page.Words, Page.Scene, Page.Live).forEachIndexed { i, dest ->
                             if (i != 0) Rule()
                             Entry(stringResource(dest.title), value = own(dest), action = { open(dest) })
                         }
                     }
-                    Page.Appearance -> AppearancePage(typing, revision, part, { part = it }, { open(Page.Theme) }) {
+                    Page.Appearance -> AppearancePage(typing, revision, part, { part = it }, { open(Page.Theme) }, { open(Page.Paint) }) {
                         PracticeCard(practice) { practice = it }
                     }
                     Page.Theme -> ThemePage { open(Page.Paint) }
@@ -411,7 +455,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Bar -> BarPage { open(Page.Editing) }
                     Page.Editing -> ly.anoma.hex.own.EditingPage()
                     Page.Dictionary -> ly.anoma.hex.own.DictionaryPage()
-                    Page.Writing -> ly.anoma.hex.own.WritingPage()
+                    Page.Writing -> ly.anoma.hex.own.WritingPage({ open(Page.Model) }, { open(Page.Grammar) })
+                    Page.Grammar -> ly.anoma.hex.own.GrammarSettingsPage { open(Page.Writing) }
+                    Page.Suggestions -> ly.anoma.hex.own.SuggestionsPage(typing, revision, { open(Page.Dictionary) },
+                        { open(Page.Writing) }, { open(Page.Phrases) }, { open(Page.Words) })
+                    Page.Templates -> ly.anoma.hex.own.TemplatePage()
                     Page.Crashes -> ly.anoma.hex.own.CrashPage()
                     Page.Backup -> ly.anoma.hex.own.BackupPage()
                     Page.Model -> ModelPage()
@@ -422,11 +470,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Rule(); Toggle(stringResource(R.string.dictation_lowercase), stringResource(R.string.dictation_lowercase_detail),
                                 lowercase) { speech.lowercase = it }
                             Rule(); Toggle(stringResource(R.string.dictation_format_lists), stringResource(R.string.dictation_format_lists_detail),
-                                formatLists) { speech.formatLists = it }
+                                formatLists, default = true) { speech.formatLists = it }
                             Rule(); Toggle(stringResource(R.string.dictation_spoken_punctuation), stringResource(R.string.dictation_spoken_punctuation_detail),
-                                spokenPunctuation) { speech.spokenPunctuation = it }
+                                spokenPunctuation, default = true) { speech.spokenPunctuation = it }
                             Rule(); Toggle(stringResource(R.string.dictation_end_with_period), stringResource(R.string.dictation_end_with_period_detail),
-                                endWithPeriod) { speech.endWithPeriod = it }
+                                endWithPeriod, default = true) { speech.endWithPeriod = it }
                             Rule(); Entry(stringResource(R.string.settings_dictation_language),
                                 if (selectedLanguage == null) languageList else null,
                                 selectedLanguage?.label ?: stringResource(R.string.settings_automatic), { open(Page.Language) })
@@ -441,7 +489,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             }), translate, noteLines = 3) { speech.translation = it }
                             Rule(); Toggle(stringResource(R.string.settings_clean),
                                 stringResource(if (cleanAvailable) R.string.settings_clean_detail else R.string.settings_clean_unavailable),
-                                clean && cleanAvailable, enabled = cleanAvailable) { speech.clean = it }
+                                clean && cleanAvailable, enabled = cleanAvailable, default = true) { speech.clean = it }
                             Rule(); Toggle(stringResource(R.string.dictation_vocabulary), stringResource(R.string.dictation_vocabulary_detail),
                                 customVocabulary) { speech.customVocabulary = it }
                             if (customVocabulary) {
@@ -488,7 +536,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Rule(); Entry(stringResource(R.string.settings_keyboard_height),
                                 value = if (customHeight != null) stringResource(R.string.custom_height_percent, customHeight) else stringResource(height.label),
                                 action = { open(Page.Height) })
-                        }, dictionary = { open(Page.Dictionary) }, writing = { open(Page.Writing) }, bar = { open(Page.Bar) }, holds = { open(Page.HoldDelays) })
+                        }, suggestions = { open(Page.Suggestions) }, grammar = { open(Page.Grammar) }, bar = { open(Page.Bar) }, holds = { open(Page.HoldDelays) })
                     }
                     Page.Privacy -> {
                         // A statement, not rows that look tappable.
@@ -561,12 +609,13 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         is ModelStore.State.Loading -> Entry(stringResource(R.string.fast_english_loading, size, english.percent))
                                         is ModelStore.State.Retry -> Entry(stringResource(fastEnglishProblem(english.problem)),
                                             value = stringResource(R.string.model_try_again), action = { ModelStore.english.download(context) })
-                                        ModelStore.State.Ready -> Entry(stringResource(R.string.fast_english_ready, size),
-                                            value = stringResource(R.string.fast_english_delete),
-                                            action = {
+                                        ModelStore.State.Ready -> {
+                                            Entry(stringResource(R.string.fast_english_ready, size))
+                                            ly.anoma.hex.own.HoldAction(stringResource(R.string.fast_english_delete)) {
                                                 ModelStore.english.delete(context); speech.fastEnglish = false
                                                 speech.fastEnglishOffByHand = ModelChoice.offByHandWhenFasterEnglishTurned(false, speech.fastEnglishOffByHand)
-                                            })
+                                            }
+                                        }
                                     }
                                 }
                                 Rule()
@@ -582,7 +631,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Rule()
                                 // Labs › Automatic listens for the language: off, Automatic dictates in one language, as before.
                                 Toggle(stringResource(R.string.listen_for_language), stringResource(R.string.listen_for_language_detail),
-                                    listenForLanguage, noteLines = Int.MAX_VALUE) { speech.listenForLanguage = it }
+                                    listenForLanguage, noteLines = Int.MAX_VALUE, default = true) { speech.listenForLanguage = it }
                                 Rule()
                                 // Labs › Learn from my fixes: off, the keyboard tracks nothing, applies nothing and
                                 // offers no hints; on, the learned word pairs are listed with a switch each.
@@ -614,7 +663,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                             Label(stringResource(R.string.learn_fixes_delete_confirm), size = 14,
                                                 lines = 2, mod = Modifier.weight(1f))
                                             Action(stringResource(R.string.learn_fixes_cancel)) { forgetting = false }
-                                            Action(stringResource(R.string.learn_fixes_delete_action)) {
+                                            ly.anoma.hex.own.HoldAction(stringResource(R.string.learn_fixes_delete_action)) {
                                                 fixStore.clear(); AdaptiveTouchStore.clear(context); typing.forgetFastTapsGain()
                                                 forgetting = false
                                             }
@@ -808,7 +857,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 value = if (it == holdSpace) "✓" else "", action = { typing.holdSpace = it; open(Page.Labs) })
                         }
                     }
-                    Page.Sounds -> SoundSetPage(soundSet) { speech.soundSet = it }
+                    Page.Sounds -> SoundSetPage(soundSet) { ly.anoma.hex.own.Tonette.clear(context, false); speech.soundSet = it }
                     Page.HardwareShortcuts -> HardwareShortcutPage(typing, revision) { open(Page.Labs) }
                     Page.Styles -> Card {
                         Style.entries.forEachIndexed { i, it ->
@@ -926,11 +975,12 @@ private fun reflow(lines: List<String>) = buildString {
     }
 }
 @Composable internal fun Toggle(title: String, note: String?, on: Boolean, enabled: Boolean = true, noteLines: Int = Int.MAX_VALUE,
-                                change: (Boolean) -> Unit) {
+                                default: Boolean? = false, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = change)
         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         RowTitle(title, note, noteLines)
+        if (default != null && enabled) ly.anoma.hex.own.ResetValue(title, on, default, change)
         Box(Modifier.size(38.dp, 23.dp).background(colorResource(if (on) R.color.accent else R.color.modifier), RoundedCornerShape(50))
             .padding(3.dp), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
             Spacer(Modifier.size(17.dp).background(colorResource(if (on) R.color.accent_ink else R.color.key), RoundedCornerShape(50)))

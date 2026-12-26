@@ -45,7 +45,7 @@ internal object KeyClick {
         val share = kotlin.math.sqrt(Loudness.share(context))
         if (share <= 0f || !touchSounds(context)) return
         val chosen = KeyLook(context).sounds
-        if (chosen != Sounds.Phone) KeySounds.play(context, chosen, kind, scalar(percent ?: DEFAULT).pow(OWN) * share, late)
+        if (chosen != Sounds.Phone || ly.anoma.hex.own.Tonette.prefs(context).contains(kind.file)) KeySounds.play(context, chosen, kind, scalar(percent ?: DEFAULT).pow(OWN) * share, late)
         else audio.playSoundEffect(sound, scalar(percent ?: DEFAULT) * share)
     }
 

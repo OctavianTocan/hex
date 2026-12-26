@@ -34,7 +34,18 @@ import kotlin.reflect.KMutableProperty0
 @Composable
 private fun Dial(title: Int, setting: KMutableProperty0<Int>, range: IntRange, ms: Boolean = false, change: () -> Unit = {}) {
     var value by remember { mutableIntStateOf(setting.get()) }
-    Percent(title, value, range, { value = it }, if (ms) R.string.hold_delay_millis else R.string.key_click_volume_percent) {
+    Percent(title, value, range, { value = it }, if (ms) R.string.hold_delay_millis else R.string.key_click_volume_percent,
+        default = when (setting.name) {
+            "wordStagger" -> 50
+            "wordPause" -> 130
+            "wordGlideTime" -> 170
+            "liveStep" -> 45
+            "liveStay" -> 520
+            "cursorOpacity" -> 60
+            "phraseLength" -> 3
+            "phrasePause" -> 200
+            else -> 100
+        }.coerceIn(range)) {
         setting.set(value)
         change()
     }
@@ -43,7 +54,11 @@ private fun Dial(title: Int, setting: KMutableProperty0<Int>, range: IntRange, m
 @Composable
 private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: Int, change: () -> Unit = {}) {
     var chosen by remember { mutableIntStateOf(setting.get()) }
-    Label(stringResource(title), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp))
+    SettingTitle(title, chosen, when (setting.name) {
+        "phraseThreshold" -> 1
+        "wordStyle" -> WordMove.Letters.ordinal
+        else -> 0
+    }) { chosen = it; setting.set(it); change() }
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f || labels.size == 4) 2 else minOf(3, labels.size)
         labels.toList().chunked(columns).forEachIndexed { index, row ->
@@ -67,7 +82,7 @@ private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: 
 @Composable
 private fun Switch(title: Int, setting: KMutableProperty0<Boolean>, detail: Int? = null, change: () -> Unit = {}) {
     var on by remember { mutableStateOf(setting.get()) }
-    Toggle(stringResource(title), detail?.let { stringResource(it) }, on, noteLines = Int.MAX_VALUE) {
+    Toggle(stringResource(title), detail?.let { stringResource(it) }, on, default = setting.name in listOf("wordsGlide", "liveGlow", "phraseCursor"), noteLines = Int.MAX_VALUE) {
         on = it; setting.set(it); change()
     }
 }

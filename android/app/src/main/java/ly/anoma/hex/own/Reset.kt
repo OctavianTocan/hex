@@ -1,0 +1,41 @@
+package ly.anoma.hex.own
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.*
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import ly.anoma.hex.Label
+import ly.anoma.hex.R
+
+/** Keep only this control's previous value. Undo never writes a snapshot of the whole page. */
+@Composable
+internal fun <T: Any> ResetValue(label: String, value: T, default: T, change: (T) -> Unit) {
+    var previous by remember(label, default) { mutableStateOf<T?>(null) }
+    val undo = previous
+    if (value == default && undo == null) return
+    val reset = value != default
+    val hint = stringResource(if (reset) R.string.reset_one else R.string.undo_one, label)
+    Box(Modifier.size(44.dp).clickable(onClickLabel = hint, role = Role.Button) {
+        if (reset) { previous = value; change(default) }
+        else { previous = null; undo?.let(change) }
+    }, contentAlignment = Alignment.Center) {
+        if (reset) Image(painterResource(R.drawable.ic_reset_value), hint, Modifier.size(19.dp),
+            colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
+        else Label(stringResource(R.string.own_tool_undo), size = 13)
+    }
+}
+
+@Composable
+internal fun <T: Any> SettingTitle(title: Int, value: T, default: T, change: (T) -> Unit) {
+    val label = stringResource(title)
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Label(label, mod = Modifier.weight(1f), size = 15, weight = androidx.compose.ui.text.font.FontWeight.Medium)
+        ResetValue(label, value, default, change)
+    }
+}

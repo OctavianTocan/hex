@@ -60,7 +60,7 @@ internal class ModelStore internal constructor(private val name: String, private
         data object Available : State
         data object Ready : State
         data class Retry(val problem: Problem) : State
-        data class Loading(val percent: Int) : State
+        data class Loading(val percent: Int, val received: Long = 0L) : State
         /** On a network that charges for data: it starts by itself on Wi-Fi, or now with [useMobileData]. */
         data object WaitingForWifi : State
     }
@@ -215,7 +215,7 @@ internal class ModelStore internal constructor(private val name: String, private
         }
         val mine = begin()
         val part = part(app)
-        progress.value = State.Loading((part.length().coerceIn(0, size) * 100 / size).toInt().coerceAtMost(99))
+        progress.value = State.Loading((part.length().coerceIn(0, size) * 100 / size).toInt().coerceAtMost(99), part.length())
         val since = stops
         Thread({
             val result = try {
@@ -263,7 +263,9 @@ internal class ModelStore internal constructor(private val name: String, private
                         digest.update(buffer, 0, count)
                         owned(mine) {
                             output.write(buffer, 0, count)
-                            progress.value = State.Loading((total * 100 / size).toInt().coerceAtMost(99))
+                            val percent = (total * 100 / size).toInt().coerceAtMost(99)
+                            if ((progress.value as? State.Loading)?.percent != percent || total == size)
+                                progress.value = State.Loading(percent, total)
                         }
                     }
                     output.fd.sync()

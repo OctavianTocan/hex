@@ -467,6 +467,9 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     // A swipe that came back as a tap is typing its letter: where it went down says nothing of your aim.
     private var slidTap = false
 
+    private var honey: HoneyGrid? = null
+    private var honeyLines: List<String>? = null
+
     fun showPage(page: KeyboardPage) {
         val shown = current
         val letterSymbols = ime.feedback.letterSymbols
@@ -481,6 +484,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         if (emojiOpen && !searching) host.closeEmoji()
         current = page; letterSymbolsDrawn = letterSymbols
         clearCallout(); endSlide(); cancelSwipe(); grid = null; letters.clear(); caseKeys.clear(); slides.clear(); shiftIcon = null
+        honey = null; honeyLines = null
         rows.removeAllViews()
         page.pad?.let { showPad(page, it); return }
         bottom.visibility = VISIBLE
@@ -577,7 +581,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                 typesOnLift(k, preview = { if (tab) null else cased(c) }, holds = { listOf(holds()) }, swipes = !symbols && c.isLetter(),
                     down = { e ->
                         downText = cased(c)
-                        touch = KeyPoint((k.left + e.getX(e.actionIndex)).toDouble(), (row.top + e.getY(e.actionIndex)).toDouble())
+                        touch = KeyPoint((k.left + e.getX(e.actionIndex)).toDouble(), ((k.parent as View).top + k.top + e.getY(e.actionIndex)).toDouble())
                     },
                     type = { option ->
                         val text = downText ?: cased(c)
@@ -592,6 +596,27 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                     done = { touch = null; downText = null })
             }
             if (index == 2) deleteKey = newDeleteKey().also { row.add(it, columns - side, side) }
+        }
+        val alphabet = lines.joinToString("")
+        if (look.honeycomb && !symbols && alphabet.length == 26 && letters.size == 26 && alphabet.all { it.isLetter() }) {
+            val shift = (rows.getChildAt(rows.childCount - 1) as android.view.ViewGroup).getChildAt(0) as KeyCap
+            val start = if (page.digits == null) reach else 0
+            val grid = HoneyGrid(context, start)
+            val arranged = HoneyGrid.lines(alphabet)
+            for (line in arranged) for (ch in line) {
+                val cap = when (ch) {
+                    '^' -> shift
+                    '<' -> requireNotNull(deleteKey)
+                    ' ' -> caps.cap("␣", context.getString(R.string.keyboard_space), modifier, 19f) { ime.engine.space() }
+                    else -> letters.getValue(ch).also { it.hint(null) }
+                }
+                (cap.parent as? android.view.ViewGroup)?.removeView(cap)
+                cap.shape = KeyShape.Honey
+                grid.addView(cap)
+            }
+            rows.removeViews(rows.childCount - 3, 3)
+            rows.addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, bands.sumOf { it.pitch } + start))
+            honey = grid; honeyLines = arranged
         }
         (emojiKey.face.getChildAt(0)).visibility = if (symbols) GONE else VISIBLE
         (emojiKey.face.getChildAt(1)).visibility = if (symbols) VISIBLE else GONE
@@ -1138,6 +1163,10 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         return true
     }
     private fun keyAt(x: Float, y: Float): KeyCap? {
+        honey?.let { grid ->
+            grid.getLocationOnScreen(onScreen)
+            if (y >= onScreen[1] && y < onScreen[1] + grid.height) return grid.nearest(x-onScreen[0], y-onScreen[1])?.takeIf { it in slides }
+        }
         for (key in slides.keys + bottomSlides.keys) {
             if (!key.isShown) continue
             key.getLocationOnScreen(onScreen)
@@ -1159,7 +1188,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         // A stroke that can't be read is followed too, only so the strip can say why once it travels as a swipe would.
         if (!(ime.engine.swipes || ime.engine.swipeUnreadable) || geometry() == null) { forgetStroke(); return }
         val row = k.parent as View
-        stroke = SwipeStroke(e.getPointerId(e.actionIndex)).also { it.add(k.left + e.getX(e.actionIndex).toDouble(), row.top + e.getY(e.actionIndex).toDouble(), e.eventTime / 1000.0) }
+        stroke = SwipeStroke(e.getPointerId(e.actionIndex)).also { it.add(k.left + e.getX(e.actionIndex).toDouble(), row.top + k.top + e.getY(e.actionIndex).toDouble(), e.eventTime / 1000.0) }
         strokeKey = k
     }
 
@@ -1170,7 +1199,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         if (strokeKey !== k) return false
         val index = e.findPointerIndex(st.pointer).takeIf { it >= 0 } ?: return false
         val row = k.parent as View
-        val dx = k.left.toDouble(); val dy = row.top.toDouble()
+        val dx = k.left.toDouble(); val dy = (row.top + k.top).toDouble()
         val active = swipe != null
         for (h in 0 until e.historySize) {
             val x = dx + e.getHistoricalX(index, h); val y = dy + e.getHistoricalY(index, h)
@@ -1229,7 +1258,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         if (!st.withinPitches(SLID_TAP_REACH, grid.pitchX, grid.pitchY)) return null
         val row = key.parent as View
         val x = st.xs[st.count - 1]; val y = st.ys[st.count - 1]
-        if (x < key.left || x >= key.right || y < row.top || y >= row.bottom) return null
+        if (x < key.left || x >= key.right || y < row.top + key.top || y >= row.top + key.bottom) return null
         return letters.entries.firstOrNull { it.value === key }?.key
     }
     /** Whether [word] begins and ends on [letter]'s key ("lol" on l): a word a swipe that comes back to its key can mean. */
@@ -1296,7 +1325,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             if (other == c) continue
             val row = cap.parent as View
             val dx = maxOf(cap.left - touch.x, 0.0, touch.x - cap.right)
-            val dy = maxOf(row.top - touch.y, 0.0, touch.y - row.bottom)
+            val dy = maxOf(row.top + cap.top - touch.y, 0.0, touch.y - row.top - cap.bottom)
             val dp = Math.hypot(dx, dy) / density
             if (dp < TypingWord.REACH) near[if (text.single().isUpperCase()) LetterCase.upper(other, current?.letterLayout) else other] = dp
         }
@@ -1306,7 +1335,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
 
     /** Each letter's drawn keycap centre, in the rows' coordinates, which the touches use too. */
     private fun capCentre(cap: KeyCap) = KeyPoint(cap.left + cap.paddingLeft + (cap.width - cap.paddingLeft - cap.paddingRight) / 2.0,
-        (cap.parent as View).top + cap.paddingTop + (cap.height - cap.paddingTop - cap.paddingBottom) / 2.0)
+        (cap.parent as View).top + cap.top + cap.paddingTop + (cap.height - cap.paddingTop - cap.paddingBottom) / 2.0)
     private fun spaceRect(): KeyRect? {
         if (spaceKey.width == 0) return null
         val top = bottom.top - rows.top + spaceKey.paddingTop.toDouble()
@@ -1317,7 +1346,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         grid?.let { return it }
         // The pitch from the layout's own first two keys and the row under them: on AZERTY, q, w and a sit on
         // other rows (160 x -155 px instead of 107 x 155). The apostrophe is no letter for the touch model.
-        val rows = KeyboardLetters.rows((current ?: return null).letterLayout)
+        val rows = honeyLines ?: KeyboardLetters.rows((current ?: return null).letterLayout)
         val first = letters[rows[0][0]] ?: return null; val next = letters[rows[0][1]] ?: return null; val below = letters[rows[1][0]] ?: return null
         if (first.width == 0 || next.left == first.left) return null
         val centres = letters.filterKeys { it.isLetter() }.mapValues { (_, cap) -> capCentre(cap) }
@@ -1339,7 +1368,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             KeyRect(cap.left.toDouble(), (top + cap.top).toDouble(), cap.right.toDouble(), (top + cap.bottom).toDouble())
         }
         val signature = "${(width / density / 10).roundToInt()}|${if (landscape) "landscape" else "portrait"}|" +
-            if (current?.digits != null) "digits" else ""
+            (if (current?.digits != null) "digits" else "") + if (honey != null) "|honey" else ""
         return TouchPlane(signature, keys.map { it.key }.toCharArray(), caps.toTypedArray(), cells.toTypedArray(),
             keys.map { (c, _) -> lines.indexOfFirst { c in it } }.toIntArray(), pitchX, pitchY)
     }

@@ -78,7 +78,7 @@ internal fun WordReplacementsPage(speech: SpeechPreferences, store: WordsStore, 
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Label(entry.heard + " → " + entry.write, lines = 3, mod = Modifier.weight(1f))
-                Action(stringResource(R.string.words_remove)) {
+                ly.anoma.hex.own.HoldAction(stringResource(R.string.words_remove)) {
                     speech.wordReplacements = list.filterIndexed { i, _ -> i != index }
                     store.edited()
                 }

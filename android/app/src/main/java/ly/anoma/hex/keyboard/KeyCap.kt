@@ -21,7 +21,7 @@ import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
 /** What a key is without keycaps: nothing, the space bar's pale pill, or a pill in its own colour. */
-internal enum class KeyShape { Plain, Space, Round }
+internal enum class KeyShape { Plain, Space, Round, Honey }
 
 /** One key. The whole view is its touch target; its padding places the drawn keycap (KeyRowLayout sets it). */
 internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints, description: String,

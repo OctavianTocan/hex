@@ -35,7 +35,6 @@ internal fun KeyVibrationRows(typing: TypingPreferences, revision: Int) {
     Toggle(stringResource(R.string.key_vibration), stringResource(R.string.key_vibration_detail), on) {
         typing.keyVibration = it
     }
-    if (!on) return
     if (!scales) {
         Label(stringResource(R.string.key_vibration_unsupported), size = 14, muted = true, lines = 3,
             mod = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
@@ -46,6 +45,9 @@ internal fun KeyVibrationRows(typing: TypingPreferences, revision: Int) {
     val track = colorResource(R.color.modifier)
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ly.anoma.hex.own.ResetValue(name, percent, KeyVibration.DEFAULT) {
+            percent = it; typing.keyVibrationPercent = it
+        }
         Slider(value = percent.toFloat(),
             onValueChange = { v ->
                 val p = KeyVibration.clamp((v / KeyVibration.STEP).roundToInt() * KeyVibration.STEP)

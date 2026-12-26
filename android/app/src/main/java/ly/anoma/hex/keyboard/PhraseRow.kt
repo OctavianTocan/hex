@@ -62,6 +62,7 @@ internal class PhraseRow(context: Context, private val ime: HexKeyboard, private
     fun correction(changes: List<Pair<String, String>>, caret: Int) {
         clear()
         val at = revision
+        if (!ly.anoma.hex.own.GrammarSettings.notice(context)) return
         correctedAt = caret
         val message = SpannableStringBuilder()
         for ((old, new) in changes) {

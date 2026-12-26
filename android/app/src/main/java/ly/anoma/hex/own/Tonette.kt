@@ -1,0 +1,215 @@
+package ly.anoma.hex.own
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.SoundPool
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*\nimport androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ly.anoma.hex.*
+import ly.anoma.hex.R
+
+/** Offsets into the uncompressed bank. Only selected events enter the keyboard’s SoundPool. */
+internal object Tonette {
+    data class Effect(val path: String, val offset: Long, val length: Long, val ms: Long) {
+        val group get() = path.substringBefore('/')
+        val name get() = pretty(path.substringAfter('/'))
+        fun load(c: Context, pool: SoundPool) = c.assets.openFd("tonette.bin").use {
+            pool.load(it.fileDescriptor, it.startOffset + offset, length, 1)
+        }
+    }
+
+    fun pretty(value: String) = value.split('-').joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
+    fun prefs(c: Context) = c.getSharedPreferences("own.tonette", 0)
+    @Volatile private var bank: Map<String, Effect>? = null
+    fun all(c: Context): Map<String, Effect> = bank ?: synchronized(this) {
+        bank ?: c.assets.open("tonette.tsv").bufferedReader().useLines { rows ->
+            rows.map {
+                val (path, start, length, duration) = it.split('\t')
+                Effect(path, start.toLong(), length.toLong(), duration.toLong())
+            }.associateBy { it.path }
+        }.also { bank = it }
+    }
+
+    fun assigned(c: Context, event: String): Effect? {
+        val id = prefs(c).getString(event, null) ?: return null
+        return all(c)[id]
+    }
+    val keys = linkedMapOf("letter" to R.string.own_mix_letter, "space" to R.string.own_mix_space,
+        "delete" to R.string.own_mix_delete, "enter" to R.string.own_mix_enter, "word" to R.string.own_mix_word,
+        "button" to R.string.own_mix_button)
+    val cues = linkedMapOf("start" to R.string.cue_start, "stop" to R.string.cue_stop,
+        "done" to R.string.cue_done, "cancel" to R.string.cue_cancel, "error" to R.string.cue_error)
+    private val map = listOf("key", "press", "backspace", "enter", "suggestion", "click", "mic-on", "mic-off", "complete", "close", "error")
+    fun preset(group: String) = (keys.keys + cues.keys).zip(map).associate { (event, name) -> event to "$group/$name" }
+    fun clear(c: Context, keysOnly: Boolean) {
+        val edit = prefs(c).edit()
+        (if (keysOnly) keys else cues).keys.forEach { edit.remove(it) }
+        edit.apply()
+        if (keysOnly) KeySounds.resetBank() else ly.anoma.hex.speech.DictationSounds.release()
+    }
+    fun resetPlayers() { KeySounds.resetBank(); ly.anoma.hex.speech.DictationSounds.release() }
+}
+
+private class Audition(private val context: Context) {
+    private var pool: SoundPool? = null
+    fun stop() { pool?.release(); pool = null }
+    fun listen(effect: Tonette.Effect) {
+        stop()
+        val p = SoundPool.Builder().setMaxStreams(1).setAudioAttributes(AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
+        pool = p
+        p.setOnLoadCompleteListener { from, id, status ->
+            val volume = Loudness.share(context) * .55f
+            if (from === pool && status == 0 && volume > 0) from.play(id, volume, volume, 1, 0, 1f)
+        }
+        effect.load(context, p)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TonettePage() {
+    val context = LocalContext.current
+    val prefs = Tonette.prefs(context)
+    val player = remember { Audition(context) }
+    DisposableEffect(Unit) { onDispose { player.stop() } }
+    val catalog by produceState<Map<String, Tonette.Effect>>(emptyMap()) {
+        value = withContext(Dispatchers.IO) { Tonette.all(context) }
+    }
+    var event by rememberSaveable { mutableStateOf("") }
+    var group by rememberSaveable { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf("") }
+    var revision by remember { mutableIntStateOf(0) }
+    var targetMenu by rememberSaveable { mutableStateOf(false) }
+    var last by remember { mutableStateOf("") }
+    val selection = remember(revision) { prefs.all.mapValues { it.value.toString() } }
+    val events = Tonette.keys + Tonette.cues
+    fun apply(next: Map<String, String>) {
+        val edit = prefs.edit().clear()
+        next.forEach { (event, id) -> if (event in events && id in catalog) edit.putString(event, id) }
+        edit.apply()
+        Tonette.resetPlayers()
+        revision++
+    }
+    fun preview(effect: Tonette.Effect) {
+        player.listen(effect)
+        last = if (Loudness.share(context) == 0f) context.getString(R.string.tonette_silent) else effect.name
+    }
+    fun back() {
+        targetMenu = false; group = ""; event = ""; search = ""; last = ""
+    }
+    BackHandler(group.isNotEmpty() || event.isNotEmpty()) { if (targetMenu) targetMenu = false else back() }
+    val choosing = group.isNotEmpty() || event.isNotEmpty()
+    val scroll = rememberLazyListState()
+    val home = rememberLazyListState()
+    LaunchedEffect(group, event, search) { scroll.scrollToItem(0); if (!choosing && search.isNotEmpty()) home.scrollToItem(0) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        if (choosing) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Action(stringResource(R.string.back)) { back() }
+                Label(if (group.isEmpty()) stringResource(R.string.tonette_all) else Tonette.pretty(group), mod = Modifier.weight(1f), lines = 2)
+            }
+        }
+        Card {
+            BasicTextField(search, { search = it.take(80) }, Modifier.fillMaxWidth().padding(15.dp), singleLine = true,
+                textStyle = TextStyle(color = colorResource(R.color.ink), fontSize = 16.sp),
+                decorationBox = { input -> Box { if (search.isEmpty()) Label(stringResource(R.string.tonette_search), muted = true); input() } })
+        }
+        if (event.isNotEmpty()) {
+            val assigned = selection[event]
+            SettingTitle(events.getValue(event), assigned.orEmpty(), "") { apply(if (it.isBlank()) selection - event else selection + (event to it)) }
+            Card { Entry(assigned?.let { catalog[it] }?.let { Tonette.pretty(it.group) + " · " + it.name } ?:
+                stringResource(R.string.tonette_none), value = stringResource(R.string.tonette_change), action = { targetMenu = !targetMenu }) }
+            if (event == "start") Label(stringResource(R.string.tonette_hint), muted = true, size = 13)
+
+        }
+        if (last.isNotEmpty()) Label(last, size = 14, muted = true, lines = 2)
+        val query = search.trim().lowercase()
+        val groups = remember(catalog) { catalog.values.groupBy { it.group } }
+        val matches = remember(query, group, catalog, choosing) {
+            if (!choosing) emptyList() else catalog.values.filter { (group.isEmpty() || it.group == group) &&
+                (it.name.contains(query, true) || it.path.contains(query, true) || Tonette.pretty(it.group).contains(query, true)) }
+        }
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = if (choosing) scroll else home,
+            contentPadding = PaddingValues(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (catalog.isEmpty()) return@LazyColumn
+            if (targetMenu) {
+                item { Heading(R.string.tonette_choose) }
+                items(events.keys.toList()) { id ->
+                    Card { Pick(stringResource(events.getValue(id)), id == event) { event = id; targetMenu = false; last = "" } }
+                }
+            } else if (!choosing) {
+                if (query.isNotEmpty()) item {
+                    Card { Entry(stringResource(R.string.tonette_all), stringResource(R.string.tonette_pick, stringResource(R.string.own_mix_letter)), action = { event = "letter" }) }
+                }
+                item {
+                    Label(stringResource(R.string.tonette_preset_note), muted = true, size = 14)
+                    SettingTitle(R.string.tonette_assign, selection, emptyMap(), ::apply)
+                }
+                if (query.isBlank()) {
+                    for ((title, items) in listOf(R.string.tonette_keys to Tonette.keys, R.string.tonette_voice to Tonette.cues)) {
+                        item {
+                            Card {
+                                Heading(title)
+                                items.toList().forEachIndexed { at, (key, name) ->
+                                    if (at > 0) Rule()
+                                    val effect = selection[key]?.let { catalog[it] }
+                                    Entry(stringResource(name), effect?.let { Tonette.pretty(it.group) + " · " + it.name } ?: stringResource(R.string.tonette_none),
+                                        action = { event = key; search = "" })
+                                }
+                            }
+                        }
+                    }
+                }
+                item { Heading(R.string.tonette_presets) }
+                items(groups.keys.filter { Tonette.pretty(it).contains(query, true) || (it == "things" && "objects".contains(query)) }, key = { it }) { name ->
+                    val sounds = groups.getValue(name)
+                    val sample = catalog["$name/click"] ?: sounds.first()
+                    val preset = Tonette.preset(name)
+                    Card {
+                        Entry(if (name == "things") stringResource(R.string.tonette_things) else Tonette.pretty(name),
+                            stringResource(R.string.tonette_count, sounds.size),
+                            value = stringResource(R.string.tonette_browse), action = { group = name; event = "letter"; search = ""; last = "" })
+                        Rule()
+                        androidx.compose.foundation.layout.FlowRow {
+                            Action(stringResource(R.string.tonette_preview)) { preview(sample) }
+                            if (name != "things") for ((label, targets) in listOf(
+                                R.string.tonette_type to Tonette.keys.keys,
+                                R.string.tonette_talk to Tonette.cues.keys,
+                                R.string.tonette_both to events.keys)) {
+                                val active = targets.all { selection[it] == preset[it] }
+                                Action((if (active) "✓ " else "") + stringResource(label)) {
+                                    apply(selection + preset.filterKeys { it in targets })
+                                    last = context.getString(R.string.tonette_changed, Tonette.pretty(name) + " · " + context.getString(label))
+                                }
+                            }
+                        }
+                    }
+                }
+                item { Label(stringResource(R.string.tonette_credit), muted = true, size = 14) }
+            } else {
+                if (matches.isEmpty()) item { Entry(stringResource(R.string.tonette_no_match)) }
+                items(matches, key = { it.path }) { effect ->
+                    Card {
+                        Entry(effect.name, Tonette.pretty(effect.group) + " · " + stringResource(R.string.tonette_length, effect.ms),
+                            value = stringResource(R.string.tonette_preview), action = { preview(effect) })
+                        Rule()
+                        Pick(stringResource(R.string.models_action, stringResource(events.getValue(event))), selection[event] == effect.path) {
+                            apply(selection + (event to effect.path)); last = context.getString(R.string.tonette_changed, effect.name)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -8,7 +8,8 @@ import android.os.Handler
 import android.os.Looper
 
 /** The families of key sounds: four of Hex's own (assets/keys, made by scripts/own/sounds), or the phone's clicks. */
-internal enum class Sounds(val files: String?) { Soft("soft"), Click("click"), Bubble("bubble"), Press("press"), Phone(null) }
+internal enum class Sounds(val files: String?) { Soft("soft"), Click("click"), Bubble("bubble"), Press("press"), Phone(null),
+    Chip("chip"), Laser("laser"), Switch("switch"), Forge("forge"), Mana("mana"), BubbleJet("bubblejet"), Glitch("glitch"), Radar("radar"), Astro("astro"), Rune("rune") }
 
 /** What was pressed, as each sounds a little different. */
 internal enum class Pressed(val file: String, val takes: Int = 1) {
@@ -53,7 +54,7 @@ internal object KeySounds {
         if (family == chosen && (pool != null || chosen.files == null)) return
         release()
         family = chosen
-        val files = chosen.files ?: return
+        val files = chosen.files.orEmpty()
         val new = SoundPool.Builder().setMaxStreams(4).setAudioAttributes(AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
         new.setOnLoadCompleteListener { from, id, status ->
@@ -63,8 +64,16 @@ internal object KeySounds {
         }
         pool = new
         val assets = context.applicationContext.assets
-        for (kind in Pressed.entries) ids[kind] = (1..kind.takes).mapNotNull { take ->
-            runCatching { assets.openFd("keys/$files-${kind.file}$take.wav").use { new.load(it, 1) } }.getOrNull()?.takeIf { it != 0 }
+        for (kind in Pressed.entries) {
+            val custom = Tonette.assigned(context, kind.file)
+            if (custom != null) {
+                ids[kind] = listOfNotNull(runCatching { custom.load(context, new) }.getOrNull()?.takeIf { it > 0 })
+                continue
+            }
+            if (files.isEmpty()) continue
+            ids[kind] = (1..kind.takes).mapNotNull { take ->
+                runCatching { assets.openFd("keys/$files-${kind.file}$take.wav").use { new.load(it, 1) } }.getOrNull()?.takeIf { it != 0 }
+            }
         }
     }
 
@@ -86,6 +95,8 @@ internal object KeySounds {
 
     /** The keyboard went away. */
     fun leave() { up = false; main.removeCallbacks(drop); main.postDelayed(drop, STAY_MS) }
+
+    fun resetBank() = release()
 
     private fun release() { pool?.release(); pool = null; family = null; ids.clear(); ready.clear(); waiting = null; last = 0 }
 }

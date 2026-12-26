@@ -72,19 +72,19 @@ import kotlin.math.roundToInt
 
 internal enum class LookPart(val title: Int) {
     Start(R.string.own_appearance), Keys(R.string.own_key_style), Letters(R.string.own_lettering),
-    Background(R.string.own_background), Profiles(R.string.own_profiles)
+    Background(R.string.own_background)
 }
 
 internal data class KeySample(
     val ground: Ground, val veil: Int, val borders: Boolean, val round: Boolean, val font: KeyFont,
     val letters: Int, val corners: Int, val depth: Depth, val icons: Icons, val silhouette: Silhouette,
-    val spaceName: Boolean, val detail: Int, val intensity: Int, val gradient: Int, val hints: Boolean
+    val spaceName: Boolean, val detail: Int, val intensity: Int, val gradient: Int, val hints: Boolean, val honeycomb: Boolean
 )
 
 /** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
  * [practice] is Hex's field to try the keyboard in, [theme] opens that page. What the keys do is in Settings › Keyboard. */
 @Composable
-internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: LookPart, edit: (LookPart) -> Unit, theme: () -> Unit, practice: @Composable () -> Unit) {
+internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: LookPart, edit: (LookPart) -> Unit, theme: () -> Unit, paint: () -> Unit, practice: @Composable () -> Unit) {
     val activity = LocalContext.current as? Activity ?: return
     val look = remember { KeyLook(activity) }
     // The picture follows the slider while it moves; what it chose is saved when it is let go.
@@ -115,7 +115,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     val now = KeySample(ground, veil, borders, round, font, letters, corners, depth, icons, silhouette,
-        spaceName, detail, intensity, gradient, hints)
+        spaceName, detail, intensity, gradient, hints, look.honeycomb)
     val before = remember { now }
     var comparing by remember { mutableStateOf(false) }
     var replay by remember { mutableIntStateOf(0) }
@@ -176,20 +176,26 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                             if (!tight) Label(stringResource(R.string.own_studio_hint), size = 14, muted = true, mod = Modifier.padding(horizontal = 10.dp))
                             practice()
                         }
-                        LookPart.Keys -> KeyControls(look, borders, silhouette, round, corners, depth, detail, intensity,
+                        LookPart.Keys -> {
+                            Card {
+                                HoneyOption(look)
+                                Rule(); Entry(stringResource(R.string.key_color_link), stringResource(R.string.key_color_help), action = paint)
+                            }
+                            KeyControls(look, borders, silhouette, round, corners, depth, detail, intensity,
                             { corners = it }, { detail = it }, { intensity = it },
                             { look.corners = corners }, { look.detail = detail }, { look.intensity = intensity })
+                        }
                         LookPart.Letters -> {
                 Label(stringResource(R.string.own_icons), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
                 Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
-                Label(stringResource(R.string.own_font), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
+                SettingTitle(R.string.own_font, font, KeyFont.Google) { look.font = it }
                 FontChoice(font) { look.font = it }
                 Card {
                     Percent(R.string.own_letter_size, letters, KeyLook.SIZES, { letters = it }) { look.letters = letters }
                 }
                 Card {
-                    Toggle(stringResource(R.string.own_space_name), null, spaceName) { look.spaceName = it }
-                    Rule(); Toggle(stringResource(R.string.own_caps_hint), null, hints) { typing.letterSymbols = it }
+                    Toggle(stringResource(R.string.own_space_name), null, spaceName, default = true) { look.spaceName = it }
+                    Rule(); Toggle(stringResource(R.string.own_caps_hint), null, hints, default = true) { typing.letterSymbols = it }
                 }
                         }
                         LookPart.Background -> {
@@ -200,25 +206,13 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 }
                 if (ground == Ground.Photo) Card {
                     Entry(stringResource(R.string.own_background_another), action = pick)
-                    Rule(); Percent(R.string.own_background_fade, veil, KeyLook.VEILS, { veil = it }) { look.veil = veil }
+                    Rule(); Percent(R.string.own_background_fade, veil, KeyLook.VEILS, { veil = it }, default = 45) { look.veil = veil }
                 }
                 if (ground == Ground.Gradient) Card {
-                    Percent(R.string.own_gradient_amount, gradient, 0..65, { gradient = it }) { look.gradient = gradient }
+                    Percent(R.string.own_gradient_amount, gradient, 0..65, { gradient = it }, default = 32) { look.gradient = gradient }
                 }
                         }
-                        LookPart.Profiles -> {
-                            Label(stringResource(R.string.own_style_start), size = 14, muted = true)
-                            Card {
-                                KeyProfile.entries.forEachIndexed { index, profile ->
-                                    if (index > 0) Rule()
-                                    Entry(stringResource(profile.title), stringResource(profile.shape.title) + " · " +
-                                        profile.font.title + " · " + stringResource(profile.depth.title),
-                                        value = if (profile.shape == silhouette && profile.font == font && profile.icons == icons &&
-                                            profile.round == round && profile.depth == depth && borders) "✓" else "›",
-                                        action = { look.profile(profile) })
-                                }
-                            }
-                        }
+
                     }
                 }
             }
@@ -232,7 +226,7 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
                         setIntensity: (Int) -> Unit, saveCorners: () -> Unit, saveDetail: () -> Unit,
                         saveIntensity: () -> Unit) {
     if (borders) {
-        Label(stringResource(R.string.own_shape), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp))
+        SettingTitle(R.string.own_shape, silhouette, Silhouette.Classic) { look.silhouette = it }
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (row in Silhouette.entries.chunked(if (LocalDensity.current.fontScale > 1.15f) 2 else 4)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (cut in row) {
@@ -254,9 +248,9 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
         }
     }
     Card {
-        Toggle(stringResource(R.string.own_borders), null, borders) { look.borders = it }
-        if (borders && silhouette == Silhouette.Classic) { Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners, done = saveCorners) }
-        Rule(); Toggle(stringResource(R.string.own_round), null, round) { look.round = it }
+        Toggle(stringResource(R.string.own_borders), null, borders, default = true) { look.borders = it }
+        if (borders && silhouette == Silhouette.Classic) { Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners, default = KeyLook.CORNERS, done = saveCorners) }
+        Rule(); Toggle(stringResource(R.string.own_round), null, round, default = true) { look.round = it }
         if (borders && silhouette != Silhouette.Classic) {
             Rule()
             val name = when (silhouette) {
@@ -269,7 +263,7 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
                 Silhouette.Hexagon -> R.string.own_shape_hex_side
                 else -> R.string.own_style_size
             }
-            Percent(name, detail, KeyLook.SHARES, setDetail, done = saveDetail)
+            Percent(name, detail, KeyLook.SHARES, setDetail, default = if (silhouette == Silhouette.Capsule) 100 else 50, done = saveDetail)
         }
     }
     if (borders) {
@@ -280,8 +274,9 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
             Depth.Shadow -> R.string.own_shade_size
             Depth.Edge -> R.string.own_edge_size
             Depth.Outline -> R.string.own_line_size
+            else -> R.string.key_strength
         }
-        Card { Percent(finish, intensity, KeyLook.SHARES, setIntensity, done = saveIntensity) }
+        Card { Percent(finish, intensity, KeyLook.SHARES, setIntensity, default = if (depth == Depth.Flat) 0 else 50, done = saveIntensity) }
     }
 }
 
@@ -305,10 +300,11 @@ private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
 }
 
 @Composable
-internal fun Choice(names: List<Int>, chosen: Int, choose: (Int) -> Unit) {
+internal fun Choice(names: List<Int>, chosen: Int, default: Int = 0, choose: (Int) -> Unit) {
     val scale = LocalDensity.current.fontScale
     val labels = names.map { stringResource(it) }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    BoxWithConstraints(Modifier.weight(1f)) {
         val widest = (labels.maxOfOrNull { it.length } ?: 0) * 8f + 24f
         val cols = (maxWidth.value / (widest * scale)).toInt().coerceIn(1, if (names.size == 4) 2 else 3)
         Column(Modifier.fillMaxWidth().selectableGroup().background(colorResource(R.color.sheet), RoundedCornerShape(14.dp)).padding(4.dp)) {
@@ -324,18 +320,21 @@ internal fun Choice(names: List<Int>, chosen: Int, choose: (Int) -> Unit) {
             }
         }
     }
+    ResetValue(labels[default], chosen, default, choose)
+    }
 }
 
 /** A slider with its value beside its name, usually in percent. [change] hears of every step and [done] of the last. */
 @Composable
-internal fun Percent(title: Int, percent: Int, range: IntRange, change: (Int) -> Unit, unit: Int = R.string.key_click_volume_percent, done: () -> Unit) {
+internal fun Percent(title: Int, percent: Int, range: IntRange, change: (Int) -> Unit, unit: Int = R.string.key_click_volume_percent, default: Int = 100, done: () -> Unit) {
     val name = stringResource(title)
     val ink = colorResource(R.color.ink)
     val track = colorResource(R.color.modifier)
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
-        Row {
+        Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
             Label(name, weight = FontWeight.Medium, mod = Modifier.weight(1f))
             Label(stringResource(unit, percent), size = 15, muted = true, mod = Modifier.widthIn(min = 44.dp))
+            ResetValue(name, percent, default) { change(it); done() }
         }
         Slider(value = percent.toFloat(), onValueChange = { change((it / STEP).roundToInt() * STEP) }, onValueChangeFinished = done,
             valueRange = range.first.toFloat()..range.last.toFloat(),

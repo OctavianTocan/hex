@@ -156,6 +156,48 @@ internal enum class Motion(val title: Int, val come: Long, val go: Long) {
             val rush = k * sin(PI.toFloat() * minOf(1f, t * 1.3f)) * minOf(1f, abs(fromX) / 3); pose.wide = 1 + .28f * rush; pose.high = 1 - .14f * rush
         }
         override fun going(t: Float, k: Float, pose: Pose) { pose.size(1 - .2f * k * t * t); pose.alpha = 1 - t * t }
+    },
+    Pixel(R.string.pop_pixel, 220, 120) {
+        override fun coming(t: Float, k: Float, pose: Pose, fromX: Float, fromY: Float) {
+            pose.alpha = minOf(1f, t * 5f)
+            val snap = (t * 6).toInt() / 6f; pose.y = .48f * k * (1 - out(snap)); pose.size(.74f + .26f * out(snap))
+        }
+        override fun going(t: Float, k: Float, pose: Pose) { pose.alpha = 1 - t; pose.y = -.24f * t * k }
+    },
+    Warp(R.string.pop_warp, 220, 120) {
+        override fun coming(t: Float, k: Float, pose: Pose, fromX: Float, fromY: Float) {
+            pose.alpha = minOf(1f, t * 5f)
+            pose.wide = .18f + .82f * over(t, .7f * k); pose.high = 1 + .68f * k * (1 - out(t))
+        }
+        override fun going(t: Float, k: Float, pose: Pose) { pose.alpha = 1 - t; pose.wide = 1 - t * .88f }
+    },
+    Dodge(R.string.pop_dodge, 220, 120) {
+        override fun coming(t: Float, k: Float, pose: Pose, fromX: Float, fromY: Float) {
+            pose.alpha = minOf(1f, t * 5f)
+            pose.x = -.7f * k * (1 - out(t)); pose.turn = -18f * k * (1 - out(t))
+        }
+        override fun going(t: Float, k: Float, pose: Pose) { pose.alpha = 1 - t; pose.x = k * .5f * t * t }
+    },
+    Coin(R.string.pop_coin, 320, 120) {
+        override fun coming(t: Float, k: Float, pose: Pose, fromX: Float, fromY: Float) {
+            pose.alpha = minOf(1f, t * 5f)
+            pose.wide = .13f + .87f * abs(kotlin.math.cos((1 - t) * 5.2f)); pose.y = -.19f * sin(t * 3.14159f) * k
+        }
+        override fun going(t: Float, k: Float, pose: Pose) { pose.alpha = 1 - t; pose.turn = 25 * k * t }
+    },
+    Combo(R.string.pop_combo, 220, 120) {
+        override fun coming(t: Float, k: Float, pose: Pose, fromX: Float, fromY: Float) {
+            pose.alpha = minOf(1f, t * 5f)
+            pose.turn = 19f * k * sin(t * 13f) * (1 - t) * (1 - t); pose.size(.65f + .35f * over(t, 2f))
+        }
+        override fun going(t: Float, k: Float, pose: Pose) { pose.alpha = 1 - t; pose.size(1 - .5f * t * t) }
+    },
+    Spawn(R.string.pop_spawn, 220, 120) {
+        override fun coming(t: Float, k: Float, pose: Pose, fromX: Float, fromY: Float) {
+            pose.alpha = minOf(1f, t * 5f)
+            pose.cut = 1 - out(t); pose.blur = (1 - out(t)) * 5; pose.y = .16f * k * (1 - t)
+        }
+        override fun going(t: Float, k: Float, pose: Pose) { pose.alpha = 1 - t; pose.cut = t * t }
     };
 
     /** At [t] of its coming, from 0 to 1, with strength [k], where 1 is the usual. [fromX] and [fromY] lead to the last pop-up. */

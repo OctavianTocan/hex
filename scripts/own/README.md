@@ -90,3 +90,12 @@ say so.
 The signing key is in `~/.config/hex-own/signing`. Never make a new one, move, print or commit it: phones refuse a version
 signed with another key. The server that phones ask is in `~/.config/hex-own/server.env`,
 with `builder`, the computer that builds, if it isn't this one. No GitHub Actions, no pull requests to Hex.
+
+### Sound libraries
+
+The [Tonette library](https://tonette.maybepratik.com/library) by Pratik ships offline under the MIT license in
+`android/app/src/main/assets/licenses/tonette.txt`. From the repository root, run
+`python3 scripts/own/sounds/tonette.py /path/to/tonette-all.zip` with mutagen 1.47.0 to reproduce the bank and index.
+The packer checks the original archive and keeps all 4,571 MP3s byte for byte. Only chosen sounds load into SoundPool.
+The preview plays the full effect. During dictation the start cue is limited to 160 ms so speech can begin promptly.
+The separate arcade effects come from `scripts/own/sounds/arcade.py`.

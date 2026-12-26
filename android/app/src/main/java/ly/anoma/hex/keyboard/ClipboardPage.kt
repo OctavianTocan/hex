@@ -145,7 +145,7 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
                 ClipboardHistory.pin(context, item.text, !item.pinned); redraw(); true
             }
             ViewCompat.addAccessibilityAction(this, s(R.string.keyboard_clipboard_delete)) { _, _ ->
-                ClipboardHistory.delete(context, item.text); redraw(); true
+                holding = item.text; clearing = false; redraw(); true
             }
         }
         face.addView(text(ClipboardRules.preview(item.text), 15f, 450, R.color.ink).apply {
@@ -189,7 +189,19 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
 
     private fun action(label: Int, act: () -> Unit) = text(s(label), 15f, 500, R.color.ink).apply {
         gravity = Gravity.CENTER; minWidth = dp(48f); minHeight = dp(44f); setPadding(dp(12f), 0, dp(12f), 0)
-        isFocusable = true; setOnClickListener { act() }
+        isFocusable = true
+        val destructive = label == R.string.keyboard_clipboard_delete || label == R.string.keyboard_clipboard_clear && clearing
+        if (!destructive) setOnClickListener { act() }
+        else {
+            var armed = false
+            val original = text
+            setOnClickListener {
+                if (armed) act() else {
+                    armed = true; text = s(R.string.clip_confirm)
+                    postDelayed({ text = original; armed = false }, 3000)
+                }
+            }
+        }
     }
 
     private fun text(value: String, size: Float, weight: Int, color: Int) = TextView(context).apply {

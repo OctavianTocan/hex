@@ -1,0 +1,96 @@
+package ly.anoma.hex.own
+
+import android.content.Context
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.*
+import ly.anoma.hex.*
+import ly.anoma.hex.R
+
+internal object GrammarSettings {
+    fun prefs(c: Context) = c.getSharedPreferences("own.typing", Context.MODE_PRIVATE)
+    fun notice(c: Context) = prefs(c).getBoolean("correctionStrip", false)
+    fun pause(c: Context) = prefs(c).getInt("grammarPause", 650).coerceIn(250, 2000)
+    val groups = linkedMapOf(
+        R.string.grammar_words to listOf(R.string.grammar_spelling, R.string.grammar_word_choice, R.string.grammar_repeat),
+        R.string.grammar_verbs to listOf(R.string.grammar_agreement, R.string.grammar_verb, R.string.grammar_pronoun,
+            R.string.grammar_comparison, R.string.grammar_preposition),
+        R.string.grammar_counting to listOf(R.string.grammar_article, R.string.grammar_number),
+        R.string.grammar_mechanics to listOf(R.string.grammar_apostrophe, R.string.grammar_case, R.string.grammar_spacing)
+    )
+    fun key(c: Context, kind: Int) = "check." + c.resources.getResourceEntryName(kind)
+    fun check(c: Context, text: String): List<Grammar.Issue> {
+        val prefs = prefs(c)
+        return Grammar.check(text).filter { prefs.getBoolean(key(c, it.kind), true) }
+    }
+}
+
+@Composable
+internal fun CorrectionNotice() {
+    val c = LocalContext.current
+    var notice by remember { mutableStateOf(GrammarSettings.notice(c)) }
+    Toggle(stringResource(R.string.notice_bar), stringResource(R.string.notice_bar_note), notice, default = false) {
+        notice = it; GrammarSettings.prefs(c).edit().putBoolean("correctionStrip", it).apply()
+    }
+}
+
+@Composable
+internal fun GrammarSettingsPage(models: () -> Unit) {
+    val c = LocalContext.current
+    val prefs = GrammarSettings.prefs(c)
+    var live by remember { mutableStateOf(Grammar.live(c)) }
+    var pause by remember { mutableIntStateOf(GrammarSettings.pause(c)) }
+    var revision by remember { mutableIntStateOf(0) }
+    var sample by remember { mutableStateOf(c.getString(R.string.grammar_example)) }
+    val nano by PhoneWriter.status.collectAsState()
+    LaunchedEffect(Unit) { PhoneWriter.check() }
+    var underline by remember { mutableStateOf(prefs.getBoolean("underlines", true)) }
+    Heading(R.string.grammar_quick)
+    Card {
+        Toggle(stringResource(R.string.grammar_hints), stringResource(R.string.grammar_intro), live, default = true) {
+            live = it; Grammar.live(c, it)
+        }
+        Rule()
+        Toggle(stringResource(R.string.grammar_mark), stringResource(R.string.grammar_mark_detail), underline, default = true) {
+            underline = it; prefs.edit().putBoolean("underlines", it).apply()
+        }
+        Rule()
+        Percent(R.string.grammar_pace, pause, 250..2000, { pause = it }, R.string.review_millis, 650) {
+            prefs.edit().putInt("grammarPause", pause).apply()
+        }
+    }
+    Heading(R.string.grammar_deeper)
+    Card {
+        key(nano) {
+            Entry(stringResource(R.string.model_role), writingName(c, true) + "\n" + stringResource(R.string.grammar_deeper_note), action = models)
+        }
+    }
+    Heading(R.string.rule_demo)
+    Card {
+        Entry(stringResource(R.string.try_grammar))
+        BasicTextField(sample, { sample = it.take(500) }, Modifier.fillMaxWidth().padding(16.dp),
+            textStyle = TextStyle(color = colorResource(R.color.ink), fontSize = 17.sp))
+        Rule()
+        val findings = remember(sample, revision) { GrammarSettings.check(c, sample) }
+        if (findings.isEmpty()) Entry(stringResource(R.string.grammar_clear))
+        else for (item in findings.take(5)) Entry(item.original + " → " + item.suggestion, stringResource(item.kind))
+    }
+    for ((title, kinds) in GrammarSettings.groups) {
+        Heading(title)
+        Card {
+            for ((i, kind) in kinds.withIndex()) key(kind) {
+                val name = GrammarSettings.key(c, kind)
+                var enabled by remember { mutableStateOf(prefs.getBoolean(name, true)) }
+                if (i > 0) Rule()
+                Toggle(stringResource(kind), null, enabled, default = true) {
+                    enabled = it; prefs.edit().putBoolean(name, it).apply(); revision++
+                }
+            }
+        }
+    }
+}

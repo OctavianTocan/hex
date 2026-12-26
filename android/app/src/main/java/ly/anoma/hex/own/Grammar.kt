@@ -19,6 +19,10 @@ internal object Grammar {
     private val english = Regex("[A-Za-z]+(?:['’][A-Za-z]+)?")
     private val repeatable = setOf("the", "a", "an", "and", "or", "but", "for", "of", "from", "to", "with", "by",
         "is", "are", "was", "were", "at", "on", "in", "it", "we", "you", "they", "she", "he", "my", "our", "your")
+    private val gerunds = mapOf("see" to "seeing", "hear" to "hearing", "meet" to "meeting", "work" to "working",
+        "speak" to "speaking", "read" to "reading", "join" to "joining", "visit" to "visiting", "receive" to "receiving",
+        "discuss" to "discussing", "talk" to "talking", "get" to "getting", "learn" to "learning", "try" to "trying")
+    private val periods = Regex("""^\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b""", RegexOption.IGNORE_CASE)
     private val subjects = setOf("i", "we", "you", "they", "he", "she", "it")
     private val third = setOf("he", "she", "it")
     private val modals = setOf("could", "would", "should", "might", "must")
@@ -129,6 +133,11 @@ internal object Grammar {
                 else -> null
             }
             when {
+                pre == "forward" && a == "to" && beforeModifier in setOf("look", "looks", "looking", "looked") && b in gerunds ->
+                    replace(gerunds.getValue(b), R.string.grammar_verb, R.string.grammar_gerund)
+                a == "since" && b in quantity && periods.containsMatchIn(text.substring(match.range.last + 1).take(16)) &&
+                    !text.substring(match.range.last + 1).take(24).contains(" ago", ignoreCase = true) ->
+                    replaceFirst("for", R.string.grammar_preposition, R.string.grammar_since)
                 a == b && b in repeatable -> pair(left!!.value, R.string.grammar_repeat, R.string.grammar_repeat_why)
                 agree != null && statement(pre) && pre != "and" -> replace(agree, R.string.grammar_agreement,
                     if (a in third) R.string.grammar_third else R.string.grammar_agreement_why)

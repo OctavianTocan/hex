@@ -20,7 +20,19 @@ internal enum class KeyFont(val title: String?, private val file: Int, private v
     Nunito("Nunito", R.font.font_nunito),
     Lexend("Lexend", R.font.font_lexend),
     Atkinson("Atkinson", R.font.font_atkinson),
-    JetBrains("JetBrains Mono", R.font.font_jetbrains);
+    JetBrains("JetBrains Mono", R.font.font_jetbrains),
+    SpaceGrotesk("Space Grotesk", R.font.font_spacegrotesk),
+    Oxanium("Oxanium", R.font.font_oxanium),
+    Sora("Sora", R.font.font_sora),
+    Manrope("Manrope", R.font.font_manrope),
+    PixelifySans("Pixelify Sans", R.font.font_pixelifysans),
+    Orbitron("Orbitron", R.font.font_orbitron),
+    Outfit("Outfit", R.font.font_outfit),
+    Exo2("Exo 2", R.font.font_exo2),
+    BricolageGrotesque("Bricolage Grotesque", R.font.font_bricolagegrotesque),
+    ChivoMono("Chivo Mono", R.font.font_chivomono),
+    Comfortaa("Comfortaa", R.font.font_comfortaa),
+    Rubik("Rubik", R.font.font_rubik);
 
     /** For Compose, in its regular weight. */
     val family: FontFamily get() = when (this) {

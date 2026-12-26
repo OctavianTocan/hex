@@ -15,6 +15,16 @@ internal val SoundSet.label get() = when (this) {
     SoundSet.Wood -> R.string.sound_set_wood
     SoundSet.Analog -> R.string.sound_set_analog
     SoundSet.Thock -> R.string.sound_set_thock
+    SoundSet.Chip -> R.string.sfx_chip
+    SoundSet.Laser -> R.string.sfx_laser
+    SoundSet.Switch -> R.string.sfx_switch
+    SoundSet.Forge -> R.string.sfx_forge
+    SoundSet.Mana -> R.string.sfx_mana
+    SoundSet.BubbleJet -> R.string.sfx_bubblejet
+    SoundSet.Glitch -> R.string.sfx_glitch
+    SoundSet.Radar -> R.string.sfx_radar
+    SoundSet.Astro -> R.string.sfx_astro
+    SoundSet.Rune -> R.string.sfx_rune
 }
 
 /** What a set sounds like, as desktop Hex's sound picker says. */
@@ -26,6 +36,16 @@ private val SoundSet.character get() = when (this) {
     SoundSet.Wood -> R.string.sound_set_wood_detail
     SoundSet.Analog -> R.string.sound_set_analog_detail
     SoundSet.Thock -> R.string.sound_set_thock_detail
+    SoundSet.Chip -> R.string.sfx_chip_detail
+    SoundSet.Laser -> R.string.sfx_laser_detail
+    SoundSet.Switch -> R.string.sfx_switch_detail
+    SoundSet.Forge -> R.string.sfx_forge_detail
+    SoundSet.Mana -> R.string.sfx_mana_detail
+    SoundSet.BubbleJet -> R.string.sfx_bubblejet_detail
+    SoundSet.Glitch -> R.string.sfx_glitch_detail
+    SoundSet.Radar -> R.string.sfx_radar_detail
+    SoundSet.Astro -> R.string.sfx_astro_detail
+    SoundSet.Rune -> R.string.sfx_rune_detail
 }
 
 /** Labs › Dictation sounds and, while it is on, its Sound row. Off frees the loaded sounds. */
@@ -35,7 +55,7 @@ private val SoundSet.character get() = when (this) {
         turn(it)
         if (!it) DictationSounds.release()
     }
-    if (on) {
+    run {
         Rule()
         Entry(stringResource(R.string.dictation_sound), value = stringResource(set.label), action = pick)
     }
@@ -45,11 +65,13 @@ private val SoundSet.character get() = when (this) {
  * the page stays open to try another, as desktop's picker does. */
 @Composable internal fun SoundSetPage(chosen: SoundSet, choose: (SoundSet) -> Unit) {
     val context = LocalContext.current
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { DictationSounds.endPreview() } }
+    ly.anoma.hex.own.SettingTitle(R.string.dictation_sound, chosen, SoundSet.Classic) { choose(it) }
     Card {
         SoundSet.entries.forEachIndexed { i, it ->
             if (i != 0) Rule()
             Entry(stringResource(it.label), stringResource(it.character), value = if (it == chosen) "✓" else "",
-                action = { choose(it); DictationSounds.audition(context, it) })
+                action = { choose(it); if (ly.anoma.hex.speech.SpeechPreferences(context).dictationSounds) DictationSounds.audition(context, it) })
         }
     }
 }

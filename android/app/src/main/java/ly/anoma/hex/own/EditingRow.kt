@@ -3,7 +3,10 @@ package ly.anoma.hex.own
 import android.content.Context
 import android.view.KeyEvent
 import android.view.View
-import android.widget.HorizontalScrollView
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.content.res.ColorStateList
+import androidx.core.graphics.ColorUtils
 import android.widget.ImageView
 import android.widget.LinearLayout
 import ly.anoma.hex.R
@@ -36,7 +39,7 @@ internal enum class EditTool(val icon: Int, val title: Int, val direction: Int? 
 }
 
 /** A separate row so that the ordinary tools, autofill and suggestions are still available. */
-internal class EditingRow(context: Context, private val ime: HexKeyboard) : HorizontalScrollView(context) {
+internal class EditingRow(context: Context, private val ime: HexKeyboard) : LinearLayout(context) {
     private val look = KeyLook(context)
     private val actions = object : EditActions(ime) {
         fun run(tool: EditTool) {
@@ -62,18 +65,30 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Hori
     private fun dp(value: Float) = (value * resources.displayMetrics.density).roundToInt()
     val rowHeight = dp(44f * look.editHeight / 100)
     init {
-        isFillViewport = true
-        isHorizontalScrollBarEnabled = false
-        val row = LinearLayout(context)
-        addView(row, LayoutParams(-2, -1))
-        for ((tool, on) in EditTool.order(look)) if (on) {
+        orientation = HORIZONTAL
+        val ink = context.getColor(R.color.ink)
+        val base = context.getColor(R.color.keyboard)
+        setBackgroundColor(ColorUtils.blendARGB(base, ink, .075f))
+        setPadding(dp(2f), dp(3f), dp(2f), dp(3f))
+        val enabled = EditTool.order(look).filter { it.second }.map { it.first }
+        val iconInset = if (enabled.size > 10) dp(2f) else dp(5f)
+        for (tool in enabled) {
             val button = ImageView(context).apply {
                 contentDescription = context.getString(tool.title)
                 setImageResource(look.icon(tool.icon))
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
                 setColorFilter(context.getColor(R.color.ink))
                 isFocusable = true
-                setBackgroundResource(android.R.drawable.list_selector_background)
+                setPadding(iconInset, dp(6f), iconInset, dp(6f))
+                tooltipText = contentDescription
+                val fill = GradientDrawable().apply {
+                    cornerRadius = dp(10f).toFloat()
+                    setColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
+                        intArrayOf(context.getColor(R.color.accent), if (tool.direction != null || tool == EditTool.Select)
+                            ColorUtils.blendARGB(base, ink, .15f) else android.graphics.Color.TRANSPARENT)))
+                }
+                background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 52)), fill,
+                    GradientDrawable().apply { setColor(ink); cornerRadius = dp(10f).toFloat() })
                 setOnClickListener { actions.run(tool); update() }
                 if (look.repeatArrows && tool.direction != null) setOnLongClickListener {
                     val repeat = object : Runnable {
@@ -88,7 +103,7 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Hori
                 }
             }
             buttons[tool] = button
-            row.addView(button, LinearLayout.LayoutParams(dp(44f), -1, 1f))
+            addView(button, LinearLayout.LayoutParams(0, -1, 1f))
         }
         update()
     }
@@ -105,7 +120,7 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Hori
         visibility = if (!ime.engine.secure && buttons.isNotEmpty()) VISIBLE else GONE
         buttons[EditTool.Select]?.apply {
             isSelected = actions.selecting
-            setColorFilter(context.getColor(if (isSelected) R.color.accent else R.color.ink))
+            setColorFilter(context.getColor(if (isSelected) R.color.accent_ink else R.color.ink))
         }
         buttons[EditTool.Copy]?.apply { isEnabled = actions.selected; alpha = if (isEnabled) 1f else .38f }
     }

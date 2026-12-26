@@ -47,7 +47,7 @@ void tokens(const Language &with, const std::string &from, bool special, std::ve
 
 void begin(const Language &with, std::vector<llama_token> &all) {
     const llama_token start = llama_vocab_bos(with.vocab);
-    if (start != LLAMA_TOKEN_NULL) all.push_back(start);
+    if (start != LLAMA_TOKEN_NULL && llama_vocab_get_add_bos(with.vocab)) all.push_back(start);
 }
 
 void forget(Language &with) {

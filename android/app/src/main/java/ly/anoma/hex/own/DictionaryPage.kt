@@ -131,7 +131,7 @@ internal fun DictionaryPage() {
             Action(stringResource(R.string.own_dictionary_cancel)) { open = null }
             open?.takeIf { it != 0L }?.let { id ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    Action(stringResource(R.string.own_dictionary_delete)) {
+                    ly.anoma.hex.own.HoldAction(stringResource(R.string.own_dictionary_delete)) {
                         val entry = all.firstOrNull { it.id == id }
                         change { OwnWords.delete(context, id).also { if (it) gone = entry } }
                     }

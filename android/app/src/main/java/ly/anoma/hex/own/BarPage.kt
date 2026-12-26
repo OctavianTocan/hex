@@ -55,19 +55,34 @@ internal fun EditingPage() {
     var repeat by remember { mutableStateOf(look.repeatArrows) }
     var height by remember { mutableStateOf(look.editHeight) }
     Card {
-        Toggle(stringResource(R.string.own_editing_row), stringResource(R.string.own_editing_detail), enabled, noteLines = Int.MAX_VALUE) {
+        Toggle(stringResource(R.string.own_editing_row), stringResource(R.string.own_editing_detail), enabled, default = false, noteLines = Int.MAX_VALUE) {
             enabled = it; look.editing = it
         }
-        if (enabled) {
+        run {
             ly.anoma.hex.Rule()
-            Toggle(stringResource(R.string.own_edit_repeat), null, repeat) { repeat = it; look.repeatArrows = it }
+            Toggle(stringResource(R.string.own_edit_repeat), null, repeat, default = true) { repeat = it; look.repeatArrows = it }
             ly.anoma.hex.Rule()
             Percent(R.string.own_edit_height, height, 100..150, { height = it }) { look.editHeight = height }
         }
     }
-    if (enabled) ToolOrder(EditTool.order(look), { it.icon }, { it.title }) { list ->
-        look.editOrder = list.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
+    var order by remember { mutableStateOf(look.editOrder) }
+    val tools = remember(order) { EditTool.order(look) }
+    SettingTitle(R.string.own_edit_order, order, "") { order = it; look.editOrder = it }
+    Row(Modifier.fillMaxWidth().height((44 * height / 100).dp).background(
+        androidx.compose.ui.graphics.lerp(colorResource(R.color.keyboard), colorResource(R.color.ink), .075f),
+        androidx.compose.foundation.shape.RoundedCornerShape(12.dp)), verticalAlignment = Alignment.CenterVertically) {
+        tools.filter { it.second }.forEach { (tool, _) ->
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Image(painterResource(look.icon(tool.icon)), stringResource(tool.title), Modifier.size(20.dp),
+                    colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
+            }
+        }
+        if (tools.none { it.second }) ly.anoma.hex.Label(stringResource(R.string.own_no_tools))
     }
+    key(order.isEmpty()) { ToolOrder(tools, { it.icon }, { it.title }) { list ->
+        order = list.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
+        look.editOrder = order
+    } }
 }
 
 @Composable

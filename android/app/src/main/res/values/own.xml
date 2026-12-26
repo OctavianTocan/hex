@@ -131,8 +131,8 @@
     <string name="own_dictionary_more">The first %1$d of %2$d. Search to find the others.</string>
     <string name="own_dictionary_empty">No words yet.</string>
     <string name="own_dictionary_none">No such word.</string>
-    <string name="own_writing">Writing models</string>
-    <string name="own_writing_detail">Predictions, grammar and rewriting</string>
+    <string name="own_writing">Models</string>
+    <string name="own_writing_detail">Dictation, predictions, grammar and rewriting</string>
     <string name="own_writing_get">Download</string>
     <string name="own_writing_ready">On this phone</string>
     <string name="own_writing_small">%1$s. This phone may have too little memory for it.</string>
@@ -141,7 +141,7 @@
     <string name="own_words">Smarter suggestions</string>
     <string name="own_words_detail">Next words, completions and corrections follow everything you wrote so far, in English, Spanish, German, French and Portuguese.</string>
     <string name="own_rewrite">Rewrite</string>
-    <string name="own_rewrite_detail">Smaller download for Rewrite and Grammar.</string>
+    <string name="own_rewrite_detail">Everyday edits and rewriting. Uses less memory than Gemma 4.</string>
     <string name="own_rewrite_fix">Fix mistakes</string>
     <string name="own_rewrite_clearer">Clearer</string>
     <string name="own_rewrite_shorter">Shorter</string>
@@ -253,7 +253,7 @@
     <string name="own_theme_search">Search themes or try “games”</string>
     <string name="own_theme_none">No theme has that name</string>
     <string name="own_sentence_check">Check the whole sentence</string>
-    <string name="own_sentence_check_detail">Check spelling at the end of a sentence. Tap the changes or press Delete to undo.</string>
+    <string name="own_sentence_check_detail">At . ! or ? check spelling again. Press Backspace once to undo the changes.</string>
     <string name="own_motion_rise">Rise</string>
     <string name="own_motion_spring">Spring</string>
     <string name="own_motion_drop">Drop</string>
@@ -343,7 +343,7 @@
     <string name="own_four">4</string>
     <string name="own_five">5</string>
     <string name="own_editing_row">Editing row</string>
-    <string name="own_editing_detail">Add a row above the toolbar. Drag the handles to reorder it. Swipe the row to reach more actions.</string>
+    <string name="own_editing_detail">Add a second strip above suggestions. Drag to reorder the tools. All enabled tools fit in one row.</string>
     <string name="own_edit_repeat">Hold arrows to repeat</string>
     <string name="own_edit_height">Row height</string>
     <string name="own_edit_position">Text position</string>
@@ -366,7 +366,7 @@
     <string name="own_sentence_notice">Undo %1$s</string>
     <string name="own_sentence_close">Dismiss correction</string>
     <string name="own_nano">Prefer Gemini Nano</string>
-    <string name="own_nano_detail">Try Android’s model first for Rewrite and Grammar.</string>
+    <string name="own_nano_detail">Try Android’s model first when a tool is set to Automatic.</string>
     <string name="own_nano_check">Checking this device…</string>
     <string name="own_nano_ready">Gemini Nano is ready</string>
     <string name="own_nano_getting">Android is downloading Gemini Nano…</string>
@@ -378,16 +378,10 @@
     <string name="own_vibration">Haptics</string>
     <string name="own_key_style">Key style</string>
     <string name="own_lettering">Letters and icons</string>
-    <string name="own_profiles">Starting points</string>
     <string name="own_replay">Replay</string>
     <string name="own_compare">Hold to compare</string>
     <string name="own_before">Before</string>
-    <string name="own_style_soft">Soft</string>
-    <string name="own_style_line">Minimal</string>
-    <string name="own_style_arcade">Arcade</string>
-    <string name="own_style_leaf">Botanical</string>
     <string name="own_studio_hint">Tap a key to edit its style, a symbol for icons or the space bar for the background.</string>
-    <string name="own_style_start">Change keys, lettering and icons. Keep your colors, layout and shortcuts.</string>
     <string name="own_style_size">Shape detail</string>
     <string name="own_edge_size">Edge height</string>
     <string name="own_shade_size">Shadow depth</string>
@@ -427,7 +421,7 @@
     <string name="own_scene_loom">Loom</string>
     <string name="own_scene_scale">Wave height</string>
     <string name="own_scene_decay">Level falloff</string>
-    <string name="own_scene_mirror">Mirror motion</string>
+    <string name="own_scene_mirror">Flip vertically</string>
     <string name="own_press_lift">Lift</string>
     <string name="own_press_pinch">Pinch</string>
     <string name="own_release">Return time</string>
@@ -443,9 +437,9 @@
     <string name="own_local_writing">Optional writing models</string>
     <string name="own_lfm">LFM3 1.7B</string>
     <string name="own_gemma">Gemma 4 E2B</string>
-    <string name="own_gemma_detail">For Rewrite and Grammar. Needs about 4 GB of free memory. Hex can use LFM3 when memory is low.</string>
+    <string name="own_gemma_detail">Largest writing model. Needs about 4 GB of free memory.</string>
     <string name="own_preferred_writer">When both are installed</string>
-    <string name="own_suggestions_title">Suggestions</string>
+    <string name="own_suggestions_title">Suggestion animations</string>
     <string name="own_trail_length">Trail duration</string>
     <string name="own_trail_fade">Fade time</string>
     <string name="own_trail_width">Line width</string>

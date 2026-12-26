@@ -43,7 +43,7 @@ internal object SentenceCheck {
 internal fun SentenceCheckRow() {
     val context = LocalContext.current
     var on by remember { mutableStateOf(SentenceCheck.on(context)) }
-    Toggle(stringResource(R.string.own_sentence_check), stringResource(R.string.own_sentence_check_detail), on, noteLines = Int.MAX_VALUE) {
+    Toggle(stringResource(R.string.own_sentence_check), stringResource(R.string.own_sentence_check_detail), on, default = true, noteLines = Int.MAX_VALUE) {
         on = it; SentenceCheck.turn(context, it)
     }
 }

@@ -3,15 +3,11 @@ package ly.anoma.hex.own
 import android.graphics.drawable.GradientDrawable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
-import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
 import ly.anoma.hex.R
-import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
 /** Part of SpeechMenu. The title and back control stay above its scroll area. */
@@ -19,7 +15,7 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
     val context = body.context
     fun dp(n: Int) = (n * context.resources.displayMetrics.density).roundToInt()
     fun label(words: CharSequence, size: Float, color: Int = R.color.ink, weight: Int = 450) = TextView(context).apply {
-        text = words; textSize = size; useInter(weight); setTextColor(context.getColor(color))
+        text = words; textSize = size; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, weight, false); setTextColor(context.getColor(color))
         setPadding(dp(6), dp(3), dp(6), dp(3))
     }
     fun button(name: Int, main: Boolean = false, action: () -> Unit) =
@@ -35,33 +31,50 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
         setPadding(dp(10), 0, dp(10), dp(6))
     }
     body.addView(page, LinearLayout.LayoutParams(-1, -2))
+    highlight()
     val one = current
     val heading = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
     val title = one?.kind ?: if (selected) R.string.grammar_selection else R.string.grammar
-    heading.addView(label(context.getString(title), 14f, R.color.quiet, 550), LinearLayout.LayoutParams(0, -2, 1f))
+    val position = if (one != null && issues.size > 1) "   ·   " + context.getString(R.string.grammar_position, index + 1, issues.size) else ""
+    heading.addView(label(context.getString(title) + position, 14f, R.color.ink, 600), LinearLayout.LayoutParams(0, -2, 1f))
     if (canUndo) heading.addView(button(R.string.own_tool_undo) { change(true); redraw() })
     if (issues.size > 1) heading.addView(button(R.string.grammar_next) { next(); redraw() },
         LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
     page.addView(heading)
     if (one != null) {
         val (left, right) = this.context(one)
-        val message = SpannableStringBuilder(left)
-        fun span(style: Any, start: Int) = message.setSpan(style, start, message.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        val from = message.length
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(9), dp(8), dp(9), dp(9))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(context.getColor(R.color.key))
+            }
+        }
+        page.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(4) })
         fun visible(text: String) = if (one.kind == R.string.grammar_spacing) text.replace(" ", "·") else text
-        message.append(visible(one.original))
-        span(StrikethroughSpan(), from)
-        span(ForegroundColorSpan(context.getColor(R.color.quiet)), from)
-        message.append("  ")
-        val to = message.length
-        message.append(visible(one.suggestion))
-        span(StyleSpan(android.graphics.Typeface.BOLD), to)
-        span(UnderlineSpan(), to)
-        message.append(right)
-        page.addView(label(message, 18f).apply {
-            contentDescription = context.getString(R.string.grammar_change, one.original, one.suggestion)
-        })
-        page.addView(label(context.getString(one.why), 15f, R.color.quiet))
+        val pair = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        val from = label(visible(one.original), 18f, R.color.quiet, 500).apply {
+            paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+            gravity = Gravity.CENTER
+        }
+        val to = label(visible(one.suggestion), 18f, R.color.accent_ink, 650).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(7), dp(6), dp(7), dp(6))
+            background = GradientDrawable().apply { cornerRadius = dp(11).toFloat(); setColor(context.getColor(R.color.accent)) }
+        }
+        pair.contentDescription = context.getString(R.string.grammar_change, one.original, one.suggestion)
+        pair.addView(from, LinearLayout.LayoutParams(0, -2, 1f))
+        pair.addView(label("→", 17f))
+        pair.addView(to, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(pair)
+        val sentence = SpannableStringBuilder(left)
+        val start = sentence.length
+        sentence.append(visible(one.suggestion))
+        sentence.setSpan(StyleSpan(android.graphics.Typeface.BOLD), start, sentence.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sentence.append(right)
+        card.addView(label(sentence, 16f).apply { setPadding(dp(6), dp(10), dp(6), dp(3)) })
+        card.addView(label(context.getString(one.why), 14f, R.color.quiet))
     } else {
         val description = when (state) {
             GrammarReview.State.Empty -> R.string.grammar_empty
@@ -83,12 +96,13 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
         action(button(R.string.grammar_ignore) { ignore(); redraw() })
         action(button(R.string.grammar_apply, true) { change(false); redraw() })
     }
+    if (checking) page.addView(button(R.string.own_model_stop) { stopReview(); redraw() })
     if (checking) page.addView(label(context.getString(R.string.grammar_checking), 14f, R.color.quiet))
     feedback?.let { page.addView(label(context.getString(it), 14f, R.color.quiet)) }
-    if (canCheck && PhoneWriter.available(context)) {
-        page.addView(button(if (PhoneWriter.ready(context)) R.string.grammar_nano else R.string.grammar_deep) {
+    if (canCheck && PhoneWriter.available(context, true)) {
+        page.addView(button(if (PhoneWriter.ready(context, true)) R.string.grammar_nano else R.string.grammar_deep) {
             deeper(redraw)
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        }.apply { text = context.getString(R.string.grammar_using, writingName(context, true)) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
     } else if (canCheck && (Language.able || PhoneWriter.status.value != PhoneWriter.Status.Unsupported)) page.addView(button(R.string.grammar_setup) { settings() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
     if (Grammar.live(context)) page.addView(label(context.getString(if (muted) R.string.grammar_resume else R.string.grammar_pause),
         14f, R.color.quiet).apply {

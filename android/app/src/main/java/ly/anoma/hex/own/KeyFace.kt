@@ -93,6 +93,19 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
         }
         init { if (depth == Depth.Outline) cap.setStroke(maxOf(1, (amount * density).toInt()), ColorUtils.setAlphaComponent(paints.ink, if (down) 0x70 else 0x38)) }
         private fun copy(colour: Int) = (if (cap is Pill) Pill(cap.most) else if (cap is Cut) Cut(cap.shape, cap.detail) else GradientDrawable().apply { cornerRadius = cap.cornerRadius }).apply { setColor(colour) }
+        private val trim = when (depth) {
+            Depth.Neon, Depth.DoubleLine, Depth.Glass, Depth.Arcade -> copy(Color.TRANSPARENT).apply {
+                setStroke(maxOf(1, (amount * density * if (depth == Depth.Neon) 1.8f else 1f).toInt()),
+                    when (depth) {
+                        Depth.Glass -> 0x99ffffff.toInt()
+                        Depth.DoubleLine -> ColorUtils.setAlphaComponent(paints.ink, 104)
+                        else -> ColorUtils.setAlphaComponent(paints.choice, if (down) 230 else 170)
+                    })
+            }
+            else -> null
+        }
+        private val shine = if (depth == Depth.Glass || depth == Depth.Arcade)
+            copy(ColorUtils.setAlphaComponent(if (depth == Depth.Glass) Color.WHITE else paints.choice, (amount*40).toInt())) else null
         private var seen = 255
 
         override fun draw(canvas: Canvas) {
@@ -105,9 +118,21 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
                 else -> Unit
             }
             canvas.save(); canvas.translate(0f, if (depth == Depth.Edge) low else 0f); cap.alpha = seen; cap.draw(canvas); canvas.restore()
+            trim?.let {
+                it.alpha = seen; it.draw(canvas)
+                if (depth == Depth.DoubleLine) {
+                    canvas.save(); canvas.scale(.82f, .86f, bounds.exactCenterX(), bounds.exactCenterY()); it.draw(canvas); canvas.restore()
+                }
+            }
+            shine?.let {
+                canvas.save()
+                if (depth == Depth.Glass) canvas.clipRect(0,0,bounds.right,bounds.height()/3)
+                else canvas.clipRect(0,bounds.height()*4/5,bounds.right,bounds.bottom)
+                it.draw(canvas); canvas.restore()
+            }
         }
         override fun onBoundsChange(bounds: Rect) {
-            under?.bounds = bounds
+            under?.bounds = bounds; trim?.bounds = bounds; shine?.bounds = bounds
             cap.setBounds(bounds.left, bounds.top, bounds.right, bounds.bottom - if (depth == Depth.Edge) (LOW * density * amount).toInt() else 0)
         }
         override fun getOutline(outline: Outline) = cap.getOutline(outline)
@@ -123,9 +148,10 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
         private const val PILL = 36f
 
         fun of(paints: KeyPaints, shape: KeyShape, colour: Int, pressed: Int, density: Float): KeyFace {
-            val own = paints.borders || shape == KeyShape.Round
+            val own = paints.borders || shape == KeyShape.Round || shape == KeyShape.Honey
             val (letter, space, spacePressed) = paints.bareFill
             fun drawn(colour: Int) = when {
+                shape == KeyShape.Honey -> Cut(Silhouette.Point, 50)
                 !paints.borders && shape != KeyShape.Plain -> Pill((PILL * density).toInt())
                 paints.round && shape == KeyShape.Round -> Pill(Int.MAX_VALUE)
                 paints.borders && paints.silhouette != Silhouette.Classic -> Cut(paints.silhouette, paints.detail)

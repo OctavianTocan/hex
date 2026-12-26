@@ -74,13 +74,31 @@ private fun phoneTaps(context: Context): Boolean {
 internal fun tap(context: Context, haptics: Boolean, tap: Tap, strength: Int? = null, view: View? = null) {
     if (!vibrates(haptics)) { TapCounts.stopped.incrementAndGet(); return }
     // As it comes, a key feels as the phone's maker tuned it for keyboards: the same feedback Android's own keyboard asks for.
-    if (view != null && strength == null && tap.typing && phoneTaps(context) && view.performHapticFeedback(
+    val style = context.getSharedPreferences("own.haptics", 0).getInt(tap.name, 0)
+    if (style == 5) return
+    if (style == 0 && view != null && strength == null && tap.typing && phoneTaps(context) && view.performHapticFeedback(
             if (tap == Tap.Release) HapticFeedbackConstants.KEYBOARD_RELEASE else HapticFeedbackConstants.KEYBOARD_PRESS)) {
         TapCounts.asked.incrementAndGet(); return
     }
     val vibrator = context.getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return
     if (!vibrator.hasVibrator()) return
-    val effect = tap.effect(vibrator, strength)
+    val primitive = if (style == 1) VibrationEffect.Composition.PRIMITIVE_TICK else VibrationEffect.Composition.PRIMITIVE_CLICK
+    val effect = when {
+        style == 0 -> tap.effect(vibrator, strength)
+        vibrator.areAllPrimitivesSupported(primitive) -> {
+            val scale = (if (style == 1) .48f else if (style == 3) 1f else .78f) *
+                (if (tap.typing && strength != null) KeyVibration.clamp(strength) / 100f else 1f)
+            val composition = VibrationEffect.startComposition().addPrimitive(primitive, scale)
+            if (style == 4) composition.addPrimitive(primitive, scale * .6f, 35)
+            composition.compose()
+        }
+        else -> VibrationEffect.createPredefined(when (style) {
+            1 -> VibrationEffect.EFFECT_TICK
+            3 -> VibrationEffect.EFFECT_HEAVY_CLICK
+            4 -> VibrationEffect.EFFECT_DOUBLE_CLICK
+            else -> VibrationEffect.EFFECT_CLICK
+        })
+    }
     TapCounts.asked.incrementAndGet()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
         vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))

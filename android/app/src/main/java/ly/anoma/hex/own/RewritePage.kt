@@ -82,7 +82,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
         when {
             !Language.able && !PhoneWriter.ready(context) -> tells(page, R.string.own_rewrite_unable)
             !PhoneWriter.available(context) -> tells(page,
-                if (PhoneWriter.local(context).broken(context)) R.string.own_writing_broken else R.string.own_rewrite_get, R.string.own_rewrite_open) {
+                if (PhoneWriter.choice(context, false)?.model?.broken(context) == true) R.string.own_writing_broken else R.string.own_rewrite_get, R.string.own_rewrite_open) {
                 close(); ime.openSettings(MainActivity.PAGE_WRITING)
             }
             now == null || now.text.isEmpty() -> tells(page, R.string.own_rewrite_empty)

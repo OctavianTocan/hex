@@ -12,6 +12,9 @@ internal object GrammarEdits {
     fun compare(before: String, answer: String): List<Issue>? {
         val after = before.takeWhile { it.isWhitespace() } + answer.trim() + before.takeLastWhile { it.isWhitespace() }
         if (before == after) return emptyList()
+        if (answer.trim().startsWith("Here is", true) && !before.trim().startsWith("Here is", true)) return null
+        if (answer.contains("<|") || answer.contains("<think>") || answer.contains(WritingPrompt.PROOFREAD) ||
+            after.length * 2 < before.length) return null
         if (answer.isBlank() || after.length > minOf(4000, before.length * 2 + 12) ||
             protectedParts(before) != protectedParts(after) || after.count { it == '\n' } != before.count { it == '\n' }) return null
         val a = pieces.findAll(before).toList()

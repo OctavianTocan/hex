@@ -14,12 +14,12 @@ import java.util.concurrent.TimeUnit
 /** A language model on this phone, run by llama.cpp (cpp/words.cpp) in a process of its own ([Thinker]), so that neither its
  * memory nor a mistake in it is the keyboard's. Each has a thread of its own and is only touched there; [stop] may come from
  * anywhere. It is loaded when it is first asked for, given back soon after, and what it is told is kept nowhere. */
-internal class Language private constructor(private val name: String, val bytes: Long, hash: String, path: String,
+internal class Language internal constructor(val name: String, val bytes: Long, hash: String, path: String,
                                             private val threads: Int, private val room: Int, private val idle: Long,
                                             /** With this much memory in the phone it may take twice its size to be quicker. */
                                             private val roomy: Long) {
     val store = ModelStore(name, bytes, hash, "https://huggingface.co/$path", "gguf", wifiFirst = true)
-    private val thread = Executors.newSingleThreadScheduledExecutor { Thread(it, "Hex $name").apply { isDaemon = true } }
+    private val thread = Executors.newSingleThreadScheduledExecutor { Thread(it, "h4x $name").apply { isDaemon = true } }
     /** Where it is loaded: the process it lives in and its number there. */
     private class Place(val far: IBinder, val handle: Long)
     @Volatile private var place: Place? = null
@@ -159,20 +159,15 @@ internal class Language private constructor(private val name: String, val bytes:
         val words = Language("lfm2.5-230m", 149081056L, "e75f83268de11b2a1bcfab5f3b5c5c0c97569ddbbc0990aad88437e45b8ba292",
             "LiquidAI/LFM2.5-230M-GGUF/resolve/03502067c64ce32ac4fe87b0cec0310a1a13d3e9/LFM2.5-230M-QAD-Q4_0.gguf",
             threads = 2, room = 384, idle = 60, roomy = 7_000_000_000L)
-        /** Rewriting. */
-        val writer = Language("lfm3-1.7b", 1049615680L, "43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452",
-            "LiquidAI/LFM3-1.7B-GGUF/resolve/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-QAD-Q4_0.gguf",
-            threads = 4, room = 4096, idle = 25, roomy = 11_000_000_000L)
-
-        /** Text-only use of the instruction model. No image projector or model files ship in the APK. */
-        val gemma = Language("gemma-4-e2b", 3106738272L, "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
-            "unsloth/gemma-4-E2B-it-GGUF/resolve/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q4_K_M.gguf",
-            threads = 4, room = 4096, idle = 15, roomy = Long.MAX_VALUE)
-
+        fun refresh(context: Context) {
+            words.store.refresh(context)
+            Writer.entries.forEach { it.model.store.refresh(context) }
+        }
+        fun freeOthers(keep: Language?) { Writer.entries.forEach { if (it.model !== keep && it.model.awake) it.model.free() } }
         /** The phone is short of memory. */
-        fun freeAll() { words.free(); writer.free(); gemma.free() }
+        fun freeAll() { words.free(); freeOthers(null) }
         /** The keyboard went away. */
-        fun leaveWriters() { writer.leave(); gemma.leave() }
+        fun leaveWriters() { Writer.entries.forEach { if (it.model.awake) it.model.leave() } }
         fun leaveAll() { words.leave(); leaveWriters() }
     }
 

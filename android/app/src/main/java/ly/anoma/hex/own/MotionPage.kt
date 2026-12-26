@@ -84,9 +84,10 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
     var again by remember { mutableIntStateOf(0) }
 
     practice()
-    Card { Toggle(stringResource(R.string.settings_popups), null, popups) { popups = it; typing.popups = it } }
+    Card { Toggle(stringResource(R.string.settings_popups), null, popups, default = true) { popups = it; typing.popups = it } }
     if (popups) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SettingTitle(R.string.own_motion, chosen, Motion.Rise) { chosen = it; moves.popup = it; again++ }
             Motion.entries.chunked(3).forEachIndexed { row, three ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     three.forEachIndexed { at, motion ->
@@ -101,7 +102,7 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
             Percent(R.string.own_motion_speed, speed, Moves.SPEEDS, { speed = it }) { moves.speed = speed; again++ }
             Rule(); Percent(R.string.own_motion_strength, strength, Moves.STRENGTHS, { strength = it }) { moves.strength = strength; again++ }
             Rule(); Percent(R.string.own_motion_size, size, Moves.SIZES, { size = it }) { moves.size = size; again++ }
-            Rule(); Percent(R.string.own_motion_stay, stay, Moves.STAYS, { stay = it }, unit = R.string.hold_delay_millis) { moves.stay = stay; again++ }
+            Rule(); Percent(R.string.own_motion_stay, stay, Moves.STAYS, { stay = it }, unit = R.string.hold_delay_millis, default = 50) { moves.stay = stay; again++ }
             if (!(chosen == Motion.Rise && speed == 100 && strength == 100 && size == 100 && stay == 50)) {
                 Rule(); Entry(stringResource(R.string.own_motion_usual), value = "", action = {
                     moves.usual(); chosen = moves.popup; speed = moves.speed; strength = moves.strength; size = moves.size; stay = moves.stay; again++
@@ -114,15 +115,15 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
     Choice(Press.entries.map { it.title }, press.ordinal) { press = Press.entries[it]; moves.press = press }
     if (press != Press.Still) Card {
         Percent(R.string.own_motion_strength, force, 25..150, { force = it }) { moves.pressStrength = force }
-        Rule(); Percent(R.string.own_release, release, 60..400, { release = it }, R.string.hold_delay_millis) { moves.pressRelease = release }
+        Rule(); Percent(R.string.own_release, release, 60..400, { release = it }, R.string.hold_delay_millis, default = 240) { moves.pressRelease = release }
     }
     Heading(R.string.own_trail)
     SwipeExample(trail, width, length, fade)
     Choice(Trail.entries.map { it.title }, trail.ordinal) { trail = Trail.entries[it]; moves.trail = trail }
     Card {
         Percent(R.string.own_trail_width, width, 30..200, { width = it }) { moves.trailWidth = width }
-        Rule(); Percent(R.string.own_trail_length, length, 100..800, { length = it }, R.string.hold_delay_millis) { moves.trailLength = length }
-        Rule(); Percent(R.string.own_trail_fade, fade, 50..500, { fade = it }, R.string.hold_delay_millis) { moves.trailFade = fade }
+        Rule(); Percent(R.string.own_trail_length, length, 100..800, { length = it }, R.string.hold_delay_millis, default = 450) { moves.trailLength = length }
+        Rule(); Percent(R.string.own_trail_fade, fade, 50..500, { fade = it }, R.string.hold_delay_millis, default = 200) { moves.trailFade = fade }
     }
 }
 
@@ -276,8 +277,8 @@ internal fun ScenePage(customize: () -> Unit) {
         Toggle(stringResource(R.string.own_voice_slim), stringResource(R.string.own_voice_slim_detail), slim, noteLines = Int.MAX_VALUE) { slim = it; moves.slimVoice = it }
     }
     Card {
-        Toggle(stringResource(R.string.own_live), stringResource(R.string.own_live_detail), live, noteLines = Int.MAX_VALUE) { live = it; moves.liveWords = it }
-        if (live) { Rule(); Entry(stringResource(R.string.own_live_style), value = "›", action = customize) }
+        Toggle(stringResource(R.string.own_live), stringResource(R.string.own_live_detail), live, default = true, noteLines = Int.MAX_VALUE) { live = it; moves.liveWords = it }
+        run { Rule(); Entry(stringResource(R.string.own_live_style), value = "›", action = customize) }
     }
     // One clock and one voice for them all.
     val heard = remember { Heard() }
@@ -297,6 +298,7 @@ internal fun ScenePage(customize: () -> Unit) {
         } while (ValueAnimator.areAnimatorsEnabled() || now - began < 1500)
     }
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SettingTitle(R.string.own_scene, chosen, Scene.Dots) { chosen = it; moves.scene = it }
         Scene.entries.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { scene -> SceneTile(scene, scene == chosen, accent, heard, { picture }, Modifier.weight(1f)) { chosen = scene; moves.scene = scene } }

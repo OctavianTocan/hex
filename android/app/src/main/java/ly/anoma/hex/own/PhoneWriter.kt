@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.prompt.Candidate
 import com.google.mlkit.genai.prompt.Generation
 import kotlinx.coroutines.*
@@ -16,24 +17,40 @@ import ly.anoma.hex.R
 internal object PhoneWriter {
     enum class Status { Checking, Ready, Missing, Getting, Unsupported, Retry }
     val status = MutableStateFlow(Status.Checking)
+    data class Bytes(val received: Long = 0, val total: Long = 0)
+    val progress = MutableStateFlow(Bytes())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var probe: Job? = null
     @Volatile private var running: Job? = null
     private fun prefs(context: Context) = context.getSharedPreferences("own.typing", Context.MODE_PRIVATE)
     fun preferred(context: Context) = prefs(context).getBoolean("nano", true)
     fun prefer(context: Context, on: Boolean) { prefs(context).edit().putBoolean("nano", on).apply() }
-    fun ready(context: Context) = preferred(context) && status.value == Status.Ready
-    fun preferGemma(context: Context) = prefs(context).getBoolean("preferGemma", true)
-    fun preferGemma(context: Context, on: Boolean) {
-        prefs(context).edit().putBoolean("preferGemma", on).apply()
-        if (on) Language.writer.free() else Language.gemma.free()
+    private fun key(grammar: Boolean) = if (grammar) "grammarModel" else "rewriteModel"
+    fun choice(context: Context, grammar: Boolean): Writer? {
+        val name = prefs(context).getString(key(grammar), null)
+        return Writer.entries.firstOrNull { it.model.name == name && (grammar || !it.grammarOnly) }
     }
-    fun local(context: Context): Language {
-        if (preferGemma(context) && Language.gemma.here(context) && Language.gemma.canLoad(context)) return Language.gemma
-        if (Language.writer.here(context)) return Language.writer
-        return if (Language.gemma.here(context)) Language.gemma else Language.writer
+    fun choose(context: Context, grammar: Boolean, writer: Writer?) {
+        require(grammar || writer?.grammarOnly != true)
+        prefs(context).edit().putString(key(grammar), writer?.model?.name).apply()
+        Language.freeOthers(writer?.model)
     }
-    fun available(context: Context) = ready(context) || local(context).here(context)
+    fun removed(context: Context, writer: Writer) {
+        for (grammar in listOf(true, false)) if (choice(context, grammar) == writer) choose(context, grammar, null)
+    }
+    fun ready(context: Context, grammar: Boolean = false) =
+        choice(context, grammar) == null && preferred(context) && status.value == Status.Ready
+
+    /** Automatic keeps the previous preference. A manually chosen model never silently changes. */
+    fun local(context: Context, grammar: Boolean = false): Writer? {
+        choice(context, grammar)?.let { return it.takeIf { it.model.here(context) } }
+        if (!Language.able) return null
+        val first = if (prefs(context).getBoolean("preferGemma", true)) Writer.Gemma else Writer.Lfm
+        val order = listOf(first, Writer.Lfm, Writer.Gemma, Writer.Liquid, Writer.QwenChat, Writer.Qwen,
+            Writer.QwenSmall, Writer.Loqira).distinct().filter { (grammar || !it.grammarOnly) && it.model.here(context) }
+        return order.firstOrNull { it.model.canLoad(context) } ?: order.firstOrNull()
+    }
+    fun available(context: Context, grammar: Boolean = false) = ready(context, grammar) || local(context, grammar) != null
 
     @Synchronized fun check(download: Boolean = false) {
         if (probe?.isActive == true) return
@@ -43,7 +60,18 @@ internal object PhoneWriter {
                 withTimeout(if (download) 900_000L else 10_000L) {
                     val model = Generation.getClient()
                     try {
-                        if (download && model.checkStatus() == FeatureStatus.DOWNLOADABLE) model.download().collect { }
+                        if (download && model.checkStatus() == FeatureStatus.DOWNLOADABLE) {
+                            progress.value = Bytes()
+                            model.download().collect { event ->
+                                when (event) {
+                                    is DownloadStatus.DownloadStarted -> progress.value = Bytes(0, event.bytesToDownload)
+                                    is DownloadStatus.DownloadProgress ->
+                                        progress.value = progress.value.copy(received = event.totalBytesDownloaded)
+                                    is DownloadStatus.DownloadFailed -> error("Download failed")
+                                    else -> Unit
+                                }
+                            }
+                        }
                         when (model.checkStatus()) {
                             FeatureStatus.AVAILABLE -> Status.Ready
                             FeatureStatus.DOWNLOADABLE -> Status.Missing
@@ -79,19 +107,19 @@ internal object PhoneWriter {
 }
 
 @Composable
-internal fun PhoneWriterCard() {
+internal fun PhoneWriterCard(changed: () -> Unit) {
     val context = LocalContext.current
     val state by PhoneWriter.status.collectAsState()
     var prefer by remember { mutableStateOf(PhoneWriter.preferred(context)) }
     LaunchedEffect(state) {
         if (state == PhoneWriter.Status.Getting) while (isActive) { delay(3_000); PhoneWriter.check() }
     }
-    LaunchedEffect(prefer) { if (prefer) PhoneWriter.check() }
+    LaunchedEffect(Unit) { PhoneWriter.check() }
     Card {
-        Toggle(stringResource(R.string.own_nano), stringResource(R.string.own_nano_detail), prefer) {
-            prefer = it; PhoneWriter.prefer(context, it)
+        Toggle(stringResource(R.string.own_nano), stringResource(R.string.own_nano_detail), prefer, default = true) {
+            prefer = it; PhoneWriter.prefer(context, it); changed()
         }
-        if (!prefer) return@Card
+
         Rule()
         Entry(stringResource(when (state) {
             PhoneWriter.Status.Checking -> R.string.own_nano_check
@@ -101,6 +129,11 @@ internal fun PhoneWriterCard() {
             PhoneWriter.Status.Unsupported -> R.string.own_nano_unsupported
             PhoneWriter.Status.Retry -> R.string.own_nano_retry
         }))
+        if (state == PhoneWriter.Status.Getting) {
+            val bytes by PhoneWriter.progress.collectAsState()
+            ProgressMeter(bytes.received, bytes.total)
+        } else if (state == PhoneWriter.Status.Missing || state == PhoneWriter.Status.Ready)
+            Entry(stringResource(R.string.models_system))
         if (state == PhoneWriter.Status.Missing) Action(stringResource(R.string.own_writing_get)) { PhoneWriter.check(true) }
         if (state == PhoneWriter.Status.Retry || state == PhoneWriter.Status.Unsupported)
             Action(stringResource(R.string.grammar_again)) { PhoneWriter.check() }

@@ -31,35 +31,34 @@ internal object Rewriter {
     @Volatile private var turn = 0
 
     /** [tell] gets the text so far, again and again, and [done] how it ended, both on the model's thread. */
-    fun start(context: Context, asks: String, text: String, tell: (String) -> Unit, done: (End) -> Unit): Int {
+    fun start(context: Context, asks: String, text: String, grammar: Boolean = false, tell: (String) -> Unit, done: (End) -> Unit): Int {
         val app = context.applicationContext
-        val model = PhoneWriter.local(app)
+        val chosen = PhoneWriter.local(app, grammar)
+        val system = if (grammar) WritingPrompt.PROOFREAD else SYSTEM
+        val body = (chosen?.prompt ?: WritingPrompt.ChatML).body(if (grammar) WritingPrompt.CHECK else asks, text)
+        val model = chosen?.model ?: Writer.Lfm.model
         val mine = stop()
         model.run {
             var end = End.Failed
             try {
                 if (mine != turn) { end = End.Stopped; return@run }
-                if (PhoneWriter.ready(app)) {
-                    val result = PhoneWriter.answer("$SYSTEM\nTask: $asks\n\nText:\n$text") { mine == turn }
+                if (PhoneWriter.ready(app, grammar)) {
+                    val result = PhoneWriter.answer("$system\n\n$body") { mine == turn }
                     if (mine != turn) { end = End.Stopped; return@run }
                     if (result != null) {
                         tell(clean(result.toByteArray(), text)); end = End.Done
                         return@run
                     }
-                    if (!model.here(app)) return@run
                 }
-                if (model === Language.gemma) Language.writer.free() else Language.gemma.free()
+                if (chosen == null) return@run
+                Language.freeOthers(model)
                 // Recover the dictation model's memory before loading a local writer.
                 SpeechModel.releaseNow()
                 if (!model.ready(app)) { end = End.NoRoom; return@run }
                 model.stop(false)
                 if (mine != turn) { end = End.Stopped; return@run }
-                val gemma = model === Language.gemma
-                val head = if (gemma) "<|turn>system\n$SYSTEM<turn|>\n<|turn>user\n"
-                    else "<|im_start|>system\n$SYSTEM<|im_end|>\n<|im_start|>user\n"
-                // Only the framing is parsed as special tokens. The user's text is always literal.
-                val tail = if (gemma) "<turn|>\n<|turn>model\n" else "<|im_end|>\n<|im_start|>assistant\n<think></think>"
-                val read = model.ask(app, head, "Task: $asks\n\nText:\n$text", tail, 1.3f)
+                val format = chosen.prompt
+                val read = model.ask(app, format.head(system), body, format.tail, 1.3f)
                 if (read < 0) end = End.TooLong
                 if (read > 0) {
                     var bytes = ByteArray(0)
@@ -69,7 +68,7 @@ internal object Rewriter {
                         // Broken off: half a text must not replace a whole one.
                         if (piece.size == 1 && piece[0] == 0.toByte()) break
                         bytes += piece
-                        tell(clean(bytes, text, gemma))
+                        tell(clean(bytes, text, format == WritingPrompt.Gemma))
                     }
                 }
                 if (mine != turn) end = End.Stopped
@@ -79,7 +78,7 @@ internal object Rewriter {
     }
 
     /** Ends the text being written. */
-    fun stop(): Int = synchronized(this) { ++turn }.also { PhoneWriter.stop(); Language.writer.stop(true); Language.gemma.stop(true) }
+    fun stop(): Int = synchronized(this) { ++turn }.also { PhoneWriter.stop(); Writer.entries.forEach { it.model.stop(true) } }
 
     /** What was written, without a letter that has only half arrived, a thought, or quotes that [asked] did not have. */
     private fun clean(bytes: ByteArray, asked: String, gemma: Boolean = false): String {

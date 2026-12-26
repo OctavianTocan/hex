@@ -55,6 +55,7 @@ internal fun ThemePage(customize: () -> Unit) {
     val chosen = Themes.chosen(activity)
     val shade = Themes.shade(activity)
     val dark = shade == Shade.Dark || shade == Shade.Automatic && isSystemInDarkTheme()
+    SettingTitle(R.string.own_theme, chosen, GoogleThemes.PHONE) { Themes.choose(activity, id = it) }
     Shades(shade) { Themes.choose(activity, shade = it) }
     val all = Themes.all(activity)
     Card { Entry(stringResource(R.string.own_paint), value = all.firstOrNull { it.id == chosen }?.name.orEmpty() + "  ›", action = customize) }

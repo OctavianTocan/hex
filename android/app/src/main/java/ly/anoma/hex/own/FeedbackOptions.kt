@@ -1,0 +1,50 @@
+package ly.anoma.hex.own
+
+import android.os.VibratorManager
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import ly.anoma.hex.*
+import ly.anoma.hex.R
+import ly.anoma.hex.keyboard.Tap
+import ly.anoma.hex.keyboard.tap
+import ly.anoma.hex.speech.*
+
+@Composable
+internal fun CueLevels(enabled: Boolean, set: SoundSet) {
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences("own.cues", 0)
+    Heading(R.string.cue_levels)
+    val names = listOf(R.string.cue_start, R.string.cue_stop, R.string.cue_done, R.string.cue_cancel, R.string.cue_error)
+    Card {
+        for (cue in SoundCue.entries) key(cue) {
+            if (cue.ordinal != 0) Rule()
+            var level by remember { mutableIntStateOf(prefs.getInt(cue.file, 100)) }
+            Percent(names[cue.ordinal], level, 0..100, { level = it }) {
+                prefs.edit().putInt(cue.file, level).apply()
+                if (enabled) DictationSounds.audition(context, set, cue)
+            }
+            if (soundAsset(set, cue) == null && !Tonette.prefs(context).contains(cue.file)) Entry(stringResource(R.string.cue_none))
+        }
+    }
+}
+
+@Composable
+internal fun HapticChoices(enabled: Boolean, strength: Int?) {
+    val c = LocalContext.current
+    val prefs = c.getSharedPreferences("own.haptics", 0)
+    val motor = c.getSystemService(VibratorManager::class.java)?.defaultVibrator
+    Entry(stringResource(if (motor?.hasAmplitudeControl() == true) R.string.tap_motor else R.string.tap_fallback),
+        stringResource(R.string.tap_intro))
+    val events = listOf(R.string.tap_press, R.string.tap_release, R.string.tap_start, R.string.tap_end, R.string.tap_word)
+    val options = listOf(R.string.tap_default, R.string.tap_light, R.string.tap_click, R.string.tap_heavy, R.string.tap_double, R.string.tap_mute)
+    for (event in Tap.entries) key(event) {
+        var choice by remember { mutableIntStateOf(prefs.getInt(event.name, 0)) }
+        Heading(events[event.ordinal])
+        Choice(options, choice) {
+            choice = it
+            prefs.edit().putInt(event.name, it).apply()
+            tap(c, enabled, event, strength)
+        }
+    }
+}

@@ -27,7 +27,6 @@ internal fun KeyClickRows(typing: TypingPreferences, revision: Int) {
     Toggle(stringResource(R.string.silent_keys), stringResource(R.string.silent_keys_detail), silent) {
         typing.silentKeys = it
     }
-    if (silent) return
     Rule()
     val on = remember(revision) { typing.keyClickVolume }
     // Saved when the drag ends, so the settings listener doesn't recompose the page at every step.
@@ -35,16 +34,18 @@ internal fun KeyClickRows(typing: TypingPreferences, revision: Int) {
     Toggle(stringResource(R.string.key_click_volume), stringResource(R.string.key_click_volume_detail), on) {
         typing.keyClickVolume = it
     }
-    if (!on) return
     val name = stringResource(R.string.key_click_volume)
     val ink = colorResource(R.color.ink)
     val track = colorResource(R.color.modifier)
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ly.anoma.hex.own.ResetValue(name, percent, KeyClick.DEFAULT) {
+            percent = it; typing.keyClickPercent = it
+        }
         Slider(value = percent.toFloat(),
             onValueChange = { v ->
                 val p = KeyClick.clamp((v / KeyClick.STEP).roundToInt() * KeyClick.STEP)
-                if (p != percent) { percent = p; KeyClick.preview(context, p) }
+                if (p != percent) { percent = p; if (!silent && on) KeyClick.preview(context, p) }
             },
             onValueChangeFinished = { typing.keyClickPercent = percent },
             valueRange = KeyClick.MIN.toFloat()..KeyClick.MAX.toFloat(),

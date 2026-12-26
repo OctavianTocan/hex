@@ -1,5 +1,8 @@
 package ly.anoma.hex.own
 
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.clipRect
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.aspectRatio
@@ -127,6 +130,25 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 val tint = if (depth == Depth.Flat && !space && !special && borders)
                     Color(ColorUtils.blendARGB(shown.toArgb(), colours.ink, sample.intensity * .0016f)) else shown
                 face(tint, height = tall - low)
+                if (borders && depth in listOf(Depth.Neon, Depth.DoubleLine, Depth.Glass, Depth.Arcade)) {
+                    val edge = when (depth) {
+                        Depth.Glass -> Color.White.copy(alpha = .6f)
+                        Depth.DoubleLine -> ink.copy(alpha = .4f)
+                        else -> Color(colours.accent).copy(alpha = .67f)
+                    }
+                    val stroke = Stroke(maxOf(1f, whole * amount * if (depth == Depth.Neon) .5f else .3f))
+                    face(edge, style = stroke)
+                    if (depth == Depth.DoubleLine) {
+                        val center = Offset(at.x + box.width/2, top+tall/2)
+                        scale(.82f, .86f, center) { face(edge, style = stroke) }
+                    }
+                    if (depth == Depth.Glass || depth == Depth.Arcade) {
+                        val glass = depth == Depth.Glass
+                        clipRect(at.x, if (glass) top else top + tall * .8f, at.x+box.width, if (glass) top + tall/3 else top+tall) {
+                            face(edge.copy(alpha = amount * .15f))
+                        }
+                    }
+                }
                 if (borders && depth == Depth.Outline) face(ink.copy(alpha = 0.22f), style = Stroke((1.dp.toPx() * amount).coerceAtLeast(1f)))
             }
             return at to box
@@ -157,12 +179,33 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
         }
         var row = 0
         if (numberRow) { "1234567890".forEachIndexed { i, c -> written("$c", cap(row, i.toFloat(), 1f, colours.key), 4.4f) }; row++ }
+        val plain = colours.modifier
+        if (sample.honeycomb) {
+            val pitch = minOf(wide / 8, high * 3 / 3.753f)
+            ly.anoma.hex.keyboard.HoneyGrid.lines("qwertyuiopasdfghjklzxcvbnm").forEachIndexed { n, line ->
+                line.forEachIndexed { index, c ->
+                    val x = left + wide/2 + (index - (line.length-1)/2f) * pitch
+                    val y = 2.5f * whole + (row + 1.5f) * high + (n - 1.5f) * pitch * .8660254f
+                    val w = pitch * .93f; val h = w * 1.1547f
+                    val bounds = Offset(x-w/2, y-h/2) to Size(w,h)
+                    Silhouette.Point.trace(contour, x-w/2, y-h/2, w, h)
+                    drawPath(shape, Color(if (c == pressed) colours.accent else if (c.isLetter()) colours.key else plain))
+                    when (c) {
+                        '^' -> drawn(shift, bounds, soft)
+                        '<' -> drawn(delete, bounds, soft)
+                        ' ' -> written("␣", bounds, 4f, soft)
+                        else -> written(c.toString(), bounds, 5f, if (c == pressed) Color(colours.accentInk) else ink)
+                    }
+                }
+            }
+            row += 3
+        } else {
         "qwertyuiop".forEachIndexed { i, c -> letter(row, i.toFloat(), c) }; row++
         "asdfghjkl".forEachIndexed { i, c -> letter(row, i + 0.5f, c) }; row++
-        val plain = colours.modifier
         drawn(shift, cap(row, 0f, 1.5f, plain), soft)
         "zxcvbnm".forEachIndexed { i, c -> letter(row, i + 1.5f, c) }
         drawn(delete, cap(row, 8.5f, 1.5f, plain), soft); row++
+        }
         written("?123", cap(row, 0f, 1.5f, colours.modifier, special = true), 3.1f, soft)
         val comma = cap(row, 1.5f, 1f, colours.modifier)
         if (voice == VoiceKey.Comma) drawn(mic, comma, soft)

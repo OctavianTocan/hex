@@ -23,7 +23,8 @@ internal enum class Icons { Google, Hex, OpenCode }
 
 /** How a keycap stands on the keyboard. The order is what is saved. */
 internal enum class Depth(val title: Int) {
-    Flat(R.string.own_depth_flat), Edge(R.string.own_depth_edge), Shadow(R.string.own_depth_shadow), Outline(R.string.own_depth_outline)
+    Flat(R.string.own_depth_flat), Edge(R.string.own_depth_edge), Shadow(R.string.own_depth_shadow), Outline(R.string.own_depth_outline),
+    Neon(R.string.key_rim), DoubleLine(R.string.key_twin), Glass(R.string.key_glass), Arcade(R.string.key_metal)
 }
 
 /** How the keys look beyond their colours, in Gboard's terms. As it comes, every value is Gboard's look. */
@@ -95,6 +96,7 @@ internal class KeyLook(private val context: Context) {
     var veil: Int
         get() = saved.getInt("veil", 45).coerceIn(VEILS)
         set(value) = change { putInt("veil", value.coerceIn(VEILS)) }
+    var honeycomb by setting("honeycomb", false)
     var editing by setting("editing", false)
     var repeatArrows by setting("repeatArrows", true)
     var editHeight: Int
@@ -124,16 +126,6 @@ internal class KeyLook(private val context: Context) {
         get() = saved.getInt("gradient", 32).coerceIn(0..65)
         set(value) = change { putInt("gradient", value.coerceIn(0..65)) }
 
-    fun profile(style: KeyProfile) = change {
-        putBoolean("borders", true)
-        putBoolean("round", style.round)
-        putString("icons", style.icons.name)
-        putString("font", style.font.name)
-        putString("silhouette", style.shape.name)
-        putInt("depth", style.depth.ordinal)
-        putInt("corners", CORNERS)
-    }
-
     /** [drawable], which is Hex's, or what stands for it in the chosen [icons]. OpenCode draws no emoji, microphone or
      * backspace; there Hex's own lines, by the same people, fill in. */
     fun icon(drawable: Int, set: Icons = icons) = when (set) {
@@ -154,7 +146,7 @@ internal class KeyLook(private val context: Context) {
         val SHARES = 0..100
         private const val ROUNDEST = 20
         /** [ly.anoma.hex.keyboard.KeyboardMetrics.CORNER] as a share of [ROUNDEST]. */
-        private const val CORNERS = 35
+        const val CORNERS = 35
         private val SOLID = mapOf(
             R.drawable.ic_emoji to R.drawable.ic_solid_emoji, R.drawable.ic_own_edit to R.drawable.ic_solid_edit, R.drawable.ic_own_rewrite to R.drawable.ic_solid_rewrite,
             R.drawable.ic_clipboard to R.drawable.ic_solid_clipboard, R.drawable.ic_own_theme to R.drawable.ic_solid_theme,
@@ -186,12 +178,4 @@ internal class KeyLook(private val context: Context) {
             R.drawable.ic_action_next to R.drawable.ic_open_end, R.drawable.ic_action_previous to R.drawable.ic_open_start,
             R.drawable.ic_action_done to R.drawable.ic_open_check, R.drawable.ic_action_send to R.drawable.ic_open_up)
     }
-}
-
-
-internal enum class KeyProfile(val title: Int, val shape: Silhouette, val font: KeyFont, val icons: Icons, val depth: Depth, val round: Boolean) {
-    Soft(R.string.own_style_soft, Silhouette.Classic, KeyFont.Google, Icons.Google, Depth.Flat, true),
-    Minimal(R.string.own_style_line, Silhouette.Classic, KeyFont.Inter, Icons.Hex, Depth.Flat, false),
-    Arcade(R.string.own_style_arcade, Silhouette.Pixel, KeyFont.OpenCode, Icons.OpenCode, Depth.Edge, false),
-    Botanical(R.string.own_style_leaf, Silhouette.Leaf, KeyFont.Nunito, Icons.Hex, Depth.Shadow, true)
 }
