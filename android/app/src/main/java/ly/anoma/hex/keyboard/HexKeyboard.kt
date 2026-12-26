@@ -291,7 +291,7 @@ class HexKeyboard : InputMethodService() {
     }
 
     /** Another of [Themes] was chosen while this keyboard lives: what is shown is made again in its colours. */
-    private val themeChanged = {
+    private val themeChanged: () -> Unit = {
         matchNavigationBar()
         if (bar != null) { setInputView(inputView()); bar?.status(capture.phase, barText(capture.phase)) } else rebuildView()
     }
