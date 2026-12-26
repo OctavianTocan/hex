@@ -715,6 +715,8 @@ class HexKeyboard : InputMethodService() {
             view?.status(capture.phase, idleHint())
             return false
         }
+        // Hardware shortcuts can arrive while the picker hides the microphone strip.
+        view?.closeEmoji()
         view?.clearPreviews()
         engine.clearForDictation(); lookAround()
         capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current, command = command, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })

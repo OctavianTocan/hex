@@ -633,6 +633,25 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         if (page.arabic) modeKey.label?.text = context.getString(
             if (symbols) R.string.keyboard_letters_label_arabic else R.string.keyboard_numbers_label_arabic)
         modeKey.contentDescription = context.getString(if (symbols) R.string.keyboard_letters else R.string.keyboard_numbers)
+        updatePunctuation(page)
+        // An app's own label, else Gboard's symbol for the editor's action.
+        val label = page.enter.label
+        enterKey.label?.text = label.orEmpty(); enterKey.requestLayout()
+        enterIcon.setImageResource(actionIcon(page.enter.action))
+        enterIcon.visibility = if (label == null) View.VISIBLE else View.GONE
+        actionColors(enterKey, page)
+        enterKey.contentDescription = label ?: actionLabel(page.enter.action) ?: context.getString(R.string.keyboard_return)
+    }
+
+    /** Emoji search changes what the punctuation keys do even when the layout is otherwise identical. */
+    private fun refreshSearchKeys() {
+        current?.takeIf { it.pad == null }?.let { page ->
+            layBottom(page)
+            updatePunctuation(page)
+        }
+    }
+
+    private fun updatePunctuation(page: KeyboardPage) {
         val commaLabel = page.commaText
         comma.label?.text = commaLabel
         comma.labelSize = if (commaLabel == "@") 19f else KeyCaps.LETTER
@@ -662,13 +681,6 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         period.instead(if (periodVoice) R.drawable.ic_mic else null)
         period.hintIcon(if (voiceIs(VoiceKey.HoldPeriod, page)) R.drawable.ic_mic else null)
         period.contentDescription = if (periodVoice) context.getString(R.string.own_voice_key) else if (periodLabel == ".") context.getString(R.string.keyboard_period) else periodLabel
-        // An app's own label, else Gboard's symbol for the editor's action.
-        val label = page.enter.label
-        enterKey.label?.text = label.orEmpty(); enterKey.requestLayout()
-        enterIcon.setImageResource(actionIcon(page.enter.action))
-        enterIcon.visibility = if (label == null) View.VISIBLE else View.GONE
-        actionColors(enterKey, page)
-        enterKey.contentDescription = label ?: actionLabel(page.enter.action) ?: context.getString(R.string.keyboard_return)
     }
 
     /** The number row: 1 to 0 across the letters' cells, with the ?123 page's digit keys' feedback,
@@ -980,6 +992,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         }, close = { felt(); endSearch() }).also { search = it; addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, 0)) }
         view.size(maxOf(searchGrow, px(KeyboardMetrics.EMOJI_CELL)), searchStrip)
         ime.engine.searchEmoji(EmojiQuery(changed = { refreshSearch() }, done = ::endSearch))
+        refreshSearchKeys()
         ime.emojiSearchOpen(true)
         picker?.visibility = GONE; emojiBottom.visibility = GONE; searchBar?.visibility = GONE; favourites?.visibility = GONE
         view.visibility = VISIBLE; rows.visibility = VISIBLE; bottom.visibility = if (current?.pad == null) VISIBLE else GONE
@@ -992,6 +1005,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         if (!searching) return
         cancelGestures()
         ime.engine.searchEmoji(null)
+        refreshSearchKeys()
         ime.emojiSearchOpen(false)
         search?.visibility = GONE; rows.visibility = GONE; bottom.visibility = GONE
         // The panel's Recently used row again, with what the search picked.

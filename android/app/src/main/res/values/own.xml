@@ -157,7 +157,7 @@
     <string name="own_rewrite_other">Something else</string>
     <string name="own_rewrite_replace">Replace</string>
     <string name="own_rewrite_done">Replaced. Tap to undo</string>
-    <string name="own_rewrite_changed">The text changed, so nothing was replaced</string>
+    <string name="own_rewrite_changed">Couldn’t confirm the rewrite. Check your text.</string>
     <string name="own_rewrite_empty">Write something first.</string>
     <string name="own_rewrite_long">This text is too long to rewrite at once. Select a part of it.</string>
     <string name="own_rewrite_long_selected">Select a shorter part.</string>

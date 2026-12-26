@@ -89,16 +89,19 @@ internal object Backup {
                 }
             }
         }.getOrNull() ?: return false
-        // An absent sound key means the default, including backups made before custom
-        // effects existed. Leave unrelated settings and device-specific keys intact.
+        // These settings use an absent key to represent their default. Clear later
+        // overrides before restoring the saved entries, preserving device-local data.
         val incoming = read.toMutableMap()
-        for (name in listOf("own.tonette", "own.look", "speech", "own.typing", "own")) incoming.putIfAbsent(name, emptyMap())
+        for (name in listOf("own.tonette", "own.look", "speech", "own.typing", "own.moves", "typing", "own")) incoming.putIfAbsent(name, emptyMap())
         for ((name, entries) in incoming) {
             val edit = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
             when (name) {
                 "own.tonette" -> edit.clear()
                 "own.look" -> edit.remove("sounds")
-                "speech" -> edit.remove("soundSet")
+                "speech" -> edit.remove("soundSet").remove("signature").remove("signatureText").remove("signatureSameLine")
+                    .remove("spoken").remove("picked").remove("translation")
+                "typing" -> edit.remove("layout")
+                "own.moves" -> edit.remove("phraseModel")
                 "own.typing" -> edit.remove("grammarModel").remove("rewriteModel").remove("nano").remove("usePredictionModel")
                 "own" -> edit.remove("model")
             }

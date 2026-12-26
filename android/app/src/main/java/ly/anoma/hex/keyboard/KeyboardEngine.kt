@@ -100,6 +100,12 @@ internal class KeyboardEngine(
     private var pendingChip: Runnable? = null
     private val steady = SteadyStrip()
     var surface: KeyboardSurface? = null
+        set(value) {
+            field = value
+            // Restore an offer made while only the collapsed microphone was visible.
+            // Keep its original expiry and never offer it in a different draft.
+            if (value != null) dictated?.let { if (undoable(it)) value.undoDictation(true) else offerUndo(null) }
+        }
     private val models = HashMap<String, SpatialDecoder>()
     private var word: TypingWord? = null
     private var editor: EditorInfo? = null
@@ -141,7 +147,9 @@ internal class KeyboardEngine(
     private fun resumeIfEmpty() {
         if (protectedDraft && !privately() && fieldLearns && !secure && selStart == 0 && selEnd == 0 &&
             target.before(1) == "" && target.after(1) == "") {
-            protectedEditors.remove(location)
+            // Chat apps reuse IDs. An empty chat is safe to learn in, but it does not
+            // prove that a private draft sharing this ID was discarded. If we return to
+            // a nonempty editor with that ID, pause again. Never save any private text.
             protectedDraft = false
             learnsTyping = true
         }
@@ -1378,8 +1386,9 @@ internal class KeyboardEngine(
             edited(); kept.drop(); clearSpaces()
             w.pop()
             if (w.token.isEmpty()) {
-                deleteBeforeTarget(1, codePoints = true)
+                // Android excludes a composing word from surrounding-text deletion.
                 endComposing()
+                deleteBeforeTarget(1, codePoints = true)
                 showStrip(emptyList())
             } else {
                 composeToTarget(w.token, composingStart)
