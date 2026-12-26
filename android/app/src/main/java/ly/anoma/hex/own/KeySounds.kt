@@ -46,8 +46,8 @@ internal object KeySounds {
 
     private var up = false
 
-    /** The keyboard comes up. */
-    fun prepare(context: Context) { up = true; main.removeCallbacks(drop); load(context, KeyLook(context).sounds) }
+    /** The keyboard comes up; [heard] tells whether anything would be heard now. */
+    fun prepare(context: Context, heard: Boolean) { up = true; main.removeCallbacks(drop); if (heard) load(context, KeyLook(context).sounds) }
 
     private fun load(context: Context, chosen: Sounds) {
         if (family == chosen && (pool != null || chosen.files == null)) return

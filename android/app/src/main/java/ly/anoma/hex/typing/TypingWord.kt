@@ -78,24 +78,28 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     private var finished: Finished? = null
     var suggestSwearWords = false
         set(value) {
+            twin?.suggestSwearWords = value
             if (value != field) { field = value; decision = null }
         }
     /** Labs › Keyboard › Letters over the space bar as spaces (#3233): several bottom-row taps over the space bar in one
      * word, and one ending it, read as the spaces the thumb missed. */
     var letterSpaces = false
         set(value) {
+            twin?.letterSpaces = value
             if (value != field) { field = value; decision = null }
         }
     /** Labs › Keyboard › Whole word one key off (#3378): a spelling no dictionary knows is also read with all its taps
      * moved by one key ([ShiftedHand]). */
     var shiftedWords = false
         set(value) {
+            twin?.shiftedWords = value
             if (value != field) { field = value; decision = null }
         }
     /** Settings › Keyboard › Auto-capitalisation (iOS AutocorrectEngine.addsCapitals). Off, nothing adds a
      * capital you didn't type: "i" stays "i", "monday" "monday", German nouns as typed, the strip and its
      * predictions lowercase; your own words and shortcuts keep theirs. */
     var addsCapitals = true
+        set(value) { twin?.addsCapitals = value; field = value }
     /** English's word list standing in for a dictation language with no layout or typing model of its own
      * (Nederlands, Polski, Русский): the keys' geometry and your personal dictionary still work,
      * but the model's completions, next words, autocorrection, tap correction and emoji keywords are English's
@@ -103,9 +107,11 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     var standIn = false
     /** Labs › Keyboard › Adaptive touch while it is on: taps are read on your own key centres once it has them. */
     var adaptive: AdaptiveTouch? = null
+        set(value) { twin?.adaptive = value; field = value }
     /** Labs › Keyboard › Looser fast taps while it is on: a fast tap is read with a wider spread. Null reads every tap
      * as always. */
     var fastTaps: FastTaps? = null
+        set(value) { twin?.fastTaps = value; field = value }
     /** How fast the word's taps came on average (0…1), while Looser fast taps is on; 0 without taps. */
     val speed get() = if (speeds.isEmpty()) 0.0 else speeds.average()
     /** Labs › Keyboard › Hardware keyboard: the letters came from a physical keyboard, so there are no taps to read and
@@ -290,8 +296,10 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         return if (showTyped) listOf(typed) + words else words
     }
 
-    /** Whether the word is yours: one you added, or English shorthand. No other language's reading changes it. */
-    val owned get() = lookup(token.lowercase()).let { (decoder.personal?.index(it) ?: -1) >= 0 || model.language == "en" && it in shorthand }
+    /** Whether the word is one you added. No other language's reading changes it. */
+    val owned get() = (decoder.personal?.index(lookup(token.lowercase())) ?: -1) >= 0
+    /** English shorthand ("lol"): a word only where English is what is written. */
+    val slang get() = model.language == "en" && lookup(token.lowercase()) in shorthand
     /** A text replacement of yours. */
     val shortcut get() = decoder.personal?.shortcut(lookup(token)) != null
     /** How well the word fits this language, in nats, less being better: as it is typed, as what its taps may mean ([near]), and as
@@ -306,7 +314,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             else -> Double.POSITIVE_INFINITY
         }
         if (owned) best = minOf(best, SpatialDecoder.USER_WORD_COST)
-        if (model.language == "en" && lower in englishFixes) best = minOf(best, 9.0)
+        if (slang) best = minOf(best, 8.0)
+        if (model.language == "en" && lower in englishFixes) best = minOf(best, 6.0)
         if (near && spatial && !protected()) decision().readings.firstOrNull()?.let { best = minOf(best, decoder.nats(it, previous)) }
         if (unfinished) model.completions(lower, suggestSwearWords, previous).forEach { best = minOf(best, model.languageCost(previous, it) + UNFINISHED) }
         return best

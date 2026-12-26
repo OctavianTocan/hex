@@ -73,7 +73,8 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
         }
     }
 
-    fun close() { watch(false); worker.shutdownNow() }
+    private val forget = Runnable { recent() }
+    fun close() { watch(false); main.removeCallbacks(forget); worker.shutdownNow() }
 
     /** What to offer in the field that is open now, if it takes pictures. */
     fun offer(): Picture? = newest?.takeIf { it.at > past && System.currentTimeMillis() - it.at in 0 until FRESH_MS && takes(it.type) }
@@ -144,7 +145,7 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
         kept.add(0, Picture(Uri.fromFile(file), picture.type, picture.at, false, picture.small))
         while (kept.size > MOST) kept.removeAt(kept.size - 1)
         tidy()
-        main.postDelayed({ recent() }, KEEP_MS + 1000)
+        main.removeCallbacks(forget); main.postDelayed(forget, KEEP_MS + 1000)
     }
     /** No copy stays on the phone longer than it is offered. */
     private fun tidy() { copies.listFiles()?.filter { old -> kept.none { "${it.at}" == old.name } }?.forEach(File::delete) }

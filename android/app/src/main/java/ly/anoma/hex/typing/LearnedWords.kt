@@ -47,12 +47,12 @@ internal class PendingKeep {
         this.anchor = anchor
     }
     fun drop() { kept = null }
-    /** The word being typed ([token], in [language]) ends with [before] the text before the cursor: the kept word if it
+    /** The word being typed ([token], read in [languages]) ends with [before] the text before the cursor: the kept word if it
      * is the one the undo put back, unchanged; either way nothing waits any more. */
-    fun ended(before: String, token: String?, language: String?): Kept? {
+    fun ended(before: String, token: String?, languages: List<String>): Kept? {
         val k = kept ?: return null
         kept = null
-        return k.takeIf { before == anchor && token == it.word && language == it.language }
+        return k.takeIf { before == anchor && token == it.word && it.language in languages }
     }
 }
 

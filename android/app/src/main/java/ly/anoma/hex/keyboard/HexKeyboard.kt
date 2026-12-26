@@ -492,7 +492,7 @@ class HexKeyboard : InputMethodService() {
         view?.cancelGestures()
         // Another type in the same box: back to its keys, as a new field opens (configureTyping draws them).
         if (typeChanged) view?.closeMenu(configure = false)
-        if (KeyClick.heard(this, feedback.clickPercent)) ly.anoma.hex.own.Crashes.guard("key sounds", Unit) { ly.anoma.hex.own.KeySounds.prepare(this) }
+        ly.anoma.hex.own.Crashes.guard("key sounds", Unit) { ly.anoma.hex.own.KeySounds.prepare(this, KeyClick.heard(this, feedback.clickPercent)) }
         engine.configureTyping()
         // Settings or a backup changed the words that are never suggested.
         Unwanted.all(this).let { if (it !== unwanted) { val first = unwanted == null; unwanted = it; if (!first) engine.unwanted(it) } }

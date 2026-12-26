@@ -82,6 +82,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
 
     /** What the finger is on outside the keys, felt once it lifts there, as the touch may still become a scroll. */
     private var waiting = false
+    private var holds = false
     private var downX = 0f
     private var downY = 0f
 
@@ -92,7 +93,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             MotionEvent.ACTION_DOWN -> {
                 waiting = false; downX = event.x; downY = event.y
                 val found = pressable(this, event.x, event.y)
-                if (found != null) { if (scrolls(found)) waiting = true else pressed(found) }
+                if (found != null) { if (scrolls(found)) { waiting = true; holds = found.isLongClickable } else pressed(found) }
             }
             // A second finger, while the first is still on the last letter.
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -102,7 +103,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             MotionEvent.ACTION_UP -> if (waiting) {
                 waiting = false
                 // A hold was felt already.
-                if (event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout() && kotlin.math.hypot(event.x - downX, event.y - downY) < ViewConfiguration.get(context).scaledTouchSlop) pressed(null)
+                if ((!holds || event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()) && kotlin.math.hypot(event.x - downX, event.y - downY) < ViewConfiguration.get(context).scaledTouchSlop) pressed(null)
             }
             MotionEvent.ACTION_CANCEL -> waiting = false
         }

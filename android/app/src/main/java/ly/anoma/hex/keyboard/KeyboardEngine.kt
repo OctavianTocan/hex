@@ -74,6 +74,8 @@ internal class KeyboardEngine(
         const val SWITCH = 3.0
         /** What a word costs more, in nats, in the language the last words were not in. */
         const val OTHER = 3.0
+        /** How much better the correcting language must fit before a word of the other one is changed. */
+        const val CLEARLY = 2.0
         /** The strip leaves the other language's word out when it is this much worse. */
         const val NEAR = 6.0
         /** The cursor rests this long in a word before others are offered for it. */
@@ -673,7 +675,7 @@ internal class KeyboardEngine(
     /** The language that corrects this word: the one it fits, the one of the last words when both do. */
     private fun corrector(w: TypingWord): TypingWord {
         val twin = w.twin?.takeIf { it.token == w.token } ?: return w
-        if (w.shortcut || w.owned) return w
+        if (w.shortcut || w.owned || w.slang) return w
         if (twin.shortcut || twin.owned) return twin
         return if (twin.fit(unfinished = false, near = true) + OTHER < w.fit(unfinished = false, near = true)) twin else w
     }
@@ -751,11 +753,17 @@ internal class KeyboardEngine(
         return try { models.getOrPut(language) { loadDecoder(language).also(::loadPersonal) } } catch (_: java.io.IOException) { null }
     }
 
-    /** Whether space leaves [typed] as it is: its fix was turned down before, or it is a word of the other language. */
+    /** Whether space leaves [typed] as it is: its fix was turned down before, or it is a word of the other language that the
+     * sentence doesn't speak against ("adn" is Spanish, but in English "and" was meant). */
     private fun keeps(language: String, typed: String, fix: String) = feedback.blocked(language, typed, fix) ||
-        word?.let { listOfNotNull(it, it.twin) }.orEmpty().any {
-            it.decoder.model.language != language && ly.anoma.hex.own.TwoLanguages.has(it.decoder.model, typed)
-        }
+        word?.let { w ->
+            val both = listOfNotNull(w, w.twin)
+            val by = both.firstOrNull { it.decoder.model.language == language }
+            val other = both.firstOrNull { it !== by && ly.anoma.hex.own.TwoLanguages.has(it.decoder.model, typed) }
+            fun weigh(x: TypingWord, near: Boolean) = x.fit(unfinished = false, near = near) + if (x === w) 0.0 else OTHER
+            other != null && !(by != null && w.token == typed && by.token == typed && !other.owned &&
+                weigh(by, true) + CLEARLY <= weigh(other, false))
+        } == true
 
     /** A word ended and [text] stands before the cursor: what was written before it is learned, and the next word is read in
      * the language of the last ones. [all] when the text ends here. */
@@ -1111,7 +1119,7 @@ internal class KeyboardEngine(
      * before the cursor as it ends: it is a spelling you kept. */
     private fun learnKept(b: String) {
         val w = word
-        val k = kept.ended(b, w?.token, w?.decoder?.model?.language) ?: return
+        val k = kept.ended(b, w?.token, listOfNotNull(w, w?.twin).map { it.decoder.model.language }) ?: return
         learn(w ?: return, k.word, k.before)
     }
 
@@ -1194,7 +1202,7 @@ internal class KeyboardEngine(
         clearSpaces()
         val w = word
         if (w != null && !symbols && !exactField && canEndWord() && !afterSwipe) {
-            val old = w.token; val by = corrector(w); val lang = by.decoder.model.language
+            val old = w.token
             // Your text replacements first, whatever autocorrect is set to; they never offer an undo.
             val swap = phrase(w, b)
             if (swap != null) {
@@ -1208,6 +1216,7 @@ internal class KeyboardEngine(
             }
             if (feedback.autocorrect && correctingField && old.isNotEmpty() && wordBeforeCursorMatches(w, b)) {
                 val speed = w.speed
+                val by = guard("language", w) { corrector(w) }; val lang = by.decoder.model.language
                 val fix = guard("fix", null) { by.finish(' ', point, grid, ::smartWord) { orig, repl -> keeps(lang, orig, repl) } }
                 if (fix != null && replace(fix.original, fix.replacement + " ")) {
                     cancelChip()
@@ -1244,7 +1253,7 @@ internal class KeyboardEngine(
         val placed = if (smartQuotesHere()) SmartQuotes.typed(value, b.lastOrNull()) else value
         val w = word
         if (value == '\'' && w != null && w.token.isNotEmpty() && wordBeforeCursorMatches(w, b) &&
-            canEndWord() && !starts(w, b + placed)) {
+            canEndWord() && !guard("language", w) { corrector(w) }.startsWord(b + placed)) {
             keyIn(); edited(); kept.drop(); undo = null; clearSpaces()
             val str = placed.toString()
             val start = if (expectedCaret >= 0) expectedCaret else minOf(selStart, selEnd)
@@ -1317,7 +1326,7 @@ internal class KeyboardEngine(
                 }
             }
             if (feedback.autocorrect && correctingField && w.token.isNotEmpty() && wordBeforeCursorMatches(w, text)) {
-                val by = corrector(w); val lang = by.decoder.model.language
+                val by = guard("language", w) { corrector(w) }; val lang = by.decoder.model.language
                 val speed = w.speed
                 val fix = guard("fix", null) { by.finish(value[0], commit = ::smartWord) { orig, repl -> keeps(lang, orig, repl) } }
                 if (fix != null && replace(fix.original, fix.replacement + put)) {

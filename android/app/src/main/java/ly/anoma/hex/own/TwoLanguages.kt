@@ -64,8 +64,9 @@ internal object TwoLanguages {
         }
         val best = fits.minByOrNull { it.second } ?: return first
         // Words that no list has are of the one language without a list, if there is just one.
-        if (best.second / words.size.coerceAtLeast(1) > 14.0) return among.singleOrNull { one -> fits.none { it.first == one } } ?: first
-        val own = fits.firstOrNull { it.first == first }?.second ?: return best.first
+        val strange = words.count { word -> fits.none { TypingModel.sharedAsset(context.assets, it.first.layout!!.layoutCode).index(word) >= 0 } }
+        if (strange * 2 > words.size) return among.singleOrNull { one -> fits.none { it.first == one } } ?: first
+        val own = fits.firstOrNull { it.first == first }?.second ?: return if (strange * 5 <= words.size) best.first else first
         return if (own - best.second > 3.0) best.first else first
     }
 

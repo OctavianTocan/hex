@@ -23,8 +23,8 @@ internal object KeyClick {
     const val DEFAULT = 50
     /** Each 10% below 100 is this many dB quieter, so 50% is -15 dB and 5% is -28.5 dB. */
     private const val DB_PER_TEN = 3f
-    /** Hex's own sounds are recorded softer than the phone's click. */
-    private const val OWN = 2f
+    /** Hex's own sounds are recorded softer than the phone's click, so a low level lowers them less. */
+    private const val OWN = 0.6f
 
     fun clamp(percent: Int) = percent.coerceIn(MIN, MAX)
 
@@ -44,7 +44,7 @@ internal object KeyClick {
         val share = Loudness.share(context)
         if (share <= 0f || !touchSounds(context)) return
         val chosen = KeyLook(context).sounds
-        if (chosen != Sounds.Phone) KeySounds.play(context, chosen, kind, OWN * scalar(percent ?: DEFAULT) * share, late)
+        if (chosen != Sounds.Phone) KeySounds.play(context, chosen, kind, scalar(percent ?: DEFAULT).pow(OWN) * share, late)
         else audio.playSoundEffect(sound, scalar(percent ?: DEFAULT) * share)
     }
 

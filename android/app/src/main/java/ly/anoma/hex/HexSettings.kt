@@ -159,7 +159,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     // Observe them even while trying the keyboard inside this page.
     var revision by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
-        val stores = listOf("speech", "typing", AdaptiveTouchStore.FILE, ModelChoiceStore.FILE, KeyLook.FILE).map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
+        val stores = listOf("speech", "typing", AdaptiveTouchStore.FILE, ModelChoiceStore.FILE, KeyLook.FILE, "own", "own.typing").map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
         val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
         stores.forEach { it.registerOnSharedPreferenceChangeListener(changed) }
         onDispose { stores.forEach { it.unregisterOnSharedPreferenceChangeListener(changed) } }
@@ -180,9 +180,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val translatable = remember(revision, LocalConfiguration.current) { speech.translatable }
     val clean = remember(revision) { speech.clean }
     // Cleanup repairs English, Spanish, German, Norwegian and Indonesian. Automatic can choose among several:
-    // one without rules is enough that a switch reading On would promise a cleanup nothing runs.
+    // those with rules are cleaned, so one of them is enough for the switch.
     val cleanAvailable = remember(revision, LocalConfiguration.current) {
-        (if (selectedLanguage != null) listOf(selectedLanguage) else automaticChoices).all { SpokenCleanup.supports(it.code) }
+        (if (selectedLanguage != null) listOf(selectedLanguage) else automaticChoices).any { SpokenCleanup.supports(it.code) }
     }
     val lowercase = remember(revision) { speech.lowercase }
     val endWithPeriod = remember(revision) { speech.endWithPeriod }
