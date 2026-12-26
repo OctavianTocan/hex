@@ -2,7 +2,6 @@ package ly.anoma.hex.keyboard
 
 import android.content.res.AssetManager
 import android.graphics.Paint
-import java.io.IOException
 import java.util.concurrent.Executor
 import ly.anoma.hex.typing.EmojiKeywords
 
@@ -33,7 +32,7 @@ internal class EmojiWords(private val assets: AssetManager, private val backgrou
                 assets.open(EmojiKeywords.ASSET).bufferedReader(Charsets.UTF_8).use {
                     EmojiKeywords.parse(it.lineSequence()) { emoji -> paint.hasGlyph(emoji) }
                 }
-            } catch (_: IOException) {
+            } catch (_: Exception) {
                 null
             }
             ready()

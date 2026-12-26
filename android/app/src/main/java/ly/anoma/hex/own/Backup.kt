@@ -124,9 +124,16 @@ internal object Backup {
 internal fun BackupPage() {
     val context = LocalContext.current
     val work = rememberCoroutineScope()
-    var says by remember { mutableStateOf<Int?>(null) }
+    var says by remember { mutableStateOf(emptyList<Int>()) }
     fun run(good: Int, bad: Int, act: () -> Boolean) {
-        work.launch { says = if (withContext(Dispatchers.IO) { runCatching(act).getOrDefault(false) }) good else bad }
+        work.launch {
+            val done = withContext(Dispatchers.IO) { runCatching(act).getOrDefault(false) }
+            // The look that was restored is worn at once.
+            if (done && good == R.string.own_backup_read) Themes.redress(context)
+            // Android opens the dictionary only to a keyboard that is turned on.
+            val without = done && withContext(Dispatchers.IO) { OwnWords.all(context) == null }
+            says = if (!done) listOf(bad) else if (without) listOf(good, R.string.own_backup_words) else listOf(good)
+        }
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { to ->
         if (to != null) run(R.string.own_backup_saved, R.string.own_backup_failed) {
@@ -142,8 +149,8 @@ internal fun BackupPage() {
         Rule()
         Entry(stringResource(R.string.own_backup_open), value = "", action = { open.launch(arrayOf("*/*")) })
     }
-    says?.let {
-        Label(stringResource(it), size = 14, lines = Int.MAX_VALUE,
+    if (says.isNotEmpty()) {
+        Label(says.map { stringResource(it) }.joinToString(" "), size = 14, lines = Int.MAX_VALUE,
             mod = Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite })
     }
 }

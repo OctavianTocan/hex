@@ -208,7 +208,7 @@ internal class MicCapture(
                 record(ticket)
             } catch (_: SecurityException) {
                 complete(ticket, "Allow the microphone in Hex", failed = true)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 complete(ticket, "Microphone unavailable. Try again.", failed = true)
             }
         }
@@ -348,7 +348,7 @@ internal class MicCapture(
                 }
             } catch (_: UnsatisfiedLinkError) {
                 complete(ticket, "Speech model unavailable", failed = true)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 complete(ticket, "Couldn’t transcribe. Try again.", failed = true)
             } finally {
                 decoding = null

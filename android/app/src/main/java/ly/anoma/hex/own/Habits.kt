@@ -238,7 +238,7 @@ internal fun HabitRows() {
     val context = LocalContext.current
     var on by remember { mutableStateOf(Habits.wanted(context)) }
     var forgotten by remember { mutableStateOf(false) }
-    Toggle(stringResource(R.string.own_habits), stringResource(R.string.own_habits_detail), on) { on = it; Habits.want(context, it) }
+    Toggle(stringResource(R.string.own_habits), stringResource(R.string.own_habits_detail), on, noteLines = Int.MAX_VALUE) { on = it; Habits.want(context, it) }
     if (on) {
         Rule()
         Entry(stringResource(if (forgotten) R.string.own_habits_forgotten else R.string.own_habits_forget), action = { Habits.forget(context); forgotten = true })

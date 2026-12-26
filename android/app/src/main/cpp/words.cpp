@@ -165,8 +165,8 @@ Java_ly_anoma_hex_own_Language_00024Native_next(JNIEnv *env, jobject, jlong hand
     } catch (...) { return nullptr; }
 }
 
-/** Reads a request: [head] and [tail] hold the model's own marks, and [body] is only ever text. Its length in tokens, or 0
- * when there is no room for it and an answer [longer] times as long as the body, or it was stopped. */
+/** Reads a request: [head] and [tail] hold the model's own marks, and [body] is only ever text. Its length in tokens, or -1
+ * when there is no room for it and an answer [longer] times as long as the body, or 0 when it was stopped. */
 extern "C" JNIEXPORT jint JNICALL
 Java_ly_anoma_hex_own_Language_00024Native_ask(JNIEnv *env, jobject, jlong handle, jbyteArray head, jbyteArray body, jbyteArray tail, jfloat longer) {
     try {
@@ -209,5 +209,5 @@ Java_ly_anoma_hex_own_Language_00024Native_more(JNIEnv *env, jobject, jlong hand
         auto result = env->NewByteArray(size);
         if (result) env->SetByteArrayRegion(result, 0, size, reinterpret_cast<const jbyte *>(piece));
         return result;
-    } catch (...) { return nullptr; }
+    } catch (...) { return env->NewByteArray(1); } // A new array holds a 0: broken off.
 }

@@ -14,7 +14,6 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.io.IOException
 import java.util.concurrent.Executor
 import ly.anoma.hex.R
 import ly.anoma.hex.typing.EmojiSearch
@@ -59,7 +58,7 @@ internal class EmojiSearchIndex(private val assets: AssetManager, private val ba
                 assets.open(EmojiSearch.ASSET).bufferedReader(Charsets.UTF_8).use {
                     EmojiSearch.parse(it.lineSequence()) { emoji -> paint.hasGlyph(emoji) }
                 }
-            } catch (_: IOException) {
+            } catch (_: Exception) {
                 EmojiSearch.parse(emptySequence())
             }
             ready()

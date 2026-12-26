@@ -165,6 +165,7 @@
     <string name="own_backup_saved">Saved.</string>
     <string name="own_backup_failed">It couldn’t be saved there.</string>
     <string name="own_backup_read">Restored.</string>
+    <string name="own_backup_words">Your dictionary is missing, because Android opens it only to a keyboard that is turned on. Turn Hex on in Android’s keyboard settings and do this again.</string>
     <string name="own_backup_wrong">That file is not a Hex backup.</string>
     <string name="own_crash">Crash reports</string>
     <string name="own_crash_none">Hex hasn’t crashed.</string>
@@ -176,7 +177,7 @@
     <string name="own_group_layout">Languages and layout</string>
     <string name="own_group_bar">Top bar and clipboard</string>
     <string name="own_group_touch">Swiping and tapping</string>
-    <string name="own_group_press">Sound and vibration</string>
+    <string name="own_group_press">When you press a key</string>
     <string name="own_bar_detail">Which tools stand there, and their order</string>
     <string name="own_privacy_keeps">What these settings keep on this phone while they are on. None of it is sent:</string>
     <string name="own_gone">“%1$s” deleted</string>

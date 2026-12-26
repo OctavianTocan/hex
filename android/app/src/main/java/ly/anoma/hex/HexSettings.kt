@@ -417,10 +417,13 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             WordsRows(speech, words, revision, customVocabulary, { open(Page.Replacements) }, { open(Page.WordsFile) })
                         }
                         Card {
-                            Entry(stringResource(R.string.own_model), value = own(Page.Model), action = { open(Page.Model) }); Rule()
-                            val action = modelAction(model)
-                            Entry(stringResource(R.string.model_title), modelStatus(model), action?.let { stringResource(it) } ?: "",
-                                if (action != null) download else null)
+                            Entry(stringResource(R.string.own_model), value = own(Page.Model), action = { open(Page.Model) })
+                            // Hex's own model, only while there is something to say about its download.
+                            if (model != ModelStore.State.Ready) {
+                                val action = modelAction(model)
+                                Rule(); Entry(stringResource(R.string.model_title), modelStatus(model), action?.let { stringResource(it) } ?: "",
+                                    if (action != null) download else null)
+                            }
                             // Not while Automatic chooses among several languages: those dictations all use today's model.
                             // Chosen for this phone (Labs › Pick the English model for this phone), the line says what is
                             // true now: waiting for Wi-Fi, downloading, stopped, or in use.
@@ -436,6 +439,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                     }
                     Page.Keyboard -> {
+                        // With Labs › Keyboard › Test keyboard on Home, the field is on Home instead.
+                        if (!testOnHome) PracticeCard(practice) { practice = it }
                         ly.anoma.hex.own.KeyboardPage(typing, revision, layout = {
                             Entry(stringResource(R.string.settings_keyboard_layout),
                                 if (selectedLayout == null) stringResource(R.string.settings_layout_follows, automatic.label) else null,
@@ -444,8 +449,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 value = if (customHeight != null) stringResource(R.string.custom_height_percent, customHeight) else stringResource(height.label),
                                 action = { open(Page.Height) })
                         }, dictionary = { open(Page.Dictionary) }, writing = { open(Page.Writing) }, bar = { open(Page.Bar) }, holds = { open(Page.HoldDelays) })
-                        // With Labs › Keyboard › Test keyboard on Home, the field is on Home instead.
-                        if (!testOnHome) PracticeCard(practice) { practice = it }
                     }
                     Page.Privacy -> {
                         // A statement, not rows that look tappable.
