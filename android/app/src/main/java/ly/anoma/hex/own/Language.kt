@@ -135,6 +135,7 @@ internal class Language private constructor(private val name: String, val bytes:
 
     private fun fits(context: Context) = memory(context).let { !it.lowMemory && it.availMem > bytes + bytes / 4 + SPARE }
     /** Whether this phone could ever hold it. */
+    fun canLoad(context: Context) = awake || fits(context)
     fun roomy(context: Context) = bytes + SPARE < memory(context).totalMem / 3
     fun broken(context: Context) = kept(context).getInt(name, 0) >= 2
     fun forgive(context: Context) = kept(context).edit { remove(name) }
@@ -163,10 +164,16 @@ internal class Language private constructor(private val name: String, val bytes:
             "LiquidAI/LFM3-1.7B-GGUF/resolve/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-QAD-Q4_0.gguf",
             threads = 4, room = 4096, idle = 25, roomy = 11_000_000_000L)
 
+        /** Text-only use of the instruction model. No image projector or model files ship in the APK. */
+        val gemma = Language("gemma-4-e2b", 3106738272L, "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+            "unsloth/gemma-4-E2B-it-GGUF/resolve/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q4_K_M.gguf",
+            threads = 4, room = 4096, idle = 15, roomy = Long.MAX_VALUE)
+
         /** The phone is short of memory. */
-        fun freeAll() { words.free(); writer.free() }
+        fun freeAll() { words.free(); writer.free(); gemma.free() }
         /** The keyboard went away. */
-        fun leaveAll() { words.leave(); writer.leave() }
+        fun leaveWriters() { writer.leave(); gemma.leave() }
+        fun leaveAll() { words.leave(); leaveWriters() }
     }
 
     /** Only ever used in [Thinker]'s process. */

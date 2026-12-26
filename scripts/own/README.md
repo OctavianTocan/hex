@@ -18,10 +18,13 @@ Everything lies in `android/app/src/main/java/ly/anoma/hex/own`, `cpp/own.cpp`, 
 updater, for our build only). Hex's files only call it, so little can collide:
 
 - **Themes**: `Themes` changes the colours of what is open in place, without restarting a page; `KeyColors`, `KeyPlaneView`, `HexKeyboard`, `MainActivity`, `QuickDictation`, `FeedbackForm`, `WordsSheet`
-- **Looks**: `KeyLook` keeps them, `AppearancePage` sets them, and `KeyPaints`, `KeyCap` and `KeyPlaneView` draw them. "Gboard"
-  there is one step that sets several. `GoogleThemes` makes the phone's colours; `assets/themes/google.txt` holds Gboard's others.
-  `assets/themes/games.txt` pairs original light and dark palettes with a searchable game name.
-  `Silhouette` supplies the contours for the keyboard and appearance preview without changing hit areas.
+- **Appearance**: `AppearancePage` keeps `KeyPicture` in view while editing keys, letters, icons and backgrounds.
+  Tap a key to edit it, replay a word or hold to compare with the start of the session. `KeyLook` remembers
+  each shape and finish independently. Starting points leave typing behavior alone.
+  `GoogleThemes` builds the phone palette. The theme list includes `assets/themes/google.txt` and
+  `assets/themes/games.txt`. `Silhouette` supplies the contours and hint clearance without changing hit areas.
+- **Animations**: `MotionPage` previews key pops, press feedback and swipe trails. `Moves` stores the controls.
+  `ScenePage` groups voice motion and links to live text.
 - **Live text**: `TextMotionPage` adjusts `WordMotion` and `LiveWords`. The optional compact voice bar stays in `StripView`.
 - **Phrase predictions**: after a pause, `Sentence.continuation` runs the bundled English network for up to five words.
   `PhraseRow` accepts a tap only after checking the field again. `DraftPreview` draws a noninteractive IME window
@@ -39,9 +42,15 @@ updater, for our build only). Hex's files only call it, so little can collide:
   so corrections, completions, next words and swipes follow them; `KeyboardEngine.wordEnded` and `listen` tell them the text
 - **Swipes**: `SwipeNet` in `Nets.kt` reads the path, `SwipeDecoder` weighs its words with it. FUTO's model license wants
   "Powered by FUTO Swipe" to stay in the settings
-- **Language models**: `Language` runs them through llama.cpp (`words.cpp`, the library `hexwords`), fetched in Settings ›
-  Keyboard (`WritingPage`) and never by the keyboard. One makes `Sentence` better, the other rewrites: `Rewriter`, and
-  `RewritePage` in `SpeechMenu`
+- **Writing models**: `PhoneWriter` checks Android's on-device Gemini Nano service. Rewrite and explicit deeper
+  grammar checks can also use LFM3 or Gemma 4 E2B through `Language` and llama.cpp (`cpp/words.cpp`).
+  Only `WritingPage` offers downloads. Keep each revision, byte count, SHA-256 and prompt format together.
+  The small model for typing is independent.
+- **Grammar**: `Grammar` and `EnglishForms` check English on the phone without downloading anything.
+  `GrammarReview` checks the field and selection again before each edit, including undo. `GrammarEdits`
+  converts a deeper check into individual suggestions. The model never applies its own output.
+- **Picture names**: `PictureNames` in `Nearby.kt` reads a fresh screenshot or clipboard image on request using
+  the Play services text recognizer. Names expire after two minutes or a field change. No assistant role is used.
 - **Copied things, dictionary, private typing**: `Copied` in `JustCopied`, `DictionaryPage`, `Typing`
 - **When something breaks**: `Crashes` notes it for Settings › Crash reports; `Backup` writes and reads one file with everything
   but the models
@@ -51,9 +60,9 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **Key sounds and vibration**: `KeySounds` plays the files `sounds/make.py` makes, through Hex's `KeyClick`;
   `KeyboardView.dispatchTouchEvent` has everything outside the keys felt and heard
 - **Spaces and capitals**: `SpaceRules` and `KeyboardEngine.type`: a space after a mark, a mark against the word past a space
-- **Settings pages**: `HexSettings` opens them. Each switch has one place: what the keyboard looks like is in Appearance, what it
-  does in Keyboard (`KeyboardPage`), the dictation model in Dictation. What is on from the start moved there out of Labs, which
-  keeps Hex's trials that are off. When Hex adds or moves a switch, sort it the same way
+- **Settings pages**: `HexSettings` keeps the back button above scrolling content. Put visual options in
+  Appearance, motion in Animations, audio in Sounds and touch feedback in Haptics. Keyboard and Dictation
+  hold typing and speech behavior. Labs keeps optional experiments.
 - **Updates**: `src/own` puts its page over the whole app by itself (`Updates.appOpened`), and `Rescue` stands in when a version
   dies at its start. `UpdateLook` has the parts it shares with our other apps: the turning cookie and the button that becomes a wave
 - **Build type `own`**: `build.gradle.kts`

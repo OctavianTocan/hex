@@ -95,12 +95,12 @@ internal object PictureNames {
         fun say(message: Int) = Toast.makeText(ime, message, Toast.LENGTH_SHORT).show()
         val at = Nearby.session
         val id = ++request
+        Nearby.clearPicture(at)
         fun valid() = id == request && at === Nearby.session && ime.isInputViewShown &&
             allowed(ime) && !ime.engine.secure && ime.engine.learnsTyping && !PrivateTyping.on(ime)
         if (!valid()) return
         val photo = ime.pictures.forNames() ?: return say(R.string.own_screen_missing)
         val models = ime.engine.lists
-        Nearby.clearPicture(at)
         say(R.string.own_screen_scanning)
         Thread({
             val names = runCatching {

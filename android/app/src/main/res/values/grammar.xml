@@ -57,5 +57,17 @@
     <string name="grammar_separate">This phrase is usually written as separate words.</string>
     <string name="grammar_pronoun">Pronoun</string>
     <string name="grammar_object">Use “me” as the object of a preposition.</string>
-    <string name="grammar_your">Use “you’re” for “you are” and “your” for ownership.</string>
+    <string name="grammar_some">This noun is usually uncountable. Try “some” instead of “a” or “an”.</string>
+    <string name="grammar_multiple">Use a plural verb when the subject names more than one.</string>
+    <string name="grammar_several">This quantity calls for a plural noun.</string>
+    <string name="grammar_mass">This noun usually describes an amount and stays singular.</string>
+    <string name="grammar_spelling">Spelling</string>
+    <string name="grammar_spelling_why">This is a common misspelling. Keep the original if it’s a name.</string>
+    <string name="grammar_third">With “he”, “she” or “it”, use the singular verb form, as in “she has”.</string>
+    <string name="grammar_singular">This subject refers to one person. Use the singular form.</string>
+    <string name="grammar_contracted_be">If you mean “is” or “are”, use an apostrophe to join the two words.</string>
+    <string name="grammar_word_choice">Word choice</string>
+    <string name="grammar_too">Use “too” to mean more than you want or need.</string>
+    <string name="grammar_fewer">In formal writing, “fewer” usually goes with things you can count.</string>
+    <string name="grammar_each">Use a singular noun after “each” or “every”.</string>
 </resources>

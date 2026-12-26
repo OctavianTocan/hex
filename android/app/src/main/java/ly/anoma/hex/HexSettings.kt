@@ -65,7 +65,7 @@ import ly.anoma.hex.words.WordsRows
 import ly.anoma.hex.words.WordsStore
 
 private enum class Page(val title: Int) {
-    Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Paint(R.string.own_paint), Motion(R.string.own_motion), Scene(R.string.own_scene), Words(R.string.own_word_motion), Bar(R.string.own_bar), Dictionary(R.string.own_dictionary), Writing(R.string.own_writing), Crashes(R.string.own_crash), Backup(R.string.own_backup), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
+    Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Paint(R.string.own_paint), Motion(R.string.own_motion), Scene(R.string.own_scene), Words(R.string.own_suggestions_title), Bar(R.string.own_bar), Dictionary(R.string.own_dictionary), Writing(R.string.own_writing), Crashes(R.string.own_crash), Backup(R.string.own_backup), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
     Labs(R.string.settings_labs), Animations(R.string.own_animations), Audio(R.string.own_audio), Haptics(R.string.own_vibration),
     Language(R.string.settings_dictation_language), Layout(R.string.settings_keyboard_layout), Height(R.string.settings_keyboard_height),
     Styles(R.string.settings_style),
@@ -912,7 +912,7 @@ private fun reflow(lines: List<String>) = buildString {
     Row(Modifier.fillMaxWidth().then(click).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val stacked = action != null && value.length > 2 &&
-            (value.length > 12 || (title.length + value.length) * LocalDensity.current.fontScale > 29)
+            (value.length > 21 || (title.length + value.length) * LocalDensity.current.fontScale > 30)
         if (stacked) {
             Column(Modifier.weight(1f)) {
                 Label(title, weight = FontWeight.Medium, lines = titleLines)

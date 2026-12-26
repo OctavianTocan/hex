@@ -33,7 +33,7 @@ internal object Rewriter {
     /** [tell] gets the text so far, again and again, and [done] how it ended, both on the model's thread. */
     fun start(context: Context, asks: String, text: String, tell: (String) -> Unit, done: (End) -> Unit): Int {
         val app = context.applicationContext
-        val model = Language.writer
+        val model = PhoneWriter.local(app)
         val mine = stop()
         model.run {
             var end = End.Failed
@@ -48,14 +48,18 @@ internal object Rewriter {
                     }
                     if (!model.here(app)) return@run
                 }
-                // Both don't fit in most phones, and nobody dictates while this writes.
+                if (model === Language.gemma) Language.writer.free() else Language.gemma.free()
+                // Recover the dictation model's memory before loading a local writer.
                 SpeechModel.releaseNow()
                 if (!model.ready(app)) { end = End.NoRoom; return@run }
                 model.stop(false)
                 if (mine != turn) { end = End.Stopped; return@run }
-                val head = "<|im_start|>system\n$SYSTEM<|im_end|>\n<|im_start|>user\n"
-                // Its answer begins after an empty thought: it writes at once.
-                val read = model.ask(app, head, "Task: $asks\n\nText:\n$text", "<|im_end|>\n<|im_start|>assistant\n<think></think>", 1.3f)
+                val gemma = model === Language.gemma
+                val head = if (gemma) "<|turn>system\n$SYSTEM<turn|>\n<|turn>user\n"
+                    else "<|im_start|>system\n$SYSTEM<|im_end|>\n<|im_start|>user\n"
+                // Only the framing is parsed as special tokens. The user's text is always literal.
+                val tail = if (gemma) "<turn|>\n<|turn>model\n" else "<|im_end|>\n<|im_start|>assistant\n<think></think>"
+                val read = model.ask(app, head, "Task: $asks\n\nText:\n$text", tail, 1.3f)
                 if (read < 0) end = End.TooLong
                 if (read > 0) {
                     var bytes = ByteArray(0)
@@ -65,7 +69,7 @@ internal object Rewriter {
                         // Broken off: half a text must not replace a whole one.
                         if (piece.size == 1 && piece[0] == 0.toByte()) break
                         bytes += piece
-                        tell(clean(bytes, text))
+                        tell(clean(bytes, text, gemma))
                     }
                 }
                 if (mine != turn) end = End.Stopped
@@ -75,18 +79,24 @@ internal object Rewriter {
     }
 
     /** Ends the text being written. */
-    fun stop(): Int = synchronized(this) { ++turn }.also { PhoneWriter.stop(); Language.writer.stop(true) }
+    fun stop(): Int = synchronized(this) { ++turn }.also { PhoneWriter.stop(); Language.writer.stop(true); Language.gemma.stop(true) }
 
     /** What was written, without a letter that has only half arrived, a thought, or quotes that [asked] did not have. */
-    private fun clean(bytes: ByteArray, asked: String): String {
-        val text = bytes.decodeToString().trimEnd('\uFFFD').substringAfterLast("</think>").trim()
+    private fun clean(bytes: ByteArray, asked: String, gemma: Boolean = false): String {
+        val decoded = bytes.decodeToString().trimEnd('\uFFFD').trim()
+        val text = when {
+            gemma && decoded.startsWith("<|channel>") -> decoded.substringAfter("<channel|>", "")
+            decoded.startsWith("<think>") -> decoded.substringAfter("</think>", "")
+            else -> decoded
+        }.trim()
         val quoted = text.length > 1 && text.first() in "\"“" && text.last() in "\"”" && asked.first() !in "\"“"
         return if (quoted) text.substring(1, text.length - 1) else text
     }
 }
 
 /** The text in a field that rewriting is about: what is selected, or all of it. */
-internal class Written private constructor(private val before: String, private val after: String, val selected: Boolean) {
+internal class Written private constructor(private val before: String, private val after: String, val selected: Boolean,
+                                         private val start: Int, private val end: Int) {
     private val all = before + after
     /** Without the space around it, which stays. */
     val text = all.trim()
@@ -94,36 +104,47 @@ internal class Written private constructor(private val before: String, private v
     val long = text.length > Rewriter.LONGEST || !selected && (before.length >= MOST || after.length >= MOST)
 
     /** Puts [new] in its place, unless the field changed since. */
-    fun replace(input: InputConnection, new: String): (() -> Boolean)? {
-        val now = of(input)
-        if (now == null || now.all != all || now.selected != selected) return null
+    fun replace(input: InputConnection, new: String, cursor: Int, anchor: Int): (() -> Boolean)? {
+        if (new.isBlank() || cursor != start || anchor != end) return null
+        val now = of(input, cursor, anchor) ?: return null
+        if (now.before != before || now.after != after || now.selected != selected) return null
         val whole = all.takeWhile { it.isWhitespace() } + new + all.takeLastWhile { it.isWhitespace() }
-        input.beginBatchEdit()
-        input.finishComposingText()
-        if (!selected) input.deleteSurroundingText(before.length, after.length)
-        val done = input.commitText(whole, 1)
-        input.endBatchEdit()
-        if (!done) return null
-        return { undo(input, whole) }
+        val at = if (selected) minOf(start, end) else 0
+        if (!exchange(input, at, all, whole, start, end)) return null
+        return {
+            val cursorAfter = at + whole.length
+            val window = input.getSurroundingText(whole.length, 0, 0)
+            window != null && window.selectionStart == window.selectionEnd && window.selectionStart == whole.length &&
+                (window.offset < 0 || window.offset == at) && window.text.toString() == whole &&
+                exchange(input, at, whole, all, cursorAfter, cursorAfter)
+        }
     }
 
-    private fun undo(input: InputConnection, new: String): Boolean {
-        if (input.getTextBeforeCursor(new.length, 0)?.toString() != new) return false
+    /** Commit over the verified selection. A refused write must leave the original text intact. */
+    private fun exchange(input: InputConnection, at: Int, from: String, to: String, cursor: Int, anchor: Int): Boolean {
         input.beginBatchEdit()
-        input.finishComposingText()
-        input.deleteSurroundingText(new.length, 0)
-        input.commitText(all, 1)
-        input.endBatchEdit()
-        return true
+        try {
+            if (!input.finishComposingText() || !input.setSelection(at, at + from.length)) return false
+            if (input.getSelectedText(0)?.toString() == from && input.commitText(to, 1)) return true
+            input.setSelection(cursor, anchor)
+            return false
+        } finally { input.endBatchEdit() }
     }
 
     companion object {
         /** Beyond this a field is too long to be changed as a whole. */
         private const val MOST = Rewriter.LONGEST + 1
-        fun of(input: InputConnection): Written? {
-            val selected = input.getSelectedText(0)?.toString().orEmpty()
-            if (selected.isNotEmpty()) return Written(selected, "", true)
-            return Written(input.getTextBeforeCursor(MOST, 0)?.toString() ?: return null, input.getTextAfterCursor(MOST, 0)?.toString().orEmpty(), false)
+        fun of(input: InputConnection, start: Int, end: Int): Written? {
+            if (start < 0 || end < 0) return null
+            if (start != end) {
+                val selected = input.getSelectedText(0)?.toString() ?: return null
+                if (selected.length != kotlin.math.abs(start - end)) return null
+                return Written(selected, "", true, start, end)
+            }
+            val before = input.getTextBeforeCursor(MOST, 0)?.toString() ?: return null
+            if (before.length != minOf(start, MOST)) return null
+            val after = input.getTextAfterCursor(MOST, 0)?.toString() ?: return null
+            return Written(before, after, false, start, end)
         }
     }
 }

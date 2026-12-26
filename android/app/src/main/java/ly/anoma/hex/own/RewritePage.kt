@@ -45,13 +45,15 @@ internal class RewritePage(private val context: Context, private val body: Linea
     fun open() {
         leave()
         ime.engine.unmark()
-        written = ime.currentInputConnection?.takeIf { !ime.engine.secure }?.let(Written::of)
+        written = ime.currentInputConnection?.takeIf { !ime.engine.secure }?.let {
+            Written.of(it, ime.engine.selectionStart, ime.engine.selectionEnd)
+        }
     }
 
     /** The page closes or another one opens. */
     fun leave() {
         if (asks != null && end == null) Rewriter.stop()
-        Language.writer.leave()
+        Language.leaveWriters()
         asks = null; end = null; text = ""; shown = null; written = null; turn = 0
     }
 
@@ -80,7 +82,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
         when {
             !Language.able && !PhoneWriter.ready(context) -> tells(page, R.string.own_rewrite_unable)
             !PhoneWriter.available(context) -> tells(page,
-                if (Language.writer.broken(context)) R.string.own_writing_broken else R.string.own_rewrite_get, R.string.own_rewrite_open) {
+                if (PhoneWriter.local(context).broken(context)) R.string.own_writing_broken else R.string.own_rewrite_get, R.string.own_rewrite_open) {
                 close(); ime.openSettings(MainActivity.PAGE_WRITING)
             }
             now == null || now.text.isEmpty() -> tells(page, R.string.own_rewrite_empty)
@@ -160,7 +162,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
     }
 
     private fun replace() {
-        val undo = ime.currentInputConnection?.let { written?.replace(it, text) }
+        val undo = ime.currentInputConnection?.let { written?.replace(it, text, ime.engine.selectionStart, ime.engine.selectionEnd) }
         close()
         ime.rewritten(undo)
     }

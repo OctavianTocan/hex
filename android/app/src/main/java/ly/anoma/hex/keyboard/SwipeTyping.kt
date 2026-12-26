@@ -70,16 +70,17 @@ internal class SwipeRetries {
     private fun place(before: String?) = before.orEmpty().trimEnd(' ')
 }
 
-/** The light trail behind a swiping finger, drawn over the keys by [KeyPlaneView]: the last [TAIL_MS] of its path,
+/** The light trail behind a swiping finger, drawn over the keys by [KeyPlaneView]: the last [tailMs] of its path,
  * shortening behind the finger (iPhone Hex's), in the keys' ink; it fades out when the finger lifts, animated as the
  * strip's recording bar is, only while Android's animations are on. */
-internal class SwipeTrail(private val view: View, color: Int, accent: Int, width: Float) {
+internal class SwipeTrail(private val view: View, private val color: Int, private val accent: Int, private val width: Float) {
     private companion object {
-        const val TAIL_MS = 450L
-        const val FADE_MS = 200L
         const val MAX = 512
     }
-    private val ink = ly.anoma.hex.own.SwipeInk(color, accent, width)
+    private var ink = ly.anoma.hex.own.SwipeInk(color, accent, width)
+    private var scale = 100
+    private var tailMs = 450
+    private var fadeMs = 200
     private var style = ly.anoma.hex.own.Trail.Line
     private val xs = FloatArray(MAX); private val ys = FloatArray(MAX); private val at = LongArray(MAX)
     private var count = 0
@@ -91,7 +92,13 @@ internal class SwipeTrail(private val view: View, color: Int, accent: Int, width
 
     fun begin(points: List<FloatArray>) {
         fading?.cancel(); fading = null; fade = 1f
-        count = 0; live = true; style = ly.anoma.hex.own.Moves.of(view.context).trail
+        count = 0; live = true
+        val moves = ly.anoma.hex.own.Moves.of(view.context)
+        style = moves.trail; tailMs = moves.trailLength; fadeMs = moves.trailFade
+        if (scale != moves.trailWidth) {
+            scale = moves.trailWidth
+            ink = ly.anoma.hex.own.SwipeInk(color, accent, width * scale / 100f)
+        }
         val now = SystemClock.uptimeMillis()
         for (p in points) add(p[0], p[1], now)
     }
@@ -107,7 +114,7 @@ internal class SwipeTrail(private val view: View, color: Int, accent: Int, width
         live = false
         if (!showing || !ValueAnimator.areAnimatorsEnabled()) { clear(); return }
         fading = ValueAnimator.ofFloat(1f, 0f).apply {
-            duration = FADE_MS
+            duration = fadeMs.toLong()
             addUpdateListener { fade = it.animatedValue as Float; view.invalidate() }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) { if (fading === animation) clear() }
@@ -127,7 +134,7 @@ internal class SwipeTrail(private val view: View, color: Int, accent: Int, width
         val now = SystemClock.uptimeMillis()
         // Points older than the tail drop off behind the finger, down to its last stretch.
         var first = 0
-        while (first < count - 2 && now - at[first] > TAIL_MS) first++
+        while (first < count - 2 && now - at[first] > tailMs) first++
         ink.draw(canvas, style, xs, ys, first, count, fade)
         if (live) view.postInvalidateOnAnimation()
     }

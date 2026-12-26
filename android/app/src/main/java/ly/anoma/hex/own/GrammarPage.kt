@@ -89,7 +89,7 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
         page.addView(button(if (PhoneWriter.ready(context)) R.string.grammar_nano else R.string.grammar_deep) {
             deeper(redraw)
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-    } else if (canCheck) page.addView(button(R.string.grammar_setup) { settings() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+    } else if (canCheck && (Language.able || PhoneWriter.status.value != PhoneWriter.Status.Unsupported)) page.addView(button(R.string.grammar_setup) { settings() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
     if (Grammar.live(context)) page.addView(label(context.getString(if (muted) R.string.grammar_resume else R.string.grammar_pause),
         14f, R.color.quiet).apply {
         gravity = Gravity.CENTER; isFocusable = true; minimumHeight = dp(44)

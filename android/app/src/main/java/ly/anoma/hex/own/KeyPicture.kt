@@ -141,12 +141,19 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
             val place = cap(row, index, 1f, if (down) colours.accent else colours.key)
             val tone = if (down) Color(colours.accentInk) else ink
             val digit = "qwertyuiop".indexOf(c)
-            if (sample.hints && !numberRow && digit >= 0 && letters <= 125) {
-                val (at, bounds) = place
-                write(measurer, "1234567890"[digit].toString(), at.copy(y = at.y - 3.4f * whole) to bounds,
-                    TextStyle(color = tone.copy(alpha = .76f), fontFamily = font, fontSize = (2.1f * whole).toSp()))
+            val hint = when {
+                digit >= 0 && !numberRow -> "1234567890"[digit]
+                sample.hints -> ly.anoma.hex.keyboard.LetterFeedback.letterSymbol(c, digit >= 0)
+                else -> null
             }
-            written("$c", place, 5f, tone)
+            if (hint != null) {
+                val (at, bounds) = place
+                val inset = if (borders) silhouette.hintInset(sample.detail) * bounds.width else 0f
+                val hintAt = Offset(at.x + bounds.width - 3.35f * whole - inset, at.y + .45f * whole)
+                write(measurer, hint.toString(), hintAt to Size(2.6f * whole, 2.8f * whole),
+                    TextStyle(color = tone.copy(alpha = .76f), fontFamily = font, fontSize = (2.1f * whole).toSp()))
+                written("$c", at.copy(y = at.y + .55f * whole) to bounds, minOf(5f, 615f / letters), tone)
+            } else written("$c", place, 5f, tone)
         }
         var row = 0
         if (numberRow) { "1234567890".forEachIndexed { i, c -> written("$c", cap(row, i.toFloat(), 1f, colours.key), 4.4f) }; row++ }

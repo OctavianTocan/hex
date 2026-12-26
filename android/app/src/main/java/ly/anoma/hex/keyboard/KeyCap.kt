@@ -51,8 +51,6 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         set(value) { if (field != value) { field = value; draw() } }
     private companion object {
         const val ICON_SCALE = 1.15f
-        val GIVE = android.view.animation.DecelerateInterpolator()
-        val SPRING = android.view.animation.OvershootInterpolator(2.4f)
     }
     init {
         contentDescription = description
@@ -156,27 +154,20 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         if (width <= 0 || height <= 0) return
         val label = label
         val shown = hint?.takeIf { it.visibility == VISIBLE }
+        val inset = if (paints.borders) paints.silhouette.hintInset(paints.detail) * minOf(width, height) else 0f
         val sizes = KeyLabels.sizes(width.toFloat(), height.toFloat(), resources.displayMetrics.density, labelBase, labelSize * paints.letters,
-            label?.let { shape(it, it.text?.toString().orEmpty()) }, shown?.let { shape(it, it.text?.toString().orEmpty()) })
+            label?.let { shape(it, it.text?.toString().orEmpty()) }, shown?.let { shape(it, it.text?.toString().orEmpty()) }, inset)
         if (label != null && label.textSize != sizes.label) label.setTextSize(TypedValue.COMPLEX_UNIT_PX, sizes.label)
-        // Keep corner legends inside the painted contour on clipped and tapered keycaps.
-        val inset = if (!paints.borders) 0f else when (paints.silhouette) {
-            ly.anoma.hex.own.Silhouette.Slash, ly.anoma.hex.own.Silhouette.Capsule,
-            ly.anoma.hex.own.Silhouette.Leaf -> .11f
-            ly.anoma.hex.own.Silhouette.Hexagon, ly.anoma.hex.own.Silhouette.Bevel,
-            ly.anoma.hex.own.Silhouette.Pixel -> .065f
-            else -> 0f
-        } * minOf(width, height)
         shown?.let { h ->
             if (h.textSize != sizes.hint) h.setTextSize(TypedValue.COMPLEX_UNIT_PX, sizes.hint)
             val params = h.layoutParams as LayoutParams
-            val top = sizes.hintTop.roundToInt(); val end = (sizes.hintEnd + inset).roundToInt()
+            val top = sizes.hintTop.roundToInt(); val end = sizes.hintEnd.roundToInt()
             if (params.topMargin != top || params.marginEnd != end) { params.topMargin = top; params.marginEnd = end; h.layoutParams = params }
         }
         hintImage?.takeIf { it.visibility == VISIBLE }?.let { image ->
             // As tall as a hint's capitals would stand, a little more so its outline reads.
             val side = (sizes.hint * ICON_SCALE).roundToInt()
-            val top = sizes.hintTop.roundToInt(); val end = (sizes.hintEnd + inset).roundToInt()
+            val top = sizes.hintTop.roundToInt(); val end = sizes.hintEnd.roundToInt()
             val params = image.layoutParams as LayoutParams
             if (params.width != side || params.topMargin != top || params.marginEnd != end) {
                 params.width = side; params.height = side; params.topMargin = top; params.marginEnd = end; image.layoutParams = params
@@ -193,30 +184,9 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     }
     private fun react(down: Boolean) {
         val moves = Moves.of(context)
-        val way = moves.press
-        if (way == Press.Still && face.scaleX == 1f && face.scaleY == 1f && face.translationY == 0f && face.rotationX == 0f && face.rotationY == 0f) return
-        val dp = resources.displayMetrics.density
-        var wide = 1f; var high = 1f; var sink = 0f; var lean = 0f; var spin = 0f
-        if (down) when (way) {
-            Press.Still -> Unit
-            Press.Sink -> { wide = .94f; high = .94f; sink = 1.5f * dp }
-            Press.Squash -> { wide = 1.05f; high = .84f; sink = 2 * dp }
-            Press.Lift -> { sink = -3f * dp; wide = .97f; high = 1.03f }
-            Press.Pinch -> { wide = .82f; high = 1.04f; lean = 6f }
-            Press.Pop -> { wide = 1.07f; high = 1.07f }
-            // It gives way on the side that was touched.
-            Press.Tilt -> {
-                val x = ((touchX / width.coerceAtLeast(1)) * 2 - 1).coerceIn(-1f, 1f); val y = ((touchY / height.coerceAtLeast(1)) * 2 - 1).coerceIn(-1f, 1f)
-                spin = 16 * x; lean = -16 * y; wide = .97f; high = .97f
-            }
-        }
-        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { wide = 1f; high = 1f; sink = 0f; lean = 0f; spin = 0f }
-        val strength = moves.pressStrength / 100f
-        wide = 1 + (wide - 1) * strength; high = 1 + (high - 1) * strength
-        sink *= strength; lean *= strength; spin *= strength
-        face.cameraDistance = 5000 * dp
-        face.animate().scaleX(wide).scaleY(high).translationY(sink).rotationX(lean).rotationY(spin).setDuration(if (down) 60L else moves.pressRelease.toLong())
-            .setInterpolator(if (down) GIVE else SPRING).start()
+        val x = ((touchX / width.coerceAtLeast(1)) * 2 - 1).coerceIn(-1f, 1f)
+        val y = ((touchY / height.coerceAtLeast(1)) * 2 - 1).coerceIn(-1f, 1f)
+        pressKey(face, moves.press, moves.pressStrength, moves.pressRelease, down, x, y)
     }
     private var touchX = 0f
     private var touchY = 0f
@@ -278,4 +248,33 @@ internal class KeyCaps(private val context: Context, val paints: KeyPaints, priv
         c.face.addView(image, FrameLayout.LayoutParams(dp(size), dp(size), Gravity.CENTER))
         return c
     }
+}
+
+private val GIVE = android.view.animation.DecelerateInterpolator()
+private val SPRING = android.view.animation.OvershootInterpolator(2.4f)
+
+/** Live keyboard and replay in Settings use the same transform and easing. */
+internal fun pressKey(face: View, way: Press, amount: Int, release: Int, down: Boolean, x: Float, y: Float) {
+    if (way == Press.Still && face.scaleX == 1f && face.scaleY == 1f && face.translationY == 0f && face.rotationX == 0f && face.rotationY == 0f) return
+    val dp = face.resources.displayMetrics.density
+    var wide = 1f; var high = 1f; var sink = 0f; var lean = 0f; var spin = 0f
+    if (down) when (way) {
+        Press.Still -> Unit
+        Press.Sink -> { wide = .94f; high = .94f; sink = 1.5f * dp }
+        Press.Squash -> { wide = 1.05f; high = .84f; sink = 2 * dp }
+        Press.Lift -> { sink = -3f * dp; wide = .97f; high = 1.03f }
+        Press.Pinch -> { wide = .82f; high = 1.04f; lean = 6f }
+        Press.Pop -> { wide = 1.07f; high = 1.07f }
+        // It gives way on the side that was touched.
+        Press.Tilt -> {
+            spin = 16 * x; lean = -16 * y; wide = .97f; high = .97f
+        }
+    }
+    if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { wide = 1f; high = 1f; sink = 0f; lean = 0f; spin = 0f }
+    val strength = amount / 100f
+    wide = 1 + (wide - 1) * strength; high = 1 + (high - 1) * strength
+    sink *= strength; lean *= strength; spin *= strength
+    face.cameraDistance = 5000 * dp
+    face.animate().scaleX(wide).scaleY(high).translationY(sink).rotationX(lean).rotationY(spin).setDuration(if (down) 60L else release.toLong())
+        .setInterpolator(if (down) GIVE else SPRING).start()
 }

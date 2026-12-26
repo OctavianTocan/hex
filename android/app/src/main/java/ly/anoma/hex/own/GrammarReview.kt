@@ -143,7 +143,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
             host.post {
                 if (id != reviewId || !checking) return@post
                 checking = false
-                Language.writer.leave()
+                Language.leaveWriters()
                 if (read() != before) { leave(); state = State.Changed; redraw(); return@post }
                 val accepted = extra.orEmpty().filter { item ->
                     item !in ignored && issues.none { it.start < item.end && item.start < it.end }

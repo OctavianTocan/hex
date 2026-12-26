@@ -34,11 +34,11 @@ internal object KeyLabels {
 
     /** Sizes for a keycap [width] by [height] px at [density] on a screen whose keycaps are [base] dp tall, for a
      * label [nominal] dp at the reference keycap and shaped [label]; [hint] is the corner hint's shape, or null. */
-    fun sizes(width: Float, height: Float, density: Float, base: Float, nominal: Float, label: TextShape?, hint: TextShape?): KeyLabelSizes {
+    fun sizes(width: Float, height: Float, density: Float, base: Float, nominal: Float, label: TextShape?, hint: TextShape?, extraEnd: Float = 0f): KeyLabelSizes {
         val scale = min(min(width / (REF_WIDTH * density), base / REF_HEIGHT), STRETCH * height / (REF_HEIGHT * density))
         val hintSize = HINT * density * scale
         val hintTop = HINT_TOP * density * scale
-        val hintEnd = HINT_END * density * scale
+        val hintEnd = HINT_END * density * scale + extraEnd
         var size = nominal * density * scale
         if (label != null && label.advance > 0f) {
             size = min(size, (width - 2 * SIDE * density * scale) / label.advance)

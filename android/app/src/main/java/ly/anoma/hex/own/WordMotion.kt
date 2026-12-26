@@ -89,7 +89,7 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
         zoom = moves.wordZoom / 100f
         glides = moves.wordGlideTime / pace
         val exit = when (moves.wordDeparture) { 1 -> WordMove.Fade; 2 -> WordMove.Still; else -> style }
-        val duration = GONE[exit.ordinal] * moves.wordExit / 100f / pace
+        val duration = (GONE[exit.ordinal] * moves.wordExit / 100f / pace).coerceIn(1f, 145f)
         val now = SystemClock.uptimeMillis()
         val old = doing.map { it.text }
         val fresh = words.map { it.text.toString() }
@@ -133,9 +133,15 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
                 if (moves.wordsGlide && kotlin.math.abs(gap) > density) { one.from = gap; one.glided = drawn }
                 else if (from[i] != i) one.glided = 0L
             }
+            // Never stack two generations of disappearing text on a fast update.
+            ghosts.toList().forEach(::drop)
             // What is nowhere any more goes from where it was.
             old.forEachIndexed { i, text ->
-                if (exit != WordMove.Still && text.isNotEmpty() && text !in fresh && kept[i] == 0 && doing[i].wide > 0) leave(i, text, exit, drawn, duration)
+                if (exit != WordMove.Still && text.isNotEmpty() && text !in fresh && kept[i] == 0 && doing[i].wide > 0) {
+                    // Start the replacement after most of the outgoing ink has faded. Touch stays live.
+                    if (doing[i].began == drawn) doing[i].began += (duration * .75f).toLong()
+                    leave(i, text, exit, drawn, duration)
+                }
             }
             show()
         }

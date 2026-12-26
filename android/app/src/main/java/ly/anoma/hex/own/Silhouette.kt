@@ -10,6 +10,20 @@ internal enum class Silhouette(val title: Int) {
     Slash(R.string.own_shape_slash), Leaf(R.string.own_shape_leaf),
     Shield(R.string.own_shape_shield), Hexagon(R.string.own_shape_hexagon);
 
+    /** Extra clearance at the top right, shared with the settings preview. */
+    fun hintInset(detail: Int): Float {
+        val t = detail.coerceIn(0, 100) / 100f
+        return when (this) {
+            Classic, Shield -> 0f
+            Capsule -> .02f + .09f * t
+            Leaf -> .11f
+            Bevel -> .17f * t
+            Slash -> .30f * t
+            Hexagon -> .22f * t
+            Pixel -> .04f + .18f * t
+        }
+    }
+
     fun trace(path: Path, x: Float, y: Float, w: Float, h: Float, corner: Float = minOf(w, h) * .2f, detail: Int = 50) = with(path) {
         rewind()
         if (w <= 0 || h <= 0) return@with

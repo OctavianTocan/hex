@@ -27,11 +27,23 @@ import ly.anoma.hex.speech.ModelStore.State
 @Composable
 internal fun WritingPage() {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { Language.words.store.refresh(context); Language.writer.store.refresh(context) }
+    LaunchedEffect(Unit) { Language.words.store.refresh(context); Language.writer.store.refresh(context); Language.gemma.store.refresh(context) }
     PhoneWriterCard()
     if (!Language.able) { Card { Entry(stringResource(R.string.own_rewrite_unable), titleLines = 3) }; return }
     Card { Fetch(Language.words, R.string.own_words, R.string.own_words_detail) }
-    Card { Fetch(Language.writer, R.string.own_rewrite, R.string.own_rewrite_detail) }
+    Heading(R.string.own_local_writing)
+    Card { Fetch(Language.writer, R.string.own_lfm, R.string.own_rewrite_detail) }
+    Card { Fetch(Language.gemma, R.string.own_gemma, R.string.own_gemma_detail) }
+    val lfm by Language.writer.store.state.collectAsState()
+    val gemma by Language.gemma.store.state.collectAsState()
+    if (lfm == State.Ready && gemma == State.Ready) {
+        var large by remember { mutableStateOf(PhoneWriter.preferGemma(context)) }
+        Heading(R.string.own_preferred_writer)
+        Choice(listOf(R.string.own_lfm, R.string.own_gemma), if (large) 1 else 0) {
+            large = it == 1
+            PhoneWriter.preferGemma(context, large)
+        }
+    }
     Label(stringResource(R.string.own_writing_private), size = 14, muted = true, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 16.dp))
 }
 

@@ -41,6 +41,9 @@ internal class Moves private constructor(context: Context) {
     var press: Press
         get() = Press.entries[saved.getInt("press", 0).coerceIn(Press.entries.indices)]
         set(value) = saved.edit { putInt("press", value.ordinal) }
+    var trailWidth by percent("trailWidth", 30..200)
+    var trailLength by percent("trailLength", 100..800, 450)
+    var trailFade by percent("trailFade", 50..500, 200)
     var trail: Trail
         get() = Trail.entries[saved.getInt("trail", 0).coerceIn(Trail.entries.indices)]
         set(value) = saved.edit { putInt("trail", value.ordinal) }

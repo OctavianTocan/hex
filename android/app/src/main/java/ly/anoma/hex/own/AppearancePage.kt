@@ -137,9 +137,11 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Action(stringResource(R.string.own_replay)) { replay++ }
+                    Box(Modifier.weight(.4f), contentAlignment = Alignment.Center) {
+                        Action(stringResource(R.string.own_replay)) { replay++ }
+                    }
                     val compare = stringResource(R.string.own_compare)
-                    Box(Modifier.heightIn(min = 48.dp).pointerInput(Unit) {
+                    Box(Modifier.weight(.6f).heightIn(min = 48.dp).pointerInput(Unit) {
                         detectTapGestures(onPress = {
                             comparing = true
                             try { tryAwaitRelease() } finally { comparing = false }
@@ -148,7 +150,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                         role = Role.Button
                         onClick(compare) { comparing = !comparing; true }
                     }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                        Label(if (comparing) stringResource(R.string.own_before) else compare, size = 15, weight = FontWeight.Medium)
+                        Label(compare, size = 15, weight = FontWeight.Medium, muted = comparing)
                     }
                 }
             }
@@ -175,7 +177,8 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                             practice()
                         }
                         LookPart.Keys -> KeyControls(look, borders, silhouette, round, corners, depth, detail, intensity,
-                            { corners = it }, { detail = it }, { intensity = it })
+                            { corners = it }, { detail = it }, { intensity = it },
+                            { look.corners = corners }, { look.detail = detail }, { look.intensity = intensity })
                         LookPart.Letters -> {
                 Label(stringResource(R.string.own_icons), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
                 Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
@@ -226,7 +229,8 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
 @Composable
 private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette, round: Boolean, corners: Int,
                         depth: Depth, detail: Int, intensity: Int, setCorners: (Int) -> Unit, setDetail: (Int) -> Unit,
-                        setIntensity: (Int) -> Unit) {
+                        setIntensity: (Int) -> Unit, saveCorners: () -> Unit, saveDetail: () -> Unit,
+                        saveIntensity: () -> Unit) {
     if (borders) {
         Label(stringResource(R.string.own_shape), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp))
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -251,7 +255,7 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
     }
     Card {
         Toggle(stringResource(R.string.own_borders), null, borders) { look.borders = it }
-        if (borders && silhouette == Silhouette.Classic) { Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners) { look.corners = corners } }
+        if (borders && silhouette == Silhouette.Classic) { Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners, done = saveCorners) }
         Rule(); Toggle(stringResource(R.string.own_round), null, round) { look.round = it }
         if (borders && silhouette != Silhouette.Classic) {
             Rule()
@@ -265,7 +269,7 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
                 Silhouette.Hexagon -> R.string.own_shape_hex_side
                 else -> R.string.own_style_size
             }
-            Percent(name, detail, KeyLook.SHARES, setDetail) { look.detail = detail }
+            Percent(name, detail, KeyLook.SHARES, setDetail, done = saveDetail)
         }
     }
     if (borders) {
@@ -277,7 +281,7 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
             Depth.Edge -> R.string.own_edge_size
             Depth.Outline -> R.string.own_line_size
         }
-        Card { Percent(finish, intensity, KeyLook.SHARES, setIntensity) { look.intensity = intensity } }
+        Card { Percent(finish, intensity, KeyLook.SHARES, setIntensity, done = saveIntensity) }
     }
 }
 

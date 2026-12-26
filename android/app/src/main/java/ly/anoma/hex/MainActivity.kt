@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
         ModelStore.small.refresh(this)
         ModelStore.english.refresh(this)
         ly.anoma.hex.own.Language.words.store.refresh(this); ly.anoma.hex.own.Language.writer.store.refresh(this)
+        ly.anoma.hex.own.Language.gemma.store.refresh(this)
         setContent {
             HexTheme {
                 ly.anoma.hex.own.DressWindow(this)

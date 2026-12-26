@@ -23,7 +23,17 @@ internal object PhoneWriter {
     fun preferred(context: Context) = prefs(context).getBoolean("nano", true)
     fun prefer(context: Context, on: Boolean) { prefs(context).edit().putBoolean("nano", on).apply() }
     fun ready(context: Context) = preferred(context) && status.value == Status.Ready
-    fun available(context: Context) = ready(context) || Language.writer.here(context)
+    fun preferGemma(context: Context) = prefs(context).getBoolean("preferGemma", true)
+    fun preferGemma(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("preferGemma", on).apply()
+        if (on) Language.writer.free() else Language.gemma.free()
+    }
+    fun local(context: Context): Language {
+        if (preferGemma(context) && Language.gemma.here(context) && Language.gemma.canLoad(context)) return Language.gemma
+        if (Language.writer.here(context)) return Language.writer
+        return if (Language.gemma.here(context)) Language.gemma else Language.writer
+    }
+    fun available(context: Context) = ready(context) || local(context).here(context)
 
     @Synchronized fun check(download: Boolean = false) {
         if (probe?.isActive == true) return
@@ -76,11 +86,12 @@ internal fun PhoneWriterCard() {
     LaunchedEffect(state) {
         if (state == PhoneWriter.Status.Getting) while (isActive) { delay(3_000); PhoneWriter.check() }
     }
-    LaunchedEffect(Unit) { PhoneWriter.check() }
+    LaunchedEffect(prefer) { if (prefer) PhoneWriter.check() }
     Card {
         Toggle(stringResource(R.string.own_nano), stringResource(R.string.own_nano_detail), prefer) {
             prefer = it; PhoneWriter.prefer(context, it)
         }
+        if (!prefer) return@Card
         Rule()
         Entry(stringResource(when (state) {
             PhoneWriter.Status.Checking -> R.string.own_nano_check

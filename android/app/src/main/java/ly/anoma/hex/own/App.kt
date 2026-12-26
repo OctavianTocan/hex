@@ -15,7 +15,7 @@ class App : Application() {
             ly.anoma.hex.SpeechRecognizerLab.setEnabled(this, false)
             old.edit().remove("enabledRecognizer").apply()
         }
-        PhoneWriter.check()
+        if (PhoneWriter.preferred(this)) PhoneWriter.check()
         try { Themes.start(this) } catch (why: Exception) { Crashes.note("theme", why) }
     }
 }

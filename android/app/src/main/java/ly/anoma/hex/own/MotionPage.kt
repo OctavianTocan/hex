@@ -76,6 +76,9 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
     var release by remember { mutableIntStateOf(moves.pressRelease) }
     var force by remember { mutableIntStateOf(moves.pressStrength) }
     var press by remember { mutableStateOf(moves.press) }
+    var width by remember { mutableIntStateOf(moves.trailWidth) }
+    var length by remember { mutableIntStateOf(moves.trailLength) }
+    var fade by remember { mutableIntStateOf(moves.trailFade) }
     var trail by remember { mutableStateOf(moves.trail) }
     // Counts how often the chosen one was to be shown again.
     var again by remember { mutableIntStateOf(0) }
@@ -107,13 +110,82 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
         }
     }
     Heading(R.string.own_press)
+    PressExample(press, force, release)
     Choice(Press.entries.map { it.title }, press.ordinal) { press = Press.entries[it]; moves.press = press }
     if (press != Press.Still) Card {
         Percent(R.string.own_motion_strength, force, 25..150, { force = it }) { moves.pressStrength = force }
         Rule(); Percent(R.string.own_release, release, 60..400, { release = it }, R.string.hold_delay_millis) { moves.pressRelease = release }
     }
     Heading(R.string.own_trail)
+    SwipeExample(trail, width, length, fade)
     Choice(Trail.entries.map { it.title }, trail.ordinal) { trail = Trail.entries[it]; moves.trail = trail }
+    Card {
+        Percent(R.string.own_trail_width, width, 30..200, { width = it }) { moves.trailWidth = width }
+        Rule(); Percent(R.string.own_trail_length, length, 100..800, { length = it }, R.string.hold_delay_millis) { moves.trailLength = length }
+        Rule(); Percent(R.string.own_trail_fade, fade, 50..500, { fade = it }, R.string.hold_delay_millis) { moves.trailFade = fade }
+    }
+}
+
+@Composable
+private fun PressExample(press: Press, force: Int, release: Int) {
+    val context = LocalContext.current
+    val key = remember(context) {
+        android.widget.TextView(context).apply {
+            text = "A"; textSize = 21f; gravity = android.view.Gravity.CENTER
+        }
+    }
+    val normal = colorResource(R.color.key).toArgb()
+    val pressed = colorResource(R.color.pressed).toArgb()
+    val ink = colorResource(R.color.ink).toArgb()
+    val radius = with(LocalDensity.current) { 8.dp.toPx() }
+    var replay by remember { mutableIntStateOf(0) }
+    LaunchedEffect(press, force, release, replay, normal, pressed) {
+        val surface = android.graphics.drawable.GradientDrawable().apply { cornerRadius = radius }
+        key.background = surface
+        surface.setColor(pressed)
+        ly.anoma.hex.keyboard.pressKey(key, press, force, release, true, .75f, -.6f)
+        delay(195)
+        surface.setColor(normal)
+        ly.anoma.hex.keyboard.pressKey(key, press, force, release, false, 0f, 0f)
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly) {
+        AndroidView(factory = { key }, modifier = Modifier.size(44.dp, 52.dp), update = { it.setTextColor(ink) })
+        ly.anoma.hex.Action(stringResource(R.string.own_replay)) { replay++ }
+    }
+}
+
+@Composable
+private fun SwipeExample(trail: Trail, width: Int, length: Int, fade: Int) {
+    val ink = colorResource(R.color.ink).copy(alpha = .55f).toArgb()
+    val accent = colorResource(R.color.accent).toArgb()
+    val scale = LocalDensity.current.density
+    val brush = remember(ink, accent, width, scale) { SwipeInk(ink, accent, 6f * scale * width / 100f) }
+    val xs = remember { FloatArray(81) }
+    val ys = remember { FloatArray(81) }
+    var replay by remember { mutableIntStateOf(0) }
+    var elapsed by remember { mutableIntStateOf(800) }
+    LaunchedEffect(trail, width, length, fade, replay) {
+        if (!ValueAnimator.areAnimatorsEnabled()) { elapsed = 800; return@LaunchedEffect }
+        val start = withFrameMillis { it }
+        do { elapsed = withFrameMillis { (it - start).toInt() } } while (elapsed < 800 + fade)
+        delay(240)
+        elapsed = 800
+    }
+    Row(Modifier.fillMaxWidth().background(colorResource(R.color.sheet), RoundedCornerShape(14.dp)),
+        verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.weight(1f).height(80.dp).padding(horizontal = 22.dp)) {
+            for (i in xs.indices) {
+                val t = i / 80f
+                xs[i] = size.width * t
+                ys[i] = size.height * (.50f + .2f * sin(t * 11f) + .05f * sin(t * 25f))
+            }
+            val last = (elapsed / 10).coerceIn(1, 80)
+            val alpha = (1f - (elapsed - 800) / fade.toFloat()).coerceIn(0f, 1f)
+            drawIntoCanvas { brush.draw(it.nativeCanvas, trail, xs, ys, maxOf(0, last - length / 10), last + 1, alpha) }
+        }
+        ly.anoma.hex.Action(stringResource(R.string.own_replay)) { replay++ }
+    }
 }
 
 @Composable
