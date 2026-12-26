@@ -81,7 +81,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     val muted get() = paused
     @Volatile private var generation = 0
     private val check = Runnable {
-        if (!host.isShown || !ime.isInputViewShown || !ime.engine.grammarAllowed || paused || !Grammar.live(ime)) return@Runnable
+        if (!host.isShown || !ime.isInputViewShown || !ime.engine.quickGrammarAllowed || paused || !Grammar.live(ime)) return@Runnable
         val input = ime.currentInputConnection ?: return@Runnable
         val start = ime.engine.selectionStart
         val end = ime.engine.selectionEnd
@@ -93,7 +93,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
             val found = if (read == null || read.text.length > Draft.LIMIT) emptyList()
                 else runCatching { GrammarSettings.check(ime, read.text).filterNot { it in skipped } }.getOrDefault(emptyList())
             host.post {
-                if (generation == at && host.isShown && ime.engine.grammarAllowed && ime.currentInputConnection === input) {
+                if (generation == at && host.isShown && ime.engine.quickGrammarAllowed && ime.currentInputConnection === input) {
                     count(found.size)
                     if (read != null && found.isNotEmpty()) marks.show(read.offset, found) { generation == at && this.read() == read }
                 }
@@ -104,7 +104,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         marks.clear()
         generation++
         host.removeCallbacks(check)
-        if (!paused && ime.engine.grammarAllowed && Grammar.live(ime)) host.postDelayed(check, GrammarSettings.pause(ime).toLong())
+        if (!paused && ime.engine.quickGrammarAllowed && Grammar.live(ime)) host.postDelayed(check, GrammarSettings.pause(ime).toLong())
         else count(0)
     }
     fun cancel() {
@@ -125,6 +125,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     var feedback: Int? = null
         private set
     val canCheck get() = draft != null && !checking
+    val quick get() = ime.engine.quickGrammarAllowed
 
     fun stopReview() {
         reviewId++
@@ -156,6 +157,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
                 issues = (issues + accepted).sortedBy { it.start }
                 if (accepted.isNotEmpty()) index = issues.indexOf(accepted.first())
                 feedback = when {
+                    end == Rewriter.End.NoRoom -> R.string.own_rewrite_memory
                     end == Rewriter.End.TooLong -> R.string.grammar_shorter
                     extra == null -> R.string.grammar_model_failed
                     accepted.isEmpty() -> R.string.grammar_model_no_more
@@ -204,7 +206,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         }
         if (state == State.Ready && now != null) {
             draft = now
-            issues = GrammarSettings.check(ime, now.text)
+            issues = if (quick) GrammarSettings.check(ime, now.text) else emptyList()
             // Manually reopening the panel lets you reconsider an ignored suggestion.
             ignored = emptySet()
         }
@@ -236,7 +238,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         ignored = ignored.mapTo(mutableSetOf()) { if (it.start >= one.end)
             it.copy(start = it.start + one.suggestion.length - one.original.length) else it }
         draft = after
-        val basic = GrammarSettings.check(ime, after.text).filterNot { it in ignored }
+        val basic = if (quick) GrammarSettings.check(ime, after.text).filterNot { it in ignored } else emptyList()
         val remaining = issues.filter { it.kind == R.string.grammar_model &&
             (it.end <= one.start || it.start >= one.end) }.map {
             if (it.start >= one.end) it.copy(start = it.start + one.suggestion.length - one.original.length) else it

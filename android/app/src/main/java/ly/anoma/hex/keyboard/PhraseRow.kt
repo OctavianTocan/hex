@@ -57,6 +57,7 @@ internal class PhraseRow(context: Context, private val ime: HexKeyboard, private
             }
         }
     }
+    fun suggests(view: android.view.View) = !correcting && view === label
     fun schedule() { if (moves.phrases) postDelayed(predict, moves.phrasePause.toLong()) }
     /** Some editors ignore the composing underline. Give the same correction an explicit undo target. */
     fun correction(changes: List<Pair<String, String>>, caret: Int) {

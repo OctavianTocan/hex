@@ -52,7 +52,15 @@ internal object Nearby {
     private fun join() { spelled = (screen + field).associateBy { it.lowercase().replace('’', '\'') } }
 
     fun hasNames() = screen.isNotEmpty()
-    fun hints(): List<String> = (field.take(SAID / 2) + screen).distinct().take(SAID)
+    fun hintsForSession(): () -> List<String> {
+        val owner = session
+        return {
+            synchronized(this) {
+                if (owner !== session) emptyList()
+                else (field.take(SAID / 2) + screen).distinct().take(SAID)
+            }
+        }
+    }
     fun spelling(word: String): String? = spelled[word]
     fun completions(prefix: String): List<String> = if (spelled.isEmpty()) emptyList() else
         spelled.entries.filter { it.key.length > prefix.length && it.key.startsWith(prefix) }.map { it.value }.take(2)

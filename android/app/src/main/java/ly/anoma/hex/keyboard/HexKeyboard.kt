@@ -133,6 +133,8 @@ class HexKeyboard : InputMethodService() {
     private lateinit var capture: MicCapture
     /** The field dictations are spoken in, so a text only ever goes back into its own. */
     private val field = DictationField()
+    internal val editorSession get() = field.current
+    internal fun acceptsPaste(session: Int) = field.takes(session, currentInputConnection != null, engine.secure)
     internal val preferences by lazy { SpeechPreferences(this) }
     /** Labs › Learn from my fixes: the word pairs, their counts and when each was last made, and the
      * tracker's reports. */
@@ -166,7 +168,7 @@ class HexKeyboard : InputMethodService() {
             readPersonal = { PersonalWords.read(contentResolver, it, (if (feedback.importedWords) ImportedWords.read(this) else emptyList()) + Names.missing(this, it)) },
             background = words,
             emoji = EmojiWords(assets, words),
-            learned = { if (preferences.learnFixes) fixes.record(it) },
+            learned = { if (preferences.learnFixes && !PrivateTyping.on(this)) fixes.record(it) },
             adaptiveTouch = { if (feedback.adaptiveTouch) AdaptiveTouchStore.get(this) else null },
             fastTaps = { if (feedback.fastTaps) FastTaps(feedback.fastTapsGain) { feedback.fastTapsGain = it } else null },
             swipeUnavailable = ::swipeUnavailable,
@@ -311,7 +313,9 @@ class HexKeyboard : InputMethodService() {
         getSharedPreferences("typing", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(typingChanged)
         contentResolver.registerContentObserver(UserDictionary.Words.CONTENT_URI, true, dictionaryChanged)
         capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Keyboard, update = ::showStatus, meter = ::showLevel,
-            insert = ::commitSpeech, partly = { view?.heard(it) })
+            insert = ::commitSpeech, partly = { words, owner ->
+                if (field.takes(owner, currentInputConnection != null, engine.secure)) view?.heard(words)
+            })
         // The lab off is the keyboard it always was: never touch the system's subtype list for it.
         if (feedback.voiceOnly) VoiceOnly.setEnabled(this, true)
         collapsed = opensCollapsed()
@@ -463,7 +467,7 @@ class HexKeyboard : InputMethodService() {
             !typeChanged && attribute.packageName == fieldPackage && attribute.fieldId == fieldId &&
             !FieldTyping.of(attribute.inputType, attribute.imeOptions).secure &&
             (attribute.fieldId > 0 || (attribute.initialSelStart == engine.selectionStart && attribute.initialSelEnd == engine.selectionEnd))
-        if (!sameEditor) Nearby.forget()
+        if (!sameEditor) { Nearby.forget(); view?.clearTranscript() }
         fieldPackage = attribute.packageName
         fieldId = attribute.fieldId
         if (!sameEditor) nextEnglish = null
@@ -645,6 +649,7 @@ class HexKeyboard : InputMethodService() {
      * observer then reads it back), and the strip says so until typing starts; a tap on the line takes it out again. */
     private fun learnWord(word: String, language: String) {
         words.execute {
+            if (!feedback.learnWords || PrivateTyping.on(this)) return@execute
             // The same word kept twice before the dictionary is read back (its chip tapped again) is added once.
             val key = "$language:${word.lowercase()}"
             if (!added.add(key)) return@execute
@@ -712,7 +717,7 @@ class HexKeyboard : InputMethodService() {
             return false
         }
         engine.clearForDictation(); lookAround()
-        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby::hints), field.current, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
+        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession()), field.current, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
         nextEnglish = null
         return true
     }
@@ -742,7 +747,7 @@ class HexKeyboard : InputMethodService() {
         }
         if (blocked != null) { voice.status(SpeechPhase.Idle, blocked); return }
         engine.clearForDictation(); lookAround()
-        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby::hints), field.current)
+        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession()), field.current)
         nextEnglish = null
     }
     /** The bar's ✓: finish the dictation, or start one again after a blocked or failed start. */
@@ -785,7 +790,22 @@ class HexKeyboard : InputMethodService() {
         bar?.removeCallbacks(pendingLeave)
         if (!switchToPreviousInputMethod()) getSystemService(InputMethodManager::class.java).showInputMethodPicker()
     }
+    /** iPhone Hex's light tap as dictation starts; as the microphone closes (done, cancelled or failed), a
+     * lighter tick that iPhone Hex doesn't have, so someone using TalkBack, which is quiet while Hex records,
+     * feels both ends: a click and a tick, as Android's own pair for a gesture's start and end. */
+    private fun cue(from: SpeechPhase, to: SpeechPhase) {
+        fun recording(p: SpeechPhase) = p == SpeechPhase.Opening || p == SpeechPhase.Listening
+        val cue = when {
+            !recording(from) && recording(to) -> Tap.Start
+            recording(from) && !recording(to) -> Tap.End
+            else -> return
+        }
+        tap(this, feedback.haptics, cue, feedback.vibrationPercent)
+    }
+    private var feedbackPhase = SpeechPhase.Idle
     private fun showStatus(phase: SpeechPhase, note: String?) {
+        cue(feedbackPhase, phase)
+        feedbackPhase = phase
         if (phase == SpeechPhase.Idle) changing = null
         // Hands-free dictation can outlast the display timeout; a hidden IME would cancel it.
         window?.window.keepAwake(phase)
@@ -820,13 +840,16 @@ class HexKeyboard : InputMethodService() {
     /** A dictation's text, for the field it was spoken in ([spokenIn]): typed there even with the keyboard hidden, or
      * dropped when that field is gone. */
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
-        view?.settle(text)
+        if (field.takes(spokenIn, currentInputConnection != null, engine.secure)) view?.settle(text)
         val change = changing
         changing = null
         if (change != null) {
             if (field.takes(spokenIn, currentInputConnection != null, engine.secure))
                 // Once dictation rests: until then the strip doesn't open the menu.
-                main.post { if (capture.phase == SpeechPhase.Idle) view?.rewriteSaid(change, text) }
+                main.post {
+                    if (capture.phase == SpeechPhase.Idle && field.takes(spokenIn, currentInputConnection != null, engine.secure))
+                        view?.rewriteSaid(change, text)
+                }
             return
         }
         if (field.takes(spokenIn, currentInputConnection != null, engine.secure)) insertSpoken(text, heard, options)
@@ -841,7 +864,7 @@ class HexKeyboard : InputMethodService() {
             preferences.signatureSameLine)
         val kind = currentInputEditorInfo?.inputType ?: 0
         val address = if (FieldKind.of(kind) == FieldKind.Email) SaidAddress.of(text) else null
-        if (engine.learnsTyping && !engine.secure && !PrivateTyping.on(this)) SaidLately.said(address ?: text)
+        if (feedback.clipboardHistory && engine.learnsTyping && !engine.secure && !PrivateTyping.on(this)) SaidLately.said(address ?: text)
         if (address != null) { engine.typeAddress(address); return }
         engine.insertDictation(signed ?: text, if (options.translate) "en" else options.spoken.code, signed != null,
             heard, options.learnFixes && preferences.learnFixes && !options.translate)

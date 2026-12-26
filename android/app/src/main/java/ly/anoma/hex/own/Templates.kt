@@ -23,7 +23,7 @@ private class Templates(val c: Context) {
     private val skip = setOf("gboardFirst", "fastTapsGain", "pinnedEmoji", "recentLanguages",
         "vocabularyTerms", "wordReplacements", "clipboardHistory", "dictationFixes", "dictationFixesOff",
         "wordsUndo", "wordsImports", "importedWordsCount", "importedWordsRevision",
-        "private", "unwanted")
+        "private", "unwanted", "signatureText", "voiceOnly")
     private fun prefs(file: String) = c.getSharedPreferences(file, Context.MODE_PRIVATE)
     private fun include(file: String, key: String) = key !in skip && (file != "own" || key == "model")
     private val picture = File(c.filesDir, "own-background.jpg")

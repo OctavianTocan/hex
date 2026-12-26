@@ -22,7 +22,7 @@ internal fun HoldDelayPage(typing: TypingPreferences, revision: Int, chosen: Hol
         }
         if (chosen == HoldDelay.Custom) {
             StepSlider(stringResource(R.string.hold_delay_custom), stringResource(R.string.hold_delay_millis, custom),
-                custom, HoldDelay.CUSTOM_MIN, HoldDelay.CUSTOM_MAX, HoldDelay.CUSTOM_STEP,
+                custom, HoldDelay.CUSTOM_MIN, HoldDelay.CUSTOM_MAX, HoldDelay.CUSTOM_STEP, HoldDelay.Custom.millis.toInt(),
                 change = { custom = it }, done = { typing.holdDelayCustom = custom })
         }
     }

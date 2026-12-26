@@ -82,7 +82,7 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
             GrammarReview.State.Unavailable -> R.string.grammar_unavailable
             GrammarReview.State.TooLong -> R.string.grammar_long
             GrammarReview.State.Applied, GrammarReview.State.Ignored -> R.string.grammar_finished
-            GrammarReview.State.Ready -> R.string.grammar_clean
+            GrammarReview.State.Ready -> if (quick) R.string.grammar_clean else R.string.grammar_manual
         }
         page.addView(label(context.getString(description), 16f).apply { minimumHeight = dp(56); gravity = Gravity.CENTER_VERTICAL })
     }
@@ -103,8 +103,19 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
         page.addView(button(if (PhoneWriter.ready(context, true)) R.string.grammar_nano else R.string.grammar_deep) {
             deeper(redraw)
         }.apply { text = context.getString(R.string.grammar_using, writingName(context, true)) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-    } else if (canCheck && (Language.able || PhoneWriter.status.value != PhoneWriter.Status.Unsupported)) page.addView(button(R.string.grammar_setup) { settings() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-    if (Grammar.live(context)) page.addView(label(context.getString(if (muted) R.string.grammar_resume else R.string.grammar_pause),
+    } else if (canCheck) {
+        val reason = when {
+            PhoneWriter.choice(context, true)?.model?.broken(context) == true -> R.string.own_writing_broken
+            PhoneWriter.shortOfMemory(context, true) -> R.string.own_rewrite_memory
+            !Language.able && PhoneWriter.status.value == PhoneWriter.Status.Unsupported -> R.string.own_rewrite_unable
+            else -> null
+        }
+        reason?.let { page.addView(label(context.getString(it), 14f, R.color.quiet)) }
+        if (reason != R.string.own_rewrite_unable)
+            page.addView(button(if (reason == null) R.string.grammar_setup else R.string.own_rewrite_open) { settings() },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+    }
+    if (quick && Grammar.live(context)) page.addView(label(context.getString(if (muted) R.string.grammar_resume else R.string.grammar_pause),
         14f, R.color.quiet).apply {
         gravity = Gravity.CENTER; isFocusable = true; minimumHeight = dp(44)
         setOnClickListener { pause(); redraw() }

@@ -44,6 +44,11 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Line
     private val actions = object : EditActions(ime) {
         fun run(tool: EditTool) {
             if (ime.engine.secure) return
+            if (tool == EditTool.Delete) {
+                selecting = false
+                ime.engine.delete()
+                return
+            }
             input?.finishComposingText()
             ime.engine.pasted()
             when (tool) {
@@ -55,7 +60,6 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Line
                 EditTool.Paste -> ime.pasteClipboard()
                 EditTool.Undo -> send(KeyEvent.KEYCODE_Z, EDGE)
                 EditTool.Redo -> send(KeyEvent.KEYCODE_Z, EDGE or SHIFT)
-                EditTool.Delete -> send(KeyEvent.KEYCODE_DEL, 0)
                 else -> tool.direction?.let { arrow(it) }
             }
             if (tool.direction == null && tool !in listOf(EditTool.Start, EditTool.End, EditTool.Select)) selecting = false

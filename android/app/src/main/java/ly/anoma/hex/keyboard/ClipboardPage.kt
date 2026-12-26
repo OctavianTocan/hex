@@ -42,7 +42,7 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
             }, LinearLayout.LayoutParams(-1, -2))
             return
         }
-        if (items.isNotEmpty()) header(items.count { !it.pinned })
+        header(items.count { !it.pinned } + said.size + pictures().size)
         val (pinned, recent) = items.partition { it.pinned }
         section(R.string.keyboard_clipboard_pinned, pinned)
         section(R.string.own_clipboard_recent, recent)
@@ -118,7 +118,11 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
                 13f, 500, R.color.ink).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
             line.addView(action(R.string.keyboard_clipboard_cancel) { clearing = false; redraw() })
             line.addView(action(R.string.keyboard_clipboard_clear) {
-                ClipboardHistory.clearUnpinned(context); ly.anoma.hex.own.SaidLately.forget(); clearing = false; redraw()
+                ClipboardHistory.clearUnpinned(context)
+                ly.anoma.hex.own.SaidLately.forget()
+                ly.anoma.hex.own.Pictures.clearHistory(context)
+                clearing = false
+                redraw()
             })
         } else {
             line.addView(text(s(R.string.keyboard_clipboard_hint), 13f, 450, R.color.quiet).apply { maxLines = 2 },

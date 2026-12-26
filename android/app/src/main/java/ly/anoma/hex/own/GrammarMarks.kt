@@ -44,7 +44,7 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
         clear()
         if (Build.VERSION.SDK_INT < 34 || issues.isEmpty() || !GrammarSettings.prefs(ime).getBoolean("underlines", true)) return
         val input = ime.currentInputConnection ?: return
-        val ranges = issues.take(8).map { offset + it.start until offset + it.end }.filter { it.count() in 1..96 }
+        val ranges = issues.map { offset + it.start until offset + it.end }.filter { it.count() in 1..96 }
         if (ranges.isEmpty()) return
         val id = revision
         fun valid() = id == revision && host.isShown && ime.isInputViewShown && ime.engine.grammarAllowed && ime.currentInputConnection === input
@@ -84,8 +84,8 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
                         }
                         rect
                     }
-                    display(rects)
-                    if (rects.isNotEmpty()) follow?.let { host.postDelayed(it, 550) }
+                    display(rects.take(8))
+                    if (rects.isNotEmpty() || editor != null) follow?.let { host.postDelayed(it, 550) }
                 }
                 if (editor == null) return@receive cursorFallback()
                 runCatching {
@@ -112,7 +112,7 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
                                 }
                             }
                             display(lines.take(8))
-                            if (lines.isNotEmpty()) follow?.let { host.postDelayed(it, 550) }
+                            follow?.let { host.postDelayed(it, 550) }
                         }.onFailure { clear() }
                     }
                 }.onFailure { cursorFallback() }

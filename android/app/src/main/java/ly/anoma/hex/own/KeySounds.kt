@@ -19,6 +19,13 @@ internal enum class Pressed(val file: String, val takes: Int = 1) {
     /** Shift, ?123 and everything in the top bar and the pages. */
     Button("button");
 
+    val systemEffect get() = when (this) {
+        Space -> AudioManager.FX_KEYPRESS_SPACEBAR
+        Enter -> AudioManager.FX_KEYPRESS_RETURN
+        Delete -> AudioManager.FX_KEYPRESS_DELETE
+        else -> AudioManager.FX_KEYPRESS_STANDARD
+    }
+
     companion object {
         /** By the phone's click for the key. */
         fun of(click: Int) = when (click) {

@@ -46,7 +46,10 @@ internal object KeyClick {
         if (share <= 0f || !touchSounds(context)) return
         val chosen = KeyLook(context).sounds
         if (chosen != Sounds.Phone || ly.anoma.hex.own.Tonette.prefs(context).contains(kind.file)) KeySounds.play(context, chosen, kind, scalar(percent ?: DEFAULT).pow(OWN) * share, late)
-        else audio.playSoundEffect(sound, scalar(percent ?: DEFAULT) * share)
+        else {
+            val mix = KeySounds.pref(context).getInt(kind.file, 100).coerceIn(0, 100)
+            if (mix > 0) audio.playSoundEffect(sound, scalar(percent ?: DEFAULT) * share * mix / 100f)
+        }
     }
 
     /** Labs › Key click volume's slider: one standard click at the level shown, through the same gate as the keys, so

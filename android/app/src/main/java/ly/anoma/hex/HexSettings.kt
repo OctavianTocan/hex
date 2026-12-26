@@ -399,8 +399,26 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         val shown = if (find.isBlank()) groups else listOf(R.string.find_options to
                             (groups.flatMap { it.second } + listOf(Page.Theme, Page.Paint, Page.Model, Page.Motion, Page.Words, Page.Scene,
                                 Page.Live, Page.Phrases, Page.Language, Page.Layout, Page.Dictionary, Page.HoldDelays, Page.Backup,
-                                Page.Crashes, Page.Replacements, Page.WordsFile, Page.Tonette, Page.Sounds, Page.KeyColors, Page.Styles)).filter {
-                                    (context.getString(it.title) + " " + notes[it]?.let { id -> context.getString(id) }.orEmpty()).contains(find.trim(), true)
+                                Page.Height, Page.Holds, Page.HardwareShortcuts, Page.Crashes, Page.Replacements, Page.WordsFile,
+                                Page.Tonette, Page.Sounds, Page.KeyColors, Page.Styles, Page.Policy, Page.Licences, Page.Diagnostics)).filter { dest ->
+                                    val labels = when (dest) {
+                                        Page.Appearance -> listOf(R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
+                                            R.string.own_font, R.string.own_key_style, R.string.own_shape, R.string.own_borders)
+                                        Page.Keyboard -> listOf(R.string.honey_grid, R.string.own_voice_key, R.string.number_row,
+                                            R.string.own_one_handed, R.string.clipboard_history, R.string.settings_swipe)
+                                        Page.Grammar -> listOf(R.string.grammar_mark, R.string.grammar_hints) +
+                                            ly.anoma.hex.own.GrammarSettings.groups.values.flatten()
+                                        Page.Suggestions -> listOf(R.string.own_habits, R.string.settings_autocorrect,
+                                            R.string.settings_auto_capitalisation, R.string.own_sentence_check)
+                                        Page.Scene -> listOf(R.string.own_live, R.string.own_voice_slim)
+                                        Page.Motion -> listOf(R.string.settings_popups)
+                                        Page.Dictation -> listOf(R.string.own_screen, R.string.dictation_vocabulary)
+                                        Page.Audio -> listOf(R.string.silent_keys, R.string.dictation_sounds)
+                                        Page.Labs -> listOf(R.string.delete_words, R.string.custom_height, R.string.hardware_keyboard,
+                                            R.string.signature, R.string.smart_quotes, R.string.voice_only_mode)
+                                        else -> emptyList()
+                                    }
+                                    (listOfNotNull(dest.title, notes[dest]) + labels).any { context.getString(it).contains(find.trim(), true) }
                                 })
                         for ((title, destinations) in shown) {
                             if (destinations.isEmpty()) { Label(stringResource(R.string.find_none)); continue }
@@ -467,7 +485,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Dictation -> {
                         Card {
                             ly.anoma.hex.own.ScreenRows()
-                            Rule(); Entry(stringResource(R.string.settings_style), value = stringResource(style.label), action = { open(Page.Styles) })
+                            Rule(); ly.anoma.hex.own.ResetEntry(R.string.settings_style, null, stringResource(style.label),
+                                style, Style.Polished, { open(Page.Styles) }) { speech.style = it }
                             Rule(); Toggle(stringResource(R.string.dictation_lowercase), stringResource(R.string.dictation_lowercase_detail),
                                 lowercase) { speech.lowercase = it }
                             Rule(); Toggle(stringResource(R.string.dictation_format_lists), stringResource(R.string.dictation_format_lists_detail),
@@ -476,9 +495,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 spokenPunctuation, default = true) { speech.spokenPunctuation = it }
                             Rule(); Toggle(stringResource(R.string.dictation_end_with_period), stringResource(R.string.dictation_end_with_period_detail),
                                 endWithPeriod, default = true) { speech.endWithPeriod = it }
-                            Rule(); Entry(stringResource(R.string.settings_dictation_language),
+                            Rule(); ly.anoma.hex.own.ResetEntry(R.string.settings_dictation_language,
                                 if (selectedLanguage == null) languageList else null,
-                                selectedLanguage?.label ?: stringResource(R.string.settings_automatic), { open(Page.Language) })
+                                selectedLanguage?.label ?: stringResource(R.string.settings_automatic),
+                                selectedLanguage?.code.orEmpty(), "", { open(Page.Language) }) {
+                                speech.language = DictationLanguage.matching(it)
+                            }
                         }
                         Card {
                             // Whisper translates only into English, and Hex offers it only for Spanish: say which pair, and when
@@ -753,8 +775,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 DeleteWordsRows(typing, revision)
                                 Rule()
                                 // Labs › Keyboard › Hold space: Change language is what a hold has always done, so it is the lab off.
-                                Entry(stringResource(R.string.hold_space), stringResource(R.string.hold_space_detail),
-                                    value = stringResource(holdSpace.label), action = { open(Page.Holds) })
+                                ly.anoma.hex.own.ResetEntry(R.string.hold_space, stringResource(R.string.hold_space_detail),
+                                    stringResource(holdSpace.label), holdSpace, HoldSpace.Languages, { open(Page.Holds) }) {
+                                    typing.holdSpace = it
+                                }
                                 Rule()
                                 ImportedWordsRows(typing, revision)
                                 Rule()
@@ -829,8 +853,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Toggle(stringResource(R.string.key_colors), null, keyColors) { typing.keyColors = it }
                                 if (keyColors) {
                                     Rule()
-                                    Entry(stringResource(R.string.key_color), value = stringResource(keyColor.label),
-                                        action = { open(Page.KeyColors) })
+                                    ly.anoma.hex.own.ResetEntry(R.string.key_color, null, stringResource(keyColor.label),
+                                        keyColor, KeyColor.Automatic, { open(Page.KeyColors) }) { typing.keyColor = it }
                                 }
                                 Rule()
                                 Toggle(stringResource(R.string.test_keyboard_on_home), stringResource(R.string.test_keyboard_on_home_detail),

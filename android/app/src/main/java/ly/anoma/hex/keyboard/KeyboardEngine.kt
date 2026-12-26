@@ -120,6 +120,8 @@ internal class KeyboardEngine(
     private var fieldLearns = true
     /** Private typing was turned on or off. */
     fun privacyChanged() {
+        tracker.discard()
+        main?.removeCallbacks(checkDictation)
         surface?.clearPrediction()
         learnsTyping = fieldLearns && !privately()
         ly.anoma.hex.own.Nearby.forget()
@@ -780,6 +782,7 @@ internal class KeyboardEngine(
     /** The sentence model hears what now stands before the cursor, and the next words come again once it knows better ones
      * (own/Sentence.kt). */
     private fun listen(before: String) {
+        if (!learnsTyping || privately() || secure || exactField || keyEventEditor) return
         val w = word?.takeIf { !it.standIn } ?: return
         val sentence = w.decoder.model.sentence ?: return
         if (!TypingWord.boundary(before.lastOrNull())) return
@@ -828,7 +831,7 @@ internal class KeyboardEngine(
         if (secure || exactField || keyEventEditor || w.standIn) return
         val model = w.decoder.model
         settleChange(text)
-        if (learnsTyping && model.habits != null) habitWatch.ended(text, ::habitsOf, all) { typed, before -> learn(w, typed, before, wanted = true) }
+        if (learnsTyping && model.habits != null) habitWatch.ended(text, ::habitsOf, all) { typed, before -> learn(w, typed, before) }
         if (w.token.isEmpty()) follow(text)
     }
     /** Each word is a habit of its own language. */
@@ -917,7 +920,8 @@ internal class KeyboardEngine(
         typedTail = (typedTail.dropLast(removed) + text).takeLast(SENTENCE)
     }
     internal val grammarAllowed get() = correctingField && learnsTyping && !privately() && !secure && !exactField &&
-        !keyEventEditor && plainTextField() && target.connected && writes == "en"
+        !keyEventEditor && plainTextField() && target.connected
+    internal val quickGrammarAllowed get() = grammarAllowed && writes == "en"
     internal val previewsAllowed get() = correctingField && learnsTyping && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
     internal fun atEnd() = previewsAllowed && target.after(1) == "" && target.selected().isNullOrEmpty()
     internal fun predictPhrase(limit: Int, threshold: Int, ready: (String, () -> Unit) -> Unit) {
@@ -943,6 +947,7 @@ internal class KeyboardEngine(
     }
 
     private fun forgetFieldWords() {
+        models.values.forEach { it.model.sentence?.forget() }
         typedTail = ""; dropping = null; refused = null
         corrected.clear(); leave.clear(); habitWatch.forget()
     }
@@ -1459,9 +1464,7 @@ internal class KeyboardEngine(
      * dictionary knows it. Only in a field Hex may learn from that reads words with a model of its own: never a
      * password, URL or incognito field, nor a stand-in's keys. */
     private fun learn(w: TypingWord, typed: String, before: String) {
-        learn(w, typed, before, feedback.learnWords)
-    }
-    private fun learn(w: TypingWord, typed: String, before: String, wanted: Boolean) {
+        val wanted = feedback.learnWords
         val add = learnWord ?: return
         if (!LearnedWords.allowed(wanted, secure, exactField, keyEventEditor, learnsTyping, w.standIn)) return
         val spelling = LearnedWords.candidate(typed, before, { w.decoder.model.code(it) != 0 }, { w.knows(it) || w.twin?.knows(it) == true },

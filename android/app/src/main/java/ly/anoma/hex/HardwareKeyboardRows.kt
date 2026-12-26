@@ -30,8 +30,8 @@ internal fun HardwareKeyboardRows(typing: TypingPreferences, revision: Int, shor
         full = it; moves.fullKeys = it
     }
     Rule()
-    Entry(stringResource(R.string.hardware_shortcut), stringResource(R.string.hardware_shortcut_detail),
-        value = stringResource(shortcut.label), action = shortcuts, noteLines = Int.MAX_VALUE)
+    ly.anoma.hex.own.ResetEntry(R.string.hardware_shortcut, stringResource(R.string.hardware_shortcut_detail),
+        stringResource(shortcut.label), shortcut, HardwareShortcut.CtrlSpace, shortcuts) { typing.hardwareShortcut = it }
     if (shortcut == HardwareShortcut.Off) return
     Rule()
     Toggle(stringResource(R.string.hardware_shortcut_hold), stringResource(R.string.hardware_shortcut_hold_detail),

@@ -141,7 +141,7 @@ internal class MicCapture(
     /** Speech began in a recording started with a [SpeechEnd] (Labs › Dictation › Speech recognizer for apps). */
     private val speaking: () -> Unit = {},
     /** What was understood so far, while a recording started with `live` goes on. Only the finished text counts. */
-    private val partly: (String) -> Unit = {},
+    private val partly: (String, Int) -> Unit = { _, _ -> },
 ) {
     private class Ticket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?, val live: Boolean) {
         val job = jobs.incrementAndGet()
@@ -396,7 +396,7 @@ internal class MicCapture(
                 val said = heard.text?.trim()?.takeUnless { it.startsWith("[") || it.startsWith("(") }.orEmpty()
                 val all = listOf(ticket.words, said).filter { it.isNotEmpty() }.joinToString(" ")
                 if (parts) { ticket.words = all; ticket.settled = to }
-                if (all.isNotEmpty()) main.post { if (active === ticket && !ticket.finish && !ticket.cancelled) partly(all) }
+                if (all.isNotEmpty()) main.post { if (active === ticket && !ticket.finish && !ticket.cancelled) partly(all, ticket.field) }
             } catch (_: Throwable) {
                 // The whole recording is still read at the end.
                 ticket.slow = true

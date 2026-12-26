@@ -55,7 +55,7 @@ private fun Dial(title: Int, setting: KMutableProperty0<Int>, range: IntRange, m
 private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: Int, change: () -> Unit = {}) {
     var chosen by remember { mutableIntStateOf(setting.get()) }
     SettingTitle(title, chosen, when (setting.name) {
-        "phraseThreshold" -> 1
+        "phraseThreshold", "lengthIndex" -> 1
         "wordStyle" -> WordMove.Letters.ordinal
         else -> 0
     }) { chosen = it; setting.set(it); change() }

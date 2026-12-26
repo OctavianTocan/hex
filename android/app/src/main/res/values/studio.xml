@@ -246,4 +246,5 @@
     <string name="model_voice_memory">There isn’t enough free memory for %1$s right now.</string>
     <string name="model_current">Current dictation model</string>
     <string name="model_fallback">Selected · using %1$s for now</string>
+    <string name="grammar_manual">Quick checks are English only. Use a writing model that supports your language.</string>
 </resources>

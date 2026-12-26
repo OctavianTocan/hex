@@ -123,9 +123,9 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         Switch(R.string.settings_swipe, R.string.settings_swipe_detail, remember(revision) { typing.swipe }) { typing.swipe = it }
         Rule(); Entry(stringResource(R.string.own_futo), stringResource(R.string.own_futo_detail), noteLines = Int.MAX_VALUE)
         Rule(); val delay = remember(revision) { typing.holdDelay }
-        Entry(stringResource(R.string.hold_delay), stringResource(R.string.hold_delay_detail),
+        ResetEntry(R.string.hold_delay, stringResource(R.string.hold_delay_detail),
             value = if (delay == HoldDelay.Custom) stringResource(R.string.hold_delay_millis, typing.holdKeysMillis) else stringResource(delay.label),
-            action = holds)
+            current = delay, default = HoldDelay.Default, action = holds) { typing.holdDelay = it }
         Rule(); TouchRows(typing, revision)
     }
 
@@ -144,8 +144,7 @@ internal fun AudioPage(typing: TypingPreferences, revision: Int) {
         look.sounds = Sounds.entries[it]
         if (KeyClick.audible(typing.clickPercent)) KeyClick.preview(context, typing.clickPercent ?: KeyClick.DEFAULT)
     }
-        if (look.sounds != Sounds.Phone || Tonette.keys.keys.any(Tonette.prefs(context)::contains))
-            SoundMix(typing, look.sounds)
+        SoundMix(typing, look.sounds)
     }
 }
 
@@ -213,10 +212,10 @@ private fun SoundMix(typing: TypingPreferences, family: Sounds) {
         Percent(title, current, limits, { current = it }, default = initial) {
             saved.edit().putInt(name, current).apply(); reset++
             if (KeyClick.audible(typing.clickPercent) && KeyLook(context).sounds == family)
-                KeyClick.play(context, android.media.AudioManager.FX_KEYPRESS_STANDARD, typing.clickPercent ?: KeyClick.DEFAULT, kind, true)
+                KeyClick.play(context, kind.systemEffect, typing.clickPercent ?: KeyClick.DEFAULT, kind, true)
         }
     }
-    Card {
+    if (family != Sounds.Phone || Tonette.keys.keys.any(Tonette.prefs(context)::contains)) Card {
         slider(R.string.own_pitch, "pitch", 65..150, 100)
         Rule(); slider(R.string.own_variation, "variation", 0..15, 3)
     }

@@ -238,10 +238,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 isFocusable = true
                 setOnClickListener { host.flushRollover(); offered[i]?.let(ime.engine::pickSuggestion) }
                 // Held, a word is never suggested again. What was typed itself and emoji are no suggestions to refuse.
+                // Android supplies one long-press tick after a handled long click.
                 setOnLongClickListener {
+                    isHapticFeedbackEnabled = ime.feedback.haptics
                     val word = offered[i]
                     if (word == null || !refusable[i]) false
-                    else { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); ime.leaveOut(word); true }
+                    else { ime.leaveOut(word); true }
                 }
                 addView(words[i], LayoutParams(LayoutParams.WRAP_CONTENT, dp(30), Gravity.CENTER))
             }

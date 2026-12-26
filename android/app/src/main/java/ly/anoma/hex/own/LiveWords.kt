@@ -98,6 +98,18 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     /** Dictation rests. Unless the finished text is still to be seen, the keys come back. */
     fun rest() { if (visibility == VISIBLE && !settled) hide() }
 
+    /** Field changes cannot fade a previous draft over the next editor. */
+    fun clear() {
+        removeCallbacks(leave)
+        animate().cancel()
+        keys.animate().cancel()
+        keys.alpha = 1f
+        visibility = GONE
+        alpha = 1f
+        refused = true
+        forget()
+    }
+
     private fun hide() {
         removeCallbacks(leave)
         if (visibility != VISIBLE) return

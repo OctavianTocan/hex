@@ -39,3 +39,13 @@ internal fun <T: Any> SettingTitle(title: Int, value: T, default: T, change: (T)
         ResetValue(label, value, default, change)
     }
 }
+
+@Composable
+internal fun <T : Any> ResetEntry(title: Int, note: String?, value: String, current: T, default: T,
+                                  action: () -> Unit, change: (T) -> Unit) {
+    val name = stringResource(title)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { ly.anoma.hex.Entry(name, note, value, action) }
+        ResetValue(name, current, default, change)
+    }
+}

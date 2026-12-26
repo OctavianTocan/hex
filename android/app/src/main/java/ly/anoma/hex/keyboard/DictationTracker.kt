@@ -34,6 +34,9 @@ internal class DictationTracker(
     /** A dictation removed, held for the redictation window in case another one follows. */
     private var removed: Pair<Tracked, Long>? = null
 
+    /** Privacy changed. Neither the live text nor a deferred removal may become a learned fix. */
+    fun discard() { tracked = null; removed = null }
+
     val isTracking get() = tracked != null || removed != null
 
     /** A dictation just went in at the cursor; [before] and [after] are the text around it before the insertion. */

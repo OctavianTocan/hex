@@ -36,6 +36,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val check = ImageView(context)
     private val spinner = ProgressBar(context, null, 0, android.R.style.Widget_Material_ProgressBar_Small)
     private val cancelKey = FrameLayout(context).apply {
+        isSoundEffectsEnabled = false
         contentDescription = context.getString(if (collapsed) R.string.voice_bar_show_keyboard else R.string.voice_only_back)
         isFocusable = true
         addView(View(context).apply { isDuplicateParentStateEnabled = true; background = pressable(R.color.modifier) },
@@ -45,6 +46,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         setOnClickListener { cancel() }
     }
     private val doneKey = FrameLayout(context).apply {
+        isSoundEffectsEnabled = false
         contentDescription = context.getString(R.string.keyboard_finish_dictation); isFocusable = true
         addView(View(context).apply { isDuplicateParentStateEnabled = true; background = pressable(R.color.key) },
             FrameLayout.LayoutParams(pill, pill, Gravity.CENTER))

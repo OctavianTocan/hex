@@ -130,7 +130,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private fun pressed(on: View?) {
         tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
         KeyClick.play(context, android.media.AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent,
-            if (on != null && strip.suggests(on)) ly.anoma.hex.own.Pressed.Word else ly.anoma.hex.own.Pressed.Button)
+            if (on != null && (strip.suggests(on) || phrases.suggests(on))) ly.anoma.hex.own.Pressed.Word else ly.anoma.hex.own.Pressed.Button)
     }
     private fun pressable(group: ViewGroup, x: Float, y: Float): View? {
         for (i in group.childCount - 1 downTo 0) {
@@ -268,7 +268,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** [note]: [hint] is a dictation's note, not the idle hint. */
     fun status(phase: SpeechPhase, hint: String, note: Boolean = false) {
         if (this.phase != phase) clearPreviews()
-        cue(this.phase, phase); this.phase = phase
+        this.phase = phase
         if (phase == SpeechPhase.Idle && !keys.emojiOpen) edit?.reset() else edit?.visibility = GONE
         val idle = phase == SpeechPhase.Idle
         strip.prepare(phase, hint)
@@ -284,18 +284,6 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         // Keep the snapshotted paste language visible until this dictation has finished.
         if (idle) keys.refreshSpace()
         strip.update()
-    }
-    /** iPhone Hex's light tap as dictation starts; as the microphone closes (done, cancelled or failed), a
-     * lighter tick that iPhone Hex doesn't have, so someone using TalkBack, which is quiet while Hex records,
-     * feels both ends: a click and a tick, as Android's own pair for a gesture's start and end. */
-    private fun cue(from: SpeechPhase, to: SpeechPhase) {
-        fun recording(p: SpeechPhase) = p == SpeechPhase.Opening || p == SpeechPhase.Listening
-        val cue = when {
-            !recording(from) && recording(to) -> Tap.Start
-            recording(from) && !recording(to) -> Tap.End
-            else -> return
-        }
-        tap(context, ime.feedback.haptics, cue)
     }
     /** Labs › Keyboard › Hex key on the left changed: the strip moves its Hex key to that end. */
     fun hexKeySideChanged() = strip.placeHexKey()
@@ -314,5 +302,6 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun flushRollover() = keys.flushRollover()
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }
     /** The editor went away: the next one starts on the letters. */
-    fun reset() { clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); grammar.reset() }
+    fun clearTranscript() { live.clear(); strip.transcript("") }
+    fun reset() { clearTranscript(); clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); grammar.reset() }
 }

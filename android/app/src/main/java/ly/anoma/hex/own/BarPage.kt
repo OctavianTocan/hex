@@ -44,7 +44,14 @@ private val ROW = 56.dp
 internal fun BarPage(editing: () -> Unit) {
     val context = LocalContext.current
     Card { ly.anoma.hex.Entry(stringResource(R.string.own_editing_row), action = editing) }
-    ToolOrder(BarTool.arranged(context), { it.icon }, { it.title }) { BarTool.arrange(context, it) }
+    var tools by remember { mutableStateOf(BarTool.arranged(context)) }
+    val factory = BarTool.entries.map { it to it.standing }
+    fun apply(list: List<Pair<BarTool, Boolean>>) {
+        BarTool.arrange(context, list)
+        tools = list
+    }
+    SettingTitle(R.string.own_edit_order, tools, factory, ::apply)
+    ToolOrder(tools, { it.icon }, { it.title }, ::apply)
 }
 
 @Composable

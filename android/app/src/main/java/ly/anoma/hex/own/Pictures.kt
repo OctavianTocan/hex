@@ -93,13 +93,15 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
         }
         val clipUri = if (clip == null) null else runCatching { clipboard?.primaryClip?.getItemAt(0)?.uri }.getOrNull()
         val screens = allowed(ime)
+        val remember = ime.feedback.clipboardHistory && !PrivateTyping.on(ime) && ime.engine.learnsTyping && !ime.engine.secure
         // A copied picture can only be read while it is the last thing copied.
         newest?.takeIf { !it.screenshot && clip == null && (clipboard?.primaryClipDescription?.timestamp ?: 0) > it.at }?.let { newest = null; changed() }
         if (clipUri == null && !screens) return
         if (worker.isShutdown) return
         worker.execute {
             val copied = clipUri?.let { uri -> runCatching { picture(uri, clip!!.timestamp, screenshot = false) }.getOrNull() }
-            if (copied != null && !PrivateTyping.on(ime)) runCatching { keep(copied) }
+            if (copied != null && remember && !PrivateTyping.on(ime) && ime.feedback.clipboardHistory)
+                runCatching { keep(copied) }
             val found = listOfNotNull(if (screens) runCatching { screenshot() }.getOrNull() else null, copied).maxByOrNull { it.at }
             if (found != null) main.post {
                 if (!watching || found.at <= past || found.uri == newest?.uri) return@post
@@ -137,16 +139,20 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
 
     /** Only when it is needed: the keyboard makes this object before Android has given it any folder to ask for. */
     private val copies by lazy { File(ime.cacheDir, COPIES) }
-    /** The copied pictures of the last hour, the newest first, held small in memory once read. */
-    private val kept = java.util.concurrent.CopyOnWriteArrayList<Picture>()
     /** Copies [picture], as what was copied can only be read while it is the last thing copied. */
     private fun keep(picture: Picture) {
-        if (kept.any { it.at == picture.at }) return
+        if (picture.at <= cleared || kept.any { it.at == picture.at }) return
         copies.mkdirs()
         val file = File(copies, "${picture.at}")
         ime.contentResolver.openInputStream(picture.uri)!!.use { from -> file.outputStream().use { from.copyTo(it) } }
-        kept.add(0, Picture(Uri.fromFile(file), picture.type, picture.at, false, picture.small))
-        while (kept.size > MOST) kept.removeAt(kept.size - 1)
+        synchronized(kept) {
+            if (picture.at <= cleared || !ime.feedback.clipboardHistory || PrivateTyping.on(ime)) {
+                file.delete()
+                return
+            }
+            kept.add(0, Picture(Uri.fromFile(file), picture.type, picture.at, false, picture.small))
+            while (kept.size > MOST) kept.removeAt(kept.size - 1)
+        }
         tidy()
         main.removeCallbacks(forget); main.postDelayed(forget, KEEP_MS + 1000)
     }
@@ -155,12 +161,14 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
     /** Those the open field takes. */
     fun recent(): List<Picture> {
         if ((kept.removeIf { System.currentTimeMillis() - it.at > KEEP_MS } || kept.isEmpty()) && !worker.isShutdown) worker.execute { tidy() }
-        return kept.filter { takes(it.type) }
+        return if (!ime.feedback.clipboardHistory || ime.engine.secure) emptyList() else kept.filter { takes(it.type) }
     }
 
     /** Gives the field a copy of [picture], which only the app with that field may read. */
     fun paste(picture: Picture) {
         val field = ime.currentInputEditorInfo ?: return
+        val owner = ime.editorSession
+        if (!ime.acceptsPaste(owner) || !takes(picture.type)) return
         done()
         worker.execute {
             val shared = runCatching {
@@ -173,7 +181,8 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
             }.getOrNull() ?: return@execute
             main.post {
                 val now = ime.currentInputEditorInfo
-                if (now?.packageName != field.packageName || now?.fieldId != field.fieldId) return@post
+                if (!ime.acceptsPaste(owner) || !takes(picture.type) ||
+                    now?.packageName != field.packageName || now?.fieldId != field.fieldId) return@post
                 ime.engine.unmark()
                 ime.currentInputConnection?.commitContent(
                     InputContentInfo(shared, ClipDescription(ime.getString(R.string.own_picture), arrayOf(picture.type))),
@@ -183,6 +192,20 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
     }
 
     companion object {
+        private val kept = java.util.concurrent.CopyOnWriteArrayList<Picture>()
+        @Volatile private var cleared = 0L
+        fun clearHistory(context: Context) {
+            val until = System.currentTimeMillis()
+            synchronized(kept) {
+                cleared = until
+                kept.clear()
+            }
+            // Only our local history copies, never the source or a file shared with an editor.
+            val folder = File(context.cacheDir, COPIES)
+            Thread({
+                folder.listFiles()?.filter { (it.name.toLongOrNull() ?: 0L) <= until }?.forEach(File::delete)
+            }, "Clear picture history").start()
+        }
         private const val FRESH_MS = 2 * 60 * 1000L
         private const val KEEP_MS = 60 * 60 * 1000L
         /** The phone writes a screenshot in several steps. */

@@ -522,6 +522,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                     typesOnLift(key, preview = { null }, holds = { emptyList() }, type = { key.performClick() })
                 }
                 else caps.icon(shiftIconFor(page), shiftDescription(page), modifier, { ime.engine.shiftDown(); ime.engine.shiftUp() }).also { key ->
+                    key.textEntry = false
                     shiftIcon = key.face.getChildAt(0) as ImageView
                     // Shift acts as it goes down and again as it lifts: a chord types capitals, and a slide
                     // onto a letter types its capital (Gboard), then shift goes off.
@@ -639,6 +640,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val commaEmoji = commaEmoji(page)
         val commaVoice = voiceIs(VoiceKey.Comma, page); val holdsVoice = voiceIs(VoiceKey.HoldComma, page)
         comma.crown(if (commaEmoji && !commaVoice) R.drawable.ic_emoji else null)
+        comma.textEntry = !commaVoice
         comma.instead(if (commaVoice) R.drawable.ic_mic else null)
         comma.longClickLabel = if (commaHeld) context.getString(R.string.keyboard_more_characters)
             else if (commaEmoji) context.getString(R.string.keyboard_emoji) else if (holdsVoice) context.getString(R.string.own_voice_key) else null
@@ -656,6 +658,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val periodLabel = page.periodText
         period.label?.text = periodLabel
         val periodVoice = voiceIs(VoiceKey.Period, page)
+        period.textEntry = !periodVoice
         period.instead(if (periodVoice) R.drawable.ic_mic else null)
         period.hintIcon(if (voiceIs(VoiceKey.HoldPeriod, page)) R.drawable.ic_mic else null)
         period.contentDescription = if (periodVoice) context.getString(R.string.own_voice_key) else if (periodLabel == ".") context.getString(R.string.keyboard_period) else periodLabel

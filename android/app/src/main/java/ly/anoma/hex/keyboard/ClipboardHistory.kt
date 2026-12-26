@@ -185,6 +185,7 @@ internal object ClipboardHistory {
 
     /** The lab turned on: only copies made from now on are kept. */
     @Synchronized fun begin(context: Context) {
+        ly.anoma.hex.own.Pictures.clearHistory(context)
         items(context)
         seen = maxOf(seen, System.currentTimeMillis())
         write(context)
@@ -226,6 +227,8 @@ internal object ClipboardHistory {
     @Synchronized fun clearUnpinned(context: Context) = update(context, ClipboardRules.clear(items(context)))
     /** The lab turned off: every text goes, from memory and from the phone. */
     @Synchronized fun deleteAll(context: Context) {
+        ly.anoma.hex.own.Pictures.clearHistory(context)
+        ly.anoma.hex.own.SaidLately.forget()
         loaded = emptyList(); seen = 0L; offered = 0L
         persistence.delete(targetFile(context))
         changed?.invoke()

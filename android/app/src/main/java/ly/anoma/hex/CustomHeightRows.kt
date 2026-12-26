@@ -19,6 +19,6 @@ internal fun CustomHeightRows(typing: TypingPreferences, revision: Int) {
     }
     if (!on) return
     StepSlider(stringResource(R.string.settings_keyboard_height), stringResource(R.string.custom_height_percent, percent),
-        percent, CustomHeight.MIN, CustomHeight.MAX, CustomHeight.STEP,
+        percent, CustomHeight.MIN, CustomHeight.MAX, CustomHeight.STEP, typing.height.percent,
         change = { percent = it }, done = { typing.customHeightPercent = percent })
 }

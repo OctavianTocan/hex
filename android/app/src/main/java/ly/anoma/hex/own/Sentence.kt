@@ -17,7 +17,16 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     /** The typing model's number of each of the net's words. */
     private val known = IntArray(vocabulary.size) { model.index(vocabulary[it].lowercase()) }
     @Volatile private var heard: Heard? = null
-    @Volatile private var asked: String? = null
+    private class Request(val text: String, val reading: Reading)
+    @Volatile private var asked: Request? = null
+    private var reading = Reading()
+
+    /** Called even when the next field happens to have exactly the same text. */
+    @Synchronized fun forget() {
+        asked = null
+        heard = null
+        reading = Reading()
+    }
 
     /** What [word] costs after [previous] when the word pairs say [cost], in nats. */
     fun cost(previous: Int, word: Int, cost: Double): Double {
@@ -48,35 +57,40 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     /** [text] now stands before the cursor and [previous] is its last word. [ready] is called, on another thread, once what
      * comes next is known, unless it already was or the text went on meanwhile. */
-    fun follow(text: String, previous: Int, ready: () -> Unit) {
+    @Synchronized fun follow(text: String, previous: Int, ready: () -> Unit) {
         val said = text.trimEnd()
-        if (previous < 0 || said.isEmpty()) { asked = null; heard = null; return }
-        if (said == asked) return
+        if (previous < 0 || said.isEmpty()) { forget(); return }
+        if (said == asked?.text) return
         // What it knew was about another text.
-        asked = said; heard = null
+        val request = Request(said, reading)
+        asked = request; heard = null
         val general = model.language in KNOWN && Language.words.here(context)
         if (net == null && !general) return
         worker.execute {
-            if (asked != said) return@execute
+            if (asked !== request) return@execute
             Crashes.guard("sentence", Unit) {
                 val near = net?.let { quick(it, said) }
                 // The strip changes once, not twice, while the language model keeps up.
-                if (near != null && !(general && keepsUp && Language.words.awake)) tell(said, previous, near, QUICK_SHARE, ready)
+                if (near != null && !(general && keepsUp && Language.words.awake)) tell(request, previous, near, QUICK_SHARE, ready)
                 if (general) Language.words.run {
-                    if (asked != said) return@run
+                    if (asked !== request) return@run
                     val from = System.nanoTime()
-                    val far = deep(said)
+                    val far = deep(said, request.reading)
                     keepsUp = far != null && System.nanoTime() - from < SOON
                     if (far != null && near != null) for (i in far.indices) far[i] = DEEP * far[i] + (1 - DEEP) * near[i]
-                    if (far != null) tell(said, previous, far, DEEP_SHARE, ready) else if (near != null) tell(said, previous, near, QUICK_SHARE, ready)
+                    if (far != null) tell(request, previous, far, DEEP_SHARE, ready) else if (near != null) tell(request, previous, near, QUICK_SHARE, ready)
                 }
             }
         }
     }
 
-    private fun tell(said: String, previous: Int, chances: FloatArray, share: Double, ready: () -> Unit) {
-        if (asked != said) return
-        heard = Heard(previous, chances, best(chances, LIKELIEST, chances.indices), share)
+    private fun tell(request: Request, previous: Int, chances: FloatArray, share: Double, ready: () -> Unit) {
+        if (asked !== request) return
+        val result = Heard(previous, chances, best(chances, LIKELIEST, chances.indices), share)
+        synchronized(this) {
+            if (asked !== request) return
+            heard = result
+        }
         ready()
     }
 
@@ -136,7 +150,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     /** The same by the language model. It tells one token of the next word, which is all of a common one; words that begin
      * alike share it as often as each is used. */
-    private fun deep(text: String): FloatArray? {
+    private fun deep(text: String, reading: Reading): FloatArray? {
         if (!Language.words.ready(context)) return null
         val starts = starts() ?: return null
         val chances = Language.words.next(context, reading.on(text)) ?: return null
@@ -178,7 +192,6 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         const val REACH = 240
         private const val LONGEST = 700
         private const val OVERLAP = 24
-        private val reading = Reading()
         /** Enough for the strip after those that may never be suggested are left out. */
         private const val SHOWN = 6
         private val WORD = Regex("\\p{L}[\\p{L}'’]*")
