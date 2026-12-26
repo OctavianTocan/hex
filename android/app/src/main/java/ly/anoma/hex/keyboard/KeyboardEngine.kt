@@ -952,11 +952,12 @@ internal class KeyboardEngine(
         }
     }
 
-    internal fun predictPhrase(limit: Int, threshold: Int, ready: (String, () -> Boolean) -> Unit) {
+    internal fun predictPhrase(limit: Int, threshold: Int, choice: Int, current: () -> Boolean, ready: (String, () -> Boolean) -> Unit) {
         val w = word ?: return
         val model = w.decoder.model
         val net = model.sentence ?: return
-        if (!hardwareTyping || !previewsAllowed || !offered || w.token.isNotEmpty() || swiping || model.language != "en") return
+        if (!hardwareTyping || !previewsAllowed || !offered || w.token.isNotEmpty() || swiping ||
+            model.language !in ly.anoma.hex.own.Sentence.KNOWN) return
         val start = before()
         if (start.isBlank() || start.last() !in " ,.!?:;\n" || start.none(Char::isLetter) || !atEnd()) return
         val generation = edits
@@ -964,11 +965,14 @@ internal class KeyboardEngine(
         fun valid() = generation == edits && w === word && surface != null && offered && hardwareTyping && !swiping &&
             w.token.isEmpty() && atEnd() && before() == start && w.suggestSwearWords == swears
         background.execute {
-            val phrase = guard("phrase", null) { net.continuation(start, limit, threshold, swears) { edits == generation } } ?: return@execute
-            main?.post {
-                if (valid()) {
-                    val text = if (w.addsCapitals) phrase else phrase.lowercase()
-                    ready(text) { valid() && chooseSuggestion(text) }
+            guard("phrase", Unit) {
+                net.predict(start, limit, threshold, swears, choice, { edits == generation && current() }) { phrase ->
+                    if (phrase != null) main?.post {
+                        if (current() && valid()) {
+                            val text = if (w.addsCapitals) phrase else phrase.lowercase()
+                            ready(text) { valid() && chooseSuggestion(text) }
+                        }
+                    }
                 }
             }
         }

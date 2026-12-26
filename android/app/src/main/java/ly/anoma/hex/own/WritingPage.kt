@@ -44,7 +44,7 @@ internal fun writingName(context: android.content.Context, grammar: Boolean): St
 
 /** Every card opens the choices for just that task. Downloads are shared by both writing tools. */
 @Composable
-internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: () -> Unit, rewrite: () -> Unit) {
+internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: () -> Unit, rewrite: () -> Unit, ghost: () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { Language.refresh(context); PhoneWriter.check() }
     val nano by PhoneWriter.status.collectAsState()
@@ -70,7 +70,14 @@ internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: (
         else -> R.string.prediction_low_memory
     }
     task(R.string.models_predict, R.string.role_predict, stringResource(R.string.using_model, stringResource(prediction)), predictions)
-    key(nano, files) {
+    val moves = Moves.of(context)
+    val preference = moves.phraseModel
+    task(R.string.own_phrase_title, R.string.role_ghost, when {
+        !moves.phrases -> stringResource(R.string.ghost_off)
+        else -> phraseStatus(preference, nano, words, layout?.layoutCode)
+    }, ghost)
+    var revision by remember { mutableIntStateOf(0) }
+    key(nano, files, revision) {
         for (review in listOf(true, false)) {
             val name = writingName(context, review)
             val chosen = PhoneWriter.choice(context, review)
@@ -83,7 +90,29 @@ internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: (
                 if (review) R.string.role_grammar else R.string.role_rewrite, status, if (review) grammar else rewrite)
         }
     }
+    Heading(R.string.auto_options)
+    PhoneWriterCard { revision++ }
     Label(stringResource(R.string.own_writing_private), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
+}
+
+@Composable
+internal fun phraseStatus(choice: Int, nano: PhoneWriter.Status, words: State, language: String?): String {
+    val context = LocalContext.current
+    val preferred = stringResource(when (choice) {
+        1 -> R.string.models_words
+        2 -> R.string.models_nano
+        else -> R.string.ghost_local
+    })
+    val available = when (choice) {
+        1 -> Sentence.useDownload(context) && words == State.Ready && Language.words.here(context) && Language.words.canLoad(context)
+        2 -> nano == PhoneWriter.Status.Ready
+        else -> true
+    }
+    return when {
+        language !in Sentence.KNOWN || choice == 0 && language != "en" -> stringResource(R.string.ghost_word_only, preferred)
+        !available -> stringResource(if (language == "en") R.string.ghost_backup else R.string.ghost_word_only, preferred)
+        else -> stringResource(R.string.using_model, preferred)
+    }
 }
 
 @Composable
@@ -134,8 +163,6 @@ internal fun WriterPage(grammar: Boolean) {
             if (choice != null) Entry(stringResource(R.string.selected_model, stringResource(choice.title)), writingName(context, grammar), noteLines = Int.MAX_VALUE)
         }
     }
-    Heading(R.string.auto_options)
-    PhoneWriterCard(changed)
     Heading(R.string.local_for_role)
     Label(stringResource(R.string.local_explained, role), size = 14, muted = true, mod = Modifier.padding(horizontal = 12.dp))
     if (!Language.able) Card { Entry(stringResource(R.string.models_device)) }

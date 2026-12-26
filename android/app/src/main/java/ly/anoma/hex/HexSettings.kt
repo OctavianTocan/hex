@@ -420,7 +420,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         Page.Bar -> listOf(R.string.clipboard_keys, R.string.tools_between_words, R.string.keyboard_tools, R.string.hex_key_left)
                                         Page.Clipboard -> listOf(R.string.clipboard_history, R.string.offer_copied, R.string.own_pictures, R.string.password_manager_suggestions)
                                         Page.Privacy -> listOf(R.string.own_private)
-                                        Page.Phrases -> listOf(R.string.accept_space, R.string.own_phrase_on, R.string.own_cursor_opacity, R.string.own_phrase_pause)
+                                        Page.Phrases -> listOf(R.string.ghost_engine, R.string.accept_space, R.string.own_phrase_on, R.string.own_cursor_opacity, R.string.own_phrase_pause)
                                         Page.Layout -> listOf(R.string.swiftkey_layout, R.string.compact_german, R.string.hungarian_qwerty, R.string.arabic_layout, R.string.korean_layout)
                                         Page.Gestures -> listOf(R.string.delete_words, R.string.hardware_keyboard, R.string.hold_space, R.string.swipe_delete_letters)
                                         Page.VoiceBehavior -> listOf(R.string.voice_only_mode, R.string.voice_bar_first, R.string.voice_bar_from_menu, R.string.speech_requests)
@@ -508,7 +508,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Motion -> ly.anoma.hex.own.MotionPage(typing, revision) { PracticeCard(practice) { practice = it } }
                     Page.Scene -> ly.anoma.hex.own.ScenePage { open(Page.Live) }
                     Page.Live -> ly.anoma.hex.own.LivePage()
-                    Page.Phrases -> ly.anoma.hex.own.PhrasePage()
+                    Page.Phrases -> ly.anoma.hex.own.PhrasePage { open(Page.PredictionModel) }
                     Page.Words -> ly.anoma.hex.own.WordsPage()
                     Page.Bar -> {
                         Card {
@@ -572,7 +572,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Editing -> ly.anoma.hex.own.EditingPage()
                     Page.Dictionary -> ly.anoma.hex.own.DictionaryPage()
                     Page.Writing -> ly.anoma.hex.own.WritingPage({ open(Page.Model) }, { open(Page.PredictionModel) },
-                        { open(Page.GrammarModel) }, { open(Page.RewriteModel) })
+                        { open(Page.GrammarModel) }, { open(Page.RewriteModel) }, { open(Page.Phrases) })
                     Page.PredictionModel -> ly.anoma.hex.own.PredictionPage { open(Page.Phrases) }
                     Page.GrammarModel, Page.RewriteModel -> ly.anoma.hex.own.WriterPage(page == Page.GrammarModel)
                     Page.SoundMix -> {

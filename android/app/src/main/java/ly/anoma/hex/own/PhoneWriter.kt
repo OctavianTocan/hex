@@ -111,11 +111,37 @@ internal object PhoneWriter {
         finally { work.cancel(); running = null }
     }
 
+    // Independent of the explicit writer. Never interrupt a review for a completion.
+    @Volatile private var predicting: Job? = null
+    fun stopPrediction() { predicting?.cancel() }
+
+    @Synchronized fun predict(prompt: String, current: () -> Boolean, done: (String?) -> Unit) {
+        if (!current()) return
+        stopPrediction()
+        val work = scope.launch(start = CoroutineStart.LAZY) {
+            val text = try {
+                withTimeoutOrNull(1800L) {
+                    if (!current() || running?.isActive == true || status.value != Status.Ready) return@withTimeoutOrNull null
+                    val client = Generation.getClient()
+                    try {
+                        if (client.checkStatus() != FeatureStatus.AVAILABLE || !current()) return@withTimeoutOrNull null
+                        val candidate = client.generateContent(prompt).candidates.firstOrNull()
+                        candidate?.text?.trim()?.takeIf { candidate.finishReason == Candidate.FinishReason.STOP }
+                    } finally { client.close() }
+                }
+            } catch (_: Exception) { null } catch (_: LinkageError) { null }
+            if (isActive && current()) done(text)
+        }
+        predicting = work
+        work.invokeOnCompletion { synchronized(this) { if (predicting === work) predicting = null } }
+        work.start()
+    }
+
     fun stop() { running?.cancel() }
 }
 
 @Composable
-internal fun PhoneWriterCard(changed: () -> Unit) {
+internal fun PhoneWriterCard(showPreference: Boolean = true, changed: () -> Unit) {
     val context = LocalContext.current
     val state by PhoneWriter.status.collectAsState()
     var prefer by remember { mutableStateOf(PhoneWriter.preferred(context)) }
@@ -124,11 +150,12 @@ internal fun PhoneWriterCard(changed: () -> Unit) {
     }
     LaunchedEffect(Unit) { PhoneWriter.check() }
     Card {
-        Toggle(stringResource(R.string.own_nano), stringResource(R.string.own_nano_detail), prefer, default = true) {
-            prefer = it; PhoneWriter.prefer(context, it); changed()
+        if (showPreference) {
+            Toggle(stringResource(R.string.own_nano), stringResource(R.string.own_nano_detail), prefer, default = true, noteLines = Int.MAX_VALUE) {
+                prefer = it; PhoneWriter.prefer(context, it); changed()
+            }
+            Rule()
         }
-
-        Rule()
         Entry(stringResource(when (state) {
             PhoneWriter.Status.Checking -> R.string.own_nano_check
             PhoneWriter.Status.Ready -> R.string.own_nano_ready

@@ -96,6 +96,7 @@ internal class Moves private constructor(context: Context) {
     var phrases by switch("phrases", true)
     var acceptSpace by switch("acceptSpace", true)
     var phraseCursor by switch("phraseCursor", true)
+    var phraseModel by percent("phraseModel", 0..2, 0)
     var phraseLength by percent("phraseLength", 2..5, 3)
     var phraseThreshold by percent("phraseThreshold", 0..2, 1)
     var phrasePause by percent("phrasePause", 50..600, 200)

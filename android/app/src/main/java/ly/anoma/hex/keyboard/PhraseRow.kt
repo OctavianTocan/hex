@@ -16,7 +16,7 @@ import ly.anoma.hex.useInter
 internal class PhraseRow(context: Context, private val ime: HexKeyboard, private val preview: DraftPreview) : LinearLayout(context) {
     private val moves = Moves.of(context)
     var changed: () -> Unit = {}
-    private var revision = 0
+    @Volatile private var revision = 0
     private var acceptVisible: (() -> Boolean)? = null
     fun acceptSpace(): Boolean {
         val accept = acceptVisible ?: return false
@@ -55,7 +55,7 @@ internal class PhraseRow(context: Context, private val ime: HexKeyboard, private
 
     private val predict = Runnable {
         val at = revision
-        if (moves.phrases && isAttachedToWindow) ime.engine.predictPhrase(moves.phraseLength, moves.phraseThreshold) { phrase, accept ->
+        if (moves.phrases && isAttachedToWindow) ime.engine.predictPhrase(moves.phraseLength, moves.phraseThreshold, moves.phraseModel, { at == revision }) { phrase, accept ->
             if (at == revision && isAttachedToWindow && moves.phrases) {
                 dismiss.contentDescription = context.getString(R.string.own_phrase_dismiss)
                 label.text = phrase
@@ -118,6 +118,7 @@ internal class PhraseRow(context: Context, private val ime: HexKeyboard, private
     }
     fun clear() {
         revision++
+        ly.anoma.hex.own.PhoneWriter.stopPrediction()
         acceptVisible = null
         if (completing) { preview.clear(); completing = false }
         removeCallbacks(expire)

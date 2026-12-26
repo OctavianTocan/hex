@@ -259,15 +259,15 @@
     <string name="rewrite_model_title">Rewrite model</string>
     <string name="sound_mix_title">Customize sounds</string>
     <string name="role_voice">Turns your speech into text.</string>
-    <string name="role_predict">Suggests words as you type.</string>
+    <string name="role_predict">Ranks the next word and spelling suggestions.</string>
     <string name="role_grammar">Finds mistakes as you write.</string>
     <string name="role_rewrite">Rephrases or translates your text.</string>
     <string name="using_model">Using %1$s</string>
     <string name="role_auto">Automatic · %1$s</string>
     <string name="voice_preference">Selected %1$s\nUsing %2$s for now</string>
     <string name="basic_detail">Included with h4x. Predicts words and corrects typos without a download.</string>
-    <string name="phrase_model_detail">The built-in predictor also suggests short phrases in supported languages. Choose when and where they appear.</string>
-    <string name="one_prediction_download">One optional download</string>
+    <string name="phrase_model_detail">Choose the model that suggests several words at once.</string>
+    <string name="one_prediction_download">Optional typing model</string>
     <string name="prediction_detail">Uses more of your sentence to rank words in English, Spanish, French, German and Portuguese.</string>
     <string name="use_prediction">Use LFM2.5</string>
     <string name="use_prediction_detail">Turn off to use only built-in predictions and keep the download.</string>
@@ -276,7 +276,7 @@
     <string name="rewrite_model_task">Rewrite my text</string>
     <string name="rewrite_model_detail">Choose what rewrites and translates passages. Grammar has its own choice.</string>
     <string name="selected_model">Selected · %1$s</string>
-    <string name="auto_options">How Automatic works</string>
+    <string name="auto_options">Automatic for Grammar and Rewrite</string>
     <string name="local_for_role">Choose a specific model</string>
     <string name="local_explained">Download once, then tap Use for %1$s. Both writing tools can share the same file. Selecting it here changes only %1$s.</string>
     <string name="used_by_other">Also selected for %1$s</string>
@@ -307,4 +307,15 @@
     <string name="voice_behavior">Voice shortcuts and startup</string>
     <string name="voice_visuals">Choose the recording bar and animation</string>
     <string name="voice_preview_note">Where words appear, speed and fade</string>
+    <string name="ghost_engine">Next phrase model</string>
+    <string name="ghost_local">Built-in English</string>
+    <string name="ghost_local_detail">Fastest. Included with h4x.</string>
+    <string name="ghost_deep_detail">Uses the typing download for English, Spanish, French, German and Portuguese.</string>
+    <string name="ghost_nano_detail">Uses Android’s on-device model. It can take longer to answer.</string>
+    <string name="ghost_off">Ghost text is off</string>
+    <string name="ghost_word_only">%1$s selected · Only word endings are available for this layout and setup.</string>
+    <string name="ghost_backup">%1$s isn’t ready. Using built-in English for now.</string>
+    <string name="ghost_download">Download or enable LFM2.5 for words and phrases.</string>
+    <string name="role_ghost">Offers a short continuation at the cursor.</string>
+    <string name="ghost_example">English preview</string>
 </resources>

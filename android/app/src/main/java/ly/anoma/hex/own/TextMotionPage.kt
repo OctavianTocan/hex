@@ -182,29 +182,57 @@ internal fun LivePage() {
 }
 
 @Composable
-internal fun PhrasePage() {
+internal fun PhrasePage(downloads: () -> Unit) {
     val moves = Moves.of(LocalContext.current)
     var enabled by remember { mutableStateOf(moves.phrases) }
     var cursor by remember { mutableStateOf(moves.phraseCursor) }
     Card { Switch(R.string.own_phrase_on, moves::phrases, R.string.own_phrase_detail) { enabled = moves.phrases } }
-    if (!enabled) return
     val status = ly.anoma.hex.keyboard.DraftPreview.lastStatus
     if (cursor && status != 0) Label(stringResource(status), size = 14, muted = true, lines = 4, mod = Modifier.padding(horizontal = 8.dp))
     val context = LocalContext.current
     var revision by remember { mutableIntStateOf(0) }
-    val start = stringResource(R.string.own_phrase_example)
-    var example by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(revision) {
-        example = withContext(Dispatchers.Default) {
-            runCatching {
-                val model = Sentence.join(context, TypingModel.sharedAsset(context.assets, "en"))
-                repeat(40) { if (model.sentence == null) delay(50) }
-                model.sentence?.continuation(start, moves.phraseLength, moves.phraseThreshold, false) { true }
-            }.getOrNull()
+    val words by Language.words.store.state.collectAsState()
+    val nano by PhoneWriter.status.collectAsState()
+    val choice = remember(revision) { moves.phraseModel }
+    val speech = remember { ly.anoma.hex.speech.SpeechPreferences(context) }
+    val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, speech.spoken)
+    val state = phraseStatus(choice, nano, words, layout?.layoutCode)
+    LaunchedEffect(Unit) { Language.words.store.refresh(context); PhoneWriter.check() }
+    SettingTitle(R.string.ghost_engine, choice, 0) { moves.phraseModel = it; revision++ }
+    Card {
+        listOf(R.string.ghost_local to R.string.ghost_local_detail, R.string.models_words to R.string.ghost_deep_detail,
+            R.string.models_nano to R.string.ghost_nano_detail).forEachIndexed { index, (title, detail) ->
+            if (index > 0) Rule()
+            Entry(stringResource(title), stringResource(detail), if (index == choice) "✓" else "",
+                action = { moves.phraseModel = index; revision++ }, titleLines = 2, noteLines = Int.MAX_VALUE)
         }
     }
-    Card {
+    Label(if (enabled) state else stringResource(R.string.ghost_off), muted = true, size = 14, lines = Int.MAX_VALUE,
+        mod = Modifier.padding(horizontal = 12.dp))
+    if (choice == 1) Card {
+        Entry(stringResource(R.string.models_predict), stringResource(R.string.ghost_download), action = downloads, noteLines = Int.MAX_VALUE)
+    }
+    if (choice == 2 && nano != PhoneWriter.Status.Ready) PhoneWriterCard(showPreference = false) {}
+    val start = stringResource(R.string.own_phrase_example)
+    var example by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(revision, enabled, words, nano) {
+        example = null
+        if (!enabled) return@LaunchedEffect
+        val response = kotlinx.coroutines.CompletableDeferred<String?>()
+        try {
+            withContext(Dispatchers.Default) {
+                val model = Sentence.join(context, TypingModel.sharedAsset(context.assets, "en"))
+                repeat(40) { if (model.sentence == null) delay(50) }
+                model.sentence?.predict(start, moves.phraseLength, moves.phraseThreshold, false, choice, { response.isActive }) {
+                    response.complete(it)
+                } ?: response.complete(null)
+            }
+            example = kotlinx.coroutines.withTimeoutOrNull(3500) { response.await() }
+        } finally { response.cancel() }
+    }
+    if (enabled) Card {
         Column(Modifier.padding(16.dp)) {
+            Label(stringResource(R.string.ghost_example), size = 13, muted = true)
             Label(start.trimEnd())
             Label(example ?: stringResource(R.string.own_phrase_example_empty), muted = true, lines = 2)
         }

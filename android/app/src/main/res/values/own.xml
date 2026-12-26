@@ -314,7 +314,7 @@
     <string name="own_live_size">Text size</string>
     <string name="own_live_glow">Shimmer while finishing</string>
     <string name="own_live_cursor">Preview at the cursor</string>
-    <string name="own_live_cursor_detail">Show faint words at the cursor. If the app runs out of space, show the full preview on the keyboard.</string>
+    <string name="own_live_cursor_detail">Show a faint preview where space allows. The compact bar follows the latest words. Only finished text goes into the app.</string>
     <string name="own_live_float">Drift</string>
     <string name="own_live_pop">Bloom</string>
     <string name="own_live_drift">Fall</string>
@@ -322,7 +322,7 @@
     <string name="own_phrase_title">Ghost text</string>
     <string name="own_phrase_summary">Word endings, phrases and Space to accept</string>
     <string name="own_phrase_on">Predict as I type</string>
-    <string name="own_phrase_detail">See word endings as you type. English can also suggest a short phrase. Tap it in the suggestion strip to accept.</string>
+    <string name="own_phrase_detail">See word endings and short phrases as you type. You can also tap a phrase in the suggestion strip.</string>
     <string name="own_phrase_cursor_detail">Show faint text where you’re writing in compatible apps.</string>
     <string name="own_phrase_length">Maximum words</string>
     <string name="own_phrase_confidence">When to suggest</string>
@@ -366,7 +366,7 @@
     <string name="own_sentence_notice">Undo %1$s</string>
     <string name="own_sentence_close">Dismiss correction</string>
     <string name="own_nano">Prefer Gemini Nano</string>
-    <string name="own_nano_detail">Automatic tries Gemini Nano first when available, then a downloaded model that fits. This preference applies to both writing tools.</string>
+    <string name="own_nano_detail">When Grammar or Rewrite is set to Automatic, try Nano first. Otherwise try an installed model that fits in memory.</string>
     <string name="own_nano_check">Checking this device…</string>
     <string name="own_nano_ready">Gemini Nano is ready</string>
     <string name="own_nano_getting">Android is downloading Gemini Nano…</string>
