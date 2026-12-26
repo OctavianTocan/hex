@@ -75,7 +75,7 @@
     <string name="shortcut_sounds">Key clicks, dictation and volume</string>
     <string name="shortcut_appearance">Themes, key shapes, fonts and colors</string>
     <string name="shortcut_motion">Pop-ups, suggestions and voice</string>
-    <string name="shortcut_keyboard">Layout, correction, languages and swiping</string>
+    <string name="shortcut_keyboard">Layout, languages, gestures and swiping</string>
     <string name="shortcut_voice">Languages, punctuation and transcription</string>
     <string name="confirm_delete">Confirm %1$s</string>
     <string name="confirm_history">Turn off and erase clipboard history</string>
@@ -224,7 +224,7 @@
     <string name="tonette_preset_note">Apply to keys, voice or both. Your volume and mute settings stay the same.</string>
     <string name="tonette_change">Change event</string>
     <string name="tonette_choose">Choose an event</string>
-    <string name="tonette_regular">Custom sounds take priority. Reset them here to hear the regular set.</string>
+    <string name="tonette_regular">Reset a group to restore its usual sounds. Choosing a new sound family also replaces that group.</string>
     <string name="tonette_count">%1$d takes</string>
     <string name="model_whisper">Whisper Small · 190 MB</string>
     <string name="model_bundled">Built-in speech model</string>

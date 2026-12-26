@@ -363,7 +363,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         cancelKey.apply {
             contentDescription = context.getString(R.string.keyboard_cancel_dictation); isFocusable = true
             setTag(R.id.own_felt, true) // Dictation has cues of its own.
-            voiceClick { ime.cancelSpeech() }
+            voiceClick { cancelTake() }
             addView(View(context).apply { isDuplicateParentStateEnabled = true; background = pressable(color(R.color.modifier)) },
                 LayoutParams(pill, pill, Gravity.CENTER))
             addView(icon(R.drawable.ic_cancel), LayoutParams(dp(19), dp(19), Gravity.CENTER))
@@ -417,6 +417,21 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         cancelKey.layoutParams = (cancelKey.layoutParams as LayoutParams).apply { gravity = if (slim) opposite else edge }
             .ends(if (slim) 0 else side + hexWidth, if (slim) side else 0)
         hexKey.layoutParams = (hexKey.layoutParams as LayoutParams).apply { gravity = edge }.ends(side, 0)
+    }
+
+    private var lastCancelX = -1
+    private var cancelUntil = 0L
+    private fun cancelTake() {
+        lastCancelX = cancelKey.left
+        cancelUntil = android.os.SystemClock.uptimeMillis() + 300L
+        ime.cancelSpeech()
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // The menu (or a previous take) can replace × between the two taps.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && event.eventTime < cancelUntil &&
+            event.x >= lastCancelX && event.x < lastCancelX + cancelWidth) return true
+        return super.dispatchTouchEvent(event)
     }
 
     private fun hexTouch(v: View, e: MotionEvent): Boolean {

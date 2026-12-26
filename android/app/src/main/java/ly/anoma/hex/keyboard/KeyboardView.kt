@@ -245,7 +245,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         phrases.selectionMoved(start, end)
         checkGrammar()
         if (strip.recording) draft.moved(start, end)
-        if (!keys.emojiOpen && !strip.recording) edit?.moved(start, end)
+        if (!keys.emojiOpen) edit?.moved(start, end)
         if (menu.visibility == VISIBLE) menu.selectionMoved(start, end)
     }
     fun openAccents(accents: List<String>, from: View) {

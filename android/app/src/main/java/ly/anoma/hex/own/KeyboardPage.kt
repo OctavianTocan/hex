@@ -213,7 +213,7 @@ internal fun SuggestionsPage(typing: TypingPreferences, revision: Int, dictionar
     Group(R.string.own_group_words)
     Card {
         Entry(stringResource(R.string.own_dictionary), stringResource(R.string.own_dictionary_detail), action = dictionary)
-        Rule(); Entry(stringResource(R.string.own_writing), stringResource(R.string.own_writing_detail), action = writing)
+        Rule(); Entry(stringResource(R.string.models_predict), stringResource(R.string.role_predict), action = writing)
         val autocorrect = remember(revision) { typing.autocorrect }
         Rule(); Switch(R.string.settings_autocorrect, R.string.settings_autocorrect_detail, autocorrect) { typing.autocorrect = it }
         run {

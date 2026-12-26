@@ -239,8 +239,8 @@ internal class MicCapture(
         publish(SpeechPhase.Transcribing)
     }
 
-    /** The ✕: discards the dictation recording now, else the ones still transcribing. Earlier
-     * dictations still arrive when a later one is discarded while it records. */
+    /** Cancel the newest take only, including after the microphone has closed.
+     * Earlier accepted takes still arrive in order. */
     fun cancelLatest() {
         val ticket = active
         if (ticket != null) {
@@ -250,7 +250,14 @@ internal class MicCapture(
             stopLooking(ticket)
             active = null
             publish(current())
-        } else cancel(sound = true)
+        } else {
+            val latest = queue.lastOrNull() ?: return
+            queue.removeLast()
+            latest.cancelled = true
+            if (decoding === latest) recognizer.abort(latest.job)
+            publish(current())
+            if (latest.sounds) DictationSounds.play(SoundCue.Cancel)
+        }
     }
 
     /** The keyboard's field went away: a recording stops as with ✓ and is still transcribed, and nothing of it is shown

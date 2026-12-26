@@ -115,7 +115,7 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
             page.addView(button(if (reason == null) R.string.grammar_setup else R.string.own_rewrite_open) { settings() },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
     }
-    if (Grammar.live(context)) page.addView(label(context.getString(if (muted) R.string.grammar_resume else R.string.grammar_pause),
+    if (Grammar.live(context) || GrammarSettings.automatic(context)) page.addView(label(context.getString(if (muted) R.string.grammar_resume else R.string.grammar_pause),
         14f, R.color.quiet).apply {
         gravity = Gravity.CENTER; isFocusable = true; minimumHeight = dp(44)
         setOnClickListener { pause(); redraw() }

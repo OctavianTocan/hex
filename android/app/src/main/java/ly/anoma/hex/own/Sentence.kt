@@ -216,7 +216,10 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         fun on(text: String): String {
             val end = last.takeLast(OVERLAP)
             val at = if (end.length == OVERLAP && last.length < LONGEST) text.lastIndexOf(end) else -1
-            last = if (at >= 0) last + text.substring(at + OVERLAP) else if (text.length <= REACH) text else {
+            val shared = at + OVERLAP
+            // The prefix may have changed even if the last few words match.
+            val extendsContext = at >= 0 && shared <= last.length && last.endsWith(text.substring(0, shared))
+            last = if (extendsContext) last + text.substring(shared) else if (text.length <= REACH) text else {
                 // From the start of a word.
                 val from = text.length - REACH
                 text.substring(text.indexOf(' ', from).takeIf { it in from until text.length - 1 }?.plus(1) ?: from)

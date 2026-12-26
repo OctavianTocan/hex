@@ -937,11 +937,11 @@ internal class KeyboardEngine(
     internal val grammarAllowed get() = correctingField && learnsTyping && !privately() && !secure && !exactField &&
         !keyEventEditor && plainTextField() && target.connected
     internal val quickGrammarAllowed get() = grammarAllowed && typingLanguage() != null && word?.standIn != true && writes == "en"
-    internal val previewsAllowed get() = correctingField && learnsTyping && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
+    internal val previewsAllowed get() = correctingField && learnsTyping && !privately() && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
     internal fun atEnd() = previewsAllowed && target.after(1) == "" && target.selected().isNullOrEmpty()
     internal fun completion(typed: String, suffix: String): (() -> Boolean)? {
         val w = word ?: return null
-        if (typed.length < 2 || typed != w.token || !hardwareTyping || !offered || swiping || !atEnd() ||
+        if (typed.length < 2 || typed != w.token || !hardwareTyping || swiping || !atEnd() ||
             w.knows(typed) || w.twin?.knows(typed) == true) return null
         val start = before()
         if (!start.endsWith(typed)) return null
@@ -1650,12 +1650,12 @@ internal class KeyboardEngine(
     fun type(value: String, physical: Boolean = false) {
         if (searched(value)) return
         if (!target.connected) return
+        if (value == " ") { space(); return }
         if (symbols && !physical && value.isNotBlank()) symbolTyped = true
         keyIn()
         edited()
         // A mark or digit committed over a physical keyboard's word would replace it, as commitText does.
         endComposing()
-        if (value == " ") { space(); return }
         if (value == SmartQuotes.CLOSING_DOUBLE.toString() && closeQuote(SmartQuotes.CLOSING_DOUBLE)) return
         val b = SmartQuotes.decade(value, before()) { old, new -> smartQuotesHere() && replace(old, new) } // "anni ‘" + "8"
         val mark = value.length == 1 && TypingWord.endsWord(value[0])

@@ -85,10 +85,28 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     private var additions = emptyList<Issue>()
     private var later: Runnable? = null
     private fun active(at: Int) = generation == at && host.isShown && ime.isInputViewShown &&
-        ime.engine.grammarAllowed && !paused && Grammar.live(ime)
-    private fun combine(quick: List<Issue>, extra: List<Issue>) = (quick + extra.filter { item ->
-        item !in ignored && quick.none { it.start < item.end && item.start < it.end }
-    }).sortedBy { it.start }
+        ime.engine.grammarAllowed && !paused && enabled()
+    private fun enabled() = Grammar.live(ime) || GrammarSettings.automatic(ime)
+    private fun combine(quick: List<Issue>, extra: List<Issue>): List<Issue> {
+        val merged = quick.toMutableList()
+        for (item in extra) {
+            if (item in ignored) continue
+            val collisions = merged.filter { it.start < item.end && item.start < it.end }
+            if (collisions.isEmpty()) {
+                merged.add(item)
+                continue
+            }
+            // A model can add punctuation to the very spelling fix already offered.
+            // Replace that fix only when both agree on the entire corrected word.
+            val same = collisions.singleOrNull() ?: continue
+            if (same.start == item.start && same.original == item.original && same.suggestion.isNotBlank() &&
+                item.suggestion.startsWith(same.suggestion) && item.suggestion.length > same.suggestion.length &&
+                item.suggestion.drop(same.suggestion.length).all { it in ".,!?:;…" }) {
+                merged[merged.indexOf(same)] = item
+            }
+        }
+        return merged.sortedBy { it.start }
+    }
 
     private fun display(at: Int, source: Draft, found: List<Issue>) {
         if (!active(at)) return
@@ -131,7 +149,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         val start = ime.engine.selectionStart
         val end = ime.engine.selectionEnd
         val skipped = ignored
-        val quick = ime.engine.quickGrammarAllowed
+        val quick = ime.engine.quickGrammarAllowed && Grammar.live(ime)
         worker.execute {
             if (at != generation) return@execute
             val source = runCatching { Draft.read(input, start, end) }.getOrNull()
@@ -165,8 +183,8 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     }
     fun schedule() {
         stopLive()
-        if (!paused && ime.engine.grammarAllowed && Grammar.live(ime)) host.postDelayed(check, GrammarSettings.pause(ime).toLong())
-        else count(0)
+        count(0)
+        if (!paused && ime.engine.grammarAllowed && enabled()) host.postDelayed(check, GrammarSettings.pause(ime).toLong())
     }
     fun cancel() {
         stopLive()
@@ -211,10 +229,9 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
                 checking = false
                 Language.leaveWriters()
                 if (read() != before) { leave(); state = State.Changed; redraw(); return@post }
-                val accepted = extra.orEmpty().filter { item ->
-                    item !in ignored && issues.none { it.start < item.end && item.start < it.end }
-                }
-                issues = (issues + accepted).sortedBy { it.start }
+                val updated = combine(issues, extra.orEmpty())
+                val accepted = updated - issues.toSet()
+                issues = updated
                 if (accepted.isNotEmpty()) index = issues.indexOf(accepted.first())
                 feedback = when {
                     end == Rewriter.End.NoRoom -> R.string.own_rewrite_memory
@@ -304,7 +321,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
             (it.end <= one.start || it.start >= one.end) }.map {
             if (it.start >= one.end) it.copy(start = it.start + one.suggestion.length - one.original.length) else it
         }
-        issues = (basic + remaining.filter { item -> basic.none { it.start < item.end && item.start < it.end } }).sortedBy { it.start }
+        issues = combine(basic, remaining)
         index = issues.indexOfFirst { it.start >= one.start }.coerceAtLeast(0)
         state = if (revert) State.Ready else State.Applied
     }

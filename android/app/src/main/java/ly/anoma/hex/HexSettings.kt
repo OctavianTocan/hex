@@ -422,8 +422,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         Page.Privacy -> listOf(R.string.own_private)
                                         Page.Phrases -> listOf(R.string.ghost_engine, R.string.accept_space, R.string.own_phrase_on, R.string.own_cursor_opacity, R.string.own_phrase_pause)
                                         Page.Layout -> listOf(R.string.swiftkey_layout, R.string.compact_german, R.string.hungarian_qwerty, R.string.arabic_layout, R.string.korean_layout)
-                                        Page.Gestures -> listOf(R.string.delete_words, R.string.hardware_keyboard, R.string.hold_space, R.string.swipe_delete_letters)
+                                        Page.Gestures -> listOf(R.string.delete_words, R.string.own_hardware_full, R.string.hardware_keyboard, R.string.hold_space, R.string.swipe_delete_letters)
                                         Page.VoiceBehavior -> listOf(R.string.voice_only_mode, R.string.voice_bar_first, R.string.voice_bar_from_menu, R.string.speech_requests)
+                                        Page.Writing -> listOf(R.string.models_nano, R.string.own_nano)
+                                        Page.PredictionModel -> listOf(R.string.models_words, R.string.use_prediction)
+                                        Page.GrammarModel -> ly.anoma.hex.own.Writer.entries.map { it.title }
+                                        Page.RewriteModel -> ly.anoma.hex.own.Writer.entries.filterNot { it.grammarOnly }.map { it.title }
                                         Page.Grammar -> listOf(R.string.grammar_mark, R.string.grammar_hints, R.string.grammar_auto, R.string.grammar_pace) +
                                             ly.anoma.hex.own.GrammarSettings.groups.values.flatten()
                                         Page.Suggestions -> listOf(R.string.smart_quotes, R.string.imported_words, R.string.own_habits, R.string.settings_autocorrect,
@@ -437,7 +441,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         Page.Labs -> listOf(R.string.signature, R.string.fast_english, R.string.test_keyboard_on_home)
                                         else -> emptyList()
                                     }
-                                    (listOfNotNull(dest.title, notes[dest]) + labels).any { context.getString(it).contains(find.trim(), true) }
+                                    (listOfNotNull(dest.title, notes[dest]) + labels).any { context.getString(it).contains(find.trim(), true) } ||
+                                    dest == Page.Model && ly.anoma.hex.own.Models.all(context).any { it.name.contains(find.trim(), true) }
                                 })
                         for ((title, destinations) in shown) {
                             if (destinations.isEmpty()) { Label(stringResource(R.string.find_none)); continue }
@@ -513,7 +518,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Bar -> {
                         Card {
                             Toggle(stringResource(R.string.keyboard_tools), stringResource(R.string.keyboard_tools_detail),
-                                typing.keyboardTools, noteLines = Int.MAX_VALUE) { typing.keyboardTools = it }
+                                typing.keyboardTools, default = true, noteLines = Int.MAX_VALUE) { typing.keyboardTools = it }
                             Rule()
                             Toggle(stringResource(R.string.tools_between_words), stringResource(R.string.tools_between_words_detail),
                                 toolsBetweenWords, noteLines = Int.MAX_VALUE) { typing.toolsBetweenWords = it }
@@ -577,8 +582,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.GrammarModel, Page.RewriteModel -> ly.anoma.hex.own.WriterPage(page == Page.GrammarModel)
                     Page.SoundMix -> {
                         val count = ly.anoma.hex.own.Tonette.prefs(context).all.size
-                        if (count > 0) Card {
-                            Entry(stringResource(R.string.tonette_regular))
+                        val custom = remember { count > 0 }
+                        if (count > 0 || custom) Card {
+                            if (count > 0) Entry(stringResource(R.string.tonette_regular))
                             ly.anoma.hex.own.TonetteResets()
                         }
                         ly.anoma.hex.own.AudioPage(typing, revision)
