@@ -24,7 +24,7 @@ import kotlin.math.roundToInt
  * [collapsed]: Labs › Keyboard › Voice bar from the Hex menu's bar in the full keyboard's place instead. It waits
  * idle with the Hex mark to start, and its first key is Show keyboard, which brings the keys back in the same field. */
 internal class VoiceBarView(context: Context, private val tap: () -> Unit, private val cancel: () -> Unit,
-                            private val expand: () -> Unit, val collapsed: Boolean = false) : LinearLayout(context) {
+                            private val expand: () -> Unit = {}, val collapsed: Boolean = false) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
     private val look = ly.anoma.hex.own.KeyLook(context)
     private fun dp(value: Int) = (value * density).roundToInt()
