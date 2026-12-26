@@ -522,7 +522,7 @@ class HexKeyboard : InputMethodService() {
                                    candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         engine.updateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd)
-        view?.selectionMoved(newSelStart, newSelEnd)
+        view?.selectionMoved(newSelStart, newSelEnd, oldSelStart != newSelStart || oldSelEnd != newSelEnd)
     }
 
     // Android 11's inline autofill suggestions (Labs › Keyboard › Password manager suggestions): the
@@ -628,7 +628,7 @@ class HexKeyboard : InputMethodService() {
         capture.cancel()
         if (!switchToNextInputMethod(false)) getSystemService(InputMethodManager::class.java).showInputMethodPicker()
     }
-    private fun idleHint(): String = when {
+    internal fun idleHint(): String = when {
         engine.secure -> getString(R.string.keyboard_hint_password)
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
             getString(R.string.keyboard_hint_microphone)

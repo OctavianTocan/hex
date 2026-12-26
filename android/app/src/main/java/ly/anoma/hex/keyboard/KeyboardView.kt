@@ -175,7 +175,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (!strip.recording && !strip.choosing && !keys.emojiOpen) phrases.correction(changes, caret)
     }
     override fun acceptPrediction() = !strip.recording && !strip.choosing && !keys.emojiOpen && phrases.acceptSpace()
-    override fun clearPrediction() = clearPreviews()
+    override fun clearEditFeedback() {
+        clearPreviews()
+        strip.dismissSpeechNote()
+    }
     fun clearPreviews() { phrases.clear(); draft.clear() }
     fun anchor(info: android.view.inputmethod.CursorAnchorInfo?) {
         draft.position(info)
@@ -242,7 +245,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun rewriteSaid(kept: ly.anoma.hex.own.Written?, what: String) { openRewriting(); if (menu.visibility == VISIBLE) menu.rewriteSaid(kept, what) }
     /** The Hex menu or one of its pages stands in the keys' place. */
     val choosing get() = menu.visibility == VISIBLE
-    fun selectionMoved(start: Int, end: Int) {
+    fun selectionMoved(start: Int, end: Int, moved: Boolean) {
+        if (moved) strip.dismissSpeechNote(keepWithUndo = true)
         phrases.selectionMoved(start, end)
         checkGrammar()
         if (strip.recording) draft.moved(start, end)

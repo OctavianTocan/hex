@@ -134,7 +134,7 @@ internal class KeyboardEngine(
         learnsTyping = false
         tracker.discard()
         main?.removeCallbacks(checkDictation)
-        surface?.clearPrediction()
+        surface?.clearEditFeedback()
         ly.anoma.hex.own.Nearby.forget()
         forgetFieldWords()
     }
@@ -2021,7 +2021,7 @@ internal class KeyboardEngine(
     /** Any edit through the keys ends the Undo dictation offer, a signed dictation's effect on the next, and the
      * last key press's read of the text after the cursor. */
     private fun edited() {
-        surface?.clearPrediction()
+        surface?.clearEditFeedback()
         afterRead = false
         edits++
         unmark(); swept = null

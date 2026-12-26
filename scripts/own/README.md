@@ -27,14 +27,14 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **Themes**: `Themes` changes the colours of what is open in place, without restarting a page; `KeyColors`, `KeyPlaneView`, `HexKeyboard`, `MainActivity`, `QuickDictation`, `FeedbackForm`, `WordsSheet`
 - **Appearance**: `AppearancePage` keeps `KeyPicture` in view while editing keys, letters, icons and backgrounds.
   Tap a key to edit it, replay a word or hold to compare with the start of the session. `KeyLook` remembers
-  each shape and finish independently. Starting points leave typing behavior alone.
+  each shape and finish independently. Templates save the chosen appearance together with typing preferences.
   `GoogleThemes` builds the phone palette. The theme list includes `assets/themes/google.txt` and
   `assets/themes/games.txt`. `Silhouette` supplies the contours and hint clearance without changing hit areas.
 - **Animations**: `MotionPage` previews key pops, press feedback and swipe trails. `Moves` stores the controls.
   `ScenePage` groups voice motion and links to live text.
 - **Live text**: `TextMotionPage` adjusts `WordMotion` and `LiveWords`. The optional compact voice bar stays in `StripView`.
-- **Phrase predictions**: after a pause, `Sentence.continuation` runs the bundled English network for up to five words.
-  `PhraseRow` accepts a tap only after checking the field again. `DraftPreview` draws a noninteractive IME window
+- **Phrase predictions**: the built-in English network, LFM2.5 230M or Gemini Nano can suggest a continuation.
+  `PhraseRow` checks the field again before insertion. Space requires a visible prediction. `DraftPreview` draws a noninteractive IME window
   at the cursor when Android 13+ reports visible editor bounds. It never writes provisional text to the editor.
 - **Backgrounds**: `Backdrop`, behind `KeyboardView`
 - **Key pops**: `PopMotion`, called by `LetterFeedback`
@@ -49,12 +49,12 @@ updater, for our build only). Hex's files only call it, so little can collide:
   so corrections, completions, next words and swipes follow them; `KeyboardEngine.wordEnded` and `listen` tell them the text
 - **Swipes**: `SwipeNet` in `Nets.kt` reads the path, `SwipeDecoder` weighs its words with it. FUTO's model license wants
   "Powered by FUTO Swipe" to stay in the settings
-- **Writing models**: `PhoneWriter` checks Android's on-device Gemini Nano service. Rewrite and explicit deeper
-  grammar checks can also use LFM3 or Gemma 4 E2B through `Language` and llama.cpp (`cpp/words.cpp`).
+- **Writing models**: `PhoneWriter` checks Android's on-device Gemini Nano service. Rewrite and deeper grammar checks
+  have separate choices. `Writer` lists the local alternatives for `Language` and llama.cpp (`cpp/words.cpp`).
   Only `WritingPage` offers downloads. Keep each revision, byte count, SHA-256 and prompt format together.
-  The small model for typing is independent.
+  LFM2.5 230M shares one download between word ranking and phrase prediction. Each has its own switch or choice.
 - **Grammar**: `Grammar` and `EnglishForms` check English on the phone without downloading anything.
-  `GrammarReview` checks the field and selection again before each edit, including undo. `GrammarEdits`
+  `GrammarReview` schedules checks while typing and validates the field and selection before each edit, including undo. `GrammarEdits`
   converts a deeper check into individual suggestions. The model never applies its own output.
 - **Picture names**: `PictureNames` in `Nearby.kt` reads a fresh screenshot or clipboard image on request using
   the Play services text recognizer. Names expire after two minutes or a field change. No assistant role is used.

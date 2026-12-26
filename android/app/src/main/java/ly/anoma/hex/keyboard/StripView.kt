@@ -147,6 +147,18 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private var undoing = false
     /** The hint line holds a dictation's note ("No speech heard", "Stopped at 10 minutes"), not the idle hint. */
     private var noting = false
+    private val expireSpeechNote = Runnable { dismissSpeechNote() }
+
+    // A speech failure must not keep the grammar badge and tools hidden after editing resumes.
+    fun dismissSpeechNote(keepWithUndo: Boolean = false) {
+        if (!noting || !idle || (keepWithUndo && undoing)) return
+        removeCallbacks(expireSpeechNote)
+        noting = false
+        hint = ime.idleHint()
+        if (!choosing) statusText.text = hint
+        update()
+    }
+
     // A dismissible line in the hint's place (Hex Preview's update): it goes for this field once typing starts.
     private val noticeRow = LinearLayout(context)
     private val noticeText = TextView(context)
@@ -745,7 +757,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
      * dictation is running. */
     fun status(phase: SpeechPhase, hint: String, menuVisible: Boolean, note: Boolean = false) {
         this.hint = hint
+        removeCallbacks(expireSpeechNote)
         noting = note && phase == SpeechPhase.Idle
+        if (noting) {
+            val accessibility = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+            val timeout = accessibility?.getRecommendedTimeoutMillis(3500, android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT) ?: 3500
+            postDelayed(expireSpeechNote, timeout.toLong())
+        }
         val wasIdle = idleRow.visibility == VISIBLE
         idle = phase == SpeechPhase.Idle
         val processing = phase == SpeechPhase.Transcribing
@@ -836,6 +854,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(expireSpeechNote)
         removeCallbacks(copyExpired)
         removeCallbacks(showWaiting); waiting = null; wordMotion.stop()
         cancelGestures()
