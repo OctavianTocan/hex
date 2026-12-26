@@ -276,7 +276,7 @@ internal enum class Scene(val title: Int) {
         override fun draw(canvas: Canvas, stage: Stage, heard: Heard) {
             for (i in 0 until 4) {
                 val x = stage.wide * (.5f + .42f * sin(heard.time * (.5f + i * .17f) + i * 1.7f)); val y = stage.middle + stage.high * .22f * cos(heard.time * (.9f + i * .2f) + i)
-                val reach = stage.high * (.75f + 1.5f * heard.level * (.7f + .3f * sin(heard.time * 5 + i * 2))); val colour = stage.between(i / 3f)
+                val reach = 1 + stage.high * (.75f + 1.5f * heard.level * (.7f + .3f * sin(heard.time * 5 + i * 2))); val colour = stage.between(i / 3f)
                 stage.fill(colour, .25f + .65f * heard.level)
                 stage.paint.shader = RadialGradient(x, y, reach, colour or (0xff shl 24), colour and 0xffffff, Shader.TileMode.CLAMP)
                 canvas.drawCircle(x, y, reach, stage.paint); stage.paint.shader = null
