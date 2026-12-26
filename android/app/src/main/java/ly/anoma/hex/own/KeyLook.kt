@@ -61,6 +61,9 @@ internal class KeyLook(private val context: Context) {
         set(value) = change { putInt("corners", value.coerceIn(SHARES)) }
     /** The same in dp. */
     val corner get() = corners * ROUNDEST / 100f
+    var silhouette: Silhouette
+        get() = saved.getString("silhouette", null).let { name -> Silhouette.entries.find { it.name == name } } ?: Silhouette.Classic
+        set(value) = change { putString("silhouette", value.name) }
     var depth: Depth
         get() = Depth.entries[saved.getInt("depth", 0).coerceIn(Depth.entries.indices)]
         set(value) = change { putInt("depth", value.ordinal) }
@@ -93,6 +96,19 @@ internal class KeyLook(private val context: Context) {
         get() = saved.getInt("veil", 45).coerceIn(VEILS)
         set(value) = change { putInt("veil", value.coerceIn(VEILS)) }
     /** The top bar's tools in their order, a hidden one with a minus before it. Empty is as they come. */
+    var editing by setting("editing", false)
+    var repeatArrows by setting("repeatArrows", true)
+    var editHeight: Int
+        get() = saved.getInt("editHeight", 100).coerceIn(100..150)
+        set(value) = change { putInt("editHeight", value.coerceIn(100..150)) }
+    var editOrder: String
+        get() = saved.getString("editOrder", "").orEmpty()
+        set(value) = change { putString("editOrder", value) }
+    private fun setting(key: String, initial: Boolean) = object : kotlin.properties.ReadWriteProperty<KeyLook, Boolean> {
+        override fun getValue(thisRef: KeyLook, property: kotlin.reflect.KProperty<*>) = saved.getBoolean(key, initial)
+        override fun setValue(thisRef: KeyLook, property: kotlin.reflect.KProperty<*>, value: Boolean) = change { putBoolean(key, value) }
+    }
+
     var tools: String
         get() = saved.getString("tools", "").orEmpty()
         set(value) = change { putString("tools", value) }
@@ -105,7 +121,7 @@ internal class KeyLook(private val context: Context) {
             putInt("sideKey", SideKey.Emoji.ordinal)
         }
     }
-    private val usual get() = borders && letters == 100 && corners == CORNERS && depth == Depth.Flat && ground == Ground.Plain
+    private val usual get() = borders && silhouette == Silhouette.Classic && letters == 100 && corners == CORNERS && depth == Depth.Flat && ground == Ground.Plain
     val isHex get() = usual && !round && font == KeyFont.Inter && icons == Icons.Hex && sideKey == SideKey.Emoji
     val isGboard get() = usual && round && font == KeyFont.Google && icons == Icons.Google && sideKey == SideKey.Comma
 
@@ -130,7 +146,7 @@ internal class KeyLook(private val context: Context) {
         private const val ROUNDEST = 20
         /** [ly.anoma.hex.keyboard.KeyboardMetrics.CORNER] as a share of [ROUNDEST]. */
         private const val CORNERS = 35
-        private val SHAPES = listOf("borders", "round", "phoneFont", "font", "solid", "icons", "spaceName", "sideKey", "letters", "corners", "depth", "ground")
+        private val SHAPES = listOf("borders", "round", "phoneFont", "font", "solid", "icons", "spaceName", "sideKey", "letters", "corners", "silhouette", "depth", "ground")
         private val SOLID = mapOf(
             R.drawable.ic_emoji to R.drawable.ic_solid_emoji, R.drawable.ic_own_edit to R.drawable.ic_solid_edit, R.drawable.ic_own_rewrite to R.drawable.ic_solid_rewrite,
             R.drawable.ic_clipboard to R.drawable.ic_solid_clipboard, R.drawable.ic_own_theme to R.drawable.ic_solid_theme,

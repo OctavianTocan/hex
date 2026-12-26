@@ -15,4 +15,5 @@ internal interface KeyboardSurface {
     fun undoDictation(shown: Boolean)
     /** The strip's tools changed (Labs › Keyboard › Keyboard tools): Undo follows the last autocorrection. */
     fun toolsChanged() {}
+    fun clearPrediction() {}
 }

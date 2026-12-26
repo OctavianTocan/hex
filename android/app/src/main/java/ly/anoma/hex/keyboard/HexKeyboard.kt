@@ -359,17 +359,18 @@ class HexKeyboard : InputMethodService() {
 
     /** Labs › Keyboard › Hardware keyboard: Android hides the whole input view (mic and strip included) while a
      * physical keyboard is attached, so Hex answers with its strip instead. Any other case is Android's to decide. */
-    override fun onEvaluateInputViewShown(): Boolean = hardwareStrip() || super.onEvaluateInputViewShown()
+    override fun onEvaluateInputViewShown(): Boolean = hardwareInput() || super.onEvaluateInputViewShown()
 
     /** The same for Android's own second check: without it the keys stay hidden even when the input view says it
      * wants to show (the "Show on-screen keyboard" setting is off while a keyboard is attached). */
     override fun onShowInputRequested(flags: Int, configChange: Boolean): Boolean =
-        hardwareStrip() || super.onShowInputRequested(flags, configChange)
+        hardwareInput() || super.onShowInputRequested(flags, configChange)
 
     /** Whether the showing is Labs › Keyboard › Hardware keyboard's strip: the lab is on, a Bluetooth or USB keyboard
      * is attached, and the person has not asked Android to keep the on-screen keyboard up with it. The voice bar,
      * whose showing is explicit, is never replaced. */
-    internal fun hardwareStrip(): Boolean = barKind() == null && HardwareKeyboard.strip(feedback.hardwareKeyboard,
+    internal fun hardwareStrip(): Boolean = hardwareInput() && !Moves.of(this).fullKeys
+    private fun hardwareInput(): Boolean = barKind() == null && HardwareKeyboard.strip(feedback.hardwareKeyboard,
         resources.configuration.keyboard, resources.configuration.hardKeyboardHidden, showImeWithHardKeyboard())
 
     /** Android's "Show on-screen keyboard" while a physical keyboard is attached: on, the keys are the person's own
@@ -454,6 +455,7 @@ class HexKeyboard : InputMethodService() {
     private var typeChanged = false
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        view?.clearPreviews()
         typeChanged = restarting && fieldType != attribute.inputType to attribute.imeOptions
         fieldType = attribute.inputType to attribute.imeOptions
         val sameEditor = restarting && inField && capture.phase != SpeechPhase.Idle &&
@@ -513,6 +515,11 @@ class HexKeyboard : InputMethodService() {
         watchClipboard()
         offerKept()
     }
+    override fun onUpdateCursorAnchorInfo(info: android.view.inputmethod.CursorAnchorInfo?) {
+        super.onUpdateCursorAnchorInfo(info)
+        view?.anchor(info)
+    }
+
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
                                    candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
@@ -707,7 +714,7 @@ class HexKeyboard : InputMethodService() {
             return false
         }
         engine.clearForDictation(); lookAround(screen = true)
-        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby::hints), field.current, live = view?.compact == false && Moves.of(this).liveWords)
+        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby::hints), field.current, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
         nextEnglish = null
         return true
     }
@@ -890,6 +897,7 @@ class HexKeyboard : InputMethodService() {
      * kept to offer, never typed into another field. Either way the microphone closes now. A kept dictation the strip
      * already offered goes with this showing. */
     private fun leaveEditor(fieldGone: Boolean) {
+        view?.clearPreviews()
         bar?.removeCallbacks(pendingLeave)
         viewing = false; watchClipboard()
         taken.clear()

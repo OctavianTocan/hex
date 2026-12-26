@@ -73,9 +73,12 @@ private enum class Page(val title: Int) {
     Feedback(R.string.feedback_send_feedback), Diagnostics(R.string.diagnostics),
     Replacements(R.string.words_replacements), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
     HoldDelays(R.string.hold_delay), Holds(R.string.hold_space), Sounds(R.string.dictation_sound),
+    Editing(R.string.own_editing_row), Live(R.string.own_live_style), Phrases(R.string.own_phrase_title),
     HardwareShortcuts(R.string.hardware_shortcut);
     val parent get() = when (this) {
-        Diagnostics, KeyColors, Holds, Sounds, HardwareShortcuts, Words -> Labs
+        Diagnostics, KeyColors, Holds, Sounds, HardwareShortcuts, Words, Phrases -> Labs
+        Editing -> Bar
+        Live -> Scene
         Language, Styles, Replacements, WordsFile, Model, Scene -> Dictation
         Layout, Height, Dictionary, Writing, Bar, HoldDelays, Motion -> Keyboard
         Theme -> Appearance
@@ -276,7 +279,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     Box(Modifier.fillMaxSize().background(colorResource(R.color.page)).safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter) {
         key(page) {
-            Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+            Column(Modifier.widthIn(max = 520.dp).fillMaxWidth()
+                .then(if (page == Page.Words || page == Page.Live) Modifier else Modifier.verticalScroll(rememberScrollState()))
                 .padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column {
@@ -370,9 +374,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Theme -> ThemePage { open(Page.Paint) }
                     Page.Paint -> ly.anoma.hex.own.PaintPage()
                     Page.Motion -> ly.anoma.hex.own.MotionPage(typing, revision) { PracticeCard(practice) { practice = it } }
-                    Page.Scene -> ly.anoma.hex.own.ScenePage()
+                    Page.Scene -> ly.anoma.hex.own.ScenePage { open(Page.Live) }
+                    Page.Live -> ly.anoma.hex.own.LivePage()
+                    Page.Phrases -> ly.anoma.hex.own.PhrasePage()
                     Page.Words -> ly.anoma.hex.own.WordsPage()
-                    Page.Bar -> BarPage()
+                    Page.Bar -> BarPage { open(Page.Editing) }
+                    Page.Editing -> ly.anoma.hex.own.EditingPage()
                     Page.Dictionary -> ly.anoma.hex.own.DictionaryPage()
                     Page.Writing -> ly.anoma.hex.own.WritingPage()
                     Page.Crashes -> ly.anoma.hex.own.CrashPage()
@@ -639,6 +646,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 mod = Modifier.padding(start = 16.dp))
                             Card {
                                 Entry(stringResource(R.string.own_word_motion), stringResource(R.string.own_word_motion_detail), own(Page.Words), { open(Page.Words) })
+                                Rule(); Entry(stringResource(R.string.own_phrase_title), stringResource(R.string.own_phrase_summary), "›", { open(Page.Phrases) })
                                 Rule(); HardwareKeyboardRows(typing, revision) { open(Page.HardwareShortcuts) }
                                 Rule()
                                 // Labs › Keyboard › Emoji favourites: off, the panel is the picker's alone and no pins are read.

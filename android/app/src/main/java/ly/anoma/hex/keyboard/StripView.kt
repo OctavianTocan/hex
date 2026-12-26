@@ -141,6 +141,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val pictureChip = PictureChip(context) { host.flushRollover(); ime.pictures.paste(it) }
 
     private val well = FrameLayout(context)
+    private val language = TextView(context)
+    private val speech = TextView(context)
+    private var slim = false
     private val scope = DotScopeView(context)
     private val cancelKey = FrameLayout(context)
     private val hexKey = FrameLayout(context)
@@ -299,6 +302,21 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
 
         well.background = shape(color(R.color.sheet), pill / 2f)
         well.clipToOutline = true
+        language.apply {
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.accent_ink))
+            background = shape(color(R.color.accent), dp(14) * 1f)
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f)
+        }
+        speech.apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(color(R.color.ink))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.START
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+        }
+        well.addView(language, LayoutParams(dp(46), dp(28), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(5) })
+        well.addView(speech, LayoutParams(-1, -1).apply { marginStart = dp(60); marginEnd = dp(60) })
         well.addView(scope, LayoutParams(-1, -1).apply { marginStart = dp(10); marginEnd = dp(10) })
         // TalkBack says "Recording" as the bar appears and "Transcribing" when it changes (a live region:
         // a pane title would stay behind as the keyboard window's name).
@@ -403,7 +421,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             (waiting == null || now - waitsSince < 500)) {
             if (waiting == null) waitsSince = now
             waiting = slots to token
-            removeCallbacks(showWaiting); postDelayed(showWaiting, 130)
+            removeCallbacks(showWaiting); postDelayed(showWaiting, Moves.of(context).wordPause.toLong().coerceAtMost(500 - (now - waitsSince)))
         } else showSuggestions(slots, token)
     }
     private fun showSuggestions(slots: List<Suggestion?>, token: String) {
@@ -667,6 +685,18 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         idle = phase == SpeechPhase.Idle
         val processing = phase == SpeechPhase.Transcribing
         if (!menuVisible) { statusText.isClickable = false; menuKey.text = context.getString(R.string.keyboard_menu_open); statusText.text = hint }
+        if (!idle) {
+            slim = Moves.of(context).slimVoice
+            language.visibility = if (slim) VISIBLE else GONE
+            speech.visibility = language.visibility
+            scope.layoutParams = LayoutParams(if (slim) dp(46) else -1, -1, Gravity.END).apply { marginStart = dp(10); marginEnd = dp(10) }
+            language.text = (if (ime.nextEnglish == true) "en" else ime.preferences.spoken.code).ifBlank { "Auto" }.uppercase().take(4)
+            speech.setText(when (phase) {
+                SpeechPhase.Opening -> R.string.own_voice_wait
+                SpeechPhase.Listening -> R.string.own_voice_heard
+                else -> R.string.keyboard_transcribing
+            })
+        } else speech.text = ""
         if (idle != wasIdle) showIdle(idle)
         spinner.visibility = if (processing) VISIBLE else GONE
         check.visibility = if (!idle && !processing) VISIBLE else GONE
@@ -683,6 +713,10 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
     /** Before [status]: this phase's hint and whether it is idle, so the caller can close the menu first. */
     fun prepare(phase: SpeechPhase, hint: String) { this.hint = hint; idle = phase == SpeechPhase.Idle }
+    fun transcript(text: String): Boolean {
+        if (slim && recording) speech.text = text
+        return slim
+    }
     fun setLevel(value: Float) = scope.push(value)
 
     /** Idle: suggestions and the Hex mark. Dictating: the mark is ✓ and the well grows out of it, leftwards (or

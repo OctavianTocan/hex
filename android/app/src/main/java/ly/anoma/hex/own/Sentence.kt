@@ -91,6 +91,27 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         return byWord
     }
 
+    /** Roll the bundled model forward separately from the strip. Never feed guesses to learning or the shared context. */
+    fun continuation(text: String, limit: Int, threshold: Int, swears: Boolean, current: () -> Boolean): String? {
+        val network = net ?: return null
+        val minimum = when (threshold) { 0 -> .025f; 1 -> .07f; else -> .16f }
+        var context = text
+        val output = mutableListOf<String>()
+        while (output.size < limit && current()) {
+            val previous = model.context(WORD.findAll(context).lastOrNull()?.value?.lowercase() ?: break)
+            val scores = quick(network, context) ?: break
+            val id = best(scores, 1, scores.indices).firstOrNull() ?: break
+            if (scores[id] < minimum || model.neverSuggest.blocks(id, swears, previous)) break
+            val word = model.text(id)
+            if (!WORD.matches(word) || output.contains(word) || id == previous) break
+            output += word
+            context += "$word "
+        }
+        return output.takeIf { it.size >= 2 && current() }?.joinToString(" ") { word ->
+            if (word == "i" || word.startsWith("i'")) word.replaceFirstChar { it.uppercase() } else word
+        }
+    }
+
     /** The first token of each of the typing model's words, small and with a capital, and which part of the words that begin
      * with that token it makes up. */
     private class Starts(val small: IntArray, val large: IntArray, val smallPart: FloatArray, val largePart: FloatArray)

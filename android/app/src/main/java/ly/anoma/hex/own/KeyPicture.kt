@@ -8,7 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.DrawStyle
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -58,6 +60,9 @@ internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boole
     val mic = painterResource(look.icon(R.drawable.ic_mic))
     val rows = if (numberRow) 5 else 4
     val photo = if (ground == Ground.Photo) Backdrop.photo(context)?.asImageBitmap() else null
+    val contour = remember { android.graphics.Path() }
+    val shape = remember { contour.asComposePath() }
+    val silhouette = look.silhouette
     Canvas(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(100f / (rows * ROW + 5f)).clip(RoundedCornerShape(14.dp))) {
         val base = Color(if (borders) colours.keyboard else colours.bare)
         when (ground) {
@@ -87,13 +92,18 @@ internal fun KeyPicture(look: KeyLook, ground: Ground, veil: Int, borders: Boole
                 val corner = if (pill || round && special) tall / 2 else corners * ROUNDEST * whole
                 val shown = Color(colour).let { if (it.alpha == 1f && !(special && marked)) it.copy(alpha = through) else it }
                 val top = at.y + (box.height - tall) / 2; val low = if (depth == Depth.Edge && borders) 0.7f * whole else 0f
+                val cut = if (pill || round && special) Silhouette.Capsule else silhouette
+                fun face(fill: Color, y: Float = top, height: Float = tall, style: DrawStyle = Fill) {
+                    cut.trace(contour, at.x, y, box.width, height, corner)
+                    drawPath(shape, fill, style = style)
+                }
                 if (borders) when (depth) {
-                    Depth.Edge -> drawRoundRect(Color(ColorUtils.blendARGB(colour or (0xff shl 24), 0xff shl 24, 0.26f)), Offset(at.x, top), Size(box.width, tall), CornerRadius(corner))
-                    Depth.Shadow -> for (step in 1..3) drawRoundRect(Color.Black.copy(alpha = 0.06f), Offset(at.x, top + step * 0.2f * whole), Size(box.width, tall), CornerRadius(corner))
+                    Depth.Edge -> face(Color(ColorUtils.blendARGB(colour or (0xff shl 24), 0xff shl 24, 0.26f)))
+                    Depth.Shadow -> for (step in 1..3) face(Color.Black.copy(alpha = 0.06f), top + step * 0.2f * whole)
                     else -> Unit
                 }
-                drawRoundRect(shown, Offset(at.x, top), Size(box.width, tall - low), CornerRadius(corner))
-                if (borders && depth == Depth.Outline) drawRoundRect(ink.copy(alpha = 0.22f), Offset(at.x, top), Size(box.width, tall), CornerRadius(corner), style = Stroke(1.dp.toPx()))
+                face(shown, height = tall - low)
+                if (borders && depth == Depth.Outline) face(ink.copy(alpha = 0.22f), style = Stroke(1.dp.toPx()))
             }
             return at to box
         }

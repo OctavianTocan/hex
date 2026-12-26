@@ -183,13 +183,20 @@ private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, s
 
 /** Settings › Dictation › While you speak: the picture in the bar, and the words that come while they are said. */
 @Composable
-internal fun ScenePage() {
+internal fun ScenePage(customize: () -> Unit) {
     val moves = Moves.of(LocalContext.current)
     var chosen by remember { mutableStateOf(moves.scene) }
     var accent by remember { mutableStateOf(moves.sceneAccent) }
     var gain by remember { mutableIntStateOf(moves.sceneGain) }
+    var slim by remember { mutableStateOf(moves.slimVoice) }
     var live by remember { mutableStateOf(moves.liveWords) }
-    Card { Toggle(stringResource(R.string.own_live), stringResource(R.string.own_live_detail), live, noteLines = Int.MAX_VALUE) { live = it; moves.liveWords = it } }
+    Card {
+        Toggle(stringResource(R.string.own_voice_slim), stringResource(R.string.own_voice_slim_detail), slim, noteLines = Int.MAX_VALUE) { slim = it; moves.slimVoice = it }
+    }
+    Card {
+        Toggle(stringResource(R.string.own_live), stringResource(R.string.own_live_detail), live, noteLines = Int.MAX_VALUE) { live = it; moves.liveWords = it }
+        if (live) { Rule(); Entry(stringResource(R.string.own_live_style), value = "›", action = customize) }
+    }
     // One clock and one voice for them all.
     val heard = remember { Heard() }
     var picture by remember { mutableIntStateOf(0) }
@@ -236,34 +243,4 @@ private fun SceneTile(scene: Scene, on: Boolean, accent: Boolean, heard: Heard, 
             }
         }
     }
-}
-
-/** Settings › Labs › Suggestion animations: a line that is typed over and over, and how its words take each other's place. */
-@Composable
-internal fun WordsPage() {
-    val moves = Moves.of(LocalContext.current)
-    var chosen by remember { mutableStateOf(moves.words) }
-    var speed by remember { mutableIntStateOf(moves.wordSpeed) }
-    var glide by remember { mutableStateOf(moves.wordsGlide) }
-    var wait by remember { mutableStateOf(moves.wordsWait) }
-    AndroidView({ WordShow(it) }, Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.keyboard))) { it.dress() }
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        WordMove.entries.chunked(3).forEach { three ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                three.forEach { move ->
-                    val on = move == chosen
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(colorResource(if (on) R.color.accent else R.color.sheet))
-                        .selectable(on, role = Role.RadioButton) { chosen = move; moves.words = move }.heightIn(min = 48.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                        Label(stringResource(move.title), size = 15, weight = FontWeight.Medium, inverted = on)
-                    }
-                }
-                repeat(3 - three.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-    if (chosen != WordMove.Still) Card {
-        Percent(R.string.own_motion_speed, speed, Moves.SPEEDS, { speed = it }) { moves.wordSpeed = speed }
-        Rule(); Toggle(stringResource(R.string.own_word_glide), stringResource(R.string.own_word_glide_detail), glide, noteLines = Int.MAX_VALUE) { glide = it; moves.wordsGlide = it }
-    }
-    Card { Toggle(stringResource(R.string.own_word_wait), stringResource(R.string.own_word_wait_detail), wait, noteLines = Int.MAX_VALUE) { wait = it; moves.wordsWait = it } }
 }

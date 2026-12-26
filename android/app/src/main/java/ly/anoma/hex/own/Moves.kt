@@ -46,6 +46,15 @@ internal class Moves private constructor(context: Context) {
         get() = saved.getString("words", null).let { name -> WordMove.entries.firstOrNull { it.name == name } } ?: WordMove.Letters
         set(value) = saved.edit { putString("words", value.name) }
     var wordSpeed by percent("wordSpeed", SPEEDS)
+    var wordDistance by percent("wordDistance", 0..150)
+    var wordFade by percent("wordFade", 10..160)
+    var wordExit by percent("wordExit", 25..200)
+    var wordGlideTime by percent("wordGlideTime", 50..400, 170)
+    var wordStagger by percent("wordStagger", 0..85, 50)
+    var wordPause by percent("wordPause", 50..350, 130)
+    var wordDeparture by percent("wordDeparture", 0..2, 0)
+    var wordCurve by percent("wordCurve", 0..2, 0)
+    fun resetWords() = saved.edit { for (name in saved.all.keys) if (name.startsWith("word")) remove(name) }
     /** A suggestion that stays goes over to its new place. */
     var wordsGlide by switch("wordsGlide", true)
     /** While somebody types fast the suggestions wait for a short pause. */
@@ -57,14 +66,34 @@ internal class Moves private constructor(context: Context) {
     var sceneAccent by switch("sceneAccent", false)
     var sceneGain by percent("sceneGain", GAINS)
     /** What is said shows while it is said. */
+    var fullKeys by switch("fullKeys", false)
+    var slimVoice by switch("slimVoice", false)
     var liveWords by switch("liveWords", true)
+
+    var livePosition by percent("livePosition", 0..2, 0)
+    var liveStyle by percent("liveStyle", 0..5, 0)
+    var liveSpeed by percent("liveSpeed", SPEEDS)
+    var liveSize by percent("liveSize", 70..145)
+    var liveTint by percent("liveTint", 0..100)
+    var liveFade by percent("liveFade", 0..200)
+    var liveStep by percent("liveStep", 0..100, 45)
+    var liveStay by percent("liveStay", 0..2000, 520)
+    var liveGlow by switch("liveGlow", true)
+    var liveCursor by switch("liveCursor", false)
+    var phrases by switch("phrases", false)
+    var phraseCursor by switch("phraseCursor", true)
+    var phraseLength by percent("phraseLength", 2..5, 3)
+    var phraseThreshold by percent("phraseThreshold", 0..2, 1)
+    var phrasePause by percent("phrasePause", 50..600, 200)
+    var cursorOpacity by percent("cursorOpacity", 35..85, 60)
+    fun resetLive() = saved.edit { for (name in saved.all.keys) if (name.startsWith("live")) remove(name) }
 
     /** The pop-ups as they come. */
     fun usual() = saved.edit { for (one in listOf("popup", "speed", "strength", "size", "stay")) remove(one) }
     val isUsual get() = popup == Motion.Rise && speed == 100 && strength == 100 && size == 100 && stay == STAY
 
-    private fun percent(name: String, range: IntRange) = object : kotlin.properties.ReadWriteProperty<Moves, Int> {
-        override fun getValue(thisRef: Moves, property: kotlin.reflect.KProperty<*>) = saved.getInt(name, 100).coerceIn(range)
+    private fun percent(name: String, range: IntRange, initial: Int = 100) = object : kotlin.properties.ReadWriteProperty<Moves, Int> {
+        override fun getValue(thisRef: Moves, property: kotlin.reflect.KProperty<*>) = saved.getInt(name, initial).coerceIn(range)
         override fun setValue(thisRef: Moves, property: kotlin.reflect.KProperty<*>, value: Int) = saved.edit { putInt(name, value.coerceIn(range)) }
     }
     private fun switch(name: String, usual: Boolean) = object : kotlin.properties.ReadWriteProperty<Moves, Boolean> {

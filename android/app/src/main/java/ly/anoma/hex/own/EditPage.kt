@@ -27,18 +27,15 @@ import kotlin.math.roundToInt
 /** The Hex menu's Text editing page, laid out as on Google's keyboard: arrows around Select, start and end below, and
  * Select all (Cut once something is selected), Copy, Paste and Delete on the right. The keys fill the menu's height.
  * An empty field has nothing to move through, select or delete, so only Paste is on there. While Select is on, the arrows and start and end extend the selection. Copy and Cut stay off in password fields. */
-internal class EditPage(private val context: Context, private val body: LinearLayout, private val ime: HexKeyboard) {
+internal class EditPage(private val context: Context, private val body: LinearLayout, ime: HexKeyboard) : EditActions(ime) {
     private val density = context.resources.displayMetrics.density
     private val look = KeyLook(context)
-    private var selecting = false
-    private var selected = false
     private var select: View? = null
     private var all: TextView? = null
     private var copy: View? = null
     private var paste: View? = null
     /** The keys that need some text in the field. */
     private var moving = emptyList<View>()
-    private val input: InputConnection? get() = ime.currentInputConnection.also { ime.engine.unmark() }
 
     private fun dp(n: Float) = (density * n).roundToInt()
 
@@ -114,36 +111,6 @@ internal class EditPage(private val context: Context, private val body: LinearLa
             is TextView -> key.setTextColor(key.textColors.withAlpha(strength))
             is ImageView -> key.imageAlpha = strength
         }
-    }
-
-    /** An arrow at the text's end would move the focus out of the field, so it isn't sent there. */
-    private fun arrow(code: Int) {
-        val input = input ?: return
-        if (!selecting && !selected) {
-            val back = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_UP
-            val rest = if (back) input.getTextBeforeCursor(1, 0) else input.getTextAfterCursor(1, 0)
-            if (rest != null && rest.isEmpty()) return
-        }
-        send(code, if (selecting) SHIFT else 0)
-    }
-
-    /** To the start or the end of the text. Fields that don't tell their text get the keys for it. */
-    private fun edge(code: Int) {
-        val input = input ?: return
-        val field = input.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
-        val words = field?.text ?: return send(code, EDGE or if (selecting) SHIFT else 0)
-        val to = if (code == KeyEvent.KEYCODE_MOVE_HOME) 0 else field.startOffset + words.length
-        input.setSelection(if (selecting) field.startOffset + field.selectionStart else to, to)
-    }
-
-    private fun menu(id: Int) { input?.performContextMenuAction(id) }
-
-    private fun send(code: Int, meta: Int) {
-        val input = input ?: return
-        val time = android.os.SystemClock.uptimeMillis()
-        for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP))
-            input.sendKeyEvent(KeyEvent(time, time, action, code, 0, meta, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
-                KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE))
     }
 
     private fun line(way: Int, vararg parts: Pair<View, Float>) = LinearLayout(context).apply {
@@ -224,6 +191,44 @@ internal class EditPage(private val context: Context, private val body: LinearLa
         const val GAP = 7.8f
         const val LARGER = 1.35f
         const val OFF = 90
+    }
+}
+
+internal open class EditActions(protected val ime: HexKeyboard) {
+    var selecting = false
+    var selected = false
+    protected val input: InputConnection? get() = ime.currentInputConnection.also { ime.engine.unmark() }
+    /** An arrow at the text's end would move the focus out of the field, so it isn't sent there. */
+    protected fun arrow(code: Int) {
+        val input = input ?: return
+        if (!selecting && !selected) {
+            val back = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_UP
+            val rest = if (back) input.getTextBeforeCursor(1, 0) else input.getTextAfterCursor(1, 0)
+            if (rest != null && rest.isEmpty()) return
+        }
+        send(code, if (selecting) SHIFT else 0)
+    }
+
+    /** To the start or the end of the text. Fields that don't tell their text get the keys for it. */
+    protected fun edge(code: Int) {
+        val input = input ?: return
+        val field = input.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        val words = field?.text ?: return send(code, EDGE or if (selecting) SHIFT else 0)
+        val to = if (code == KeyEvent.KEYCODE_MOVE_HOME) 0 else field.startOffset + words.length
+        input.setSelection(if (selecting) field.startOffset + field.selectionStart else to, to)
+    }
+
+    protected fun menu(id: Int) { input?.performContextMenuAction(id) }
+
+    protected fun send(code: Int, meta: Int) {
+        val input = input ?: return
+        val time = android.os.SystemClock.uptimeMillis()
+        for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP))
+            input.sendKeyEvent(KeyEvent(time, time, action, code, 0, meta, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE))
+    }
+
+    companion object {
         const val SHIFT = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
         const val EDGE = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
     }

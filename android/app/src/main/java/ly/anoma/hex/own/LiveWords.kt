@@ -32,12 +32,18 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     private val density = resources.displayMetrics.density
     private val paint = Paint(TextView(context).apply { useInter(500) }.paint).apply { isAntiAlias = true; textSize = 21 * density }
     private val ink = context.getColor(R.color.ink)
-    private val accent = context.getColor(R.color.accent)
+    private val moves = Moves.of(context)
+    private var style = 0
+    private var pace = 1f
+    private var fade = 1f
+    private var glowOn = true
+    private var accent = context.getColor(R.color.accent)
+    private val still get() = style == 5 || !ValueAnimator.areAnimatorsEnabled()
     private val words = ArrayList<Word>()
     private val leaving = ArrayList<Word>()
-    private val line = 31 * density
+    private var line = 31 * density
     private val side = 18 * density
-    private val space = paint.measureText(" ")
+    private var space = paint.measureText(" ")
     private var scroll = 0f
     private var toScroll = 0f
     private var last = 0L
@@ -57,7 +63,20 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     }
 
     /** A dictation starts. */
-    fun begin() { removeCallbacks(leave); refused = false; settled = false; thinking = 0L; if (visibility == VISIBLE) { animate().cancel(); showKeys(1f) }; visibility = GONE; forget() }
+    fun begin() {
+        removeCallbacks(leave)
+        refused = false; settled = false; thinking = 0L
+        style = moves.liveStyle
+        pace = moves.liveSpeed / 100f
+        fade = moves.liveFade / 100f
+        glowOn = moves.liveGlow
+        accent = ColorUtils.blendARGB(ink, context.getColor(R.color.accent), moves.liveTint / 100f)
+        paint.textSize = 21 * density * moves.liveSize / 100f
+        line = paint.textSize * 31 / 21
+        space = paint.measureText(" ")
+        if (visibility == VISIBLE) { animate().cancel(); showKeys(1f) }
+        visibility = GONE; forget()
+    }
     /** What was understood so far. */
     fun heard(text: String) {
         if (refused || settled || text.isBlank()) return
@@ -74,7 +93,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         if (visibility != VISIBLE) return
         thinking = 0L; settled = true
         become(text)
-        removeCallbacks(leave); postDelayed(leave, STAY)
+        removeCallbacks(leave); postDelayed(leave, moves.liveStay.toLong())
     }
     /** Dictation rests. Unless the finished text is still to be seen, the keys come back. */
     fun rest() { if (visibility == VISIBLE && !settled) hide() }
@@ -84,12 +103,12 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         if (visibility != VISIBLE) return
         settled = true
         showKeys(1f)
-        if (!ValueAnimator.areAnimatorsEnabled()) { visibility = GONE; forget(); return }
-        animate().alpha(0f).setDuration(140).withEndAction { visibility = GONE; alpha = 1f; forget() }.start()
+        if (still || fade == 0f) { visibility = GONE; forget(); return }
+        animate().alpha(0f).setDuration((140 * fade / pace).toLong()).withEndAction { visibility = GONE; alpha = 1f; forget() }.start()
     }
     private fun showKeys(alpha: Float) {
         keys.animate().cancel()
-        if (ValueAnimator.areAnimatorsEnabled()) keys.animate().alpha(alpha).setDuration(if (alpha == 0f) 120 else 180).start() else keys.alpha = alpha
+        if (!still && fade > 0) keys.animate().alpha(alpha).setDuration(((if (alpha == 0f) 120 else 180) * fade / pace).toLong()).start() else keys.alpha = alpha
     }
     private fun forget() { words.clear(); leaving.clear(); scroll = 0f; toScroll = 0f }
 
@@ -113,6 +132,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         words.clear()
         for (i in 0 until same) words += old[i].also { it.text = next[i].first }
         var i = 0; var j = 0; var fresh = 0
+        val step = if (settled || still) 0L else (moves.liveStep / pace).toLong()
         while (i < a.size || j < b.size) {
             if (i < a.size && j < b.size && plain(a[i].text) == plain(b[j].first)) { words += a[i].also { it.text = b[j].first }; i++; j++; continue }
             // The stretch until the next word that stays: as many as can turn into each other do.
@@ -126,7 +146,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
                 i++; j++
             }
             while (i < toA) { leaving += a[i].also { it.gone = now }; i++ }
-            while (j < toB) { words += Word(b[j].first, b[j].second, now + fresh++ * STEP); j++ }
+            while (j < toB) { words += Word(b[j].first, b[j].second, now + minOf(420L, fresh++ * step)); j++ }
         }
         lay()
         invalidate()
@@ -142,43 +162,64 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
             word.toX = x; word.toY = y; x += wide
             if (!word.placed) { word.placed = true; word.x = word.toX; word.y = word.toY }
         }
+        val position = moves.livePosition
+        if (position != 0) {
+            val dy = (height - y - line * .35f).coerceAtLeast(0f) * position / 2f
+            for (row in words.groupBy { it.toY }.values) {
+                val end = row.last()
+                val dx = (width - side - end.toX - paint.measureText(end.text)).coerceAtLeast(0f) / 2
+                for (word in row) { word.toX += dx; word.toY += dy }
+            }
+        }
         toScroll = maxOf(0f, y + line * .6f - height)
     }
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { lay() }
 
     override fun onDraw(canvas: Canvas) {
         val now = SystemClock.uptimeMillis()
-        val still = !ValueAnimator.areAnimatorsEnabled()
+        val still = this.still
         val passed = if (last == 0L || still) 1f else ((now - last) / 1000f).coerceIn(0f, .1f)
         last = now
-        val near = 1 - exp(-passed * 16)
+        val near = if (still) 1f else 1 - exp(-passed * 16 * pace)
         scroll += (toScroll - scroll) * near
-        var moves = kotlin.math.abs(toScroll - scroll) > .5f || thinking != 0L
+        var moves = kotlin.math.abs(toScroll - scroll) > .5f || glowOn && thinking != 0L
         canvas.save(); canvas.translate(0f, -scroll)
         for ((i, word) in words.withIndex()) {
             word.x += (word.toX - word.x) * near; word.y += (word.toY - word.y) * near
             if (kotlin.math.abs(word.toX - word.x) + kotlin.math.abs(word.toY - word.y) > .5f) moves = true
             if (word.y - scroll < 0 || word.y - scroll > height + line) continue
-            val t = if (still) 1f else ((now - word.born) / COME).coerceIn(0f, 1f)
+            val age = (now - word.born) * pace
+            val t = if (still) 1f else (age / COME).coerceIn(0f, 1f)
+            val opacity = if (still) 1f else (age / (COME * fade).coerceAtLeast(1f)).coerceIn(0f, 1f)
             val out = 1 - (1 - t) * (1 - t) * (1 - t)
-            val warm = if (still) 1f else ((now - word.born) / WARM).coerceIn(0f, 1f)
-            if (warm < 1f) moves = true
+            val warm = if (still) 1f else (age / WARM).coerceIn(0f, 1f)
+            if (warm < 1f || opacity < 1f || t < 1f) moves = true
             // While the finished text is written, a soft light goes over the words.
-            val glow = if (thinking == 0L) 1f else .72f + .28f * sin((now - thinking) / 190f - i * .45f)
-            val turn = if (word.turned == 0L || still) 1f else ((now - word.turned) / TURN).coerceIn(0f, 1f)
+            val glow = if (thinking == 0L || still || !glowOn) 1f else .72f + .28f * sin((now - thinking) / 190f - i * .45f)
+            val turn = if (word.turned == 0L || still) 1f else ((now - word.turned) * pace / TURN).coerceIn(0f, 1f)
             if (turn < 1f) {
                 moves = true
-                write(canvas, word.was, word.x, word.y - 7 * density * turn, ink, (1 - turn) * (1 - turn))
-                write(canvas, word.text, word.x, word.y + 7 * density * (1 - turn) * (1 - turn), ColorUtils.blendARGB(accent, ink, turn), turn)
-            } else write(canvas, word.text, word.x, word.y + 9 * density * (1 - out), ColorUtils.blendARGB(accent, ink, warm), out * glow)
+                write(canvas, word.was, word.x, word.y - (if (style == 1) 0 else 7) * density * turn, ink, (1 - turn) * (1 - turn))
+                write(canvas, word.text, word.x, word.y + (if (style == 1) 0 else 7) * density * (1 - turn) * (1 - turn), ColorUtils.blendARGB(accent, ink, turn), turn)
+            } else {
+                val travel = density * (1 - out)
+                val x = word.x + if (style == 2) 12 * travel else 0f
+                val y = word.y + when (style) { 0 -> 9 * travel; 4 -> -9 * travel; else -> 0f }
+                if (style == 3 && t < 1f) {
+                    val scale = .8f + .2f * out
+                    canvas.save(); canvas.scale(scale, scale, x + paint.measureText(word.text) / 2, y - paint.textSize / 3)
+                }
+                write(canvas, word.text, x, y, ColorUtils.blendARGB(accent, ink, warm), (1 - (1 - opacity) * (1 - opacity)) * glow)
+                if (style == 3 && t < 1f) canvas.restore()
+            }
         }
         val each = leaving.iterator()
         while (each.hasNext()) {
             val word = each.next()
-            val t = if (still) 1f else (now - word.gone) / GO
+            val t = if (still || fade == 0f) 1f else (now - word.gone) * pace / (GO * fade)
             if (t >= 1f) { each.remove(); continue }
             moves = true
-            write(canvas, word.text, word.x, word.y - 6 * density * t, ink, 1 - t)
+            write(canvas, word.text, word.x, word.y - (if (style == 1) 0 else 6) * density * t, ink, 1 - t)
         }
         canvas.restore()
         if (moves && isShown && !still) postInvalidateOnAnimation()
@@ -195,11 +236,9 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     private companion object {
         const val MOST = 160
         /** In milliseconds: how much later each new word starts, how it comes, cools down, turns into another and goes. */
-        const val STEP = 45L
         const val COME = 260f
         const val WARM = 900f
         const val TURN = 240f
         const val GO = 160f
-        const val STAY = 520L
     }
 }

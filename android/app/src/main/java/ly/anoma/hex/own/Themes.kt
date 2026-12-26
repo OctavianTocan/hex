@@ -28,8 +28,8 @@ import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.R
 import java.io.FileOutputStream
 
-/** Somebody else's theme in Hex's colours, by day and by night. scripts/own/themes.mjs makes all but Gboard's. */
-internal class Theme(val id: String, val name: String, val day: Palette, val night: Palette)
+/** A pair of palettes. Game themes also carry the inspiration for search and attribution. */
+internal class Theme(val id: String, val name: String, val day: Palette, val night: Palette, val game: String? = null)
 
 /** Where a theme comes from, which its name tells when others are called the same. */
 private enum class Source(val file: String, val named: (String) -> String) {
@@ -40,6 +40,7 @@ private enum class Source(val file: String, val named: (String) -> String) {
     CommandLine("opencode-cli.txt", { "$it Terminal" }),
     /** Those people use most in their editors and terminals. */
     Popular("popular.txt", { it }),
+    Games("games.txt", { it }),
 }
 
 /** Hex's colours in the order of `NAMES` in themes.mjs. */
@@ -91,7 +92,7 @@ internal object Themes {
         val painted = Paint.painted(saved(context))
         return plain(context).map { one ->
             if (one.id !in painted) one
-            else Theme(one.id, one.name, paint(context, one.id, night = false).on(one.day), paint(context, one.id, night = true).on(one.night))
+            else Theme(one.id, one.name, paint(context, one.id, night = false).on(one.day), paint(context, one.id, night = true).on(one.night), one.game)
         }
     }
     /** The same as they come. */
@@ -102,8 +103,9 @@ internal object Themes {
     private fun filed(context: Context): List<Theme> = known ?: Source.entries.flatMap { from ->
         context.assets.open("themes/${from.file}").bufferedReader().useLines { lines ->
             lines.map { line ->
-                val (id, name, day, night) = line.split('\t')
-                Theme(id, from.named(name), palette(day), palette(night))
+                val parts = line.split('\t')
+                val (id, name, day, night) = parts
+                Theme(id, from.named(name), palette(day), palette(night), parts.getOrNull(4))
             }.toList()
         }
     }.sortedBy { it.name.lowercase() }.also { known = it }

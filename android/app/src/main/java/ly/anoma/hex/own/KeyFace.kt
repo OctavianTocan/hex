@@ -55,6 +55,33 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
         }
     }
 
+    /** Cached until layout changes. The same contour draws the pressed key and its edge. */
+    private class Cut(val shape: Silhouette) : GradientDrawable() {
+        private val path = android.graphics.Path()
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private var line = 0
+        private var tint = 0
+        override fun onBoundsChange(bounds: Rect) {
+            super.onBoundsChange(bounds)
+            shape.trace(path, bounds.left.toFloat(), bounds.top.toFloat(), bounds.width().toFloat(), bounds.height().toFloat())
+        }
+        override fun setStroke(width: Int, color: Int) { line = width; tint = color }
+        override fun getOutline(outline: Outline) = outline.setPath(path)
+        override fun draw(canvas: Canvas) {
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = color?.defaultColor ?: Color.TRANSPARENT
+            paint.alpha = paint.alpha * alpha / 255
+            canvas.drawPath(path, paint)
+            if (line > 0) {
+                paint.style = android.graphics.Paint.Style.STROKE
+                paint.strokeWidth = line.toFloat()
+                paint.color = tint
+                paint.alpha = paint.alpha * alpha / 255
+                canvas.drawPath(path, paint)
+            }
+        }
+    }
+
     /** A keycap that stands on the keyboard in one of the ways of [Depth]. [down] it lies lower. */
     private class Cap(private val cap: GradientDrawable, colour: Int, paints: KeyPaints, private val density: Float, private val down: Boolean) : Drawable() {
         private val depth = paints.depth
@@ -64,7 +91,7 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
             else -> null
         }
         init { if (depth == Depth.Outline) cap.setStroke(maxOf(1, density.toInt()), ColorUtils.setAlphaComponent(paints.ink, if (down) 0x70 else 0x38)) }
-        private fun copy(colour: Int) = (if (cap is Pill) Pill(cap.most) else GradientDrawable().apply { cornerRadius = cap.cornerRadius }).apply { setColor(colour) }
+        private fun copy(colour: Int) = (if (cap is Pill) Pill(cap.most) else if (cap is Cut) Cut(cap.shape) else GradientDrawable().apply { cornerRadius = cap.cornerRadius }).apply { setColor(colour) }
         private var seen = 255
 
         override fun draw(canvas: Canvas) {
@@ -100,6 +127,7 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
             fun drawn(colour: Int) = when {
                 !paints.borders && shape != KeyShape.Plain -> Pill((PILL * density).toInt())
                 paints.round && shape == KeyShape.Round -> Pill(Int.MAX_VALUE)
+                paints.borders && paints.silhouette != Silhouette.Classic -> Cut(paints.silhouette)
                 else -> GradientDrawable().apply { cornerRadius = paints.corner * density }
             }.apply { setColor(colour) }
             return when {

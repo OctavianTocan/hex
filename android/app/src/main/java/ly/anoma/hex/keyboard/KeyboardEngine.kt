@@ -120,6 +120,7 @@ internal class KeyboardEngine(
     private var fieldLearns = true
     /** Private typing was turned on or off. */
     fun privacyChanged() {
+        surface?.clearPrediction()
         learnsTyping = fieldLearns && !privately()
         ly.anoma.hex.own.Nearby.forget()
         forgetFieldWords()
@@ -453,7 +454,7 @@ internal class KeyboardEngine(
     private var capsMask = -1
     private var capsEdits = -1
     private var capsAnswer = false
-    private var edits = 0
+    @Volatile private var edits = 0
     /** Whether the field asks for a capital here (with Auto-capitalisation on), or caps lock is on: what shift would show. */
     private fun capsWanted(): Boolean {
         if (shift.locked) return true
@@ -915,6 +916,30 @@ internal class KeyboardEngine(
         if (secure || !correctingField || !feedback.autocorrect || !wholeSentence()) { typedTail = ""; return }
         typedTail = (typedTail.dropLast(removed) + text).takeLast(SENTENCE)
     }
+    internal val previewsAllowed get() = correctingField && learnsTyping && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
+    internal fun atEnd() = previewsAllowed && target.after(1) == "" && target.selected().isNullOrEmpty()
+    internal fun predictPhrase(limit: Int, threshold: Int, ready: (String, () -> Unit) -> Unit) {
+        val w = word ?: return
+        val model = w.decoder.model
+        val net = model.sentence ?: return
+        if (!hardwareTyping || !previewsAllowed || !offered || w.token.isNotEmpty() || swiping || model.language != "en") return
+        val start = before()
+        if (!start.endsWith(' ') || start.dropLast(1).lastOrNull()?.isLetter() != true || !atEnd()) return
+        val generation = edits
+        val swears = w.suggestSwearWords
+        fun valid() = generation == edits && w === word && surface != null && offered && hardwareTyping && !swiping &&
+            w.token.isEmpty() && atEnd() && before() == start && w.suggestSwearWords == swears
+        background.execute {
+            val phrase = guard("phrase", null) { net.continuation(start, limit, threshold, swears) { edits == generation } } ?: return@execute
+            main?.post {
+                if (valid()) {
+                    val text = if (w.addsCapitals) phrase else phrase.lowercase()
+                    ready(text) { if (valid()) pickSuggestion(text) }
+                }
+            }
+        }
+    }
+
     private fun forgetFieldWords() {
         typedTail = ""; dropping = null; refused = null
         corrected.clear(); leave.clear(); habitWatch.forget()
@@ -1918,6 +1943,7 @@ internal class KeyboardEngine(
     /** Any edit through the keys ends the Undo dictation offer, a signed dictation's effect on the next, and the
      * last key press's read of the text after the cursor. */
     private fun edited() {
+        surface?.clearPrediction()
         afterRead = false
         edits++
         unmark(); swept = null

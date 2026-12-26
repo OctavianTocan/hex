@@ -28,6 +28,11 @@ import ly.anoma.hex.useInter
 internal class WordMotion(private val row: ViewGroup, private val words: List<TextView>) {
     private val moves = Moves.of(row.context)
     private val density = row.resources.displayMetrics.density
+    private var distance = 1f
+    private var fade = 1f
+    private var spread = .5f
+    private var curve = 0
+    private var glides = 170f
 
     /** What one word is doing: coming since [began], and on its way since [glided]. */
     private class Doing {
@@ -74,6 +79,13 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
         if (!looked) return
         val style = moves.words
         val pace = moves.wordSpeed / 100f
+        distance = moves.wordDistance / 100f
+        fade = moves.wordFade / 100f
+        spread = moves.wordStagger / 100f
+        curve = moves.wordCurve
+        glides = moves.wordGlideTime / pace
+        val exit = when (moves.wordDeparture) { 1 -> WordMove.Fade; 2 -> WordMove.Still; else -> style }
+        val duration = GONE[exit.ordinal] * moves.wordExit / 100f / pace
         val now = SystemClock.uptimeMillis()
         val old = doing.map { it.text }
         val fresh = words.map { it.text.toString() }
@@ -119,7 +131,7 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
             }
             // What is nowhere any more goes from where it was.
             old.forEachIndexed { i, text ->
-                if (text.isNotEmpty() && text !in fresh && kept[i] == 0 && doing[i].wide > 0) leave(i, text, style, drawn, GONE[style.ordinal] / pace)
+                if (exit != WordMove.Still && text.isNotEmpty() && text !in fresh && kept[i] == 0 && doing[i].wide > 0) leave(i, text, exit, drawn, duration)
             }
             show()
         }
@@ -149,7 +161,6 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
 
     private fun show() {
         val now = SystemClock.uptimeMillis()
-        val glides = GLIDE / (moves.wordSpeed / 100f)
         var more = false
         words.forEachIndexed { i, word ->
             val one = doing[i]
@@ -161,7 +172,7 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
             if (one.began != 0L) {
                 val t = ((now - one.began) / one.long).coerceIn(0f, 1f)
                 if (one.tones.isEmpty()) come(word, one.move, t) else {
-                    for (tone in one.tones) tone.show(((t - tone.late * .5f) / .5f).coerceIn(0f, 1f))
+                    for (tone in one.tones) tone.show(((t - tone.late * spread) / ((1 - spread) * fade).coerceAtMost(1 - tone.late * spread)).coerceIn(0f, 1f))
                     word.invalidate()
                 }
                 if (t < 1f) more = true else { one.began = 0L; val x = word.translationX; rest(word); word.translationX = x }
@@ -175,32 +186,32 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
     }
 
     private fun come(view: TextView, move: WordMove, t: Float) {
-        val s = out(t); val left = 1 - s
-        view.alpha = minOf(1f, t * 1.6f)
+        val left = (1 - out(t)) * distance
+        view.alpha = minOf(1f, t * 1.6f / fade)
         when (move) {
             WordMove.Rise -> view.translationY = 11 * density * left
             WordMove.Drop -> view.translationY = -11 * density * left
             WordMove.Slide -> view.translationX += 16 * density * left
-            WordMove.Zoom -> { view.scaleX = .72f + .28f * s; view.scaleY = view.scaleX }
+            WordMove.Zoom -> { view.scaleX = 1 - .28f * left; view.scaleY = view.scaleX }
             WordMove.Flip -> {
                 // It turns up once the other has turned away.
                 val half = ((t - .4f) / .6f).coerceIn(0f, 1f)
-                view.cameraDistance = 4000 * density; view.rotationX = -80 * (1 - out(half)); view.alpha = if (half > 0f) minOf(1f, half * 2) else 0f
+                view.cameraDistance = 4000 * density; view.rotationX = -80 * (1 - out(half)) * minOf(distance, 1.1f); view.alpha = if (half > 0f) minOf(1f, half * 2 / fade) else 0f
             }
             WordMove.Focus -> PopMotion.blur(view, 7 * left)
             else -> Unit
         }
     }
     private fun go(view: TextView, move: WordMove, t: Float) {
-        val s = t * t
+        val s = t * t * distance
         view.alpha = 1 - t
         when (move) {
             WordMove.Rise, WordMove.Cascade -> view.translationY = -9 * density * s
             WordMove.Drop -> view.translationY = 9 * density * s
             WordMove.Slide -> view.translationX = -14 * density * s
             WordMove.Zoom -> { view.scaleX = 1 + .18f * s; view.scaleY = view.scaleX }
-            WordMove.Flip -> { view.cameraDistance = 4000 * density; view.rotationX = 80 * s }
-            WordMove.Focus -> PopMotion.blur(view, 6 * t)
+            WordMove.Flip -> { view.cameraDistance = 4000 * density; view.rotationX = minOf(88f, 80 * s) }
+            WordMove.Focus -> PopMotion.blur(view, 6 * t * distance)
             else -> Unit
         }
     }
@@ -208,7 +219,11 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
         view.alpha = 1f; view.translationX = 0f; view.translationY = 0f; view.scaleX = 1f; view.scaleY = 1f; view.rotationX = 0f
         view.setRenderEffect(null)
     }
-    private fun out(t: Float) = 1 - (1 - t) * (1 - t) * (1 - t)
+    private fun out(t: Float) = when (curve) {
+        1 -> t * t * (3 - 2 * t)
+        2 -> t
+        else -> 1 - (1 - t) * (1 - t) * (1 - t)
+    }
 
     private fun dress(word: TextView, tones: List<Tone>) {
         if (tones.isEmpty()) return
@@ -235,7 +250,7 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
         override fun updateDrawState(paint: TextPaint) {
             if (part >= 1f) return
             paint.alpha = (paint.alpha * part).toInt()
-            if (moves.words == WordMove.Cascade) paint.baselineShift += (7 * density * (1 - out(part))).toInt()
+            if (moves.words == WordMove.Cascade) paint.baselineShift += (7 * density * distance * (1 - out(part))).toInt()
         }
     }
 
@@ -243,7 +258,6 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
         /** In the order of [WordMove], in milliseconds. */
         val LONG = floatArrayOf(130f, 220f, 140f, 170f, 170f, 170f, 170f, 230f, 180f, 1f)
         val GONE = floatArrayOf(80f, 90f, 100f, 110f, 110f, 110f, 100f, 100f, 110f, 1f)
-        const val GLIDE = 170f
     }
 }
 

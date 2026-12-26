@@ -34,6 +34,11 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
      * on this screen). */
     private val size = KeySize.of(resources, ime.feedback.heightShare)
     private val strip = StripView(context, ime, this, compact)
+    private val moves = ly.anoma.hex.own.Moves.of(context)
+    private val edit = if (ly.anoma.hex.own.KeyLook(context).editing) ly.anoma.hex.own.EditingRow(context, ime) else null
+    private val draft = DraftPreview(ime, this)
+    private val phrases = PhraseRow(context, ime, draft)
+    private var fallback = false
     private val keys = KeyPlaneView(context, ime, this, feedback, size)
     private val menu: SpeechMenu
     private var phase = SpeechPhase.Idle
@@ -63,6 +68,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         pad()
         background = Backdrop.of(context)
         if (hand != null) { clipToPadding = false; addView(hand, LayoutParams(0, 0)) }
+        addView(phrases, LayoutParams(-1, phrases.rowHeight))
+        if (edit != null) addView(edit, LayoutParams(-1, edit.rowHeight))
         addView(strip, LayoutParams(LayoutParams.MATCH_PARENT, strip.stripHeight))
         addView(keys, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         if (compact) keys.visibility = GONE
@@ -151,7 +158,15 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         val title = context.getString(R.string.keyboard_pane, page.language.label)
         if (accessibilityPaneTitle != title) accessibilityPaneTitle = title
     }
-    override fun shown(slots: List<Suggestion?>, typed: String) = strip.suggestions(slots, typed)
+    override fun shown(slots: List<Suggestion?>, typed: String) {
+        strip.suggestions(slots, typed)
+        phrases.clear()
+        if (!strip.recording && !strip.choosing && !keys.emojiOpen && typed.isEmpty() && slots.any { it?.kind == Suggestion.Kind.Next }) phrases.schedule()
+    }
+    override fun clearPrediction() = phrases.clear()
+    fun clearPreviews() { phrases.clear(); draft.clear() }
+    fun anchor(info: android.view.inputmethod.CursorAnchorInfo?) = draft.position(info)
+    override fun onDetachedFromWindow() { clearPreviews(); super.onDetachedFromWindow() }
     override fun undoDictation(shown: Boolean) = strip.undo(shown)
     override fun toolsChanged() = strip.update()
     fun notice(notice: StripNotice?) = strip.notice(notice)
@@ -167,6 +182,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
      * replaces its toolbar too); ABC brings both back. Never in the strip without keys, which has no page for it. */
     fun openEmoji() {
         if (compact || strip.recording) return
+        clearPreviews(); edit?.visibility = GONE
         closeMenu(); ime.engine.clearForDictation()
         strip.visibility = GONE; keys.openEmoji(strip.stripHeight); keys.fadeIn()
     }
@@ -174,7 +190,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     val searchingEmoji get() = keys.emojiOpen && keys.searching
     fun closeEmoji() {
         if (!keys.emojiOpen) return
-        keys.closeEmoji(); keys.fadeIn(); strip.appear(); strip.update()
+        edit?.reset(); keys.closeEmoji(); keys.fadeIn(); strip.appear(); strip.update()
     }
     /** The menu takes the keys' height for the page, the number row included: opening it never resizes. */
     private fun resizeMenu() {
@@ -185,7 +201,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     fun openMenu() {
         if (compact || strip.recording) return
-        closeEmoji()
+        clearPreviews(); closeEmoji()
         resizeMenu()
         keys.visibility = GONE; menu.appear()
         strip.choosing = true; strip.menuOpened(); menu.home(); strip.update()
@@ -199,7 +215,11 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun rewriteSaid(kept: ly.anoma.hex.own.Written?, what: String) { openRewriting(); if (menu.visibility == VISIBLE) menu.rewriteSaid(kept, what) }
     /** The Hex menu or one of its pages stands in the keys' place. */
     val choosing get() = menu.visibility == VISIBLE
-    fun selectionMoved(start: Int, end: Int) { if (menu.visibility == VISIBLE) menu.selectionMoved(start, end) }
+    fun selectionMoved(start: Int, end: Int) {
+        if (start != end || phrases.visibility == VISIBLE) phrases.clear()
+        if (!keys.emojiOpen && !strip.recording) edit?.moved(start, end)
+        if (menu.visibility == VISIBLE) menu.selectionMoved(start, end)
+    }
     fun openAccents(accents: List<String>, from: View) {
         openMenu(); if (menu.visibility != VISIBLE) return
         heldAt = IntArray(2).also(from::getLocationInWindow).let { intArrayOf(it[0] + from.width / 2, it[1] + from.height / 2) }
@@ -225,13 +245,15 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     /** [note]: [hint] is a dictation's note, not the idle hint. */
     fun status(phase: SpeechPhase, hint: String, note: Boolean = false) {
+        if (this.phase != phase) clearPreviews()
         cue(this.phase, phase); this.phase = phase
+        if (phase == SpeechPhase.Idle && !keys.emojiOpen) edit?.reset() else edit?.visibility = GONE
         val idle = phase == SpeechPhase.Idle
         strip.prepare(phase, hint)
         if (!idle) { heldAt = null; closeMenu() }
         strip.status(phase, hint, menu.visibility == VISIBLE, note)
         when (phase) {
-            SpeechPhase.Opening -> live.begin()
+            SpeechPhase.Opening -> { fallback = false; live.begin() }
             SpeechPhase.Listening -> Unit
             SpeechPhase.Transcribing -> live.think()
             SpeechPhase.Idle -> live.rest()
@@ -255,11 +277,19 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** Labs › Keyboard › Hex key on the left changed: the strip moves its Hex key to that end. */
     fun hexKeySideChanged() = strip.placeHexKey()
     /** What was understood so far, and the finished text. */
-    fun heard(text: String) { if (strip.recording) live.heard(text) }
+    fun heard(text: String) {
+        if (!strip.recording || phase != SpeechPhase.Listening || !moves.liveWords) return
+        val slim = strip.transcript(text)
+        fun overKeys() {
+            fallback = true
+            if (!slim && !compact && phase == SpeechPhase.Listening && isShown) live.heard(text)
+        }
+        if (!fallback && moves.liveCursor) draft.show(text, true, ::overKeys) else overKeys()
+    }
     fun settle(text: String) = live.settle(text)
     fun setLevel(value: Float) = strip.setLevel(value)
     fun flushRollover() = keys.flushRollover()
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }
     /** The editor went away: the next one starts on the letters. */
-    fun reset() { heldAt = null; closeMenu(); closeEmoji() }
+    fun reset() { clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji() }
 }

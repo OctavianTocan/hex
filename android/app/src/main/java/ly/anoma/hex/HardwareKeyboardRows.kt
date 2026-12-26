@@ -2,6 +2,11 @@ package ly.anoma.hex
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import ly.anoma.hex.own.Moves
 import androidx.compose.ui.res.stringResource
 import ly.anoma.hex.keyboard.HardwareShortcut
 import ly.anoma.hex.typing.TypingPreferences
@@ -18,6 +23,12 @@ internal fun HardwareKeyboardRows(typing: TypingPreferences, revision: Int, shor
     Toggle(stringResource(R.string.hardware_keyboard), stringResource(R.string.hardware_keyboard_detail),
         on, noteLines = Int.MAX_VALUE) { typing.hardwareKeyboard = it }
     if (!on) return
+    val moves = Moves.of(LocalContext.current)
+    var full by remember { mutableStateOf(moves.fullKeys) }
+    Rule()
+    Toggle(stringResource(R.string.own_hardware_full), stringResource(R.string.own_hardware_full_detail), full, noteLines = Int.MAX_VALUE) {
+        full = it; moves.fullKeys = it
+    }
     Rule()
     Entry(stringResource(R.string.hardware_shortcut), stringResource(R.string.hardware_shortcut_detail),
         value = stringResource(shortcut.label), action = shortcuts, noteLines = Int.MAX_VALUE)

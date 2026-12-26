@@ -67,7 +67,9 @@ internal fun ThemePage(customize: () -> Unit) {
     // The first ones are there at once, the rest follow a few in each frame.
     var many by remember { mutableIntStateOf(12) }
     LaunchedEffect(all.size) { while (many < all.size) { withFrameNanos {}; many += 8 } }
-    val found = if (sought.isBlank()) all.take(many) else all.filter { sought.trim().lowercase() in it.name.lowercase() }
+    val found = if (sought.isBlank()) all.take(many) else all.filter { theme ->
+        val query = sought.trim()
+        theme.name.contains(query, true) || theme.game?.let { it.contains(query, true) || query.equals("games", true) || query.equals("game", true) } == true }
     if (found.isEmpty()) Label(stringResource(R.string.own_theme_none), muted = true, mod = Modifier.padding(start = 7.dp))
     Tiles(found, chosen, dark) { Themes.choose(activity, id = it) }
 }
@@ -78,7 +80,7 @@ private fun Tiles(themes: List<Theme>, chosen: String, dark: Boolean, choose: (S
         themes.chunked(2).forEach { pair -> key(pair.first().id) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { theme ->
-                    Tile(theme.name, if (dark) theme.night else theme.day, theme.id == chosen, Modifier.weight(1f)) { choose(theme.id) }
+                    Tile(theme.name, theme.game, if (dark) theme.night else theme.day, theme.id == chosen, Modifier.weight(1f)) { choose(theme.id) }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -93,7 +95,7 @@ private fun Shades(shade: Shade, choose: (Shade) -> Unit) {
 }
 
 @Composable
-private fun Tile(name: String, colours: Palette, on: Boolean, mod: Modifier, choose: () -> Unit) {
+private fun Tile(name: String, game: String?, colours: Palette, on: Boolean, mod: Modifier, choose: () -> Unit) {
     // The ring lies outside the picture with a gap, so the picture's own colours stay what they are.
     Column(mod.selectable(on, interactionSource = null, indication = null, role = Role.RadioButton, onClick = choose)) {
         val ring = if (on) colorResource(R.color.accent) else Color.Transparent
@@ -101,6 +103,8 @@ private fun Tile(name: String, colours: Palette, on: Boolean, mod: Modifier, cho
             .aspectRatio(1.55f).clip(RoundedCornerShape(13.dp)).border(1.dp, Color(colours.rule), RoundedCornerShape(13.dp)))
         Label(name, size = 14, weight = if (on) FontWeight.SemiBold else FontWeight.Medium, muted = !on,
             mod = Modifier.padding(start = 7.dp, end = 7.dp, top = 5.dp))
+        if (game != null) Label(stringResource(R.string.own_inspired, game), size = 12, muted = true,
+            lines = 2, mod = Modifier.padding(horizontal = 7.dp))
     }
 }
 

@@ -41,14 +41,44 @@ private val ROW = 56.dp
 
 /** Settings › Keyboard › Top bar: which tools stand there and in which order. The others stay in the Hex menu. */
 @Composable
-internal fun BarPage() {
+internal fun BarPage(editing: () -> Unit) {
+    val context = LocalContext.current
+    Card { ly.anoma.hex.Entry(stringResource(R.string.own_editing_row), action = editing) }
+    ToolOrder(BarTool.arranged(context), { it.icon }, { it.title }) { BarTool.arrange(context, it) }
+}
+
+@Composable
+internal fun EditingPage() {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
-    var tools by remember { mutableStateOf(BarTool.arranged(context)) }
-    var held by remember { mutableStateOf<BarTool?>(null) }
+    var enabled by remember { mutableStateOf(look.editing) }
+    var repeat by remember { mutableStateOf(look.repeatArrows) }
+    var height by remember { mutableStateOf(look.editHeight) }
+    Card {
+        Toggle(stringResource(R.string.own_editing_row), stringResource(R.string.own_editing_detail), enabled, noteLines = Int.MAX_VALUE) {
+            enabled = it; look.editing = it
+        }
+        if (enabled) {
+            ly.anoma.hex.Rule()
+            Toggle(stringResource(R.string.own_edit_repeat), null, repeat) { repeat = it; look.repeatArrows = it }
+            ly.anoma.hex.Rule()
+            Percent(R.string.own_edit_height, height, 100..150, { height = it }) { look.editHeight = height }
+        }
+    }
+    if (enabled) ToolOrder(EditTool.order(look), { it.icon }, { it.title }) { list ->
+        look.editOrder = list.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
+    }
+}
+
+@Composable
+private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> Int, title: (T) -> Int, arrange: (List<Pair<T, Boolean>>) -> Unit) {
+    val context = LocalContext.current
+    val look = remember { KeyLook(context) }
+    var tools by remember { mutableStateOf(initial) }
+    var held by remember { mutableStateOf<T?>(null) }
     var pulled by remember { mutableFloatStateOf(0f) }
     val row = with(LocalDensity.current) { ROW.toPx() }
-    fun save(next: List<Pair<BarTool, Boolean>>) { tools = next; BarTool.arrange(context, next) }
+    fun save(next: List<Pair<T, Boolean>>) { tools = next; arrange(next) }
     fun moved(from: Int, to: Int) = tools.toMutableList().apply { add(to, removeAt(from)) }
     val up = stringResource(R.string.own_move_up)
     val down = stringResource(R.string.own_move_down)
@@ -68,8 +98,8 @@ internal fun BarPage() {
                         Box(Modifier.size(48.dp, ROW).pointerInput(tool) {
                             detectVerticalDragGestures(
                                 onDragStart = { held = tool; pulled = 0f },
-                                onDragEnd = { held = null; BarTool.arrange(context, tools) },
-                                onDragCancel = { held = null; BarTool.arrange(context, tools) },
+                                onDragEnd = { held = null; arrange(tools) },
+                                onDragCancel = { held = null; arrange(tools) },
                             ) { change, by ->
                                 change.consume()
                                 pulled += by
@@ -82,9 +112,9 @@ internal fun BarPage() {
                             Image(painterResource(R.drawable.ic_own_grip), null, Modifier.size(22.dp),
                                 colorFilter = ColorFilter.tint(colorResource(R.color.quiet)))
                         }
-                        Image(painterResource(look.icon(tool.icon)), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
+                        Image(painterResource(look.icon(icon(tool))), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
                         Box(Modifier.weight(1f)) {
-                            Toggle(stringResource(tool.title), null, on) { now ->
+                            Toggle(stringResource(title(tool)), null, on) { now ->
                                 save(tools.map { if (it.first == tool) tool to now else it })
                             }
                         }

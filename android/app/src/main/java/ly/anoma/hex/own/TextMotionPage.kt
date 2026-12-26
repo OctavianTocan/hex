@@ -1,0 +1,197 @@
+package ly.anoma.hex.own
+
+import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ly.anoma.hex.typing.TypingModel
+import ly.anoma.hex.*
+import kotlin.reflect.KMutableProperty0
+
+@Composable
+private fun Dial(title: Int, setting: KMutableProperty0<Int>, range: IntRange, ms: Boolean = false, change: () -> Unit = {}) {
+    var value by remember { mutableIntStateOf(setting.get()) }
+    Percent(title, value, range, { value = it }, if (ms) R.string.hold_delay_millis else R.string.key_click_volume_percent) {
+        setting.set(value)
+        change()
+    }
+}
+
+@Composable
+private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: Int, change: () -> Unit = {}) {
+    var chosen by remember { mutableIntStateOf(setting.get()) }
+    Label(stringResource(title), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp))
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val columns = if (labels.size == 4) 4 else minOf(3, labels.size)
+        labels.toList().chunked(columns).forEachIndexed { index, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEachIndexed { i, label ->
+                    val at = columns * index + i
+                    val on = at == chosen
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(colorResource(if (on) R.color.accent else R.color.sheet))
+                        .selectable(on, role = Role.RadioButton) { chosen = at; setting.set(at); change() }
+                        .heightIn(min = 48.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                        Label(stringResource(label), size = 15, weight = FontWeight.Medium, inverted = on, lines = 2)
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Switch(title: Int, setting: KMutableProperty0<Boolean>, detail: Int? = null, change: () -> Unit = {}) {
+    var on by remember { mutableStateOf(setting.get()) }
+    Toggle(stringResource(title), detail?.let { stringResource(it) }, on, noteLines = Int.MAX_VALUE) {
+        on = it; setting.set(it); change()
+    }
+}
+
+@Composable
+private fun Controls(reset: () -> Unit, content: @Composable () -> Unit) {
+    var version by remember { mutableIntStateOf(0) }
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        key(version) { content() }
+        Card { Entry(stringResource(R.string.own_motion_usual), action = { reset(); version++ }) }
+    }
+}
+
+@Composable
+internal fun WordsPage() {
+    val moves = Moves.of(LocalContext.current)
+    var revision by remember { mutableIntStateOf(0) }
+    val refresh = { revision++; Unit }
+    val chosen = remember(revision) { moves.words }
+    AndroidView({ WordShow(it) }, Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp))
+        .background(colorResource(R.color.keyboard))) { it.dress() }
+    Controls({ moves.resetWords(); refresh() }) {
+        Options(R.string.own_incoming, moves::wordStyle, *WordMove.entries.map { it.title }.toIntArray(), change = refresh)
+        if (chosen != WordMove.Still) {
+            Card {
+                Dial(R.string.own_motion_speed, moves::wordSpeed, Moves.SPEEDS)
+                Rule(); Dial(R.string.own_word_fade_length, moves::wordFade, 10..160)
+                if (chosen != WordMove.Fade && chosen != WordMove.Letters) {
+                    Rule(); Dial(R.string.own_word_distance, moves::wordDistance, 0..150)
+                }
+                if (chosen == WordMove.Cascade) { Rule(); Dial(R.string.own_word_stagger, moves::wordStagger, 0..85) }
+            }
+            Options(R.string.own_word_curve, moves::wordCurve, R.string.own_word_out, R.string.own_word_smooth, R.string.own_word_linear)
+            Options(R.string.own_word_exit, moves::wordDeparture, R.string.own_word_match, R.string.own_word_fade, R.string.own_word_still, change = refresh)
+            if (remember(revision) { moves.wordDeparture } != 2) Card { Dial(R.string.own_word_exit_duration, moves::wordExit, 25..200) }
+            Card {
+                Switch(R.string.own_word_glide, moves::wordsGlide, R.string.own_word_glide_detail, refresh)
+                if (remember(revision) { moves.wordsGlide }) { Rule(); Dial(R.string.own_word_glide_time, moves::wordGlideTime, 50..400, true) }
+            }
+        }
+        Card {
+            Switch(R.string.own_word_wait, moves::wordsWait, R.string.own_word_wait_detail, refresh)
+            if (remember(revision) { moves.wordsWait }) { Rule(); Dial(R.string.own_word_pause, moves::wordPause, 50..350, true) }
+        }
+    }
+}
+
+private var Moves.wordStyle: Int
+    get() = words.ordinal
+    set(value) { words = WordMove.entries[value] }
+
+@Composable
+internal fun LivePage() {
+    val context = LocalContext.current
+    val moves = Moves.of(context)
+    var revision by remember { mutableIntStateOf(0) }
+    val refresh = { revision++; Unit }
+    val sample = remember { LiveWords(context, View(context)) }
+    Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.keyboard))) {
+        AndroidView({ sample }, Modifier.fillMaxSize())
+    }
+    LaunchedEffect(revision) {
+        while (true) {
+            sample.begin()
+            for (line in listOf(R.string.own_live_sample_one, R.string.own_live_sample_two, R.string.own_live_sample_three)) {
+                sample.heard(context.getString(line)); delay(750)
+            }
+            sample.think(); delay(480)
+            sample.settle(context.getString(R.string.own_live_sample_final))
+            delay(moves.liveStay + 550L)
+        }
+    }
+    Controls({ moves.resetLive(); refresh() }) {
+        Options(R.string.own_live_style, moves::liveStyle, R.string.own_word_rise, R.string.own_word_fade, R.string.own_live_float,
+            R.string.own_live_pop, R.string.own_live_drift, R.string.own_live_plain, change = refresh)
+        Options(R.string.own_edit_position, moves::livePosition, R.string.own_live_top, R.string.own_live_middle, R.string.own_live_bottom, change = refresh)
+        Card {
+            Dial(R.string.own_live_size, moves::liveSize, 70..145, change = refresh)
+            if (remember(revision) { moves.liveStyle } != 5) {
+                Rule(); Dial(R.string.own_motion_speed, moves::liveSpeed, Moves.SPEEDS, change = refresh)
+                Rule(); Dial(R.string.own_live_fade, moves::liveFade, 0..200, change = refresh)
+                Rule(); Dial(R.string.own_live_tint, moves::liveTint, 0..100, change = refresh)
+                Rule(); Dial(R.string.own_live_step, moves::liveStep, 0..100, true, refresh)
+                Rule(); Switch(R.string.own_live_glow, moves::liveGlow, change = refresh)
+            }
+            Rule(); Dial(R.string.own_live_stay, moves::liveStay, 0..2000, true, refresh)
+        }
+        Card {
+            Switch(R.string.own_live_cursor, moves::liveCursor, R.string.own_live_cursor_detail, refresh)
+            if (remember(revision) { moves.liveCursor }) { Rule(); Dial(R.string.own_cursor_opacity, moves::cursorOpacity, 35..85) }
+        }
+    }
+}
+
+@Composable
+internal fun PhrasePage() {
+    val moves = Moves.of(LocalContext.current)
+    var enabled by remember { mutableStateOf(moves.phrases) }
+    var cursor by remember { mutableStateOf(moves.phraseCursor) }
+    Card { Switch(R.string.own_phrase_on, moves::phrases, R.string.own_phrase_detail) { enabled = moves.phrases } }
+    if (!enabled) return
+    val context = LocalContext.current
+    var revision by remember { mutableIntStateOf(0) }
+    val start = stringResource(R.string.own_phrase_example)
+    var example by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(revision) {
+        example = withContext(Dispatchers.Default) {
+            runCatching {
+                val model = Sentence.join(context, TypingModel.sharedAsset(context.assets, "en"))
+                repeat(40) { if (model.sentence == null) delay(50) }
+                model.sentence?.continuation(start, moves.phraseLength, moves.phraseThreshold, false) { true }
+            }.getOrNull()
+        }
+    }
+    Card {
+        Column(Modifier.padding(16.dp)) {
+            Label(start.trimEnd())
+            Label(example ?: stringResource(R.string.own_phrase_example_empty), muted = true, lines = 2)
+        }
+    }
+    Options(R.string.own_phrase_length, moves::lengthIndex, R.string.own_two, R.string.own_three, R.string.own_four, R.string.own_five) { revision++ }
+    Options(R.string.own_phrase_confidence, moves::phraseThreshold, R.string.own_phrase_frequent, R.string.own_phrase_normal, R.string.own_phrase_strict) { revision++ }
+    Card {
+        Dial(R.string.own_phrase_pause, moves::phrasePause, 50..600, true)
+        Rule(); Switch(R.string.own_live_cursor, moves::phraseCursor, R.string.own_phrase_cursor_detail) { cursor = moves.phraseCursor }
+        if (cursor) { Rule(); Dial(R.string.own_cursor_opacity, moves::cursorOpacity, 35..85) }
+    }
+}
+
+private var Moves.lengthIndex: Int
+    get() = phraseLength - 2
+    set(value) { phraseLength = value + 2 }

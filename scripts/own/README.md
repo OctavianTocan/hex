@@ -19,10 +19,16 @@ updater, for our build only). Hex's files only call it, so little can collide:
 
 - **Themes**: `Themes` changes the colours of what is open in place, without restarting a page; `KeyColors`, `KeyPlaneView`, `HexKeyboard`, `MainActivity`, `QuickDictation`, `FeedbackForm`, `WordsSheet`
 - **Looks**: `KeyLook` keeps them, `AppearancePage` sets them, and `KeyPaints`, `KeyCap` and `KeyPlaneView` draw them. "Gboard"
-  there is one step that sets several. `GoogleThemes` makes the phone's colours; `assets/themes/google.txt` holds Gboard's others
+  there is one step that sets several. `GoogleThemes` makes the phone's colours; `assets/themes/google.txt` holds Gboard's others.
+  `assets/themes/games.txt` pairs original light and dark palettes with a searchable game name.
+  `Silhouette` supplies the contours for the keyboard and appearance preview without changing hit areas.
+- **Live text**: `TextMotionPage` adjusts `WordMotion` and `LiveWords`. The optional compact voice bar stays in `StripView`.
+- **Phrase predictions**: after a pause, `Sentence.continuation` runs the bundled English network for up to five words.
+  `PhraseRow` accepts a tap only after checking the field again. `DraftPreview` draws a noninteractive IME window
+  at the cursor when Android 13+ reports visible editor bounds. It never writes provisional text to the editor.
 - **Backgrounds**: `Backdrop`, behind `KeyboardView`
 - **Key pops**: `PopMotion`, called by `LetterFeedback`
-- **Top bar**: `BarTools` has its tools and the menu's tiles, `BarPage` their order, `StripView` shows them
+- **Top bar**: `BarTools` has its tools and the menu's tiles, `BarPage` their order, `StripView` shows them. The optional `EditingRow` uses the same order controls and shares actions with `EditPage`
 - **Text editing and clipboard**: `EditPage` in `SpeechMenu`; Hex's own `ClipboardPage`, in two columns
 - **One-handed**: `HandColumn`, beside the keys in `KeyboardView`
 - **On from the start, off in Hex**: keyboard tools, clipboard history, offering what was just copied, emoji search and
