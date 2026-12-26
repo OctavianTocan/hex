@@ -173,6 +173,7 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
             main.post {
                 val now = ime.currentInputEditorInfo
                 if (now?.packageName != field.packageName || now?.fieldId != field.fieldId) return@post
+                ime.engine.unmark()
                 ime.currentInputConnection?.commitContent(
                     InputContentInfo(shared, ClipDescription(ime.getString(R.string.own_picture), arrayOf(picture.type))),
                     InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)

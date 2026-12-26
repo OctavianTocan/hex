@@ -1,6 +1,10 @@
 package ly.anoma.hex.keyboard
 
 import android.inputmethodservice.InputMethodService
+import android.text.Spanned
+import android.text.style.CharacterStyle
+import android.text.style.SuggestionSpan
+import android.view.inputmethod.InputConnection
 
 /** Everything the keyboard engine may read from or do to the editor. The IME passes its live
  * InputConnection; a test can pass a fake. Each call reaches the field focused at that moment. */
@@ -22,6 +26,8 @@ internal interface KeyboardTextTarget {
     fun deleteCodePointsBefore(count: Int): Boolean
     /** Deletes this much on both sides of the cursor. */
     fun deleteAround(before: Int, after: Int): Boolean = false
+    /** Whether the last [length] letters before the cursor carry more than letters: bold, a link, a mention. */
+    fun styled(length: Int): Boolean = false
     fun beginBatch()
     fun endBatch()
     fun setSelection(start: Int, end: Int): Boolean
@@ -46,6 +52,10 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
     override fun deleteBefore(length: Int) = ic?.deleteSurroundingText(length, 0) ?: false
     override fun deleteCodePointsBefore(count: Int) = ic?.deleteSurroundingTextInCodePoints(count, 0) ?: false
     override fun deleteAround(before: Int, after: Int) = ic?.deleteSurroundingText(before, after) ?: false
+    override fun styled(length: Int): Boolean {
+        val text = ic?.getTextBeforeCursor(length, InputConnection.GET_TEXT_WITH_STYLES) as? Spanned ?: return false
+        return text.getSpans(0, text.length, CharacterStyle::class.java).any { it !is SuggestionSpan }
+    }
     override fun beginBatch() { ic?.beginBatchEdit() }
     override fun endBatch() { ic?.endBatchEdit() }
     override fun setSelection(start: Int, end: Int) = ic?.setSelection(start, end) ?: false

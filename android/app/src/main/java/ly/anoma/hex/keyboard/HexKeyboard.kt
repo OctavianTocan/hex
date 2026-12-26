@@ -589,6 +589,7 @@ class HexKeyboard : InputMethodService() {
 
     /** The strip's Paste tool: the editor's own paste, so Hex never reads the clipboard itself. */
     internal fun pasteClipboard() {
+        engine.unmark()
         if (!engine.secure && currentInputConnection?.performContextMenuAction(android.R.id.paste) == true) engine.pasted()
     }
     /** Labs › Keyboard › Clipboard keys' Copy: the selection, or the whole field when nothing is selected, as an ordinary
@@ -686,12 +687,15 @@ class HexKeyboard : InputMethodService() {
     }
     /** The names around the cursor, and with [screen] on the screen where that is allowed, for dictation and typing. */
     private fun lookAround(screen: Boolean) {
-        if (engine.secure || PrivateTyping.on(this)) return
+        if (engine.secure || !engine.learnsTyping) { Nearby.forget(); return }
         val models = engine.lists
         val input = currentInputConnection ?: return
-        val text = input.getTextBeforeCursor(1_500, 0)?.toString().orEmpty() + input.getTextAfterCursor(500, 0)?.toString().orEmpty()
-        words.execute { Crashes.guard("nearby", Unit) { Nearby.inField(text, models) } }
         val app = fieldPackage
+        // Away from the main thread, as the app may still be opening.
+        words.execute { Crashes.guard("nearby", Unit) {
+            val text = input.getTextBeforeCursor(1_000, 0)?.toString().orEmpty() + input.getTextAfterCursor(300, 0)?.toString().orEmpty()
+            if (app == fieldPackage) Nearby.inField(text, models)
+        } }
         if (screen) ScreenReader.look { texts ->
             words.execute { Crashes.guard("nearby", Unit) { if (app == fieldPackage) Nearby.onScreen(texts, models) } }
         }
