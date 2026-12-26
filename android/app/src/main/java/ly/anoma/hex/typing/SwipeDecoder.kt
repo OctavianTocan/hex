@@ -1,5 +1,6 @@
 package ly.anoma.hex.typing
 
+import ly.anoma.hex.own.LetterNet
 import ly.anoma.hex.own.SwipeNet
 import java.text.Normalizer
 import kotlin.math.abs
@@ -153,6 +154,8 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
     var net: () -> SwipeNet? = { null }
     var withNet = parameters.copy(startRadius = 2.2, endRadius = 2.6, maxStartKeys = 6, maxEndKeys = 10, nearRadius = 2.0,
         minLengthRatio = 0.3, maxLengthRatio = 2.2, shortlist = 400, prefilter = 3000)
+    /** Listens again for English on QWERTY (own/Nets.kt). */
+    var letters: () -> LetterNet? = { null }
     var netWeight = 0.7
     var shapeShare = 0.1
     @Volatile var extra: ExtraWords? = null
@@ -305,6 +308,11 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
 
     /** What [net] hears in the path, with the letters filling 0 to 1 both ways, half a key beyond the outer ones' centres. */
     private fun heard(net: SwipeNet, xs: DoubleArray, ys: DoubleArray, times: DoubleArray?, count: Int, grid: KeyGrid, keys: Keys): Array<DoubleArray> {
+        val heard = pathHeard(net, xs, ys, times, count, grid, keys)
+        return if (keys.qwerty) letters()?.read(heard) ?: heard.chances else heard.chances
+    }
+
+    private fun pathHeard(net: SwipeNet, xs: DoubleArray, ys: DoubleArray, times: DoubleArray?, count: Int, grid: KeyGrid, keys: Keys): SwipeNet.Heard {
         val left = keys.x.min() - 0.5; val wide = keys.x.max() + 0.5 - left
         val top = keys.y.min() - 0.5; val high = keys.y.max() + 0.5 - top
         // Two languages read the same swipe one after the other.
@@ -339,6 +347,8 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
         private val firstKey = IntArray(model.alphabet + 1) { MISSING }
         private val secondKey = IntArray(model.alphabet + 1) { -1 }
         val codesOfKey: Array<IntArray>
+        /** The letters a to z where QWERTY has them. */
+        val qwerty: Boolean
         init {
             val letters = grid.centres.keys.filter { it != '\'' }.sorted()
             x = DoubleArray(letters.size) { grid.centres.getValue(letters[it]).x / grid.pitchX }
@@ -356,6 +366,10 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
                 byKey[keysOf[0]].add(code)
             }
             codesOfKey = Array(letters.size) { byKey[it].toIntArray() }
+            qwerty = letters.joinToString("") == "abcdefghijklmnopqrstuvwxyz" && listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").let { rows ->
+                rows.all { row -> row.zipWithNext().all { (a, b) -> x[a - 'a'] < x[b - 'a'] && abs(y[a - 'a'] - y[b - 'a']) < 0.5 } } &&
+                    y['q' - 'a'] < y['a' - 'a'] && y['a' - 'a'] < y['z' - 'a']
+            }
         }
         val size get() = x.size
         fun skips(code: Int) = firstKey[code] == SKIP
@@ -413,7 +427,7 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
             else -> CONTRACTION_COST + 2
         }
 
-        @Volatile private var lastHeard: Pair<List<Any>, Array<DoubleArray>>? = null
+        @Volatile private var lastHeard: Pair<List<Any>, SwipeNet.Heard>? = null
         private const val SKIP = -1
         private const val MISSING = -2
 
@@ -661,7 +675,8 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
  * main thread before a swipe; [decode] and [ranked] may then run on any thread. */
 internal class SwipeReader(private val spatial: SpatialDecoder) {
     val model get() = spatial.model
-    private val decoder = SwipeDecoder(spatial.model).also { it.net = { ly.anoma.hex.own.Sentence.swipeNet() } }
+    private val decoder = SwipeDecoder(spatial.model).also { it.net = { ly.anoma.hex.own.Sentence.swipeNet() }
+        if (spatial.model.language == "en") it.letters = { ly.anoma.hex.own.Sentence.letterNet() } }
     private var builtFrom: PersonalWords? = null
     private var built = false
 

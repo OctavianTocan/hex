@@ -96,6 +96,7 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
         worker.execute {
             val found = (if (screens) runCatching { screenshot() }.getOrNull() else null)
                 ?: clipUri?.let { uri -> runCatching { picture(uri, clip!!.timestamp, screenshot = false) }.getOrNull() }
+            if (found != null && !found.screenshot && !PrivateTyping.on(ime)) runCatching { keep(found) }
             if (found != null) main.post {
                 if (!watching || found.at <= past || found.uri == newest?.uri) return@post
                 newest = found
@@ -130,6 +131,25 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
         return Picture(uri, ime.contentResolver.getType(uri) ?: "image/png", at, screenshot, small)
     }
 
+    private val copies = File(ime.cacheDir, COPIES)
+    /** The copied pictures of the last hour, the newest first, held small in memory once read. */
+    private val kept = java.util.concurrent.CopyOnWriteArrayList<Picture>()
+    /** Copies [picture], as what was copied can only be read while it is the last thing copied. */
+    private fun keep(picture: Picture) {
+        if (kept.any { it.at == picture.at }) return
+        copies.mkdirs()
+        val file = File(copies, "${picture.at}")
+        ime.contentResolver.openInputStream(picture.uri)!!.use { from -> file.outputStream().use { from.copyTo(it) } }
+        kept.add(0, Picture(Uri.fromFile(file), picture.type, picture.at, false, picture.small))
+        while (kept.size > MOST) kept.removeAt(kept.size - 1)
+        copies.listFiles()?.filter { old -> kept.none { "${it.at}" == old.name } }?.forEach(File::delete)
+    }
+    /** Those the open field takes. */
+    fun recent(): List<Picture> {
+        kept.removeIf { System.currentTimeMillis() - it.at > KEEP_MS }
+        return kept.filter { takes(it.type) }
+    }
+
     /** Gives the field a copy of [picture], which only the app with that field may read. */
     fun paste(picture: Picture) {
         val field = ime.currentInputEditorInfo ?: return
@@ -160,6 +180,8 @@ internal class Pictures(private val ime: HexKeyboard, private val changed: () ->
         private const val SETTLE_MS = 250L
         private const val SMALL = 96
         private const val FOLDER = "pictures"
+        private const val COPIES = "copied"
+        private const val MOST = 6
         val PERMISSION = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
         fun allowed(context: Context) = context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
     }

@@ -50,14 +50,13 @@ class JustCopiedTest {
     }
 
     private val item = CopiedText("text", now)
-    private fun offer(enabled: Boolean = true, history: Boolean = true, tools: Boolean = true, busy: Boolean = false,
+    private fun offer(enabled: Boolean = true, history: Boolean = true, busy: Boolean = false,
                       secure: Boolean = false) =
-        JustCopied.offer(enabled, history, tools, busy, secure = { secure }, fresh = { item })
+        JustCopied.offer(enabled, history, busy, secure = { secure }, fresh = { item })
 
-    @Test fun theChipTakesTheToolsPlaceOnlyWhileTheToolsWouldShow() {
+    @Test fun theChipShowsWhileTheStripIsFree() {
         assertEquals(item, offer())
         assertNull(offer(busy = true))
-        assertNull(offer(tools = false))
     }
 
     @Test fun neverInAPasswordField() = assertNull(offer(secure = true))
@@ -69,12 +68,12 @@ class JustCopiedTest {
 
     @Test fun nothingIsReadWithTheLabOffOrWhileTheStripIsBusy() {
         var asked = 0
-        JustCopied.offer(false, true, true, false, secure = { asked++; false }, fresh = { asked++; item })
-        JustCopied.offer(true, false, true, false, secure = { asked++; false }, fresh = { asked++; item })
-        JustCopied.offer(true, true, true, true, secure = { asked++; false }, fresh = { asked++; item })
+        JustCopied.offer(false, true, false, secure = { asked++; false }, fresh = { asked++; item })
+        JustCopied.offer(true, false, false, secure = { asked++; false }, fresh = { asked++; item })
+        JustCopied.offer(true, true, true, secure = { asked++; false }, fresh = { asked++; item })
         assertEquals(0, asked)
         // A password field reads the field only, never the kept texts.
-        JustCopied.offer(true, true, true, false, secure = { asked++; true }, fresh = { asked++; item })
+        JustCopied.offer(true, true, false, secure = { asked++; true }, fresh = { asked++; item })
         assertEquals(1, asked)
     }
 }

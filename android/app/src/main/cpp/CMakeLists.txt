@@ -76,3 +76,38 @@ target_link_libraries(hexenglish PRIVATE -Wl,--start-group ${BINARY_DIR}/src/lib
 target_link_options(hexenglish PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
 add_custom_command(TARGET hexenglish POST_BUILD VERBATIM
     COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIB=$<TARGET_FILE:hexenglish> -P ${CMAKE_CURRENT_LIST_DIR}/check-imports.cmake)
+
+# Our own: llama.cpp at v1.2.0 for the language models (own/Language.kt), in a library of its own that is loaded only once one
+# of them was downloaded. Its ggml is another one again, so it is built like transcribe.cpp. llama-no-loader.patch takes out
+# the calls that would look for more backends in files: the processor's is linked in. It needs a processor with the dot
+# product instructions, which Language.kt asks for before it loads this.
+ExternalProject_Add(llama_cpp
+    URL https://codeload.github.com/ggml-org/llama.cpp/tar.gz/7b923e60af99239b876f33c192b736623ab573cf
+    URL_HASH SHA256=f9de435f3b356d0be32198a3db551c100dcf2f6a4c85afb9c0f69a986a422fc0
+    TLS_VERIFY ON
+    DOWNLOAD_EXTRACT_TIMESTAMP ON
+    PATCH_COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/ggml-no-debugger.patch
+          COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/llama-no-loader.patch
+    CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DANDROID_ABI=${ANDROID_ABI}
+        -DANDROID_PLATFORM=${ANDROID_PLATFORM} -DANDROID_STL=${ANDROID_STL}
+        -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=${ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES}
+        -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM} -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+        "-DCMAKE_C_FLAGS=${HEXENGLISH_FLAGS}" "-DCMAKE_CXX_FLAGS=${HEXENGLISH_FLAGS} -fvisibility-inlines-hidden"
+        -DBUILD_SHARED_LIBS=OFF -DLLAMA_BUILD_COMMON=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_TOOLS=OFF
+        -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_UI=OFF
+        -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_OPENSSL=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF
+        -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
+    BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target llama
+    INSTALL_COMMAND ""
+    BUILD_BYPRODUCTS <BINARY_DIR>/src/libllama.a <BINARY_DIR>/ggml/src/libggml.a
+        <BINARY_DIR>/ggml/src/libggml-cpu.a <BINARY_DIR>/ggml/src/libggml-base.a)
+ExternalProject_Get_Property(llama_cpp SOURCE_DIR BINARY_DIR)
+add_library(hexwords SHARED words.cpp)
+add_dependencies(hexwords llama_cpp)
+target_compile_features(hexwords PRIVATE cxx_std_17)
+target_include_directories(hexwords PRIVATE ${SOURCE_DIR}/include ${SOURCE_DIR}/ggml/include)
+target_link_libraries(hexwords PRIVATE -Wl,--start-group ${BINARY_DIR}/src/libllama.a ${BINARY_DIR}/ggml/src/libggml.a
+    ${BINARY_DIR}/ggml/src/libggml-cpu.a ${BINARY_DIR}/ggml/src/libggml-base.a -Wl,--end-group android log)
+target_link_options(hexwords PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
+add_custom_command(TARGET hexwords POST_BUILD VERBATIM
+    COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIB=$<TARGET_FILE:hexwords> -P ${CMAKE_CURRENT_LIST_DIR}/check-imports.cmake)

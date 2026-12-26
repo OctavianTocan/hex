@@ -750,7 +750,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     }
 
     /** Delete: a lifted press deletes once; held still it repeats, slid left it selects words to delete. */
-    private fun newDeleteKey(): KeyCap = caps.icon(R.drawable.ic_delete, context.getString(R.string.keyboard_delete), modifier, ime.engine::delete).also { k ->
+    private fun newDeleteKey(): KeyCap = caps.icon(R.drawable.ic_delete, context.getString(R.string.keyboard_delete), modifier, ime.engine::delete, size = 28).also { k ->
         k.sound = AudioManager.FX_KEYPRESS_DELETE
         var deletePointer = MotionEvent.INVALID_POINTER_ID
         fun lift(typing: Boolean) {
@@ -1328,7 +1328,10 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         // What TalkBack's long click does, which follows Labs › Keyboard › Hold space: dictate on and off, or the list.
         spaceKey.longClickLabel = if (ime.feedback.holdSpace.hold == HoldSpace.Hold.Dictation)
             context.getString(R.string.keyboard_space_dictate_action) else context.getString(R.string.keyboard_space_language_action, label)
-        spaceKey.label?.text = if (next.translate || look.spaceName) label else ""
+        // Both languages, when two are typed, as Gboard names them.
+        val second = if (next.translate) null else ime.typingLanguage?.let { main -> ly.anoma.hex.own.TwoLanguages.second(context)?.takeIf { it != main }?.let { main to it } }
+        val named = if (second == null) label else "${second.first.uppercase()} • ${second.second.uppercase()}"
+        spaceKey.label?.text = if (next.translate || look.spaceName) named else ""
         spaceKey.labelSize = if (next.translate) 12f else 14f
         spaceKey.requestLayout() // A longer language name is fitted to the bar again.
     }

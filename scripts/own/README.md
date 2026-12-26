@@ -14,7 +14,7 @@ The branch `own` of this fork: our changes on top of the newest [Hex](https://gi
 
 ## What is ours
 
-Everything lies in `android/app/src/main/java/ly/anoma/hex/own`, `cpp/own.cpp`, `res/values/own.xml` and `src/own` (the
+Everything lies in `android/app/src/main/java/ly/anoma/hex/own`, `cpp/own.cpp`, `cpp/words.cpp`, `res/values/own.xml` and `src/own` (the
 updater, for our build only). Hex's files only call it, so little can collide:
 
 - **Themes**: `KeyColors`, `KeyPlaneView`, `HexKeyboard`, `MainActivity`, `QuickDictation`, `FeedbackForm`, `WordsSheet`
@@ -33,10 +33,16 @@ updater, for our build only). Hex's files only call it, so little can collide:
   so corrections, completions, next words and swipes follow them; `KeyboardEngine.wordEnded` and `listen` tell them the text
 - **Swipes**: `SwipeNet` in `Nets.kt` reads the path, `SwipeDecoder` weighs its words with it. FUTO's model license wants
   "Powered by FUTO Swipe" to stay in the settings
+- **Language models**: `Language` runs them through llama.cpp (`words.cpp`, the library `hexwords`), fetched in Settings ›
+  Keyboard (`WritingPage`) and never by the keyboard. One makes `Sentence` better, the other rewrites: `Rewriter`, and
+  `RewritePage` in `SpeechMenu`
+- **Copied things, dictionary, private typing**: `Copied` in `JustCopied`, `DictionaryPage`, `Typing`
+- **When something breaks**: `Crashes` notes it for Settings › Crash reports; `Backup` writes and reads one file with everything
+  but the models
 - **Two languages**: `TwoLanguages`, asked by `KeyboardEngine`
 - **Settings pages**: `HexSettings`
 - **Updates**: `src/own` puts its page over the whole app by itself (`Updates.appOpened`), and `Rescue` stands in when a version
-  dies at its start
+  dies at its start. `UpdateLook` has the parts it shares with our other apps: the turning cookie and the button that becomes a wave
 - **Build type `own`**: `build.gradle.kts`
 
 ## Never an accessibility service

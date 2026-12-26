@@ -55,6 +55,8 @@ internal class EditPage(private val context: Context, private val body: LinearLa
         val right = icon(R.drawable.ic_own_right, R.string.own_edit_right) { arrow(KeyEvent.KEYCODE_DPAD_RIGHT) }
         val start = icon(R.drawable.ic_own_start, R.string.own_edit_start, repeats = false) { edge(KeyEvent.KEYCODE_MOVE_HOME) }
         val end = icon(R.drawable.ic_own_end, R.string.own_edit_end, repeats = false) { edge(KeyEvent.KEYCODE_MOVE_END) }
+        val undo = icon(R.drawable.ic_undo, R.string.own_tool_undo) { send(KeyEvent.KEYCODE_Z, EDGE) }
+        val redo = icon(R.drawable.ic_own_redo, R.string.own_redo) { send(KeyEvent.KEYCODE_Z, EDGE or SHIFT) }
         val select = label(R.string.own_edit_select, R.color.key) { selecting = !selecting; show() }
         val all = label(R.string.own_edit_all, R.color.modifier) {
             menu(if (selected) android.R.id.cut else android.R.id.selectAll)
@@ -76,7 +78,7 @@ internal class EditPage(private val context: Context, private val body: LinearLa
 
         val middle = line(LinearLayout.VERTICAL, up to 1f, select to 1f, down to 1f)
         val arrows = line(LinearLayout.HORIZONTAL, left to 1f, middle to 1f, right to 1f)
-        val moves = line(LinearLayout.VERTICAL, arrows to 3f, line(LinearLayout.HORIZONTAL, start to 1f, end to 1f) to 1f)
+        val moves = line(LinearLayout.VERTICAL, arrows to 3f, line(LinearLayout.HORIZONTAL, start to 1f, end to 1f, undo to 0.7f, redo to 0.7f) to 1f)
         val edits = line(LinearLayout.VERTICAL, all to 1f, copy to 1f, paste to 1f, delete to 1f)
         val page = line(LinearLayout.HORIZONTAL, moves to 3f, edits to 1f)
         page.setPadding(dp(KeyboardMetrics.SIDE), 0, dp(KeyboardMetrics.SIDE), dp(KeyboardMetrics.BOTTOM))

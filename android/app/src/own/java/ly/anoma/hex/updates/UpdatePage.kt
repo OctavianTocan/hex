@@ -4,24 +4,38 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.text.format.DateUtils
-import android.text.format.Formatter
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
@@ -33,6 +47,7 @@ import ly.anoma.hex.Label
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
 import ly.anoma.hex.Toggle
+import ly.anoma.hex.inter
 import ly.anoma.hex.updates.Updates.Check
 import ly.anoma.hex.updates.Updates.Phase
 
@@ -47,44 +62,62 @@ internal fun UpdateOver(activity: ComponentActivity) {
     val release = Updates.offer.collectAsState().value
     val brought = Updates.brought.collectAsState().value
     if (release != null) UpdatePage(release)
-    else if (brought.isNotEmpty()) Page(stringResource(R.string.own_update_brought), null, brought, { Updates.seen(activity) }) {
-        Wide(stringResource(R.string.own_update_go_on), true) { Updates.seen(activity) }
+    else if (brought.isNotEmpty()) Page(stringResource(R.string.own_update_brought), null, brought, stringResource(R.string.own_update_go_on), 1f,
+        { Updates.seen(activity) }) { Updates.seen(activity) }
+}
+
+/** What is shown over the whole screen: Hex's sign, a title, the news, and one button, as in our other apps. [says] stands
+ * over the button; while [act] is null the button is the wave that shows how far the phone [got]. */
+@Composable
+private fun Page(title: String, says: String?, news: List<News>, act: String?, got: Float, back: () -> Unit, tap: () -> Unit) {
+    val page = colorResource(R.color.page); val accent = colorResource(R.color.accent)
+    val ink = Ink(accent.toArgb(), colorResource(R.color.accent_ink).toArgb(), blend(accent.toArgb(), page.toArgb(), 0.22f),
+        blend(page.toArgb(), accent.toArgb(), 0.2f))
+    val glow = Color(blend(page.toArgb(), accent.toArgb(), 0.12f))
+    val now by rememberUpdatedState(tap)
+    Dialog(back, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(page, glow))).safeDrawingPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.weight(1f).fillMaxWidth().fadesOut().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 528.dp).fillMaxWidth().padding(24.dp, 56.dp, 24.dp, 40.dp)) {
+                    AndroidView(::Mark, Modifier.size(104.dp)) { it.colour(ink) }
+                    Spacer(Modifier.height(28.dp))
+                    Label(title, size = 45, weight = FontWeight.SemiBold, lines = 4, mod = Modifier.semantics { heading() })
+                    Spacer(Modifier.height(28.dp))
+                    news.groupBy { day(it.code) }.entries.forEachIndexed { at, (day, brought) ->
+                        if (at != 0) Spacer(Modifier.height(24.dp))
+                        Label(day, weight = FontWeight.Bold, mod = Modifier.semantics { heading() })
+                        brought.flatMap { it.notes }.forEach { note ->
+                            Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.padding(top = 8.dp).size(6.dp).background(accent, CircleShape))
+                                Label(note, lines = Int.MAX_VALUE, mod = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+            Column(Modifier.widthIn(max = 528.dp).fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
+                Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
+                if (says != null) BasicText(says, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    TextStyle(colorResource(R.color.quiet), 16.sp, lineHeight = 24.sp, fontFamily = inter, textAlign = TextAlign.Center))
+                AndroidView({ c -> WaveButton(c).apply { setOnClickListener { now() } } }, Modifier.fillMaxWidth().height(56.dp)) { it.show(act, got, ink) }
+            }
+        }
     }
 }
 
-/** A title and news over the whole screen, and what stands below them. */
-@Composable
-private fun Page(title: String, note: String?, news: List<News>, back: () -> Unit, foot: @Composable ColumnScope.() -> Unit) {
-    Dialog(back, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Column(Modifier.fillMaxSize().background(colorResource(R.color.page)).systemBarsPadding().padding(24.dp)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-                Spacer(Modifier.height(40.dp))
-                Label(title, size = 30, weight = FontWeight.SemiBold, lines = 3)
-                if (note != null) Label(note, muted = true)
-                news.groupBy { day(it.code) }.forEach { (day, brought) ->
-                    Spacer(Modifier.height(4.dp))
-                    Label(day, weight = FontWeight.SemiBold)
-                    brought.flatMap { it.notes }.forEach { Label(it, lines = 8) }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            foot()
-        }
-    }
+/** What scrolls fades away over the button. */
+private fun Modifier.fadesOut() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val edge = 32.dp.toPx()
+    drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - edge, size.height),
+        Offset(0f, size.height - edge), Size(size.width, edge), blendMode = BlendMode.DstIn)
 }
 
 /** "Today", "Yesterday", then the date, of a minute since 1970. */
 private fun day(minute: Long) = DateUtils.getRelativeTimeSpanString(minute * 60_000, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString()
 
-@Composable
-private fun Wide(text: String, enabled: Boolean, tap: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(colorResource(R.color.accent))
-        .clickable(enabled, role = Role.Button, onClick = tap), Alignment.Center) {
-        Label(text, inverted = true, weight = FontWeight.SemiBold)
-    }
-}
-
-/** Fills the app while a newer version waits, like our other apps. Back leaves the app. */
+/** Fills the app while a newer version waits. Back leaves the app. */
 @Composable
 private fun UpdatePage(release: Release) {
     val c = LocalContext.current
@@ -94,24 +127,23 @@ private fun UpdatePage(release: Release) {
     var slow by remember(phase) { mutableStateOf(false) }
     if (phase == Phase.Installing && !slow) LaunchedEffect(Unit) { delay(30_000); slow = true }
     val why = Updates.why.collectAsState().value
-    Page(stringResource(R.string.own_update_title), "${release.name} · ${Formatter.formatShortFileSize(c, release.size)}",
-        remember(release) { release.news(Updates.installed(c)) }, { activity(c)?.moveTaskToBack(true) }) {
-        val note = when {
-            phase == Phase.Asking -> stringResource(R.string.own_update_allow)
-            phase == Phase.Offline -> stringResource(R.string.own_update_offline)
-            phase == Phase.Failed -> stringResource(R.string.own_update_failed) + if (why.isEmpty()) "" else "\n$why"
-            slow -> stringResource(R.string.own_update_slow)
-            phase == Phase.Installing -> stringResource(R.string.own_update_closes)
-            else -> null
-        }
-        if (note != null) { Label(note, muted = true, lines = 6); Spacer(Modifier.height(12.dp)) }
-        Wide(when {
-            phase == Phase.Loading -> stringResource(R.string.own_update_loading, percent)
-            phase == Phase.Offline || phase == Phase.Failed || slow -> stringResource(R.string.own_update_again)
-            phase == Phase.Installing -> stringResource(R.string.own_update_installing)
-            else -> stringResource(R.string.own_update_do)
-        }, enabled = slow || phase != Phase.Loading && phase != Phase.Installing) { slow = false; Updates.install(c) }
+    val says = when {
+        phase == Phase.Asking -> stringResource(R.string.own_update_allow)
+        phase == Phase.Loading -> stringResource(R.string.own_update_downloading)
+        phase == Phase.Offline -> stringResource(R.string.own_update_offline)
+        phase == Phase.Failed -> stringResource(R.string.own_update_failed) + if (why.isEmpty()) "" else "\n$why"
+        slow -> stringResource(R.string.own_update_slow)
+        phase == Phase.Installing -> stringResource(R.string.own_update_closes)
+        else -> null
     }
+    val act = when {
+        phase == Phase.Offline || phase == Phase.Failed || slow -> stringResource(R.string.own_update_again)
+        phase == Phase.Asking -> stringResource(R.string.own_update_let)
+        phase == Phase.Ready -> stringResource(R.string.own_update_do)
+        else -> null
+    }
+    Page(stringResource(R.string.own_update_title), says, remember(release) { release.news(Updates.installed(c)) }, act,
+        if (phase == Phase.Loading) percent / 100f else 1f, { activity(c)?.moveTaskToBack(true) }) { slow = false; Updates.install(c) }
 }
 
 private tailrec fun activity(c: Context): Activity? = when (c) { is Activity -> c; is ContextWrapper -> activity(c.baseContext); else -> null }

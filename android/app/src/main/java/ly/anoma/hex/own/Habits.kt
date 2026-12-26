@@ -39,6 +39,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
 
     /** What [word] costs after [previous] when the model alone says [cost], in nats. Never more. */
     fun cost(previous: Int, word: Int, cost: Double): Double {
+        if (word < 0 || word >= model.words) return cost
         if (used[word shr 6] ushr (word and 63) and 1L == 0L) return cost
         val seen = total
         val trust = ALONE * seen / (seen + ALONE_AFTER)
@@ -58,7 +59,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
     /** The words used more than once that go on from [prefix], the likeliest after [previous] first. */
     fun completions(prefix: String, previous: Int, most: Int = 2): List<Int> = if (prefix.isEmpty()) emptyList() else
         words.entries.asSequence().filter { it.value >= TWICE && model.begins(it.key, prefix) }
-            .map { it.key }.sortedBy { model.languageCost(previous, it) }.take(most).toList()
+            .map { it.key }.toList().let { model.likeliest(it, previous, most) }
 
     /** [word] was written after [previous], both lowercase. True when it is a spelling the model lacks that has now been
      * written often enough to be a word of its own. */
@@ -163,6 +164,14 @@ internal class Habits private constructor(private val model: TypingModel, privat
             saved(context).edit { putBoolean("habits", on) }
             if (!on) forget(context)
             else for (model in models.values) join(context, model)
+        }
+
+        /** What was learned becomes what the [files] of a backup hold. */
+        @Synchronized fun replace(context: Context, files: Map<String, String>) {
+            for (model in models.values) model.habits = null
+            // On the writer's thread, so that nothing still being saved lands on top.
+            writer.submit { for ((name, text) in files) File(context.noBackupFilesDir, name).writeText(text) }.get()
+            if (wanted(context)) for (model in models.values) join(context, model)
         }
 
         /** Everything that was learned goes, from memory and from the phone. */

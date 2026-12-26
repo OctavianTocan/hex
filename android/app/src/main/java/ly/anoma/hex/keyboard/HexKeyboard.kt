@@ -63,7 +63,12 @@ import ly.anoma.hex.speech.Spoken
 import ly.anoma.hex.speech.keepAwake
 import ly.anoma.hex.speech.swipeUnreadableIn
 import ly.anoma.hex.own.Habits
+import ly.anoma.hex.own.Names
+import ly.anoma.hex.own.PrivateTyping
+import ly.anoma.hex.own.SaidAddress
+import ly.anoma.hex.own.SaidLately
 import ly.anoma.hex.own.Sentence
+import ly.anoma.hex.own.Unwanted
 import ly.anoma.hex.own.TwoLanguages
 import ly.anoma.hex.speech.typingLayout
 import ly.anoma.hex.typing.AdaptiveTouchStore
@@ -86,7 +91,7 @@ internal fun Context.speechNote(note: String?) = when (note) {
     "No speech heard" -> getString(R.string.keyboard_note_no_speech)
     MIC_MUTED_NOTE -> getString(R.string.keyboard_note_mic_muted)
     "Speech model unavailable" -> getString(R.string.keyboard_note_model)
-    "Stopped at 1 minute" -> getString(R.string.keyboard_note_minute)
+    "Stopped at 10 minutes" -> getString(R.string.keyboard_note_minute)
     LOW_MEMORY_NOTE -> getString(R.string.keyboard_note_low_memory)
     else -> note
 }
@@ -151,8 +156,9 @@ class HexKeyboard : InputMethodService() {
     }
     internal val engine by lazy {
         KeyboardEngine(InputConnectionTarget(this), feedback, { layoutLanguage }, { typingLanguage },
-            { SpatialDecoder(Sentence.join(this, Habits.join(this, TypingModel.sharedAsset(assets, it)))).also { Sentence.loadSwipeNet(this) } },
-            readPersonal = { PersonalWords.read(contentResolver, it, if (feedback.importedWords) ImportedWords.read(this) else emptyList()) },
+            { SpatialDecoder(Sentence.join(this, Habits.join(this, TypingModel.sharedAsset(assets, it))).also { model -> model.leaveOut(Unwanted.all(this)) })
+                .also { Sentence.loadSwipeNet(this) } },
+            readPersonal = { PersonalWords.read(contentResolver, it, (if (feedback.importedWords) ImportedWords.read(this) else emptyList()) + Names.missing(this, it)) },
             background = words,
             emoji = EmojiWords(assets, words),
             learned = { if (preferences.learnFixes) fixes.record(it) },
@@ -160,7 +166,9 @@ class HexKeyboard : InputMethodService() {
             fastTaps = { if (feedback.fastTaps) FastTaps(feedback.fastTapsGain) { feedback.fastTapsGain = it } else null },
             swipeUnavailable = ::swipeUnavailable,
             learnWord = ::learnWord,
-            secondLanguage = { TwoLanguages.second(this) })
+            secondLanguage = { TwoLanguages.second(this) },
+            privately = { PrivateTyping.on(this) },
+            emojiNamed = { name -> emojiSearchIndex.load {}; emojiSearchIndex.index?.search(name, 3).orEmpty() })
     }
     /** Labs › Keyboard › Emoji search's index, read the first time a search opens. */
     internal val emojiSearchIndex by lazy { EmojiSearchIndex(assets, words) }
@@ -242,8 +250,10 @@ class HexKeyboard : InputMethodService() {
         read = ::keepClip, forget = { ClipboardHistory.deleteAll(this) })
     /** A field is open: copies made in a password field, or one that asks not to be learned from, are not kept. */
     private var inField = false
-    private fun keepClip() = ClipboardHistory.copied(this, clipboard.primaryClipDescription, { clipboard.primaryClip },
-        secureField = inField && engine.secure, noLearning = inField && !engine.learnsTyping)
+    private fun keepClip() = ly.anoma.hex.own.Crashes.guard("clipboard", Unit) {
+        ClipboardHistory.copied(this, clipboard.primaryClipDescription, { clipboard.primaryClip },
+            secureField = inField && engine.secure, noLearning = PrivateTyping.on(this) || inField && !engine.learnsTyping)
+    }
     // Expired texts leave the file when they expire, not when someone next looks: a timer for the earliest expiry while
     // this process lives (none while nothing unpinned is kept), and a purge as the keyboard starts and each time it
     // shows. The timer counts only while the phone is awake and never sees a clock moved on, so the screen coming on and
@@ -623,6 +633,14 @@ class HexKeyboard : InputMethodService() {
             }
         }
     }
+    /** A word held in the strip is never suggested again, unless the line that says so is tapped. */
+    internal fun leaveOut(word: String) {
+        Unwanted.change(this, word, true); engine.unwanted(Unwanted.all(this))
+        val note = StripNotice(getString(R.string.own_unwanted_note, word), getString(R.string.keyboard_note_dismiss),
+            tap = { Unwanted.change(this, word, false); engine.unwanted(Unwanted.all(this)) }, dismiss = {})
+        view?.notice(note)
+        main.postDelayed({ if (view?.shownNotice === note) view?.notice(null) }, LEARNED_NOTICE_MS)
+    }
     /** A swipe in a dictation language without a typing model types nothing: the strip names the language until typing
      * starts, a tap or its ✕ (in place of Hex Preview's update line, which comes back in the next field). */
     private fun swipeUnavailable() {
@@ -630,7 +648,19 @@ class HexKeyboard : InputMethodService() {
         view?.notice(StripNotice(getString(R.string.keyboard_note_swipe, language), getString(R.string.keyboard_note_dismiss),
             tap = {}, dismiss = {}))
     }
+    /** What is said next tells how to rewrite this text; it isn't typed (own/RewritePage.kt). */
+    private var changing: ly.anoma.hex.own.Written? = null
+    internal fun listenForChange(text: ly.anoma.hex.own.Written?) { if (text != null && beginSpeech()) changing = text }
+    /** The new text is in the field, and [undo] brings the old one back; null when the field changed meanwhile. */
+    internal fun rewritten(undo: (() -> Boolean)?) {
+        if (undo != null) engine.pasted()
+        val note = StripNotice(getString(if (undo != null) R.string.own_rewrite_done else R.string.own_rewrite_changed),
+            getString(R.string.keyboard_note_dismiss), tap = { if (undo?.invoke() == true) engine.pasted() }, dismiss = {})
+        view?.notice(note)
+        main.postDelayed({ if (view?.shownNotice === note) view?.notice(null) }, REWRITTEN_NOTICE_MS)
+    }
     internal fun beginSpeech(): Boolean {
+        changing = null
         if (engine.secure || currentInputConnection == null || !capture.canStart ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             view?.status(capture.phase, idleHint())
@@ -744,6 +774,12 @@ class HexKeyboard : InputMethodService() {
     /** A dictation's text, for the field it was spoken in ([spokenIn]): typed there even with the keyboard hidden, or
      * dropped when that field is gone. */
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
+        val change = changing
+        changing = null
+        if (change != null) {
+            if (field.takes(spokenIn, currentInputConnection != null, engine.secure)) view?.rewriteSaid(change, text)
+            return
+        }
         if (field.takes(spokenIn, currentInputConnection != null, engine.secure)) insertSpoken(text, heard, options)
         else keep(text, heard, options, field.appOf(spokenIn))
         leaveVoiceOnly()
@@ -754,6 +790,10 @@ class HexKeyboard : InputMethodService() {
         val own = currentInputEditorInfo?.packageName == packageName
         val signed = if (own) null else Signature.append(text, preferences.signatureText, preferences.signature,
             preferences.signatureSameLine)
+        val kind = currentInputEditorInfo?.inputType ?: 0
+        val address = if (FieldKind.of(kind) == FieldKind.Email) SaidAddress.of(text) else null
+        if (engine.learnsTyping && !engine.secure && !PrivateTyping.on(this)) SaidLately.said(address ?: text)
+        if (address != null) { engine.typeAddress(address); return }
         engine.insertDictation(signed ?: text, if (options.translate) "en" else options.spoken.code, signed != null,
             heard, options.learnFixes && preferences.learnFixes && !options.translate)
     }
@@ -811,6 +851,7 @@ class HexKeyboard : InputMethodService() {
         taken.clear()
         // The chord's Space may lift elsewhere: a later plain Space must neither be swallowed nor finish a dictation.
         shortcutDown = false; shortcutHolds = false
+        changing = null
         clearInline(); view?.reset(); view?.cancelGestures(); engine.leave(); nextEnglish = null
         if (fieldGone) capture.leave() else finishSpeech()
         if (kept?.offered == true) { dropKept(); view?.notice(null) }
@@ -900,6 +941,8 @@ class HexKeyboard : InputMethodService() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= TRIM_MEMORY_RUNNING_LOW) SpeechModel.releaseSoon()
+        // Hidden alone is no reason: the keyboard comes back in a moment.
+        if (level >= TRIM_MEMORY_BACKGROUND || level in TRIM_MEMORY_RUNNING_LOW until TRIM_MEMORY_UI_HIDDEN) ly.anoma.hex.own.Language.freeAll()
     }
     override fun onDestroy() {
         Themes.unwatch(themeChanged)
@@ -920,6 +963,7 @@ class HexKeyboard : InputMethodService() {
         const val KEPT_MS = 120_000L
         /** Labs › Keyboard › Learn new words' line gives the strip back after this long. */
         const val LEARNED_NOTICE_MS = 4_000L
+        const val REWRITTEN_NOTICE_MS = 8_000L
         /** Clipboard keys' Copy reads this much either side of the cursor from an editor with no extracted text. */
         const val COPY_FALLBACK_CHARS = 10_000
     }

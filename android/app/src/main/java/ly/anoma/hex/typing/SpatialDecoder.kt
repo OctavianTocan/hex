@@ -238,8 +238,9 @@ internal class SpatialDecoder(val model: TypingModel) {
         for (i in taps.indices) cost += taps[i].cost[model.code(typed[i])]
         if (!cost.isFinite()) return none
         val readings = ArrayList<Reading>()
-        // iOS applies the language score only to the five best spatial readings.
-        for ((w, spatial) in search(taps, 0, taps.size, 1, swears, previous).sortedWith(spatialOrder).take(5)) if (w != literal)
+        // iOS applies the language score only to the five best spatial readings; what comes before says more here (own/), so
+        // more of them are weighed.
+        for ((w, spatial) in search(taps, 0, taps.size, 1, swears, previous).sortedWith(spatialOrder).take(WEIGHED)) if (w != literal)
             readings.add(Reading(model.text(w), spatial + lmWeight * model.languageCost(previous, w), model.frequencyCost(w)))
         if (personal != null) for ((w, spatial) in search(taps, 0, taps.size, 1, swears, previous, personal).sortedWith(spatialOrder).take(3))
             if (w != yours) readings.add(Reading(personal.text(w), spatial + lmWeight * USER_WORD_COST, (USER_WORD_COST * 8).toInt()))
@@ -284,7 +285,7 @@ internal class SpatialDecoder(val model: TypingModel) {
         // A listed rare word takes a one-word fix as a spelling nobody knows does, but is split into
         // words only as a known word is.
         val margin = if (best == null || !knownLiteral || foldAccents(best.text.lowercase()) == foldAccents(typed) ||
-            (listed != null && ' ' !in best.text)) 2.0 else 7.0
+            (listed != null && ' ' !in best.text)) SURE else SURER
         var replace = if (best != null && cost - best.cost >= margin) best.text else null
         var shown = readings.asSequence().filter { it.cost < cost && !it.text.equals(typed, ignoreCase = true) }
             .distinctBy { it.text.lowercase() }.toMutableList()
@@ -312,9 +313,25 @@ internal class SpatialDecoder(val model: TypingModel) {
                 }
             }
         }
+        // A long spelling nobody knows may hold two slips (#3770). Only when nothing with one explains it.
+        if (replace == null && !knownLiteral && typed.length >= TWO_SLIPS_FROM) {
+            twoSlips(taps, previous, swears)?.takeIf { cost - it.cost >= TWO_SLIPS_MARGIN }?.let { found ->
+                if (shown.isEmpty() || found.cost < shown[0].cost) {
+                    replace = found.text
+                    shown.removeAll { it.text.equals(found.text, ignoreCase = true) }
+                    shown.add(0, found)
+                }
+            }
+        }
         if (best == null && replace == null) return none
         return Decision(replace, shown.take(3))
     }
+
+    private fun twoSlips(taps: List<Tap>, previous: Int, swears: Boolean): Reading? =
+        search(taps, 0, taps.size, 2, swears, previous).sortedWith(spatialOrder).take(WEIGHED)
+            .filter { !model.neverSuggest.blocksFollowing(it.word, swears, previous) }
+            .map { Reading(model.text(it.word), it.cost + lmWeight * model.languageCost(previous, it.word), model.frequencyCost(it.word)) }
+            .minByOrNull { it.cost }
 
     // The likeliest word of the same taps each moved by one key, read with no slips, its spatial cost and the word before's
     // as for any reading plus [ShiftedHand.COST] once for the word: the whole word one key off.
@@ -577,6 +594,14 @@ internal class SpatialDecoder(val model: TypingModel) {
 
     private fun key(last: Int, count: Int) = (last.toLong() shl 8) or count.toLong()
     companion object {
+        /** How many of the best spatial readings the language score is weighed for. */
+        private const val WEIGHED = 20
+        /** How much better, in nats, a fix must read than a word nobody knows, and than one that is known. */
+        private const val SURE = 1.5
+        private const val SURER = 5.0
+        /** Two slips are looked for in words this long, and must read this much better. */
+        private const val TWO_SLIPS_FROM = 6
+        private const val TWO_SLIPS_MARGIN = 2.0
         private val spatialOrder = compareBy<Found> { it.cost }.thenBy { it.word }
         const val EDIT_COST = 7.0
         const val MAX_TAP_COST = 9.0

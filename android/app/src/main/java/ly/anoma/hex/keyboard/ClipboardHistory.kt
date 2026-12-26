@@ -201,12 +201,12 @@ internal object ClipboardHistory {
         if (at <= seen) return
         seen = at
         val extras = description.extras
-        val isText = description.hasMimeType("text/*")
+        val isText = description.hasMimeType("text/*") && !description.hasMimeType("image/*")
         val sensitive = ClipboardRules.sensitive { extras?.getBoolean(it) == true }
         val own = ClipboardRules.own { extras?.getBoolean(it) == true }
         if (!ClipboardRules.keeps("-", isText, sensitive, own, secureField, noLearning)) { write(context); return }
         // The first item's own text only: coerceToText would open a content: address.
-        val text = clip()?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+        val text = clip()?.let(ly.anoma.hex.own.Copied::text)
         if (!ClipboardRules.keeps(text, isText, sensitive, own, secureField, noLearning)) { write(context); return }
         update(context, ClipboardRules.add(items, text!!, at))
     }

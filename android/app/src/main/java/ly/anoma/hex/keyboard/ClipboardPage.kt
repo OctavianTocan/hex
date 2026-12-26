@@ -20,7 +20,10 @@ import kotlin.math.roundToInt
  * closes the menu; a hold keeps the text in view and adds Pin, Delete and Cancel under it. Clear asks first and says
  * that pinned texts stay. The tiles take the system's key colour, as the emoji panel does, whatever the key colours. */
 internal class ClipboardPage(private val context: Context, private val body: LinearLayout,
-                             private val paste: (String) -> Unit, private val redraw: () -> Unit) {
+                             private val paste: (String) -> Unit, private val redraw: () -> Unit,
+                             private val pictures: () -> List<ly.anoma.hex.own.Picture> = { emptyList() },
+                             private val pastePicture: (ly.anoma.hex.own.Picture) -> Unit = {},
+                             private val secureField: () -> Boolean = { false }) {
     /** The text held for Pin and Delete, and whether Clear is asking. Both reset when the page opens. */
     var holding: String? = null
     var clearing = false
@@ -32,16 +35,19 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
 
     fun fill() {
         val items = ClipboardHistory.items(context)
-        if (items.isEmpty()) {
+        val said = if (secureField()) emptyList() else ly.anoma.hex.own.SaidLately.recent()
+        if (items.isEmpty() && said.isEmpty() && pictures().isEmpty()) {
             body.addView(text(s(R.string.keyboard_clipboard_empty), 14f, 450, R.color.quiet).apply {
                 gravity = Gravity.CENTER; setPadding(dp(16f), dp(28f), dp(16f), dp(28f))
             }, LinearLayout.LayoutParams(-1, -2))
             return
         }
-        header(items.count { !it.pinned })
+        if (items.isNotEmpty()) header(items.count { !it.pinned })
         val (pinned, recent) = items.partition { it.pinned }
         section(R.string.keyboard_clipboard_pinned, pinned)
         section(R.string.own_clipboard_recent, recent)
+        pictureRow()
+        spoken(said)
         body.addView(View(context), LinearLayout.LayoutParams(-1, dp(KeyboardMetrics.GAP)))
     }
 
@@ -63,6 +69,43 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
             setPadding(side, 0, side, 0)
             columns.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
         }, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    /** The pictures copied in the last hour, where the field takes them. */
+    private fun pictureRow() {
+        val all = pictures()
+        if (all.isEmpty()) return
+        body.addView(text(s(R.string.own_clipboard_pictures), 13f, 500, R.color.quiet).apply {
+            setPadding(dp(16f), dp(10f), dp(16f), dp(6f)); ViewCompat.setAccessibilityHeading(this, true)
+        }, LinearLayout.LayoutParams(-1, -2))
+        val row = LinearLayout(context).apply { setPadding(dp(8f), 0, dp(8f), 0) }
+        all.forEach { picture ->
+            row.addView(android.widget.ImageView(context).apply {
+                setImageBitmap(picture.small); scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                contentDescription = s(R.string.own_picture); isFocusable = true
+                clipToOutline = true; background = keyShape(false)
+                setOnClickListener { pastePicture(picture) }
+            }, LinearLayout.LayoutParams(dp(84f), dp(84f)).apply { marginEnd = dp(6f) })
+        }
+        body.addView(android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    /** What was dictated in the last hour, to put in again. */
+    private fun spoken(said: List<String>) {
+        if (said.isEmpty()) return
+        body.addView(text(s(R.string.own_clipboard_said), 13f, 500, R.color.quiet).apply {
+            setPadding(dp(16f), dp(10f), dp(16f), dp(2f)); ViewCompat.setAccessibilityHeading(this, true)
+        }, LinearLayout.LayoutParams(-1, -2))
+        said.forEach { words ->
+            body.addView(text(ClipboardRules.preview(words), 15f, 450, R.color.ink).apply {
+                maxLines = 3; ellipsize = TextUtils.TruncateAt.END; background = keyShape(false); isFocusable = true
+                setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
+                setOnClickListener { paste(words) }
+            }, LinearLayout.LayoutParams(-1, -2).apply {
+                val side = dp(KeyboardMetrics.SIDE + KeyboardMetrics.GAP / 2)
+                marginStart = side; marginEnd = side; topMargin = dp(KeyboardMetrics.GAP)
+            })
+        }
     }
 
     /** The line above the tiles: how to use them, and Clear at its end; while Clear asks, its question instead. */

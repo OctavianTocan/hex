@@ -72,6 +72,10 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         val pair = pair(prev, word)
         return told(prev, word, if (pair >= 0) minOf(backoff, u8(bi + pair) * 0.125) else backoff)
     }
+    /** The [most] likeliest of [some] after [previous]. Each cost is asked for once: the sentence may become known meanwhile,
+     * and a sort whose costs change under it throws. */
+    fun likeliest(some: List<Int>, previous: Int, most: Int): List<Int> =
+        some.distinct().map { it to languageCost(previous, it) }.sortedBy { it.second }.take(most).map { it.first }
     /** How the person writes, and what the sentence so far calls for, where they are known (own/). */
     @Volatile var habits: ly.anoma.hex.own.Habits? = null
     @Volatile var sentence: ly.anoma.hex.own.Sentence? = null
@@ -143,7 +147,7 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         }
         val more = (habits?.next(previous).orEmpty() + sentence?.next(previous).orEmpty()).filter { !neverSuggest.blocks(it, swears, previous) }
         val likeliest = best.map { int(seconds + 4 * it) }.let { own ->
-            if (more.isEmpty()) own else (own + more).distinct().sortedBy { languageCost(previous, it) }.take(3)
+            if (more.isEmpty()) own else likeliest(own + more, previous, 3)
         }
         val result = likeliest.mapTo(ArrayList()) { text(it) }
         if (fill && result.size < 3) for (i in completions("", swears, previous)) { val w = text(i); if (w !in result) result.add(w); if (result.size == 3) break }
@@ -276,11 +280,12 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         val plain = prefixCache.getOrPut(key) { rankCompletions(key) }
         if (prefix.isEmpty()) return plain
         // What the person or the sentence makes likelier goes among the commonest.
-        val more = habits?.completions(prefix, previous).orEmpty() + sentence?.next(previous).orEmpty().filter { begins(it, prefix) }
+        val more = habits?.completions(prefix, previous).orEmpty() + sentence?.completions(range(prefix), prefix.length, previous).orEmpty()
         if (more.isEmpty()) return plain
-        return (plain.toList() + more.filter { !neverSuggest.blocks(it, swears, key.context) }).distinct()
-            .sortedBy { languageCost(previous, it) }.take(3).toIntArray()
+        return likeliest(plain.toList() + more.filter { !neverSuggest.blocks(it, swears, key.context) }, previous, 3).toIntArray()
     }
+    /** Never offers [words] again. */
+    @Synchronized fun leaveOut(words: Set<String>) { neverSuggest.leaveOut(words); prefixCache.clear() }
     fun begins(word: Int, prefix: String) = length(word) > prefix.length && prefix.indices.all { byte(word, it) == code(prefix[it]) }
     private fun rankCompletions(key: Prefix): IntArray {
         val r = range(key.text)

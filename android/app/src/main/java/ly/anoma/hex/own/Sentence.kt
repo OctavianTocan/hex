@@ -2,69 +2,172 @@ package ly.anoma.hex.own
 
 import android.content.Context
 import ly.anoma.hex.typing.TypingModel
+import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.exp
 import kotlin.math.ln
 
-/** What is likely next by the whole sentence so far, where the typing model knows only the word before. [SentenceNet] works
- * it out beside the typing once for each word that ends; until it has, the typing model speaks alone. English only. */
-internal class Sentence(private val net: SentenceNet, vocabulary: List<String>, private val model: TypingModel) {
-    private class Heard(val text: String, val previous: Int, val chances: FloatArray, val likeliest: List<Int>)
+/** What is likely next by the whole text so far, where the typing model knows only the word before. For English [SentenceNet]
+ * works it out in a moment; a general language model ([Language.words]), once downloaded, knows far more, and other languages
+ * too. Both are asked beside the typing, once for each word that ends; until they answer, the typing model speaks alone. */
+internal class Sentence(private val context: Context, private val net: SentenceNet?, vocabulary: List<String>, private val model: TypingModel) {
+    /** [share] is how far this is believed over the word pairs. */
+    private class Heard(val previous: Int, val chances: FloatArray, val likeliest: List<Int>, val share: Double)
     private val numbers = HashMap<String, Int>(vocabulary.size * 2).apply { vocabulary.forEachIndexed { i, word -> put(word, i) } }
     /** The typing model's number of each of the net's words. */
     private val known = IntArray(vocabulary.size) { model.index(vocabulary[it].lowercase()) }
     @Volatile private var heard: Heard? = null
     @Volatile private var asked: String? = null
 
-    /** What [word] costs after [previous] when the word pairs say [cost], in nats: both believed alike. */
+    /** What [word] costs after [previous] when the word pairs say [cost], in nats. */
     fun cost(previous: Int, word: Int, cost: Double): Double {
         val now = heard ?: return cost
-        if (previous < 0 || previous != now.previous) return cost
-        return -ln(0.5 * exp(-cost) + 0.5 * now.chances[word])
+        if (previous < 0 || previous != now.previous || word !in now.chances.indices) return cost
+        return -ln((1 - now.share) * exp(-cost) + now.share * now.chances[word])
     }
 
     fun next(previous: Int): List<Int> = heard?.takeIf { it.previous == previous }?.likeliest.orEmpty()
 
+    /** The likeliest of the words from one number until another, as [TypingModel.range] gives a prefix's, that are longer than it. */
+    fun completions(range: Long, prefix: Int, previous: Int): List<Int> {
+        val now = heard?.takeIf { previous >= 0 && it.previous == previous }?.chances ?: return emptyList()
+        return best(now, SHOWN, (range ushr 32).toInt() until minOf(range.toInt(), now.size)) { model.length(it) > prefix }
+    }
+
+    private inline fun best(chances: FloatArray, most: Int, among: IntRange, fits: (Int) -> Boolean = { true }): List<Int> {
+        val best = ArrayList<Int>(most + 1)
+        for (word in among) {
+            val chance = chances[word]
+            if (chance == 0f || best.size == most && chance <= chances[best.last()] || !fits(word)) continue
+            val at = best.indexOfFirst { chances[it] < chance }
+            best.add(if (at < 0) best.size else at, word)
+            if (best.size > most) best.removeAt(most)
+        }
+        return best
+    }
+
     /** [text] now stands before the cursor and [previous] is its last word. [ready] is called, on another thread, once what
      * comes next is known, unless it already was or the text went on meanwhile. */
     fun follow(text: String, previous: Int, ready: () -> Unit) {
-        val said = WORD.findAll(text.substring(text.trimEnd().indexOfLast { it in ".!?\n" } + 1)).map { it.value.replace('’', '\'') }
-            .toList().takeLast(SentenceNet.REACH)
+        val said = text.trimEnd()
         if (previous < 0 || said.isEmpty()) { asked = null; heard = null; return }
-        val key = said.joinToString(" ")
-        if (key == asked) return
-        asked = key
+        if (said == asked) return
+        asked = said
+        val general = model.language in KNOWN && Language.words.here(context)
+        if (net == null && !general) return
         worker.execute {
-            if (asked != key) return@execute
-            val chances = net.next(IntArray(said.size) { numbers[said[it]] ?: numbers[said[it].lowercase()] ?: -1 })
-            val byWord = FloatArray(model.words)
-            for (i in chances.indices) if (known[i] >= 0) byWord[known[i]] += chances[i]
-            val best = ArrayList<Int>(LIKELIEST + 1)
-            for (word in byWord.indices) {
-                if (best.size == LIKELIEST && byWord[word] <= byWord[best.last()]) continue
-                if (byWord[word] == 0f) continue
-                val at = best.indexOfFirst { byWord[it] < byWord[word] }
-                best.add(if (at < 0) best.size else at, word)
-                if (best.size > LIKELIEST) best.removeAt(LIKELIEST)
+            if (asked != said) return@execute
+            Crashes.guard("sentence", Unit) {
+                val near = net?.let { quick(it, said) }
+                // The strip changes once, not twice, while the language model keeps up.
+                if (near != null && !(general && keepsUp)) tell(said, previous, near, QUICK_SHARE, ready)
+                if (general) Language.words.run {
+                    if (asked != said) return@run
+                    val from = System.nanoTime()
+                    val far = deep(said)
+                    keepsUp = far != null && System.nanoTime() - from < SOON
+                    if (far != null && near != null) for (i in far.indices) far[i] = DEEP * far[i] + (1 - DEEP) * near[i]
+                    if (far != null) tell(said, previous, far, DEEP_SHARE, ready) else if (near != null) tell(said, previous, near, QUICK_SHARE, ready)
+                }
             }
-            if (asked != key) return@execute
-            heard = Heard(key, previous, byWord, best)
-            ready()
+        }
+    }
+
+    private fun tell(said: String, previous: Int, chances: FloatArray, share: Double, ready: () -> Unit) {
+        if (asked != said) return
+        heard = Heard(previous, chances, best(chances, LIKELIEST, chances.indices), share)
+        ready()
+    }
+
+    /** How likely each of the typing model's words is by the net, from the words of the sentence so far. */
+    private fun quick(net: SentenceNet, text: String): FloatArray? {
+        val said = WORD.findAll(text.substring(text.indexOfLast { it in ".!?\n" } + 1)).map { it.value.replace('’', '\'') }
+            .toList().takeLast(SentenceNet.REACH)
+        if (said.isEmpty()) return null
+        val chances = net.next(IntArray(said.size) { numbers[said[it]] ?: numbers[said[it].lowercase()] ?: -1 })
+        val byWord = FloatArray(model.words)
+        for (i in chances.indices) if (known[i] >= 0) byWord[known[i]] += chances[i]
+        return byWord
+    }
+
+    /** The first token of each of the typing model's words, small and with a capital, and which part of the words that begin
+     * with that token it makes up. */
+    private class Starts(val small: IntArray, val large: IntArray, val smallPart: FloatArray, val largePart: FloatArray)
+    private var starts: Starts? = null
+    @Volatile private var keepsUp = false
+
+    private fun starts(): Starts? {
+        starts?.let { return it }
+        val words = List(model.words, model::text)
+        val small = Language.words.starts(words) ?: return null
+        val large = Language.words.starts(words.map { word -> word.replaceFirstChar { it.titlecase(Locale.ROOT) } }) ?: return null
+        if (small.size != words.size || large.size != words.size) return null
+        fun parts(tokens: IntArray): FloatArray {
+            val whole = HashMap<Int, Double>()
+            for (i in tokens.indices) whole.merge(tokens[i], exp(-model.unigramCost(i)), Double::plus)
+            return FloatArray(tokens.size) { (exp(-model.unigramCost(it)) / whole.getValue(tokens[it])).toFloat() }
+        }
+        return Starts(small, large, parts(small), parts(large)).also { starts = it }
+    }
+
+    /** The same by the language model. It tells one token of the next word, which is all of a common one; words that begin
+     * alike share it as often as each is used. */
+    private fun deep(text: String): FloatArray? {
+        if (!Language.words.ready(context)) return null
+        val starts = starts() ?: return null
+        val chances = Language.words.next(context, reading.on(text)) ?: return null
+        return FloatArray(model.words) {
+            val small = starts.small[it]; val large = starts.large[it]
+            (if (small in chances.indices) chances[small] * starts.smallPart[it] else 0f) +
+                if (large != small && large in chances.indices) chances[large] * starts.largePart[it] else 0f
+        }
+    }
+
+    /** What the language model was given last. The field tells only the end of a long text, and the model reads a text that
+     * merely went on many times quicker than one that begins elsewhere, so the beginning is kept. */
+    private class Reading {
+        private var last = ""
+        fun on(text: String): String {
+            val end = last.takeLast(OVERLAP)
+            val at = if (end.length == OVERLAP && last.length < LONGEST) text.lastIndexOf(end) else -1
+            last = if (at >= 0) last + text.substring(at + OVERLAP) else if (text.length <= REACH) text else {
+                // From the start of a word.
+                val from = text.length - REACH
+                text.substring(text.indexOf(' ', from).takeIf { it in from until text.length - 1 }?.plus(1) ?: from)
+            }
+            return last
         }
     }
 
     companion object {
         private const val LIKELIEST = 8
+        private const val QUICK_SHARE = 0.55
+        private const val DEEP_SHARE = 0.75
+        /** How far the language model is believed over the net. */
+        private const val DEEP = 0.7f
+        /** The model answers soon enough to wait for it, in nanoseconds. */
+        private const val SOON = 90_000_000L
+        /** The languages of the typing models that the language model was made for. */
+        private val KNOWN = setOf("en", "es", "de", "fr", "pt")
+        /** How many letters of the text before the cursor the language model reads: from where, and until it begins anew. */
+        const val REACH = 240
+        private const val LONGEST = 700
+        private const val OVERLAP = 24
+        private val reading = Reading()
+        /** Enough for the strip after those that may never be suggested are left out. */
+        private const val SHOWN = 6
         private val WORD = Regex("\\p{L}[\\p{L}'’]*")
         private val worker = Executors.newSingleThreadExecutor { Thread(it, "Hex sentence").apply { isDaemon = true } }
 
-        /** [model] knows the sentence from soon on, if there is a net for its language. */
+        /** [model] knows the sentence from soon on, if there is a model for its language. */
         fun join(context: Context, model: TypingModel): TypingModel {
-            if (model.language != "en" || model.sentence != null) return model
-            val assets = context.applicationContext.assets
+            if (model.sentence != null) return model
+            val app = context.applicationContext
+            if (model.language != "en") { model.sentence = Sentence(app, null, emptyList(), model); return model }
+            val assets = app.assets
             worker.execute {
                 if (model.sentence == null) runCatching {
-                    model.sentence = Sentence(SentenceNet(assets.open("nets/sentence.f16").use { it.readBytes() }),
+                    model.sentence = Sentence(app, SentenceNet(assets.open("nets/sentence.f16").use { it.readBytes() }),
                         assets.open("nets/sentence.txt").bufferedReader().readLines().filter { it.isNotEmpty() }, model)
                 }
             }
@@ -74,10 +177,18 @@ internal class Sentence(private val net: SentenceNet, vocabulary: List<String>, 
         @Volatile private var swipe: SwipeNet? = null
         /** The net that reads swipes, or null until it is loaded. */
         fun swipeNet() = swipe
+        @Volatile private var letters: LetterNet? = null
+        /** The net that listens again for English, or null until it is loaded. */
+        fun letterNet() = letters
         fun loadSwipeNet(context: Context) {
             if (swipe != null) return
             val assets = context.applicationContext.assets
-            worker.execute { if (swipe == null) runCatching { swipe = SwipeNet(assets.open("nets/swipe.f16").use { it.readBytes() }) } }
+            worker.execute {
+                if (swipe == null) runCatching {
+                    letters = LetterNet(assets.open("nets/letters.f16").use { it.readBytes() })
+                    swipe = SwipeNet(assets.open("nets/swipe.f16").use { it.readBytes() })
+                }
+            }
         }
     }
 }

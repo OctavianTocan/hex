@@ -189,7 +189,9 @@ internal class SwipePreview(private val post: (Runnable) -> Unit) {
         val xs = stroke.xs.copyOf(n); val ys = stroke.ys.copyOf(n); val ts = stroke.ts.copyOf(n)
         val generation = generation
         worker.execute {
-            val words = reader.ranked(reader.decode(xs, ys, ts, n, grid, previous, 3).candidates)
+            val words = ly.anoma.hex.own.Crashes.guard("swipe preview", emptyList<String>()) {
+                reader.ranked(reader.decode(xs, ys, ts, n, grid, previous, 3).candidates)
+            }
             post(Runnable { inFlight = false; if (generation == this.generation) show(words) })
         }
     }

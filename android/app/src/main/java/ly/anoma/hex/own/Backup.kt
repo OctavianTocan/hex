@@ -1,0 +1,135 @@
+package ly.anoma.hex.own
+
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import ly.anoma.hex.Card
+import ly.anoma.hex.Entry
+import ly.anoma.hex.Label
+import ly.anoma.hex.R
+import ly.anoma.hex.Rule
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** Everything Hex knows about somebody in one file that they keep where they like: every setting, the words and pairs it learned,
+ * and the personal dictionary. The clipboard, dictations and the models are not in it. */
+internal object Backup {
+    private const val KIND = "hex-own-backup"
+    private const val LARGEST = 20_000_000
+    /** What belongs to one phone or one version only. */
+    private val LEFT_OUT = setOf("own-starts", "own-updates", "own-language", "setup", "models", "feedback")
+    private val HABITS = Regex("habits-[a-z]{2,3}\\.tsv")
+
+    private fun names(context: Context) = File(context.dataDir, "shared_prefs").list().orEmpty().filter { it.endsWith(".xml") }
+        .map { it.removeSuffix(".xml") }.filter { it !in LEFT_OUT && '/' !in it }
+
+    fun write(context: Context): ByteArray {
+        Habits.saveAll()
+        val settings = JSONObject()
+        for (name in names(context)) settings.put(name, JSONObject().apply {
+            for ((key, value) in context.getSharedPreferences(name, Context.MODE_PRIVATE).all) when (value) {
+                is Boolean -> put(key, JSONArray(listOf("b", value)))
+                is Int -> put(key, JSONArray(listOf("i", value)))
+                is Long -> put(key, JSONArray(listOf("l", value.toString())))
+                is Float -> put(key, JSONArray(listOf("f", value.toDouble())))
+                is String -> put(key, JSONArray(listOf("s", value)))
+                is Set<*> -> put(key, JSONArray(listOf("t", JSONArray(value.toList()))))
+            }
+        })
+        val habits = JSONObject()
+        context.noBackupFilesDir.listFiles().orEmpty().filter { HABITS.matches(it.name) }.forEach { habits.put(it.name, it.readText()) }
+        val words = JSONArray()
+        OwnWords.all(context).orEmpty().forEach { words.put(JSONArray(listOf(it.word, it.shortcut, it.locale.orEmpty()))) }
+        return JSONObject().put("kind", KIND).put("settings", settings).put("habits", habits).put("words", words).toString().toByteArray()
+    }
+
+    /** Puts everything back; false when [bytes] is no such file, and then nothing changed. */
+    fun read(context: Context, bytes: ByteArray): Boolean {
+        val all = runCatching { JSONObject(String(bytes)) }.getOrNull()?.takeIf { it.optString("kind") == KIND } ?: return false
+        val settings = all.optJSONObject("settings") ?: return false
+        // Read whole before anything is written.
+        val read = runCatching {
+            settings.keys().asSequence().filter { it !in LEFT_OUT && Regex("[\\w.-]{1,80}").matches(it) }.associateWith { name ->
+                val one = settings.getJSONObject(name)
+                one.keys().asSequence().associateWith { key ->
+                    val (kind, value) = one.getJSONArray(key).let { it.getString(0) to it }
+                    when (kind) {
+                        "b" -> value.getBoolean(1)
+                        "i" -> value.getInt(1)
+                        "l" -> value.getString(1).toLong()
+                        "f" -> value.getDouble(1).toFloat()
+                        "s" -> value.getString(1)
+                        else -> value.getJSONArray(1).let { list -> List(list.length(), list::getString).toSet() }
+                    }
+                }
+            }
+        }.getOrNull() ?: return false
+        for ((name, entries) in read) {
+            val edit = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
+            for ((key, value) in entries) when (value) {
+                is Boolean -> edit.putBoolean(key, value)
+                is Int -> edit.putInt(key, value)
+                is Long -> edit.putLong(key, value)
+                is Float -> edit.putFloat(key, value)
+                is String -> edit.putString(key, value)
+                is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
+            }
+            edit.commit()
+        }
+        all.optJSONObject("habits")?.let { habits ->
+            Habits.replace(context, habits.keys().asSequence().filter(HABITS::matches).associateWith(habits::getString))
+        }
+        val had = OwnWords.all(context).orEmpty().map { Triple(it.word, it.shortcut, it.locale.orEmpty()) }.toSet()
+        all.optJSONArray("words")?.let { words ->
+            for (i in 0 until words.length()) {
+                val one = words.optJSONArray(i) ?: continue
+                val entry = Triple(one.optString(0), one.optString(1), one.optString(2))
+                if (entry.first.isNotBlank() && entry !in had) OwnWords.save(context, null, entry.first, entry.second, entry.third.ifEmpty { null })
+            }
+        }
+        return true
+    }
+
+    fun load(context: Context, from: android.net.Uri): Boolean {
+        val bytes = context.contentResolver.openInputStream(from)?.use { it.readNBytes(LARGEST + 1) } ?: return false
+        return bytes.size <= LARGEST && read(context, bytes)
+    }
+}
+
+/** Settings › Backup. */
+@Composable
+internal fun BackupPage() {
+    val context = LocalContext.current
+    val work = rememberCoroutineScope()
+    var says by remember { mutableStateOf<Int?>(null) }
+    fun run(good: Int, bad: Int, act: () -> Boolean) {
+        work.launch { says = if (withContext(Dispatchers.IO) { runCatching(act).getOrDefault(false) }) good else bad }
+    }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { to ->
+        if (to != null) run(R.string.own_backup_saved, R.string.own_backup_failed) {
+            context.contentResolver.openOutputStream(to, "wt")!!.use { it.write(Backup.write(context)) }; true
+        }
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from ->
+        if (from != null) run(R.string.own_backup_read, R.string.own_backup_wrong) { Backup.load(context, from) }
+    }
+    Label(stringResource(R.string.own_backup_intro), muted = true, size = 14, lines = Int.MAX_VALUE)
+    Card {
+        Entry(stringResource(R.string.own_backup_save), value = "", action = { save.launch("hex-backup.json") })
+        Rule()
+        Entry(stringResource(R.string.own_backup_open), value = "", action = { open.launch(arrayOf("*/*")) })
+    }
+    says?.let { Label(stringResource(it), size = 14, lines = Int.MAX_VALUE) }
+}

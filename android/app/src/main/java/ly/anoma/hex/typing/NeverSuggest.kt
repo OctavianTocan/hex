@@ -6,6 +6,11 @@ import java.io.Reader
  * beam search and completion scans check a byte without decoding every spelling. */
 internal class NeverSuggest(model: TypingModel, source: Reader) {
     private val wordFlags = ByteArray(model.words)
+    /** What somebody took out of the suggestions themselves (own/Typing.kt), beside the list's own flags. */
+    @Volatile private var unwanted: Set<String> = emptySet()
+    @Volatile private var unwantedIds: Set<Int> = emptySet()
+    private val ids: (String) -> Int = model::index
+    fun leaveOut(words: Set<String>) { unwanted = words; unwantedIds = words.map(ids).filterTo(HashSet()) { it >= 0 } }
     private val spellings = HashMap<String, Byte>() // Also protects literals outside HXTM.
     private class Following {
         val ids = HashMap<Int, Byte>()
@@ -53,9 +58,9 @@ internal class NeverSuggest(model: TypingModel, source: Reader) {
     fun blocksFollowing(word: Int, swears: Boolean, previous: Int) =
         previous != -1 && denied(following[previous]?.ids?.get(word) ?: 0, swears)
     fun blocks(word: Int, swears: Boolean, previous: Int = -1) =
-        denied(wordFlags[word], swears) || blocksFollowing(word, swears, previous)
+        denied(wordFlags[word], swears) || blocksFollowing(word, swears, previous) || (unwantedIds.isNotEmpty() && word in unwantedIds)
     fun blocks(spelling: String, swears: Boolean, previous: Int) =
-        denied(spellings[spelling] ?: 0, swears) ||
+        denied(spellings[spelling] ?: 0, swears) || spelling in unwanted ||
             (previous != -1 && denied(following[previous]?.spellings?.get(spelling) ?: 0, swears))
 
     private companion object {

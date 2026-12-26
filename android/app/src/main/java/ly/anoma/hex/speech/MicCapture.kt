@@ -112,7 +112,7 @@ internal fun modelAtTick(tick: Long, prepared: Long, prepareLoaded: Boolean, dec
 }
 
 /** The last dictation that reached a speech model, for Labs › Diagnostics: durations only, never what was said or typed.
- * Times are ms after ✓ (after recording stopped when it stopped at 1 minute, [tick] false); [insertedMs] is null
+ * Times are ms after ✓ (after recording stopped when it stopped at 10 minutes, [tick] false); [insertedMs] is null
  * when no text went in. [timings] are whisper.cpp's (Whisper.timings; null when today's model didn't run, since the
  * faster model gives no split), [cpuMs] the process's processor time during the decode (-1: unreadable), [ran] the
  * model that wrote the text, [threads] the threads it ran on (0: not known) and [choice] the language Labs › Automatic
@@ -336,7 +336,7 @@ internal class MicCapture(
             decoding = ticket
             try {
                 if (ticket.cancelled) return@execute
-                val heard = recognizer.decode(pcm, count, ticket.options, ticket.job)
+                val heard = decode(ticket, pcm, count)
                 ticket.spent = recognizer.spent(ticket.job)
                 if (ticket.cancelled) return@execute
                 // Labs › Automatic listens for the language: formatted and inserted in the language it was written in.
@@ -356,6 +356,36 @@ internal class MicCapture(
         }
     }
 
+    /** A long dictation is read a minute or less at a time, parted where it was quietest, so it needs no more memory than a
+     * short one and no word is cut. */
+    private fun decode(ticket: Ticket, pcm: ShortArray, count: Int): Heard {
+        if (count <= PART) return recognizer.decode(pcm, count, ticket.options, ticket.job)
+        val texts = ArrayList<String>()
+        var first: Heard? = null; var from = 0
+        while (from < count && !ticket.cancelled) {
+            var to = count
+            if (count - from > PART) {
+                var least = Double.MAX_VALUE
+                var at = from + PART * 2 / 3
+                while (at + QUIET <= from + PART) {
+                    var loud = 0.0
+                    for (i in at until at + QUIET) loud += pcm[i].toDouble() * pcm[i]
+                    if (loud < least) { least = loud; to = at + QUIET / 2 }
+                    at += QUIET / 4
+                }
+            }
+            // The rest may be too short to be read alone: silence fills it up.
+            val part = pcm.copyOfRange(from, to).let { if (it.size < SHORTEST) it.copyOf(SHORTEST) else it }
+            val heard = recognizer.decode(part, part.size, ticket.options, ticket.job)
+            // When a part fails, what was read before it still goes in, and the note says that the rest is missing.
+            val text = heard.text ?: return if (texts.isEmpty()) heard else Heard(texts.joinToString(" "), "Couldn’t transcribe. Try again.", first?.spoken)
+            if (first == null) first = heard
+            text.trim().takeIf { it.isNotEmpty() }?.let(texts::add)
+            from = to
+        }
+        return Heard(texts.joinToString(" "), first?.note, first?.spoken)
+    }
+
     // Transient exclusive audio focus pauses/ducks media while listening, VOICE_RECOGNITION selects Android's
     // speech input path, and API 31 setCommunicationDevice routes connected Bluetooth HFP/BLE headsets.
     // Capture dies before inference starts. No audio or transcript is written to storage.
@@ -366,7 +396,9 @@ internal class MicCapture(
         val block = rate / 25
         val minBuffer = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         check(minBuffer > 0)
-        val pcm = ShortArray(rate * 60)
+        // Grown as the dictation goes on.
+        var pcm = ShortArray(rate * 60)
+        val most = rate * 60 * MOST_MINUTES
         val audioManager = context.getSystemService(AudioManager::class.java)
         val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
             .setAudioAttributes(AudioAttributes.Builder()
@@ -426,7 +458,8 @@ internal class MicCapture(
                 }
             }
             var emptyReads = 0
-            while (!ticket.finish && !ticket.cancelled && !silenced && count < pcm.size) {
+            while (!ticket.finish && !ticket.cancelled && !silenced && count < most) {
+                if (count == pcm.size) pcm = pcm.copyOf(minOf(most, pcm.size * 2))
                 val n = record.read(pcm, count, minOf(block, pcm.size - count), AudioRecord.READ_BLOCKING)
                 if (n == 0) {
                     if (++emptyReads <= 10) continue
@@ -500,6 +533,13 @@ internal class MicCapture(
         val padded = maxOf(kept, rate + rate / 10)
         val trimmed = ShortArray(padded)
         pcm.copyInto(trimmed, 0, span.first, span.last + 1)
-        transcribe(ticket, trimmed, padded, if (count == pcm.size) "Stopped at 1 minute" else null)
+        transcribe(ticket, trimmed, padded, if (count == most) "Stopped at 10 minutes" else null)
     }
 }
+
+/** A dictation stops by itself after this long. */
+private const val MOST_MINUTES = 10
+/** The longest stretch read at once, the shortest, and how long a quiet spot to part at is, in samples. */
+private const val PART = 16_000 * 55
+private const val SHORTEST = 17_600
+private const val QUIET = 3_200

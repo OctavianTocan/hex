@@ -1,6 +1,6 @@
-"""Turns FUTO Swipe's encoder and sentence model (ExecuTorch files) into plain lists of half floats, which own/Nets.kt reads.
+"""Turns FUTO Swipe's encoder, English decoder and sentence model (ExecuTorch files) into plain lists of half floats, which own/Nets.kt reads.
 Only the form changes: float32 to float16, matrices by input first. Needs executorch and numpy.
-Run: nets.py encoder.pte context_lm.pte vocab.txt out/"""
+Run: nets.py encoder.pte decoder.pte context_lm.pte vocab.txt out/"""
 import os, re, shutil, sys
 import numpy as np
 from executorch.exir._serialize._program import deserialize_pte_binary
@@ -38,6 +38,17 @@ def encoder(path):
             g('spatial_head_coeff_proj_weight', 64, 256).T, g('spatial_head_coeff_proj_bias', 64)]
     return out
 
+def decoder(path):
+    c, t, _ = constants(path)
+    g = lambda n, *s: c['decoder_' + n].reshape(s)
+    first, second, third, fourth = [t[i].reshape(256) for i in sorted(t)][:4]
+    out = [g('input_proj_weight', 256, 92).T, g('input_proj_bias', 256), first, second]
+    for b in range(8):
+        n = f'blocks_{b}_'
+        out += [g(n + 'project_down_weight', 64, 256).T, g(n + 'project_down_bias', 64), g(n + 'memory_weight', 15, 64),
+                g(n + 'project_up_weight', 256, 64).T, g(n + 'project_up_bias', 256)]
+    return out + [third, fourth, g('ctc_head_weight', 27, 256).T, g('ctc_head_bias', 27)]
+
 def sentence(path):
     c, t, p = constants(path)
     emb = [q for q in p.execution_plan if q.name == 'get_embeddings'][0]
@@ -55,8 +66,9 @@ def sentence(path):
     return out + [t[5], t[6], g('output_proj_weight', 16, 256).T, g('output_proj_bias', 16), 2 * t[2].mean(0), meaning, common]
 
 if __name__ == '__main__':
-    swipe, context, words, to = sys.argv[1:]
+    swipe, letters, context, words, to = sys.argv[1:]
     os.makedirs(to, exist_ok=True)
     write(to + '/swipe.f16', encoder(swipe))
+    write(to + '/letters.f16', decoder(letters))
     write(to + '/sentence.f16', sentence(context))
     shutil.copy(words, to + '/sentence.txt')

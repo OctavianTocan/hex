@@ -18,6 +18,8 @@ internal interface KeyboardTextTarget {
     fun finishComposing() {}
     fun deleteBefore(length: Int): Boolean
     fun deleteCodePointsBefore(count: Int): Boolean
+    /** Deletes this much on both sides of the cursor. */
+    fun deleteAround(before: Int, after: Int): Boolean = false
     fun beginBatch()
     fun endBatch()
     fun setSelection(start: Int, end: Int): Boolean
@@ -40,6 +42,7 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
     override fun finishComposing() { ic?.finishComposingText() }
     override fun deleteBefore(length: Int) = ic?.deleteSurroundingText(length, 0) ?: false
     override fun deleteCodePointsBefore(count: Int) = ic?.deleteSurroundingTextInCodePoints(count, 0) ?: false
+    override fun deleteAround(before: Int, after: Int) = ic?.deleteSurroundingText(before, after) ?: false
     override fun beginBatch() { ic?.beginBatchEdit() }
     override fun endBatch() { ic?.endBatchEdit() }
     override fun setSelection(start: Int, end: Int) = ic?.setSelection(start, end) ?: false

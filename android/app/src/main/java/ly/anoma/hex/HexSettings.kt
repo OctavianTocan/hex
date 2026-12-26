@@ -68,7 +68,7 @@ import ly.anoma.hex.words.WordsRows
 import ly.anoma.hex.words.WordsStore
 
 private enum class Page(val title: Int) {
-    Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Bar(R.string.own_bar), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
+    Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Bar(R.string.own_bar), Dictionary(R.string.own_dictionary), Writing(R.string.own_writing), Crashes(R.string.own_crash), Backup(R.string.own_backup), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
     Labs(R.string.settings_labs),
     Language(R.string.settings_dictation_language), Layout(R.string.settings_keyboard_layout), Height(R.string.settings_keyboard_height),
     Styles(R.string.settings_style),
@@ -80,7 +80,7 @@ private enum class Page(val title: Int) {
     val parent get() = when (this) {
         Diagnostics, KeyColors, HoldDelays, Holds, Sounds, HardwareShortcuts -> Labs
         Language, Styles, Replacements, WordsFile -> Dictation
-        Layout, Height -> Keyboard
+        Layout, Height, Dictionary, Writing -> Keyboard
         Theme, Bar -> Appearance
         Policy, Licences -> Privacy
         Licence -> Licences
@@ -150,6 +150,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
         mutableStateOf(when (startPage) {
             MainActivity.PAGE_KEYBOARD -> Page.Keyboard
             MainActivity.PAGE_THEME -> Page.Theme
+            MainActivity.PAGE_WRITING -> Page.Writing
             MainActivity.PAGE_DIAGNOSTICS -> if (BuildConfig.DIAGNOSTICS) Page.Diagnostics else Page.Home
             else -> Page.Home
         })
@@ -392,6 +393,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         Card {
                             Entry(stringResource(R.string.home_keyboard_settings), value = "↗", action = systemSettings)
                             Rule(); Entry(stringResource(R.string.home_run_setup), action = { setupPage(1) })
+                            Rule(); Entry(stringResource(R.string.own_backup), action = { open(Page.Backup) })
+                            Rule(); Entry(stringResource(R.string.own_crash), action = { open(Page.Crashes) })
                             if (Feedback.available) { Rule(); Entry(stringResource(R.string.feedback_send_feedback), action = ::sendFeedback) }
                         }
                         Updates.SettingsCard()
@@ -401,6 +404,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Theme -> ThemePage()
                     Page.Bar -> BarPage()
+                    Page.Dictionary -> ly.anoma.hex.own.DictionaryPage()
+                    Page.Writing -> ly.anoma.hex.own.WritingPage()
+                    Page.Crashes -> ly.anoma.hex.own.CrashPage()
+                    Page.Backup -> ly.anoma.hex.own.BackupPage()
                     Page.Model -> ModelPage()
                     Page.Dictation -> {
                         Card {
@@ -462,6 +469,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Keyboard -> {
                         Card {
+                            Entry(stringResource(R.string.own_dictionary), stringResource(R.string.own_dictionary_detail), action = { open(Page.Dictionary) })
+                            Rule()
+                            Entry(stringResource(R.string.own_writing), stringResource(R.string.own_writing_detail), action = { open(Page.Writing) })
+                            Rule()
                             Entry(stringResource(R.string.settings_keyboard_layout),
                                 if (selectedLayout == null) stringResource(R.string.settings_layout_follows, automatic.label) else null,
                                 selectedLayout?.label ?: stringResource(R.string.settings_automatic), { open(Page.Layout) })
@@ -478,9 +489,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Rule(); ly.anoma.hex.own.HabitRows()
                             Rule(); ly.anoma.hex.own.SecondLanguageRow()
                             Rule(); Entry(stringResource(R.string.own_futo), stringResource(R.string.own_futo_detail), noteLines = Int.MAX_VALUE)
-                            // The words the keyboard keeps and suggests are Android's own personal dictionary.
-                            Rule(); Entry(stringResource(R.string.settings_personal_dictionary), stringResource(R.string.settings_personal_dictionary_detail), "↗",
-                                { try { context.startActivity(Intent(Settings.ACTION_USER_DICTIONARY_SETTINGS)) } catch (_: android.content.ActivityNotFoundException) {} })
                             Rule(); Toggle(stringResource(R.string.settings_popups), stringResource(R.string.settings_popups_detail), popups) { typing.popups = it }
                             Rule(); Toggle(stringResource(R.string.settings_haptics), stringResource(R.string.settings_haptics_detail), haptics) { typing.haptics = it }
                         }

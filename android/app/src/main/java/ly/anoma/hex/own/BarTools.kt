@@ -28,10 +28,12 @@ internal enum class BarTool(val icon: Int, val title: Int, private val standing:
     Emoji(R.drawable.ic_emoji, R.string.keyboard_emoji),
     Edit(R.drawable.ic_own_edit, R.string.own_edit),
     Clipboard(R.drawable.ic_clipboard, R.string.keyboard_menu_clipboard),
+    Rewrite(R.drawable.ic_own_rewrite, R.string.own_rewrite),
     Theme(R.drawable.ic_own_theme, R.string.own_theme),
     Settings(R.drawable.ic_settings, R.string.own_tool_settings),
     OneHanded(R.drawable.ic_own_hand, R.string.own_one_handed, standing = false),
     Paste(R.drawable.ic_paste, R.string.keyboard_tool_paste),
+    Private(R.drawable.ic_own_private, R.string.own_private, standing = false),
     Undo(R.drawable.ic_undo, R.string.own_tool_undo);
 
     companion object {
@@ -42,7 +44,8 @@ internal enum class BarTool(val icon: Int, val title: Int, private val standing:
                 Emoji -> !compact && ime.engine.emojiAvailable
                 Edit -> !compact
                 Clipboard -> !compact && ime.feedback.clipboardHistory && !ime.engine.secure
-                Theme, Settings -> true
+                Rewrite -> !compact && !ime.engine.secure && Language.able
+                Theme, Settings, Private -> true
                 OneHanded -> !compact && HandColumn.reachable(ime)
                 Paste -> ime.hasClipboard()
                 Undo -> ime.engine.canUndoAutocorrection
@@ -70,12 +73,16 @@ internal fun KeyboardView.use(tool: BarTool, ime: HexKeyboard) {
         BarTool.Emoji -> openEmoji()
         BarTool.Edit -> openEditing(direct = !menu)
         BarTool.Clipboard -> openClipboard(direct = !menu)
+        BarTool.Rewrite -> openRewriting(direct = !menu)
         BarTool.Theme -> { closeMenu(); ime.openSettings(MainActivity.PAGE_THEME) }
         BarTool.Settings -> { closeMenu(); ime.openSettings(null) }
         BarTool.OneHanded -> {
             closeMenu()
             val look = KeyLook(ime)
             look.hand = if (look.hand == Hand.Both) Hand.Right else Hand.Both
+        }
+        BarTool.Private -> {
+            PrivateTyping.turn(ime, !PrivateTyping.on(ime)); ime.engine.privacyChanged(); closeMenu()
         }
         BarTool.Paste -> { ime.pasteClipboard(); closeMenu() }
         BarTool.Undo -> { ime.engine.undoAutocorrection(); closeMenu() }
@@ -124,8 +131,8 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>)
 }
 
 /** The top bar's icons, in dp. */
-internal const val BAR_ICON = 22
-internal const val BAR_ICON_SOLID = 24
+internal const val BAR_ICON = 20
+internal const val BAR_ICON_SOLID = 21
 
 /** Every tool with its name, four across, at the top of the Hex menu. */
 internal fun toolGrid(context: Context, tools: List<BarTool>, use: (BarTool) -> Unit): View {
@@ -137,14 +144,16 @@ internal fun toolGrid(context: Context, tools: List<BarTool>, use: (BarTool) -> 
         orientation = LinearLayout.VERTICAL
         setPadding(dp(4), dp(4), dp(4), dp(4))
         isFocusable = true; contentDescription = context.getString(tool.title)
+        val on = tool == BarTool.Private && PrivateTyping.on(context)
         addView(FrameLayout(context).apply {
             isDuplicateParentStateEnabled = true
             background = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), face(R.color.pressed))
-                addState(intArrayOf(), face(R.color.key))
+                addState(intArrayOf(), face(if (on) R.color.accent else R.color.key))
             }
             addView(ImageView(context).apply {
-                setImageResource(look.icon(tool.icon)); imageTintList = ColorStateList.valueOf(context.getColor(R.color.ink))
+                setImageResource(look.icon(tool.icon))
+                imageTintList = ColorStateList.valueOf(context.getColor(if (on) R.color.accent_ink else R.color.ink))
             }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }, LinearLayout.LayoutParams(-1, dp(48)))
         addView(TextView(context).apply {

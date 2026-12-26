@@ -112,7 +112,7 @@ internal class KeyLook(private val context: Context) {
         private const val CORNERS = 35
         private val SHAPES = listOf("borders", "round", "phoneFont", "font", "solid", "spaceName", "sideKey", "letters", "corners", "ground")
         private val SOLID = mapOf(
-            R.drawable.ic_emoji to R.drawable.ic_solid_emoji, R.drawable.ic_own_edit to R.drawable.ic_solid_edit,
+            R.drawable.ic_emoji to R.drawable.ic_solid_emoji, R.drawable.ic_own_edit to R.drawable.ic_solid_edit, R.drawable.ic_own_rewrite to R.drawable.ic_solid_rewrite,
             R.drawable.ic_clipboard to R.drawable.ic_solid_clipboard, R.drawable.ic_own_theme to R.drawable.ic_solid_theme,
             R.drawable.ic_settings to R.drawable.ic_solid_settings, R.drawable.ic_own_hand to R.drawable.ic_solid_hand,
             R.drawable.ic_paste to R.drawable.ic_solid_paste, R.drawable.ic_undo to R.drawable.ic_solid_undo,

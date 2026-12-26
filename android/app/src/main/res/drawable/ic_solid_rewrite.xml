@@ -1,0 +1,4 @@
+<!-- Lucide's pen with a line (ISC, see assets/licenses/credits.txt), at the other icons' line. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M13,20 H20 M15.6,4.6 a1.9,1.9 0 0,1 2.7,0 l1.1,1.1 a1.9,1.9 0 0,1 0,2.7 L8.4,19.4 L4,20 L4.6,15.6 Z" android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineJoin="round" android:strokeLineCap="round" />
+</vector>

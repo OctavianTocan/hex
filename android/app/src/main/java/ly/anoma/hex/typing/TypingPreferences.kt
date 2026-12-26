@@ -16,6 +16,7 @@ import ly.anoma.hex.keyboard.KeyColor
 import ly.anoma.hex.keyboard.HoldSpace
 import ly.anoma.hex.speech.Spoken
 
+/** Our Hex starts with what Google's keyboard does by itself: many of the switches that are off in Hex are on here. */
 internal class TypingPreferences(private val prefs: SharedPreferences) {
     constructor(context: Context) : this(context.getSharedPreferences("typing", Context.MODE_PRIVATE))
     var layout: Spoken?
@@ -46,7 +47,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         set(value) { prefs.edit().putBoolean("haptics", value).apply() }
     /** Labs › Keyboard › Symbols on letter keys: a held second or third row key offers its symbol first. */
     var letterSymbols: Boolean
-        get() = prefs.getBoolean("letterSymbols", false)
+        get() = prefs.getBoolean("letterSymbols", true)
         set(value) { prefs.edit().putBoolean("letterSymbols", value).apply() }
     /** Labs › Keyboard › Number row: the digits above the letters. Off by default. */
     var numberRow: Boolean
@@ -55,7 +56,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     /** Labs › Keyboard › Local currency: the phone's own currency on the ?123 page and d's held symbol
      * instead of $. Off by default. */
     var localCurrency: Boolean
-        get() = prefs.getBoolean(LOCAL_CURRENCY, false)
+        get() = prefs.getBoolean(LOCAL_CURRENCY, true)
         set(value) { prefs.edit().putBoolean(LOCAL_CURRENCY, value).apply() }
     /** Labs › Keyboard › Emoji suggestions: the word being typed's emoji in the strip, on by default in our Hex. */
     var emojiSuggestions: Boolean
@@ -136,7 +137,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     /** Labs › Keyboard › Punctuation after autocorrect: a clause mark typed right after an autocorrection or a text
      * replacement on space takes the space it typed, as one does after a pick (#2813). Off by default. */
     var marksTakeFixSpace: Boolean
-        get() = prefs.getBoolean(MARKS_TAKE_FIX_SPACE, false)
+        get() = prefs.getBoolean(MARKS_TAKE_FIX_SPACE, true)
         set(value) { prefs.edit().putBoolean(MARKS_TAKE_FIX_SPACE, value).apply() }
     /** Labs › Keyboard › Space after punctuation: outside URL fields, a clause mark that takes a pick's space (or, with
      * Punctuation after autocorrect, a fix's) puts it back after itself ("here", ",", gives "here, "), and a space typed
@@ -147,17 +148,17 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     /** Labs › Keyboard › Click when a hold opens: with Haptics on, a held key plays a key press's click the moment its
      * symbols or accents open (#3006). Off by default. */
     var holdClick: Boolean
-        get() = prefs.getBoolean(HOLD_CLICK, false)
+        get() = prefs.getBoolean(HOLD_CLICK, true)
         set(value) { prefs.edit().putBoolean(HOLD_CLICK, value).apply() }
     /** Labs › Keyboard › Tick while sliding: with Haptics on, a space bar slide (or the Hold space trackpad) ticks for
      * each character the cursor moves, and a Delete slide for each word its selection gains or loses (#3453). Off by default. */
     var slideTicks: Boolean
-        get() = prefs.getBoolean(SLIDE_TICKS, false)
+        get() = prefs.getBoolean(SLIDE_TICKS, true)
         set(value) { prefs.edit().putBoolean(SLIDE_TICKS, value).apply() }
     /** Labs › Keyboard › Closing quotes take the space: a " or ” typed while a quote is open in the paragraph takes
      * the space before it, however it got there (#3001). Off by default. */
     var closingQuoteTakesSpace: Boolean
-        get() = prefs.getBoolean(CLOSING_QUOTE_TAKES_SPACE, false)
+        get() = prefs.getBoolean(CLOSING_QUOTE_TAKES_SPACE, true)
         set(value) { prefs.edit().putBoolean(CLOSING_QUOTE_TAKES_SPACE, value).apply() }
     /** Labs › Keyboard › SwiftKey layout: Microsoft SwiftKey's held letter symbols, bottom row (emoji before the
      * comma), one-row held period with flicks, a held comma that dictates, and its 123 and {&= pages (#3021). Off by
@@ -178,12 +179,12 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     /** Labs › Keyboard › Learn new words: a spelling no dictionary knows that you keep as typed (its chip tapped over a
      * correction, or the correction undone) joins Android's personal dictionary ([LearnedWords], #3020). Off by default. */
     var learnWords: Boolean
-        get() = prefs.getBoolean(LEARN_WORDS, false)
+        get() = prefs.getBoolean(LEARN_WORDS, true)
         set(value) { prefs.edit().putBoolean(LEARN_WORDS, value).apply() }
     /** Labs › Keyboard › Adaptive touch: the decoder reads taps with your own key centres once it has learned them
      * ([AdaptiveTouch], kept by [AdaptiveTouchStore]). Off by default. */
     var adaptiveTouch: Boolean
-        get() = prefs.getBoolean(ADAPTIVE_TOUCH, false)
+        get() = prefs.getBoolean(ADAPTIVE_TOUCH, true)
         set(value) { prefs.edit().putBoolean(ADAPTIVE_TOUCH, value).apply() }
     /** Labs › Keyboard › Looser fast taps: a tap that comes quickly after the last key is read with a wider spread
      * ([FastTaps], #3232). Off by default. */
@@ -225,7 +226,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     /** Labs › Keyboard › Password manager suggestions: Android's inline autofill suggestions in the
      * strip, off by default. Hex shows the service's own chips and never reads them. */
     var passwordManagerSuggestions: Boolean
-        get() = prefs.getBoolean(PASSWORD_MANAGER_SUGGESTIONS, false)
+        get() = prefs.getBoolean(PASSWORD_MANAGER_SUGGESTIONS, true)
         set(value) { prefs.edit().putBoolean(PASSWORD_MANAGER_SUGGESTIONS, value).apply() }
     /** Labs › Keyboard › Hex key on the left: the strip's Hex key, ✕ and the recording bar at its left end instead
      * of its right, for the other hand (#2800). Off by default. */

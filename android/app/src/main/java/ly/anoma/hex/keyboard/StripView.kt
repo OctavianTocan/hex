@@ -79,6 +79,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val measurePaint = TextPaint()
     private val dividers = List(2) { View(context) }
     private var offered = arrayOfNulls<String>(3)
+    private val refusable = BooleanArray(3)
     private val menuKey = TextView(context)
     // The tools in the hint's place while the strip has nothing else to show (Labs › Keyboard ›
     // Keyboard tools): emoji, paste, Hex's settings and undo of the last autocorrection.
@@ -109,16 +110,20 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val undoChip = TextView(context)
     private val undoBox = FrameLayout(context)
     private var undoing = false
-    /** The hint line holds a dictation's note ("No speech heard", "Stopped at 1 minute"), not the idle hint. */
+    /** The hint line holds a dictation's note ("No speech heard", "Stopped at 10 minutes"), not the idle hint. */
     private var noting = false
     // A dismissible line in the hint's place (Hex Preview's update): it goes for this field once typing starts.
     private val noticeRow = LinearLayout(context)
     private val noticeText = TextView(context)
     private val noticeClose = FrameLayout(context)
     private var notice: StripNotice? = null
-    // Labs › Keyboard › Offer what I just copied: the text copied in the last 2 minutes, once, in the tools' place.
+    // Labs › Keyboard › Offer what I just copied: the text copied in the last minutes, once, until something is typed.
     private val copyRow = LinearLayout(context)
-    private val copyChip = TextView(context)
+    /** The whole text, then what is inside it. */
+    private val copyChips = List(3) { TextView(context) }
+    private var copyParts = emptyList<ly.anoma.hex.own.Copied.Part>()
+    /** The line holds nothing that was typed: next words at most, which a fresh copy goes before. */
+    private var onlyNext = true
     private val copyClose = FrameLayout(context)
     private var copy: CopiedText? = null
     private val copyExpired = Runnable { update() }
@@ -200,6 +205,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             slotViews[i].apply {
                 isFocusable = true
                 setOnClickListener { host.flushRollover(); offered[i]?.let(ime.engine::pickSuggestion) }
+                // Held, a word is never suggested again. What was typed itself and emoji are no suggestions to refuse.
+                setOnLongClickListener {
+                    val word = offered[i]
+                    if (word == null || !refusable[i]) false
+                    else { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); ime.leaveOut(word); true }
+                }
                 addView(words[i], LayoutParams(LayoutParams.WRAP_CONTENT, dp(30), Gravity.CENTER))
             }
             slotRow.addView(slotViews[i], LinearLayout.LayoutParams(0, -1, 1f))
@@ -232,26 +243,25 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             visibility = GONE
         }
         idleRow.addView(undoBox, LinearLayout.LayoutParams(0, -1, 1f))
-        copyChip.apply {
+        copyChips.forEachIndexed { i, chip -> chip.apply {
             useInter(500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false; isFocusable = true
             background = shape(key, dp(15).toFloat()); setPadding(dp(12), 0, dp(14), 0)
             compoundDrawablePadding = dp(6)
-            setCompoundDrawablesRelativeWithIntrinsicBounds(context.getDrawable(R.drawable.ic_clipboard)?.mutate()?.apply {
-                setTint(ink); setBounds(0, 0, dp(16), dp(16))
-            }, null, null, null)
-            setOnClickListener { host.flushRollover(); copy?.let { ClipboardHistory.offered(it.copiedAt); copy = null; ime.pasteCopied(it.text); update() } }
-        }
+            setOnClickListener {
+                host.flushRollover()
+                val part = copyParts.getOrNull(i)
+                copy?.let { ClipboardHistory.offered(it.copiedAt); copy = null; if (part != null) ime.pasteCopied(part.text); update() }
+            }
+        } }
         copyClose.apply {
             isFocusable = true; contentDescription = context.getString(R.string.keyboard_note_dismiss)
             addView(icon(R.drawable.ic_cancel), LayoutParams(dp(16), dp(16), Gravity.CENTER))
             setOnClickListener { copy?.let { ClipboardHistory.offered(it.copiedAt); copy = null; update() } }
         }
         copyRow.gravity = Gravity.CENTER_VERTICAL
-        copyRow.addView(copyChip, LinearLayout.LayoutParams(0, dp(30), 1f).apply {
-            marginStart = dp(4)
-        })
+        copyChips.forEach { copyRow.addView(it, LinearLayout.LayoutParams(0, dp(32), 1f).apply { marginStart = dp(4) }) }
         copyRow.addView(copyClose, LinearLayout.LayoutParams(dp(40), -1))
         copyRow.visibility = GONE
         idleRow.addView(copyRow, LinearLayout.LayoutParams(0, -1, 1f))
@@ -371,6 +381,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // back in the next field.
         if (slots.any { it?.kind == Suggestion.Kind.Typed } || ime.engine.swiping) { notice = null; ime.pictures.done() }
         val shown = List(Suggestion.SLOTS) { slots.getOrNull(it) }
+        onlyNext = shown.all { it == null || it.kind == Suggestion.Kind.Next } && !ime.engine.swiping
         val next = Array(Suggestion.SLOTS) { shown[it]?.text }
         // New suggestions (a letter typed, a word picked, another field) bring them back from the tools key's swap.
         if (!next.contentEquals(offered)) toolsPinned = false
@@ -381,6 +392,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             val typed = slot?.kind == Suggestion.Kind.Typed
             val fix = slot?.kind == Suggestion.Kind.Fix
             val emoji = slot?.kind == Suggestion.Kind.Emoji
+            refusable[i] = slot != null && !typed && !emoji && ' ' !in s
             // As in Gboard: no quotes and no chip, the word that will go in is only bolder.
             this.words[i].text = s
             this.words[i].useInter(if (fix) 600 else 450)
@@ -466,15 +478,16 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         pictureChip.show(picture)
         val chips = idle && !choosing && !spoken && !noted && !undo && picture == null &&
             (inlineChips.childCount > 0 || inlinePinned.childCount > 0)
-        val line = idle && !choosing && picture == null && !chips && !undo && !noted && offered.any { it != null }
+        // Typing uses up the copy that was offered, as a tap or its ✕ does; next words only stand back for it.
+        if (!onlyNext) copy?.let { ClipboardHistory.offered(it.copiedAt) }
+        val fresh = JustCopied.offer(enabled = ime.feedback.offerCopied, history = ime.feedback.clipboardHistory,
+            busy = !idle || choosing || spoken || chips || undo || noted || picture != null || !onlyNext,
+            secure = { ime.engine.secure }, fresh = { ClipboardHistory.fresh(context) })
+        val line = idle && !choosing && picture == null && !chips && !undo && !noted && fresh == null && offered.any { it != null }
         val swap = line && ime.feedback.toolsBetweenWords && ime.feedback.keyboardTools && !ime.engine.secure && !compact
         val pinned = swap && toolsPinned
         val show = line && !pinned
         val busy = !idle || choosing || show || chips || undo || noted || picture != null || hint != holdHint
-        // Suggestions taking the line (typing started) use up the copy it offered, as a tap or its ✕ does.
-        if (show) copy?.let { ClipboardHistory.offered(it.copiedAt) }
-        val fresh = JustCopied.offer(enabled = ime.feedback.offerCopied, history = ime.feedback.clipboardHistory,
-            tools = ime.feedback.keyboardTools, busy = busy, secure = { ime.engine.secure }, fresh = { ClipboardHistory.fresh(context) })
         showCopy(fresh)
         val tools = if (fresh != null) emptyList() else KeyboardTools.tools(enabled = ime.feedback.keyboardTools,
             busy = busy, secure = { ime.engine.secure },
@@ -494,7 +507,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         clipHistory.visibility = if (ClipKey.Clipboard in clipKeys) VISIBLE else GONE
         noticeRow.appear(noted)
         undoBox.appear(undo)
-        // A note that came with text ("Stopped at 1 minute") shares the line with Undo, which then takes only its width,
+        // A note that came with text ("Stopped at 10 minutes") shares the line with Undo, which then takes only its width,
         // and the menu key shrinks to ⋯ as it does beside suggestions, so the note isn't cut short.
         val shared = undo && spoken
         (undoBox.layoutParams as LinearLayout.LayoutParams).apply {
@@ -524,6 +537,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val lead = ime.feedback.keyboardTools && !compact
         toolsKey.visibility = if (lead) VISIBLE else GONE
         swapping = swap
+        val private = ly.anoma.hex.own.PrivateTyping.on(context)
+        if (private != masked) {
+            masked = private
+            (icon(toolsKey) as ImageView).setImageResource(host.paints.icon(if (private) R.drawable.ic_own_private else R.drawable.ic_tools))
+        }
         icon(toolsKey).turnInto(toolsBack, choosing || pinned)
         toolsKey.contentDescription = context.getString(when {
             choosing -> R.string.own_back
@@ -545,15 +563,27 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         dressPage()
         menuKey.contentDescription = context.getString(if (choosing) R.string.keyboard_menu_done else R.string.keyboard_menu)
     }
-    /** The copy chip shows [fresh] (or goes), and goes by itself once the copy is 2 minutes old. */
+    /** The copy chip shows [fresh] (or goes), and goes by itself once the copy is no longer fresh. */
     private fun showCopy(fresh: CopiedText?) {
         if (fresh != copy) {
             removeCallbacks(copyExpired)
             copy = fresh
             if (fresh != null) {
-                val label = JustCopied.label(fresh.text)
-                copyChip.text = label
-                copyChip.contentDescription = context.getString(R.string.keyboard_paste_copied, label)
+                copyParts = ly.anoma.hex.own.Copied.parts(fresh.text)
+                copyChips.forEachIndexed { i, chip ->
+                    val part = copyParts.getOrNull(i)
+                    chip.visibility = if (part == null) GONE else VISIBLE
+                    if (part == null) return@forEachIndexed
+                    // A link reads without what every link starts with.
+                    val label = JustCopied.label(part.text).let {
+                        if (part.kind == ly.anoma.hex.own.Copied.Kind.Link) it.replace(Regex("^(https?://)?(www\\.)?"), "") else it
+                    }
+                    chip.text = label
+                    chip.contentDescription = context.getString(R.string.keyboard_paste_copied, label)
+                    chip.setCompoundDrawablesRelative(context.getDrawable(part.kind.icon)?.mutate()?.apply {
+                        setTint(ink); setBounds(0, 0, dp(16), dp(16))
+                    }, null, null, null)
+                }
                 postDelayed(copyExpired, (fresh.copiedAt + JustCopied.FRESH_MS - System.currentTimeMillis()).coerceAtLeast(0) + 1)
             }
         }
@@ -573,6 +603,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         hexKey.visibility = if (choosing && statusText.text == context.getString(R.string.own_edit)) INVISIBLE else VISIBLE
     }
     private var roundBack = false
+    /** The menu key wears the mask of private typing. */
+    private var masked = false
 
     /** Shows [phase]'s strip; [note] says [hint] is a dictation's note. The caller has already closed the menu if
      * dictation is running. */

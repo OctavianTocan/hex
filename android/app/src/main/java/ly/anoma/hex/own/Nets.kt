@@ -84,9 +84,12 @@ internal class SwipeNet(bytes: ByteArray) {
         w.done()
     }
 
+    /** What was heard of a path: for each moment the chance of each key and, last, of none, and what [LetterNet] needs besides. */
+    class Heard(val chances: Array<DoubleArray>, val waves: Array<FloatArray>, val meant: FloatArray)
+
     /** The path [xs], [ys] at [times] (seconds; null for even steps), and the keys' centres, all with the keyboard's letters
-     * filling 0 to 1 both ways. Gives, for each moment, the chance of each key and, last, of none. */
-    fun read(xs: DoubleArray, ys: DoubleArray, times: DoubleArray?, count: Int, keysX: DoubleArray, keysY: DoubleArray): Array<DoubleArray> {
+     * filling 0 to 1 both ways. */
+    fun read(xs: DoubleArray, ys: DoubleArray, times: DoubleArray?, count: Int, keysX: DoubleArray, keysY: DoubleArray): Heard {
         val x = FloatArray(POINTS); val y = FloatArray(POINTS)
         even(xs, ys, times, count, x, y)
         var now = features(x, y)
@@ -94,12 +97,15 @@ internal class SwipeNet(bytes: ByteArray) {
         val keys = keysX.size
         val waveX = Array(keys) { k -> FloatArray(8) { cos(PI * keysX[k] * it).toFloat() } }
         val waveY = Array(keys) { k -> FloatArray(8) { cos(PI * keysY[k] * it).toFloat() } }
-        val state = FloatArray(2 * WIDE); val coefficients = FloatArray(64); val gate = FloatArray(1)
-        return Array(STEPS) { t ->
+        val state = FloatArray(2 * WIDE); val gate = FloatArray(1)
+        val all = Array(STEPS) { FloatArray(64) }; val anything = FloatArray(STEPS)
+        val each = Array(STEPS) { t ->
+            val coefficients = all[t]
             System.arraycopy(pairsBias, 0, state, 0, state.size)
             Dense.add(pairs, 0, now, 2 * t * WIDE, 2 * WIDE, state, 0, 2 * WIDE)
             meant.run(state, 0, gate, 0); waves.run(state, 0, coefficients, 0)
-            val any = sigmoid(gate[0]).toDouble()
+            anything[t] = sigmoid(gate[0])
+            val any = anything[t].toDouble()
             val chances = DoubleArray(keys + 1)
             var top = Double.NEGATIVE_INFINITY
             for (k in 0 until keys) {
@@ -113,6 +119,7 @@ internal class SwipeNet(bytes: ByteArray) {
             chances[keys] = 1 - any
             chances
         }
+        return Heard(each, all, anything)
     }
 
     /** The path as it was at 60 moments a second, then at [POINTS] of those. */
@@ -235,6 +242,79 @@ internal class SwipeNet(bytes: ByteArray) {
     }
 }
 
+/** FUTO Swipe's English decoder (assets/licenses/futo-swipe.txt): hears the letters again in what [SwipeNet] heard, as someone
+ * who has seen many English words swiped on a QWERTY keyboard. For the letters a to z on such a keyboard only. */
+internal class LetterNet(bytes: ByteArray) {
+    private class Block(w: Weights) { val down = Dense(w, WIDE, MEMORY); val memory = w.take(REACH * MEMORY); val up = Dense(w, MEMORY, WIDE) }
+    private val open: Dense
+    private val before: Pair<FloatArray, FloatArray>; private val after: Pair<FloatArray, FloatArray>
+    private val blocks: List<Block>; private val close: Dense
+    init {
+        val w = Weights(bytes)
+        open = Dense(w, HEARD, WIDE)
+        before = w.take(WIDE) to w.take(WIDE)
+        blocks = List(8) { Block(w) }
+        after = w.take(WIDE) to w.take(WIDE); close = Dense(w, WIDE, LETTERS + 1)
+        w.done()
+    }
+
+    /** For each moment the chance of each letter, a to z, and, last, of none. */
+    fun read(heard: SwipeNet.Heard): Array<DoubleArray> {
+        val n = heard.chances.size
+        val x = FloatArray(n * WIDE); val memory = FloatArray(n * MEMORY); val now = FloatArray(n * MEMORY); val up = FloatArray(WIDE)
+        val first = Array(n) { t -> FloatArray(HEARD).also { row ->
+            for (c in 0..LETTERS) row[c] = ln(max(heard.chances[t][c], 1e-30)).toFloat()
+            heard.waves[t].copyInto(row, LETTERS + 1)
+            row[HEARD - 1] = heard.meant[t]
+        } }
+        for (t in 0 until n) { open.run(first[t], 0, x, t * WIDE); level(x, t * WIDE, before) }
+        for (block in blocks) {
+            for (t in 0 until n) block.down.run(x, t * WIDE, now, t * MEMORY)
+            for (t in 0 until n) {
+                val at = t * MEMORY
+                for (c in 0 until MEMORY) memory[at + c] += now[at + c]
+                for (k in 0 until REACH) {
+                    val from = t + k - REACH / 2
+                    if (from !in 0 until n) continue
+                    val a = from * MEMORY; val b = k * MEMORY
+                    for (c in 0 until MEMORY) memory[at + c] += now[a + c] * block.memory[b + c]
+                }
+                block.up.run(memory, at, up, 0)
+                for (c in 0 until WIDE) x[t * WIDE + c] += hardSwish(up[c])
+            }
+        }
+        val out = FloatArray(LETTERS + 1)
+        return Array(n) { t ->
+            level(x, t * WIDE, after)
+            close.run(x, t * WIDE, out, 0)
+            var top = Float.NEGATIVE_INFINITY
+            for (c in 0..LETTERS) { out[c] += first[t][c]; top = max(top, out[c]) }
+            val chances = DoubleArray(LETTERS + 1) { exp((out[it] - top).toDouble()) }
+            val total = chances.sum()
+            for (c in 0..LETTERS) chances[c] /= total
+            chances
+        }
+    }
+
+    companion object {
+        const val LETTERS = 26
+        private const val HEARD = LETTERS + 1 + 64 + 1
+        private const val WIDE = 256
+        private const val MEMORY = 64
+        private const val REACH = 15
+    }
+}
+
+/** Evens out one row of numbers and scales it as the net learned. */
+private fun level(x: FloatArray, at: Int, by: Pair<FloatArray, FloatArray>) {
+    val wide = by.first.size
+    var mean = 0f; for (c in 0 until wide) mean += x[at + c]
+    mean /= wide
+    var spread = 0f; for (c in 0 until wide) { val d = x[at + c] - mean; spread += d * d }
+    val scale = 1 / sqrt(spread / wide + 1e-5f)
+    for (c in 0 until wide) x[at + c] = (x[at + c] - mean) * scale * by.first[c] + by.second[c]
+}
+
 /** FUTO Swipe's English sentence model (assets/licenses/futo-swipe.txt): from the words so far, how likely each of its
  * [WORDS] words comes next. */
 internal class SentenceNet(bytes: ByteArray) {
@@ -291,14 +371,6 @@ internal class SentenceNet(bytes: ByteArray) {
         val share = (1 / total).toFloat()
         for (word in 0 until WORDS) out[word] *= share
         return out
-    }
-
-    private fun level(x: FloatArray, at: Int, by: Pair<FloatArray, FloatArray>) {
-        var mean = 0f; for (c in 0 until WIDE) mean += x[at + c]
-        mean /= WIDE
-        var spread = 0f; for (c in 0 until WIDE) { val d = x[at + c] - mean; spread += d * d }
-        val scale = 1 / sqrt(spread / WIDE + 1e-5f)
-        for (c in 0 until WIDE) x[at + c] = (x[at + c] - mean) * scale * by.first[c] + by.second[c]
     }
 
     companion object {

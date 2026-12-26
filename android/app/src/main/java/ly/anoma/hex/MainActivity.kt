@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_PAGE = "ly.anoma.hex.extra.page"
         const val PAGE_KEYBOARD = "keyboard"
         const val PAGE_THEME = "theme"
+        const val PAGE_WRITING = "writing"
         /** The keyboard's "Speed test done" line opens Labs › Diagnostics. */
         const val PAGE_DIAGNOSTICS = "diagnostics"
     }
@@ -118,6 +119,7 @@ class MainActivity : ComponentActivity() {
         refresh()
         ModelStore.small.refresh(this)
         ModelStore.english.refresh(this)
+        ly.anoma.hex.own.Language.words.store.refresh(this); ly.anoma.hex.own.Language.writer.store.refresh(this)
         setContent {
             HexTheme {
                 BackHandler(page == 2) { go(1) }

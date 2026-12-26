@@ -126,6 +126,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** The strip's Clipboard tool: the menu's Clipboard page, which going back closes. */
     fun openClipboard(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.clipboardPage(direct) }
     fun openEditing(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.editPage(direct) }
+    fun openRewriting(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.rewritePage(direct) }
+    /** Somebody said what to change on the page above. */
+    fun rewriteSaid(kept: ly.anoma.hex.own.Written?, what: String) { openRewriting(); if (menu.visibility == VISIBLE) menu.rewriteSaid(kept, what) }
     /** The Hex menu or one of its pages stands in the keys' place. */
     val choosing get() = menu.visibility == VISIBLE
     fun selectionMoved(start: Int, end: Int) { if (menu.visibility == VISIBLE) menu.selectionMoved(start, end) }
@@ -138,7 +141,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** [configure] false: the caller sets typing up next (a new field), so the keys are drawn once. */
     fun closeMenu(configure: Boolean = true) {
         if (menu.visibility != VISIBLE) return
-        menu.appear(false); keys.appear()
+        menu.appear(false); menu.closed(); keys.appear()
         strip.choosing = false; strip.menuClosed(); keys.refreshSpace()
         if (configure) ime.engine.configureTyping(keepWord = true)
         strip.update()

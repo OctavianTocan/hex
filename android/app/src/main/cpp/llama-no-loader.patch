@@ -1,0 +1,32 @@
+--- a/src/llama.cpp
++++ b/src/llama.cpp
+@@ -100,18 +100,12 @@
+ }
+ 
+ bool llama_supports_gpu_offload(void) {
+-    if (!ggml_backend_reg_count()) {
+-        ggml_backend_load_all();
+-    }
+     return ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU) != nullptr ||
+            ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_IGPU) != nullptr ||
+            llama_supports_rpc();
+ }
+ 
+ bool llama_supports_rpc(void) {
+-    if (!ggml_backend_reg_count()) {
+-        ggml_backend_load_all();
+-    }
+     return ggml_backend_reg_by_name("RPC") != nullptr;
+ }
+ 
+@@ -128,10 +122,6 @@
+         struct ggml_context * ctx = ggml_init(params);
+         ggml_free(ctx);
+     }
+-
+-    if (!ggml_backend_reg_count()) {
+-        ggml_backend_load_all();
+-    }
+ }
+ 
+ void llama_numa_init(enum ggml_numa_strategy numa) {
