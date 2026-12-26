@@ -24,7 +24,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     private val window = PopupWindow(label).apply {
         isFocusable = false
         isTouchable = false
-        isLaidOutInScreen = true
+        setIsLaidOutInScreen(true)
         animationStyle = 0
     }
     private var connection: InputConnection? = null
