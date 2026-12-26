@@ -82,7 +82,7 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
     Group(R.string.own_one_handed)
     val hands = listOf(Hand.Left, Hand.Both, Hand.Right)
     Choice(listOf(R.string.own_hand_left, R.string.own_hand_off, R.string.own_hand_right),
-        hands.indexOf(remember(revision) { look.hand })) { look.hand = hands[it] }
+        hands.indexOf(remember(revision) { look.hand }), default = 1) { look.hand = hands[it] }
 
     Group(R.string.own_group_bar)
     Card {

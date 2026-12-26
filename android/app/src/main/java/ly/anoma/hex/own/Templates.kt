@@ -135,10 +135,10 @@ internal fun TemplatePage() {
         }
     }
     @Composable fun item(key: String, data: String, custom: Boolean) {
-        val values = remember(data) { JSONObject(data) }
+        val values = remember(data) { runCatching { JSONObject(data) }.getOrNull() }
         val active = library.getString("active", "") == key
-        val note = if (values.length() == 0) stringResource(R.string.template_no_changes) else {
-            val count = values.keys().asSequence().sumOf { values.getJSONObject(it).length() }
+        val note = if (values == null) stringResource(R.string.template_failed) else if (values.length() == 0) stringResource(R.string.template_no_changes) else {
+            val count = values.keys().asSequence().sumOf { values.optJSONObject(it)?.length() ?: 0 }
             val look = values.optJSONObject("own.look")
             listOfNotNull(look?.optString("font")?.ifEmpty { null }, look?.optString("silhouette")?.ifEmpty { null },
                 stringResource(R.string.template_count, count)).joinToString(" · ")
