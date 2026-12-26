@@ -254,7 +254,7 @@
     <string name="own_theme_search">Search themes or try “games”</string>
     <string name="own_theme_none">No theme has that name</string>
     <string name="own_sentence_check">Check the whole sentence</string>
-    <string name="own_sentence_check_detail">A full stop, question mark or exclamation mark corrects misspelled words anywhere in the sentence and underlines them for a moment. Delete right after puts yours back.</string>
+    <string name="own_sentence_check_detail">A full stop, question mark or exclamation mark checks the sentence. Tap the correction above the keys or press Delete right away to undo it.</string>
     <string name="own_screen">Read names on the screen</string>
     <string name="own_screen_detail">While you dictate, Hex looks at the text on the screen for names and terms, so it writes them right. For this Hex has to be the phone’s digital assistant, and Android may flash the edges of the screen each time. Other apps’ speech input then uses Hex too. The words are never saved or sent.</string>
     <string name="own_screen_recognizer">Required while Read names on the screen is on. You can turn it off in Dictation.</string>
@@ -370,4 +370,6 @@
     <string name="own_preview_width">Last preview stayed on the keyboard. There was too little room next to the cursor.</string>
     <string name="own_preview_window">Android could not show the last cursor preview.</string>
     <string name="own_preview_success">The last preview appeared at the cursor.</string>
+    <string name="own_sentence_notice">Undo %1$s</string>
+    <string name="own_sentence_close">Dismiss correction</string>
 </resources>

@@ -2,6 +2,9 @@ package ly.anoma.hex.keyboard
 
 import android.content.Context
 import android.text.TextUtils
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -13,6 +16,9 @@ import ly.anoma.hex.useInter
 internal class PhraseRow(context: Context, private val ime: HexKeyboard, private val preview: DraftPreview) : LinearLayout(context) {
     private val moves = Moves.of(context)
     private var revision = 0
+    private var correctedAt: Int? = null
+    val correcting get() = correctedAt != null
+    private val expire = Runnable { clear() }
     private val label = TextView(context).apply {
         gravity = Gravity.CENTER
         useInter(550)
@@ -40,6 +46,7 @@ internal class PhraseRow(context: Context, private val ime: HexKeyboard, private
         val at = revision
         if (moves.phrases && isAttachedToWindow) ime.engine.predictPhrase(moves.phraseLength, moves.phraseThreshold) { phrase, accept ->
             if (at == revision && isAttachedToWindow && moves.phrases) {
+                dismiss.contentDescription = context.getString(R.string.own_phrase_dismiss)
                 label.text = phrase
                 label.contentDescription = context.getString(R.string.own_phrase_insert, phrase)
                 label.setOnClickListener {
@@ -51,8 +58,42 @@ internal class PhraseRow(context: Context, private val ime: HexKeyboard, private
         }
     }
     fun schedule() { if (moves.phrases) postDelayed(predict, moves.phrasePause.toLong()) }
+    /** Some editors ignore the composing underline. Give the same correction an explicit undo target. */
+    fun correction(changes: List<Pair<String, String>>, caret: Int) {
+        clear()
+        val at = revision
+        correctedAt = caret
+        val message = SpannableStringBuilder()
+        for ((old, new) in changes) {
+            if (message.isNotEmpty()) message.append("   ·   ")
+            message.append(old).append(" → ")
+            val start = message.length
+            message.append(new)
+            message.setSpan(UnderlineSpan(), start, message.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        label.text = message
+        label.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_undo, 0, 0, 0)
+        label.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(label.currentTextColor)
+        label.setPadding(rowHeight / 4, 0, 0, 0)
+        label.contentDescription = context.getString(R.string.own_sentence_notice, message)
+        dismiss.contentDescription = context.getString(R.string.own_sentence_close)
+        label.setOnClickListener {
+            if (at == revision) { clear(); ime.engine.undoAutocorrection() }
+        }
+        visibility = VISIBLE
+        postDelayed(expire, 2400)
+    }
+    fun selectionMoved(start: Int, end: Int) {
+        if (start != end || visibility == VISIBLE && start != correctedAt) clear()
+    }
     fun clear() {
         revision++
+        removeCallbacks(expire)
+        if (correcting) {
+            correctedAt = null
+            label.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+            label.setPadding(0, 0, 0, 0)
+        }
         removeCallbacks(predict)
         if (visibility == VISIBLE) {
             visibility = GONE

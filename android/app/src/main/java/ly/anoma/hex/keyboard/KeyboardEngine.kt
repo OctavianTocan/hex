@@ -1014,6 +1014,7 @@ internal class KeyboardEngine(
             habitWatch.dropped(text.substring(0, fixes[i].first.last + 1), ::habitsOf)
         }
         swept = Sweep(old, new, undos)
+        surface?.corrected(undos.map { it.original to it.replacement }, selStart)
         if (feedback.keyboardTools) surface?.toolsChanged()
         if (base >= 0) { places.forEach { marks.addLast(base + it.first..base + it.last) }; nextMark.run() }
     }

@@ -160,8 +160,12 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     override fun shown(slots: List<Suggestion?>, typed: String) {
         strip.suggestions(slots, typed)
+        if (phrases.correcting && typed.isEmpty()) return
         phrases.clear()
         if (!strip.recording && !strip.choosing && !keys.emojiOpen && typed.isEmpty() && slots.any { it?.kind == Suggestion.Kind.Next }) phrases.schedule()
+    }
+    override fun corrected(changes: List<Pair<String, String>>, caret: Int) {
+        if (!strip.recording && !strip.choosing && !keys.emojiOpen) phrases.correction(changes, caret)
     }
     override fun clearPrediction() = clearPreviews()
     fun clearPreviews() { phrases.clear(); draft.clear() }
@@ -216,7 +220,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** The Hex menu or one of its pages stands in the keys' place. */
     val choosing get() = menu.visibility == VISIBLE
     fun selectionMoved(start: Int, end: Int) {
-        if (start != end || phrases.visibility == VISIBLE) phrases.clear()
+        phrases.selectionMoved(start, end)
         if (strip.recording) draft.clear()
         if (!keys.emojiOpen && !strip.recording) edit?.moved(start, end)
         if (menu.visibility == VISIBLE) menu.selectionMoved(start, end)

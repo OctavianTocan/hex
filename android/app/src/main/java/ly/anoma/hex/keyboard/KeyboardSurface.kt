@@ -16,4 +16,5 @@ internal interface KeyboardSurface {
     /** The strip's tools changed (Labs › Keyboard › Keyboard tools): Undo follows the last autocorrection. */
     fun toolsChanged() {}
     fun clearPrediction() {}
+    fun corrected(changes: List<Pair<String, String>>, caret: Int) {}
 }
