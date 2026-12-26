@@ -39,6 +39,10 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     val visiblePrediction get() = !speech && window.isShowing && label.isShown && draft.isNotBlank() &&
         connection === ime.currentInputConnection && android.os.SystemClock.uptimeMillis() - paintedAt >= 150
     private var speech = false
+    private var anchor = -1
+    fun moved(start: Int, end: Int) {
+        if (speech && watching && (start != end || start != anchor)) clear()
+    }
     private var draft = ""
     private var fallback: (() -> Unit)? = null
     private val timeout = Runnable { unavailable() }
@@ -48,7 +52,9 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
             clear(); otherwise(); return
         }
         val ic = ime.currentInputConnection ?: run { clear(); return otherwise() }
-        if (!dictating && window.isShowing && draft != text) window.dismiss()
+        if (window.isShowing && (speech != dictating || !dictating && draft != text ||
+            anchor != ime.engine.selectionStart || connection !== ic)) window.dismiss()
+        anchor = ime.engine.selectionStart
         speech = dictating
         draft = text
         label.alpha = Moves.of(host.context).run { if (dictating) liveOpacity else cursorOpacity } / 100f
@@ -60,7 +66,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
                 InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER or InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS) ||
                 ic.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR)
         }.getOrDefault(false)
-        if (!accepted) unavailable() else if (!window.isShowing) {
+        if (!accepted) unavailable() else {
             host.removeCallbacks(timeout); host.postDelayed(timeout, 400)
         }
     }
@@ -68,7 +74,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     fun position(info: CursorAnchorInfo?) {
         val ic = connection ?: return
         if (Build.VERSION.SDK_INT < 33 || info == null || !host.isShown || ime.currentInputConnection !== ic ||
-            info.selectionStart < 0 || info.selectionStart != info.selectionEnd || info.selectionStart != ime.engine.selectionStart ||
+            info.selectionStart < 0 || info.selectionStart != info.selectionEnd || info.selectionStart != anchor || info.selectionStart != ime.engine.selectionStart ||
             info.insertionMarkerFlags and CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION == 0 ||
             info.insertionMarkerFlags and CursorAnchorInfo.FLAG_IS_RTL != 0 || !ime.engine.atEnd()) return unavailable()
         val bounds = info.editorBoundsInfo?.editorBounds?.let { RectF(it) } ?: return unavailable(R.string.own_preview_bounds)
@@ -91,16 +97,24 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         val baseline = xy[5]
         label.setTextSize(TypedValue.COMPLEX_UNIT_PX, 100f)
         val metrics = label.paint.fontMetrics
-        label.setTextSize(TypedValue.COMPLEX_UNIT_PX, 100f * height / (metrics.descent - metrics.ascent))
-        val y = if (baseline > top && baseline <= xy[3]) baseline + label.paint.ascent() else top
+        // The marker includes any extra line spacing the host app uses. Let the baseline cap
+        // the font size and leave the rest as leading, rather than stretching each glyph.
+        val hasBaseline = baseline > top + height * .5f && baseline < xy[3]
+        val size = minOf(height / (metrics.descent - metrics.ascent),
+            if (hasBaseline) (baseline - top) / -metrics.ascent else Float.MAX_VALUE)
+        label.setTextSize(TypedValue.COMPLEX_UNIT_PX, 100f * size)
+        val y = if (hasBaseline) baseline + label.paint.ascent() else top
+        val font = label.paint.fontMetrics
+        val extra = (height - (font.descent - font.ascent)).coerceAtLeast(0f)
+        label.setLineSpacing(extra, 1f)
         val left = maxOf(0f, minOf(cursor, bounds.left + 6 * d))
         val right = minOf(bounds.right - 4 * d, host.resources.displayMetrics.widthPixels.toFloat())
         val bottom = minOf(bounds.bottom, location[1].toFloat())
-        if (!left.isFinite() || right - left < 24*d || y < 0 || cursor < left || cursor > right || y + height > bottom + d)
+        if (!left.isFinite() || right - left < 24*d || y < 0 || cursor < left || cursor > right || xy[3] > bottom + d)
             return unavailable(R.string.own_preview_width)
         var indent = (cursor - left).toInt()
         var lineTop = y
-        var rows = ((bottom - y + d) / height).toInt().coerceIn(1, 6)
+        var rows = ((bottom - top + d) / height).toInt().coerceIn(1, 6)
         if (right - cursor < maxOf(12*d, label.paint.measureText(draft.takeWhile { !it.isWhitespace() }))) {
             if (rows < 2) return unavailable(R.string.own_preview_width)
             rows--; lineTop += height; indent = 0
@@ -110,12 +124,14 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
             setSpan(android.text.style.LeadingMarginSpan.Standard(indent, 0), 0, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         val layout = android.text.StaticLayout.Builder.obtain(content, 0, content.length, label.paint, width)
-            .setIncludePad(false).setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE).build()
-        if (layout.lineCount > rows) return unavailable(R.string.own_preview_width)
+            .setIncludePad(false).setLineSpacing(extra, 1f)
+            .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE).build()
+        if (layout.lineCount > rows && (!speech || !Moves.of(host.context).slimVoice))
+            return unavailable(R.string.own_preview_width)
         label.breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
         label.maxLines = rows
         label.text = content
-        val box = minOf(layout.height, (bottom - lineTop + d).toInt(), kotlin.math.ceil(rows * height).toInt())
+        val box = minOf(layout.height + 1, (bottom - lineTop + d).toInt(), kotlin.math.ceil(rows * height).toInt())
         if (box <= 0) return unavailable(R.string.own_preview_width)
         host.removeCallbacks(timeout)
         try {
@@ -139,7 +155,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     fun clear() {
         host.removeCallbacks(timeout)
         val ic = connection
-        connection = null; fallback = null
+        connection = null; fallback = null; anchor = -1
         if (ic != null) runCatching { ic.requestCursorUpdates(0) }
         if (window.isShowing) window.dismiss()
         draft = ""

@@ -393,7 +393,7 @@ class HexKeyboard : InputMethodService() {
         val kind = barKind()
         if (kind != null) {
             view = null; engine.surface = null
-            return VoiceBarView(this, ::tapVoice, ::cancelVoiceOnly, collapsed = kind).also { bar = it; left = false }
+            return VoiceBarView(this, ::tapVoice, ::cancelVoiceOnly, ::expandKeys, collapsed = kind).also { bar = it; left = false }
         }
         bar = null
         val compact = hardwareStrip()
@@ -715,14 +715,19 @@ class HexKeyboard : InputMethodService() {
         return true
     }
     internal fun toggleSpeech() = when (capture.phase) {
-        // A dictation may start while the one before still transcribes; texts go in in order.
-        SpeechPhase.Idle, SpeechPhase.Transcribing -> { beginSpeech(); Unit }
+        SpeechPhase.Idle -> { beginSpeech(); Unit }
+        // The spinner is a status. A second tap must never reopen the microphone.
+        SpeechPhase.Transcribing -> Unit
         SpeechPhase.Opening, SpeechPhase.Listening -> finishSpeech()
     }
     internal fun finishSpeech() {
         if (capture.phase == SpeechPhase.Listening || capture.phase == SpeechPhase.Opening) capture.finish()
     }
-    internal fun cancelSpeech() = capture.cancelLatest()
+    internal fun cancelSpeech() {
+        view?.clearPreviews()
+        view?.clearTranscript()
+        capture.cancelLatest()
+    }
 
     /** The bar records as it appears, with [beginSpeech]'s guards: a field or microphone that can't dictate
      * says why in the bar, which keeps its ✕ to go back. */
@@ -769,7 +774,10 @@ class HexKeyboard : InputMethodService() {
     /** The bar's ✕: always leaves, even when an automatic leave only opened Android's picker. The collapsed bar's
      * first key is Show keyboard instead. */
     private fun cancelVoiceOnly() {
-        if (bar?.collapsed == true) { expandKeys(); return }
+        if (bar?.collapsed == true) {
+            if (capture.phase == SpeechPhase.Idle) expandKeys() else cancelSpeech()
+            return
+        }
         cancelSpeech()
         left = false
         leaveVoiceOnly()

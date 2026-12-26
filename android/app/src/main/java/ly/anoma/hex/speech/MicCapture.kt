@@ -232,6 +232,7 @@ internal class MicCapture(
      * was heard is transcribed. */
     fun finish() {
         val ticket = active ?: return
+        if (ticket.finish || ticket.cancelled) return
         if (ticket.tickAt == 0L) ticket.tickAt = System.nanoTime()
         ticket.finish = true
         stopLooking(ticket)
@@ -277,7 +278,8 @@ internal class MicCapture(
     fun close() { cancel(); recorder.shutdownNow(); transcriber.shutdownNow() }
 
     private fun current() = when {
-        active != null -> phase.takeIf { it == SpeechPhase.Opening || it == SpeechPhase.Listening } ?: SpeechPhase.Listening
+        active?.finish == true -> SpeechPhase.Transcribing
+        active != null -> if (phase == SpeechPhase.Opening) phase else SpeechPhase.Listening
         queue.isNotEmpty() -> SpeechPhase.Transcribing
         else -> SpeechPhase.Idle
     }
@@ -291,7 +293,7 @@ internal class MicCapture(
     private fun complete(ticket: Ticket, note: String? = null, text: String? = null, heard: String? = null,
                          written: SpeechOptions? = null, failed: Boolean = false) = main.post {
         if (active === ticket) active = null
-        if (ticket.cancelled) { publish(current()); return@post }
+        if (ticket.cancelled) return@post
         ticket.done = true; ticket.note = note; ticket.text = text; ticket.heard = heard; ticket.written = written
         ticket.failed = failed
         if (ticket !in queue) queue.addLast(ticket)
@@ -344,7 +346,7 @@ internal class MicCapture(
     /** Recording stopped with audio to transcribe: queue it behind earlier dictations. [note] goes with its text. */
     private fun transcribe(ticket: Ticket, pcm: ShortArray, count: Int, note: String?) = main.post {
         if (active === ticket) active = null
-        if (ticket.cancelled) { publish(current()); return@post }
+        if (ticket.cancelled) return@post
         queue.addLast(ticket)
         publish(current())
         transcriber.execute {
@@ -545,7 +547,7 @@ internal class MicCapture(
                 if (end != null) {
                     if (!spoke && edges.first >= 0) {
                         spoke = true
-                        main.post { if (active === ticket && !ticket.cancelled) speaking() }
+                        main.post { if (active === ticket && !ticket.cancelled && !ticket.finish) speaking() }
                     }
                     // The speech ended: stopped as with ✓, which Diagnostics' last dictation counts it as.
                     if (end.reached(edges, count)) { if (ticket.tickAt == 0L) ticket.tickAt = System.nanoTime(); break }

@@ -24,7 +24,7 @@ import kotlin.math.roundToInt
  * [collapsed]: Labs › Keyboard › Voice bar from the Hex menu's bar in the full keyboard's place instead. It waits
  * idle with the Hex mark to start, and its first key is Show keyboard, which brings the keys back in the same field. */
 internal class VoiceBarView(context: Context, private val tap: () -> Unit, private val cancel: () -> Unit,
-                            val collapsed: Boolean = false) : LinearLayout(context) {
+                            private val expand: () -> Unit, val collapsed: Boolean = false) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
     private val look = ly.anoma.hex.own.KeyLook(context)
     private fun dp(value: Int) = (value * density).roundToInt()
@@ -35,15 +35,23 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val statusText = TextView(context)
     private val check = ImageView(context)
     private val spinner = ProgressBar(context, null, 0, android.R.style.Widget_Material_ProgressBar_Small)
+    private val cancelIcon = icon(R.drawable.ic_cancel)
+    private val keyboardKey = FrameLayout(context).apply {
+        isSoundEffectsEnabled = false
+        isFocusable = true
+        contentDescription = context.getString(R.string.voice_bar_show_keyboard)
+        addView(icon(R.drawable.ic_keyboard), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+        voiceClick { expand() }
+    }
     private val cancelKey = FrameLayout(context).apply {
         isSoundEffectsEnabled = false
         contentDescription = context.getString(if (collapsed) R.string.voice_bar_show_keyboard else R.string.voice_only_back)
         isFocusable = true
         addView(View(context).apply { isDuplicateParentStateEnabled = true; background = pressable(R.color.modifier) },
             FrameLayout.LayoutParams(pill, pill, Gravity.CENTER))
-        addView(icon(if (collapsed) R.drawable.ic_keyboard else R.drawable.ic_cancel),
+        addView(cancelIcon,
             FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
-        setOnClickListener { cancel() }
+        voiceClick { cancel() }
     }
     private val doneKey = FrameLayout(context).apply {
         isSoundEffectsEnabled = false
@@ -56,7 +64,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         spinner.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         spinner.visibility = GONE
         addView(spinner, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
-        setOnClickListener { tap() }
+        voiceClick { tap() }
     }
 
     init {
@@ -64,11 +72,11 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         gravity = Gravity.CENTER_VERTICAL
         background = Backdrop.of(context)
-        setPadding(dp(12), dp(12), dp(12), dp(12))
+        setPadding(dp(8), dp(5), dp(8), dp(5))
         // The system's back and switcher buttons and gesture handle sit at the bottom of the IME window.
         setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            setPadding(dp(12) + bars.left, dp(12), dp(12) + bars.right, dp(12) + bars.bottom)
+            setPadding(dp(8) + bars.left, dp(5), dp(8) + bars.right, dp(5) + bars.bottom)
             insets
         }
         statusText.apply {
@@ -87,15 +95,25 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         }
         well.addView(statusText, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         well.addView(scope, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(8) })
-        addView(cancelKey, LayoutParams(dp(40), pill))
+        addView(keyboardKey, LayoutParams(dp(44), dp(48)))
+        addView(cancelKey, LayoutParams(dp(48), dp(48)))
         addView(well, LayoutParams(0, pill, 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
-        addView(doneKey, LayoutParams(dp(40), pill))
+        addView(doneKey, LayoutParams(dp(48), dp(48)))
         status(SpeechPhase.Idle, context.getString(if (collapsed) R.string.voice_bar_hint else R.string.voice_only_hint))
     }
 
     /** [message] in the well, with the level while [phase] records and a spinner while it transcribes.
      * ✓ waits only while transcribing: idle it starts a dictation, so a blocked or failed start can retry. */
     fun status(phase: SpeechPhase, message: String) {
+        val back = collapsed && phase == SpeechPhase.Idle
+        keyboardKey.visibility = if (collapsed && !back) VISIBLE else GONE
+        cancelIcon.setImageResource(look.icon(if (back) R.drawable.ic_keyboard else R.drawable.ic_cancel))
+        cancelKey.contentDescription = context.getString(when {
+            back -> R.string.voice_bar_show_keyboard
+            collapsed -> R.string.keyboard_cancel_dictation
+            else -> R.string.voice_only_back
+        })
+        doneKey.isEnabled = phase != SpeechPhase.Transcribing
         statusText.text = message
         statusText.contentDescription = message
         val recording = phase == SpeechPhase.Opening || phase == SpeechPhase.Listening
@@ -119,5 +137,25 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private fun pressable(fill: Int) = android.graphics.drawable.StateListDrawable().apply {
         addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(context.getColor(R.color.pressed)) })
         addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(context.getColor(fill)) })
+    }
+}
+
+/** Dispatch release before a queued decoder callback. Keep slide-off, TalkBack and keyboard clicks. */
+internal fun View.voiceClick(action: () -> Unit) {
+    setOnClickListener { action() }
+    val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    setOnTouchListener { view, event ->
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> view.isPressed = view.isEnabled
+            android.view.MotionEvent.ACTION_MOVE -> if (event.x < -slop || event.y < -slop ||
+                event.x > view.width + slop || event.y > view.height + slop) view.isPressed = false
+            android.view.MotionEvent.ACTION_UP -> {
+                val hit = view.isPressed && view.isEnabled
+                view.isPressed = false
+                if (hit) view.performClick()
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> view.isPressed = false
+        }
+        true
     }
 }

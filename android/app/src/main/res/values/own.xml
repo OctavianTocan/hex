@@ -352,7 +352,7 @@
     <string name="own_live_bottom">Bottom</string>
     <string name="own_voice_slim">Compact voice bar</string>
     <string name="own_voice_slim_detail">Keep typing while you dictate. Show the language, live words and sound level in the bar.</string>
-    <string name="own_voice_wait">Speak now</string>
+    <string name="own_voice_wait">Starting…</string>
     <string name="own_voice_heard">Listening…</string>
     <string name="own_phrase_example">"I am looking forward "</string>
     <string name="own_phrase_example_empty">No confident continuation for this example.</string>

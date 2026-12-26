@@ -63,9 +63,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     val stripHeight = px(if (landscape) KeyboardMetrics.STRIP_LANDSCAPE else KeyboardMetrics.STRIP)
     private val centre = px(if (landscape) KeyboardMetrics.STRIP_CENTER_LANDSCAPE else KeyboardMetrics.STRIP_CENTER)
     private val side = px(KeyboardMetrics.SIDE)
-    private val hexWidth = px(KeyboardMetrics.HEX_KEY)
+    private val hexWidth = maxOf(dp(46), px(KeyboardMetrics.HEX_KEY))
     private val pill = px(KeyboardMetrics.PILL)
-    private val cancelWidth = dp(40)
+    private val cancelWidth = dp(46)
 
     private val idleRow = LinearLayout(context)
     private val statusText = TextView(context)
@@ -192,6 +192,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     // The Hex key: a tap dictates (✓ then finishes), a still hold of 350 ms is push to talk, and
     // a slide of 10 dp opens the menu, as on iPhone. It stays mounted while it turns into ✓, so
     // a hold's own finger-up finishes the dictation it started.
+    private var finishing = false
+    private var startedAsCheck = false
+    private var allowStartAfter = 0L
     private var held = false
     private var tracking = false
     private var originX = 0f
@@ -342,7 +345,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         speech.apply {
             gravity = Gravity.CENTER_VERTICAL
             setTextColor(color(R.color.ink))
-            maxLines = 1
+            useInter(500)
+            isSingleLine = true
+            includeFontPadding = false
             ellipsize = android.text.TextUtils.TruncateAt.START
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
         }
@@ -358,7 +363,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         cancelKey.apply {
             contentDescription = context.getString(R.string.keyboard_cancel_dictation); isFocusable = true
             setTag(R.id.own_felt, true) // Dictation has cues of its own.
-            setOnClickListener { ime.cancelSpeech() }
+            voiceClick { ime.cancelSpeech() }
             addView(View(context).apply { isDuplicateParentStateEnabled = true; background = pressable(color(R.color.modifier)) },
                 LayoutParams(pill, pill, Gravity.CENTER))
             addView(icon(R.drawable.ic_cancel), LayoutParams(dp(19), dp(19), Gravity.CENTER))
@@ -392,25 +397,36 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     fun placeHexKey() {
         val left = ime.feedback.hexKeyLeft
         hexKeyLeft = left
-        val edge = if (left) Gravity.START else Gravity.END
-        fun FrameLayout.LayoutParams.ends(hexEnd: Int, otherEnd: Int) = apply {
-            marginStart = if (left) hexEnd else otherEnd; marginEnd = if (left) otherEnd else hexEnd
-        }
-        idleRow.layoutParams = (idleRow.layoutParams as LayoutParams).ends(side + hexWidth, side)
-        well.layoutParams = (well.layoutParams as LayoutParams).ends(
-            side + hexWidth + cancelWidth - (cancelWidth - pill) / 2 + dp(6), side + px(KeyboardMetrics.GAP / 2))
-        cancelKey.layoutParams = (cancelKey.layoutParams as LayoutParams).apply { gravity = edge }.ends(side + hexWidth, 0)
-        hexKey.layoutParams = (hexKey.layoutParams as LayoutParams).apply { gravity = edge }.ends(side, 0)
-        // Labs › Keyboard › Clipboard keys sit next to the Hex key: the idle row's end, or its start with the key on the left.
+        placeVoiceControls()
         val params = clipKeysRow.layoutParams
         idleRow.removeView(clipKeysRow)
         if (left) idleRow.addView(clipKeysRow, 0, params) else idleRow.addView(clipKeysRow, params)
     }
 
+    private fun placeVoiceControls() {
+        val left = hexKeyLeft
+        val edge = if (left) Gravity.START else Gravity.END
+        fun FrameLayout.LayoutParams.ends(hexEnd: Int, otherEnd: Int) = apply {
+            marginStart = if (left) hexEnd else otherEnd; marginEnd = if (left) otherEnd else hexEnd
+        }
+        idleRow.layoutParams = (idleRow.layoutParams as LayoutParams).ends(side + hexWidth, side)
+        val opposite = if (left) Gravity.END else Gravity.START
+        well.layoutParams = if (slim) (well.layoutParams as LayoutParams).ends(side + hexWidth, side + cancelWidth)
+            else (well.layoutParams as LayoutParams).ends(
+                side + hexWidth + cancelWidth - (cancelWidth - pill) / 2 + dp(6), side + px(KeyboardMetrics.GAP / 2))
+        cancelKey.layoutParams = (cancelKey.layoutParams as LayoutParams).apply { gravity = if (slim) opposite else edge }
+            .ends(if (slim) 0 else side + hexWidth, if (slim) side else 0)
+        hexKey.layoutParams = (hexKey.layoutParams as LayoutParams).apply { gravity = edge }.ends(side, 0)
+    }
+
     private fun hexTouch(v: View, e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                host.flushRollover()
+                if (finishing || idle && e.eventTime < allowStartAfter) {
+                    tracking = false; held = false; return true
+                }
+                startedAsCheck = recording
+                if (!startedAsCheck) host.flushRollover()
                 held = false; tracking = true; originX = e.x; originY = e.y; v.isPressed = true
                 if (!recording) postDelayed(hold, 350)
             }
@@ -427,7 +443,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(hold); v.isPressed = false
-                if (held) ime.finishSpeech() else if (tracking) v.performClick()
+                if (held) ime.finishSpeech()
+                else if (tracking && startedAsCheck == recording && !finishing) v.performClick()
                 held = false; tracking = false
             }
             MotionEvent.ACTION_CANCEL -> {
@@ -717,19 +734,30 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val wasIdle = idleRow.visibility == VISIBLE
         idle = phase == SpeechPhase.Idle
         val processing = phase == SpeechPhase.Transcribing
+        finishing = processing
+        if (idle && !wasIdle) allowStartAfter = android.os.SystemClock.uptimeMillis() + 220L
+        hexKey.isClickable = !processing
         if (!menuVisible) { statusText.isClickable = false; menuKey.text = context.getString(R.string.keyboard_menu_open); statusText.text = hint }
         if (!idle) {
             slim = Moves.of(context).slimVoice
+            if (wasIdle || phase == SpeechPhase.Opening) {
+                val selected = if (ime.nextEnglish == true) "en" else ime.preferences.spoken.code
+                language.text = selected.ifBlank { "Auto" }.uppercase().take(4)
+                placeVoiceControls()
+            }
             language.visibility = if (slim) VISIBLE else GONE
             speech.visibility = language.visibility
             scope.layoutParams = LayoutParams(if (slim) dp(46) else -1, -1, Gravity.END).apply { marginStart = dp(10); marginEnd = dp(10) }
-            language.text = (if (ime.nextEnglish == true) "en" else ime.preferences.spoken.code).ifBlank { "Auto" }.uppercase().take(4)
-            speech.setText(when (phase) {
+            if (phase != SpeechPhase.Listening || wasIdle || speech.text.isEmpty() ||
+                speech.text == context.getString(R.string.own_voice_wait)) speech.setText(when (phase) {
                 SpeechPhase.Opening -> R.string.own_voice_wait
                 SpeechPhase.Listening -> R.string.own_voice_heard
                 else -> R.string.keyboard_transcribing
             })
-        } else speech.text = ""
+        } else {
+            if (!wasIdle && slim) { slim = false; placeVoiceControls() }
+            speech.text = ""
+        }
         if (idle != wasIdle) showIdle(idle)
         spinner.visibility = if (processing) VISIBLE else GONE
         check.visibility = if (!idle && !processing) VISIBLE else GONE
@@ -740,14 +768,17 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         })
         // Set just after the bar shows, so the live region announces it.
         val state = context.getString(if (processing) R.string.keyboard_transcribing else R.string.keyboard_recording)
-        if (idle) scope.contentDescription = null else scope.postDelayed({ if (!this.idle) scope.contentDescription = state }, 200)
+        scope.contentDescription = if (idle) null else state
         if (idle || phase == SpeechPhase.Opening) scope.clear()
+        scope.visibility = if (slim && processing) INVISIBLE else VISIBLE
         if (!idle) scope.run(processing)
     }
     /** Before [status]: this phase's hint and whether it is idle, so the caller can close the menu first. */
     fun prepare(phase: SpeechPhase, hint: String) { this.hint = hint; idle = phase == SpeechPhase.Idle }
     fun transcript(text: String): Boolean {
-        if (slim && recording) speech.text = text
+        if (slim && recording && !finishing) {
+            speech.text = text.takeLast(160).replace('\n', ' ')
+        }
         return slim
     }
     fun setLevel(value: Float) = scope.push(value)
@@ -762,7 +793,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         mark.visibility = if (idle) VISIBLE else GONE
         hexFace.background = if (idle && !Themes.gboard(context)) pressable(android.graphics.Color.TRANSPARENT) else pressable(key)
         well.clipBounds = null
-        if (idle || !ValueAnimator.areAnimatorsEnabled()) return
+        cancelKey.alpha = 1f
+        if (idle || slim || !ValueAnimator.areAnimatorsEnabled()) return
         cancelKey.alpha = 0f
         reveal = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 240; interpolator = DecelerateInterpolator()

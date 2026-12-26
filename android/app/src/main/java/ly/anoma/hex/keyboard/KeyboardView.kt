@@ -244,7 +244,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun selectionMoved(start: Int, end: Int) {
         phrases.selectionMoved(start, end)
         checkGrammar()
-        if (strip.recording) draft.clear()
+        if (strip.recording) draft.moved(start, end)
         if (!keys.emojiOpen && !strip.recording) edit?.moved(start, end)
         if (menu.visibility == VISIBLE) menu.selectionMoved(start, end)
     }
@@ -315,6 +315,6 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun flushRollover() = keys.flushRollover()
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }
     /** The editor went away: the next one starts on the letters. */
-    fun clearTranscript() { live.clear(); strip.transcript("") }
+    fun clearTranscript() { draft.clear(); live.clear(); strip.transcript("") }
     fun reset() { clearTranscript(); clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); grammar.reset() }
 }
