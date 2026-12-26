@@ -119,7 +119,8 @@ internal object PictureNames {
             }.getOrNull()
             main.post {
                 if (!valid()) return@post
-                if (names.isNullOrEmpty()) { say(R.string.own_screen_empty); return@post }
+                if (names == null) { say(R.string.own_screen_unavailable); return@post }
+                if (names.isEmpty()) { say(R.string.own_screen_empty); return@post }
                 Nearby.read(at, names, models, fromScreen = true)
                 say(if (Nearby.hasNames()) R.string.own_screen_ready else R.string.own_screen_empty)
                 main.postDelayed({ if (id == request) Nearby.clearPicture(at) }, 120_000L)

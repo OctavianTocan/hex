@@ -415,7 +415,7 @@
     <string name="own_mix_button">Shortcuts</string>
     <string name="own_mix_restore">Reset sound mix</string>
     <string name="own_screen">Names from a picture</string>
-    <string name="own_screen_detail">Copy a screenshot, then choose Names from a picture in the Hex menu. Hex reads it on this phone to help with typing and dictation.</string>
+    <string name="own_screen_detail">Copy a screenshot, then choose Names from a picture in the Hex menu. Text recognition runs on this phone. Google Play services may need a first download.</string>
     <string name="own_screen_privacy">Only when you ask. Names expire after two minutes or when you leave the field.</string>
     <string name="own_screen_missing">Copy a fresh screenshot first.</string>
     <string name="own_screen_empty">No new names found.</string>
@@ -439,4 +439,5 @@
     <string name="own_word_forward">Forward</string>
     <string name="own_word_reverse">Reverse</string>
     <string name="own_word_zoom_amount">Scale change</string>
+    <string name="own_screen_unavailable">Picture recognition unavailable. Check Google Play services and try again.</string>
 </resources>
