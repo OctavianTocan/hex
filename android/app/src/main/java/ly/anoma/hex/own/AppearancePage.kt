@@ -121,7 +121,14 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     var replay by remember { mutableIntStateOf(0) }
     var pressed by remember { mutableStateOf<Char?>(null) }
     LaunchedEffect(replay) {
-        if (replay > 0) for (c in "hello") {
+        val language = typing.pinnedLayout ?: ly.anoma.hex.speech.SpeechPreferences(activity).spoken.layout
+        val sampleWord = when (language?.code) {
+            "ru" -> "привет"
+            "ar" -> "مرحبا"
+            "ko" -> "ㅇㅏㄴㄴㅕㅇ"
+            else -> "hello"
+        }
+        if (replay > 0) for (c in sampleWord) {
             pressed = c; delay(145); pressed = null; delay(60)
         }
     }
@@ -302,7 +309,7 @@ private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
 }
 
 @Composable
-internal fun Choice(names: List<Int>, chosen: Int, default: Int = 0, choose: (Int) -> Unit) {
+internal fun Choice(names: List<Int>, chosen: Int, default: Int = 0, showReset: Boolean = true, choose: (Int) -> Unit) {
     val scale = LocalDensity.current.fontScale
     val labels = names.map { stringResource(it) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -322,7 +329,7 @@ internal fun Choice(names: List<Int>, chosen: Int, default: Int = 0, choose: (In
             }
         }
     }
-    ResetValue(labels[default], chosen, default, choose)
+    if (showReset) ResetValue(labels[default], chosen, default, choose)
     }
 }
 

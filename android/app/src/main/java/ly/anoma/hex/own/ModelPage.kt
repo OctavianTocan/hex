@@ -160,7 +160,10 @@ private fun Choice(model: Model, badge: Badge?, on: Boolean, route: SpeechRoute)
                 Extra(R.string.own_model_mobile) { model.store.useMobileData(context) }
                 Extra(R.string.own_model_stop) { remove(context, model, on) }
             }
-            is State.Retry -> Extra(R.string.own_model_again) { model.store.download(context) }
+            is State.Retry -> {
+                Extra(R.string.own_model_again) { model.store.download(context) }
+                HoldAction(stringResource(R.string.discard_model_download)) { model.store.discardPartial(context) }
+            }
             State.Available -> Action(stringResource(R.string.models_download, size)) { model.store.download(context) }
         }
     }

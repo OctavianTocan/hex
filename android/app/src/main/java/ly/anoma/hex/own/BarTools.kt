@@ -44,7 +44,7 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
         fun now(ime: HexKeyboard, compact: Boolean, all: Boolean = false) = arranged(ime).filter { (_, on) -> on || all }.map { it.first }.filter {
             when (it) {
                 Emoji -> !compact && ime.engine.emojiAvailable
-                Edit -> !compact
+                Edit -> !compact && !ime.engine.secure
                 Clipboard -> !compact && ime.feedback.clipboardHistory && !ime.engine.secure
                 Names -> PictureNames.allowed(ime) && !ime.engine.secure && ime.engine.learnsTyping && !PrivateTyping.on(ime)
                 Grammar -> !compact && ime.engine.grammarAllowed

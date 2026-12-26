@@ -263,13 +263,14 @@ internal class MicCapture(
         if (ticket.tickAt == 0L) ticket.tickAt = System.nanoTime()
         ticket.finish = true
         stopLooking(ticket)
-        publish(SpeechPhase.Transcribing)
+        publish(current())
     }
 
     /** Cancel the newest take only, including after the microphone has closed.
      * Earlier accepted takes still arrive in order. */
     fun cancelLatest() {
         val ticket = active
+        if (ticket?.left == true) return
         if (ticket != null) {
             // Like the stop sound, only once the microphone has opened.
             val cue = ticket.sounds && ticket.listeningBegan
@@ -279,7 +280,7 @@ internal class MicCapture(
             publish(current())
             if (cue) DictationSounds.play(SoundCue.Cancel)
         } else {
-            val latest = queue.lastOrNull() ?: return
+            val latest = queue.lastOrNull()?.takeUnless { it.left } ?: return
             queue.removeLast()
             latest.cancelled = true
             if (decoding === latest) recognizer.abort(latest.job)
@@ -293,6 +294,7 @@ internal class MicCapture(
     fun leave() {
         queue.forEach { it.left = true }
         active?.let { it.left = true; finish() }
+        if (phase != current()) publish(current())
     }
 
     /** Nothing recording or transcribing goes in: Next keyboard, Home or the Quick Settings sheet closing. A decode in progress stops too, or the next dictation's load and decode would wait for it. */
@@ -313,9 +315,10 @@ internal class MicCapture(
     fun close() { cancel(); recorder.shutdownNow(); transcriber.shutdownNow() }
 
     private fun current() = when {
+        active?.left == true -> SpeechPhase.Idle
         active?.finish == true -> SpeechPhase.Transcribing
         active != null -> if (phase == SpeechPhase.Opening) phase else SpeechPhase.Listening
-        queue.isNotEmpty() -> SpeechPhase.Transcribing
+        queue.any { !it.left } -> SpeechPhase.Transcribing
         else -> SpeechPhase.Idle
     }
 

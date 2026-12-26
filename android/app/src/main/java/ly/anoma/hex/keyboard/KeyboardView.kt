@@ -191,7 +191,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         else grammar.cancel()
     }
     fun newGrammarField() {
-        if (menu.visibility == VISIBLE && menu.reviewing) closeMenu(configure = false)
+        if (menu.visibility == VISIBLE && menu.usesDraft) closeMenu(configure = false)
         grammar.reset()
     }
     override fun onDetachedFromWindow() { grammar.reset(); clearPreviews(); super.onDetachedFromWindow() }
@@ -239,7 +239,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun openLanguageMenu() { openMenu(); menu.language() }
     /** The strip's Clipboard tool: the menu's Clipboard page, which going back closes. */
     fun openClipboard(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.clipboardPage(direct) }
-    fun openEditing(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.editPage(direct) }
+    fun openEditing(direct: Boolean = true) { if (ime.engine.secure) return; openMenu(); if (menu.visibility == VISIBLE) menu.editPage(direct) }
     fun openGrammar(direct: Boolean = true) { showMenu(true); if (menu.visibility == VISIBLE) menu.grammarPage(direct) }
     fun openRewriting(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.rewritePage(direct) }
     /** Somebody said what to change on the page above. */

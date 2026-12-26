@@ -20,7 +20,9 @@ internal class PhraseRow(context: Context, private val ime: HexKeyboard, private
     private var acceptVisible: (() -> Boolean)? = null
     fun acceptSpace(): Boolean {
         val accept = acceptVisible ?: return false
-        if (!moves.acceptSpace || !moves.phrases || correcting || !preview.visiblePrediction ||
+        val shown = !completing && label.isShown && label.isLaidOut && label.text.isNotBlank() &&
+            label.layout?.let { it.lineCount == 1 && it.getEllipsisCount(0) == 0 && it.text.toString() == label.text.toString() } == true
+        if (!moves.acceptSpace || !moves.phrases || correcting || !(preview.visiblePrediction || shown) ||
             anchor != ime.engine.selectionStart) return false
         clear()
         return accept()

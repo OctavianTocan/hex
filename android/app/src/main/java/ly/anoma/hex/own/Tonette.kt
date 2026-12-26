@@ -64,6 +64,22 @@ internal object Tonette {
     fun resetPlayers() { KeySounds.resetBank(); ly.anoma.hex.speech.DictationSounds.release() }
 }
 
+/** Resetting a family must restore its custom assignments on Undo, without touching the other family. */
+@Composable
+internal fun <T : Any> SoundFamilyTitle(title: Int, value: T, default: T, events: Set<String>, set: (T) -> Unit) {
+    val context = LocalContext.current
+    val prefs = Tonette.prefs(context)
+    val overrides = events.mapNotNull { event -> prefs.getString(event, null)?.let { event to it } }.toMap()
+    SettingTitle(title, value to overrides, default to emptyMap<String, String>()) { (family, saved) ->
+        set(family)
+        val edit = prefs.edit()
+        events.forEach { edit.remove(it) }
+        saved.forEach { (event, id) -> edit.putString(event, id) }
+        edit.apply()
+        Tonette.resetPlayers()
+    }
+}
+
 /** Regular families and event overrides have independent resets, each with its own Undo. */
 @Composable
 internal fun TonetteResets() {

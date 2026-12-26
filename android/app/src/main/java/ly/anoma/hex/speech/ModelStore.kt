@@ -104,6 +104,17 @@ internal class ModelStore internal constructor(private val name: String, private
     }
 
     /** Removes the file and any partial download, stopping a transfer in progress; [state] is Available again. */
+    @Synchronized fun discardPartial(context: Context) {
+        if (progress.value !is State.Retry || running) return
+        val app = context.applicationContext
+        val data = part(app)
+        if (data.exists() && !data.delete()) return
+        generation++
+        waiting = false
+        forgetMobileData(app)
+        progress.value = State.Available
+    }
+
     @Synchronized fun delete(context: Context) {
         val app = context.applicationContext
         deleteIn(app.noBackupFilesDir)

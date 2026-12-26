@@ -109,7 +109,12 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         fun deliver(candidate: String?) {
             if (!current()) return
             val result = candidate ?: continuation(text, limit, threshold, swears, current = current)
-            if (current()) receive(result)
+            // Do not suggest an English mistake that our own quick checks already recognize.
+            val safe = result?.takeUnless { phrase ->
+                val prefix = text.takeLast(120)
+                model.language == "en" && Grammar.check(prefix + phrase).any { it.end > prefix.length }
+            }
+            if (current()) receive(safe)
         }
         if (!current()) return
         when {

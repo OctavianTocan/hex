@@ -159,6 +159,7 @@ internal class KeyboardEngine(
         val replacement: String,
         val speed: Double = 0.0,
         val trailing: String = " ",
+        val caret: Int = -1,
     ) {
         val committed get() = replacement + trailing
     }
@@ -295,7 +296,7 @@ internal class KeyboardEngine(
         private set
     // Undo dictation, as iPhone Hex's: the dictation just inserted and the text after it then, offered
     // back until the next edit, 12 s, or the cursor leaving its end, so the chip never does nothing.
-    private data class Dictated(val text: String, val after: String, val original: String)
+    private data class Dictated(val caret: Int, val text: String, val after: String, val original: String)
     private var dictated: Dictated? = null
     private val dropDictation = Runnable { offerUndo(null) }
     private val continuation = DictationContinuation()
@@ -924,7 +925,7 @@ internal class KeyboardEngine(
 
     // MARK: The whole sentence, once its full stop is typed
 
-    private class Sweep(val old: String, val new: String, val fixes: List<Undo>)
+    private class Sweep(val caret: Int, val old: String, val new: String, val fixes: List<Undo>)
     /** What the last full stop corrected, until anything else is typed. */
     private var swept: Sweep? = null
     /** Only the contiguous text written here is eligible. An app's Paste menu, cursor jump or
@@ -1077,7 +1078,7 @@ internal class KeyboardEngine(
             undo = null
             old.dropLast(ending.committed.length) + ending.original + put
         } else old
-        swept = Sweep(original, new, undos)
+        swept = Sweep(selStart, original, new, undos)
         surface?.corrected(undos.map { it.original to it.replacement }, selStart)
         if (feedback.keyboardTools) surface?.toolsChanged()
         if (base >= 0) { places.forEach { marks.addLast(base + it.first..base + it.last) }; nextMark.run() }
@@ -1120,7 +1121,7 @@ internal class KeyboardEngine(
     }
     /** Puts back what a full stop corrected. */
     private fun unsweep(last: Sweep): Boolean {
-        if (hasSelection() || !swap(last.new, last.old)) return false
+        if (last.caret < 0 || last.caret != selStart || hasSelection() || !swap(last.new, last.old)) return false
         for (fix in last.fixes) {
             // Once, as after any correction: the full stop may have been the mistake.
             if (learnsTyping) feedback.undo(fix.language, fix.original, fix.replacement)
@@ -1293,6 +1294,7 @@ internal class KeyboardEngine(
         if (searched(text)) return
         if (!target.connected) return
         if (hangulKey(text) && composeHangul(text[0])) return
+        endComposing()
         val speed = keyIn()
         edited(); kept.drop()
         val w = word
@@ -1594,7 +1596,7 @@ internal class KeyboardEngine(
                 val fix = guard("fix", null) { by.finish(' ', point, grid, ::smartWord) { orig, repl -> keeps(lang, orig, repl) } }
                 if (fix != null && replace(fix.original, fix.replacement + " ")) {
                     cancelChip()
-                    undo = Undo(lang, fix.original, fix.replacement, speed).also { fixed(it, b.dropLast(fix.original.length)) }
+                    undo = Undo(lang, fix.original, fix.replacement, speed, caret = selStart).also { fixed(it, b.dropLast(fix.original.length)) }
                     if (expectedCaret >= 0) recordExpectedCaret(expectedCaret + fix.replacement.length + 1 - fix.original.length)
                     teachEnd(b, fix); w.reset()
                     afterSpace(now, advanceBefore(b, fix.original.length, fix.replacement + " "))
@@ -1622,6 +1624,7 @@ internal class KeyboardEngine(
     fun quote(value: Char) {
         if (searched(value.toString())) return
         if (!target.connected) return
+        endComposing()
         if (value == '"' && closeQuote(value)) return
         val b = before()
         val placed = if (smartQuotesHere()) SmartQuotes.typed(value, b.lastOrNull()) else value
@@ -1709,7 +1712,7 @@ internal class KeyboardEngine(
                     val caretBase = if (expectedCaret >= 0) expectedCaret else selStart
                     teachEnd(text, fix)
                     w.reset()
-                    undo = Undo(lang, fix.original, fix.replacement, speed, trailing = put).also { fixed(it, text.dropLast(fix.original.length)) }
+                    undo = Undo(lang, fix.original, fix.replacement, speed, trailing = put, caret = selStart).also { fixed(it, text.dropLast(fix.original.length)) }
                     if (caretBase >= 0) recordExpectedCaret(caretBase + fix.replacement.length + put.length - fix.original.length)
                     val after = advanceBefore(text, fix.original.length, fix.replacement + put)
                     if (put != value) pickedAnchor = after
@@ -1933,7 +1936,7 @@ internal class KeyboardEngine(
         if (result.isNotEmpty() && (if (pulls) replace(" ", result) else commitToTarget(result))) {
             adaptive?.forget()
             continuation.record(if (signature) result else null)
-            offerUndo(displaced?.let { Dictated(result, target.after(16).orEmpty(), it) })
+            offerUndo(displaced?.let { Dictated(selStart, result, target.after(16).orEmpty(), it) })
             typedTail = ""
             // What is typed next goes on in the language that was spoken.
             if (language != null) lean(if (language == "no") "nb" else language)
@@ -1947,7 +1950,17 @@ internal class KeyboardEngine(
     }
 
     /** An address that was said goes in as it is written. */
-    fun typeAddress(address: String) { edited(); resetTyping(); clearSpaces(); if (commitToTarget(address)) showStrip(emptyList()) }
+    fun typeAddress(address: String) {
+        edited(); resetTyping(); clearSpaces()
+        val previous = when {
+            secure -> null
+            !hasSelection() -> ""
+            else -> target.selected()?.takeIf { it.length == kotlin.math.abs(selStart - selEnd) }
+        }
+        if (!commitToTarget(address)) return
+        showStrip(emptyList())
+        offerUndo(previous?.let { Dictated(selStart, address, target.after(16).orEmpty(), it) })
+    }
 
     /** Keeps the tracker's clock while it follows a dictation or holds one for a redictation. */
     private fun scheduleDictationCheck() {
@@ -1957,8 +1970,8 @@ internal class KeyboardEngine(
 
     /** Whether the strip's Undo tool can revert the last autocorrection: it is still right before the
      * cursor with nothing selected. */
-    val canUndoAutocorrection get() = swept?.let { !secure && target.connected && !hasSelection() && endsWith(it.new) } == true || undo?.let {
-        !secure && target.connected && !hasSelection() && endsWith(it.committed)
+    val canUndoAutocorrection get() = swept?.let { it.caret >= 0 && it.caret == selStart && !secure && target.connected && !hasSelection() && endsWith(it.new) } == true || undo?.let {
+        !secure && target.connected && it.caret >= 0 && it.caret == selStart && !hasSelection() && endsWith(it.committed)
     } == true
 
     /** The strip's Undo tool: the last autocorrection goes back to exactly what was typed, as Delete
@@ -1978,7 +1991,7 @@ internal class KeyboardEngine(
     /** Puts back what an autocorrection replaced, with its space or mark, if it is still right before the cursor. */
     private fun revert(last: Undo): Boolean {
         val b = before()
-        if (!endsWith(last.committed) || !replace(last.committed, last.original)) return false
+        if (last.caret < 0 || last.caret != selStart || !endsWith(last.committed) || !replace(last.committed, last.original)) return false
         // A no-learning field still takes the undo; only the rejection is not remembered for next time.
         if (learnsTyping) {
             feedback.undo(last.language, last.original, last.replacement)
@@ -2009,9 +2022,9 @@ internal class KeyboardEngine(
         }
     }
     private fun undoable(d: Dictated): Boolean {
-        if (secure || !target.connected || hasSelection() || !endsWith(d.text)) return false
+        if (secure || !target.connected || d.caret < 0 || selStart != d.caret || hasSelection() || !endsWith(d.text)) return false
         val after = target.after(d.after.length).orEmpty()
-        return after.startsWith(d.after) || d.after.startsWith(after)
+        return after == d.after && (d.after.isNotEmpty() || target.after(1) == "")
     }
     private fun offerUndo(next: Dictated?) {
         main?.removeCallbacks(dropDictation)

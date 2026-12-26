@@ -66,7 +66,7 @@ private val SoundSet.character get() = when (this) {
 @Composable internal fun SoundSetPage(chosen: SoundSet, choose: (SoundSet) -> Unit) {
     val context = LocalContext.current
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { DictationSounds.endPreview() } }
-    ly.anoma.hex.own.SettingTitle(R.string.dictation_sound, chosen, SoundSet.Classic) { choose(it) }
+    ly.anoma.hex.own.SoundFamilyTitle(R.string.dictation_sound, chosen, SoundSet.Classic, ly.anoma.hex.own.Tonette.cues.keys, choose)
     Card {
         SoundSet.entries.forEachIndexed { i, it ->
             if (i != 0) Rule()

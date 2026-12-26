@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -35,7 +38,6 @@ import androidx.compose.ui.zIndex
 import ly.anoma.hex.Card
 import ly.anoma.hex.R
 import ly.anoma.hex.Toggle
-import kotlin.math.roundToInt
 
 private val ROW = 56.dp
 
@@ -101,6 +103,7 @@ private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> In
     var held by remember { mutableStateOf<T?>(null) }
     var pulled by remember { mutableFloatStateOf(0f) }
     val row = with(LocalDensity.current) { ROW.toPx() }
+    val heights = remember { mutableMapOf<T, Float>() }
     fun save(next: List<Pair<T, Boolean>>) { tools = next; arrange(next) }
     fun moved(from: Int, to: Int) = tools.toMutableList().apply { add(to, removeAt(from)) }
     val up = stringResource(R.string.own_move_up)
@@ -110,7 +113,7 @@ private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> In
             tools.forEachIndexed { at, (tool, on) ->
                 key(tool) {
                     val lifted = tool == held
-                    Row(Modifier.fillMaxWidth().height(ROW).zIndex(if (lifted) 1f else 0f)
+                    Row(Modifier.fillMaxWidth().heightIn(min = ROW).onSizeChanged { heights[tool] = it.height.toFloat() }.zIndex(if (lifted) 1f else 0f)
                         .offset { IntOffset(0, if (lifted) pulled.roundToInt() else 0) }
                         .background(colorResource(if (lifted) R.color.pressed else R.color.sheet))
                         .semantics {
@@ -128,8 +131,17 @@ private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> In
                                 pulled += by
                                 // Past the middle of a neighbour, the two change places under the finger.
                                 val from = tools.indexOfFirst { it.first == tool }
-                                val to = (from + (pulled / row).roundToInt()).coerceIn(tools.indices)
-                                if (to != from) { tools = moved(from, to); pulled -= (to - from) * row }
+                                var to = from
+                                while (to in tools.indices) {
+                                    val step = if (pulled > 0) 1 else -1
+                                    val next = tools.getOrNull(to + step)?.first ?: break
+                                    val extent = heights[next] ?: row
+                                    if (kotlin.math.abs(pulled) <= extent / 2) break
+                                    pulled -= step * extent
+                                    to += step
+                                    if (pulled * step <= 0f) break
+                                }
+                                if (to != from) tools = moved(from, to)
                             }
                         }, contentAlignment = Alignment.Center) {
                             Image(painterResource(R.drawable.ic_own_grip), null, Modifier.size(22.dp),

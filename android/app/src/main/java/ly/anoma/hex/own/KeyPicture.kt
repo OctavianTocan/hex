@@ -65,10 +65,12 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
     val colours = if (dark) theme.night else theme.day
     val layout = typing.pinnedLayout ?: SpeechPreferences(context).spoken.layout ?: Spoken.English
     val page = ly.anoma.hex.keyboard.KeyboardPage(layout, false, false, false, false, EnterKey.from(null),
-        numberRow = numberRow, compactGerman = typing.compactGerman, hungarianQwerty = typing.hungarianQwerty)
+        numberRow = numberRow, swiftKey = typing.swiftKeyLayout, compactGerman = typing.compactGerman, hungarianQwerty = typing.hungarianQwerty)
     val lines = page.lines
     val alphabet = lines.joinToString("")
-    val language = layout.label
+    val language = TwoLanguages.second(context, layout.layoutCode)?.let {
+        layout.layoutCode.uppercase() + " • " + it.uppercase()
+    } ?: layout.label
     val overrideKeys = typing.drawnKeyColor.keys
     val marked = overrideKeys == null && Themes.worn(context) && !(borders && Themes.gboard(context))
     val ink = Color(overrideKeys?.ink ?: colours.ink)
@@ -228,19 +230,33 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 row++
             }
         }
-        written("?123", cap(row, 0f, 1.5f, plain, special = true), 3.1f, soft)
-        val comma = cap(row, 1.5f, 1f, plain)
-        if (voice == VoiceKey.Comma) drawn(mic, comma, soft)
-        else if (sideKey == SideKey.Comma && voice != VoiceKey.HoldComma) {
+        written(if (page.swiftKey) "123" else "?123", cap(row, 0f, 1.5f, plain, special = true), 3.1f, soft)
+        val combined = sideKey == SideKey.Comma && !page.swiftKey && voice != VoiceKey.HoldComma
+        val beside = sideKey != SideKey.None && !combined
+        val first = beside && page.swiftKey
+        if (beside) drawn(side, cap(row, if (first) 1.5f else 2.5f, 1f, keyFill))
+        val comma = cap(row, if (first) 2.5f else 1.5f, 1f, plain)
+        fun hint(place: Pair<Offset, Size>, glyph: Painter) {
+            val (origin, bounds) = place
+            icon(glyph, origin.copy(x = origin.x + bounds.width * .54f) to Size(bounds.width * .44f, bounds.height * .4f), 2.8f * whole, soft)
+        }
+        if (voice == VoiceKey.Comma) {
+            drawn(mic, comma, soft)
+            if (combined) hint(comma, side)
+        } else if (combined) {
             icon(side, comma.first.copy(y = comma.first.y - 2.4f * whole) to comma.second, 3.4f * whole, soft)
-            written(",", comma.first.copy(y = comma.first.y + whole) to comma.second, 5f, soft)
-        } else written(",", comma, 5f, soft)
-        val beside = sideKey == SideKey.Emoji || sideKey == SideKey.Switch || sideKey == SideKey.Comma && voice == VoiceKey.HoldComma
-        if (beside) drawn(side, cap(row, 2.5f, 1f, keyFill))
+            written(page.commaText, comma.first.copy(y = comma.first.y + whole) to comma.second, 5f, soft)
+        } else {
+            written(page.commaText, comma, 5f, soft)
+            if (page.swiftKey || voice == VoiceKey.HoldComma) hint(comma, mic)
+        }
         val space = if (beside) 3.5f else 2.5f
         val bar = cap(row, space, 7.5f - space, if (borders) keyFill else ink.toArgb() and 0xffffff or 0x1a000000, space = true)
         if (sample.spaceName) written(language, bar, 2.8f, soft)
-        cap(row, 7.5f, 1f, plain).let { if (voice == VoiceKey.Period) drawn(mic, it, soft) else written(".", it, 5.4f, soft) }
+        cap(row, 7.5f, 1f, plain).let { if (voice == VoiceKey.Period) drawn(mic, it, soft) else {
+            written(page.periodText, it, 5.4f, soft)
+            if (voice == VoiceKey.HoldPeriod) hint(it, mic)
+        } }
         drawn(enter, cap(row, 8.5f, 1.5f, if (marked) colours.accent else plain, special = true),
             if (marked) Color(colours.accentInk) else soft)
     }

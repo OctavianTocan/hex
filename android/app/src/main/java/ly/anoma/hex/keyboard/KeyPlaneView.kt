@@ -175,7 +175,11 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             HoldSpace.Hold.LanguageList -> { spaceKey.isPressed = false; spaceKey.performLongClick() }
             HoldSpace.Hold.Trackpad -> { spaceGesture.hold(); tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this) }
             // As the Hex key held: the key leaves the rollover, so other keys type around it, and it types no space.
-            HoldSpace.Hold.Dictation -> if (ime.beginSpeech()) { talkingSpace = true; roll.up(spaceKey); clearCallout() }
+            HoldSpace.Hold.Dictation -> {
+                roll.up(spaceKey); clearCallout()
+                talkingSpace = ime.beginSpeech()
+                if (!talkingSpace) spaceKey.isPressed = false
+            }
         }
     }
     private val deleteGesture = DeleteGesture(KeyboardMetrics.DELETE_START * density, KeyboardMetrics.DELETE_STEP * density,
@@ -318,13 +322,13 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                 MotionEvent.ACTION_POINTER_UP -> {
                     if (e.getPointerId(e.actionIndex) == spacePointer) {
                         spacePointer = MotionEvent.INVALID_POINTER_ID
-                        if (roll.up(v)) finishSpace(v)
+                        if (talkingSpace || roll.up(v)) finishSpace(v)
                     }
                 }
                 MotionEvent.ACTION_UP -> {
                     if (spacePointer != MotionEvent.INVALID_POINTER_ID) {
                         spacePointer = MotionEvent.INVALID_POINTER_ID
-                        if (roll.up(v)) finishSpace(v)
+                        if (talkingSpace || roll.up(v)) finishSpace(v)
                     }
                 }
                 MotionEvent.ACTION_CANCEL -> {
@@ -1074,7 +1078,10 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                         // The hold starts a dictation; the key leaves the rollover, so other keys type around it.
                         pendingTalk = Runnable {
                             pendingTalk = null
-                            if (v.isPressed && ime.beginSpeech()) { talkingKey = k; roll.up(k); clearCallout() }
+                            if (v.isPressed) {
+                                roll.up(k); clearCallout()
+                                if (ime.beginSpeech()) talkingKey = k else { v.isPressed = false; done() }
+                            }
                         }
                         postDelayed(pendingTalk!!, KeyboardMetrics.TALK_HOLD_MS)
                     } else if (opens() != null && !host.talking) {

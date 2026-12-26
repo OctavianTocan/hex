@@ -92,7 +92,10 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         val current = old.inspect()
         if (current != null && current.selectionStart == current.selectionEnd &&
             current.selectionEnd + current.offset == old.caret) return true
-        return clear()
+        val removed = clear()
+        // Let the engine see edits that moved back into the real draft even if
+        // removal leaves the selection unchanged and Android sends no second update.
+        return removed && (start > old.start || end > old.start)
     }
 
     /** Only delete the exact suffix still attached to its original context. */

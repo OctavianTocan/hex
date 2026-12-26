@@ -37,7 +37,7 @@ internal object Backup {
     /** What belongs to one phone or one version only. */
     private val LEFT_OUT = setOf("own-starts", "own-assistant", "own-updates", "own-language", "setup", "models", "feedback")
     internal fun portable(file: String, key: String) = when (file) {
-        "typing" -> key !in setOf("importedWordsCount", "importedWordsRevision", "importedWords", "voiceOnly")
+        "typing" -> key !in setOf("importedWordsCount", "importedWordsRevision", "importedWords", "voiceOnly", "clipboardHistory")
         "own.look" -> key != "photo"
         else -> true
     }
@@ -92,13 +92,15 @@ internal object Backup {
         // An absent sound key means the default, including backups made before custom
         // effects existed. Leave unrelated settings and device-specific keys intact.
         val incoming = read.toMutableMap()
-        for (name in listOf("own.tonette", "own.look", "speech")) incoming.putIfAbsent(name, emptyMap())
+        for (name in listOf("own.tonette", "own.look", "speech", "own.typing", "own")) incoming.putIfAbsent(name, emptyMap())
         for ((name, entries) in incoming) {
             val edit = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
             when (name) {
                 "own.tonette" -> edit.clear()
                 "own.look" -> edit.remove("sounds")
                 "speech" -> edit.remove("soundSet")
+                "own.typing" -> edit.remove("grammarModel").remove("rewriteModel").remove("nano").remove("usePredictionModel")
+                "own" -> edit.remove("model")
             }
             for ((key, value) in entries) when (value) {
                 is Boolean -> edit.putBoolean(key, value)

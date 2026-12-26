@@ -225,7 +225,10 @@ private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = nu
                     Action(stringResource(R.string.own_model_stop)) { model.delete(context) }
                 }
                 is State.Loading -> Action(stringResource(R.string.own_model_stop)) { model.delete(context) }
-                is State.Retry -> Action(stringResource(R.string.own_model_again)) { model.store.download(context) }
+                is State.Retry -> {
+                Action(stringResource(R.string.own_model_again)) { model.store.download(context) }
+                HoldAction(stringResource(R.string.discard_model_download)) { model.store.discardPartial(context) }
+            }
             }
         }
     }

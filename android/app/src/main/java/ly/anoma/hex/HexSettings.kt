@@ -431,7 +431,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         Page.Grammar -> listOf(R.string.grammar_mark, R.string.grammar_hints, R.string.grammar_auto, R.string.grammar_pace) +
                                             ly.anoma.hex.own.GrammarSettings.groups.values.flatten()
                                         Page.Suggestions -> listOf(R.string.smart_quotes, R.string.imported_words, R.string.own_habits, R.string.settings_autocorrect,
-                                            R.string.settings_auto_capitalisation, R.string.own_sentence_check, R.string.notice_bar)
+                                            R.string.settings_auto_capitalisation, R.string.own_sentence_check, R.string.notice_bar,
+                                            R.string.emoji_search, R.string.emoji_suggestions, R.string.learn_words, R.string.settings_swear_words,
+                                            R.string.marks_keep_space, R.string.closing_quote_takes_space)
                                         Page.Scene -> listOf(R.string.own_live, R.string.own_voice_slim, R.string.voice_layout, R.string.voice_expanded)
                                         Page.Motion -> listOf(R.string.settings_popups)
                                         Page.Dictation -> listOf(R.string.listen_for_language, R.string.own_screen, R.string.dictation_vocabulary)

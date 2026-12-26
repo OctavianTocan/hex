@@ -323,4 +323,6 @@
     <string name="preview_expand">Let the message box grow</string>
     <string name="preview_expand_voice">Show temporary words as you speak. Cancel removes them. Some apps may save unfinished drafts.</string>
     <string name="preview_expand_phrase">Insert a temporary phrase in multiline fields. Keep typing to dismiss it. The app can see or save it before you accept.</string>
+    <string name="clip_pin_limit">You have %1$d pins. Unpin a clip to make room.</string>
+    <string name="discard_model_download">Discard download</string>
 </resources>

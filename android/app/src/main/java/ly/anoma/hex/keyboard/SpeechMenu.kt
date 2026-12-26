@@ -71,6 +71,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
 
     fun editPage(direct: Boolean) { this.direct = direct; edit.open(); show(Page.Edit) }
     val reviewing get() = page == Page.Grammar
+    val usesDraft get() = reviewing || page == Page.Rewrite || page == Page.Edit || page == Page.Clipboard
     fun grammarPage(direct: Boolean) { this.direct = direct; grammar.open(); show(Page.Grammar) }
     fun rewritePage(direct: Boolean) { this.direct = direct; rewrite.open(); show(Page.Rewrite) }
     fun rewriteSaid(kept: ly.anoma.hex.own.Written?, what: String) = rewrite.said(kept, what)

@@ -221,8 +221,16 @@ internal object ClipboardHistory {
     /** The copy made at [copiedAt] was tapped, dismissed or typed past: it is never offered again. */
     @Synchronized fun offered(copiedAt: Long) { offered = maxOf(offered, copiedAt) }
 
-    @Synchronized fun pin(context: Context, text: String, on: Boolean) =
-        update(context, ClipboardRules.pin(items(context), text, on))
+    @Synchronized fun pin(context: Context, text: String, on: Boolean) {
+        val existing = items(context)
+        if (on && existing.count { it.pinned } >= ClipboardRules.PINNED) {
+            android.widget.Toast.makeText(context,
+                context.getString(ly.anoma.hex.R.string.clip_pin_limit, ClipboardRules.PINNED),
+                android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        update(context, ClipboardRules.pin(existing, text, on))
+    }
     @Synchronized fun delete(context: Context, text: String) = update(context, ClipboardRules.delete(items(context), text))
     @Synchronized fun clearUnpinned(context: Context) = update(context, ClipboardRules.clear(items(context)))
     /** The lab turned off: every text goes, from memory and from the phone. */
