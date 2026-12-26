@@ -67,7 +67,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     // (geometry()), follow the rows.
     private val rowSize = size.rows
     // The bottom row's own, which the number row makes taller.
-    private val bottomSize = if (ime.feedback.numberRow && !landscape) KeyRows.bottom(rowSize) else rowSize
+    private val bottomSize: RowSize = if (ime.feedback.numberRow && !landscape) KeyRows.bottom(rowSize) else rowSize
     private val rowHeight = px(bottomSize.pitch)
     private val keyHeight = px(bottomSize.key)
     private val insetTop = (rowHeight - keyHeight) / 2

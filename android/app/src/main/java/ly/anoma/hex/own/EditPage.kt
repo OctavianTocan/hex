@@ -2,6 +2,7 @@ package ly.anoma.hex.own
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Matrix
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.media.AudioManager
@@ -25,7 +26,7 @@ import kotlin.math.roundToInt
 
 /** The Hex menu's Text editing page, laid out as on Google's keyboard: arrows around Select, start and end below, and
  * Select all (Cut once something is selected), Copy, Paste and Delete on the right. The keys fill the menu's height.
- * While Select is on, the arrows and start and end extend the selection. Copy and Cut stay off in password fields. */
+ * An empty field has nothing to move through, select or delete, so only Paste is on there. While Select is on, the arrows and start and end extend the selection. Copy and Cut stay off in password fields. */
 internal class EditPage(private val context: Context, private val body: LinearLayout, private val ime: HexKeyboard) {
     private val density = context.resources.displayMetrics.density
     private val look = KeyLook(context)
@@ -35,6 +36,8 @@ internal class EditPage(private val context: Context, private val body: LinearLa
     private var all: TextView? = null
     private var copy: View? = null
     private var paste: View? = null
+    /** The keys that need some text in the field. */
+    private var moving = emptyList<View>()
     private val input: InputConnection? get() = ime.currentInputConnection
 
     private fun dp(n: Float) = (density * n).roundToInt()
@@ -62,6 +65,14 @@ internal class EditPage(private val context: Context, private val body: LinearLa
             send(KeyEvent.KEYCODE_DEL, 0); selecting = false; show()
         }
         this.select = select; this.all = all; this.copy = copy; this.paste = paste
+        moving = listOf(up, down, left, right, start, end, select, delete)
+        delete.scaleType = ImageView.ScaleType.MATRIX
+        delete.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
+            // Gboard's is larger than the arrows.
+            val picture = delete.drawable ?: return@addOnLayoutChangeListener
+            val wide = picture.intrinsicWidth * LARGER; val high = picture.intrinsicHeight * LARGER
+            delete.imageMatrix = Matrix().apply { setScale(LARGER, LARGER); postTranslate((r - l - wide) / 2, (b - t - high) / 2) }
+        }
 
         val middle = line(LinearLayout.VERTICAL, up to 1f, select to 1f, down to 1f)
         val arrows = line(LinearLayout.HORIZONTAL, left to 1f, middle to 1f, right to 1f)
@@ -83,16 +94,24 @@ internal class EditPage(private val context: Context, private val body: LinearLa
 
     private fun show() {
         val secure = ime.engine.secure
+        // A field that doesn't tell counts as one with text.
+        val empty = !selected && input?.getTextBeforeCursor(1, 0)?.isEmpty() == true && input?.getTextAfterCursor(1, 0)?.isEmpty() == true
+        moving.forEach { enable(it, !empty) }
         select?.isActivated = selecting
         all?.setText(if (selected) R.string.own_edit_cut else R.string.own_edit_all)
-        enable(all, !selected || !secure)
+        enable(all, !empty && (!selected || !secure))
         enable(copy, selected && !secure)
         enable(paste, ime.hasClipboard())
     }
 
     private fun enable(key: View?, on: Boolean) {
         key?.isEnabled = on
-        key?.alpha = if (on) 1f else 0.4f
+        // What is written on it fades, and the key itself stays, as in Gboard.
+        val strength = if (on) 255 else OFF
+        when (key) {
+            is TextView -> key.setTextColor(key.textColors.withAlpha(strength))
+            is ImageView -> key.imageAlpha = strength
+        }
     }
 
     /** An arrow at the text's end would move the focus out of the field, so it isn't sent there. */
@@ -135,8 +154,8 @@ internal class EditPage(private val context: Context, private val body: LinearLa
     private fun label(words: Int, color: Int, act: () -> Unit) = TextView(context).apply {
         setText(words)
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
-        useInter(500)
-        setTextColor(context.getColor(R.color.ink))
+        useInter(400)
+        setTextColor(inkOn(color))
         gravity = Gravity.CENTER
         maxLines = 1
         key(this, color, repeats = false, act)
@@ -145,11 +164,14 @@ internal class EditPage(private val context: Context, private val body: LinearLa
     private fun icon(picture: Int, words: Int, color: Int = R.color.key, repeats: Boolean = true, act: () -> Unit) =
         ImageView(context).apply {
             setImageResource(look.icon(picture))
-            setColorFilter(context.getColor(R.color.ink))
+            setColorFilter(inkOn(color))
             scaleType = ImageView.ScaleType.CENTER
             contentDescription = context.getString(words)
             key(this, color, repeats, act)
         }
+
+    /** The keys on the right are Gboard's special ones, with softer words in its colours. */
+    private fun inkOn(color: Int) = context.getColor(if (color == R.color.modifier && Themes.gboard(context)) R.color.quiet else R.color.ink)
 
     /** Acts when touched, as the letter keys do, and again while held when it [repeats]. TalkBack uses the click. */
     @SuppressLint("ClickableViewAccessibility")
@@ -177,7 +199,7 @@ internal class EditPage(private val context: Context, private val body: LinearLa
     }
 
     private fun face(color: Int): StateListDrawable {
-        val gap = dp(KeyboardMetrics.GAP / 2)
+        val gap = dp(GAP / 2)
         fun shape(id: Int) = android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
             cornerRadius = look.corner * density
             setColor(context.getColor(id))
@@ -192,6 +214,9 @@ internal class EditPage(private val context: Context, private val body: LinearLa
     private companion object {
         const val HELD = 400L
         const val AGAIN = 50L
+        const val GAP = 7.8f
+        const val LARGER = 1.35f
+        const val OFF = 90
         const val SHIFT = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
         const val EDGE = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
     }

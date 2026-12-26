@@ -542,6 +542,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             show || shared || chips || clipKeys.isNotEmpty() -> R.string.keyboard_menu_more
             else -> R.string.keyboard_menu_open
         })
+        dressPage()
         menuKey.contentDescription = context.getString(if (choosing) R.string.keyboard_menu_done else R.string.keyboard_menu)
     }
     /** The copy chip shows [fresh] (or goes), and goes by itself once the copy is 2 minutes old. */
@@ -561,7 +562,17 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     /** The menu opened: the hint line shows its page's title and goes back a page when tapped. */
     fun menuOpened() { statusText.isClickable = true }
     fun menuClosed() { statusText.isClickable = false; menuKey.text = context.getString(R.string.keyboard_menu_open); statusText.text = hint }
-    fun title(text: String) { statusText.text = text }
+    fun title(text: String) { statusText.text = text; dressPage() }
+    /** A page's line as Gboard's: a larger title after a round back key, and over Text editing no Hex key. */
+    private fun dressPage() {
+        if (statusText.maxLines == 1) statusText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (choosing) 17f else 14f)
+        if (choosing != roundBack) {
+            roundBack = choosing
+            toolsKey.getChildAt(0).background = pressable(if (choosing) key else android.graphics.Color.TRANSPARENT)
+        }
+        hexKey.visibility = if (choosing && statusText.text == context.getString(R.string.own_edit)) INVISIBLE else VISIBLE
+    }
+    private var roundBack = false
 
     /** Shows [phase]'s strip; [note] says [hint] is a dictation's note. The caller has already closed the menu if
      * dictation is running. */
