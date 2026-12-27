@@ -47,7 +47,7 @@ private data class Draft(val text: String, val offset: Int, val start: Int, val 
  * each edit and before undo. Dropping the keyboard or switching editors drops every draft. */
 internal class GrammarReview(private val ime: HexKeyboard, private val host: View,
                              private val worker: Executor, private val count: (Int) -> Unit,
-                             watchingCursor: () -> Boolean) {
+                             updates: ly.anoma.hex.keyboard.CursorUpdates) {
     enum class State { Ready, Empty, Unavailable, TooLong, Changed, Applied, Ignored }
     var state = State.Ready
         private set
@@ -56,7 +56,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     var index = 0
         private set
     private var draft: Draft? = null
-    private val marks = GrammarMarks(ime, host, watchingCursor)
+    private val marks = GrammarMarks(ime, host, updates)
     private val undo = ArrayDeque<Issue>()
     private var ignored = emptySet<Issue>()
     val canUndo get() = undo.isNotEmpty()
@@ -96,7 +96,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     private fun display(at: Int, source: Draft, found: List<Issue>) {
         if (!active(at)) return
         count(found.size)
-        if (found.isNotEmpty()) marks.show(source.offset, found) { active(at) && read() == source }
+        if (found.isEmpty()) marks.clear() else marks.show(source.offset, found) { active(at) && read() == source }
     }
 
     // Check just the sentence around the caret. Never send text away or apply model output automatically.

@@ -70,14 +70,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val idleRow = LinearLayout(context)
     private val statusText = TextView(context)
     private val slotRow = LinearLayout(context)
-    private val suggestionSpace = FrameLayout(context)
-    fun shareSuggestionSpace(row: PhraseRow) {
-        suggestionSpace.addView(row, LayoutParams(-1, -1))
-        row.changed = {
-            slotRow.visibility = if (row.visibility == VISIBLE) INVISIBLE else VISIBLE
-            update()
-        }
-    }
     // Android's inline autofill suggestions (Labs › Keyboard › Password manager suggestions), in the
     // slots' place while the service has any: its own chips, which Hex lays out and never reads.
     private val inlineArea = LinearLayout(context)
@@ -299,8 +291,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }
             slotRow.addView(slotViews[i], LinearLayout.LayoutParams(0, -1, 1f))
         }
-        suggestionSpace.addView(slotRow, LayoutParams(-1, -1))
-        idleRow.addView(suggestionSpace, LinearLayout.LayoutParams(0, -1, 1f))
+        idleRow.addView(slotRow, LinearLayout.LayoutParams(0, -1, 1f))
         inlineArea.orientation = LinearLayout.HORIZONTAL
         inlineArea.gravity = Gravity.CENTER_VERTICAL
         inlineChips.gravity = Gravity.CENTER_VERTICAL
@@ -655,7 +646,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val fresh = JustCopied.offer(enabled = ime.feedback.offerCopied, history = ime.feedback.clipboardHistory,
             busy = !idle || choosing || spoken || chips || undo || noted || picture != null || !onlyNext,
             secure = { ime.engine.secure }, fresh = { ClipboardHistory.fresh(context) })
-        val line = idle && !choosing && picture == null && !chips && !undo && !noted && fresh == null && (offered.any { it != null } || slotRow.visibility == INVISIBLE)
+        val line = idle && !choosing && picture == null && !chips && !undo && !noted && fresh == null && offered.any { it != null }
         val swap = line && ime.feedback.toolsBetweenWords && ime.feedback.keyboardTools && !ime.engine.secure && !compact
         val pinned = swap && toolsPinned
         val show = line && !pinned
@@ -723,7 +714,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             swap -> R.string.keyboard_tools_show
             else -> R.string.keyboard_menu
         })
-        suggestionSpace.appear(show)
+        slotRow.appear(show)
         if (tools.isNotEmpty()) toolsRow.show(BarTool.now(ime, compact))
         toolsRow.appear(tools.isNotEmpty())
         statusText.appear(idle && !show && !chips && (!undo || spoken) && !noted && picture == null && tools.isEmpty() && fresh == null)

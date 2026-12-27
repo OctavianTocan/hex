@@ -79,8 +79,8 @@
     <string name="shortcut_voice">Languages, punctuation and transcription</string>
     <string name="confirm_delete">Confirm %1$s</string>
     <string name="confirm_history">Turn off and erase clipboard history</string>
-    <string name="notice_bar">Show spelling changes</string>
-    <string name="notice_bar_note">Show spelling changes in the existing suggestion strip. Backspace still undoes them.</string>
+    <string name="notice_bar">Underline corrected words</string>
+    <string name="notice_bar_note">Briefly underline fixes in compatible fields. Press Backspace to undo.</string>
     <string name="suggestions_home">Suggestions</string>
     <string name="suggestions_note">Autocorrect, learned words and next phrases</string>
     <string name="rule_enabled">What to flag</string>

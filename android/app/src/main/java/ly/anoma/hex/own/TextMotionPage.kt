@@ -43,7 +43,7 @@ private fun Dial(title: Int, setting: KMutableProperty0<Int>, range: IntRange, m
             "liveStay" -> 0
             "cursorOpacity", "liveOpacity" -> 60
             "phraseLength" -> 3
-            "phrasePause" -> 200
+            "phrasePause" -> 90
             else -> 100
         }.coerceIn(range)) {
         setting.set(value)
@@ -82,7 +82,7 @@ private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: 
 @Composable
 private fun Switch(title: Int, setting: KMutableProperty0<Boolean>, detail: Int? = null, change: () -> Unit = {}) {
     var on by remember { mutableStateOf(setting.get()) }
-    Toggle(stringResource(title), detail?.let { stringResource(it) }, on, default = setting.name in listOf("wordsGlide", "liveGlow", "phrases", "liveCursor", "liveCompose", "phraseCursor", "acceptSpace"), noteLines = Int.MAX_VALUE) {
+    Toggle(stringResource(title), detail?.let { stringResource(it) }, on, default = setting.name in listOf("wordsGlide", "liveGlow", "phrases", "liveCursor", "liveCompose", "acceptSpace"), noteLines = Int.MAX_VALUE) {
         on = it; setting.set(it); change()
     }
 }
@@ -188,10 +188,9 @@ internal fun LivePage() {
 internal fun PhrasePage(downloads: () -> Unit) {
     val moves = Moves.of(LocalContext.current)
     var enabled by remember { mutableStateOf(moves.phrases) }
-    var cursor by remember { mutableStateOf(moves.phraseCursor) }
     Card { Switch(R.string.own_phrase_on, moves::phrases, R.string.own_phrase_detail) { enabled = moves.phrases } }
     val status = ly.anoma.hex.keyboard.DraftPreview.lastStatus
-    if (cursor && status != 0) Label(stringResource(status), size = 14, muted = true, lines = 4, mod = Modifier.padding(horizontal = 8.dp))
+    if (enabled && status != 0) Label(stringResource(status), size = 14, muted = true, lines = 4, mod = Modifier.padding(horizontal = 8.dp))
     val context = LocalContext.current
     var revision by remember { mutableIntStateOf(0) }
     val words by Language.words.store.state.collectAsState()
@@ -244,10 +243,9 @@ internal fun PhrasePage(downloads: () -> Unit) {
     Options(R.string.own_phrase_confidence, moves::phraseThreshold, R.string.own_phrase_frequent, R.string.own_phrase_normal, R.string.own_phrase_strict) { revision++ }
     Card {
         Dial(R.string.own_phrase_pause, moves::phrasePause, 50..600, true)
-        Rule(); Switch(R.string.own_live_cursor, moves::phraseCursor, R.string.own_phrase_cursor_detail) { cursor = moves.phraseCursor }
-        if (cursor) { Rule(); Switch(R.string.preview_expand, moves::phraseCompose, R.string.preview_expand_phrase) }
+        Rule(); Switch(R.string.preview_expand, moves::phraseCompose, R.string.preview_expand_phrase)
         Rule(); Switch(R.string.accept_space, moves::acceptSpace, R.string.accept_space_detail)
-        if (cursor) { Rule(); Dial(R.string.own_cursor_opacity, moves::cursorOpacity, 35..85) }
+        Rule(); Dial(R.string.own_cursor_opacity, moves::cursorOpacity, 35..85)
     }
 }
 

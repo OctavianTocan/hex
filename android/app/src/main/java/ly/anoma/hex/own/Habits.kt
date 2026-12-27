@@ -79,6 +79,16 @@ internal class Habits private constructor(private val model: TypingModel, privat
         place = seen?.values?.sum()?.takeIf { it > 0f }?.let { Place(one, seen, it) }
     }
 
+    /** Require repeated, consistent evidence for each step of a personal continuation.
+     * Look up the two-word context directly so generated words never change [place]. */
+    fun usualNext(earlier: Int, previous: Int, strict: Boolean): Int? {
+        if (earlier < 0 || previous < 0) return null
+        val counts = thrice[key(earlier, previous)] ?: return null
+        val likely = counts.maxByOrNull { it.value } ?: return null
+        val minimum = if (strict) 3f else TWICE
+        return likely.key.takeIf { likely.value >= minimum && likely.value >= counts.values.sum() * .75f }
+    }
+
     /** What was written after [previous] more than once, the commonest first; what came after the last two words before that. */
     fun next(previous: Int, most: Int = 6): List<Int> {
         val both = place?.takeIf { it.previous == previous }?.seen?.entries?.sortedByDescending { it.value }?.take(2)?.map { it.key }.orEmpty()

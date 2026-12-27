@@ -15,7 +15,7 @@ import ly.anoma.hex.own.Moves
 import ly.anoma.hex.R
 
 /** Use native composition when allowed. A touch-through preview covers other compatible fields. */
-internal class DraftPreview(private val ime: HexKeyboard, private val host: View) {
+internal class DraftPreview(private val ime: HexKeyboard, private val host: View, private val updates: CursorUpdates) {
     companion object {
         // Only a resource ID. No text, coordinates or app identity are kept after dismissal.
         var lastStatus = 0
@@ -78,12 +78,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         label.ellipsize = TextUtils.TruncateAt.END
         fallback = otherwise
         connection = ic
-        val accepted = runCatching {
-            val mode = InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR
-            val geometry = InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER or InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS
-            (Build.VERSION.SDK_INT >= 34 && ic.requestCursorUpdates(mode, geometry or InputConnection.CURSOR_UPDATE_FILTER_TEXT_APPEARANCE)) ||
-                ic.requestCursorUpdates(mode, geometry) || ic.requestCursorUpdates(mode)
-        }.getOrDefault(false)
+        val accepted = updates.watch(this, ic)
         if (!accepted) unavailable() else {
             host.removeCallbacks(timeout); host.postDelayed(timeout, 400)
         }
@@ -205,9 +200,8 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
 
     private fun dismissWindow() {
         host.removeCallbacks(timeout)
-        val ic = connection
         connection = null; fallback = null; anchor = -1
-        if (ic != null) runCatching { ic.requestCursorUpdates(0) }
+        updates.stop(this)
         if (window.isShowing) window.dismiss()
         draft = ""
         label.text = ""

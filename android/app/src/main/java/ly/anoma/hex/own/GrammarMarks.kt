@@ -7,7 +7,7 @@ import android.graphics.RectF
 import android.os.Build
 import android.view.Gravity
 import android.view.inputmethod.CursorAnchorInfo
-import android.view.inputmethod.InputConnection
+import ly.anoma.hex.keyboard.CursorUpdates
 import android.view.View
 import android.widget.PopupWindow
 import ly.anoma.hex.keyboard.HexKeyboard
@@ -16,26 +16,27 @@ import kotlin.math.roundToInt
 
 /** A touch-through mark at bounds the editor actually returned. Never reinsert the message or take
  * over its composing region. Each new edit invalidates all callbacks for the old draft. */
-internal class GrammarMarks(private val ime: HexKeyboard, private val host: View, private val watchingCursor: () -> Boolean) {
+internal class GrammarMarks(private val ime: HexKeyboard, private val host: View, private val updates: CursorUpdates) {
     private val dp = host.resources.displayMetrics.density
     private var revision = 0
     private val marks = mutableListOf<PopupWindow>()
     private val expire = Runnable { clear() }
-    private var follow: Runnable? = null
+    private var position = 0
+    private var refresh: Runnable? = null
     private var anchor: ((CursorAnchorInfo) -> Unit)? = null
 
     fun cursor(info: CursorAnchorInfo?) {
         val receive = anchor ?: return
-        anchor = null
-        if (info != null) runCatching { receive(info) }.onFailure { clear() }
+        if (info == null) clear() else runCatching { receive(info) }.onFailure { clear() }
     }
 
     fun clear() {
         revision++
         anchor = null
         host.removeCallbacks(expire)
-        follow?.let(host::removeCallbacks)
-        follow = null
+        refresh?.let(host::removeCallbacks)
+        refresh = null
+        updates.stop(this)
         marks.forEach { runCatching { it.dismiss() } }
         marks.clear()
     }
@@ -48,84 +49,76 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
         if (ranges.isEmpty()) return
         val id = revision
         fun valid() = id == revision && host.isShown && ime.isInputViewShown && ime.engine.grammarAllowed && ime.currentInputConnection === input
-        val request = Runnable {
-            if (id != revision) return@Runnable
-            if (!valid()) return@Runnable clear()
+        var last: CursorAnchorInfo? = null
+        anchor = receive@{ cursor ->
+            if (!valid() || cursor.selectionStart != ime.engine.selectionStart ||
+                cursor.selectionEnd != ime.engine.selectionEnd) return@receive clear()
+            if (last == cursor) return@receive
+            val moving = last != null
+            last = cursor
+            // Drop old screen coordinates on the very first scroll event. A late reply for
+            // the same text but an earlier viewport must never put the marks back there.
+            val at = ++position
+            refresh?.let(host::removeCallbacks)
+            display(emptyList())
             val origin = IntArray(2)
             host.getLocationOnScreen(origin)
             val screen = RectF(0f, 0f, host.resources.displayMetrics.widthPixels.toFloat(), origin[1].toFloat())
-            if (screen.isEmpty) return@Runnable clear()
-            // The screen alone includes lines scrolled out of a small editor. Ask for the field's
-            // actual viewport first. Do not steal the insertion marker monitor from the draft preview.
-            anchor = receive@{ cursor ->
-                if (!valid() || cursor.selectionStart != ime.engine.selectionStart ||
-                    cursor.selectionEnd != ime.engine.selectionEnd) return@receive clear()
-                val editor = cursor.editorBoundsInfo?.editorBounds?.let { RectF(it) }
-                if (editor != null) {
-                    if (!cursor.matrix.mapRect(editor)) return@receive clear()
-                    editor.inset(-1f, -1f)
-                    if (!screen.intersect(editor)) return@receive clear()
-                }
-                // A composition can supply individual visible glyphs even without text bounds.
-                fun cursorFallback() {
-                    if (!valid() || !matches()) return clear()
-                    val info = cursor
-                    val rects = ranges.mapNotNull { range ->
-                        var rect: RectF? = null
-                        for (i in range) {
-                            if (info.getCharacterBoundsFlags(i) and CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION == 0)
-                                return@mapNotNull null
-                            val box = info.getCharacterBounds(i) ?: return@mapNotNull null
-                            if (!info.matrix.mapRect(box) || !screen.contains(box) || box.isEmpty ||
-                                box.height() !in 7*dp..96*dp) return@mapNotNull null
-                            if (rect == null) rect = box
-                            else if (abs(rect.bottom - box.bottom) < dp * 2) rect.union(box)
-                            else return@mapNotNull null
-                        }
-                        rect
+            val editor = cursor.editorBoundsInfo?.editorBounds?.let { RectF(it) }
+            val transform = cursor.matrix
+            if (editor != null && (!transform.mapRect(editor) || !screen.intersect(editor))) return@receive
+            val visible = cursor.visibleLineBounds.mapNotNull { line ->
+                RectF(line).takeIf { transform.mapRect(it) && it.intersect(screen) }
+            }
+            if (screen.isEmpty || cursor.visibleLineBounds.isNotEmpty() && visible.isEmpty()) return@receive
+            fun current() = id == revision && position == at
+            fun draw(bounds: (Int) -> RectF?) {
+                if (!current()) return
+                if (!valid() || !matches()) return clear()
+                val lines = mutableListOf<RectF>()
+                for (range in ranges) {
+                    var previous: RectF? = null
+                    for (index in range) {
+                        val box = bounds(index) ?: continue
+                        if (box.isEmpty || !screen.contains(box) || box.height() !in 7*dp..96*dp ||
+                            visible.isNotEmpty() && visible.none { it.contains(box.centerX(), box.centerY()) }) continue
+                        if (previous != null && abs(previous.bottom - box.bottom) < dp * 2 &&
+                            previous.right >= box.left - 2*dp && box.right >= previous.left - 2*dp) previous.union(box)
+                        else { previous = box; lines.add(box) }
                     }
-                    display(rects.take(8))
-                    if (rects.isNotEmpty() || editor != null) follow?.let { host.postDelayed(it, 550) }
                 }
-                if (editor == null) return@receive cursorFallback()
+                display(lines.take(8))
+            }
+            fun fromCursor() = draw { i ->
+                if (cursor.getCharacterBoundsFlags(i) and CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION == 0) null
+                else cursor.getCharacterBounds(i)?.let { RectF(it).takeIf(transform::mapRect) }
+            }
+            val request = Runnable {
+                if (!current()) return@Runnable
+                if (!valid()) return@Runnable clear()
+                if (editor == null) return@Runnable fromCursor()
                 runCatching {
                     input.requestTextBoundsInfo(screen, host.context.mainExecutor) { result ->
-                        if (id != revision) return@requestTextBoundsInfo
-                        val info = result.textBoundsInfo
-                        if (!valid()) return@requestTextBoundsInfo clear()
-                        if (info == null) return@requestTextBoundsInfo cursorFallback()
-                        if (!matches()) return@requestTextBoundsInfo clear()
+                        if (!current()) return@requestTextBoundsInfo
                         runCatching {
-                            val matrix = Matrix().also { info.getMatrix(it) }
-                            val lines = mutableListOf<RectF>()
-                            for (range in ranges) {
-                                if (range.first < info.startIndex || range.last >= info.endIndex) continue
-                                var line: RectF? = null
-                                for (index in range) {
-                                    val box = RectF()
-                                    info.getCharacterBounds(index, box)
-                                    if (!matrix.mapRect(box) || !screen.contains(box) || box.isEmpty || box.height() !in 7*dp..96*dp) continue
-                                    val previous = line
-                                    if (previous != null && abs(previous.bottom - box.bottom) < dp * 2 &&
-                                        previous.right >= box.left - 2*dp && box.right >= previous.left - 2*dp) previous.union(box)
-                                    else { line = box; lines.add(box) }
+                            val info = result.textBoundsInfo
+                            if (info == null) fromCursor() else {
+                                val matrix = Matrix().also { info.getMatrix(it) }
+                                draw { index ->
+                                    if (index !in info.startIndex until info.endIndex) null
+                                    else RectF().apply { info.getCharacterBounds(index, this) }.takeIf(matrix::mapRect)
                                 }
                             }
-                            display(lines.take(8))
-                            follow?.let { host.postDelayed(it, 550) }
                         }.onFailure { clear() }
                     }
-                }.onFailure { cursorFallback() }
+                }.onFailure { fromCursor() }
             }
-            val mode = InputConnection.CURSOR_UPDATE_IMMEDIATE or
-                (if (watchingCursor()) InputConnection.CURSOR_UPDATE_MONITOR else 0)
-            val filter = InputConnection.CURSOR_UPDATE_FILTER_EDITOR_BOUNDS or
-                InputConnection.CURSOR_UPDATE_FILTER_CHARACTER_BOUNDS or InputConnection.CURSOR_UPDATE_FILTER_INSERTION_MARKER
-            if (!runCatching { input.requestCursorUpdates(mode, filter) }.getOrDefault(false)) clear()
+            // Bounds requests cross processes. Coalesce successive scroll frames into one read.
+            refresh = request
+            if (moving) host.postDelayed(request, 40L) else request.run()
         }
-        follow = request
         host.postDelayed(expire, 10000)
-        request.run()
+        if (!updates.watch(this, input)) clear()
     }
 
     private fun display(lines: List<RectF>) {

@@ -65,6 +65,7 @@ internal class KeyboardEngine(
     private val emojiNamed: (String) -> List<String> = { emptyList() },
     /** A full stop has the whole sentence looked through again (own/SentenceCheck.kt). */
     private val wholeSentence: () -> Boolean = { false },
+    private val underlineCorrections: () -> Boolean = { true },
 ) {
     private companion object {
         /** The fix and the decoder's readings wait for this pause in typing: working them out costs a
@@ -363,6 +364,7 @@ internal class KeyboardEngine(
 
     fun updateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int) {
         tracker.observe()
+        if (marked && (newSelStart != selStart || newSelEnd != selEnd)) unmark()
         selectionSeq++
         selStart = newSelStart; selEnd = newSelEnd
         resumeIfEmpty()
@@ -496,23 +498,39 @@ internal class KeyboardEngine(
         capsCaret = selStart; capsMask = mask; capsEdits = edits
         return capsAnswer
     }
-    /** What the field wants in capitals. One for longer writing that takes corrections but says nothing starts its sentences
-     * with one all the same. */
-    private fun capsMask(): Int {
-        val type = editor?.inputType ?: 0
-        val mask = type and (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
-        val prose = correctingField && plainTextField() && (type and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0 ||
-            type and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE ||
-            (editor?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION == EditorInfo.IME_ACTION_SEND)
-        return if (mask == 0 && prose) InputType.TYPE_TEXT_FLAG_CAP_SENTENCES else mask
+    /** Opening the keyboard again on the same field can skip startInput. leave() has released Shift. */
+    fun resumeCaps() {
+        capsCaret = -2
+        refreshCaps()
+        capsSoon()
     }
-    /** The field's own answer, or ours where it is plain to see: some apps say no while they are still opening. */
+
+    private fun capsMask(): Int {
+        val type = editor?.inputType ?: return 0
+        if (!wordField || !plainTextField()) return 0
+        val mask = type and (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        if (mask != 0) return mask
+        // Chat editors often manage suggestions themselves and omit all capitalisation flags.
+        // Capitalisation is independent of permission to replace words.
+        val action = (editor?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+        if (action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_ACTION_GO) return 0
+        return when (type and InputType.TYPE_MASK_VARIATION) {
+            InputType.TYPE_TEXT_VARIATION_NORMAL, InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
+            InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE, InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
+            InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT -> InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            else -> 0
+        }
+    }
     private fun capsAt(mask: Int): Boolean {
-        if (target.capsMode(mask) != 0) return true
+        if (selStart == 0 && selEnd == 0) return true
         if (!target.connected) return false
-        val before = target.before(8) ?: return selStart == 0 && selEnd == 0
-        return before.isEmpty() || before.last() == '\n' ||
-            mask and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0 && before.last() == ' ' && before.trimEnd().lastOrNull()?.let { it in "!?" } == true
+        if (target.capsMode(mask) != 0) return true
+        val before = target.before(32) ?: return false
+        if (before.isEmpty() || before.last() == '\n') return true
+        if (mask and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES == 0 || !before.last().isWhitespace()) return false
+        val trimmed = before.trimEnd(' ', '\t')
+        return (trimmed.isEmpty() && before.length < 32) || trimmed.endsWith('\n') ||
+            android.text.TextUtils.getCapsMode("x" + before, before.length + 1, mask) != 0
     }
     // An app that is still opening its field, or emptying it, may answer for the text of a moment ago: it is asked again.
     private var capsAsked = -1
@@ -963,27 +981,28 @@ internal class KeyboardEngine(
         }
     }
 
-    internal fun predictPhrase(limit: Int, threshold: Int, choice: Int, current: () -> Boolean, ready: (String, () -> Boolean) -> Unit) {
+    internal fun predictPhrase(limit: Int, threshold: Int, choice: Int, showAfter: Long, current: () -> Boolean, ready: (String, () -> Boolean) -> Unit) {
         val w = word ?: return
         val model = w.decoder.model
         val net = model.sentence ?: return
         if (!hardwareTyping || !previewsAllowed || !offered || w.token.isNotEmpty() || swiping ||
             model.language !in ly.anoma.hex.own.Sentence.KNOWN) return
-        val start = before()
-        if (start.isBlank() || start.last() !in " ,.!?:;\n" || start.none(Char::isLetter) || !atEnd()) return
+        val reach = ly.anoma.hex.own.Sentence.REACH + 40
+        val start = target.before(reach) ?: return
+        if (start.isBlank() || !start.last().isWhitespace() || start.none(Char::isLetter) || !atEnd()) return
         val generation = edits
         val swears = w.suggestSwearWords
         fun valid() = generation == edits && w === word && surface != null && offered && hardwareTyping && !swiping &&
-            w.token.isEmpty() && atEnd() && before() == start && w.suggestSwearWords == swears
-        background.execute {
+            w.token.isEmpty() && atEnd() && target.before(reach) == start && w.suggestSwearWords == swears
+        net.enqueue {
             guard("phrase", Unit) {
                 net.predict(start, limit, threshold, swears, choice, { edits == generation && current() }) { phrase ->
-                    if (phrase != null) main?.post {
+                    if (phrase != null) main?.postAtTime({
                         if (current() && valid()) {
-                            val text = if (w.addsCapitals) phrase else phrase.lowercase()
+                            val text = smartWord(if (w.addsCapitals) phrase else phrase.lowercase())
                             ready(text) { valid() && chooseSuggestion(text) }
                         }
-                    }
+                    }, maxOf(showAfter, android.os.SystemClock.uptimeMillis()))
                 }
             }
         }
@@ -1000,8 +1019,7 @@ internal class KeyboardEngine(
     private val nextMark = object : Runnable {
         override fun run() {
             val one = marks.removeFirstOrNull() ?: return unmark()
-            marked = true
-            target.mark(one.first, one.last + 1)
+            marked = target.mark(one.first, one.last + 1)
             main?.postDelayed(this, if (marks.isEmpty()) LAST_MARK_MS else MARK_MS)
         }
     }
@@ -1011,24 +1029,26 @@ internal class KeyboardEngine(
         if (marked) { marked = false; target.finishComposing() }
     }
 
-    /** [mark] ended a sentence and went in as [put]: its words are looked through again right after the key. */
+    private fun underline(fix: Undo) {
+        if (!underlineCorrections() || fix !== undo || selStart != selEnd || selStart < fix.committed.length ||
+            !endsWith(fix.committed)) return
+        val start = selStart - fix.committed.length
+        marks.addLast(start until start + fix.replacement.length)
+        nextMark.run()
+    }
+
+    /** [mark] ended a sentence and went in as [put]. An ordinary fix gets the same underline. */
     private fun sweepSoon(mark: String, put: String, last: Undo? = null) {
-        if (mark.length != 1 || mark[0] !in ".!?" || !wholeSentence()) return
+        if (mark.length != 1 || mark[0] !in ".!?" || !wholeSentence()) {
+            last?.let(::underline)
+            return
+        }
         val at = edits
         val run = Runnable {
             if (edits == at) guard("sentence check", Unit) {
                 val ending = last?.takeIf { it === undo && endsWith(it.committed) && !hasSelection() }
                 sweep(put, ending)
-                // TypingWord.finish can already have corrected the previous word using the last one.
-                // Give that change the same feedback even when the rest of the sentence was fine.
-                if (ending != null && swept == null) {
-                    surface?.corrected(listOf(ending.original to ending.replacement), selStart)
-                    val start = selStart - ending.committed.length
-                    if (start >= 0) {
-                        marks.addLast(start until start + ending.replacement.length)
-                        nextMark.run()
-                    }
-                }
+                if (ending != null && swept == null) underline(ending)
             }
         }
         main?.post(run) ?: run.run()
@@ -1088,9 +1108,8 @@ internal class KeyboardEngine(
             old.dropLast(ending.committed.length) + ending.original + put
         } else old
         swept = Sweep(selStart, original, new, undos)
-        surface?.corrected(undos.map { it.original to it.replacement }, selStart)
         if (feedback.keyboardTools) surface?.toolsChanged()
-        if (base >= 0) { places.forEach { marks.addLast(base + it.first..base + it.last) }; nextMark.run() }
+        if (base >= 0 && underlineCorrections()) { places.forEach { marks.addLast(base + it.first..base + it.last) }; nextMark.run() }
     }
     /** What [typed] after [rest] should have been, with the language that says so, or null to leave it. */
     private fun mend(w: TypingWord, typed: String, rest: String, next: String?): Pair<String, String>? {
@@ -1599,6 +1618,7 @@ internal class KeyboardEngine(
                 if (replace(swap.original, inserted)) {
                     teachEnd(b, swap); resetTyping()
                     afterSpace(now, advanceBefore(b, swap.original.length, inserted))
+                    undo?.let(::underline)
                     if (feedback.marksTakeFixSpace) fixedAnchor = spaceAnchor
                     return
                 }
@@ -1613,6 +1633,7 @@ internal class KeyboardEngine(
                     if (expectedCaret >= 0) recordExpectedCaret(expectedCaret + fix.replacement.length + 1 - fix.original.length)
                     teachEnd(b, fix); w.reset()
                     afterSpace(now, advanceBefore(b, fix.original.length, fix.replacement + " "))
+                    undo?.let(::underline)
                     if (feedback.marksTakeFixSpace) fixedAnchor = spaceAnchor
                     if (feedback.keyboardTools) surface?.toolsChanged()
                     return

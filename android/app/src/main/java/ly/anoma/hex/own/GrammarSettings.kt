@@ -15,7 +15,7 @@ import ly.anoma.hex.R
 internal object GrammarSettings {
     fun prefs(c: Context) = c.getSharedPreferences("own.typing", Context.MODE_PRIVATE)
     fun automatic(c: Context) = prefs(c).getBoolean("autoGrammar", true)
-    fun notice(c: Context) = prefs(c).getBoolean("correctionStrip", false)
+    fun underlineFixes(c: Context) = prefs(c).getBoolean("underlineFixes", true)
     fun pause(c: Context) = prefs(c).getInt("grammarPause", 650).coerceIn(250, 2000)
     val groups = linkedMapOf(
         R.string.grammar_words to listOf(R.string.grammar_spelling, R.string.grammar_word_choice, R.string.grammar_repeat),
@@ -34,9 +34,9 @@ internal object GrammarSettings {
 @Composable
 internal fun CorrectionNotice() {
     val c = LocalContext.current
-    var notice by remember { mutableStateOf(GrammarSettings.notice(c)) }
-    Toggle(stringResource(R.string.notice_bar), stringResource(R.string.notice_bar_note), notice, default = false) {
-        notice = it; GrammarSettings.prefs(c).edit().putBoolean("correctionStrip", it).apply()
+    var notice by remember { mutableStateOf(GrammarSettings.underlineFixes(c)) }
+    Toggle(stringResource(R.string.notice_bar), stringResource(R.string.notice_bar_note), notice, default = true) {
+        notice = it; GrammarSettings.prefs(c).edit().putBoolean("underlineFixes", it).apply()
     }
 }
 

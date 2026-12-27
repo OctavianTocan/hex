@@ -17,5 +17,4 @@ internal interface KeyboardSurface {
     fun toolsChanged() {}
     fun clearEditFeedback() {}
     fun acceptPrediction(): Boolean = false
-    fun corrected(changes: List<Pair<String, String>>, caret: Int) {}
 }

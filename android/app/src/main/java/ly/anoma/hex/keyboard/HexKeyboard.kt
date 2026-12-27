@@ -177,6 +177,7 @@ class HexKeyboard : InputMethodService() {
             secondLanguage = { TwoLanguages.second(this, typingLanguage) },
             privately = { PrivateTyping.on(this) },
             wholeSentence = { SentenceCheck.on(this) },
+            underlineCorrections = { ly.anoma.hex.own.GrammarSettings.underlineFixes(this) },
             emojiNamed = { name -> emojiSearchIndex.load {}; emojiSearchIndex.index?.search(name, 3).orEmpty() })
     }
     /** Labs › Keyboard › Emoji search's index, read the first time a search opens. */
@@ -504,6 +505,7 @@ class HexKeyboard : InputMethodService() {
         // Another type in the same box: back to its keys, as a new field opens (configureTyping draws them).
         if (typeChanged) view?.closeMenu(configure = false)
         ly.anoma.hex.own.Crashes.guard("key sounds", Unit) { ly.anoma.hex.own.KeySounds.prepare(this, KeyClick.heard(this, feedback.clickPercent)) }
+        engine.resumeCaps()
         engine.configureTyping()
         // Settings or a backup changed the words that are never suggested.
         Unwanted.all(this).let { if (it !== unwanted) { val first = unwanted == null; unwanted = it; if (!first) engine.unwanted(it) } }

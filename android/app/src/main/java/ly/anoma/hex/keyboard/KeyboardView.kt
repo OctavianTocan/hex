@@ -36,10 +36,11 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private val strip = StripView(context, ime, this, compact)
     private val moves = ly.anoma.hex.own.Moves.of(context)
     private val edit = if (ly.anoma.hex.own.KeyLook(context).editing) ly.anoma.hex.own.EditingRow(context, ime) else null
-    private val draft = DraftPreview(ime, this)
-    private val phrases = PhraseRow(context, ime, draft)
+    private val cursorUpdates = CursorUpdates()
+    private val draft = DraftPreview(ime, this, cursorUpdates)
+    private val phrases = InlinePredictions(this, ime, draft)
     private val keys = KeyPlaneView(context, ime, this, feedback, size)
-    private val grammar = ly.anoma.hex.own.GrammarReview(ime, this, ime.grammarWorker, strip::issueCount) { draft.watching }
+    private val grammar = ly.anoma.hex.own.GrammarReview(ime, this, ime.grammarWorker, strip::issueCount, cursorUpdates)
     private val menu: SpeechMenu
     private var phase = SpeechPhase.Idle
     /** What is said, over the keys while it is said. */
@@ -68,7 +69,6 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         pad()
         background = Backdrop.of(context)
         if (hand != null) { clipToPadding = false; addView(hand, LayoutParams(0, 0)) }
-        strip.shareSuggestionSpace(phrases)
         if (edit != null) addView(edit, LayoutParams(-1, edit.rowHeight))
         addView(strip, LayoutParams(LayoutParams.MATCH_PARENT, strip.stripHeight))
         addView(keys, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -105,6 +105,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (event.y < keys.top) phrases.clear()
                 if (ime.editorPreview.active && (strip.recording || event.y < keys.top)) ime.editorPreview.clear()
                 waiting = false; downX = event.x; downY = event.y
                 // The emoji grid makes new cells as it scrolls.
@@ -130,7 +131,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private fun pressed(on: View?) {
         tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
         KeyClick.play(context, android.media.AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent,
-            if (on != null && (strip.suggests(on) || phrases.suggests(on))) ly.anoma.hex.own.Pressed.Word else ly.anoma.hex.own.Pressed.Button)
+            if (on != null && strip.suggests(on)) ly.anoma.hex.own.Pressed.Word else ly.anoma.hex.own.Pressed.Button)
     }
     private fun pressable(group: ViewGroup, x: Float, y: Float): View? {
         for (i in group.childCount - 1 downTo 0) {
@@ -162,18 +163,16 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     override fun shown(slots: List<Suggestion?>, typed: String) {
         strip.suggestions(slots, typed)
         checkGrammar()
-        if (phrases.correcting && typed.isEmpty()) return
-        phrases.clear()
-        if (!strip.recording && !strip.choosing && !keys.emojiOpen) {
-            if (typed.isEmpty()) phrases.schedule()
-            else slots.filterNotNull().firstOrNull {
-                it.kind in setOf(Suggestion.Kind.Word, Suggestion.Kind.Fix) && it.text.length > typed.length &&
-                    it.text.startsWith(typed, ignoreCase = true)
-            }?.let { phrases.completion(typed, it.text.drop(typed.length)) }
+        if (strip.recording || strip.choosing || keys.emojiOpen) return phrases.clear()
+        if (typed.isEmpty()) {
+            if (slots.any { it?.kind == Suggestion.Kind.Next }) phrases.schedule() else phrases.clear()
+            return
         }
-    }
-    override fun corrected(changes: List<Pair<String, String>>, caret: Int) {
-        if (!strip.recording && !strip.choosing && !keys.emojiOpen) phrases.correction(changes, caret)
+        val word = slots.filterNotNull().firstOrNull {
+            it.kind in setOf(Suggestion.Kind.Word, Suggestion.Kind.Fix) && it.text.length > typed.length &&
+                it.text.startsWith(typed, ignoreCase = true)
+        }
+        if (word == null) phrases.clear() else phrases.completion(typed, word.text.drop(typed.length))
     }
     override fun acceptPrediction() = !strip.recording && !strip.choosing && !keys.emojiOpen && phrases.acceptSpace()
     override fun clearEditFeedback() {

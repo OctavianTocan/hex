@@ -17,7 +17,10 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     /** The typing model's number of each of the net's words. */
     private val known = IntArray(vocabulary.size) { model.index(vocabulary[it].lowercase()) }
     @Volatile private var heard: Heard? = null
-    private class Request(val text: String)
+    private class Request(val text: String) {
+        @Volatile var quick: FloatArray? = null
+        @Volatile var downloaded: FloatArray? = null
+    }
     @Volatile private var asked: Request? = null
 
     /** Called even when the next field happens to have exactly the same text. */
@@ -68,6 +71,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
             if (asked !== request) return@execute
             Crashes.guard("sentence", Unit) {
                 val near = net?.let { quick(it, said) }
+                request.quick = near
                 // The strip changes once, not twice, while the language model keeps up.
                 if (near != null && !(general && keepsUp && Language.words.awake)) tell(request, previous, near, QUICK_SHARE, ready)
                 if (general) Language.words.run {
@@ -75,8 +79,9 @@ internal class Sentence(private val context: Context, private val net: SentenceN
                     val from = System.nanoTime()
                     val far = if (useDownload(context)) deep(said) else null
                     keepsUp = far != null && System.nanoTime() - from < SOON
-                    if (far != null && near != null) for (i in far.indices) far[i] = DEEP * far[i] + (1 - DEEP) * near[i]
-                    if (far != null) tell(request, previous, far, DEEP_SHARE, ready) else if (near != null) tell(request, previous, near, QUICK_SHARE, ready)
+                    request.downloaded = far
+                    val ranked = if (far != null && near != null) FloatArray(far.size) { DEEP * far[it] + (1 - DEEP) * near[it] } else far
+                    if (ranked != null) tell(request, previous, ranked, DEEP_SHARE, ready) else if (near != null) tell(request, previous, near, QUICK_SHARE, ready)
                 }
             }
         }
@@ -103,25 +108,29 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         return byWord
     }
 
-    /** Roll the bundled model forward separately from the strip. Never feed guesses to learning or the shared context. */
+    /** Run after the strip's first word on its worker, independent of dictionary I/O and grammar. */
+    fun enqueue(work: () -> Unit) = worker.execute { work() }
+
+    /** Only reuse scores for this exact input. Never feed an imagined continuation to learning. */
     fun predict(text: String, limit: Int, threshold: Int, swears: Boolean, choice: Int,
                 current: () -> Boolean, receive: (String?) -> Unit) {
+        if (!current()) return
+        val request = asked?.takeIf { it.text == text.trimEnd() }
         fun deliver(candidate: String?) {
             if (!current()) return
-            val result = candidate ?: continuation(text, limit, threshold, swears, current = current)
-            // Do not suggest an English mistake that our own quick checks already recognize.
+            val result = candidate ?: continuation(text, limit, threshold, swears, false, request, current)
             val safe = result?.takeUnless { phrase ->
                 val prefix = text.takeLast(120)
-                model.language == "en" && (Grammar.check(phrase).isNotEmpty() ||
-                    Grammar.check(prefix + phrase).any { it.end > prefix.length })
+                model.language == "en" && Grammar.check(prefix + phrase).any { it.end > prefix.length }
             }
             if (current()) receive(safe)
         }
-        if (!current()) return
+        // A familiar multi-word expression can be offered without starting a second model.
+        familiar(text, limit, threshold, swears)?.let { deliver(it); return }
         when {
             choice == 1 && model.language in KNOWN && Language.words.here(context) ->
                 Language.words.run {
-                    if (current()) deliver(continuation(text, limit, threshold, swears, true, current))
+                    if (current()) deliver(continuation(text, limit, threshold, swears, true, request, current))
                 }
             choice == 2 && model.language in KNOWN && PhoneWriter.status.value == PhoneWriter.Status.Ready -> {
                 val prompt = "Continue this unfinished message in its language. Output only the next 2 to " +
@@ -146,16 +155,37 @@ internal class Sentence(private val context: Context, private val net: SentenceN
             val id = model.index(word.lowercase().replace('’', '\''))
             if (!WORD.matches(word) || id < 0 || id == previous || model.neverSuggest.blocks(id, swears, previous)) return null
             if (i == 0 && threshold > 0 && net != null) {
-                val scores = quick(net, text)
+                val scores = asked?.takeIf { it.text == text.trimEnd() }?.quick ?: quick(net, text)
                 if (scores != null && scores[id] < (if (threshold == 2) .07f else .003f)) return null
             }
             previous = id
         }
-        return reply
+        return finish(text, parts)
     }
 
-    fun continuation(text: String, limit: Int, threshold: Int, swears: Boolean, downloaded: Boolean = false,
-                     current: () -> Boolean): String? {
+    private fun familiar(text: String, limit: Int, threshold: Int, swears: Boolean): String? {
+        val habits = model.habits ?: return null
+        val last = text.trimEnd()
+        val previous = ly.anoma.hex.typing.TypingWord.previousWord(last)
+        if (previous.isEmpty()) return null
+        val earlier = ly.anoma.hex.typing.TypingWord.previousWord(last.dropLast(previous.length))
+        var a = model.index(earlier.lowercase().replace('’', '\''))
+        var b = model.context(previous.lowercase().replace('’', '\''))
+        val result = mutableListOf<String>()
+        while (result.size < limit) {
+            val id = habits.usualNext(a, b, threshold == 2) ?: break
+            if (id == b || model.neverSuggest.blocks(id, swears, b)) break
+            val word = model.text(id)
+            if (!WORD.matches(word) || word in result) break
+            result.add(word)
+            a = b
+            b = id
+        }
+        return finish(text, result)
+    }
+
+    private fun continuation(text: String, limit: Int, threshold: Int, swears: Boolean, downloaded: Boolean,
+                             request: Request?, current: () -> Boolean): String? {
         val network = net
         if (!downloaded && network == null) return null
         val minimum = when (threshold) { 0 -> .025f; 1 -> .07f; else -> .16f }
@@ -163,20 +193,35 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         val output = mutableListOf<String>()
         while (output.size < limit && current()) {
             val previous = model.context(WORD.findAll(context).lastOrNull()?.value?.lowercase() ?: break)
-            val scores = (if (downloaded) deep(context.trimEnd()) else network?.let { quick(it, context) }) ?: break
-            if (!current()) break
-            val id = best(scores, 1, scores.indices).firstOrNull() ?: break
-            if (scores[id] < minimum || model.neverSuggest.blocks(id, swears, previous)) break
+            val cached = if (output.isNotEmpty()) null else if (downloaded) request?.downloaded else request?.quick
+            val scores = cached ?: (if (downloaded) deep(context.trimEnd()) else network?.let { quick(it, context) }) ?: break
+            if (!current()) return null
+            val top = best(scores, 2, scores.indices)
+            val id = top.firstOrNull() ?: break
+            val runnerUp = top.getOrNull(1)?.let { scores[it] } ?: 0f
+            // A common word tied with several alternatives is a weak reason to take over Space.
+            val margin = when (threshold) { 0 -> 1f; 1 -> 1.18f; else -> 1.5f }
+            if (scores[id] < minimum || scores[id] < runnerUp * margin || model.neverSuggest.blocks(id, swears, previous)) break
             val word = model.text(id)
             if (!WORD.matches(word) || output.contains(word) || id == previous) break
             output += word
             context += "$word "
         }
-        // Prefer “not sure” over dangling words like “not sure if the” when the budget runs out.
-        while (output.size > 2 && output.last() in UNFINISHED) output.removeAt(output.lastIndex)
-        return output.takeIf { it.size >= 2 && current() }?.joinToString(" ") { word ->
-            if (word == "i" || word.startsWith("i'")) word.replaceFirstChar { it.uppercase() } else word
+        return if (current()) finish(text, output) else null
+    }
+
+    private fun finish(text: String, words: List<String>): String? {
+        val english = model.language == "en"
+        val kept = if (english) words.dropLastWhile { it.lowercase() in UNFINISHED } else words
+        if (kept.size < 2) return null
+        val phrase = kept.joinToString(" ") { word ->
+            if (english && (word == "i" || word.startsWith("i'"))) word.replaceFirstChar { it.uppercase() } else word
         }
+        // Reject echoes, including a loop starting with the last two words of the draft.
+        val tail = text.trimEnd().replace('’', '\'')
+        if (tail.endsWith(phrase, ignoreCase = true) ||
+            tail.endsWith(kept.take(2).joinToString(" "), ignoreCase = true)) return null
+        return phrase
     }
 
     /** The first token of each of the typing model's words, small and with a capital, and which part of the words that begin
@@ -222,7 +267,8 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     }
 
     companion object {
-        private val UNFINISHED = setOf("the", "a", "an", "if", "and", "or", "that", "but", "of", "my", "your", "our")
+        private val UNFINISHED = setOf("the", "a", "an", "if", "and", "or", "that", "but", "of", "my", "your", "our",
+            "their", "its", "his", "her", "because", "which", "whether", "than", "with", "for", "from", "at", "into", "by")
         private const val LIKELIEST = 8
         private const val QUICK_SHARE = 0.55
         private const val DEEP_SHARE = 0.75
