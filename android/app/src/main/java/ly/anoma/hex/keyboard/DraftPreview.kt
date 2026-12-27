@@ -21,11 +21,16 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         var lastStatus = 0
             private set
     }
+    private val hint = SpaceHint(host, updates)
+    private var spaceAvailable = true
+    private fun wantsHint() = spaceAvailable && Moves.of(host.context).run { acceptSpace && spaceHint }
+    private var didShow: (() -> Unit)? = null
     private var painted = false
     private val label = object : TextView(host.context) {
         override fun onDraw(canvas: android.graphics.Canvas) {
             super.onDraw(canvas)
             painted = true
+            didShow?.invoke(); didShow = null
         }
     }.apply {
         isSingleLine = false
@@ -53,13 +58,21 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     private var fallback: (() -> Unit)? = null
     private val timeout = Runnable { unavailable() }
 
-    fun show(text: String, dictating: Boolean, phrase: Boolean = false, otherwise: () -> Unit = {}) {
+    fun show(text: String, dictating: Boolean, otherwise: () -> Unit = {}, displayed: (() -> Unit)? = null,
+             canAccept: Boolean = true) {
+        spaceAvailable = canAccept
+        hint.clear()
+        didShow = null
         val moves = Moves.of(host.context)
-        val native = if (dictating) moves.liveCompose else phrase && moves.phraseCompose
+        val native = if (dictating) moves.liveCompose else moves.phraseCompose
         if (native && host.isShown) {
             val opacity = if (dictating) moves.liveOpacity else moves.cursorOpacity
             if (ime.editorPreview.show(text, dictating, opacity)) {
                 dismissWindow()
+                displayed?.invoke()
+                if (!dictating && wantsHint()) ime.currentInputConnection?.let {
+                    hint.watch(it, ime.engine.selectionStart, text.length, ime.editorPreview.predictionColor(opacity))
+                }
                 lastStatus = R.string.preview_composing
                 return
             }
@@ -74,9 +87,10 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         anchor = ime.engine.selectionStart
         speech = dictating
         draft = text
-        label.alpha = Moves.of(host.context).run { if (dictating) liveOpacity else cursorOpacity } / 100f
+        label.alpha = 1f
         label.ellipsize = TextUtils.TruncateAt.END
         fallback = otherwise
+        didShow = displayed
         connection = ic
         val accepted = updates.watch(this, ic)
         if (!accepted) unavailable() else {
@@ -85,6 +99,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     }
 
     fun position(info: CursorAnchorInfo?) {
+        hint.anchor(info, ime)
         val ic = connection ?: return
         if (Build.VERSION.SDK_INT < 33 || info == null || !host.isShown || ime.currentInputConnection !== ic ||
             info.selectionStart < 0 || info.selectionStart != info.selectionEnd || info.selectionStart != anchor || info.selectionStart != ime.engine.selectionStart ||
@@ -116,7 +131,9 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         var typeface = Typeface.DEFAULT
         var spacing = 0f
         var stretch = 1f
+        var ink: Int? = null
         if (Build.VERSION.SDK_INT >= 34) info.textAppearanceInfo?.let { style ->
+            ink = PreviewInk.usable(style.textColor)
             val px = matrix.mapRadius(style.textSize)
             if (px.isFinite() && px in height * .35f..height * 1.15f) pixels = px
             val family = Typeface.create(style.systemFontFamilyName, style.textStyle)
@@ -146,7 +163,8 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
             rows--; lineTop += height; indent = 0
         }
         val width = (right - left).toInt()
-        fun indented(value: String) = android.text.SpannableString(value).apply {
+        val opacity = Moves.of(host.context).run { if (speech) liveOpacity else cursorOpacity }
+        fun indented(value: String) = PreviewInk.style(value, speech, opacity, ink).apply {
             setSpan(android.text.style.LeadingMarginSpan.Standard(indent, 0), 0, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         fun measure(value: CharSequence) = android.text.StaticLayout.Builder.obtain(value, 0, value.length, label.paint, width)
@@ -173,7 +191,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         }
         label.breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
         label.maxLines = rows
-        label.text = content
+        if (label.text != content) label.text = content
         val box = minOf(layout.height + 1, (bottom - lineTop + d).toInt(), kotlin.math.ceil(rows * height).toInt())
         if (box <= 0) return unavailable(R.string.own_preview_width)
         host.removeCallbacks(timeout)
@@ -183,8 +201,19 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
                 painted = false
                 window.width = width; window.height = box
                 window.showAtLocation(host, Gravity.TOP or Gravity.LEFT, left.toInt(), lineTop.toInt())
+                if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    label.alpha = .56f
+                    label.animate().alpha(1f).setDuration(105L).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                }
             }
             lastStatus = R.string.own_preview_success
+            if (!speech && wantsHint()) {
+                val last = layout.lineCount - 1
+                val center = lineTop + (layout.getLineTop(last) + layout.getLineBottom(last)) / 2f
+                if (layout.getParagraphDirection(last) == 1) hint.show(left + layout.getLineRight(last), center,
+                    right, height, pixels, PreviewInk.predictionColor(opacity, ink))
+                else hint.clear()
+            }
         } catch (_: RuntimeException) { unavailable(R.string.own_preview_window) }
     }
 
@@ -201,9 +230,11 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     }
 
     private fun dismissWindow() {
+        hint.clear(); didShow = null
         host.removeCallbacks(timeout)
         connection = null; fallback = null; anchor = -1
         updates.stop(this)
+        label.animate().cancel()
         if (window.isShowing) window.dismiss()
         draft = ""
         label.text = ""

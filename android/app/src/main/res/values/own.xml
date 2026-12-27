@@ -190,7 +190,6 @@
     <string name="own_privacy_keeps">What these settings keep on this phone while they are on. None of it is sent:</string>
     <string name="own_gone">“%1$s” deleted</string>
     <string name="own_gone_back">Undo</string>
-    <string name="own_model_sure">Tap again to delete</string>
     <string name="own_press">The key itself</string>
     <string name="own_press_still">Still</string>
     <string name="own_press_sink">Sink</string>

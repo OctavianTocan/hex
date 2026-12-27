@@ -12,7 +12,7 @@ internal class PhraseModel(private val data: ByteBuffer) {
         }.trimStart().lowercase().replace('’', '\'')
         if (prior.isEmpty()) return null
         val history = prior.split(' ').filter(String::isNotEmpty).takeLast(5)
-        val minimum = when (threshold) { 0 -> 45; 1 -> 115; else -> 240 }
+        val minimum = when (threshold) { 0 -> 45; 1 -> 115; 2 -> 240; else -> 360 }
         var words: List<String>? = null
         for (n in history.size downTo 1) {
             val row = tableValue(data, history.takeLast(n).joinToString(" ")) ?: continue

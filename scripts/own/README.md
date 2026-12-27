@@ -33,17 +33,33 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **Animations**: `MotionPage` previews key pops, press feedback and swipe trails. `Moves` stores the controls.
   `ScenePage` groups voice motion and links to live text.
 - **Live text**: `TextMotionPage` adjusts `WordMotion` and `LiveWords`. The optional compact voice bar stays in `StripView`.
-- **Phrase predictions**: h4x Phrases is the default for English, Spanish, French, German and Portuguese.
-  It scores the next two words jointly given up to five preceding words, extending a pair to at most
-  five words when the longer phrase has support. An uncertain longer context vetoes shorter guesses.
-  Classic English uses the original word-at-a-time network. LFM2.5 230M and Gemini Nano keep their
-  saved choice IDs. The classic network still ranks English suggestions independently of ghost text.
-  `InlinePredictions` shows phrases only in the field. Space requires a visible prediction and the same draft.
-  Re-ranking the three word suggestions keeps the original prediction deadline. The keyboard reuses the first
-  word scores and can follow a consistent sequence of learned word triples. When a selected model
-  is slow, a high-confidence h4x Phrases result may appear first. No later result replaces it.
-  `DraftPreview` draws a noninteractive IME window
-  at the cursor when Android 13+ reports visible editor bounds. For multiline fields, `EditorPreview` can instead use temporary composing text for speech and optional phrase predictions.
+- **Ghost text** uses h4x Context for English, Spanish, French, German and Portuguese.
+  It reads up to 2,048 characters of the current draft. The recurrent network uses up to 128
+  recent words. The phrase tables match up to 24 exact words. Draft recall checks up to 384
+  earlier words for matching terms and repeated phrases. These are maximums. Android may
+  return less and the tables require enough independent examples. A small decision tree
+  ensemble uses agreement, frequency, competing continuations, spelling and the neural
+  scores for each word in the suggestion. Each keyboard language loads its own assets on demand.
+  Classic English, LFM2.5 230M and Gemini Nano retain their existing selection IDs.
+  The original English network still ranks the three strip suggestions separately.
+  A confident local fallback may win if a selected model is slow. An answer never
+  replaces a suggestion already on screen.
+- **Inline display** keeps the three suggestions and keyboard height unchanged. A Space
+  accepts only a visible suggestion after rechecking the same editor draft. When typing
+  through a phrase, a quick space between completed words remains a normal space.
+  The optional Space hint lives in a touch-through window, never in the message.
+  Android 13 and later can report the bounds for that window. In compatible multiline
+  fields EditorPreview can also lend the editor a temporary composing suffix.
+  The receiving app can see or save this suffix. Turn off the grow option for an
+  overlay that never inserts temporary text. Cursors, selections, private fields,
+  and edits that no longer belong to the same draft must never accept an old suggestion.
+- **Finishing speech** signals the recorder on release. CaptureSignal reads already
+  available PCM and wakes a waiting recorder without blocking the UI. Keep speech
+  detection at 40 ms intervals. VoiceTrack only uses its quiet-speaker fallback for
+  keyboard dictation with no regular speech. Never use that fallback for commands.
+  The ordinary detector takes precedence. A preview is reusable only on the same
+  recording with the same final audio window. A late speech block requires a new
+  decode. Keep provisional text while finishing and deliver each take in order.
 - **Field feedback**: opening or reopening a message checks Shift independently of autocorrect. An empty
   message starts uppercase with auto-capitalisation enabled. A manual Shift tap cancels the startup retries.
   Autocorrect briefly marks the replacement in the editor and Backspace undoes it. Neither corrections nor
@@ -104,7 +120,7 @@ The signing key is in `~/.config/hex-own/signing`. Never make a new one, move, p
 signed with another key. The server that phones ask is in `~/.config/hex-own/server.env`,
 with `builder`, the computer that builds, if it isn't this one. No GitHub Actions, no pull requests to Hex.
 
-### Rebuilding h4x Phrases
+### Rebuilding h4x Context
 
 Run only when changing the model. In a separate data directory put the
 [Tatoeba exports](https://downloads.tatoeba.org/exports/per_language/) from 2026-12-26.
@@ -117,8 +133,34 @@ Run `python3 scripts/own/phrases.py DATA --prepare` to normalise and split by a 
 of each distinct clause. Keep the dev and held-out sets separate. Then run
 `python3 scripts/own/phrases.py DATA` with a C++17 compiler to produce the language tables and
 attribution. Each UTF-8 row contains the context, discounted pair confidence in thousandths,
-and continuation, separated by tabs. Only the active language table is needed for a prediction.
-Never allow a model to bypass blocked words, private fields, or the cursor and draft checks.
+and continuation, separated by tabs.
+
+The dialog tables score competing phrases for up to nine typed letters. After compiling
+the own variant, run `bash scripts/own/dialog/train.sh DATA` for the short-context
+rankers and initial-word tables. Then run `bash scripts/own/dialog/context.sh DATA`.
+The latter takes longer and writes the training and replay intermediates under DATA/context.
+Use JDK 21, the Kotlin compiler matching the app, ANDROID_HOME, C++17 and Python 3.12 with
+NumPy, CPU PyTorch 2.9.1 and scikit-learn 1.9.0. Training needs several GB of temporary space.
+No private text or analytics are used. Training document links never cross a held-out clause.
+In the long-draft replay, score only the held-out target and supply earlier normalized clauses
+from the same reviewed public message, preserving their order.
+
+The four tables per language (dialog, rank, context and wide), memory weights and
+start table must ship together. Keep .bin assets uncompressed to support openFd.
+Do not include raw training text, speech recordings or benchmark activities in the keyboard.
+The first word is excluded from the main replay. Score initial-word completions separately.
+The full, short and clause modes compare the same model with all available context,
+only the previous three words and only the current clause. Base uses the prior dialog model.
+The replay's first offer for each word counts, including misses. One tap is charged per
+correct acceptance and overlapping suggestions receive no extra credit.
+
+### Local analytics
+
+Timing and prediction decisions are opt-in. Keeping short examples is a separate choice.
+The no-backup directory holds two rotating 72 KiB logs. Match rows by ID to join the proposed
+suffix and context with the decision. A matching next letter alone does not count as acceptance.
+A disappearance without a choice is labelled dismissed. Neither is a reliable negative label
+for training. Do not feed the logs to the updater, crash reporter, backups or templates.
 
 ### Sound libraries
 

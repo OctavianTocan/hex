@@ -43,6 +43,9 @@ import java.util.concurrent.Executors
  * release's APK on GitHub in the browser, which downloads it, and Android's own installer takes it from there,
  * asking the person and accepting only an APK signed with Hex Preview's key. */
 internal object Updates {
+    val keywords get() = emptyList<Int>()
+    fun leftKeyboard() = Unit
+    fun closed() = Unit
     enum class Problem { Connection, Server }
     sealed interface State {
         data object Idle : State

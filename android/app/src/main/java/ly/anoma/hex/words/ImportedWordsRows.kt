@@ -77,17 +77,10 @@ internal fun ImportedWordsRows(typing: TypingPreferences, revision: Int) {
     }
     if (kept > 0) {
         Rule()
-        if (removing) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Label(stringResource(R.string.imported_words_remove_confirm), size = 14, lines = 2, mod = Modifier.weight(1f))
-                Action(stringResource(R.string.learn_fixes_cancel)) { removing = false }
-                ly.anoma.hex.own.HoldAction(stringResource(R.string.imported_words_remove_action)) {
-                    ImportedWords.clear(context); removing = false; status = null
-                }
-            }
-        } else {
-            Entry(stringResource(R.string.imported_words_remove), value = "", action = { removing = true })
+        Entry(stringResource(R.string.imported_words_remove), value = "", action = { removing = true })
+        if (removing) ly.anoma.hex.own.ConfirmDialog(stringResource(R.string.imported_words_remove_action),
+            { removing = false }, stringResource(R.string.imported_words_remove_confirm)) {
+            ImportedWords.clear(context); removing = false; status = null
         }
     }
 }

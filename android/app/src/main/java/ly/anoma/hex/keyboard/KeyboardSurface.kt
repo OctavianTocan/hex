@@ -16,5 +16,7 @@ internal interface KeyboardSurface {
     /** The strip's tools changed (Labs › Keyboard › Keyboard tools): Undo follows the last autocorrection. */
     fun toolsChanged() {}
     fun clearEditFeedback() {}
+    val composingPreview: Boolean get() = false
+    fun beforePredictionKey(letter: String?) {}
     fun acceptPrediction(): Boolean = false
 }

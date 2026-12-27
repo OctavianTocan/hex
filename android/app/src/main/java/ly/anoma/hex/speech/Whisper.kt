@@ -128,7 +128,8 @@ internal object SpeechModel {
      * replace them, whether it loaded a model itself, the model that wrote the text, the threads it ran on and the language
      * Labs › Automatic listens for the language chose. Only [decode] writes it; the speed test's [measure] never does. */
     class Spent(val job: Long, val startedAt: Long, val endedAt: Long, val cpuMs: Long, val timings: LongArray?, val loaded: Boolean,
-                val ran: RanOn = RanOn.Standard, val threads: Int = 0, val choice: LanguageChoice? = null)
+                val ran: RanOn = RanOn.Standard, val threads: Int = 0, val choice: LanguageChoice? = null,
+                val modelUsed: String = "Unknown")
     @Volatile private var spent: Spent? = null
     fun spent(job: Long) = spent?.takeIf { it.job == job }
     private fun cpuMs() = runCatching { android.os.Process.getElapsedCpuTime() }.getOrDefault(-1L)
@@ -137,6 +138,7 @@ internal object SpeechModel {
     private var decodeAt = 0L
     private var decodeCpu = -1L
     private var whisperRan = false
+    private var modelUsed = "Unknown"
     private fun decodeStarts() { if (decodeAt == 0L) { decodeAt = System.nanoTime(); decodeCpu = cpuMs() } }
 
     /** The last decode stopped by [abort]: its empty result says nothing about the model. */
@@ -144,7 +146,7 @@ internal object SpeechModel {
 
     @Synchronized fun decode(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Decoded {
         val before = opened
-        decodeAt = 0L; decodeCpu = -1L; whisperRan = false
+        decodeAt = 0L; decodeCpu = -1L; whisperRan = false; modelUsed = "Unknown"
         val decoded = decodeOwn(app, pcm, count, options, job) ?: transcribe(engineFor(options), pcm, count, { abandoned == job },
             english = { audio, n -> openEnglish(app) ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
             standard = { audio, n -> decodeStandard(app, audio, n, options.languages.joinToString(",") { it.code }, options.translate,
@@ -154,7 +156,7 @@ internal object SpeechModel {
         val processor = cpuMs().let { if (it < 0 || decodeCpu < 0) -1L else it - decodeCpu }
         val choice = languageChoice(options.candidates)
         spent = Spent(job, started, ended, processor, if (whisperRan) runCatching { Whisper.timings() }.getOrNull() else null,
-            opened != before, decoded.ran, threads, choice)
+            opened != before, decoded.ran, threads, choice, modelUsed)
         keep()
         return decoded.copy(choice = choice)
     }
@@ -193,12 +195,14 @@ internal object SpeechModel {
             if (!OwnSpeech.open(app, model, threads)) return null
         }
         decodeStarts()
+        modelUsed = model.name
         val text = OwnSpeech.decode(pcm, count, model.language(options), options.recognitionHints, job)
         return if (text != null || abandoned == job) Decoded(text) else null
     }
 
     private fun decodeEnglish(app: Context, pcm: ShortArray, count: Int, vocabulary: List<String>, job: Long): EnglishResult {
         decodeStarts()
+        modelUsed = "Parakeet English"
         return Parakeet.decode(english, pcm, count, vocabulary.takeIf { it.isNotEmpty() }?.toTypedArray(), job)
             ?.decodeToString()?.let { decoded ->
                 // A formatting step never costs a dictation: if it fails, the model's text goes out as it came.
@@ -231,10 +235,12 @@ internal object SpeechModel {
         decodeStarts()
         // whisper.cpp's timings belong to this decode only once one ran; with no model they are an earlier one's.
         if (handle != 0L) whisperRan = true
+        modelUsed = if (small) "Whisper Small" else "Whisper Tiny"
         var bytes = if (handle != 0L) Whisper.decode(handle, small, pcm, count, threads, language, translate, prompt, job) else null
         // Unusable downloaded weights are removed and fall back to the bundled model.
         if (bytes == null && small && abandoned != job) {
             unload()
+            modelUsed = "Whisper Tiny"
             ModelStore.small.delete(app)
             if (open(app, null)) { whisperRan = true; bytes = Whisper.decode(handle, false, pcm, count, threads, language, translate, prompt, job) }
         }

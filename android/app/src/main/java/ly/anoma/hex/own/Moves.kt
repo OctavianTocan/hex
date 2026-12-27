@@ -93,16 +93,19 @@ internal class Moves private constructor(context: Context) {
     var liveStay by percent("liveStay", 0..2000, 0)
     var liveGlow by switch("liveGlow", true)
     var liveCompose by switch("liveCompose", true)
-    var phraseCompose by switch("phraseCompose", false)
+    var phraseCompose by switch("phraseCompose", true)
     var liveCursor by switch("liveCursor", true)
     var phrases: Boolean
         get() = saved.getBoolean("phrases", true) && saved.getBoolean("phraseCursor", true)
         set(value) = saved.edit { putBoolean("phrases", value); remove("phraseCursor") }
+    var idlePredictions by switch("idlePredictions", true)
+    var sentenceStarts by switch("sentenceStarts", true)
+    var spaceHint by switch("spaceHint", true)
     var acceptSpace by switch("acceptSpace", true)
     var phraseModel by percent("phraseModel", 0..Sentence.CLASSIC, 0)
     var phraseLength by percent("phraseLength", 2..5, 3)
     var phraseThreshold by percent("phraseThreshold", 0..2, 1)
-    var phrasePause by percent("phrasePause", 50..600, 90)
+    var phrasePause by percent("phrasePause", 20..600, 50)
     var cursorOpacity by percent("cursorOpacity", 35..85, 60)
     var liveOpacity by percent("liveOpacity", 35..85, 60)
     fun resetLive() = saved.edit { for (name in saved.all.keys) if (name.startsWith("live") && name != "liveWords") remove(name) }

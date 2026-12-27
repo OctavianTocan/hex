@@ -9,6 +9,9 @@ import ly.anoma.hex.keyboard.StripNotice
  * where they are called, so not even this object reaches the Play build's code. */
 @Suppress("NOTHING_TO_INLINE", "UNUSED_PARAMETER")
 internal object Updates {
+    val keywords get() = emptyList<Int>()
+    fun leftKeyboard() = Unit
+    fun closed() = Unit
     inline fun appOpened(context: Context) = Unit
     inline fun keyboardShown(context: Context, secure: Boolean, show: (StripNotice?) -> Unit) = Unit
     @Composable inline fun HomeCard() = Unit

@@ -1,0 +1,244 @@
+package ly.anoma.hex
+
+import android.content.Context
+import androidx.compose.foundation.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ly.anoma.hex.own.LookPart
+
+internal val LocalSearchTarget = staticCompositionLocalOf { "" }
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Modifier.revealMatch(label: String): Modifier {
+    if (label.isBlank() || label != LocalSearchTarget.current) return this
+    val spot = remember { BringIntoViewRequester() }
+    LaunchedEffect(spot) { withFrameNanos { }; spot.bringIntoView() }
+    return bringIntoViewRequester(spot).clip(RoundedCornerShape(4.dp))
+        .background(colorResource(R.color.ink).copy(alpha = .10f))
+}
+
+@Composable
+internal fun SearchSettings(query: String, edit: (String) -> Unit) {
+    Card {
+        Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            val ink = colorResource(R.color.ink)
+            val name = stringResource(R.string.find_options)
+            BasicTextField(query, { edit(it.take(70)) }, Modifier.weight(1f).semantics { contentDescription = name }
+                .padding(vertical = 13.dp), singleLine = true,
+                textStyle = TextStyle(color = ink, fontFamily = inter, fontSize = 16.sp), cursorBrush = SolidColor(ink),
+                decorationBox = { input -> Box { if (query.isEmpty()) Label(name, muted = true); input() } })
+            if (query.isNotEmpty()) Action(stringResource(R.string.home_clear)) { edit("") }
+        }
+    }
+}
+
+private data class Target(val page: Page, val caption: String, val path: String, val part: LookPart,
+                          val description: String, val groupTitle: Boolean)
+
+@Composable
+private fun Match(text: String, words: List<String>, small: Boolean) {
+    val ink = colorResource(R.color.ink)
+    val hit = SpanStyle(fontWeight = FontWeight.Bold, color = ink, background = ink.copy(alpha = .115f))
+    BasicText(buildAnnotatedString {
+        append(text)
+        for (word in words) {
+            var start = text.indexOf(word, ignoreCase = true)
+            while (start >= 0) {
+                addStyle(hit, start, start + word.length)
+                start = text.indexOf(word, start + word.length, ignoreCase = true)
+            }
+        }
+    }, style = TextStyle(fontFamily = inter, fontSize = if (small) 13.sp else 16.sp,
+        lineHeight = if (small) 18.sp else 22.sp, fontWeight = if (small) FontWeight.Normal else FontWeight.Medium,
+        color = if (small) colorResource(R.color.quiet) else ink))
+}
+
+@Composable
+internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> Unit,
+                           navigate: (Page, LookPart, String) -> Unit, feedback: Boolean) {
+    val context = LocalContext.current
+    val groups = listOf(
+        R.string.group_keys to listOf(Page.Keyboard, Page.Bar, Page.Dictation),
+        R.string.group_write to listOf(Page.Suggestions, Page.Grammar, Page.Writing),
+        R.string.group_device to listOf(Page.Appearance, Page.Animations, Page.Audio, Page.Haptics, Page.Templates),
+        R.string.group_data to listOf(Page.Privacy, Page.Analytics, Page.Backup, Page.Crashes),
+        R.string.advanced_group to buildList {
+            if (BuildConfig.BUILD_TYPE == "own") add(Page.Updates)
+            add(Page.Labs); add(Page.SystemSettings); add(Page.Setup)
+            if (feedback) add(Page.Feedback)
+        }
+    )
+    if (query.isBlank()) {
+        for ((group, pages) in groups) {
+            val showing = group in expanded
+            Card {
+                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { toggle(group) }
+                    .padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Label(stringResource(group), size = 17, weight = FontWeight.SemiBold)
+                        if (!showing) Label(pages.joinToString(" · ") { context.getString(it.title) }, size = 13, muted = true)
+                    }
+                    Box(Modifier.size(28.dp).background(colorResource(R.color.key), RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center) { Label(if (showing) "−" else "+", size = 18) }
+                }
+                if (showing) for (page in pages) {
+                    Rule()
+                    Entry(stringResource(page.title), notes[page]?.let { stringResource(it) },
+                        value = if (page == Page.SystemSettings) "↗" else "›", action = { navigate(page, LookPart.Start, "") })
+                }
+            }
+        }
+        return
+    }
+    // Build this only while searching. Never index the user's own words, clipboard, samples or template names.
+    val index = remember(context, feedback) {
+        buildList {
+            for (dest in Page.entries) {
+                if (dest in listOf(Page.Home, Page.Licence) || dest == Page.Diagnostics && !BuildConfig.DIAGNOSTICS) continue
+                val parents = generateSequence(dest) { it.parent }.takeWhile { it != Page.Home }.toList().asReversed()
+                val section = groups.firstOrNull { parents.first() in it.second }?.first ?: continue
+                val path = (listOf(section) + parents.map { it.title }).map { context.getString(it) }
+                fun addLabel(label: String, part: LookPart = LookPart.Start) {
+                    val pageTitle = path.last() == label
+                    val captionPath = if (pageTitle) path.dropLast(1) else path
+                    val description = if (pageTitle) notes[dest]?.let { context.getString(it) }.orEmpty() else ""
+                    add(Target(dest, label, captionPath.joinToString("  ›  "), part, description,
+                        pageTitle && parents.size == 1))
+                }
+                addLabel(path.last())
+                for (id in labels(dest).distinct()) {
+                    val part = if (dest != Page.Appearance) LookPart.Start else when (id) {
+                        R.string.own_font, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons, R.string.own_space_name -> LookPart.Letters
+                        R.string.own_background, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_background_plain,
+                        R.string.own_background_gradient, R.string.own_background_photo -> LookPart.Background
+                        else -> LookPart.Keys
+                    }
+                    addLabel(context.getString(id), part)
+                }
+                when (dest) {
+                    Page.Model -> ly.anoma.hex.own.Models.all(context).forEach { addLabel(it.name) }
+                    Page.Theme -> ly.anoma.hex.own.Themes.all(context).forEach { addLabel(it.name) }
+                    Page.Appearance -> ly.anoma.hex.own.KeyFont.entries.mapNotNull { it.title }.forEach { addLabel(it, LookPart.Letters) }
+                    Page.Keyboard -> addLabel(context.getString(R.string.own_caps_hint) + " · " + context.getString(R.string.letter_symbols))
+                    else -> Unit
+                }
+            }
+        }.distinct()
+    }
+    var limit by remember(query) { mutableIntStateOf(24) }
+    val words = query.trim().split(Regex("\\s+")).distinct()
+    val results = index.filter { hit ->
+        (hit.groupTitle || words.any { hit.caption.contains(it, true) || hit.description.contains(it, true) }) &&
+            words.all { hit.caption.contains(it, true) || hit.path.contains(it, true) || hit.description.contains(it, true) }
+    }.sortedBy { hit -> when {
+        hit.caption.equals(query.trim(), true) -> 0
+        hit.caption.startsWith(query.trim(), true) -> 1
+        words.any { hit.caption.contains(it, true) } -> 2
+        else -> 3
+    } }
+    if (results.isEmpty()) Label(stringResource(R.string.find_none), muted = true)
+    else Card {
+        for ((i, hit) in results.take(limit).withIndex()) {
+            if (i > 0) Rule()
+            Column(Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                val target = if (hit.page == Page.Keyboard && hit.caption.endsWith(context.getString(R.string.letter_symbols)))
+                    context.getString(R.string.letter_symbols) else hit.caption
+                navigate(hit.page, hit.part, target)
+            }
+                .padding(horizontal = 16.dp, vertical = 11.dp)) {
+                Match(hit.caption, words, false)
+                if (words.any { hit.description.contains(it, true) && !hit.caption.contains(it, true) })
+                    Match(hit.description, words, true)
+                Match(hit.path, words, true)
+            }
+        }
+        if (results.size > limit) { Rule(); Action(stringResource(R.string.more_matches)) { limit += 24 } }
+    }
+}
+
+private val notes = mapOf(Page.Analytics to R.string.analytics_summary, Page.Updates to R.string.update_corner, Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note,
+    Page.Writing to R.string.shortcut_model, Page.Templates to R.string.shortcut_templates,
+    Page.Appearance to R.string.shortcut_appearance, Page.Animations to R.string.shortcut_motion,
+    Page.Audio to R.string.shortcut_sounds, Page.Haptics to R.string.shortcut_haptics,
+    Page.Keyboard to R.string.shortcut_keyboard, Page.Editing to R.string.shortcut_edit, Page.Dictation to R.string.shortcut_voice)
+
+private fun labels(dest: Page) = when (dest) {
+    Page.Appearance -> ly.anoma.hex.own.Silhouette.entries.map { it.title } + ly.anoma.hex.own.Depth.entries.map { it.title } +
+        listOf(R.string.own_corners, R.string.own_round, R.string.own_space_name, R.string.own_background_plain,
+        R.string.own_background_gradient, R.string.own_background_photo, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
+        R.string.own_font, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.own_background)
+    Page.Keyboard -> ly.anoma.hex.own.VoiceKey.entries.map { it.title } +
+        listOf(R.string.local_currency, R.string.own_side_key, R.string.emoji_favourites, R.string.letter_spaces,
+        R.string.shifted_words, R.string.adaptive_touch, R.string.honey_grid, R.string.own_voice_key, R.string.number_row,
+        R.string.own_one_handed, R.string.fast_taps, R.string.settings_swipe, R.string.own_second)
+    Page.Bar -> listOf(R.string.clipboard_keys, R.string.tools_between_words, R.string.keyboard_tools, R.string.hex_key_left, R.string.volume_in_menu)
+    Page.Clipboard -> listOf(R.string.clipboard_history, R.string.offer_copied, R.string.own_pictures, R.string.password_manager_suggestions)
+    Page.Privacy -> listOf(R.string.own_private)
+    Page.Holds -> ly.anoma.hex.keyboard.HoldSpace.entries.map { it.label }
+    Page.HoldDelays -> listOf(R.string.hold_delay_very_short, R.string.hold_delay_short, R.string.hold_delay_default,
+        R.string.hold_delay_long, R.string.hold_delay_custom)
+    Page.HardwareShortcuts -> listOf(R.string.hardware_shortcut_ctrl_space, R.string.hardware_shortcut_ctrl_shift_space,
+        R.string.hardware_shortcut_shift_space, R.string.hardware_shortcut_off)
+    Page.Sounds -> ly.anoma.hex.speech.SoundSet.entries.map { it.label }
+    Page.Tonette -> listOf(R.string.tonette_presets, R.string.tonette_assign, R.string.tonette_search, R.string.tonette_clear)
+    Page.Backup -> listOf(R.string.own_backup_save, R.string.own_backup_open)
+    Page.Templates -> listOf(R.string.template_new, R.string.template_default, R.string.template_saved, R.string.template_restore)
+    Page.Live -> listOf(R.string.preview_expand, R.string.own_live_cursor, R.string.own_cursor_opacity,
+        R.string.own_live_style, R.string.own_edit_position, R.string.own_live_size, R.string.own_motion_speed,
+        R.string.own_live_fade, R.string.own_live_tint, R.string.own_live_step, R.string.own_live_glow, R.string.own_live_stay)
+    Page.Phrases -> listOf(R.string.preview_expand, R.string.own_phrase_length,
+        R.string.own_phrase_confidence, R.string.ghost_engine, R.string.accept_space, R.string.own_phrase_on, R.string.pause_offers, R.string.sentence_offers, R.string.hint_space_title, R.string.ghost_local, R.string.ghost_classic, R.string.own_cursor_opacity, R.string.own_phrase_pause)
+    Page.Layout -> listOf(R.string.swiftkey_layout, R.string.compact_german, R.string.hungarian_qwerty, R.string.arabic_layout, R.string.korean_layout)
+    Page.Gestures -> listOf(R.string.delete_words, R.string.own_hardware_full, R.string.hardware_keyboard, R.string.hold_space, R.string.swipe_delete_letters)
+    Page.VoiceBehavior -> listOf(R.string.recent_languages_first, R.string.voice_only_mode, R.string.voice_bar_first, R.string.voice_bar_from_menu, R.string.speech_requests)
+    Page.Writing -> listOf(R.string.models_nano, R.string.own_nano)
+    Page.PredictionModel -> listOf(R.string.models_words, R.string.use_prediction)
+    Page.GrammarModel -> ly.anoma.hex.own.Writer.entries.map { it.title }
+    Page.RewriteModel -> ly.anoma.hex.own.Writer.entries.filterNot { it.grammarOnly }.map { it.title }
+    Page.Grammar -> listOf(R.string.grammar_mark, R.string.grammar_hints, R.string.grammar_auto, R.string.grammar_pace) +
+        ly.anoma.hex.own.GrammarSettings.groups.values.flatten()
+    Page.Suggestions -> listOf(R.string.smart_quotes, R.string.imported_words, R.string.own_habits, R.string.settings_autocorrect,
+        R.string.settings_auto_capitalisation, R.string.own_sentence_check, R.string.notice_bar,
+        R.string.emoji_search, R.string.emoji_suggestions, R.string.learn_words, R.string.settings_swear_words,
+        R.string.marks_keep_space, R.string.closing_quote_takes_space, R.string.settings_spatial, R.string.marks_take_fix_space)
+    Page.Scene -> listOf(R.string.own_motion_speed, R.string.own_scene_accent, R.string.own_scene_gain,
+        R.string.own_scene_scale, R.string.own_scene_decay, R.string.own_scene_mirror, R.string.own_live, R.string.own_voice_slim, R.string.voice_layout, R.string.voice_expanded)
+    Page.Motion -> ly.anoma.hex.own.Motion.entries.map { it.title } + listOf(R.string.settings_popups,
+        R.string.own_motion_speed, R.string.own_motion_strength, R.string.own_motion_size, R.string.own_release,
+        R.string.own_motion_stay, R.string.own_trail_width, R.string.own_trail_length, R.string.own_trail_fade)
+    Page.Dictation -> listOf(R.string.settings_translate, R.string.settings_clean, R.string.listen_for_language, R.string.own_screen, R.string.dictation_vocabulary, R.string.dictation_lowercase, R.string.dictation_format_lists, R.string.dictation_end_with_period, R.string.dictation_spoken_punctuation)
+    Page.Haptics -> listOf(R.string.settings_haptics, R.string.key_vibration, R.string.hold_click, R.string.slide_ticks)
+    Page.Audio -> listOf(R.string.silent_keys, R.string.dictation_sounds, R.string.key_click_volume)
+    Page.SoundMix -> listOf(R.string.own_sounds, R.string.own_mix_restore, R.string.own_pitch, R.string.own_variation, R.string.own_mix)
+    Page.Labs -> listOf(R.string.pick_model, R.string.learn_fixes, R.string.quick_dictation, R.string.speech_recognizer,
+        R.string.signature_same_line, R.string.signature, R.string.fast_english, R.string.test_keyboard_on_home)
+    Page.Updates -> ly.anoma.hex.updates.Updates.keywords + listOf(R.string.update_corner, R.string.dot_right, R.string.dot_left, R.string.dot_none)
+    Page.Analytics -> listOf(R.string.log_speed, R.string.log_examples, R.string.copy_log, R.string.erase_log)
+    Page.Editing -> listOf(R.string.own_edit_height, R.string.own_edit_order, R.string.own_edit_repeat)
+    Page.Height -> listOf(R.string.custom_height)
+    Page.Theme -> listOf(R.string.key_colors)
+    Page.Paint -> listOf(R.string.own_paint_tint, R.string.own_paint_vivid, R.string.own_paint_reset)
+    Page.Words -> ly.anoma.hex.own.WordMove.entries.map { it.title } + listOf(R.string.own_motion_speed,
+        R.string.own_incoming, R.string.own_word_curve, R.string.own_word_direction, R.string.own_word_exit,
+        R.string.own_word_fade_length, R.string.own_word_distance, R.string.own_word_stagger, R.string.own_word_zoom_amount,
+        R.string.own_word_exit_duration, R.string.own_word_glide_time, R.string.own_word_pause, R.string.own_word_glide, R.string.own_word_wait)
+    else -> emptyList()
+}

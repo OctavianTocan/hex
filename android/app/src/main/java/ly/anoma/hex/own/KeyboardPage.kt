@@ -154,11 +154,11 @@ private fun TouchRows(typing: TypingPreferences, revision: Int) {
     }
     if (!on && !stored) return
     Rule()
-    if (resetting) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Label(stringResource(R.string.adaptive_touch_reset_confirm), size = 14, lines = 2, mod = Modifier.weight(1f))
-        Action(stringResource(R.string.learn_fixes_cancel)) { resetting = false }
-        ly.anoma.hex.own.HoldAction(stringResource(R.string.adaptive_touch_reset_action)) { AdaptiveTouchStore.clear(context); resetting = false }
-    } else Entry(stringResource(R.string.adaptive_touch_reset), action = { resetting = true })
+    if (resetting) ConfirmDialog(stringResource(R.string.adaptive_touch_reset_action),
+        { resetting = false }, stringResource(R.string.adaptive_touch_reset_confirm)) {
+        AdaptiveTouchStore.clear(context); resetting = false
+    }
+    Entry(stringResource(R.string.adaptive_touch_reset), action = { resetting = true })
 }
 
 @Composable
@@ -203,17 +203,14 @@ internal fun SoundMix(typing: TypingPreferences, family: Sounds) {
 
 
 @Composable
-internal fun SuggestionsPage(typing: TypingPreferences, revision: Int, dictionary: () -> Unit, writing: () -> Unit,
-                             phrases: () -> Unit, animation: () -> Unit) {
+internal fun SuggestionsPage(typing: TypingPreferences, revision: Int, dictionary: () -> Unit, phrases: () -> Unit) {
     val context = LocalContext.current
     Card {
         Entry(stringResource(R.string.own_phrase_title), stringResource(R.string.own_phrase_summary), action = phrases)
-        Rule(); Entry(stringResource(R.string.own_suggestions_title), action = animation)
     }
     Group(R.string.own_group_words)
     Card {
         Entry(stringResource(R.string.own_dictionary), stringResource(R.string.own_dictionary_detail), action = dictionary)
-        Rule(); Entry(stringResource(R.string.models_predict), stringResource(R.string.role_predict), action = writing)
         val autocorrect = remember(revision) { typing.autocorrect }
         Rule(); Switch(R.string.settings_autocorrect, R.string.settings_autocorrect_detail, autocorrect) { typing.autocorrect = it }
         run {
@@ -264,10 +261,10 @@ internal fun ClipboardOptions(typing: TypingPreferences, revision: Int) {
             if (!it && SystemClock.elapsedRealtime() - asked < 400) phoneSettings()
         }
         var confirmOff by remember { mutableStateOf(false) }
-        Switch(R.string.clipboard_history, R.string.clipboard_history_detail, remember(revision) { typing.clipboardHistory }) {
+        Switch(R.string.clipboard_history, R.string.clipboard_history_detail, typing.clipboardHistory) {
             if (it) { typing.clipboardHistory = true; ClipboardHistory.begin(context) } else confirmOff = !confirmOff
         }
-        if (confirmOff) HoldAction(stringResource(R.string.confirm_history)) {
+        if (confirmOff) ConfirmDialog(stringResource(R.string.confirm_history), { confirmOff = false }) {
             typing.clipboardHistory = false; ClipboardHistory.deleteAll(context); confirmOff = false
         }
         Rule(); Switch(R.string.offer_copied, R.string.offer_copied_detail, remember(revision) { typing.offerCopied }) { typing.offerCopied = it }

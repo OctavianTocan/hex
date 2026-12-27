@@ -314,7 +314,7 @@ class HexKeyboard : InputMethodService() {
         Themes.watch(themeChanged)
         getSharedPreferences("typing", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(typingChanged)
         contentResolver.registerContentObserver(UserDictionary.Words.CONTENT_URI, true, dictionaryChanged)
-        capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Keyboard, update = ::showStatus, meter = ::showLevel,
+        capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Keyboard, mayMeasure = { engine.previewsAllowed }, update = ::showStatus, meter = ::showLevel,
             insert = ::commitSpeech, partly = { words, owner ->
                 if (field.takes(owner, currentInputConnection != null, engine.secure)) view?.heard(words)
             })
@@ -429,7 +429,7 @@ class HexKeyboard : InputMethodService() {
             // collapsed bar in the same field, a word half-typed before Voice only keeps its suggestions.
             engine.configureTyping(keepWord = keepDictation)
             view?.status(capture.phase, idleHint())
-            Updates.keyboardShown(this, engine.secure) { view?.notice(it) }
+            Updates.keyboardShown(this, engine.secure) { view?.updateOffer(it) }
             viewing = true
             watchClipboard()
             // Only Show keyboard (or the lab going off) offers a dictation waiting from the collapsed bar; the voice
@@ -472,6 +472,7 @@ class HexKeyboard : InputMethodService() {
         field.started(attribute.packageName)
         capture.leave()
         engine.startInput(attribute)
+        editorPreview.sampleInk()
         inField = true
     }
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
@@ -510,8 +511,9 @@ class HexKeyboard : InputMethodService() {
         // Settings or a backup changed the words that are never suggested.
         Unwanted.all(this).let { if (it !== unwanted) { val first = unwanted == null; unwanted = it; if (!first) engine.unwanted(it) } }
         view?.status(capture.phase, idleHint())
+        view?.predictAtRest()
         // Hex Preview's update line (Play builds have none); never in a password field.
-        Updates.keyboardShown(this, engine.secure) { view?.notice(it) }
+        Updates.keyboardShown(this, engine.secure) { view?.updateOffer(it) }
         if (BuildConfig.DIAGNOSTICS) Diagnostics.keyboardShown(this, info.packageName, engine.secure) { view?.notice(it) }
         viewing = true
         watchClipboard()
@@ -519,6 +521,7 @@ class HexKeyboard : InputMethodService() {
     }
     override fun onUpdateCursorAnchorInfo(info: android.view.inputmethod.CursorAnchorInfo?) {
         super.onUpdateCursorAnchorInfo(info)
+        editorPreview.anchor(info)
         view?.anchor(info)
     }
 
@@ -731,12 +734,12 @@ class HexKeyboard : InputMethodService() {
     }
     internal fun toggleSpeech() = when (capture.phase) {
         SpeechPhase.Idle -> { beginSpeech(); Unit }
-        // The spinner is a status. A second tap must never reopen the microphone.
+        // A second tap during finalization must never reopen the microphone.
         SpeechPhase.Transcribing -> Unit
         SpeechPhase.Opening, SpeechPhase.Listening -> finishSpeech()
     }
     internal fun finishSpeech() {
-        if (capture.phase == SpeechPhase.Listening || capture.phase == SpeechPhase.Opening) capture.finish()
+        if (capture.phase == SpeechPhase.Listening || capture.phase == SpeechPhase.Opening) capture.finishFrom(bar ?: view)
     }
     internal fun cancelSpeech() {
         view?.clearPreviews()
@@ -838,12 +841,13 @@ class HexKeyboard : InputMethodService() {
             }
             return
         }
-        view?.status(phase, spoken ?: idleHint(), note != null)
+        val hint = spoken ?: if (phase == SpeechPhase.Transcribing) getString(R.string.h4x_finishing) else idleHint()
+        view?.status(phase, hint, note != null)
     }
     /** The bar's line for [phase] when there is no note. */
     private fun barText(phase: SpeechPhase) = getString(when (phase) {
         SpeechPhase.Opening, SpeechPhase.Listening -> R.string.voice_only_listening
-        SpeechPhase.Transcribing -> R.string.keyboard_transcribing
+        SpeechPhase.Transcribing -> R.string.h4x_finishing
         SpeechPhase.Idle -> when {
             bar?.collapsed != true -> R.string.voice_only_hint
             kept?.let(::offerable) == true -> R.string.voice_bar_kept
@@ -860,8 +864,13 @@ class HexKeyboard : InputMethodService() {
             keep(text, heard, options, field.appOf(spokenIn))
             return
         }
-        if (!capture.hasNewerRecording) view?.settle(text)
-        insertSpoken(text, heard, options)
+        // The editor sees one transition from provisional words to the final draft.
+        val composing = currentInputConnection?.takeIf { editorPreview.active }
+        composing?.beginBatchEdit()
+        try {
+            if (!capture.hasNewerRecording) view?.settle(text)
+            insertSpoken(text, heard, options)
+        } finally { composing?.endBatchEdit() }
         if (!capture.hasNewerRecording) leaveVoiceOnly()
     }
     private fun insertSpoken(text: String, heard: String, options: SpeechOptions) {
@@ -934,6 +943,8 @@ class HexKeyboard : InputMethodService() {
      * kept to offer, never typed into another field. Either way the microphone closes now. A kept dictation the strip
      * already offered goes with this showing. */
     private fun leaveEditor(fieldGone: Boolean) {
+        Updates.leftKeyboard()
+        view?.updateOffer(null)
         view?.clearPreviews()
         bar?.removeCallbacks(pendingLeave)
         viewing = false; watchClipboard()

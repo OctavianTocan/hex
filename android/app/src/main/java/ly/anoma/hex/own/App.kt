@@ -9,6 +9,7 @@ class App : Application() {
         // The language models' own process has nothing to show and starts afresh each time (Thinker.kt).
         if (getProcessName() != packageName) return
         Crashes.start(this)
+        KeyboardStats.attach(noBackupFilesDir)
         // Older versions could enable the recognizer solely for Android's assistant role.
         val old = getSharedPreferences("own-assistant", MODE_PRIVATE)
         if (old.getBoolean("enabledRecognizer", false)) Crashes.guard("recognizer", Unit) {

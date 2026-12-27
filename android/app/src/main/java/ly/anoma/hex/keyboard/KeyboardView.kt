@@ -106,7 +106,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (event.y < keys.top) phrases.clear()
-                if (ime.editorPreview.active && (strip.recording || event.y < keys.top)) ime.editorPreview.clear()
+                if (ime.editorPreview.active && (strip.recording || event.y < keys.top) &&
+                    !strip.onFinishControl(event.x - strip.x, event.y - strip.y)) ime.editorPreview.clear()
                 waiting = false; downX = event.x; downY = event.y
                 // The emoji grid makes new cells as it scrolls.
                 if (keys.emojiOpen) Loudness.hush(keys)
@@ -160,26 +161,39 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         val title = context.getString(R.string.keyboard_pane, page.language.label)
         if (accessibilityPaneTitle != title) accessibilityPaneTitle = title
     }
+    private val resting = Runnable {
+        if (!isShown || !ime.isInputViewShown || phase != SpeechPhase.Idle || strip.choosing ||
+            keys.emojiOpen || menu.visibility == VISIBLE || !moves.phrases || !moves.idlePredictions) return@Runnable
+        phrases.atRest()
+    }
+    fun predictAtRest() {
+        removeCallbacks(resting)
+        if (moves.phrases && moves.idlePredictions) postDelayed(resting, 80L)
+    }
     override fun shown(slots: List<Suggestion?>, typed: String) {
         strip.suggestions(slots, typed)
         checkGrammar()
         if (strip.recording || strip.choosing || keys.emojiOpen) return phrases.clear()
         if (typed.isEmpty()) {
-            if (slots.any { it?.kind == Suggestion.Kind.Next }) phrases.schedule() else phrases.clear()
+            if (slots.any { it?.kind == Suggestion.Kind.Next } ||
+                moves.phrases && moves.idlePredictions) phrases.schedule()
+            else { phrases.clear(); predictAtRest() }
             return
         }
         val word = slots.filterNotNull().firstOrNull {
             it.kind in setOf(Suggestion.Kind.Word, Suggestion.Kind.Fix) && it.text.length > typed.length &&
                 it.text.startsWith(typed, ignoreCase = true)
         }
-        if (word == null) phrases.clear() else phrases.completion(typed, word.text.drop(typed.length))
+        phrases.completion(typed, word?.text?.drop(typed.length).orEmpty())
     }
+    override val composingPreview get() = ime.editorPreview.active
+    override fun beforePredictionKey(letter: String?) = phrases.beforeKey(letter)
     override fun acceptPrediction() = !strip.recording && !strip.choosing && !keys.emojiOpen && phrases.acceptSpace()
     override fun clearEditFeedback() {
         clearPreviews()
         strip.dismissSpeechNote()
     }
-    fun clearPreviews() { phrases.clear(); draft.clear() }
+    fun clearPreviews() { removeCallbacks(resting); phrases.clear(); draft.clear() }
     fun anchor(info: android.view.inputmethod.CursorAnchorInfo?) {
         draft.position(info)
         grammar.anchor(info)
@@ -190,6 +204,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         else grammar.cancel()
     }
     fun newGrammarField() {
+        phrases.newField()
         // Search owns the letter keys until it is explicitly closed, even on a restart.
         closeEmoji()
         if (menu.visibility == VISIBLE && menu.usesDraft) closeMenu(configure = false)
@@ -198,6 +213,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     override fun onDetachedFromWindow() { grammar.reset(); clearPreviews(); super.onDetachedFromWindow() }
     override fun undoDictation(shown: Boolean) = strip.undo(shown)
     override fun toolsChanged() = strip.update()
+    fun updateOffer(offer: StripNotice?) {
+        if (ly.anoma.hex.BuildConfig.BUILD_TYPE == "own") strip.updateOffer(offer) else strip.notice(offer)
+    }
     fun notice(notice: StripNotice?) = strip.notice(notice)
     /** The strip's notice showing now, if any. */
     val shownNotice get() = strip.shownNotice
@@ -250,6 +268,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun selectionMoved(start: Int, end: Int, moved: Boolean) {
         if (moved) strip.dismissSpeechNote(keepWithUndo = true)
         phrases.selectionMoved(start, end)
+        if (moved && start == end) predictAtRest()
         checkGrammar()
         if (strip.recording) draft.moved(start, end)
         if (!keys.emojiOpen) edit?.moved(start, end)
@@ -281,6 +300,17 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     /** [note]: [hint] is a dictation's note, not the idle hint. */
     fun status(phase: SpeechPhase, hint: String, note: Boolean = false) {
+        // Keep the verified partial in place until the final text replaces it.
+        // Idle, a new take, any edit and cancellation still clear it.
+        if (this.phase == SpeechPhase.Listening && phase == SpeechPhase.Transcribing) {
+            // The input, toolbar and geometry are unchanged. Paint the acknowledgement
+            // on this event, before doing any further editor reads.
+            this.phase = phase
+            strip.prepare(phase, hint)
+            strip.status(phase, hint, menu.visibility == VISIBLE, note)
+            live.think()
+            return
+        }
         if (this.phase != phase) clearPreviews()
         this.phase = phase
         if (!keys.emojiOpen) {
@@ -323,5 +353,5 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }
     /** The editor went away: the next one starts on the letters. */
     fun clearTranscript() { draft.clear(); live.clear(); strip.transcript("") }
-    fun reset() { clearTranscript(); clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); grammar.reset() }
+    fun reset() { phrases.newField(); clearTranscript(); clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); grammar.reset() }
 }

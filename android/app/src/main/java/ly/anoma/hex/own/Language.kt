@@ -52,6 +52,7 @@ internal class Language internal constructor(val name: String, val bytes: Long, 
         val made = Thinking.call(far, Thinker.LOAD, {
             writeByteArray(file.absolutePath.toByteArray()); writeInt(threads); writeInt(room)
             writeInt(if (memory(context).totalMem > roomy) 1 else 0)
+            writeInt(if (this@Language === words) 1 else 0)
         }) { readLong() }
         if (made == null) { Thinking.close(context, name); return false }
         if (made == 0L) { kept.edit { remove(name) }; Thinking.close(context, name); return false }
@@ -84,6 +85,12 @@ internal class Language internal constructor(val name: String, val bytes: Long, 
     }
     fun next(context: Context, said: String): FloatArray? =
         ask(Thinker.NEXT, { writeByteArray(said.toByteArray()) }) { createFloatArray() }?.also { worked(context) }
+    fun pair(context: Context, prompt: String, language: String): IntArray? =
+        ask(Thinker.PAIR, { writeString(language); writeByteArray(prompt.toByteArray()) }) { createIntArray() }
+            ?.takeIf { it.size == 3 }?.also { worked(context) }
+
+    fun discardContext() = run { ask(Thinker.CLEAR) { true } }
+
     /** Reads a task: above 0 when it did, below when it is too long. */
     fun ask(context: Context, head: String, body: String, tail: String, longer: Float): Int = ask(Thinker.ASK, {
         writeByteArray(head.toByteArray()); writeByteArray(body.toByteArray()); writeByteArray(tail.toByteArray()); writeFloat(longer)
@@ -158,7 +165,7 @@ internal class Language internal constructor(val name: String, val bytes: Long, 
         /** What comes next while typing. */
         val words = Language("lfm2.5-230m", 149081056L, "e75f83268de11b2a1bcfab5f3b5c5c0c97569ddbbc0990aad88437e45b8ba292",
             "LiquidAI/LFM2.5-230M-GGUF/resolve/03502067c64ce32ac4fe87b0cec0310a1a13d3e9/LFM2.5-230M-QAD-Q4_0.gguf",
-            threads = 2, room = 384, idle = 60, roomy = 7_000_000_000L)
+            threads = 2, room = 640, idle = 60, roomy = 7_000_000_000L)
         fun refresh(context: Context) {
             words.store.refresh(context)
             Writer.entries.forEach { it.model.store.refresh(context) }
@@ -174,11 +181,12 @@ internal class Language internal constructor(val name: String, val bytes: Long, 
     /** Only ever used in [Thinker]'s process. */
     internal object Native {
         init { System.loadLibrary("hexwords") }
-        external fun load(file: ByteArray, threads: Int, room: Int, quick: Boolean): Long
+        external fun load(file: ByteArray, threads: Int, room: Int, quick: Boolean, branching: Boolean): Long
+        external fun clear(handle: Long)
         external fun free(handle: Long)
         external fun stop(handle: Long, on: Boolean)
         external fun starts(handle: Long, words: ByteArray): IntArray?
-        external fun next(handle: Long, said: ByteArray): FloatArray?
+        external fun next(handle: Long, said: ByteArray, draft: Boolean): FloatArray?
         external fun ask(handle: Long, head: ByteArray, body: ByteArray, tail: ByteArray, longer: Float): Int
         external fun more(handle: Long): ByteArray?
     }

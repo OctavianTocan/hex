@@ -13,6 +13,10 @@ internal interface KeyboardTextTarget {
     fun before(length: Int): String?
     fun after(length: Int): String?
     fun selected(): String?
+
+    /** Read one consistent draft, only at the end of an unselected field. */
+    fun draftAtEnd(length: Int): String? =
+        if (after(1) == "" && selected().isNullOrEmpty()) before(length) else null
     fun capsMode(mask: Int): Int
     fun commit(text: String): Boolean
     fun exchangeAt(at: Int, from: String, to: String, cursor: Int, anchor: Int): Boolean? = null
@@ -44,6 +48,16 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
     override fun before(length: Int) = ic?.getTextBeforeCursor(length, 0)?.toString()
     override fun after(length: Int) = ic?.getTextAfterCursor(length, 0)?.toString()
     override fun selected() = ic?.getSelectedText(0)?.toString()
+    override fun draftAtEnd(length: Int): String? {
+        val input = ic ?: return null
+        // Android 12+ can answer all three questions in one round trip. Some
+        // editors only implement the older before/after/selection protocol.
+        val near = input.getSurroundingText(length, 1, 0)
+        if (input !== ic) return null
+        if (near == null) return super.draftAtEnd(length)?.takeIf { input === ic }
+        if (near.selectionStart != near.selectionEnd || near.selectionEnd != near.text.length) return null
+        return near.text.toString().takeLast(length)
+    }
     override fun capsMode(mask: Int) = ic?.getCursorCapsMode(mask) ?: 0
     override fun commit(text: String) = ic?.commitText(text, 1) ?: false
     override fun exchangeAt(at: Int, from: String, to: String, cursor: Int, anchor: Int): Boolean? {

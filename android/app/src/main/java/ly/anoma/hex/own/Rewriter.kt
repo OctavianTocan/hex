@@ -39,11 +39,17 @@ internal object Rewriter {
         val body = (chosen?.prompt ?: WritingPrompt.ChatML).body(if (grammar) WritingPrompt.CHECK else asks, text)
         val model = chosen?.model ?: Writer.Lfm.model
         val mine = stop()
+        val session = KeyboardStats.consent?.takeIf {
+            context is ly.anoma.hex.keyboard.HexKeyboard && context.engine.grammarAllowed
+        }
+        val began = KeyboardStats.now()
         model.run {
             var end = End.Failed
+            var source = "Unavailable"
             try {
                 if (mine != turn) { end = End.Stopped; return@run }
                 if (PhoneWriter.ready(app, grammar)) {
+                    source = "Gemini Nano"
                     val result = PhoneWriter.answer("$system\n\n$body") { mine == turn }
                     if (mine != turn) { end = End.Stopped; return@run }
                     if (result != null) {
@@ -52,6 +58,7 @@ internal object Rewriter {
                     }
                 }
                 if (chosen == null) return@run
+                source = chosen.name
                 Language.freeOthers(model)
                 // Recover the dictation model's memory before loading a local writer.
                 SpeechModel.releaseNow()
@@ -76,7 +83,10 @@ internal object Rewriter {
                     }
                 }
                 if (mine != turn) end = End.Stopped
-            } finally { done(end) }
+            } finally {
+                KeyboardStats.event(session, if (grammar) "Grammar" else "Rewrite", source, end.name, KeyboardStats.now() - began)
+                done(end)
+            }
         }
         return mine
     }

@@ -21,7 +21,6 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import ly.anoma.hex.R
 import ly.anoma.hex.own.BAR_ICON
@@ -207,7 +206,17 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val hexFace = View(context)
     private val mark = ImageView(context)
     private val check = ImageView(context)
-    private val spinner = ProgressBar(context, null, 0, android.R.style.Widget_Material_ProgressBar_Small)
+    private val processingLabel = TextView(context).apply {
+        useInter(500)
+        gravity = Gravity.CENTER
+        setTextColor(ink)
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+        isSingleLine = true
+        includeFontPadding = false
+        setText(R.string.h4x_finishing)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        visibility = GONE
+    }
 
     private var idle = true
     /** Labs › Keyboard › Hex key on the left, as [placeHexKey] last laid the strip out. */
@@ -219,6 +228,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     /** The Hex menu replaces the keys. */
     var choosing = false
     val recording get() = !idle
+    // Keep the composing draft in place on the initial press as well as on release.
+    fun onFinishControl(x: Float, y: Float) = recording && hexKey.isShown &&
+        x >= hexKey.x && x < hexKey.x + hexKey.width && y >= hexKey.y && y < hexKey.y + hexKey.height
 
     // The Hex key: a tap dictates (✓ then finishes), a still hold of 350 ms is push to talk, and
     // a slide of 10 dp opens the menu, as on iPhone. It stays mounted while it turns into ✓, so
@@ -279,13 +291,19 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             slotViews[i].apply {
                 isFocusable = true
                 setOnClickListener { host.flushRollover(); choice()?.let(ime.engine::pickSuggestion) }
-                // Held, a word is never suggested again. What was typed itself and emoji are no suggestions to refuse.
+                // A normal tap still chooses the word. Holding opens a question without changing the dictionary.
                 // Android supplies one long-press tick after a handled long click.
                 setOnLongClickListener {
                     isHapticFeedbackEnabled = ime.feedback.haptics
                     val word = choice()
                     if (word == null || !refusable[i]) false
-                    else { ime.leaveOut(word); true }
+                    else {
+                        val owner = ime.editorSession
+                        confirmInKeyboard(context.getString(R.string.block_word, word), context.getString(R.string.stop_suggestion)) {
+                            if (ime.editorSession == owner && !ime.engine.secure) ime.leaveOut(word)
+                        }
+                        true
+                    }
                 }
                 addView(words[i], LayoutParams(LayoutParams.WRAP_CONTENT, dp(30), Gravity.CENTER))
             }
@@ -384,10 +402,10 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         well.addView(language, LayoutParams(dp(46), dp(28), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(5) })
         well.addView(speech, LayoutParams(-1, -1).apply { marginStart = dp(60); marginEnd = dp(60) })
         well.addView(scope, LayoutParams(-1, -1).apply { marginStart = dp(10); marginEnd = dp(10) })
-        // TalkBack says "Recording" as the bar appears and "Transcribing" when it changes (a live region:
-        // a pane title would stay behind as the keyboard window's name).
-        scope.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        scope.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        well.addView(processingLabel, LayoutParams(-1, -1, Gravity.CENTER))
+        // Announce the state from the well, which stays visible when the waveform stops.
+        well.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        well.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         addView(well, LayoutParams(-1, pill, Gravity.CENTER_VERTICAL))
 
         cancelKey.apply {
@@ -408,9 +426,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             addView(mark, LayoutParams(px(KeyboardMetrics.MARK), px(KeyboardMetrics.MARK), Gravity.CENTER))
             check.setImageResource(host.paints.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
             addView(check, LayoutParams(dp(19), dp(19), Gravity.CENTER))
-            spinner.indeterminateTintList = ColorStateList.valueOf(ink)
-            spinner.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            addView(spinner, LayoutParams(dp(18), dp(18), Gravity.CENTER))
             setTag(R.id.own_felt, true)
             setOnClickListener { ime.toggleSpeech() }
             setOnTouchListener { v, e -> hexTouch(v, e) }
@@ -471,6 +486,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                     tracking = false; held = false; return true
                 }
                 startedAsCheck = recording
+                // The same press tint responds on contact. Release confirms, sliding off cancels.
                 if (!startedAsCheck) host.flushRollover()
                 held = false; tracking = true; originX = e.x; originY = e.y; v.isPressed = true
                 if (!recording) postDelayed(hold, 350)
@@ -603,6 +619,29 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     /** The notice showing now, if any. */
     val shownNotice get() = notice
     /** Shows [notice] (or none) in the hint's place until typing starts, a tap or its ✕. */
+    // A child in the existing strip, above its contents. Never reserve a suggestion or resize the row.
+    private var updateDot: View? = null
+    private var updateAvailable = false
+    fun updateOffer(offer: StripNotice?) {
+        updateAvailable = offer != null
+        if (offer == null) { updateDot?.visibility = GONE; updateDot?.setOnClickListener(null); return }
+        val left = context.getSharedPreferences("own-updates", 0).getInt("corner", 0) == 1
+        val dot = updateDot ?: FrameLayout(context).apply {
+            isFocusable = true
+            addView(View(context).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(context.getColor(R.color.accent))
+                    setStroke(dp(1), context.getColor(R.color.page))
+                }
+            }, LayoutParams(dp(9), dp(9), Gravity.CENTER))
+        }.also { updateDot = it; addView(it) }
+        dot.layoutParams = LayoutParams(dp(19), dp(19), Gravity.TOP or if (left) Gravity.LEFT else Gravity.RIGHT)
+        dot.contentDescription = offer.text
+        dot.setOnClickListener { if (idle && !ime.engine.secure) offer.tap() }
+        dot.visibility = if (idle && !choosing) VISIBLE else GONE
+    }
+
     fun notice(notice: StripNotice?) {
         this.notice = notice
         noticeText.text = notice?.text; noticeText.contentDescription = notice?.text
@@ -630,6 +669,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         }
     }
     fun update() {
+        updateDot?.visibility = if (idle && updateAvailable && !choosing) VISIBLE else GONE
         // A dictation's note wins over the notice (Hex Preview's update line), which returns with the idle hint:
         // after typing, a tap or the next dictation.
         val spoken = idle && !choosing && noting
@@ -784,6 +824,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         }
         val wasIdle = idleRow.visibility == VISIBLE
         idle = phase == SpeechPhase.Idle
+        updateDot?.visibility = if (idle && updateAvailable && !menuVisible && !choosing) VISIBLE else GONE
         val processing = phase == SpeechPhase.Transcribing
         finishing = processing
         if (idle && !wasIdle) allowStartAfter = android.os.SystemClock.uptimeMillis() + 220L
@@ -799,30 +840,35 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             language.visibility = if (slim) VISIBLE else GONE
             speech.visibility = language.visibility
             scope.layoutParams = LayoutParams(if (slim) dp(46) else -1, -1, Gravity.END).apply { marginStart = dp(10); marginEnd = dp(10) }
-            if (phase != SpeechPhase.Listening || wasIdle || speech.text.isEmpty() ||
-                speech.text == context.getString(R.string.own_voice_wait)) speech.setText(when (phase) {
+            val keepText = processing && slim && speech.text.isNotEmpty() &&
+                speech.text != context.getString(R.string.own_voice_wait) && speech.text != context.getString(R.string.own_voice_heard)
+            if (!keepText && (phase != SpeechPhase.Listening || wasIdle || speech.text.isEmpty() ||
+                speech.text == context.getString(R.string.own_voice_wait))) speech.setText(when (phase) {
                 SpeechPhase.Opening -> R.string.own_voice_wait
                 SpeechPhase.Listening -> R.string.own_voice_heard
-                else -> R.string.keyboard_transcribing
+                else -> R.string.h4x_finishing
             })
         } else {
             if (!wasIdle && slim) { slim = false; placeVoiceControls() }
             speech.text = ""
         }
         if (idle != wasIdle) showIdle(idle)
-        spinner.visibility = if (processing) VISIBLE else GONE
-        check.visibility = if (!idle && !processing) VISIBLE else GONE
+        // The well never changes size. On a slim bar keep the last words in the
+        // text slot. The finish key is inactive and the waveform stops immediately.
+        processingLabel.visibility = if (processing && !slim) VISIBLE else GONE
+        check.visibility = if (idle) GONE else VISIBLE
+        check.alpha = if (processing) .4f else 1f
         hexKey.contentDescription = context.getString(when {
             idle -> R.string.keyboard_hex
-            processing -> R.string.keyboard_transcribing
+            processing -> R.string.h4x_finishing
             else -> R.string.keyboard_finish_dictation
         })
         // Set just after the bar shows, so the live region announces it.
-        val state = context.getString(if (processing) R.string.keyboard_transcribing else R.string.keyboard_recording)
-        scope.contentDescription = if (idle) null else state
+        val state = context.getString(if (processing) R.string.h4x_finishing else R.string.keyboard_recording)
+        well.contentDescription = if (idle) null else state
         if (idle || phase == SpeechPhase.Opening) scope.clear()
-        scope.visibility = if (slim && processing) INVISIBLE else VISIBLE
-        if (!idle) scope.run(processing)
+        scope.visibility = if (processing) INVISIBLE else VISIBLE
+        if (!idle && !processing) scope.run(false)
     }
     /** Before [status]: this phase's hint and whether it is idle, so the caller can close the menu first. */
     fun prepare(phase: SpeechPhase, hint: String) { this.hint = hint; idle = phase == SpeechPhase.Idle }
