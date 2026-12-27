@@ -71,8 +71,12 @@ pub(super) enum Pane {
     /// Recorded calls and their settings, or the setup screen while off.
     Meetings,
     History,
-    /// Unified Capture: screenshots, recording, and Annotate, with its
-    /// captures list and settings switched in the header.
+    /// Annotate's switch, shortcut, retention, folder, transcriber, and
+    /// optional agent setup.
+    #[cfg(hex_capture)]
+    Annotate,
+    /// Capture's screenshots, recording, shortcuts, and after-capture
+    /// settings.
     #[cfg(hex_capture)]
     Capture,
     /// The Hex Microphone's driver, tuning, and try-it demo (macOS, while
@@ -94,6 +98,8 @@ impl Pane {
         Pane::Modes,
         Pane::Meetings,
         Pane::History,
+        #[cfg(hex_capture)]
+        Pane::Annotate,
         #[cfg(hex_capture)]
         Pane::Capture,
         Pane::VoiceFilter,
@@ -117,7 +123,9 @@ impl Pane {
             // On from Labs (dev builds), or while its driver is installed.
             Pane::VoiceFilter => caps.fun && fun::running(ui),
             #[cfg(hex_capture)]
-            Pane::Capture => ui.platform.scrawl.is_some(),
+            Pane::Annotate => ui.platform.scrawl.is_some(),
+            #[cfg(hex_capture)]
+            Pane::Capture => ui.platform.scrawl.is_some() && ui.settings.capture_lab_on(),
             _ => true,
         }
     }
@@ -135,6 +143,8 @@ impl Pane {
             Pane::Modes => tr("Modes"),
             Pane::History => tr("History"),
             Pane::Meetings => tr("Meetings"),
+            #[cfg(hex_capture)]
+            Pane::Annotate => tr("Annotate"),
             #[cfg(hex_capture)]
             Pane::Capture => tr("Capture"),
             Pane::VoiceFilter => tr("Voice Filter"),
@@ -155,6 +165,8 @@ impl Pane {
             Pane::History => "History",
             Pane::Meetings => "Meetings",
             #[cfg(hex_capture)]
+            Pane::Annotate => "Annotate",
+            #[cfg(hex_capture)]
             Pane::Capture => "Capture",
             Pane::VoiceFilter => "Voice Filter",
             Pane::HudLab => "HUD Lab",
@@ -172,6 +184,8 @@ impl Pane {
             Pane::History => "nav-history",
             Pane::Meetings => "nav-meetings",
             #[cfg(hex_capture)]
+            Pane::Annotate => "nav-annotate",
+            #[cfg(hex_capture)]
             Pane::Capture => "nav-capture",
             Pane::VoiceFilter => "nav-voice-filter",
             Pane::HudLab => "nav-hud-lab",
@@ -188,6 +202,8 @@ impl Pane {
             Pane::Modes => &MODES_ICON,
             Pane::History => &HISTORY_ICON,
             Pane::Meetings => &MEETINGS_ICON,
+            #[cfg(hex_capture)]
+            Pane::Annotate => &SCRAWL_ICON,
             #[cfg(hex_capture)]
             Pane::Capture => &icons::CAMERA,
             Pane::VoiceFilter => &VOICE_FILTER_ICON,
@@ -243,9 +259,9 @@ pub(super) fn pane_header(
     actions: Vec<El>,
 ) -> El {
     // Labs › New settings window: the title and its controls stay where they
-    // are, and the 8 pt under them goes, so the first group starts closer.
+    // are, and the gap under them tightens, so the first group starts closer.
     let (h, top) = if p.rows_v2 {
-        (METRICS.header_h - 8.0, 8.0)
+        (METRICS.header_h - 4.0, 2.0)
     } else {
         (METRICS.header_h, 0.0)
     };
@@ -357,8 +373,6 @@ pub(super) fn pane_header_for(ui: &Ui, p: Paint, actions: Vec<El>) -> El {
     } else {
         match ui.pane {
             Pane::Meetings => super::meetings::view_switch(ui, p),
-            #[cfg(hex_capture)]
-            Pane::Capture => super::capture::view_switch(ui, p),
             _ => None,
         }
     };
@@ -409,10 +423,18 @@ pub(super) fn sidebar(ui: &Ui, p: Paint, cx: &Cx<Ui>) -> El {
         },
     );
     let whats_new = pane_slot(ui, p, Pane::WhatsNew);
-    // Labs › New settings window: Labs goes last, as in the design.
-    let mut tail = [labs_slot, whats_new];
+    // Labs › New settings window: Labs goes last, as in the design, with a
+    // gap above the tail.
+    let mut tail: Vec<El> = vec![labs_slot, whats_new];
     if p.rows_v2 {
         tail.reverse();
+        tail.insert(
+            0,
+            el().key("nav-tail-gap")
+                .h(sidebar_v2::TAIL_GAP)
+                .w_full()
+                .a11y_hidden(),
+        );
     }
     let nav = lists::source_list(col().key("nav"))
         .children(
@@ -871,16 +893,20 @@ fn nav_slot(
         (METRICS.nav_h, SIDEBAR_PAD, 8.0, p.k.radius.md)
     };
     let radius = tune!(p, nav_radius, corner, radius);
-    let lead = if v2 {
-        sidebar_v2::tile(p, key, glyph).key("icon")
-    } else {
-        icon(glyph, METRICS.icon)
-            .key("icon")
-            .color(if on { c.icon_accent } else { c.icon_muted })
-            .a11y_hidden()
-    };
+    // Labs › New settings window keeps the plain outline icon, lit in the
+    // base ink when selected.
+    let lead = icon(glyph, METRICS.icon)
+        .key("icon")
+        .color(match (v2, on) {
+            (true, true) => c.text_base,
+            (true, false) => c.icon_muted,
+            (false, true) => c.icon_accent,
+            (false, false) => c.icon_muted,
+        })
+        .a11y_hidden();
     let (font, ink) = match (v2, on) {
-        (true, _) => (p.row_title(), p.text()),
+        (true, true) => (p.k.ty.ui_medium.lh(16.0), c.text_base),
+        (true, false) => (p.k.ty.ui, c.text_muted),
         (false, true) => (p.item_title(true), p.text()),
         (false, false) => (p.item_title(false), p.muted()),
     };
@@ -922,7 +948,7 @@ fn nav_slot(
     col()
         .key(format!("{key}-slot"))
         .role("none")
-        .py(if v2 { 0.0 } else { NAV_ROW_GAP / 2.0 })
+        .py(NAV_ROW_GAP / 2.0)
         .hover_group()
         .press_on_down()
         .on_press(press)

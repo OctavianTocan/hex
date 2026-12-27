@@ -16,3 +16,4 @@ zh	Qwen3Asr06B Recommended	Qwen3Asr17B MostAccurate
 id	Qwen3Asr06B Recommended	WhisperLargeV3Turbo Vocabulary
 ar	WhisperLargeV3Turbo Recommended	CohereTranscribe2 MostAccurate
 he	IvritWhisperLargeV3Turbo Recommended	WhisperLargeV3Turbo Vocabulary
+el	CohereTranscribe2 Recommended	WhisperLargeV3Turbo Vocabulary
