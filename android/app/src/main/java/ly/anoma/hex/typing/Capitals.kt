@@ -26,14 +26,17 @@ internal class Capitals(private val data: ByteBuffer) {
  * as `.capitals` is and searched in place the same way ("chatgpt" -> "ChatGPT", "figma" -> "Figma"). */
 internal class Spellings(private val data: ByteBuffer) {
     /** `word`'s spelling, `word` lowercase, or null when the list doesn't have it. */
-    fun of(word: String): String? {
-        val line = find(data, word)
-        if (line == -1L) return null
-        val from = (line ushr 32).toInt() + 1
-        val bytes = ByteArray(line.toInt() - from)
-        for (i in bytes.indices) bytes[i] = data.get(from + i)
-        return String(bytes, Charsets.UTF_8)
-    }
+    fun of(word: String) = tableValue(data, word)
+}
+
+/** A sorted UTF-8 table, with a tab separating its key and value. */
+internal fun tableValue(data: ByteBuffer, key: String): String? {
+    val line = find(data, key)
+    if (line == -1L) return null
+    val from = (line ushr 32).toInt() + 1
+    val bytes = ByteArray(line.toInt() - from)
+    for (i in bytes.indices) bytes[i] = data.get(from + i)
+    return String(bytes, Charsets.UTF_8)
 }
 
 private const val NEWLINE: Byte = 10

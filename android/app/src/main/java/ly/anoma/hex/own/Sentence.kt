@@ -2,6 +2,7 @@ package ly.anoma.hex.own
 
 import android.content.Context
 import ly.anoma.hex.typing.TypingModel
+import java.nio.ByteBuffer
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -23,6 +24,14 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     }
     /** The typing model's number of each of the net's words. */
     private val known = IntArray(vocabulary.size) { model.index(vocabulary[it].lowercase()) }
+    // Load only the language used for a phrase, on the prediction worker.
+    private val phrases by lazy {
+        if (model.language !in KNOWN) null else runCatching {
+            context.assets.open("nets/phrases-${model.language}.dat").use {
+                PhraseModel(ByteBuffer.wrap(it.readBytes()))
+            }
+        }.getOrNull()
+    }
     @Volatile private var heard: Heard? = null
     private class Request(val text: String) {
         @Volatile var quick: FloatArray? = null
@@ -132,7 +141,18 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         fun complete(phrase: String?) {
             if (current() && answered.compareAndSet(false, true)) receive(phrase)
         }
-        fun bundled(level: Int) = continuation(text, limit, level, swears, false, request, ::pending)?.takeIf(::safe)
+        fun bundled(level: Int): String? {
+            if (!pending()) return null
+            val words = phrases?.predict(text, limit, level) ?: return null
+            var previous = model.context(ly.anoma.hex.typing.TypingWord.previousWord(text).lowercase().replace('’', '\''))
+            for (word in words) {
+                val id = model.index(word)
+                if (id < 0 || id == previous || model.neverSuggest.blocks(id, swears, previous)) return null
+                previous = id
+            }
+            if (words.distinct().size != words.size) return null
+            return finish(text, words)?.takeIf(::safe)
+        }
         fun deliver(candidate: String?) {
             if (pending()) complete(candidate?.takeIf(::safe) ?: bundled(threshold))
         }
@@ -140,9 +160,13 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         familiar(text, limit, threshold, swears)?.takeIf(::safe)?.let { complete(it); return }
         // Give the selected model the first chance. If it is cold, a confident local
         // answer can win once, without ever swapping out a suggestion under the user's thumb.
-        if (choice != 0 && net != null) worker.schedule({
+        if (choice == CLASSIC && net != null) {
+            complete(continuation(text, limit, threshold, swears, false, request, ::pending)?.takeIf(::safe))
+            return
+        }
+        if (choice == 1 || choice == 2) worker.schedule({
             if (pending()) Crashes.guard("quick phrase", Unit) { bundled(2)?.let(::complete) }
-        }, 240L, TimeUnit.MILLISECONDS)
+        }, 120L, TimeUnit.MILLISECONDS)
         when {
             choice == 1 && model.language in KNOWN && Language.words.here(context) ->
                 Language.words.run {
@@ -231,7 +255,9 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         val kept = if (english) words.dropLastWhile { it.lowercase() in UNFINISHED } else words
         if (kept.size < 2) return null
         val phrase = kept.joinToString(" ") { word ->
-            if (english && (word == "i" || word.startsWith("i'"))) word.replaceFirstChar { it.uppercase() } else word
+            val capital = english && (word == "i" || word.startsWith("i'")) ||
+                model.language == "de" && (model.capitals?.percent(word) ?: 0) >= 80
+            if (capital) word.replaceFirstChar { it.uppercase() } else word
         }
         // Reject echoes, including a loop starting with the last two words of the draft.
         val tail = text.trimEnd().replace('’', '\'')
@@ -283,6 +309,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     }
 
     companion object {
+        const val CLASSIC = 3
         private val UNFINISHED = setOf("the", "a", "an", "if", "and", "or", "that", "but", "of", "my", "your", "our",
             "their", "its", "his", "her", "because", "which", "whether", "than", "with", "for", "from", "at", "into", "by")
         private const val LIKELIEST = 8

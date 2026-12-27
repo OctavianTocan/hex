@@ -103,17 +103,19 @@ internal fun phraseStatus(choice: Int, nano: PhoneWriter.Status, words: State, l
     val preferred = stringResource(when (choice) {
         1 -> R.string.models_words
         2 -> R.string.models_nano
+        Sentence.CLASSIC -> R.string.ghost_classic
         else -> R.string.ghost_local
     })
     val available = when (choice) {
         1 -> words == State.Ready && Language.words.here(context) && Language.words.canLoad(context)
         2 -> nano == PhoneWriter.Status.Ready
+        Sentence.CLASSIC -> language == "en"
         else -> true
     }
     return when {
         language == null -> stringResource(R.string.no_prediction_layout)
-        language !in Sentence.KNOWN || choice == 0 && language != "en" -> stringResource(R.string.ghost_word_only, preferred)
-        !available -> stringResource(if (language == "en") R.string.ghost_backup else R.string.ghost_word_only, preferred)
+        language !in Sentence.KNOWN -> stringResource(R.string.ghost_word_only, preferred)
+        !available -> stringResource(R.string.ghost_backup, preferred)
         else -> stringResource(R.string.using_model, preferred)
     }
 }

@@ -203,7 +203,7 @@ internal fun PhrasePage(downloads: () -> Unit) {
     SettingTitle(R.string.ghost_engine, choice, 0) { moves.phraseModel = it; revision++ }
     Card {
         listOf(R.string.ghost_local to R.string.ghost_local_detail, R.string.models_words to R.string.ghost_deep_detail,
-            R.string.models_nano to R.string.ghost_nano_detail).forEachIndexed { index, (title, detail) ->
+            R.string.models_nano to R.string.ghost_nano_detail, R.string.ghost_classic to R.string.ghost_classic_detail).forEachIndexed { index, (title, detail) ->
             if (index > 0) Rule()
             Entry(stringResource(title), stringResource(detail), if (index == choice) "✓" else "",
                 action = { moves.phraseModel = index; revision++ }, titleLines = 2, noteLines = Int.MAX_VALUE)

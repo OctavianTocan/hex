@@ -33,11 +33,15 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **Animations**: `MotionPage` previews key pops, press feedback and swipe trails. `Moves` stores the controls.
   `ScenePage` groups voice motion and links to live text.
 - **Live text**: `TextMotionPage` adjusts `WordMotion` and `LiveWords`. The optional compact voice bar stays in `StripView`.
-- **Phrase predictions**: the built-in English network, LFM2.5 230M or Gemini Nano can suggest a continuation.
+- **Phrase predictions**: h4x Phrases is the default for English, Spanish, French, German and Portuguese.
+  It scores the next two words jointly given up to five preceding words, extending a pair to at most
+  five words when the longer phrase has support. An uncertain longer context vetoes shorter guesses.
+  Classic English uses the original word-at-a-time network. LFM2.5 230M and Gemini Nano keep their
+  saved choice IDs. The classic network still ranks English suggestions independently of ghost text.
   `InlinePredictions` shows phrases only in the field. Space requires a visible prediction and the same draft.
   Re-ranking the three word suggestions keeps the original prediction deadline. The keyboard reuses the first
   word scores and can follow a consistent sequence of learned word triples. When a selected model
-  is slow, a high-confidence built-in English result may appear first. No later result replaces it.
+  is slow, a high-confidence h4x Phrases result may appear first. No later result replaces it.
   `DraftPreview` draws a noninteractive IME window
   at the cursor when Android 13+ reports visible editor bounds. For multiline fields, `EditorPreview` can instead use temporary composing text for speech and optional phrase predictions.
 - **Field feedback**: opening or reopening a message checks Shift independently of autocorrect. An empty
@@ -99,6 +103,22 @@ say so.
 The signing key is in `~/.config/hex-own/signing`. Never make a new one, move, print or commit it: phones refuse a version
 signed with another key. The server that phones ask is in `~/.config/hex-own/server.env`,
 with `builder`, the computer that builds, if it isn't this one. No GitHub Actions, no pull requests to Hex.
+
+### Rebuilding h4x Phrases
+
+Run only when changing the model. In a separate data directory put the
+[Tatoeba exports](https://downloads.tatoeba.org/exports/per_language/) from 2026-12-26.
+Use the detailed files, e.g. `eng/eng_sentences_detailed.tsv.bz2`, named
+`eng.bz2`, `spa.bz2`, `fra.bz2`, `deu.bz2` and `por.bz2`. Add the
+[OASST2 reviewed messages](https://huggingface.co/datasets/OpenAssistant/oasst2/resolve/179dd21fc55192153d94adb0e0ce8f69e222bf75/2023-11-05_oasst2_ready.messages.jsonl.gz)
+as `oasst2.gz`. Source digests are in `scripts/own/phrases.sha256`. Keep source and split files out of the APK.
+
+Run `python3 scripts/own/phrases.py DATA --prepare` to normalise and split by a stable digest
+of each distinct clause. Keep the dev and held-out sets separate. Then run
+`python3 scripts/own/phrases.py DATA` with a C++17 compiler to produce the language tables and
+attribution. Each UTF-8 row contains the context, discounted pair confidence in thousandths,
+and continuation, separated by tabs. Only the active language table is needed for a prediction.
+Never allow a model to bypass blocked words, private fields, or the cursor and draft checks.
 
 ### Sound libraries
 

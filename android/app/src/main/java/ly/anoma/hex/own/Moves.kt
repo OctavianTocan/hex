@@ -99,7 +99,7 @@ internal class Moves private constructor(context: Context) {
         get() = saved.getBoolean("phrases", true) && saved.getBoolean("phraseCursor", true)
         set(value) = saved.edit { putBoolean("phrases", value); remove("phraseCursor") }
     var acceptSpace by switch("acceptSpace", true)
-    var phraseModel by percent("phraseModel", 0..2, 0)
+    var phraseModel by percent("phraseModel", 0..Sentence.CLASSIC, 0)
     var phraseLength by percent("phraseLength", 2..5, 3)
     var phraseThreshold by percent("phraseThreshold", 0..2, 1)
     var phrasePause by percent("phrasePause", 50..600, 90)
