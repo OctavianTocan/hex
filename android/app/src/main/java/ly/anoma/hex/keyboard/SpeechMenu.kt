@@ -66,7 +66,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         if (page == Page.Home || page == Page.Accents || (page == Page.Clipboard || page == Page.Edit || page == Page.Rewrite || reviewing) && direct) close() else home()
     }
     fun clipboardPage(direct: Boolean) {
-        this.direct = direct; clipboard.holding = null; clipboard.clearing = false; show(Page.Clipboard)
+        this.direct = direct; clipboard.holding = null; show(Page.Clipboard)
     }
 
     fun editPage(direct: Boolean) { this.direct = direct; edit.open(); show(Page.Edit) }

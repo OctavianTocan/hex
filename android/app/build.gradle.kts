@@ -130,7 +130,7 @@ val requirePreviewKey by tasks.registering {
 // commit it builds, which only grows. A local build without it is build 1 and updates to any published one.
 // Our own build (scripts/own): its key, its version number (minutes since 1970) and where it finds newer versions.
 val ownFolder = File(System.getProperty("user.home"), ".config/hex-own/signing")
-val ownKey = Properties().apply { ownFolder.resolve("keystore.properties").takeIf { it.isFile }?.inputStream()?.use(::load) }
+val ownKey = Properties()
 val ownBuild = providers.gradleProperty("ownBuild").orNull?.toInt() ?: 1
 val ownName = providers.gradleProperty("ownName").orNull ?: "own"
 val previewBuild = providers.gradleProperty("hexPreviewBuild").orNull?.toInt() ?: 1
@@ -208,8 +208,10 @@ android {
         }
         create("own") {
             initWith(getByName("release"))
-            // Without the key the app comes out unsigned: scripts/own/build.sh signs what another computer built.
-            signingConfig = signingConfigs.getByName("own").takeIf { it.storeFile != null }
+            // Isolated lab build. Keep the release signing identity and update feed out of this variant.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+            isShrinkResources = false
             matchingFallbacks += "release"
             buildConfigField("String", "APP_TITLE", "\"$forkName\"")
             resValue("string", "own_update_server", providers.gradleProperty("ownServer").orNull ?: "https://localhost/")
@@ -240,7 +242,7 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("own")) { variant ->
         variant.sources.res?.addGeneratedSourceDirectory(keyboardLabels, KeyboardLabels::resources)
-        variant.applicationId.set("com.octaviantocan.hex")
+        variant.applicationId.set("com.octaviantocan.h4x.lab")
         variant.outputs.forEach { it.versionCode.set(ownBuild); it.versionName.set(ownName) }
     }
     onVariants(selector().withBuildType("preview")) { variant ->

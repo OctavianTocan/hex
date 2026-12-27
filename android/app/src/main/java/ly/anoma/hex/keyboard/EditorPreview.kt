@@ -1,9 +1,8 @@
 package ly.anoma.hex.keyboard
 
 import android.text.InputType
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
+import android.os.Build
+import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.SurroundingText
 
@@ -47,7 +46,22 @@ internal class EditorPreview(private val ime: HexKeyboard) {
 
     @Volatile private var tail: Tail? = null
     private var filtered = false
-    fun newField() { filtered = false }
+    private var ink: Int? = null
+    fun newField() { filtered = false; ink = null }
+
+    fun sampleInk() {
+        if (Build.VERSION.SDK_INT < 34 || !ime.engine.previewsAllowed) return
+        runCatching {
+            ime.currentInputConnection?.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE,
+                InputConnection.CURSOR_UPDATE_FILTER_TEXT_APPEARANCE)
+        }
+    }
+
+    fun anchor(info: CursorAnchorInfo?) {
+        if (Build.VERSION.SDK_INT >= 34 && tail == null && info?.selectionStart == ime.engine.selectionStart)
+            info?.textAppearanceInfo?.let { ink = PreviewInk.usable(it.textColor) }
+    }
+    fun predictionColor(opacity: Int) = PreviewInk.predictionColor(opacity, ink)
     val active get() = tail != null
     val predicting get() = tail?.let { !it.speech && it.input === ime.currentInputConnection } == true
 
@@ -78,10 +92,7 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         }
         val text = if (speech) dictationInsertion(value, prefix, null, false) else value
         if (old?.text == text) return true
-        val styled = SpannableString(text).apply {
-            val color = ((255 * opacity / 100) shl 24) or 0x808080
-            setSpan(ForegroundColorSpan(color), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
+        val styled = PreviewInk.style(text, speech, opacity, ink)
         val next = Tail(input, start, prefix, text, speech)
         input.beginBatchEdit()
         try {
@@ -98,7 +109,7 @@ internal class EditorPreview(private val ime: HexKeyboard) {
             // ownership after a length or capitalization filter. Fall back to the
             // visual preview for subsequent partials in this editor.
             filtered = true
-            if (!written.isNullOrEmpty() && placed != null && placed.selectionStart == placed.selectionEnd &&
+            if (!written.isNullOrEmpty() && placed.selectionStart == placed.selectionEnd &&
                 placed.offset + placed.selectionEnd == (if (speech) start + written.length else start) &&
                 (text.startsWith(written, ignoreCase = true) || text.uppercase().startsWith(written))) {
                 tail = next.copy(text = written)

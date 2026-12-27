@@ -181,8 +181,8 @@ internal fun TemplatePage() {
                 stringResource(R.string.template_load), { applySetup(key, data) })
             if (custom) {
                 Rule()
-                HoldAction(stringResource(R.string.template_replace)) { perform { keep(key, store.capture()) } }
-                HoldAction(stringResource(R.string.template_remove)) { perform { keep(key, null) } }
+                ConfirmAction(stringResource(R.string.template_replace), key.removePrefix("item.")) { perform { keep(key, store.capture()) } }
+                ConfirmAction(stringResource(R.string.template_remove), key.removePrefix("item.")) { perform { keep(key, null) } }
             }
         }
     }

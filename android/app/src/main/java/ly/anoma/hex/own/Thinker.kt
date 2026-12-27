@@ -1,6 +1,7 @@
 package ly.anoma.hex.own
 
 import android.app.Service
+import ly.anoma.hex.typing.TypingModel
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -20,12 +21,25 @@ class Thinker : Service() {
     /** The loaded models. One is stopped from another thread than the one that uses it, which must not reach a freed one. */
     private val loaded = HashSet<Long>()
 
+    // The single LFM predictor owns one language mapping. No editor text is stored in it.
+    private var projection: Pair<String, WordProjection>? = null
+    private fun pair(handle: Long, language: String, prompt: ByteArray): IntArray? {
+        if (language !in Sentence.KNOWN) return null
+        val map = projection?.takeIf { it.first == language }?.second ?: run {
+            val model = TypingModel.sharedAsset(assets, language)
+            WordProjection.build(model) { words ->
+                Language.Native.starts(handle, words.joinToString("\n").toByteArray())
+            }?.also { projection = language to it }
+        } ?: return null
+        return Language.Native.next(handle, prompt, true)?.let(map::pair)
+    }
+
     private val line = object : Binder() {
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-            if (code !in LOAD..STOP || reply == null) return super.onTransact(code, data, reply, flags)
+            if (code !in LOAD..CLEAR || reply == null) return super.onTransact(code, data, reply, flags)
             if (code == LOAD) {
                 val made = try {
-                    Language.Native.load(data.createByteArray()!!, data.readInt(), data.readInt(), data.readInt() == 1)
+                    Language.Native.load(data.createByteArray()!!, data.readInt(), data.readInt(), data.readInt() == 1, data.readInt() == 1)
                 } catch (_: LinkageError) { 0L }
                 if (made != 0L) synchronized(loaded) { loaded.add(made) }
                 reply.writeLong(made)
@@ -36,7 +50,9 @@ class Thinker : Service() {
                 STOP -> synchronized(loaded) { if (handle in loaded) Language.Native.stop(handle, data.readInt() == 1) }
                 FREE -> if (synchronized(loaded) { loaded.remove(handle) }) Language.Native.free(handle)
                 STARTS -> reply.writeIntArray(Language.Native.starts(handle, data.createByteArray()!!))
-                NEXT -> reply.writeFloatArray(Language.Native.next(handle, data.createByteArray()!!))
+                NEXT -> reply.writeFloatArray(Language.Native.next(handle, data.createByteArray()!!, false))
+                PAIR -> reply.writeIntArray(pair(handle, data.readString()!!, data.createByteArray()!!))
+                CLEAR -> Language.Native.clear(handle)
                 ASK -> reply.writeInt(Language.Native.ask(handle, data.createByteArray()!!, data.createByteArray()!!, data.createByteArray()!!, data.readFloat()))
                 MORE -> {
                     val piece = Language.Native.more(handle)
@@ -62,6 +78,8 @@ class Thinker : Service() {
         const val ASK = LOAD + 4
         const val MORE = LOAD + 5
         const val STOP = LOAD + 6
+        const val PAIR = LOAD + 7
+        const val CLEAR = LOAD + 8
     }
 }
 

@@ -1,1 +1,7 @@
 phrases-*.dat linguist-generated=true -diff
+context-*.bin linguist-generated=true -diff
+dialog-*.bin linguist-generated=true -diff
+rank-*.bin linguist-generated=true -diff
+wide-*.bin linguist-generated=true -diff
+memory-*.bin linguist-generated=true -diff
+start-*.tsv linguist-generated=true -diff

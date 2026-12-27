@@ -73,7 +73,7 @@ internal fun speechRoute(preferences: SpeechPreferences): SpeechRoute {
 /** Settings › Dictation model, in the Mac app's order for the language you dictate in: its advice, the other models that
  * write it, then those that don't. Download explicitly, then select an installed model. */
 @Composable
-internal fun ModelPage() {
+internal fun ModelPage(languageSettings: () -> Unit) {
     val context = LocalContext.current
     val chosen = Models.chosen(context)
     val all = Models.all(context)
@@ -89,15 +89,7 @@ internal fun ModelPage() {
             listOfNotNull(selected?.let { stringResource(R.string.selected_model, it.name) },
                 stringResource(R.string.using_model, route.active), route.reason).joinToString("\n"), noteLines = Int.MAX_VALUE)
         if (selected != null && !selected.writes(options)) {
-            val language = (among + DictationLanguage.entries).firstOrNull(selected::writes)
-            if (language != null) {
-                val text = stringResource(if (options.translate) R.string.voice_use_original else R.string.voice_switch, language.label)
-                Action(text) {
-                    speech.language = language
-                    if (options.translate) speech.translation = false
-                    refresh.intValue++
-                }
-            }
+            Action(stringResource(R.string.settings_dictation_language), languageSettings)
         }
     }
     val advice = remember(options) { Models.advice(context, language).filter { it.first.writes(options) } }
@@ -154,15 +146,15 @@ private fun Choice(model: Model, badge: Badge?, on: Boolean, route: SpeechRoute)
         }
         if (state is State.Loading) ProgressMeter((state as State.Loading).received, model.bytes)
         when (state) {
-            State.Ready -> HoldAction(stringResource(R.string.own_model_delete)) { remove(context, model, on) }
-            is State.Loading -> Extra(R.string.own_model_stop) { remove(context, model, on) }
+            State.Ready -> ConfirmAction(stringResource(R.string.own_model_delete), model.name) { remove(context, model, on) }
+            is State.Loading -> ConfirmAction(stringResource(R.string.discard_model_download), model.name) { remove(context, model, on) }
             State.WaitingForWifi -> {
                 Extra(R.string.own_model_mobile) { model.store.useMobileData(context) }
-                Extra(R.string.own_model_stop) { remove(context, model, on) }
+                ConfirmAction(stringResource(R.string.discard_model_download), model.name) { remove(context, model, on) }
             }
             is State.Retry -> {
                 Extra(R.string.own_model_again) { model.store.download(context) }
-                HoldAction(stringResource(R.string.discard_model_download)) { model.store.discardPartial(context) }
+                ConfirmAction(stringResource(R.string.discard_model_download), model.name) { model.store.discardPartial(context) }
             }
             State.Available -> Action(stringResource(R.string.models_download, size)) { model.store.download(context) }
         }

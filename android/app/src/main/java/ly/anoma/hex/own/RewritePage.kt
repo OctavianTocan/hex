@@ -129,7 +129,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
         asks = what; text = ""; end = null
         redraw()
         var mine = 0
-        mine = Rewriter.start(context, what, now.text, tell = { so ->
+        mine = Rewriter.start(ime, what, now.text, tell = { so ->
             main.post { if (turn == mine) { text = so; shown?.apply { setText(so); setTextColor(context.getColor(R.color.ink)) } } }
         }, done = { how -> main.post { if (turn == mine) { end = how; redraw() } } })
         turn = mine

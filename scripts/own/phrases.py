@@ -70,11 +70,13 @@ if __name__ == "__main__":
         with ProcessPoolExecutor(max_workers=4) as pool:
             list(pool.map(prepare, sources))
     else:
-        trainer = work / "train-phrases"
-        subprocess.run(["c++", "-std=c++17", "-O3", __file__.replace(".py", ".cpp"), "-o", trainer], check=True)
-        for lang in sources:
-            with (work / f"{lang}.train").open("rb") as f:
-                subprocess.run([trainer, assets / f"nets/phrases-{lang}.dat"], stdin=f, check=True)
+        for source, table, suffix in (("phrases", "phrases", "dat"), ("conversations", "dialog", "bin")):
+            trainer = work / f"train-{source}"
+            subprocess.run(["c++", "-std=c++17", "-O3", Path(__file__).with_name(source + ".cpp"),
+                            "-o", trainer], check=True)
+            for lang in sources:
+                with (work / f"{lang}.train").open("rb") as f:
+                    subprocess.run([trainer, assets / f"nets/{table}-{lang}.{suffix}"], stdin=f, check=True)
         credits = set()
         for lang in sources:
             credits.update((work / f"{lang}.authors").read_text().splitlines())

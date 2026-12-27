@@ -19,7 +19,8 @@ struct Language {
     const llama_vocab *vocab = nullptr;
     llama_batch_ext *batch = nullptr;
     /** What the context has read so far. */
-    std::vector<llama_token> read;
+    std::vector<llama_token> read, draft;
+    bool branching = false;
     std::atomic<bool> stopped{false};
     ~Language() {
         if (batch) llama_batch_ext_free(batch);
@@ -53,33 +54,49 @@ void begin(const Language &with, std::vector<llama_token> &all) {
 void forget(Language &with) {
     llama_memory_clear(llama_get_memory(with.context), true);
     with.read.clear();
+    with.draft.clear();
 }
 
 /** Reads on until the context has read [all]; the chances after its last word are there then. */
-bool read(Language &with, const std::vector<llama_token> &all) {
-    if (all.empty() || all.size() >= llama_n_ctx(with.context)) return false;
-    // Its memory can't go back, so any other text than a longer one is read from the start.
-    if (with.read.size() >= all.size() || !std::equal(with.read.begin(), with.read.end(), all.begin())) forget(with);
+bool read(Language &with, const std::vector<llama_token> &all, bool draft = false) {
+    if (all.empty() || all.size() >= llama_n_ctx_seq(with.context) || (draft && !with.branching)) return false;
+    const auto mem = llama_get_memory(with.context);
+    const auto extends = [&](const auto &prior) {
+        return prior.size() < all.size() && std::equal(prior.begin(), prior.end(), all.begin());
+    };
+    // Guesses get a disposable sequence. Only verified tokens from the editor survive an edit.
+    if (!draft || with.draft.empty() || !extends(with.draft)) {
+        if (!with.draft.empty()) {
+            llama_memory_seq_rm(mem, 1, -1, -1);
+            with.draft.clear();
+        }
+        if (draft && !with.read.empty() && extends(with.read)) {
+            llama_memory_seq_cp(mem, 0, 1, -1, -1);
+            with.draft = with.read;
+        }
+    }
+    if (!draft && !extends(with.read)) forget(with);
+    auto &prior = draft ? with.draft : with.read;
     const size_t most = llama_n_batch(with.context);
-    while (with.read.size() < all.size()) {
-        const size_t from = with.read.size(), to = std::min(all.size(), from + most);
+    while (prior.size() < all.size()) {
+        const size_t from = prior.size(), to = std::min(all.size(), from + most);
         llama_batch_ext_clear(with.batch);
         for (size_t i = from; i < to; ++i) {
-            const int at = llama_batch_ext_add_token(with.batch, 0, all[i]);
+            const int at = llama_batch_ext_add_token(with.batch, draft ? 1 : 0, all[i]);
             if (at < 0) { forget(with); return false; }
             const auto place = static_cast<llama_pos>(i);
             llama_batch_ext_set_pos(with.batch, at, &place);
             if (i + 1 == all.size()) llama_batch_ext_set_output_logits(with.batch, at, true);
         }
         if (with.stopped.load() || llama_process(with.context, LLAMA_PROCESS_TYPE_DECODE, with.batch) != 0) { forget(with); return false; }
-        with.read.insert(with.read.end(), all.begin() + static_cast<long>(from), all.begin() + static_cast<long>(to));
+        prior.insert(prior.end(), all.begin() + static_cast<long>(from), all.begin() + static_cast<long>(to));
     }
     return true;
 }
 } // namespace
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_ly_anoma_hex_own_Language_00024Native_load(JNIEnv *env, jobject, jbyteArray file, jint threads, jint room, jboolean quick) {
+Java_ly_anoma_hex_own_Language_00024Native_load(JNIEnv *env, jobject, jbyteArray file, jint threads, jint room, jboolean quick, jboolean branching) {
     try {
         // What llama.cpp logs may hold what someone typed.
         llama_log_set([](ggml_log_level, const char *, void *) {}, nullptr);
@@ -97,7 +114,12 @@ Java_ly_anoma_hex_own_Language_00024Native_load(JNIEnv *env, jobject, jbyteArray
         auto options = llama_context_default_params();
         options.n_ctx = static_cast<uint32_t>(room);
         options.n_batch = options.n_ubatch = 256;
-        options.n_seq_max = 1;
+        options.n_seq_max = branching ? 2 : 1;
+        if (branching) {
+            made->branching = true;
+            options.n_ctx *= 2;
+            options.kv_unified = true;
+        }
         options.n_threads = options.n_threads_batch = std::clamp<int>(threads, 1, 6);
         options.no_perf = true;
         options.abort_callback = [](void *mine) { return static_cast<Language *>(mine)->stopped.load(); };
@@ -144,13 +166,13 @@ Java_ly_anoma_hex_own_Language_00024Native_starts(JNIEnv *env, jobject, jlong ha
 
 /** How likely each token is after [said], or null when it can't tell. */
 extern "C" JNIEXPORT jfloatArray JNICALL
-Java_ly_anoma_hex_own_Language_00024Native_next(JNIEnv *env, jobject, jlong handle, jbyteArray said) {
+Java_ly_anoma_hex_own_Language_00024Native_next(JNIEnv *env, jobject, jlong handle, jbyteArray said, jboolean draft) {
     try {
         auto &with = *reinterpret_cast<Language *>(handle);
         std::vector<llama_token> all;
         begin(with, all);
         tokens(with, text(env, said), false, all);
-        if (!read(with, all)) return nullptr;
+        if (!read(with, all, draft)) return nullptr;
         const float *scores = llama_get_logits_ith(with.context, -1);
         if (!scores) return nullptr;
         const int count = llama_vocab_n_tokens(with.vocab);
@@ -210,4 +232,9 @@ Java_ly_anoma_hex_own_Language_00024Native_more(JNIEnv *env, jobject, jlong hand
         if (result) env->SetByteArrayRegion(result, 0, size, reinterpret_cast<const jbyte *>(piece));
         return result;
     } catch (...) { return env->NewByteArray(1); } // A new array holds a 0: broken off.
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_ly_anoma_hex_own_Language_00024Native_clear(JNIEnv *, jobject, jlong handle) {
+    forget(*reinterpret_cast<Language *>(handle));
 }

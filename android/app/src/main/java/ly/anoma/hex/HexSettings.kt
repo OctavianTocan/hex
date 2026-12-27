@@ -64,7 +64,9 @@ import ly.anoma.hex.words.WordsFilePage
 import ly.anoma.hex.words.WordsRows
 import ly.anoma.hex.words.WordsStore
 
-private enum class Page(val title: Int) {
+internal enum class Page(val title: Int) {
+    SystemSettings(R.string.home_keyboard_settings), Setup(R.string.home_run_setup),
+    Analytics(R.string.analytics_title), Updates(R.string.app_updates_title),
     Tonette(R.string.tonette), Templates(R.string.templates), Grammar(R.string.grammar), Suggestions(R.string.suggestions_home),
     Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Paint(R.string.own_paint), Motion(R.string.own_motion), Scene(R.string.own_scene), Words(R.string.own_suggestions_title), Bar(R.string.own_bar), Dictionary(R.string.own_dictionary), Writing(R.string.own_writing), Crashes(R.string.own_crash), Backup(R.string.own_backup), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
     Labs(R.string.settings_labs), Animations(R.string.own_animations), Audio(R.string.own_audio), Haptics(R.string.own_vibration),
@@ -81,18 +83,20 @@ private enum class Page(val title: Int) {
     HardwareShortcuts(R.string.hardware_shortcut);
     val parent get() = when (this) {
         Diagnostics -> Labs
-        KeyColors -> Appearance
+        KeyColors -> Theme
         Holds, HardwareShortcuts -> Gestures
         Gestures -> Keyboard
         Phrases -> Suggestions
         Clipboard -> Privacy
         VoiceBehavior -> Dictation
-        Tonette, Sounds, SoundMix, SoundPacks -> Audio
+        Tonette, SoundMix, SoundPacks -> Audio
+        Sounds -> SoundMix
         PredictionModel, GrammarModel, RewriteModel -> Writing
         Words, Motion, Scene -> Animations
         Editing -> Bar
         Live -> Scene
-        Language, Styles, Replacements, WordsFile, Model -> Dictation
+        Language, Styles, Replacements, WordsFile -> Dictation
+        Model -> Writing
         Layout, Height, HoldDelays -> Keyboard
         Dictionary -> Suggestions
         Theme -> Appearance
@@ -262,13 +266,16 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     var copied by remember(transcript) { mutableStateOf(false) }
     var history by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val positions = remember { mutableMapOf<Page, androidx.compose.foundation.ScrollState>() }
+    var targetLabel by remember { mutableStateOf("") }
     var find by rememberSaveable { mutableStateOf("") }
+    var expanded by rememberSaveable { mutableStateOf(arrayListOf<Int>()) }
     fun open(next: Page, returning: Boolean = false) {
         // A send in progress keeps the form; leaving it otherwise drops what was written.
         if (page == Page.Feedback && next != Page.Feedback) { if (Feedback.sending) return; Feedback.close() }
         if (phase != SpeechPhase.Idle) cancel()
         if (next == Page.Home) history = arrayListOf()
         else if (!returning && page != next) history = ArrayList(history + page.name)
+        targetLabel = ""
         page = next
     }
     var part by rememberSaveable { mutableStateOf(ly.anoma.hex.own.LookPart.Start) }
@@ -280,6 +287,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
             open(parent, returning = true)
         }
     }
+    BackHandler(page == Page.Home && find.isNotEmpty()) { find = "" }
     BackHandler(page != Page.Home) { back() }
     // Home's dictation result, painted over in the form's picture of Hex: a transcript never leaves the phone.
     var transcriptCard by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
@@ -308,6 +316,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     Box(Modifier.fillMaxSize().background(colorResource(R.color.page)).safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter) {
         key(page) {
+            CompositionLocalProvider(LocalSearchTarget provides targetLabel) {
             Column(Modifier.widthIn(max = 520.dp).fillMaxWidth()
                 .padding(horizontal = 18.dp).padding(top = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -346,6 +355,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                     }
                 }
+                if (page == Page.Home) {
+                    SearchSettings(find) { find = it }
+                    LaunchedEffect(find) { if (find.isNotBlank()) positions[Page.Home]?.scrollTo(0) }
+                }
                 val selfScroll = page in setOf(Page.Words, Page.Live, Page.Appearance, Page.Tonette)
                 Column(Modifier.fillMaxWidth().weight(1f)
                     .then(if (selfScroll) Modifier else Modifier.verticalScroll(positions.getOrPut(page) { androidx.compose.foundation.ScrollState(0) }))
@@ -353,6 +366,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (page) {
                     Page.Home -> {
+                        if (find.isBlank()) {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.accent))
                             .height(52.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f).fillMaxHeight().clickable(phase != SpeechPhase.Transcribing, role = Role.Button) { dictate() },
@@ -378,7 +392,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         ?.setPrimaryClip(hexClip(context.getString(R.string.app_name), transcript))
                                     copied = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
                                 }
-                                ly.anoma.hex.own.HoldAction(stringResource(R.string.home_clear), clear)
+                                ly.anoma.hex.own.ConfirmAction(stringResource(R.string.home_clear), stringResource(R.string.current_transcript), clear)
                             }
                         }
                         if (notice != null) Label(notice, muted = true, size = 14, lines = 3)
@@ -387,90 +401,27 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             practiceCut = practiceCard!!.height < it.size.height - 1 || practiceCard!!.width < it.size.width - 1
                         }) { practice = it }
                         Updates.HomeCard()
-                        Card {
-                            androidx.compose.foundation.text.BasicTextField(find, { find = it.take(70) },
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp), singleLine = true,
-                                textStyle = androidx.compose.ui.text.TextStyle(color = colorResource(R.color.ink), fontSize = 16.sp),
-                                decorationBox = { input -> Box {
-                                    if (find.isEmpty()) Label(stringResource(R.string.find_options), muted = true)
-                                    input()
-                                } })
+                        if (BuildConfig.BUILD_TYPE == "preview") Updates.SettingsCard()
                         }
-                        val groups = listOf(
-                            R.string.group_keys to listOf(Page.Keyboard, Page.Bar, Page.Dictation),
-                            R.string.group_write to listOf(Page.Grammar, Page.Suggestions, Page.Writing),
-                            R.string.group_device to listOf(Page.Templates, Page.Appearance, Page.Animations, Page.Audio, Page.Haptics),
-                            R.string.group_data to listOf(Page.Privacy, Page.Labs)
-                        )
-                        val notes = mapOf(Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note,
-                            Page.Writing to R.string.shortcut_model, Page.Templates to R.string.shortcut_templates,
-                            Page.Appearance to R.string.shortcut_appearance, Page.Animations to R.string.shortcut_motion,
-                            Page.Audio to R.string.shortcut_sounds, Page.Haptics to R.string.shortcut_haptics,
-                            Page.Keyboard to R.string.shortcut_keyboard, Page.Editing to R.string.shortcut_edit, Page.Dictation to R.string.shortcut_voice)
-                        val shown = if (find.isBlank()) groups else listOf(R.string.find_options to
-                            (groups.flatMap { it.second } + listOf(Page.Theme, Page.Paint, Page.Model, Page.Motion, Page.Words, Page.Scene,
-                                Page.Live, Page.Editing, Page.Clipboard, Page.Gestures, Page.VoiceBehavior, Page.Phrases, Page.Language, Page.Layout, Page.Dictionary, Page.HoldDelays, Page.Backup,
-                                Page.Height, Page.Holds, Page.HardwareShortcuts, Page.Crashes, Page.Replacements, Page.WordsFile,
-                                Page.Tonette, Page.Sounds, Page.SoundPacks, Page.SoundMix, Page.PredictionModel, Page.GrammarModel, Page.RewriteModel, Page.KeyColors, Page.Styles, Page.Policy, Page.Licences) + listOfNotNull(Page.Diagnostics.takeIf { BuildConfig.DIAGNOSTICS })).filter { dest ->
-                                    val labels = when (dest) {
-                                        Page.Appearance -> listOf(R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
-                                            R.string.own_font, R.string.own_key_style, R.string.own_shape, R.string.own_borders)
-                                        Page.Keyboard -> listOf(R.string.honey_grid, R.string.own_voice_key, R.string.number_row, R.string.letter_symbols,
-                                            R.string.own_one_handed, R.string.fast_taps, R.string.custom_height, R.string.settings_swipe, R.string.own_second)
-                                        Page.Bar -> listOf(R.string.clipboard_keys, R.string.tools_between_words, R.string.keyboard_tools, R.string.hex_key_left)
-                                        Page.Clipboard -> listOf(R.string.clipboard_history, R.string.offer_copied, R.string.own_pictures, R.string.password_manager_suggestions)
-                                        Page.Privacy -> listOf(R.string.own_private)
-                                        Page.Live -> listOf(R.string.preview_expand, R.string.own_live_cursor, R.string.own_cursor_opacity,
-                                            R.string.own_live_style, R.string.own_edit_position, R.string.own_live_size, R.string.own_motion_speed,
-                                            R.string.own_live_fade, R.string.own_live_tint, R.string.own_live_step, R.string.own_live_glow, R.string.own_live_stay)
-                                        Page.Phrases -> listOf(R.string.preview_expand, R.string.own_live_cursor, R.string.own_phrase_length,
-                                            R.string.own_phrase_confidence, R.string.ghost_engine, R.string.accept_space, R.string.own_phrase_on, R.string.own_cursor_opacity, R.string.own_phrase_pause)
-                                        Page.Layout -> listOf(R.string.swiftkey_layout, R.string.compact_german, R.string.hungarian_qwerty, R.string.arabic_layout, R.string.korean_layout)
-                                        Page.Gestures -> listOf(R.string.delete_words, R.string.own_hardware_full, R.string.hardware_keyboard, R.string.hold_space, R.string.swipe_delete_letters)
-                                        Page.VoiceBehavior -> listOf(R.string.voice_only_mode, R.string.voice_bar_first, R.string.voice_bar_from_menu, R.string.speech_requests)
-                                        Page.Writing -> listOf(R.string.models_nano, R.string.own_nano)
-                                        Page.PredictionModel -> listOf(R.string.models_words, R.string.use_prediction)
-                                        Page.GrammarModel -> ly.anoma.hex.own.Writer.entries.map { it.title }
-                                        Page.RewriteModel -> ly.anoma.hex.own.Writer.entries.filterNot { it.grammarOnly }.map { it.title }
-                                        Page.Grammar -> listOf(R.string.grammar_mark, R.string.grammar_hints, R.string.grammar_auto, R.string.grammar_pace) +
-                                            ly.anoma.hex.own.GrammarSettings.groups.values.flatten()
-                                        Page.Suggestions -> listOf(R.string.smart_quotes, R.string.imported_words, R.string.own_habits, R.string.settings_autocorrect,
-                                            R.string.settings_auto_capitalisation, R.string.own_sentence_check, R.string.notice_bar,
-                                            R.string.emoji_search, R.string.emoji_suggestions, R.string.learn_words, R.string.settings_swear_words,
-                                            R.string.marks_keep_space, R.string.closing_quote_takes_space, R.string.settings_spatial, R.string.marks_take_fix_space)
-                                        Page.Scene -> listOf(R.string.own_live, R.string.own_voice_slim, R.string.voice_layout, R.string.voice_expanded)
-                                        Page.Motion -> listOf(R.string.settings_popups)
-                                        Page.Dictation -> listOf(R.string.listen_for_language, R.string.own_screen, R.string.dictation_vocabulary)
-                                        Page.Haptics -> listOf(R.string.key_vibration, R.string.hold_click, R.string.slide_ticks)
-                                        Page.Audio -> listOf(R.string.silent_keys, R.string.dictation_sounds, R.string.key_click_volume)
-                                        Page.SoundMix -> listOf(R.string.own_pitch, R.string.own_variation, R.string.own_mix)
-                                        Page.Labs -> listOf(R.string.signature, R.string.fast_english, R.string.test_keyboard_on_home)
-                                        else -> emptyList()
-                                    }
-                                    (listOfNotNull(dest.title, notes[dest]) + labels).any { context.getString(it).contains(find.trim(), true) } ||
-                                    dest == Page.Model && ly.anoma.hex.own.Models.all(context).any { it.name.contains(find.trim(), true) }
-                                })
-                        for ((title, destinations) in shown) {
-                            if (destinations.isEmpty()) { Label(stringResource(R.string.find_none)); continue }
-                            if (find.isBlank()) ly.anoma.hex.own.Heading(title)
-                            Card {
-                                destinations.forEachIndexed { i, dest ->
-                                    if (i != 0) Rule()
-                                    Entry(stringResource(dest.title), notes[dest]?.let { stringResource(it) }, action = { open(dest) })
+                        SettingsIndex(find, expanded.toSet(), { group ->
+                            expanded = ArrayList(if (group in expanded) expanded - group else expanded + group)
+                        }, { dest, section, label ->
+                            when (dest) {
+                                Page.Setup -> setupPage(1)
+                                Page.SystemSettings -> systemSettings()
+                                Page.Feedback -> sendFeedback()
+                                else -> {
+                                    if (dest == Page.Appearance) part = section
+                                    if (find.isNotBlank()) positions.remove(dest)
+                                    open(dest)
+                                    targetLabel = label
                                 }
                             }
-                        }
-                        if (find.isBlank()) {
-                        Card {
-                            Entry(stringResource(R.string.home_keyboard_settings), value = "↗", action = systemSettings)
-                            Rule(); Entry(stringResource(R.string.home_run_setup), action = { setupPage(1) })
-                            Rule(); Entry(stringResource(R.string.own_backup), action = { open(Page.Backup) })
-                            Rule(); Entry(stringResource(R.string.own_crash), action = { open(Page.Crashes) })
-                            if (Feedback.available) { Rule(); Entry(stringResource(R.string.feedback_send_feedback), action = ::sendFeedback) }
-                        }
-                        Updates.SettingsCard()
-                        }
+                        }, Feedback.available)
                     }
+                    Page.SystemSettings, Page.Setup -> Unit
+                    Page.Analytics -> ly.anoma.hex.own.AnalyticsPage()
+                    Page.Updates -> Updates.SettingsCard()
                     Page.Tonette -> ly.anoma.hex.own.TonettePage()
                     Page.SoundPacks -> ly.anoma.hex.own.SoundPacks(speech, revision)
                     Page.Audio -> {
@@ -496,7 +447,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Haptics -> ly.anoma.hex.own.HapticsPage(typing, revision)
                     Page.Animations -> Card {
-                        listOf(Page.Motion, Page.Words, Page.Scene, Page.Live).forEachIndexed { i, dest ->
+                        listOf(Page.Motion, Page.Words, Page.Scene).forEachIndexed { i, dest ->
                             if (i != 0) Rule()
                             Entry(stringResource(dest.title), value = own(dest), action = { open(dest) })
                         }
@@ -519,7 +470,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Motion -> ly.anoma.hex.own.MotionPage(typing, revision) { PracticeCard(practice) { practice = it } }
                     Page.Scene -> ly.anoma.hex.own.ScenePage { open(Page.Live) }
                     Page.Live -> ly.anoma.hex.own.LivePage()
-                    Page.Phrases -> ly.anoma.hex.own.PhrasePage { open(Page.PredictionModel) }
+                    Page.Phrases -> ly.anoma.hex.own.PhrasePage({ open(Page.PredictionModel) }, { open(Page.Writing) })
                     Page.Words -> ly.anoma.hex.own.WordsPage()
                     Page.Bar -> {
                         Card {
@@ -600,8 +551,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Grammar -> ly.anoma.hex.own.GrammarSettingsPage { open(Page.GrammarModel) }
                     Page.Suggestions -> {
-                        ly.anoma.hex.own.SuggestionsPage(typing, revision, { open(Page.Dictionary) },
-                            { open(Page.PredictionModel) }, { open(Page.Phrases) }, { open(Page.Words) })
+                        ly.anoma.hex.own.SuggestionsPage(typing, revision, { open(Page.Dictionary) }, { open(Page.Phrases) })
                         Card {
                             Toggle(stringResource(R.string.smart_quotes), stringResource(R.string.smart_quotes_detail),
                                 smartQuotes) { typing.smartQuotes = it }
@@ -612,12 +562,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Templates -> ly.anoma.hex.own.TemplatePage()
                     Page.Crashes -> ly.anoma.hex.own.CrashPage()
                     Page.Backup -> ly.anoma.hex.own.BackupPage()
-                    Page.Model -> ModelPage()
+                    Page.Model -> ModelPage { open(Page.Language) }
                     Page.Dictation -> {
                         Card {
-                            Entry(stringResource(R.string.voice_layout), stringResource(R.string.voice_visuals), action = { open(Page.Scene) })
-                            Rule(); Entry(stringResource(R.string.own_live_style), stringResource(R.string.voice_preview_note), action = { open(Page.Live) })
-                            Rule(); Entry(stringResource(R.string.voice_behavior), action = { open(Page.VoiceBehavior) })
+                            Entry(stringResource(R.string.voice_behavior), action = { open(Page.VoiceBehavior) })
                         }
                         Card {
                             ly.anoma.hex.own.ScreenRows()
@@ -722,7 +670,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Rule()
                             Toggle(stringResource(R.string.fast_taps), stringResource(R.string.fast_taps_detail),
                                 fastTaps, noteLines = Int.MAX_VALUE) { typing.fastTaps = it }
-                            if (!fastTaps) ly.anoma.hex.own.HoldAction(stringResource(R.string.forget_gain)) {
+                            if (!fastTaps) ly.anoma.hex.own.ConfirmAction(stringResource(R.string.forget_gain)) {
                                 typing.forgetFastTapsGain()
                             }
                             Rule()
@@ -789,8 +737,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 val size = ModelStore.english.megabytes
                                                 // Its line says what the download is and what stays as it was, and is never cut off, however
                                 // large the font.
-                                Toggle(stringResource(R.string.fast_english), stringResource(R.string.fast_english_detail, size),
-                                    fastEnglish, noteLines = Int.MAX_VALUE) {
+                                fun toggleEnglish(it: Boolean) {
                                     speech.fastEnglish = it
                                     // Off is the person's choice: Labs › Pick the English model for this phone never turns it
                                     // on again.
@@ -799,6 +746,14 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     // until Delete download.
                                     if (!it && english != ModelStore.State.Ready) ModelStore.english.delete(context)
                                 }
+                                var discard by remember { mutableStateOf(false) }
+                                Toggle(stringResource(R.string.fast_english), stringResource(R.string.fast_english_detail, size),
+                                    fastEnglish, noteLines = Int.MAX_VALUE) {
+                                    if (!it && english !in listOf(ModelStore.State.Ready, ModelStore.State.Available)) discard = true
+                                    else toggleEnglish(it)
+                                }
+                                if (discard) ly.anoma.hex.own.ConfirmDialog(stringResource(R.string.discard_model_download),
+                                    { discard = false }) { discard = false; toggleEnglish(false) }
                                 if (fastEnglish) {
                                     Rule()
                                     // The download starts on this tap, with its size on the row, or by itself when Labs › Pick the
@@ -814,7 +769,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                             value = stringResource(R.string.model_try_again), action = { ModelStore.english.download(context) })
                                         ModelStore.State.Ready -> {
                                             Entry(stringResource(R.string.fast_english_ready, size))
-                                            ly.anoma.hex.own.HoldAction(stringResource(R.string.fast_english_delete)) {
+                                            ly.anoma.hex.own.ConfirmAction(stringResource(R.string.fast_english_delete), stringResource(R.string.fast_english)) {
                                                 ModelStore.english.delete(context); speech.fastEnglish = false
                                                 speech.fastEnglishOffByHand = ModelChoice.offByHandWhenFasterEnglishTurned(false, speech.fastEnglishOffByHand)
                                             }
@@ -829,7 +784,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     speech.fastEnglishOffByHand = ModelChoice.offByHandWhenLabTurned(it, speech.fastEnglishOffByHand)
                                     speech.pickModel = it
                                 }
-                                if (!pickModel) ly.anoma.hex.own.HoldAction(stringResource(R.string.forget_timings)) {
+                                if (!pickModel) ly.anoma.hex.own.ConfirmAction(stringResource(R.string.forget_timings)) {
                                     ModelChoiceStore(context).clear()
                                 }
                                 Rule()
@@ -856,20 +811,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 }
                                 if (learnFixes || storedFixes) {
                                     Rule()
-                                    if (forgetting) {
-                                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                                            .padding(start = 16.dp, end = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically) {
-                                            Label(stringResource(R.string.learn_fixes_delete_confirm), size = 14,
-                                                lines = 2, mod = Modifier.weight(1f))
-                                            Action(stringResource(R.string.learn_fixes_cancel)) { forgetting = false }
-                                            ly.anoma.hex.own.HoldAction(stringResource(R.string.learn_fixes_delete_action)) {
-                                                fixStore.clear(); AdaptiveTouchStore.clear(context); typing.forgetFastTapsGain()
-                                                forgetting = false
-                                            }
-                                        }
-                                    } else {
-                                        Entry(stringResource(R.string.learn_fixes_delete), action = { forgetting = true })
+                                    Entry(stringResource(R.string.learn_fixes_delete), value = "", action = { forgetting = true })
+                                    if (forgetting) ly.anoma.hex.own.ConfirmDialog(stringResource(R.string.learn_fixes_delete_action),
+                                        { forgetting = false }, stringResource(R.string.learn_fixes_delete_confirm)) {
+                                        fixStore.clear(); AdaptiveTouchStore.clear(context); typing.forgetFastTapsGain()
+                                        forgetting = false
                                     }
                                 }
                                 Rule()
@@ -1022,6 +968,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     }
 }
 
+}
+
 /** What is chosen on a page of ours, before the arrow. */
 @Composable private fun own(page: Page): String {
     val context = LocalContext.current
@@ -1036,7 +984,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
 
 @Composable internal fun Label(text: String, size: Int = 16, weight: FontWeight = FontWeight.Normal,
                               muted: Boolean = false, inverted: Boolean = false, lines: Int = Int.MAX_VALUE, mod: Modifier = Modifier) {
-    BasicText(text, mod, style = TextStyle(fontFamily = inter, fontWeight = weight, fontSize = size.sp,
+    BasicText(text, mod.revealMatch(text), style = TextStyle(fontFamily = inter, fontWeight = weight, fontSize = size.sp,
         lineHeight = (size + 5).sp, color = colorResource(if (inverted) R.color.accent_ink else if (muted) R.color.quiet else R.color.ink)),
         maxLines = lines, overflow = TextOverflow.Ellipsis)
 }

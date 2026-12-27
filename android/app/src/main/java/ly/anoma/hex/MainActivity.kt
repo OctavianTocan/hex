@@ -204,7 +204,7 @@ class MainActivity : ComponentActivity() {
             }, 300)
         }
     }
-    override fun onStop() { capture.cancel(); super.onStop() }
+    override fun onStop() { ly.anoma.hex.updates.Updates.closed(); capture.cancel(); super.onStop() }
     override fun onDestroy() { capture.close(); contentResolver.unregisterContentObserver(changed); super.onDestroy() }
 }
 

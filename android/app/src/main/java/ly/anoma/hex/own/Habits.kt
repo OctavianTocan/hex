@@ -377,7 +377,7 @@ internal fun HabitRows() {
     Toggle(stringResource(R.string.own_habits), stringResource(R.string.own_habits_detail), on, default = true, noteLines = Int.MAX_VALUE) { on = it; Habits.want(context, it) }
     run {
         Rule()
-        if (forgotten) Entry(stringResource(R.string.own_habits_forgotten)) else HoldAction(stringResource(R.string.own_habits_forget), onConfirm = { Habits.forget(context); forgotten = true })
+        if (forgotten) Entry(stringResource(R.string.own_habits_forgotten)) else ConfirmAction(stringResource(R.string.own_habits_forget), onConfirm = { Habits.forget(context); forgotten = true })
     }
 }
 

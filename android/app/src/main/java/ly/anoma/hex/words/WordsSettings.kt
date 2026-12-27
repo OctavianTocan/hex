@@ -78,7 +78,7 @@ internal fun WordReplacementsPage(speech: SpeechPreferences, store: WordsStore, 
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Label(entry.heard + " → " + entry.write, lines = 3, mod = Modifier.weight(1f))
-                ly.anoma.hex.own.HoldAction(stringResource(R.string.words_remove)) {
+                ly.anoma.hex.own.ConfirmAction(stringResource(R.string.words_remove), entry.heard + " → " + entry.write) {
                     speech.wordReplacements = list.filterIndexed { i, _ -> i != index }
                     store.edited()
                 }
@@ -157,7 +157,7 @@ internal fun WordsFilePage(speech: SpeechPreferences, store: WordsStore, revisio
         Label(status ?: stringResource(R.string.words_export_detail), muted = true, size = 13, lines = Int.MAX_VALUE,
             mod = Modifier.padding(horizontal = 16.dp))
     }
-    if (canUndo) Card { Entry(stringResource(R.string.words_undo_last), value = "", action = { store.undo() }) }
+    if (canUndo) Card { ly.anoma.hex.own.ConfirmAction(stringResource(R.string.words_undo_last)) { store.undo() } }
 }
 
 /** Learned fixes as the export sees them: none unless Labs › Learn from my fixes is on, since only then are they
@@ -200,5 +200,5 @@ internal fun WordsRows(speech: SpeechPreferences, store: WordsStore, revision: I
             else pluralStringResource(R.plurals.words_replacement_count, count, count), action = replacements)
         Rule(); Entry(stringResource(R.string.words_file), stringResource(R.string.words_file_detail), action = file)
     }
-    if (canUndo) { Rule(); Entry(stringResource(R.string.words_undo_last), value = "", action = { store.undo() }) }
+    if (canUndo) { Rule(); ly.anoma.hex.own.ConfirmAction(stringResource(R.string.words_undo_last)) { store.undo() } }
 }

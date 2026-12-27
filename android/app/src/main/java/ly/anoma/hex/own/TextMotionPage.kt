@@ -43,7 +43,7 @@ private fun Dial(title: Int, setting: KMutableProperty0<Int>, range: IntRange, m
             "liveStay" -> 0
             "cursorOpacity", "liveOpacity" -> 60
             "phraseLength" -> 3
-            "phrasePause" -> 90
+            "phrasePause" -> 50
             else -> 100
         }.coerceIn(range)) {
         setting.set(value)
@@ -82,7 +82,7 @@ private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: 
 @Composable
 private fun Switch(title: Int, setting: KMutableProperty0<Boolean>, detail: Int? = null, change: () -> Unit = {}) {
     var on by remember { mutableStateOf(setting.get()) }
-    Toggle(stringResource(title), detail?.let { stringResource(it) }, on, default = setting.name in listOf("wordsGlide", "liveGlow", "phrases", "liveCursor", "liveCompose", "acceptSpace"), noteLines = Int.MAX_VALUE) {
+    Toggle(stringResource(title), detail?.let { stringResource(it) }, on, default = setting.name in listOf("wordsGlide", "liveGlow", "phrases", "liveCursor", "liveCompose", "phraseCompose", "acceptSpace", "spaceHint", "idlePredictions", "sentenceStarts"), noteLines = Int.MAX_VALUE) {
         on = it; setting.set(it); change()
     }
 }
@@ -185,7 +185,7 @@ internal fun LivePage() {
 }
 
 @Composable
-internal fun PhrasePage(downloads: () -> Unit) {
+internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
     val moves = Moves.of(LocalContext.current)
     var enabled by remember { mutableStateOf(moves.phrases) }
     Card { Switch(R.string.own_phrase_on, moves::phrases, R.string.own_phrase_detail) { enabled = moves.phrases } }
@@ -214,9 +214,13 @@ internal fun PhrasePage(downloads: () -> Unit) {
     if (choice == 1) Card {
         Entry(stringResource(R.string.models_predict), stringResource(R.string.ghost_download), action = downloads, noteLines = Int.MAX_VALUE)
     }
-    if (choice == 2 && nano != PhoneWriter.Status.Ready) PhoneWriterCard(showPreference = false) {}
+    if (choice == 2 && nano != PhoneWriter.Status.Ready) Card {
+        Entry(stringResource(R.string.models_nano), stringResource(R.string.own_writing), action = models)
+    }
     val start = stringResource(R.string.own_phrase_example)
     var example by remember { mutableStateOf<String?>(null) }
+    var showHint by remember { mutableStateOf(moves.spaceHint && moves.acceptSpace) }
+    var opacity by remember { mutableIntStateOf(moves.cursorOpacity) }
     LaunchedEffect(revision, enabled, words, nano) {
         example = null
         if (!enabled) return@LaunchedEffect
@@ -232,20 +236,35 @@ internal fun PhrasePage(downloads: () -> Unit) {
             example = kotlinx.coroutines.withTimeoutOrNull(3500) { response.await() }
         } finally { response.cancel() }
     }
-    if (enabled) Card {
-        Column(Modifier.padding(16.dp)) {
-            Label(stringResource(R.string.ghost_example), size = 13, muted = true)
-            Label(start.trimEnd())
-            Label(example ?: stringResource(R.string.own_phrase_example_empty), muted = true, lines = 2)
-        }
-    }
     Options(R.string.own_phrase_length, moves::lengthIndex, R.string.own_two, R.string.own_three, R.string.own_four, R.string.own_five) { revision++ }
     Options(R.string.own_phrase_confidence, moves::phraseThreshold, R.string.own_phrase_frequent, R.string.own_phrase_normal, R.string.own_phrase_strict) { revision++ }
     Card {
-        Dial(R.string.own_phrase_pause, moves::phrasePause, 50..600, true)
+        Dial(R.string.own_phrase_pause, moves::phrasePause, 20..600, true)
         Rule(); Switch(R.string.preview_expand, moves::phraseCompose, R.string.preview_expand_phrase)
-        Rule(); Switch(R.string.accept_space, moves::acceptSpace, R.string.accept_space_detail)
-        Rule(); Dial(R.string.own_cursor_opacity, moves::cursorOpacity, 35..85)
+        Rule(); Switch(R.string.pause_offers, moves::idlePredictions)
+        Rule(); Switch(R.string.sentence_offers, moves::sentenceStarts)
+    }
+    Card {
+        if (enabled) {
+            val result = example?.takeIf { it.isNotBlank() }
+            val sample = stringResource(R.string.hint_sample)
+            Column(Modifier.padding(16.dp)) {
+                Label(stringResource(if (result == null) R.string.hint_appearance else R.string.ghost_example),
+                    size = 13, muted = true)
+                Spacer(Modifier.height(6.dp))
+                AndroidView(factory = { ly.anoma.hex.keyboard.PhraseExample(it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    update = { it.update(if (result == null) "" else start, result ?: sample, opacity, showHint) })
+            }
+            Rule()
+        }
+        Switch(R.string.accept_space, moves::acceptSpace, R.string.accept_space_detail) {
+            showHint = moves.acceptSpace && moves.spaceHint
+        }
+        Rule(); Switch(R.string.hint_space_title, moves::spaceHint) {
+            showHint = moves.acceptSpace && moves.spaceHint
+        }
+        Rule(); Dial(R.string.own_cursor_opacity, moves::cursorOpacity, 35..85) { opacity = moves.cursorOpacity }
     }
 }
 

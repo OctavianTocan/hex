@@ -216,7 +216,7 @@ private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = nu
                         if (!writer.grammarOnly && PhoneWriter.choice(context, !grammar) == writer)
                             Label(stringResource(R.string.used_by_other, stringResource(if (grammar) R.string.own_rewrite else R.string.grammar)), size = 14, muted = true)
                     }
-                    HoldAction(stringResource(R.string.own_model_delete)) {
+                    ConfirmAction(stringResource(R.string.own_model_delete), stringResource(title)) {
                         model.delete(context); broken = false
                         if (writer != null) PhoneWriter.removed(context, writer)
                         changed()
@@ -224,12 +224,12 @@ private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = nu
                 }
                 State.WaitingForWifi -> {
                     Action(stringResource(R.string.own_model_mobile)) { model.store.useMobileData(context) }
-                    Action(stringResource(R.string.own_model_stop)) { model.delete(context) }
+                    ConfirmAction(stringResource(R.string.discard_model_download), stringResource(title)) { model.delete(context) }
                 }
-                is State.Loading -> Action(stringResource(R.string.own_model_stop)) { model.delete(context) }
+                is State.Loading -> ConfirmAction(stringResource(R.string.discard_model_download), stringResource(title)) { model.delete(context) }
                 is State.Retry -> {
                 Action(stringResource(R.string.own_model_again)) { model.store.download(context) }
-                HoldAction(stringResource(R.string.discard_model_download)) { model.store.discardPartial(context) }
+                ConfirmAction(stringResource(R.string.discard_model_download), stringResource(title)) { model.store.discardPartial(context) }
             }
             }
         }

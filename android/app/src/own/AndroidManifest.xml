@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <application android:appComponentFactory="ly.anoma.hex.updates.Parts" tools:replace="android:appComponentFactory">
         <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove" />
+        <activity android:name="ly.anoma.hex.updates.KeyboardUpdate" android:exported="false"
+            android:taskAffinity="${applicationId}.updates" android:excludeFromRecents="true"
+            android:launchMode="singleTask" android:theme="@android:style/Theme.Material.Dialog.NoActionBar" />
         <receiver android:name="ly.anoma.hex.updates.Installed" android:exported="false" />
         <service android:name="ly.anoma.hex.updates.Quietly" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />

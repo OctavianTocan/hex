@@ -119,7 +119,7 @@
     <string name="keyboard_paste_copied">Paste “%1$s”</string>
     <string name="keyboard_menu_volume">Volume</string>
     <string name="keyboard_clipboard_empty">Text you copy shows here for an hour</string>
-    <string name="keyboard_clipboard_hint">Tap to paste, hold to pin or delete</string>
+    <string name="keyboard_clipboard_hint">Tap to paste · ⋯ for options</string>
     <plurals name="keyboard_clipboard_clear_confirm">
         <item quantity="one">Clear %d copied text? Pinned ones stay.</item>
         <item quantity="other">Clear %d copied texts? Pinned ones stay.</item>

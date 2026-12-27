@@ -30,6 +30,7 @@ import ly.anoma.hex.keyboard.StripNotice
  * The app asks to be updated before anything else; the keyboard goes on working, and says so once. Left alone, the
  * phone updates it at night: replacing the app closes an open keyboard, so never while someone may be typing. */
 internal object Updates {
+    val keywords get() = listOf(R.string.own_update_auto, R.string.own_update_check)
     enum class Phase { Ready, Asking, Loading, Installing, Offline, Failed }
     /** What is known about our version: [Unknown] is a check that didn't reach the server. */
     enum class Check { None, Running, Current, Unknown }
@@ -52,6 +53,11 @@ internal object Updates {
     @Volatile private var scheduled = false
     /** Android's question for the first installation shows only over an open app. */
     @Volatile private var open = false
+
+    @Volatile var panel = false
+    fun prepare(context: Context) = load(context.applicationContext)
+    fun leftKeyboard() { keyboard = null }
+    fun closed() { open = false }
 
     private fun kept(c: Context) = c.getSharedPreferences("own-updates", Context.MODE_PRIVATE)
     fun installed(c: Context) = c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode
@@ -116,12 +122,10 @@ internal object Updates {
 
     private fun notice(c: Context): StripNotice? {
         val r = offer.value ?: return null
-        if (kept(c).getLong("hidden", 0) >= r.code) return null
-        val hide = { kept(c).edit().putLong("hidden", r.code).apply() }
-        return StripNotice(c.getString(R.string.own_update_strip), c.getString(R.string.own_update_hide), tap = {
-            hide()
-            c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
-        }, dismiss = hide)
+        if (kept(c).getInt("corner", 0) == 2) return null
+        return StripNotice(c.getString(R.string.own_update_strip) + " · " + r.name, "", tap = {
+            c.startActivity(Intent(c, KeyboardUpdate::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }, dismiss = {})
     }
 
     fun look(context: Context) {
@@ -145,10 +149,13 @@ internal object Updates {
 
     /** The person tapped Update. Android wants this app allowed to install once. */
     fun install(context: Context) {
+        if (phase.value == Phase.Loading) return
         val c = context.applicationContext
         if (!allowed(c)) {
             phase.value = Phase.Asking
-            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", c.packageName, null)))
+            try {
+                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", c.packageName, null)))
+            } catch (_: android.content.ActivityNotFoundException) { phase.value = Phase.Failed }
             return
         }
         percent.value = 0
@@ -242,7 +249,7 @@ internal object Updates {
             PackageInstaller.STATUS_SUCCESS -> Unit
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION") val question = said.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                if (question != null && open) c.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else ready()
+                if (question != null && (open || panel) && !scheduled) c.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else ready()
             }
             PackageInstaller.STATUS_FAILURE_ABORTED -> ready()
             // The idle job has ended. A retry needs a new scheduled window.

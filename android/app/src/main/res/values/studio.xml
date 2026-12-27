@@ -56,8 +56,6 @@
     <string name="grammar_shorter">Choose a shorter selection for this model.</string>
     <string name="own_edit_order">Tool order</string>
     <string name="own_no_tools">Turn on at least one tool below.</string>
-    <string name="hold_confirm">Hold to %1$s</string>
-    <string name="hold_action">Hold for 1.3 seconds</string>
     <string name="grammar_model_title">Grammar model</string>
     <string name="grammar_example">She have a idea. We recieved it,thanks.</string>
     <string name="grammar_rules">Grammar review</string>
@@ -77,7 +75,9 @@
     <string name="shortcut_motion">Pop-ups, suggestions and voice</string>
     <string name="shortcut_keyboard">Layout, languages, gestures and swiping</string>
     <string name="shortcut_voice">Languages, punctuation and transcription</string>
-    <string name="confirm_delete">Confirm %1$s</string>
+    <string name="confirm_named_action">%1$s “%2$s”?</string>
+    <string name="current_transcript">Current transcript</string>
+    <string name="confirm_delete">%1$s?</string>
     <string name="confirm_history">Turn off and erase clipboard history</string>
     <string name="notice_bar">Underline corrected words</string>
     <string name="notice_bar_note">Briefly underline fixes in compatible fields. Press Backspace to undo.</string>
@@ -98,8 +98,8 @@
     <string name="template_restore">Undo switch</string>
     <string name="template_failed">Could not restore this setup. Your settings are unchanged.</string>
     <string name="template_note">Includes layout, appearance, feedback, voice, writing and model choices. Keeps Private Typing, saved clips, downloads and personal words separate.</string>
-    <string name="template_replace">replace saved setup</string>
-    <string name="template_remove">delete template</string>
+    <string name="template_replace">Replace saved setup</string>
+    <string name="template_remove">Delete template</string>
     <string name="template_duplicate">That name is taken. Choose a different name.</string>
     <string name="template_load">Load</string>
     <string name="template_count">%1$d saved values</string>
@@ -187,7 +187,6 @@
     <string name="paint_note">Secondary text</string>
     <string name="paint_sheet">Settings cards</string>
     <string name="paint_page">Settings background</string>
-    <string name="clip_confirm">Confirm</string>
     <string name="grammar_mark">Underline issues in the message</string>
     <string name="grammar_mark_detail">On Android 14 and later, h4x can mark visible words when the app shares their position. Your text stays untouched.</string>
     <string name="grammar_position">%1$d of %2$d</string>
@@ -233,8 +232,8 @@
     <string name="model_selectable">Select to use for dictation</string>
     <string name="tonette_assignments">Assignments</string>
     <string name="tonette_title">Sound library</string>
-    <string name="forget_gain">reset learned tap timing</string>
-    <string name="forget_timings">delete past dictation timings</string>
+    <string name="forget_gain">Reset learned tap timing</string>
+    <string name="forget_timings">Delete past dictation timings</string>
     <string name="model_rules_memory">Quick checks only · low memory</string>
     <string name="model_low_memory">Free up memory to use this model</string>
     <string name="model_wrong_language">Your choice is saved. %1$s needs a different language or mode.</string>
@@ -308,15 +307,15 @@
     <string name="voice_visuals">Choose the recording bar and animation</string>
     <string name="voice_preview_note">Where words appear, speed and fade</string>
     <string name="ghost_engine">Next phrase model</string>
-    <string name="ghost_local">h4x Phrases</string>
-    <string name="ghost_local_detail">Predicts whole phrases in English, Spanish, French, German and Portuguese. No download.</string>
+    <string name="ghost_local">h4x Context</string>
+    <string name="ghost_local_detail">Looks back up to 128 words in this draft to suggest endings and phrases. English, Spanish, French, German and Portuguese. No download.</string>
     <string name="ghost_classic">Classic English</string>
     <string name="ghost_classic_detail">The original model. Builds a phrase one word at a time.</string>
-    <string name="ghost_deep_detail">Shares a 149 MB download with word suggestions. h4x Phrases can help while it loads.</string>
-    <string name="ghost_nano_detail">Uses Android’s on-device model. h4x Phrases can help if it takes too long.</string>
+    <string name="ghost_deep_detail">Shares a 149 MB download with word suggestions. h4x Context can help while it loads.</string>
+    <string name="ghost_nano_detail">Uses Android’s on-device model. h4x Context can help if it takes too long.</string>
     <string name="ghost_off">Ghost text is off</string>
     <string name="ghost_word_only">%1$s selected · Only word endings are available for this layout and setup.</string>
-    <string name="ghost_backup">%1$s isn’t ready. Using h4x Phrases for now.</string>
+    <string name="ghost_backup">%1$s isn’t ready. Using h4x Context for now.</string>
     <string name="ghost_download">Manage the shared LFM2.5 download. Word suggestions have their own switch.</string>
     <string name="role_ghost">Offers a short continuation at the cursor.</string>
     <string name="ghost_example">English preview</string>
@@ -329,4 +328,5 @@
     <string name="discard_model_download">Discard download</string>
     <string name="grammar_edit_refused">This field couldn’t apply the full correction.</string>
     <string name="speech_edit_refused">Check the field. It couldn’t accept the full dictation.</string>
+    <string name="h4x_finishing">Finishing…</string>
 </resources>

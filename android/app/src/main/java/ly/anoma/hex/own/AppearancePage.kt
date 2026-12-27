@@ -185,8 +185,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                         }
                         LookPart.Keys -> {
                             Card {
-                                HoneyOption(look)
-                                Rule(); Entry(stringResource(R.string.key_color_link), stringResource(R.string.key_color_help), action = paint)
+                                Entry(stringResource(R.string.key_color_link), stringResource(R.string.key_color_help), action = paint)
                             }
                             KeyControls(look, borders, silhouette, round, corners, depth, detail, intensity,
                             { corners = it }, { detail = it }, { intensity = it },
@@ -202,7 +201,6 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 }
                 Card {
                     Toggle(stringResource(R.string.own_space_name), null, spaceName, default = true) { look.spaceName = it }
-                    Rule(); Toggle(stringResource(R.string.own_caps_hint), null, hints, default = true) { typing.letterSymbols = it }
                 }
                         }
                         LookPart.Background -> {

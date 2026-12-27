@@ -163,6 +163,18 @@ internal fun UpdateSettings() {
     val check = Updates.check.collectAsState().value
     var auto by remember { mutableStateOf(Updates.automatic(c)) }
     val name = remember { c.packageManager.getPackageInfo(c.packageName, 0).versionName.orEmpty() }
+    val prefs = remember { c.getSharedPreferences("own-updates", 0) }
+    var corner by remember { mutableStateOf(prefs.getInt("corner", 0)) }
+    Card {
+        Entry(stringResource(R.string.update_corner), stringResource(R.string.update_corner_note))
+        listOf(R.string.dot_right, R.string.dot_left, R.string.dot_none).forEachIndexed { index, name ->
+            Rule()
+            Entry(stringResource(name), value = if (corner == index) "✓" else "", action = {
+                corner = index
+                prefs.edit().putInt("corner", index).apply()
+            })
+        }
+    }
     Card {
         Toggle(stringResource(R.string.own_update_auto), stringResource(R.string.own_update_auto_note), auto) { auto = it; Updates.setAutomatic(c, it) }
         Rule()

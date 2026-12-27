@@ -188,7 +188,7 @@ internal fun CrashPage() {
             copied = true
         })
         Rule()
-        HoldAction(stringResource(R.string.own_crash_forget), onConfirm = { Crashes.forget(context); read++; open = null; copied = false })
+        ConfirmAction(stringResource(R.string.own_crash_forget), onConfirm = { Crashes.forget(context); read++; open = null; copied = false })
     }
     Card {
         stops.forEachIndexed { i, stop ->

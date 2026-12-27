@@ -10,7 +10,6 @@ import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import ly.anoma.hex.R
 import ly.anoma.hex.own.Backdrop
@@ -34,7 +33,6 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val scope = DotScopeView(context)
     private val statusText = TextView(context)
     private val check = ImageView(context)
-    private val spinner = ProgressBar(context, null, 0, android.R.style.Widget_Material_ProgressBar_Small)
     private val cancelIcon = icon(R.drawable.ic_cancel)
     private val keyboardKey = FrameLayout(context).apply {
         isSoundEffectsEnabled = false
@@ -60,10 +58,6 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
             FrameLayout.LayoutParams(pill, pill, Gravity.CENTER))
         check.setImageResource(look.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
         addView(check, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
-        spinner.indeterminateTintList = ColorStateList.valueOf(ink)
-        spinner.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        spinner.visibility = GONE
-        addView(spinner, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
         voiceClick { tap() }
     }
 
@@ -102,7 +96,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         status(SpeechPhase.Idle, context.getString(if (collapsed) R.string.voice_bar_hint else R.string.voice_only_hint))
     }
 
-    /** [message] in the well, with the level while [phase] records and a spinner while it transcribes.
+    /** [message] in the well, with the level only while recording.
      * ✓ waits only while transcribing: idle it starts a dictation, so a blocked or failed start can retry. */
     fun status(phase: SpeechPhase, message: String) {
         val back = collapsed && phase == SpeechPhase.Idle
@@ -119,15 +113,14 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         val recording = phase == SpeechPhase.Opening || phase == SpeechPhase.Listening
         scope.visibility = if (recording) VISIBLE else GONE
         if (!recording) scope.clear() else { if (phase == SpeechPhase.Opening) scope.clear(); scope.run(thinking = false) }
-        check.visibility = if (phase == SpeechPhase.Transcribing) GONE else VISIBLE
+        check.alpha = if (phase == SpeechPhase.Transcribing) .4f else 1f
         // The collapsed bar starts nothing by itself: idle, its key is the Hex key that starts a dictation.
         check.setImageResource(if (collapsed && phase == SpeechPhase.Idle) R.drawable.hex_mark else look.icon(R.drawable.ic_check))
         doneKey.contentDescription = context.getString(when {
             recording -> R.string.keyboard_finish_dictation
-            phase == SpeechPhase.Transcribing -> R.string.keyboard_transcribing
+            phase == SpeechPhase.Transcribing -> R.string.h4x_finishing
             else -> R.string.keyboard_hex
         })
-        spinner.visibility = if (phase == SpeechPhase.Transcribing) VISIBLE else GONE
     }
 
     fun setLevel(value: Float) = scope.push(value)
