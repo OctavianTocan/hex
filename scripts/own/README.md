@@ -36,7 +36,9 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **Phrase predictions**: the built-in English network, LFM2.5 230M or Gemini Nano can suggest a continuation.
   `InlinePredictions` shows phrases only in the field. Space requires a visible prediction and the same draft.
   Re-ranking the three word suggestions keeps the original prediction deadline. The keyboard reuses the first
-  word scores and can follow a consistent sequence of learned word triples. `DraftPreview` draws a noninteractive IME window
+  word scores and can follow a consistent sequence of learned word triples. When a selected model
+  is slow, a high-confidence built-in English result may appear first. No later result replaces it.
+  `DraftPreview` draws a noninteractive IME window
   at the cursor when Android 13+ reports visible editor bounds. For multiline fields, `EditorPreview` can instead use temporary composing text for speech and optional phrase predictions.
 - **Field feedback**: opening or reopening a message checks Shift independently of autocorrect. An empty
   message starts uppercase with auto-capitalisation enabled. A manual Shift tap cancels the startup retries.

@@ -310,8 +310,8 @@
     <string name="ghost_engine">Next phrase model</string>
     <string name="ghost_local">Built-in English</string>
     <string name="ghost_local_detail">Fastest. Included with h4x.</string>
-    <string name="ghost_deep_detail">Shares a 149 MB download with word suggestions. Supports English, Spanish, French, German and Portuguese.</string>
-    <string name="ghost_nano_detail">Uses Android’s on-device model. It can take longer to answer.</string>
+    <string name="ghost_deep_detail">Shares a 149 MB download with word suggestions. Supports English, Spanish, French, German and Portuguese. Built-in English can help while it loads.</string>
+    <string name="ghost_nano_detail">Uses Android’s on-device model. A confident built-in English suggestion can appear if it takes too long.</string>
     <string name="ghost_off">Ghost text is off</string>
     <string name="ghost_word_only">%1$s selected · Only word endings are available for this layout and setup.</string>
     <string name="ghost_backup">%1$s isn’t ready. Using built-in English for now.</string>

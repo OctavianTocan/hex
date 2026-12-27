@@ -110,7 +110,9 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         // Line spacing and glyph size are independent. Android 14+ can report the actual
         // text metrics. Never carry the previous editor’s style into an unstyled field.
         val hasBaseline = baseline > top + height * .5f && baseline < xy[3]
-        var pixels = height * .75f
+        // Compose and some web fields supply a line box without a baseline or font size.
+        // Centre the fallback font within that line's leading instead of pinning it to the top.
+        var pixels = height * .82f
         var typeface = Typeface.DEFAULT
         var spacing = 0f
         var stretch = 1f
@@ -127,9 +129,9 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         label.letterSpacing = spacing
         label.textScaleX = stretch
         label.setTextSize(TypedValue.COMPLEX_UNIT_PX, pixels)
-        val y = if (hasBaseline) baseline + label.paint.ascent() else top
         val font = label.paint.fontMetrics
         val extra = (height - (font.descent - font.ascent)).coerceAtLeast(0f)
+        val y = if (hasBaseline) baseline + font.ascent else top + extra / 2f
         label.setLineSpacing(extra, 1f)
         val left = maxOf(0f, minOf(cursor, bounds.left + 6 * d))
         val right = minOf(bounds.right - 4 * d, host.resources.displayMetrics.widthPixels.toFloat())

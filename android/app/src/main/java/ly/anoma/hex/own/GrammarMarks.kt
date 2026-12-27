@@ -20,7 +20,7 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
     private val dp = host.resources.displayMetrics.density
     private var revision = 0
     private val marks = mutableListOf<PopupWindow>()
-    private val expire = Runnable { clear() }
+    private var recheck: Runnable? = null
     private var position = 0
     private var refresh: Runnable? = null
     private var anchor: ((CursorAnchorInfo) -> Unit)? = null
@@ -33,7 +33,8 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
     fun clear() {
         revision++
         anchor = null
-        host.removeCallbacks(expire)
+        recheck?.let(host::removeCallbacks)
+        recheck = null
         refresh?.let(host::removeCallbacks)
         refresh = null
         updates.stop(this)
@@ -117,7 +118,15 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
             refresh = request
             if (moving) host.postDelayed(request, 40L) else request.run()
         }
-        host.postDelayed(expire, 10000)
+        // A pause to read or scroll should not expire an otherwise valid underline.
+        // Also retire overlays when the editor replaces its text without moving the caret.
+        recheck = object : Runnable {
+            override fun run() {
+                if (id != revision) return
+                if (!valid() || !matches()) return clear()
+                host.postDelayed(this, 5000)
+            }
+        }.also { host.postDelayed(it, 5000) }
         if (!updates.watch(this, input)) clear()
     }
 

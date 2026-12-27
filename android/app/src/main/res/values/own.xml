@@ -351,7 +351,7 @@
     <string name="own_voice_slim_detail">Keep typing while you dictate. Show the language, live words and sound level in the bar.</string>
     <string name="own_voice_wait">Starting…</string>
     <string name="own_voice_heard">Listening…</string>
-    <string name="own_phrase_example">"At the end "</string>
+    <string name="own_phrase_example">"Can you tell "</string>
     <string name="own_phrase_example_empty">No confident continuation for this example.</string>
     <string name="own_hardware_full">Show all keys</string>
     <string name="own_hardware_full_detail">Keep the full Hex keyboard open when a physical keyboard is connected.</string>
