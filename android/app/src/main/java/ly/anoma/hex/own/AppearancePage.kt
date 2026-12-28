@@ -66,6 +66,7 @@ import ly.anoma.hex.Label
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
 import ly.anoma.hex.Toggle
+import ly.anoma.hex.revealMatch
 import ly.anoma.hex.typing.TypingPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -215,13 +216,13 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                     if (it != Ground.Photo.ordinal) look.ground = Ground.entries[it]
                     else if (Backdrop.photo(activity) == null) pick() else look.photo()
                 }
-                if (ground == Ground.Photo) Card {
+                ly.anoma.hex.Available(ground == Ground.Photo,"Choose Photo to change the picture or its opacity.") { Card {
                     Entry(stringResource(R.string.own_background_another), action = pick)
                     Rule(); Percent(R.string.own_background_fade, veil, KeyLook.VEILS, { veil = it }, default = 45) { look.veil = veil }
-                }
-                if (ground == Ground.Gradient) Card {
+                } }
+                ly.anoma.hex.Available(ground == Ground.Gradient,"Choose Gradient to adjust its strength.") { Card {
                     Percent(R.string.own_gradient_amount, gradient, 0..65, { gradient = it }, default = 32) { look.gradient = gradient }
-                }
+                } }
                         }
 
                     }
@@ -262,7 +263,9 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
     }
     Card {
         Toggle(stringResource(R.string.own_borders), "Draw a separate face behind each key.", borders, default = true) { look.borders = it }
-        if (borders && silhouette == Silhouette.Classic) { Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners, default = KeyLook.CORNERS, done = saveCorners) }
+        ly.anoma.hex.Available(borders && silhouette == Silhouette.Classic,"Turn on key borders and choose Classic to change corners.") {
+            Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners, default = KeyLook.CORNERS, done = saveCorners)
+        }
         Rule(); Toggle(stringResource(R.string.own_round), "Use rounded action keys even when letter keys have a different shape.", round, default = true) { look.round = it }
         if (borders && silhouette != Silhouette.Classic) {
             Rule()
@@ -282,8 +285,8 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
         }
     }
     }
-    if (borders) {
-        ly.anoma.hex.Fold(R.string.own_depth, stringResource(depth.title)) {
+    ly.anoma.hex.Fold(R.string.own_depth, stringResource(depth.title)) {
+        ly.anoma.hex.Needs(borders,R.string.own_borders) {
         Choice(Depth.entries.map { it.title }, depth.ordinal) { look.depth = Depth.entries[it] }
         val finish = when (depth) {
             Depth.Flat -> R.string.own_key_tint
@@ -308,7 +311,7 @@ private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
                     .background(if (on) colorResource(R.color.accent) else Color.Transparent)
                     .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { choose(font) }.padding(6.dp), contentAlignment = Alignment.Center) {
                     val name = font.title ?: stringResource(R.string.own_phone_font)
-                    Text(if (font == KeyFont.Google) stringResource(R.string.choice_usual, name) else name, fontSize = 16.sp,
+                    Text(if (font == KeyFont.Google) stringResource(R.string.choice_usual, name) else name, modifier = Modifier.revealMatch(name), fontSize = 16.sp,
                         fontFamily = remember(font) { font.family }, color = colorResource(if (on) R.color.accent_ink else R.color.ink))
                 }
             }
@@ -352,7 +355,7 @@ internal fun Percent(title: Int, percent: Int, range: IntRange, change: (Int) ->
     val ink = colorResource(R.color.ink)
     val track = colorResource(R.color.modifier)
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
-        Row(Modifier.then(if (preview != null && ly.anoma.hex.LocalAvailable.current) Modifier.clickable(onClick = preview) else Modifier).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.then(if (preview != null && ly.anoma.hex.LocalAvailable.current) Modifier.clickable(role = Role.Button,onClick = preview) else Modifier).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Label(name, weight = FontWeight.Medium)
                 Label(stringResource(R.string.choice_factory, stringResource(unit, default)), muted = true, size = 13)
@@ -361,7 +364,10 @@ internal fun Percent(title: Int, percent: Int, range: IntRange, change: (Int) ->
             ResetValue(name, percent, default) { change(it); done() }
         }
         if (effect(title) != 0) Label(stringResource(effect(title)), size = 13, muted = true)
-        Slider(enabled = ly.anoma.hex.LocalAvailable.current, value = percent.toFloat(), onValueChange = { change((it / STEP).roundToInt() * STEP) }, onValueChangeFinished = done,
+        val step = if (range.last - range.first < 20 || default % STEP != 0 ||
+            range.first % STEP != 0 || range.last % STEP != 0) 1 else STEP
+        Slider(enabled = ly.anoma.hex.LocalAvailable.current, value = percent.toFloat(),
+            onValueChange = { change(((it / step).roundToInt() * step).coerceIn(range)) }, onValueChangeFinished = done,
             valueRange = range.first.toFloat()..range.last.toFloat(),
             colors = SliderDefaults.colors(thumbColor = ink, activeTrackColor = ink, inactiveTrackColor = track),
             modifier = Modifier.semantics { contentDescription = name })

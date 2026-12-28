@@ -171,7 +171,13 @@ class HexKeyboard : InputMethodService() {
             background = words,
             emoji = EmojiWords(assets, words),
             learned = { if (preferences.learnFixes && !PrivateTyping.on(this)) fixes.record(it) },
-            adaptiveTouch = { if (feedback.adaptiveTouch) AdaptiveTouchStore.get(this) else null },
+            adaptiveTouch = {
+                when {
+                    feedback.adaptiveTouch -> AdaptiveTouchStore.get(this)
+                    feedback.improveFit && thumbProfiles.hasPractice -> fitLabels
+                    else -> null
+                }
+            },
             fastTaps = { if (feedback.fastTaps) FastTaps(feedback.fastTapsGain) { feedback.fastTapsGain = it } else null },
             swipeUnavailable = ::swipeUnavailable,
             learnWord = ::learnWord,
@@ -183,6 +189,14 @@ class HexKeyboard : InputMethodService() {
     }
     /** Labs › Keyboard › Emoji search's index, read the first time a search opens. */
     internal val emojiSearchIndex by lazy { EmojiSearchIndex(assets, words) }
+    private val thumbProfiles by lazy { ly.anoma.hex.own.ThumbProfiles(this) }
+    private val fitLabels by lazy { ly.anoma.hex.typing.AdaptiveTouch().also { it.centresEnabled = false } }
+    private val touchChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "revision" || key == "private" || key == "reset") {
+            if (key == "revision" && isInputViewShown) engine.profileChanged()
+            else engine.adaptiveTouchChanged()
+        }
+    }
     private val typingChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == TypingPreferences.SUGGEST_SWEAR_WORDS) engine.swearWordsChanged()
         if (key == TypingPreferences.KEY_COLORS || key == TypingPreferences.KEY_COLOR) recolor()
@@ -203,7 +217,9 @@ class HexKeyboard : InputMethodService() {
         if (key == TypingPreferences.PASSWORD_MANAGER_SUGGESTIONS) clearInline()
         if (key == TypingPreferences.HEIGHT || key == TypingPreferences.CUSTOM_HEIGHT ||
             key == TypingPreferences.CUSTOM_HEIGHT_PERCENT) resize()
-        if (key == TypingPreferences.ADAPTIVE_TOUCH) engine.adaptiveTouchChanged()
+        if (key == TypingPreferences.ADAPTIVE_TOUCH || key == TypingPreferences.IMPROVE_FIT ||
+            key == "autocorrect" || key == "spatial") engine.adaptiveTouchChanged()
+        if ((key == "spatial" || key == "layout") && isInputViewShown) engine.configureTyping(keepWord = true)
         if (key == TypingPreferences.FAST_TAPS) engine.fastTapsChanged()
         if (key == TypingPreferences.FAST_TAPS_GAIN) engine.fastTapsGainChanged(feedback.fastTapsGain)
         if (key == TypingPreferences.LETTER_SPACES) engine.letterSpacesChanged()
@@ -314,6 +330,8 @@ class HexKeyboard : InputMethodService() {
         super.onCreate()
         Themes.watch(themeChanged)
         getSharedPreferences("typing", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(typingChanged)
+        for (file in listOf("thumb.profiles", "own.typing", AdaptiveTouchStore.FILE))
+            getSharedPreferences(file, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(touchChanged)
         contentResolver.registerContentObserver(UserDictionary.Words.CONTENT_URI, true, dictionaryChanged)
         capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Keyboard, mayMeasure = { engine.previewsAllowed }, update = ::showStatus, meter = ::showLevel,
             insert = ::commitSpeech, partly = { words, owner ->
@@ -1099,6 +1117,8 @@ class HexKeyboard : InputMethodService() {
         Themes.unwatch(themeChanged)
         dropKept()
         getSharedPreferences("typing", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(typingChanged)
+        for (file in listOf("thumb.profiles", "own.typing", AdaptiveTouchStore.FILE))
+            getSharedPreferences(file, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(touchChanged)
         contentResolver.unregisterContentObserver(dictionaryChanged); words.shutdownNow()
         viewing = false; watchClipboard()
         clipKeeper.stop(); pictures.close()

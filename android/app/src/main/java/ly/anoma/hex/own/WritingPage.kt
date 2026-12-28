@@ -139,7 +139,8 @@ internal fun PredictionPage(phrases: () -> Unit) {
     ly.anoma.hex.Fold(R.string.one_prediction_download, stringResource(R.string.models_words)) {
     Card {
         Fetch(Language.words, R.string.models_words, R.string.prediction_detail)
-        if (state == State.Ready && Language.able) {
+        ly.anoma.hex.Available(state == State.Ready && Language.able,
+            if (Language.able) "Download the model to use it for predictions." else stringResource(R.string.models_device)) {
             Rule()
             Toggle(stringResource(R.string.use_prediction), stringResource(R.string.use_prediction_detail),
                 enabled, default = true, noteLines = Int.MAX_VALUE) {

@@ -60,13 +60,17 @@ updater, for our build only). Hex's files only call it, so little can collide:
   Two spaces sit beside F and H. Flick a letter up for a capital, left to delete, or right
   to restore a recent deletion in the same field. Numbers and symbols use hexagonal keys too.
   The layout preview and keyboard share the same row map in `HoneyGrid`.
-- **Personal layouts**. In Keyboard, open Fit keys to your thumbs and start practice on English QWERTY.
+- **Personal layouts**. Keyboard shows Fit keys to your thumbs, the profile chooser and Start practice.
+  Off is Standard and is the default. Turning fitting off remembers the last named profile.
+  The first switch opens a choice. Starting practice while off creates a profile only on Apply.
+  A selected profile can be inactive on another layout or with Honeycomb. Off and profile
+  selection stay available there. Practice needs English QWERTY and the regular key grid.
   Tap the blank area by feel for four lines of letters and a fifth line of numbers and punctuation.
   Review your taps, apply the result and try typing. Cancelling leaves the saved profile alone.
   Practice adjusts invisible touch targets. The keys stay in place, including when you switch profiles
   that differ only in training. Taps near an edge can reach a neighboring letter, number, symbol or
   Space. Practice never extends Delete, Enter, the microphone or a layout switch into a nearby key.
-  More options lets you manage profiles and change key shapes by hand. Drag a letter to move it
+  Profiles and input modes lets you select a layout and manage profiles. In Adjust keys, drag a letter to move it
   or tap it to adjust its width and height. Undo reverses the last adjustment.
   Hold the globe or emoji key to cycle profiles. If neither is shown, hold ?123.
   In ABC flick, tap for the first letter or flick left, up or right for the next letters.
@@ -76,12 +80,27 @@ updater, for our build only). Hex's files only call it, so little can collide:
   [typing demonstration](https://x.com/ta1yo1022/status/2137371064221213072) shows how the word
   so far can disambiguate a near miss. With spatial autocorrection on, the popup shows the
   predicted letter on its own key. The word decoder still sees where you actually tapped.
-  With Adaptive touch and spatial autocorrection enabled, h4x compares the saved fit with
-  the standard layout when you confirm a spelling or correct a letter. It scores proposed
-  adjustments on later confirmations. Numbers and punctuation keep their practice calibration.
-  A proposal must beat both alternatives in two rounds before it can affect typing.
-  The original practice profile remains available if a change starts causing more mistakes.
-  These comparisons store local aggregates only. Private fields and private typing are excluded.
+  **Improve fit as I type** compares saved practice against the standard layout and a proposed
+  letter adjustment. **Adaptive touch** learns personal letter centers for the word decoder.
+  Both preferences default to on. An existing Adaptive touch opt-out initially applies to both.
+  They can then change independently. Either can work alone. With both off, saved practice
+  still applies. With both on, a tap redirected by the fit uses its raw point on the drawn grid
+  in both language decoders, including fast and shifted readings. It cannot teach its inferred
+  letter to the center model. Ordinary taps can still use personal centers.
+  Both paths require autocorrection, spatial autocorrection, a typing model and a field that
+  permits learning. Private typing is excluded. Refinement also requires a trained profile.
+  A known word can contribute a weak estimate. Only independent confirmations can promote
+  a proposal. It must outperform both alternatives in two later rounds across sessions.
+  The adjustment starts at a quarter step and retreats on confirmed mistakes. Numbers and
+  punctuation keep their practice calibration. Only bounded aggregates persist.
+  Reset refinements restores the profile’s practice across keyboard sizes. Reset Adaptive touch
+  clears personal centers across layouts. Erasing or replacing practice discards that profile’s
+  refinements. Delete what h4x learned clears both kinds of touch learning and all practice,
+  retaining profile names and manual layouts.
+  Profile IDs survive sorting and are never reused after deletion. Named refinement records
+  migrate by owner. Standard and fixed built-in decoder slots migrate once on a matching legacy
+  keyboard. Old custom slots used a changing sort position and cannot safely be assigned.
+  New decoder contexts distinguish layout, profile, mode, size, orientation and manual geometry.
 - **Live text**: `TextMotionPage` adjusts `WordMotion` and `LiveWords`. The optional compact voice bar stays in `StripView`.
 - **Ghost text** uses h4x Context for English, Spanish, French, German and Portuguese.
   It reads up to 2,048 characters of the current draft. The recurrent network uses up to 128
@@ -151,8 +170,10 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **Picture names**: `PictureNames` in `Nearby.kt` reads a fresh screenshot or clipboard image on request using
   the Play services text recognizer. Names expire after two minutes or a field change. No assistant role is used.
 - **Copied things, dictionary, private typing**: `Copied` in `JustCopied`, `DictionaryPage`, `Typing`
-- **When something breaks**: `Crashes` notes it for Settings › Crash reports; `Backup` writes and reads one file with everything
-  but the models
+- **When something breaks**. `Crashes` records failures for Settings › Crash reports.
+  `Backup` transfers portable preferences, learned words and the dictionary. Export and restore
+  both exclude thumb profiles, Adaptive touch centers and fast tap tuning. Restoring an older file
+  leaves these device-local records intact. Clipboard items, photos and downloaded models stay local.
 - **Two languages**. Both typing models compete for the same suggestion slots. The middle
   slot favors a completion that matches the prefix and sentence. A matching suggestion
   remains a candidate as the prefix grows. Pressing a word holds that choice through a refresh.

@@ -182,10 +182,17 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(LEARN_WORDS, true)
         set(value) { prefs.edit().putBoolean(LEARN_WORDS, value).apply() }
     /** Labs › Keyboard › Adaptive touch: the decoder reads taps with your own key centres once it has learned them
-     * ([AdaptiveTouch], kept by [AdaptiveTouchStore]). Off by default. */
+     * ([AdaptiveTouch], kept by [AdaptiveTouchStore]). On by default. */
     var adaptiveTouch: Boolean
         get() = prefs.getBoolean(ADAPTIVE_TOUCH, true)
-        set(value) { prefs.edit().putBoolean(ADAPTIVE_TOUCH, value).apply() }
+        set(value) {
+            // Before the split, turning off Adaptive touch also stopped refinement.
+            // Freeze that choice before the first change to either switch.
+            prefs.edit().putBoolean(IMPROVE_FIT, improveFit).putBoolean(ADAPTIVE_TOUCH, value).apply()
+        }
+    var improveFit: Boolean
+        get() = prefs.getBoolean(IMPROVE_FIT, adaptiveTouch)
+        set(value) { prefs.edit().putBoolean(IMPROVE_FIT, value).apply() }
     /** Labs › Keyboard › Looser fast taps: a tap that comes quickly after the last key is read with a wider spread
      * ([FastTaps], #3232). Off by default. */
     var fastTaps: Boolean
@@ -399,6 +406,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val KOREAN_LAYOUT = "koreanLayout"
         const val LEARN_WORDS = "learnWords"
         const val ADAPTIVE_TOUCH = "adaptiveTouch"
+        const val IMPROVE_FIT = "improveFit"
         const val FAST_TAPS = "fastTaps"
         const val FAST_TAPS_GAIN = "fastTapsGain"
         const val LETTER_SPACES = "letterSpaces"

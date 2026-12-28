@@ -29,16 +29,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** Everything Hex knows about somebody in one file that they keep where they like: every setting, the words and pairs it learned,
- * and the personal dictionary. The clipboard, dictations and the models are not in it. */
+/** Portable preferences, word pairs and dictionary. Device-specific touch
+ * data stays local in both directions, including restores of older files. */
 internal object Backup {
     private const val KIND = "hex-own-backup"
     private const val LARGEST = 20_000_000
     /** What belongs to one phone or one version only. */
-    private val LEFT_OUT = setOf("thumb.profiles", "own-starts", "own-assistant", "own-updates", "own-language", "setup", "models", "feedback")
+    private val LEFT_OUT = setOf("thumb.profiles", "adaptiveTouch", "own-starts", "own-assistant", "own-updates", "own-language", "setup", "models", "feedback")
     internal fun portable(file: String, key: String) = when (file) {
-        "thumb.profiles" -> false
-        "typing" -> key !in setOf("importedWordsCount", "importedWordsRevision", "importedWords", "voiceOnly", "clipboardHistory")
+        "thumb.profiles", "adaptiveTouch" -> false
+        "typing" -> key !in setOf("importedWordsCount", "importedWordsRevision", "importedWords", "voiceOnly",
+            "clipboardHistory", "fastTapsGain")
         "own.look" -> key != "photo"
         else -> true
     }
@@ -103,7 +104,14 @@ internal object Backup {
                     .remove("spoken").remove("picked").remove("translation").remove("listenForLanguage")
                     .remove("customVocabulary").remove("vocabularyTerms").remove("wordReplacements")
                     .remove("fastEnglish").remove("fastEnglishOffByHand").remove("pickModel")
-                "typing" -> edit.remove("layout")
+                "typing" -> {
+                    edit.remove("layout")
+                    // A legacy backup has one switch. Never let it re-enable a local opt-out.
+                    if ("improveFit" !in entries && entries["adaptiveTouch"] == false)
+                        edit.putBoolean("improveFit", false)
+                    else if ("improveFit" !in entries)
+                        edit.putBoolean("improveFit", ly.anoma.hex.typing.TypingPreferences(context).improveFit)
+                }
                 "own.moves" -> edit.remove("phraseModel")
                 "own.typing" -> edit.remove("grammarModel").remove("rewriteModel").remove("nano").remove("usePredictionModel").remove("second")
                 "own" -> edit.remove("model")

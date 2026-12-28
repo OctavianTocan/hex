@@ -28,13 +28,14 @@ internal object AdaptiveTouchStore {
     }
 
     /** Whether the phone keeps any averages: Reset touch learning stays reachable with the lab off. */
-    fun stored(context: Context) = prefs(context).contains(MODEL)
+    fun stored(context: Context) = (shared?.taps ?: 0) > 0 || prefs(context).contains(MODEL)
 
     /** Reset touch learning and Delete what Hex learned: the averages go from memory and from the phone at once. */
     fun clear(context: Context) {
         shared?.reset()
-        ly.anoma.hex.own.FitEvidence.clear(context)
-        prefs(context).edit().remove(MODEL).apply()
+        val prefs = prefs(context)
+        // Also invalidate in-flight scores when all taps were still in memory.
+        prefs.edit().remove(MODEL).putLong("reset", prefs.getLong("reset", 0) + 1).apply()
     }
 
     private fun prefs(context: Context): SharedPreferences =

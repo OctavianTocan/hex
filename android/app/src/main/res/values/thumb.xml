@@ -1,4 +1,12 @@
 <resources>
     <string name="thumb_title">Fit keys to your thumbs</string>
+    <string name="fit_off">Off · Standard</string>
+    <string name="fit_improve">Improve fit as I type</string>
+    <string name="fit_improve_detail">Use confirmed spellings to adjust letter targets. Turn off to use your saved practice alone.</string>
+    <string name="fit_paused">%1$s\nPaused · %2$s</string>
+    <string name="fit_reset_refinement">Reset refinements</string>
+    <string name="fit_reset_centres">Reset Adaptive touch</string>
+    <string name="fit_privacy">Practice and refinements stay on this phone. Turning fitting off keeps your profiles. Reset refinements keeps your practice. Delete what h4x learned in Labs clears practice and refinements for all profiles.</string>
+    <string name="fit_delete_all">Erase learned dictation fixes, Adaptive touch, fast tap tuning, and all thumb practice and refinements? Profiles and manual layouts stay.</string>
     <string name="thumb_detail">Choose a profile to practice or adjust English QWERTY. Standard keeps your usual layout.</string>
 </resources>

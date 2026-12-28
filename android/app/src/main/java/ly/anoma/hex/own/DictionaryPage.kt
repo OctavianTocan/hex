@@ -6,6 +6,8 @@ import android.content.Context
 import android.provider.UserDictionary
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -27,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -80,6 +83,7 @@ private const val SHOWN = 150
 
 /** Settings › Keyboard › Dictionary: the words Hex learned or was given, shortcuts that turn into longer texts, and the words it
  * was told never to suggest. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DictionaryPage() {
     val context = LocalContext.current
@@ -131,15 +135,15 @@ internal fun DictionaryPage() {
                 choosing = false
             }
         }
-        if (failed) Label(stringResource(R.string.own_dictionary_failed), muted = true, size = 13, lines = 3, mod = Modifier.padding(horizontal = 16.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (failed) Label(stringResource(R.string.own_dictionary_failed), muted = true, size = 13, mod = Modifier.padding(horizontal = 16.dp))
+        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
             Action(stringResource(R.string.own_dictionary_save)) {
                 val plain = word.trim(); val id = open?.takeIf { it != 0L }
                 if (plain.isNotEmpty()) { val (short, where) = shortcut to locale; change { OwnWords.save(context, id, plain, short, where) } }
             }
             Action(stringResource(R.string.own_dictionary_cancel)) { open = null }
             open?.takeIf { it != 0L }?.let { id ->
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                Box(contentAlignment = Alignment.CenterEnd) {
                     ly.anoma.hex.own.ConfirmAction(stringResource(R.string.own_dictionary_delete), all.firstOrNull { it.id == id }?.word) {
                         val entry = all.firstOrNull { it.id == id }
                         change { OwnWords.delete(context, id).also { if (it) gone = entry } }
@@ -195,7 +199,8 @@ private fun language(tag: String?): String? = tag?.takeIf { it.isNotBlank() }?.l
 
 @Composable private fun Field(value: String, hint: String, change: (String) -> Unit) {
     val ink = colorResource(R.color.ink)
-    BasicTextField(value, change, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), maxLines = 4,
+    BasicTextField(value, change, Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = hint }
+        .padding(horizontal = 16.dp, vertical = 14.dp), maxLines = 4,
         textStyle = TextStyle(color = ink, fontFamily = inter, fontSize = 16.sp), cursorBrush = SolidColor(ink),
         decorationBox = { field -> Box { if (value.isEmpty()) Label(hint, muted = true); field() } })
 }

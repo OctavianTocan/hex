@@ -242,7 +242,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                 MotionEvent.ACTION_DOWN -> {
                     roll.down(v); v.isPressed = true; endSlide()
                     val start = current
-                    if (start != null && eligible(start) && !emojiShown(start) && profiles.revision > 0) {
+                    if (start != null && eligible(start) && !emojiShown(start) && profiles.hasProfiles) {
                         switchFromMode = Runnable {
                             if (v.isPressed && current?.symbols == true && !ime.engine.secure && v.isAttachedToWindow) {
                                 roll.up(v); v.isPressed = false; endSlide()
@@ -289,7 +289,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         }, FrameLayout.LayoutParams(-1, -1))
         emojiKey.textEntry = false
         typesOnLift(emojiKey, preview = { null }, holds = { emptyList() }, type = { emojiKey.performClick() },
-            opens = { if (eligible(current) && profiles.revision > 0) ({ nextProfile() }) else null })
+            opens = { if (eligible(current) && profiles.hasProfiles) ({ nextProfile() }) else null })
         spaceKey = caps.cap("", context.getString(R.string.keyboard_space), caps.key, 14f) {
             ime.engine.space(spacePoint, if (current?.symbols == false) geometry() else null); spacePoint = null
             ime.engine.spaced()
@@ -499,7 +499,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             ime.engine.romaji(text.lowercase()); return
         }
         if (text.length == 1 && (text[0] == '\'' || text[0] == '"')) ime.engine.quote(text[0])
-        else if (g != null && p != null) ime.engine.letter(text, p.x, p.y, g, aimed = aimed,
+        else if (g != null && p != null) ime.engine.letter(text, p.x, p.y, g, aimed = aimed, calibrated = calibrated,
             comparison = if ((aimed || calibrated) && text.singleOrNull()?.isLetter() == true)
                 compareFit(g,p) else null)
         else ime.engine.type(text)
@@ -512,7 +512,14 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private var literalABC = false
     private var fit: ThumbFit? = null
     private var learned: ThumbReach? = null
-    private var evidence: ly.anoma.hex.own.FitEvidence? = null
+    private var evidenceGeometry: String? = null
+    private var cachedEvidence: ly.anoma.hex.own.FitEvidence? = null
+    private val evidence: ly.anoma.hex.own.FitEvidence? get() {
+        val geometry = evidenceGeometry ?: return null
+        if (revision != profiles.revision || !ime.engine.canStudyFit) return null
+        cachedEvidence?.takeIf { it.available }?.let { return it }
+        return ly.anoma.hex.own.FitEvidence.of(context,profileId,geometry).also { cachedEvidence = it }
+    }
     private enum class Aim { Saved, Trial, Live }
 
     /** Compare only actual, eligible letter taps. Neither language predictions
@@ -550,6 +557,8 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         }
     }
     private var activeProfile = false
+    private var profileId = -1L
+    private var manualGeometry = ""
 
     /** Resolve the user's aim against the actual laid-out controls, including
      * variable-width actions. Only DOWN is adjusted. Pointer movement, hold
@@ -595,7 +604,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
      * Only a plain tap can borrow a neighboring printable key. Never enlarge
      * an action such as Delete, Enter, a mode change or a voice shortcut. */
     private fun borrowedKey(key: KeyCap, x: Float, y: Float, aim: Aim = Aim.Live): KeyCap? {
-        if (learned == null || searching || emojiOpen || ime.engine.secure) return null
+        if (learned == null || revision != profiles.revision || searching || emojiOpen || ime.engine.secure) return null
         fun printable(cap: KeyCap) = cap.textEntry && cap.label != null && cap !== enterKey &&
             cap !== modeKey && cap !== emojiKey && cap !== spaceKey && cap !== deleteKey &&
             cap.sound != AudioManager.FX_KEYPRESS_DELETE && cap.sound != AudioManager.FX_KEYPRESS_RETURN
@@ -656,20 +665,23 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         if (revision != profiles.revision) literalABC = false
         revision = profiles.revision
         activeProfile = personalized
-        evidence = null
+        profileId = if (personalized) profiles.id(profiles.active) else -1
+        evidenceGeometry = null
+        cachedEvidence = null
         val loadedProfile = if (personalized) profiles.load().also {
             if (literalABC && it.mode >= 2) it.data.put("mode",0)
         } else null
         // Use the same physical calibration on the digits, symbols and pads.
         // Manual edits remain visible. Learned offsets never move the faces.
         val profile = loadedProfile ?: if (!look.honeycomb && !ime.engine.secure && !searching &&
-            profiles.active.isNotEmpty() && (page.pad != null || page.symbols && page.letterLayout == "en"))
+            profiles.active.isNotEmpty() && page.letterLayout == "en" && (page.pad != null || page.symbols))
             profiles.load() else null
         learned = profile?.takeIf { it.mode == 0 && !literalABC }?.let {
             ThumbReach(it, page.symbols || page.pad != null, page.digits != null).takeIf { reach -> reach.trained }
         }
         val personal = if (loadedProfile?.mode == 0 && !literalABC) loadedProfile.takeIf { it.hasManualLayout } else loadedProfile
         fit = personal
+        manualGeometry = personal?.geometry.orEmpty()
         ime.engine.japaneseInput(personal?.mode == 2 || personal?.mode == 3)
         rows.removeAllViews()
         page.pad?.let { showPad(page, it); return }
@@ -1935,22 +1947,28 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             val top = (cap.parent as View).top
             KeyRect(cap.left.toDouble(), (top + cap.top).toDouble(), cap.right.toDouble(), (top + cap.bottom).toDouble())
         }
-        val signature = "${(width / density / 10).roundToInt()}|${if (landscape) "landscape" else "portrait"}|" +
+        val legacy = "${(width / density / 10).roundToInt()}|${if (landscape) "landscape" else "portrait"}|" +
             (if (current?.digits != null) "digits" else "") + when {
                 honey != null -> "|honey"
-                activeProfile -> "|fit" + profiles.names.indexOf(profiles.active)
+                activeProfile -> "|fit$profileId"
                 else -> ""
             }
+        val signature = "$legacy|${current?.letterLayout}|${(rowSize.pitch*10).roundToInt()}|${look.hand}|" +
+            "${fit?.mode ?: 0}|$literalABC$manualGeometry"
+        // A sorted custom index could have belonged to a different profile.
+        // Only standard and the fixed built-in slots have a known owner.
+        val prior = legacy.takeIf { (!activeProfile || profileId in 0L..2L) && !literalABC && (fit?.mode ?: 0) == 0 }
         return TouchPlane(signature, keys.map { it.key }.toCharArray(), caps.toTypedArray(), cells.toTypedArray(),
-            keys.map { (c, _) -> lines.indexOfFirst { c in it } }.toIntArray(), pitchX, pitchY)
+            keys.map { (c, _) -> lines.indexOfFirst { c in it } }.toIntArray(), pitchX, pitchY, prior)
     }
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         if (changed) grid = null
-        if (activeProfile && learned != null && (changed || evidence == null) && width > 0) {
+        if (activeProfile && learned != null && revision == profiles.revision && (changed || evidenceGeometry == null) && width > 0) {
             val geometry = listOf((width/(density*10)).roundToInt(),(rowSize.pitch*10).roundToInt(),
-                landscape,look.hand,current?.digits != null).joinToString("|")
-            evidence = ly.anoma.hex.own.FitEvidence.of(context,profiles.active,geometry)
+                landscape,look.hand,current?.digits != null).joinToString("|") + manualGeometry
+            if (geometry != evidenceGeometry) cachedEvidence = null
+            evidenceGeometry = geometry
         }
     }
     fun clearCallout() {

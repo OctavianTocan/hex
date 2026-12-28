@@ -391,12 +391,11 @@ internal fun HabitRows() {
 
 /** Which other language the same keys type. */
 @Composable
-internal fun SecondLanguageRow() {
+internal fun SecondLanguageRow(revision: Int) {
     val context = LocalContext.current
-    val main = remember {
-        ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, ly.anoma.hex.speech.SpeechPreferences(context).spoken)?.layoutCode
-    }
-    var choice by remember { mutableStateOf(TwoLanguages.choice(context)) }
+    val main = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout,
+        ly.anoma.hex.speech.SpeechPreferences(context).spoken)?.layoutCode
+    val choice = remember(revision) { TwoLanguages.choice(context) }
     val every = listOf("", "none") + (TwoLanguages.all - listOfNotNull(main).toSet())
     fun name(language: String) = java.util.Locale.forLanguageTag(language).getDisplayLanguage(java.util.Locale.forLanguageTag(language))
         .replaceFirstChar { it.uppercase() }
@@ -407,10 +406,13 @@ internal fun SecondLanguageRow() {
         "none" -> stringResource(R.string.own_second_none)
         else -> name(choice)
     }
-    fun set(value: String) { choice = value; TwoLanguages.choose(context, value) }
+    fun set(value: String) { TwoLanguages.choose(context, value) }
     var open by remember { mutableStateOf(false) }
     val effective = TwoLanguages.second(context, main)?.let(::name) ?: stringResource(R.string.own_second_none)
-    ResetEntry(R.string.own_second, stringResource(R.string.own_second_detail),
+    val detail = if (choice.isNotEmpty() && choice == main)
+        "Saved · ${name(choice)}. This is your main language, so Automatic applies."
+        else stringResource(R.string.own_second_detail)
+    ResetEntry(R.string.own_second, detail,
         if (selected.isEmpty()) "$automatic · $effective" else label, choice, "",
         { open = true }, if (selected.isEmpty()) "$automatic · $effective" else automatic, dropdown = true, change = ::set)
     if (open) Dialog(onDismissRequest = { open = false }) {
@@ -426,7 +428,7 @@ internal fun SecondLanguageRow() {
                             else -> name(code)
                         }
                         val detail = when (code) {
-                            "" -> stringResource(R.string.second_auto_detail)
+                            "" -> stringResource(R.string.second_auto_detail) + if (selected.isEmpty()) " · $effective" else ""
                             "none" -> stringResource(R.string.second_off_detail)
                             else -> null
                         }
