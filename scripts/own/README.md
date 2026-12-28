@@ -31,7 +31,10 @@ updater, for our build only). Hex's files only call it, so little can collide:
   `GoogleThemes` builds the phone palette. The theme list includes `assets/themes/google.txt` and
   `assets/themes/games.txt`. `Silhouette` supplies the contours and hint clearance without changing hit areas.
 - **Animations**: `MotionPage` previews key pops, press feedback and swipe trails. `Moves` stores the controls.
-  `ScenePage` groups voice motion and links to live text.
+  `ScenePage` shows one recording preview that updates when the recording view changes.
+  Standard puts the animation above the sample text. Compact keeps the language, newest
+  words and animation on one line. Expanded puts the animation below the transcript.
+  The preview follows the live words toggle and uses sample text without opening the microphone.
 - **Honeycomb** follows the English [Typewise QARG layout](https://www.typewise.app/blog/qwerty-killer-typewise-hexagon-keyboard-app).
   Two spaces sit beside F and H. Flick a letter up for a capital, left to delete, or right
   to restore a recent deletion in the same field. Numbers and symbols use hexagonal keys too.
