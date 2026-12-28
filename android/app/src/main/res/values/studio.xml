@@ -190,7 +190,7 @@
     <string name="fold_open">Expanded</string>
     <string name="fold_closed">Collapsed</string>
     <string name="fit_tuning">Advanced adjustments</string>
-    <string name="fit_summary">Tap by feel. Your keyboard changes only when you apply the result.</string>
+    <string name="fit_summary">Practice English QWERTY, numbers and symbols. Only touch targets adapt.</string>
     <string name="honey_shape">Point</string>
     <string name="shape_ticket">Ticket</string>
     <string name="shape_arc">Arch</string>
@@ -364,7 +364,7 @@
     <string name="fit_cancel_practice">Cancel practice</string>
     <string name="fit_gap">Key spacing</string>
     <string name="fit_middle">Middle row width</string>
-    <string name="fit_restore">Restore trained positions</string>
+    <string name="fit_restore">Reset manual adjustments</string>
     <string name="fit_undo_change">Undo last change</string>
     <string name="fit_safe_name">My keyboard</string>
     <string name="fit_start">Start practice</string>
@@ -372,4 +372,6 @@
     <string name="fit_less">Hide options</string>
     <string name="need_full_voice">Choose Standard or Expanded to style words over the keyboard.</string>
     <string name="need_press_motion">Choose a key press animation to adjust strength and release.</string>
+    <string name="fit_reach">The keys stay in place. Your taps adjust where the keyboard responds.</string>
+    <string name="fit_qwerty_only">Practice adjusts English QWERTY touch targets. Choose QWERTY under More options → Profiles and input modes to practice.</string>
 </resources>

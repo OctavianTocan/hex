@@ -38,7 +38,7 @@ internal class HandColumn private constructor(context: Context, private val hand
     }
 
     companion object {
-        private const val SHARE = 0.17f
+        const val SHARE = 0.17f
         private const val WIDEST_DP = 600
 
         /** None for both hands, and none on a screen no thumb reaches across anyway. */

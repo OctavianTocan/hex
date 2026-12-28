@@ -651,6 +651,7 @@ internal class KeyboardEngine(
     /** The symbol pad's !?#: back to the symbol page. */
     fun symbolsPage() { adaptive?.forget(); resetTyping(); pad = null; symbols = true; more = false; symbolTyped = false; showPlane() }
     private fun resetTyping() {
+        tapOwner = null
         endComposing()
         cancelChip(); word?.reset(); undo = null; expectedCaret = -1; pendingCarets.clear(); prefix = ""; kept.drop()
     }
@@ -1391,9 +1392,18 @@ internal class KeyboardEngine(
     /** The letter a touch near a key's edge types: the key it landed on, or a neighbour within
      * TypingWord.REACH dp ([near], distances in dp) that the word list makes clearly likelier next. Only
      * while autocorrect is on in a word field on the letters page, never in a URL field, and never with caps lock. */
+    private var tapOwner: Any? = null
+    // Only cached state here. Reading the editor on DOWN can block the popup.
+    val predictiveTapAllowed get() = wordField && correctingField && learnsTyping && !privately() &&
+        !secure && !keyEventEditor && !exactField && !literalLayout && !japanese && !swiping &&
+        !symbols && !shift.locked && emojiQuery == null && feedback.autocorrect && feedback.spatial &&
+        selStart >= 0 && selStart == selEnd && (expectedCaret < 0 || expectedCaret == selStart) &&
+        tapOwner != null && tapOwner === target.connectionToken && word?.standIn == false &&
+        !word?.token.isNullOrEmpty()
+
     fun likelierLetter(hit: Char, near: Map<Char, Double>, keys: Collection<Char>): Char {
         val w = word ?: return hit
-        if (emojiQuery != null || w.standIn || exactField || near.isEmpty() || symbols || shift.locked || !feedback.autocorrect || !target.connected) return hit
+        if (!predictiveTapAllowed || near.isEmpty()) return hit
         return guard("likelier key", hit) {
             val letter = w.likelierKey(hit, near, keys)
             // With two languages both have to mean it.
@@ -1531,6 +1541,7 @@ internal class KeyboardEngine(
         val start = if (expectedCaret >= 0) expectedCaret else minOf(selStart, selEnd)
         recordExpectedCaret(if (start >= 0) start + text.length else -1)
         if (commitToTarget(text)) {
+            tapOwner = if (explicit) null else target.connectionToken
             if (explicit) { w.explicit(text); teacher?.untapped() }
             else { w.letter(text, x, y, grid, speed); teacher?.typed(text.single(), x, y, grid, aimed) }
             showSuggestions(w)
@@ -1873,15 +1884,15 @@ internal class KeyboardEngine(
         return (type and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && FieldKind.of(type) == FieldKind.Text
     }
 
-    /** The space bar, tapped at [point] in [grid]'s coordinates (null off the letters page). */
-    fun space(point: KeyPoint? = null, grid: KeyGrid? = null) {
+    /** A near miss can type a space. Only a deliberate Space press accepts an inline phrase. */
+    fun space(point: KeyPoint? = null, grid: KeyGrid? = null, deliberate: Boolean = true) {
         if (searched(" ")) return
         if (!target.connected) return
         if (japanese && !secure && !keyEventEditor && !hasSelection()) {
             if (replace(""," ")) pasted()
             return
         }
-        if (surface?.acceptPrediction() == true) return
+        if (deliberate && surface?.acceptPrediction() == true) return
         val batch = surface?.composingPreview == true
         if (batch) target.beginBatch()
         try {

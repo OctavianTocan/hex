@@ -2,8 +2,9 @@ package ly.anoma.hex.own
 
 import android.content.Context
 import org.json.JSONObject
-import kotlin.math.sqrt
 
+internal const val thumbExtras = "0123456789@#&-()!?"
+internal const val thumbSamples = "abcdefghijklmnopqrstuvwxyz" + thumbExtras
 internal val thumbRows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
 
 /** Coordinates in pitches, independent of screen width, handedness and keyboard height. */
@@ -13,9 +14,19 @@ internal class ThumbFit(val data: JSONObject = JSONObject()) {
     val gap get() = number("gap", 100, 25, 175)
     fun number(key: String, initial: Int, low: Int, high: Int) = data.optInt(key, initial).coerceIn(low, high)
     fun copy() = ThumbFit(JSONObject(data.toString()))
-    fun sample(c: Char, x: Float, y: Float) {
-        val row = thumbRows.indexOfFirst { c in it }
-        val dx = (x - (10 - thumbRows[row].length) / 2f - thumbRows[row].indexOf(c) - .5f).coerceIn(-.85f,.85f)
+    fun clearSamples() {
+        for (c in thumbSamples) {
+            for (axis in "nxyst") data.remove("$axis$c")
+            data.remove("anchor$c")
+        }
+    }
+    fun sample(c: Char, x: Float, y: Float, lines: List<String> = thumbRows) {
+        val row = lines.indexOfFirst { c in it }
+        if (row < 0) return
+        val step = if (row == 2) 7f/lines[row].length else 1f
+        val center = (10 - lines[row].length*step)/2 + (lines[row].indexOf(c)+.5f)*step
+        val dx = (x-center).coerceIn(-.85f,.85f)
+        if (c in thumbExtras) data.put("anchor$c",center.toDouble())
         val dy = (y - row - .5f).coerceIn(-.45f,.45f)
         val n = data.optInt("n$c") + 1
         data.put("n$c", n)
@@ -24,17 +35,13 @@ internal class ThumbFit(val data: JSONObject = JSONObject()) {
             data.put(key, mean + (v - mean) / n)
         }
     }
-    private fun offset(c: Char, axis: String): Float {
-        val n = data.optInt("n$c")
-        return (data.optDouble("$axis$c",0.0).toFloat() * n / (n + 1) +
-            data.optInt("edit$axis$c") / 100f).coerceIn(-.85f,.85f)
-    }
-    private fun size(c: Char, vertical: Boolean): Float {
-        val mean = data.optDouble(if (vertical) "y$c" else "x$c",0.0)
-        val variance = data.optDouble(if (vertical) "t$c" else "s$c",0.0) - mean*mean
-        return number(if (vertical) "edith$c" else "editw$c",100,60,150)/100f +
-            sqrt(variance.coerceAtLeast(0.0)).toFloat().coerceAtMost(.35f)
-    }
+    // All modes use only manual layout inputs. ThumbReach owns practice data.
+    private fun offset(c: Char, axis: String) =
+        (data.optInt("edit$axis$c") / 100f).coerceIn(-.85f,.85f)
+
+    private fun size(c: Char, vertical: Boolean) =
+        number(if (vertical) "edith$c" else "editw$c",100,60,150)/100f
+
     fun heights(): List<Float> {
         val values = thumbRows.map { line -> line.map { size(it,true) }.average().toFloat() }
         val shifts = thumbRows.map { line -> line.map { offset(it,"y") }.average().toFloat() }
@@ -69,7 +76,14 @@ internal class ThumbFit(val data: JSONObject = JSONObject()) {
     }
     fun previewEdges(row: Int) = edges(row,margin(row),if (mode == 3 && row == 1) 10f else 10-margin(row))
 
-    /** Project each group's learned bias onto its own seam, keeping the outer edges fixed. */
+    /** Only explicit manual adjustments may change a key face. Practice data
+     * is consumed by ThumbReach, never by layout or rendering. */
+    val hasManualLayout: Boolean get() = hidden || data.optBoolean("swap") || gap != 100 ||
+        data.optInt("middle",100) != 100 || data.keys().asSequence().any { key ->
+            key.startsWith("edit") && data.optInt(key) != if (key.startsWith("editw") || key.startsWith("edith")) 100 else 0
+        }
+
+    /** Project manual adjustments onto the group's seams, keeping outer edges fixed. */
     fun flickEdges(groups: List<String>): FloatArray {
         fun bias(group: String, sign: Float): Float {
             val letters = group.filter { it in 'a'..'z' }
@@ -117,7 +131,7 @@ internal class ThumbProfiles(context: Context) {
         val edit = prefs.edit()
         for (name in names) {
             val fit = load(name)
-            for (letter in 'a'..'z') for (axis in "nxyst") fit.data.remove("$axis$letter")
+            fit.clearSamples()
             edit.putString("fit:$name",fit.data.toString())
         }
         edit.putLong("revision",revision+1).apply()
