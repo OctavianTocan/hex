@@ -36,7 +36,7 @@ internal fun KeyVibrationRows(typing: TypingPreferences, revision: Int) {
         typing.keyVibration = it
     }
     if (!scales) {
-        Label(stringResource(R.string.key_vibration_unsupported), size = 14, muted = true, lines = 3,
+        Label(stringResource(R.string.key_vibration_unsupported), size = 14, muted = true,
             mod = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
         return
     }

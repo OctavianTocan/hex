@@ -46,6 +46,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -150,7 +153,9 @@ internal fun PaintPage() {
             Part.entries.forEachIndexed { i, part ->
                 if (i > 0) Rule()
                 val colour = part.of(shown)
-                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open = if (open == part) null else part }.heightIn(min = 56.dp)
+                val state = stringResource(if (open == part) R.string.fold_open else R.string.fold_closed)
+                Row(Modifier.fillMaxWidth().semantics { stateDescription = state }
+                    .clickable(role = Role.Button) { open = if (open == part) null else part }.heightIn(min = 56.dp)
                     .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Label(stringResource(part.title), weight = FontWeight.Medium)
@@ -210,7 +215,7 @@ private fun Picker(colour: Int, change: (Int) -> Unit, done: () -> Unit) {
                     hue = parts[0]; strong = parts[1]; bright = parts[2]
                     tell(it); end()
                 }
-            }, Modifier.weight(1f).heightIn(min = 48.dp).padding(vertical = 11.dp), singleLine = true,
+            }, Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Hex color" }.padding(vertical = 11.dp), singleLine = true,
                 textStyle = TextStyle(color = ink, fontSize = 16.sp), cursorBrush = SolidColor(ink))
         }
     }

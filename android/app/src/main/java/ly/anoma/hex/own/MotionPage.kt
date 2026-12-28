@@ -111,10 +111,8 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
             Rule(); Percent(R.string.own_motion_strength, strength, Moves.STRENGTHS, { strength = it }) { moves.strength = strength; again++ }
             Rule(); Percent(R.string.own_motion_size, size, Moves.SIZES, { size = it }) { moves.size = size; again++ }
             Rule(); Percent(R.string.own_motion_stay, stay, Moves.STAYS, { stay = it }, unit = R.string.hold_delay_millis, default = 50) { moves.stay = stay; again++ }
-            if (!(chosen == Motion.Rise && speed == 100 && strength == 100 && size == 100 && stay == 50)) {
-                Rule(); Entry(stringResource(R.string.own_motion_usual), value = "", action = {
-                    moves.usual(); chosen = moves.popup; speed = moves.speed; strength = moves.strength; size = moves.size; stay = moves.stay; again++
-                })
+            MotionReset("popup") {
+                chosen = moves.popup; speed = moves.speed; strength = moves.strength; size = moves.size; stay = moves.stay; again++
             }
         }
     }

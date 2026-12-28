@@ -26,13 +26,14 @@ internal fun DeleteWordsRows(typing: TypingPreferences, revision: Int) {
     Toggle(stringResource(R.string.delete_words), stringResource(R.string.delete_words_detail), on) {
         typing.deleteWords = it
     }
-    if (!on) return
+    Needs(on, R.string.delete_words) {
     StepSlider(stringResource(R.string.delete_words_delay), stringResource(R.string.delete_words_delay_ms, delay), delay,
         HeldDeleteWords.DELAY_MIN, HeldDeleteWords.DELAY_MAX, HeldDeleteWords.DELAY_STEP, HeldDeleteWords.FIRST_GAP,
         change = { delay = it }, done = { typing.deleteWordsDelay = delay }, unit = R.string.delete_words_delay_ms)
     StepSlider(stringResource(R.string.delete_words_speedup), stringResource(R.string.delete_words_speedup_percent, speedup),
         speedup, HeldDeleteWords.SPEEDUP_MIN, HeldDeleteWords.SPEEDUP_MAX, HeldDeleteWords.SPEEDUP_STEP, HeldDeleteWords.SPEEDUP,
-        change = { speedup = it }, done = { typing.deleteWordsSpeedup = speedup })
+        change = { speedup = it }, done = { typing.deleteWordsSpeedup = speedup },unit = R.string.delete_words_speedup_percent)
+    }
 }
 
 /** A titled slider from [min] to [max] in steps of [step], with its value shown at the end. */

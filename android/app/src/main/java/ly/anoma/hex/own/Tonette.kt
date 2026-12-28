@@ -144,8 +144,12 @@ internal fun TonettePage() {
     val selection = remember(revision) { prefs.all.mapValues { it.value.toString() } }
     val events = Tonette.keys + Tonette.cues
     fun apply(next: Map<String, String>) {
-        val edit = prefs.edit().clear()
-        next.forEach { (event, id) -> if (event in events && id in catalog) edit.putString(event, id) }
+        val edit = prefs.edit()
+        for (key in events.keys) {
+            val id = next[key]
+            if (id == null) edit.remove(key)
+            else if (id != selection[key]) edit.putString(key,id)
+        }
         edit.apply()
         Tonette.resetPlayers()
         revision++
@@ -179,8 +183,16 @@ internal fun TonettePage() {
         if (event.isNotEmpty() && !targetMenu) {
             val assigned = selection[event]
             SettingTitle(events.getValue(event), assigned.orEmpty(), "") { apply(if (it.isBlank()) selection - event else selection + (event to it)) }
-            Card { Entry(assigned?.let { catalog[it] }?.let { Tonette.pretty(it.group) + " · " + it.name } ?:
-                stringResource(R.string.tonette_none), value = stringResource(R.string.tonette_change), action = { player.listen(event); targetMenu = !targetMenu }) }
+            Card {
+                Entry(assigned?.let { catalog[it] }?.let { Tonette.pretty(it.group) + " · " + it.name } ?:
+                    assigned ?: stringResource(R.string.tonette_none), value = stringResource(R.string.tonette_change),
+                    action = { player.listen(event); targetMenu = true })
+                Rule()
+                ChoiceRow(stringResource(R.string.tonette_none),selected = assigned == null,factory = true) {
+                    if (assigned != null) apply(selection - event)
+                    player.listen(event)
+                }
+            }
             if (event == "start") Label(stringResource(R.string.tonette_hint), muted = true, size = 13)
 
         }

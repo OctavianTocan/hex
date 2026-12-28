@@ -76,11 +76,54 @@ private fun Switch(title: Int, setting: KMutableProperty0<Boolean>, detail: Int?
 }
 
 @Composable
-private fun Controls(reset: () -> Unit, content: @Composable () -> Unit) {
+internal fun MotionReset(group: String, refresh: () -> Unit) {
+    val prefs = LocalContext.current.getSharedPreferences("own.moves",0)
+    fun belongs(key: String) = when (group) {
+        "popup" -> key in setOf("popup","speed","strength","size","stay")
+        "cursor" -> key in setOf("liveCursor","liveCompose","liveOpacity")
+        else -> key.startsWith(group) && key != "liveWords"
+    }
+    var before by remember(group) { mutableStateOf<Map<String, *>?>(null) }
+    var changed by remember(group) { mutableStateOf(prefs.all.keys.any(::belongs)) }
+    DisposableEffect(prefs,group) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || belongs(key)) {
+                changed = prefs.all.keys.any(::belongs)
+                if (changed) before = null
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    if (!changed && before == null) return
+    Entry(stringResource(if (changed) R.string.own_motion_usual else R.string.own_tool_undo),value = "", action = {
+        val edit = prefs.edit()
+        if (changed) {
+            val saved = prefs.all.filterKeys(::belongs)
+            before = saved
+            for (key in saved.keys) edit.remove(key)
+        } else {
+            before?.forEach { (key,value) ->
+                when (value) {
+                    is Int -> edit.putInt(key,value)
+                    is Boolean -> edit.putBoolean(key,value)
+                    is String -> edit.putString(key,value)
+                    else -> Unit
+                }
+            }
+            before = null
+        }
+        edit.apply()
+        refresh()
+    })
+}
+
+@Composable
+private fun Controls(group: String, refresh: () -> Unit, content: @Composable () -> Unit) {
     var version by remember { mutableIntStateOf(0) }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         key(version) { content() }
-        Card { Entry(stringResource(R.string.own_motion_usual), action = { reset(); version++ }) }
+        Card { MotionReset(group) { refresh(); version++ } }
     }
 }
 
@@ -92,33 +135,43 @@ internal fun WordsPage() {
     val chosen = remember(revision) { moves.words }
     AndroidView({ WordShow(it) }, Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp))
         .background(colorResource(R.color.keyboard))) { it.dress() }
-    Controls({ moves.resetWords(); refresh() }) {
+    Controls("word",refresh) {
         Options(R.string.own_incoming, moves::wordStyle, *WordMove.entries.map { it.title }.toIntArray(), change = refresh)
         ly.anoma.hex.Fold(R.string.own_motion, stringResource(chosen.title)) {
         ly.anoma.hex.Available(chosen != WordMove.Still, stringResource(R.string.need_motion)) {
             Card {
                 Dial(R.string.own_motion_speed, moves::wordSpeed, Moves.SPEEDS)
                 Rule(); Dial(R.string.own_word_fade_length, moves::wordFade, 10..160)
-                if (chosen != WordMove.Fade && chosen != WordMove.Letters) {
+                ly.anoma.hex.Available(chosen != WordMove.Fade && chosen != WordMove.Letters,"Choose a motion that moves the word.") {
                     Rule(); Dial(R.string.own_word_distance, moves::wordDistance, 0..150)
                 }
-                if (chosen == WordMove.Cascade) { Rule(); Dial(R.string.own_word_stagger, moves::wordStagger, 0..85) }
+                ly.anoma.hex.Available(chosen == WordMove.Cascade,"Choose " + stringResource(WordMove.Cascade.title) + ".") {
+                    Rule(); Dial(R.string.own_word_stagger, moves::wordStagger, 0..85)
+                }
             }
-            if (chosen in setOf(WordMove.Slide, WordMove.Arc, WordMove.Fan))
+            ly.anoma.hex.Available(chosen in setOf(WordMove.Slide, WordMove.Arc, WordMove.Fan),"Choose Slide, Arc or Fan.") {
                 Options(R.string.own_word_direction, moves::wordDirection, R.string.own_word_forward, R.string.own_word_reverse, change = refresh)
-            if (chosen == WordMove.Zoom || chosen == WordMove.Stretch)
+            }
+            ly.anoma.hex.Available(chosen == WordMove.Zoom || chosen == WordMove.Stretch,"Choose Zoom or Stretch.") {
                 Card { Dial(R.string.own_word_zoom_amount, moves::wordZoom, 20..150, change = refresh) }
+            }
             Options(R.string.own_word_curve, moves::wordCurve, R.string.own_word_out, R.string.own_word_smooth, R.string.own_word_linear)
             Options(R.string.own_word_exit, moves::wordDeparture, R.string.own_word_match, R.string.own_word_fade, R.string.own_word_still, change = refresh)
-            if (remember(revision) { moves.wordDeparture } != 2) Card { Dial(R.string.own_word_exit_duration, moves::wordExit, 25..200) }
+            ly.anoma.hex.Available(remember(revision) { moves.wordDeparture } != 2,"Choose an exit animation.") {
+                Card { Dial(R.string.own_word_exit_duration, moves::wordExit, 25..200) }
+            }
             Card {
                 Switch(R.string.own_word_glide, moves::wordsGlide, R.string.own_word_glide_detail, refresh)
-                if (remember(revision) { moves.wordsGlide }) { Rule(); Dial(R.string.own_word_glide_time, moves::wordGlideTime, 50..400, true) }
+                ly.anoma.hex.Needs(remember(revision) { moves.wordsGlide },R.string.own_word_glide) {
+                    Rule(); Dial(R.string.own_word_glide_time, moves::wordGlideTime, 50..400, true)
+                }
             }
         } }
         Card {
             Switch(R.string.own_word_wait, moves::wordsWait, R.string.own_word_wait_detail, refresh)
-            if (remember(revision) { moves.wordsWait }) { Rule(); Dial(R.string.own_word_pause, moves::wordPause, 50..350, true) }
+            ly.anoma.hex.Needs(remember(revision) { moves.wordsWait },R.string.own_word_wait) {
+                Rule(); Dial(R.string.own_word_pause, moves::wordPause, 50..350, true)
+            }
         }
     }
 }
@@ -150,14 +203,14 @@ internal fun LivePage() {
         }
     }
     ly.anoma.hex.Needs(moves.liveWords, R.string.own_live) {
-    Controls({ moves.resetLive(); refresh() }) {
+    Controls(if (moves.slimVoice) "cursor" else "live",refresh) {
         ly.anoma.hex.Available(!moves.slimVoice, stringResource(R.string.need_full_voice)) {
         Options(R.string.own_live_style, moves::liveStyle, R.string.own_word_rise, R.string.own_word_fade, R.string.own_live_float,
             R.string.own_live_pop, R.string.own_live_drift, R.string.own_live_plain, change = refresh)
         Options(R.string.own_edit_position, moves::livePosition, R.string.own_live_top, R.string.own_live_middle, R.string.own_live_bottom, change = refresh)
         Card {
             Dial(R.string.own_live_size, moves::liveSize, 70..145, change = refresh)
-            if (remember(revision) { moves.liveStyle } != 5) {
+            ly.anoma.hex.Available(remember(revision) { moves.liveStyle } != 5,"Choose an animated text style.") {
                 Rule(); Dial(R.string.own_motion_speed, moves::liveSpeed, Moves.SPEEDS, change = refresh)
                 Rule(); Dial(R.string.own_live_fade, moves::liveFade, 0..200, change = refresh)
                 Rule(); Dial(R.string.own_live_tint, moves::liveTint, 0..100, change = refresh)

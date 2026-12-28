@@ -22,7 +22,7 @@ internal fun HardwareKeyboardRows(typing: TypingPreferences, revision: Int, shor
     // Off, Android hides the input view with a physical keyboard attached and no key of it is read.
     Toggle(stringResource(R.string.hardware_keyboard), stringResource(R.string.hardware_keyboard_detail),
         on, noteLines = Int.MAX_VALUE) { typing.hardwareKeyboard = it }
-    if (!on) return
+    Needs(on,R.string.hardware_keyboard) {
     val moves = Moves.of(LocalContext.current)
     var full by remember { mutableStateOf(moves.fullKeys) }
     Rule()
@@ -32,10 +32,12 @@ internal fun HardwareKeyboardRows(typing: TypingPreferences, revision: Int, shor
     Rule()
     ly.anoma.hex.own.ResetEntry(R.string.hardware_shortcut, stringResource(R.string.hardware_shortcut_detail),
         stringResource(shortcut.label), shortcut, HardwareShortcut.CtrlSpace, shortcuts, stringResource(HardwareShortcut.CtrlSpace.label)) { typing.hardwareShortcut = it }
-    if (shortcut == HardwareShortcut.Off) return
     Rule()
+    Available(shortcut != HardwareShortcut.Off,"Choose a dictation shortcut to use this setting.") {
     Toggle(stringResource(R.string.hardware_shortcut_hold), stringResource(R.string.hardware_shortcut_hold_detail),
         hold, noteLines = Int.MAX_VALUE) { typing.hardwareShortcutHold = it }
+    }
+    }
 }
 
 /** Labs › Keyboard › Hardware keyboard › Dictation shortcut's page: each chord, the chosen one ticked. [done] goes

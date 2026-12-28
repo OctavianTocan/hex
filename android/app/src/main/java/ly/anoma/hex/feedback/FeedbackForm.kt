@@ -65,7 +65,7 @@ internal fun FeedbackForm(done: () -> Unit) {
                 val chosen = Feedback.kind == kind
                 Box(Modifier.clip(RoundedCornerShape(50)).background(colorResource(if (chosen) R.color.ink else R.color.sheet))
                     .selectable(chosen, enabled = !sending, role = Role.RadioButton) { Feedback.kind = kind; Feedback.edited() }
-                    .heightIn(min = 36.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                    .heightIn(min = 48.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                     Label(stringResource(kind.label), size = 15, weight = FontWeight.Medium, inverted = chosen)
                 }
             }
@@ -93,7 +93,7 @@ internal fun FeedbackForm(done: () -> Unit) {
             mod = Modifier.padding(start = 4.dp))
         Pictures(enabled = !sending)
         if (Feedback.pictures.any { it.window })
-            Label(stringResource(R.string.feedback_window_note), size = 13, muted = true, lines = 3, mod = Modifier.padding(horizontal = 4.dp))
+            Label(stringResource(R.string.feedback_window_note), size = 13, muted = true, mod = Modifier.padding(horizontal = 4.dp))
     }
 
     Card {
@@ -163,7 +163,7 @@ private fun Pictures(enabled: Boolean) {
                     Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).border(1.dp, colorResource(R.color.rule), RoundedCornerShape(12.dp)),
                     contentScale = ContentScale.Crop)
                 val remove = stringResource(R.string.feedback_remove_picture, n + 1)
-                Box(Modifier.align(Alignment.TopEnd).size(44.dp).clickable(enabled, role = Role.Button) {
+                Box(Modifier.align(Alignment.TopEnd).size(48.dp).clickable(enabled, role = Role.Button) {
                     Feedback.pictures.remove(picture); Feedback.edited()
                 }.semantics { contentDescription = remove }, contentAlignment = Alignment.TopEnd) {
                     Box(Modifier.padding(4.dp).size(24.dp).background(colorResource(R.color.accent), CircleShape), contentAlignment = Alignment.Center) {
@@ -206,7 +206,7 @@ private fun Field(value: String, hint: String, enabled: Boolean, options: Keyboa
 private fun Button(text: String, enabled: Boolean, mod: Modifier = Modifier, action: () -> Unit) {
     // Both states share the same modifiers and differ only in colour; a graphics layer that existed only while
     // disabled left the whole button undrawn once it went away as it became enabled.
-    Box(mod.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp))
+    Box(mod.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
         .background(colorResource(if (enabled) R.color.ink else R.color.sheet))
         .clickable(enabled, role = Role.Button, onClick = action),
         contentAlignment = Alignment.Center) { Label(text, inverted = enabled, muted = !enabled, weight = FontWeight.SemiBold) }
