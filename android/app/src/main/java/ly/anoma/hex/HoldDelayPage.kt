@@ -16,14 +16,14 @@ internal fun HoldDelayPage(typing: TypingPreferences, revision: Int, chosen: Hol
         HoldDelay.entries.forEachIndexed { i, it ->
             if (i != 0) Rule()
             val millis = it.keys(custom)
-            Entry(stringResource(it.label), stringResource(R.string.hold_delay_millis, millis),
-                value = if (it == chosen) "✓" else "",
+            ChoiceRow(stringResource(it.label), stringResource(R.string.hold_delay_millis, millis),
+                selected = it == chosen, factory = it == HoldDelay.Default,
                 action = { typing.holdDelay = it; if (it != HoldDelay.Custom) done() })
         }
         if (chosen == HoldDelay.Custom) {
             StepSlider(stringResource(R.string.hold_delay_custom), stringResource(R.string.hold_delay_millis, custom),
                 custom, HoldDelay.CUSTOM_MIN, HoldDelay.CUSTOM_MAX, HoldDelay.CUSTOM_STEP, HoldDelay.Custom.millis.toInt(),
-                change = { custom = it }, done = { typing.holdDelayCustom = custom })
+                change = { custom = it }, done = { typing.holdDelayCustom = custom }, unit = R.string.hold_delay_millis)
         }
     }
 }

@@ -254,6 +254,7 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
                             drawPath(path.asComposePath(), tint)
                         }
                         Label(stringResource(cut.title), size = 13, inverted = on)
+                        if (cut == Silhouette.Classic) Label(stringResource(R.string.choice_default), size = 12, inverted = on, muted = !on)
                     }
                 }
             }
@@ -303,10 +304,11 @@ private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
         for (row in KeyFont.entries.chunked(cols)) Row(Modifier.fillMaxWidth().padding(3.dp)) {
             for (font in row) {
                 val on = font == chosen
-                Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(10.dp))
+                Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (on) colorResource(R.color.accent) else Color.Transparent)
                     .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { choose(font) }.padding(6.dp), contentAlignment = Alignment.Center) {
-                    Text(font.title ?: stringResource(R.string.own_phone_font), fontSize = 16.sp,
+                    val name = font.title ?: stringResource(R.string.own_phone_font)
+                    Text(if (font == KeyFont.Google) stringResource(R.string.choice_usual, name) else name, fontSize = 16.sp,
                         fontFamily = remember(font) { font.family }, color = colorResource(if (on) R.color.accent_ink else R.color.ink))
                 }
             }
@@ -316,7 +318,7 @@ private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
 }
 
 @Composable
-internal fun Choice(names: List<Int>, chosen: Int, default: Int = 0, showReset: Boolean = true, choose: (Int) -> Unit) {
+internal fun Choice(names: List<Int>, chosen: Int, default: Int? = 0, showReset: Boolean = true, choose: (Int) -> Unit) {
     val scale = LocalDensity.current.fontScale
     val labels = names.map { stringResource(it) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -327,16 +329,19 @@ internal fun Choice(names: List<Int>, chosen: Int, default: Int = 0, showReset: 
             for (indexes in names.indices.chunked(cols)) Row(Modifier.fillMaxWidth()) {
                 for (at in indexes) {
                     val on = at == chosen
-                    Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(10.dp))
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (on) colorResource(R.color.accent) else Color.Transparent)
                         .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { choose(at) }.padding(6.dp), contentAlignment = Alignment.Center) {
-                        Label(labels[at], size = 15, weight = FontWeight.Medium, inverted = on)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Label(labels[at], size = 15, weight = FontWeight.Medium, inverted = on)
+                            if (at == default) Label(stringResource(R.string.choice_default), size = 12, muted = !on, inverted = on)
+                        }
                     }
                 }
             }
         }
     }
-    if (showReset) ResetValue(labels[default], chosen, default, choose)
+    if (showReset && default != null) ResetValue(labels[default], chosen, default, choose)
     }
 }
 
@@ -347,9 +352,12 @@ internal fun Percent(title: Int, percent: Int, range: IntRange, change: (Int) ->
     val ink = colorResource(R.color.ink)
     val track = colorResource(R.color.modifier)
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
-        Row(Modifier.heightIn(min = 44.dp).then(if (preview != null && ly.anoma.hex.LocalAvailable.current) Modifier.clickable(onClick = preview) else Modifier), verticalAlignment = Alignment.CenterVertically) {
-            Label(name, weight = FontWeight.Medium, mod = Modifier.weight(1f))
-            Label(stringResource(unit, percent), size = 15, muted = true, mod = Modifier.widthIn(min = 44.dp))
+        Row(Modifier.then(if (preview != null && ly.anoma.hex.LocalAvailable.current) Modifier.clickable(onClick = preview) else Modifier).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Label(name, weight = FontWeight.Medium)
+                Label(stringResource(R.string.choice_factory, stringResource(unit, default)), muted = true, size = 13)
+            }
+            Label(stringResource(unit, percent), size = 15, weight = FontWeight.Medium)
             ResetValue(name, percent, default) { change(it); done() }
         }
         if (effect(title) != 0) Label(stringResource(effect(title)), size = 13, muted = true)

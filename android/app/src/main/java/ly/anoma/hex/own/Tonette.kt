@@ -312,7 +312,7 @@ internal fun SoundPacks(speech: SpeechPreferences, revision: Int) {
     Card {
         builtIn.forEachIndexed { i, pack ->
             if (i > 0) Rule()
-            Pick(pack.title(context), current == pack) { if (current != pack) pack.select(context, speech); player.pack() }
+            Pick(pack.title(context), current == pack, factory = pack == SoundPack()) { if (current != pack) pack.select(context, speech); player.pack() }
         }
     }
     Heading(R.string.tonette)

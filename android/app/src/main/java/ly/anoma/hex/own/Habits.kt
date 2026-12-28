@@ -2,6 +2,14 @@ package ly.anoma.hex.own
 
 import android.content.Context
 import android.util.AtomicFile
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -393,12 +401,44 @@ internal fun SecondLanguageRow() {
     fun name(language: String) = java.util.Locale.forLanguageTag(language).getDisplayLanguage(java.util.Locale.forLanguageTag(language))
         .replaceFirstChar { it.uppercase() }
     val automatic = stringResource(R.string.settings_automatic)
-    val label = when (if (choice == main) "" else choice) {
-        "" -> TwoLanguages.second(context, main)?.let { "$automatic · ${name(it)}" } ?: automatic
+    val selected = choice.takeIf { it in every }.orEmpty()
+    val label = when (selected) {
+        "" -> automatic
         "none" -> stringResource(R.string.own_second_none)
         else -> name(choice)
     }
     fun set(value: String) { choice = value; TwoLanguages.choose(context, value) }
-    ResetEntry(R.string.own_second, stringResource(R.string.own_second_detail), label, choice, "",
-        { set(every[(every.indexOf(choice) + 1) % every.size]) }, ::set)
+    var open by remember { mutableStateOf(false) }
+    val effective = TwoLanguages.second(context, main)?.let(::name) ?: stringResource(R.string.own_second_none)
+    ResetEntry(R.string.own_second, stringResource(R.string.own_second_detail),
+        if (selected.isEmpty()) "$automatic · $effective" else label, choice, "",
+        { open = true }, if (selected.isEmpty()) "$automatic · $effective" else automatic, dropdown = true, change = ::set)
+    if (open) Dialog(onDismissRequest = { open = false }) {
+        ly.anoma.hex.Card {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                ly.anoma.hex.Label(stringResource(R.string.own_second), size = 18, mod = Modifier.padding(16.dp))
+                Column(Modifier.selectableGroup()) {
+                    every.forEach { code ->
+                        Rule()
+                        val title = when (code) {
+                            "" -> automatic
+                            "none" -> stringResource(R.string.own_second_none)
+                            else -> name(code)
+                        }
+                        val detail = when (code) {
+                            "" -> stringResource(R.string.second_auto_detail)
+                            "none" -> stringResource(R.string.second_off_detail)
+                            else -> null
+                        }
+                        ly.anoma.hex.ChoiceRow(title, detail, selected == code, code.isEmpty()) {
+                            set(code)
+                            open = false
+                        }
+                    }
+                }
+                Rule()
+                ly.anoma.hex.Entry(stringResource(R.string.home_cancel), value = "", action = { open = false })
+            }
+        }
+    }
 }

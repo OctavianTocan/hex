@@ -33,6 +33,13 @@ Publishing takes the newest 20 releases from the signed APK and keeps the existi
 revision let subsequent builds continue the history without editing a second list.
 Settings reads the bundled file offline and marks the installed build using its own metadata.
 
+## Settings
+
+Show saved choices and mark the defaults used on a fresh install. Check the preference
+reader and reset action together when a default changes. Keep disabled values intact
+and name the setting that enables them. Second language lists Automatic, None and
+the other supported languages. Automatic shows which language it resolves to.
+
 ## What is ours
 
 Everything lies in `android/app/src/main/java/ly/anoma/hex/own`, `cpp/own.cpp`, `cpp/words.cpp`, `res/values/own.xml` and `src/own` (the

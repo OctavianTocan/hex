@@ -55,7 +55,7 @@ private fun history(context: Context): History {
                 val notes = (0 until lines.length()).mapNotNull { at ->
                     (lines.opt(at) as? String)?.trim()?.takeIf { it.isNotEmpty() }
                 }
-                if (notes.isNotEmpty()) add(Release(code,version,notes))
+                add(Release(code, version, notes))
             }
         }
     }.getOrDefault(emptyList())

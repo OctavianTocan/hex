@@ -35,9 +35,11 @@ internal object SpeechRecognizerLab {
 
     fun enabled(context: Context) =
         when (val state = context.packageManager.getComponentEnabledSetting(component(context))) {
-            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> context.packageName == "com.octaviantocan.hex"
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> enabledByDefault(context)
             else -> state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         }
+
+    fun enabledByDefault(context: Context) = context.packageName == "com.octaviantocan.hex"
 
     fun setEnabled(context: Context, on: Boolean) {
         context.packageManager.setComponentEnabledSetting(component(context),

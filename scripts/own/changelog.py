@@ -15,7 +15,8 @@ def git(*args):
 
 def notes(revisions):
     # Keep upstream commit bodies, merge messages and commit subjects out of the app.
-    log = git("log", "--no-merges", "--format=%b", revisions, "--not", "origin/HEAD", "--", "android")
+    # A clone of the fork can have origin/HEAD pointing to own itself.
+    log = git("log", "--no-merges", "--format=%b", revisions, "--not", "--glob=refs/remotes/*/dev", "--", "android")
     return list(dict.fromkeys(line[2:].strip() for line in log.splitlines()
                               if line.startswith("- ") and line[2:].strip()))
 

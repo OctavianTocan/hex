@@ -31,7 +31,7 @@ internal fun HardwareKeyboardRows(typing: TypingPreferences, revision: Int, shor
     }
     Rule()
     ly.anoma.hex.own.ResetEntry(R.string.hardware_shortcut, stringResource(R.string.hardware_shortcut_detail),
-        stringResource(shortcut.label), shortcut, HardwareShortcut.CtrlSpace, shortcuts) { typing.hardwareShortcut = it }
+        stringResource(shortcut.label), shortcut, HardwareShortcut.CtrlSpace, shortcuts, stringResource(HardwareShortcut.CtrlSpace.label)) { typing.hardwareShortcut = it }
     if (shortcut == HardwareShortcut.Off) return
     Rule()
     Toggle(stringResource(R.string.hardware_shortcut_hold), stringResource(R.string.hardware_shortcut_hold_detail),
@@ -46,7 +46,7 @@ internal fun HardwareShortcutPage(typing: TypingPreferences, revision: Int, done
     Card {
         HardwareShortcut.entries.forEachIndexed { i, it ->
             if (i != 0) Rule()
-            Entry(stringResource(it.label), value = if (it == chosen) "✓" else "",
+            ChoiceRow(stringResource(it.label), selected = it == chosen, factory = it == HardwareShortcut.CtrlSpace,
                 action = { typing.hardwareShortcut = it; done() })
         }
     }

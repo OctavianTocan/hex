@@ -43,8 +43,10 @@ internal fun AnalyticsPage() {
         Toggle(stringResource(R.string.log_speed), stringResource(R.string.stats_help), enabled,
             enabled = snapshot != null) { if (it) set(true) else stopping = true }
         Rule()
-        Toggle(stringResource(R.string.log_examples), stringResource(R.string.examples_help), examples,
-            enabled = enabled && snapshot != null) { set(true, it) }
+        ly.anoma.hex.Needs(enabled, R.string.log_speed) {
+            Toggle(stringResource(R.string.log_examples), stringResource(R.string.examples_help), examples,
+                enabled = snapshot != null) { set(true, it) }
+        }
     }
     if (stopping) Dialog(onDismissRequest = { stopping = false }) {
         Card {

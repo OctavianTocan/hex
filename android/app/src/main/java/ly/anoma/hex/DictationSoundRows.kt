@@ -70,7 +70,7 @@ private val SoundSet.character get() = when (this) {
     Card {
         SoundSet.entries.forEachIndexed { i, it ->
             if (i != 0) Rule()
-            Entry(stringResource(it.label), stringResource(it.character), value = if (it == chosen) "✓" else "",
+            ChoiceRow(stringResource(it.label), stringResource(it.character), it == chosen, it == SoundSet.Classic,
                 action = { if (chosen != it) choose(it); DictationSounds.audition(context, it) })
         }
     }
