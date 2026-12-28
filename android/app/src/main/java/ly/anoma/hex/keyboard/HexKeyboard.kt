@@ -782,7 +782,7 @@ class HexKeyboard : InputMethodService() {
         if (!kind.corrects || !FieldWords.allowed(kind.secure, kind.words, kind.keyEvents, kind.learns)) return options
         val input = currentInputConnection ?: return options
         val session = Nearby.session
-        val screen = Nearby.hintsForSession()
+        val screen = Nearby.screenHintsForSession()
         val terms = java.util.concurrent.atomic.AtomicReference(emptyList<String>())
         val grant = preferences.fieldGrant
         fun granted() = preferences.fieldWords && preferences.fieldGrant == grant

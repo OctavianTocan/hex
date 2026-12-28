@@ -498,7 +498,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             val placed = if (total == null) listOf(SplitKeys.Span(at, width, 0f))
                 else SplitKeys.spans(at, width, 10f, total, twin = k === spaceKey)
             bottom.place(k, placed[0].start, placed[0].width)
-            if (placed[0].shift != 0f) splitShifts[k] = placed[0].shift
+            if (placed[0].shift != 0f) splitShifts[k] = placed[0].shift else splitShifts.remove(k)
             placed.getOrNull(1)?.let { bottom.place(spaceTwin, it.start, it.width); splitShifts[spaceTwin] = it.shift; twinned = true }
             spans += placed; at += width
         }

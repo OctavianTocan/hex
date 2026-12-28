@@ -294,6 +294,23 @@ The separate arcade effects come from `scripts/own/sounds/arcade.py`.
 
 ### Android typing and dictation acceptance
 
+- Words in the field is disabled initially and independent of typing and screen
+  hints. With a populated typing cache, confirm that only a current, eligible
+  take with permission can use nearby field terms. Revoke and re-enable while
+  the editor is slow. An older response must stay invalid. A backup or template
+  must never grant consent. Exclude private and protected editors, exercises,
+  commands and translation.
+- Split is off by default. Check the 600 dp smallest-width boundary with both
+  hands, Standard, Honeycomb off. Check the inert gap, duplicated center keys,
+  independent Space gestures and right-side swipe trail. Join on incompatible
+  layouts and exercises. Switch back and verify the saved layout and learning.
+- Compare the same typed prefix before different following words. At a gap,
+  only a labelled + action may insert a bridge. With the caret inside a word,
+  require both fragments to match a completion or use the existing spelling
+  action. Keep the end-of-field ghost guard. Test one tap, Undo, next key,
+  ordinary Space, stale suffix, selection, foreign composition, slow reads and
+  loss of focus. Verify text **and** caret. A queued write is never retried.
+
 - A strip correction in ordinary prose owns a complete word, the two neighboring
   fragments, the editor session, connection, generation and collapsed selection.
   At field end the same edit supplies a space. Step across one existing ASCII
