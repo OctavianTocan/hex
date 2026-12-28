@@ -6,7 +6,15 @@ import android.content.Context
 import android.content.ContextParams
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioManager
 import android.os.Bundle
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.speech.RecognitionSupport
+import ly.anoma.hex.own.Models
+import ly.anoma.hex.speech.DictationLanguage
+import ly.anoma.hex.speech.ModelStore
 import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -20,17 +28,20 @@ import ly.anoma.hex.speech.SpeechPhase
 import ly.anoma.hex.speech.SpeechPreferences
 
 /** Labs › Dictation › Speech recognizer for apps: Hex answers apps that use Android's `SpeechRecognizer` with
- * [HexRecognitionService]. The lab is that service's enabled state, off in the manifest: while it is off Android never
+ * [HexRecognitionService]. The lab follows the component override or build default. While off Android never
  * lists Hex as a speech recognizer, and no setting can disagree with what Android offers. */
 internal object SpeechRecognizerLab {
     private fun component(context: Context) = ComponentName(context, HexRecognitionService::class.java)
 
     fun enabled(context: Context) =
-        context.packageManager.getComponentEnabledSetting(component(context)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        when (val state = context.packageManager.getComponentEnabledSetting(component(context))) {
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> context.packageName == "com.octaviantocan.hex"
+            else -> state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        }
 
     fun setEnabled(context: Context, on: Boolean) {
         context.packageManager.setComponentEnabledSetting(component(context),
-            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
             PackageManager.DONT_KILL_APP)
     }
 
@@ -72,6 +83,116 @@ class HexRecognitionService : RecognitionService() {
     private var listener: Callback? = null
     private var ready = false
     private var ended = false
+    private var recording: Recording? = null
+
+    // Android removes the session ID from other apps' recording configurations.
+    // The calling app is expected to be recording. Only Hex's own mic sessions
+    // (Home, keyboard, Quick Settings) compete with the shared local model.
+    private fun ownMicActive() = getSystemService(AudioManager::class.java)
+        ?.activeRecordingConfigurations?.any { it.clientAudioSessionId > 0 } == true
+
+    private fun languages(): List<String> {
+        val selected = Models.of(this, speech.options(null))
+        if (selected != null) return DictationLanguage.entries.filter { selected.writes(it) }.map { it.code }
+        return if (ModelStore.small.installed(this) != null) DictationLanguage.entries.map { it.code }
+        else if (ModelStore.english.installed(this) != null && speech.options(null).languages.all { it.code == "en" })
+            listOf("en")
+        else emptyList()
+    }
+
+    @android.annotation.TargetApi(33)
+    override fun onCheckRecognitionSupport(intent: Intent, callback: SupportCallback) {
+        if (!SpeechRecognizerLab.enabled(this)) return callback.onError(SpeechRecognizer.ERROR_CLIENT)
+        callback.onSupportResult(RecognitionSupport.Builder().setInstalledOnDeviceLanguages(languages()).build())
+    }
+
+    private inner class Recording(val pipe: ParcelFileDescriptor, val to: Callback, val partial: Boolean) {
+        val decoder = LocalSpeech(applicationContext)
+        val options = speech.options(null)
+        val job = -android.os.SystemClock.elapsedRealtimeNanos()
+        @Volatile var cancelled = false
+
+        fun cancel() {
+            cancelled = true
+            runCatching { pipe.close() }
+            runCatching { decoder.abort(job) }
+        }
+
+        fun finish(text: String, error: Int) = mainExecutor.execute {
+            if (recording !== this) return@execute
+            recording = null
+            if (text.isBlank()) {
+                listener = null
+                to.send { it.error(error) }
+            } else answer(text)
+        }
+
+        fun read() {
+            try {
+                val words = StringBuilder()
+                ParcelFileDescriptor.AutoCloseInputStream(pipe).use { input ->
+                    val bytes = ByteArray(6400)
+                    val pcm = ShortArray(16000 * 15)
+                    var count = 0
+                    var low = -1
+                    var quiet = 0
+                    var voiced = 0
+                    var previewAt = 48000
+                    fun preview(text: String) {
+                        if (!partial || text.isBlank() || cancelled) return
+                        mainExecutor.execute {
+                            if (recording === this) to.send { it.partialResults(Bundle().apply {
+                                putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(text))
+                            }) }
+                        }
+                    }
+                    fun flush(last: Boolean) {
+                        if (cancelled) return
+                        if (voiced > 160) {
+                            val text = decoder.decode(pcm, count, options, job).text.orEmpty().trim()
+                            if (text.isNotEmpty()) {
+                                if (words.isNotEmpty()) words.append(' ')
+                                words.append(text)
+                                if (!last) preview(words.toString())
+                            }
+                        }
+                        count = 0
+                        quiet = 0
+                        voiced = 0
+                        previewAt = 48000
+                    }
+                    while (!cancelled) {
+                        val n = input.read(bytes)
+                        if (n < 0) break
+                        for (i in 0 until n) {
+                            if (cancelled) return
+                            if (low < 0) low = bytes[i].toInt() and 255
+                            else {
+                                val sample = (low or (bytes[i].toInt() shl 8)).toShort()
+                                low = -1
+                                pcm[count++] = sample
+                                if (kotlin.math.abs(sample.toInt()) > 130) { voiced++; quiet = 0 } else quiet++
+                                if (count == pcm.size || (count >= 32000 && quiet >= 4800)) flush(false)
+                                else if (partial && count >= previewAt && voiced > 160) {
+                                    // Tentative words never enter the final transcript. Re-decode
+                                    // this short window once the speaker reaches a pause.
+                                    previewAt += 96000
+                                    val draft = decoder.decode(pcm, count, options, job).text.orEmpty().trim()
+                                    if (draft.isNotEmpty()) preview("$words $draft".trim())
+                                }
+                            }
+                        }
+                    }
+                    if (cancelled) return
+                    require(low < 0)
+                    flush(true)
+                }
+                finish(words.toString(), SpeechRecognizer.ERROR_NO_MATCH)
+            } catch (_: Exception) {
+                finish("", SpeechRecognizer.ERROR_AUDIO)
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -81,6 +202,32 @@ class HexRecognitionService : RecognitionService() {
     }
 
     override fun onStartListening(intent: Intent?, callback: Callback) {
+        if (Build.VERSION.SDK_INT >= 33 && intent?.hasExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE) == true) {
+            val pipe = intent.getParcelableExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, ParcelFileDescriptor::class.java)
+            val error = when {
+                pipe == null || !SpeechRecognizerLab.enabled(this) -> SpeechRecognizer.ERROR_CLIENT
+                listener != null || capture.phase != SpeechPhase.Idle || ownMicActive() -> SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                intent.getIntExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16000) != 16000 ||
+                    intent.getIntExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1) != 1 ||
+                    intent.getIntExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT) !=
+                        AudioFormat.ENCODING_PCM_16BIT -> SpeechRecognizer.ERROR_AUDIO
+                languages().isEmpty() -> SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+                else -> null
+            }
+            if (error != null) {
+                pipe?.close()
+                callback.send { it.error(error) }
+                return
+            }
+            listener = callback
+            ended = false
+            val session = Recording(requireNotNull(pipe), callback,
+                intent.getBooleanExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false))
+            recording = session
+            callback.send { it.readyForSpeech(Bundle()) }
+            Thread(session::read, "Hex recording").start()
+            return
+        }
         when {
             // The lab turned off while the app was bound: nothing to answer.
             !SpeechRecognizerLab.enabled(this) -> callback.send { it.error(SpeechRecognizer.ERROR_CLIENT) }
@@ -103,16 +250,20 @@ class HexRecognitionService : RecognitionService() {
     }
 
     override fun onStopListening(callback: Callback) {
-        if (listener != null) capture.finish()
+        if (listener != null && recording == null) capture.finish()
     }
 
     override fun onCancel(callback: Callback) {
         if (listener == null) return
         listener = null
-        capture.cancel()
+        val current = recording
+        recording = null
+        if (current != null) current.cancel() else capture.cancel()
     }
 
     override fun onDestroy() {
+        recording?.cancel()
+        recording = null
         listener = null
         if (::capture.isInitialized) capture.close()
         super.onDestroy()

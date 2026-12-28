@@ -148,6 +148,7 @@ android {
 
     defaultConfig {
         applicationId = "ly.anoma.hex"
+        manifestPlaceholders["recognizerEnabled"] = "false"
         minSdk = 31
         targetSdk = 36
         versionCode = 7
@@ -208,6 +209,7 @@ android {
         }
         create("own") {
             initWith(getByName("release"))
+            manifestPlaceholders["recognizerEnabled"] = "true"
             // Without the key the app comes out unsigned: scripts/own/build.sh signs what another computer built.
             signingConfig = signingConfigs.getByName("own").takeIf { it.storeFile != null }
             matchingFallbacks += "release"
