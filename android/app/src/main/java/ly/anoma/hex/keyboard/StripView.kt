@@ -8,9 +8,7 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
-import android.text.TextPaint
 import android.text.TextUtils
-import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -37,7 +35,6 @@ import ly.anoma.hex.own.use
 import ly.anoma.hex.speech.SpeechPhase
 import ly.anoma.hex.typing.Suggestion
 import ly.anoma.hex.useInter
-import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -116,8 +113,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                            val generation: Long,val connection: Any?,val range: EditorWord?)
     private var deferred: Deferred? = null
     private val slotViews: List<SuggestionSlot> = List(3) { SuggestionSlot(it) }
-    private val words = List(3) { Word(context) }
-    private val measurePaint = TextPaint()
+    private val suggestionLayout = SuggestionLayout(slotRow, slotViews, dp(56).toFloat())
+    private val words = suggestionLayout.words
     private val wordMotion = WordMotion(slotRow, words)
     // While somebody types fast the suggestions can wait for a short pause (Moves.wordsWait).
     private var askedAt = 0L
@@ -632,7 +629,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             refusable[i] = slot != null && !typed && !emoji && ' ' !in s
             // As in Gboard: no quotes and no chip. The word in the middle is bold, and a line under each says which of its
             // letters are the ones typed so far.
-            val same = if (slot == null || typed || emoji) 0 else begunWith(s, token)
+            val same = if (slot == null || typed || emoji) 0 else suggestionLayout.begunWith(s, token)
             this.words[i].text = if (same == 0) s else android.text.SpannableString(s).apply {
                 setSpan(android.text.style.UnderlineSpan(), 0, same, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
@@ -650,47 +647,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val filled = (0..2).map { words[it].text.isNotEmpty() }
         dividers[0].visibility = if (!filled[0] || !filled[1]) INVISIBLE else VISIBLE
         dividers[1].visibility = if (!filled[1] || !filled[2]) INVISIBLE else VISIBLE
-        weigh()
+        suggestionLayout.weigh()
         wordMotion.after()
         update()
     }
     /** Whether [view] is one of the suggestions. */
     fun suggests(view: View) = slotViews.any { it === view }
-    /** How many letters [word] has in common with what was typed, from the start: without regard for capitals and accents,
-     * and past an apostrophe that was left out. */
-    private fun begunWith(word: String, typed: String): Int {
-        fun plain(c: Char) = if (c == '’') '\'' else
-            java.text.Normalizer.normalize(c.lowercaseChar().toString(), java.text.Normalizer.Form.NFD).first()
-        var at = 0; var next = 0; var same = 0
-        while (at < word.length && next < typed.length) {
-            val letter = plain(word[at])
-            if (letter == plain(typed[next])) { at++; next++; same = at } else if (letter == '\'') at++ else break
-        }
-        return same
-    }
-    /** Each slot's share of the row follows its word's width, so a short word leaves the room a long
-     * one needs; a word still wider than its share shrinks ([Word]) before it is ellipsized. A slot
-     * never falls below a tappable width. */
-    private fun weigh() {
-        // Equal shares, as Gboard's, while every word fits its own.
-        val filled = words.filter { it.text.isNotEmpty() }
-        val share = if (filled.isEmpty()) 0f else slotRow.width.toFloat() / filled.size
-        val equal = slotRow.width == 0 || filled.all { naturalWidth(it) + it.paddingLeft + it.paddingRight <= share }
-        for (i in 0..2) {
-            val word = words[i]
-            val params = slotViews[i].layoutParams as LinearLayout.LayoutParams
-            val weight = if (word.text.isEmpty()) 0f else if (equal) 1f else maxOf(
-                naturalWidth(word) + word.paddingLeft + word.paddingRight, dp(56).toFloat())
-            if (params.weight == weight) continue
-            params.weight = weight; slotViews[i].layoutParams = params
-        }
-    }
-    /** [word]'s width at the strip's own size, whatever size it shrank to for its last slot. */
-    private fun naturalWidth(word: TextView): Float {
-        measurePaint.set(word.paint)
-        measurePaint.textSize = dpToPx(StripText.SIZE, resources.displayMetrics)
-        return measurePaint.measureText(word.text, 0, word.text.length)
-    }
     /** Undo dictation shows in the slots' place, or goes. */
     fun undo(shown: Boolean) { undoing = shown; update() }
     /** The notice showing now, if any. */
@@ -1009,25 +971,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         super.onDetachedFromWindow()
     }
 
-    /** A slot's word: [StripText.SIZE] when it fits, smaller (down to [StripText.MIN]) before the
-     * strip ellipsizes it. The slot's width arrives as the measure spec, so nothing waits for layout. */
-    private class Word(context: Context) : TextView(context) {
-        private val measure = TextPaint()
-
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
-                val available = MeasureSpec.getSize(widthMeasureSpec) - compoundPaddingLeft - compoundPaddingRight
-                measure.set(paint)
-                val fitted = fitTextSize(available.toFloat(), StripText.SIZE, StripText.MIN) { sp ->
-                    measure.textSize = dpToPx(sp, resources.displayMetrics)
-                    ceil(measure.measureText(text, 0, text.length))
-                }
-                setTextSize(TypedValue.COMPLEX_UNIT_DIP, fitted)
-            }
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        }
-    }
-
     /** One of the strip's tools: its icon on the strip's line, with the cancel key's round press. */
     private fun toolButton(res: Int, label: Int, size: Int = 19, action: () -> Unit) = FrameLayout(context).apply {
         isFocusable = true; contentDescription = context.getString(label)
@@ -1047,11 +990,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(fill) })
     }
 }
-
-/** [size] in dp as pixels. The strip's words are in dp, not sp: as Gboard's suggestions (Gboard 15.1, emulator),
- * they keep their size whatever the system font size, so a larger font never crowds the strip. */
-private fun dpToPx(size: Float, metrics: DisplayMetrics): Float =
-    TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, size, metrics)
 
 /** How Undo dictation looks beside the hint line: while a dictation's note shares the line ([shared]) the chip is its
  * ↶ alone and the note may take two lines; otherwise the chip says "Undo dictation" and the line is one. */

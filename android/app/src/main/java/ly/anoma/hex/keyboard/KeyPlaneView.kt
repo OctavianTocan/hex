@@ -524,7 +524,15 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         cachedEvidence?.takeIf { it.available }?.let { return it }
         return ly.anoma.hex.own.FitEvidence.of(context,profileId,geometry).also { cachedEvidence = it }
     }
-    private enum class Aim { Saved, Trial, Live }
+    private val targets by lazy(LazyThreadSafetyMode.NONE) {
+        val board = FitBoard(this, rows, bottom, letters, spaceKey, side, reach, letterBand.pitch,
+            digitBand.pitch, rowHeight, bottomExtra)
+        FittedTargets(board,
+            current = { current }, learned = { learned }, evidence = { evidence },
+            available = { learned != null && revision == profiles.revision && !searching && !emojiOpen && !ime.engine.secure },
+            canRefine = { ime.engine.canStudyFit || exercise != null },
+            isAction = { it === enterKey || it === modeKey || it === emojiKey || it === spaceKey || it === deleteKey })
+    }
 
     /** Compare only actual, eligible letter taps. Neither language predictions
      * nor a word accepted by autocorrect are independent evidence. */
@@ -541,7 +549,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val x = p.x.toFloat()
         val y = p.y.toFloat()
         fun decision(aim: Aim): Char? {
-            val alternative = borrowedKey(cap,x-cap.left,y-row.top-cap.top,aim) ?: return original
+            val alternative = targets.borrowedKey(cap,x-cap.left,y-row.top-cap.top,aim) ?: return original
             return letters.entries.firstOrNull { it.value === alternative }?.key
         }
         val trained = decision(Aim.Saved) ?: return null
@@ -564,77 +572,6 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private var profileId = -1L
     private var manualGeometry = ""
 
-    /** Resolve the user's aim against the actual laid-out controls, including
-     * variable-width actions. Only DOWN is adjusted. Pointer movement, hold
-     * slop, swipe samples and the word decoder see the original coordinates. */
-    private fun fittedKey(x: Float,y: Float,aim: Aim): KeyCap? {
-        val map = learned ?: return null
-        val page = current ?: return null
-        val pitch = (width-2*side)/10f
-        val rowPitch = if (page.digits != null) letterBand.pitch.toFloat()
-            else (rows.height-reach-(if (page.pad == null) 0 else rowHeight+bottomExtra))/3f
-        if (pitch <= 0 || rowPitch <= 0) return null
-        val origin = rows.top+reach+(if (page.digits == null) 0 else digitBand.pitch)
-        val u = (x-side)/pitch
-        val v = (y-origin)/rowPitch
-        val stats = evidence?.takeIf { aim != Aim.Saved && (ime.engine.canStudyFit || exercise != null) && v >= 0f && v < 3f }
-        val region = stats?.region(u,v) ?: 0
-        val dx = stats?.delta(region,"X",aim == Aim.Trial) ?: 0f
-        val dy = stats?.delta(region,"Y",aim == Aim.Trial) ?: 0f
-        val savedX = side + map.x(u,v)*pitch
-        val savedY = origin + map.y(u,v)*rowPitch
-        fun find(group: ViewGroup, localX: Float, localY: Float): KeyCap? {
-            for (i in 0 until group.childCount) {
-                val child = group.getChildAt(i)
-                if (child.visibility != VISIBLE || localX < child.left || localX >= child.right ||
-                    localY < child.top || localY >= child.bottom) continue
-                if (child is KeyCap) return child
-                if (child is ViewGroup) return find(child,localX-child.left,localY-child.top)
-            }
-            return null
-        }
-        fun target(x: Float, y: Float): KeyCap? {
-            val parent = if (bottom.visibility == VISIBLE && y >= bottom.top) bottom else rows
-            return find(parent,x.coerceIn(0f,width-1f)-parent.left,y.coerceIn(0f,height-1f)-parent.top)
-        }
-        val saved = target(savedX,savedY)
-        // Evidence from words may only change a letter into another letter.
-        // Keep the trained boundary with Space and the number row intact.
-        if (dx == 0f && dy == 0f || saved == null || saved !in letters.values) return saved
-        return target(savedX-dx*pitch,savedY-dy*rowPitch)?.takeIf { it in letters.values } ?: saved
-    }
-
-    /** Android keeps the physical owner for holds, swipes and multi-touch.
-     * Only a plain tap can borrow a neighboring printable key. Never enlarge
-     * an action such as Delete, Enter, a mode change or a voice shortcut. */
-    private fun borrowedKey(key: KeyCap, x: Float, y: Float, aim: Aim = Aim.Live): KeyCap? {
-        if (learned == null || revision != profiles.revision || searching || emojiOpen || ime.engine.secure) return null
-        fun printable(cap: KeyCap) = cap.textEntry && cap.label != null && cap !== enterKey &&
-            cap !== modeKey && cap !== emojiKey && cap !== spaceKey && cap !== deleteKey &&
-            cap.sound != AudioManager.FX_KEYPRESS_DELETE && cap.sound != AudioManager.FX_KEYPRESS_RETURN
-        if (!printable(key)) return null
-        if (kotlin.math.abs(x-key.width/2f) < key.width*.27f &&
-            kotlin.math.abs(y-key.height/2f) < key.height*.27f) return null
-        val row = key.parent as? KeyRowLayout ?: return null
-        var px = key.left+x
-        var py = key.top+y
-        var parent: android.view.ViewParent? = row
-        while (parent !== this) {
-            val view = parent as? View ?: return null
-            px += view.left-view.scrollX
-            py += view.top-view.scrollY
-            parent = view.parent
-        }
-        // Never borrow through the symbol pad's scrollable operator column.
-        if (current?.pad == Pad.Symbols && px < side+(width-2*side)*.18f) return null
-        // Refinement is justified only by letter evidence. Even the edge of
-        // a digit or Space keeps its saved practice mapping on every page.
-        val saved = fittedKey(px,py,Aim.Saved)
-        val candidate = if (aim == Aim.Saved || evidence == null || !letters.containsValue(key) ||
-            saved == null || !letters.containsValue(saved)) saved
-        else fittedKey(px,py,aim)?.takeIf { letters.containsValue(it) } ?: saved
-        return candidate?.takeIf { it !== key && (printable(it) || it === spaceKey) }
-    }
     private val groups = mutableListOf<Pair<KeyCap,String>>()
     private fun eligible(page: KeyboardPage?) = page != null && !page.symbols && page.pad == null &&
         !ime.engine.secure && !searching && page.letterLayout == "en" && page.lines == thumbRows
@@ -652,81 +589,32 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             return
         }
         val grid = geometry() ?: return
-        val plane = grid.plane ?: return
-        val previous = if (check.mode.fit) check.layout else check.standardLayout
-        if (previous != null && previous != plane.key) {
-            check.explanation = "Keyboard size changed. Cancel and start a separate check."
-            return
-        }
-        if (check.mode.fit) check.layout = plane.key else check.standardLayout = plane.key
-        if (check.mode.fit) {
-            val shape = evidenceGeometry ?: return check.unavailable("Practice unavailable on this board")
-            if (check.evidence == null) {
-                check.frozenGeometry = shape
-                check.evidence = ly.anoma.hex.own.FitEvidence.snapshot(context,profileId,shape)
-            }
-            if (check.frozenGeometry != shape) return
-            if (!check.exploring && check.mode.refined && check.evidence?.hasApplied != true)
-                return check.unavailable("No promoted refinement for this size")
-        }
-        if (check.word != null) return
-        val w = ime.engine.exerciseWord() ?: run {
-            check.explanation = "Waiting for the typing model. Tap a key when it is ready."
-            return
-        }
-        val language = if (check.spanish) "es" else "en"
-        if (w.decoder.model.language != language && w.twin?.decoder?.model?.language != language) {
-            check.explanation = "This prompt language needs its typing dictionary. Choose a matching keyboard language first."
-            return
-        }
-        if (check.mode.adaptive) {
-            if (check.model?.personal(grid) == null)
-                return check.unavailable("No active Adaptive touch centers for this layout")
-            w.adaptive = check.model
-        }
-        check.word = w
+        check.prepare(context, grid, profileId, evidenceGeometry, ime.engine::exerciseWord)
     }
 
     // Only the empty Settings exercise editor reaches this handler. Consume the
     // complete gesture before ordinary key listeners, learning or editor writes.
-    private var exerciseDown: KeyPoint? = null
+    private val exerciseGesture = ExerciseGesture()
     fun exerciseTouch(event: MotionEvent) {
         val check = exercise ?: return
         if (check.done || !isShown || !eligible(current) || look.honeycomb ||
             profiles.revision != check.revision || !ime.engine.previewsAllowed ||
             ime.engine.selectionStart != 0 || ime.engine.selectionEnd != 0) {
-            exerciseDown = null
+            exerciseGesture.cancel()
             check.explanation = "Check paused. Return to the empty exercise on English QWERTY."
             return
         }
         if (check.mode != exerciseMode || check.word == null) {
             prepareExercise(check)
-            exerciseDown = null
+            exerciseGesture.cancel()
             return
         }
         val x = (event.x-left-rows.left).toDouble()
         val y = (event.y-top-rows.top).toDouble()
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { exerciseDown = KeyPoint(x,y); return }
-            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
-                exerciseDown = null
-                check.ignore(if (event.pointerCount > 1) "Two fingers landed together. Try this letter again."
-                    else "Tap interrupted. Try again.")
-                return
-            }
-        }
-        val p = exerciseDown ?: return
-        if (kotlin.math.hypot(p.x-x,p.y-y) > ViewConfiguration.get(context).scaledTouchSlop*2 ||
-            event.eventTime-event.downTime >= ViewConfiguration.getLongPressTimeout()) {
-            exerciseDown = null
-            check.ignore("That was a drag or hold. Tap again.")
-            return
-        }
-        if (event.actionMasked != MotionEvent.ACTION_UP) return
-        exerciseDown = null
+        val p = exerciseGesture.tap(event, x, y, context, check::ignore) ?: return
         val g = geometry() ?: return
         val plane = g.plane ?: return
-        if (plane.key != (if (check.mode.fit) check.layout else check.standardLayout)) return
+        if (plane.key != check.currentLayout) return
         val w = check.word ?: return
         fun inside(cap: View?): Boolean {
             if (cap == null || !cap.isShown) return false
@@ -748,7 +636,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val cell = plane.cells[slot]
         fun choice(aim: Aim): Char? {
             if (learned == null) return null
-            val other = borrowedKey(cap,(p.x-cell.left).toFloat(),(p.y-cell.top).toFloat(),aim) ?: return raw
+            val other = targets.borrowedKey(cap,(p.x-cell.left).toFloat(),(p.y-cell.top).toFloat(),aim) ?: return raw
             if (other === spaceKey) return ' '
             return letters.entries.firstOrNull { it.value === other }?.key
         }
@@ -1619,7 +1507,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         var session = -1L
         var downCaret = -1
         var scrub = false
-        var range: KeyboardEngine.HoneyRange? = null
+        var range: HoneyRange? = null
         var count = 0
         fun finish(): Boolean {
             // The key types: its touch is no swipe any more.
@@ -1708,7 +1596,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                     // Physical calibration wins. Only an unresolved tap can
                     // consult word context, exactly once for popup and lift.
                     downCaret = ime.engine.selectionStart
-                    borrowed = borrowedKey(k,downX,downY)
+                    borrowed = targets.borrowedKey(k,downX,downY)
                     down(e,borrowed != null)
                     tapConnection = if (borrowed != null) ime.currentInputConnection else null
                     borrowedText = borrowed?.let { cap -> letters.entries.firstOrNull { it.value === cap }?.let { cased(it.key) } }
@@ -2158,7 +2046,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         ime.engine.cancelShift()
     }
     override fun onDetachedFromWindow() {
-        exerciseDown = null
+        exerciseGesture.cancel()
         cancelGestures()
         super.onDetachedFromWindow()
     }

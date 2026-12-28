@@ -30,6 +30,8 @@ import ly.anoma.hex.typing.SwipeReader
 import ly.anoma.hex.typing.TypingModel
 import ly.anoma.hex.typing.TypingPreferences
 import ly.anoma.hex.typing.TypingWord
+import ly.anoma.hex.typing.corrector
+import ly.anoma.hex.typing.exerciseCopy
 
 /** Keys in, text out: the current word, autocorrection and its undo, spaces, shift and the key pages.
  * It talks to the editor only through [KeyboardTextTarget] and to the views through [KeyboardSurface]. */
@@ -83,8 +85,6 @@ internal class KeyboardEngine(
         const val CLEARLY = 2.0
         /** What a word costs at most, in nats, that its language uses often. */
         const val OFTEN = 7.0
-        /** The cursor rests this long in a word before others are offered for it. */
-        const val REVISIT_MS = 150L
         /** How much of the text a full stop looks back over, and how many of its words. */
         const val SENTENCE = 400
         const val SENTENCE_WORDS = 40
@@ -347,7 +347,7 @@ internal class KeyboardEngine(
         honeySession++
         invalidateChoices()
         showStrip(emptyList())
-        forgetOwned()
+        kanaEdits.clear()
         tracker.finish()
         edited()
         // The previous field's word, composing region and all, is gone with it.
@@ -356,7 +356,7 @@ internal class KeyboardEngine(
         val field = FieldTyping.of(attribute.inputType, attribute.imeOptions)
         honeyRemoved = null
         secure = field.secure
-        romanTail = ""
+        kanaEdits.romanTail = ""
         wordField = field.words
         correctingField = field.corrects
         exactField = field.exact
@@ -380,21 +380,7 @@ internal class KeyboardEngine(
     }
 
     fun updateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int) {
-        if (ownedConnection != null) {
-            val collapsed = newSelStart == newSelEnd && newSelStart >= 0
-            val queued = ownedMoves.indexOfFirst { it.first == oldSelStart && it.second == newSelStart }
-            when {
-                !collapsed || ownedConnection !== target.connectionToken -> forgetOwned()
-                newSelStart == selStart -> ownedMoves.clear()
-                oldSelStart == oldSelEnd && queued >= 0 -> {
-                    // This acknowledges an earlier commit. Keep the latest predicted caret
-                    // until its callback arrives, and check live text before any replacement.
-                    repeat(queued+1) { ownedMoves.removeFirst() }
-                    return
-                }
-                else -> forgetOwned()
-            }
-        }
+        if (kanaEdits.acknowledgesEarlier(oldSelStart, oldSelEnd, newSelStart, newSelEnd, selStart)) return
         // Fast editors may acknowledge an older key after the next key was
         // committed. Do not rewind our caret or discard the current word.
         if (newSelStart == newSelEnd && expectedCaret >= 0 && selStart == expectedCaret &&
@@ -418,7 +404,7 @@ internal class KeyboardEngine(
         resumeIfEmpty()
         dictated?.let { if (!undoable(it)) offerUndo(null) }
         if (!relocated && oldSelStart == newSelStart && oldSelEnd == newSelEnd && newSelStart == newSelEnd &&
-            !composing && !marked && !surfaceHasDraft() && pendingRevisit == null && undo == null) revisitSoon()
+            !composing && !marked && !surfaceHasDraft() && !checkingWord && undo == null) revisitSoon()
         if (relocated || oldSelStart != newSelStart || oldSelEnd != newSelEnd) {
             if (expectedCaret >= 0) {
                 if (newSelStart == expectedCaret && newSelEnd == expectedCaret) {
@@ -820,9 +806,8 @@ internal class KeyboardEngine(
                     // Only a pause can start the bounded fallback. Do not disturb
                     // a real correction or an already compelling completion.
                     if (snapshot.requests.isNotEmpty() && canLookAgain()) {
-                        pendingRevisit = request
-                        surface?.pauseIdlePrediction()
-                        spellingChoices(snapshot,request) { choices ->
+                        spelling.begin(request)
+                        spelling.search(snapshot,request) { choices ->
                             if (w.token == token && choices.isNotEmpty() && !surfaceHasDraft()) {
                                 val range = target.wordAt(request.connection,request.caret)
                                 if (range != null && request.valid() && range.spelling == token &&
@@ -856,21 +841,13 @@ internal class KeyboardEngine(
             one === fixer && (one.shortcut || !keeps(one.decoder.model.language,one.token,text))
         }
     }
-    /** The language that corrects this word: the one it fits, the one of the last words when both do. */
     // A separate word buffer for the prompted board. No editor edits, labels,
     // history, or model updates. The active language pair still competes.
     internal fun exerciseWord(): TypingWord? {
         val source = word ?: return null
         if (!eligibleTouchField || source.standIn || !plainTextField() || selStart != 0 || selEnd != 0 ||
             japanese || symbols || swiping || emojiQuery != null) return null
-        fun copy(w: TypingWord) = TypingWord(w.decoder,w.spatial).also {
-            it.retainContext = false
-            it.addsCapitals = w.addsCapitals
-            it.suggestSwearWords = w.suggestSwearWords
-            it.letterSpaces = w.letterSpaces
-            it.exercise = true
-        }
-        return copy(source).also { it.twin = source.twin?.let(::copy) }
+        return exerciseCopy(source)
     }
     internal fun exerciseFinish(w: TypingWord): String {
         val by = corrector(w)
@@ -879,12 +856,6 @@ internal class KeyboardEngine(
         }?.replacement ?: w.token
     }
 
-    private fun corrector(w: TypingWord): TypingWord {
-        val twin = w.twin?.takeIf { it.token == w.token } ?: return w
-        if (w.shortcut || w.owned || w.slang) return w
-        if (twin.shortcut || twin.owned || twin.slang && (w.token.length > 2 || w.token.equals("ok", ignoreCase = true)) && !ly.anoma.hex.own.TwoLanguages.has(w.decoder.model, w.token)) return twin
-        return if (twin.fit(unfinished = false, near = true) + OTHER < w.fit(unfinished = false, near = true)) twin else w
-    }
     /** Whether a word starts after [before] in either language: French has one after "l'". */
     private fun starts(w: TypingWord, before: String) = w.startsWord(before) || w.twin?.startsWord(before) == true
     private fun phrase(w: TypingWord, before: String) = w.textReplacement(before) ?: w.twin?.textReplacement(before)
@@ -1087,70 +1058,21 @@ internal class KeyboardEngine(
     internal val previewsAllowed get() = !japanese && correctingField && learnsTyping && !privately() && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
     internal val canPreviewInEditor get() = previewsAllowed && !composing && !marked && !swiping && plainTextField()
     internal fun atEnd() = previewsAllowed && target.after(1) == "" && target.selected().isNullOrEmpty()
-    private fun predictionDraft(length: Int = ly.anoma.hex.own.PredictionWindow.DRAFT) =
-        if (previewsAllowed) target.draftAtEnd(length) else null
-
-    internal fun completion(typed: String, suffix: String): (() -> Boolean)? {
-        val w = word ?: return null
-        if (typed.length < 2 || typed != w.token || !hardwareTyping || swiping || !atEnd() ||
-            w.knows(typed) || w.twin?.knows(typed) == true) return null
-        val start = before()
-        if (!start.endsWith(typed)) return null
-        val generation = edits
-        return {
-            if (generation == edits && w === word && w.token == typed && hardwareTyping && !swiping &&
-                atEnd() && before() == start) chooseSuggestion(typed + suffix) else false
-        }
-    }
-
-    /** A letter inside an already validated phrase simply moves the ink boundary.
-     * Require the same immediate draft, and yield to Space at any real word. */
-    internal fun following(typed: String, rest: String, required: String = typed): (() -> Boolean)? {
-        val w = word ?: return null
-        if (!hardwareTyping || swiping || typed != w.token || !canPreviewInEditor || rest.isBlank()) return null
-        if (typed.isNotEmpty() && !rest.startsWith(' ') && (w.knows(typed) || w.twin?.knows(typed) == true)) return null
-        val start = predictionDraft()?.takeIf { it.endsWith(required) } ?: return null
-        val generation = edits
-        return {
-            generation == edits && w === word && w.token == typed && hardwareTyping && !swiping &&
-                predictionDraft() == start && appendPrediction(rest)
-        }
-    }
-
-    /** A partial phrase only appends the remaining text. Never replace or learn the typed prefix. */
-    internal fun predictSuffix(run: PredictionRun?, starters: Boolean, typed: String, limit: Int, threshold: Int, showAfter: Long, carry: String?, current: () -> Boolean,
-                               ready: (String, () -> Boolean) -> Unit): Boolean {
-        val w = word ?: return false
-        if (!hardwareTyping || typed != w.token || typed.length !in 1..16 || swiping ||
-            w.knows(typed) || w.twin?.knows(typed) == true) return false
-        val model = w.decoder.model
-        val net = model.sentence ?: return false
-        if (model.language !in ly.anoma.hex.own.Sentence.KNOWN) return false
-        val start = predictionDraft() ?: return false
-        if (!start.endsWith(typed)) return false
-        run?.start(start)
-        val prefix = start.dropLast(typed.length)
-        val opener = prefix.isBlank() || prefix.endsWith('\n') || prefix.trimEnd().lastOrNull() in listOf('.', '!', '?')
-        if (opener && !starters || prefix.isNotEmpty() && !prefix.last().isWhitespace()) return false
-        val generation = edits
-        val swears = w.suggestSwearWords
-        fun valid() = edits == generation && word === w && w.token == typed && hardwareTyping &&
-            !swiping && w.suggestSwearWords == swears && predictionDraft() == start
-        val sent = android.os.SystemClock.elapsedRealtime()
-        net.enqueue {
-            if (edits != generation || !current()) return@enqueue
-            val queued = android.os.SystemClock.elapsedRealtime()
-            val suffix = guard("phrase suffix", null) { net.suffix(prefix, typed, limit, threshold, swears, carry) }
-            run?.response(if (opener) "First words" else "h4x Context", if (suffix == null) "miss" else "candidate", queued - sent)
-            main?.postAtTime({
-                if (current() && valid()) {
-                    val text = suffix?.let { smartWord(if (w.addsCapitals) it else it.lowercase()) }.orEmpty()
-                    ready(text) { text.isNotEmpty() && valid() && appendPrediction(text) }
-                }
-            }, maxOf(showAfter, android.os.SystemClock.uptimeMillis()))
-        }
-        return true
-    }
+    internal val predictions = PredictionSession(main, object : PredictionEditor {
+        override val word get() = this@KeyboardEngine.word
+        override val edits get() = this@KeyboardEngine.edits
+        override val hardwareTyping get() = this@KeyboardEngine.hardwareTyping
+        override val swiping get() = this@KeyboardEngine.swiping
+        override val attached get() = surface != null
+        override val previewsAllowed get() = this@KeyboardEngine.previewsAllowed
+        override val canPreviewInEditor get() = this@KeyboardEngine.canPreviewInEditor
+        override fun atEnd() = this@KeyboardEngine.atEnd()
+        override fun before() = this@KeyboardEngine.before()
+        override fun predictionDraft(length: Int) = if (previewsAllowed) target.draftAtEnd(length) else null
+        override fun smartWord(text: String) = this@KeyboardEngine.smartWord(text)
+        override fun chooseSuggestion(text: String) = this@KeyboardEngine.chooseSuggestion(text)
+        override fun appendPrediction(text: String) = this@KeyboardEngine.appendPrediction(text)
+    })
 
     private fun appendPrediction(text: String): Boolean {
         edited()
@@ -1166,130 +1088,6 @@ internal class KeyboardEngine(
         showPredictions(after)
         inputDone()
         return true
-    }
-
-    internal fun measurePrediction(): PredictionRun? {
-        val session = ly.anoma.hex.own.KeyboardStats.consent ?: return null
-        if (!hardwareTyping || !previewsAllowed) return null
-        return PredictionRun(session, word?.decoder?.model?.language ?: return null)
-    }
-
-    internal fun restToken(): String? {
-        val w = word ?: return null
-        if (!hardwareTyping || swiping || !atEnd()) return null
-        return w.token
-    }
-
-    internal fun completedToken(typed: String): Boolean {
-        val w = word ?: return false
-        return typed.isNotEmpty() && hardwareTyping && !swiping && canPreviewInEditor &&
-            typed == w.token && w.knows(typed)
-    }
-
-    internal var phraseProvider = ""
-        private set
-    internal fun predictPhrase(run: PredictionRun?, limit: Int, threshold: Int, choice: Int, starters: Boolean,
-                               showAfter: Long, completed: String, current: () -> Boolean, ready: (String, () -> Boolean) -> Unit) {
-        val w = word ?: return
-        val model = w.decoder.model
-        if (!hardwareTyping || !previewsAllowed || w.token != completed || swiping ||
-            model.language !in ly.anoma.hex.own.Sentence.KNOWN) return
-        val net = model.sentence
-        val reach = net?.windowSize() ?: ly.anoma.hex.own.PredictionWindow.DRAFT
-        val start = predictionDraft(reach) ?: return
-        val generation = edits
-        val swears = w.suggestSwearWords
-        fun valid() = generation == edits && w === word && surface != null && hardwareTyping && !swiping &&
-            w.token == completed && predictionDraft(reach) == start && w.suggestSwearWords == swears
-        val trim = start.trimEnd()
-        val opening = trim.isEmpty() || start.endsWith('\n') || trim.last() in ".!?"
-        // An existing draft can end in a completed word without a trailing space.
-        val bare = !opening && start.last().isLetter()
-        if (completed.isNotEmpty() && (!bare || !start.endsWith(completed) || !completedToken(completed))) return
-        if (!opening && (!bare && !start.last().isWhitespace() || start.none(Char::isLetter) || net == null)) return
-        if (bare && (!canPreviewInEditor || !TypingWord.endsBareWord(start))) return
-        // A reopened draft has no live typing token. A partial word at its end
-        // should be completed in place, without inventing a leading space.
-        if (bare && completed.isEmpty() && choice == 0 && net != null) {
-            val partial = TypingWord.previousWord(start)
-            if (partial.length in 1..16 && !w.knows(partial) && w.twin?.knows(partial) != true) {
-                val before = start.dropLast(partial.length)
-                if (before.isNotEmpty() && !before.last().isWhitespace()) return
-                val initial = before.isBlank() || before.endsWith('\n') || before.trimEnd().lastOrNull() in listOf('.', '!', '?')
-                if (initial && !starters) return
-                run?.start(start)
-                net.enqueue {
-                    if (!current() || edits != generation) return@enqueue
-                    val rest = guard("resting word", null) {
-                        net.suffix(before, partial, limit, threshold, swears, null)
-                    }
-                    run?.response("h4x Context", if (rest == null) "miss" else "candidate")
-                    if (!rest.isNullOrBlank()) main?.postAtTime({
-                        if (current() && valid()) {
-                            val text = smartWord(if (w.addsCapitals) rest else rest.lowercase())
-                            phraseProvider = "h4x Context"
-                            ready(text) { valid() && appendPrediction(text) }
-                        }
-                    }, maxOf(showAfter, android.os.SystemClock.uptimeMillis()))
-                }
-                return
-            }
-        }
-        if (opening) {
-            if (!starters || !canPreviewInEditor || trim.endsWith("...")) return
-            val lead = if (start.isNotEmpty() && !start.last().isWhitespace()) " " else ""
-            val deadline = maxOf(showAfter, android.os.SystemClock.uptimeMillis() + 390L)
-            run?.start(start)
-            fun deliver(starter: String?) {
-                if (!current()) return
-                run?.response("Sentence start", if (starter == null) "miss" else "candidate")
-                if (starter == null) return
-                val phrase = lead + if (w.addsCapitals) starter.replaceFirstChar { it.uppercase() } else starter.lowercase()
-                main?.postAtTime({
-                    if (current() && valid()) {
-                        phraseProvider = if (trim.isEmpty()) "Sentence starters" else "h4x Context · sentence start"
-                        ready(phrase) { valid() && appendPrediction(phrase) }
-                    }
-                }, maxOf(deadline, android.os.SystemClock.uptimeMillis()))
-            }
-            if (trim.isEmpty()) {
-                // With no text to condition on, use a small neutral, optional initial suggestion.
-                deliver(SentenceOpeners.first(model.language)?.takeUnless { starter ->
-                    starter.lowercase().split(' ').any {
-                        val id = model.index(it)
-                        id < 0 || model.neverSuggest.blocks(id, swears, -1)
-                    }
-                })
-            } else net?.enqueue {
-                if (current() && edits == generation) deliver(guard("sentence opening", null) {
-                    net.opening(start, limit, threshold, swears)
-                })
-            }
-            return
-        }
-        run?.start(start)
-        val sent = android.os.SystemClock.elapsedRealtime()
-        net?.enqueue {
-            if (!current() || edits != generation) return@enqueue
-            val waited = android.os.SystemClock.elapsedRealtime() - sent
-            guard("phrase", Unit) {
-                var provider = ""
-                net.predict(if (bare) "$start " else start, limit, threshold, swears, choice, { edits == generation && current() },
-                    { name, found ->
-                        provider = if (choice == 2 && name != "Gemini Nano") "$name · local alternative to Nano" else name
-                        run?.response(name, if (found) "candidate" else "miss", waited)
-                    }) { phrase ->
-                    if (phrase != null) main?.postAtTime({
-                        if (current() && valid()) {
-                            phraseProvider = provider
-                            val text = smartWord(if (w.addsCapitals) phrase else phrase.lowercase())
-                            if (bare) ready(" $text") { valid() && appendPrediction(" $text") }
-                            else ready(text) { valid() && chooseSuggestion(text) }
-                        }
-                    }, maxOf(showAfter, android.os.SystemClock.uptimeMillis()))
-                }
-            }
-        }
     }
 
     private fun forgetFieldWords() {
@@ -1551,19 +1349,18 @@ internal class KeyboardEngine(
         return true
     }
 
-    // A word offer belongs to one connection, field, edit and absolute caret.
-    // The generation also invalidates a round trip away from the same caret.
-    @Volatile private var choiceGeneration = 0L
-    private var revisit: Runnable? = null
-    private var pendingRevisit: WordOwner? = null
-    internal val checkingWord get() = pendingRevisit != null
-    private inner class WordOwner(val connection: Any,val caret: Int) {
-        val generation = choiceGeneration
+    private val spelling = SpellingSearch<WordOwner>(main, background, ::canLookAgain,
+        pause = { surface?.pauseIdlePrediction() },
+        resume = { if (wordOffer == null) surface?.resumeIdlePrediction() })
+    internal val checkingWord get() = spelling.busy
+
+    private inner class WordOwner(val connection: Any,val caret: Int) : SpellingSearch.Owner {
+        override val generation = spelling.generation
         private val session = honeySession
         private val revision = edits
         private val active = word
         fun sameField() = session == honeySession && connection === target.connectionToken
-        fun valid() = generation == choiceGeneration && sameField() && revision == edits &&
+        override fun valid() = generation == spelling.generation && sameField() && revision == edits &&
             active === word && caret == selStart && caret == selEnd
     }
     private fun ownerOfWord(): WordOwner? {
@@ -1571,11 +1368,8 @@ internal class KeyboardEngine(
         return WordOwner(target.connectionToken ?: return null,selStart)
     }
     private fun invalidateChoices() {
-        choiceGeneration++
+        spelling.invalidate()
         liveSpelling = null
-        pendingRevisit = null
-        revisit?.let { main?.removeCallbacks(it) }
-        revisit = null
         cancelChip()
     }
     private fun surfaceHasDraft() = surface?.composingPreview == true
@@ -1585,35 +1379,12 @@ internal class KeyboardEngine(
         plainTextField() && target.connected &&
         selStart >= 0 && selStart == selEnd && surface?.correctionAllowed != false
 
-    /** Run only the bounded lexicon traversal off the editor thread. Never
-     * access a mutable current word or an InputConnection on the worker. */
-    private fun spellingChoices(snapshot: JointStrip,owner: WordOwner,
-                                deliver: (Map<TypingModel,List<SpellingChoices.Choice>>) -> Unit) {
-        val requests = snapshot.requests
-        if (requests.isEmpty()) return
-        val generation = owner.generation
-        background.execute {
-            fun current() = generation == choiceGeneration
-            if (!current()) return@execute
-            val results = guard("spelling choices",emptyMap<TypingModel,List<SpellingChoices.Choice>>()) {
-                requests.associate { it.model to it.find(::current) }.filterValues { it.isNotEmpty() }
-            }
-            if (!current()) return@execute
-            val apply = Runnable {
-                try {
-                    if (owner.valid() && canLookAgain() && pendingRevisit === owner) guard("word choices",Unit) { deliver(results) }
-                } finally { finishRevisit(owner) }
-            }
-            main?.post(apply) ?: apply.run()
-        }
-    }
-
     private inner class Instead(val words: List<String>,val before: String,val after: String,
                                 val owner: WordOwner? = null,val range: EditorWord? = null)
     private var instead: Instead? = null
     private var liveSpelling: Instead? = null
     internal val wordOffer get() = instead?.range ?: liveSpelling?.range
-    internal val choiceRevision get() = choiceGeneration
+    internal val choiceRevision get() = spelling.generation
     var revisiting = false
         private set
 
@@ -1632,29 +1403,10 @@ internal class KeyboardEngine(
         }
     }
 
-    private fun finishRevisit(owner: WordOwner) {
-        if (pendingRevisit !== owner) return
-        pendingRevisit = null
-        if (wordOffer == null && owner.valid()) surface?.resumeIdlePrediction()
-    }
-
     private fun revisitSoon() {
         if (!canLookAgain() || word?.standIn != false || instead?.range == null && instead != null) return
         val owner = ownerOfWord() ?: return
-        revisit?.let { main?.removeCallbacks(it) }
-        pendingRevisit = owner
-        // Cancel only idle phrase work. A composing suffix must not become
-        // part of the word being inspected just before the 150 ms deadline.
-        surface?.pauseIdlePrediction()
-        val run = Runnable {
-            if (pendingRevisit !== owner) return@Runnable
-            revisit = null
-            val searching = owner.valid() && canLookAgain() &&
-                guard("earlier word",false) { lookAgain(owner) }
-            if (!searching) finishRevisit(owner)
-        }
-        revisit = run
-        main?.postDelayed(run,REVISIT_MS) ?: run.run()
+        spelling.schedule(owner, ::lookAgain)
     }
 
     private fun lookAgain(owner: WordOwner): Boolean {
@@ -1713,7 +1465,7 @@ internal class KeyboardEngine(
         }
         offer(emptyMap())
         if (snapshot.requests.isEmpty()) return false
-        spellingChoices(snapshot,owner,::offer)
+        spelling.search(snapshot,owner,::offer)
         return true
     }
     /** The emoji for ":fire", once there are enough letters to tell. */
@@ -1923,28 +1675,13 @@ internal class KeyboardEngine(
         if (expectedCaret >= 0) recordExpectedCaret(expectedCaret + 1)
         return advanceBefore(before, 0, " ")
     }
-    private var romanTail = ""
-    private var romanCaret = -1
+    private val kanaEdits = KanaEdits(target)
     private var japanese = false
-    private var flickUndo = ""
-    private var flickCaret = -1
-    private var ownedConnection: Any? = null
-    private val ownedMoves = ArrayDeque<Pair<Int,Int>>()
-    private fun forgetOwned() {
-        ownedMoves.clear()
-        ownedConnection = null
-        romanTail = ""; flickUndo = ""
-    }
-    private fun rememberOwned(connection: Any, from: Int) {
-        if (ownedConnection !== connection) ownedMoves.clear()
-        ownedConnection = connection
-        if (from != selStart) ownedMoves.addLast(from to selStart)
-        if (ownedMoves.size > 32) ownedMoves.removeFirst()
-    }
+
     fun japaneseInput(enabled: Boolean) {
         if (japanese == enabled) return
         japanese = enabled
-        forgetOwned()
+        kanaEdits.clear()
         surface?.beforePredictionKey(null)
         resetTyping(); clearSpaces(); showStrip(emptyList())
     }
@@ -1956,28 +1693,28 @@ internal class KeyboardEngine(
         val collapsed = at >= 0 && at == selEnd && !keyEventEditor
         if (kana) romaji(value) else type(value)
         if (collapsed && connection === target.connectionToken && selStart == at+value.length && selEnd == selStart) {
-            if (!kana) rememberOwned(connection,at)
-            flickCaret = selStart
-            flickUndo = value
+            if (!kana) kanaEdits.record(connection, at, selStart)
+            kanaEdits.flickCaret = selStart
+            kanaEdits.flickUndo = value
         }
     }
     fun undoFlick() {
-        val last = flickUndo
-        if (!secure && !keyEventEditor && selStart == flickCaret && selEnd == selStart &&
+        val last = kanaEdits.flickUndo
+        if (!secure && !keyEventEditor && selStart == kanaEdits.flickCaret && selEnd == selStart &&
             last.isNotEmpty() && exchangeOwned(last,"")) pasted()
     }
     private fun exchangeOwned(old: String, replacement: String): Boolean {
-        val connection = ownedConnection ?: return false
+        val connection = kanaEdits.ownedConnection ?: return false
         val caret = selStart
         if (secure || keyEventEditor || caret != selEnd || caret < old.length || old.isEmpty() ||
             connection !== target.connectionToken || !target.selected().isNullOrEmpty()) return false
-        val ours = (caret == flickCaret && old == flickUndo) || (caret == romanCaret && romanTail.endsWith(old))
+        val ours = (caret == kanaEdits.flickCaret && old == kanaEdits.flickUndo) || (caret == kanaEdits.romanCaret && kanaEdits.romanTail.endsWith(old))
         if (!ours) return false
         unmark(); endComposing()
-        if (connection !== ownedConnection || selStart != caret || selEnd != caret) return false
+        if (connection !== kanaEdits.ownedConnection || selStart != caret || selEnd != caret) return false
         val seq = selectionSeq
         if (!target.replaceOwned(connection,caret,old,replacement) || connection !== target.connectionToken) {
-            forgetOwned()
+            kanaEdits.clear()
             return false
         }
         val next = caret-old.length+replacement.length
@@ -1986,15 +1723,15 @@ internal class KeyboardEngine(
     }
     fun advanceFlick() {
         if (secure || keyEventEditor || hasSelection() || !target.connected) return
-        flickUndo = ""
+        kanaEdits.flickUndo = ""
         cursorSlide().moveTo(1)
     }
     fun romaji(letter: String) {
         if (!japanese || secure || !target.connected) return
         val connection = target.connectionToken ?: return
-        if (connection !== ownedConnection) forgetOwned()
+        if (connection !== kanaEdits.ownedConnection) kanaEdits.clear()
         if (hasSelection() || keyEventEditor || selStart < 0) { type(letter); return }
-        val owned = romanTail.takeIf { romanCaret == selStart }.orEmpty()
+        val owned = kanaEdits.romanTail.takeIf { kanaEdits.romanCaret == selStart }.orEmpty()
         val tail = owned.takeLastWhile { it in 'a'..'z' }.takeLast(3)
         val text = if (letter.singleOrNull()?.isLowerCase() == true) Kana.roman(tail+letter) else tail+letter
         val prefix = owned.dropLast(tail.length)
@@ -2006,24 +1743,24 @@ internal class KeyboardEngine(
         if (inserted) {
             pasted()
             if (connection === target.connectionToken && selStart == at-old.length+put.length && selStart == selEnd) {
-                rememberOwned(connection,at)
-                romanTail = (prefix+text).takeLast(32)
-                romanCaret = selStart
+                kanaEdits.record(connection, at, selStart)
+                kanaEdits.romanTail = (prefix+text).takeLast(32)
+                kanaEdits.romanCaret = selStart
             }
         }
     }
 
-    fun kanaChoices() = if (!japanese || secure || keyEventEditor || hasSelection() || romanCaret != selStart ||
-        ownedConnection !== target.connectionToken || romanTail.isEmpty() || !endsWith(romanTail)) emptyList() else Kana.choices(romanTail)
+    fun kanaChoices() = if (!japanese || secure || keyEventEditor || hasSelection() || kanaEdits.romanCaret != selStart ||
+        kanaEdits.ownedConnection !== target.connectionToken || kanaEdits.romanTail.isEmpty() || !endsWith(kanaEdits.romanTail)) emptyList() else Kana.choices(kanaEdits.romanTail)
     fun convertKana(reading: String, result: String) {
         val at = selStart
-        val connection = ownedConnection ?: return
+        val connection = kanaEdits.ownedConnection ?: return
         val options = kanaChoices()
         if (reading == options.firstOrNull() && result in options && reading != result && exchangeOwned(reading,result)) {
             pasted()
-            rememberOwned(connection,at)
-            romanTail = result
-            romanCaret = selStart
+            kanaEdits.record(connection, at, selStart)
+            kanaEdits.romanTail = result
+            kanaEdits.romanCaret = selStart
         }
     }
 
@@ -2067,7 +1804,7 @@ internal class KeyboardEngine(
     internal fun bindSuggestion(text: String): SlotAction {
         val connection = target.connectionToken
         val session = honeySession
-        val generation = choiceGeneration
+        val generation = spelling.generation
         val revision = edits
         val start = selStart
         val end = selEnd
@@ -2075,7 +1812,7 @@ internal class KeyboardEngine(
         val range = correction?.range
         val owner = correction?.owner
         fun valid() = !secure && connection != null && connection === target.connectionToken &&
-            session == honeySession && generation == choiceGeneration && revision == edits &&
+            session == honeySession && generation == spelling.generation && revision == edits &&
             start == selStart && end == selEnd && (owner == null || owner.valid() && wordOffer == range)
         return SlotAction(text,::valid) {
             if (valid()) {
@@ -2436,34 +2173,13 @@ internal class KeyboardEngine(
         // type() without a tap sequence. Reconsider the complete edited word.
         if (ok && undo == null && (mark || value.singleOrNull()?.isLetter() == true)) revisitSoon()
     }
-    // Scrubbing is provisional. No selection, composition or editor content is
-    // changed until lift, so CANCEL and a return to zero are lossless.
-    internal class HoneyRange(val connection: Any, val caret: Int, val left: String, val right: String) {
-        private val breaks = android.icu.text.BreakIterator.getCharacterInstance().apply { setText(left) }
-        fun suffix(count: Int): String {
-            var start = left.length
-            repeat(count.coerceIn(0,32)) {
-                if (start == 0) return@repeat
-                val next = breaks.preceding(start)
-                // A truncated prefix may begin in the middle of a grapheme.
-                if (next < 0 || next == 0 && caret > left.length) return@repeat
-                start = next
-            }
-            return left.substring(start)
-        }
-    }
-    private data class Removed(val connection: Any, val caret: Int, val left: String, val right: String, val text: String)
-    private var honeyRemoved: Removed? = null
+    private var honeyRemoved: HoneyRemoval? = null
     var honeySession = 0L
         private set
 
     fun honeyRange(): HoneyRange? {
         if (!previewsAllowed || emojiQuery != null || selStart < 0 || selStart != selEnd) return null
-        val token = target.connectionToken ?: return null
-        val caret = selStart
-        val (left,right) = target.honeyContext(token,caret) ?: return null
-        if (token !== target.connectionToken || left.length != minOf(caret,96) || !target.selected().isNullOrEmpty()) return null
-        return HoneyRange(token,caret,left,right)
+        return HoneyRange.read(target, selStart)
     }
 
     private fun matches(range: HoneyRange): Boolean {
@@ -2489,7 +2205,7 @@ internal class KeyboardEngine(
         typedTail = typedTail.dropLast(text.length)
         // A batched deletion may not be readable until the editor processes it.
         // Remember only the expected result and verify it when the user flicks back.
-        honeyRemoved = Removed(range.connection, selStart, range.left.dropLast(text.length), range.right, text)
+        honeyRemoved = HoneyRemoval(range.connection, selStart, range.left.dropLast(text.length), range.right, text)
         inputDone()
     }
 
@@ -2652,7 +2368,7 @@ internal class KeyboardEngine(
     fun leave() {
         honeySession++
         honeyRemoved = null
-        forgetOwned()
+        kanaEdits.clear()
         invalidateChoices()
         tracker.finish(); main?.removeCallbacks(checkDictation)
         adaptive?.forget(); adaptive?.save()
@@ -2836,7 +2552,7 @@ internal class KeyboardEngine(
         invalidateChoices()
         instead = null
         honeyRemoved = null
-        romanTail = ""; flickUndo = ""
+        kanaEdits.romanTail = ""; kanaEdits.flickUndo = ""
         surface?.clearEditFeedback()
         afterRead = false
         edits++
