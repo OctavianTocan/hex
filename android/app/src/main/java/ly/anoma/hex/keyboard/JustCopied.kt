@@ -1,7 +1,7 @@
 package ly.anoma.hex.keyboard
 
 /** Labs › Keyboard › Offer what I just copied (#3188): the text copied in the last 5 minutes, as chips in the strip until
- * something is typed, before the tools and the next words, with a link or a number in it beside it (own/Copied.kt). It reads only what Clipboard history already kept, never the clipboard, so
+ * something is typed, before the tools and the next words, with a link or a number in it beside it (own/keyboard/Copied.kt). It reads only what Clipboard history already kept, never the clipboard, so
  * every copy Clipboard history skips (sensitive, Hex's own, a password or no-learning field) is never offered. */
 internal object JustCopied {
     /** How long after its copy a text is offered, as Gboard's suggestion row does. */

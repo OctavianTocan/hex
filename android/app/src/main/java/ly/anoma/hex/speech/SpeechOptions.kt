@@ -154,7 +154,7 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                     * Automatic is chosen with the lab on. One candidate decodes as the lab off does. */
                                    val candidates: List<DictationLanguage> = emptyList(),
                                    /** The names around the cursor, asked for only when the words are worked out: those on the
-                                    * screen come while somebody speaks (own/Nearby.kt). Hints, never spellings. */
+                                    * screen come while somebody speaks (own/speech/Nearby.kt). Hints, never spellings. */
                                    val nearby: () -> List<String> = { emptyList() },
                                    val mayLearn: Boolean = true,
                                    // Read once per take. Empty is the only mode that may switch engines.
@@ -167,7 +167,7 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
     fun writtenIn(heard: DictationLanguage) = copy(spoken = heard, translate = translate && heard == DictationLanguage.Spanish)
     /** Whisper's prompt and Parakeet's vocabulary. A translated dictation gets only the custom terms, and off
      * the lab's hints are the terms exactly as they always were. */
-    val recognitionHints get() = (if (!learnFixes || translate) vocabulary else hints).let { own -> if (translate) own else (own + nearby()).distinct() }
+    val recognitionHints get() = (if (!learnFixes || translate) vocabulary else hints).let { own -> if (translate) own else (own + nearby()).distinctBy { it.lowercase() } }
 }
 
 /** The recognizers' hints: the custom terms alone unless the lab is on and the dictation isn't translated,
@@ -225,7 +225,7 @@ internal class SpeechPreferences(private val context: Context) {
     val automaticCandidates: List<DictationLanguage>
         get() = if (!listenForLanguage) listOf(automaticLanguage)
             else DictationLanguage.candidates(automaticLanguage, phoneLanguages(), DictationLanguage.matching(prefs.getString("picked", null)), secondTyped)
-    /** The second language that is typed (own/TwoLanguages.kt). */
+    /** The second language that is typed (own/keyboard/TwoLanguages.kt). */
     private val secondTyped: DictationLanguage?
         get() = DictationLanguage.matching(ly.anoma.hex.own.TwoLanguages.second(context, automaticLanguage.layout?.layoutCode))
     /** What a dictation chooses among now ([SpeechOptions.candidates]): empty unless Automatic is chosen with the lab on. */
@@ -304,6 +304,11 @@ internal class SpeechPreferences(private val context: Context) {
     var soundSet: SoundSet
         get() = SoundSet.matching(prefs.getString("soundSet", null))
         set(value) { prefs.edit().putString("soundSet", value.name).apply() }
+    // A revoke followed by a new grant cannot reactivate a previous take.
+    val fieldGrant get() = prefs.getLong("fieldGrant", 0L)
+    var fieldWords: Boolean
+        get() = prefs.getBoolean("fieldWords", false)
+        set(value) { prefs.edit().putBoolean("fieldWords", value).putLong("fieldGrant", fieldGrant + 1).apply() }
     fun options(nextEnglish: Boolean?): SpeechOptions {
         val translated = translation && translatable && (nextEnglish ?: true)
         // A translated dictation is English the model wrote: nothing learned applies to it, and it hints nothing.

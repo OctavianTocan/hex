@@ -4,7 +4,7 @@
 set -euo pipefail
 data=$(realpath "${1:?directory with training, development and held-out splits}")
 work="$data/context"
-src=android/app/src/main/java/ly/anoma/hex/own
+src=android/app/src/main/java/ly/anoma/hex/own/prediction
 assets=android/app/src/main/assets
 dialog=scripts/own/dialog
 classes=android/app/build/tmp/kotlin-classes/own

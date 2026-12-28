@@ -48,7 +48,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     private val model = decoder.model
     var token = ""
         private set
-    /** The same word read in the other of two languages (own/TwoLanguages.kt), or null. It hears every letter this one does. */
+    /** The same word read in the other of two languages (own/keyboard/TwoLanguages.kt), or null. It hears every letter this one does. */
     var twin: TypingWord? = null
     private var previous = -1
     private var literalOnly = false

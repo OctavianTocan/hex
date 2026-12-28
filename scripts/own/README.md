@@ -42,8 +42,30 @@ the other supported languages. Automatic shows which language it resolves to.
 
 ## What is ours
 
-Everything lies in `android/app/src/main/java/ly/anoma/hex/own`, `cpp/own.cpp`, `cpp/words.cpp`, `res/values/own.xml` and `src/own` (the
-updater, for our build only). Hex's files only call it, so little can collide:
+The Android fork shares the Hex app module. Feature folders below
+`android/app/src/main/java/ly/anoma/hex/own` keep the existing Kotlin package
+for callers, generated resources, model workers and JNI. The folder names describe
+source ownership. They do not create extra Gradle variants.
+
+| Owner | Boundary |
+|---|---|
+| `bootstrap`, `diagnostics` | Startup, reset and portable preferences. Statistics keep their existing consent and storage rules. |
+| `settings`, `appearance`, `motion`, `feedback` | Settings pages, visual choices, animation and sounds. Shared page names and controls live in `SettingsPages` and `SettingsControls`. |
+| `keyboard`, `fit` | Typing choices, profiles, fitting evidence and the voluntary exercise. `FitCheckPage` presents the session. `KeyPlaneView` supplies live controls to `FittedTargets` and routes exercise gestures separately. |
+| `prediction`, `writing` | Local models, prefix scoring, grammar and rewrite. The corpus tools compile the same prediction sources. |
+| `speech` | Language and model selection, local recognition and spoken addresses. Retain the native bindings in `cpp/own.cpp` and `cpp/words.cpp`. |
+
+Shared Hex classes own Android lifecycle and editor access. `PredictionSession`
+uses `PredictionEditor` to validate and accept a candidate. `SpellingSearch` owns
+delays and cancellation. The editor checks the connection, field, selection and
+word before accepting a result. `KanaEdits` tracks expected callbacks and
+`HoneyRange` bounds scrub deletion. `SuggestionLayout` fits the displayed text.
+
+`MicCapture` keeps the recorder, transcriber and delivery queue. `CaptureTicket`
+holds one take, `RecordingSilence` handles sample windows, `DictationTimes`
+computes durations and `SpeechRecovery` retains interrupted text only in memory.
+The updater stays in `src/own`. Keep release automation separate from source
+integration. Running `update.sh` includes publication.
 
 - **Themes**: `Themes` changes the colours of what is open in place, without restarting a page; `KeyColors`, `KeyPlaneView`, `HexKeyboard`, `MainActivity`, `QuickDictation`, `FeedbackForm`, `WordsSheet`
 - **Appearance**: `AppearancePage` keeps `KeyPicture` in view while editing keys, letters, icons and backgrounds.
@@ -134,7 +156,8 @@ updater, for our build only). Hex's files only call it, so little can collide:
   across quiet breaks. A late speech block requires decoding the remaining audio. An unstable
   boundary means more work at Accept. A slow or failed preview must allow later words to
   appear. The rolling on-screen excerpt must never replace the full transcript. Keep the
-  last provisional text and selected scene visible while finishing. Deliver each take once, in order.
+  last provisional text visible while finishing. Expanded clears the audio scene at
+  Stop and shows processing in the strip. Deliver each take once, in order.
 - **Field feedback**: opening or reopening a message checks Shift independently of autocorrect. An empty
   message starts uppercase with auto-capitalisation enabled. A manual Shift tap cancels the startup retries.
   Autocorrect briefly marks the replacement in the editor and Backspace undoes it. Neither corrections nor
@@ -272,6 +295,23 @@ The separate arcade effects come from `scripts/own/sounds/arcade.py`.
 
 ### Android typing and dictation acceptance
 
+- Words in the field is disabled initially and independent of typing and screen
+  hints. With a populated typing cache, confirm that only a current, eligible
+  take with permission can use nearby field terms. Revoke and re-enable while
+  the editor is slow. An older response must stay invalid. A backup or template
+  must never grant consent. Exclude private and protected editors, exercises,
+  commands and translation.
+- Split is off by default. Check the 600 dp smallest-width boundary with both
+  hands, Standard, Honeycomb off. Check the inert gap, duplicated center keys,
+  independent Space gestures and right-side swipe trail. Join on incompatible
+  layouts and exercises. Switch back and verify the saved layout and learning.
+- Compare the same typed prefix before different following words. At a gap,
+  only a labelled + action may insert a bridge. With the caret inside a word,
+  require both fragments to match a completion or use the existing spelling
+  action. Keep the end-of-field ghost guard. Test one tap, Undo, next key,
+  ordinary Space, stale suffix, selection, foreign composition, slow reads and
+  loss of focus. Verify text **and** caret. A queued write is never retried.
+
 - A strip correction in ordinary prose owns a complete word, the two neighboring
   fragments, the editor session, connection, generation and collapsed selection.
   At field end the same edit supplies a space. Step across one existing ASCII
@@ -285,11 +325,13 @@ The separate arcade effects come from `scripts/own/sounds/arcade.py`.
   Standard requires explicit cursor opt-in, with a second opt-in for temporary
   editor composition. Live words off suppresses all partials. Test for zero host
   preview writes and overlays from the first frame in panel-only and disabled
-  modes. Toggle Show keyboard and Show transcript during silence, recording and
-  finishing. Neither action ends the take. Cancel, a field change or an old
-  callback must never replace a newer draft. Retain the latest words in memory
-  only. Compare the same scene rectangle while listening and finishing, including
-  reduced motion and both scale extremes. Never delay insertion to show a frame.
+  modes. While recording in Expanded, check the 48 dp Show keyboard icon and
+  Show transcript return action. Neither ends the take. On Stop, clear the audio
+  scene and hiding controls on the first frame, even on a late level callback.
+  Keep the outer panel size. The transcript gets the space back. Transcribing
+  has one small status arc, static with motion off. Check both scale extremes.
+  Cancel, a field change or an old callback must never replace a newer draft.
+  Retain partials in memory only. Never delay insertion to show a frame.
 - Quiet-window preparation may coalesce work after the previous decode. Keep
   detector cadence, trailing margin, exact range equality, resolved model, ordered
   delivery, cancellation and full-decode fallback. A final result is eligible only
@@ -320,7 +362,7 @@ The separate arcade effects come from `scripts/own/sounds/arcade.py`.
 ### Peel Listen 1 compatibility decision
 
 Evaluation only. No catalog entry, runtime, weights, selection change or MLX path.
-The Android catalog in `own/Models.kt` creates one GGUF `speech/ModelStore` per
+The Android catalog in `own/speech/Models.kt` creates one GGUF `speech/ModelStore` per
 choice. `OwnSpeech.open` passes one verified path to `hexenglish` and estimates
 memory using file size plus a fixed reserve. `SpeechModel.prepareOwn` in
 `speech/Whisper.kt` unloads competing engines under its lock. None of those

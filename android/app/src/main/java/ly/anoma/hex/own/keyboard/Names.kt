@@ -2,38 +2,9 @@ package ly.anoma.hex.own
 
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.edit
 import ly.anoma.hex.typing.TypingModel
 import java.util.Locale
 import java.util.TimeZone
-
-/** Private typing, as Google's keyboard has it: while it is on nothing typed, copied or said is learned or kept. */
-internal object PrivateTyping {
-    private const val KEY = "private"
-    private fun saved(context: Context) = context.getSharedPreferences("own.typing", Context.MODE_PRIVATE)
-    fun on(context: Context) = saved(context).getBoolean(KEY, false)
-    fun turn(context: Context, on: Boolean) {
-        Pictures.excludeThrough(System.currentTimeMillis())
-        if (on) SaidLately.forget()
-        saved(context).edit { putBoolean(KEY, on) }
-    }
-}
-
-/** The words that were held in the top bar and taken out: never suggested again, nor put in as a correction. */
-internal object Unwanted {
-    private const val KEY = "unwanted"
-    private fun saved(context: Context) = context.getSharedPreferences("own.typing", Context.MODE_PRIVATE)
-    @Volatile private var known: Set<String>? = null
-    fun all(context: Context): Set<String> = known ?: saved(context).getStringSet(KEY, null).orEmpty().toSet().also { known = it }
-    /** A backup put others in their place. */
-    fun reread() { known = null }
-    fun change(context: Context, word: String, unwanted: Boolean) {
-        val plain = word.lowercase().replace('’', '\'')
-        val next = if (unwanted) all(context) + plain else all(context) - plain
-        known = next
-        saved(context).edit { putStringSet(KEY, next) }
-    }
-}
 
 /** Names people write that word lists leave out: the apps on this phone, countries, languages, big cities and well known
  * brands. They are never taken for typos and are completed with their capitals. */
@@ -66,19 +37,4 @@ internal object Names {
 
     /** The ones [model] doesn't have. */
     fun missing(context: Context, model: TypingModel) = all(context, model.language).filter { model.index(it.lowercase()) < 0 }
-}
-
-/** An address as it is said, "john dot smith at example dot com", the way it is written. Null when [text] is none. */
-internal object SaidAddress {
-    private val SIGNS = listOf(
-        Regex("""\s*(?:\bat\b|\barroba\b|\bät\b|\barobase\b|\bchiocciola\b|\bkrøllalfa\b)\s*""", RegexOption.IGNORE_CASE) to "@",
-        Regex("""\s*(?:\bdot\b|\bpunto\b|\bpunkt\b|\bpoint\b|\bponto\b|\bpunktum\b)\s*""", RegexOption.IGNORE_CASE) to ".",
-        Regex("""\s*\b(?:underscore|guion bajo|guión bajo|unterstrich)\b\s*""", RegexOption.IGNORE_CASE) to "_",
-        Regex("""\s*\b(?:dash|hyphen|minus|guion|guión|bindestrich|tiret|trattino)\b\s*""", RegexOption.IGNORE_CASE) to "-")
-    private val ADDRESS = Regex("""[\w.+%-]+@[\w-]+(?:\.[\w-]+)+""")
-    fun of(text: String): String? {
-        var now = text.trim().trimEnd('.', ',', '!', '?')
-        for ((said, sign) in SIGNS) now = said.replace(now, sign)
-        return now.replace(Regex("\\s+"), "").lowercase().takeIf(ADDRESS::matches)
-    }
 }

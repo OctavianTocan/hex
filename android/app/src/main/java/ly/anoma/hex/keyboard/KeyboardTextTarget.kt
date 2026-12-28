@@ -12,6 +12,7 @@ internal interface KeyboardTextTarget {
     val connected: Boolean
     val connectionToken: Any? get() = if (connected) this else null
     fun wordAt(token: Any,caret: Int): EditorWord? = null
+    fun inspectWord(token: Any,caret: Int,known: (String) -> Boolean): EditorWord? = wordAt(token,caret)
     fun liveWordAt(token: Any,caret: Int): EditorWord? = wordAt(token,caret)
     fun replaceWord(token: Any,word: EditorWord,text: String,owns: () -> Boolean): Boolean = false
     fun replaceWord(token: Any,word: EditorWord,text: EditorWord.Pick,owns: () -> Boolean): Boolean =
@@ -58,6 +59,11 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
     override fun wordAt(token: Any,caret: Int): EditorWord? {
         val input = ic?.takeIf { it === token } ?: return null
         return EditorWord.read(input,caret)?.takeIf { input === ic }
+    }
+    override fun inspectWord(token: Any,caret: Int,known: (String) -> Boolean): EditorWord? {
+        // The worker receives only the connection captured by the IME thread.
+        val input = token as? InputConnection ?: return null
+        return EditorWord.inspect(input,caret,known)
     }
     override fun liveWordAt(token: Any,caret: Int): EditorWord? {
         val input = ic?.takeIf { it === token } ?: return null

@@ -1,4 +1,4 @@
-"""Turns FUTO Swipe's encoder, English decoder and sentence model (ExecuTorch files) into plain lists of half floats, which own/Nets.kt reads.
+"""Turns FUTO Swipe's encoder, English decoder and sentence model (ExecuTorch files) into plain lists of half floats, which own/prediction/Nets.kt reads.
 Only the form changes: float32 to float16, matrices by input first. Needs executorch and numpy.
 Run: nets.py encoder.pte decoder.pte context_lm.pte vocab.txt out/"""
 import os, re, shutil, sys

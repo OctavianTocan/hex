@@ -149,12 +149,12 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
 
     /** Swear words may be read (Keyboard › Suggest swear words); slurs never are. */
     @Volatile var swears = false
-    /** The net that reads the path (own/Nets.kt). With it the shapes only choose which words it looks at, more loosely, and
+    /** The net that reads the path (own/prediction/Nets.kt). With it the shapes only choose which words it looks at, more loosely, and
      * weigh little; without it they decide alone, as in Hex. */
     var net: () -> SwipeNet? = { null }
     var withNet = parameters.copy(startRadius = 2.2, endRadius = 2.6, maxStartKeys = 6, maxEndKeys = 10, nearRadius = 2.0,
         minLengthRatio = 0.3, maxLengthRatio = 2.2, shortlist = 400, prefilter = 3000)
-    /** Listens again for English on QWERTY (own/Nets.kt). */
+    /** Listens again for English on QWERTY (own/prediction/Nets.kt). */
     var letters: () -> LetterNet? = { null }
     var netWeight = 0.7
     var shapeShare = 0.1

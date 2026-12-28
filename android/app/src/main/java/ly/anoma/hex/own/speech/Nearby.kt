@@ -52,12 +52,12 @@ internal object Nearby {
     private fun join() { spelled = (screen + field).associateBy { it.lowercase().replace('’', '\'') } }
 
     fun hasNames() = screen.isNotEmpty()
-    fun hintsForSession(): () -> List<String> {
+    fun screenHintsForSession(): () -> List<String> {
         val owner = session
         return {
             synchronized(this) {
                 if (owner !== session) emptyList()
-                else (field.take(SAID / 2) + screen).distinct().take(SAID)
+                else screen.take(SAID)
             }
         }
     }

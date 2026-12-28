@@ -42,6 +42,7 @@ internal object Backup {
             "clipboardHistory", "fastTapsGain")
         // An imported configuration must never grant editor-preview consent.
         "own.moves" -> key !in setOf("liveCursor", "liveCompose", "liveCursorConsent", "liveComposeConsent")
+        "speech" -> key !in setOf("fieldWords", "fieldGrant")
         "own.look" -> key != "photo"
         else -> true
     }

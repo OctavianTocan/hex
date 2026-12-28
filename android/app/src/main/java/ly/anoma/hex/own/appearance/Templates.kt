@@ -20,7 +20,7 @@ internal class Templates(val c: Context) {
     val library = c.getSharedPreferences("own.templates", Context.MODE_PRIVATE)
     private val files = listOf("own.look", "own.theme", "own.moves", "own.typing", "own.keyAudio",
         "own.haptics", "own.cues", "own.tonette", "typing", "speech", "own")
-    private val skip = setOf("liveCursor", "liveCompose", "liveCursorConsent", "liveComposeConsent",
+    private val skip = setOf("fieldWords", "fieldGrant", "liveCursor", "liveCompose", "liveCursorConsent", "liveComposeConsent",
         "gboardFirst", "fastTapsGain", "pinnedEmoji", "recentLanguages",
         "vocabularyTerms", "wordReplacements", "clipboardHistory", "dictationFixes", "dictationFixesOff",
         "wordsUndo", "wordsImports", "importedWordsCount", "importedWordsRevision",

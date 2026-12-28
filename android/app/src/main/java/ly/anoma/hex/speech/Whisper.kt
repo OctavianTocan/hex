@@ -306,7 +306,7 @@ internal object SpeechModel {
 
     /** Frees the model off the caller's thread (it may wait for a dictation in progress). */
     fun releaseSoon() { timer.execute(::release) }
-    /** The same, done when this returns: a language model needs the memory (own/Rewriter.kt). */
+    /** The same, done when this returns: a language model needs the memory (own/writing/Rewriter.kt). */
     fun releaseNow() = release()
 
     @Synchronized private fun release() { pending?.cancel(false); pending = null; unload(); freeEnglish() }

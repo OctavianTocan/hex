@@ -9,8 +9,8 @@
 
 #include "llama.h"
 
-// Language models on the phone's processor, through llama.cpp: what is likely after a text (own/Sentence.kt), and
-// rewriting a text (own/Rewriter.kt). Each model is used by one thread at a time; only stop() comes from another.
+// Language models on the phone's processor, through llama.cpp: what is likely after a text (own/prediction/Sentence.kt), and
+// rewriting a text (own/writing/Rewriter.kt). Each model is used by one thread at a time; only stop() comes from another.
 
 namespace {
 struct Language {

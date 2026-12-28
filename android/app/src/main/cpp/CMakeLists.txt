@@ -77,7 +77,7 @@ target_link_options(hexenglish PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
 add_custom_command(TARGET hexenglish POST_BUILD VERBATIM
     COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIB=$<TARGET_FILE:hexenglish> -P ${CMAKE_CURRENT_LIST_DIR}/check-imports.cmake)
 
-# Our own: llama.cpp at v1.2.0 for the language models (own/Language.kt), in a library of its own that is loaded only once one
+# Our own: llama.cpp at v1.2.0 for the language models (own/speech/Language.kt), in a library of its own that is loaded only once one
 # of them was downloaded. Its ggml is another one again, so it is built like transcribe.cpp. llama-no-loader.patch takes out
 # the calls that would look for more backends in files: the processor's is linked in. It needs a processor with the dot
 # product instructions, which Language.kt asks for before it loads this.

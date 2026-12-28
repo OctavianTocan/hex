@@ -28,7 +28,7 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
     }
     fun atRest() {
         if (acceptVisible != null || pending != null || !moves.phrases || !moves.idlePredictions) return
-        val token = ime.engine.restToken() ?: return
+        val token = ime.engine.predictions.restToken() ?: return
         if (token.isEmpty()) schedule() else if (edit != ime.engine.editRevision || anchor != ime.engine.selectionStart)
             completion(token, "")
     }
@@ -105,7 +105,7 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
     private fun queue(delay: Long, work: (Int) -> Unit) {
         clear()
         if (!moves.phrases) return
-        run = ime.engine.measurePrediction()
+        run = ime.engine.predictions.measurePrediction()
         val at = revision
         edit = ime.engine.editRevision
         anchor = ime.engine.selectionStart
@@ -121,14 +121,14 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
     private fun advance(typed: String, phrase: String, required: String = typed): Boolean {
         if (!moves.phrases || !moves.phraseCompose || !host.isShown || !phrase.startsWith(typed, true)) return false
         val rest = phrase.drop(typed.length)
-        val accept = ime.engine.following(typed, rest, required) ?: return false
+        val accept = ime.engine.predictions.following(typed, rest, required) ?: return false
         clear()
         edit = ime.engine.editRevision
         anchor = ime.engine.selectionStart
         offer = Offer(typed, phrase, edit, anchor)
         acceptVisible = accept
         waitingForSpace = rest.startsWith(" ")
-        run = ime.engine.measurePrediction()
+        run = ime.engine.predictions.measurePrediction()
         run?.start(typed)
         run?.response("Continuation", "candidate")
         show(rest)
@@ -167,12 +167,12 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
             moves.phraseModel == 0 -> 0L
             else -> minOf(pause, 40L)
         }) { at ->
-            ime.engine.predictPhrase(run, moves.phraseLength, moves.phraseThreshold, moves.phraseModel, moves.sentenceStarts, showAfter, completed, { at == revision }) { phrase, accept ->
+            ime.engine.predictions.predictPhrase(run, moves.phraseLength, moves.phraseThreshold, moves.phraseModel, moves.sentenceStarts, showAfter, completed, { at == revision }) { phrase, accept ->
                 if (at == revision && host.isShown && moves.phrases && anchor == ime.engine.selectionStart) {
                     if ((feedback[phrase] ?: 0) <= -2) return@predictPhrase
                     acceptVisible = accept
                     offer = Offer("", phrase, edit, anchor)
-                    show(phrase,ime.engine.phraseProvider)
+                    show(phrase,ime.engine.predictions.phraseProvider)
                 }
             }
         }
@@ -187,7 +187,7 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
         }
         if (offer?.typed == typed && edit == ime.engine.editRevision && anchor == ime.engine.selectionStart) return
         if (carry != null && advance(typed, carry)) return
-        if (moves.phrases && moves.idlePredictions && ime.engine.completedToken(typed)) {
+        if (moves.phrases && moves.idlePredictions && ime.engine.predictions.completedToken(typed)) {
             schedule(typed)
             return
         }
@@ -198,14 +198,14 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
             fun ordinary() {
                 if (suffix.isBlank() || at != revision || !host.isShown || !moves.phrases ||
                     anchor != ime.engine.selectionStart || (feedback[typed + suffix] ?: 0) <= -2) return
-                acceptVisible = ime.engine.completion(typed, suffix) ?: return
+                acceptVisible = ime.engine.predictions.completion(typed, suffix) ?: return
                 offer = Offer(typed, typed + suffix, edit, anchor)
                 run?.start(typed)
                 run?.response("Word completion", "candidate")
                 show(suffix,"Word completion")
             }
             if (!partial) return@queue ordinary()
-            val started = ime.engine.predictSuffix(run, moves.sentenceStarts, typed, moves.phraseLength, moves.phraseThreshold, deadline, carry, { at == revision }) { rest, accept ->
+            val started = ime.engine.predictions.predictSuffix(run, moves.sentenceStarts, typed, moves.phraseLength, moves.phraseThreshold, deadline, carry, { at == revision }) { rest, accept ->
                 if (at == revision && host.isShown && moves.phrases && anchor == ime.engine.selectionStart) {
                     val full = typed + rest
                     // An explicit miss or rejection leaves the strip usable without

@@ -52,7 +52,9 @@ import ly.anoma.hex.speech.LOW_MEMORY_NOTE
 import ly.anoma.hex.speech.MIC_MUTED_NOTE
 import ly.anoma.hex.speech.LocalSpeech
 import ly.anoma.hex.speech.DictationFixStore
+import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.DictationPlace
+import ly.anoma.hex.speech.FieldWords
 import ly.anoma.hex.speech.MicCapture
 import ly.anoma.hex.speech.Signature
 import ly.anoma.hex.speech.SpeechPhase
@@ -205,6 +207,7 @@ class HexKeyboard : InputMethodService() {
         if (key == TypingPreferences.SWIFTKEY_LAYOUT) engine.swiftKeyLayoutChanged()
         if (key == TypingPreferences.COMPACT_GERMAN) engine.compactGermanChanged()
         if (key == TypingPreferences.HUNGARIAN_QWERTY) engine.hungarianQwertyChanged()
+        if (key == TypingPreferences.SPLIT_UNFOLDED) engine.splitChanged()
         // Labs › Keyboard › Arabic layout: turning it on or off draws العربية's keys, or the layout it falls back to.
         if (key == TypingPreferences.ARABIC_LAYOUT || key == TypingPreferences.KOREAN_LAYOUT) engine.configureTyping()
         if (key == TypingPreferences.LOCAL_CURRENCY) engine.localCurrencyChanged()
@@ -578,6 +581,7 @@ class HexKeyboard : InputMethodService() {
         if (editorPreview.moved(newSelStart, newSelEnd)) return
         val wasComposing = hadComposition
         hadComposition = candidatesStart >= 0 && candidatesEnd > candidatesStart
+        engine.hostComposition(candidatesStart,candidatesEnd)
         engine.updateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd)
         if (wasComposing && !hadComposition && oldSelStart == newSelStart && oldSelEnd == newSelEnd &&
             capture.phase == SpeechPhase.Idle && !editorPreview.active) engine.compositionEnded()
@@ -757,9 +761,9 @@ class HexKeyboard : InputMethodService() {
         view?.notice(note)
         main.postDelayed({ if (view?.shownNotice === note) view?.notice(null) }, REWRITTEN_NOTICE_MS)
     }
-    /** Names around the cursor for dictation and typing. */
+    /** Typing only. Dictation never consumes this cache. */
     private fun lookAround() {
-        if (engine.secure || !engine.learnsTyping) { Nearby.forget(); return }
+        if (engine.secure || !engine.learnsTyping || PrivateTyping.on(this)) { Nearby.forget(); return }
         val models = engine.lists
         val input = currentInputConnection ?: return
         val at = Nearby.session
@@ -769,6 +773,48 @@ class HexKeyboard : InputMethodService() {
             Nearby.read(at, listOf(text), models, fromScreen = false)
         } }
     }
+    /** Take-local hints. A late or unavailable editor never delays opening the microphone. */
+    private fun dictationOptions(command: Boolean): SpeechOptions {
+        val options = preferences.options(nextEnglish).copy(mayLearn = engine.learnsTyping && !PrivateTyping.on(this))
+        if (command || options.translate || !options.mayLearn || engine.exerciseField || engine.secure) return options
+        val editor = currentInputEditorInfo ?: return options
+        val kind = FieldTyping.of(editor.inputType, editor.imeOptions)
+        if (!kind.corrects || !FieldWords.allowed(kind.secure, kind.words, kind.keyEvents, kind.learns)) return options
+        val input = currentInputConnection ?: return options
+        val session = Nearby.session
+        val screen = Nearby.screenHintsForSession()
+        val terms = java.util.concurrent.atomic.AtomicReference(emptyList<String>())
+        val grant = preferences.fieldGrant
+        fun granted() = preferences.fieldWords && preferences.fieldGrant == grant
+        val revision = engine.editRevision
+        val start = engine.selectionStart
+        val end = engine.selectionEnd
+        val began = android.os.SystemClock.elapsedRealtime()
+        if (granted() && start >= 0 && end >= 0 && kotlin.math.abs(end - start) <= FieldWords.BEFORE) {
+            words.execute { Crashes.guard("field hints", Unit) {
+                if (session !== Nearby.session || !granted() || PrivateTyping.on(this)) return@guard
+                val around = input.getSurroundingText(FieldWords.BEFORE, FieldWords.AFTER, 0) ?: return@guard
+                if (around.offset < 0 || around.offset + around.selectionStart != start ||
+                    around.offset + around.selectionEnd != end) return@guard
+                val l = minOf(around.selectionStart, around.selectionEnd)
+                val r = maxOf(around.selectionStart, around.selectionEnd)
+                val text = around.text.toString()
+                val found = FieldWords.extract(FieldWords.around(text.take(l), text.substring(l, r), text.drop(r)),
+                    options.recognitionHints, DictationLanguage.German !in options.languages)
+                main.post {
+                    if (session === Nearby.session && input === currentInputConnection && revision == engine.editRevision &&
+                        start == engine.selectionStart && end == engine.selectionEnd && granted() &&
+                        android.os.SystemClock.elapsedRealtime() - began <= 350) terms.set(found)
+                }
+            } }
+        }
+        return options.copy(nearby = {
+            if (session !== Nearby.session || PrivateTyping.on(this)) emptyList()
+            else (if (granted()) terms.get() else emptyList()) +
+                (if (ly.anoma.hex.own.PictureNames.allowed(this)) screen() else emptyList())
+        })
+    }
+
     internal fun beginSpeech(command: ((String, Int) -> Unit)? = null): Boolean {
         if (engine.exerciseField || engine.emojiQuery != null || engine.secure || currentInputConnection == null || !capture.canStart ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -778,8 +824,8 @@ class HexKeyboard : InputMethodService() {
         // Hardware shortcuts can arrive while the picker hides the microphone strip.
         view?.closeEmoji()
         view?.clearPreviews()
-        engine.clearForDictation(); lookAround()
-        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current, command = command, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
+        engine.clearForDictation()
+        capture.start(dictationOptions(command != null), field.current, command = command, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
         nextEnglish = null
         return capture.phase == SpeechPhase.Opening || capture.phase == SpeechPhase.Listening
     }
@@ -815,8 +861,8 @@ class HexKeyboard : InputMethodService() {
         }
         if (blocked != null) { voice.status(SpeechPhase.Idle, blocked); return }
         view?.clearPreviews()
-        engine.clearForDictation(); lookAround()
-        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current, live = Moves.of(this).liveWords)
+        engine.clearForDictation()
+        capture.start(dictationOptions(false), field.current, live = Moves.of(this).liveWords)
         nextEnglish = null
     }
     /** The bar's ✓: finish the dictation, or start one again after a blocked or failed start. */
@@ -906,7 +952,7 @@ class HexKeyboard : InputMethodService() {
         SpeechPhase.Transcribing -> R.string.h4x_finishing
         SpeechPhase.Idle -> when {
             bar?.collapsed != true -> R.string.voice_only_hint
-            kept?.let(::offerable) == true -> R.string.voice_bar_kept
+            recovery.current?.let(::offerable) == true -> R.string.voice_bar_kept
             else -> R.string.voice_bar_hint
         }
     })
@@ -918,13 +964,13 @@ class HexKeyboard : InputMethodService() {
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
         if (recoveryField == spokenIn || engine.exerciseField ||
             !field.takes(spokenIn, currentInputConnection != null, engine.secure)) {
-            keep(text, heard, options, field.appOf(spokenIn))
+            recovery.keep(text, heard, options, field.appOf(spokenIn))
             return
         }
         // The editor sees one transition from provisional words to the final draft.
         if (editorPreview.uncertainSpeech || editorPreview.active && !editorPreview.clear()) {
             recoveryField = spokenIn
-            keep(text,heard,options,field.appOf(spokenIn))
+            recovery.keep(text,heard,options,field.appOf(spokenIn))
             return
         }
         if (!insertSpoken(text,heard,options)) {
@@ -951,33 +997,18 @@ class HexKeyboard : InputMethodService() {
             heard, options.learnFixes && preferences.learnFixes && !options.translate)
         if (!inserted) {
             android.widget.Toast.makeText(this, R.string.speech_edit_refused, android.widget.Toast.LENGTH_SHORT).show()
-            keep(text, heard, options, currentInputEditorInfo?.packageName)
+            recovery.keep(text, heard, options, currentInputEditorInfo?.packageName)
         }
         return inserted
     }
 
-    /** A dictation whose field went away, held in memory only for [KEPT_MS], never written to disk, the clipboard or a
-     * log. The strip offers it once, in a field of the same app that isn't a password one; it goes when inserted,
-     * dismissed, when that showing ends, or after [KEPT_MS]. Several join in the order they were spoken. */
-    private class Kept(val text: String, val heard: String, val options: SpeechOptions, val app: String) {
-        var offered = false
-    }
-    private var kept: Kept? = null
     private val main = Handler(Looper.getMainLooper())
-    private val forgetKept = Runnable { dropKept() }
-    private fun keep(text: String, heard: String, options: SpeechOptions, app: String?) {
-        if (app == null) return
-        val earlier = kept?.takeIf { it.app == app }
-        kept = Kept(earlier?.let { it.text + " " + text } ?: text, earlier?.let { it.heard + " " + heard } ?: heard,
-            options.copy(mayLearn = options.mayLearn && earlier?.options?.mayLearn != false), app)
-        main.removeCallbacks(forgetKept)
-        main.postDelayed(forgetKept, KEPT_MS)
-        offerKept()
-    }
-    private fun offerable(waiting: Kept) = !waiting.offered && isInputViewShown && currentInputConnection != null &&
+    private val recovery = SpeechRecovery(main, ::offerKept, ::dropKept)
+
+    private fun offerable(waiting: SpeechRecovery.Kept) = !waiting.offered && isInputViewShown && currentInputConnection != null &&
         DictationField.offersKept(waiting.app, currentInputEditorInfo?.packageName, engine.secure)
     private fun offerKept() {
-        val waiting = kept ?: return
+        val waiting = recovery.current ?: return
         if (!offerable(waiting)) return
         // The collapsed bar has no strip: its line says a dictation waits, and Show keyboard offers it there.
         val voice = bar
@@ -987,16 +1018,15 @@ class HexKeyboard : InputMethodService() {
         strip.notice(StripNotice(getString(R.string.keyboard_kept), getString(R.string.keyboard_kept_discard),
             tap = { insertKept(waiting) }, dismiss = { dropKept() }))
     }
-    private fun insertKept(waiting: Kept) {
-        if (kept !== waiting) return
+    private fun insertKept(waiting: SpeechRecovery.Kept) {
+        if (recovery.current !== waiting) return
         dropKept()
         if (currentInputConnection != null && DictationField.offersKept(waiting.app, currentInputEditorInfo?.packageName, engine.secure))
             insertSpoken(waiting.text, waiting.heard, waiting.options)
     }
     private fun dropKept() {
         recoveryField = null
-        val had = kept != null
-        kept = null; main.removeCallbacks(forgetKept)
+        val had = recovery.clear()
         // The collapsed bar's "dictation waiting" line goes with it.
         val voice = bar
         if (had && voice?.collapsed == true && capture.phase == SpeechPhase.Idle) voice.status(SpeechPhase.Idle, barText(SpeechPhase.Idle))
@@ -1016,7 +1046,7 @@ class HexKeyboard : InputMethodService() {
         shortcutDown = false; shortcutHolds = false
         clearInline(); view?.reset(); view?.cancelGestures(); engine.leave(); nextEnglish = null
         if (fieldGone) capture.leave() else finishSpeech()
-        if (kept?.offered == true) { dropKept(); view?.notice(null) }
+        if (recovery.current?.offered == true) { dropKept(); view?.notice(null) }
     }
     // Labs › Keyboard › Emoji search: Back while it is open leaves the search and the panel for the letters, typing into
     // the field again, instead of hiding the keyboard. Android 13 and later deliver Back to the keyboard's window as a
@@ -1145,8 +1175,6 @@ class HexKeyboard : InputMethodService() {
     private companion object {
         /** A failed voice-only dictation's note stays this long before the keyboard comes back. */
         const val VOICE_NOTE_MS = 1_200L
-        /** How long a dictation whose field went away waits, in memory only, to be offered. */
-        const val KEPT_MS = 120_000L
         /** Labs › Keyboard › Learn new words' line gives the strip back after this long. */
         const val LEARNED_NOTICE_MS = 4_000L
         const val REWRITTEN_NOTICE_MS = 8_000L
