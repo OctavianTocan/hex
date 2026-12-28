@@ -119,6 +119,7 @@ internal class MicCapture(
 
     private fun deliver(ticket: Ticket, ready: Prepared, note: String?) {
         if (ticket.cancelled) return
+        ticket.formattedAt = System.nanoTime()
         val heard = ready.heard
         when (val text = ready.text) {
             null -> complete(ticket, "Couldn’t transcribe. Try again.", failed = true)
@@ -127,6 +128,8 @@ internal class MicCapture(
         }
     }
     private class Ticket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?, val live: Boolean, val command: ((String, Int) -> Unit)?) {
+        // Apply the same engine limit to previews, settled phrases and final audio.
+        val partLimit = if (options.modelId.startsWith("Cohere")) 16_000 * 35 else PART
         var measure: ly.anoma.hex.own.KeyboardStats.Session? = null
         var reused = false
         val job = jobs.incrementAndGet()
@@ -150,6 +153,10 @@ internal class MicCapture(
         @Volatile var tickAt = 0L
         var feedbackAt = 0L
         var drainedAt = 0L
+        var workerAt = 0L
+        var formattedAt = 0L
+        var queuedAt = 0L
+        @Volatile var unavailable: String? = null
         var eventId = 0L
         var preparedAtStop = false
         var preparedAt = 0L
@@ -202,6 +209,9 @@ internal class MicCapture(
         private set
     /** Whether a new dictation can start: nothing holds the microphone. */
     val canStart get() = active == null
+    val spokenLanguage get() = active?.options?.spoken
+    var modelUnavailable = false
+        private set
     // Called while delivering a result, immediately after its ticket has left the queue.
     val hasNewerRecording get() = active != null || queue.isNotEmpty()
 
@@ -211,7 +221,14 @@ internal class MicCapture(
     fun start(options: SpeechOptions, field: Int = 0, end: SpeechEnd? = null, audio: Context? = null, live: Boolean = false,
               command: ((String, Int) -> Unit)? = null) {
         if (active != null) return
-        val ticket = Ticket(options, field, end, audio, live && command == null, command)
+        modelUnavailable = false
+        val resolved = try { ly.anoma.hex.own.Models.resolve(context,options) }
+        catch (error: ly.anoma.hex.own.SpeechUnavailable) {
+            modelUnavailable = true
+            publish(current(),error.reason)
+            return
+        }
+        val ticket = Ticket(resolved, field, end, audio, live && command == null, command)
         if (place == DictationPlace.Keyboard && options.mayLearn && command == null &&
             mayMeasure()) {
             ticket.measure = ly.anoma.hex.own.KeyboardStats.consent
@@ -223,7 +240,17 @@ internal class MicCapture(
         transcriber.execute {
             try {
                 if (!ticket.cancelled) { ticket.prepareLoaded = recognizer.prepare(ticket.options); ticket.preparedAt = System.nanoTime() }
-            } catch (_: Throwable) {}
+            } catch (error: ly.anoma.hex.own.SpeechUnavailable) {
+                ticket.unavailable = error.reason
+                ticket.signal.stop()
+            } catch (_: Throwable) {
+                if (ticket.options.modelId.isNotEmpty()) {
+                    val model = ly.anoma.hex.own.Models.pinned(context,ticket.options)
+                    ticket.unavailable = context.getString(ly.anoma.hex.R.string.voice_load_error,
+                        model?.name ?: ticket.options.modelId)
+                    ticket.signal.stop()
+                }
+            }
         }
         recorder.execute {
             try {
@@ -249,6 +276,7 @@ internal class MicCapture(
         ticket.signal.stop()
         publish(current())
         ticket.feedbackAt = System.nanoTime()
+        // Abort is owned by the recorder after stop(), never the input thread.
         // The frame may contain the acknowledgement or an already completed result.
         // Never hold the recording, transcript or a view in the metrics callback.
         val session = ticket.measure ?: return
@@ -275,18 +303,18 @@ internal class MicCapture(
             // Like the stop sound, only once the microphone has opened.
             val cue = ticket.sounds && ticket.listeningBegan
             ticket.cancelled = true
-            stopLooking(ticket)
-            if (decoding === ticket) recognizer.abort(ticket.job)
             active = null
             publish(current())
+            stopLooking(ticket)
+            if (decoding === ticket) recognizer.abort(ticket.job)
             if (cue) DictationSounds.play(SoundCue.Cancel)
         } else {
             val latest = queue.lastOrNull()?.takeUnless { it.left } ?: return
             queue.removeLast()
             latest.cancelled = true
+            publish(current())
             stopLooking(latest)
             if (decoding === latest) recognizer.abort(latest.job)
-            publish(current())
             if (latest.sounds) DictationSounds.play(SoundCue.Cancel)
         }
     }
@@ -305,13 +333,14 @@ internal class MicCapture(
         // and something was discarded; Hex closing, the screen going off or a field going away discard silently.
         // A recording counts once the microphone opened, like the stop sound; a transcribing one already sounded both.
         val discarded = active?.takeIf { it.listeningBegan } ?: queue.firstOrNull()
-        if (sound && discarded?.sounds == true) DictationSounds.play(SoundCue.Cancel)
-        active?.let { it.cancelled = true; stopLooking(it) }
+        val stopped = listOfNotNull(active) + queue
+        stopped.forEach { it.cancelled = true }
         active = null
-        queue.forEach { it.cancelled = true; stopLooking(it) }
         queue.clear()
-        decoding?.takeIf { it.cancelled }?.let { recognizer.abort(it.job) }
         publish(SpeechPhase.Idle)
+        stopped.forEach(::stopLooking)
+        decoding?.takeIf { it.cancelled }?.let { recognizer.abort(it.job) }
+        if (sound && discarded?.sounds == true) DictationSounds.play(SoundCue.Cancel)
     }
 
     fun close() { cancel(); recorder.shutdownNow(); transcriber.shutdownNow() }
@@ -340,7 +369,11 @@ internal class MicCapture(
         var shown: String? = null
         while (queue.firstOrNull()?.done == true) {
             val next = queue.removeFirst()
-            if (!next.left) shown = next.note ?: shown
+            if (!next.left) {
+                shown = next.note ?: shown
+                modelUnavailable = next.unavailable != null
+            }
+            val editorAt = System.nanoTime()
             next.text?.let { text ->
                 // A spoken instruction belongs only to its own recording. Never type it
                 // as a transcript, including after its original editor has gone away.
@@ -365,6 +398,8 @@ internal class MicCapture(
                             "threads" to times.threads.toLong(), "loadMs" to times.modelReadyMs,
                             "feedbackDispatchUs" to us(next.feedbackAt), "lastReadUs" to us(next.drainedAt),
                             "captureClosedUs" to us(next.stoppedAt),
+                            "queuedUs" to us(next.queuedAt), "workerReadyUs" to us(next.workerAt),
+                            "formattedUs" to us(next.formattedAt), "editorStartUs" to us(editorAt),
                             "deliveryReturnedUs" to us(returnedAt), "preparedAtStop" to if (next.preparedAtStop) 1L else 0L,
                             "reusedPreview" to if (next.reused) 1L else 0L, "stopMs" to times.stoppedMs,
                             "afterStopMs" to (times.decodeEndedMs - times.stoppedMs).coerceAtLeast(0)))
@@ -408,6 +443,7 @@ internal class MicCapture(
 
     /** Recording stopped with audio to transcribe: queue it behind earlier dictations. [note] goes with its text. */
     private fun transcribe(ticket: Ticket, pcm: ShortArray, window: FinishWindow, note: String?) {
+        ticket.queuedAt = System.nanoTime()
         // Queue the UI handoff first. complete posts to this same Handler, so
         // delivery stays ordered even when decoding catches up before the UI.
         main.post {
@@ -419,8 +455,15 @@ internal class MicCapture(
         transcriber.execute {
             // Set before the check: cancel() either sees it and stops the decode, or this sees the ticket cancelled.
             decoding = ticket
+            ticket.workerAt = System.nanoTime()
             try {
                 if (ticket.cancelled) return@execute
+                // Stop can beat a slow model load. This worker is ordered after
+                // prepare, so a failed pin must not be retried or silently lost.
+                ticket.unavailable?.let {
+                    complete(ticket,it,failed = true)
+                    return@execute
+                }
                 // This serial worker has now drained the last preview, even if it
                 // finished after Stop. Only allocate a second PCM buffer on a miss.
                 val preview = ticket.preview?.takeIf { it.window == window }
@@ -447,6 +490,9 @@ internal class MicCapture(
                 ticket.reused = preview != null
                 ticket.spent = if (preview != null) preview.spent else recognizer.spent(ticket.job)
                 deliver(ticket, ready, note)
+            } catch (error: ly.anoma.hex.own.SpeechUnavailable) {
+                ticket.unavailable = error.reason
+                complete(ticket,error.reason,failed = true)
             } catch (_: UnsatisfiedLinkError) {
                 complete(ticket, "Speech model unavailable", failed = true)
             } catch (_: Throwable) {
@@ -479,13 +525,13 @@ internal class MicCapture(
         }
         // Never promote a quietest-but-still-voiced syllable to a final boundary.
         // On uninterrupted sound keep looking at the newest words independently.
-        val scan = maxOf(start + LOOK / 2, ticket.scanFrom)
-        val limit = minOf(count - 16_000, scan + LOOK / 2, start + PART)
-        val split = if (ticket.command == null && count - start > LOOK && limit - scan >= QUIET)
+        val scan = maxOf(start + MIN_PREFIX, ticket.scanFrom)
+        val limit = minOf(count - SHORTEST, scan + LOOK / 2, start + ticket.partLimit)
+        val split = if (ticket.command == null && limit - scan >= QUIET)
             speechBreak(pcm,scan,limit) else null
-        if (split == null && limit - scan >= QUIET && count - start > LOOK) ticket.scanFrom = limit - QUIET
+        if (split == null && limit - scan >= QUIET) ticket.scanFrom = limit - QUIET
         val parts = split != null
-        val rolling = !parts && count - start > LOOK && (prepare == null || count - start > PART)
+        val rolling = !parts && count - start > LOOK && (prepare == null || count - start > ticket.partLimit)
         val from = if (rolling) count - LOOK else start
         val to = split ?: count
         val window = FinishWindow(origin, to)
@@ -493,14 +539,14 @@ internal class MicCapture(
         // scanFrom can advance for minutes without a pause. Never send the
         // ever-growing prefix to the model. A rolling look cannot become final.
         val range = FinishWindow(from,to)
-        if (range.size > PART || range == ticket.lastAttempt || rolling && !ticket.live) {
+        if (range.size > ticket.partLimit || range == ticket.lastAttempt || rolling && !ticket.live) {
             ticket.looking = false
             return
         }
         ticket.runningWindow = if (reusable) window else null
         ticket.lastAttempt = range
         val part = range.audio(pcm)
-        fun obsolete() = ticket.cancelled || ticket.finalWindow?.let { !reusable || it != window } == true
+        fun obsolete() = ticket.cancelled || ticket.unavailable != null || ticket.finish && !reusable || ticket.finalWindow?.let { !reusable || it != window } == true
         transcriber.execute {
             try {
                 val job = jobs.incrementAndGet()
@@ -579,7 +625,7 @@ internal class MicCapture(
             var power = 0L
             for (i in at until at + block) power += pcm[i].toLong() * pcm[i]
             quiet = if (power < block * 96L * 96L) quiet + block else 0
-            if (quiet >= 5 * block) return at + block - quiet/2
+            if (quiet >= 4 * block) return at + block - quiet/2
             at += block
         }
         return null
@@ -601,17 +647,21 @@ internal class MicCapture(
     /** A long dictation is read a minute or less at a time, parted where it was quietest, so it needs no more memory than a
      * short one and no word is cut. */
     private fun decode(ticket: Ticket, pcm: ShortArray, count: Int): Heard {
-        if (count <= PART) return recognizer.decode(pcm, count, ticket.options, ticket.job)
+        val limit = ticket.partLimit
+        if (count <= limit) return recognizer.decode(pcm, count, ticket.options, ticket.job)
         val texts = ArrayList<String>()
         var first: Heard? = null; var from = 0
         while (from < count && !ticket.cancelled) {
             var to = count
-            if (count - from > PART) to = quietest(pcm, from + PART * 2 / 3, from + PART)
+            if (count - from > limit) to = quietest(pcm, from + limit * 2 / 3, minOf(from + limit,count - SHORTEST))
             // The rest may be too short to be read alone: silence fills it up.
             val part = pcm.copyOfRange(from, to).let { if (it.size < SHORTEST) it.copyOf(SHORTEST) else it }
             val heard = recognizer.decode(part, part.size, ticket.options, ticket.job)
             // Do not publish a prefix as a complete recording on a failed part.
             val text = heard.text ?: return heard
+            if (ticket.options.modelId.isNotEmpty() && text.isBlank())
+                throw ly.anoma.hex.own.SpeechUnavailable(context.getString(ly.anoma.hex.R.string.voice_decode_error,
+                    ly.anoma.hex.own.Models.pinned(context,ticket.options)?.name ?: ticket.options.modelId))
             if (first == null) first = heard
             text.trim().takeIf { it.isNotEmpty() }?.let(texts::add)
             from = to
@@ -689,6 +739,12 @@ internal class MicCapture(
                         }?.let(record::setPreferredDevice)
                     }
                 }
+                // Bluetooth routing can finish after the user has already
+                // stopped. Do not start a new microphone session in that gap.
+                if (ticket.finish) {
+                    if (!ticket.cancelled) noSpeech(ticket)
+                    return
+                }
                 record.startRecording()
                 recordingStarted = SystemClock.uptimeMillis()
                 check(record.recordingState == AudioRecord.RECORDSTATE_RECORDING)
@@ -741,30 +797,33 @@ internal class MicCapture(
                     if (end.reached(edges, count)) { if (ticket.tickAt == 0L) ticket.tickAt = System.nanoTime(); break }
                 }
                 val now = SystemClock.elapsedRealtime()
-                if (!ticket.finish && !ticket.looking && now >= ticket.nextLook && edges.first >= 0) {
+                if (!ticket.finish && !ticket.looking && edges.first >= 0) {
                     val ready = if (now >= ticket.nextPreparation && ticket.command == null)
                         FinishWindow.prepare(edges.first, edges.last, count, ticket.attemptedEnd) else null
                     if (ready != null) {
                         ticket.attemptedEnd = ready.end
                         ticket.nextPreparation = now + 3000
                         look(ticket, pcm, ready.end, edges.first, ready)
-                    } else if ((ticket.live || ticket.command == null && edges.last - maxOf(edges.first, ticket.settled) > LOOK) && count - edges.first > rate / 2) {
+                    } else if (now >= ticket.nextLook && (ticket.live || ticket.command == null &&
+                        edges.last - maxOf(edges.first,ticket.settled) > MIN_PREFIX + SHORTEST) && count - edges.first > rate/2) {
                         look(ticket, pcm, minOf(count, edges.last + rate * SPEECH_TAIL_MS / 1000), edges.first)
                     }
                 }
                 if (now - lastUpdate >= 75) {
                     lastUpdate = now
-                    main.post { if (active === ticket && phase == SpeechPhase.Listening) meter(rms.toFloat()) }
+                    main.post { if (active === ticket && !ticket.finish && phase == SpeechPhase.Listening) meter(rms.toFloat()) }
                 }
             }
             // Stop the audio source first. Model work can run concurrently with
             // releasing AudioRecord, Bluetooth routing and audio focus.
             ticket.drainedAt = System.nanoTime()
+            if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop()
+            ticket.stoppedAt = System.nanoTime()
+            if (ticket.cancelled) return
+            ticket.unavailable?.let { complete(ticket,it,failed = true); return }
             val edges = monitor.edges
             val window = FinishWindow.final(edges.first, edges.last, count)
             ticket.finalWindow = window
-            if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop()
-            ticket.stoppedAt = System.nanoTime()
             if (ticket.runningWindow != window || silenced || ticket.cancelled) stopLooking(ticket)
             if (ticket.cancelled) return
             if (ticket.sounds) main.post {
@@ -788,6 +847,21 @@ internal class MicCapture(
         }
     }
 
+    private fun noSpeech(ticket: Ticket) {
+        if (ticket.options.modelId.isEmpty()) {
+            complete(ticket,"No speech heard")
+            return
+        }
+        // Even a very short take can end before prepare reports its error.
+        // Leave the microphone closed and resolve the outcome on its worker.
+        transcriber.execute {
+            if (!ticket.cancelled) {
+                val reason = ticket.unavailable
+                complete(ticket,reason ?: "No speech heard",failed = reason != null)
+            }
+        }
+    }
+
     /** The recorder has stopped. A matching preview can become the result even
      * if it finished during AudioRecord.stop(). Keep that timing distinct. */
     private fun finishRecording(ticket: Ticket, pcm: ShortArray, window: FinishWindow, note: String?,
@@ -796,7 +870,7 @@ internal class MicCapture(
         ticket.preparedAtStop = prepared != null && prepared.completedAt <= ticket.tickAt
         when {
             silenced -> complete(ticket, MIC_MUTED_NOTE, failed = true)
-            !hasVoice -> complete(ticket, "No speech heard")
+            !hasVoice -> noSpeech(ticket)
             prepared != null -> {
                 // Skip the main → decoder → main round trip. complete still checks
                 // cancellation and the recording order on the main thread.
@@ -817,5 +891,8 @@ private const val PART = 16_000 * 55
 private const val SHORTEST = 17_600
 private const val QUIET = 3_200
 /** How much is read again each time while somebody still speaks, at most. */
-private const val LOOK = 16_000 * 10
+// A settled phrase can be prepared after four seconds and a safe break
+// even if no live words are requested. Rolling tails are never final.
+private const val MIN_PREFIX = 16_000 * 4
+private const val LOOK = 16_000 * 8
 private val LEADING_NOISE = Regex("""^(?:\[[^\]]{1,80}\]\s*)+""")

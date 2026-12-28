@@ -101,6 +101,10 @@ internal fun ThumbPage(typing: TypingPreferences, onProfile: (String) -> Unit = 
                 value = stringResource(R.string.fit_start), action = { training = true })
         }
     }
+    if (name.isNotEmpty() && practiceMode == 0 && typing.adaptiveTouch && typing.spatial && typing.autocorrect &&
+        profiles.load(name).data.let { data -> thumbSamples.any { data.optInt("n$it") > 0 } }) {
+        Label(FitEvidence.status(context,name),size = 13,muted = true,mod = Modifier.padding(horizontal = 12.dp))
+    }
     val search = LocalSearchTarget.current
     var more by remember(search) { mutableStateOf(search == context.getString(R.string.fit_adjust) ||
         search == context.getString(R.string.fit_manage)) }

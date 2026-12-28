@@ -52,6 +52,12 @@ updater, for our build only). Hex's files only call it, so little can collide:
   [typing demonstration](https://x.com/ta1yo1022/status/2137371064221213072) shows how the word
   so far can disambiguate a near miss. With spatial autocorrection on, the popup shows the
   predicted letter on its own key. The word decoder still sees where you actually tapped.
+  With Adaptive touch and spatial autocorrection enabled, h4x compares the saved fit with
+  the standard layout when you confirm a spelling or correct a letter. It scores proposed
+  adjustments on later confirmations. Numbers and punctuation keep their practice calibration.
+  A proposal must beat both alternatives in two rounds before it can affect typing.
+  The original practice profile remains available if a change starts causing more mistakes.
+  These comparisons store local aggregates only. Private fields and private typing are excluded.
 - **Live text**: `TextMotionPage` adjusts `WordMotion` and `LiveWords`. The optional compact voice bar stays in `StripView`.
 - **Ghost text** uses h4x Context for English, Spanish, French, German and Portuguese.
   It reads up to 2,048 characters of the current draft. The recurrent network uses up to 128
@@ -61,8 +67,8 @@ updater, for our build only). Hex's files only call it, so little can collide:
   ensemble uses agreement, frequency, competing continuations, spelling and the neural
   scores for each word in the suggestion. Each keyboard language loads its own assets on demand.
   Classic English, LFM2.5 230M and Gemini Nano retain their existing selection IDs.
-  The original English network still ranks the three strip suggestions separately.
-  A confident local fallback may win if a selected model is slow. An answer never
+  The three strip suggestions have their own ranking. For ghost text, a confident local
+  fallback may win if a selected model is slow. An answer never
   replaces a suggestion already on screen.
 - **Inline display** keeps the three suggestions and keyboard height unchanged. A Space
   accepts only a visible suggestion after rechecking the same editor draft. When typing
@@ -73,8 +79,11 @@ updater, for our build only). Hex's files only call it, so little can collide:
   The receiving app can see or save this suffix. Turn off the grow option for an
   overlay that never inserts temporary text. Cursors, selections, private fields,
   and edits that no longer belong to the same draft must never accept an old suggestion.
-- **Finishing speech** signals the recorder on release. CaptureSignal reads already
-  available PCM and wakes a waiting recorder without blocking the UI. Keep speech
+- **Finishing speech** signals the recorder on release. `CaptureSignal` wakes a waiting reader
+  and keeps the partial block already read. It starts no further reads once it sees Stop.
+  Accept freezes the microphone display and transforms the selected scene into a loading
+  animation. Reduced motion uses a static indicator. Insertion never waits for the animation.
+  Cancel discards the take, including while transcription is running. Keep speech
   detection at 40 ms intervals. VoiceTrack only uses its quiet-speaker fallback for
   keyboard dictation with no regular speech. Never use that fallback for commands.
   The ordinary detector takes precedence. A preview is reusable only on the same
@@ -95,8 +104,11 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **One-handed**: `HandColumn`, beside the keys in `KeyboardView`
 - **On from the start, off in Hex**: keyboard tools, clipboard history, offering what was just copied, emoji search and
   suggestions (`TypingPreferences`)
-- **Dictation models**: `Whisper.kt` asks `Models` first; `ModelStore` can be created for them. `CMakeLists.txt` leaves out
-  Hex's patch that keeps only Parakeet in transcribe.cpp
+- **Dictation models**. Each recording keeps the selected engine from preparation through final
+  recognition. Only Automatic may switch engines. A missing download, load failure, memory
+  shortage or incompatible speech request leaves an explicit choice intact. The keyboard,
+  app and Android recognition service share this rule. `CMakeLists.txt` leaves out Hex's patch
+  that keeps only Parakeet in transcribe.cpp.
 - **Learning**: `Habits` counts words and word pairs, `Sentence` asks the sentence model. `TypingModel.languageCost` asks both,
   so corrections, completions, next words and swipes follow them; `KeyboardEngine.wordEnded` and `listen` tell them the text
 - **Swipes**: `SwipeNet` in `Nets.kt` reads the path, `SwipeDecoder` weighs its words with it. FUTO's model license wants
@@ -117,9 +129,12 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **Copied things, dictionary, private typing**: `Copied` in `JustCopied`, `DictionaryPage`, `Typing`
 - **When something breaks**: `Crashes` notes it for Settings › Crash reports; `Backup` writes and reads one file with everything
   but the models
-- **Two languages**: `TwoLanguages`. `TypingWord.twin` reads each word in the other language too; `KeyboardEngine.strip` and `corrector`
-  choose between them. Dictation listens for the second one as well (`SpeechPreferences.secondTyped`), and `TwoLanguages.heard` tells
-  which was spoken where a model doesn't say
+- **Two languages**. Both typing models compete for the same suggestion slots. The middle
+  slot favors a completion that matches the prefix and sentence. A matching suggestion
+  remains a candidate as the prefix grows. Pressing a word holds that choice through a refresh.
+  Space and Backspace keep their own correction and undo rules.
+  Automatic dictation can consider the second typing language. A selected model narrows
+  recognition to languages it supports. Choosing a speech model never changes the typing languages.
 - **Key sounds and vibration**: `KeySounds` plays the files `sounds/make.py` makes, through Hex's `KeyClick`;
   `KeyboardView.dispatchTouchEvent` has everything outside the keys felt and heard
 - **Spaces and capitals**: `SpaceRules` and `KeyboardEngine.type`: a space after a mark, a mark against the word past a space

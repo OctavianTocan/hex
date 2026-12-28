@@ -653,6 +653,7 @@ internal class KeyboardEngine(
     private fun resetTyping() {
         tapOwner = null
         endComposing()
+        steady.forget()
         cancelChip(); word?.reset(); undo = null; expectedCaret = -1; pendingCarets.clear(); prefix = ""; kept.drop()
     }
     private fun clearSpaces() { pulledAnchor = null; spaceAnchor = null; pickedAnchor = null; fixedAnchor = null; heldAnchor = null; swipeAnchor = null }
@@ -661,8 +662,9 @@ internal class KeyboardEngine(
     private var adaptive: AdaptiveTouch? = null
     // It learns only where autocorrect reads words: a field that takes corrections and lets Hex learn, never a password
     // or a terminal, with Autocorrect and Spatial autocorrect on and a typing model of the layout's own.
+    internal val canStudyFit get() = teacher != null && !japanese && !symbols && !swiping && emojiQuery == null && selStart >= 0 && selStart == selEnd
     private val teacher get() = adaptive?.takeIf {
-        correctingField && learnsTyping && !secure && !keyEventEditor && feedback.autocorrect && feedback.spatial &&
+        correctingField && learnsTyping && !privately() && !exactField && !secure && !keyEventEditor && feedback.autocorrect && feedback.spatial &&
             word?.standIn == false
     }
     /** Labs › Keyboard › Adaptive touch was turned on or off: the word in progress reads with it, or without it, now. */
@@ -764,31 +766,36 @@ internal class KeyboardEngine(
         val b = if (w != null && !symbols && selStart == selEnd) before() else null
         showPredictions(if (b != null && w?.let { starts(it, b) } == true && TypingWord.boundary(b.lastOrNull())) b else null)
     }
-    /** The word's strip in its language or, with two, what both make of it: the likelier one's words first and the other's best
-     * last, while it isn't far behind. Only what space will put in stays a fix. */
+    /** Only the actual Space correction keeps its Fix role. Merge both
+     * languages before allocating slots, without a quota for either one. */
     private fun strip(w: TypingWord, autocorrect: Boolean, nearWords: Boolean = autocorrect): List<Suggestion> {
-        // What the taps may mean waits for the pause, as it takes a search.
-        val fixer = if (autocorrect) corrector(w) else w.twin?.takeIf { !w.shortcut && it.shortcut && it.token == w.token } ?: w
-        fun by(one: TypingWord) = one.strip(autocorrect, nearWords).map {
-            if (it.kind == Suggestion.Kind.Fix && (one !== fixer || !one.shortcut && keeps(one.decoder.model.language, one.token, it.text)))
-                Suggestion(it.text, Suggestion.Kind.Word) else it
+        val twin = w.twin?.takeIf { it.token == w.token }
+        val fixer = if (autocorrect) corrector(w) else twin?.takeIf { !w.shortcut && it.shortcut } ?: w
+        val carried = steady.completion(w.token)
+        fun by(one: TypingWord) = one.rankedStrip(autocorrect,nearWords,carried) { text ->
+            one === fixer && (one.shortcut || !keeps(one.decoder.model.language,one.token,text))
         }
-        val twin = w.twin?.takeIf { it.token == w.token } ?: return by(w)
-        val fits = w.fit(unfinished = true, near = nearWords); val others = twin.fit(unfinished = true, near = nearWords) + OTHER
-        val mine = by(w); val theirs = by(twin)
-        val fixes = (if (fixer === w) mine else theirs).any { it.kind == Suggestion.Kind.Fix }
-        val first = if (fixes) fixer else if (others < fits) twin else w
-        val second = if (first === w) twin else w
-        val behind = if (first === w) others - fits else fits - others
-        val lead = if (first === w) mine else theirs; val rest = if (first === w) theirs else mine
-        val typed = lead.firstOrNull { it.kind == Suggestion.Kind.Typed }
-            ?: rest.firstOrNull { it.kind == Suggestion.Kind.Typed }?.takeIf { second.knows(w.token) }
-        val words = lead.filter { it.kind != Suggestion.Kind.Typed }
-        val more = rest.filter { one -> one.kind != Suggestion.Kind.Typed && words.none { it.text.equals(one.text, ignoreCase = true) } }
-        val room = Suggestion.SLOTS - if (typed != null) 1 else 0
-        // Not a number (both unknown) is no reason to leave the other's out.
-        val close = more.isNotEmpty() && (words.isEmpty() || !(behind > NEAR))
-        return listOfNotNull(typed) + if (close) (words.take(room - 1) + more).take(room) else words.take(room)
+        val mine = by(w)
+        if (twin == null) return mine.map { it.slot }
+        val theirs = by(twin)
+        val fits = w.fit(unfinished = true,near = nearWords)
+        val others = twin.fit(unfinished = true,near = nearWords) + OTHER
+        val best = minOf(fits,others)
+        fun adjusted(entries: List<TypingWord.Ranked>, fit: Double): List<TypingWord.Ranked> {
+            val penalty = if (fit.isFinite()) (fit-best).coerceIn(0.0,NEAR) else NEAR
+            return entries.filter { it.slot.kind != Suggestion.Kind.Typed }
+                .map { it.copy(cost = it.cost + penalty) }
+        }
+        val ranked = (adjusted(mine,fits) + adjusted(theirs,others)).sortedBy { it.cost }
+            .distinctBy { it.slot.text.lowercase() }
+        val confirmed = (if (fixer === w) mine else theirs).firstOrNull { it.slot.kind == Suggestion.Kind.Fix }
+        val typed = (mine+theirs).firstOrNull { it.slot.kind == Suggestion.Kind.Typed }?.slot
+        val result = ranked.take(if (typed == null) 3 else 2).map { it.slot }.toMutableList()
+        if (confirmed != null && result.isNotEmpty()) {
+            val same = result.indexOfFirst { it.text.equals(confirmed.slot.text,true) }
+            result[if (same >= 0) same else result.lastIndex] = confirmed.slot
+        }
+        return listOfNotNull(typed) + result
     }
     /** The language that corrects this word: the one it fits, the one of the last words when both do. */
     private fun corrector(w: TypingWord): TypingWord {
@@ -1514,13 +1521,15 @@ internal class KeyboardEngine(
 
     /** A letter key typed [text] at (x, y) on [grid]'s keys; [explicit] when it was a held option, [aimed] false when the
      * touch slid onto the key, so where it went down says nothing of where you aim. */
-    fun letter(text: String, x: Double, y: Double, grid: KeyGrid, explicit: Boolean = false, aimed: Boolean = true) {
+    fun letter(text: String, x: Double, y: Double, grid: KeyGrid, explicit: Boolean = false, aimed: Boolean = true,
+               comparison: ly.anoma.hex.typing.TapComparison? = null) {
         val batch = surface?.composingPreview == true
         if (batch) target.beginBatch()
-        try { writeLetter(text, x, y, grid, explicit, aimed) } finally { if (batch) target.endBatch() }
+        try { writeLetter(text, x, y, grid, explicit, aimed, comparison) } finally { if (batch) target.endBatch() }
     }
 
-    private fun writeLetter(text: String, x: Double, y: Double, grid: KeyGrid, explicit: Boolean, aimed: Boolean) {
+    private fun writeLetter(text: String, x: Double, y: Double, grid: KeyGrid, explicit: Boolean, aimed: Boolean,
+                            comparison: ly.anoma.hex.typing.TapComparison?) {
         if (searched(text)) return
         if (!target.connected) return
         if (hangulKey(text) && composeHangul(text[0])) return
@@ -1543,7 +1552,7 @@ internal class KeyboardEngine(
         if (commitToTarget(text)) {
             tapOwner = if (explicit) null else target.connectionToken
             if (explicit) { w.explicit(text); teacher?.untapped() }
-            else { w.letter(text, x, y, grid, speed); teacher?.typed(text.single(), x, y, grid, aimed) }
+            else { w.letter(text, x, y, grid, speed); teacher?.typed(text.single(), x, y, grid, aimed, comparison) }
             showSuggestions(w)
         } else resetTyping()
         inputDone()

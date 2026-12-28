@@ -180,7 +180,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             else { phrases.clear(); predictAtRest() }
             return
         }
-        val word = slots.filterNotNull().firstOrNull {
+        // Inline completion follows the ranked center even when a secondary
+        // alternative is displayed to its left.
+        val word = listOfNotNull(slots.getOrNull(1),slots.getOrNull(0),slots.getOrNull(2)).firstOrNull {
             it.kind in setOf(Suggestion.Kind.Word, Suggestion.Kind.Fix) && it.text.length > typed.length &&
                 it.text.startsWith(typed, ignoreCase = true)
         }
@@ -350,6 +352,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         strip.transcript("")
         live.settle(text)
     }
+    fun completed() = strip.completed()
     fun setLevel(value: Float) { strip.setLevel(value); live.level(value) }
     fun flushRollover() = keys.flushRollover()
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }

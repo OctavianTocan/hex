@@ -311,7 +311,11 @@ internal fun ScenePage(customize: () -> Unit) {
         val began = withFrameMillis { it }; var pushed = 0L
         do {
             val now = withFrameMillis { it }
-            if (now - pushed >= Heard.EVERY) {
+            // Preview the same transition as Accept in every scene tile.
+            val processing = (now-began)%5400L >= 3600L
+            if (heard.thinking && !processing) heard.clear()
+            heard.thinking = processing
+            if (!processing && now - pushed >= Heard.EVERY) {
                 pushed = now; val at = (now - began) / 1000f
                 // Something like a sentence: words, and now and then a breath.
                 val word = abs(sin(at * 5.3f) * sin(at * 2.1f + 1) + .35f * sin(at * 13f)); val breath = if (at % 4.2f > 3.3f) .06f else 1f

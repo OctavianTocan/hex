@@ -38,40 +38,35 @@ import ly.anoma.hex.speech.ModelStore
 import ly.anoma.hex.speech.ModelStore.State
 import ly.anoma.hex.speech.SpeechPreferences
 
-/** Show the same route in both model screens, including the low-memory fallback in decodeOwn. */
+/** A selected model is pinned. Only Automatic may choose a different engine. */
 internal data class SpeechRoute(val active: String, val reason: String?)
 
 @Composable
 internal fun speechRoute(preferences: SpeechPreferences): SpeechRoute {
     val context = LocalContext.current
-    val options = remember(preferences, preferences.spoken, preferences.candidates, preferences.fastEnglish, preferences.translation) {
-        preferences.options(null)
-    }
+    val selected = Models.chosen(context)
+    val options = remember(selected,preferences.language,preferences.spoken,preferences.candidates,
+        preferences.fastEnglish,preferences.translation) { preferences.options(null) }
     val standard by ModelStore.small.state.collectAsState()
     val fast by ModelStore.english.state.collectAsState()
-    val selected = Models.chosen(context)
-    val picked = Models.all(context).firstOrNull { it.id == selected }
-    val installed = picked?.store?.state?.collectAsState()?.value == State.Ready
-    val compatible = if (installed) Models.of(context, options) else null
-    val limited = compatible != null && !OwnSpeech.holds(compatible) && !OwnSpeech.fits(context, compatible)
-    if (compatible != null && !limited) return SpeechRoute(compatible.name, null)
+    if (selected.isNotEmpty()) {
+        val model = Models.pinned(context,options)
+        val state = model?.store?.state?.collectAsState()?.value
+        // ModelStore starts at Available before its first refresh. Use the same
+        // installed-file check as capture and observe subsequent download changes.
+        val reason = remember(model,options,state) { Models.problem(context,options) }
+        return SpeechRoute(model?.name ?: selected,reason)
+    }
     val english = ly.anoma.hex.speech.engineFor(options) == ly.anoma.hex.speech.Engine.English
     val active = stringResource(when {
-        !limited && english && fast == State.Ready -> R.string.model_fast
+        english && fast == State.Ready -> R.string.model_fast
         standard == State.Ready -> R.string.model_whisper
         else -> R.string.model_bundled
     })
-    val reason = when {
-        picked == null -> null
-        !installed -> stringResource(R.string.model_not_installed, picked.name)
-        limited -> stringResource(R.string.model_voice_memory, picked.name)
-        else -> stringResource(R.string.model_wrong_language, picked.name)
-    }
-    return SpeechRoute(active, reason)
+    return SpeechRoute(active, null)
 }
 
-/** Settings › Dictation model, in the Mac app's order for the language you dictate in: its advice, the other models that
- * write it, then those that don't. Download explicitly, then select an installed model. */
+/** A model can be selected before download. Only Automatic may substitute another engine. */
 @Composable
 internal fun ModelPage(languageSettings: () -> Unit) {
     val context = LocalContext.current
@@ -79,26 +74,30 @@ internal fun ModelPage(languageSettings: () -> Unit) {
     val all = Models.all(context)
     val refresh = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val speech = remember(refresh.intValue) { SpeechPreferences(context) }
-    val options = remember(speech.language, speech.candidates, speech.translation) { speech.options(null) }
-    val among = options.languages
+    val options = remember(chosen, speech.language, speech.candidates, speech.translation) { speech.options(null) }
+    val among = Models.pinned(context,options)?.forSpeech(options)?.languages ?: options.languages
     val language = among.singleOrNull()
     val route = speechRoute(speech)
     val selected = all.firstOrNull { it.id == chosen }
     Card {
         ly.anoma.hex.Entry(stringResource(R.string.voice_now, among.joinToString { it.label }),
-            listOfNotNull(selected?.let { stringResource(R.string.selected_model, it.name) },
-                stringResource(R.string.using_model, route.active), route.reason).joinToString("\n"), noteLines = Int.MAX_VALUE)
+            listOfNotNull(if (selected != null) stringResource(R.string.selected_model,selected.name)
+                else if (route.reason == null) stringResource(R.string.using_model,route.active) else null,
+                route.reason).joinToString("\n"), noteLines = Int.MAX_VALUE)
         if (selected != null && !selected.writes(options)) {
             Action(stringResource(R.string.settings_dictation_language), languageSettings)
         }
     }
-    val advice = remember(options) { Models.advice(context, language).filter { it.first.writes(options) } }
+    // Group by what the model can actually write. A compatible pin can
+    // narrow Automatic, but that does not make it multilingual.
+    fun covers(model: Model) = among.all(model::writes) && model.forSpeech(options)?.languages?.containsAll(among) == true
+    val advice = remember(options,among) { Models.advice(context,language).filter { covers(it.first) } }
     LaunchedEffect(Unit) { all.forEach { it.store.refresh(context) } }
     Card(Modifier.selectableGroup()) {
         Line(stringResource(R.string.models_auto), stringResource(R.string.own_model_hex), chosen == "") { Models.choose(context, "") }
     }
     val rest = all - advice.map { it.first }.toSet()
-    val (writes, others) = rest.partition { model -> model.writes(options) }
+    val (writes, others) = rest.partition(::covers)
     val name = among.joinToString { it.label }
     Group(stringResource(R.string.own_model_advised, name), advice, chosen, route)
     Label(stringResource(R.string.own_model_advice), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
@@ -121,7 +120,13 @@ private fun Group(title: String, models: List<Pair<Model, Badge?>>, chosen: Stri
 @Composable
 private fun Choice(model: Model, badge: Badge?, on: Boolean, route: SpeechRoute) {
     val context = LocalContext.current
-    val state by model.store.state.collectAsState()
+    val observed by model.store.state.collectAsState()
+    val state = remember(model,observed) {
+        when (val current = observed) {
+            State.Ready, State.Available -> if (model.store.installed(context) != null) State.Ready else State.Available
+            else -> current
+        }
+    }
     val size = size(model.bytes)
     val note = when (val now = state) {
         is State.Loading -> stringResource(R.string.own_model_loading, now.percent, size)
@@ -131,26 +136,30 @@ private fun Choice(model: Model, badge: Badge?, on: Boolean, route: SpeechRoute)
             ModelStore.Problem.Space -> R.string.own_model_space
             ModelStore.Problem.Server -> R.string.own_model_stopped
         }, size)
-        else -> listOfNotNull(if (now == State.Ready) stringResource(R.string.own_writing_ready) else null, badge?.let { stringResource(it.title) }, languages(model), size).joinToString(" · ")
+        else -> listOfNotNull(if (now == State.Ready) stringResource(R.string.voice_downloaded) else null, badge?.let { stringResource(it.title) }, languages(model), size).joinToString(" · ")
     }
     Column {
         val info = listOfNotNull(note, memory(context, model, on)).joinToString("\n")
         if (state == State.Ready) {
             val status = if (on) {
-                if (route.reason == null) stringResource(R.string.model_voice_ready)
-                else stringResource(R.string.model_fallback, route.active) + "\n" + route.reason
+                if (route.reason == null) stringResource(R.string.selected_model,model.name)
+                else route.reason
             } else stringResource(R.string.model_selectable)
             Line(model.name, info + "\n" + status, on) { Models.choose(context, model.id) }
-        } else Line(model.name, info + "\n" + stringResource(if (on) R.string.voice_chosen_pending else R.string.voice_select_first), on) {
+        } else Line(model.name, info + "\n" + when {
+            !on -> stringResource(R.string.voice_select_first)
+            state == State.Available -> stringResource(R.string.voice_chosen_pending)
+            else -> stringResource(R.string.selected_model,model.name)
+        }, on) {
             Models.choose(context, model.id)
         }
-        if (state is State.Loading) ProgressMeter((state as State.Loading).received, model.bytes)
+        if (state is State.Loading) ProgressMeter(state.received, model.bytes)
         when (state) {
-            State.Ready -> ConfirmAction(stringResource(R.string.own_model_delete), model.name) { remove(context, model, on) }
-            is State.Loading -> ConfirmAction(stringResource(R.string.discard_model_download), model.name) { remove(context, model, on) }
+            State.Ready -> ConfirmAction(stringResource(R.string.own_model_delete), model.name) { remove(context, model) }
+            is State.Loading -> ConfirmAction(stringResource(R.string.discard_model_download), model.name) { remove(context, model) }
             State.WaitingForWifi -> {
                 Extra(R.string.own_model_mobile) { model.store.useMobileData(context) }
-                ConfirmAction(stringResource(R.string.discard_model_download), model.name) { remove(context, model, on) }
+                ConfirmAction(stringResource(R.string.discard_model_download), model.name) { remove(context, model) }
             }
             is State.Retry -> {
                 Extra(R.string.own_model_again) { model.store.download(context) }
@@ -173,13 +182,13 @@ private fun memory(context: Context, model: Model, on: Boolean): String? {
     val needs = OwnSpeech.needs(model)
     return when {
         needs > OwnSpeech.whole(context) * 6 / 10 -> stringResource(R.string.own_model_large, size(needs), size(OwnSpeech.whole(context)))
-        on && !OwnSpeech.holds(model) && !OwnSpeech.fits(context, model) -> stringResource(R.string.own_model_full, size(needs), size(OwnSpeech.free(context)))
+        on && !OwnSpeech.holds(model) && !OwnSpeech.fits(context, model) -> stringResource(R.string.voice_memory_check, size(needs))
         else -> null
     }
 }
 
-private fun remove(context: Context, model: Model, on: Boolean) {
-    if (on) Models.choose(context, "")
+private fun remove(context: Context, model: Model) {
+    // Removing the file must not silently opt into Automatic.
     model.store.delete(context)
 }
 
@@ -189,11 +198,13 @@ private fun Extra(text: Int, act: () -> Unit) = Row(Modifier.padding(start = 36.
 /** The one language by name, else how many of the languages Hex offers. */
 @Composable
 private fun languages(model: Model): String {
+    val supported = DictationLanguage.entries.filter(model::writes)
+    if (supported.size in 1..4) return supported.joinToString { it.label }
     if (model.languages.size == 1 && "*" !in model.languages) {
         val here = Locale.getDefault()
         return Locale.forLanguageTag(model.languages[0]).getDisplayLanguage(here).replaceFirstChar { it.titlecase(here) }
     }
-    val count = if ("*" in model.languages) DictationLanguage.entries.size else DictationLanguage.entries.count { it.code in model.languages }
+    val count = supported.size
     return pluralStringResource(R.plurals.own_model_languages, count, count)
 }
 

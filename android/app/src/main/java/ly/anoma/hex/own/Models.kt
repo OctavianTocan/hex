@@ -20,9 +20,19 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
     val store = ModelStore("own-$id", bytes, hash, "https://huggingface.co/$path", "gguf", wifiFirst = true)
 
     fun writes(language: DictationLanguage) = "*" in languages || language.code in languages
-    // Cohere needs a single language hint. Preserve bilingual detection by using the fallback.
-    fun writes(options: SpeechOptions) = !options.translate && options.languages.all(::writes) &&
-        (!id.startsWith("Cohere") || options.languages.size == 1)
+    /** Automatic dictation may narrow its hints to a model's actual languages.
+     * An explicit speech language or translation request is never rewritten. */
+    fun forSpeech(options: SpeechOptions): SpeechOptions? {
+        if (options.translate) return null
+        if (!options.automaticLanguage) return options.takeIf { writes(it.spoken) }
+        val supported = options.languages.filter(::writes).ifEmpty {
+            DictationLanguage.entries.filter(::writes).take(1)
+        }
+        val first = supported.firstOrNull() ?: return null
+        val hints = if (id.startsWith("Cohere")) listOf(first) else supported
+        return options.copy(spoken = first, candidates = hints)
+    }
+    fun writes(options: SpeechOptions) = forSpeech(options) != null
     fun language(options: SpeechOptions) = options.languages.singleOrNull()?.code?.takeIf { hint }
 }
 
@@ -58,7 +68,8 @@ internal object Models {
     private fun kept(context: Context) = context.getSharedPreferences("own", Context.MODE_PRIVATE)
 
     /** The chosen model's id, "" for Hex's own. */
-    fun chosen(context: Context) = shown ?: (kept(context).getString(CHOSEN, "") ?: "").also { shown = it }
+    fun selection(context: Context) = kept(context).getString(CHOSEN, "").orEmpty()
+    fun chosen(context: Context) = shown ?: selection(context).also { shown = it }
     fun choose(context: Context, id: String) { kept(context).edit().putString(CHOSEN, id).apply(); shown = id }
 
     fun name(context: Context) = chosen(context).let { id -> all(context).firstOrNull { it.id == id }?.name } ?: context.getString(R.string.app_name)
@@ -66,10 +77,28 @@ internal object Models {
     /** The chosen model once it is on the phone. */
     fun picked(context: Context): Model? = kept(context).getString(CHOSEN, "").orEmpty().ifEmpty { null }?.let { id -> all(context).firstOrNull { it.id == id } }?.takeIf { it.store.installed(context) != null }
 
-    /** The model for this dictation, or null when it is Hex's own: none chosen, not downloaded, or not one of its languages.
-     * Read from storage each time, as the keyboard may run in another process than Settings. */
-    fun of(context: Context, options: SpeechOptions): Model? {
-        val id = kept(context).getString(CHOSEN, "").orEmpty().ifEmpty { return null }
-        return all(context).firstOrNull { it.id == id && it.writes(options) && it.store.installed(context) != null }
+    fun pinned(context: Context, options: SpeechOptions) =
+        if (options.modelId.isEmpty()) null else all(context).firstOrNull { it.id == options.modelId }
+
+    fun problem(context: Context, options: SpeechOptions): String? {
+        if (options.modelId.isEmpty()) return null
+        val model = pinned(context,options) ?: return context.getString(R.string.voice_missing_choice)
+        return when {
+            options.translate -> context.getString(R.string.voice_no_translate,model.name)
+            !model.writes(options) -> context.getString(R.string.voice_no_language,model.name,options.spoken.label)
+            model.store.installed(context) == null -> context.getString(R.string.model_not_installed,model.name)
+            else -> null
+        }
+    }
+
+    /** Resolve at the boundary shared by keyboard, app and Android recognition requests.
+     * A failed pin is never represented as a request for Automatic. */
+    fun resolve(context: Context, options: SpeechOptions): SpeechOptions {
+        if (options.modelId.isEmpty()) return options
+        problem(context,options)?.let { throw SpeechUnavailable(it) }
+        return pinned(context,options)?.forSpeech(options)
+            ?: throw SpeechUnavailable(context.getString(R.string.voice_missing_choice))
     }
 }
+
+internal class SpeechUnavailable(val reason: String) : IllegalStateException(reason)

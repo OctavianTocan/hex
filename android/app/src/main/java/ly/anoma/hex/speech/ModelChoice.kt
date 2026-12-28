@@ -148,6 +148,7 @@ internal class ModelChoiceStore(context: Context) {
     /** Hex was opened ([MainActivity]'s onResume, never the keyboard or an [OfflineScreen]): acts on a choice. The download
      * is [ModelStore.english]'s, which waits for Wi-Fi on a network that charges for data. */
     fun opened() {
+        if (ly.anoma.hex.own.Models.selection(app).isNotEmpty()) return
         val store = ModelStore.english
         val action = ModelChoice.whenOpened(speech.pickModel, state, speech.fastEnglish, speech.fastEnglishOffByHand,
             store.installed(app) != null, store.state.value.let { it is ModelStore.State.Loading || it == ModelStore.State.WaitingForWifi })

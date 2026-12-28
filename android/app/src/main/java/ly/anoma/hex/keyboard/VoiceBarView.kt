@@ -117,12 +117,13 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         cancelIcon.setImageResource(look.icon(if (back) R.drawable.ic_keyboard else R.drawable.ic_cancel))
         cancelKey.contentDescription = context.getString(when {
             back -> R.string.voice_bar_show_keyboard
-            collapsed -> R.string.keyboard_cancel_dictation
+            phase != SpeechPhase.Idle || collapsed -> R.string.keyboard_cancel_dictation
             else -> R.string.voice_only_back
         })
         doneKey.isEnabled = phase != SpeechPhase.Transcribing
         statusText.text = if (phase == SpeechPhase.Transcribing) transcript else message
         scope.contentDescription = message
+        scope.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         statusText.contentDescription = message
         val recording = phase == SpeechPhase.Opening || phase == SpeechPhase.Listening
         scope.visibility = if (phase != SpeechPhase.Idle) VISIBLE else GONE
@@ -137,6 +138,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         })
     }
 
+    fun completed() = scope.completed(this)
     fun setLevel(value: Float) = scope.push(value)
 
     private fun icon(res: Int) = ImageView(context).apply { setImageResource(look.icon(res)); imageTintList = ColorStateList.valueOf(ink) }

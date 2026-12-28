@@ -136,6 +136,7 @@ class HexKeyboard : InputMethodService() {
     internal val editorSession get() = field.current
     internal fun acceptsPaste(session: Int) = field.takes(session, currentInputConnection != null, engine.secure)
     internal val preferences by lazy { SpeechPreferences(this) }
+    internal val recordingLanguage get() = capture.spokenLanguage ?: preferences.spoken
     /** Labs › Learn from my fixes: the word pairs, their counts and when each was last made, and the
      * tracker's reports. */
     private val fixes by lazy { DictationFixStore(this) }
@@ -734,7 +735,7 @@ class HexKeyboard : InputMethodService() {
         engine.clearForDictation(); lookAround()
         capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current, command = command, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
         nextEnglish = null
-        return true
+        return capture.phase == SpeechPhase.Opening || capture.phase == SpeechPhase.Listening
     }
     internal fun toggleSpeech() = when (capture.phase) {
         SpeechPhase.Idle -> { beginSpeech(); Unit }
@@ -746,9 +747,10 @@ class HexKeyboard : InputMethodService() {
         if (capture.phase == SpeechPhase.Listening || capture.phase == SpeechPhase.Opening) capture.finishFrom(bar ?: view)
     }
     internal fun cancelSpeech() {
-        view?.clearPreviews()
-        view?.clearTranscript()
+        // Stop the audio path before an editor can block us on a composing-text read.
         capture.cancelLatest()
+        view?.clearTranscript()
+        view?.clearPreviews()
     }
 
     /** The bar records as it appears, with [beginSpeech]'s guards: a field or microphone that can't dictate
@@ -833,6 +835,10 @@ class HexKeyboard : InputMethodService() {
         // Hands-free dictation can outlast the display timeout; a hidden IME would cancel it.
         window?.window.keepAwake(phase)
         val spoken = speechNote(note)
+        // A preflight error can arrive while a different accepted take is
+        // finishing. Keep its progress visible and surface the new error.
+        if (spoken != null && phase != SpeechPhase.Idle)
+            android.widget.Toast.makeText(this,spoken,android.widget.Toast.LENGTH_LONG).show()
         val voice = bar
         if (voice != null) {
             voice.status(phase, spoken ?: barText(phase))
@@ -873,11 +879,13 @@ class HexKeyboard : InputMethodService() {
         composing?.beginBatchEdit()
         try {
             if (!capture.hasNewerRecording) view?.settle(text)
-            insertSpoken(text, heard, options)
+            if (insertSpoken(text,heard,options) && !capture.hasNewerRecording) {
+                bar?.completed() ?: view?.completed()
+            }
         } finally { composing?.endBatchEdit() }
         if (!capture.hasNewerRecording) leaveVoiceOnly()
     }
-    private fun insertSpoken(text: String, heard: String, options: SpeechOptions) {
+    private fun insertSpoken(text: String, heard: String, options: SpeechOptions): Boolean {
         // An older queued take can finish while the next take is showing partials.
         editorPreview.clear()
         // Read now, so a toggle or text changed while it transcribed applies to this dictation. Hex's own
@@ -896,6 +904,7 @@ class HexKeyboard : InputMethodService() {
             android.widget.Toast.makeText(this, R.string.speech_edit_refused, android.widget.Toast.LENGTH_SHORT).show()
             keep(text, heard, options, currentInputEditorInfo?.packageName)
         }
+        return inserted
     }
 
     /** A dictation whose field went away, held in memory only for [KEPT_MS], never written to disk, the clipboard or a

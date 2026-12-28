@@ -494,12 +494,14 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
      * engine for its smart form (Labs › Keyboard › Smart quotes), and every other key types as before.
      * A long press's picked alternate goes through [KeyboardEngine.type] instead, so it inserts exactly
      * the character it shows. */
-    private fun typeFromKey(text: String, g: KeyGrid?, p: KeyPoint?, aimed: Boolean = true) {
+    private fun typeFromKey(text: String, g: KeyGrid?, p: KeyPoint?, aimed: Boolean = true, calibrated: Boolean = false) {
         if (fit?.mode == 3 && text.length == 1 && text[0].lowercaseChar() in 'a'..'z') {
             ime.engine.romaji(text.lowercase()); return
         }
         if (text.length == 1 && (text[0] == '\'' || text[0] == '"')) ime.engine.quote(text[0])
-        else if (g != null && p != null) ime.engine.letter(text, p.x, p.y, g, aimed = aimed)
+        else if (g != null && p != null) ime.engine.letter(text, p.x, p.y, g, aimed = aimed,
+            comparison = if ((aimed || calibrated) && text.singleOrNull()?.isLetter() == true)
+                compareFit(g,p) else null)
         else ime.engine.type(text)
     }
     // A swipe that came back as a tap is typing its letter: where it went down says nothing of your aim.
@@ -510,12 +512,49 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private var literalABC = false
     private var fit: ThumbFit? = null
     private var learned: ThumbReach? = null
+    private var evidence: ly.anoma.hex.own.FitEvidence? = null
+    private enum class Aim { Saved, Trial, Live }
+
+    /** Compare only actual, eligible letter taps. Neither language predictions
+     * nor a word accepted by autocorrect are independent evidence. */
+    private fun compareFit(grid: KeyGrid, p: KeyPoint): ly.anoma.hex.typing.TapComparison? {
+        val stats = evidence ?: return null
+        val reachMap = learned ?: return null
+        val plane = grid.plane ?: return null
+        if (!ime.engine.canStudyFit || !activeProfile || literalABC || searching || emojiOpen) return null
+        val raw = plane.slotAt(p.x,p.y)
+        if (raw < 0) return null
+        val original = plane.letters[raw]
+        val cap = letters[original] ?: return null
+        val row = cap.parent as View
+        val x = p.x.toFloat()
+        val y = p.y.toFloat()
+        fun decision(aim: Aim): Char? {
+            val alternative = borrowedKey(cap,x-cap.left,y-row.top-cap.top,aim) ?: return original
+            return letters.entries.firstOrNull { it.value === alternative }?.key
+        }
+        val trained = decision(Aim.Saved) ?: return null
+        val shadow = decision(Aim.Trial) ?: return null
+        val applied = decision(Aim.Live) ?: return null
+        val pitch = (width-2*side)/10f
+        val rowPitch = if (current?.digits != null) letterBand.pitch.toFloat() else (rows.height-reach)/3f
+        if (pitch <= 0 || rowPitch <= 0) return null
+        val u = (x-side)/pitch
+        val v = (y-reach-(if (current?.digits == null) 0 else digitBand.pitch))/rowPitch
+        val trainedX = side+reachMap.x(u,v)*pitch
+        val trainedY = y+(reachMap.y(u,v)-v)*rowPitch
+        return stats.comparison(stats.region(u,v),original,trained,shadow,applied,ime.editorSession) { label ->
+            grid.centres[label]?.let { center ->
+                (trainedX-center.x)/pitch to (trainedY-center.y)/rowPitch
+            }
+        }
+    }
     private var activeProfile = false
 
     /** Resolve the user's aim against the actual laid-out controls, including
      * variable-width actions. Only DOWN is adjusted. Pointer movement, hold
      * slop, swipe samples and the word decoder see the original coordinates. */
-    private fun fittedKey(x: Float,y: Float): KeyCap? {
+    private fun fittedKey(x: Float,y: Float,aim: Aim): KeyCap? {
         val map = learned ?: return null
         val page = current ?: return null
         val pitch = (width-2*side)/10f
@@ -525,8 +564,12 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val origin = rows.top+reach+(if (page.digits == null) 0 else digitBand.pitch)
         val u = (x-side)/pitch
         val v = (y-origin)/rowPitch
-        val px = (side+map.x(u,v)*pitch).coerceIn(0f,width-1f)
-        val py = (origin+map.y(u,v)*rowPitch).coerceIn(0f,height-1f)
+        val stats = evidence?.takeIf { aim != Aim.Saved && ime.engine.canStudyFit && v >= 0f && v < 3f }
+        val region = stats?.region(u,v) ?: 0
+        val dx = stats?.delta(region,"X",aim == Aim.Trial) ?: 0f
+        val dy = stats?.delta(region,"Y",aim == Aim.Trial) ?: 0f
+        val savedX = side + map.x(u,v)*pitch
+        val savedY = origin + map.y(u,v)*rowPitch
         fun find(group: ViewGroup, localX: Float, localY: Float): KeyCap? {
             for (i in 0 until group.childCount) {
                 val child = group.getChildAt(i)
@@ -537,14 +580,21 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             }
             return null
         }
-        val parent = if (bottom.visibility == VISIBLE && py >= bottom.top) bottom else rows
-        return find(parent,px-parent.left,py-parent.top)
+        fun target(x: Float, y: Float): KeyCap? {
+            val parent = if (bottom.visibility == VISIBLE && y >= bottom.top) bottom else rows
+            return find(parent,x.coerceIn(0f,width-1f)-parent.left,y.coerceIn(0f,height-1f)-parent.top)
+        }
+        val saved = target(savedX,savedY)
+        // Evidence from words may only change a letter into another letter.
+        // Keep the trained boundary with Space and the number row intact.
+        if (dx == 0f && dy == 0f || saved == null || saved !in letters.values) return saved
+        return target(savedX-dx*pitch,savedY-dy*rowPitch)?.takeIf { it in letters.values } ?: saved
     }
 
     /** Android keeps the physical owner for holds, swipes and multi-touch.
      * Only a plain tap can borrow a neighboring printable key. Never enlarge
      * an action such as Delete, Enter, a mode change or a voice shortcut. */
-    private fun borrowedKey(key: KeyCap, x: Float, y: Float): KeyCap? {
+    private fun borrowedKey(key: KeyCap, x: Float, y: Float, aim: Aim = Aim.Live): KeyCap? {
         if (learned == null || searching || emojiOpen || ime.engine.secure) return null
         fun printable(cap: KeyCap) = cap.textEntry && cap.label != null && cap !== enterKey &&
             cap !== modeKey && cap !== emojiKey && cap !== spaceKey && cap !== deleteKey &&
@@ -564,7 +614,13 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         }
         // Never borrow through the symbol pad's scrollable operator column.
         if (current?.pad == Pad.Symbols && px < side+(width-2*side)*.18f) return null
-        return fittedKey(px,py)?.takeIf { it !== key && (printable(it) || it === spaceKey) }
+        // Refinement is justified only by letter evidence. Even the edge of
+        // a digit or Space keeps its saved practice mapping on every page.
+        val saved = fittedKey(px,py,Aim.Saved)
+        val candidate = if (aim == Aim.Saved || evidence == null || !letters.containsValue(key) ||
+            saved == null || !letters.containsValue(saved)) saved
+        else fittedKey(px,py,aim)?.takeIf { letters.containsValue(it) } ?: saved
+        return candidate?.takeIf { it !== key && (printable(it) || it === spaceKey) }
     }
     private val groups = mutableListOf<Pair<KeyCap,String>>()
     private fun eligible(page: KeyboardPage?) = page != null && !page.symbols && page.pad == null &&
@@ -600,6 +656,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         if (revision != profiles.revision) literalABC = false
         revision = profiles.revision
         activeProfile = personalized
+        evidence = null
         val loadedProfile = if (personalized) profiles.load().also {
             if (literalABC && it.mode >= 2) it.data.put("mode",0)
         } else null
@@ -1440,7 +1497,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                         val row = k.parent as View
                         val rowY = if (row === bottom) bottom.top-rows.top else row.top
                         val point = KeyPoint((k.left+downX).toDouble(),(rowY+k.top+downY).toDouble())
-                        typeFromKey(value,geometry(),point,aimed = false)
+                        typeFromKey(value,geometry(),point,aimed = false,calibrated = true)
                     } else if (other === spaceKey) {
                         // Keep the physical space bar's gesture and suggestion shortcuts separate.
                         ime.engine.space(deliberate = false)
@@ -1890,6 +1947,11 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         if (changed) grid = null
+        if (activeProfile && learned != null && (changed || evidence == null) && width > 0) {
+            val geometry = listOf((width/(density*10)).roundToInt(),(rowSize.pitch*10).roundToInt(),
+                landscape,look.hand,current?.digits != null).joinToString("|")
+            evidence = ly.anoma.hex.own.FitEvidence.of(context,profiles.active,geometry)
+        }
     }
     fun clearCallout() {
         pendingAccents?.let(::removeCallbacks); pendingAccents = null
@@ -1897,7 +1959,8 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         feedback.clear()
     }
     fun refreshSpace() {
-        val next = ime.preferences.options(ime.nextEnglish)
+        val requested = ime.preferences.options(ime.nextEnglish)
+        val next = ly.anoma.hex.own.Models.pinned(context,requested)?.forSpeech(requested) ?: requested
         // Translation is always from Spanish, also while Automatic listens for it among other languages.
         val label = if (next.translate) context.getString(R.string.keyboard_space_translate, DictationLanguage.Spanish.label)
             else next.spoken.label

@@ -30,27 +30,34 @@ internal class Heard {
     var decay = 1f
     var scale = 1f
     var mirror = false
+    var processingMs = 0L
+        private set
+    private var acceptedAt = 0L
     var thinking = false
         set(value) {
+            if (field == value) return
             field = value
-            if (value && !android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                // A single, stable scene frame must remain legible without a clock.
-                level = .3f
-                levels.fill(level)
-            }
+            acceptedAt = if (value) android.os.SystemClock.uptimeMillis() else 0L
+            processingMs = 0L
         }
 
     fun clear() { levels.fill(0f); level = 0f; target = 0f; time = 0f; fraction = 0f; last = 0L; thinking = false }
     fun push(loud: Float, now: Long) {
+        if (thinking) return
         if (last == 0L) last = now
         target = loud.coerceIn(0f, 1f)
     }
     /** The picture for [now] comes next. */
     fun step(now: Long) {
-        if (thinking && !android.animation.ValueAnimator.areAnimatorsEnabled()) return
+        // The last real samples are frozen at Accept. Processing has a
+        // separate clock and never synthesizes microphone input.
+        if (thinking) {
+            processingMs = (now-acceptedAt).coerceAtLeast(0L)
+            return
+        }
         val passed = if (last == 0L) 0f else ((now - last) / 1000f).coerceIn(0f, .1f)
         last = now; time += passed * speed
-        val to = if (thinking) .3f + .12f * sin(time * 4) else target
+        val to = target
         level += (to - level) * (1 - exp(-passed * if (to > level) 24f else 7f / decay))
         // A fixed time base keeps the chain moving independently of audio callbacks or refresh rate.
         fraction += passed * speed * 1000f / EVERY
@@ -120,7 +127,20 @@ internal enum class Scene(val title: Int) {
         val saved = canvas.save()
         canvas.clipRect(0f, 0f, stage.wide, stage.high)
         canvas.scale(1f, if (heard.mirror) -heard.scale else heard.scale, stage.wide / 2f, stage.middle)
-        draw(canvas, stage, heard)
+        if (!heard.thinking) draw(canvas,stage,heard)
+        else {
+            val motion = android.animation.ValueAnimator.areAnimatorsEnabled()
+            val elapsed = if (motion) heard.processingMs else 400L
+            val t = (elapsed / 155f).coerceIn(0f,1f)
+            val blend = t*t*(3-2*t)
+            if (blend < 1f) {
+                val last = canvas.save()
+                canvas.scale(1f-.28f*blend,1f-blend,stage.wide/2f,stage.middle)
+                draw(canvas,stage,heard)
+                canvas.restoreToCount(last)
+            }
+            processing(canvas,stage,elapsed,blend,motion)
+        }
         canvas.restoreToCount(saved)
     }
 

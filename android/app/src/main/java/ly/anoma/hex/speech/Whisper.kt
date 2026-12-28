@@ -37,7 +37,9 @@ internal interface Recognizer {
 internal const val LOW_MEMORY_NOTE = "Low on memory: used standard dictation."
 
 internal class LocalSpeech(private val app: Context) : Recognizer {
-    override fun prepare(options: SpeechOptions) = SpeechModel.prepareOwn(app, options) ?: SpeechModel.prepare(app, engineFor(options))
+    override fun prepare(options: SpeechOptions) =
+        if (options.modelId.isEmpty()) SpeechModel.prepare(app,engineFor(options))
+        else SpeechModel.prepareOwn(app,options)
     override fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Heard {
         val decoded = SpeechModel.decode(app, pcm, count, options, job)
         return Heard(decoded.text, if (decoded.lowMemory && lowMemoryNoteDue()) LOW_MEMORY_NOTE else null,
@@ -48,7 +50,9 @@ internal class LocalSpeech(private val app: Context) : Recognizer {
     }
     override fun abort(job: Long) = SpeechModel.abort(job)
     override fun spent(job: Long) = SpeechModel.spent(job)
-    override fun timed(times: DictationTimes, options: SpeechOptions) = ModelChoiceStore(app).dictated(times, options)
+    override fun timed(times: DictationTimes, options: SpeechOptions) {
+        if (options.modelId.isEmpty()) ModelChoiceStore(app).dictated(times,options)
+    }
 
     private fun lowMemoryNoteDue(): Boolean {
         val prefs = app.getSharedPreferences("speech", Context.MODE_PRIVATE)
@@ -147,7 +151,10 @@ internal object SpeechModel {
     @Synchronized fun decode(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Decoded {
         val before = opened
         decodeAt = 0L; decodeCpu = -1L; whisperRan = false; modelUsed = "Unknown"
-        val decoded = decodeOwn(app, pcm, count, options, job) ?: transcribe(engineFor(options), pcm, count, { abandoned == job },
+        // Only Automatic can retry through a different engine. A pin stays
+        // fixed even if the user changes Settings while this take queues.
+        val decoded = if (options.modelId.isNotEmpty()) decodeOwn(app,pcm,count,options,job)
+            else transcribe(engineFor(options), pcm, count, { abandoned == job },
             english = { audio, n -> openEnglish(app) ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
             standard = { audio, n -> decodeStandard(app, audio, n, options.languages.joinToString(",") { it.code }, options.translate,
                 whisperPrompt(options.recognitionHints), job) })
@@ -171,33 +178,36 @@ internal object SpeechModel {
         return LanguageChoice(candidates, chosen, candidates.indices.map { made[2 + it] / 1e6 }, made[1])
     }
 
-    /** [prepare] for the model chosen in Settings › Dictation model; null when Hex's own will listen. */
-    @Synchronized fun prepareOwn(app: Context, options: SpeechOptions): Boolean? {
-        val model = Models.of(app, options) ?: return null
+    private fun requireModel(app: Context, options: SpeechOptions): ly.anoma.hex.own.Model =
+        Models.pinned(app,options) ?: throw ly.anoma.hex.own.SpeechUnavailable(
+            app.getString(ly.anoma.hex.R.string.voice_missing_choice))
+
+    @Synchronized fun prepareOwn(app: Context, options: SpeechOptions): Boolean {
+        val model = requireModel(app,options)
         val loads = !OwnSpeech.holds(model)
         if (loads) {
-            unload(); freeEnglish()
-            if (!OwnSpeech.fits(app, model) || !OwnSpeech.open(app, model, threads)) return null
+            unload()
+            freeEnglish()
+            if (!OwnSpeech.fits(app,model)) throw ly.anoma.hex.own.SpeechUnavailable(
+                app.getString(ly.anoma.hex.R.string.model_voice_memory,model.name))
+            if (!OwnSpeech.open(app,model,threads)) throw ly.anoma.hex.own.SpeechUnavailable(
+                app.getString(ly.anoma.hex.R.string.voice_load_error,model.name))
             opened++
         }
         keep()
         return loads
     }
 
-    /** The model chosen in Settings › Dictation model; null leaves the dictation to Hex's own. */
-    private fun decodeOwn(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Decoded? {
-        val model = Models.of(app, options) ?: return null
-        if (!OwnSpeech.holds(model)) {
-            unload(); freeEnglish()
-            if (!OwnSpeech.fits(app, model)) return decodeStandard(app, pcm, count, options.languages.joinToString(",") { it.code },
-                options.translate, whisperPrompt(options.recognitionHints), job).let { Decoded(it, RanOn.LowMemory) }
-            opened++
-            if (!OwnSpeech.open(app, model, threads)) return null
-        }
+    private fun decodeOwn(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Decoded {
+        val model = requireModel(app,options)
+        prepareOwn(app,options)
+        if (abandoned == job) return Decoded(null)
         decodeStarts()
         modelUsed = model.name
-        val text = OwnSpeech.decode(pcm, count, model.language(options), options.recognitionHints, job)
-        return if (text != null || abandoned == job) Decoded(text) else null
+        val text = OwnSpeech.decode(pcm,count,model.language(options),options.recognitionHints,job)
+        if (text == null && abandoned != job) throw ly.anoma.hex.own.SpeechUnavailable(
+            app.getString(ly.anoma.hex.R.string.voice_decode_error,model.name))
+        return Decoded(text)
     }
 
     private fun decodeEnglish(app: Context, pcm: ShortArray, count: Int, vocabulary: List<String>, job: Long): EnglishResult {
