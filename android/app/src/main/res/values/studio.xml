@@ -274,7 +274,7 @@
     <string name="voice_compact">Compact</string>
     <string name="voice_expanded">Expanded</string>
     <string name="voice_show_keys">Show keyboard</string>
-    <string name="voice_expanded_detail">See the animation below the transcript. Tap the panel to bring back the keys.</string>
+    <string name="voice_expanded_detail">See the animation below the transcript. Use Show keyboard and Show transcript to switch without losing your place.</string>
     <string name="voice_standard_detail">Show the animation in the bar above the keys.</string>
     <string name="prediction_low_memory">Built-in suggestions · too little free memory for LFM2.5</string>
     <string name="clear_history_scope">Clear unpinned text, pictures and recent dictations?</string>

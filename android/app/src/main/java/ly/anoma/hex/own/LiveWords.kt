@@ -6,6 +6,10 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.SystemClock
 import android.view.View
+import android.view.Gravity
+import android.view.MotionEvent
+import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.R
@@ -16,9 +20,9 @@ import kotlin.math.sin
 /**
  * What is said, in the keys' place while it is said. New words rise out of the theme's colour into the ink's; one that was heard
  * wrong turns into the right one where it stands, and the others make room for it. At the end the finished text takes over the
- * same way, stays long enough to be seen, and the keys come back. [keys] fade under it, and a tap brings them back at once.
+ * same way, stays long enough to be seen, and the keys come back. [keys] fade under it, and a separate button brings them back.
  */
-internal class LiveWords(context: Context, private val keys: View) : View(context) {
+internal class LiveWords(context: Context, private val keys: View, private val minimize: () -> Unit = {}) : FrameLayout(context) {
     private class Word(var text: String, val glued: Boolean, val born: Long) {
         var x = 0f; var y = 0f
         var toX = 0f; var toY = 0f
@@ -37,8 +41,59 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     private var expanded = false
     private var scene = Scene.Dots
     private var gain = 1f
-    private val textHeight get() = if (expanded) height * .64f else height.toFloat()
-    private val returnIcon = context.getDrawable(R.drawable.ic_keyboard)?.mutate()?.also { it.setTint(ink) }
+    private val band = (48 * density).toInt()
+    private val textHeight get() = if (expanded && !settled)
+        (height-band).coerceAtLeast(0) * (if (moves.liveWords) .60f else 0f) else height.toFloat()
+    private var minimized = false
+    private var pending: String? = null
+    private var follow = true
+    private var finger = 0f
+    private var limit = 0f
+    private val keyboard = Button(context).apply {
+        setText(R.string.voice_show_keys)
+        isAllCaps = false
+        setOnClickListener {
+            minimized = true
+            visibilityOfPanel(false)
+            minimize()
+        }
+    }
+    private val latest = Button(context).apply {
+        text = "Latest"
+        isAllCaps = false
+        setOnClickListener { follow = true; toScroll = limit; visibility = GONE; this@LiveWords.invalidate() }
+    }
+    private fun visibilityOfPanel(show: Boolean) {
+        keys.animate().cancel()
+        keys.alpha = if (show) 0f else 1f
+        keys.importantForAccessibility = if (show) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        visibility = if (show) VISIBLE else INVISIBLE
+    }
+    fun restore() {
+        if (!expanded || !minimized || settled || refused) return
+        minimized = false
+        visibilityOfPanel(true)
+        pending?.let { become(it) }; pending = null
+        scroll = toScroll
+        keyboard.requestFocus()
+        keyboard.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
+        invalidate()
+    }
+    fun suppressWords() { forget(); contentDescription = null; if (!expanded) clear() else invalidate() }
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!expanded || settled) return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> finger = event.y
+            MotionEvent.ACTION_MOVE -> {
+                toScroll = (toScroll + finger - event.y).coerceIn(0f,limit)
+                finger = event.y
+                follow = toScroll >= limit
+                latest.visibility = if (follow) GONE else VISIBLE
+                invalidate()
+            }
+        }
+        return true
+    }
     private var style = 0
     private var pace = 1f
     private var fade = 1f
@@ -56,7 +111,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     private var thinking = 0L
     /** The final preview still covers the keys. A tap dismisses it without typing. */
     private var settled = false
-    /** Somebody wanted the keys: not again in this dictation. */
+    /** A dismissed Standard preview stays dismissed until the next take. */
     private var refused = false
     private val leave = Runnable { hide() }
 
@@ -65,7 +120,15 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         isClickable = true
         setTag(R.id.own_felt, true)
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        setOnClickListener { refused = true; hide() }
+        setWillNotDraw(false)
+        addView(android.widget.LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            addView(keyboard,android.widget.LinearLayout.LayoutParams(0,band,2f))
+            addView(latest,android.widget.LinearLayout.LayoutParams(0,band,1f))
+        }, LayoutParams(-1,band,Gravity.BOTTOM))
+        keyboard.visibility = GONE
+        latest.visibility = GONE
+        setOnClickListener { if (!expanded || settled) { refused = true; hide() } }
     }
 
     /** A dictation starts. */
@@ -83,6 +146,10 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         if (visibility == VISIBLE) { animate().cancel(); showKeys(1f) }
         visibility = GONE; forget()
         expanded = full && moves.expandedVoice && !moves.slimVoice
+        minimized = false
+        keyboard.visibility = if (expanded) VISIBLE else GONE
+        latest.visibility = GONE
+        keys.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
         if (expanded) {
             signal.clear()
             scene = moves.scene
@@ -93,10 +160,10 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
             signal.mirror = moves.sceneMirror
             stage.ink = ink
             stage.accent = if (moves.sceneAccent) context.getColor(R.color.accent) else ink
-            contentDescription = context.getString(R.string.voice_show_keys)
+            contentDescription = context.getString(R.string.keyboard_recording)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
             visibility = VISIBLE; alpha = 1f; last = 0L
-            showKeys(0f)
+            visibilityOfPanel(true)
             invalidate()
         } else {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -112,6 +179,13 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     /** What was understood so far. */
     fun heard(text: String) {
         if (refused || settled || text.isBlank()) return
+        if (minimized) {
+            pending = text
+            words.clear()
+            leaving.clear()
+            contentDescription = null
+            return
+        }
         if (visibility != VISIBLE) {
             visibility = VISIBLE; alpha = 1f; last = 0L
             showKeys(0f)
@@ -119,17 +193,21 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         become(text)
     }
     /** The recording ended, and the finished text is being written. */
-    fun think() { if (visibility == VISIBLE && thinking == 0L) { thinking = SystemClock.uptimeMillis(); signal.thinking = true; invalidate() } }
+    fun think() { if ((visibility == VISIBLE || minimized) && thinking == 0L) { thinking = SystemClock.uptimeMillis(); signal.thinking = true; invalidate() } }
     /** The finished text, which is in the field already. */
     fun settle(text: String) {
+        if (minimized) { clear(); return }
         if (visibility != VISIBLE) return
-        if (moves.liveStay == 0 || !moves.liveWords || moves.liveCursor && words.isEmpty()) { clear(); return }
+        keyboard.visibility = GONE
+        latest.visibility = GONE
+        if (moves.liveStay == 0 || !moves.liveWords || !expanded && moves.liveCursor && words.isEmpty()) { clear(); return }
         thinking = 0L; settled = true
+        follow = true
         become(text)
         removeCallbacks(leave); postDelayed(leave, moves.liveStay.toLong())
     }
     /** Dictation rests. Unless the finished text is still to be seen, the keys come back. */
-    fun rest() { if (visibility == VISIBLE && !settled) hide() }
+    fun rest() { if (!settled) clear() }
 
     /** Field changes cannot fade a previous draft over the next editor. */
     fun clear() {
@@ -137,6 +215,9 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         animate().cancel()
         keys.animate().cancel()
         keys.alpha = 1f
+        minimized = false
+        keys.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        contentDescription = null
         visibility = GONE
         alpha = 1f
         refused = true
@@ -147,6 +228,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         removeCallbacks(leave)
         if (visibility != VISIBLE) return
         settled = true
+        keys.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
         showKeys(1f)
         if (still || fade == 0f) { visibility = GONE; forget(); return }
         animate().alpha(0f).setDuration((140 * fade / pace).toLong()).withEndAction { visibility = GONE; alpha = 1f; forget() }.start()
@@ -155,7 +237,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         keys.animate().cancel()
         if (!still && fade > 0) keys.animate().alpha(alpha).setDuration(((if (alpha == 0f) 120 else 180) * fade / pace).toLong()).start() else keys.alpha = alpha
     }
-    private fun forget() { words.clear(); leaving.clear(); scroll = 0f; toScroll = 0f }
+    private fun forget() { pending = null; follow = true; limit = 0f; latest.visibility = GONE; words.clear(); leaving.clear(); scroll = 0f; toScroll = 0f }
 
     private fun split(text: String): List<Pair<String, Boolean>> = text.split(Regex("\\s+")).filter { it.isNotEmpty() }.flatMap { word ->
         // Chinese has no spaces to part it at.
@@ -165,6 +247,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
 
     /** The words turn into those of [text]: what is in both stays, as much of it as possible in the same order. */
     private fun become(text: String) {
+        if (expanded) contentDescription = text.takeLast(960)
         val now = SystemClock.uptimeMillis()
         val next = split(text)
         val old = words.toList()
@@ -177,7 +260,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         words.clear()
         for (i in 0 until same) words += old[i].also { it.text = next[i].first }
         var i = 0; var j = 0; var fresh = 0
-        val step = if (settled || still) 0L else (moves.liveStep / pace).toLong()
+        val step = if (settled || still || pending != null) 0L else (moves.liveStep / pace).toLong()
         while (i < a.size || j < b.size) {
             if (i < a.size && j < b.size && plain(a[i].text) == plain(b[j].first)) { words += a[i].also { it.text = b[j].first }; i++; j++; continue }
             // The stretch until the next word that stays: as many as can turn into each other do.
@@ -191,7 +274,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
                 i++; j++
             }
             while (i < toA) { leaving += a[i].also { it.gone = now }; i++ }
-            while (j < toB) { words += Word(b[j].first, b[j].second, now + minOf(420L, fresh++ * step)); j++ }
+            while (j < toB) { words += Word(b[j].first, b[j].second, if (pending != null) now-10000L else now + minOf(420L, fresh++ * step)); j++ }
         }
         lay()
         invalidate()
@@ -228,7 +311,8 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
                 cursor += paint.measureText(word.text)
             }
         }
-        toScroll = maxOf(0f, y + line * .6f - textHeight)
+        limit = maxOf(0f, y + line * .6f - textHeight)
+        toScroll = if (follow) limit else minOf(toScroll,limit)
     }
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { lay() }
 
@@ -239,11 +323,11 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         last = now
         val near = if (still) 1f else 1 - exp(-passed * 16 * pace)
         scroll += (toScroll - scroll) * near
-        var moves = kotlin.math.abs(toScroll - scroll) > .5f || glowOn && thinking != 0L
+        var animating = kotlin.math.abs(toScroll - scroll) > .5f || glowOn && thinking != 0L
         if (expanded && !settled) {
             signal.thinking = thinking != 0L && !settled
             signal.step(now)
-            val button = minOf(height * .15f, 42 * density)
+            val button = band.toFloat()
             val waveHeight = height - textHeight - button
             stage.wide = width - 2 * side
             stage.high = waveHeight
@@ -252,12 +336,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
             canvas.clipRect(0f, 0f, stage.wide, stage.high)
             scene.render(canvas, stage, signal)
             canvas.restore()
-            val x = width / 2
-            val y = height - (button / 2).toInt()
-            val half = (button * .29f).toInt()
-            returnIcon?.setBounds(x - half, y - half, x + half, y + half)
-            returnIcon?.draw(canvas)
-            if (words.isEmpty() && !settled && !signal.thinking) {
+            if (moves.liveWords && words.isEmpty() && !settled && !signal.thinking) {
                 val status = context.getString(R.string.own_voice_heard)
                 write(canvas, status, (width - paint.measureText(status)) / 2, textHeight / 2 + line / 3, ink, .72f)
             }
@@ -268,19 +347,19 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         canvas.translate(0f, -scroll)
         for ((i, word) in words.withIndex()) {
             word.x += (word.toX - word.x) * near; word.y += (word.toY - word.y) * near
-            if (kotlin.math.abs(word.toX - word.x) + kotlin.math.abs(word.toY - word.y) > .5f) moves = true
+            if (kotlin.math.abs(word.toX - word.x) + kotlin.math.abs(word.toY - word.y) > .5f) animating = true
             if (word.y - scroll < 0 || word.y - scroll > height + line) continue
             val age = (now - word.born) * pace
             val t = if (still) 1f else (age / COME).coerceIn(0f, 1f)
             val opacity = if (still) 1f else (age / (COME * fade).coerceAtLeast(1f)).coerceIn(0f, 1f)
             val out = 1 - (1 - t) * (1 - t) * (1 - t)
             val warm = if (still) 1f else (age / WARM).coerceIn(0f, 1f)
-            if (warm < 1f || opacity < 1f || t < 1f) moves = true
+            if (warm < 1f || opacity < 1f || t < 1f) animating = true
             // While the finished text is written, a soft light goes over the words.
             val glow = if (thinking == 0L || still || !glowOn) 1f else .72f + .28f * sin((now - thinking) / 190f - i * .45f)
             val turn = if (word.turned == 0L || still) 1f else ((now - word.turned) * pace / TURN).coerceIn(0f, 1f)
             if (turn < 1f) {
-                moves = true
+                animating = true
                 write(canvas, word.was, word.x, word.y - (if (style == 1) 0 else 7) * density * turn, ink, (1 - turn) * (1 - turn))
                 write(canvas, word.text, word.x, word.y + (if (style == 1) 0 else 7) * density * (1 - turn) * (1 - turn), ColorUtils.blendARGB(accent, ink, turn), turn)
             } else {
@@ -300,11 +379,11 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
             val word = each.next()
             val t = if (still || fade == 0f) 1f else (now - word.gone) * pace / (GO * fade)
             if (t >= 1f) { each.remove(); continue }
-            moves = true
+            animating = true
             write(canvas, word.text, word.x, word.y - (if (style == 1) 0 else 6) * density * t, ink, 1 - t)
         }
         canvas.restore()
-        if (moves && isShown && !still) postInvalidateOnAnimation()
+        if (animating && isShown && !still) postInvalidateOnAnimation()
     }
     private fun write(canvas: Canvas, text: String, x: Float, y: Float, colour: Int, alpha: Float) {
         paint.color = colour; paint.alpha = (255 * alpha.coerceIn(0f, 1f)).toInt()
@@ -312,7 +391,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
     }
 
 
-    override fun onDetachedFromWindow() { removeCallbacks(leave); animate().cancel(); keys.animate().cancel(); keys.alpha = 1f; visibility = GONE; super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { clear(); super.onDetachedFromWindow() }
 
     private companion object {
         const val MOST = 160

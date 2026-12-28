@@ -323,7 +323,7 @@
     <string name="own_live_size">Text size</string>
     <string name="own_live_glow">Shimmer while finishing</string>
     <string name="own_live_cursor">Preview at the cursor</string>
-    <string name="own_live_cursor_detail">Show a faint draft in the message. The compact bar follows your latest words.</string>
+    <string name="own_live_cursor_detail">In Standard, show speech over the app at the cursor. Without editor expansion the draft stays outside the message.</string>
     <string name="own_live_float">Drift</string>
     <string name="own_live_pop">Bloom</string>
     <string name="own_live_drift">Fall</string>

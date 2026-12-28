@@ -12,7 +12,7 @@ import android.view.inputmethod.SurroundingText
  */
 internal class EditorPreview(private val ime: HexKeyboard) {
     private data class Tail(val input: InputConnection, val start: Int, val prefix: String,
-                            val text: String, val speech: Boolean) {
+                            val text: String, val speech: Boolean, val owner: Any) {
         val end get() = start + text.length
         val caret get() = if (speech) end else start
 
@@ -46,8 +46,10 @@ internal class EditorPreview(private val ime: HexKeyboard) {
 
     @Volatile private var tail: Tail? = null
     private var filtered = false
+    var uncertainSpeech = false
+        private set
     private var ink: Int? = null
-    fun newField() { filtered = false; ink = null }
+    fun newField() { filtered = false; uncertainSpeech = false; ink = null }
 
     fun sampleInk() {
         if (Build.VERSION.SDK_INT < 34 || !ime.engine.previewsAllowed) return
@@ -72,20 +74,21 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         return value.dropLast(old.text.length)
     }
 
-    fun show(value: String, speech: Boolean, opacity: Int): Boolean {
+    fun show(value: String, speech: Boolean, opacity: Int, owner: Any = this): Boolean {
         val input = ime.currentInputConnection ?: return false
         val start = ime.engine.selectionStart
         val type = ime.currentInputEditorInfo?.inputType ?: return false
-        if (filtered || value.isBlank() || value.length > LIMIT || !ime.engine.canPreviewInEditor || start < 0 || !speech && start > MAX_START ||
+        if (filtered || uncertainSpeech || value.isBlank() || value.length > LIMIT || !ime.engine.canPreviewInEditor || start < 0 || !speech && start > MAX_START ||
             type and InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0) return false
         val old = tail
         val prefix = if (old == null) {
+            if (ime.editorComposing) return false
             val prior = input.getSurroundingText(CONTEXT, 1, 0) ?: return false
             if (prior.offset < 0 || prior.selectionStart != prior.selectionEnd ||
                 prior.selectionEnd != prior.text.length || prior.offset + prior.text.length != start) return false
             prior.text.toString().takeLast(CONTEXT)
         } else {
-            if (old.input !== input || old.speech != speech || old.start != start) return false
+            if (old.owner !== owner || old.input !== input || old.speech != speech || old.start != start) return false
             val current = old.inspect() ?: return false
             if (current.selectionStart != current.selectionEnd || current.offset + current.selectionEnd != old.caret) return false
             old.prefix
@@ -93,12 +96,12 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         val text = if (speech) dictationInsertion(value, prefix, null, false) else value
         if (old?.text == text) return true
         val styled = PreviewInk.style(text, speech, opacity, ink)
-        val next = Tail(input, start, prefix, text, speech)
+        val next = Tail(input, start, prefix, text, speech, owner)
         input.beginBatchEdit()
         try {
             // Mark the verified range explicitly. Some editors end composition between partials.
-            if (old == null) input.finishComposingText()
-            else if (!input.setComposingRegion(old.start, old.end)) return false
+            if (ime.currentInputConnection !== input) return false
+            if (old != null && !input.setComposingRegion(old.start, old.end)) return false
             tail = next
             if (!input.setComposingText(styled, if (speech) 1 else 0)) { tail = old; return false }
         } finally { input.endBatchEdit() }
@@ -136,17 +139,17 @@ internal class EditorPreview(private val ime: HexKeyboard) {
     }
 
     /** Only delete the exact suffix still attached to its original context. */
+    fun clearOwned(owner: Any) { if (tail?.owner === owner) clear() }
     fun clear(): Boolean = clear(null)
 
     private fun clear(verified: SurroundingText?): Boolean {
         val old = tail ?: return false
+        if (old.speech) uncertainSpeech = true
         if (old.input !== ime.currentInputConnection) { tail = null; return false }
         val current = verified ?: old.inspect() ?: old.inspect()
         if (current == null) {
-            // Never replace an unrelated edit. Release any composing range before
-            // the next key so Android cannot overwrite the user's own changes.
+            // The editor may already own a different composition.
             tail = null
-            old.input.finishComposingText()
             return false
         }
         tail = null
@@ -155,16 +158,12 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         val input = old.input
         input.beginBatchEdit()
         try {
-            input.finishComposingText()
-            if (a == b && a == old.end && input.deleteSurroundingText(old.text.length, 0)) return true
-            if (a == b && a == old.start && input.deleteSurroundingText(0, old.text.length)) return true
-            if (!input.setSelection(old.start, old.end)) return false
-            if (!input.commitText("", 1)) {
-                input.setSelection(a, b)
-                return false
-            }
-            input.setSelection(minOf(a, old.start), minOf(b, old.start))
-            return true
+            if (input !== ime.currentInputConnection || !input.setComposingRegion(old.start,old.end)) return false
+            if (input !== ime.currentInputConnection || !input.commitText("",1)) return false
+            val restored = a == b && (a == old.start || a == old.end) ||
+                input.setSelection(minOf(a, old.start), minOf(b, old.start))
+            if (old.speech && restored) uncertainSpeech = false
+            return restored
         } finally { input.endBatchEdit() }
     }
 }

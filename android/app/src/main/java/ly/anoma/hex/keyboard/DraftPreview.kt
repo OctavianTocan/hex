@@ -59,15 +59,15 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     private val timeout = Runnable { unavailable() }
 
     fun show(text: String, dictating: Boolean, otherwise: () -> Unit = {}, displayed: (() -> Unit)? = null,
-             canAccept: Boolean = true) {
+             canAccept: Boolean = true, composeSpeech: Boolean = false) {
         spaceAvailable = canAccept
         hint.clear()
         didShow = null
         val moves = Moves.of(host.context)
-        val native = if (dictating) moves.liveCompose else moves.phraseCompose
+        val native = if (dictating) composeSpeech && moves.liveCompose else moves.phraseCompose
         if (native && host.isShown) {
             val opacity = if (dictating) moves.liveOpacity else moves.cursorOpacity
-            if (ime.editorPreview.show(if (dictating) recentSpeech(text) else text, dictating, opacity)) {
+            if (ime.editorPreview.show(if (dictating) recentSpeech(text) else text, dictating, opacity, this)) {
                 dismissWindow()
                 displayed?.invoke()
                 if (!dictating && wantsHint()) ime.currentInputConnection?.let {
@@ -76,7 +76,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
                 lastStatus = R.string.preview_composing
                 return
             }
-            ime.editorPreview.clear()
+            ime.editorPreview.clearOwned(this)
         }
         if (Build.VERSION.SDK_INT < 33 || !host.isShown || !ime.engine.atEnd()) {
             clear(); otherwise(); return
@@ -107,6 +107,8 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     fun position(info: CursorAnchorInfo?) {
         hint.anchor(info, ime)
         val ic = connection ?: return
+        if (speech && (!ime.engine.previewsAllowed ||
+            !Moves.of(host.context).run { liveWords && liveCursor && !expandedVoice && !slimVoice })) return clear()
         if (Build.VERSION.SDK_INT < 33 || info == null || !host.isShown || ime.currentInputConnection !== ic ||
             info.selectionStart < 0 || info.selectionStart != info.selectionEnd || info.selectionStart != anchor || info.selectionStart != ime.engine.selectionStart ||
             info.insertionMarkerFlags and CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION == 0 ||
@@ -231,7 +233,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     }
 
     fun clear() {
-        ime.editorPreview.clear()
+        ime.editorPreview.clearOwned(this)
         dismissWindow()
     }
 

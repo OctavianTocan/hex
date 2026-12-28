@@ -40,6 +40,8 @@ internal object Backup {
         "thumb.profiles", "adaptiveTouch" -> false
         "typing" -> key !in setOf("importedWordsCount", "importedWordsRevision", "importedWords", "voiceOnly",
             "clipboardHistory", "fastTapsGain")
+        // An imported configuration must never grant editor-preview consent.
+        "own.moves" -> key !in setOf("liveCursor", "liveCompose", "liveCursorConsent", "liveComposeConsent")
         "own.look" -> key != "photo"
         else -> true
     }

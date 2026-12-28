@@ -213,6 +213,7 @@ internal class MicCapture(
     var modelUnavailable = false
         private set
     // Called while delivering a result, immediately after its ticket has left the queue.
+    val awaitingEarlier get() = queue.isNotEmpty()
     val hasNewerRecording get() = active != null || queue.isNotEmpty()
 
     /** [field]: the keyboard's number for the field it is spoken in, handed back with the text. [end]: the recording
@@ -362,7 +363,7 @@ internal class MicCapture(
     private fun complete(ticket: Ticket, note: String? = null, text: String? = null, heard: String? = null,
                          written: SpeechOptions? = null, failed: Boolean = false) = main.post {
         if (active === ticket) active = null
-        if (ticket.cancelled) return@post
+        if (ticket.cancelled || ticket.done) return@post
         ticket.done = true; ticket.note = note; ticket.text = text; ticket.heard = heard; ticket.written = written
         ticket.failed = failed
         if (ticket !in queue) queue.addLast(ticket)
@@ -382,10 +383,12 @@ internal class MicCapture(
             }
             val returnedAt = System.nanoTime()
             sound(next)
-            next.spent?.let {
+            next.spent?.takeIf { place != DictationPlace.Keyboard ||
+                next.command == null && next.options.mayLearn && !next.left && mayMeasure() }?.let {
                 val times = durations(next, it, if (next.text != null) returnedAt else 0L)
-                lastDictation.value = times
-                if (next.measure != null && !next.left) {
+                val measured = next.measure != null && next.measure === ly.anoma.hex.own.KeyboardStats.consent
+                if (place != DictationPlace.Keyboard || measured) lastDictation.value = times
+                if (measured && !next.left) {
                     val model = it.modelUsed + " · " + times.ran.name
                     // Callback timing is not display latency. Missing stamps (including
                     // automatic stops) are distinct from a genuinely fast 0 µs result.
@@ -558,6 +561,8 @@ internal class MicCapture(
                 val took = SystemClock.elapsedRealtime() - began
                 ticket.early = ticket.early ?: heard.note
                 ticket.retry = 0L
+                if (prepare != null) ticket.nextPreparation = SystemClock.elapsedRealtime() +
+                    (took / 2).coerceIn(250L, 1600L)
                 ticket.nextLook = SystemClock.elapsedRealtime() + if (parts) 0L else (took / 3).coerceIn(300L, 1600L)
                 if (obsolete()) return@execute
                 // Noises are named in brackets.
@@ -606,6 +611,7 @@ internal class MicCapture(
                 if (parts) ticket.scanFrom = to + 1600
                 ticket.retry = (ticket.retry * 2).coerceIn(600L, 4000L)
                 ticket.nextLook = SystemClock.elapsedRealtime() + ticket.retry
+                ticket.nextPreparation = ticket.nextLook
             } finally {
                 ticket.glance = 0L
                 ticket.runningWindow = null
@@ -797,12 +803,14 @@ internal class MicCapture(
                     if (end.reached(edges, count)) { if (ticket.tickAt == 0L) ticket.tickAt = System.nanoTime(); break }
                 }
                 val now = SystemClock.elapsedRealtime()
-                if (!ticket.finish && !ticket.looking && edges.first >= 0) {
+                if (!ticket.finish && !ticket.looking && decoding == null && edges.first >= 0) {
                     val ready = if (now >= ticket.nextPreparation && ticket.command == null)
                         FinishWindow.prepare(edges.first, edges.last, count, ticket.attemptedEnd) else null
                     if (ready != null) {
                         ticket.attemptedEnd = ready.end
-                        ticket.nextPreparation = now + 3000
+                        // Do not queue another look while the serial worker is busy.
+                        // A new quiet boundary may be ready soon after a fast decode.
+                        ticket.nextPreparation = now + 350L
                         look(ticket, pcm, ready.end, edges.first, ready)
                     } else if (now >= ticket.nextLook && (ticket.live || ticket.command == null &&
                         edges.last - maxOf(edges.first,ticket.settled) > MIN_PREFIX + SHORTEST) && count - edges.first > rate/2) {

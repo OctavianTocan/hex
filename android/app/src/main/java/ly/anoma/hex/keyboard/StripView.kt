@@ -227,6 +227,38 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val speech = TextView(context)
     private var slim = false
     private val scope = DotScopeView(context)
+    private val panelState = TextView(context).apply {
+        gravity = Gravity.CENTER
+        setTextColor(ink)
+        setSingleLine()
+        setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+        visibility = GONE
+    }
+    private val restore = android.widget.Button(context).apply {
+        text = "Show transcript"
+        contentDescription = text
+        isAllCaps = false
+        setSingleLine()
+        setPadding(0,0,0,0)
+        setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+        visibility = GONE
+    }
+    private var panel = false
+    fun panel(show: Boolean, minimized: Boolean = false) {
+        panel = show
+        panelState.visibility = if (show) VISIBLE else GONE
+        panelState.layoutParams = LayoutParams(-1,-1).apply {
+            if (minimized) {
+                if (hexKeyLeft) marginStart = dp(108) else marginEnd = dp(108)
+            }
+        }
+        scope.visibility = if (show) INVISIBLE else VISIBLE
+        restore.visibility = if (show && minimized) VISIBLE else GONE
+        if (restore.visibility == VISIBLE) {
+            restore.requestFocus()
+            restore.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
+        }
+    }
     private val cancelKey = FrameLayout(context)
     private val hexKey = FrameLayout(context)
     private val hexFace = View(context)
@@ -420,11 +452,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         }
         well.addView(language, LayoutParams(dp(46), dp(28), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(5) })
         well.addView(speech, LayoutParams(-1, -1).apply { marginStart = dp(60); marginEnd = dp(60) })
+        well.addView(panelState, LayoutParams(-1,-1))
         well.addView(scope, LayoutParams(-1, -1).apply { marginStart = dp(10); marginEnd = dp(10) })
         // Announce the state from the well, which stays visible when the waveform stops.
         well.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         well.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         addView(well, LayoutParams(-1, pill, Gravity.CENTER_VERTICAL))
+        addView(restore, LayoutParams(-1, dp(48), Gravity.CENTER_VERTICAL))
+        restore.setOnClickListener { host.restoreTranscript() }
 
         cancelKey.apply {
             contentDescription = context.getString(R.string.keyboard_cancel_dictation); isFocusable = true
@@ -477,6 +512,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         well.layoutParams = if (slim) (well.layoutParams as LayoutParams).ends(side + hexWidth, side + cancelWidth)
             else (well.layoutParams as LayoutParams).ends(
                 side + hexWidth + cancelWidth - (cancelWidth - pill) / 2 + dp(6), side + px(KeyboardMetrics.GAP / 2))
+        restore.layoutParams = LayoutParams(dp(104),dp(48),Gravity.CENTER_VERTICAL or opposite).ends(0,side)
         cancelKey.layoutParams = (cancelKey.layoutParams as LayoutParams).apply { gravity = if (slim) opposite else edge }
             .ends(if (slim) 0 else side + hexWidth, if (slim) side else 0)
         hexKey.layoutParams = (hexKey.layoutParams as LayoutParams).apply { gravity = edge }.ends(side, 0)
@@ -873,7 +909,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         hexKey.isEnabled = !processing
         if (!menuVisible) { statusText.isClickable = false; menuKey.text = context.getString(R.string.keyboard_menu_open); statusText.text = hint }
         if (!idle) {
-            slim = Moves.of(context).slimVoice
+            if (wasIdle || phase == SpeechPhase.Opening) slim = Moves.of(context).slimVoice
             if (wasIdle || phase == SpeechPhase.Opening) {
                 val selected = if (ime.nextEnglish == true) "en" else ime.recordingLanguage.code
                 language.text = selected.ifBlank { "Auto" }.uppercase().take(4)
@@ -907,9 +943,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val state = context.getString(if (processing) R.string.h4x_finishing else R.string.keyboard_recording)
         well.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         well.contentDescription = if (idle) null else state
+        panelState.text = state
         if (idle || phase == SpeechPhase.Opening) scope.clear()
-        scope.visibility = VISIBLE
-        if (!idle) scope.run(processing)
+        if (idle) panel(false)
+        scope.visibility = if (panel) INVISIBLE else VISIBLE
+        if (!idle && !panel) scope.run(processing)
     }
     /** Before [status]: this phase's hint and whether it is idle, so the caller can close the menu first. */
     fun prepare(phase: SpeechPhase, hint: String) { this.hint = hint; idle = phase == SpeechPhase.Idle }
