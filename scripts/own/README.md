@@ -320,7 +320,7 @@ The separate arcade effects come from `scripts/own/sounds/arcade.py`.
 ### Peel Listen 1 compatibility decision
 
 Evaluation only. No catalog entry, runtime, weights, selection change or MLX path.
-The Android catalog in `own/Models.kt` creates one GGUF `speech/ModelStore` per
+The Android catalog in `own/speech/Models.kt` creates one GGUF `speech/ModelStore` per
 choice. `OwnSpeech.open` passes one verified path to `hexenglish` and estimates
 memory using file size plus a fixed reserve. `SpeechModel.prepareOwn` in
 `speech/Whisper.kt` unloads competing engines under its lock. None of those

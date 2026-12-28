@@ -59,13 +59,13 @@ internal class KeyboardEngine(
     private val fastTaps: () -> FastTaps? = { null },
     /** Labs › Keyboard › Learn new words: adds a spelling (and its model's language) to Android's personal dictionary. */
     private val learnWord: ((String, String) -> Unit)? = null,
-    /** The other language these keys type, or null (own/TwoLanguages.kt). */
+    /** The other language these keys type, or null (own/keyboard/TwoLanguages.kt). */
     private val secondLanguage: () -> String? = { null },
-    /** Nothing may be learned now, whatever the field says (own/Typing.kt). */
+    /** Nothing may be learned now, whatever the field says (own/keyboard/Typing.kt). */
     private val privately: () -> Boolean = { false },
     /** The emoji a name like the one after a colon finds. */
     private val emojiNamed: (String) -> List<String> = { emptyList() },
-    /** A full stop has the whole sentence looked through again (own/SentenceCheck.kt). */
+    /** A full stop has the whole sentence looked through again (own/prediction/SentenceCheck.kt). */
     private val wholeSentence: () -> Boolean = { false },
     private val underlineCorrections: () -> Boolean = { true },
 ) {
@@ -938,7 +938,7 @@ internal class KeyboardEngine(
     }
 
     /** The sentence model hears what now stands before the cursor, and the next words come again once it knows better ones
-     * (own/Sentence.kt). */
+     * (own/prediction/Sentence.kt). */
     private fun listen(before: String) {
         if (!learnsTyping || privately() || secure || exactField || keyEventEditor) return
         val w = word?.takeIf { !it.standIn } ?: return

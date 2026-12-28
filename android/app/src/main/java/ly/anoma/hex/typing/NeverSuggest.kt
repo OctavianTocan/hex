@@ -6,7 +6,7 @@ import java.io.Reader
  * beam search and completion scans check a byte without decoding every spelling. */
 internal class NeverSuggest(model: TypingModel, source: Reader) {
     private val wordFlags = ByteArray(model.words)
-    /** What somebody took out of the suggestions themselves (own/Typing.kt), beside the list's own flags. */
+    /** What somebody took out of the suggestions themselves (own/keyboard/Typing.kt), beside the list's own flags. */
     @Volatile private var unwanted: Set<String> = emptySet()
     @Volatile private var unwantedIds: Set<Int> = emptySet()
     private val ids: (String) -> Int = model::index

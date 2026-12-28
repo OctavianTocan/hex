@@ -154,7 +154,7 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                     * Automatic is chosen with the lab on. One candidate decodes as the lab off does. */
                                    val candidates: List<DictationLanguage> = emptyList(),
                                    /** The names around the cursor, asked for only when the words are worked out: those on the
-                                    * screen come while somebody speaks (own/Nearby.kt). Hints, never spellings. */
+                                    * screen come while somebody speaks (own/speech/Nearby.kt). Hints, never spellings. */
                                    val nearby: () -> List<String> = { emptyList() },
                                    val mayLearn: Boolean = true,
                                    // Read once per take. Empty is the only mode that may switch engines.
@@ -225,7 +225,7 @@ internal class SpeechPreferences(private val context: Context) {
     val automaticCandidates: List<DictationLanguage>
         get() = if (!listenForLanguage) listOf(automaticLanguage)
             else DictationLanguage.candidates(automaticLanguage, phoneLanguages(), DictationLanguage.matching(prefs.getString("picked", null)), secondTyped)
-    /** The second language that is typed (own/TwoLanguages.kt). */
+    /** The second language that is typed (own/keyboard/TwoLanguages.kt). */
     private val secondTyped: DictationLanguage?
         get() = DictationLanguage.matching(ly.anoma.hex.own.TwoLanguages.second(context, automaticLanguage.layout?.layoutCode))
     /** What a dictation chooses among now ([SpeechOptions.candidates]): empty unless Automatic is chosen with the lab on. */
