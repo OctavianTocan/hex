@@ -10,6 +10,8 @@ import android.view.inputmethod.InputConnection
  * InputConnection; a test can pass a fake. Each call reaches the field focused at that moment. */
 internal interface KeyboardTextTarget {
     val connected: Boolean
+    val connectionToken: Any? get() = if (connected) this else null
+    fun replaceOwned(token: Any, caret: Int, suffix: String, replacement: String): Boolean = false
     fun before(length: Int): String?
     fun after(length: Int): String?
     fun selected(): String?
@@ -45,6 +47,23 @@ internal interface KeyboardTextTarget {
 internal class InputConnectionTarget(private val ime: InputMethodService) : KeyboardTextTarget {
     private val ic get() = ime.currentInputConnection
     override val connected get() = ic != null
+    override val connectionToken: Any? get() = ic
+
+    // Compose can queue setSelection and omit surrounding-text offsets. Use the same
+    // connection for the entire batch and never retry a partially accepted edit.
+    override fun replaceOwned(token: Any, caret: Int, suffix: String, replacement: String): Boolean {
+        val input = ic ?: return false
+        if (input !== token || suffix.isEmpty() || caret < suffix.length) return false
+        input.beginBatchEdit()
+        try {
+            if (input !== ic || !input.getSelectedText(0).isNullOrEmpty()) return false
+            val reach = minOf(caret, 128)
+            val left = input.getTextBeforeCursor(reach + 1, 0)?.toString() ?: return false
+            if (left.length < reach || left.length > caret || !left.endsWith(suffix) || input !== ic) return false
+            if (!input.deleteSurroundingText(suffix.length, 0)) return false
+            return input === ic && (replacement.isEmpty() || input.commitText(replacement, 1))
+        } finally { input.endBatchEdit() }
+    }
     override fun before(length: Int) = ic?.getTextBeforeCursor(length, 0)?.toString()
     override fun after(length: Int) = ic?.getTextAfterCursor(length, 0)?.toString()
     override fun selected() = ic?.getSelectedText(0)?.toString()

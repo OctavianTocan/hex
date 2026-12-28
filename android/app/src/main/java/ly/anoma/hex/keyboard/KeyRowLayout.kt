@@ -16,6 +16,7 @@ internal class KeyRowLayout(context: Context, private val cells: Float, private 
     private class Span(val start: Float, val width: Float) : LayoutParams(MATCH_PARENT, MATCH_PARENT)
 
     fun add(view: View, start: Float, width: Float) = addView(view, Span(start, width))
+    val vertical = mutableMapOf<View, Pair<Float,Float>>()
 
     /** Moves [view], already in the row, to [start] and [width] cells. */
     fun place(view: View, start: Float, width: Float) {
@@ -45,7 +46,10 @@ internal class KeyRowLayout(context: Context, private val cells: Float, private 
         val keys = shown()
         for ((i, child) in keys.withIndex()) {
             val left = hitLeft(keys, i, cell); val right = hitRight(keys, i, cell, width)
-            child.setPadding(capLeft(child, cell) - left, insetTop, right - capRight(child, cell), insetBottom)
+            val fit = vertical[child]
+            val top = fit?.let { (height*it.first).roundToInt() } ?: insetTop
+            val bottom = fit?.let { (height*it.second).roundToInt() } ?: insetBottom
+            child.setPadding(capLeft(child, cell) - left, top, right - capRight(child, cell), bottom)
             child.measure(MeasureSpec.makeMeasureSpec(right - left, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
         }
     }

@@ -15,9 +15,15 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
     private var run: PredictionRun? = null
     private var acceptedRun: PredictionRun? = null
     private var waitingForSpace = false
-    private fun show(suffix: String) {
+    private fun show(suffix: String, provider: String = PhoneWriter.ghost.value) {
         val record = run
-        preview.show(suffix, false, displayed = if (record == null) null else ({ record.show(suffix) }),
+        val at = revision
+        preview.show(suffix, false, displayed = {
+            if (revision == at) {
+                PhoneWriter.ghost.value = provider
+                record?.show(suffix)
+            }
+        },
             canAccept = !waitingForSpace)
     }
     fun atRest() {
@@ -166,7 +172,7 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
                     if ((feedback[phrase] ?: 0) <= -2) return@predictPhrase
                     acceptVisible = accept
                     offer = Offer("", phrase, edit, anchor)
-                    show(phrase)
+                    show(phrase,ime.engine.phraseProvider)
                 }
             }
         }
@@ -196,7 +202,7 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
                 offer = Offer(typed, typed + suffix, edit, anchor)
                 run?.start(typed)
                 run?.response("Word completion", "candidate")
-                show(suffix)
+                show(suffix,"Word completion")
             }
             if (!partial) return@queue ordinary()
             val started = ime.engine.predictSuffix(run, moves.sentenceStarts, typed, moves.phraseLength, moves.phraseThreshold, deadline, carry, { at == revision }) { rest, accept ->
@@ -207,7 +213,7 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
                     if (rest.isNotEmpty() && (feedback[full] ?: 0) > -2) {
                         offer = Offer(typed, full, edit, anchor)
                         acceptVisible = accept
-                        show(rest)
+                        show(rest,"h4x Context · word completion")
                     }
                 }
             }

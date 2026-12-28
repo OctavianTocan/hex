@@ -84,7 +84,7 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
     var again by remember { mutableIntStateOf(0) }
 
     practice()
-    Card { Toggle(stringResource(R.string.settings_popups), null, popups, default = true) { popups = it; typing.popups = it } }
+    Card { Toggle(stringResource(R.string.settings_popups), "Show the pressed character above your finger in fields that allow previews.", popups, default = true) { popups = it; typing.popups = it } }
     if (popups) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SettingTitle(R.string.own_motion, chosen, Motion.Rise) { chosen = it; moves.popup = it; again++ }
@@ -112,13 +112,15 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
     }
     Heading(R.string.own_press)
     PressExample(press, force, release)
+    Label(stringResource(R.string.help_press),size = 13, muted = true)
     Choice(Press.entries.map { it.title }, press.ordinal) { press = Press.entries[it]; moves.press = press }
     if (press != Press.Still) Card {
-        Percent(R.string.own_motion_strength, force, 25..150, { force = it }) { moves.pressStrength = force }
+        Percent(R.string.effect_pressed, force, 25..150, { force = it }) { moves.pressStrength = force }
         Rule(); Percent(R.string.own_release, release, 60..400, { release = it }, R.string.hold_delay_millis, default = 240) { moves.pressRelease = release }
     }
     Heading(R.string.own_trail)
     SwipeExample(trail, width, length, fade)
+    Label(stringResource(R.string.help_swipe),size = 13, muted = true)
     Choice(Trail.entries.map { it.title }, trail.ordinal) { trail = Trail.entries[it]; moves.trail = trail }
     Card {
         Percent(R.string.own_trail_width, width, 30..200, { width = it }) { moves.trailWidth = width }
@@ -337,12 +339,12 @@ internal fun ScenePage(customize: () -> Unit) {
     }
     SceneTile(chosen, true, accent, heard, { picture }, Modifier.fillMaxWidth()) { heard.clear() }
     Card {
-        Toggle(stringResource(R.string.own_scene_accent), null, accent) { accent = it; moves.sceneAccent = it }
+        Toggle(stringResource(R.string.own_scene_accent), "Use your accent color for the sound display.", accent) { accent = it; moves.sceneAccent = it }
         Rule(); Percent(R.string.own_scene_gain, gain, Moves.GAINS, { gain = it }) { moves.sceneGain = gain }
         Rule(); Percent(R.string.own_motion_speed, pace, Moves.SPEEDS, { pace = it }) { moves.sceneSpeed = pace }
         Rule(); Percent(R.string.own_scene_scale, scale, 50..135, { scale = it }) { moves.sceneScale = scale }
         Rule(); Percent(R.string.own_scene_decay, decay, 35..200, { decay = it }) { moves.sceneDecay = decay }
-        Rule(); Toggle(stringResource(R.string.own_scene_mirror), null, mirror) { mirror = it; moves.sceneMirror = it }
+        Rule(); Toggle(stringResource(R.string.own_scene_mirror), "Turn the sound display upside down.", mirror) { mirror = it; moves.sceneMirror = it }
     }
 }
 

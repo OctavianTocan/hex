@@ -38,7 +38,7 @@ internal fun DeleteWordsRows(typing: TypingPreferences, revision: Int) {
 /** A titled slider from [min] to [max] in steps of [step], with its value shown at the end. */
 @Composable
 internal fun StepSlider(name: String, shown: String, value: Int, min: Int, max: Int, step: Int, default: Int,
-                       change: (Int) -> Unit, done: () -> Unit) {
+                       change: (Int) -> Unit, done: () -> Unit, detail: String? = null) {
     val ink = colorResource(R.color.ink)
     val track = colorResource(R.color.modifier)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 40.dp),
@@ -46,6 +46,13 @@ internal fun StepSlider(name: String, shown: String, value: Int, min: Int, max: 
         Label(name, size = 14, mod = Modifier.weight(1f))
         ly.anoma.hex.own.ResetValue(name, value, default) { change(it); done() }
     }
+    val help = detail ?: when (name) {
+        stringResource(R.string.settings_keyboard_height) -> stringResource(R.string.effect_height)
+        stringResource(R.string.delete_words_delay) -> stringResource(R.string.effect_delete)
+        stringResource(R.string.delete_words_speedup) -> stringResource(R.string.effect_acceleration)
+        else -> stringResource(R.string.effect_hold)
+    }
+    Label(help, size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp))
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Slider(value = value.toFloat(),

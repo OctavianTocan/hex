@@ -146,6 +146,7 @@ internal class KeyboardEngine(
         forgetFieldWords()
     }
     private fun resumeIfEmpty() {
+        if (japanese) return
         if (protectedDraft && !privately() && fieldLearns && !secure && selStart == 0 && selEnd == 0 &&
             target.before(1) == "" && target.after(1) == "") {
             // Chat apps reuse IDs. An empty chat is safe to learn in, but it does not
@@ -335,6 +336,7 @@ internal class KeyboardEngine(
     private var toldSwipe = false
 
     fun startInput(attribute: EditorInfo) {
+        forgetOwned()
         tracker.finish()
         edited()
         // The previous field's word, composing region and all, is gone with it.
@@ -342,6 +344,7 @@ internal class KeyboardEngine(
         editor = attribute
         val field = FieldTyping.of(attribute.inputType, attribute.imeOptions)
         secure = field.secure
+        romanTail = ""
         wordField = field.words
         correctingField = field.corrects
         exactField = field.exact
@@ -363,6 +366,21 @@ internal class KeyboardEngine(
     }
 
     fun updateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int) {
+        if (ownedConnection != null) {
+            val collapsed = newSelStart == newSelEnd && newSelStart >= 0
+            val queued = ownedMoves.indexOfFirst { it.first == oldSelStart && it.second == newSelStart }
+            when {
+                !collapsed || ownedConnection !== target.connectionToken -> forgetOwned()
+                newSelStart == selStart -> ownedMoves.clear()
+                oldSelStart == oldSelEnd && queued >= 0 -> {
+                    // This acknowledges an earlier commit. Keep the latest predicted caret
+                    // until its callback arrives, and check live text before any replacement.
+                    repeat(queued+1) { ownedMoves.removeFirst() }
+                    return
+                }
+                else -> forgetOwned()
+            }
+        }
         tracker.observe()
         if (marked && (newSelStart != selStart || newSelEnd != selEnd)) unmark()
         selectionSeq++
@@ -811,6 +829,7 @@ internal class KeyboardEngine(
      * Keyboard tools on leaves the strip's line to the tools instead of sentence starters, and so does a
      * sentence's end with Labs › Keyboard › Keyboard tools between words on too. */
     private fun showPredictions(before: String?) {
+        if (japanese) return
         val w = word
         if (before != null && named(before)) return
         if (w != null && before != null) listen(before)
@@ -965,7 +984,7 @@ internal class KeyboardEngine(
     internal val grammarAllowed get() = correctingField && learnsTyping && !privately() && !secure && !exactField &&
         !keyEventEditor && plainTextField() && target.connected
     internal val quickGrammarAllowed get() = grammarAllowed && typingLanguage() != null && word?.standIn != true && writes == "en"
-    internal val previewsAllowed get() = correctingField && learnsTyping && !privately() && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
+    internal val previewsAllowed get() = !japanese && correctingField && learnsTyping && !privately() && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
     internal val canPreviewInEditor get() = previewsAllowed && !composing && !marked && !swiping && plainTextField()
     internal fun atEnd() = previewsAllowed && target.after(1) == "" && target.selected().isNullOrEmpty()
     private fun predictionDraft(length: Int = ly.anoma.hex.own.PredictionWindow.DRAFT) =
@@ -1067,6 +1086,8 @@ internal class KeyboardEngine(
             typed == w.token && w.knows(typed)
     }
 
+    internal var phraseProvider = ""
+        private set
     internal fun predictPhrase(run: PredictionRun?, limit: Int, threshold: Int, choice: Int, starters: Boolean,
                                showAfter: Long, completed: String, current: () -> Boolean, ready: (String, () -> Boolean) -> Unit) {
         val w = word ?: return
@@ -1106,6 +1127,7 @@ internal class KeyboardEngine(
                     if (!rest.isNullOrBlank()) main?.postAtTime({
                         if (current() && valid()) {
                             val text = smartWord(if (w.addsCapitals) rest else rest.lowercase())
+                            phraseProvider = "h4x Context"
                             ready(text) { valid() && appendPrediction(text) }
                         }
                     }, maxOf(showAfter, android.os.SystemClock.uptimeMillis()))
@@ -1124,7 +1146,10 @@ internal class KeyboardEngine(
                 if (starter == null) return
                 val phrase = lead + if (w.addsCapitals) starter.replaceFirstChar { it.uppercase() } else starter.lowercase()
                 main?.postAtTime({
-                    if (current() && valid()) ready(phrase) { valid() && appendPrediction(phrase) }
+                    if (current() && valid()) {
+                        phraseProvider = if (trim.isEmpty()) "Sentence starters" else "h4x Context · sentence start"
+                        ready(phrase) { valid() && appendPrediction(phrase) }
+                    }
                 }, maxOf(deadline, android.os.SystemClock.uptimeMillis()))
             }
             if (trim.isEmpty()) {
@@ -1148,10 +1173,15 @@ internal class KeyboardEngine(
             if (!current() || edits != generation) return@enqueue
             val waited = android.os.SystemClock.elapsedRealtime() - sent
             guard("phrase", Unit) {
+                var provider = ""
                 net.predict(if (bare) "$start " else start, limit, threshold, swears, choice, { edits == generation && current() },
-                    { name, found -> run?.response(name, if (found) "candidate" else "miss", waited) }) { phrase ->
+                    { name, found ->
+                        provider = if (choice == 2 && name != "Gemini Nano") "$name · local alternative to Nano" else name
+                        run?.response(name, if (found) "candidate" else "miss", waited)
+                    }) { phrase ->
                     if (phrase != null) main?.postAtTime({
                         if (current() && valid()) {
+                            phraseProvider = provider
                             val text = smartWord(if (w.addsCapitals) phrase else phrase.lowercase())
                             if (bare) ready(" $text") { valid() && appendPrediction(" $text") }
                             else ready(text) { valid() && chooseSuggestion(text) }
@@ -1598,6 +1628,110 @@ internal class KeyboardEngine(
         if (expectedCaret >= 0) recordExpectedCaret(expectedCaret + 1)
         return advanceBefore(before, 0, " ")
     }
+    private var romanTail = ""
+    private var romanCaret = -1
+    private var japanese = false
+    private var flickUndo = ""
+    private var flickCaret = -1
+    private var ownedConnection: Any? = null
+    private val ownedMoves = ArrayDeque<Pair<Int,Int>>()
+    private fun forgetOwned() {
+        ownedMoves.clear()
+        ownedConnection = null
+        romanTail = ""; flickUndo = ""
+    }
+    private fun rememberOwned(connection: Any, from: Int) {
+        if (ownedConnection !== connection) ownedMoves.clear()
+        ownedConnection = connection
+        if (from != selStart) ownedMoves.addLast(from to selStart)
+        if (ownedMoves.size > 32) ownedMoves.removeFirst()
+    }
+    fun japaneseInput(enabled: Boolean) {
+        if (japanese == enabled) return
+        japanese = enabled
+        forgetOwned()
+        surface?.beforePredictionKey(null)
+        resetTyping(); clearSpaces(); showStrip(emptyList())
+    }
+
+    fun flickLetter(value: String, kana: Boolean) {
+        if (secure || !target.connected) return
+        val connection = target.connectionToken ?: return
+        val at = selStart
+        val collapsed = at >= 0 && at == selEnd && !keyEventEditor
+        if (kana) romaji(value) else type(value)
+        if (collapsed && connection === target.connectionToken && selStart == at+value.length && selEnd == selStart) {
+            if (!kana) rememberOwned(connection,at)
+            flickCaret = selStart
+            flickUndo = value
+        }
+    }
+    fun undoFlick() {
+        val last = flickUndo
+        if (!secure && !keyEventEditor && selStart == flickCaret && selEnd == selStart &&
+            last.isNotEmpty() && exchangeOwned(last,"")) pasted()
+    }
+    private fun exchangeOwned(old: String, replacement: String): Boolean {
+        val connection = ownedConnection ?: return false
+        val caret = selStart
+        if (secure || keyEventEditor || caret != selEnd || caret < old.length || old.isEmpty() ||
+            connection !== target.connectionToken || !target.selected().isNullOrEmpty()) return false
+        val ours = (caret == flickCaret && old == flickUndo) || (caret == romanCaret && romanTail.endsWith(old))
+        if (!ours) return false
+        unmark(); endComposing()
+        if (connection !== ownedConnection || selStart != caret || selEnd != caret) return false
+        val seq = selectionSeq
+        if (!target.replaceOwned(connection,caret,old,replacement) || connection !== target.connectionToken) {
+            forgetOwned()
+            return false
+        }
+        val next = caret-old.length+replacement.length
+        if (selectionSeq == seq) { selStart = next; selEnd = next }
+        return selStart == next && selEnd == next
+    }
+    fun advanceFlick() {
+        if (secure || keyEventEditor || hasSelection() || !target.connected) return
+        flickUndo = ""
+        cursorSlide().moveTo(1)
+    }
+    fun romaji(letter: String) {
+        if (!japanese || secure || !target.connected) return
+        val connection = target.connectionToken ?: return
+        if (connection !== ownedConnection) forgetOwned()
+        if (hasSelection() || keyEventEditor || selStart < 0) { type(letter); return }
+        val owned = romanTail.takeIf { romanCaret == selStart }.orEmpty()
+        val tail = owned.takeLastWhile { it in 'a'..'z' }.takeLast(3)
+        val text = if (letter.singleOrNull()?.isLowerCase() == true) Kana.roman(tail+letter) else tail+letter
+        val prefix = owned.dropLast(tail.length)
+        val at = selStart
+        val append = text.startsWith(tail)
+        val old = if (append) "" else tail
+        val put = if (append) text.drop(tail.length) else text
+        val inserted = if (old.isEmpty()) replace("",put) else exchangeOwned(old,put)
+        if (inserted) {
+            pasted()
+            if (connection === target.connectionToken && selStart == at-old.length+put.length && selStart == selEnd) {
+                rememberOwned(connection,at)
+                romanTail = (prefix+text).takeLast(32)
+                romanCaret = selStart
+            }
+        }
+    }
+
+    fun kanaChoices() = if (!japanese || secure || keyEventEditor || hasSelection() || romanCaret != selStart ||
+        ownedConnection !== target.connectionToken || romanTail.isEmpty() || !endsWith(romanTail)) emptyList() else Kana.choices(romanTail)
+    fun convertKana(reading: String, result: String) {
+        val at = selStart
+        val connection = ownedConnection ?: return
+        val options = kanaChoices()
+        if (reading == options.firstOrNull() && result in options && reading != result && exchangeOwned(reading,result)) {
+            pasted()
+            rememberOwned(connection,at)
+            romanTail = result
+            romanCaret = selStart
+        }
+    }
+
     private fun replace(old: String, new: String): Boolean {
         if (secure || !target.connected) return false
         unmark()
@@ -1741,6 +1875,10 @@ internal class KeyboardEngine(
     fun space(point: KeyPoint? = null, grid: KeyGrid? = null) {
         if (searched(" ")) return
         if (!target.connected) return
+        if (japanese && !secure && !keyEventEditor && !hasSelection()) {
+            if (replace(""," ")) pasted()
+            return
+        }
         if (surface?.acceptPrediction() == true) return
         val batch = surface?.composingPreview == true
         if (batch) target.beginBatch()
@@ -2082,6 +2220,7 @@ internal class KeyboardEngine(
 
     /** The editor or the keyboard went away: forget the word, never carry it to the next field. */
     fun leave() {
+        forgetOwned()
         main?.removeCallbacks(revisit)
         tracker.finish(); main?.removeCallbacks(checkDictation)
         adaptive?.forget(); adaptive?.save()
@@ -2259,6 +2398,7 @@ internal class KeyboardEngine(
     /** Any edit through the keys ends the Undo dictation offer, a signed dictation's effect on the next, and the
      * last key press's read of the text after the cursor. */
     private fun edited() {
+        romanTail = ""; flickUndo = ""
         surface?.clearEditFeedback()
         afterRead = false
         edits++

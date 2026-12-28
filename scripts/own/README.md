@@ -32,6 +32,16 @@ updater, for our build only). Hex's files only call it, so little can collide:
   `assets/themes/games.txt`. `Silhouette` supplies the contours and hint clearance without changing hit areas.
 - **Animations**: `MotionPage` previews key pops, press feedback and swipe trails. `Moves` stores the controls.
   `ScenePage` groups voice motion and links to live text.
+- **Personal layouts**: In Keyboard, open Fit keys to your thumbs. Standard keeps the usual layout.
+  Choose a profile for English QWERTY, practice by tapping in the blank area or drag a letter in
+  the adjustment board. Tap a letter to change its width and height. Undo reverses the last
+  adjustment. Restore trained positions removes manual adjustments. The keyboard uses the same
+  horizontal boundaries as the preview. Heights adjust each face within its row.
+  Hold the globe or emoji key to cycle profiles. If neither is shown, hold ?123.
+  In ABC flick, tap for the first letter or flick left, up or right for the next letters.
+  Kana flick and romaji have local kana conversion and a small set of common kanji readings.
+  Profiles keep aggregate training data on this phone, outside portable backups and analytics.
+  The practice and adjustment workflow was inspired by [Nolu](https://nolu.yunio-llc.com/en/).
 - **Live text**: `TextMotionPage` adjusts `WordMotion` and `LiveWords`. The optional compact voice bar stays in `StripView`.
 - **Ghost text** uses h4x Context for English, Spanish, French, German and Portuguese.
   It reads up to 2,048 characters of the current draft. The recurrent network uses up to 128
@@ -80,6 +90,10 @@ updater, for our build only). Hex's files only call it, so little can collide:
   "Powered by FUTO Swipe" to stay in the settings
 - **Writing models**: `PhoneWriter` checks Android's on-device Gemini Nano service. Rewrite and deeper grammar checks
   have separate choices. `Writer` lists the local alternatives for `Language` and llama.cpp (`cpp/words.cpp`).
+  Android reporting Nano as available only means the model is installed. On a
+  [supported phone](https://developers.google.com/ml-kit/genai#device-support), Test Gemini Nano
+  makes a fixed request with no fallback. The last provider shown for each writing task can still
+  be a local model. No prompt, response or exception text is stored in this status.
   Only `WritingPage` offers downloads. Keep each revision, byte count, SHA-256 and prompt format together.
   LFM2.5 230M shares one download between word ranking and phrase prediction. Each has its own switch or choice.
 - **Grammar**: `Grammar` and `EnglishForms` check English on the phone without downloading anything.

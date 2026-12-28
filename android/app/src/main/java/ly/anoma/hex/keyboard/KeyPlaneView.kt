@@ -28,6 +28,9 @@ import android.widget.TextView
 import androidx.core.view.children
 import androidx.emoji2.emojipicker.EmojiPickerView
 import ly.anoma.hex.own.KeyLook
+import ly.anoma.hex.own.ThumbProfiles
+import ly.anoma.hex.own.ThumbFit
+import ly.anoma.hex.own.thumbRows
 import ly.anoma.hex.own.SideKey
 import ly.anoma.hex.own.VoiceKey
 import ly.anoma.hex.R
@@ -54,6 +57,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         fun Int.isLight() = (Color.red(this) * 299 + Color.green(this) * 587 + Color.blue(this) * 114) / 1000 > 128
     }
     private val density = resources.displayMetrics.density
+    private val profiles = ThumbProfiles(context)
     private fun dp(value: Int) = (value * density).roundToInt()
     private fun px(value: Float) = (value * density).roundToInt()
     private val caps = KeyCaps(context, host.paints, KeyRows.labelBase(resources),
@@ -228,11 +232,30 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         modeKey.shape = KeyShape.Round
         modeKey.textEntry = false
         // ?123 switches pages as it goes down, as Gboard's; a slide onto a key types it and comes back.
+        var switchFromMode: Runnable? = null
         modeKey.setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { roll.down(v); v.isPressed = true; endSlide(); ime.engine.mode() }
-                MotionEvent.ACTION_MOVE -> slideOver(v, e)
+                MotionEvent.ACTION_DOWN -> {
+                    roll.down(v); v.isPressed = true; endSlide()
+                    val start = current
+                    if (start != null && eligible(start) && !emojiShown(start) && profiles.revision > 0) {
+                        switchFromMode = Runnable {
+                            if (v.isPressed && current?.symbols == true && !ime.engine.secure && v.isAttachedToWindow) {
+                                roll.up(v); v.isPressed = false; endSlide()
+                                ime.engine.mode()
+                                if (eligible(current)) nextProfile()
+                            }
+                        }.also { postDelayed(it,ime.feedback.holdKeysMillis) }
+                    }
+                    ime.engine.mode()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (e.x !in 0f..v.width.toFloat() || e.y !in 0f..v.height.toFloat())
+                        switchFromMode?.let(::removeCallbacks)
+                    if (v.isPressed) slideOver(v,e)
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    switchFromMode?.let(::removeCallbacks); switchFromMode = null
                     roll.up(v); v.isPressed = false
                     val onto = slidOnto; endSlide()
                     if (onto != null && e.actionMasked == MotionEvent.ACTION_UP && typeSlid(onto, e)) ime.engine.mode()
@@ -261,7 +284,8 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             gravity = Gravity.CENTER; includeFontPadding = false; setLineSpacing(0f, 0.9f); visibility = GONE
         }, FrameLayout.LayoutParams(-1, -1))
         emojiKey.textEntry = false
-        typesOnLift(emojiKey, preview = { null }, holds = { emptyList() }, type = { emojiKey.performClick() })
+        typesOnLift(emojiKey, preview = { null }, holds = { emptyList() }, type = { emojiKey.performClick() },
+            opens = { if (eligible(current) && profiles.revision > 0) ({ nextProfile() }) else null })
         spaceKey = caps.cap("", context.getString(R.string.keyboard_space), caps.key, 14f) {
             ime.engine.space(spacePoint, if (current?.symbols == false) geometry() else null); spacePoint = null
             ime.engine.spaced()
@@ -464,6 +488,9 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
      * A long press's picked alternate goes through [KeyboardEngine.type] instead, so it inserts exactly
      * the character it shows. */
     private fun typeFromKey(text: String, g: KeyGrid?, p: KeyPoint?, aimed: Boolean = true) {
+        if (fit?.mode == 3 && text.length == 1 && text[0].lowercaseChar() in 'a'..'z') {
+            ime.engine.romaji(text.lowercase()); return
+        }
         if (text.length == 1 && (text[0] == '\'' || text[0] == '"')) ime.engine.quote(text[0])
         else if (g != null && p != null) ime.engine.letter(text, p.x, p.y, g, aimed = aimed)
         else ime.engine.type(text)
@@ -472,6 +499,18 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     private var slidTap = false
 
     private var honey: HoneyGrid? = null
+    private var revision = -1L
+    private var literalABC = false
+    private var fit: ThumbFit? = null
+    private val groups = mutableListOf<Pair<KeyCap,String>>()
+    private fun eligible(page: KeyboardPage?) = page != null && !page.symbols && page.pad == null &&
+        !ime.engine.secure && !searching && page.letterLayout == "en" && page.lines == thumbRows
+    private fun nextProfile() {
+        val page = current ?: return
+        profiles.next()
+        showPage(page)
+        android.widget.Toast.makeText(context,profiles.active.ifEmpty { "Standard" },android.widget.Toast.LENGTH_SHORT).show()
+    }
     private var honeyLines: List<String>? = null
 
     fun showPage(page: KeyboardPage) {
@@ -480,7 +519,8 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         // Shift only recases the letters and changes nothing on the symbol pages: neither draws the keys again,
         // which would drop a key a second finger is already on (typing the first of a sentence turns shift off).
         // A changed Labs letter-symbol setting draws them again, so the next showing picks it up.
-        if (shown != null && page.copy(shifted = shown.shifted, locked = shown.locked) == shown &&
+        val personalized = eligible(page) && profiles.active.isNotEmpty()
+        if (revision == profiles.revision && personalized == (fit != null) && shown != null && page.copy(shifted = shown.shifted, locked = shown.locked) == shown &&
             letterSymbols == letterSymbolsDrawn) {
             current = page; if (!page.symbols) relabel(page); return
         }
@@ -488,7 +528,14 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         if (emojiOpen && !searching) host.closeEmoji()
         current = page; letterSymbolsDrawn = letterSymbols
         clearCallout(); endSlide(); cancelSwipe(); grid = null; letters.clear(); caseKeys.clear(); slides.clear(); shiftIcon = null
-        honey = null; honeyLines = null
+        honey = null; honeyLines = null; groups.clear()
+        if (revision != profiles.revision) literalABC = false
+        revision = profiles.revision
+        val personal = if (personalized) profiles.load().also {
+            if (literalABC && it.mode >= 2) it.data.put("mode",0)
+        } else null
+        fit = personal
+        ime.engine.japaneseInput(personal?.mode == 2 || personal?.mode == 3)
         rows.removeAllViews()
         page.pad?.let { showPad(page, it); return }
         bottom.visibility = VISIBLE
@@ -503,12 +550,35 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val side = KeyboardMetrics.sideWidth(page, lines)
         // Labs › Keyboard › Number row: the digits above the letters, in a row of their own.
         page.digits?.let { addDigitRow(it, columns) }
-        val bands = bands(page)
+        val standard = bands(page)
+        val bands = if (personal == null) standard else {
+            val heights = personal.heights()
+            val total = standard.sumOf { it.pitch }
+            var remaining = total
+            standard.mapIndexed { i,b ->
+                val h = if (i == 2) remaining else (total*heights[i]/3).roundToInt()
+                remaining -= h
+                Band(h,h-(b.pitch-b.key))
+            }
+        }
+        val swapped = personal?.data?.optBoolean("swap") == true
+        val flick = personal?.mode == 1 || personal?.mode == 2
         for ((index, line) in lines.withIndex()) {
             val band = bands[index]
             val top = if (index == 0 && page.digits == null) reach else 0
-            val row = KeyRowLayout(context, columns, this.side, gap, band.top + top, band.under)
+            val row = KeyRowLayout(context, columns, this.side, gap*(personal?.gap ?: 100)/100, band.top + top, band.under)
             rows.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, band.pitch + top))
+            if (flick) {
+                flickRow(row,index,requireNotNull(personal),swapped)
+                continue
+            }
+            val conversion = index == 1 && personal != null && (personal.mode == 3 || literalABC)
+            val margin = when {
+                index == 2 -> side
+                conversion -> 1.15f
+                else -> personal?.margin(index) ?: 0f
+            }
+            val edges = personal?.edges(index,margin,if (conversion) columns else columns-margin)
             // Rows 1 and 2 centre their letters; row 3's share what shift and delete leave.
             var at = if (index < 2) (columns - line.length) / 2f else 0f
             val width = if (index < 2) 1f else (columns - 2 * side) / line.length
@@ -544,7 +614,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                         true
                     }
                 }
-                row.add(switch, 0f, side); at = side
+                row.add(switch, if (swapped) columns-side else 0f, side); at = side
             }
             for ((position, c) in line.withIndex()) {
                 var touch: KeyPoint? = null
@@ -554,20 +624,25 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                 val click = {
                     val g = if (symbols) null else geometry()
                     val p = touch ?: g?.centres?.get(c)
-                    val text = (downText ?: cased(c)).let { if (symbols || touch == null) it else likelier(c, it, touch!!) }
+                    val text = (downText ?: cased(c)).let { if (personal != null || symbols || touch == null) it else likelier(c, it, touch!!) }
                     typeFromKey(text, g, p, aimed = touch != null && !slidTap)
                 }
                 // SwiftKey layout's {&= page has a Tab key, which types a tab.
                 val k = if (tab) caps.cap(context.getString(R.string.keyboard_tab_label), context.getString(R.string.keyboard_tab), modifier, 15f, click)
                     else caps.cap(cased(c), cased(c), click = click)
-                row.add(k, at, width); at += width
+                if (edges != null) {
+                    row.add(k,edges[position],edges[position+1]-edges[position])
+                    row.vertical[k] = personal.vertical(c)
+                    if (personal.hidden) k.label?.alpha = 0f
+                } else row.add(k, at, width)
+                at += width
                 if (!symbols) { letters[c] = k; caseKeys.add(c to k) }
                 val digit = if (symbols) null else page.hint(index, position)
                 // Gboard's top-row set is only a fallback for a row-1 letter with no home- or bottom-row
                 // symbol of its own (AZERTY a and z keep @ and *); rows 2 and 3 always keep Gboard's,
                 // wherever a layout draws their letters. A local currency takes $'s place on d.
                 val symbol = page.symbolHint(c, index, letterHolds)
-                k.hint(digit?.toString() ?: symbol?.toString())
+                k.hint(if (personal?.hidden == true) null else digit?.toString() ?: symbol?.toString())
                 fun holds() = if (symbols) LetterFeedback.symbolHolds(c, currency)
                     else LetterFeedback.holds(cased(c).single(), page.letterLayout, digit, letterHolds,
                         topRow = index == 0, currency = currency, swiftKey = swift)
@@ -596,10 +671,13 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
                     },
                     done = { touch = null; downText = null })
             }
-            if (index == 2) deleteKey = newDeleteKey().also { row.add(it, columns - side, side) }
+            if (index == 2) deleteKey = newDeleteKey().also { row.add(it, if (swapped) 0f else columns - side, side) }
+            if (conversion) {
+                row.add(conversionKey(),0f,margin)
+            }
         }
         val alphabet = lines.joinToString("")
-        if (look.honeycomb && !symbols && HoneyGrid.supports(alphabet) && letters.size == 26) {
+        if (personal == null && look.honeycomb && !symbols && HoneyGrid.supports(alphabet) && letters.size == 26) {
             val shift = (rows.getChildAt(rows.childCount - 1) as android.view.ViewGroup).getChildAt(0) as KeyCap
             val start = if (page.digits == null) reach else 0
             val grid = HoneyGrid(context, start)
@@ -681,6 +759,109 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         period.instead(if (periodVoice) R.drawable.ic_mic else null)
         period.hintIcon(if (voiceIs(VoiceKey.HoldPeriod, page)) R.drawable.ic_mic else null)
         period.contentDescription = if (periodVoice) context.getString(R.string.own_voice_key) else if (periodLabel == ".") context.getString(R.string.keyboard_period) else periodLabel
+    }
+
+    /** A center tap or directional flick selects one character on release. */
+    private fun flickRow(row: KeyRowLayout, index: Int, profile: ThumbFit, swapped: Boolean) {
+        val kana = profile.mode == 2
+        val alphabet = if (kana) Kana.groups else listOf("abc","def","ghi","jkl","mno","pqrs","tuv","wxyz", ".,?!'", "-/@:_")
+        val seams = listOf("abc","def","ghi","jkl","mno","pqrs","tuv","wxyz","","","", "")
+        val edges = profile.flickEdges(seams.subList(index*4,index*4+4))
+        for (i in 0..3) {
+            val at = index*4+i
+            val key = when (at) {
+                (if (swapped) 8 else 11) -> newDeleteKey().also { deleteKey = it }
+                (if (swapped) 11 else 8) -> if (kana) conversionKey() else
+                    caps.icon(shiftIconFor(requireNotNull(current)),shiftDescription(requireNotNull(current)),modifier,
+                        { ime.engine.shiftDown(); ime.engine.shiftUp() }).also { shiftIcon = it.face.getChildAt(0) as ImageView }
+                else -> {
+                    val group = alphabet[if (at < 8) at else at-1]
+                    val face = if (kana) group.take(1) else if (at == 10) "↶  -  →" else group
+                    val label = if (current?.shifted == true) face.uppercase() else face
+                    val k = caps.cap(label,label,caps.key,if (kana) 19f else 17f) { ime.engine.flickLetter(cased(group.first()),kana) }
+                    groups.add(k to face)
+                    if (profile.hidden) k.label?.alpha = 0f
+                    flickTouch(k, {
+                        val chars = group.map { cased(it) }
+                        if (!kana && at == 10) listOf("-","↶","/","→","_")
+                        else if (kana) chars else chars + List(5-chars.size) { d ->
+                            if (chars.size+d == 4) (at+1).toString() else chars.last()
+                        }
+                    }) { options, direction ->
+                        when (val choice = options[direction]) {
+                            "↶" -> ime.engine.undoFlick()
+                            "→" -> ime.engine.advanceFlick()
+                            else -> ime.engine.flickLetter(choice,kana)
+                        }
+                    }
+                    k
+                }
+            }
+            row.add(key,edges[i],edges[i+1]-edges[i])
+        }
+    }
+
+    private fun conversionKey(): KeyCap {
+        fun abc() {
+            val page = current ?: return
+            literalABC = !literalABC
+            current = null
+            showPage(page)
+        }
+        if (literalABC) return caps.cap("変","Return to Japanese",modifier,17f,::abc)
+        val k = caps.cap("変","Convert · left for voicing, up for katakana, right for kanji, down for ABC",modifier,17f) {
+            val choices = ime.engine.kanaChoices()
+            if (choices.isEmpty()) abc() else ime.engine.convertKana(choices.first(),choices[3])
+        }
+        flickTouch(k, {
+            val choices = ime.engine.kanaChoices()
+            if (choices.isEmpty()) List(5) { "ABC" } else choices.take(4)+"ABC"
+        }) { options, direction ->
+            if (options[direction] == "ABC") abc()
+            else ime.engine.convertKana(options.first(),options[if (direction == 0) 3 else direction])
+        }
+        return k
+    }
+
+    private fun flickTouch(key: KeyCap, choices: () -> List<String>, commit: (List<String>,Int)->Unit) {
+        var id = -1
+        var x = 0f
+        var y = 0f
+        var options = emptyList<String>()
+        var last = -1
+        key.setOnTouchListener { v,e ->
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                id = e.getPointerId(0); x = e.x; y = e.y; last = -1
+                options = choices()
+                v.isPressed = true
+            }
+            val index = e.findPointerIndex(id)
+            if (e.actionMasked == MotionEvent.ACTION_CANCEL || index < 0 || !v.isPressed || e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+                id = -1; v.isPressed = false; feedback.flick(key.face,null)
+            } else {
+                val dx = e.getX(index)-x; val dy = e.getY(index)-y
+                val direction = when {
+                    maxOf(kotlin.math.abs(dx),kotlin.math.abs(dy)) < maxOf(slop,dp(12)) -> 0
+                    kotlin.math.abs(dx) > kotlin.math.abs(dy) -> if (dx < 0) 1 else 3
+                    dy < 0 -> 2
+                    else -> 4
+                }
+                if (direction != last && ime.previewAllowed) {
+                    val preview = if (options.last() == "ABC" && direction == 0) options[3] else options[direction]
+                    feedback.flick(key.face,preview.takeLast(8))
+                    last = direction
+                }
+                if ((e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_POINTER_UP) &&
+                    e.actionIndex == index) {
+                    id = -1; v.isPressed = false; feedback.clear()
+                    if (!ime.engine.secure && key.isAttachedToWindow) {
+                        commit(options,direction)
+                        key.typedOnLift()
+                    }
+                }
+            }
+            true
+        }
     }
 
     /** The number row: 1 to 0 across the letters' cells, with the ?123 page's digit keys' feedback,
@@ -1305,6 +1486,7 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
     })
     /** Shift changed and nothing else: new labels on the same keys. */
     private fun relabel(page: KeyboardPage) {
+        for ((key, group) in groups) key.label?.text = if (page.shifted) group.uppercase() else group
         for ((c, key) in caseKeys) { val text = cased(c); key.label?.text = text; key.contentDescription = text }
         shiftIcon?.setImageResource(shiftIconFor(page))
         (shiftIcon?.parent?.parent as? View)?.contentDescription = shiftDescription(page)
@@ -1376,7 +1558,8 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
         val first = letters[rows[0][0]] ?: return null; val next = letters[rows[0][1]] ?: return null; val below = letters[rows[1][0]] ?: return null
         if (first.width == 0 || next.left == first.left) return null
         val centres = letters.filterKeys { it.isLetter() }.mapValues { (_, cap) -> capCentre(cap) }
-        val pitchX = capCentre(next).x - capCentre(first).x; val pitchY = capCentre(below).y - capCentre(first).y
+        val pitchX = if (fit == null) capCentre(next).x - capCentre(first).x else (width-2*side)/10.0
+        val pitchY = if (fit == null) capCentre(below).y - capCentre(first).y else bands(current).sumOf { it.pitch }/3.0
         return KeyGrid(centres, pitchX, pitchY, spaceRect(), plane(rows, pitchX, pitchY)).also { grid = it }
     }
     /** The letter keys as Labs › Keyboard › Adaptive touch learns them: each keycap, its touch cell and its row. A key
@@ -1394,7 +1577,11 @@ internal class KeyPlaneView(context: Context, private val ime: HexKeyboard, priv
             KeyRect(cap.left.toDouble(), (top + cap.top).toDouble(), cap.right.toDouble(), (top + cap.bottom).toDouble())
         }
         val signature = "${(width / density / 10).roundToInt()}|${if (landscape) "landscape" else "portrait"}|" +
-            (if (current?.digits != null) "digits" else "") + if (honey != null) "|honey" else ""
+            (if (current?.digits != null) "digits" else "") + when {
+                honey != null -> "|honey"
+                fit != null -> "|fit" + profiles.names.indexOf(profiles.active)
+                else -> ""
+            }
         return TouchPlane(signature, keys.map { it.key }.toCharArray(), caps.toTypedArray(), cells.toTypedArray(),
             keys.map { (c, _) -> lines.indexOfFirst { c in it } }.toIntArray(), pitchX, pitchY)
     }

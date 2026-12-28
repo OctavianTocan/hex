@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.prompt.Candidate
 import com.google.mlkit.genai.prompt.Generation
@@ -17,6 +18,92 @@ import ly.anoma.hex.R
 internal object PhoneWriter {
     enum class Status { Checking, Ready, Missing, Getting, Unsupported, Retry, DownloadFailed }
     val status = MutableStateFlow(Status.Checking)
+    val diagnostic = MutableStateFlow("")
+    val rewrite = MutableStateFlow("")
+    val grammar = MutableStateFlow("")
+    val ghost = MutableStateFlow("")
+    data class Recovery(val message: Int, val retryAt: Long = 0)
+    val trouble = MutableStateFlow<Recovery?>(null)
+    private var busyDelay = 2_000L
+    @Volatile private var retryAt = 0L
+    @Volatile private var checkedAt = -60_000L
+    @Volatile private var test: Job? = null
+    private fun now() = android.os.SystemClock.elapsedRealtime()
+    fun foreground() { if (now() >= retryAt && now()-checkedAt >= 15_000L) check() }
+    private fun installed(state: Int): Boolean {
+        if (state == FeatureStatus.AVAILABLE) return true
+        status.value = when (state) {
+            FeatureStatus.DOWNLOADABLE -> Status.Missing
+            FeatureStatus.DOWNLOADING -> Status.Getting
+            else -> Status.Unsupported
+        }
+        return false
+    }
+    fun canPredict() = status.value == Status.Ready && now() >= retryAt && running == null && test == null
+    @Synchronized private fun outcome(ok: Boolean, error: Throwable? = null) {
+        if (ok) {
+            retryAt = 0; busyDelay = 2_000L; trouble.value = null
+            return
+        }
+        if (error is CancellationException && error !is TimeoutCancellationException) return
+        val api = error as? GenAiException
+        val delay = api?.retryDelay?.let { runCatching { it.toMillis() }.getOrNull() }?.takeIf { it > 0 }
+        var wait = 15_000L
+        val message = when (api?.errorCode) {
+            GenAiException.ErrorCode.BUSY -> {
+                wait = delay ?: busyDelay
+                busyDelay = (busyDelay*2).coerceAtMost(60_000L)
+                R.string.nano_busy
+            }
+            GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED -> {
+                wait = delay ?: 3_600_000L
+                R.string.nano_quota
+            }
+            GenAiException.ErrorCode.BACKGROUND_USE_BLOCKED -> R.string.nano_foreground
+            GenAiException.ErrorCode.NOT_ENOUGH_DISK_SPACE -> R.string.nano_storage
+            GenAiException.ErrorCode.NEEDS_SYSTEM_UPDATE, GenAiException.ErrorCode.AICORE_INCOMPATIBLE -> R.string.nano_update
+            GenAiException.ErrorCode.FEATURE_NOT_FOUND, GenAiException.ErrorCode.NOT_SUPPORTED,
+            GenAiException.ErrorCode.NOT_AVAILABLE -> R.string.nano_setup
+            else -> when (error) {
+                is TimeoutCancellationException -> R.string.nano_timeout
+                is LinkageError -> R.string.nano_update
+                null -> if (status.value == Status.Ready) R.string.nano_incomplete else R.string.nano_setup
+                else -> R.string.nano_service
+            }
+        }
+        val time = now()
+        retryAt = maxOf(retryAt,time + wait.coerceAtMost(Long.MAX_VALUE-time))
+        trouble.value = Recovery(message,retryAt)
+    }
+
+    @Synchronized fun diagnose() {
+        if (now() < retryAt) return
+        if (test != null || running != null) { diagnostic.value = "A writing request is in progress. Try again shortly."; return }
+        diagnostic.value = "Testing generation…"
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            var failure: Throwable? = null
+            val ok = try {
+                withTimeout(20_000L) {
+                    val client = Generation.getClient()
+                    try {
+                        if (!installed(client.checkStatus())) return@withTimeout false
+                        val reply = client.generateContent("Name one color in a single word.").candidates.firstOrNull()
+                        reply?.finishReason == Candidate.FinishReason.STOP && !reply.text.isNullOrBlank()
+                    } finally { client.close() }
+                } == true
+            } catch (e: Exception) { failure = e; false } catch (e: LinkageError) { failure = e; false }
+            if (isActive) {
+                outcome(ok,failure)
+                diagnostic.value = if (ok) "Last test succeeded. Gemini Nano generated a complete response." else "Last test failed. No fallback model was used."
+                if (!ok && failure == null) check()
+            }
+        }
+        test = job
+        job.invokeOnCompletion { synchronized(this) {
+            if (test === job) { test = null; if (job.isCancelled) diagnostic.value = "Test interrupted. Try again." }
+        } }
+        job.start()
+    }
     data class Bytes(val received: Long = 0, val total: Long = 0)
     val progress = MutableStateFlow(Bytes())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -39,7 +126,7 @@ internal object PhoneWriter {
         for (grammar in listOf(true, false)) if (choice(context, grammar) == writer) choose(context, grammar, null)
     }
     fun ready(context: Context, grammar: Boolean = false) =
-        choice(context, grammar) == null && preferred(context) && status.value == Status.Ready
+        choice(context, grammar) == null && preferred(context) && status.value == Status.Ready && now() >= retryAt
 
     /** Automatic keeps the previous preference. A manually chosen model never silently changes. */
     fun local(context: Context, grammar: Boolean = false): Writer? {
@@ -60,7 +147,11 @@ internal object PhoneWriter {
     fun available(context: Context, grammar: Boolean = false) = ready(context, grammar) || local(context, grammar) != null
 
     @Synchronized fun check(download: Boolean = false) {
-        if (probe?.isActive == true) return
+        if (probe?.isActive == true) {
+            if (download && status.value != Status.Getting) probe?.invokeOnCompletion { check(true) }
+            return
+        }
+        checkedAt = now()
         // Bytes belong to one download observation only. AICore can own a transfer started elsewhere.
         progress.value = Bytes()
         if (download) status.value = Status.Getting
@@ -75,7 +166,7 @@ internal object PhoneWriter {
                                     is DownloadStatus.DownloadStarted -> progress.value = Bytes(0, event.bytesToDownload)
                                     is DownloadStatus.DownloadProgress ->
                                         progress.value = progress.value.copy(received = event.totalBytesDownloaded)
-                                    is DownloadStatus.DownloadFailed -> error("Download failed")
+                                    is DownloadStatus.DownloadFailed -> throw event.e
                                     else -> Unit
                                 }
                             }
@@ -88,27 +179,40 @@ internal object PhoneWriter {
                         }
                     } finally { model.close() }
                 }
-            } catch (_: Exception) { if (download) Status.DownloadFailed else Status.Retry } catch (_: LinkageError) { Status.Unsupported }
+            } catch (e: Exception) {
+                if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                outcome(false,e)
+                if (download) Status.DownloadFailed else Status.Retry
+            } catch (e: LinkageError) { outcome(false,e); Status.Unsupported }
         }
     }
 
     /** Called only on the writer worker, for an explicit edit or review. A partial response is never usable. */
     fun answer(prompt: String, current: () -> Boolean): String? {
+        if (now() < retryAt || !current()) return null
         val work = scope.async(start = CoroutineStart.LAZY) {
             withTimeout(45_000L) {
                 val model = Generation.getClient()
                 try {
-                    if (!current() || model.checkStatus() != FeatureStatus.AVAILABLE) return@withTimeout null
+                    if (!current() || !installed(model.checkStatus()) || !current()) return@withTimeout null
                     val candidate = model.generateContent(prompt).candidates.firstOrNull() ?: return@withTimeout null
                     candidate.text?.trim()?.takeIf { it.isNotBlank() && candidate.finishReason == Candidate.FinishReason.STOP }
                 } finally { model.close() }
             }
         }
-        running = work
-        return try {
+        synchronized(this) {
+            if (!current()) { work.cancel(); return null }
+            running = work
+            test?.cancel()
+            stopPrediction()
+        }
+        var failure: Throwable? = null
+        val result = try {
             if (current()) runBlocking { work.await() } else null
-        } catch (_: Exception) { null } catch (_: LinkageError) { null }
-        finally { work.cancel(); running = null }
+        } catch (e: Exception) { failure = e; null } catch (e: LinkageError) { failure = e; null }
+        finally { work.cancel(); synchronized(this) { if (running === work) running = null } }
+        if (current()) outcome(result != null,failure)
+        return result
     }
 
     // Independent of the explicit writer. Never interrupt a review for a completion.
@@ -118,19 +222,29 @@ internal object PhoneWriter {
     @Synchronized fun predict(prompt: String, current: () -> Boolean, done: (String?) -> Unit) {
         if (!current()) return
         stopPrediction()
+        if (!canPredict()) { done(null); return }
         val work = scope.launch(start = CoroutineStart.LAZY) {
+            var failure: Throwable? = null
             val text = try {
-                withTimeoutOrNull(1800L) {
-                    if (!current() || running?.isActive == true || status.value != Status.Ready) return@withTimeoutOrNull null
+                withTimeout(1800L) {
+                    if (!current() || running != null || status.value != Status.Ready) throw CancellationException()
                     val client = Generation.getClient()
                     try {
-                        if (client.checkStatus() != FeatureStatus.AVAILABLE || !current()) return@withTimeoutOrNull null
+                        if (!installed(client.checkStatus()) || !current()) return@withTimeout null
                         val candidate = client.generateContent(prompt).candidates.firstOrNull()
-                        candidate?.text?.trim()?.takeIf { candidate.finishReason == Candidate.FinishReason.STOP }
+                        candidate?.text?.trim()?.takeIf { it.isNotBlank() && candidate.finishReason == Candidate.FinishReason.STOP }
                     } finally { client.close() }
                 }
-            } catch (_: Exception) { null } catch (_: LinkageError) { null }
-            if (isActive && current()) done(text)
+            } catch (e: Exception) { failure = e; null } catch (e: LinkageError) { failure = e; null }
+            // A fast local answer can win before AICore reports a quota. Respect
+            // that delay even though this particular draft no longer needs it.
+            if (isActive && failure is GenAiException && !current()) {
+                if (failure.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED ||
+                    failure.errorCode == GenAiException.ErrorCode.BUSY) outcome(false, failure)
+            } else if (isActive && current()) {
+                outcome(!text.isNullOrBlank(),failure)
+                done(text)
+            }
         }
         predicting = work
         work.invokeOnCompletion { synchronized(this) { if (predicting === work) predicting = null } }
@@ -144,9 +258,25 @@ internal object PhoneWriter {
 internal fun PhoneWriterCard(showPreference: Boolean = true, changed: () -> Unit) {
     val context = LocalContext.current
     val state by PhoneWriter.status.collectAsState()
+    val result by PhoneWriter.diagnostic.collectAsState()
+    val trouble by PhoneWriter.trouble.collectAsState()
+    val rewrite by PhoneWriter.rewrite.collectAsState()
+    val grammar by PhoneWriter.grammar.collectAsState()
+    val ghost by PhoneWriter.ghost.collectAsState()
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(view) {
+        val listener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused -> if (focused) PhoneWriter.foreground() }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+        onDispose { if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
+    }
     var prefer by remember { mutableStateOf(PhoneWriter.preferred(context)) }
     LaunchedEffect(state) {
-        if (state == PhoneWriter.Status.Getting) while (isActive) { delay(3_000); PhoneWriter.check() }
+        // Android can be downloading for another client. Observe until the
+        // state changes or this card leaves composition. Never request a download here.
+        if (state == PhoneWriter.Status.Getting) while (isActive) {
+            delay(3_000)
+            PhoneWriter.check()
+        }
     }
     LaunchedEffect(Unit) { PhoneWriter.check() }
     Card {
@@ -172,7 +302,26 @@ internal fun PhoneWriterCard(showPreference: Boolean = true, changed: () -> Unit
             Entry(stringResource(R.string.models_system))
         if (state == PhoneWriter.Status.Missing) Action(stringResource(R.string.own_writing_get)) { PhoneWriter.check(true) }
         if (state == PhoneWriter.Status.DownloadFailed) Action(stringResource(R.string.grammar_again)) { PhoneWriter.check(true) }
-        if (state == PhoneWriter.Status.Retry || state == PhoneWriter.Status.Unsupported)
-            Action(stringResource(R.string.grammar_again)) { PhoneWriter.check() }
+        val retry = trouble?.retryAt ?: 0L
+        var waiting by remember(retry) { mutableStateOf(retry > android.os.SystemClock.elapsedRealtime()) }
+        LaunchedEffect(retry) {
+            delay((retry-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            waiting = false
+        }
+        if (state == PhoneWriter.Status.Ready && !waiting)
+            Entry("Test Gemini Nano","Ask for one color using a fixed prompt. This never uses your writing or another model.",action = PhoneWriter::diagnose)
+        if (result.isNotEmpty()) Entry(result)
+        trouble?.let { recovery ->
+            val remaining = (recovery.retryAt-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            if (waiting) Entry(stringResource(recovery.message),
+                stringResource(R.string.nano_wait, remaining / 1000 + 1))
+            else if (state != PhoneWriter.Status.Ready) Entry(stringResource(recovery.message))
+        }
+        if (state != PhoneWriter.Status.Checking) {
+            Entry(stringResource(R.string.nano_check_again), stringResource(R.string.nano_check_detail),
+                action = { PhoneWriter.check() })
+        }
+        for ((task,answer) in listOf("Rewrite" to rewrite,"Grammar" to grammar,"Ghost text" to ghost))
+            if (answer.isNotBlank()) Entry("Last $task",answer)
     }
 }

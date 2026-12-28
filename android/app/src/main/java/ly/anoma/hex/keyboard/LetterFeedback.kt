@@ -70,6 +70,11 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
     /** The key's pop-up: one option shows the letter above the finger; more are a held key's list in one
      * row, the first under the finger and the rest reading away from the nearer edge. */
     fun present(key: View, options: List<String>) = show(key, listOf(options), 0, options.size > 1)
+    fun flick(key: View, value: String?) {
+        clear()
+        leaving.remove(key)?.let(::remove)
+        if (value != null) present(key,listOf(value))
+    }
     /** A held key's options in rows, the first row nearest the key, with [default] of it under the finger;
      * held with a single option, that option still types on lifting. */
     fun hold(key: View, options: List<List<String>>, default: Int = 0, ordered: Boolean = false) = show(key, options, default, true, ordered)

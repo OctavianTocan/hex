@@ -200,7 +200,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                     Percent(R.string.own_letter_size, letters, KeyLook.SIZES, { letters = it }) { look.letters = letters }
                 }
                 Card {
-                    Toggle(stringResource(R.string.own_space_name), null, spaceName, default = true) { look.spaceName = it }
+                    Toggle(stringResource(R.string.own_space_name), "Show the typing language on the space bar.", spaceName, default = true) { look.spaceName = it }
                 }
                         }
                         LookPart.Background -> {
@@ -253,9 +253,9 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
         }
     }
     Card {
-        Toggle(stringResource(R.string.own_borders), null, borders, default = true) { look.borders = it }
+        Toggle(stringResource(R.string.own_borders), "Draw a separate face behind each key.", borders, default = true) { look.borders = it }
         if (borders && silhouette == Silhouette.Classic) { Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners, default = KeyLook.CORNERS, done = saveCorners) }
-        Rule(); Toggle(stringResource(R.string.own_round), null, round, default = true) { look.round = it }
+        Rule(); Toggle(stringResource(R.string.own_round), "Use rounded action keys even when letter keys have a different shape.", round, default = true) { look.round = it }
         if (borders && silhouette != Silhouette.Classic) {
             Rule()
             val name = when (silhouette) {
@@ -343,6 +343,7 @@ internal fun Percent(title: Int, percent: Int, range: IntRange, change: (Int) ->
             Label(stringResource(unit, percent), size = 15, muted = true, mod = Modifier.widthIn(min = 44.dp))
             ResetValue(name, percent, default) { change(it); done() }
         }
+        if (effect(title) != 0) Label(stringResource(effect(title)), size = 13, muted = true)
         Slider(value = percent.toFloat(), onValueChange = { change((it / STEP).roundToInt() * STEP) }, onValueChangeFinished = done,
             valueRange = range.first.toFloat()..range.last.toFloat(),
             colors = SliderDefaults.colors(thumbColor = ink, activeTrackColor = ink, inactiveTrackColor = track),

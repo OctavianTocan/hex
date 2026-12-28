@@ -99,6 +99,8 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
     if (checking) page.addView(button(R.string.own_model_stop) { stopReview(); redraw() })
     if (checking) page.addView(label(context.getString(R.string.grammar_checking), 14f, R.color.quiet))
     feedback?.let { page.addView(label(context.getString(it), 14f, R.color.quiet)) }
+    if (quick && canCheck) page.addView(label("Quick check · h4x rules",14f,R.color.quiet))
+    reviewProvider?.let { page.addView(label(it,14f,R.color.quiet)) }
     if (canCheck && PhoneWriter.available(context, true)) {
         page.addView(button(if (PhoneWriter.ready(context, true)) R.string.grammar_nano else R.string.grammar_deep) {
             deeper(redraw)

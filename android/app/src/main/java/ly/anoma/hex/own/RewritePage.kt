@@ -36,6 +36,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
     private var turn = 0
     private var text = ""
     private var end: Rewriter.End? = null
+    private var provider = ""
     private var shown: TextView? = null
     /** The main key while a finger is on it. */
     private val pressedAccent = ColorUtils.blendARGB(context.getColor(R.color.accent), context.getColor(R.color.accent_ink), 0.18f)
@@ -131,12 +132,17 @@ internal class RewritePage(private val context: Context, private val body: Linea
         var mine = 0
         mine = Rewriter.start(ime, what, now.text, tell = { so ->
             main.post { if (turn == mine) { text = so; shown?.apply { setText(so); setTextColor(context.getColor(R.color.ink)) } } }
-        }, done = { how -> main.post { if (turn == mine) { end = how; redraw() } } })
+        }, done = { how ->
+            val answered = PhoneWriter.rewrite.value
+            main.post { if (turn == mine) { end = how; provider = answered; redraw() } }
+        })
         turn = mine
     }
 
     private fun result(page: LinearLayout) {
         val how = end
+        if (how != null && how != Rewriter.End.Stopped)
+            page.addView(label(provider, 14f, R.color.quiet))
         val words = label(when {
             how == Rewriter.End.NoRoom -> context.getString(R.string.own_rewrite_memory)
             how == Rewriter.End.TooLong -> context.getString(if (written?.selected == true) R.string.own_rewrite_long_selected else R.string.own_rewrite_long)

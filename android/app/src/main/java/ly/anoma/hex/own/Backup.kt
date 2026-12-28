@@ -35,8 +35,9 @@ internal object Backup {
     private const val KIND = "hex-own-backup"
     private const val LARGEST = 20_000_000
     /** What belongs to one phone or one version only. */
-    private val LEFT_OUT = setOf("own-starts", "own-assistant", "own-updates", "own-language", "setup", "models", "feedback")
+    private val LEFT_OUT = setOf("thumb.profiles", "own-starts", "own-assistant", "own-updates", "own-language", "setup", "models", "feedback")
     internal fun portable(file: String, key: String) = when (file) {
+        "thumb.profiles" -> false
         "typing" -> key !in setOf("importedWordsCount", "importedWordsRevision", "importedWords", "voiceOnly", "clipboardHistory")
         "own.look" -> key != "photo"
         else -> true

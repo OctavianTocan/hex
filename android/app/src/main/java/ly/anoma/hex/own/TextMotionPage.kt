@@ -59,6 +59,8 @@ private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: 
         "wordStyle" -> WordMove.Letters.ordinal
         else -> 0
     }) { chosen = it; setting.set(it); change() }
+    val help = if (title == R.string.own_incoming) incomingEffect(WordMove.entries[chosen]) else effect(title)
+    if (help != 0) Label(stringResource(help),size = 13, muted = true, mod = Modifier.padding(horizontal = 8.dp))
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f || labels.size == 4) 2 else minOf(3, labels.size)
         labels.toList().chunked(columns).forEachIndexed { index, row ->
@@ -170,7 +172,7 @@ internal fun LivePage() {
                 Rule(); Dial(R.string.own_live_fade, moves::liveFade, 0..200, change = refresh)
                 Rule(); Dial(R.string.own_live_tint, moves::liveTint, 0..100, change = refresh)
                 Rule(); Dial(R.string.own_live_step, moves::liveStep, 0..100, true, refresh)
-                Rule(); Switch(R.string.own_live_glow, moves::liveGlow, change = refresh)
+                Rule(); Switch(R.string.own_live_glow, moves::liveGlow, R.string.effect_glow, change = refresh)
             }
             Rule(); Dial(R.string.own_live_stay, moves::liveStay, 0..2000, true, refresh)
         }
@@ -190,12 +192,14 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
     var enabled by remember { mutableStateOf(moves.phrases) }
     Card { Switch(R.string.own_phrase_on, moves::phrases, R.string.own_phrase_detail) { enabled = moves.phrases } }
     val status = ly.anoma.hex.keyboard.DraftPreview.lastStatus
-    if (enabled && status != 0) Label(stringResource(status), size = 14, muted = true, lines = 4, mod = Modifier.padding(horizontal = 8.dp))
+    if (enabled && status != 0) Label(stringResource(status), size = 14, muted = true, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 8.dp))
     val context = LocalContext.current
     var revision by remember { mutableIntStateOf(0) }
     val words by Language.words.store.state.collectAsState()
     val nano by PhoneWriter.status.collectAsState()
     val choice = remember(revision) { moves.phraseModel }
+    val last by PhoneWriter.ghost.collectAsState()
+    if (enabled && last.isNotBlank()) Label("Last keyboard suggestion · $last", size = 14, muted = true)
     val speech = remember { ly.anoma.hex.speech.SpeechPreferences(context) }
     val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, speech.spoken)
     val state = phraseStatus(choice, nano, words, layout?.layoutCode)
@@ -241,8 +245,8 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
     Card {
         Dial(R.string.own_phrase_pause, moves::phrasePause, 20..600, true)
         Rule(); Switch(R.string.preview_expand, moves::phraseCompose, R.string.preview_expand_phrase)
-        Rule(); Switch(R.string.pause_offers, moves::idlePredictions)
-        Rule(); Switch(R.string.sentence_offers, moves::sentenceStarts)
+        Rule(); Switch(R.string.pause_offers, moves::idlePredictions, R.string.help_idle)
+        Rule(); Switch(R.string.sentence_offers, moves::sentenceStarts, R.string.help_starts)
     }
     Card {
         if (enabled) {
@@ -261,7 +265,7 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
         Switch(R.string.accept_space, moves::acceptSpace, R.string.accept_space_detail) {
             showHint = moves.acceptSpace && moves.spaceHint
         }
-        Rule(); Switch(R.string.hint_space_title, moves::spaceHint) {
+        Rule(); Switch(R.string.hint_space_title, moves::spaceHint, R.string.help_hint) {
             showHint = moves.acceptSpace && moves.spaceHint
         }
         Rule(); Dial(R.string.own_cursor_opacity, moves::cursorOpacity, 35..85) { opacity = moves.cursorOpacity }

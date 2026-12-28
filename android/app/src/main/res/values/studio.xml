@@ -293,7 +293,7 @@
     <string name="default_pack">h4x default</string>
     <string name="pack_note">Tap a set to change all key and voice sounds together. Volume and mute settings stay the same.</string>
     <string name="accept_space">Space accepts ghost text</string>
-    <string name="accept_space_detail">Press Space to finish a visible suggestion. Keep typing to dismiss it. Voice previews are never accepted this way.</string>
+    <string name="accept_space_detail">Pause and press Space to accept a visible suggestion. Keep typing to dismiss it. Voice previews are never accepted this way.</string>
     <string name="grammar_auto">Check automatically</string>
     <string name="grammar_auto_note">After a brief pause, check the sentence at the cursor with your on-device model. Suggestions wait for you to accept them.</string>
     <string name="private_shortcut">Show private typing shortcut</string>
