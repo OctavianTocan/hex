@@ -8,7 +8,6 @@ import android.os.SystemClock
 import android.view.View
 import android.view.Gravity
 import android.view.MotionEvent
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -49,18 +48,14 @@ internal class LiveWords(context: Context, private val keys: View, private val m
     private var follow = true
     private var finger = 0f
     private var limit = 0f
-    private val keyboard = Button(context).apply {
-        setText(R.string.voice_show_keys)
-        isAllCaps = false
+    private val keyboard = panelAction(context, R.string.voice_show_keys).apply {
         setOnClickListener {
             minimized = true
             visibilityOfPanel(false)
             minimize()
         }
     }
-    private val latest = Button(context).apply {
-        text = "Latest"
-        isAllCaps = false
+    private val latest = panelAction(context, R.string.voice_latest).apply {
         setOnClickListener { follow = true; toScroll = limit; visibility = GONE; this@LiveWords.invalidate() }
     }
     private fun visibilityOfPanel(show: Boolean) {
@@ -123,8 +118,8 @@ internal class LiveWords(context: Context, private val keys: View, private val m
         setWillNotDraw(false)
         addView(android.widget.LinearLayout(context).apply {
             gravity = Gravity.CENTER
-            addView(keyboard,android.widget.LinearLayout.LayoutParams(0,band,2f))
-            addView(latest,android.widget.LinearLayout.LayoutParams(0,band,1f))
+            addView(keyboard,android.widget.LinearLayout.LayoutParams(-2,band))
+            addView(latest,android.widget.LinearLayout.LayoutParams(-2,band))
         }, LayoutParams(-1,band,Gravity.BOTTOM))
         keyboard.visibility = GONE
         latest.visibility = GONE

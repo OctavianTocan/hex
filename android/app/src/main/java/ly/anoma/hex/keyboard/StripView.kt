@@ -231,13 +231,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP)
         visibility = GONE
     }
-    private val restore = android.widget.Button(context).apply {
-        text = "Show transcript"
-        contentDescription = text
-        isAllCaps = false
-        setSingleLine()
-        setPadding(0,0,0,0)
-        setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+    private val restore = ly.anoma.hex.own.panelAction(context, R.string.voice_restore).apply {
+        setPadding(dp(6),0,dp(6),0)
+        setAutoSizeTextTypeUniformWithConfiguration(11,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
         visibility = GONE
     }
     private var panel = false

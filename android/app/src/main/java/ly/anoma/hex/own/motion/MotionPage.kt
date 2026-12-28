@@ -429,7 +429,9 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                     Label(words, size = 19)
                 }
                 signal(Modifier.fillMaxWidth().height(if (live) 60.dp else 156.dp))
-                Label(stringResource(R.string.voice_show_keys), size = 14)
+                Label(stringResource(R.string.voice_show_keys), size = 14, weight = FontWeight.Medium,
+                    mod = Modifier.background(colorResource(R.color.key), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 16.dp, vertical = 7.dp))
             }
             else -> {
                 signal(bar.height(36.dp))
