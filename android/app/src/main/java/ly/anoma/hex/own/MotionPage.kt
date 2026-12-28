@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -49,8 +51,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import ly.anoma.hex.Card
@@ -59,6 +64,8 @@ import ly.anoma.hex.Label
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
 import ly.anoma.hex.Toggle
+import ly.anoma.hex.inter
+import ly.anoma.hex.speech.SpeechPreferences
 import ly.anoma.hex.typing.TypingPreferences
 import kotlin.math.abs
 import kotlin.math.sin
@@ -305,14 +312,33 @@ internal fun ScenePage(customize: () -> Unit) {
     }
     // One clock and one voice for them all.
     val heard = remember { Heard() }
+    var sample by remember { mutableIntStateOf(R.string.own_live_sample_one) }
+    var processing by remember { mutableStateOf(false) }
     var picture by remember { mutableIntStateOf(0) }
     LaunchedEffect(gain, pace, decay, scale, mirror) {
         heard.speed = pace / 100f; heard.decay = decay / 100f; heard.scale = scale / 100f; heard.mirror = mirror
         val began = withFrameMillis { it }; var pushed = 0L
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            // Draw one populated frame without playing the sample.
+            heard.clear()
+            processing = false
+            sample = R.string.own_live_sample_final
+            heard.push(.45f * gain / 100f, began)
+            repeat(32) { heard.step(began + (it + 1) * Heard.EVERY.toLong()) }
+            picture++
+            return@LaunchedEffect
+        }
         do {
             val now = withFrameMillis { it }
             // Preview the same transition as Accept in every scene tile.
-            val processing = (now-began)%5400L >= 3600L
+            val elapsed = (now-began)%5400L
+            processing = elapsed >= 3600L
+            sample = when {
+                elapsed >= 3000L -> R.string.own_live_sample_final
+                elapsed >= 2000L -> R.string.own_live_sample_three
+                elapsed >= 1000L -> R.string.own_live_sample_two
+                else -> R.string.own_live_sample_one
+            }
             if (heard.thinking && !processing) heard.clear()
             heard.thinking = processing
             if (!processing && now - pushed >= Heard.EVERY) {
@@ -322,25 +348,14 @@ internal fun ScenePage(customize: () -> Unit) {
                 heard.push((.12f + .8f * word) * breath * gain / 100f, now)
             }
             heard.step(now); picture++
-        } while (ValueAnimator.areAnimatorsEnabled() || now - began < 1500)
+        } while (ValueAnimator.areAnimatorsEnabled())
     }
-    if (layout == 2) {
-        val dp = LocalDensity.current.density
-        val stage = remember(dp) { Stage(dp) }
-        val ink = colorResource(R.color.ink).toArgb()
-        val tint = if (accent) colorResource(R.color.accent).toArgb() else ink
-        Card {
-            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                Label(stringResource(if (live) R.string.own_live_sample_final else R.string.own_voice_heard), size = 19)
-            }
-            Canvas(Modifier.fillMaxWidth().height(80.dp).padding(horizontal = 16.dp, vertical = 6.dp)) {
-                if (picture >= 0) drawIntoCanvas {
-                    stage.wide = size.width; stage.high = size.height; stage.ink = ink; stage.accent = tint
-                    chosen.render(it.nativeCanvas, stage, heard)
-                }
-            }
-        }
+    val previewText = when {
+        live -> sample
+        processing -> R.string.home_transcribing
+        else -> R.string.own_voice_heard
     }
+    RecordingPreview(layout, live, stringResource(previewText), chosen, accent, heard) { picture }
     ly.anoma.hex.Fold(R.string.voice_scenes, stringResource(chosen.title)) {
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SettingTitle(R.string.own_scene, chosen, Scene.Dots) { chosen = it; moves.scene = it }
@@ -352,7 +367,6 @@ internal fun ScenePage(customize: () -> Unit) {
         }
     }
     }
-    SceneTile(chosen, true, accent, heard, { picture }, Modifier.fillMaxWidth()) { heard.clear() }
     ly.anoma.hex.Fold(R.string.voice_scene_controls, stringResource(R.string.voice_scene_summary)) {
     Card {
         Toggle(stringResource(R.string.own_scene_accent), "Use your accent color for the sound display.", accent) { accent = it; moves.sceneAccent = it }
@@ -362,6 +376,59 @@ internal fun ScenePage(customize: () -> Unit) {
         Rule(); Percent(R.string.own_scene_decay, decay, 35..200, { decay = it }) { moves.sceneDecay = decay }
         Rule(); Toggle(stringResource(R.string.own_scene_mirror), "Turn the sound display upside down.", mirror) { mirror = it; moves.sceneMirror = it }
     }
+    }
+}
+
+@Composable
+private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: Scene, accent: Boolean,
+                             heard: Heard, picture: () -> Int) {
+    val density = LocalDensity.current.density
+    val stage = remember(density) { Stage(density) }
+    val ink = colorResource(R.color.ink).toArgb()
+    val tint = if (accent) colorResource(R.color.accent).toArgb() else ink
+    @Composable fun signal(mod: Modifier) {
+        Canvas(mod.clip(RoundedCornerShape(12.dp))) {
+            if (picture() >= 0) drawIntoCanvas {
+                stage.wide = size.width; stage.high = size.height
+                stage.ink = ink; stage.accent = tint
+                scene.render(it.nativeCanvas, stage, heard)
+            }
+        }
+    }
+    val bar = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        .background(colorResource(R.color.sheet)).padding(horizontal = 12.dp, vertical = 6.dp)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        .background(colorResource(R.color.keyboard)).padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (layout) {
+            1 -> Row(bar, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val context = LocalContext.current
+                val language = remember(context) {
+                    val options = SpeechPreferences(context).options(null)
+                    val resolved = Models.pinned(context, options)?.forSpeech(options) ?: options
+                    resolved.spoken.code.uppercase().take(4)
+                }
+                Box(Modifier.background(colorResource(R.color.accent), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)) {
+                    Label(language, size = 13, inverted = true, lines = 1)
+                }
+                // Match the live compact bar. Keep the latest words in view as the phrase grows.
+                BasicText(words, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.StartEllipsis,
+                    style = TextStyle(fontFamily = inter, fontWeight = FontWeight.Medium,
+                        fontSize = 15.sp, color = Color(ink)))
+                signal(Modifier.width(46.dp).height(32.dp))
+            }
+            2 -> {
+                Box(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(10.dp), contentAlignment = Alignment.Center) {
+                    Label(words, size = 19)
+                }
+                signal(Modifier.fillMaxWidth().height(60.dp))
+            }
+            else -> {
+                signal(bar.height(36.dp))
+                if (live) Label(words, size = 17, mod = Modifier.padding(vertical = 8.dp))
+            }
+        }
     }
 }
 
