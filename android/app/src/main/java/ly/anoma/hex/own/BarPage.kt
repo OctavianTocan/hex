@@ -43,7 +43,7 @@ private val ROW = 56.dp
 
 /** Settings › Keyboard › Top bar: which tools stand there and in which order. The others stay in the Hex menu. */
 @Composable
-internal fun BarPage(editing: () -> Unit) {
+internal fun BarPage(enabled: Boolean, editing: () -> Unit) {
     val context = LocalContext.current
     Card { ly.anoma.hex.Entry(stringResource(R.string.own_editing_row), action = editing) }
     var tools by remember { mutableStateOf(BarTool.arranged(context)) }
@@ -52,8 +52,10 @@ internal fun BarPage(editing: () -> Unit) {
         BarTool.arrange(context, list)
         tools = list
     }
+    ly.anoma.hex.Needs(enabled,R.string.keyboard_tools) {
     SettingTitle(R.string.own_edit_order, tools, factory, ::apply)
     ToolOrder(tools, { it.icon }, { if (it == BarTool.Private) R.string.private_shortcut else it.title }, ::apply)
+    }
 }
 
 @Composable
@@ -67,13 +69,14 @@ internal fun EditingPage() {
         Toggle(stringResource(R.string.own_editing_row), stringResource(R.string.own_editing_detail), enabled, default = false, noteLines = Int.MAX_VALUE) {
             enabled = it; look.editing = it
         }
-        run {
+        ly.anoma.hex.Needs(enabled,R.string.own_editing_row) {
             ly.anoma.hex.Rule()
             Toggle(stringResource(R.string.own_edit_repeat), "Keep moving the cursor while you hold an arrow.", repeat, default = true) { repeat = it; look.repeatArrows = it }
             ly.anoma.hex.Rule()
             Percent(R.string.own_edit_height, height, 100..150, { height = it }) { look.editHeight = height }
         }
     }
+    ly.anoma.hex.Needs(enabled,R.string.own_editing_row) {
     var order by remember { mutableStateOf(look.editOrder) }
     val tools = remember(order) { EditTool.order(look) }
     SettingTitle(R.string.own_edit_order, order, "") { order = it; look.editOrder = it }
@@ -93,12 +96,14 @@ internal fun EditingPage() {
             else list.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
         look.editOrder = order
     }
+    }
 }
 
 @Composable
 private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> Int, title: (T) -> Int, arrange: (List<Pair<T, Boolean>>) -> Unit) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
+    val enabled = ly.anoma.hex.LocalAvailable.current
     var tools by remember(initial) { mutableStateOf(initial) }
     var held by remember { mutableStateOf<T?>(null) }
     var pulled by remember { mutableFloatStateOf(0f) }
@@ -117,11 +122,12 @@ private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> In
                         .offset { IntOffset(0, if (lifted) pulled.roundToInt() else 0) }
                         .background(colorResource(if (lifted) R.color.pressed else R.color.sheet))
                         .semantics {
-                            customActions = listOfNotNull(
+                            customActions = if (!enabled) emptyList() else listOfNotNull(
                                 if (at > 0) CustomAccessibilityAction(up) { save(moved(at, at - 1)); true } else null,
                                 if (at < tools.lastIndex) CustomAccessibilityAction(down) { save(moved(at, at + 1)); true } else null)
                         }, verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp, ROW).pointerInput(tool) {
+                        Box(Modifier.size(48.dp, ROW).pointerInput(tool,enabled) {
+                            if (!enabled) return@pointerInput
                             detectVerticalDragGestures(
                                 onDragStart = { held = tool; pulled = 0f },
                                 onDragEnd = { held = null; arrange(tools) },

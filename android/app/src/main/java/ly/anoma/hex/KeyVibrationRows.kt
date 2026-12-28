@@ -32,7 +32,7 @@ internal fun KeyVibrationRows(typing: TypingPreferences, revision: Int) {
     val scales = remember {
         context.getSystemService(VibratorManager::class.java)?.defaultVibrator?.hasAmplitudeControl() == true
     }
-    Toggle(stringResource(R.string.key_vibration), stringResource(R.string.key_vibration_detail), on) {
+    Toggle(stringResource(R.string.key_vibration), stringResource(R.string.key_vibration_detail), on, enabled = scales) {
         typing.keyVibration = it
     }
     if (!scales) {
@@ -43,12 +43,13 @@ internal fun KeyVibrationRows(typing: TypingPreferences, revision: Int) {
     val name = stringResource(R.string.key_vibration)
     val ink = colorResource(R.color.ink)
     val track = colorResource(R.color.modifier)
+    Needs(on, R.string.key_vibration) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ly.anoma.hex.own.ResetValue(name, percent, KeyVibration.DEFAULT) {
             percent = it; typing.keyVibrationPercent = it
         }
-        Slider(value = percent.toFloat(), enabled = on && typing.haptics,
+        Slider(value = percent.toFloat(), enabled = LocalAvailable.current && on && typing.haptics,
             onValueChange = { v ->
                 val p = KeyVibration.clamp((v / KeyVibration.STEP).roundToInt() * KeyVibration.STEP)
                 if (p != percent) { percent = p; tap(context, typing.haptics, Tap.Press, p) }
@@ -63,3 +64,4 @@ internal fun KeyVibrationRows(typing: TypingPreferences, revision: Int) {
             mod = Modifier.widthIn(min = 44.dp))
     }
 }
+    }

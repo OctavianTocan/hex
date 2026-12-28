@@ -1,5 +1,7 @@
 package ly.anoma.hex
 
+import androidx.compose.ui.draw.alpha
+
 import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
@@ -315,8 +317,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
 
     Box(Modifier.fillMaxSize().background(colorResource(R.color.page)).safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter) {
+        val folds = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
         key(page) {
-            CompositionLocalProvider(LocalSearchTarget provides targetLabel) {
+            CompositionLocalProvider(LocalSearchTarget provides targetLabel, LocalFolds provides folds, LocalPageKey provides page.name) {
             Column(Modifier.widthIn(max = 520.dp).fillMaxWidth()
                 .padding(horizontal = 18.dp).padding(top = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -438,12 +441,13 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 if (!it) ly.anoma.hex.speech.DictationSounds.release()
                             }
                         }
-                        ly.anoma.hex.own.Heading(R.string.sound_fine)
+                        Fold(R.string.sound_fine, stringResource(R.string.mix_detail)) {
                         Card {
                             Entry(stringResource(R.string.sound_mix_title), stringResource(R.string.mix_detail), action = { open(Page.SoundMix) })
                             Rule()
                             Entry(stringResource(R.string.tonette), stringResource(R.string.effect_detail), action = { open(Page.Tonette) })
                         }
+                    }
                     }
                     Page.Haptics -> ly.anoma.hex.own.HapticsPage(typing, revision)
                     Page.Animations -> Card {
@@ -469,7 +473,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Paint -> ly.anoma.hex.own.PaintPage()
                     Page.Motion -> ly.anoma.hex.own.MotionPage(typing, revision) { PracticeCard(practice) { practice = it } }
                     Page.Scene -> ly.anoma.hex.own.ScenePage { open(Page.Live) }
-                    Page.Live -> ly.anoma.hex.own.LivePage()
+                    Page.Live -> Available(setup.mic,stringResource(R.string.need_microphone)) { ly.anoma.hex.own.LivePage() }
                     Page.Phrases -> ly.anoma.hex.own.PhrasePage({ open(Page.PredictionModel) }, { open(Page.Writing) })
                     Page.Words -> ly.anoma.hex.own.WordsPage()
                     Page.Bar -> {
@@ -477,8 +481,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Toggle(stringResource(R.string.keyboard_tools), stringResource(R.string.keyboard_tools_detail),
                                 typing.keyboardTools, default = true, noteLines = Int.MAX_VALUE) { typing.keyboardTools = it }
                             Rule()
+                            Needs(typing.keyboardTools,R.string.keyboard_tools) {
                             Toggle(stringResource(R.string.tools_between_words), stringResource(R.string.tools_between_words_detail),
                                 toolsBetweenWords, noteLines = Int.MAX_VALUE) { typing.toolsBetweenWords = it }
+                            }
                             Rule()
                             Toggle(stringResource(R.string.clipboard_keys), stringResource(R.string.clipboard_keys_detail),
                                 clipboardKeys, noteLines = Int.MAX_VALUE) { typing.clipboardKeys = it }
@@ -489,7 +495,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Toggle(stringResource(R.string.volume_in_menu), stringResource(R.string.volume_in_menu_detail),
                                 volumeInMenu) { typing.volumeInMenu = it }
                         }
-                        BarPage { open(Page.Editing) }
+                        BarPage(typing.keyboardTools) { open(Page.Editing) }
                     }
                     Page.Clipboard -> ly.anoma.hex.own.ClipboardOptions(typing, revision)
                     Page.Gestures -> {
@@ -514,9 +520,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 stringResource(R.string.recent_languages_first_detail),
                                 recentLanguagesFirst) { typing.recentLanguagesFirst = it }
                             Rule()
+                            Available(setup.mic || voiceOnly, stringResource(R.string.need_microphone)) {
                             Toggle(stringResource(R.string.voice_only_mode), stringResource(R.string.voice_only_detail),
                                 voiceOnly, noteLines = Int.MAX_VALUE) {
                                 typing.voiceOnly = it; VoiceOnly.setEnabledFromSettings(context, it)
+                            }
                             }
                             Rule()
                             Toggle(stringResource(R.string.speech_requests), stringResource(R.string.speech_requests_detail),
@@ -524,11 +532,17 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 SpeechRequests.setEnabled(context, it); speechRequests = it
                             }
                             Rule()
+                            Available(setup.mic || voiceBarFromMenu, stringResource(R.string.need_microphone)) {
                             Toggle(stringResource(R.string.voice_bar_from_menu), stringResource(R.string.voice_bar_from_menu_detail),
                                 voiceBarFromMenu) { typing.voiceBarFromMenu = it }
+                            }
                             Rule()
+                            Available(setup.mic, stringResource(R.string.need_microphone)) {
+                            Needs(voiceBarFromMenu, R.string.voice_bar_from_menu) {
                             Toggle(stringResource(R.string.voice_bar_first), stringResource(R.string.voice_bar_first_detail),
                                 voiceBarFirst, noteLines = Int.MAX_VALUE) { typing.voiceBarFirst = it }
+                            }
+                            }
                         }
                     }
                     Page.Editing -> ly.anoma.hex.own.EditingPage()
@@ -544,10 +558,14 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             if (count > 0) Entry(stringResource(R.string.tonette_regular))
                             ly.anoma.hex.own.TonetteResets(revision)
                         }
+                        Available(!typing.silentKeys, stringResource(R.string.need_audio)) {
                         ly.anoma.hex.own.AudioPage(typing, revision)
                         ly.anoma.hex.own.SoundMix(typing, ly.anoma.hex.own.KeyLook(context).sounds)
+                        }
+                        Needs(dictationSounds, R.string.dictation_sounds) {
                         Card { Entry(stringResource(R.string.dictation_sound), value = stringResource(soundSet.label), action = { open(Page.Sounds) }) }
                         ly.anoma.hex.own.CueLevels(dictationSounds, soundSet)
+                        }
                     }
                     Page.Grammar -> ly.anoma.hex.own.GrammarSettingsPage { open(Page.GrammarModel) }
                     Page.Suggestions -> {
@@ -571,7 +589,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             ly.anoma.hex.own.ScreenRows()
                             Rule(); ly.anoma.hex.own.ResetEntry(R.string.settings_style, null, stringResource(style.label),
                                 style, Style.Polished, { open(Page.Styles) }) { speech.style = it }
-                            Rule(); Toggle(stringResource(R.string.dictation_lowercase), stringResource(R.string.dictation_lowercase_detail),
+                            Rule()
+                            Fold(R.string.settings_style, stringResource(style.label)) {
+                            Toggle(stringResource(R.string.dictation_lowercase), stringResource(R.string.dictation_lowercase_detail),
                                 lowercase) { speech.lowercase = it }
                             Rule(); Toggle(stringResource(R.string.dictation_format_lists), stringResource(R.string.dictation_format_lists_detail),
                                 formatLists, default = true) { speech.formatLists = it }
@@ -579,6 +599,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 spokenPunctuation, default = true) { speech.spokenPunctuation = it }
                             Rule(); Toggle(stringResource(R.string.dictation_end_with_period), stringResource(R.string.dictation_end_with_period_detail),
                                 endWithPeriod, default = true) { speech.endWithPeriod = it }
+                            }
                             Rule(); ly.anoma.hex.own.ResetEntry(R.string.settings_dictation_language,
                                 if (selectedLanguage == null) languageList else null,
                                 selectedLanguage?.label ?: stringResource(R.string.settings_automatic),
@@ -596,11 +617,13 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 !translatable -> R.string.settings_translate_needs_spanish
                                 listening -> R.string.settings_translate_heard
                                 else -> R.string.settings_translate_detail
-                            }), translate, noteLines = 3) { speech.translation = it }
+                            }), translate, enabled = translatable, noteLines = 3) { speech.translation = it }
                             Rule(); Toggle(stringResource(R.string.settings_clean),
                                 stringResource(if (cleanAvailable) R.string.settings_clean_detail else R.string.settings_clean_unavailable),
                                 clean && cleanAvailable, enabled = cleanAvailable, default = true) { speech.clean = it }
-                            Rule(); Toggle(stringResource(R.string.dictation_vocabulary), stringResource(R.string.dictation_vocabulary_detail),
+                            Rule()
+                            Fold(R.string.dictation_vocabulary, stringResource(R.string.dictation_vocabulary_detail)) {
+                            Toggle(stringResource(R.string.dictation_vocabulary), stringResource(R.string.dictation_vocabulary_detail),
                                 customVocabulary) { speech.customVocabulary = it }
                             if (customVocabulary) {
                                 val ink = colorResource(R.color.ink)
@@ -613,6 +636,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     })
                             }
                             WordsRows(speech, words, revision, customVocabulary, { open(Page.Replacements) }, { open(Page.WordsFile) })
+                            }
                         }
                         Card {
                             Entry(stringResource(R.string.own_model), value = own(Page.Model), action = { open(Page.Model) })
@@ -668,8 +692,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Toggle(stringResource(R.string.emoji_favourites), stringResource(R.string.emoji_favourites_detail),
                                 emojiFavourites, noteLines = Int.MAX_VALUE) { typing.emojiFavourites = it }
                             Rule()
-                            Toggle(stringResource(R.string.fast_taps), stringResource(R.string.fast_taps_detail),
-                                fastTaps, noteLines = Int.MAX_VALUE) { typing.fastTaps = it }
+                            Needs(typing.spatial, R.string.settings_spatial) {
+                                Toggle(stringResource(R.string.fast_taps), stringResource(R.string.fast_taps_detail),
+                                    fastTaps, noteLines = Int.MAX_VALUE) { typing.fastTaps = it }
+                            }
                             if (!fastTaps) ly.anoma.hex.own.ConfirmAction(stringResource(R.string.forget_gain)) {
                                 typing.forgetFastTapsGain()
                             }
@@ -904,10 +930,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 value = if (it == holdSpace) "✓" else "", action = { typing.holdSpace = it; back() })
                         }
                     }
-                    Page.Sounds -> SoundSetPage(soundSet, revision) {
+                    Page.Sounds -> Needs(dictationSounds, R.string.dictation_sounds) { SoundSetPage(soundSet, revision) {
                         ly.anoma.hex.own.Tonette.clearFamily(context, ly.anoma.hex.own.Tonette.cues.keys)
                         speech.soundSet = it
-                    }
+                    } }
                     Page.HardwareShortcuts -> HardwareShortcutPage(typing, revision) { back() }
                     Page.Styles -> Card {
                         Style.entries.forEachIndexed { i, it ->
@@ -1010,7 +1036,7 @@ private fun reflow(lines: List<String>) = buildString {
     }
 }
 @Composable internal fun Action(text: String, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+    Box(Modifier.heightIn(min = 48.dp).clickable(enabled = LocalAvailable.current, role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center) { Label(text, weight = FontWeight.Medium, size = 15) }
 }
 @Composable internal fun Card(mod: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -1027,7 +1053,7 @@ private fun reflow(lines: List<String>) = buildString {
 }
 @Composable internal fun Entry(title: String, note: String? = null, value: String = "›", action: (() -> Unit)? = null,
                                titleLines: Int = Int.MAX_VALUE, noteLines: Int = Int.MAX_VALUE) {
-    val click = if (action != null) Modifier.clickable(role = Role.Button, onClick = action) else Modifier
+    val click = if (action != null) Modifier.clickable(enabled = LocalAvailable.current, role = Role.Button, onClick = action) else Modifier
     Row(Modifier.fillMaxWidth().then(click).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val stacked = action != null && value.length > 2 &&
@@ -1046,11 +1072,12 @@ private fun reflow(lines: List<String>) = buildString {
 }
 @Composable internal fun Toggle(title: String, note: String?, on: Boolean, enabled: Boolean = true, noteLines: Int = Int.MAX_VALUE,
                                 default: Boolean? = false, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = change)
+    val available = enabled && LocalAvailable.current
+    Row(Modifier.fillMaxWidth().then(if (enabled) Modifier else Modifier.alpha(.48f)).toggleable(on, enabled = available, role = Role.Switch, onValueChange = change)
         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         RowTitle(title, note, noteLines)
-        if (default != null && enabled) ly.anoma.hex.own.ResetValue(title, on, default, change)
+        if (default != null && available) ly.anoma.hex.own.ResetValue(title, on, default, change)
         Box(Modifier.size(38.dp, 23.dp).background(colorResource(if (on) R.color.accent else R.color.modifier), RoundedCornerShape(50))
             .padding(3.dp), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
             Spacer(Modifier.size(17.dp).background(colorResource(if (on) R.color.accent_ink else R.color.key), RoundedCornerShape(50)))

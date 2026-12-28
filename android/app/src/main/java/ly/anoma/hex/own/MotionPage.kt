@@ -85,7 +85,8 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
 
     practice()
     Card { Toggle(stringResource(R.string.settings_popups), "Show the pressed character above your finger in fields that allow previews.", popups, default = true) { popups = it; typing.popups = it } }
-    if (popups) {
+    ly.anoma.hex.Fold(R.string.popup_options, stringResource(chosen.title)) {
+    ly.anoma.hex.Needs(popups, R.string.settings_popups) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SettingTitle(R.string.own_motion, chosen, Motion.Rise) { chosen = it; moves.popup = it; again++ }
             Motion.entries.chunked(3).forEachIndexed { row, three ->
@@ -110,15 +111,20 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
             }
         }
     }
-    Heading(R.string.own_press)
+    }
+    ly.anoma.hex.Fold(R.string.own_press, stringResource(press.title)) {
     PressExample(press, force, release)
     Label(stringResource(R.string.help_press),size = 13, muted = true)
     Choice(Press.entries.map { it.title }, press.ordinal) { press = Press.entries[it]; moves.press = press }
-    if (press != Press.Still) Card {
+    ly.anoma.hex.Available(press != Press.Still, stringResource(R.string.need_press_motion)) {
+    Card {
         Percent(R.string.effect_pressed, force, 25..150, { force = it }) { moves.pressStrength = force }
         Rule(); Percent(R.string.own_release, release, 60..400, { release = it }, R.string.hold_delay_millis, default = 240) { moves.pressRelease = release }
     }
-    Heading(R.string.own_trail)
+    }
+    }
+    ly.anoma.hex.Fold(R.string.own_trail, stringResource(trail.title)) {
+    ly.anoma.hex.Needs(typing.swipe, R.string.settings_swipe) {
     SwipeExample(trail, width, length, fade)
     Label(stringResource(R.string.help_swipe),size = 13, muted = true)
     Choice(Trail.entries.map { it.title }, trail.ordinal) { trail = Trail.entries[it]; moves.trail = trail }
@@ -127,6 +133,7 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
         Rule(); Percent(R.string.own_trail_length, length, 100..800, { length = it }, R.string.hold_delay_millis, default = 450) { moves.trailLength = length }
         Rule(); Percent(R.string.own_trail_fade, fade, 50..500, { fade = it }, R.string.hold_delay_millis, default = 200) { moves.trailFade = fade }
     }
+    } }
 }
 
 @Composable
@@ -197,7 +204,7 @@ internal fun Heading(title: Int) = Label(stringResource(title), size = 15, weigh
 /** Something to choose, with [content] showing what it does. */
 @Composable
 internal fun ShowTile(name: String, on: Boolean, mod: Modifier, high: Int, choose: () -> Unit, content: @Composable () -> Unit) {
-    Column(mod.selectable(on, interactionSource = null, indication = null, role = Role.RadioButton, onClick = choose), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(mod.selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, interactionSource = null, indication = null, role = Role.RadioButton, onClick = choose), horizontalAlignment = Alignment.CenterHorizontally) {
         val ring = if (on) colorResource(R.color.accent) else Color.Transparent
         Box(Modifier.fillMaxWidth().border(2.dp, ring, RoundedCornerShape(18.dp)).padding(5.dp).height(high.dp)
             .clip(RoundedCornerShape(13.dp)).background(colorResource(R.color.keyboard)).clearAndSetSemantics {}, contentAlignment = Alignment.BottomCenter) { content() }
@@ -214,7 +221,9 @@ private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, s
     var picture by remember { mutableIntStateOf(0) }
     val up by remember { derivedStateOf { picture > 0 } }
     var opened by remember { mutableStateOf(false) }
-    LaunchedEffect(again) {
+    val available = ly.anoma.hex.LocalAvailable.current
+    LaunchedEffect(again,available) {
+        if (!available) return@LaunchedEffect
         picture = 0
         // One that is chosen no longer has been seen already.
         if (again == 0 && opened) return@LaunchedEffect
@@ -292,7 +301,7 @@ internal fun ScenePage(customize: () -> Unit) {
     }), size = 14, muted = true, mod = Modifier.padding(horizontal = 10.dp))
     Card {
         Toggle(stringResource(R.string.own_live), stringResource(R.string.own_live_detail), live, default = true, noteLines = Int.MAX_VALUE) { live = it; moves.liveWords = it }
-        run { Rule(); Entry(stringResource(R.string.own_live_style), value = "›", action = customize) }
+        ly.anoma.hex.Needs(live, R.string.own_live) { Rule(); Entry(stringResource(R.string.own_live_style), value = "›", action = customize) }
     }
     // One clock and one voice for them all.
     val heard = remember { Heard() }
@@ -328,6 +337,7 @@ internal fun ScenePage(customize: () -> Unit) {
             }
         }
     }
+    ly.anoma.hex.Fold(R.string.voice_scenes, stringResource(chosen.title)) {
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SettingTitle(R.string.own_scene, chosen, Scene.Dots) { chosen = it; moves.scene = it }
         Scene.entries.chunked(2).forEach { pair ->
@@ -337,7 +347,9 @@ internal fun ScenePage(customize: () -> Unit) {
             }
         }
     }
+    }
     SceneTile(chosen, true, accent, heard, { picture }, Modifier.fillMaxWidth()) { heard.clear() }
+    ly.anoma.hex.Fold(R.string.voice_scene_controls, stringResource(R.string.voice_scene_summary)) {
     Card {
         Toggle(stringResource(R.string.own_scene_accent), "Use your accent color for the sound display.", accent) { accent = it; moves.sceneAccent = it }
         Rule(); Percent(R.string.own_scene_gain, gain, Moves.GAINS, { gain = it }) { moves.sceneGain = gain }
@@ -345,6 +357,7 @@ internal fun ScenePage(customize: () -> Unit) {
         Rule(); Percent(R.string.own_scene_scale, scale, 50..135, { scale = it }) { moves.sceneScale = scale }
         Rule(); Percent(R.string.own_scene_decay, decay, 35..200, { decay = it }) { moves.sceneDecay = decay }
         Rule(); Toggle(stringResource(R.string.own_scene_mirror), "Turn the sound display upside down.", mirror) { mirror = it; moves.sceneMirror = it }
+    }
     }
 }
 

@@ -76,7 +76,7 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         val input = ime.currentInputConnection ?: return false
         val start = ime.engine.selectionStart
         val type = ime.currentInputEditorInfo?.inputType ?: return false
-        if (filtered || value.isBlank() || value.length > LIMIT || !ime.engine.canPreviewInEditor || start !in 0..MAX_START ||
+        if (filtered || value.isBlank() || value.length > LIMIT || !ime.engine.canPreviewInEditor || start < 0 || !speech && start > MAX_START ||
             type and InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0) return false
         val old = tail
         val prefix = if (old == null) {

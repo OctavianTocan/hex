@@ -77,6 +77,26 @@ internal fun startMuteSamples(pending: Boolean, endsAtMs: Long, recordingStarted
  * vibrate mute them, as they do the phone's other interface sounds. Shared by the keyboard, Home and the Quick Settings
  * sheet (one process); used on the main thread only. Off, nothing is loaded and nothing plays. */
 internal object DictationSounds {
+    private val session = CuePlayer()
+    private val picker = CuePlayer()
+    fun prepare(context: Context): Long? { endPreview(); return session.prepare(context) }
+    fun play(cue: SoundCue, wanted: () -> Boolean = { true }, played: ((Long?) -> Unit)? = null) =
+        session.play(cue,wanted,played)
+    fun audition(context: Context, set: SoundSet, cue: SoundCue? = null,
+                 sample: ly.anoma.hex.own.Tonette.Effect? = null) = picker.audition(context,set,cue,sample)
+    fun endPreview() = picker.release()
+    fun invalidateAssignments() {
+        // A settings change applies at the next recording, never between the
+        // start and stop cues of a recording that already owns the session.
+        picker.release()
+        session.reloadOnPrepare = true
+    }
+    fun release() { session.release(); picker.release() }
+}
+
+// Settings must never replace a live ticket's sound bank or its start-mute guard.
+private class CuePlayer {
+    var reloadOnPrepare = false
     private var pool: SoundPool? = null
     private var set: SoundSet? = null
     private val ids = HashMap<SoundCue, Int>()
@@ -93,6 +113,7 @@ internal object DictationSounds {
      * for (the start sound and [START_GUARD_EXTRA_MS]); null with the lab off, which also frees the sounds. */
     fun prepare(context: Context): Long? {
         endPreview()
+        if (reloadOnPrepare) { release(); reloadOnPrepare = false }
         val prefs = SpeechPreferences(context)
         if (!prefs.dictationSounds) { release(); return null }
         load(context, prefs.soundSet)
@@ -113,21 +134,49 @@ internal object DictationSounds {
                 val wait = Waiting(played, wanted)
                 waiting[id] = wait
                 main.postAtTime({ if (waiting[id] === wait) { waiting.remove(id); played?.invoke(null) } }, this,
-                    SystemClock.uptimeMillis() + SOUND_WAIT_MS)
+                    SystemClock.uptimeMillis() + if (previewing) 1200L else SOUND_WAIT_MS)
             }
         }
     }
 
     /** The sound picker: a short dictation in [set], start, stop and done, at desktop Hex's moments. */
     private val preview = Any()
-    fun endPreview() { main.removeCallbacksAndMessages(preview) }
-    fun audition(context: Context, set: SoundSet, cue: SoundCue? = null) {
+    private var generation = 0
+    private var auditionSample: ly.anoma.hex.own.Tonette.Effect? = null
+    private var previewing = false
+    private val streams = mutableListOf<Int>()
+    fun endPreview() {
+        generation++
+        main.removeCallbacksAndMessages(preview)
+        streams.forEach { pool?.stop(it) }
+        streams.clear()
+        previewing = false
+    }
+    fun audition(context: Context, set: SoundSet, cue: SoundCue? = null,
+                 sample: ly.anoma.hex.own.Tonette.Effect? = null) {
         endPreview()
-        if (cue != null) { load(context, set); play(cue); return }
-        load(context, set)
-        play(SoundCue.Start)
-        main.postAtTime({ play(SoundCue.Stop) }, preview, SystemClock.uptimeMillis() + 1_400)
-        main.postAtTime({ play(SoundCue.Done) }, preview, SystemClock.uptimeMillis() + 2_100)
+        val problem = when {
+            !SpeechPreferences(context).dictationSounds -> {
+                android.widget.Toast.makeText(context,context.getString(ly.anoma.hex.R.string.need_option,
+                    context.getString(ly.anoma.hex.R.string.dictation_sounds)),android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
+            cue != null && context.getSharedPreferences("own.cues",0).getInt(cue.file,100) == 0 -> ly.anoma.hex.R.string.need_mix
+            else -> 0
+        }
+        if (!Loudness.previewAllowed(context,problem)) return
+        load(context,set,sample)
+        val token = generation
+        previewing = true
+        fun emit(which: SoundCue) {
+            if (token == generation) play(which, wanted = { generation == token })
+        }
+        emit(cue ?: SoundCue.Start)
+        if (cue == null) {
+            main.postAtTime({ emit(SoundCue.Stop) }, preview, SystemClock.uptimeMillis() + 1400)
+            main.postAtTime({ emit(SoundCue.Done) }, preview, SystemClock.uptimeMillis() + 2100)
+        }
+        main.postAtTime({ if (token == generation) release() },preview,SystemClock.uptimeMillis()+6000)
     }
 
     fun release() {
@@ -153,6 +202,7 @@ internal object DictationSounds {
         if (level <= 0f) return null
         val stream = pool.play(id, level, level, 1, 0, 1f)
         if (stream == 0) return null
+        if (previewing) streams.add(stream)
         val now = SystemClock.uptimeMillis()
         if (cue == SoundCue.Start && trimStart) {
             main.postAtTime({ if (this.pool === pool) pool.stop(stream) }, this, now + startGuardMs)
@@ -160,9 +210,9 @@ internal object DictationSounds {
         return now
     }
 
-    private fun load(context: Context, chosen: SoundSet) {
+    private fun load(context: Context, chosen: SoundSet, sample: ly.anoma.hex.own.Tonette.Effect? = null) {
         app = context.applicationContext
-        if (pool != null && set == chosen) return
+        if (pool != null && set == chosen && auditionSample == sample) return
         release()
         val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -176,10 +226,10 @@ internal object DictationSounds {
                 val time = ids.entries.firstOrNull { entry -> entry.value == id }?.let { entry -> sound(loading, id, entry.key) }; it.played?.invoke(time)
             }
         }
-        pool = next; set = chosen
+        pool = next; set = chosen; auditionSample = sample
         val assets = context.applicationContext.assets
         for (cue in SoundCue.entries) {
-            val custom = ly.anoma.hex.own.Tonette.assigned(context, cue.file)
+            val custom = sample ?: ly.anoma.hex.own.Tonette.assigned(context, cue.file)
             if (custom != null) {
                 val id = runCatching { custom.load(context, next) }.getOrDefault(0)
                 if (id > 0) {

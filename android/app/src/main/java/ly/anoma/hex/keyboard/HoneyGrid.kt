@@ -6,40 +6,62 @@ import android.view.ViewGroup
 import kotlin.math.roundToInt
 
 /** Point-up hexagons. Each touch belongs to the nearest centre, including the triangular row overlaps. */
-internal class HoneyGrid(context: Context, private val reach: Int) : ViewGroup(context) {
+internal class HoneyGrid(context: Context, private val reach: Int, private val counts: List<Int>? = null) : ViewGroup(context) {
     companion object {
         fun supports(letters: String) = letters.length == 26 && letters.all(Char::isLetter) && letters.toSet().size == 26
-        fun lines(letters: String) = listOf(letters.take(8), letters.substring(8, 15),
-            letters.substring(15, 17) + " " + letters.substring(17, 19) + " " + letters.substring(19, 21),
-            "^" + letters.substring(21) + "<")
+        private const val base = "qwertyuiopasdfghjklzxcvbnm"
+        fun lines(letters: String) = listOf("wetyio","qargulp","^. fh ?<","zsdnmjk","xcvb#↵").map { line ->
+            line.map { c -> base.indexOf(c).let { if (it < 0) c else letters[it] } }.joinToString("")
+        }
+        // Side actions occupy the two half columns beside the central six cells.
+        fun center(row: Int, col: Int) = when {
+            row == 2 && col == 0 -> .25f
+            row == 2 && col == 7 -> 6.75f
+            row == 2 -> col.toFloat()
+            else -> col + if (row % 2 == 0) 1f else .5f
+        }
+        fun span(row: Int, col: Int) = if (row == 2 && (col == 0 || col == 7)) .5f else 1f
     }
+    // Row parity owns the stagger. Centering equal-length rows independently
+    // puts their tips on top of each other whenever a shorter row follows.
+    private val even = counts?.filterIndexed { i,_ -> i % 2 == 0 }?.maxOrNull() ?: 0
+    private val odd = counts?.filterIndexed { i,_ -> i % 2 != 0 }?.maxOrNull() ?: 0
+    private val columns = if (counts == null) 7f else maxOf(even,odd) + if (even == odd) .5f else 0f
     private var pitch = 0f
+    private var cellHeight = 0f
     private val targets = mutableMapOf<Int, KeyCap>()
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val h = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(w, h)
-        pitch = minOf(w / 8f, (h - reach) / 3.753f).coerceAtLeast(1f)
-        for (i in 0 until childCount) {
-            val v = getChildAt(i)
-            val pad = (pitch * .035f).roundToInt()
-            v.setPadding(pad, pad, pad, pad)
-            v.measure(MeasureSpec.makeMeasureSpec(pitch.roundToInt(), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec((pitch * 1.1547f).roundToInt(), MeasureSpec.EXACTLY))
+        pitch = w / columns
+        cellHeight = (h - reach - paddingBottom).coerceAtLeast(1) / (1 + .75f*((counts?.size ?: 5)-1))
+        cells { key, row, col ->
+            val pad = (minOf(pitch, cellHeight) * .026f).roundToInt().coerceAtLeast(1)
+            val vertical = if (counts == null && span(row,col) < 1f) (cellHeight*.25f).roundToInt() else pad
+            key.setPadding(pad, vertical, pad, vertical)
+            key.measure(MeasureSpec.makeMeasureSpec((pitch * if (counts == null) span(row,col) else 1f).roundToInt(), MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(cellHeight.roundToInt(), MeasureSpec.EXACTLY))
+        }
+    }
+
+    private inline fun cells(place: (android.view.View, Int, Int) -> Unit) {
+        var index = 0
+        for (row in 0 until (counts?.size ?: 5)) repeat(counts?.get(row) ?: if (row == 2) 8 else 6 + row % 2) { col ->
+            place(getChildAt(index++), row, col)
         }
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        var index = 0
-        for (row in 0..3) {
-            val count = 8 - row % 2
-            for (col in 0 until count) {
-                val v = getChildAt(index++)
-                val x = ((width - v.measuredWidth) / 2f + pitch * (col - (count - 1) / 2f)).roundToInt()
-                val y = ((height + reach - v.measuredHeight) / 2f + pitch * .8660254f * (row - 1.5f)).roundToInt()
-                v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight)
+        cells { key, row, col ->
+            val cx = if (counts == null) center(row,col)*pitch else {
+                val inset = if ((row % 2 == 0) == (even >= odd)) 0f else .5f
+                pitch * (col + .5f + inset)
             }
+            val x = (cx - key.measuredWidth/2f).roundToInt()
+            val y = reach + (row*.75f*cellHeight).roundToInt()
+            key.layout(x,y,x+key.measuredWidth,y+key.measuredHeight)
         }
     }
 
@@ -47,7 +69,10 @@ internal class HoneyGrid(context: Context, private val reach: Int) : ViewGroup(c
         val key = getChildAt(it)
         val dx = x - (key.left + key.right) / 2f
         val dy = y - (key.top + key.bottom) / 2f
-        dx * dx + dy * dy
+        // Point-up hex norm follows the painted slopes even in landscape.
+        val u = kotlin.math.abs(dx) / (key.width - 2*key.paddingLeft).coerceAtLeast(1)
+        val v = kotlin.math.abs(dy) / (key.height - 2*key.paddingTop).coerceAtLeast(1)
+        maxOf(u, v + u / 2)
     }?.let { getChildAt(it) as KeyCap }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {

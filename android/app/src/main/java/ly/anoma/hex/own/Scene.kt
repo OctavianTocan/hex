@@ -31,6 +31,14 @@ internal class Heard {
     var scale = 1f
     var mirror = false
     var thinking = false
+        set(value) {
+            field = value
+            if (value && !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                // A single, stable scene frame must remain legible without a clock.
+                level = .3f
+                levels.fill(level)
+            }
+        }
 
     fun clear() { levels.fill(0f); level = 0f; target = 0f; time = 0f; fraction = 0f; last = 0L; thinking = false }
     fun push(loud: Float, now: Long) {
@@ -39,6 +47,7 @@ internal class Heard {
     }
     /** The picture for [now] comes next. */
     fun step(now: Long) {
+        if (thinking && !android.animation.ValueAnimator.areAnimatorsEnabled()) return
         val passed = if (last == 0L) 0f else ((now - last) / 1000f).coerceIn(0f, .1f)
         last = now; time += passed * speed
         val to = if (thinking) .3f + .12f * sin(time * 4) else target

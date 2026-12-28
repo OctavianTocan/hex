@@ -16,6 +16,7 @@ import ly.anoma.hex.R
 /** Keep only this control's previous value. Undo never writes a snapshot of the whole page. */
 @Composable
 internal fun <T: Any> ResetValue(label: String, value: T, default: T, change: (T) -> Unit) {
+    if (!ly.anoma.hex.LocalAvailable.current) return
     var previous by remember(label, default) { mutableStateOf<T?>(null) }
     val undo = previous
     if (value == default && undo == null) return

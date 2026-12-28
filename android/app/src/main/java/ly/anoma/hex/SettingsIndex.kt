@@ -1,6 +1,7 @@
 package ly.anoma.hex
 
 import android.content.Context
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -22,14 +23,63 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ly.anoma.hex.own.LookPart
 
+private val LocalRevealGroup = compositionLocalOf<() -> Unit> { {} }
+internal val LocalFolds = staticCompositionLocalOf<MutableMap<String, Boolean>> { mutableMapOf() }
+internal val LocalPageKey = staticCompositionLocalOf { "" }
+internal val LocalAvailable = compositionLocalOf { true }
+
+@Composable
+internal fun Fold(title: Int, summary: String? = null, initial: Boolean = false, content: @Composable () -> Unit) {
+    val states = LocalFolds.current
+    val id = LocalPageKey.current + "/" + title + "/" + currentCompositeKeyHash
+    val target = LocalSearchTarget.current
+    val parent = LocalRevealGroup.current
+    var discovering by remember(target) { mutableStateOf(target.isNotEmpty()) }
+    val open = discovering || (states[id] ?: initial)
+    // Compose the destination once to find its real labels, including translated
+    // choices. Only the matching path stays open after this composition.
+    val header = stringResource(title)
+    if (discovering) SideEffect {
+        if (target == header) { states[id] = true; parent() }
+        discovering = false
+    }
+    val state = stringResource(if (open) R.string.fold_open else R.string.fold_closed)
+    Card(Modifier.semantics { stateDescription = state }) {
+        Entry(stringResource(title), if (open) null else summary, if (open) "⌃" else "⌄", action = {
+            discovering = false
+            states[id] = !open
+        })
+    }
+    if (open) CompositionLocalProvider(LocalRevealGroup provides {
+        states[id] = true
+        parent()
+    }) { content() }
+}
+
+@Composable
+internal fun Needs(on: Boolean, parent: Int, content: @Composable () -> Unit) =
+    Available(on, stringResource(R.string.need_option, stringResource(parent)), content)
+
+/** Keep each child label and value accessible. Controls own their disabled state, so scrolling still works. */
+@Composable
+internal fun Available(on: Boolean, reason: String, content: @Composable () -> Unit) {
+    if (!LocalAvailable.current || on) { content(); return }
+    Label(reason, size = 14, mod = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    CompositionLocalProvider(LocalAvailable provides false) {
+        Column(Modifier.fillMaxWidth().alpha(.43f).semantics { disabled() }, verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+    }
+}
+
 internal val LocalSearchTarget = staticCompositionLocalOf { "" }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Modifier.revealMatch(label: String): Modifier {
     if (label.isBlank() || label != LocalSearchTarget.current) return this
+    val reveal = LocalRevealGroup.current
+    SideEffect { reveal() }
     val spot = remember { BringIntoViewRequester() }
-    LaunchedEffect(spot) { withFrameNanos { }; spot.bringIntoView() }
+    LaunchedEffect(spot) { withFrameNanos { }; withFrameNanos { }; spot.bringIntoView() }
     return bringIntoViewRequester(spot).clip(RoundedCornerShape(4.dp))
         .background(colorResource(R.color.ink).copy(alpha = .10f))
 }
@@ -188,7 +238,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Keyboard -> ly.anoma.hex.own.VoiceKey.entries.map { it.title } +
         listOf(R.string.local_currency, R.string.own_side_key, R.string.emoji_favourites, R.string.letter_spaces,
         R.string.shifted_words, R.string.adaptive_touch, R.string.honey_grid, R.string.own_voice_key, R.string.number_row,
-        R.string.thumb_title, R.string.own_one_handed, R.string.fast_taps, R.string.settings_swipe, R.string.own_second)
+        R.string.thumb_title, R.string.fit_adjust, R.string.fit_manage, R.string.own_one_handed, R.string.fast_taps, R.string.settings_swipe, R.string.own_second)
     Page.Bar -> listOf(R.string.clipboard_keys, R.string.tools_between_words, R.string.keyboard_tools, R.string.hex_key_left, R.string.volume_in_menu)
     Page.Clipboard -> listOf(R.string.clipboard_history, R.string.offer_copied, R.string.own_pictures, R.string.password_manager_suggestions)
     Page.Privacy -> listOf(R.string.own_private)
@@ -219,15 +269,16 @@ private fun labels(dest: Page) = when (dest) {
         R.string.settings_auto_capitalisation, R.string.own_sentence_check, R.string.notice_bar,
         R.string.emoji_search, R.string.emoji_suggestions, R.string.learn_words, R.string.settings_swear_words,
         R.string.marks_keep_space, R.string.closing_quote_takes_space, R.string.settings_spatial, R.string.marks_take_fix_space)
-    Page.Scene -> listOf(R.string.own_motion_speed, R.string.own_scene_accent, R.string.own_scene_gain,
+    Page.Scene -> ly.anoma.hex.own.Scene.entries.map { it.title } + listOf(R.string.voice_scenes, R.string.voice_scene_controls,
+        R.string.own_motion_speed, R.string.own_scene_accent, R.string.own_scene_gain,
         R.string.own_scene_scale, R.string.own_scene_decay, R.string.own_scene_mirror, R.string.own_live, R.string.own_voice_slim, R.string.voice_layout, R.string.voice_expanded)
-    Page.Motion -> ly.anoma.hex.own.Motion.entries.map { it.title } + listOf(R.string.settings_popups,
+    Page.Motion -> ly.anoma.hex.own.Motion.entries.map { it.title } + listOf(R.string.settings_popups, R.string.popup_options,
         R.string.own_motion_speed, R.string.own_motion_strength, R.string.effect_pressed, R.string.own_motion_size, R.string.own_release,
         R.string.own_motion_stay, R.string.own_trail_width, R.string.own_trail_length, R.string.own_trail_fade)
     Page.Dictation -> listOf(R.string.settings_translate, R.string.settings_clean, R.string.listen_for_language, R.string.own_screen, R.string.dictation_vocabulary, R.string.dictation_lowercase, R.string.dictation_format_lists, R.string.dictation_end_with_period, R.string.dictation_spoken_punctuation)
     Page.Haptics -> listOf(R.string.settings_haptics, R.string.key_vibration, R.string.hold_click, R.string.slide_ticks)
     Page.Audio -> listOf(R.string.silent_keys, R.string.dictation_sounds, R.string.key_click_volume)
-    Page.SoundMix -> listOf(R.string.own_sounds, R.string.own_mix_restore, R.string.own_pitch, R.string.own_variation, R.string.own_mix)
+    Page.SoundMix -> ly.anoma.hex.own.Tonette.keys.values.toList() + ly.anoma.hex.own.Tonette.cues.values + listOf(R.string.own_sounds, R.string.own_mix_restore, R.string.own_pitch, R.string.own_variation, R.string.own_mix)
     Page.Labs -> listOf(R.string.pick_model, R.string.learn_fixes, R.string.quick_dictation, R.string.speech_recognizer,
         R.string.signature_same_line, R.string.signature, R.string.fast_english, R.string.test_keyboard_on_home)
     Page.Updates -> ly.anoma.hex.updates.Updates.keywords + listOf(R.string.update_corner, R.string.dot_right, R.string.dot_left, R.string.dot_none)

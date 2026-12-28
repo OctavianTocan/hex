@@ -335,7 +335,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun hexKeySideChanged() = strip.placeHexKey()
     /** What was understood so far, and the finished text. */
     fun heard(text: String) {
-        if (!strip.recording || phase != SpeechPhase.Listening || !moves.liveWords) return
+        if (!moves.liveWords) return
+        if (phase == SpeechPhase.Transcribing) { strip.transcript(text); return }
+        if (!strip.recording || phase != SpeechPhase.Listening) return
         val slim = strip.transcript(text)
         fun overKeys() {
             if (!slim && !compact && phase == SpeechPhase.Listening && isShown) live.heard(text)

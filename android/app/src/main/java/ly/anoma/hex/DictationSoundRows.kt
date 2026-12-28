@@ -71,7 +71,7 @@ private val SoundSet.character get() = when (this) {
         SoundSet.entries.forEachIndexed { i, it ->
             if (i != 0) Rule()
             Entry(stringResource(it.label), stringResource(it.character), value = if (it == chosen) "✓" else "",
-                action = { choose(it); if (ly.anoma.hex.speech.SpeechPreferences(context).dictationSounds) DictationSounds.audition(context, it) })
+                action = { if (chosen != it) choose(it); DictationSounds.audition(context, it) })
         }
     }
 }

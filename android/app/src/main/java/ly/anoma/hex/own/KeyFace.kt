@@ -151,7 +151,7 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
             val own = paints.borders || shape == KeyShape.Round || shape == KeyShape.Honey
             val (letter, space, spacePressed) = paints.bareFill
             fun drawn(colour: Int) = when {
-                shape == KeyShape.Honey -> Cut(Silhouette.Hexagon, 50)
+                shape == KeyShape.Honey -> Cut(Silhouette.Hexagon, -1)
                 !paints.borders && shape != KeyShape.Plain -> Pill((PILL * density).toInt())
                 paints.round && shape == KeyShape.Round -> Pill(Int.MAX_VALUE)
                 paints.borders && paints.silhouette != Silhouette.Classic -> Cut(paints.silhouette, paints.detail)

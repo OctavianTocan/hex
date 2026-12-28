@@ -70,7 +70,7 @@ private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: 
                     val on = at == chosen
                     Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                         .background(colorResource(if (on) R.color.accent else R.color.sheet))
-                        .selectable(on, role = Role.RadioButton) { chosen = at; setting.set(at); change() }
+                        .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { chosen = at; setting.set(at); change() }
                         .heightIn(min = 48.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                         Label(stringResource(label), size = 15, weight = FontWeight.Medium, inverted = on)
                     }
@@ -108,7 +108,8 @@ internal fun WordsPage() {
         .background(colorResource(R.color.keyboard))) { it.dress() }
     Controls({ moves.resetWords(); refresh() }) {
         Options(R.string.own_incoming, moves::wordStyle, *WordMove.entries.map { it.title }.toIntArray(), change = refresh)
-        if (chosen != WordMove.Still) {
+        ly.anoma.hex.Fold(R.string.own_motion, stringResource(chosen.title)) {
+        ly.anoma.hex.Available(chosen != WordMove.Still, stringResource(R.string.need_motion)) {
             Card {
                 Dial(R.string.own_motion_speed, moves::wordSpeed, Moves.SPEEDS)
                 Rule(); Dial(R.string.own_word_fade_length, moves::wordFade, 10..160)
@@ -128,7 +129,7 @@ internal fun WordsPage() {
                 Switch(R.string.own_word_glide, moves::wordsGlide, R.string.own_word_glide_detail, refresh)
                 if (remember(revision) { moves.wordsGlide }) { Rule(); Dial(R.string.own_word_glide_time, moves::wordGlideTime, 50..400, true) }
             }
-        }
+        } }
         Card {
             Switch(R.string.own_word_wait, moves::wordsWait, R.string.own_word_wait_detail, refresh)
             if (remember(revision) { moves.wordsWait }) { Rule(); Dial(R.string.own_word_pause, moves::wordPause, 50..350, true) }
@@ -151,6 +152,7 @@ internal fun LivePage() {
         AndroidView({ sample }, Modifier.fillMaxSize())
     }
     LaunchedEffect(revision) {
+        if (!moves.liveWords || !android.animation.ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
         while (true) {
             sample.begin()
             for (line in listOf(R.string.own_live_sample_one, R.string.own_live_sample_two, R.string.own_live_sample_three)) {
@@ -161,7 +163,9 @@ internal fun LivePage() {
             delay(moves.liveStay + 550L)
         }
     }
+    ly.anoma.hex.Needs(moves.liveWords, R.string.own_live) {
     Controls({ moves.resetLive(); refresh() }) {
+        ly.anoma.hex.Available(!moves.slimVoice, stringResource(R.string.need_full_voice)) {
         Options(R.string.own_live_style, moves::liveStyle, R.string.own_word_rise, R.string.own_word_fade, R.string.own_live_float,
             R.string.own_live_pop, R.string.own_live_drift, R.string.own_live_plain, change = refresh)
         Options(R.string.own_edit_position, moves::livePosition, R.string.own_live_top, R.string.own_live_middle, R.string.own_live_bottom, change = refresh)
@@ -176,11 +180,13 @@ internal fun LivePage() {
             }
             Rule(); Dial(R.string.own_live_stay, moves::liveStay, 0..2000, true, refresh)
         }
+        }
         Card {
             Switch(R.string.own_live_cursor, moves::liveCursor, R.string.own_live_cursor_detail, refresh)
-            if (remember(revision) { moves.liveCursor }) {
+            ly.anoma.hex.Needs(remember(revision) { moves.liveCursor }, R.string.own_live_cursor) {
                 Rule(); Switch(R.string.preview_expand, moves::liveCompose, R.string.preview_expand_voice)
                 Rule(); Dial(R.string.own_cursor_opacity, moves::liveOpacity, 35..85)
+            }
             }
         }
     }
@@ -204,6 +210,7 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
     val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, speech.spoken)
     val state = phraseStatus(choice, nano, words, layout?.layoutCode)
     LaunchedEffect(Unit) { Language.words.store.refresh(context); PhoneWriter.check() }
+    ly.anoma.hex.Needs(enabled, R.string.own_phrase_on) {
     SettingTitle(R.string.ghost_engine, choice, 0) { moves.phraseModel = it; revision++ }
     Card {
         listOf(R.string.ghost_local to R.string.ghost_local_detail, R.string.models_words to R.string.ghost_deep_detail,
@@ -212,6 +219,7 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
             Entry(stringResource(title), stringResource(detail), if (index == choice) "✓" else "",
                 action = { moves.phraseModel = index; revision++ }, titleLines = 2, noteLines = Int.MAX_VALUE)
         }
+    }
     }
     Label(if (enabled) state else stringResource(R.string.ghost_off), muted = true, size = 14, lines = Int.MAX_VALUE,
         mod = Modifier.padding(horizontal = 12.dp))
@@ -240,6 +248,8 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
             example = kotlinx.coroutines.withTimeoutOrNull(3500) { response.await() }
         } finally { response.cancel() }
     }
+    ly.anoma.hex.Fold(R.string.own_phrase_title, stringResource(R.string.own_phrase_summary)) {
+    ly.anoma.hex.Needs(enabled, R.string.own_phrase_on) {
     Options(R.string.own_phrase_length, moves::lengthIndex, R.string.own_two, R.string.own_three, R.string.own_four, R.string.own_five) { revision++ }
     Options(R.string.own_phrase_confidence, moves::phraseThreshold, R.string.own_phrase_frequent, R.string.own_phrase_normal, R.string.own_phrase_strict) { revision++ }
     Card {
@@ -263,12 +273,16 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
             Rule()
         }
         Switch(R.string.accept_space, moves::acceptSpace, R.string.accept_space_detail) {
+            revision++
             showHint = moves.acceptSpace && moves.spaceHint
         }
-        Rule(); Switch(R.string.hint_space_title, moves::spaceHint, R.string.help_hint) {
+        Rule(); ly.anoma.hex.Needs(remember(revision) { moves.acceptSpace }, R.string.accept_space) {
+        Switch(R.string.hint_space_title, moves::spaceHint, R.string.help_hint) {
             showHint = moves.acceptSpace && moves.spaceHint
+        }
         }
         Rule(); Dial(R.string.own_cursor_opacity, moves::cursorOpacity, 35..85) { opacity = moves.cursorOpacity }
+    } }
     }
 }
 

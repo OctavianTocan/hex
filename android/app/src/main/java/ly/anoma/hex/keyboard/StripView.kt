@@ -206,17 +206,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val hexFace = View(context)
     private val mark = ImageView(context)
     private val check = ImageView(context)
-    private val processingLabel = TextView(context).apply {
-        useInter(500)
-        gravity = Gravity.CENTER
-        setTextColor(ink)
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
-        isSingleLine = true
-        includeFontPadding = false
-        setText(R.string.h4x_finishing)
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        visibility = GONE
-    }
 
     private var idle = true
     /** Labs › Keyboard › Hex key on the left, as [placeHexKey] last laid the strip out. */
@@ -402,7 +391,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         well.addView(language, LayoutParams(dp(46), dp(28), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(5) })
         well.addView(speech, LayoutParams(-1, -1).apply { marginStart = dp(60); marginEnd = dp(60) })
         well.addView(scope, LayoutParams(-1, -1).apply { marginStart = dp(10); marginEnd = dp(10) })
-        well.addView(processingLabel, LayoutParams(-1, -1, Gravity.CENTER))
         // Announce the state from the well, which stays visible when the waveform stops.
         well.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         well.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -839,23 +827,21 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }
             language.visibility = if (slim) VISIBLE else GONE
             speech.visibility = language.visibility
-            scope.layoutParams = LayoutParams(if (slim) dp(46) else -1, -1, Gravity.END).apply { marginStart = dp(10); marginEnd = dp(10) }
             val keepText = processing && slim && speech.text.isNotEmpty() &&
                 speech.text != context.getString(R.string.own_voice_wait) && speech.text != context.getString(R.string.own_voice_heard)
-            if (!keepText && (phase != SpeechPhase.Listening || wasIdle || speech.text.isEmpty() ||
-                speech.text == context.getString(R.string.own_voice_wait))) speech.setText(when (phase) {
-                SpeechPhase.Opening -> R.string.own_voice_wait
-                SpeechPhase.Listening -> R.string.own_voice_heard
-                else -> R.string.h4x_finishing
-            })
+            scope.layoutParams = LayoutParams(if (slim) dp(46) else -1, -1, Gravity.END).apply { marginStart = dp(10); marginEnd = dp(10) }
+            if (processing && !keepText) speech.text = ""
+            else if (!processing && (phase != SpeechPhase.Listening || wasIdle || speech.text.isEmpty() ||
+                speech.text == context.getString(R.string.own_voice_wait))) {
+                speech.setText(if (phase == SpeechPhase.Opening) R.string.own_voice_wait else R.string.own_voice_heard)
+            }
         } else {
             if (!wasIdle && slim) { slim = false; placeVoiceControls() }
             speech.text = ""
         }
         if (idle != wasIdle) showIdle(idle)
-        // The well never changes size. On a slim bar keep the last words in the
-        // text slot. The finish key is inactive and the waveform stops immediately.
-        processingLabel.visibility = if (processing && !slim) VISIBLE else GONE
+        // Keep the selected scene and transcript mounted through insertion.
+        // The disabled check acknowledges Accept even with animations off.
         check.visibility = if (idle) GONE else VISIBLE
         check.alpha = if (processing) .4f else 1f
         hexKey.contentDescription = context.getString(when {
@@ -867,13 +853,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val state = context.getString(if (processing) R.string.h4x_finishing else R.string.keyboard_recording)
         well.contentDescription = if (idle) null else state
         if (idle || phase == SpeechPhase.Opening) scope.clear()
-        scope.visibility = if (processing) INVISIBLE else VISIBLE
-        if (!idle && !processing) scope.run(false)
+        scope.visibility = VISIBLE
+        if (!idle) scope.run(processing)
     }
     /** Before [status]: this phase's hint and whether it is idle, so the caller can close the menu first. */
     fun prepare(phase: SpeechPhase, hint: String) { this.hint = hint; idle = phase == SpeechPhase.Idle }
     fun transcript(text: String): Boolean {
-        if (slim && recording && !finishing) {
+        if (slim && (recording || finishing)) {
+            speech.ellipsize = android.text.TextUtils.TruncateAt.START
             speech.text = text.takeLast(160).replace('\n', ' ')
         }
         return slim
