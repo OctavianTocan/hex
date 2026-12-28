@@ -581,6 +581,7 @@ class HexKeyboard : InputMethodService() {
         if (editorPreview.moved(newSelStart, newSelEnd)) return
         val wasComposing = hadComposition
         hadComposition = candidatesStart >= 0 && candidatesEnd > candidatesStart
+        engine.hostComposition(candidatesStart,candidatesEnd)
         engine.updateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd)
         if (wasComposing && !hadComposition && oldSelStart == newSelStart && oldSelEnd == newSelEnd &&
             capture.phase == SpeechPhase.Idle && !editorPreview.active) engine.compositionEnded()

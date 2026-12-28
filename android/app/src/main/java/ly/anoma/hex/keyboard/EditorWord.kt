@@ -13,6 +13,7 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
     }
 
     fun pick(text: String): Pick {
+        if (spelling.isEmpty() && right.firstOrNull()?.isLetter() == true) return Pick("$text ", 0, true)
         val past = (caret - start - spelling.length).coerceAtLeast(0)
         val insert = past == 0 && right.isEmpty()
         return Pick(if (insert) "$text " else text,
@@ -58,6 +59,18 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
             return EditorWord(caret,caret-cursor+begin,word,window.take(begin).takeLast(48),window.drop(end).take(48))
         }
 
+        fun inspection(caret: Int, before: String, after: String): EditorWord? {
+            // At a word start, an explicitly labelled insertion owns zero letters.
+            if (before.length == minOf(caret, WINDOW) && before.endsWith(' ') &&
+                (after.firstOrNull()?.isLetter() == true || after.startsWith(' ')) &&
+                after.trimStart(' ').firstOrNull()?.isLetter() == true && before.trimEnd(' ').lastOrNull()?.isLetter() == true)
+                return EditorWord(caret,caret,"",before.takeLast(48),after.take(48))
+            return at(caret,before,after,1)
+        }
+
+        fun inspect(input: InputConnection, caret: Int) =
+            context(input,caret)?.let { (before,after) -> inspection(caret,before,after) }
+
         fun read(input: InputConnection,caret: Int,minimum: Int = 2): EditorWord? =
             context(input,caret)?.let { (before,after) -> at(caret,before,after,minimum) }
 
@@ -89,13 +102,16 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
 
     fun replace(input: InputConnection,plan: Pick,owns: () -> Boolean): Boolean {
         val replacement = plan.written
-        if (replacement.isBlank() || !owns() || read(input,caret,1) != this || !owns()) return false
+        fun matches() = (if (spelling.isEmpty()) inspect(input,caret) else read(input,caret,1)) == this
+        if (replacement.isBlank() || !owns() || !matches() || !owns()) return false
         input.beginBatchEdit()
         val next = plan.caret(start)
         try {
-            if (!owns() || read(input,caret,1) != this || !owns() || !input.finishComposingText() || !owns()) return false
+            if (!owns() || !matches() || !owns() || !input.finishComposingText() || !owns()) return false
             val end = start+spelling.length
-            val written = if (Build.VERSION.SDK_INT >= 34) {
+            val written = if (spelling.isEmpty()) {
+                input.commitText(replacement,1)
+            } else if (Build.VERSION.SDK_INT >= 34) {
                 input.replaceText(start,end,replacement,1,null)
             } else {
                 // Compose can queue both commands until endBatchEdit. Reading

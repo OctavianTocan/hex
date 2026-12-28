@@ -218,6 +218,10 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         if (prefix.isEmpty()) wordStart = mass else lastContinuation = prefix to mass
         return mass
     }
+    internal fun prefixIds(prefix: String): IntRange {
+        val interval = range(prefix)
+        return (interval ushr 32).toInt() until interval.toInt()
+    }
     private fun range(prefix: String): Long {
         var a = 0; var b = words
         for (i in prefix.indices) {

@@ -146,4 +146,5 @@
     <!-- Hex's settings › Keyboard. -->
     <string name="settings_auto_capitalisation">Auto-capitalisation</string>
     <string name="settings_auto_capitalisation_detail">Capitalises the start of sentences</string>
+    <string name="middle_insert">Insert %1$s before the next word</string>
 </resources>

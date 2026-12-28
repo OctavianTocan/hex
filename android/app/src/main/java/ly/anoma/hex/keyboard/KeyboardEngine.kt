@@ -373,6 +373,7 @@ internal class KeyboardEngine(
         pad = Pad.of(attribute.inputType)
         symbols = pad != null
         more = false; shift.reset()
+        hostComposition(-1,-1)
         selStart = attribute.initialSelStart; selEnd = attribute.initialSelEnd
         resumeIfEmpty()
         forgetFieldWords()
@@ -391,7 +392,7 @@ internal class KeyboardEngine(
         }
         val relocated = newSelStart != selStart || newSelEnd != selEnd
         if (relocated) {
-            val hadSpelling = liveSpelling != null
+            val hadSpelling = liveSpelling != null || middleUndo != null
             if (expectedCaret != newSelStart || newSelStart != newSelEnd) clearSpaces()
             afterRead = false
             invalidateChoices()
@@ -805,6 +806,11 @@ internal class KeyboardEngine(
                     val snapshot = guard("strip",null as JointStrip?) { strip(w,fixes,nearWords = true) } ?: return@Runnable
                     val ranked = snapshot.rank()
                     showWord(token,Suggestion.withEmoji(ranked.map(::shown),emojiFor(w)),typed)
+                    if (middleAllowed() && !afterOnce().isNullOrEmpty()) {
+                        val range = target.inspectWord(request.connection,request.caret)
+                        if (range != null && request.valid() && range.spelling == token &&
+                            range.start + token.length == request.caret) completeMiddle(request,range,w)
+                    }
                     // Only a pause can start the bounded fallback. Do not disturb
                     // a real correction or an already compelling completion.
                     if (snapshot.requests.isNotEmpty() && canLookAgain()) {
@@ -1370,6 +1376,7 @@ internal class KeyboardEngine(
         return WordOwner(target.connectionToken ?: return null,selStart)
     }
     private fun invalidateChoices() {
+        middleUndo = null
         spelling.invalidate()
         liveSpelling = null
         cancelChip()
@@ -1382,7 +1389,7 @@ internal class KeyboardEngine(
         selStart >= 0 && selStart == selEnd && surface?.correctionAllowed != false
 
     private inner class Instead(val words: List<String>,val before: String,val after: String,
-                                val owner: WordOwner? = null,val range: EditorWord? = null)
+                                val owner: WordOwner? = null,val range: EditorWord? = null,val middle: Boolean = false)
     private var instead: Instead? = null
     private var liveSpelling: Instead? = null
     internal val wordOffer get() = instead?.range ?: liveSpelling?.range
@@ -1411,15 +1418,62 @@ internal class KeyboardEngine(
         spelling.schedule(owner, ::lookAgain)
     }
 
+    private var hostStart = -1
+    private var hostEnd = -1
+    fun hostComposition(start: Int, end: Int) {
+        hostStart = start
+        hostEnd = end
+    }
+
+    private fun middleAllowed() = canLookAgain() && learnsTyping && !exerciseField && !marked &&
+        !surfaceHasDraft() && (hostStart < 0 || hostEnd <= hostStart ||
+            composing && hostStart == composingStart && hostEnd == selStart)
+
+    private fun completeMiddle(owner: WordOwner, range: EditorWord, active: TypingWord) {
+        val offset = range.caret - range.start
+        if (!middleAllowed() || offset !in 0..range.spelling.length ||
+            range.spelling.isNotEmpty() && offset == 0 ||
+            composing && (composingStart != range.start || active.token != range.spelling.take(offset))) return
+        val models = listOfNotNull(active.decoder.model, active.twin?.decoder?.model)
+        val swears = feedback.suggestSwearWords
+        val token = active.token
+        background.execute {
+            fun current() = spelling.generation == owner.generation
+            if (!current()) return@execute
+            val results = guard("middle choices",emptyList()) { MiddleChoices.choices(range,models,swears,::current) }
+            if (!current() || results.isEmpty()) return@execute
+            val apply = Runnable {
+                if (!owner.valid() || !middleAllowed() || active.token != token || wordOffer != null ||
+                    instead != null || swept != null || undo != null) return@Runnable
+                revisiting = true
+                try {
+                    offered = false
+                    steady.forget()
+                    instead = Instead(results,"","",owner,range,middle = true)
+                    surface?.suggestions(results.map { Suggestion(it,Suggestion.Kind.Word) })
+                } finally { revisiting = false }
+            }
+            main?.post(apply) ?: apply.run()
+        }
+    }
+
     private fun lookAgain(owner: WordOwner): Boolean {
         val active = word ?: return false
-        if (surfaceHasDraft() || heldAnchor != null || undo != null || swept != null) return false
-        val range = target.wordAt(owner.connection,owner.caret)
+        if (surfaceHasDraft() || heldAnchor != null || undo != null || middleUndo != null || swept != null) return false
+        val range = if (middleAllowed()) target.inspectWord(owner.connection,owner.caret)
+            else target.wordAt(owner.connection,owner.caret)
         if (!owner.valid()) return false
         val old = wordOffer
         val hostChanged = old != null && old != range
         val live = active.token.isNotEmpty()
         val matches = range != null && active.token == range.spelling && range.caret == range.start+range.spelling.length
+        if (range != null && !hostChanged && middleAllowed() && (range.spelling.isEmpty() ||
+                range.caret in (range.start+1) until (range.start+range.spelling.length))) {
+            if (!live || active.token == range.spelling.take(range.caret-range.start)) {
+                completeMiddle(owner,range,active)
+                if (range.spelling.isEmpty() || live) return false
+            }
+        }
         if (hostChanged || live && !matches) {
             // A paste or host-side replacement may keep the same caret.
             // Retire the action before showing anything for the new text.
@@ -1430,7 +1484,7 @@ internal class KeyboardEngine(
             if (range != null) revisitSoon()
             return false
         }
-        if (range == null || !starts(active,range.left)) return false
+        if (range == null || range.spelling.length < 2 || !starts(active,range.left)) return false
         if (matches) return false
         if (old == range) return false
         val whole = range.spelling
@@ -1483,11 +1537,11 @@ internal class KeyboardEngine(
     private fun pickInstead(text: String): Boolean {
         val at = instead ?: return false
         if (text !in at.words) return true
-        instead = null
         if (at.range != null && at.owner != null) {
             replaceEarlier(at.owner,at.range,text)
             return true
         }
+        instead = null
         if (secure || hasSelection() || !endsWith(at.before) || target.after(at.after.length).orEmpty() != at.after) { showStrip(emptyList()); return true }
         edited(); resetTyping(); clearSpaces()
         val rest = before().dropLast(at.before.length)
@@ -1503,6 +1557,8 @@ internal class KeyboardEngine(
             showStrip(emptyList())
             return
         }
+        val middle = instead?.middle == true || range.spelling.isEmpty()
+        if (middle && !middleAllowed()) { showStrip(emptyList()); return }
         val sequence = selectionSeq
         val plan = range.pick(text)
         val success = guard("word replacement",false) {
@@ -1524,7 +1580,8 @@ internal class KeyboardEngine(
             recordExpectedCaret(plan.caret(range.start))
             val after = before()
             rememberPick(plan, after)
-            if (learnsTyping && !privately()) guard("learning",Unit) {
+            if (middle) ownerOfWord()?.let { middleUndo = MiddleUndo(it,range,plan) }
+            if (!middle && range.spelling.isNotEmpty() && ' ' !in text && learnsTyping && !privately()) guard("learning",Unit) {
                 changed(range.spelling,text,range.left)
                 leaveAlone(text)
             }
@@ -2482,7 +2539,9 @@ internal class KeyboardEngine(
 
     /** Whether the strip's Undo tool can revert the last autocorrection: it is still right before the
      * cursor with nothing selected. */
-    val canUndoAutocorrection get() = swept?.let { it.caret >= 0 && it.caret == selStart && !secure && target.connected && !hasSelection() && endsWith(it.new) } == true || undo?.let {
+    private inner class MiddleUndo(val owner: WordOwner, val range: EditorWord, val plan: EditorWord.Pick)
+    private var middleUndo: MiddleUndo? = null
+    val canUndoAutocorrection get() = middleUndo?.owner?.valid() == true && middleAllowed() || swept?.let { it.caret >= 0 && it.caret == selStart && !secure && target.connected && !hasSelection() && endsWith(it.new) } == true || undo?.let {
         !secure && target.connected && it.caret >= 0 && it.caret == selStart && !hasSelection() && endsWith(it.committed)
     } == true
 
@@ -2490,6 +2549,23 @@ internal class KeyboardEngine(
      * right after it does, and what was typed shows as the literal chip. */
     fun undoAutocorrection() {
         if (!canUndoAutocorrection) { surface?.toolsChanged(); return }
+        middleUndo?.let { action ->
+            middleUndo = null
+            val owner = action.owner
+            val old = action.range
+            val plan = action.plan
+            val around = target.honeyContext(owner.connection,owner.caret) ?: return
+            val expected = old.left + plan.written + old.right.take(plan.advance)
+            val remaining = old.right.drop(plan.advance)
+            if (!around.first.endsWith(expected.takeLast(96)) || !around.second.startsWith(remaining.take(32)) ||
+                remaining.length < 32 && around.second != remaining || !owner.valid() || !middleAllowed()) return
+            val ok = target.exchangeAt(old.start,plan.written,old.spelling,owner.caret,owner.caret)
+            if (ok == true && owner.sameField()) {
+                if (old.caret != old.start + old.spelling.length) target.setSelection(old.caret,old.caret)
+                pasted()
+            } else surface?.toolsChanged()
+            return
+        }
         val sentence = swept
         edited()
         if (sentence != null && unsweep(sentence)) return

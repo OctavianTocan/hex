@@ -630,12 +630,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             // As in Gboard: no quotes and no chip. The word in the middle is bold, and a line under each says which of its
             // letters are the ones typed so far.
             val same = if (slot == null || typed || emoji) 0 else suggestionLayout.begunWith(s, token)
-            this.words[i].text = if (same == 0) s else android.text.SpannableString(s).apply {
+            val insert = ime.engine.wordOffer?.spelling == "" && s.isNotEmpty()
+            this.words[i].text = if (insert) "+ $s" else if (same == 0) s else android.text.SpannableString(s).apply {
                 setSpan(android.text.style.UnderlineSpan(), 0, same, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             this.words[i].useInter(if (i == 1 && !emoji) 700 else 450)
             slotViews[i].contentDescription = when {
                 s.isEmpty() -> null
+                insert -> context.getString(R.string.middle_insert, s)
                 typed -> context.getString(R.string.keyboard_keep, s)
                 fix -> context.getString(R.string.keyboard_correction, s)
                 emoji -> context.getString(R.string.keyboard_suggest_emoji, s)
