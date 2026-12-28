@@ -302,6 +302,7 @@ internal class KeyboardEngine(
     private var spaceAnchor: String? = null
     private var spaceAt = 0L
     private var pickedAnchor: String? = null
+    private var crossedAnchor: String? = null
     // With Labs › Keyboard › Punctuation after autocorrect on, the space an autocorrection or a text replacement typed
     // with its fix on space: a clause mark takes it as it takes a pick's ("keyboadr", space, "." gives "keyboard.").
     // A space typed after an unchanged word keeps it. Off, it is never set, so nothing changes.
@@ -366,7 +367,8 @@ internal class KeyboardEngine(
         protectedDraft = location in protectedEditors
         learnsTyping = fieldLearns && !protectedDraft
         resetTyping(); word = null; clearSpaces(); forgetSwipe(); toldSwipe = false; habitWatch.forget()
-        adaptive = touchLabels(); adaptive?.beginSession()
+        adaptive = if (exerciseField) null else touchLabels()
+        adaptive?.beginSession()
         fast = fastTaps()
         pad = Pad.of(attribute.inputType)
         symbols = pad != null
@@ -693,13 +695,14 @@ internal class KeyboardEngine(
         steady.forget()
         cancelChip(); word?.reset(); undo = null; expectedCaret = -1; pendingCarets.clear(); prefix = ""; kept.drop()
     }
-    private fun clearSpaces() { pulledAnchor = null; spaceAnchor = null; pickedAnchor = null; fixedAnchor = null; heldAnchor = null; swipeAnchor = null }
+    private fun clearSpaces() { crossedAnchor = null; pulledAnchor = null; spaceAnchor = null; pickedAnchor = null; fixedAnchor = null; heldAnchor = null; swipeAnchor = null }
 
     // Labs › Keyboard › Adaptive touch while it is on: the word reads your own key centres once it has them.
+    internal var exerciseField = false
     private var adaptive: AdaptiveTouch? = null
     // It learns only where autocorrect reads words: a field that takes corrections and lets Hex learn, never a password
     // or a terminal, with Autocorrect and Spatial autocorrect on and a typing model of the layout's own.
-    private fun touchLabels() = if (feedback.adaptiveTouch || feedback.improveFit)
+    private fun touchLabels() = if (!exerciseField && (feedback.adaptiveTouch || feedback.improveFit))
         adaptiveTouch()?.also { it.centresEnabled = feedback.adaptiveTouch } else null
     private val eligibleTouchField get() = correctingField && learnsTyping && !privately() && !exactField &&
         !secure && !keyEventEditor && feedback.autocorrect && feedback.spatial
@@ -854,6 +857,28 @@ internal class KeyboardEngine(
         }
     }
     /** The language that corrects this word: the one it fits, the one of the last words when both do. */
+    // A separate word buffer for the prompted board. No editor edits, labels,
+    // history, or model updates. The active language pair still competes.
+    internal fun exerciseWord(): TypingWord? {
+        val source = word ?: return null
+        if (!eligibleTouchField || source.standIn || !plainTextField() || selStart != 0 || selEnd != 0 ||
+            japanese || symbols || swiping || emojiQuery != null) return null
+        fun copy(w: TypingWord) = TypingWord(w.decoder,w.spatial).also {
+            it.retainContext = false
+            it.addsCapitals = w.addsCapitals
+            it.suggestSwearWords = w.suggestSwearWords
+            it.letterSpaces = w.letterSpaces
+            it.exercise = true
+        }
+        return copy(source).also { it.twin = source.twin?.let(::copy) }
+    }
+    internal fun exerciseFinish(w: TypingWord): String {
+        val by = corrector(w)
+        return by.finish(commit = ::smartWord) { original, replacement ->
+            keeps(by.decoder.model.language,original,replacement)
+        }?.replacement ?: w.token
+    }
+
     private fun corrector(w: TypingWord): TypingWord {
         val twin = w.twin?.takeIf { it.token == w.token } ?: return w
         if (w.shortcut || w.owned || w.slang) return w
@@ -1725,12 +1750,13 @@ internal class KeyboardEngine(
             return
         }
         val sequence = selectionSeq
+        val plan = range.pick(text)
         val success = guard("word replacement",false) {
-            target.replaceWord(owner.connection,range,text) { owner.valid() && canLookAgain() }
+            target.replaceWord(owner.connection,range,plan) { owner.valid() && canLookAgain() }
         }
         if (success && owner.sameField()) {
             if (selectionSeq == sequence) {
-                selStart = range.nextCaret(text)
+                selStart = plan.caret(range.start)
                 selEnd = selStart
             }
             // The editor ended any prior composition in the same batch.
@@ -1741,6 +1767,9 @@ internal class KeyboardEngine(
             resetTyping()
             clearSpaces()
             typedTail = ""
+            recordExpectedCaret(plan.caret(range.start))
+            val after = before()
+            rememberPick(plan, after)
             if (learnsTyping && !privately()) guard("learning",Unit) {
                 changed(range.spelling,text,range.left)
                 leaveAlone(text)
@@ -1749,6 +1778,7 @@ internal class KeyboardEngine(
         }
         if (owner.sameField()) {
             showStrip(emptyList())
+            if (success) showPredictions(before())
             if (!success && owner.valid()) {
                 // A failed or queued write is never replayed. Only inspect the
                 // resulting editor state after the batch has drained.
@@ -2057,6 +2087,14 @@ internal class KeyboardEngine(
 
     fun pickSuggestion(text: String) { chooseSuggestion(text) }
 
+    private fun rememberPick(plan: EditorWord.Pick, after: String) {
+        when {
+            plan.inserted -> pickedAnchor = after
+            plan.advance > 0 -> if (after.endsWith(" ")) crossedAnchor = after
+            else -> heldAnchor = after
+        }
+    }
+
     private fun chooseSuggestion(text: String): Boolean {
         if (pickInstead(text)) return false
         val spelling = liveSpelling
@@ -2075,9 +2113,30 @@ internal class KeyboardEngine(
         val lead = old.isEmpty() && canEndWord() && !starts(w, b) && TypingWord.endsBareWord(b)
         // A next word goes in only where the strip offers next words: never before a letter, as inside a word.
         if (old.isEmpty() && (!canEndWord() || (!lead && !starts(w, b)))) return false
+        val committed = smartWord(text)
+        if (hasSelection()) return false
+        val anchored = old.isNotEmpty() && canLookAgain() && !surfaceHasDraft()
+        val owner = if (anchored) ownerOfWord() ?: return false else null
+        val range = owner?.let { target.liveWordAt(it.connection,it.caret) }
+        if (owner != null && (range == null || range.spelling != old || range.start + old.length != owner.caret)) {
+            showStrip(emptyList())
+            return false
+        }
+        val plan = range?.pick(committed)
         val holds = SpaceRules.separates(afterOnce())
         clearSpaces()
-        val committed = smartWord(text)
+        val inserted = plan?.written ?: ((if (lead) " " else "") + (if (holds) committed else "$committed "))
+        if (owner != null && range != null && plan != null) {
+            val ok = guard("word replacement",false) {
+                target.replaceWord(owner.connection,range,plan) { owner.valid() && canLookAgain() }
+            }
+            if (!ok || !owner.sameField()) { showStrip(emptyList()); return false }
+            composing = false
+            composingStart = -1
+            selStart = plan.caret(range.start)
+            selEnd = selStart
+            recordExpectedCaret(selStart)
+        } else if (!replace(old, inserted)) return false
         // Adaptive touch: a pick of the same length teaches the letters it changed, and tapping what was typed over the
         // fix space would make teaches all of them.
         teacher?.let { t ->
@@ -2089,8 +2148,7 @@ internal class KeyboardEngine(
         // Kept as typed over a correction: twice, and it is never made again.
         val over = if (keptBefore != null && learnsTyping && feedback.autocorrect && correctingField && !exactField)
             guard("fix", null) { corrector(w).let { by -> by.replacement()?.let { by.decoder.model.language to it } } } else null
-        val inserted = (if (lead) " " else "") + (if (holds) committed else "$committed ")
-        if (replace(old, inserted)) {
+        run {
             if (keptBefore != null) { learn(w, old, keptBefore); leaveAlone(old) }
             over?.let { (language, fix) -> if (!sameSpelling(fix, old)) feedback.undo(language, old, fix) }
             if (old.isNotEmpty() && !exactField) guard("learning", Unit) { changed(old, text, b.dropLast(old.length)) }
@@ -2098,14 +2156,14 @@ internal class KeyboardEngine(
             // Looser fast taps: a correction picked for a fast word says its taps strayed further than they were read.
             if (old.isNotEmpty()) tuner?.picked(old, text, w.speed)
             resetTyping()
-            val after = advanceBefore(b, old.length, inserted)
-            if (holds) heldAnchor = after else pickedAnchor = after
+            val after = if (plan != null) before() else advanceBefore(b, old.length, inserted)
+            if (plan != null) rememberPick(plan,after)
+            else if (holds) heldAnchor = after else pickedAnchor = after
             wordEnded(after)
             showPredictions(after)
             inputDone()
             return true
         }
-        return false
     }
 
     private fun sameSpelling(a: String, b: String) = a.replace('\u2019', '\'') == b.replace('\u2019', '\'')
@@ -2201,7 +2259,7 @@ internal class KeyboardEngine(
                 if (commitToTarget(" ")) afterSpace(now, advanceBefore(b, 0, " "))
                 return
             }
-            sameAnchor(pickedAnchor, b) -> { clearSpaces(); spaceAnchor = b; spaceAt = now; showPredictions(b); return }
+            sameAnchor(pickedAnchor, b) || sameAnchor(crossedAnchor, b) -> { clearSpaces(); spaceAnchor = b; spaceAt = now; showPredictions(b); return }
             (word != null || (wordField && literalLayout)) && !exactField && sameAnchor(spaceAnchor, b) &&
                 now - spaceAt <= SpaceRules.DOUBLE_SPACE_MS && SpaceRules.periodFits(b) -> {
                 clearSpaces()

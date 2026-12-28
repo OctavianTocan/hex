@@ -8,6 +8,17 @@ import ly.anoma.hex.typing.TypingWord
  * absolute caret and the word's complete suffix, even at the field's start. */
 internal data class EditorWord(val caret: Int,val start: Int,val spelling: String,
                                val left: String,val right: String) {
+    data class Pick(val written: String, val advance: Int, val inserted: Boolean) {
+        fun caret(start: Int) = start + written.length + advance
+    }
+
+    fun pick(text: String): Pick {
+        val past = (caret - start - spelling.length).coerceAtLeast(0)
+        val insert = past == 0 && right.isEmpty()
+        return Pick(if (insert) "$text " else text,
+            if (past == 0 && right.startsWith(' ')) 1 else past, insert)
+    }
+
     fun nextCaret(replacement: String) = start+replacement.length+(caret-start-spelling.length).coerceAtLeast(0)
 
     companion object {
@@ -17,7 +28,7 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
         private fun unsafe(c: Char?) = c != null && (c.isLetterOrDigit() || c in "_#@/\\-" ||
             c.category == CharCategory.NON_SPACING_MARK)
 
-        fun at(caret: Int,before: String,after: String): EditorWord? {
+        @JvmOverloads fun at(caret: Int,before: String,after: String,minimum: Int = 2): EditorWord? {
             if (caret < 0 || before.length != minOf(caret,WINDOW)) return null
             val window = before+after
             val cursor = before.length
@@ -35,7 +46,7 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
             // inside a word stay part of its spelling.
             if (begin < end && window[begin] == '\'') begin++
             if (end > begin && window[end-1] in "'’") end--
-            if (end-begin !in 2..TypingWord.MAX_LENGTH || begin == 0 && before.length < caret ||
+            if (end-begin !in minimum..TypingWord.MAX_LENGTH || begin == 0 && before.length < caret ||
                 end == window.length && after.length == WINDOW) return null
             val word = window.substring(begin,end)
             if (!word.first().isLetter() || !word.last().isLetter()) return null
@@ -47,7 +58,10 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
             return EditorWord(caret,caret-cursor+begin,word,window.take(begin).takeLast(48),window.drop(end).take(48))
         }
 
-        fun read(input: InputConnection,caret: Int): EditorWord? {
+        fun read(input: InputConnection,caret: Int,minimum: Int = 2): EditorWord? =
+            context(input,caret)?.let { (before,after) -> at(caret,before,after,minimum) }
+
+        private fun context(input: InputConnection,caret: Int): Pair<String,String>? {
             if (caret < 0) return null
             val near = input.getSurroundingText(WINDOW,WINDOW,0)
             if (near != null) {
@@ -55,7 +69,7 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
                 if (near.offset >= 0) {
                     if (near.offset+near.selectionStart != caret) return null
                     val text = near.text.toString()
-                    return at(caret,text.take(near.selectionStart).takeLast(WINDOW),text.drop(near.selectionEnd).take(WINDOW))
+                    return text.take(near.selectionStart).takeLast(WINDOW) to text.drop(near.selectionEnd).take(WINDOW)
                 }
             }
             // Some Compose editors omit the absolute offset. Require a bounded
@@ -64,18 +78,22 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
             val left = input.getTextBeforeCursor(caret+1,0)?.toString() ?: return null
             if (left.length != caret) return null
             val right = input.getTextAfterCursor(WINDOW,0)?.toString() ?: return null
-            return at(caret,left.takeLast(WINDOW),right)
+            return left.takeLast(WINDOW) to right
         }
     }
 
     /** One exact replacement. Never delete first or retry an uncertain edit.
      * Older editors queue the composing region and commit in the same batch. */
-    fun replace(input: InputConnection,replacement: String,owns: () -> Boolean): Boolean {
-        if (replacement.isBlank() || !owns() || read(input,caret) != this || !owns()) return false
+    fun replace(input: InputConnection,replacement: String,owns: () -> Boolean) =
+        replace(input,Pick(replacement,nextCaret(replacement)-start-replacement.length,false),owns)
+
+    fun replace(input: InputConnection,plan: Pick,owns: () -> Boolean): Boolean {
+        val replacement = plan.written
+        if (replacement.isBlank() || !owns() || read(input,caret,1) != this || !owns()) return false
         input.beginBatchEdit()
-        val next = nextCaret(replacement)
+        val next = plan.caret(start)
         try {
-            if (!owns() || !input.finishComposingText() || !owns()) return false
+            if (!owns() || read(input,caret,1) != this || !owns() || !input.finishComposingText() || !owns()) return false
             val end = start+spelling.length
             val written = if (Build.VERSION.SDK_INT >= 34) {
                 input.replaceText(start,end,replacement,1,null)
@@ -96,8 +114,10 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
         // Never undo, delete or retry an uncertain edit. A delayed host
         // acknowledgement can still update the caret through the normal path.
         if (!owns()) return false
-        val now = read(input,next) ?: return false
-        return owns() && now.start == start && now.spelling == replacement &&
-            now.left == left && now.right == right
+        val (before, after) = context(input,next) ?: return false
+        val expected = (left + replacement + right.take(plan.advance)).takeLast(WINDOW)
+        val remaining = right.drop(plan.advance)
+        return owns() && before.endsWith(expected) &&
+            (if (right.length < 48) after == remaining else after.startsWith(remaining))
     }
 }
