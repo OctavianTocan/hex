@@ -460,6 +460,15 @@ class HexKeyboard : InputMethodService() {
     /** The field's type as Hex last started in it: an app can change it in place (restarting the same box). */
     private var fieldType = 0 to 0
     private var typeChanged = false
+    // Some compositors restart the same visible input connection without
+    // delivering another onStartInputView. Rebuild only if that callback did
+    // not already configure this field.
+    private val resumeTyping = Runnable {
+        if (inField && viewing && isInputViewShown && bar == null && view != null &&
+            capture.phase == SpeechPhase.Idle && currentInputConnection != null) engine.configureTyping(keepWord = true)
+    }
+    private var hadComposition = false
+
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         view?.clearPreviews()
@@ -474,12 +483,16 @@ class HexKeyboard : InputMethodService() {
         nextEnglish = null
         field.started(attribute.packageName)
         capture.leave()
+        main.removeCallbacks(resumeTyping)
+        hadComposition = false
         engine.startInput(attribute)
+        if (restarting && viewing) main.post(resumeTyping)
         editorPreview.sampleInk()
         inField = true
     }
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        main.removeCallbacks(resumeTyping)
         if (ly.anoma.hex.own.PhoneWriter.preferred(this) || ly.anoma.hex.own.Moves.of(this).phraseModel == 2)
             ly.anoma.hex.own.PhoneWriter.foreground()
         if (!restarting) main.post { if (isInputViewShown) lookAround() }
@@ -534,7 +547,11 @@ class HexKeyboard : InputMethodService() {
                                    candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         if (editorPreview.moved(newSelStart, newSelEnd)) return
+        val wasComposing = hadComposition
+        hadComposition = candidatesStart >= 0 && candidatesEnd > candidatesStart
         engine.updateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd)
+        if (wasComposing && !hadComposition && oldSelStart == newSelStart && oldSelEnd == newSelEnd &&
+            capture.phase == SpeechPhase.Idle && !editorPreview.active) engine.compositionEnded()
         view?.selectionMoved(newSelStart, newSelEnd, oldSelStart != newSelStart || oldSelEnd != newSelEnd)
     }
 
@@ -1059,8 +1076,9 @@ class HexKeyboard : InputMethodService() {
     /** Whether Hex types a physical key into the editor itself: a field the model reads words and corrections for, and
      * never under the voice bar, which has no text to type into. */
     private fun typesHardwareKeys() = bar == null && engine.hardwareTyping
-    override fun onFinishInputView(finishingInput: Boolean) { leaveEditor(finishingInput); super.onFinishInputView(finishingInput) }
+    override fun onFinishInputView(finishingInput: Boolean) { main.removeCallbacks(resumeTyping); leaveEditor(finishingInput); super.onFinishInputView(finishingInput) }
     override fun onFinishInput() {
+        main.removeCallbacks(resumeTyping)
         field.finished(); Nearby.forget(); Habits.saveAll()
         leaveEditor(fieldGone = true); inField = false; super.onFinishInput()
     }

@@ -105,6 +105,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
      * but the model's completions, next words, autocorrection, tap correction and emoji keywords are English's
      * and stay off. */
     var standIn = false
+    // No-learning editors can consult the dictionary without caching their prefixes.
+    var retainContext = true
     /** Labs › Keyboard › Adaptive touch while it is on: taps are read on your own key centres once it has them. */
     var adaptive: AdaptiveTouch? = null
         set(value) { twin?.adaptive = value; field = value }
@@ -129,12 +131,26 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         previousText = previousWord(before).takeIf { it.isNotEmpty() }
         previous = model.context(previousText.orEmpty())
         sentenceStart = startsSentence(before)
-        model.habits?.stand(before)
+        if (retainContext) model.habits?.stand(before)
         finished = null
         if (before.isEmpty()) return
         finished = pending?.takeIf { sameText(before, it.anchor) }
         pending = null
     }
+    /** Read a committed word and its context without advancing habits or
+     * creating synthetic taps. This instance is never used to commit Space. */
+    fun inspect(text: String, rest: String) {
+        twin?.inspect(text,rest)
+        token = text
+        before = rest
+        previousText = previousWord(rest).takeIf { it.isNotEmpty() }
+        previous = model.context(previousText.orEmpty())
+        sentenceStart = startsSentence(rest)
+        // The worker searches spelling candidates. Reopening a word never
+        // runs the hardware autocorrect search on the UI thread.
+        physical = false
+    }
+
     fun restored(text: String, before: String) { reset(before); explicit(text) } // No taps: space keeps the undone spelling.
     /** Up to three words for the strip between words (iOS #2125): at a sentence's start three common
      * first words, after a comma or other mid-sentence mark words that start a clause, after a word
@@ -153,7 +169,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
                 val finished = currentToken(text.dropLast(1)) ?: return emptyList()
                 val previous = lookup(finished.lowercase())
                 val index = model.context(previous)
-                model.habits?.stand(text)
+                if (retainContext) model.habits?.stand(text)
                 val next = if (index >= 0) model.nextWords(index, suggestSwearWords, fill = false) else emptyList()
                 (next + commonWords[model.language].orEmpty()).filter {
                     it.lowercase() != previous && !model.neverSuggest.blocks(it.lowercase(), suggestSwearWords, index)
@@ -236,9 +252,65 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
      * Both the single-language and bilingual strips sort these same scores. */
     internal data class Ranked(val slot: Suggestion, val cost: Double, val alternative: Boolean = false)
 
+    /** A main-dictionary word, name, personal entry or shortcut is protected
+     * in either language. An uncommon validation-only form may have a much
+     * more likely neighbor, but that remains an explicit choice only. */
+    internal fun spellingLimit(): Double? {
+        if (standIn || shortcut || protected() || token.length !in 3..24 || !token.all(Char::isLetter) ||
+            owned || blocked(token)) return null
+        val lower = lookup(token.lowercase(Locale.ROOT))
+        if (model.index(lower) >= 0 || (model.capitals?.percent(lower) ?: -1) >= 95 ||
+            model.spellings?.of(lower) != null || slang) return null
+        val rare = model.validCost(lower)
+        if (knows(lower) && (rare == null || rare < 14.0)) return null
+        // Don't crowd out a good continuation of an unfinished word.
+        val continuation = model.completions(lower,suggestSwearWords,previous,retainContext).any {
+            model.begins(it,lower) && model.languageCost(previous,it) <= 8.0
+        }
+        if (continuation || decoder.personal?.completions(lower,1)?.isNotEmpty() == true) return null
+        return if (rare == null) 22.0 else rare-4.0
+    }
+
+    internal fun spellingRequest(limit: Double) =
+        SpellingChoices.Request(model,token.lowercase(Locale.ROOT),previous,suggestSwearWords,limit)
+
+    internal fun spellingSlot(text: String): Suggestion? {
+        if (blocked(text) || text.equals(token,true)) return null
+        val display = if (addsCapitals) shown(text) else matchCase(token,text)
+        return Suggestion(display,Suggestion.Kind.Word)
+    }
+
+    /** In a Spanish sentence the other dictionary can recognize an unaccented
+     * spelling. Keep general fuzzy matching off for known words. A single acute
+     * accent is still useful if the Spanish lexicon strongly favors it. */
+    fun accentAlternative(): Suggestion? {
+        if (model.language != "es" || standIn || protected() || owned || shortcut ||
+            twin?.owned == true || twin?.shortcut == true || token.length !in 3..24 ||
+            !token.all(Char::isLetter) || blocked(token)) return null
+        val lower = token.lowercase(Locale.ROOT)
+        if (lower.any { it in "áéíóú" } || (model.capitals?.percent(lower) ?: -1) >= 95) return null
+        val original = model.index(lower)
+        var best = if (original >= 0) model.unigramCost(original) - 2.0 else 13.0
+        var choice: Suggestion? = null
+        for (i in lower.indices) {
+            val vowel = "aeiou".indexOf(lower[i])
+            if (vowel < 0) continue
+            val candidate = lower.replaceRange(i, i + 1, "áéíóú"[vowel].toString())
+            val index = model.index(candidate)
+            if (index < 0 || model.unigramCost(index) >= best) continue
+            choice = spellingSlot(candidate) ?: continue
+            best = model.unigramCost(index)
+        }
+        return choice
+    }
+
+    /** Standalone synchronous caller. The IME only sends requests to its
+     * existing words executor and ranks their answers on the input thread. */
     @JvmOverloads
-    fun strip(autocorrect: Boolean = true, nearWords: Boolean = autocorrect, carried: String? = null) =
-        rankedStrip(autocorrect,nearWords,carried) { true }.map { it.slot }
+    fun strip(autocorrect: Boolean = true, nearWords: Boolean = autocorrect, carried: String? = null): List<Suggestion> {
+        val snapshot = JointStrip.prepare(this,autocorrect,nearWords,carried) { one,_ -> one === this }
+        return snapshot.rank(snapshot.requests.associate { it.model to it.find { true } })
+    }
 
     internal fun rankedStrip(autocorrect: Boolean, nearWords: Boolean, carried: String?,
                              allowFix: (String) -> Boolean): List<Ranked> {
@@ -314,13 +386,14 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         if (readings && token.length >= 3) read()
         // Your own words before the rest of the dictionary's (iOS lists UILexicon terms with them).
         for (w in personalCompletions) add(yours(w))
-        if (!standIn) for (w in model.completions(lower, suggestSwearWords, previous)) add(shown(model.text(w)))
+        if (!standIn) for (w in model.completions(lower, suggestSwearWords, previous,retainContext)) add(shown(model.text(w)))
         if (readings && token.length < 3) read()
         if (pool.isEmpty()) return listOf(typed)
         val words = pool.map { text ->
             val kind = if (text == fix && allowFix(text)) Suggestion.Kind.Fix else Suggestion.Kind.Word
             val slot = Suggestion(text,kind)
-            Ranked(slot,rank(slot,carried),text == near || text.lowercase(Locale.ROOT) in alternatives)
+            val key = text.lowercase(Locale.ROOT)
+            Ranked(slot,rank(slot,carried),text == near || key in alternatives)
         }.sortedBy { it.cost }
         // Reserve a literal only for a neighboring reading that actually made
         // the shortlist. A third-place possibility cannot evict itself.
@@ -381,7 +454,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         if (slang) best = minOf(best, 8.0)
         if (model.language == "en" && lower in englishFixes) best = minOf(best, 6.0)
         if (near && spatial && !protected()) decision().readings.firstOrNull()?.let { best = minOf(best, decoder.nats(it, previous)) }
-        if (unfinished) model.completions(lower, suggestSwearWords, previous).forEach { best = minOf(best, model.languageCost(previous, it) + UNFINISHED) }
+        if (unfinished) model.completions(lower, suggestSwearWords, previous,retainContext).forEach { best = minOf(best, model.languageCost(previous, it) + UNFINISHED) }
         return best
     }
 
@@ -730,7 +803,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     fun suggestions(): List<String> {
         if (standIn || token.length !in 1..MAX_LENGTH) return emptyList()
         val options = LinkedHashMap<String, Int>()
-        for (w in model.completions(lookup(token.lowercase()), suggestSwearWords, previous)) options[model.text(w)] = model.frequencyCost(w)
+        for (w in model.completions(lookup(token.lowercase()), suggestSwearWords, previous,retainContext)) options[model.text(w)] = model.frequencyCost(w)
         if (spatial && options.size < 3 && token.length >= 2 && !protected()) for (r in decision().readings)
             options.putIfAbsent(r.text, r.frequency)
         return options.entries.sortedWith(compareBy<Map.Entry<String, Int>> { it.value }.thenBy { it.key })

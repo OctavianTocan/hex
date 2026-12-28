@@ -17,6 +17,9 @@ internal interface KeyboardSurface {
     fun toolsChanged() {}
     fun clearEditFeedback() {}
     val composingPreview: Boolean get() = false
+    val correctionAllowed: Boolean get() = true
+    fun pauseIdlePrediction() {}
+    fun resumeIdlePrediction() {}
     fun beforePredictionKey(letter: String?) {}
     fun acceptPrediction(): Boolean = false
 }

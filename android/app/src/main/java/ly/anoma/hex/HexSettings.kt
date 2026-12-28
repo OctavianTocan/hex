@@ -68,7 +68,7 @@ import ly.anoma.hex.words.WordsStore
 
 internal enum class Page(val title: Int) {
     SystemSettings(R.string.home_keyboard_settings), Setup(R.string.home_run_setup),
-    Analytics(R.string.analytics_title), Updates(R.string.app_updates_title),
+    Analytics(R.string.analytics_title), Updates(R.string.app_updates_title), Changelog(R.string.release_history),
     Tonette(R.string.tonette), Templates(R.string.templates), Grammar(R.string.grammar), Suggestions(R.string.suggestions_home),
     Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Paint(R.string.own_paint), Motion(R.string.own_motion), Scene(R.string.own_scene), Words(R.string.own_suggestions_title), Bar(R.string.own_bar), Dictionary(R.string.own_dictionary), Writing(R.string.own_writing), Crashes(R.string.own_crash), Backup(R.string.own_backup), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
     Labs(R.string.settings_labs), Animations(R.string.own_animations), Audio(R.string.own_audio), Haptics(R.string.own_vibration),
@@ -425,6 +425,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.SystemSettings, Page.Setup -> Unit
                     Page.Analytics -> ly.anoma.hex.own.AnalyticsPage()
                     Page.Updates -> Updates.SettingsCard()
+                    Page.Changelog -> ly.anoma.hex.own.ChangelogPage()
                     Page.Tonette -> ly.anoma.hex.own.TonettePage()
                     Page.SoundPacks -> ly.anoma.hex.own.SoundPacks(speech, revision)
                     Page.Audio -> {

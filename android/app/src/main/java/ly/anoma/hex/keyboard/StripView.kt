@@ -79,31 +79,30 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     // Android can post a click after ACTION_UP. Bind it to the word under the
     // finger, including long presses, even if a delayed refresh arrives meanwhile.
     private inner class SuggestionSlot(val index: Int) : FrameLayout(this@StripView.context) {
-        private var held: (() -> String?)? = null
+        private var held: (() -> KeyboardEngine.SlotAction?)? = null
         val locked get() = held != null
-        fun choice() = if (held == null) offered[index] else held?.invoke()
+        fun choice(): KeyboardEngine.SlotAction? {
+            val action = held?.let { it() } ?: if (held == null) actions[index] else null
+            return action?.takeIf { isShown && it.valid() && it.text == offered[index] }
+        }
         private fun unlock() {
             held = null
             if (slotViews.none { it.locked }) {
                 val next = deferred
                 deferred = null
-                if (next != null && next.editor == ime.editorSession && next.revision == ime.engine.editRevision)
+                if (next != null && next.editor == ime.editorSession && next.revision == ime.engine.editRevision &&
+                    next.generation == ime.engine.choiceRevision && next.connection === ime.currentInputConnection &&
+                    next.range == ime.engine.wordOffer && !ime.engine.secure)
                     showSuggestions(next.slots,next.token)
             }
         }
 
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                val word = offered[index]
-                val owner = ime.editorSession
-                val revision = ime.engine.editRevision
-                val start = ime.engine.selectionStart
-                val end = ime.engine.selectionEnd
-                held = {
-                    word?.takeIf { owner == ime.editorSession && revision == ime.engine.editRevision &&
-                        start == ime.engine.selectionStart && end == ime.engine.selectionEnd && !ime.engine.secure &&
-                        offered[index] == it && isShown }
-                }
+                val action = actions[index]
+                // Capture even a null action: a later frame must never supply
+                // a replacement for the choice that was under this finger.
+                held = { action }
             }
             val handled = super.dispatchTouchEvent(event)
             if (event.actionMasked == MotionEvent.ACTION_UP) {
@@ -113,7 +112,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             return handled
         }
     }
-    private class Deferred(val slots: List<Suggestion?>, val token: String, val editor: Int, val revision: Int)
+    private class Deferred(val slots: List<Suggestion?>, val token: String, val editor: Int, val revision: Int,
+                           val generation: Long,val connection: Any?,val range: EditorWord?)
     private var deferred: Deferred? = null
     private val slotViews: List<SuggestionSlot> = List(3) { SuggestionSlot(it) }
     private val words = List(3) { Word(context) }
@@ -128,14 +128,18 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private var waiting: Pair<List<Suggestion?>, String>? = null
     private var waitingEditor = -1
     private var waitingRevision = -1
+    private var waitingGeneration = -1L
+    private var waitingConnection: Any? = null
     private val showWaiting = Runnable {
         val pending = waiting
         waiting = null
         if (pending != null && waitingEditor == ime.editorSession && waitingRevision == ime.engine.editRevision &&
+            waitingGeneration == ime.engine.choiceRevision && waitingConnection === ime.currentInputConnection &&
             !ime.engine.secure && isShown) showSuggestions(pending.first,pending.second)
     }
     private val dividers = List(2) { View(context) }
     private var offered = arrayOfNulls<String>(3)
+    private val actions = arrayOfNulls<KeyboardEngine.SlotAction>(3)
     private val refusable = BooleanArray(3)
     private val menuKey = TextView(context)
     // The tools in the hint's place while the strip has nothing else to show (Labs › Keyboard ›
@@ -301,12 +305,16 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }
             slotViews[i].apply {
                 isFocusable = true
-                setOnClickListener { host.flushRollover(); choice()?.let(ime.engine::pickSuggestion) }
+                setOnClickListener {
+                    val original = choice()
+                    host.flushRollover()
+                    original?.pick?.invoke()
+                }
                 // A normal tap still chooses the word. Holding opens a question without changing the dictionary.
                 // Android supplies one long-press tick after a handled long click.
                 setOnLongClickListener {
                     isHapticFeedbackEnabled = ime.feedback.haptics
-                    val word = choice()
+                    val word = choice()?.text
                     if (word == null || !refusable[i]) false
                     else {
                         val owner = ime.editorSession
@@ -539,13 +547,16 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // Never delay an edit: an old literal or a stale side candidate must
         // not remain tappable just because the middle word still matches.
         val matches = token == shownToken && shownEditor == ime.editorSession &&
+            actions.all { it == null || it.valid() } &&
             shownRevision == ime.engine.editRevision &&
             offered.indices.all { i -> offered[i] == slots.getOrNull(i)?.text }
-        if (quick && matches && token.isNotEmpty() && slots.any { it != null } && offered.any { it != null } && !ime.engine.swiping && Moves.of(context).wordsWait &&
+        if (quick && matches && ime.engine.wordOffer == null && token.isNotEmpty() && slots.any { it != null } && offered.any { it != null } && !ime.engine.swiping && Moves.of(context).wordsWait &&
             (waiting == null || now - waitsSince < 500)) {
             if (waiting == null) waitsSince = now
             waitingEditor = ime.editorSession
             waitingRevision = ime.engine.editRevision
+            waitingGeneration = ime.engine.choiceRevision
+            waitingConnection = ime.currentInputConnection
             waiting = slots to token
             removeCallbacks(showWaiting); postDelayed(showWaiting, Moves.of(context).wordPause.toLong().coerceAtMost(500 - (now - waitsSince)))
         } else showSuggestions(slots, token)
@@ -556,7 +567,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // choices through that click, then apply only a still-current update.
         if (slotViews.any { it.locked } && token == shownToken && shownEditor == ime.editorSession &&
             shownRevision == ime.engine.editRevision && !ime.engine.secure) {
-            deferred = Deferred(slots,token,ime.editorSession,ime.engine.editRevision)
+            deferred = Deferred(slots,token,ime.editorSession,ime.engine.editRevision,
+                ime.engine.choiceRevision,ime.currentInputConnection,ime.engine.wordOffer)
             return
         }
         deferred = null
@@ -568,11 +580,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         if (slots.any { it?.kind == Suggestion.Kind.Typed } || ime.engine.swiping) { notice = null; ime.pictures.done() }
         val shown = List(Suggestion.SLOTS) { slots.getOrNull(it) }
         // Other words for one the cursor was put in are no typing either.
-        onlyNext = ime.engine.revisiting || shown.all { it == null || it.kind == Suggestion.Kind.Next } && !ime.engine.swiping
+        onlyNext = ime.engine.wordOffer == null && shown.all { it == null || it.kind == Suggestion.Kind.Next } && !ime.engine.swiping
         val next = Array(Suggestion.SLOTS) { shown[it]?.text }
         // New suggestions (a letter typed, a word picked, another field) bring them back from the tools key's swap.
         if (!next.contentEquals(offered)) toolsPinned = false
         offered = next
+        for (i in actions.indices) actions[i] = next[i]?.let(ime.engine::bindSuggestion)
         wordMotion.before()
         for (i in 0..2) {
             val slot = shown[i]
@@ -950,7 +963,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     override fun onDetachedFromWindow() {
         removeCallbacks(expireSpeechNote)
         removeCallbacks(copyExpired)
-        removeCallbacks(showWaiting); waiting = null; deferred = null; shownToken = ""; wordMotion.stop()
+        removeCallbacks(showWaiting); waiting = null; waitingConnection = null; deferred = null; shownToken = ""; wordMotion.stop()
+        actions.fill(null)
+        offered.fill(null)
         cancelGestures()
         reveal?.cancel(); reveal = null; well.clipBounds = null
         super.onDetachedFromWindow()

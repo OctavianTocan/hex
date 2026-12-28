@@ -258,6 +258,40 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         }
         return -1
     }
+    /** Seek the first UTF-8 spelling with this stem. The limit bounds work
+     * independently of the size of the mapped validation dictionary. */
+    fun spellingsStartingWith(prefix: String, current: () -> Boolean, accept: (String,Double) -> Unit) {
+        val data = validWords ?: return
+        val key = prefix.encodeToByteArray()
+        var lo = 0
+        var hi = data.limit()
+        while (lo < hi) {
+            var start = (lo+hi) ushr 1
+            while (start > lo && data.get(start-1) != 10.toByte()) start--
+            var cmp = 0
+            for (i in key.indices) {
+                if (start+i >= hi) { cmp = -1; break }
+                cmp = (data.get(start+i).toInt() and 255) - (key[i].toInt() and 255)
+                if (cmp != 0) break
+            }
+            if (cmp >= 0) hi = start else {
+                while (start < hi && data.get(start) != 10.toByte()) start++
+                lo = minOf(start+1,hi)
+            }
+        }
+        repeat(128) {
+            if (!current() || lo+key.size > data.limit() || key.indices.any { data.get(lo+it) != key[it] }) return
+            var end = lo+key.size
+            while (end < data.limit() && data.get(end) != 10.toByte()) end++
+            if (end-lo <= 112) {
+                val line = ByteArray(end-lo) { data.get(lo+it) }.decodeToString()
+                val cost = line.substringAfter('\t',"").toIntOrNull()?.let { .92 + it*.125 } ?: 15.0
+                accept(line.substringBefore('\t'),cost)
+            }
+            lo = end+1
+        }
+    }
+
     fun validLiteral(word: String) = validEntry(word) >= 0
     /** What a listed spelling outside the model costs as a word, -ln P with the model's backoff, from
      * how often the books use it; null when it isn't listed or its list has no counts (English). */
@@ -275,9 +309,9 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     private val prefixCache = object : LinkedHashMap<Prefix, IntArray>(96, 0.75f, true) {
         override fun removeEldestEntry(eldest: Map.Entry<Prefix, IntArray>?) = size > 96
     }
-    @Synchronized fun completions(prefix: String, swears: Boolean, previous: Int): IntArray {
+    @JvmOverloads @Synchronized fun completions(prefix: String, swears: Boolean, previous: Int, retain: Boolean = true): IntArray {
         val key = Prefix(prefix, swears, neverSuggest.restrictedContext(previous))
-        val plain = prefixCache.getOrPut(key) { rankCompletions(key) }
+        val plain = if (retain) prefixCache.getOrPut(key) { rankCompletions(key) } else rankCompletions(key)
         if (prefix.isEmpty()) return plain
         // What the person or the sentence makes likelier goes among the commonest.
         val more = habits?.completions(prefix, previous).orEmpty() + sentence?.completions(range(prefix), prefix.length, previous).orEmpty()

@@ -14,12 +14,22 @@ node "$own/models.mjs"
 g diff --quiet || stop "The lists of themes or models changed: look at them and commit."
 apk=$out/app-own.apk
 tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
-ask=(-PhexFeedbackKey= -PownBuild="$code" -PownName="$name" -PownServer="$address" assembleOwn)
+# Only the previously published feed can tell us which earlier builds shipped.
+# A local rebuild can reuse the last manifest if the download host is offline.
+history=app/build/generated/own-changelog/h4x-changelog.json
+mkdir -p "$root/android/${history%/*}"
+previous="$root/android/app/build/previous-release.json"
+if ! curl --max-time 20 --max-filesize 100000 -fsS "${address}latest.json" -o "$previous"; then
+  cp "$out/latest.json" "$previous"
+fi
+python3 -I "$own/changelog.py" "$code" "$name" < "$previous" > "$root/android/$history"
+ask=(-PhexFeedbackKey= -PownBuild="$code" -PownName="$name" -PownServer="$address" -PownChangelog=true assembleOwn)
 if [ -z "${builder:-}" ]; then
   (cd "$root/android" && ./gradlew --console=plain -q -Dorg.gradle.java.home="$JAVA_HOME" "${ask[@]}")
 else
   # What is no longer in the repository goes there too; what Gradle keeps for the next time stays.
   g archive HEAD android resources/audio/sounds | tailscale ssh "$builder" "mkdir -p hex-own-build && cd hex-own-build && rm -rf android/app/src resources && tar x"
+  tailscale ssh "$builder" "cd hex-own-build/android && mkdir -p ${history%/*} && cat > $history" < "$root/android/$history"
   tailscale ssh "$builder" "cd hex-own-build/android && rm -rf app/build/outputs/apk && export ANDROID_HOME=\$HOME/Android/Sdk JAVA_HOME=\$HOME/opt/jdk-21 && ./gradlew --no-daemon --console=plain -q $(printf '%q ' "${ask[@]}")" < /dev/null
   rm -rf "$out"; mkdir -p "$out"
   tailscale ssh "$builder" "cd hex-own-build/android/app/build/outputs/apk/own && tar c ." < /dev/null | tar x -C "$out"
