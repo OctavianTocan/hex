@@ -69,6 +69,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
         currency = if (typing.localCurrency) ly.anoma.hex.keyboard.LocalCurrency.local() else null, compactGerman = typing.compactGerman, hungarianQwerty = typing.hungarianQwerty)
     val lines = page.lines
     val alphabet = lines.joinToString("")
+    val useHoney = sample.honeycomb && HoneyGrid.supports(alphabet)
     val language = TwoLanguages.second(context, layout.layoutCode)?.let {
         layout.layoutCode.uppercase() + " • " + it.uppercase()
     } ?: layout.label
@@ -92,6 +93,12 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
     val side = painterResource(symbol(if (sideKey == SideKey.Switch) R.drawable.ic_own_globe else R.drawable.ic_emoji))
     val mic = painterResource(symbol(R.drawable.ic_mic))
     val rows = if (numberRow) 5 else 4
+    val landscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val normal = ly.anoma.hex.keyboard.KeySize.of(context.resources,typing.heightShare).rows
+    val numbered = ly.anoma.hex.keyboard.KeyRows.withNumberRow(normal,landscape)
+    val bottom = if (landscape) normal else ly.anoma.hex.keyboard.KeyRows.bottom(normal)
+    val digitFraction = if (page.digits == null) 0f else numbered.digits.pitch /
+        (numbered.digits.pitch + 3*numbered.letters.pitch + bottom.pitch)
     val photo = if (ground == Ground.Photo) Backdrop.photo(context)?.asImageBitmap() else null
     val contour = remember { android.graphics.Path() }
     val shape = remember { contour.asComposePath() }
@@ -129,6 +136,8 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
         val left = 2f * whole + if (hand == Hand.Right) (size.width - 4f * whole) * FREE else 0f
         val key = wide / 10f
         val high = ROW * whole
+        val digitHigh = rows * high * digitFraction
+        val honeyHigh = (rows * high - digitHigh) / 4f
         val gap = 0.6f * whole
 
         fun surface(at: Offset, box: Size, colour: Int, special: Boolean = false, space: Boolean = false, honey: Boolean = false) {
@@ -141,7 +150,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 val top = at.y + (box.height - tall) / 2; val low = if (depth == Depth.Edge && framed) 0.7f * whole * amount else 0f
                 val cut = if (honey) Silhouette.Hexagon else if (pill || round && special) Silhouette.Capsule else silhouette
                 fun face(fill: Color, y: Float = top, height: Float = tall, style: DrawStyle = Fill) {
-                    cut.trace(contour, at.x, y, box.width, height, corner, if (honey) 50 else if (pill || round && special) 100 else sample.detail)
+                    cut.trace(contour, at.x, y, box.width, height, corner, if (honey) -1 else if (pill || round && special) 100 else sample.detail)
                     drawPath(shape, fill, style = style)
                 }
                 if (framed) when (depth) {
@@ -201,27 +210,39 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
         }
         var row = 0
         page.digits?.let { digits ->
-            digits.forEachIndexed { i, c -> written("$c", cap(row, i.toFloat(), 1f, keyFill), 4.4f) }
+            digits.forEachIndexed { i, c ->
+                val place = if (!useHoney) cap(row, i.toFloat(), 1f, keyFill) else {
+                    val cell = wide / digits.length
+                    val origin = Offset(left + cell*(i+.025f), 2.5f*whole + .025f*digitHigh)
+                    val bounds = Size(cell*.95f, digitHigh*.95f)
+                    surface(origin,bounds,keyFill,honey = true)
+                    origin to bounds
+                }
+                written("$c",place,4.4f)
+            }
             row++
         }
-        if (sample.honeycomb && HoneyGrid.supports(alphabet)) {
-            val pitch = minOf(wide / 8, high * 3 / 3.753f)
+        if (useHoney) {
+            val pitch = wide / 7
             HoneyGrid.lines(alphabet).forEachIndexed { n, line ->
                 line.forEachIndexed { index, c ->
-                    val x = left + wide/2 + (index - (line.length-1)/2f) * pitch
-                    val y = 2.5f * whole + (row + 1.5f) * high + (n - 1.5f) * pitch * .8660254f
-                    val w = pitch * .93f; val h = w * 1.1547f
+                    val x = left + HoneyGrid.center(n,index) * pitch
+                    val y = 2.5f * whole + digitHigh + (.5f + n*.75f) * honeyHigh
+                    val w = pitch * HoneyGrid.span(n,index) * .95f; val h = honeyHigh * if (HoneyGrid.span(n,index) < 1f) .5f else .95f
                     val bounds = Offset(x-w/2, y-h/2) to Size(w,h)
                     surface(bounds.first, bounds.second, if (c == pressed) pushed else if (c.isLetter()) keyFill else plain, honey = true)
                     when (c) {
                         '^' -> drawn(shift, bounds, filledSoft)
                         '<' -> drawn(delete, bounds, filledSoft)
-                        ' ' -> written("␣", bounds, 4f, filledSoft)
+                        ' ' -> Unit
+                        '#' -> written("☺\n123", bounds, 2.6f, filledSoft)
+                        '.' -> written(",\n.", bounds, 3f, filledSoft)
+                        '?' -> written("!\n?", bounds, 3f, filledSoft)
                         else -> written(c.toString(), bounds, 5f, filledInk)
                     }
                 }
             }
-            row += 3
+            return@Canvas
         } else {
             val columns = KeyboardMetrics.columns(lines)
             val span = 10f / columns
@@ -277,9 +298,10 @@ private fun DrawScope.drawCovering(photo: ImageBitmap) {
 
 private fun DrawScope.write(measurer: TextMeasurer, text: String, place: Pair<Offset, Size>, style: TextStyle) {
     val (at, box) = place
-    val measured = measurer.measure(text, style, softWrap = false, maxLines = 1)
+    val centered = style.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    val measured = measurer.measure(text, centered, softWrap = false, maxLines = 2)
     val ratio = minOf(1f, box.width * .94f / measured.size.width.coerceAtLeast(1), box.height / measured.size.height.coerceAtLeast(1))
-    val laid = if (ratio == 1f) measured else measurer.measure(text, style.copy(fontSize = style.fontSize * ratio), softWrap = false, maxLines = 1)
+    val laid = if (ratio == 1f) measured else measurer.measure(text, centered.copy(fontSize = style.fontSize * ratio), softWrap = false, maxLines = 2)
     drawText(laid, topLeft = Offset(at.x + (box.width - laid.size.width) / 2, at.y + (box.height - laid.size.height) / 2))
 }
 

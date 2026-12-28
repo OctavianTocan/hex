@@ -67,7 +67,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         val native = if (dictating) moves.liveCompose else moves.phraseCompose
         if (native && host.isShown) {
             val opacity = if (dictating) moves.liveOpacity else moves.cursorOpacity
-            if (ime.editorPreview.show(text, dictating, opacity)) {
+            if (ime.editorPreview.show(if (dictating) recentSpeech(text) else text, dictating, opacity)) {
                 dismissWindow()
                 displayed?.invoke()
                 if (!dictating && wantsHint()) ime.currentInputConnection?.let {
@@ -86,7 +86,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
             anchor != ime.engine.selectionStart || connection !== ic)) window.dismiss()
         anchor = ime.engine.selectionStart
         speech = dictating
-        draft = text
+        draft = if (dictating) recentSpeech(text) else text
         label.alpha = 1f
         label.ellipsize = TextUtils.TruncateAt.END
         fallback = otherwise
@@ -96,6 +96,12 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         if (!accepted) unavailable() else {
             host.removeCallbacks(timeout); host.postDelayed(timeout, 400)
         }
+    }
+
+    private fun recentSpeech(text: String): String {
+        if (text.length <= 960) return text
+        val tail = text.takeLast(950).dropWhile { it.isLowSurrogate() }
+        return "… " + tail.substringAfter(' ', tail).ifBlank { tail }
     }
 
     fun position(info: CursorAnchorInfo?) {
@@ -174,7 +180,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         var content = indented(words)
         var layout = measure(content)
         if (layout.lineCount > rows) {
-            if (!speech || !Moves.of(host.context).slimVoice) return unavailable(R.string.own_preview_width)
+            if (!speech) return unavailable(R.string.own_preview_width)
             // Show a rolling end, never a frozen first line. Keep whole words where possible.
             var start = layout.getLineStart(layout.lineCount - rows)
             var attempts = 0

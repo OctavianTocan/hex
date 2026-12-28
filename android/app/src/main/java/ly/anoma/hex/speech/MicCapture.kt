@@ -179,9 +179,13 @@ internal class MicCapture(
         var nextPreparation = 0L
         @Volatile var glance = 0L
         @Volatile var nextLook = 0L
-        @Volatile var slow = false
+        var retry = 0L
+        var prefix: Heard? = null
+        var origin = -1
+        var scanFrom = 0
+        var lastAttempt: FinishWindow? = null
+        var displayedThrough = 0
         @Volatile var settled = -1
-        @Volatile var words = ""
         /** The recognizer's note comes with whichever decode is first. */
         @Volatile var early: String? = null
     }
@@ -421,7 +425,25 @@ internal class MicCapture(
                 // finished after Stop. Only allocate a second PCM buffer on a miss.
                 val preview = ticket.preview?.takeIf { it.window == window }
                 ticket.preview = null
-                val ready = preview?.ready ?: window.audio(pcm).let { format(ticket, decode(ticket, it, it.size)) }
+                val ready = preview?.ready ?: run {
+                    // Only final-quality, disjoint PCM ranges on this serial worker can be joined.
+                    val prefix = ticket.prefix?.takeIf { ticket.origin == window.from && ticket.settled in (window.from+1) until window.end }
+                    val tail = if (prefix == null) window else FinishWindow(ticket.settled, window.end)
+                    fun read(range: FinishWindow): Heard {
+                        val audio = range.audio(pcm)
+                        return decode(ticket,audio,audio.size)
+                    }
+                    // A failed tail must never turn a valid prefix into a truncated
+                    // insertion. Retry the original exact range before reporting failure.
+                    val result = if (prefix == null) read(window) else {
+                        val last = runCatching { read(tail) }.getOrNull()
+                        if (ticket.cancelled) return@execute
+                        if (last == null || last.text.isNullOrBlank() ||
+                            !compatible(prefix,last) || last.text.trim().replace(LEADING_NOISE,"").isBlank())
+                            read(window) else join(prefix,last)
+                    }
+                    format(ticket,result)
+                }
                 ticket.reused = preview != null
                 ticket.spent = if (preview != null) preview.spent else recognizer.spent(ticket.job)
                 deliver(ticket, ready, note)
@@ -435,20 +457,49 @@ internal class MicCapture(
         }
     }
 
-    /** A look at what was said so far, while [ticket] records: [pcm] up to [count], from where the words are settled. A long
-     * stretch is parted at a quiet spot, and what lies before it is read a last time. One at a time, with an extra pass at a stable pause,
-     * and no more once the phone turns out to be slow at it. Called on the recording thread. */
+    private fun compatible(first: Heard, last: Heard) =
+        first.spoken == null || last.spoken == null || first.spoken == last.spoken
+
+    private fun join(prefix: Heard?, tail: Heard): Heard {
+        if (prefix == null || tail.text == null) return tail
+        return Heard(listOfNotNull(prefix.text, tail.text).joinToString(" ") { it.trim() }.trim(),
+            prefix.note ?: tail.note, prefix.spoken ?: tail.spoken)
+    }
+
+    /** Freeze only a bounded interior range with at least a second of newer audio.
+     * The moving tail is provisional until the exact final window is known. */
     private fun look(ticket: Ticket, pcm: ShortArray, count: Int, speechFrom: Int, prepare: FinishWindow? = null) {
-        if (ticket.preview?.window?.end == count || ticket.settled >= count) return
+        if (ticket.preview?.window == prepare && prepare != null) return
         ticket.looking = true
-        val whole = prepare != null || ticket.settled < 0
-        val from = if (!whole) ticket.settled else maxOf(0, speechFrom - 16 * SPEECH_LEAD_MS)
-        val parts = prepare == null && count - from > LOOK
-        val to = if (parts) quietest(pcm, from + LOOK / 2, count - 16_000) else count
-        val window = FinishWindow(from, to)
-        val reusable = whole && !parts
+        val origin = prepare?.from ?: maxOf(0, speechFrom - 16 * SPEECH_LEAD_MS)
+        val start = if (ticket.origin == origin) maxOf(origin, ticket.settled) else origin
+        if (count <= start || ticket.preview?.window == FinishWindow(origin,count)) {
+            ticket.looking = false
+            return
+        }
+        // Never promote a quietest-but-still-voiced syllable to a final boundary.
+        // On uninterrupted sound keep looking at the newest words independently.
+        val scan = maxOf(start + LOOK / 2, ticket.scanFrom)
+        val limit = minOf(count - 16_000, scan + LOOK / 2, start + PART)
+        val split = if (ticket.command == null && count - start > LOOK && limit - scan >= QUIET)
+            speechBreak(pcm,scan,limit) else null
+        if (split == null && limit - scan >= QUIET && count - start > LOOK) ticket.scanFrom = limit - QUIET
+        val parts = split != null
+        val rolling = !parts && count - start > LOOK && (prepare == null || count - start > PART)
+        val from = if (rolling) count - LOOK else start
+        val to = split ?: count
+        val window = FinishWindow(origin, to)
+        val reusable = !parts && !rolling
+        // scanFrom can advance for minutes without a pause. Never send the
+        // ever-growing prefix to the model. A rolling look cannot become final.
+        val range = FinishWindow(from,to)
+        if (range.size > PART || range == ticket.lastAttempt || rolling && !ticket.live) {
+            ticket.looking = false
+            return
+        }
         ticket.runningWindow = if (reusable) window else null
-        val part = window.audio(pcm)
+        ticket.lastAttempt = range
+        val part = range.audio(pcm)
         fun obsolete() = ticket.cancelled || ticket.finalWindow?.let { !reusable || it != window } == true
         transcriber.execute {
             try {
@@ -460,24 +511,55 @@ internal class MicCapture(
                 val heard = recognizer.decode(part, part.size, ticket.options, job)
                 val took = SystemClock.elapsedRealtime() - began
                 ticket.early = ticket.early ?: heard.note
-                ticket.nextLook = SystemClock.elapsedRealtime() + took.coerceAtLeast(350)
-                if (took > 4_500) ticket.slow = true
+                ticket.retry = 0L
+                ticket.nextLook = SystemClock.elapsedRealtime() + if (parts) 0L else (took / 3).coerceIn(300L, 1600L)
                 if (obsolete()) return@execute
                 // Noises are named in brackets.
-                val said = heard.text?.trim()?.takeUnless { it.startsWith("[") || it.startsWith("(") }.orEmpty()
-                if (reusable && said.isNotEmpty()) {
+                val said = heard.text.orEmpty().trim().replace(LEADING_NOISE, "").trim()
+                if (said.isEmpty()) {
+                    if (parts) ticket.scanFrom = to + 1600
+                    ticket.nextLook = SystemClock.elapsedRealtime() + 1200
+                    return@execute
+                }
+                val clean = Heard(said, heard.note, heard.spoken)
+                val prior = ticket.prefix.takeIf { ticket.origin == origin }
+                if (!rolling && prior != null && !compatible(prior,clean)) {
+                    // Reconsider the complete range if language detection changed.
+                    ticket.prefix = null
+                    ticket.origin = -1
+                    ticket.settled = -1
+                    ticket.scanFrom = 0
+                    ticket.preview = null
+                    return@execute
+                }
+                val combined = if (rolling) clean else join(prior, clean)
+                if (parts) {
+                    ticket.origin = origin
+                    ticket.prefix = combined
+                    ticket.settled = to
+                    ticket.attemptedEnd = -1
+                    ticket.nextPreparation = 0L
+                    ticket.scanFrom = 0
+                } else if (reusable) {
                     // Format away from the editor, before Stop wherever possible.
-                    val ready = format(ticket, heard)
+                    val ready = format(ticket, combined)
                     if (obsolete()) return@execute
                     ticket.preview = Preview(window, ready, recognizer.spent(job))
                 }
-                if (!ticket.live || prepare != null && ticket.settled >= 0) return@execute
-                val all = listOf(ticket.words, said).filter { it.isNotEmpty() }.joinToString(" ")
-                if (parts) { ticket.words = all; ticket.settled = to }
-                if (all.isNotEmpty()) main.post { if (active === ticket && !ticket.finish && !ticket.cancelled) partly(all, ticket.field) }
+                if (!ticket.live) return@execute
+                val all = (if (rolling) "… " else "") + combined.text.orEmpty().trim()
+                if (all.isNotEmpty()) main.post {
+                    // Settling a prefix can finish after a longer provisional look.
+                    // Keep the newer words visible until the tail has caught up.
+                    if (active === ticket && !ticket.finish && !ticket.cancelled && to > ticket.displayedThrough) {
+                        ticket.displayedThrough = to
+                        partly(all,ticket.field)
+                    }
+                }
             } catch (_: Throwable) {
-                // The whole recording is still read at the end.
-                ticket.slow = true
+                if (parts) ticket.scanFrom = to + 1600
+                ticket.retry = (ticket.retry * 2).coerceIn(600L, 4000L)
+                ticket.nextLook = SystemClock.elapsedRealtime() + ticket.retry
             } finally {
                 ticket.glance = 0L
                 ticket.runningWindow = null
@@ -486,6 +568,22 @@ internal class MicCapture(
         }
     }
     private fun stopLooking(ticket: Ticket) { ticket.glance.takeIf { it != 0L }?.let(recognizer::abort) }
+
+    private fun speechBreak(pcm: ShortArray, from: Int, end: Int): Int? {
+        // Choose a sustained valley, including short inter-word gaps. A loud
+        // valley is still speech and must be reconsidered with more context.
+        val block = 320
+        var quiet = 0
+        var at = from
+        while (at + block <= end) {
+            var power = 0L
+            for (i in at until at + block) power += pcm[i].toLong() * pcm[i]
+            quiet = if (power < block * 96L * 96L) quiet + block else 0
+            if (quiet >= 5 * block) return at + block - quiet/2
+            at += block
+        }
+        return null
+    }
 
     /** The middle of the quietest [QUIET] samples of [pcm] between [from] and [to]. */
     private fun quietest(pcm: ShortArray, from: Int, to: Int): Int {
@@ -512,11 +610,24 @@ internal class MicCapture(
             // The rest may be too short to be read alone: silence fills it up.
             val part = pcm.copyOfRange(from, to).let { if (it.size < SHORTEST) it.copyOf(SHORTEST) else it }
             val heard = recognizer.decode(part, part.size, ticket.options, ticket.job)
-            // When a part fails, what was read before it still goes in, and the note says that the rest is missing.
-            val text = heard.text ?: return if (texts.isEmpty()) heard else Heard(texts.joinToString(" "), "Couldn’t transcribe. Try again.", first?.spoken)
+            // Do not publish a prefix as a complete recording on a failed part.
+            val text = heard.text ?: return heard
             if (first == null) first = heard
             text.trim().takeIf { it.isNotEmpty() }?.let(texts::add)
             from = to
+            if (from < count && ticket.live && ticket.command == null) {
+                val recent = texts.lastOrNull() ?: continue
+                val through = (ticket.finalWindow?.end ?: count) - count + from
+                main.post {
+                    // A long final pass may be catching up to a newer rolling
+                    // preview. Never rewind the bar or cross into another take.
+                    if (through > ticket.displayedThrough && !ticket.cancelled && !ticket.left &&
+                        active == null && queue.size == 1 && queue.firstOrNull() === ticket) {
+                        ticket.displayedThrough = through
+                        partly(recent,ticket.field)
+                    }
+                }
+            }
         }
         return Heard(texts.joinToString(" "), first?.note, first?.spoken)
     }
@@ -630,14 +741,14 @@ internal class MicCapture(
                     if (end.reached(edges, count)) { if (ticket.tickAt == 0L) ticket.tickAt = System.nanoTime(); break }
                 }
                 val now = SystemClock.elapsedRealtime()
-                if (!ticket.finish && !ticket.looking && !ticket.slow && edges.first >= 0) {
+                if (!ticket.finish && !ticket.looking && now >= ticket.nextLook && edges.first >= 0) {
                     val ready = if (now >= ticket.nextPreparation && ticket.command == null)
                         FinishWindow.prepare(edges.first, edges.last, count, ticket.attemptedEnd) else null
                     if (ready != null) {
                         ticket.attemptedEnd = ready.end
                         ticket.nextPreparation = now + 3000
                         look(ticket, pcm, ready.end, edges.first, ready)
-                    } else if (ticket.live && now >= ticket.nextLook && count - edges.first > rate / 2) {
+                    } else if ((ticket.live || ticket.command == null && edges.last - maxOf(edges.first, ticket.settled) > LOOK) && count - edges.first > rate / 2) {
                         look(ticket, pcm, minOf(count, edges.last + rate * SPEECH_TAIL_MS / 1000), edges.first)
                     }
                 }
@@ -706,4 +817,5 @@ private const val PART = 16_000 * 55
 private const val SHORTEST = 17_600
 private const val QUIET = 3_200
 /** How much is read again each time while somebody still speaks, at most. */
-private const val LOOK = 16_000 * 12
+private const val LOOK = 16_000 * 10
+private val LEADING_NOISE = Regex("""^(?:\[[^\]]{1,80}\]\s*)+""")

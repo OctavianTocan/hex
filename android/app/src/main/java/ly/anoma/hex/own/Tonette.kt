@@ -1,8 +1,11 @@
 package ly.anoma.hex.own
 
 import android.content.Context
-import android.media.AudioAttributes
 import android.media.SoundPool
+import ly.anoma.hex.keyboard.KeyClick
+import ly.anoma.hex.speech.DictationSounds
+import ly.anoma.hex.speech.SoundCue
+import ly.anoma.hex.typing.TypingPreferences
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -61,7 +64,7 @@ internal object Tonette {
         editor.apply()
         resetPlayers()
     }
-    fun resetPlayers() { KeySounds.resetBank(); ly.anoma.hex.speech.DictationSounds.release() }
+    fun resetPlayers() { KeySounds.resetBank(); DictationSounds.invalidateAssignments() }
 }
 
 /** Resetting a family must restore its custom assignments on Undo, without touching the other family. */
@@ -103,18 +106,22 @@ internal fun TonetteResets(revision: Int) {
 }
 
 private class Audition(private val context: Context) {
-    private var pool: SoundPool? = null
-    fun stop() { pool?.release(); pool = null }
-    fun listen(effect: Tonette.Effect) {
+    private val typing = TypingPreferences(context)
+    private val speech = SpeechPreferences(context)
+    fun stop() {
+        KeySounds.cancelPreview()
+        DictationSounds.endPreview()
+    }
+    fun listen(event: String, sample: Tonette.Effect? = null) {
         stop()
-        val p = SoundPool.Builder().setMaxStreams(1).setAudioAttributes(AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
-        pool = p
-        p.setOnLoadCompleteListener { from, id, status ->
-            val volume = Loudness.share(context) * .55f
-            if (from === pool && status == 0 && volume > 0) from.play(id, volume, volume, 1, 0, 1f)
-        }
-        effect.load(context, p)
+        val cue = SoundCue.entries.find { it.file == event }
+        if (cue != null) DictationSounds.audition(context,speech.soundSet,cue,sample)
+        else KeyClick.preview(context,typing.clickPercent,Pressed.entries.find { it.file == event } ?: Pressed.Letter,sample)
+    }
+    fun pack() {
+        stop()
+        if (!typing.silentKeys || !speech.dictationSounds) KeyClick.preview(context,typing.clickPercent)
+        if (speech.dictationSounds) DictationSounds.audition(context,speech.soundSet)
     }
 }
 
@@ -144,10 +151,11 @@ internal fun TonettePage() {
         revision++
     }
     fun preview(effect: Tonette.Effect) {
-        player.listen(effect)
+        player.listen(event,effect)
         last = if (Loudness.share(context) == 0f) context.getString(R.string.tonette_silent) else effect.name
     }
     fun back() {
+        player.stop()
         targetMenu = false; group = ""; event = ""; search = ""; last = ""
     }
     BackHandler(group.isNotEmpty() || event.isNotEmpty()) { if (targetMenu) targetMenu = false else back() }
@@ -172,7 +180,7 @@ internal fun TonettePage() {
             val assigned = selection[event]
             SettingTitle(events.getValue(event), assigned.orEmpty(), "") { apply(if (it.isBlank()) selection - event else selection + (event to it)) }
             Card { Entry(assigned?.let { catalog[it] }?.let { Tonette.pretty(it.group) + " · " + it.name } ?:
-                stringResource(R.string.tonette_none), value = stringResource(R.string.tonette_change), action = { targetMenu = !targetMenu }) }
+                stringResource(R.string.tonette_none), value = stringResource(R.string.tonette_change), action = { player.listen(event); targetMenu = !targetMenu }) }
             if (event == "start") Label(stringResource(R.string.tonette_hint), muted = true, size = 13)
 
         }
@@ -189,7 +197,7 @@ internal fun TonettePage() {
             if (targetMenu) {
                 item { Heading(R.string.tonette_choose) }
                 items(events.keys.toList()) { id ->
-                    Card { Pick(stringResource(events.getValue(id)), id == event) { event = id; targetMenu = false; last = "" } }
+                    Card { Pick(stringResource(events.getValue(id)), id == event) { event = id; player.listen(id); targetMenu = false; last = "" } }
                 }
             } else if (!choosing) {
                 if (query.isNotEmpty()) item {
@@ -211,7 +219,7 @@ internal fun TonettePage() {
                                     if (at > 0) Rule()
                                     val effect = selection[key]?.let { catalog[it] }
                                     Entry(stringResource(name), effect?.let { Tonette.pretty(it.group) + " · " + it.name } ?: stringResource(R.string.tonette_none),
-                                        action = { event = key; search = "" })
+                                        action = { event = key; player.listen(key); search = "" })
                                 }
                             }
                         }
@@ -220,22 +228,22 @@ internal fun TonettePage() {
                 item { Heading(R.string.tonette_presets) }
                 items(groups.keys.filter { Tonette.pretty(it).contains(query, true) || (it == "things" && "objects".contains(query)) }, key = { it }) { name ->
                     val sounds = groups.getValue(name)
-                    val sample = catalog["$name/click"] ?: sounds.first()
+                    val sample = catalog["$name/key"] ?: sounds.first()
                     val preset = Tonette.preset(name)
                     Card {
                         Entry(if (name == "things") stringResource(R.string.tonette_things) else Tonette.pretty(name),
                             stringResource(R.string.tonette_count, sounds.size),
-                            value = stringResource(R.string.tonette_browse), action = { group = name; event = "letter"; search = ""; last = "" })
+                            value = stringResource(R.string.tonette_browse), action = { group = name; event = "letter"; search = ""; preview(sample) })
                         Rule()
                         androidx.compose.foundation.layout.FlowRow {
-                            Action(stringResource(R.string.tonette_preview)) { preview(sample) }
                             if (name != "things") for ((label, targets) in listOf(
                                 R.string.tonette_type to Tonette.keys.keys,
                                 R.string.tonette_talk to Tonette.cues.keys,
                                 R.string.tonette_both to events.keys)) {
                                 val active = targets.all { selection[it] == preset[it] }
                                 Action((if (active) "✓ " else "") + stringResource(label)) {
-                                    apply(selection + preset.filterKeys { it in targets })
+                                    if (!active) apply(selection + preset.filterKeys { it in targets })
+                                    if (targets == events.keys) player.pack() else player.listen(targets.first())
                                     last = context.getString(R.string.tonette_changed, Tonette.pretty(name) + " · " + context.getString(label))
                                 }
                             }
@@ -248,10 +256,12 @@ internal fun TonettePage() {
                 items(matches, key = { it.path }) { effect ->
                     Card {
                         Entry(effect.name, Tonette.pretty(effect.group) + " · " + stringResource(R.string.tonette_length, effect.ms),
-                            value = stringResource(R.string.tonette_preview), action = { preview(effect) })
+                            value = "", action = { preview(effect) })
                         Rule()
                         Pick(stringResource(R.string.models_action, stringResource(events.getValue(event))), selection[event] == effect.path) {
-                            apply(selection + (event to effect.path)); last = context.getString(R.string.tonette_changed, effect.name)
+                            if (selection[event] != effect.path) apply(selection + (event to effect.path))
+                            player.listen(event)
+                            last = context.getString(R.string.tonette_changed, effect.name)
                         }
                     }
                 }
@@ -302,7 +312,7 @@ internal fun SoundPacks(speech: SpeechPreferences, revision: Int) {
     Card {
         builtIn.forEachIndexed { i, pack ->
             if (i > 0) Rule()
-            Pick(pack.title(context), current == pack) { pack.select(context, speech) }
+            Pick(pack.title(context), current == pack) { if (current != pack) pack.select(context, speech); player.pack() }
         }
     }
     Heading(R.string.tonette)
@@ -314,9 +324,8 @@ internal fun SoundPacks(speech: SpeechPreferences, revision: Int) {
                 val pack = SoundPack(effects = Tonette.preset(group))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        Pick(Tonette.pretty(group), current.effects == pack.effects) { pack.select(context, speech) }
+                        Pick(Tonette.pretty(group), current.effects == pack.effects) { if (current != pack) pack.select(context, speech); player.pack() }
                     }
-                    Action(stringResource(R.string.tonette_preview)) { catalog["$group/key"]?.let(player::listen) }
                 }
             }
         }

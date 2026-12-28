@@ -14,17 +14,22 @@ import ly.anoma.hex.speech.*
 internal fun CueLevels(enabled: Boolean, set: SoundSet) {
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("own.cues", 0)
-    Heading(R.string.cue_levels)
+    DisposableEffect(Unit) { onDispose { DictationSounds.endPreview() } }
+    Fold(R.string.cue_levels, stringResource(set.label)) {
     val names = listOf(R.string.cue_start, R.string.cue_stop, R.string.cue_done, R.string.cue_cancel, R.string.cue_error)
     Card {
         for (cue in SoundCue.entries) key(cue) {
             if (cue.ordinal != 0) Rule()
             var level by remember { mutableIntStateOf(prefs.getInt(cue.file, 100)) }
-            Percent(names[cue.ordinal], level, 0..100, { level = it }) {
+            val present = soundAsset(set, cue) != null || Tonette.prefs(context).contains(cue.file)
+            Available(present, stringResource(R.string.cue_none)) {
+            Percent(names[cue.ordinal], level, 0..100, { level = it },
+                preview = { DictationSounds.audition(context,set,cue) }) {
                 prefs.edit().putInt(cue.file, level).apply()
                 if (enabled) DictationSounds.audition(context, set, cue)
             }
-            if (soundAsset(set, cue) == null && !Tonette.prefs(context).contains(cue.file)) Entry(stringResource(R.string.cue_none))
+            }
+        }
         }
     }
 }

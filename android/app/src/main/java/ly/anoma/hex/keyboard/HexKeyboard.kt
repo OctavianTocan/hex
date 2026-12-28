@@ -316,7 +316,9 @@ class HexKeyboard : InputMethodService() {
         contentResolver.registerContentObserver(UserDictionary.Words.CONTENT_URI, true, dictionaryChanged)
         capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Keyboard, mayMeasure = { engine.previewsAllowed }, update = ::showStatus, meter = ::showLevel,
             insert = ::commitSpeech, partly = { words, owner ->
-                if (field.takes(owner, currentInputConnection != null, engine.secure)) view?.heard(words)
+                if (field.takes(owner, currentInputConnection != null, engine.secure) && Moves.of(this).liveWords) {
+                    bar?.heard(words) ?: view?.heard(words)
+                }
             })
         // The lab off is the keyboard it always was: never touch the system's subtype list for it.
         if (feedback.voiceOnly) VoiceOnly.setEnabled(this, true)
@@ -766,7 +768,7 @@ class HexKeyboard : InputMethodService() {
         if (blocked != null) { voice.status(SpeechPhase.Idle, blocked); return }
         view?.clearPreviews()
         engine.clearForDictation(); lookAround()
-        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current)
+        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current, live = Moves.of(this).liveWords)
         nextEnglish = null
     }
     /** The bar's ✓: finish the dictation, or start one again after a blocked or failed start. */

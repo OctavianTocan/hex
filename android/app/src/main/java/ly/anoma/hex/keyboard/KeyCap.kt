@@ -159,7 +159,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         probe.set(view.paint); probe.textSize = 1000f
         val metrics = probe.fontMetrics
         val bounds = Rect().also { probe.getTextBounds("H", 0, 1, it) }
-        val advance = if (text.isEmpty()) 0f else maxOf(probe.measureText(text.uppercase()), probe.measureText(text.lowercase()))
+        val advance = text.lineSequence().maxOfOrNull { maxOf(probe.measureText(it.uppercase()), probe.measureText(it.lowercase())) } ?: 0f
         return TextShape(advance / 1000f, -metrics.ascent / 1000f, metrics.descent / 1000f, bounds.height() / 1000f)
     }
     private fun fit(width: Int, height: Int) {
@@ -169,7 +169,9 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         val inset = if (paints.borders) paints.silhouette.hintInset(paints.detail) * minOf(width, height) else 0f
         val sizes = KeyLabels.sizes(width.toFloat(), height.toFloat(), resources.displayMetrics.density, labelBase, labelSize * paints.letters,
             label?.let { shape(it, it.text?.toString().orEmpty()) }, shown?.let { shape(it, it.text?.toString().orEmpty()) }, inset)
-        if (label != null && label.textSize != sizes.label) label.setTextSize(TypedValue.COMPLEX_UNIT_PX, sizes.label)
+        val labelPixels = if (shape == KeyShape.Honey && label?.maxLines == 2)
+            minOf(sizes.label,height*.32f) else sizes.label
+        if (label != null && label.textSize != labelPixels) label.setTextSize(TypedValue.COMPLEX_UNIT_PX, labelPixels)
         shown?.let { h ->
             if (h.textSize != sizes.hint) h.setTextSize(TypedValue.COMPLEX_UNIT_PX, sizes.hint)
             val params = h.layoutParams as LayoutParams

@@ -59,11 +59,11 @@ internal enum class Silhouette(val title: Int) {
                 quadTo(w,h-b,w/2,h); quadTo(0f,h-b,0f,h-r)
             }
             Hexagon -> {
-                if (w > h * 1.3f) {
+                if (detail >= 0 && w > h * 1.3f) {
                     val dx = minOf(w * .34f, s * (.08f + .22f * share))
                     moveTo(dx,0f); lineTo(w-dx,0f); lineTo(w,h/2); lineTo(w-dx,h); lineTo(dx,h); lineTo(0f,h/2)
                 } else {
-                    val point = h * (.12f + share * .26f)
+                    val point = if (detail < 0) h * .25f else h * (.12f + share * .26f)
                     moveTo(w/2,0f); lineTo(w,point); lineTo(w,h-point)
                     lineTo(w/2,h); lineTo(0f,h-point); lineTo(0f,point)
                 }

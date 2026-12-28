@@ -257,8 +257,8 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
             val half = (button * .29f).toInt()
             returnIcon?.setBounds(x - half, y - half, x + half, y + half)
             returnIcon?.draw(canvas)
-            if (words.isEmpty() && !settled) {
-                val status = context.getString(if (signal.thinking) R.string.h4x_finishing else R.string.own_voice_heard)
+            if (words.isEmpty() && !settled && !signal.thinking) {
+                val status = context.getString(R.string.own_voice_heard)
                 write(canvas, status, (width - paint.measureText(status)) / 2, textHeight / 2 + line / 3, ink, .72f)
             }
             if (!settled && isShown && ValueAnimator.areAnimatorsEnabled()) postInvalidateOnAnimation()

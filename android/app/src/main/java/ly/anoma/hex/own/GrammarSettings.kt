@@ -73,15 +73,21 @@ internal fun GrammarSettingsPage(models: () -> Unit) {
             live = it; Grammar.live(c, it)
         }
         Rule()
-        Toggle(stringResource(R.string.grammar_mark), stringResource(R.string.grammar_mark_detail), underline, default = true) {
-            underline = it; prefs.edit().putBoolean("underlines", it).apply()
-        }
-        Rule()
-        Percent(R.string.grammar_pace, pause, 250..2000, { pause = it }, R.string.review_millis, 650) {
-            prefs.edit().putInt("grammarPause", pause).apply()
+        // GrammarReview schedules both kinds of check on the same delay.
+        ly.anoma.hex.Available(live || automatic, stringResource(R.string.need_grammar_checks)) {
+            ly.anoma.hex.Available(android.os.Build.VERSION.SDK_INT >= 34, stringResource(R.string.need_grammar_marks)) {
+                Toggle(stringResource(R.string.grammar_mark), stringResource(R.string.grammar_mark_detail), underline, default = true) {
+                    underline = it
+                    prefs.edit().putBoolean("underlines", it).apply()
+                }
+            }
+            Rule()
+            Percent(R.string.grammar_pace, pause, 250..2000, { pause = it }, R.string.review_millis, 650) {
+                prefs.edit().putInt("grammarPause", pause).apply()
+            }
         }
     }
-    Heading(R.string.grammar_deeper)
+    ly.anoma.hex.Fold(R.string.grammar_deeper, writingName(c,true)) {
     Card {
         Toggle(stringResource(R.string.grammar_auto), stringResource(R.string.grammar_auto_note), automatic,
             default = true, noteLines = Int.MAX_VALUE) {
@@ -92,7 +98,8 @@ internal fun GrammarSettingsPage(models: () -> Unit) {
             Entry(stringResource(R.string.model_role), writingName(c, true) + "\n" + stringResource(R.string.grammar_deeper_note), action = models)
         }
     }
-    Heading(R.string.rule_demo)
+    }
+    ly.anoma.hex.Fold(R.string.rule_demo, stringResource(R.string.try_grammar)) {
     Card {
         Entry(stringResource(R.string.try_grammar))
         // Use Android’s native editor here so the keyboard can request exact glyph bounds.
@@ -119,8 +126,9 @@ internal fun GrammarSettingsPage(models: () -> Unit) {
             else Entry(item.original + " → " + item.suggestion, stringResource(item.kind))
         }
     }
+    }
     for ((title, kinds) in GrammarSettings.groups) {
-        Heading(title)
+        ly.anoma.hex.Fold(title, kinds.take(2).joinToString(" · ") { c.getString(it) }) {
         Card {
             for ((i, kind) in kinds.withIndex()) key(kind) {
                 val name = GrammarSettings.key(c, kind)
@@ -132,4 +140,5 @@ internal fun GrammarSettingsPage(models: () -> Unit) {
             }
         }
     }
+}
 }

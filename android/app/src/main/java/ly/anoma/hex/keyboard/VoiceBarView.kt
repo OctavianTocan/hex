@@ -98,7 +98,20 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
 
     /** [message] in the well, with the level only while recording.
      * ✓ waits only while transcribing: idle it starts a dictation, so a blocked or failed start can retry. */
+    private var transcript = ""
+    fun heard(words: String) {
+        transcript = words.takeLast(160).replace('\n',' ')
+        statusText.ellipsize = TextUtils.TruncateAt.START
+        statusText.maxWidth = (width * .38f).toInt().coerceAtLeast(dp(48))
+        statusText.text = transcript
+    }
+
     fun status(phase: SpeechPhase, message: String) {
+        if (phase == SpeechPhase.Idle || phase == SpeechPhase.Opening) {
+            transcript = ""
+            statusText.maxWidth = Int.MAX_VALUE
+            statusText.ellipsize = TextUtils.TruncateAt.END
+        }
         val back = collapsed && phase == SpeechPhase.Idle
         keyboardKey.visibility = if (collapsed && !back) VISIBLE else GONE
         cancelIcon.setImageResource(look.icon(if (back) R.drawable.ic_keyboard else R.drawable.ic_cancel))
@@ -108,11 +121,12 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
             else -> R.string.voice_only_back
         })
         doneKey.isEnabled = phase != SpeechPhase.Transcribing
-        statusText.text = message
+        statusText.text = if (phase == SpeechPhase.Transcribing) transcript else message
+        scope.contentDescription = message
         statusText.contentDescription = message
         val recording = phase == SpeechPhase.Opening || phase == SpeechPhase.Listening
-        scope.visibility = if (recording) VISIBLE else GONE
-        if (!recording) scope.clear() else { if (phase == SpeechPhase.Opening) scope.clear(); scope.run(thinking = false) }
+        scope.visibility = if (phase != SpeechPhase.Idle) VISIBLE else GONE
+        if (phase == SpeechPhase.Transcribing) scope.run(thinking = true) else if (!recording) scope.clear() else { if (phase == SpeechPhase.Opening) scope.clear(); scope.run(thinking = false) }
         check.alpha = if (phase == SpeechPhase.Transcribing) .4f else 1f
         // The collapsed bar starts nothing by itself: idle, its key is the Hex key that starts a dictation.
         check.setImageResource(if (collapsed && phase == SpeechPhase.Idle) R.drawable.hex_mark else look.icon(R.drawable.ic_check))

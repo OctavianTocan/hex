@@ -94,7 +94,9 @@ internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: (
         }
     }
     Heading(R.string.auto_options)
-    PhoneWriterCard { revision++ }
+    ly.anoma.hex.Fold(R.string.models_nano, stringResource(R.string.own_nano)) {
+        PhoneWriterCard { revision++ }
+    }
     Label(stringResource(R.string.own_writing_private), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
 }
 
@@ -133,7 +135,7 @@ internal fun PredictionPage(phrases: () -> Unit) {
         Rule()
         Entry(stringResource(R.string.own_phrase_title), stringResource(R.string.phrase_model_detail), noteLines = Int.MAX_VALUE, action = phrases)
     }
-    Heading(R.string.one_prediction_download)
+    ly.anoma.hex.Fold(R.string.one_prediction_download, stringResource(R.string.models_words)) {
     Card {
         Fetch(Language.words, R.string.models_words, R.string.prediction_detail)
         if (state == State.Ready && Language.able) {
@@ -145,6 +147,7 @@ internal fun PredictionPage(phrases: () -> Unit) {
                 if (!it) Language.words.free()
             }
         }
+    }
     }
     if (!Language.able) Card { Entry(stringResource(R.string.models_device)) }
 }

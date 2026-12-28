@@ -11,6 +11,7 @@ import android.view.inputmethod.InputConnection
 internal interface KeyboardTextTarget {
     val connected: Boolean
     val connectionToken: Any? get() = if (connected) this else null
+    fun honeyContext(token: Any, caret: Int): Pair<String,String>? = null
     fun replaceOwned(token: Any, caret: Int, suffix: String, replacement: String): Boolean = false
     fun before(length: Int): String?
     fun after(length: Int): String?
@@ -48,6 +49,18 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
     private val ic get() = ime.currentInputConnection
     override val connected get() = ic != null
     override val connectionToken: Any? get() = ic
+
+    // A cached cursor offset is insufficient for a destructive scrub. Require
+    // the live connection to report both the same absolute caret and context.
+    override fun honeyContext(token: Any, caret: Int): Pair<String,String>? {
+        val input = ic ?: return null
+        if (input !== token) return null
+        val around = input.getSurroundingText(96,32,0) ?: return null
+        if (around.offset < 0 || around.selectionStart !in 0..around.text.length || around.selectionStart != around.selectionEnd ||
+            around.offset + around.selectionStart != caret || input !== ic) return null
+        val value = around.text.toString()
+        return value.take(around.selectionStart) to value.drop(around.selectionEnd)
+    }
 
     // Compose can queue setSelection and omit surrounding-text offsets. Use the same
     // connection for the entire batch and never retry a partially accepted edit.

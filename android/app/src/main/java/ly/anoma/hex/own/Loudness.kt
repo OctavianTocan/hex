@@ -33,6 +33,18 @@ internal object Loudness {
         return share
     }
 
+    fun previewAllowed(context: Context, problem: Int = 0): Boolean {
+        val audio = context.getSystemService(AudioManager::class.java)
+        val message = when {
+            problem != 0 -> problem
+            audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL || share(context) <= 0f ||
+                audio.getStreamVolume(AudioManager.STREAM_SYSTEM) == 0 -> ly.anoma.hex.R.string.need_volume
+            else -> return true
+        }
+        android.widget.Toast.makeText(context,message,android.widget.Toast.LENGTH_SHORT).show()
+        return false
+    }
+
     /** Buttons play Android's own click, whose level an app cannot set, so those in [view] play none. */
     fun hush(view: View) {
         view.isSoundEffectsEnabled = false

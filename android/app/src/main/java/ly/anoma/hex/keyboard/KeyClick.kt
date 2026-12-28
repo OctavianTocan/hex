@@ -54,7 +54,20 @@ internal object KeyClick {
 
     /** Labs › Key click volume's slider: one standard click at the level shown, through the same gate as the keys, so
      * it sounds exactly as they will (nothing with Touch sounds off). */
-    fun preview(context: Context, percent: Int) = play(context, AudioManager.FX_KEYPRESS_STANDARD, percent, late = true)
+    fun preview(context: Context, percent: Int?, kind: Pressed = Pressed.Letter,
+                sample: ly.anoma.hex.own.Tonette.Effect? = null) {
+        KeySounds.cancelPreview()
+        val problem = when {
+            !audible(percent) -> ly.anoma.hex.R.string.need_audio
+            !touchSounds(context) -> ly.anoma.hex.R.string.need_touch
+            KeySounds.pref(context).getInt(kind.file,100) <= 0 -> ly.anoma.hex.R.string.need_mix
+            else -> 0
+        }
+        if (!Loudness.previewAllowed(context,problem)) return
+        if (sample == null) play(context,kind.systemEffect,percent,kind,late = true)
+        else KeySounds.play(context,KeyLook(context).sounds,kind,
+            scalar(percent ?: DEFAULT).pow(OWN) * kotlin.math.sqrt(Loudness.share(context)),true,sample)
+    }
 
     /** Android's Touch sounds (Sound & vibration › Touch sounds), on unless the phone says off. */
     private fun touchSounds(context: Context) =

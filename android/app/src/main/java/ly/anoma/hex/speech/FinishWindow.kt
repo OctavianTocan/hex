@@ -18,7 +18,7 @@ internal data class FinishWindow(val from: Int, val end: Int) {
         fun prepare(first: Int, last: Int, count: Int, previousEnd: Int): FinishWindow? {
             if (first < 0 || count - last < 16 * SPEECH_TAIL_MS) return null
             val window = final(first, last, count)
-            if (window.size > 24 * 16_000 || window.end == previousEnd) return null
+            if (window.end == previousEnd) return null
             return window
         }
     }

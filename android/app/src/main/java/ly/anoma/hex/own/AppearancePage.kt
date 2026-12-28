@@ -1,5 +1,7 @@
 package ly.anoma.hex.own
 
+import androidx.compose.foundation.clickable
+
 import android.app.Activity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -194,13 +196,17 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                         LookPart.Letters -> {
                 Label(stringResource(R.string.own_icons), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
                 Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
+                ly.anoma.hex.Fold(R.string.own_font, font.title ?: stringResource(R.string.own_phone_font)) {
                 SettingTitle(R.string.own_font, font, KeyFont.Google) { look.font = it }
                 FontChoice(font) { look.font = it }
+                }
                 Card {
                     Percent(R.string.own_letter_size, letters, KeyLook.SIZES, { letters = it }) { look.letters = letters }
                 }
                 Card {
+                    ly.anoma.hex.Available(!look.honeycomb,stringResource(R.string.need_standard_keys)) {
                     Toggle(stringResource(R.string.own_space_name), "Show the typing language on the space bar.", spaceName, default = true) { look.spaceName = it }
+                    }
                 }
                         }
                         LookPart.Background -> {
@@ -230,7 +236,8 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
                         depth: Depth, detail: Int, intensity: Int, setCorners: (Int) -> Unit, setDetail: (Int) -> Unit,
                         setIntensity: (Int) -> Unit, saveCorners: () -> Unit, saveDetail: () -> Unit,
                         saveIntensity: () -> Unit) {
-    if (borders) {
+    ly.anoma.hex.Available(!look.honeycomb,stringResource(R.string.need_standard_keys)) {
+    ly.anoma.hex.Needs(borders,R.string.own_borders) {
         SettingTitle(R.string.own_shape, silhouette, Silhouette.Classic) { look.silhouette = it }
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (row in Silhouette.entries.chunked(if (LocalDensity.current.fontScale > 1.15f) 2 else 4)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -239,7 +246,7 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
                     val tint = colorResource(if (on) R.color.accent_ink else R.color.ink)
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                         .background(colorResource(if (on) R.color.accent else R.color.sheet))
-                        .selectable(on, role = Role.RadioButton) { look.silhouette = cut }.padding(vertical = 9.dp),
+                        .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { look.silhouette = cut }.padding(vertical = 9.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Canvas(Modifier.size(24.dp, 28.dp)) {
                             val path = android.graphics.Path()
@@ -273,8 +280,9 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
             }
         }
     }
+    }
     if (borders) {
-        Label(stringResource(R.string.own_depth), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
+        ly.anoma.hex.Fold(R.string.own_depth, stringResource(depth.title)) {
         Choice(Depth.entries.map { it.title }, depth.ordinal) { look.depth = Depth.entries[it] }
         val finish = when (depth) {
             Depth.Flat -> R.string.own_key_tint
@@ -284,6 +292,7 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
             else -> R.string.key_strength
         }
         key(depth) { Card { Percent(finish, intensity, KeyLook.SHARES, setIntensity, default = if (depth == Depth.Flat) 0 else 50, done = saveIntensity) } }
+        }
     }
 }
 
@@ -296,7 +305,7 @@ private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
                 val on = font == chosen
                 Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (on) colorResource(R.color.accent) else Color.Transparent)
-                    .selectable(on, role = Role.RadioButton) { choose(font) }.padding(6.dp), contentAlignment = Alignment.Center) {
+                    .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { choose(font) }.padding(6.dp), contentAlignment = Alignment.Center) {
                     Text(font.title ?: stringResource(R.string.own_phone_font), fontSize = 16.sp,
                         fontFamily = remember(font) { font.family }, color = colorResource(if (on) R.color.accent_ink else R.color.ink))
                 }
@@ -320,7 +329,7 @@ internal fun Choice(names: List<Int>, chosen: Int, default: Int = 0, showReset: 
                     val on = at == chosen
                     Box(Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (on) colorResource(R.color.accent) else Color.Transparent)
-                        .selectable(on, role = Role.RadioButton) { choose(at) }.padding(6.dp), contentAlignment = Alignment.Center) {
+                        .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { choose(at) }.padding(6.dp), contentAlignment = Alignment.Center) {
                         Label(labels[at], size = 15, weight = FontWeight.Medium, inverted = on)
                     }
                 }
@@ -333,18 +342,18 @@ internal fun Choice(names: List<Int>, chosen: Int, default: Int = 0, showReset: 
 
 /** A slider with its value beside its name, usually in percent. [change] hears of every step and [done] of the last. */
 @Composable
-internal fun Percent(title: Int, percent: Int, range: IntRange, change: (Int) -> Unit, unit: Int = R.string.key_click_volume_percent, default: Int = 100, done: () -> Unit) {
+internal fun Percent(title: Int, percent: Int, range: IntRange, change: (Int) -> Unit, unit: Int = R.string.key_click_volume_percent, default: Int = 100, preview: (() -> Unit)? = null, done: () -> Unit) {
     val name = stringResource(title)
     val ink = colorResource(R.color.ink)
     val track = colorResource(R.color.modifier)
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
-        Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 44.dp).then(if (preview != null && ly.anoma.hex.LocalAvailable.current) Modifier.clickable(onClick = preview) else Modifier), verticalAlignment = Alignment.CenterVertically) {
             Label(name, weight = FontWeight.Medium, mod = Modifier.weight(1f))
             Label(stringResource(unit, percent), size = 15, muted = true, mod = Modifier.widthIn(min = 44.dp))
             ResetValue(name, percent, default) { change(it); done() }
         }
         if (effect(title) != 0) Label(stringResource(effect(title)), size = 13, muted = true)
-        Slider(value = percent.toFloat(), onValueChange = { change((it / STEP).roundToInt() * STEP) }, onValueChangeFinished = done,
+        Slider(enabled = ly.anoma.hex.LocalAvailable.current, value = percent.toFloat(), onValueChange = { change((it / STEP).roundToInt() * STEP) }, onValueChangeFinished = done,
             valueRange = range.first.toFloat()..range.last.toFloat(),
             colors = SliderDefaults.colors(thumbColor = ink, activeTrackColor = ink, inactiveTrackColor = track),
             modifier = Modifier.semantics { contentDescription = name })

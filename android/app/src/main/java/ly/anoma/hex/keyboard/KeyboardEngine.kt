@@ -336,6 +336,7 @@ internal class KeyboardEngine(
     private var toldSwipe = false
 
     fun startInput(attribute: EditorInfo) {
+        honeySession++
         forgetOwned()
         tracker.finish()
         edited()
@@ -343,6 +344,7 @@ internal class KeyboardEngine(
         composing = false; composingStart = -1; hangul.reset()
         editor = attribute
         val field = FieldTyping.of(attribute.inputType, attribute.imeOptions)
+        honeyRemoved = null
         secure = field.secure
         romanTail = ""
         wordField = field.words
@@ -2079,6 +2081,75 @@ internal class KeyboardEngine(
         inputDone()
         if (ok) sweepSoon(value, put)
     }
+    // Scrubbing is provisional. No selection, composition or editor content is
+    // changed until lift, so CANCEL and a return to zero are lossless.
+    internal class HoneyRange(val connection: Any, val caret: Int, val left: String, val right: String) {
+        private val breaks = android.icu.text.BreakIterator.getCharacterInstance().apply { setText(left) }
+        fun suffix(count: Int): String {
+            var start = left.length
+            repeat(count.coerceIn(0,32)) {
+                if (start == 0) return@repeat
+                val next = breaks.preceding(start)
+                // A truncated prefix may begin in the middle of a grapheme.
+                if (next < 0 || next == 0 && caret > left.length) return@repeat
+                start = next
+            }
+            return left.substring(start)
+        }
+    }
+    private data class Removed(val connection: Any, val caret: Int, val left: String, val right: String, val text: String)
+    private var honeyRemoved: Removed? = null
+    var honeySession = 0L
+        private set
+
+    fun honeyRange(): HoneyRange? {
+        if (!previewsAllowed || emojiQuery != null || selStart < 0 || selStart != selEnd) return null
+        val token = target.connectionToken ?: return null
+        val caret = selStart
+        val (left,right) = target.honeyContext(token,caret) ?: return null
+        if (token !== target.connectionToken || left.length != minOf(caret,96) || !target.selected().isNullOrEmpty()) return null
+        return HoneyRange(token,caret,left,right)
+    }
+
+    private fun matches(range: HoneyRange): Boolean {
+        val now = honeyRange() ?: return false
+        return range.connection === now.connection && range.caret == now.caret &&
+            range.left == now.left && range.right == now.right && range.connection === target.connectionToken
+    }
+
+    fun honeyDelete(range: HoneyRange, count: Int) {
+        val text = range.suffix(count)
+        if (text.isEmpty() || !matches(range)) return
+        surface?.beforePredictionKey(null)
+        endComposing()
+        if (!matches(range) || !target.replaceOwned(range.connection,range.caret,text,"")) return
+        if (range.connection !== target.connectionToken) return
+        tracker.keyboardRemoved()
+        edited()
+        adaptive?.forget()
+        resetTyping()
+        clearSpaces()
+        selStart = range.caret - text.length
+        selEnd = selStart
+        typedTail = typedTail.dropLast(text.length)
+        // A batched deletion may not be readable until the editor processes it.
+        // Remember only the expected result and verify it when the user flicks back.
+        honeyRemoved = Removed(range.connection, selStart, range.left.dropLast(text.length), range.right, text)
+        inputDone()
+    }
+
+    fun honeyRestore() {
+        val removed = honeyRemoved ?: return
+        honeyRemoved = null
+        val after = honeyRange() ?: return
+        if (after.connection !== removed.connection || after.caret != removed.caret ||
+            after.right != removed.right || !after.left.endsWith(removed.left)) return
+        endComposing()
+        if (!matches(after)) return
+        edited()
+        if (commitToTarget(removed.text)) { resetTyping(); inputDone() }
+    }
+
     fun delete() {
         surface?.beforePredictionKey(null)
         surface?.clearEditFeedback()
@@ -2220,6 +2291,8 @@ internal class KeyboardEngine(
 
     /** The editor or the keyboard went away: forget the word, never carry it to the next field. */
     fun leave() {
+        honeySession++
+        honeyRemoved = null
         forgetOwned()
         main?.removeCallbacks(revisit)
         tracker.finish(); main?.removeCallbacks(checkDictation)
@@ -2398,6 +2471,7 @@ internal class KeyboardEngine(
     /** Any edit through the keys ends the Undo dictation offer, a signed dictation's effect on the next, and the
      * last key press's read of the text after the cursor. */
     private fun edited() {
+        honeyRemoved = null
         romanTail = ""; flickUndo = ""
         surface?.clearEditFeedback()
         afterRead = false

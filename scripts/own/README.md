@@ -32,9 +32,14 @@ updater, for our build only). Hex's files only call it, so little can collide:
   `assets/themes/games.txt`. `Silhouette` supplies the contours and hint clearance without changing hit areas.
 - **Animations**: `MotionPage` previews key pops, press feedback and swipe trails. `Moves` stores the controls.
   `ScenePage` groups voice motion and links to live text.
+- **Honeycomb** follows the English [Typewise QARG layout](https://www.typewise.app/blog/qwerty-killer-typewise-hexagon-keyboard-app).
+  Two spaces sit beside F and H. Flick a letter up for a capital, left to delete, or right
+  to restore a recent deletion in the same field. Numbers and symbols use hexagonal keys too.
+  The layout preview and keyboard share the same row map in `HoneyGrid`.
 - **Personal layouts**: In Keyboard, open Fit keys to your thumbs. Standard keeps the usual layout.
-  Choose a profile for English QWERTY, practice by tapping in the blank area or drag a letter in
-  the adjustment board. Tap a letter to change its width and height. Undo reverses the last
+  Practice five lines on English QWERTY, tap the blank area by feel, then apply the result
+  and try typing. Cancelling leaves the active layout unchanged. The optional controls let
+  you manage profiles or drag a letter. Tap a letter to change its width and height. Undo reverses the last
   adjustment. Restore trained positions removes manual adjustments. The keyboard uses the same
   horizontal boundaries as the preview. Heights adjust each face within its row.
   Hold the globe or emoji key to cycle profiles. If neither is shown, hold ?123.
@@ -68,8 +73,11 @@ updater, for our build only). Hex's files only call it, so little can collide:
   detection at 40 ms intervals. VoiceTrack only uses its quiet-speaker fallback for
   keyboard dictation with no regular speech. Never use that fallback for commands.
   The ordinary detector takes precedence. A preview is reusable only on the same
-  recording with the same final audio window. A late speech block requires a new
-  decode. Keep provisional text while finishing and deliver each take in order.
+  recording with the same final audio window. For long takes, retain completed ranges only
+  across quiet breaks. A late speech block requires decoding the remaining audio. An unstable
+  boundary means more work at Accept. A slow or failed preview must allow later words to
+  appear. The rolling on-screen excerpt must never replace the full transcript. Keep the
+  last provisional text and selected scene visible while finishing. Deliver each take once, in order.
 - **Field feedback**: opening or reopening a message checks Shift independently of autocorrect. An empty
   message starts uppercase with auto-capitalisation enabled. A manual Shift tap cancels the startup retries.
   Autocorrect briefly marks the replacement in the editor and Backspace undoes it. Neither corrections nor
@@ -113,6 +121,11 @@ updater, for our build only). Hex's files only call it, so little can collide:
 - **Settings pages**: `HexSettings` keeps the back button above scrolling content. Put visual options in
   Appearance, motion in Animations, audio in Sounds and touch feedback in Haptics. Keyboard and Dictation
   hold typing and speech behavior. Labs keeps optional experiments.
+  Section headers collapse and expand the options below them. Search reveals the section
+  containing a match. When a parent turns off, preserve the saved child values and explain
+  how to enable them again. A disabled control must also disable its reset and other actions.
+  Tapping a sound again should replay it. Browsing an individual sample must leave assignments
+  intact until the user chooses to apply it.
 - **Updates**: `src/own` puts its page over the whole app by itself (`Updates.appOpened`), and `Rescue` stands in when a version
   dies at its start. `UpdateLook` has the parts it shares with our other apps: the turning cookie and the button that becomes a wave
 - **Build type `own`**: `build.gradle.kts`
