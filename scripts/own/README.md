@@ -36,17 +36,22 @@ updater, for our build only). Hex's files only call it, so little can collide:
   Two spaces sit beside F and H. Flick a letter up for a capital, left to delete, or right
   to restore a recent deletion in the same field. Numbers and symbols use hexagonal keys too.
   The layout preview and keyboard share the same row map in `HoneyGrid`.
-- **Personal layouts**: In Keyboard, open Fit keys to your thumbs. Standard keeps the usual layout.
-  Practice five lines on English QWERTY, tap the blank area by feel, then apply the result
-  and try typing. Cancelling leaves the active layout unchanged. The optional controls let
-  you manage profiles or drag a letter. Tap a letter to change its width and height. Undo reverses the last
-  adjustment. Restore trained positions removes manual adjustments. The keyboard uses the same
-  horizontal boundaries as the preview. Heights adjust each face within its row.
+- **Personal layouts**. In Keyboard, open Fit keys to your thumbs and start practice on English QWERTY.
+  Tap the blank area by feel for four lines of letters and a fifth line of numbers and punctuation.
+  Review your taps, apply the result and try typing. Cancelling leaves the saved profile alone.
+  Practice adjusts invisible touch targets. The keys stay in place, including when you switch profiles
+  that differ only in training. Taps near an edge can reach a neighboring letter, number, symbol or
+  Space. Practice never extends Delete, Enter, the microphone or a layout switch into a nearby key.
+  More options lets you manage profiles and change key shapes by hand. Drag a letter to move it
+  or tap it to adjust its width and height. Undo reverses the last adjustment.
   Hold the globe or emoji key to cycle profiles. If neither is shown, hold ?123.
   In ABC flick, tap for the first letter or flick left, up or right for the next letters.
   Kana flick and romaji have local kana conversion and a small set of common kanji readings.
   Profiles keep aggregate training data on this phone, outside portable backups and analytics.
-  The practice and adjustment workflow was inspired by [Nolu](https://nolu.yunio-llc.com/en/).
+  [Nolu](https://nolu.yunio-llc.com/en/) inspired the practice flow. Its
+  [typing demonstration](https://x.com/ta1yo1022/status/2137371064221213072) shows how the word
+  so far can disambiguate a near miss. With spatial autocorrection on, the popup shows the
+  predicted letter on its own key. The word decoder still sees where you actually tapped.
 - **Live text**: `TextMotionPage` adjusts `WordMotion` and `LiveWords`. The optional compact voice bar stays in `StripView`.
 - **Ghost text** uses h4x Context for English, Spanish, French, German and Portuguese.
   It reads up to 2,048 characters of the current draft. The recurrent network uses up to 128

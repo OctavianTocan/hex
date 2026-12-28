@@ -286,8 +286,24 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         if (fix == null) short.firstOrNull { s -> pool.none { it.equals(s, ignoreCase = true) } }?.let(::add)
         val readings = nearWords && !standIn && spatial && token.length >= 2 && !protected()
         fun reading(text: String) = if (decoder.personal?.owns(text) == true) yours(text) else shown(text)
-        // A reading of a token typed with no apostrophe gets no wrong truncation ("unaltro" never offers "un'altro").
-        fun read() { for (r in decision().readings) if ('\'' in lower || !truncated(r.text)) add(reading(r.text)) }
+        // Keep the literal token available beside a neighboring reading even
+        // when that alternative falls short of the automatic correction margin.
+        var offersAlternative = false
+        fun read() {
+            for (r in decision().readings) {
+                if ('\'' !in lower && truncated(r.text)) continue
+                val alternative = reading(r.text)
+                val prior = pool.size
+                add(alternative)
+                // Never evict the third candidate to show a literal beside a
+                // reading that would then disappear. Keep short completions
+                // and higher-priority dictionary entries in their own slots.
+                if (token.length >= 3 && prior < 2 && pool.size > prior &&
+                    alternative.length == token.length &&
+                    token.indices.count { !token[it].equals(alternative[it],ignoreCase = true) } == 1)
+                    offersAlternative = true
+            }
+        }
         if (readings && token.length >= 3) read()
         for (s in short) add(s)
         // Your own words before the rest of the dictionary's (iOS lists UILexicon terms with them).
@@ -297,7 +313,10 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         if (pool.isEmpty()) return listOf(typed)
         val first = if (fix != null) Suggestion(fix, Suggestion.Kind.Fix) else Suggestion(pool[0], Suggestion.Kind.Word)
         val words = listOf(first) + pool.drop(1).map { Suggestion(it, Suggestion.Kind.Word) }
-        return if (showTyped) listOf(typed) + words else words
+        // A plausible neighboring spelling can be offered without clearing
+        // the stricter Space threshold. Keep the actual typed spelling beside
+        // it, without turning a suggestion into an automatic replacement.
+        return if (showTyped || offersAlternative) listOf(typed) + words.take(2) else words
     }
 
     /** Whether the word is one you added. No other language's reading changes it. */
