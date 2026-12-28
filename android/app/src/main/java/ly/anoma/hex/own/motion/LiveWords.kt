@@ -41,15 +41,29 @@ internal class LiveWords(context: Context, private val keys: View, private val m
     private var scene = Scene.Dots
     private var gain = 1f
     private val band = (48 * density).toInt()
-    private val textHeight get() = if (expanded && !settled)
+    private val textHeight get() = if (expanded && !settled && thinking == 0L)
         (height-band).coerceAtLeast(0) * (if (moves.liveWords) .60f else 0f) else height.toFloat()
     private var minimized = false
     private var pending: String? = null
     private var follow = true
     private var finger = 0f
     private var limit = 0f
-    private val keyboard = panelAction(context, R.string.voice_show_keys).apply {
+    private val keyboard = android.widget.ImageButton(context).apply {
+        setImageResource(R.drawable.ic_keyboard)
+        imageTintList = android.content.res.ColorStateList.valueOf(ink)
+        contentDescription = context.getString(R.string.voice_show_keys)
+        background = android.graphics.drawable.StateListDrawable().apply {
+            val pressed = android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(context.getColor(R.color.pressed))
+            }, (6 * density).toInt())
+            addState(intArrayOf(android.R.attr.state_pressed), pressed)
+            addState(intArrayOf(android.R.attr.state_focused), pressed)
+        }
+        setPadding(0,0,0,0)
+        scaleType = android.widget.ImageView.ScaleType.CENTER
         setOnClickListener {
+            if (!expanded || thinking != 0L || settled || refused) return@setOnClickListener
             minimized = true
             visibilityOfPanel(false)
             minimize()
@@ -65,7 +79,7 @@ internal class LiveWords(context: Context, private val keys: View, private val m
         visibility = if (show) VISIBLE else INVISIBLE
     }
     fun restore() {
-        if (!expanded || !minimized || settled || refused) return
+        if (!expanded || !minimized || settled || refused || thinking != 0L) return
         minimized = false
         visibilityOfPanel(true)
         pending?.let { become(it) }; pending = null
@@ -83,7 +97,7 @@ internal class LiveWords(context: Context, private val keys: View, private val m
                 toScroll = (toScroll + finger - event.y).coerceIn(0f,limit)
                 finger = event.y
                 follow = toScroll >= limit
-                latest.visibility = if (follow) GONE else VISIBLE
+                latest.visibility = if (follow || thinking != 0L) GONE else VISIBLE
                 invalidate()
             }
         }
@@ -116,11 +130,8 @@ internal class LiveWords(context: Context, private val keys: View, private val m
         setTag(R.id.own_felt, true)
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         setWillNotDraw(false)
-        addView(android.widget.LinearLayout(context).apply {
-            gravity = Gravity.CENTER
-            addView(keyboard,android.widget.LinearLayout.LayoutParams(-2,band))
-            addView(latest,android.widget.LinearLayout.LayoutParams(-2,band))
-        }, LayoutParams(-1,band,Gravity.BOTTOM))
+        addView(keyboard, LayoutParams(band,band,Gravity.BOTTOM or Gravity.START))
+        addView(latest, LayoutParams(-2,band,Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         keyboard.visibility = GONE
         latest.visibility = GONE
         setOnClickListener { if (!expanded || settled) { refused = true; hide() } }
@@ -188,7 +199,19 @@ internal class LiveWords(context: Context, private val keys: View, private val m
         become(text)
     }
     /** The recording ended, and the finished text is being written. */
-    fun think() { if ((visibility == VISIBLE || minimized) && thinking == 0L) { thinking = SystemClock.uptimeMillis(); signal.thinking = true; invalidate() } }
+    fun think() {
+        if ((visibility != VISIBLE && !minimized) || thinking != 0L || settled) return
+        thinking = SystemClock.uptimeMillis()
+        if (expanded) {
+            signal.clear()
+            keyboard.visibility = GONE
+            latest.visibility = GONE
+            if (words.isEmpty()) contentDescription = null
+            lay()
+            scroll = toScroll
+        }
+        invalidate()
+    }
     /** The finished text, which is in the field already. */
     fun settle(text: String) {
         if (minimized) { clear(); return }
@@ -318,9 +341,8 @@ internal class LiveWords(context: Context, private val keys: View, private val m
         last = now
         val near = if (still) 1f else 1 - exp(-passed * 16 * pace)
         scroll += (toScroll - scroll) * near
-        var animating = kotlin.math.abs(toScroll - scroll) > .5f || glowOn && thinking != 0L
-        if (expanded && !settled) {
-            signal.thinking = thinking != 0L && !settled
+        var animating = kotlin.math.abs(toScroll - scroll) > .5f || !expanded && glowOn && thinking != 0L
+        if (expanded && !settled && thinking == 0L) {
             signal.step(now)
             val button = band.toFloat()
             val waveHeight = height - textHeight - button
@@ -331,7 +353,7 @@ internal class LiveWords(context: Context, private val keys: View, private val m
             canvas.clipRect(0f, 0f, stage.wide, stage.high)
             scene.render(canvas, stage, signal)
             canvas.restore()
-            if (moves.liveWords && words.isEmpty() && !settled && !signal.thinking) {
+            if (moves.liveWords && words.isEmpty()) {
                 val status = context.getString(R.string.own_voice_heard)
                 write(canvas, status, (width - paint.measureText(status)) / 2, textHeight / 2 + line / 3, ink, .72f)
             }
@@ -351,7 +373,7 @@ internal class LiveWords(context: Context, private val keys: View, private val m
             val warm = if (still) 1f else (age / WARM).coerceIn(0f, 1f)
             if (warm < 1f || opacity < 1f || t < 1f) animating = true
             // While the finished text is written, a soft light goes over the words.
-            val glow = if (thinking == 0L || still || !glowOn) 1f else .72f + .28f * sin((now - thinking) / 190f - i * .45f)
+            val glow = if (expanded || thinking == 0L || still || !glowOn) 1f else .72f + .28f * sin((now - thinking) / 190f - i * .45f)
             val turn = if (word.turned == 0L || still) 1f else ((now - word.turned) * pace / TURN).coerceIn(0f, 1f)
             if (turn < 1f) {
                 animating = true

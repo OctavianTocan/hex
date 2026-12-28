@@ -361,7 +361,7 @@ internal fun ScenePage(customize: () -> Unit) {
         processing -> R.string.home_transcribing
         else -> R.string.own_voice_heard
     }
-    RecordingPreview(layout, live, stringResource(previewText), chosen, accent, heard) { picture }
+    RecordingPreview(layout, live, stringResource(previewText), chosen, accent, heard, processing) { picture }
     ly.anoma.hex.Fold(R.string.voice_scenes, stringResource(chosen.title)) {
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SettingTitle(R.string.own_scene, chosen, Scene.Dots) { chosen = it; moves.scene = it }
@@ -387,7 +387,7 @@ internal fun ScenePage(customize: () -> Unit) {
 
 @Composable
 private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: Scene, accent: Boolean,
-                             heard: Heard, picture: () -> Int) {
+                             heard: Heard, processing: Boolean, picture: () -> Int) {
     val density = LocalDensity.current.density
     val stage = remember(density) { Stage(density) }
     val ink = colorResource(R.color.ink).toArgb()
@@ -425,13 +425,27 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                 signal(Modifier.width(46.dp).height(32.dp))
             }
             2 -> {
-                if (live) Box(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(10.dp), contentAlignment = Alignment.Center) {
-                    Label(words, size = 19)
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { PanelStatus(it) },
+                    modifier = Modifier.fillMaxWidth().height(34.dp),
+                    update = { it.processing(processing) }
+                )
+                Box(Modifier.fillMaxWidth().height(204.dp)) {
+                    if (live) Box(Modifier.fillMaxWidth().height(if (processing) 204.dp else 96.dp)
+                        .padding(10.dp), contentAlignment = Alignment.Center) {
+                        Label(words, size = 19)
+                    }
+                    if (!processing) {
+                        signal(Modifier.fillMaxWidth().padding(top = if (live) 96.dp else 0.dp)
+                            .height(if (live) 60.dp else 156.dp))
+                        Box(Modifier.align(Alignment.BottomStart).size(48.dp), contentAlignment = Alignment.Center) {
+                            androidx.compose.foundation.Image(
+                                androidx.compose.ui.res.painterResource(R.drawable.ic_keyboard),
+                                contentDescription = null, modifier = Modifier.size(20.dp),
+                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(ink)))
+                        }
+                    }
                 }
-                signal(Modifier.fillMaxWidth().height(if (live) 60.dp else 156.dp))
-                Label(stringResource(R.string.voice_show_keys), size = 14, weight = FontWeight.Medium,
-                    mod = Modifier.background(colorResource(R.color.key), RoundedCornerShape(18.dp))
-                        .padding(horizontal = 16.dp, vertical = 7.dp))
             }
             else -> {
                 signal(bar.height(36.dp))

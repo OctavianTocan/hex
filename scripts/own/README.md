@@ -156,7 +156,8 @@ integration. Running `update.sh` includes publication.
   across quiet breaks. A late speech block requires decoding the remaining audio. An unstable
   boundary means more work at Accept. A slow or failed preview must allow later words to
   appear. The rolling on-screen excerpt must never replace the full transcript. Keep the
-  last provisional text and selected scene visible while finishing. Deliver each take once, in order.
+  last provisional text visible while finishing. Expanded clears the audio scene at
+  Stop and shows processing in the strip. Deliver each take once, in order.
 - **Field feedback**: opening or reopening a message checks Shift independently of autocorrect. An empty
   message starts uppercase with auto-capitalisation enabled. A manual Shift tap cancels the startup retries.
   Autocorrect briefly marks the replacement in the editor and Backspace undoes it. Neither corrections nor
@@ -324,11 +325,13 @@ The separate arcade effects come from `scripts/own/sounds/arcade.py`.
   Standard requires explicit cursor opt-in, with a second opt-in for temporary
   editor composition. Live words off suppresses all partials. Test for zero host
   preview writes and overlays from the first frame in panel-only and disabled
-  modes. Toggle Show keyboard and Show transcript during silence, recording and
-  finishing. Neither action ends the take. Cancel, a field change or an old
-  callback must never replace a newer draft. Retain the latest words in memory
-  only. Compare the same scene rectangle while listening and finishing, including
-  reduced motion and both scale extremes. Never delay insertion to show a frame.
+  modes. While recording in Expanded, check the 48 dp Show keyboard icon and
+  Show transcript return action. Neither ends the take. On Stop, clear the audio
+  scene and hiding controls on the first frame, even on a late level callback.
+  Keep the outer panel size. The transcript gets the space back. Transcribing
+  has one small status arc, static with motion off. Check both scale extremes.
+  Cancel, a field change or an old callback must never replace a newer draft.
+  Retain partials in memory only. Never delay insertion to show a frame.
 - Quiet-window preparation may coalesce work after the previous decode. Keep
   detector cadence, trailing margin, exact range equality, resolved model, ordered
   delivery, cancellation and full-decode fallback. A final result is eligible only

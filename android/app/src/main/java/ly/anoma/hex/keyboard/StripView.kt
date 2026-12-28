@@ -224,11 +224,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val speech = TextView(context)
     private var slim = false
     private val scope = DotScopeView(context)
-    private val panelState = TextView(context).apply {
-        gravity = Gravity.CENTER
-        setTextColor(ink)
-        setSingleLine()
-        setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+    private val panelState = ly.anoma.hex.own.PanelStatus(context).apply {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO // Announced by the live region on the strip.
         visibility = GONE
     }
     private val restore = ly.anoma.hex.own.panelAction(context, R.string.voice_restore).apply {
@@ -239,6 +236,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private var panel = false
     fun panel(show: Boolean, minimized: Boolean = false) {
         panel = show
+        well.background?.alpha = if (show) 0 else 255
+        panelState.processing(show && finishing)
         panelState.visibility = if (show) VISIBLE else GONE
         panelState.layoutParams = LayoutParams(-1,-1).apply {
             if (minimized) {
@@ -246,7 +245,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }
         }
         scope.visibility = if (show) INVISIBLE else VISIBLE
-        restore.visibility = if (show && minimized) VISIBLE else GONE
+        restore.visibility = if (show && minimized && !finishing) VISIBLE else GONE
         if (restore.visibility == VISIBLE) {
             restore.requestFocus()
             restore.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
@@ -890,20 +889,26 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             speech.text = ""
         }
         if (idle != wasIdle) showIdle(idle)
-        // Keep the selected scene and transcript mounted through insertion.
+        // Keep the transcript mounted. Expanded switches to a status arc at stop.
         // The disabled check acknowledges Accept even with animations off.
         check.visibility = if (idle) GONE else VISIBLE
         check.alpha = if (processing) .4f else 1f
         hexKey.contentDescription = context.getString(when {
             idle -> R.string.keyboard_hex
+            processing && panel -> R.string.keyboard_transcribing
             processing -> R.string.h4x_finishing
             else -> R.string.keyboard_finish_dictation
         })
         // Set just after the bar shows, so the live region announces it.
-        val state = context.getString(if (processing) R.string.h4x_finishing else R.string.keyboard_recording)
+        val state = context.getString(when {
+            !processing -> R.string.keyboard_recording
+            panel -> R.string.keyboard_transcribing
+            else -> R.string.h4x_finishing
+        })
         well.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         well.contentDescription = if (idle) null else state
-        panelState.text = state
+        if (panel && phase == SpeechPhase.Opening) panelState.resetMotion()
+        if (panel && processing) panel(true) else panelState.processing(false)
         if (idle || phase == SpeechPhase.Opening) scope.clear()
         if (idle) panel(false)
         scope.visibility = if (panel) INVISIBLE else VISIBLE
@@ -919,7 +924,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         return slim
     }
     fun completed() = scope.completed(this)
-    fun setLevel(value: Float) = scope.push(value)
+    fun setLevel(value: Float) {
+        if (panel) panelState.level(value) else scope.push(value)
+    }
 
     /** Idle: suggestions and the Hex mark. Dictating: the mark is ✓ and the well grows out of it, leftwards (or
      * rightwards with the Hex key on the left). */

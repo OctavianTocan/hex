@@ -52,7 +52,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private var session = -1
     private var input: android.view.inputmethod.InputConnection? = null
     fun restoreTranscript() {
-        if (!panel || session != ime.editorSession || phase == SpeechPhase.Idle) return
+        if (!panel || session != ime.editorSession || phase == SpeechPhase.Idle || phase == SpeechPhase.Transcribing) return
         strip.panel(true)
         live.restore()
     }
