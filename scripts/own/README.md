@@ -269,3 +269,93 @@ The [Tonette library](https://tonette.maybepratik.com/library) by Pratik ships o
 The packer checks the original archive and keeps all 4,571 MP3s byte for byte. Only chosen sounds load into SoundPool.
 The preview plays the full effect. During dictation the start cue is limited to 160 ms so speech can begin promptly.
 The separate arcade effects come from `scripts/own/sounds/arcade.py`.
+
+### Android typing and dictation acceptance
+
+- A strip correction in ordinary prose owns a complete word, the two neighboring
+  fragments, the editor session, connection, generation and collapsed selection.
+  At field end the same edit supplies a space. Step across one existing ASCII
+  space or retain an existing post-word offset. Preserve punctuation, tabs,
+  nonbreaking spaces and line breaks. Only a confirmed inserted space belongs to
+  the keyboard. Never repeat a rejected batch or teach an unconfirmed replacement.
+  Check the resulting draft, caret, manual Space, punctuation and next key in
+  native, Compose and web editors on both sides of API 34. Space accepting a typed
+  ghost and Space after punctuation remain independent.
+- Resolve speech previews at Opening. Expanded uses the panel and Compact the bar.
+  Standard requires explicit cursor opt-in, with a second opt-in for temporary
+  editor composition. Live words off suppresses all partials. Test for zero host
+  preview writes and overlays from the first frame in panel-only and disabled
+  modes. Toggle Show keyboard and Show transcript during silence, recording and
+  finishing. Neither action ends the take. Cancel, a field change or an old
+  callback must never replace a newer draft. Retain the latest words in memory
+  only. Compare the same scene rectangle while listening and finishing, including
+  reduced motion and both scale extremes. Never delay insertion to show a frame.
+- Quiet-window preparation may coalesce work after the previous decode. Keep
+  detector cadence, trailing margin, exact range equality, resolved model, ordered
+  delivery, cancellation and full-decode fallback. A final result is eligible only
+  once the recorder confirms coverage. An editor callback is not a displayed
+  frame. In a separately authorized disposable editor compare build 1907 with the
+  same model, audio and device. Separate exact-ready, tail, full and queued paths,
+  warm and cold starts. Record missing acknowledgments as unknown. Require at
+  least 50 comparable observations per group for p95, and no lost endings,
+  duplicates or cross-field writes. No timing improvement is established here.
+- Check my fit is a prompted Settings exercise only. Use its empty editor on the
+  English QWERTY plane, separately for English and Spanish prompts. Standard uses
+  actual Standard geometry. A manual profile's drawn keys are a separate baseline.
+  Compare practice and promoted refinements with and without frozen Adaptive
+  touch. Mark unavailable models and unsupported layouts instead of counting
+  them as enabled. Separate first choices, words before and after Space, rescues,
+  regressions, actual Backspaces, skips and retries. Extra reaches are separate.
+  No everyday collection, coordinates, histories, learning, profile changes or
+  automatic recommendations. Closing discards the exercise. Preview only
+  anonymous aggregates before choosing a document destination. Suppress counts
+  below 20 and complementary totals. Never export a profile, per-key map or
+  precise geometry. A user-saved copy is outside local deletion.
+- Do not infer a better setting from one session. A future recommendation needs
+  paired held-out gains in at least three independent sessions, 30 or more
+  disagreements per comparison, a session-grouped 95% interval excluding zero,
+  and no material regional, repair-rate or coverage regression. Check speed and
+  language mix separately. Keep the existing stricter promotion gates.
+
+### Peel Listen 1 compatibility decision
+
+Evaluation only. No catalog entry, runtime, weights, selection change or MLX path.
+The Android catalog in `own/Models.kt` creates one GGUF `speech/ModelStore` per
+choice. `OwnSpeech.open` passes one verified path to `hexenglish` and estimates
+memory using file size plus a fixed reserve. `SpeechModel.prepareOwn` in
+`speech/Whisper.kt` unloads competing engines under its lock. None of those
+interfaces loads a multi-file ONNX Zipformer package. The current automatic
+language narrowing in `Model.forSpeech` would also be inappropriate here.
+
+1. For a separately approved evaluation use BananaPeelLabs/peel-listen-1 revision
+   `e0b0d515b74bdc63f7ca8dd63a95493038d35392`. Evaluate the 71 MB 8-bit CPU
+   package first and the 46 MB 4-bit variant separately. Verify actual operators,
+   kernels and memory expansion independently of filenames. Audit Apache 2.0
+   weights, runtime, optional detector and distribution notices separately.
+2. Require a versioned manifest covering encoder, decoder, joiner, tokens, BPE
+   vocabulary and low-memory configuration. Check each hash, combined installed
+   size and free space before atomic activation. Preserve the previous working
+   package. Download and selection require separate user actions. Honor metering
+   and disclose the download request. No audio, hints, text or diagnostics leave
+   the phone. No additional permission, account or remote fallback.
+3. Prove sherpa-onnx compatibility on Android 12+ arm64 CPU, native packaging,
+   16 kHz mono features and four-path beam parity. Measure runtime footprint and
+   peak process memory before defining refusal thresholds. Require one resident
+   engine, cancellation, unload, removal and airplane-mode operation. Require
+   explicit English. Reject automatic multilingual, Spanish and translation
+   requests with an explicit switch choice. Never change a pin, replay a failed
+   take automatically or affect keyboard dictionaries, predictions or fitting.
+4. Preserve MicCapture windows and ordered final insertion. Validate resumed
+   speech, long clips, vocabulary, numbers, casing, punctuation and corrections
+   once. Provisional offline decodes never authorize a host write. Test the same
+   scripted or public audio against the current English choice and Parakeet on
+   lower-memory and faster phones. Include accents, noise, names, short commands
+   and silence. Measure raw word error rate and final text separately, first
+   partial, exact readiness, cold and warm OK-to-visible timing, keyboard frame
+   delays, peak memory, energy per dictated minute and sustained heat.
+5. Offer an opt-in experiment only after repeatable warm p95 improvement of at
+   least 20% with word error rate at most 0.5 percentage points worse, or error
+   rate at least one percentage point lower with no slower p95. Require no lost
+   endings, duplicate insertions, crashes or material cold-start, accent, energy
+   or thermal regression. Keep explicit rollback and separate broader review.
+   Neither package has passed these Android gates.
