@@ -57,7 +57,7 @@ internal object Nearby {
         return {
             synchronized(this) {
                 if (owner !== session) emptyList()
-                else (field.take(SAID / 2) + screen).distinct().take(SAID)
+                else screen.take(SAID)
             }
         }
     }

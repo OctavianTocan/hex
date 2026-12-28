@@ -52,7 +52,9 @@ import ly.anoma.hex.speech.LOW_MEMORY_NOTE
 import ly.anoma.hex.speech.MIC_MUTED_NOTE
 import ly.anoma.hex.speech.LocalSpeech
 import ly.anoma.hex.speech.DictationFixStore
+import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.DictationPlace
+import ly.anoma.hex.speech.FieldWords
 import ly.anoma.hex.speech.MicCapture
 import ly.anoma.hex.speech.Signature
 import ly.anoma.hex.speech.SpeechPhase
@@ -205,6 +207,7 @@ class HexKeyboard : InputMethodService() {
         if (key == TypingPreferences.SWIFTKEY_LAYOUT) engine.swiftKeyLayoutChanged()
         if (key == TypingPreferences.COMPACT_GERMAN) engine.compactGermanChanged()
         if (key == TypingPreferences.HUNGARIAN_QWERTY) engine.hungarianQwertyChanged()
+        if (key == TypingPreferences.SPLIT_UNFOLDED) engine.splitChanged()
         // Labs › Keyboard › Arabic layout: turning it on or off draws العربية's keys, or the layout it falls back to.
         if (key == TypingPreferences.ARABIC_LAYOUT || key == TypingPreferences.KOREAN_LAYOUT) engine.configureTyping()
         if (key == TypingPreferences.LOCAL_CURRENCY) engine.localCurrencyChanged()
@@ -757,9 +760,9 @@ class HexKeyboard : InputMethodService() {
         view?.notice(note)
         main.postDelayed({ if (view?.shownNotice === note) view?.notice(null) }, REWRITTEN_NOTICE_MS)
     }
-    /** Names around the cursor for dictation and typing. */
+    /** Typing only. Dictation never consumes this cache. */
     private fun lookAround() {
-        if (engine.secure || !engine.learnsTyping) { Nearby.forget(); return }
+        if (engine.secure || !engine.learnsTyping || PrivateTyping.on(this)) { Nearby.forget(); return }
         val models = engine.lists
         val input = currentInputConnection ?: return
         val at = Nearby.session
@@ -769,6 +772,46 @@ class HexKeyboard : InputMethodService() {
             Nearby.read(at, listOf(text), models, fromScreen = false)
         } }
     }
+    /** Take-local hints. A late or unavailable editor never delays opening the microphone. */
+    private fun dictationOptions(command: Boolean): SpeechOptions {
+        val options = preferences.options(nextEnglish).copy(mayLearn = engine.learnsTyping && !PrivateTyping.on(this))
+        if (command || options.translate || !options.mayLearn || engine.exerciseField || engine.secure) return options
+        val editor = currentInputEditorInfo ?: return options
+        val kind = FieldTyping.of(editor.inputType, editor.imeOptions)
+        if (!kind.corrects || !FieldWords.allowed(kind.secure, kind.words, kind.keyEvents, kind.learns)) return options
+        val input = currentInputConnection ?: return options
+        val session = Nearby.session
+        val screen = Nearby.hintsForSession()
+        val terms = java.util.concurrent.atomic.AtomicReference(emptyList<String>())
+        val revision = engine.editRevision
+        val start = engine.selectionStart
+        val end = engine.selectionEnd
+        val began = android.os.SystemClock.elapsedRealtime()
+        if (preferences.fieldWords && start >= 0 && end >= 0 && kotlin.math.abs(end - start) <= FieldWords.BEFORE) {
+            words.execute { Crashes.guard("field hints", Unit) {
+                if (session !== Nearby.session || !preferences.fieldWords || PrivateTyping.on(this)) return@guard
+                val around = input.getSurroundingText(FieldWords.BEFORE, FieldWords.AFTER, 0) ?: return@guard
+                if (around.offset < 0 || around.offset + around.selectionStart != start ||
+                    around.offset + around.selectionEnd != end) return@guard
+                val l = minOf(around.selectionStart, around.selectionEnd)
+                val r = maxOf(around.selectionStart, around.selectionEnd)
+                val text = around.text.toString()
+                val found = FieldWords.extract(FieldWords.around(text.take(l), text.substring(l, r), text.drop(r)),
+                    options.recognitionHints, DictationLanguage.German !in options.languages)
+                main.post {
+                    if (session === Nearby.session && input === currentInputConnection && revision == engine.editRevision &&
+                        start == engine.selectionStart && end == engine.selectionEnd && preferences.fieldWords &&
+                        android.os.SystemClock.elapsedRealtime() - began <= 350) terms.set(found)
+                }
+            } }
+        }
+        return options.copy(nearby = {
+            if (session !== Nearby.session || PrivateTyping.on(this)) emptyList()
+            else (if (preferences.fieldWords) terms.get() else emptyList()) +
+                (if (ly.anoma.hex.own.PictureNames.allowed(this)) screen() else emptyList())
+        })
+    }
+
     internal fun beginSpeech(command: ((String, Int) -> Unit)? = null): Boolean {
         if (engine.exerciseField || engine.emojiQuery != null || engine.secure || currentInputConnection == null || !capture.canStart ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -778,8 +821,8 @@ class HexKeyboard : InputMethodService() {
         // Hardware shortcuts can arrive while the picker hides the microphone strip.
         view?.closeEmoji()
         view?.clearPreviews()
-        engine.clearForDictation(); lookAround()
-        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current, command = command, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
+        engine.clearForDictation()
+        capture.start(dictationOptions(command != null), field.current, command = command, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
         nextEnglish = null
         return capture.phase == SpeechPhase.Opening || capture.phase == SpeechPhase.Listening
     }
@@ -815,8 +858,8 @@ class HexKeyboard : InputMethodService() {
         }
         if (blocked != null) { voice.status(SpeechPhase.Idle, blocked); return }
         view?.clearPreviews()
-        engine.clearForDictation(); lookAround()
-        capture.start(preferences.options(nextEnglish).copy(nearby = Nearby.hintsForSession(), mayLearn = engine.learnsTyping && !PrivateTyping.on(this)), field.current, live = Moves.of(this).liveWords)
+        engine.clearForDictation()
+        capture.start(dictationOptions(false), field.current, live = Moves.of(this).liveWords)
         nextEnglish = null
     }
     /** The bar's ✓: finish the dictation, or start one again after a blocked or failed start. */

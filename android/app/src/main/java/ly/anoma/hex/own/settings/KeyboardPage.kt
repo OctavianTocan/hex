@@ -60,6 +60,9 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         layout()
         Rule(); SecondLanguageRow(revision)
         Rule(); HoneyOption(look, profile)
+        Rule()
+        Toggle(stringResource(R.string.split_unfolded), stringResource(R.string.split_unfolded_detail),
+            typing.splitUnfolded, noteLines = Int.MAX_VALUE, default = false) { typing.splitUnfolded = it }
         Rule(); CustomHeightRows(typing, revision)
         Rule(); Switch(R.string.number_row, R.string.number_row_detail, remember(revision) { typing.numberRow }) { typing.numberRow = it }
         Rule()

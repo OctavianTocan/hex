@@ -145,6 +145,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     // Labs › Pick the English model for this phone chose faster English dictation, and nobody turned it off since.
     val chosenForPhone = remember(revision) { pickModel && !speech.fastEnglishOffByHand && ModelChoiceStore(context).state.decided }
     val learnFixes = remember(revision) { speech.learnFixes }
+    val fieldWords = remember(revision) { speech.fieldWords }
     val fixStore = remember(context) { DictationFixStore(context) }
     val learnedFixes = remember(revision, learnFixes) { if (learnFixes) fixStore.learned() else emptyList() }
     val disabledFixes = remember(revision, learnFixes) { if (learnFixes) fixStore.disabled() else emptySet() }
@@ -514,6 +515,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                         Card {
                             ly.anoma.hex.own.ScreenRows()
+                            Rule()
+                            Toggle(stringResource(R.string.field_words), stringResource(R.string.field_words_detail),
+                                fieldWords, noteLines = Int.MAX_VALUE, default = false) { speech.fieldWords = it }
                             Rule(); ly.anoma.hex.own.ResetEntry(R.string.settings_style, null, stringResource(style.label),
                                 style, Style.Polished, { open(Page.Styles) }, stringResource(Style.Polished.label)) { speech.style = it }
                             Rule()

@@ -167,7 +167,7 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
     fun writtenIn(heard: DictationLanguage) = copy(spoken = heard, translate = translate && heard == DictationLanguage.Spanish)
     /** Whisper's prompt and Parakeet's vocabulary. A translated dictation gets only the custom terms, and off
      * the lab's hints are the terms exactly as they always were. */
-    val recognitionHints get() = (if (!learnFixes || translate) vocabulary else hints).let { own -> if (translate) own else (own + nearby()).distinct() }
+    val recognitionHints get() = (if (!learnFixes || translate) vocabulary else hints).let { own -> if (translate) own else (own + nearby()).distinctBy { it.lowercase() } }
 }
 
 /** The recognizers' hints: the custom terms alone unless the lab is on and the dictation isn't translated,
@@ -304,6 +304,10 @@ internal class SpeechPreferences(private val context: Context) {
     var soundSet: SoundSet
         get() = SoundSet.matching(prefs.getString("soundSet", null))
         set(value) { prefs.edit().putString("soundSet", value.name).apply() }
+    // Labs › Dictation › Words in the field, off by default (FieldWords): only the keyboard reads its field.
+    var fieldWords: Boolean
+        get() = prefs.getBoolean("fieldWords", false)
+        set(value) { prefs.edit().putBoolean("fieldWords", value).apply() }
     fun options(nextEnglish: Boolean?): SpeechOptions {
         val translated = translation && translatable && (nextEnglish ?: true)
         // A translated dictation is English the model wrote: nothing learned applies to it, and it hints nothing.
