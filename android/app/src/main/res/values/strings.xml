@@ -299,7 +299,7 @@
     <string name="shifted_words">Whole word one key off</string>
     <string name="shifted_words_detail">A word typed with your whole hand one key to the side can still be read as the word you meant</string>
     <string name="adaptive_touch">Adaptive touch</string>
-    <string name="adaptive_touch_detail">Learns where you tap each key. Stays on this phone and keeps averages, never what you type.</string>
+    <string name="adaptive_touch_detail">Learn where you tap to improve spelling suggestions. This works independently of thumb fitting. Only averages stay on this phone.</string>
     <string name="adaptive_touch_learning">Learning: %1$d of %2$d taps</string>
     <string name="adaptive_touch_active">Active, using your own key centres</string>
     <string name="adaptive_touch_reset">Reset touch learning</string>

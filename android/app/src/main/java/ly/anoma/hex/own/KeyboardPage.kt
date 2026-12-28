@@ -52,13 +52,14 @@ import ly.anoma.hex.typing.TypingPreferences
 internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Composable () -> Unit, holds: () -> Unit) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
-    var profile by remember { mutableStateOf(ThumbProfiles(context).active) }
-    ThumbPage(typing) { profile = it }
+    val profile = remember(revision) { ThumbProfiles(context).active }
+    ThumbPage(typing,revision)
+    Card { TouchRows(typing, revision) }
     Fold(R.string.own_group_layout, stringResource(R.string.settings_keyboard_layout), initial = true) {
     Card {
         layout()
-        Rule(); SecondLanguageRow()
-        Rule(); HoneyOption(look, typing, profile)
+        Rule(); SecondLanguageRow(revision)
+        Rule(); HoneyOption(look, profile)
         Rule(); CustomHeightRows(typing, revision)
         Rule(); Switch(R.string.number_row, R.string.number_row_detail, remember(revision) { typing.numberRow }) { typing.numberRow = it }
         Rule()
@@ -101,8 +102,6 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
             },
             current = delay, default = HoldDelay.Default, action = holds,
             defaultLabel = stringResource(R.string.hold_delay_millis, HoldDelay.Default.millis)) { typing.holdDelay = it }
-        Rule()
-        Needs(typing.spatial, R.string.settings_spatial) { TouchRows(typing, revision) }
     }
     }
 
@@ -161,29 +160,52 @@ private fun Switch(title: Int, detail: Int, on: Boolean, change: (Boolean) -> Un
     Toggle(stringResource(title), stringResource(detail), on, noteLines = Int.MAX_VALUE,
         default = title !in setOf(R.string.settings_swear_words, R.string.number_row, R.string.delete_words), change = change)
 
-/** Adaptive touch: off, the keys read the drawn centres and learn nothing; what was learned stays on the phone until it is reset
- * here or by Delete what Hex learned in Labs. */
+@Composable
+internal fun touchPause(typing: TypingPreferences): String? {
+    val context = LocalContext.current
+    val spoken = ly.anoma.hex.speech.SpeechPreferences(context).spoken
+    return when {
+        PrivateTyping.on(context) -> "Private typing is on."
+        !typing.autocorrect -> stringResource(R.string.need_option,stringResource(R.string.settings_autocorrect))
+        !typing.spatial -> stringResource(R.string.need_option,stringResource(R.string.settings_spatial))
+        ly.anoma.hex.speech.typingLayout(typing.pinnedLayout,spoken) == null ->
+            "Choose a keyboard layout with a typing model."
+        else -> null
+    }
+}
+
 @Composable
 private fun TouchRows(typing: TypingPreferences, revision: Int) {
     val context = LocalContext.current
     val on = remember(revision) { typing.adaptiveTouch }
     val stored = remember(revision) { AdaptiveTouchStore.stored(context) }
     var resetting by remember { mutableStateOf(false) }
-    Switch(R.string.adaptive_touch, R.string.adaptive_touch_detail, on) { typing.adaptiveTouch = it }
-    if (on) {
+    val paused = touchPause(typing)
+    val detail = stringResource(R.string.adaptive_touch_detail)
+    Toggle(stringResource(R.string.adaptive_touch),
+        if (on && paused != null) stringResource(R.string.fit_paused, detail, paused) else detail,
+        on, default = true) {
+        typing.adaptiveTouch = it
+    }
+    if (on && paused == null) {
         // How far it has learned: labelled taps on one key plane, and whether any reads your own centres.
         val (taps, active) = remember(revision) { AdaptiveTouchStore.get(context).let { it.taps to it.anyActive } }
-        Label(if (active) stringResource(R.string.adaptive_touch_active) else stringResource(R.string.adaptive_touch_learning,
-            minOf(taps, AdaptiveTouchModel.ACTIVE_TAPS), AdaptiveTouchModel.ACTIVE_TAPS),
+        Label(if (active) "Personal centers are ready on at least one layout."
+            else "Most taps on one layout · $taps. At least ${AdaptiveTouchModel.ACTIVE_TAPS} taps across " +
+                "${AdaptiveTouchModel.ACTIVE_SESSIONS} sessions must improve accuracy.",
             muted = true, size = 13, mod = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
     }
-    if (!on && !stored) return
+    if (!stored) {
+        if (ly.anoma.hex.LocalSearchTarget.current == stringResource(R.string.fit_reset_centres))
+            Entry(stringResource(R.string.fit_reset_centres),"No learned centers to erase.")
+        return
+    }
     Rule()
     if (resetting) ConfirmDialog(stringResource(R.string.adaptive_touch_reset_action),
-        { resetting = false }, stringResource(R.string.adaptive_touch_reset_confirm)) {
+        { resetting = false }, "Erase learned letter centers on all layouts? Thumb practice and refinements stay.") {
         AdaptiveTouchStore.clear(context); resetting = false
     }
-    Entry(stringResource(R.string.adaptive_touch_reset), action = { resetting = true })
+    Entry(stringResource(R.string.fit_reset_centres), action = { resetting = true })
 }
 
 @Composable
@@ -199,9 +221,12 @@ internal fun SoundMix(typing: TypingPreferences, family: Sounds) {
                 KeyClick.preview(context, typing.clickPercent, kind)
         }
     }
-    if (family != Sounds.Phone || Tonette.keys.keys.any(Tonette.prefs(context)::contains)) Card {
-        slider(R.string.own_pitch, "pitch", 65..150, 100)
-        Rule(); slider(R.string.own_variation, "variation", 0..15, 3)
+    Available(family != Sounds.Phone || Tonette.keys.keys.any(Tonette.prefs(context)::contains),
+        "Choose a sound set or assign a sound to a key.") {
+        Card {
+            slider(R.string.own_pitch, "pitch", 65..150, 100)
+            Rule(); slider(R.string.own_variation, "variation", 0..15, 3)
+        }
     }
     Fold(R.string.own_mix, stringResource(R.string.mix_detail)) {
     Card {
@@ -267,11 +292,9 @@ internal fun SuggestionsPage(typing: TypingPreferences, revision: Int, dictionar
 }
 
 @Composable
-private fun HoneyOption(look: KeyLook, typing: TypingPreferences, profile: String) {
+private fun HoneyOption(look: KeyLook, profile: String) {
     val context = LocalContext.current
-    val layout = typing.pinnedLayout ?: ly.anoma.hex.speech.SpeechPreferences(context).spoken.layout
-    val reason = if (layout?.layoutCode == "en") R.string.fit_standard else R.string.fit_standard_direct
-    Available(look.honeycomb || profile.isEmpty(), stringResource(reason)) {
+    Available(look.honeycomb || profile.isEmpty(), stringResource(R.string.fit_standard)) {
         Toggle(stringResource(R.string.honey_grid), stringResource(R.string.honey_help), look.honeycomb, default = false) {
             look.honeycomb = it
             Themes.redress(context)

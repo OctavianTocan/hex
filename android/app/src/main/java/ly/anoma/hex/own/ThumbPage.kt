@@ -22,6 +22,10 @@ import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.text.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,31 +40,127 @@ private val practice = listOf("the quick brown fox jumps over a lazy dog", "brin
     "we can meet at the quiet cafe", "save six seats by the window", "12345 67890 @# &- () !?")
 
 @Composable
-internal fun ThumbPage(typing: TypingPreferences, onProfile: (String) -> Unit = {}) {
+internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
     val context = LocalContext.current
     val profiles = remember { ThumbProfiles(context) }
-    var name by remember(profiles.revision) { mutableStateOf(profiles.active) }
+    val name = remember(revision) { profiles.active }
+    val remembered = profiles.remembered
+    val selectedFit = remember(profiles.revision) { profiles.load(name) }
     val defaultName = stringResource(R.string.fit_safe_name)
     val target = name.ifEmpty {
         generateSequence(1) { it + 1 }.map { if (it == 1) defaultName else "$defaultName $it" }
             .first { it !in profiles.names }
     }
-    LaunchedEffect(name) { onProfile(name) }
-    var training by remember { mutableStateOf(false) }
-    var practiceMode by remember(target) { mutableIntStateOf(profiles.load(target).mode) }
-    var adjusting by remember { mutableStateOf(false) }
+    val search = LocalSearchTarget.current
+    var open by remember(search) { mutableStateOf(search == context.getString(R.string.fit_manage)) }
+    var choosing by remember(remembered) { mutableStateOf(false) }
+    var adjusting by remember(name) { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
     val rows = KeySize.of(context.resources,typing.heightShare).rows
     val pitch = if (typing.numberRow) KeyRows.withNumberRow(rows,
         context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE).letters.pitch else rows.pitch
     val honey = KeyLook(context).honeycomb
-    val layout = typing.pinnedLayout ?: ly.anoma.hex.speech.SpeechPreferences(context).spoken.layout
-    if (honey || layout?.layoutCode != "en") {
-        Card { Entry(stringResource(R.string.thumb_title), stringResource(if (honey) R.string.fit_conflict else R.string.need_english_fit), value = "") }
-        if (name.isNotEmpty()) Card {
-            Entry("Standard",name,action = { profiles.save("",profiles.load("")); name = "" })
+    val layout = typing.pinnedLayout ?: ly.anoma.hex.speech.SpeechPreferences(context).spoken.layout ?: ly.anoma.hex.speech.Spoken.English
+    val unavailable = when {
+        honey -> stringResource(R.string.fit_conflict)
+        layout.layoutCode != "en" -> stringResource(R.string.need_english_fit)
+        else -> null
+    }
+    val practiceReason = unavailable ?: if (selectedFit.mode != 0) stringResource(R.string.fit_qwerty_only) else null
+    var training by remember(profiles.revision,practiceReason,pitch,typing.swiftKeyLayout) { mutableStateOf(false) }
+    val modes = listOf("QWERTY","ABC flick","かな flick","Romaji → かな")
+    val standard = stringResource(R.string.fit_off)
+    val enabled = name.isNotEmpty()
+    val status = when {
+        !enabled && remembered.isEmpty() -> "Choose a profile or start practice. The keys stay in place."
+        !enabled -> "Turn on to use $remembered again."
+        unavailable != null -> "Inactive · $name. $unavailable"
+        selectedFit.mode != 0 -> "$name · ${modes[selectedFit.mode]}. Practice is paused."
+        selectedFit.trained -> "$name · Using your practice results."
+        else -> "$name · No practice saved. You can still adjust keys by hand."
+    }
+    @Composable fun choices() {
+        ChoiceRow(standard, selected = !enabled, factory = true) { profiles.select(""); open = false; choosing = false }
+        for (profile in profiles.names) {
+            Rule()
+            val saved = profiles.load(profile)
+            ChoiceRow(profile, modes[saved.mode] + if (saved.trained) " · Practice saved" else " · No practice",
+                selected = profile == name) { profiles.select(profile); choosing = false }
         }
-        return
+    }
+    if (choosing) Dialog(onDismissRequest = { choosing = false }) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Card {
+                Entry(stringResource(R.string.thumb_title),unavailable ?: "Choose a profile or start practice.")
+                choices()
+                Available(practiceReason == null,practiceReason.orEmpty()) {
+                    Entry(stringResource(R.string.fit_start),action = { choosing = false; training = true })
+                }
+                Entry(stringResource(R.string.fit_cancel),value = "",action = { choosing = false })
+            }
+        }
+    }
+    Card {
+        key(remembered) {
+            Toggle(stringResource(R.string.thumb_title),status,enabled,default = false) { on ->
+                when {
+                    !on -> { profiles.select(""); open = false }
+                    remembered.isNotEmpty() -> profiles.select(remembered)
+                    else -> choosing = true
+                }
+            }
+        }
+        Rule()
+        Entry(stringResource(R.string.fit_manage), value = if (enabled) "$name · ${modes[selectedFit.mode]}" else standard,
+            defaultLabel = standard, dropdown = true, expanded = open, action = { open = !open })
+        if (open) {
+            Rule()
+            choices()
+            var draft by remember { mutableStateOf("") }
+            BasicTextField(draft, { draft = it.take(24) }, singleLine = true,
+                textStyle = TextStyle(color = colorResource(R.color.ink), fontSize = 17.sp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "New profile name" }
+                    .padding(16.dp), decorationBox = { field ->
+                    Box { if (draft.isEmpty()) Label("New profile name", muted = true); field() }
+                })
+            val newName = draft.trim()
+            if (newName.isNotEmpty()) {
+                if ((profiles.names + listOf("Standard","Off",standard)).any { it.equals(newName,true) })
+                    Entry("Choose a different name")
+                else Entry("Add and use $newName", action = { profiles.save(newName,ThumbFit()); draft = "" })
+            }
+        }
+        Rule()
+        Available(practiceReason == null, practiceReason.orEmpty()) {
+            Entry(stringResource(R.string.fit_start), if (enabled) stringResource(R.string.fit_summary)
+                else "Apply your results to create $target. Cancel to stay off.", action = { training = true })
+        }
+        Rule()
+        val paused = when {
+            !enabled -> "Turn on thumb fitting to use a trained profile."
+            practiceReason != null -> practiceReason
+            !selectedFit.trained -> "Finish practice to improve this profile."
+            else -> touchPause(typing)
+        }
+        val improve = typing.improveFit
+        val purpose = stringResource(R.string.fit_improve_detail)
+        Toggle(stringResource(R.string.fit_improve),
+            if (improve && paused != null) stringResource(R.string.fit_paused, purpose, paused) else purpose,
+            improve, default = true) { typing.improveFit = it }
+        if (enabled && selectedFit.trained) {
+            if (improve && paused == null)
+                Label(FitEvidence.status(context, profiles.id(name)), size = 13, muted = true,
+                    mod = Modifier.padding(horizontal = 16.dp,vertical = 8.dp))
+            var reset by remember(name) { mutableStateOf(false) }
+            Entry(stringResource(R.string.fit_reset_refinement),action = { reset = true })
+            if (reset) ConfirmDialog("Reset refinements", { reset = false },
+                "Remove later adjustments for $name? Your practice and manual layout stay.") {
+                profiles.resetRefinement(name)
+                reset = false
+            }
+        } else if (search == stringResource(R.string.fit_reset_refinement)) {
+            Entry(stringResource(R.string.fit_reset_refinement),"Choose a profile with saved practice.")
+        }
     }
     if (training) {
         Dialog(onDismissRequest = { training = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -76,9 +176,10 @@ internal fun ThumbPage(typing: TypingPreferences, onProfile: (String) -> Unit = 
                     val bottomInset = bottomPitch + if (landscape) KeyboardMetrics.BOTTOM_LANDSCAPE else KeyboardMetrics.BOTTOM
                     val symbols = if (typing.swiftKeyLayout) KeyboardLetters.swiftKeyNumbers() else KeyboardLetters.numbers()
                     Training(pitch,symbolPitch,bottomInset,symbols,original, { trained ->
-                        profiles.save(target,trained)
-                        name = target
+                        profiles.save(target,trained,replacePractice = true)
                         training = false
+                        open = false
+                        adjusting = false
                         finished = true
                     }, { training = false }, target)
                 }
@@ -88,67 +189,35 @@ internal fun ThumbPage(typing: TypingPreferences, onProfile: (String) -> Unit = 
     if (finished) {
         var trial by remember { mutableStateOf("") }
         Card {
-            BasicTextField(trial,{ trial = it },Modifier.fillMaxWidth().padding(16.dp),
+            BasicTextField(trial,{ trial = it },Modifier.fillMaxWidth().semantics { contentDescription = "Try your keyboard" }.padding(16.dp),
                 textStyle = TextStyle(color = colorResource(R.color.ink), fontSize = 18.sp),
                 decorationBox = { input -> Box { if (trial.isEmpty()) Label(stringResource(R.string.fit_try), muted = true); input() } })
             Entry(stringResource(R.string.fit_done),action = { finished = false })
         }
-        return
     }
     Card {
-        Available(practiceMode == 0, stringResource(R.string.fit_qwerty_only)) {
-            Entry(stringResource(R.string.thumb_title),stringResource(R.string.fit_summary),
-                value = stringResource(R.string.fit_start), action = { training = true })
+        Available(unavailable == null,unavailable.orEmpty()) {
+            Entry(stringResource(R.string.fit_adjust), if (enabled) null else "Select a profile to make changes.",
+                value = if (adjusting) "⌃" else "⌄", action = { if (!enabled) choosing = true else adjusting = !adjusting })
         }
     }
-    if (name.isNotEmpty() && practiceMode == 0 && typing.adaptiveTouch && typing.spatial && typing.autocorrect &&
-        profiles.load(name).data.let { data -> thumbSamples.any { data.optInt("n$it") > 0 } }) {
-        Label(FitEvidence.status(context,name),size = 13,muted = true,mod = Modifier.padding(horizontal = 12.dp))
-    }
-    val search = LocalSearchTarget.current
-    var more by remember(search) { mutableStateOf(search == context.getString(R.string.fit_adjust) ||
-        search == context.getString(R.string.fit_manage)) }
-    Action(stringResource(if (more) R.string.fit_less else R.string.fit_more)) { more = !more }
-    if (!more) return
-    var open by remember { mutableStateOf(false) }
-    Card {
-        Entry(stringResource(R.string.fit_adjust), value = if (adjusting) "⌃" else "⌄", action = { adjusting = !adjusting })
-        Rule()
-        Entry(stringResource(R.string.fit_manage), value = name.ifEmpty { "Standard" },
-            defaultLabel = "Standard", dropdown = true, action = { open = !open })
-        if (!open) return@Card
-        var draft by remember { mutableStateOf("") }
-        fun select(next: String) { profiles.save(next, profiles.load(next)); name = next }
-        for (profile in listOf("") + profiles.names) {
-            Rule()
-            ly.anoma.hex.ChoiceRow(profile.ifEmpty { "Standard" }, selected = profile == name, factory = profile.isEmpty()) { select(profile) }
-        }
-        BasicTextField(draft, { draft = it.take(24) }, singleLine = true,
-            textStyle = TextStyle(color = colorResource(R.color.ink), fontSize = 17.sp),
-            modifier = Modifier.fillMaxWidth().padding(16.dp), decorationBox = { field ->
-                Box { if (draft.isEmpty()) Label("New profile name", muted = true); field() }
-            })
-        if (draft.isNotBlank() && draft.trim() !in profiles.names && !draft.trim().equals("Standard",true))
-            Entry("Add profile", action = { select(draft.trim()); draft = "" })
-    }
-    if (!adjusting && !open) return
-    key(target) {
-        var fit by remember { mutableStateOf(profiles.load(target)) }
+    if (!enabled || !adjusting && !open) return
+    key(target,profiles.id(target),selectedFit.trained) {
+        var fit by remember(profiles.revision) { mutableStateOf(selectedFit) }
         val history = remember { mutableStateListOf<ThumbFit>() }
         var selected by remember { mutableStateOf<Char?>(null) }
-        var reset by remember { mutableStateOf(false) }
         fun save(next: ThumbFit) {
             history.add(profiles.load(target))
             if (history.size > 24) history.removeAt(0)
             profiles.save(target,next)
-            practiceMode = next.mode
-            name = target
             fit = next
         }
         fun set(k: String, v: Any) = save(fit.copy().also { it.data.put(k,v) })
         if (open && name.isNotEmpty()) Card {
-            listOf("QWERTY","ABC flick","かな flick","Romaji → かな").forEachIndexed { index, label ->
-                ly.anoma.hex.ChoiceRow(label, selected = fit.mode == index, factory = index == 0) { set("mode",index) }
+            modes.forEachIndexed { index, label ->
+                ly.anoma.hex.ChoiceRow(label, selected = fit.mode == index, factory = index == 0) {
+                    if (fit.mode != index) set("mode",index)
+                }
             }
             Entry("Switch layouts", stringResource(R.string.fit_switch))
             if (fit.mode == 1) Entry("Flick letters",stringResource(R.string.fit_flick))
@@ -158,7 +227,7 @@ internal fun ThumbPage(typing: TypingPreferences, onProfile: (String) -> Unit = 
             Toggle("Hide letters","Keep the outlines and press feedback. Turn off to reveal labels.",fit.hidden) { set("hidden",it) }
             Toggle("Swap Shift and Delete","Move Delete to the left and Shift to the right.",fit.data.optBoolean("swap")) { set("swap",it) }
         }
-        if (adjusting) {
+        if (adjusting && unavailable == null) {
             Action(stringResource(R.string.fit_done)) { adjusting = false }
             Label(stringResource(R.string.fit_drag),size = 14,muted = true)
             ThumbBoard(fit, pitch, selected, false, emptyList(), { selected = it }, { fit = it }, ::save)
@@ -168,9 +237,27 @@ internal fun ThumbPage(typing: TypingPreferences, onProfile: (String) -> Unit = 
                     { fit = fit.copy().also { next -> next.data.put(k,it) } }, { save(fit) }, detail = help)
             }
             Card {
+                var picking by remember { mutableStateOf(false) }
+                Entry("Choose a letter",value = selected?.uppercaseChar()?.toString() ?: "›",dropdown = true,
+                    action = { picking = true })
+                if (picking) Dialog(onDismissRequest = { picking = false }) {
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        Card {
+                            for (letter in 'a'..'z') ChoiceRow(letter.uppercaseChar().toString(),selected = letter == selected) {
+                                selected = letter
+                                picking = false
+                            }
+                            Entry(stringResource(R.string.fit_cancel),value = "",action = { picking = false })
+                        }
+                    }
+                }
                 selected?.let { letter ->
-                control("$letter width","editw$letter",60,150,100,"Widen this key by taking space from its neighbors.")
-                control("$letter height","edith$letter",60,150,100,"Make the face taller and give its row more room.")
+                    key(letter) {
+                        control("$letter width","editw$letter",60,150,100,"Widen this key by taking space from its neighbors.")
+                        control("$letter height","edith$letter",60,150,100,"Make the face taller and give its row more room.")
+                        control("$letter horizontal position","editx$letter",-85,85,0,"Move left or right.")
+                        control("$letter vertical position","edity$letter",-85,85,0,"Move up or down.")
+                    }
                 }
                 control(stringResource(R.string.fit_gap),"gap",25,175,100,"Higher leaves more space between faces. Taps in gaps still register.")
                 if (fit.mode != 3) control(stringResource(R.string.fit_middle),"middle",85,110,100,"Stretch A through L toward the edges.")
@@ -178,7 +265,6 @@ internal fun ThumbPage(typing: TypingPreferences, onProfile: (String) -> Unit = 
                 if (history.isNotEmpty()) Entry(stringResource(R.string.fit_undo_change),action = {
                     fit = history.removeAt(history.lastIndex)
                     profiles.save(target,fit)
-                    practiceMode = fit.mode
                 })
                 Entry(stringResource(R.string.fit_restore),action = {
                     save(fit.copy().also { next -> next.data.keys().asSequence().toList().filter {
@@ -193,13 +279,21 @@ internal fun ThumbPage(typing: TypingPreferences, onProfile: (String) -> Unit = 
                 StepSlider("Minimum width","$minimum%",minimum,50,90,5,60,
                     { fit = fit.copy().also { next -> next.data.put("minimum",it) } }, { save(fit) },
                     detail = "Protect neighboring keys from shrinking.")
-                Entry("Reset profile",action = { reset = true })
-                if (reset) {
-                    Entry("Erase training and adjustments for $name",action = { save(ThumbFit()); reset = false })
-                    if (name in profiles.names.drop(3)) Entry("Delete $name and return to Standard",action = {
-                        profiles.remove(name); name = ""
-                    })
-                    Entry("Cancel",action = { reset = false })
+                var erase by remember { mutableStateOf(false) }
+                var remove by remember { mutableStateOf(false) }
+                if (fit.trained) Entry("Erase practice",action = { erase = true })
+                if (erase) ConfirmDialog("Erase practice",{ erase = false },
+                    "Erase practice and refinements for $name? Your manual layout stays.") {
+                    history.clear()
+                    profiles.save(name,fit.copy().also { it.clearSamples() },replacePractice = true)
+                    erase = false
+                }
+                if (name !in ThumbProfiles.builtins) Entry("Delete profile",action = { remove = true })
+                if (remove) ConfirmDialog("Delete profile",{ remove = false },
+                    "Delete $name, including practice, refinements and manual changes? Fitting will turn off.") {
+                    profiles.remove(name)
+                    remove = false
+                    open = false
                 }
             }
         }
@@ -245,7 +339,8 @@ private fun ColumnScope.Training(pitch: Float, symbolPitch: Float, bottomInset: 
         // Reserve the space occupied by the keyboard's bottom row.
         Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = bottomInset.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Label(stringResource(R.string.fit_tap,c.toString()),size = 14, muted = true,mod = Modifier.padding(horizontal = 12.dp))
+            Label(stringResource(R.string.fit_tap,c.toString()),size = 14, muted = true,
+                mod = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 12.dp))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Action(stringResource(R.string.fit_cancel)) { cancel() }
                 Action(stringResource(R.string.fit_skip)) { if (taps.size < all.length) taps.add(null) }
@@ -277,6 +372,7 @@ private fun ColumnScope.Training(pitch: Float, symbolPitch: Float, bottomInset: 
         if (marks.isNotEmpty()) ThumbBoard(standard,symbolPitch,null,false,marks,lines = symbols)
     }
     Card {
+        if (profile.trained) Entry("Applying replaces practice and refinements for $target. Manual changes stay.")
         if (letters.isNotEmpty() || marks.isNotEmpty()) Entry(stringResource(R.string.fit_save,target),action = { save(proposed) })
         if (at > 0) Entry(stringResource(R.string.fit_undo),action = { taps.removeAt(taps.lastIndex) })
         Entry(stringResource(R.string.fit_cancel_practice),action = cancel)

@@ -173,9 +173,8 @@
     <string name="voice_scene_summary">Color, sensitivity, speed and size</string>
     <string name="need_grammar_checks">Turn on grammar hints or automatic checks to use these settings.</string>
     <string name="need_grammar_marks">Underlining issues in other apps requires Android 14 or later.</string>
-    <string name="fit_conflict">Turn off Honeycomb to fit keys or switch profiles.</string>
-    <string name="fit_standard">For Honeycomb, choose More options → Profiles and input modes → Standard.</string>
-    <string name="fit_standard_direct">Choose Standard above to turn on Honeycomb.</string>
+    <string name="fit_conflict">Turn off Honeycomb to use thumb fitting.</string>
+    <string name="fit_standard">Turn off Fit keys to your thumbs to use Honeycomb.</string>
     <string name="fit_manage">Profiles and input modes</string>
     <string name="fit_adjust">Adjust keys</string>
     <string name="fit_try">Try your keyboard</string>
@@ -374,7 +373,7 @@
     <string name="need_full_voice">Choose Standard or Expanded to style words over the keyboard.</string>
     <string name="need_press_motion">Choose a key press animation to adjust strength and release.</string>
     <string name="fit_reach">The keys stay in place. Your taps adjust where the keyboard responds.</string>
-    <string name="fit_qwerty_only">Practice adjusts English QWERTY touch targets. Choose QWERTY under More options → Profiles and input modes to practice.</string>
+    <string name="fit_qwerty_only">Choose QWERTY in Profiles and input modes to practice.</string>
     <string name="voice_missing_choice">Your selected speech model is unavailable. Choose a model in Dictation.</string>
     <string name="voice_no_translate">%1$s cannot translate speech. Turn off translation or choose Automatic.</string>
     <string name="voice_no_language">%1$s cannot transcribe %2$s. Choose another dictation language or model.</string>

@@ -53,7 +53,7 @@ internal class KeyboardEngine(
     /** Labs › Learn from my fixes: what became of a tracked dictation. Null reports nothing; the tracker
      * only follows a dictation when [insertDictation] is told to learn. */
     private val learned: ((DictationEdit) -> Unit)? = null,
-    /** Labs › Keyboard › Adaptive touch while it is on, else null. */
+    /** Word labels for Adaptive touch and thumb refinement. */
     private val adaptiveTouch: () -> AdaptiveTouch? = { null },
     /** Labs › Keyboard › Looser fast taps while it is on, else null. */
     private val fastTaps: () -> FastTaps? = { null },
@@ -137,6 +137,8 @@ internal class KeyboardEngine(
     // A word in progress can include letters entered privately before the switch changed.
     fun protectDraft() {
         invalidateChoices()
+        adaptive?.forget()
+        word?.adaptive = null
         protectedEditors.add(location)
         privateEditors.add(location)
         protectedDraft = true
@@ -158,6 +160,7 @@ internal class KeyboardEngine(
             // a nonempty editor with that ID, pause again. Never save any private text.
             protectedDraft = false
             learnsTyping = true
+            word?.adaptive = centres?.takeUnless { word?.standIn == true }
         }
     }
     private var prefix = ""
@@ -363,7 +366,7 @@ internal class KeyboardEngine(
         protectedDraft = location in protectedEditors
         learnsTyping = fieldLearns && !protectedDraft
         resetTyping(); word = null; clearSpaces(); forgetSwipe(); toldSwipe = false; habitWatch.forget()
-        adaptive = adaptiveTouch(); adaptive?.beginSession()
+        adaptive = touchLabels(); adaptive?.beginSession()
         fast = fastTaps()
         pad = Pad.of(attribute.inputType)
         symbols = pad != null
@@ -696,16 +699,23 @@ internal class KeyboardEngine(
     private var adaptive: AdaptiveTouch? = null
     // It learns only where autocorrect reads words: a field that takes corrections and lets Hex learn, never a password
     // or a terminal, with Autocorrect and Spatial autocorrect on and a typing model of the layout's own.
-    internal val canStudyFit get() = teacher != null && !japanese && !symbols && !swiping && emojiQuery == null && selStart >= 0 && selStart == selEnd
-    private val teacher get() = adaptive?.takeIf {
-        correctingField && learnsTyping && !privately() && !exactField && !secure && !keyEventEditor && feedback.autocorrect && feedback.spatial &&
-            word?.standIn == false
-    }
+    private fun touchLabels() = if (feedback.adaptiveTouch || feedback.improveFit)
+        adaptiveTouch()?.also { it.centresEnabled = feedback.adaptiveTouch } else null
+    private val eligibleTouchField get() = correctingField && learnsTyping && !privately() && !exactField &&
+        !secure && !keyEventEditor && feedback.autocorrect && feedback.spatial
+    internal val canStudyFit get() = feedback.improveFit && teacher != null && !japanese && !symbols &&
+        !swiping && emojiQuery == null && selStart >= 0 && selStart == selEnd
+    private val teacher get() = adaptive?.takeIf { eligibleTouchField && word?.standIn == false }
+    private val centres get() = adaptive?.takeIf { feedback.adaptiveTouch && eligibleTouchField }
     /** Labs › Keyboard › Adaptive touch was turned on or off: the word in progress reads with it, or without it, now. */
     fun adaptiveTouchChanged() {
         adaptive?.save(); adaptive?.forget()
-        adaptive = adaptiveTouch()
-        word?.adaptive = adaptive
+        adaptive = touchLabels()
+        word?.adaptive = centres?.takeUnless { word?.standIn == true }
+    }
+    fun profileChanged() {
+        adaptiveTouchChanged()
+        showPlane()
     }
     // What a space, mark or Return tells Adaptive touch about the word it ends, [before] the text still ending in it: the
     // word as typed, or what autocorrect made of it ([fix]). Two words joined teach nothing, and neither does a word the
@@ -723,10 +733,7 @@ internal class KeyboardEngine(
     }
     // Labs › Keyboard › Looser fast taps while it is on: fast taps read looser, tuned only where Adaptive touch learns.
     private var fast: FastTaps? = null
-    private val tuner get() = fast?.takeIf {
-        correctingField && learnsTyping && !secure && !keyEventEditor && feedback.autocorrect && feedback.spatial &&
-            word?.standIn == false
-    }
+    private val tuner get() = fast?.takeIf { eligibleTouchField && word?.standIn == false }
     /** Labs › Keyboard › Looser fast taps was turned on or off: the next taps read with it, or without it. */
     fun fastTapsChanged() { fast = fastTaps(); word?.fastTaps = fast }
     /** Looser fast taps' saved gain changed (reset in Settings, or its own step): the keys read with [saved] now. */
@@ -745,7 +752,7 @@ internal class KeyboardEngine(
                 it.letterSpaces = feedback.letterSpaces
                 it.shiftedWords = feedback.shiftedWords
                 it.addsCapitals = feedback.autoCapitalize
-                it.adaptive = adaptive
+                it.adaptive = if (standIn) null else centres
                 it.fastTaps = fast
             }
 
@@ -1754,14 +1761,14 @@ internal class KeyboardEngine(
     /** A letter key typed [text] at (x, y) on [grid]'s keys; [explicit] when it was a held option, [aimed] false when the
      * touch slid onto the key, so where it went down says nothing of where you aim. */
     fun letter(text: String, x: Double, y: Double, grid: KeyGrid, explicit: Boolean = false, aimed: Boolean = true,
-               comparison: ly.anoma.hex.typing.TapComparison? = null) {
+               comparison: ly.anoma.hex.typing.TapComparison? = null, calibrated: Boolean = !aimed && comparison != null) {
         val batch = surface?.composingPreview == true
         if (batch) target.beginBatch()
-        try { writeLetter(text, x, y, grid, explicit, aimed, comparison) } finally { if (batch) target.endBatch() }
+        try { writeLetter(text, x, y, grid, explicit, aimed, comparison, calibrated) } finally { if (batch) target.endBatch() }
     }
 
     private fun writeLetter(text: String, x: Double, y: Double, grid: KeyGrid, explicit: Boolean, aimed: Boolean,
-                            comparison: ly.anoma.hex.typing.TapComparison?) {
+                            comparison: ly.anoma.hex.typing.TapComparison?, calibrated: Boolean) {
         if (searched(text)) return
         if (!target.connected) return
         if (hangulKey(text) && composeHangul(text[0])) return
@@ -1784,7 +1791,11 @@ internal class KeyboardEngine(
         if (commitToTarget(text)) {
             tapOwner = if (explicit) null else target.connectionToken
             if (explicit) { w.explicit(text); teacher?.untapped() }
-            else { w.letter(text, x, y, grid, speed); teacher?.typed(text.single(), x, y, grid, aimed, comparison) }
+            else {
+                w.letter(text, x, y, grid, speed, calibrated)
+                teacher?.typed(text.single(), x, y, grid, aimed && !calibrated,
+                    comparison?.takeIf { canStudyFit })
+            }
             showSuggestions(w)
         } else resetTyping()
         inputDone()

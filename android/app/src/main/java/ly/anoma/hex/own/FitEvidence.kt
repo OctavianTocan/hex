@@ -12,12 +12,12 @@ import kotlin.math.abs
  * Never save a tap, character, sequence, timestamp, editor or application.
  */
 internal class FitEvidence private constructor(
-    private val context: Context, private val name: String, private val geometry: String
+    private val context: Context, private val profileId: Long, private val geometry: String
 ) {
     private val prefs = context.getSharedPreferences("thumb.profiles", Context.MODE_PRIVATE)
-    private val key = "quality:$name"
+    private val key = "evidence:$profileId"
     private val revision = prefs.getLong("revision",0)
-    private val record = read(context,name)
+    private val record = read(context,profileId)
     private val plane = record.optJSONObject(geometry) ?: JSONObject().also {
         // Rotation, number row, keyboard height and one-handed widths have
         // independent evidence. Bound storage even with custom resize steps.
@@ -32,10 +32,12 @@ internal class FitEvidence private constructor(
         plane.optJSONObject(id) ?: JSONObject().also { plane.put(id,it) }
     }
     private var valid = true
+    val available get() = valid && revision == prefs.getLong("revision",0)
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private var dirty = false
     private val flush = Runnable {
-        if (dirty && valid) prefs.edit().putString(key,record.toString()).apply()
+        if (dirty && valid && revision == prefs.getLong("revision",0))
+            prefs.edit().putString(key,record.toString()).apply()
         dirty = false
     }
     private fun close(save: Boolean) {
@@ -54,7 +56,7 @@ internal class FitEvidence private constructor(
     }
 
     fun delta(region: Int, axis: String, shadow: Boolean): Float {
-        if (!valid) return 0f
+        if (!available) return 0f
         val r = regions[region]
         if (!r.optBoolean("trial")) return 0f
         val share = if (shadow) 1f else r.optInt("steps").coerceIn(0,4)/4f
@@ -155,32 +157,35 @@ internal class FitEvidence private constructor(
     companion object {
         private const val LIMIT = .08f
         private var current: FitEvidence? = null
-        private fun read(c: Context,name: String) = runCatching {
-            JSONObject(c.getSharedPreferences("thumb.profiles",0).getString("quality:$name","{}") ?: "{}")
+        private fun read(c: Context,profileId: Long) = runCatching {
+            JSONObject(c.getSharedPreferences("thumb.profiles",0).getString("evidence:$profileId","{}") ?: "{}")
         }.getOrElse { JSONObject() }
 
-        fun of(c: Context, name: String, geometry: String): FitEvidence {
+        fun of(c: Context, profileId: Long, geometry: String): FitEvidence {
             val old = current
-            if (old != null && old.valid && old.name == name && old.geometry == geometry &&
+            if (old != null && old.valid && old.profileId == profileId && old.geometry == geometry &&
                 old.revision == old.prefs.getLong("revision",0)) return old
             old?.close(save = true)
-            return FitEvidence(c.applicationContext,name,geometry).also { current = it }
+            return FitEvidence(c.applicationContext,profileId,geometry).also { current = it }
         }
 
-        fun clear(c: Context, name: String? = null) {
-            if (name == null || name == current?.name) {
-                current?.close(save = false)
-                current = null
-            }
+        fun flushPending() {
+            current?.close(save = true)
+            current = null
+        }
+
+        fun clear(c: Context, profileId: Long? = null) {
+            current?.let { it.close(save = profileId != null && profileId != it.profileId) }
+            current = null
             val prefs = c.getSharedPreferences("thumb.profiles",0)
             val edit = prefs.edit()
-            if (name != null) edit.remove("quality:$name")
-            else for (key in prefs.all.keys) if (key.startsWith("quality:")) edit.remove(key)
+            if (profileId != null) edit.remove("evidence:$profileId")
+            else for (key in prefs.all.keys) if (key.startsWith("evidence:") || key.startsWith("quality:")) edit.remove(key)
             edit.apply()
         }
 
-        fun status(c: Context,name: String): String {
-            val record = current?.takeIf { it.name == name && it.valid }?.record ?: read(c,name)
+        fun status(c: Context,profileId: Long): String {
+            val record = current?.takeIf { it.profileId == profileId && it.valid }?.record ?: read(c,profileId)
             var helped = 0
             var hurt = 0
             var active = false
