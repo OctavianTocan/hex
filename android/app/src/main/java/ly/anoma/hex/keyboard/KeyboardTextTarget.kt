@@ -11,6 +11,8 @@ import android.view.inputmethod.InputConnection
 internal interface KeyboardTextTarget {
     val connected: Boolean
     val connectionToken: Any? get() = if (connected) this else null
+    fun wordAt(token: Any,caret: Int): EditorWord? = null
+    fun replaceWord(token: Any,word: EditorWord,text: String,owns: () -> Boolean): Boolean = false
     fun honeyContext(token: Any, caret: Int): Pair<String,String>? = null
     fun replaceOwned(token: Any, caret: Int, suffix: String, replacement: String): Boolean = false
     fun before(length: Int): String?
@@ -49,6 +51,15 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
     private val ic get() = ime.currentInputConnection
     override val connected get() = ic != null
     override val connectionToken: Any? get() = ic
+
+    override fun wordAt(token: Any,caret: Int): EditorWord? {
+        val input = ic?.takeIf { it === token } ?: return null
+        return EditorWord.read(input,caret)?.takeIf { input === ic }
+    }
+    override fun replaceWord(token: Any,word: EditorWord,text: String,owns: () -> Boolean): Boolean {
+        val input = ic?.takeIf { it === token } ?: return false
+        return word.replace(input,text) { input === ic && owns() }
+    }
 
     // A cached cursor offset is insufficient for a destructive scrub. Require
     // the live connection to report both the same absolute caret and context.

@@ -218,15 +218,15 @@
     <string name="swipe_delete_letters_detail">Delete after a swipe removes one letter, not the word</string>
     <!-- Labs › Keyboard › Hold space: one choice for what a still hold of the space bar does. -->
     <string name="hold_space">Hold space</string>
-    <string name="hold_space_detail">What holding the space bar still does, then slide to move the cursor as before</string>
+    <string name="hold_space_detail">Choose what happens when you hold Space. Slide to move the cursor.</string>
     <string name="hold_space_languages">Change language</string>
-    <string name="hold_space_languages_detail">The dictation language list opens as you hold, as before</string>
+    <string name="hold_space_languages_detail">Open the dictation language list.</string>
     <string name="hold_space_cursor_choice">Move the cursor</string>
     <string name="hold_space_cursor_detail_choice">The key is a trackpad while you hold it. Change language from the Hex menu</string>
     <string name="hold_space_dictation">Dictate</string>
     <string name="hold_space_dictation_detail">Hex listens while you hold the key and writes when you lift</string>
     <string name="hold_delay">Hold delay</string>
-    <string name="hold_delay_detail">How long to hold a key before its accents and symbols, or the space bar’s hold, kick in</string>
+    <string name="hold_delay_detail">Set how long to hold a key for accents, symbols or the Space action.</string>
     <string name="hold_delay_very_short">Very short</string>
     <string name="hold_delay_short">Short</string>
     <string name="hold_delay_default">Default</string>
@@ -237,7 +237,7 @@
     <string name="emoji_search_detail">Adds a search bar to the emoji panel: type an English word, like “laugh”, to find one</string>
     <!-- Labs › Keyboard › Emoji favourites: a row of pinned emoji above the picker's grid. -->
     <string name="emoji_favourites">Emoji favourites</string>
-    <string name="emoji_favourites_detail">A row above the emoji picker: the emoji you pin first, then the ones you use most. Hold an emoji in the row to pin it or unpin it</string>
+    <string name="emoji_favourites_detail">Show pinned and frequent emoji above the picker. Hold one to pin or unpin it.</string>
     <string name="emoji_favourites_hold_pin">%1$s, hold to pin</string>
     <string name="emoji_favourites_hold_unpin">%1$s, favourite, hold to unpin</string>
     <string name="imported_words">SwiftKey words</string>
@@ -287,13 +287,13 @@
     <string name="hungarian_qwerty">Hungarian QWERTY layout</string>
     <string name="hungarian_qwerty_detail">Hungarian on QWERTY instead of QWERTZ, the same held accents</string>
     <string name="arabic_layout">Arabic layout</string>
-    <string name="arabic_layout_detail">Adds العربية to Keyboard › Keyboard layout, with Apple\'s Arabic keys; letters type as tapped (no typing model yet)</string>
+    <string name="arabic_layout_detail">Add العربية to Keyboard layout. Arabic has no typing predictions yet.</string>
     <string name="korean_layout">Korean layout</string>
-    <string name="korean_layout_detail">Adds 한국어 to Keyboard › Keyboard layout, with the 두벌식 keys; jamo join into syllables as you type (no typing model yet)</string>
+    <string name="korean_layout_detail">Add 한국어 to Keyboard layout. 두벌식 keys form syllables without predictions.</string>
     <string name="learn_words">Learn new words</string>
     <string name="learn_words_detail">A word you keep as typed, when no dictionary knows it, joins your personal dictionary</string>
     <string name="fast_taps">Looser fast taps</string>
-    <string name="fast_taps_detail">Reads quick taps with more room around each key. Tunes itself from the autocorrections you undo and the fixes you pick, on this phone.</string>
+    <string name="fast_taps_detail">Give quick taps more room. Learn from corrections you pick or undo on this phone.</string>
     <string name="letter_spaces">Letters over the space bar as spaces</string>
     <string name="letter_spaces_detail">A letter tapped just above the space bar can be the space you missed, even several times in one word</string>
     <string name="shifted_words">Whole word one key off</string>
@@ -308,23 +308,23 @@
     <string name="clipboard_history">Clipboard history</string>
     <string name="clipboard_history_detail">Keeps up to 20 text clips, 6 pictures and 5 recent dictations. Turning this off clears all history, including pinned clips.</string>
     <string name="offer_copied">Offer what I just copied</string>
-    <string name="offer_copied_detail">With Clipboard history on, what you just copied shows in the strip until you type. A link, address or number in it gets a button of its own. Tap it to type it, or ✕ to hide it.</string>
+    <string name="offer_copied_detail">Show the latest clip until you type. Tap to paste or ✕ to hide it.</string>
     <string name="clipboard_keys">Clipboard keys</string>
     <string name="clipboard_keys_detail">Put Copy, Paste and Clipboard beside the mic. Copy takes the whole field if nothing is selected.</string>
     <string name="password_manager_suggestions">Password manager suggestions</string>
     <string name="password_manager_suggestions_detail">Show logins, codes and cards from your autofill service in the suggestion strip</string>
     <string name="voice_only_mode">Voice-only mode</string>
-    <string name="voice_only_detail">Lets you switch to Hex just to dictate from another keyboard, such as Gboard, then switches back. Pick Voice only in Android’s keyboard switcher; if it isn’t listed, tick it under Hex in Android’s on-screen keyboard settings.</string>
+    <string name="voice_only_detail">Pick Voice only in Android’s keyboard switcher to dictate, then return to your keyboard. If missing, enable it under Hex in On-screen keyboard settings.</string>
     <string name="speech_requests">Answer apps’ speech requests</string>
-    <string name="speech_requests_detail">When another keyboard’s mic, such as SwiftKey’s, or an app asks Android for voice input, Hex listens and sends back the text. The first time, Android asks which app to use: choose Hex and Always. Gboard’s mic doesn’t ask Android, so it keeps Google’s voice typing: use Voice-only mode above instead.</string>
+    <string name="speech_requests_detail">Let Hex return dictated text to apps that request Android voice input. Choose Hex and Always when prompted. For Gboard, use Voice only.</string>
     <string name="voice_bar_from_menu">Voice bar from the Hex menu</string>
-    <string name="voice_bar_from_menu_detail">Adds Voice only to the Hex menu, which folds the keys into a small dictation bar in the same field</string>
+    <string name="voice_bar_from_menu_detail">Add Voice only to the Hex menu to collapse the keys into a dictation bar.</string>
     <string name="voice_bar_first">Open as the voice bar</string>
-    <string name="voice_bar_first_detail">With Voice bar from the Hex menu on, the keyboard opens as the small dictation bar. Show keyboard brings the keys back until the keyboard closes. Password fields always get their keys.</string>
+    <string name="voice_bar_first_detail">Open with the dictation bar. Show keyboard restores the keys for this session. Password fields always show keys.</string>
     <string name="hardware_keyboard">Hardware keyboard</string>
     <string name="hardware_keyboard_detail">Keep suggestions and dictation available with a physical keyboard.</string>
     <string name="hardware_shortcut">Dictation shortcut</string>
-    <string name="hardware_shortcut_detail">The keys that start and stop a dictation. Ctrl+Space is also Android\'s shortcut for switching keyboards, so pick another to keep that</string>
+    <string name="hardware_shortcut_detail">Start or stop dictation. Choose another shortcut to keep Ctrl+Space for switching keyboards.</string>
     <string name="hardware_shortcut_ctrl_space">Ctrl+Space</string>
     <string name="hardware_shortcut_ctrl_shift_space">Ctrl+Shift+Space</string>
     <string name="hardware_shortcut_shift_space">Shift+Space</string>
@@ -340,14 +340,14 @@
     <string name="silent_keys">Silent keys</string>
     <string name="silent_keys_detail">Mute typing clicks only.</string>
     <string name="key_click_volume">Key click volume</string>
-    <string name="key_click_volume_detail">Lower makes clicks quieter. Higher makes them louder. Android’s touch sound setting still applies.</string>
+    <string name="key_click_volume_detail">Adjust typing volume. Turn off to use the phone’s level. Android touch sounds still apply.</string>
     <string name="key_click_volume_percent">%1$d%%</string>
     <string name="key_vibration">Tap strength</string>
-    <string name="key_vibration_detail">Lower makes taps gentler. Higher makes them stronger. Android’s touch feedback setting still applies.</string>
+    <string name="key_vibration_detail">Adjust tap strength. Turn off to use the phone’s touch feedback.</string>
     <string name="key_vibration_unsupported">This phone can’t change vibration strength, so keys keep the default tap</string>
     <string name="key_vibration_percent">%1$d%%</string>
     <string name="custom_height">Custom height</string>
-    <string name="custom_height_detail" formatted="false">Sets the keys’ height in 1% steps instead of Height’s steps, to match another keyboard exactly</string>
+    <string name="custom_height_detail" formatted="false">Adjust height in 1% steps. Turn off to use the selected height preset.</string>
     <string name="custom_height_percent">%1$d%%</string>
     <!-- Labs › Keyboard › Key colors, iPhone Hex's words. -->
     <string name="key_colors">Key colors</string>
@@ -466,7 +466,7 @@
     <string name="quick_dictation">Dictate from Quick Settings</string>
     <string name="speech_recognizer">Speech recognizer for apps</string>
     <string name="speech_recognizer_detail">Let other apps use Hex for voice input. Select Hex in the app or in Android’s voice input settings. It can listen over Bluetooth with the screen off.</string>
-    <string name="quick_dictation_detail">Adds a Hex tile to Quick Settings. Tap it in any app, speak, and Hex copies the text for you to paste. For apps where Hex can’t be your keyboard, such as work apps.</string>
+    <string name="quick_dictation_detail">Add Hex to Quick Settings. Tap the tile to dictate and copy text for pasting in any app.</string>
     <!-- Labs › Dictation sounds: desktop Hex's sound sets, with its names. -->
     <string name="dictation_sounds">Dictation sounds</string>
     <string name="dictation_sounds_detail">Play cues for start, finish, cancel, errors and delayed results. Silent and vibrate modes mute them.</string>

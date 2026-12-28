@@ -22,7 +22,7 @@ internal fun <T: Any> ResetValue(label: String, value: T, default: T, change: (T
     if (value == default && undo == null) return
     val reset = value != default
     val hint = stringResource(if (reset) R.string.reset_one else R.string.undo_one, label)
-    Box(Modifier.size(44.dp).clickable(onClickLabel = hint, role = Role.Button) {
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(onClickLabel = hint, role = Role.Button) {
         if (reset) { previous = value; change(default) }
         else { previous = null; undo?.let(change) }
     }, contentAlignment = Alignment.Center) {
@@ -35,7 +35,7 @@ internal fun <T: Any> ResetValue(label: String, value: T, default: T, change: (T
 @Composable
 internal fun <T: Any> SettingTitle(title: Int, value: T, default: T, change: (T) -> Unit) {
     val label = stringResource(title)
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Label(label, mod = Modifier.weight(1f), size = 15, weight = androidx.compose.ui.text.font.FontWeight.Medium)
         ResetValue(label, value, default, change)
     }
@@ -43,10 +43,10 @@ internal fun <T: Any> SettingTitle(title: Int, value: T, default: T, change: (T)
 
 @Composable
 internal fun <T : Any> ResetEntry(title: Int, note: String?, value: String, current: T, default: T,
-                                  action: () -> Unit, change: (T) -> Unit) {
+                                  action: () -> Unit, defaultLabel: String, dropdown: Boolean = false, change: (T) -> Unit) {
     val name = stringResource(title)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { ly.anoma.hex.Entry(name, note, value, action) }
+        Box(Modifier.weight(1f)) { ly.anoma.hex.Entry(name, note, value, action, defaultLabel = defaultLabel, dropdown = dropdown) }
         ResetValue(name, current, default, change)
     }
 }

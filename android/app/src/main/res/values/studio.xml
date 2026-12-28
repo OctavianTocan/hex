@@ -166,7 +166,7 @@
     <string name="pop_combo">Combo</string>
     <string name="pop_spawn">Spawn</string>
     <string name="honey_grid">Honeycomb layout</string>
-    <string name="honey_help">Flick up for a capital, left to delete or right to restore. Drag farther left to choose how many characters to remove. Slide back before lifting to cancel. Hold 123 for emoji. The five rows need a 26-letter layout.</string>
+    <string name="honey_help">Use hexagonal keys on a 26-letter layout. Flick up for capitals, left to delete or right to restore. Slide back before lifting to cancel. Hold 123 for emoji.</string>
     <string name="popup_options">Pop-up style and timing</string>
     <string name="voice_scenes">Choose a voice animation</string>
     <string name="voice_scene_controls">Adjust the animation</string>
@@ -174,7 +174,8 @@
     <string name="need_grammar_checks">Turn on grammar hints or automatic checks to use these settings.</string>
     <string name="need_grammar_marks">Underlining issues in other apps requires Android 14 or later.</string>
     <string name="fit_conflict">Turn off Honeycomb to fit keys or switch profiles.</string>
-    <string name="fit_standard">Choose Standard under Profiles to use Honeycomb.</string>
+    <string name="fit_standard">For Honeycomb, choose More options → Profiles and input modes → Standard.</string>
+    <string name="fit_standard_direct">Choose Standard above to turn on Honeycomb.</string>
     <string name="fit_manage">Profiles and input modes</string>
     <string name="fit_adjust">Adjust keys</string>
     <string name="fit_try">Try your keyboard</string>

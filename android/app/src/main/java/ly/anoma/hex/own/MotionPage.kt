@@ -210,12 +210,13 @@ internal fun Heading(title: Int) = Label(stringResource(title), size = 15, weigh
 
 /** Something to choose, with [content] showing what it does. */
 @Composable
-internal fun ShowTile(name: String, on: Boolean, mod: Modifier, high: Int, choose: () -> Unit, content: @Composable () -> Unit) {
+internal fun ShowTile(name: String, on: Boolean, mod: Modifier, high: Int, choose: () -> Unit, factory: Boolean = false, content: @Composable () -> Unit) {
     Column(mod.selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, interactionSource = null, indication = null, role = Role.RadioButton, onClick = choose), horizontalAlignment = Alignment.CenterHorizontally) {
         val ring = if (on) colorResource(R.color.accent) else Color.Transparent
         Box(Modifier.fillMaxWidth().border(2.dp, ring, RoundedCornerShape(18.dp)).padding(5.dp).height(high.dp)
             .clip(RoundedCornerShape(13.dp)).background(colorResource(R.color.keyboard)).clearAndSetSemantics {}, contentAlignment = Alignment.BottomCenter) { content() }
         Label(name, size = 14, weight = if (on) FontWeight.SemiBold else FontWeight.Medium, muted = !on, mod = Modifier.padding(top = 4.dp, bottom = 2.dp))
+        if (factory) Label(stringResource(R.string.choice_default), size = 12, muted = true)
     }
 }
 
@@ -257,7 +258,7 @@ private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, s
         picture = 0
     }
     val density = LocalDensity.current.density
-    ShowTile(stringResource(motion.title), on, mod, 104, choose) {
+    ShowTile(stringResource(motion.title), on, mod, 104, choose, factory = motion == Motion.Rise) {
         val round = 38 * size / 100
         Box(Modifier.padding(bottom = 10.dp).size(34.dp, 38.dp).background(colorResource(if (up) R.color.pressed else R.color.key), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
             Label(motion.name.take(1).lowercase(), size = 17)
@@ -438,7 +439,7 @@ private fun SceneTile(scene: Scene, on: Boolean, accent: Boolean, heard: Heard, 
     val stage = remember(density) { Stage(density) }
     val ink = colorResource(R.color.ink).toArgb()
     val other = if (accent) colorResource(R.color.accent).toArgb() else ink
-    ShowTile(stringResource(scene.title), on, mod, 64, choose) {
+    ShowTile(stringResource(scene.title), on, mod, 64, choose, factory = scene == Scene.Dots) {
         Box(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.sheet)).padding(horizontal = 8.dp)) {
                 if (picture() >= 0) drawIntoCanvas {

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -92,14 +91,14 @@ private fun Review(model: WordsModel, review: WordsModel.State.Review, cancel: (
     }
     val s = whole.summary
     if (read.vocabulary.isNotEmpty()) Card {
-        Toggle(stringResource(R.string.words_part_vocabulary), counts(s.addedTerms, s.alreadyHaveTerms, 0), model.vocabulary) {
+        Toggle(stringResource(R.string.words_part_vocabulary), counts(s.addedTerms, s.alreadyHaveTerms, 0), model.vocabulary, default = true) {
             model.vocabulary = it
         }
         if (model.vocabulary) Rows(whole.after.terms.drop(before.terms.size).map(WordsText::shown))
     }
     if (read.replacements.isNotEmpty() || read.vocabulary.any { it.soundsLike.isNotEmpty() }) Card {
         Toggle(stringResource(R.string.words_replacements), counts(s.addedReplacements, s.alreadyHaveReplacements, whole.clashes.size),
-            model.replacements) { model.replacements = it }
+            model.replacements, default = true) { model.replacements = it }
         if (model.replacements) {
             Rows(whole.after.replacements.drop(before.replacements.size).map { WordsText.shown(it.heard) + " → " + WordsText.shown(it.write) })
             for (clash in whole.clashes) {
@@ -153,18 +152,10 @@ private fun Review(model: WordsModel, review: WordsModel.State.Review, cancel: (
         Label(WordsText.shown(clash.heard), weight = FontWeight.Medium, lines = 2)
         Label(stringResource(R.string.words_yours, WordsText.shown(clash.yours)), muted = true, size = 13, lines = 3)
         Label(stringResource(R.string.words_theirs, WordsText.shown(clash.theirs)), muted = true, size = 13, lines = 3)
-        Row(Modifier.selectableGroup()) {
-            Choice(stringResource(R.string.words_keep_mine), !theirs) { choose(false) }
-            Choice(stringResource(R.string.words_use_this), theirs) { choose(true) }
+        Column(Modifier.selectableGroup()) {
+            ly.anoma.hex.ChoiceRow(stringResource(R.string.words_keep_mine), selected = !theirs, factory = true) { choose(false) }
+            ly.anoma.hex.ChoiceRow(stringResource(R.string.words_use_this), selected = theirs) { choose(true) }
         }
-    }
-}
-
-@Composable private fun Choice(text: String, selected: Boolean, pick: () -> Unit) {
-    Box(Modifier.heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = pick).padding(end = 16.dp),
-        contentAlignment = Alignment.CenterStart) {
-        Label((if (selected) "✓ " else "") + text, size = 15, muted = !selected,
-            weight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
 

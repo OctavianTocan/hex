@@ -229,6 +229,9 @@ android {
     androidResources { noCompress += listOf("bin", "hextm", "valid", "capitals", "spellings", "wav") }
     sourceSets["main"].assets.srcDir(modelAssets)
     sourceSets["main"].assets.srcDir(soundAssets)
+    if (providers.gradleProperty("ownChangelog").isPresent) {
+        sourceSets["own"].assets.srcDir(layout.buildDirectory.dir("generated/own-changelog"))
+    }
     // The same plain-text Android policy ships in Settings and in the Play listing drafts.
     sourceSets["main"].assets.srcDir(rootProject.file("play/policy"))
     // The Hex words file's shared cases, read by path rather than copied (docs/specs/hex-words.md).

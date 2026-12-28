@@ -2,14 +2,7 @@ package ly.anoma.hex.own
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -65,7 +58,7 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
     Card {
         layout()
         Rule(); SecondLanguageRow()
-        Rule(); HoneyOption(look,profile)
+        Rule(); HoneyOption(look, typing, profile)
         Rule(); CustomHeightRows(typing, revision)
         Rule(); Switch(R.string.number_row, R.string.number_row_detail, remember(revision) { typing.numberRow }) { typing.numberRow = it }
         Rule()
@@ -84,7 +77,7 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
     SettingTitle(R.string.own_voice_key, remember(revision) { look.voiceKey }, VoiceKey.None) { look.voiceKey = it }
     val voice = remember(revision) { look.voiceKey }
     Label(stringResource(R.string.help_voice), size = 13, muted = true)
-    Card { VoiceKey.entries.forEachIndexed { i, one -> if (i > 0) Rule(); Pick(stringResource(one.title), one == voice) { look.voiceKey = one } } }
+    Card { VoiceKey.entries.forEachIndexed { i, one -> if (i > 0) Rule(); Pick(stringResource(one.title), one == voice, one == VoiceKey.None) { look.voiceKey = one } } }
     } }
     Fold(R.string.own_one_handed, stringResource(R.string.help_hand)) {
     Label(stringResource(R.string.help_hand),size = 13, muted = true)
@@ -101,8 +94,13 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         Rule(); Entry(stringResource(R.string.own_futo), stringResource(R.string.own_futo_detail), noteLines = Int.MAX_VALUE)
         Rule(); val delay = remember(revision) { typing.holdDelay }
         ResetEntry(R.string.hold_delay, stringResource(R.string.hold_delay_detail),
-            value = if (delay == HoldDelay.Custom) stringResource(R.string.hold_delay_millis, typing.holdKeysMillis) else stringResource(delay.label),
-            current = delay, default = HoldDelay.Default, action = holds) { typing.holdDelay = it }
+            value = when (delay) {
+                HoldDelay.Default -> stringResource(R.string.hold_delay_millis, delay.millis)
+                HoldDelay.Custom -> stringResource(delay.label) + " · " + stringResource(R.string.hold_delay_millis, typing.holdKeysMillis)
+                else -> stringResource(delay.label)
+            },
+            current = delay, default = HoldDelay.Default, action = holds,
+            defaultLabel = stringResource(R.string.hold_delay_millis, HoldDelay.Default.millis)) { typing.holdDelay = it }
         Rule()
         Needs(typing.spatial, R.string.settings_spatial) { TouchRows(typing, revision) }
     }
@@ -150,11 +148,8 @@ internal fun HapticsPage(typing: TypingPreferences, revision: Int) {
 
 /** One of several, of which one is chosen. */
 @Composable
-internal fun Pick(name: String, on: Boolean, choose: () -> Unit) =
-    Row(Modifier.fillMaxWidth().selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton, onClick = choose).heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Label(name, lines = 2, mod = Modifier.weight(1f).padding(vertical = 10.dp))
-        if (on) Image(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(colorResource(R.color.accent)))
-    }
+internal fun Pick(name: String, on: Boolean, factory: Boolean = false, choose: () -> Unit) =
+    ly.anoma.hex.ChoiceRow(name, selected = on, factory = factory, action = choose)
 
 /** What the rows below it are about. */
 @Composable
@@ -272,13 +267,15 @@ internal fun SuggestionsPage(typing: TypingPreferences, revision: Int, dictionar
 }
 
 @Composable
-internal fun HoneyOption(look: KeyLook, profile: String = ThumbProfiles(LocalContext.current).active) {
+private fun HoneyOption(look: KeyLook, typing: TypingPreferences, profile: String) {
     val context = LocalContext.current
-    Available(look.honeycomb || profile.isEmpty(), stringResource(R.string.fit_standard)) {
-    Toggle(stringResource(R.string.honey_grid), stringResource(R.string.honey_help), look.honeycomb, default = false) {
-        look.honeycomb = it
-        Themes.redress(context)
-    }
+    val layout = typing.pinnedLayout ?: ly.anoma.hex.speech.SpeechPreferences(context).spoken.layout
+    val reason = if (layout?.layoutCode == "en") R.string.fit_standard else R.string.fit_standard_direct
+    Available(look.honeycomb || profile.isEmpty(), stringResource(reason)) {
+        Toggle(stringResource(R.string.honey_grid), stringResource(R.string.honey_help), look.honeycomb, default = false) {
+            look.honeycomb = it
+            Themes.redress(context)
+        }
     }
 }
 
@@ -303,7 +300,10 @@ internal fun ClipboardOptions(typing: TypingPreferences, revision: Int) {
         if (confirmOff) ConfirmDialog(stringResource(R.string.confirm_history), { confirmOff = false }) {
             typing.clipboardHistory = false; ClipboardHistory.deleteAll(context); confirmOff = false
         }
-        Rule(); Switch(R.string.offer_copied, R.string.offer_copied_detail, remember(revision) { typing.offerCopied }) { typing.offerCopied = it }
+        Rule()
+        Needs(typing.clipboardHistory, R.string.clipboard_history) {
+            Switch(R.string.offer_copied, R.string.offer_copied_detail, remember(revision) { typing.offerCopied }) { typing.offerCopied = it }
+        }
         // Always offered, as Gboard does; a row only while Android keeps screenshots from Hex.
         if (!pictures) {
             Rule(); Entry(stringResource(R.string.own_pictures), stringResource(R.string.own_pictures_detail), action = {

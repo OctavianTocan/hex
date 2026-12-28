@@ -131,6 +131,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
         R.string.group_data to listOf(Page.Privacy, Page.Analytics, Page.Backup, Page.Crashes),
         R.string.advanced_group to buildList {
             if (BuildConfig.BUILD_TYPE == "own") add(Page.Updates)
+            add(Page.Changelog)
             add(Page.Labs); add(Page.SystemSettings); add(Page.Setup)
             if (feedback) add(Page.Feedback)
         }
@@ -224,7 +225,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
     }
 }
 
-private val notes = mapOf(Page.Analytics to R.string.analytics_summary, Page.Updates to R.string.update_corner, Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note,
+private val notes = mapOf(Page.Changelog to R.string.release_history_summary, Page.Analytics to R.string.analytics_summary, Page.Updates to R.string.update_corner, Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note,
     Page.Writing to R.string.shortcut_model, Page.Templates to R.string.shortcut_templates,
     Page.Appearance to R.string.shortcut_appearance, Page.Animations to R.string.shortcut_motion,
     Page.Audio to R.string.shortcut_sounds, Page.Haptics to R.string.shortcut_haptics,

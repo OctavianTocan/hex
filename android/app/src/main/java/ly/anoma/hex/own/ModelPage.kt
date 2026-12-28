@@ -94,7 +94,7 @@ internal fun ModelPage(languageSettings: () -> Unit) {
     val advice = remember(options,among) { Models.advice(context,language).filter { covers(it.first) } }
     LaunchedEffect(Unit) { all.forEach { it.store.refresh(context) } }
     Card(Modifier.selectableGroup()) {
-        Line(stringResource(R.string.models_auto), stringResource(R.string.own_model_hex), chosen == "") { Models.choose(context, "") }
+        ly.anoma.hex.ChoiceRow(stringResource(R.string.models_auto), stringResource(R.string.own_model_hex), chosen == "", factory = true) { Models.choose(context, "") }
     }
     val rest = all - advice.map { it.first }.toSet()
     val (writes, others) = rest.partition(::covers)
@@ -210,16 +210,5 @@ private fun languages(model: Model): String {
 
 @Composable
 private fun Line(name: String, note: String, on: Boolean, choose: () -> Unit) {
-    Row(Modifier.fillMaxWidth().selectable(on, role = Role.RadioButton, onClick = choose).heightIn(min = 60.dp)
-        .padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-        val ring = colorResource(if (on) R.color.accent else R.color.quiet)
-        Canvas(Modifier.size(20.dp)) {
-            drawCircle(ring, radius = size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
-            if (on) drawCircle(ring, radius = 5.dp.toPx())
-        }
-        Column(Modifier.weight(1f)) {
-            Label(name, lines = 2)
-            Label(note, size = 14, muted = true, lines = Int.MAX_VALUE)
-        }
-    }
+    ly.anoma.hex.ChoiceRow(name, note, on, action = choose)
 }

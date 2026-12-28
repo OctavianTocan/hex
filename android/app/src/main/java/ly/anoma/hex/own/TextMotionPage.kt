@@ -54,30 +54,16 @@ private fun Dial(title: Int, setting: KMutableProperty0<Int>, range: IntRange, m
 @Composable
 private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: Int, change: () -> Unit = {}) {
     var chosen by remember { mutableIntStateOf(setting.get()) }
-    SettingTitle(title, chosen, when (setting.name) {
+    val initial = when (setting.name) {
         "phraseThreshold", "lengthIndex" -> 1
         "wordStyle" -> WordMove.Letters.ordinal
         else -> 0
-    }) { chosen = it; setting.set(it); change() }
+    }
+    SettingTitle(title, chosen, initial) { chosen = it; setting.set(it); change() }
     val help = if (title == R.string.own_incoming) incomingEffect(WordMove.entries[chosen]) else effect(title)
     if (help != 0) Label(stringResource(help),size = 13, muted = true, mod = Modifier.padding(horizontal = 8.dp))
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f || labels.size == 4) 2 else minOf(3, labels.size)
-        labels.toList().chunked(columns).forEachIndexed { index, row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEachIndexed { i, label ->
-                    val at = columns * index + i
-                    val on = at == chosen
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(colorResource(if (on) R.color.accent else R.color.sheet))
-                        .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { chosen = at; setting.set(at); change() }
-                        .heightIn(min = 48.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                        Label(stringResource(label), size = 15, weight = FontWeight.Medium, inverted = on)
-                    }
-                }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
+    Choice(labels.toList(), chosen, default = initial, showReset = false) {
+        chosen = it; setting.set(it); change()
     }
 }
 
@@ -216,8 +202,9 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
         listOf(R.string.ghost_local to R.string.ghost_local_detail, R.string.models_words to R.string.ghost_deep_detail,
             R.string.models_nano to R.string.ghost_nano_detail, R.string.ghost_classic to R.string.ghost_classic_detail).forEachIndexed { index, (title, detail) ->
             if (index > 0) Rule()
-            Entry(stringResource(title), stringResource(detail), if (index == choice) "✓" else "",
-                action = { moves.phraseModel = index; revision++ }, titleLines = 2, noteLines = Int.MAX_VALUE)
+            ly.anoma.hex.ChoiceRow(stringResource(title), stringResource(detail), index == choice, index == 0) {
+                moves.phraseModel = index; revision++
+            }
         }
     }
     }

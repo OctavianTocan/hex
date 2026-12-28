@@ -120,8 +120,17 @@ internal fun DictionaryPage() {
         Rule()
         val every = listOf<String?>(null) + TwoLanguages.all
         val now = locale?.substringBefore('_')?.substringBefore('-')
-        Entry(stringResource(R.string.own_dictionary_language), value = language(now) ?: stringResource(R.string.own_dictionary_every),
-            action = { locale = every[(every.indexOf(now) + 1) % every.size] })
+        var choosing by remember(open) { mutableStateOf(false) }
+        val allLanguages = stringResource(R.string.own_dictionary_every)
+        Entry(stringResource(R.string.own_dictionary_language), value = language(now) ?: allLanguages,
+            defaultLabel = allLanguages, dropdown = true, action = { choosing = !choosing })
+        if (choosing) every.forEach { code ->
+            Rule()
+            ly.anoma.hex.ChoiceRow(language(code) ?: allLanguages, selected = now == code, factory = code == null) {
+                locale = code
+                choosing = false
+            }
+        }
         if (failed) Label(stringResource(R.string.own_dictionary_failed), muted = true, size = 13, lines = 3, mod = Modifier.padding(horizontal = 16.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Action(stringResource(R.string.own_dictionary_save)) {

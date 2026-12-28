@@ -114,14 +114,14 @@ internal fun ThumbPage(typing: TypingPreferences, onProfile: (String) -> Unit = 
     Card {
         Entry(stringResource(R.string.fit_adjust), value = if (adjusting) "⌃" else "⌄", action = { adjusting = !adjusting })
         Rule()
-        Entry(stringResource(R.string.fit_manage),
-            name.ifEmpty { "Standard" }, action = { open = !open })
+        Entry(stringResource(R.string.fit_manage), value = name.ifEmpty { "Standard" },
+            defaultLabel = "Standard", dropdown = true, action = { open = !open })
         if (!open) return@Card
         var draft by remember { mutableStateOf("") }
         fun select(next: String) { profiles.save(next, profiles.load(next)); name = next }
         for (profile in listOf("") + profiles.names) {
             Rule()
-            Entry(profile.ifEmpty { "Standard" }, value = if (profile == name) "✓" else "", action = { select(profile) })
+            ly.anoma.hex.ChoiceRow(profile.ifEmpty { "Standard" }, selected = profile == name, factory = profile.isEmpty()) { select(profile) }
         }
         BasicTextField(draft, { draft = it.take(24) }, singleLine = true,
             textStyle = TextStyle(color = colorResource(R.color.ink), fontSize = 17.sp),
@@ -148,7 +148,7 @@ internal fun ThumbPage(typing: TypingPreferences, onProfile: (String) -> Unit = 
         fun set(k: String, v: Any) = save(fit.copy().also { it.data.put(k,v) })
         if (open && name.isNotEmpty()) Card {
             listOf("QWERTY","ABC flick","かな flick","Romaji → かな").forEachIndexed { index, label ->
-                Entry(label, value = if (fit.mode == index) "✓" else "", action = { set("mode",index) })
+                ly.anoma.hex.ChoiceRow(label, selected = fit.mode == index, factory = index == 0) { set("mode",index) }
             }
             Entry("Switch layouts", stringResource(R.string.fit_switch))
             if (fit.mode == 1) Entry("Flick letters",stringResource(R.string.fit_flick))

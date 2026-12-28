@@ -1,0 +1,103 @@
+package ly.anoma.hex.keyboard
+
+import android.os.Build
+import android.view.inputmethod.InputConnection
+import ly.anoma.hex.typing.TypingWord
+
+/** A short-lived replacement anchor. Equality includes both neighbors, the
+ * absolute caret and the word's complete suffix, even at the field's start. */
+internal data class EditorWord(val caret: Int,val start: Int,val spelling: String,
+                               val left: String,val right: String) {
+    fun nextCaret(replacement: String) = start+replacement.length+(caret-start-spelling.length).coerceAtLeast(0)
+
+    companion object {
+        const val WINDOW = 96
+        private fun part(c: Char) = c.isLetter() || c == '\'' || c == '’'
+        private fun delimiter(c: Char) = c == ' ' || c == '\t' || c in ",.!?;:…)”\""
+        private fun unsafe(c: Char?) = c != null && (c.isLetterOrDigit() || c in "_#@/\\-" ||
+            c.category == CharCategory.NON_SPACING_MARK)
+
+        fun at(caret: Int,before: String,after: String): EditorWord? {
+            if (caret < 0 || before.length != minOf(caret,WINDOW)) return null
+            val window = before+after
+            val cursor = before.length
+            var point = cursor
+            // At a word start, favor the word to the right. Just past ordinary
+            // punctuation or space, recover the preceding word on this line.
+            if (window.getOrNull(point)?.let(::part) != true) {
+                while (point > 0 && cursor-point < 8 && delimiter(window[point-1])) point--
+            }
+            var begin = point
+            var end = point
+            while (begin > 0 && part(window[begin-1])) begin--
+            while (end < window.length && part(window[end])) end++
+            // Delimiting quotation marks belong to the editor. Apostrophes
+            // inside a word stay part of its spelling.
+            if (begin < end && window[begin] == '\'') begin++
+            if (end > begin && window[end-1] in "'’") end--
+            if (end-begin !in 2..TypingWord.MAX_LENGTH || begin == 0 && before.length < caret ||
+                end == window.length && after.length == WINDOW) return null
+            val word = window.substring(begin,end)
+            if (!word.first().isLetter() || !word.last().isLetter()) return null
+            val preceding = window.getOrNull(begin-1)
+            val following = window.getOrNull(end)
+            if (unsafe(preceding) || unsafe(following) || preceding == ':' ||
+                preceding == '.' && window.getOrNull(begin-2)?.isLetterOrDigit() == true ||
+                following == '.' && window.getOrNull(end+1)?.isLetterOrDigit() == true) return null
+            return EditorWord(caret,caret-cursor+begin,word,window.take(begin).takeLast(48),window.drop(end).take(48))
+        }
+
+        fun read(input: InputConnection,caret: Int): EditorWord? {
+            if (caret < 0) return null
+            val near = input.getSurroundingText(WINDOW,WINDOW,0)
+            if (near != null) {
+                if (near.selectionStart != near.selectionEnd || near.selectionStart !in 0..near.text.length) return null
+                if (near.offset >= 0) {
+                    if (near.offset+near.selectionStart != caret) return null
+                    val text = near.text.toString()
+                    return at(caret,text.take(near.selectionStart).takeLast(WINDOW),text.drop(near.selectionEnd).take(WINDOW))
+                }
+            }
+            // Some Compose editors omit the absolute offset. Require a bounded
+            // read back to the field start, rather than assuming a relative one.
+            if (caret > 4096 || !input.getSelectedText(0).isNullOrEmpty()) return null
+            val left = input.getTextBeforeCursor(caret+1,0)?.toString() ?: return null
+            if (left.length != caret) return null
+            val right = input.getTextAfterCursor(WINDOW,0)?.toString() ?: return null
+            return at(caret,left.takeLast(WINDOW),right)
+        }
+    }
+
+    /** One exact replacement. Never delete first or retry an uncertain edit.
+     * Older editors queue the composing region and commit in the same batch. */
+    fun replace(input: InputConnection,replacement: String,owns: () -> Boolean): Boolean {
+        if (replacement.isBlank() || !owns() || read(input,caret) != this || !owns()) return false
+        input.beginBatchEdit()
+        val next = nextCaret(replacement)
+        try {
+            if (!owns() || !input.finishComposingText() || !owns()) return false
+            val end = start+spelling.length
+            val written = if (Build.VERSION.SDK_INT >= 34) {
+                input.replaceText(start,end,replacement,1,null)
+            } else {
+                // Compose can queue both commands until endBatchEdit. Reading
+                // inside the batch can show the old word even after success.
+                if (!input.setComposingRegion(start,end)) return false
+                if (!owns()) return false
+                input.commitText(replacement,1).also { ok ->
+                    if (!ok && owns()) input.finishComposingText()
+                }
+            }
+            if (!written || !owns()) return false
+            if (next != start+replacement.length && !input.setSelection(next,next)) return false
+        } finally { input.endBatchEdit() }
+
+        // A length filter or rejected edit is not evidence for learning.
+        // Never undo, delete or retry an uncertain edit. A delayed host
+        // acknowledgement can still update the caret through the normal path.
+        if (!owns()) return false
+        val now = read(input,next) ?: return false
+        return owns() && now.start == start && now.spelling == replacement &&
+            now.left == left && now.right == right
+    }
+}

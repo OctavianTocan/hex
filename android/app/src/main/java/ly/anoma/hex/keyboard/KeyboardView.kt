@@ -162,18 +162,18 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (accessibilityPaneTitle != title) accessibilityPaneTitle = title
     }
     private val resting = Runnable {
-        if (!isShown || !ime.isInputViewShown || phase != SpeechPhase.Idle || strip.choosing ||
+        if (!isShown || !ime.isInputViewShown || ime.engine.checkingWord || ime.engine.wordOffer != null || phase != SpeechPhase.Idle || strip.choosing ||
             keys.emojiOpen || menu.visibility == VISIBLE || !moves.phrases || !moves.idlePredictions) return@Runnable
         phrases.atRest()
     }
     fun predictAtRest() {
         removeCallbacks(resting)
-        if (moves.phrases && moves.idlePredictions) postDelayed(resting, 80L)
+        if (moves.phrases && moves.idlePredictions && !ime.engine.checkingWord && ime.engine.wordOffer == null) postDelayed(resting, 80L)
     }
     override fun shown(slots: List<Suggestion?>, typed: String) {
         strip.suggestions(slots, typed)
         checkGrammar()
-        if (strip.recording || strip.choosing || keys.emojiOpen) return phrases.clear()
+        if (strip.recording || strip.choosing || keys.emojiOpen || ime.engine.revisiting || ime.engine.checkingWord || ime.engine.wordOffer != null) return phrases.clear()
         if (typed.isEmpty()) {
             if (slots.any { it?.kind == Suggestion.Kind.Next } ||
                 moves.phrases && moves.idlePredictions) phrases.schedule()
@@ -188,6 +188,13 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         }
         phrases.completion(typed, word?.text?.drop(typed.length).orEmpty())
     }
+    // A restart can bind the surface before Android marks it visible.
+    override val correctionAllowed get() = phase == SpeechPhase.Idle && !strip.choosing && !keys.emojiOpen
+    override fun pauseIdlePrediction() {
+        removeCallbacks(resting)
+        if (phase == SpeechPhase.Idle) phrases.clear()
+    }
+    override fun resumeIdlePrediction() = predictAtRest()
     override val composingPreview get() = ime.editorPreview.active
     override fun beforePredictionKey(letter: String?) = phrases.beforeKey(letter)
     override fun acceptPrediction() = !strip.recording && !strip.choosing && !keys.emojiOpen && phrases.acceptSpace()

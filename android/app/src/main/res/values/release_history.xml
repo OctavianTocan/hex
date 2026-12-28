@@ -1,0 +1,11 @@
+<resources>
+    <string name="release_history">Changelog</string>
+    <string name="release_history_summary">Release notes, version history and the build on this device.</string>
+    <string name="release_current">Installed version</string>
+    <string name="release_earlier">Previous releases</string>
+    <string name="release_archive">Release history</string>
+    <string name="release_build">Build %1$s</string>
+    <string name="release_no_notes">Release notes are unavailable for this build.</string>
+    <string name="release_development">Development build · Release date unavailable</string>
+    <string name="release_no_date">Release date unavailable</string>
+</resources>

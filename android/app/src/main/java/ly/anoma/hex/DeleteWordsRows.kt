@@ -29,7 +29,7 @@ internal fun DeleteWordsRows(typing: TypingPreferences, revision: Int) {
     if (!on) return
     StepSlider(stringResource(R.string.delete_words_delay), stringResource(R.string.delete_words_delay_ms, delay), delay,
         HeldDeleteWords.DELAY_MIN, HeldDeleteWords.DELAY_MAX, HeldDeleteWords.DELAY_STEP, HeldDeleteWords.FIRST_GAP,
-        change = { delay = it }, done = { typing.deleteWordsDelay = delay })
+        change = { delay = it }, done = { typing.deleteWordsDelay = delay }, unit = R.string.delete_words_delay_ms)
     StepSlider(stringResource(R.string.delete_words_speedup), stringResource(R.string.delete_words_speedup_percent, speedup),
         speedup, HeldDeleteWords.SPEEDUP_MIN, HeldDeleteWords.SPEEDUP_MAX, HeldDeleteWords.SPEEDUP_STEP, HeldDeleteWords.SPEEDUP,
         change = { speedup = it }, done = { typing.deleteWordsSpeedup = speedup })
@@ -38,12 +38,16 @@ internal fun DeleteWordsRows(typing: TypingPreferences, revision: Int) {
 /** A titled slider from [min] to [max] in steps of [step], with its value shown at the end. */
 @Composable
 internal fun StepSlider(name: String, shown: String, value: Int, min: Int, max: Int, step: Int, default: Int,
-                       change: (Int) -> Unit, done: () -> Unit, detail: String? = null) {
+                       change: (Int) -> Unit, done: () -> Unit, detail: String? = null,
+                       unit: Int = R.string.custom_height_percent) {
     val ink = colorResource(R.color.ink)
     val track = colorResource(R.color.modifier)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 40.dp),
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Label(name, size = 14, mod = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Label(name, size = 14)
+            Label(stringResource(R.string.choice_factory, stringResource(unit, default)), size = 13, muted = true)
+        }
         ly.anoma.hex.own.ResetValue(name, value, default) { change(it); done() }
     }
     val help = detail ?: when (name) {
@@ -55,7 +59,7 @@ internal fun StepSlider(name: String, shown: String, value: Int, min: Int, max: 
     Label(help, size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp))
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Slider(value = value.toFloat(),
+        Slider(value = value.toFloat(), enabled = LocalAvailable.current,
             onValueChange = { v ->
                 val n = ((v - min) / step).roundToInt() * step + min
                 if (n != value) change(n.coerceIn(min, max))

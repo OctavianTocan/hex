@@ -44,6 +44,8 @@ internal fun KeyVibrationRows(typing: TypingPreferences, revision: Int) {
     val ink = colorResource(R.color.ink)
     val track = colorResource(R.color.modifier)
     Needs(on, R.string.key_vibration) {
+    Label(stringResource(R.string.choice_factory, stringResource(R.string.key_vibration_percent, KeyVibration.DEFAULT)),
+        size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp))
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ly.anoma.hex.own.ResetValue(name, percent, KeyVibration.DEFAULT) {

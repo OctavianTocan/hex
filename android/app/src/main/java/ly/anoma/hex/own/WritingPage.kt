@@ -168,7 +168,7 @@ internal fun WriterPage(grammar: Boolean) {
             Entry(stringResource(if (grammar) R.string.grammar_model_task else R.string.rewrite_model_task),
                 stringResource(if (grammar) R.string.grammar_model_detail else R.string.rewrite_model_detail), noteLines = Int.MAX_VALUE)
             Rule()
-            Pick(stringResource(R.string.models_auto) + if (choice == null) " · " + writingName(context, grammar) else "", choice == null) {
+            ly.anoma.hex.ChoiceRow(stringResource(R.string.models_auto), if (choice == null) writingName(context, grammar) else null, choice == null, factory = true) {
                 PhoneWriter.choose(context, grammar, null); changed()
             }
             if (choice != null) Entry(stringResource(R.string.selected_model, stringResource(choice.title)), writingName(context, grammar), noteLines = Int.MAX_VALUE)

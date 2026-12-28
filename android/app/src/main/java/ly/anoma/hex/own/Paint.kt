@@ -136,7 +136,7 @@ internal fun PaintPage() {
     var night by remember { mutableStateOf(now) }
     val theme = Themes.all(activity).firstOrNull { it.id == id } ?: return
     val was = Themes.plain(activity).firstOrNull { it.id == id } ?: return
-    Choice(listOf(R.string.own_theme_light, R.string.own_theme_dark), if (night) 1 else 0) { night = it == 1 }
+    Choice(listOf(R.string.own_theme_light, R.string.own_theme_dark), if (night) 1 else 0, default = null) { night = it == 1 }
     key(night) {
         val saved = Themes.paint(activity, id, night)
         var paint by remember { mutableStateOf(saved) }
@@ -152,13 +152,18 @@ internal fun PaintPage() {
                 val colour = part.of(shown)
                 Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open = if (open == part) null else part }.heightIn(min = 56.dp)
                     .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Label(stringResource(part.title), weight = FontWeight.Medium, mod = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Label(stringResource(part.title), weight = FontWeight.Medium)
+                        Label("#" + Paint.hex(colour), size = 14)
+                        Label(stringResource(R.string.choice_factory, "#" + Paint.hex(part.of(base))), size = 13, muted = true)
+                    }
                     ResetValue(stringResource(part.title), paint.colours[part]?.let { Paint.hex(it) }.orEmpty(), "") { hex ->
                         val value = Paint.colour(hex)
                         open = null
                         save(paint.copy(colours = if (value == null) paint.colours - part else paint.colours + (part to value)))
                     }
                     Spacer(Modifier.size(30.dp).background(Color(colour), CircleShape).border(1.dp, colorResource(R.color.rule), CircleShape))
+                    Label(if (open == part) "⌃" else "⌄", size = 22, muted = true)
                 }
                 if (open == part) Picker(colour, { paint = paint.copy(colours = paint.colours + (part to it)) }) { save(paint) }
             }
@@ -190,7 +195,7 @@ private fun Picker(colour: Int, change: (Int) -> Unit, done: () -> Unit) {
             drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
             knob(Offset(strong * size.width, (1 - bright) * size.height), Color(now()))
         }
-        Canvas(Modifier.fillMaxWidth().height(44.dp).follow({ x, _ -> hue = x * 359.9f; moved() }) { end() }) {
+        Canvas(Modifier.fillMaxWidth().height(48.dp).follow({ x, _ -> hue = x * 359.9f; moved() }) { end() }) {
             val high = 16.dp.toPx(); val top = (size.height - high) / 2
             drawRoundRect(Brush.horizontalGradient((0..6).map { Color(HSVToColor(floatArrayOf(it * 60f, 1f, 1f))) }), Offset(0f, top),
                 Size(size.width, high), CornerRadius(high / 2))
@@ -205,7 +210,7 @@ private fun Picker(colour: Int, change: (Int) -> Unit, done: () -> Unit) {
                     hue = parts[0]; strong = parts[1]; bright = parts[2]
                     tell(it); end()
                 }
-            }, Modifier.weight(1f).heightIn(min = 44.dp).padding(vertical = 11.dp), singleLine = true,
+            }, Modifier.weight(1f).heightIn(min = 48.dp).padding(vertical = 11.dp), singleLine = true,
                 textStyle = TextStyle(color = ink, fontSize = 16.sp), cursorBrush = SolidColor(ink))
         }
     }

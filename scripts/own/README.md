@@ -6,7 +6,8 @@ The `own` branch builds h4x from the newest [Hex](https://github.com/anomalyco/h
 | | |
 |---|---|
 | `update.sh` | takes over the newest Hex, builds, publishes, pushes |
-| `build.sh`, `publish.sh` | only our own changes, after a commit. "- " lines in its body are what phones show as new |
+| `build.sh`, `publish.sh` | build and publish our Android changes. Lines beginning with "- " in Android commit bodies are the user-facing notes |
+| `changelog.py` | group new notes by the actual build, then bundle them with previous releases for Settings → Changelog |
 | `status.sh` | whether phones are offered the newest |
 | `push.sh` | pushes the branch to the fork, the remote `fork` |
 | `themes.mjs`, `models.mjs` | write the lists of OpenCode's themes and of the Mac app's models |
@@ -18,6 +19,26 @@ The Android name is **h4x**. The own build generates localized string overrides 
 from upstream resources. The launcher, keyboard picker and speech services use the same label.
 Keep the application ID, signing identity, update path, existing preference keys, backup format,
 word file extension and upstream attribution unchanged across renames.
+
+## Release history
+
+The release build includes `assets/h4x-changelog.json`. Its first entry uses the same version
+name and epoch-minute code as the APK. Each new release collects Android notes since the
+last published revision. The builder reads the previous update manifest, falling back to
+the local copy if the host is offline. The first migration uses verified release commits
+because earlier manifests dated the individual change, sometimes minutes before the build.
+
+Publishing takes the newest 20 releases from the signed APK and keeps the existing
+`news[].code` and `news[].notes` fields for installed clients. The release name and
+revision let subsequent builds continue the history without editing a second list.
+Settings reads the bundled file offline and marks the installed build using its own metadata.
+
+## Settings
+
+Show saved choices and mark the defaults used on a fresh install. Check the preference
+reader and reset action together when a default changes. Keep disabled values intact
+and name the setting that enables them. Second language lists Automatic, None and
+the other supported languages. Automatic shows which language it resolves to.
 
 ## What is ours
 
@@ -138,6 +159,13 @@ updater, for our build only). Hex's files only call it, so little can collide:
   Space and Backspace keep their own correction and undo rules.
   Automatic dictation can consider the second typing language. A selected model narrows
   recognition to languages it supports. Choosing a speech model never changes the typing languages.
+- **Spelling choices**. After a pause, the keyboard can suggest nearby spellings from both
+  dictionaries even when no original taps remain. Moving the caret into an earlier word,
+  reopening a draft or pressing Backspace must refresh the choices. New spelling candidates
+  require a tap. They never change automatic Space corrections. Before applying one, check the
+  same editor, selection, word and surrounding text. Replace only the word, preserve adjacent
+  punctuation and whitespace, and drop stale results. A request to disable learning must
+  prevent learning. A request to disable suggestions must prevent spelling offers.
 - **Key sounds and vibration**: `KeySounds` plays the files `sounds/make.py` makes, through Hex's `KeyClick`;
   `KeyboardView.dispatchTouchEvent` has everything outside the keys felt and heard
 - **Spaces and capitals**: `SpaceRules` and `KeyboardEngine.type`: a space after a mark, a mark against the word past a space

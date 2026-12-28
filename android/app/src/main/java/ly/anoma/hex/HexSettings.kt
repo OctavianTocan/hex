@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -68,7 +69,7 @@ import ly.anoma.hex.words.WordsStore
 
 internal enum class Page(val title: Int) {
     SystemSettings(R.string.home_keyboard_settings), Setup(R.string.home_run_setup),
-    Analytics(R.string.analytics_title), Updates(R.string.app_updates_title),
+    Analytics(R.string.analytics_title), Updates(R.string.app_updates_title), Changelog(R.string.release_history),
     Tonette(R.string.tonette), Templates(R.string.templates), Grammar(R.string.grammar), Suggestions(R.string.suggestions_home),
     Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Paint(R.string.own_paint), Motion(R.string.own_motion), Scene(R.string.own_scene), Words(R.string.own_suggestions_title), Bar(R.string.own_bar), Dictionary(R.string.own_dictionary), Writing(R.string.own_writing), Crashes(R.string.own_crash), Backup(R.string.own_backup), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
     Labs(R.string.settings_labs), Animations(R.string.own_animations), Audio(R.string.own_audio), Haptics(R.string.own_vibration),
@@ -425,12 +426,13 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.SystemSettings, Page.Setup -> Unit
                     Page.Analytics -> ly.anoma.hex.own.AnalyticsPage()
                     Page.Updates -> Updates.SettingsCard()
+                    Page.Changelog -> ly.anoma.hex.own.ChangelogPage()
                     Page.Tonette -> ly.anoma.hex.own.TonettePage()
                     Page.SoundPacks -> ly.anoma.hex.own.SoundPacks(speech, revision)
                     Page.Audio -> {
                         val pack = remember(revision) { ly.anoma.hex.own.SoundPack.read(context, speech) }
                         Card {
-                            Entry(stringResource(R.string.sound_pack), pack.title(context) + "\n" + stringResource(R.string.sound_pack_detail),
+                            Entry(stringResource(R.string.sound_pack), stringResource(R.string.sound_pack_detail), value = pack.title(context),
                                 noteLines = Int.MAX_VALUE, action = { open(Page.SoundPacks) })
                         }
                         Card { KeyClickRows(typing, revision) }
@@ -453,7 +455,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Animations -> Card {
                         listOf(Page.Motion, Page.Words, Page.Scene).forEachIndexed { i, dest ->
                             if (i != 0) Rule()
-                            Entry(stringResource(dest.title), value = own(dest), action = { open(dest) })
+                            Entry(stringResource(dest.title), value = own(dest), action = { open(dest) },
+                                defaultLabel = when (dest) {
+                                    Page.Scene -> stringResource(ly.anoma.hex.own.Scene.Dots.title)
+                                    Page.Words -> stringResource(ly.anoma.hex.own.WordMove.Letters.title)
+                                    else -> null
+                                })
                         }
                     }
                     Page.Appearance -> AppearancePage(typing, revision, part, { part = it }, { open(Page.Theme) }, { open(Page.Paint) }) {
@@ -465,7 +472,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             if (keyColors) {
                                 Rule()
                                 ly.anoma.hex.own.ResetEntry(R.string.key_color, null, stringResource(keyColor.label),
-                                    keyColor, KeyColor.Automatic, { open(Page.KeyColors) }) { typing.keyColor = it }
+                                    keyColor, KeyColor.Automatic, { open(Page.KeyColors) }, stringResource(KeyColor.Automatic.label)) { typing.keyColor = it }
                             }
                         }
                         ThemePage { open(Page.Paint) }
@@ -500,13 +507,15 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Clipboard -> ly.anoma.hex.own.ClipboardOptions(typing, revision)
                     Page.Gestures -> {
                         Card {
-                            Toggle(stringResource(R.string.swipe_delete_letters), stringResource(R.string.swipe_delete_letters_detail),
-                                swipeDeleteLetters) { typing.swipeDeleteLetters = it }
+                            Needs(typing.swipe, R.string.settings_swipe) {
+                                Toggle(stringResource(R.string.swipe_delete_letters), stringResource(R.string.swipe_delete_letters_detail),
+                                    swipeDeleteLetters) { typing.swipeDeleteLetters = it }
+                            }
                             Rule()
                             DeleteWordsRows(typing, revision)
                             Rule()
                             ly.anoma.hex.own.ResetEntry(R.string.hold_space, stringResource(R.string.hold_space_detail),
-                                stringResource(holdSpace.label), holdSpace, HoldSpace.Languages, { open(Page.Holds) }) {
+                                stringResource(holdSpace.label), holdSpace, HoldSpace.Languages, { open(Page.Holds) }, stringResource(HoldSpace.Languages.label)) {
                                 typing.holdSpace = it
                             }
                         }
@@ -588,7 +597,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         Card {
                             ly.anoma.hex.own.ScreenRows()
                             Rule(); ly.anoma.hex.own.ResetEntry(R.string.settings_style, null, stringResource(style.label),
-                                style, Style.Polished, { open(Page.Styles) }) { speech.style = it }
+                                style, Style.Polished, { open(Page.Styles) }, stringResource(Style.Polished.label)) { speech.style = it }
                             Rule()
                             Fold(R.string.settings_style, stringResource(style.label)) {
                             Toggle(stringResource(R.string.dictation_lowercase), stringResource(R.string.dictation_lowercase_detail),
@@ -603,7 +612,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Rule(); ly.anoma.hex.own.ResetEntry(R.string.settings_dictation_language,
                                 if (selectedLanguage == null) languageList else null,
                                 selectedLanguage?.label ?: stringResource(R.string.settings_automatic),
-                                selectedLanguage?.code.orEmpty(), "", { open(Page.Language) }) {
+                                selectedLanguage?.code.orEmpty(), "", { open(Page.Language) }, stringResource(R.string.settings_automatic)) {
                                 speech.language = DictationLanguage.matching(it)
                             }
                             Rule()
@@ -639,7 +648,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             }
                         }
                         Card {
-                            Entry(stringResource(R.string.own_model), value = own(Page.Model), action = { open(Page.Model) })
+                            Entry(stringResource(R.string.own_model), value = own(Page.Model), action = { open(Page.Model) },
+                                defaultLabel = stringResource(R.string.models_auto))
                             // Hex's own model, only while there is something to say about its download.
                             if (model != ModelStore.State.Ready) {
                                 val action = modelAction(model)
@@ -670,16 +680,18 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         ly.anoma.hex.own.KeyboardPage(typing, revision, layout = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { Entry(stringResource(R.string.settings_keyboard_layout),
-                                if (selectedLayout == null) stringResource(R.string.settings_layout_follows, automatic.label) else null,
-                                selectedLayout?.label ?: stringResource(R.string.settings_automatic), { open(Page.Layout) }) }
+                                if (selectedLayout == null) stringResource(R.string.settings_layout_follows, automatic.label) else stringResource(R.string.layout_purpose),
+                                selectedLayout?.label ?: stringResource(R.string.settings_automatic), { open(Page.Layout) },
+                                defaultLabel = stringResource(R.string.settings_automatic)) }
                             ly.anoma.hex.own.ResetValue(stringResource(R.string.settings_keyboard_layout),
                                 selectedLayout?.layoutCode.orEmpty(), "") { typing.layout = Spoken.matching(it.ifEmpty { null }) }
                             }
                             Rule()
                             Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { Entry(stringResource(R.string.settings_keyboard_height),
+                                note = stringResource(R.string.height_purpose),
                                 value = if (customHeight != null) stringResource(R.string.custom_height_percent, customHeight) else stringResource(height.label),
-                                action = { open(Page.Height) }) }
+                                action = { open(Page.Height) }, defaultLabel = stringResource(KeyboardHeight.Normal.label)) }
                             ly.anoma.hex.own.ResetValue(stringResource(R.string.settings_keyboard_height), height to customHeight,
                                 ly.anoma.hex.keyboard.KeyboardHeight.Normal to (null as Int?)) { (value, percent) ->
                                 typing.height = value
@@ -854,7 +866,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 var speechRecognizer by remember { mutableStateOf(SpeechRecognizerLab.enabled(context)) }
                                 Toggle(stringResource(R.string.speech_recognizer),
                                     stringResource(R.string.speech_recognizer_detail),
-                                    speechRecognizer, noteLines = Int.MAX_VALUE) {
+                                    speechRecognizer, noteLines = Int.MAX_VALUE, default = SpeechRecognizerLab.enabledByDefault(context)) {
                                     SpeechRecognizerLab.setEnabled(context, it); speechRecognizer = it
                                 }
                             }
@@ -909,7 +921,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         KeyboardHeight.entries.forEachIndexed { i, it ->
                             if (i != 0) Rule()
                             val ticked = if (customHeight != null) it.percent == customHeight else it == height
-                            Entry(stringResource(it.label), value = if (ticked) "✓" else "", action = {
+                            ChoiceRow(stringResource(it.label), selected = ticked, factory = it == KeyboardHeight.Normal, action = {
                                 typing.height = it
                                 if (customHeight != null) typing.customHeightPercent = it.percent
                                 back()
@@ -919,15 +931,15 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.KeyColors -> Card {
                         KeyColor.entries.forEachIndexed { i, it ->
                             if (i != 0) Rule()
-                            Entry(stringResource(it.label), value = if (it == keyColor) "✓" else "", action = { typing.keyColor = it; back() })
+                            ChoiceRow(stringResource(it.label), selected = it == keyColor, factory = it == KeyColor.Automatic) { typing.keyColor = it; back() }
                         }
                     }
                     Page.HoldDelays -> HoldDelayPage(typing, revision, holdDelay) { back() }
                     Page.Holds -> Card {
                         HoldSpace.entries.forEachIndexed { i, it ->
                             if (i != 0) Rule()
-                            Entry(stringResource(it.label), stringResource(it.detail),
-                                value = if (it == holdSpace) "✓" else "", action = { typing.holdSpace = it; back() })
+                            ChoiceRow(stringResource(it.label), stringResource(it.detail),
+                                it == holdSpace, it == HoldSpace.Languages) { typing.holdSpace = it; back() }
                         }
                     }
                     Page.Sounds -> Needs(dictationSounds, R.string.dictation_sounds) { SoundSetPage(soundSet, revision) {
@@ -938,7 +950,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Styles -> Card {
                         Style.entries.forEachIndexed { i, it ->
                             if (i != 0) Rule()
-                            Entry(stringResource(it.label), value = if (it == style) "✓" else "", action = { speech.style = it; back() })
+                            ChoiceRow(stringResource(it.label), selected = it == style, factory = it == Style.Polished) { speech.style = it; back() }
                         }
                     }
                     Page.Language, Page.Layout -> {
@@ -968,11 +980,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             if (i != 0) Rule()
                             // Automatic dictates in one language it picks, never the one spoken: its entry says which, now.
                             // With Labs › Automatic listens for the language, it lists the ones it chooses among.
-                            Entry(label ?: stringResource(R.string.settings_automatic),
+                            ChoiceRow(label ?: stringResource(R.string.settings_automatic),
                                 if (label != null) null else if (layout) stringResource(R.string.settings_layout_automatic_detail)
                                 else if (automaticChoices.size > 1) languageList
                                 else languageList + " · " + stringResource(R.string.dictation_language_automatic_detail),
-                                if (chosen) "✓" else "", { pick(); back() })
+                                chosen, label == null) { pick(); back() }
                         }
                     }
                     }
@@ -1002,7 +1014,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val context = LocalContext.current
     return when (page) {
         Page.Appearance -> Themes.name(context) + "  ›"
-        Page.Model -> Models.name(context) + "  ›"
+        Page.Model -> if (Models.chosen(context).isEmpty()) stringResource(R.string.models_auto) else Models.name(context)
         Page.Scene -> stringResource(ly.anoma.hex.own.Moves.of(context).scene.title) + "  ›"
         Page.Words -> stringResource(ly.anoma.hex.own.Moves.of(context).words.title) + "  ›"
         else -> "›"
@@ -1036,7 +1048,7 @@ private fun reflow(lines: List<String>) = buildString {
     }
 }
 @Composable internal fun Action(text: String, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 48.dp).clickable(enabled = LocalAvailable.current, role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+    Box(Modifier.clickable(enabled = LocalAvailable.current, role = Role.Button, onClick = onClick).sizeIn(minWidth = 48.dp, minHeight = 48.dp).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center) { Label(text, weight = FontWeight.Medium, size = 15) }
 }
 @Composable internal fun Card(mod: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -1052,21 +1064,49 @@ private fun reflow(lines: List<String>) = buildString {
     }
 }
 @Composable internal fun Entry(title: String, note: String? = null, value: String = "›", action: (() -> Unit)? = null,
-                               titleLines: Int = Int.MAX_VALUE, noteLines: Int = Int.MAX_VALUE) {
+                               titleLines: Int = Int.MAX_VALUE, noteLines: Int = Int.MAX_VALUE,
+                               defaultLabel: String? = null, dropdown: Boolean = false) {
     val click = if (action != null) Modifier.clickable(enabled = LocalAvailable.current, role = Role.Button, onClick = action) else Modifier
     Row(Modifier.fillMaxWidth().then(click).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        val stacked = action != null && value.length > 2 &&
-            (value.length > 21 || (title.length + value.length) * LocalDensity.current.fontScale > 30)
-        if (stacked) {
+        // Existing callers include fold indicators, standalone actions and legacy
+        // values with a trailing chevron. Render exactly one disclosure per row.
+        val symbol = when (value) {
+            "⌃", "⌄", "↗", "+", "✓", "›", "" -> value
+            else -> null
+        }
+        val display = value.removeSuffix("  ›").trimEnd()
+        if (action != null && symbol == null && display.isNotBlank()) {
             Column(Modifier.weight(1f)) {
                 Label(title, weight = FontWeight.Medium, lines = titleLines)
+                val mark = display == defaultLabel && display != stringResource(R.string.choice_default)
+                Label(if (mark) stringResource(R.string.choice_usual, display) else display,
+                    weight = FontWeight.Medium, size = 15,
+                    mod = if (mark) Modifier.revealMatch(display) else Modifier)
+                if (defaultLabel != null && display != defaultLabel)
+                    Label(stringResource(R.string.choice_factory, defaultLabel), muted = true, size = 13)
                 if (note != null) Label(note, size = 13, muted = true, lines = noteLines)
-                Label(value, muted = true, size = 15)
             }
         } else {
             RowTitle(title, note, noteLines, titleLines)
-            if (action != null && value.isNotEmpty()) Label(value, muted = true, size = if (value == "›") 22 else 15)
+        }
+        if (action != null && value.isNotEmpty()) Label(symbol ?: if (dropdown) "▾" else "›", muted = true, size = 22)
+    }
+}
+
+@Composable internal fun ChoiceRow(title: String, note: String? = null, selected: Boolean,
+                                  factory: Boolean = false, action: () -> Unit) {
+    Row(Modifier.fillMaxWidth().selectable(selected, enabled = LocalAvailable.current,
+        role = Role.RadioButton, onClick = action).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f)) {
+            Label(title, weight = FontWeight.Medium)
+            if (factory && title != stringResource(R.string.choice_default)) Label(stringResource(R.string.choice_default), size = 13, muted = true)
+            if (note != null) Label(note, size = 13, muted = true)
+        }
+        val color = colorResource(if (selected) R.color.accent else R.color.quiet)
+        Box(Modifier.size(20.dp).border(2.dp, color, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+            if (selected) Spacer(Modifier.size(10.dp).background(color, RoundedCornerShape(50)))
         }
     }
 }
@@ -1076,7 +1116,16 @@ private fun reflow(lines: List<String>) = buildString {
     Row(Modifier.fillMaxWidth().then(if (enabled) Modifier else Modifier.alpha(.48f)).toggleable(on, enabled = available, role = Role.Switch, onValueChange = change)
         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        RowTitle(title, note, noteLines)
+        Column(Modifier.weight(1f)) {
+            Label(title, weight = FontWeight.Medium)
+            if (note != null) Label(note, size = 13, muted = true, lines = noteLines)
+            if (default != null) {
+                val current = stringResource(if (on) R.string.choice_on else R.string.choice_off)
+                val status = if (on == default) stringResource(R.string.choice_usual, current)
+                    else stringResource(R.string.choice_changed, current, stringResource(if (default) R.string.choice_on else R.string.choice_off))
+                Label(status, size = 13, muted = true)
+            }
+        }
         if (default != null && available) ly.anoma.hex.own.ResetValue(title, on, default, change)
         Box(Modifier.size(38.dp, 23.dp).background(colorResource(if (on) R.color.accent else R.color.modifier), RoundedCornerShape(50))
             .padding(3.dp), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
