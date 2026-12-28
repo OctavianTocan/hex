@@ -349,6 +349,13 @@ internal fun ScenePage(customize: () -> Unit) {
             heard.step(now); picture++
         } while (ValueAnimator.areAnimatorsEnabled())
     }
+    if (!ValueAnimator.areAnimatorsEnabled()) {
+        ly.anoma.hex.Action(if (processing) "Preview listening" else "Preview finishing") {
+            processing = !processing
+            heard.thinking = processing
+            picture++
+        }
+    }
     val previewText = when {
         live -> sample
         processing -> R.string.home_transcribing
@@ -418,10 +425,11 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                 signal(Modifier.width(46.dp).height(32.dp))
             }
             2 -> {
-                Box(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(10.dp), contentAlignment = Alignment.Center) {
+                if (live) Box(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(10.dp), contentAlignment = Alignment.Center) {
                     Label(words, size = 19)
                 }
-                signal(Modifier.fillMaxWidth().height(60.dp))
+                signal(Modifier.fillMaxWidth().height(if (live) 60.dp else 156.dp))
+                Label(stringResource(R.string.voice_show_keys), size = 14)
             }
             else -> {
                 signal(bar.height(36.dp))

@@ -134,12 +134,12 @@ internal enum class Scene(val title: Int) {
             val t = (elapsed / 155f).coerceIn(0f,1f)
             val blend = t*t*(3-2*t)
             if (blend < 1f) {
-                val last = canvas.save()
-                canvas.scale(1f-.28f*blend,1f-blend,stage.wide/2f,stage.middle)
+                val last = canvas.saveLayerAlpha(0f,0f,stage.wide,stage.high,
+                    (255*(1f-blend)).toInt())
                 draw(canvas,stage,heard)
                 canvas.restoreToCount(last)
             }
-            processing(canvas,stage,elapsed,blend,motion)
+            processing(canvas,stage,(elapsed * heard.speed).toLong(),blend,motion)
         }
         canvas.restoreToCount(saved)
     }

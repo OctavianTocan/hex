@@ -6,17 +6,20 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
+private val radialScenes = setOf(Scene.Ripples, Scene.Radar, Scene.Eclipse, Scene.Shield,
+    Scene.Loot, Scene.Sparks, Scene.Glow)
+
 /** Loading is cyclic, never a percentage. The stage, palette and motifs belong
  * to the selected scene. Narrow bars use fewer marks, not a smaller clock. */
 internal fun Scene.processing(canvas: Canvas, stage: Stage, ms: Long, blend: Float, motion: Boolean) = with(stage) {
     if (wide <= 0f || high <= 0f) return@with
     val center = wide/2
-    val half = minOf(wide*.45f,middle*3.4f,72*dp)
-    val radius = minOf(half*.78f,middle*.64f)
+    val half = wide*.45f
+    val radius = minOf(half*.78f,middle*.68f)
     val cycle = (ms % 1600L)/1600f
     val turn = cycle * (2*PI).toFloat()
     val breath = .5f-.5f*cos(turn)
-    val n = (half/(3.6f*dp)).toInt().coerceIn(4,17)
+    val n = (half/(3.6f*dp)).toInt().coerceIn(4,72)
     val step = half*2/n
     val dot = minOf(1.7f*dp,step*.26f)
     fun light(u: Float): Float {
@@ -30,10 +33,19 @@ internal fun Scene.processing(canvas: Canvas, stage: Stage, ms: Long, blend: Flo
     if (!motion) {
         // A fixed ellipsis reads as processing even on the smallest voice bar.
         for (i in -1..1) point(center+i*dot*3.5f,middle,dot*1.25f,1f)
+        line(ink,.55f*blend,dp)
+        if (half > dot*6) for (sign in listOf(-1,1))
+            canvas.drawLine(center+sign*dot*6,middle,center+sign*half,middle,paint)
         return@with
     }
     val shape = canvas.save()
-    canvas.scale(1f+(.28f*(1-blend)),.35f+.65f*blend,center,middle)
+    if (this@processing in radialScenes) {
+        for (i in 0..n) {
+            val u = i.toFloat()/n
+            val offset = half*(2*u-1)
+            if (abs(offset) > radius+3*dot) point(center+offset,middle,dot*(.6f+light(u)),light(u))
+        }
+    }
     when (this@processing) {
         Scene.Ripples, Scene.Radar, Scene.Eclipse, Scene.Shield -> {
             line(accent,.86f*blend,1.55f*dp)
@@ -155,7 +167,7 @@ internal fun Scene.processing(canvas: Canvas, stage: Stage, ms: Long, blend: Flo
                     canvas.drawLine(x,middle-r,x,middle+r,paint)
                 }
                 Scene.Blocks, Scene.Pixels, Scene.Meter -> {
-                    val w = step*.34f
+                    val w = minOf(step*.34f,middle*.31f)
                     val h = if (this@processing == Scene.Meter) radius*.44f else w
                     val yy = if (this@processing == Scene.Pixels) middle+(if (i%2 == 0) -w else w) else middle
                     fill(between(shine),alpha)
