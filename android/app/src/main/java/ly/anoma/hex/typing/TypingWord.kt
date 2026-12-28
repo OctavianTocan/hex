@@ -57,6 +57,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     // has them ([personalized]); these decide which of its corrections space may make, and every join.
     private val drawn = ArrayList<SpatialDecoder.Tap>()
     private var personalized = false
+    // Only the first redirect matters. Backspace removes from the end.
+    private var firstRedirect = Int.MAX_VALUE
     // Where each of [drawn] landed, on [pointGrid] (the drawn keys), and how loosely it was read: Labs › Keyboard › Whole
     // word one key off reads them again moved by one key.
     private val points = ArrayList<KeyPoint>()
@@ -109,7 +111,16 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     var retainContext = true
     /** Labs › Keyboard › Adaptive touch while it is on: taps are read on your own key centres once it has them. */
     var adaptive: AdaptiveTouch? = null
-        set(value) { twin?.adaptive = value; field = value }
+        set(value) {
+            twin?.adaptive = value
+            field = value
+            if (personalized) {
+                taps.clear()
+                taps.addAll(drawn)
+                personalized = false
+                decision = null
+            }
+        }
     /** Labs › Keyboard › Looser fast taps while it is on: a fast tap is read with a wider spread. Null reads every tap
      * as always. */
     var fastTaps: FastTaps? = null
@@ -126,6 +137,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     fun reset(before: String = "") {
         twin?.reset(before)
         token = ""; taps.clear(); drawn.clear(); points.clear(); loosening.clear(); speeds.clear(); personalized = false; decision = null; literalOnly = false
+        firstRedirect = Int.MAX_VALUE
         physical = false; physicalFix = null
         this.before = before
         previousText = previousWord(before).takeIf { it.isNotEmpty() }
@@ -462,13 +474,17 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     private fun shown(word: String) = matchCase(token, displayed(word))
     /** A letter tapped at (x, y); [fast] is how fast it came after the last key (FastTaps.fast), read only while
      * Labs › Keyboard › Looser fast taps is on. */
-    fun letter(text: String, x: Double, y: Double, grid: KeyGrid, fast: Double = 0.0) {
-        twin?.letter(text, x, y, grid, fast)
+    @JvmOverloads
+    fun letter(text: String, x: Double, y: Double, grid: KeyGrid, fast: Double = 0.0, calibrated: Boolean = false) {
+        twin?.letter(text, x, y, grid, fast, calibrated)
         token += text; decision = null
         if (spatial && !literalOnly && taps.size < MAX_LENGTH) {
             val loose = fastTaps?.loosening(fast) ?: 1.0
             val tap = decoder.score(grid, x, y, loose)
-            val personal = adaptive?.personal(grid)
+            // Thumb fitting already resolved this hit. Score its raw point
+            // once on the drawn grid, including fast and shifted alternatives.
+            val personal = if (calibrated) null else adaptive?.personal(grid)
+            if (calibrated) firstRedirect = minOf(firstRedirect,taps.size)
             taps.add(if (personal != null) decoder.score(personal, x, y, loose) else tap)
             drawn.add(tap)
             if (pointGrid !== grid) { pointGrid = grid; points.clear(); loosening.clear() }
@@ -501,6 +517,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         val letterCount = token.count { it != '\'' && it != '\u2019' }
         if (last != '\'' && last != '\u2019' && taps.size == letterCount) {
             taps.removeAt(taps.lastIndex); drawn.removeAt(drawn.lastIndex)
+            if (taps.size <= firstRedirect) firstRedirect = Int.MAX_VALUE
             if (points.isNotEmpty()) { points.removeAt(points.lastIndex); loosening.removeAt(loosening.lastIndex) }
             if (speeds.size > taps.size) speeds.removeAt(speeds.lastIndex)
         }
@@ -522,9 +539,13 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     // the drawn centres never consider change a word they leave ("sun" to "su", "Mary" to "Matt" in the gate).
     private fun guarded(personal: SpatialDecoder.Decision): SpatialDecoder.Decision {
         val replace = personal.replace
-        if (!personalized || replace == null || adaptive?.guards == false) return personal
+        if (!personalized || adaptive?.guards == false || replace == null && firstRedirect >= taps.size) return personal
         val typed = lookup(token.lowercase())
-        val own = decoder.decide(typed, drawn, previous, suggestSwearWords, letterSpaces, shifted()).replace
+        val baseline = decoder.decide(typed, drawn, previous, suggestSwearWords, letterSpaces, shifted())
+        // Offsets on the other letters must not veto a drawn-grid correction
+        // that would have recovered a redirected tap.
+        if (replace == null) return if (baseline.replace != null) baseline else personal
+        val own = baseline.replace
         val kept = when {
             own == null -> null
             own.equals(replace, ignoreCase = true) -> replace

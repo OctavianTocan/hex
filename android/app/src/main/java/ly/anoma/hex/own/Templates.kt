@@ -23,7 +23,7 @@ internal class Templates(val c: Context) {
     private val skip = setOf("gboardFirst", "fastTapsGain", "pinnedEmoji", "recentLanguages",
         "vocabularyTerms", "wordReplacements", "clipboardHistory", "dictationFixes", "dictationFixesOff",
         "wordsUndo", "wordsImports", "importedWordsCount", "importedWordsRevision",
-        "private", "unwanted", "signatureText", "voiceOnly", "learnWords", "learnFixes", "habits", "adaptiveTouch")
+        "private", "unwanted", "signatureText", "voiceOnly", "learnWords", "learnFixes", "habits", "adaptiveTouch", "improveFit")
     private fun prefs(file: String) = c.getSharedPreferences(file, Context.MODE_PRIVATE)
     // Pair rejection counters are stored under a base64-encoded digest in typing.
     private val refusal = Regex("[A-Za-z0-9+/]{43}=")

@@ -15,6 +15,13 @@ internal class AdaptiveTouch(model: AdaptiveTouchModel = AdaptiveTouchModel()) {
     var model = model
         private set
     var mode = Mode.Learn
+    // Fit comparisons share the short-lived word labels. With centres off,
+    // neither decode nor update the per-key model (including its gain windows).
+    var centresEnabled = true
+        set(value) {
+            if (value != field) spans.forget()
+            field = value
+        }
     /** Corrections the personal centres read must clear the drawn centres' margin too. Replays turn it off to measure
      * what that holds back; the keyboard never does. */
     var guards = true
@@ -45,6 +52,7 @@ internal class AdaptiveTouch(model: AdaptiveTouchModel = AdaptiveTouchModel()) {
     /** [grid] with your own centres for its letters, or null while this key plane has none in use: thin evidence, a new
      * size, or a grip they don't fit. Also keeps the plane labels are read against. */
     fun personal(grid: KeyGrid): KeyGrid? {
+        if (!centresEnabled) return null
         val plane = grid.plane ?: return null
         sync(grid)
         if (cachedFrom === grid && cachedVersion == version) return cached
@@ -78,6 +86,18 @@ internal class AdaptiveTouch(model: AdaptiveTouchModel = AdaptiveTouchModel()) {
     // A new letters page: keep its plane, and forget taps typed on another.
     private fun sync(grid: KeyGrid) {
         val next = grid.plane
+        // Claim a matching legacy plane only once, including both grips.
+        // No subsequent resize or layout switch can reuse the old key.
+        if (centresEnabled && next != null && next.legacyKey != null && next !== plane &&
+            model.contexts.none { it.geometry == next.key }) {
+            val legacy = model.contexts.filter { it.geometry == next.legacyKey }
+            if (legacy.isNotEmpty()) {
+                for (context in legacy) context.geometry = next.key
+                unsaved++
+                changed()
+                save()
+            }
+        }
         if (next === plane) return
         if (next == null || !next.same(plane)) spans.forget()
         plane = next
@@ -90,7 +110,7 @@ internal class AdaptiveTouch(model: AdaptiveTouchModel = AdaptiveTouchModel()) {
     /** The keyboard came up, or a new field: the words in hand go. */
     fun beginSession() {
         spans.forget()
-        model.session++
+        if (centresEnabled) model.session++
     }
 
     /** Hands unsaved averages to [onSave]. */
@@ -116,6 +136,10 @@ internal class AdaptiveTouch(model: AdaptiveTouchModel = AdaptiveTouchModel()) {
     fun typed(letter: Char, x: Double, y: Double, grid: KeyGrid, usable: Boolean, comparison: TapComparison? = null) {
         if (mode == Mode.Frozen || grid.plane == null) return
         sync(grid)
+        if (!centresEnabled && comparison == null) {
+            spans.untapped()
+            return
+        }
         val plane = plane ?: return
         spans.typed(TouchTap(x.toFloat(), y.toFloat(), letter.lowercaseChar(), usable, comparison = comparison), plane.key, clock())
     }
@@ -169,6 +193,7 @@ internal class AdaptiveTouch(model: AdaptiveTouchModel = AdaptiveTouchModel()) {
                         span.outcome == AdaptiveTouchSpans.Outcome.Typed && span.known && tap.usable -> tap.comparison?.confirm(label,false)
                     }
                 }
+                if (!centresEnabled) continue
                 if (span.retyped && tap.usable && tap.erasedUsable && erased != null && erased != tap.letter && label == tap.letter) {
                     // The erased tap meant the letter that replaced it: a neighbour, not a miss.
                     val x = tap.erasedX.toDouble(); val y = tap.erasedY.toDouble()

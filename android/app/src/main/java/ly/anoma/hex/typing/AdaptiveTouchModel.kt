@@ -8,19 +8,22 @@ import java.nio.ByteOrder
  * from [signature] (the keyboard's width, orientation, row height and number row) and the letters on their rows, so
  * a plane of the same size keeps what was learned and any other starts from the drawn centres. Offsets are kept in
  * keycap widths and heights, so a phone's pixel density never matters. */
-internal class TouchPlane(signature: String, val letters: CharArray, val caps: Array<KeyRect>, val cells: Array<KeyRect>,
-                          val rows: IntArray, val pitchX: Double, val pitchY: Double) {
+internal class TouchPlane @JvmOverloads constructor(signature: String, val letters: CharArray, val caps: Array<KeyRect>, val cells: Array<KeyRect>,
+                          val rows: IntArray, val pitchX: Double, val pitchY: Double, legacySignature: String? = null) {
     val key: Long
+    val legacyKey: Long?
     /** Letters on two keys: learned per key, never moved for the decoder. */
     val duplicated = BooleanArray(letters.size) { i -> letters.count { it == letters[i] } > 1 }
 
     init {
         require(letters.size == caps.size && caps.size == cells.size && cells.size == rows.size &&
             letters.size <= AdaptiveTouchModel.SLOTS)
-        key = hash(buildString {
-            append(signature).append('|')
+        val suffix = buildString {
+            append('|')
             for (i in letters.indices) append(letters[i]).append(rows[i])
-        })
+        }
+        key = hash(signature + suffix)
+        legacyKey = legacySignature?.let { hash(it + suffix) }
     }
 
     /** The key whose touch cell holds (x, y), or -1. */
