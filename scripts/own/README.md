@@ -42,8 +42,30 @@ the other supported languages. Automatic shows which language it resolves to.
 
 ## What is ours
 
-Everything lies in `android/app/src/main/java/ly/anoma/hex/own`, `cpp/own.cpp`, `cpp/words.cpp`, `res/values/own.xml` and `src/own` (the
-updater, for our build only). Hex's files only call it, so little can collide:
+The Android fork shares the Hex app module. Feature folders below
+`android/app/src/main/java/ly/anoma/hex/own` keep the existing Kotlin package
+for callers, generated resources, model workers and JNI. The folder names describe
+source ownership. They do not create extra Gradle variants.
+
+| Owner | Boundary |
+|---|---|
+| `bootstrap`, `diagnostics` | Startup, reset and portable preferences. Statistics keep their existing consent and storage rules. |
+| `settings`, `appearance`, `motion`, `feedback` | Settings pages, visual choices, animation and sounds. Shared page names and controls live in `SettingsPages` and `SettingsControls`. |
+| `keyboard`, `fit` | Typing choices, profiles, fitting evidence and the voluntary exercise. `FitCheckPage` presents the session. `KeyPlaneView` supplies live controls to `FittedTargets` and routes exercise gestures separately. |
+| `prediction`, `writing` | Local models, prefix scoring, grammar and rewrite. The corpus tools compile the same prediction sources. |
+| `speech` | Language and model selection, local recognition and spoken addresses. Retain the native bindings in `cpp/own.cpp` and `cpp/words.cpp`. |
+
+Shared Hex classes own Android lifecycle and editor access. `PredictionSession`
+uses `PredictionEditor` to validate and accept a candidate. `SpellingSearch` owns
+delays and cancellation. The editor checks the connection, field, selection and
+word before accepting a result. `KanaEdits` tracks expected callbacks and
+`HoneyRange` bounds scrub deletion. `SuggestionLayout` fits the displayed text.
+
+`MicCapture` keeps the recorder, transcriber and delivery queue. `CaptureTicket`
+holds one take, `RecordingSilence` handles sample windows, `DictationTimes`
+computes durations and `SpeechRecovery` retains interrupted text only in memory.
+The updater stays in `src/own`. Keep release automation separate from source
+integration. Running `update.sh` includes publication.
 
 - **Themes**: `Themes` changes the colours of what is open in place, without restarting a page; `KeyColors`, `KeyPlaneView`, `HexKeyboard`, `MainActivity`, `QuickDictation`, `FeedbackForm`, `WordsSheet`
 - **Appearance**: `AppearancePage` keeps `KeyPicture` in view while editing keys, letters, icons and backgrounds.
