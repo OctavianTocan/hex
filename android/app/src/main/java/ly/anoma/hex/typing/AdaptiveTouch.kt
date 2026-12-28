@@ -113,11 +113,11 @@ internal class AdaptiveTouch(model: AdaptiveTouchModel = AdaptiveTouchModel()) {
 
     /** A letter key typed [letter] on a tap that went down at (x, y) on [grid]'s keys; [usable] is false when the touch
      * slid onto its key, so its point says nothing about where you aim. */
-    fun typed(letter: Char, x: Double, y: Double, grid: KeyGrid, usable: Boolean) {
+    fun typed(letter: Char, x: Double, y: Double, grid: KeyGrid, usable: Boolean, comparison: TapComparison? = null) {
         if (mode == Mode.Frozen || grid.plane == null) return
         sync(grid)
         val plane = plane ?: return
-        spans.typed(TouchTap(x.toFloat(), y.toFloat(), letter.lowercaseChar(), usable), plane.key, clock())
+        spans.typed(TouchTap(x.toFloat(), y.toFloat(), letter.lowercaseChar(), usable, comparison = comparison), plane.key, clock())
     }
 
     /** A letter went into the word without a tap (a held accent): the word teaches nothing. */
@@ -158,7 +158,18 @@ internal class AdaptiveTouch(model: AdaptiveTouchModel = AdaptiveTouchModel()) {
                 if (i >= span.labels.size) break
                 val label = span.labels[i]
                 val erased = tap.erasedLetter
-                if (span.retyped && erased != null && erased != tap.letter) {
+                if (mode == Mode.Learn) {
+                    when {
+                        // A replacement is evidence only when the user directly
+                        // tapped that letter. A second inferred hit proves nothing.
+                        span.retyped && tap.usable && erased != null && erased != tap.letter && label == tap.letter ->
+                            tap.erasedComparison?.confirm(label,true)
+                        span.outcome == AdaptiveTouchSpans.Outcome.Picked && label != tap.letter -> tap.comparison?.confirm(label,true)
+                        span.confirmedSpelling -> tap.comparison?.confirm(label,true)
+                        span.outcome == AdaptiveTouchSpans.Outcome.Typed && span.known && tap.usable -> tap.comparison?.confirm(label,false)
+                    }
+                }
+                if (span.retyped && tap.usable && tap.erasedUsable && erased != null && erased != tap.letter && label == tap.letter) {
                     // The erased tap meant the letter that replaced it: a neighbour, not a miss.
                     val x = tap.erasedX.toDouble(); val y = tap.erasedY.toDouble()
                     val slot = plane.slotFor(label, x, y)

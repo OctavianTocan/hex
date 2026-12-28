@@ -153,12 +153,12 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         if (fill && result.size < 3) for (i in completions("", swears, previous)) { val w = text(i); if (w !in result) result.add(w); if (result.size == 3) break }
         return result
     }
-    /** The two likeliest words that complete a 1–3 letter `prefix` after `previous` (a word index, or
+    /** The two likeliest words that complete a `prefix` after `previous` (a word index, or
      * -1), by the word pairs with the unigram backoff, at most 8 letters longer (iOS
      * TypingDecoderModel.completions(of:after:), #2125). Walks only the prefix's range and the previous
      * word's pair row, which share their sort order. */
     fun completionsAfter(prefix: String, previous: Int, swears: Boolean): IntArray {
-        if (prefix.length !in 1..3) return IntArray(0)
+        if (prefix.isEmpty() || prefix.length > TypingWord.MAX_LENGTH) return IntArray(0)
         val r = range(prefix)
         if (r == 0L) return IntArray(0)
         val lo = (r ushr 32).toInt(); val hi = r.toInt()

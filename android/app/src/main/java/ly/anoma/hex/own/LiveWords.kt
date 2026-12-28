@@ -104,7 +104,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         }
     }
     fun level(rms: Float) {
-        if (expanded && visibility == VISIBLE && !settled) {
+        if (expanded && visibility == VISIBLE && !settled && thinking == 0L) {
             signal.push(Heard.loudness(rms) * gain, SystemClock.uptimeMillis())
             invalidate()
         }
@@ -119,7 +119,7 @@ internal class LiveWords(context: Context, private val keys: View) : View(contex
         become(text)
     }
     /** The recording ended, and the finished text is being written. */
-    fun think() { if (visibility == VISIBLE && thinking == 0L) { thinking = SystemClock.uptimeMillis(); invalidate() } }
+    fun think() { if (visibility == VISIBLE && thinking == 0L) { thinking = SystemClock.uptimeMillis(); signal.thinking = true; invalidate() } }
     /** The finished text, which is in the field already. */
     fun settle(text: String) {
         if (visibility != VISIBLE) return

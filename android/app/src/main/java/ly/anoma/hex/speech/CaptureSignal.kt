@@ -21,12 +21,13 @@ internal class CaptureSignal {
     fun read(samples: Int, available: (Int, Int) -> Int): Int {
         var used = 0
         var waitingSince = 0L
-        while (used < samples) {
-            val last = stopped
+        // Stop is a cutoff, not permission for another read. Preserve the part
+        // of this block already supplied, including after an early wake-up.
+        while (used < samples && !stopped) {
             val read = available(used, samples - used)
             if (read < 0) return if (used == 0) read else used
             used += read
-            if (last || used == samples) break
+            if (stopped || used == samples) break
             if (read > 0) {
                 waitingSince = 0L
             } else {

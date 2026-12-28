@@ -59,8 +59,9 @@ internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: (
             Entry(stringResource(title), stringResource(detail) + "\n" + using, noteLines = Int.MAX_VALUE, action = open)
         }
     }
-    val voice = if (preferred != null && route.reason != null)
-        stringResource(R.string.voice_preference, preferred.name, route.active) else stringResource(R.string.using_model, route.active)
+    val voice = if (route.reason != null)
+        stringResource(R.string.selected_model,preferred?.name ?: route.active) + "\n" + route.reason
+    else stringResource(R.string.using_model,route.active)
     task(R.string.settings_dictation, R.string.role_voice, voice, speech)
     val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, preferences.spoken)
     val prediction = when {

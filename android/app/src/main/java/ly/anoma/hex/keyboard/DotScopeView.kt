@@ -10,6 +10,7 @@ import ly.anoma.hex.own.Heard
 import ly.anoma.hex.own.Moves
 import ly.anoma.hex.own.Scene
 import ly.anoma.hex.own.Stage
+import ly.anoma.hex.own.processing
 
 /** The recording bar's picture of what is heard, in the chosen [Scene]. It moves only while a dictation runs. */
 internal class DotScopeView(context: Context) : View(context) {
@@ -30,10 +31,53 @@ internal class DotScopeView(context: Context) : View(context) {
         invalidate()
     }
     /** A dictation runs. With [thinking] it is being written down. */
-    fun run(thinking: Boolean) { running = true; heard.thinking = thinking; invalidate() }
-    fun push(rms: Float) { heard.push(Heard.loudness(rms) * gain, SystemClock.uptimeMillis()); invalidate() }
+    fun run(thinking: Boolean) { finish?.cancel(); running = true; heard.thinking = thinking; invalidate() }
+    fun push(rms: Float) { if (!running || heard.thinking) return; heard.push(Heard.loudness(rms) * gain, SystemClock.uptimeMillis()); invalidate() }
+
+    private var finish: ValueAnimator? = null
+
+    /** The input view is immediately reusable. Only the scene (never words)
+     * finishes in the overlay, and a new take or detachment removes it. */
+    fun completed(host: android.view.ViewGroup) {
+        if (!isShown || !heard.thinking || !ValueAnimator.areAnimatorsEnabled() || width <= 0 || height <= 0) return
+        finish?.cancel()
+        val bounds = android.graphics.Rect(0,0,width,height)
+        host.offsetDescendantRectToMyCoords(this,bounds)
+        val frame = object : View(context) {
+            private val motif = scene
+            private val elapsed = heard.processingMs
+            override fun onDraw(canvas: Canvas) {
+                canvas.scale(1f,if (heard.mirror) -heard.scale else heard.scale,width/2f,height/2f)
+                motif.processing(canvas,stage,elapsed,1f,true)
+            }
+        }
+        frame.layout(bounds.left,bounds.top,bounds.right,bounds.bottom)
+        host.overlay.add(frame)
+        val animation = ValueAnimator.ofFloat(1f,0f)
+        finish = animation
+        animation.duration = 120
+        animation.addUpdateListener {
+            val a = it.animatedValue as Float
+            frame.alpha = a
+            frame.scaleX = .58f + .42f*a
+            frame.scaleY = a
+        }
+        animation.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                host.overlay.remove(frame)
+                finish = null
+            }
+        })
+        animation.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        finish?.cancel()
+        super.onDetachedFromWindow()
+    }
 
     override fun onDraw(canvas: Canvas) {
+        if (!running) return
         heard.step(SystemClock.uptimeMillis())
         stage.wide = width.toFloat(); stage.high = height.toFloat()
         scene.render(canvas, stage, heard)

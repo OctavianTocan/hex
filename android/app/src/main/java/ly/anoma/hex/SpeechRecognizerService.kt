@@ -92,10 +92,14 @@ class HexRecognitionService : RecognitionService() {
         ?.activeRecordingConfigurations?.any { it.clientAudioSessionId > 0 } == true
 
     private fun languages(): List<String> {
-        val selected = Models.of(this, speech.options(null))
-        if (selected != null) return DictationLanguage.entries.filter { selected.writes(it) }.map { it.code }
+        val options = speech.options(null)
+        if (options.modelId.isNotEmpty()) {
+            val selected = Models.pinned(this,options) ?: return emptyList()
+            if (Models.problem(this,options) != null) return emptyList()
+            return DictationLanguage.entries.filter { selected.writes(it) }.map { it.code }
+        }
         return if (ModelStore.small.installed(this) != null) DictationLanguage.entries.map { it.code }
-        else if (ModelStore.english.installed(this) != null && speech.options(null).languages.all { it.code == "en" })
+        else if (ModelStore.english.installed(this) != null && options.languages.all { it.code == "en" })
             listOf("en")
         else emptyList()
     }
@@ -106,9 +110,11 @@ class HexRecognitionService : RecognitionService() {
         callback.onSupportResult(RecognitionSupport.Builder().setInstalledOnDeviceLanguages(languages()).build())
     }
 
-    private inner class Recording(val pipe: ParcelFileDescriptor, val to: Callback, val partial: Boolean) {
+    private class EmptySegment : Exception()
+
+    private inner class Recording(val pipe: ParcelFileDescriptor, val to: Callback, val partial: Boolean,
+                                  val options: ly.anoma.hex.speech.SpeechOptions) {
         val decoder = LocalSpeech(applicationContext)
-        val options = speech.options(null)
         val job = -android.os.SystemClock.elapsedRealtimeNanos()
         @Volatile var cancelled = false
 
@@ -149,7 +155,10 @@ class HexRecognitionService : RecognitionService() {
                     fun flush(last: Boolean) {
                         if (cancelled) return
                         if (voiced > 160) {
-                            val text = decoder.decode(pcm, count, options, job).text.orEmpty().trim()
+                            val text = decoder.decode(pcm,count,options,job).text.orEmpty().trim()
+                            // A failed voiced segment invalidates the whole pipe. Never
+                            // return the first part of a recording as a final answer.
+                            if (options.modelId.isNotEmpty() && text.isEmpty()) throw EmptySegment()
                             if (text.isNotEmpty()) {
                                 if (words.isNotEmpty()) words.append(' ')
                                 words.append(text)
@@ -188,6 +197,12 @@ class HexRecognitionService : RecognitionService() {
                     flush(true)
                 }
                 finish(words.toString(), SpeechRecognizer.ERROR_NO_MATCH)
+            } catch (_: EmptySegment) {
+                finish("",SpeechRecognizer.ERROR_NO_MATCH)
+            } catch (_: ly.anoma.hex.own.SpeechUnavailable) {
+                finish("",SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+            } catch (_: UnsatisfiedLinkError) {
+                finish("",SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
             } catch (_: Exception) {
                 finish("", SpeechRecognizer.ERROR_AUDIO)
             }
@@ -219,10 +234,15 @@ class HexRecognitionService : RecognitionService() {
                 callback.send { it.error(error) }
                 return
             }
+            val options = try { Models.resolve(this,speech.options(null)) } catch (_: ly.anoma.hex.own.SpeechUnavailable) {
+                pipe?.close()
+                callback.send { it.error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) }
+                return
+            }
             listener = callback
             ended = false
             val session = Recording(requireNotNull(pipe), callback,
-                intent.getBooleanExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false))
+                intent.getBooleanExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false),options)
             recording = session
             callback.send { it.readyForSpeech(Bundle()) }
             Thread(session::read, "Hex recording").start()
@@ -235,6 +255,7 @@ class HexRecognitionService : RecognitionService() {
                 callback.send { it.error(SpeechRecognizer.ERROR_RECOGNIZER_BUSY) }
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
                 callback.send { it.error(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) }
+            Models.problem(this,speech.options(null)) != null -> callback.send { it.error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) }
             else -> {
                 listener = callback
                 ready = false
@@ -278,7 +299,8 @@ class HexRecognitionService : RecognitionService() {
             // Idle with the recording still unanswered: it ended with a note and no text.
             SpeechPhase.Idle -> {
                 listener = null
-                to.send { it.error(SpeechRecognizerLab.error(note)) }
+                val code = if (capture.modelUnavailable) SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE else SpeechRecognizerLab.error(note)
+                to.send { it.error(code) }
             }
         }
     }

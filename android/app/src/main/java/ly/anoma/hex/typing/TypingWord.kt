@@ -20,7 +20,7 @@ internal data class Suggestion(val text: String, val kind: Kind) {
         /** [slots] with [emoji] appended, dropping the least likely word to make room. A null
          * [emoji] leaves [slots] exactly as they were. */
         fun withEmoji(slots: List<Suggestion>, emoji: String?): List<Suggestion> =
-            if (emoji == null) slots else slots.take(SLOTS - 1) + Suggestion(emoji, Kind.Emoji)
+            if (emoji == null || slots.getOrNull(SLOTS-1)?.kind == Kind.Fix) slots else slots.take(SLOTS - 1) + Suggestion(emoji, Kind.Emoji)
 
         /** The strip's [SLOTS] slots in display order. With a [Kind.Typed] slot they show as given,
          * except that the emoji is padded into the last slot (so `[Typed]` plus an emoji leaves the
@@ -232,32 +232,40 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         return c == 'h' && (language != "it" || rest in ITALIAN_AVERE)
     }
 
-    /** The strip while a word is typed (iOS AutocorrectEngine.suggestions): what was typed
-     * ([Suggestion.Kind.Typed]), then what space will put in ([Suggestion.Kind.Fix]) or the likeliest
-     * candidate, then the runner-up. An unfinished word that space leaves alone (no word yet, "th")
-     * gets three candidates instead. Candidates: a suggest-only English contraction ("ill" ->
-     * "I'll") or an Italian or French elision typed without its apostrophe ("laltro" -> "l'altro"),
-     * the likeliest completions of a 1–3 letter word after the word before, then, for a
-     * word of three letters or more, the decoder's other readings of the taps before completions by
-     * frequency (after two letters the word is usually unfinished: completions first). Never what was
-     * typed again. [autocorrect] off: no fix and no readings, completions only, unless [nearWords]: then what
-     * space would put in and the readings are offered too, as plain words space never puts in (Keyboard ›
-     * Autocorrect off, as Gboard keeps its suggestions with auto-correction off). */
+    /** Each entry gets exactly one snapshot of the mutable sentence model.
+     * Both the single-language and bilingual strips sort these same scores. */
+    internal data class Ranked(val slot: Suggestion, val cost: Double, val alternative: Boolean = false)
+
     @JvmOverloads
-    fun strip(autocorrect: Boolean = true, nearWords: Boolean = autocorrect): List<Suggestion> {
+    fun strip(autocorrect: Boolean = true, nearWords: Boolean = autocorrect, carried: String? = null) =
+        rankedStrip(autocorrect,nearWords,carried) { true }.map { it.slot }
+
+    internal fun rankedStrip(autocorrect: Boolean, nearWords: Boolean, carried: String?,
+                             allowFix: (String) -> Boolean): List<Ranked> {
         if (token.length !in 1..MAX_LENGTH) return emptyList()
-        val typed = Suggestion(token, Suggestion.Kind.Typed)
-        // Your shortcut: what you typed and its phrase, which space puts in whatever autocorrect does.
-        decoder.personal?.shortcut(lookup(token))?.let { return listOf(typed, Suggestion(it, Suggestion.Kind.Fix)) }
+        val typed = Ranked(Suggestion(token,Suggestion.Kind.Typed),0.0)
+        decoder.personal?.shortcut(lookup(token))?.let {
+            val kind = if (allowFix(it)) Suggestion.Kind.Fix else Suggestion.Kind.Word
+            return listOf(typed,Ranked(Suggestion(it,kind),if (kind == Suggestion.Kind.Fix) -40.0 else 0.0))
+        }
         val fix = if (autocorrect && !standIn) replacement() else null
         val near = if (!autocorrect && nearWords && !standIn) replacement() else null
         val pool = ArrayList<String>(4)
         val lower = lookup(token.lowercase())
         val showTyped = standIn || fix != null || near != null || blocked(token) || knows(lower)
-        val size = if (showTyped) 2 else 3
+        // Rank a bounded set before truncating. A late prefix match deserves
+        // to compete with an early spelling guess on either language pass.
+        val size = 14
         val lowered = !addsCapitals && token.none { it.isUpperCase() }
         fun add(word: String) {
-            val s = if (lowered && decoder.personal?.owns(word) != true) word.lowercase() else word
+            val personal = decoder.personal?.owns(word) == true
+            val s = when {
+                personal -> word
+                lowered -> word.lowercase(Locale.ROOT)
+                !sentenceStart && token.none(Char::isUpperCase) && word.firstOrNull()?.isUpperCase() == true ->
+                    displayed(word.lowercase(Locale.ROOT))
+                else -> word
+            }
             if (pool.size < size && !s.equals(token, ignoreCase = true) && pool.none { it.equals(s, ignoreCase = true) } &&
                 !blocked(s)) pool.add(s)
         }
@@ -282,41 +290,74 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         // likelier what you mean than a reading's runner-up ("zor" offers "Zorbex" beside the fix "or").
         val personalCompletions = decoder.personal?.completions(lookup(token)).orEmpty()
         if (token.length >= 2) personalCompletions.firstOrNull()?.let { add(yours(it)) }
-        val short = if (!standIn && token.length <= 3) model.completionsAfter(lower, previous, suggestSwearWords).map { shown(model.text(it)) } else emptyList()
+        val short = if (!standIn) model.completionsAfter(lower, previous, suggestSwearWords).map { shown(model.text(it)) } else emptyList()
+        // Keep a still-valid completion eligible even if it just slipped out
+        // of a small dictionary shortlist. Never bring a removed word back.
+        if (!standIn && carried != null && completesToken(carried) && knows(carried) && !blocked(carried)) add(carried)
         if (fix == null) short.firstOrNull { s -> pool.none { it.equals(s, ignoreCase = true) } }?.let(::add)
         val readings = nearWords && !standIn && spatial && token.length >= 2 && !protected()
         fun reading(text: String) = if (decoder.personal?.owns(text) == true) yours(text) else shown(text)
         // Keep the literal token available beside a neighboring reading even
         // when that alternative falls short of the automatic correction margin.
-        var offersAlternative = false
+        val alternatives = mutableSetOf<String>()
         fun read() {
             for (r in decision().readings) {
                 if ('\'' !in lower && truncated(r.text)) continue
                 val alternative = reading(r.text)
-                val prior = pool.size
                 add(alternative)
-                // Never evict the third candidate to show a literal beside a
-                // reading that would then disappear. Keep short completions
-                // and higher-priority dictionary entries in their own slots.
-                if (token.length >= 3 && prior < 2 && pool.size > prior &&
-                    alternative.length == token.length &&
+                if (token.length >= 3 && alternative.length == token.length &&
                     token.indices.count { !token[it].equals(alternative[it],ignoreCase = true) } == 1)
-                    offersAlternative = true
+                    alternatives.add(alternative.lowercase(Locale.ROOT))
             }
         }
-        if (readings && token.length >= 3) read()
         for (s in short) add(s)
+        if (readings && token.length >= 3) read()
         // Your own words before the rest of the dictionary's (iOS lists UILexicon terms with them).
         for (w in personalCompletions) add(yours(w))
         if (!standIn) for (w in model.completions(lower, suggestSwearWords, previous)) add(shown(model.text(w)))
         if (readings && token.length < 3) read()
         if (pool.isEmpty()) return listOf(typed)
-        val first = if (fix != null) Suggestion(fix, Suggestion.Kind.Fix) else Suggestion(pool[0], Suggestion.Kind.Word)
-        val words = listOf(first) + pool.drop(1).map { Suggestion(it, Suggestion.Kind.Word) }
-        // A plausible neighboring spelling can be offered without clearing
-        // the stricter Space threshold. Keep the actual typed spelling beside
-        // it, without turning a suggestion into an automatic replacement.
-        return if (showTyped || offersAlternative) listOf(typed) + words.take(2) else words
+        val words = pool.map { text ->
+            val kind = if (text == fix && allowFix(text)) Suggestion.Kind.Fix else Suggestion.Kind.Word
+            val slot = Suggestion(text,kind)
+            Ranked(slot,rank(slot,carried),text == near || text.lowercase(Locale.ROOT) in alternatives)
+        }.sortedBy { it.cost }
+        // Reserve a literal only for a neighboring reading that actually made
+        // the shortlist. A third-place possibility cannot evict itself.
+        val reserve = showTyped || words.take(2).any { it.alternative }
+        val top = words.take(if (reserve) 2 else 3).toMutableList()
+        val correction = words.firstOrNull { it.slot.kind == Suggestion.Kind.Fix }
+        if (correction != null && correction !in top) top[top.lastIndex] = correction
+        return if (reserve) listOf(typed) + top else top
+    }
+
+    private fun completesToken(text: String) = text.length > token.length &&
+        lookup(text).startsWith(lookup(token),ignoreCase = true)
+
+    /** Lower is better. Context, habits and the dictionary all use the same
+     * language cost. Keep a modest lead while the next letter supports it. */
+    private fun rank(slot: Suggestion, carried: String?): Double {
+        val text = slot.text
+        val completes = completesToken(text)
+        val fix = slot.kind == Suggestion.Kind.Fix
+        if (fix && (shortcut || owned || text.equals(token,true))) return -40.0
+        val index = model.index(lookup(text.lowercase(Locale.ROOT)))
+        val cost = when {
+            decoder.personal?.owns(text) == true -> 2.0
+            index >= 0 -> model.languageCost(previous,index).coerceIn(0.0,18.0)
+            else -> 11.0
+        }
+        // Continuing to type a prefix is positive evidence at every length.
+        // Taper the extra caution on very short fragments smoothly. A common
+        // correction can still beat a rare completion or an implausible guess.
+        val continuity = if (completes && text.equals(carried,true)) 2.4 else 0.0
+        val caution = 5.0 / token.length.coerceAtLeast(1)
+        val adjustment = when {
+            completes -> -3.0 - caution
+            fix -> 1.0 + caution
+            else -> 4.0 + caution
+        }
+        return cost + adjustment - continuity
     }
 
     /** Whether the word is one you added. No other language's reading changes it. */

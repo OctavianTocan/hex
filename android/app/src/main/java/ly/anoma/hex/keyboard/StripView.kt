@@ -80,7 +80,17 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     // finger, including long presses, even if a delayed refresh arrives meanwhile.
     private inner class SuggestionSlot(val index: Int) : FrameLayout(this@StripView.context) {
         private var held: (() -> String?)? = null
+        val locked get() = held != null
         fun choice() = if (held == null) offered[index] else held?.invoke()
+        private fun unlock() {
+            held = null
+            if (slotViews.none { it.locked }) {
+                val next = deferred
+                deferred = null
+                if (next != null && next.editor == ime.editorSession && next.revision == ime.engine.editRevision)
+                    showSuggestions(next.slots,next.token)
+            }
+        }
 
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -98,20 +108,32 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             val handled = super.dispatchTouchEvent(event)
             if (event.actionMasked == MotionEvent.ACTION_UP) {
                 val action = held
-                post { if (held === action) held = null }
-            } else if (event.actionMasked == MotionEvent.ACTION_CANCEL || !handled) held = null
+                post { if (held === action) unlock() }
+            } else if (event.actionMasked == MotionEvent.ACTION_CANCEL || !handled) unlock()
             return handled
         }
     }
-    private val slotViews = List(3) { SuggestionSlot(it) }
+    private class Deferred(val slots: List<Suggestion?>, val token: String, val editor: Int, val revision: Int)
+    private var deferred: Deferred? = null
+    private val slotViews: List<SuggestionSlot> = List(3) { SuggestionSlot(it) }
     private val words = List(3) { Word(context) }
     private val measurePaint = TextPaint()
     private val wordMotion = WordMotion(slotRow, words)
     // While somebody types fast the suggestions can wait for a short pause (Moves.wordsWait).
     private var askedAt = 0L
+    private var shownToken = ""
+    private var shownEditor = -1
+    private var shownRevision = -1
     private var waitsSince = 0L
     private var waiting: Pair<List<Suggestion?>, String>? = null
-    private val showWaiting = Runnable { waiting?.let { (slots, token) -> showSuggestions(slots, token) } }
+    private var waitingEditor = -1
+    private var waitingRevision = -1
+    private val showWaiting = Runnable {
+        val pending = waiting
+        waiting = null
+        if (pending != null && waitingEditor == ime.editorSession && waitingRevision == ime.engine.editRevision &&
+            !ime.engine.secure && isShown) showSuggestions(pending.first,pending.second)
+    }
     private val dividers = List(2) { View(context) }
     private var offered = arrayOfNulls<String>(3)
     private val refusable = BooleanArray(3)
@@ -514,15 +536,33 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val now = SystemClock.uptimeMillis()
         val quick = now - askedAt < 180
         askedAt = now
-        if (quick && token.isNotEmpty() && slots.any { it != null } && offered.any { it != null } && !ime.engine.swiping && Moves.of(context).wordsWait &&
+        // Never delay an edit: an old literal or a stale side candidate must
+        // not remain tappable just because the middle word still matches.
+        val matches = token == shownToken && shownEditor == ime.editorSession &&
+            shownRevision == ime.engine.editRevision &&
+            offered.indices.all { i -> offered[i] == slots.getOrNull(i)?.text }
+        if (quick && matches && token.isNotEmpty() && slots.any { it != null } && offered.any { it != null } && !ime.engine.swiping && Moves.of(context).wordsWait &&
             (waiting == null || now - waitsSince < 500)) {
             if (waiting == null) waitsSince = now
+            waitingEditor = ime.editorSession
+            waitingRevision = ime.engine.editRevision
             waiting = slots to token
             removeCallbacks(showWaiting); postDelayed(showWaiting, Moves.of(context).wordPause.toLong().coerceAtMost(500 - (now - waitsSince)))
         } else showSuggestions(slots, token)
     }
     private fun showSuggestions(slots: List<Suggestion?>, token: String) {
         waiting = null; removeCallbacks(showWaiting)
+        // Android may post the actual click after ACTION_UP. Hold the visible
+        // choices through that click, then apply only a still-current update.
+        if (slotViews.any { it.locked } && token == shownToken && shownEditor == ime.editorSession &&
+            shownRevision == ime.engine.editRevision && !ime.engine.secure) {
+            deferred = Deferred(slots,token,ime.editorSession,ime.engine.editRevision)
+            return
+        }
+        deferred = null
+        shownToken = token
+        shownEditor = ime.editorSession
+        shownRevision = ime.engine.editRevision
         // Typing or swiping started: the suggestions (a swipe's word so far) matter more than the notice, which comes
         // back in the next field.
         if (slots.any { it?.kind == Suggestion.Kind.Typed } || ime.engine.swiping) { notice = null; ime.pictures.done() }
@@ -674,11 +714,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val fresh = JustCopied.offer(enabled = ime.feedback.offerCopied, history = ime.feedback.clipboardHistory,
             busy = !idle || choosing || spoken || chips || undo || noted || picture != null || !onlyNext,
             secure = { ime.engine.secure }, fresh = { ClipboardHistory.fresh(context) })
-        val line = idle && !choosing && picture == null && !chips && !undo && !noted && fresh == null && offered.any { it != null }
+        val line = idle && !choosing && !spoken && picture == null && !chips && !undo && !noted && fresh == null && offered.any { it != null }
         val swap = line && ime.feedback.toolsBetweenWords && ime.feedback.keyboardTools && !ime.engine.secure && !compact
         val pinned = swap && toolsPinned
         val show = line && !pinned
-        val busy = !idle || choosing || show || chips || undo || noted || picture != null || hint != holdHint
+        val busy = !idle || choosing || spoken || show || chips || undo || noted || picture != null || hint != holdHint
         showCopy(fresh)
         val tools = if (fresh != null) emptyList() else KeyboardTools.tools(enabled = ime.feedback.keyboardTools,
             busy = busy, secure = { ime.engine.secure },
@@ -817,11 +857,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         finishing = processing
         if (idle && !wasIdle) allowStartAfter = android.os.SystemClock.uptimeMillis() + 220L
         hexKey.isClickable = !processing
+        hexKey.isEnabled = !processing
         if (!menuVisible) { statusText.isClickable = false; menuKey.text = context.getString(R.string.keyboard_menu_open); statusText.text = hint }
         if (!idle) {
             slim = Moves.of(context).slimVoice
             if (wasIdle || phase == SpeechPhase.Opening) {
-                val selected = if (ime.nextEnglish == true) "en" else ime.preferences.spoken.code
+                val selected = if (ime.nextEnglish == true) "en" else ime.recordingLanguage.code
                 language.text = selected.ifBlank { "Auto" }.uppercase().take(4)
                 placeVoiceControls()
             }
@@ -851,6 +892,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         })
         // Set just after the bar shows, so the live region announces it.
         val state = context.getString(if (processing) R.string.h4x_finishing else R.string.keyboard_recording)
+        well.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         well.contentDescription = if (idle) null else state
         if (idle || phase == SpeechPhase.Opening) scope.clear()
         scope.visibility = VISIBLE
@@ -865,6 +907,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         }
         return slim
     }
+    fun completed() = scope.completed(this)
     fun setLevel(value: Float) = scope.push(value)
 
     /** Idle: suggestions and the Hex mark. Dictating: the mark is ✓ and the well grows out of it, leftwards (or
@@ -907,7 +950,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     override fun onDetachedFromWindow() {
         removeCallbacks(expireSpeechNote)
         removeCallbacks(copyExpired)
-        removeCallbacks(showWaiting); waiting = null; wordMotion.stop()
+        removeCallbacks(showWaiting); waiting = null; deferred = null; shownToken = ""; wordMotion.stop()
         cancelGestures()
         reveal?.cancel(); reveal = null; well.clipBounds = null
         super.onDetachedFromWindow()

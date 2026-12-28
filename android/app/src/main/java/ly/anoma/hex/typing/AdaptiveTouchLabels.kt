@@ -1,9 +1,13 @@
 package ly.anoma.hex.typing
 
+internal fun interface TapComparison { fun confirm(letter: Char, independent: Boolean) }
+
 /** One letter typed with a tap, for Labs › Keyboard › Adaptive touch: where the finger went down (the keys' pixels),
  * the letter its key typed, and, when it retyped a letter just erased at the same place in the word, that erased tap. */
 internal data class TouchTap(val x: Float, val y: Float, val letter: Char, val usable: Boolean,
-                             val erasedX: Float = 0f, val erasedY: Float = 0f, val erasedLetter: Char? = null)
+                             val erasedX: Float = 0f, val erasedY: Float = 0f, val erasedLetter: Char? = null,
+                             val comparison: TapComparison? = null, val erasedComparison: TapComparison? = null,
+                             val erasedUsable: Boolean = true)
 
 /** What Adaptive touch keeps of what you type, in memory only (iOS AdaptiveTouchSpans): the word being typed and the
  * word before it, as taps and the letters they ended as, until the next word shows it stood. Anything it can't follow
@@ -33,7 +37,7 @@ internal class AdaptiveTouchSpans {
      * back to its length, changing at most two letters, and whether a dictionary knows it ([known]; a word left as
      * typed teaches weak labels only then). */
     class Span(val taps: List<TouchTap>, val labels: CharArray, val outcome: Outcome, val geometry: Long, val at: Double,
-               val retyped: Boolean, val known: Boolean = true)
+               val retyped: Boolean, val known: Boolean = true, val confirmedSpelling: Boolean = false)
 
     private val word = ArrayList<TouchTap>(WORD_LIMIT)
     private val pending = ArrayList<Span>(1)
@@ -65,7 +69,8 @@ internal class AdaptiveTouchSpans {
         val i = erased.indexOfLast { it.first == word.size }
         word.add(if (i < 0) tap else {
             val gone = erased.removeAt(i).second
-            tap.copy(erasedX = gone.x, erasedY = gone.y, erasedLetter = gone.letter)
+            tap.copy(erasedX = gone.x, erasedY = gone.y, erasedLetter = gone.letter,
+                erasedComparison = gone.comparison, erasedUsable = gone.usable)
         })
     }
 
@@ -81,8 +86,8 @@ internal class AdaptiveTouchSpans {
             var tap = word.removeAt(word.size - 1)
             wordKept = false
             // A retyped letter erased again: its first attempt is the touch that meant it.
-            tap.erasedLetter?.let { tap = TouchTap(tap.erasedX, tap.erasedY, it, true) }
-            if (!tap.usable) return
+            tap.erasedLetter?.let { tap = TouchTap(tap.erasedX, tap.erasedY, it, tap.erasedUsable, comparison = tap.erasedComparison) }
+            if (!tap.usable && tap.comparison == null) return
             if (erased.size == ERASED_LIMIT) erased.removeAt(0)
             erased.add(word.size to tap)
         } else {
@@ -158,7 +163,10 @@ internal class AdaptiveTouchSpans {
         }
         val changes = word.count { it.erasedLetter != null && it.erasedLetter != it.letter }
         val retyped = eraseBase == word.size && changes <= CHANGED_LETTER_LIMIT
-        return Span(ArrayList(word), labels, outcome, wordGeometry, now, retyped, known || picked != null)
+        // Choosing the literal or undoing a correction confirms a spelling
+        // even when a calibrated boundary helped put it there.
+        val confirmed = outcome == Outcome.Kept || (picked != null && outcome == Outcome.Typed)
+        return Span(ArrayList(word), labels, outcome, wordGeometry, now, retyped, known || picked != null, confirmed)
     }
 
     companion object {

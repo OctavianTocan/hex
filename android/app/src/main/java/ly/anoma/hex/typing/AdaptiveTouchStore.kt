@@ -33,6 +33,7 @@ internal object AdaptiveTouchStore {
     /** Reset touch learning and Delete what Hex learned: the averages go from memory and from the phone at once. */
     fun clear(context: Context) {
         shared?.reset()
+        ly.anoma.hex.own.FitEvidence.clear(context)
         prefs(context).edit().remove(MODEL).apply()
     }
 

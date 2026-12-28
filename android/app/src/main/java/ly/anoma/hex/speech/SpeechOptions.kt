@@ -156,7 +156,10 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    /** The names around the cursor, asked for only when the words are worked out: those on the
                                     * screen come while somebody speaks (own/Nearby.kt). Hints, never spellings. */
                                    val nearby: () -> List<String> = { emptyList() },
-                                   val mayLearn: Boolean = true) {
+                                   val mayLearn: Boolean = true,
+                                   // Read once per take. Empty is the only mode that may switch engines.
+                                   val modelId: String = "",
+                                   val automaticLanguage: Boolean = false) {
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it
@@ -311,6 +314,7 @@ internal class SpeechPreferences(private val context: Context) {
         val vocabulary = forcedSpellings(terms, learned, learnFixes, translated)
         return SpeechOptions(style, spoken, clean, translated, lowercase, endWithPeriod, formatLists, spokenPunctuation,
             vocabulary, fastEnglish, learned, learnFixes, recognitionHints(terms, learned, learnFixes, translated),
-            if (customVocabulary) wordReplacements else emptyList(), candidates)
+            if (customVocabulary) wordReplacements else emptyList(), candidates,
+            modelId = ly.anoma.hex.own.Models.selection(context), automaticLanguage = language == null)
     }
 }

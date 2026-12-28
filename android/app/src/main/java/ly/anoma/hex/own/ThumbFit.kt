@@ -101,7 +101,7 @@ internal class ThumbFit(val data: JSONObject = JSONObject()) {
     }
 }
 
-internal class ThumbProfiles(context: Context) {
+internal class ThumbProfiles(private val context: Context) {
     private val prefs = context.getSharedPreferences("thumb.profiles", Context.MODE_PRIVATE)
     val names get() = listOf("Both thumbs","Left thumb","Right thumb") +
         prefs.getStringSet("names", emptySet()).orEmpty().sorted()
@@ -112,7 +112,9 @@ internal class ThumbProfiles(context: Context) {
         val edit = prefs.edit().putString("active",name).putLong("revision",revision+1)
         if (name.isNotEmpty()) {
             if (name !in names) edit.putStringSet("names", prefs.getStringSet("names",emptySet()).orEmpty()+name)
-            edit.putString("fit:$name",fit.data.toString())
+            val saved = fit.data.toString()
+            if (prefs.getString("fit:$name",null) != saved) FitEvidence.clear(context,name)
+            edit.putString("fit:$name",saved)
         }
         edit.apply()
     }
@@ -122,12 +124,14 @@ internal class ThumbProfiles(context: Context) {
         save(name,load(name))
     }
     fun remove(name: String) {
+        FitEvidence.clear(context,name)
         prefs.edit().remove("fit:$name").putString("active","")
             .putStringSet("names",prefs.getStringSet("names",emptySet()).orEmpty()-name)
             .putLong("revision",revision+1).apply()
     }
 
     fun forgetTraining() {
+        FitEvidence.clear(context)
         val edit = prefs.edit()
         for (name in names) {
             val fit = load(name)

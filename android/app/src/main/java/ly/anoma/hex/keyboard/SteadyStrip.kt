@@ -16,6 +16,14 @@ internal class SteadyStrip {
     /** Another strip took the line (next words, a swipe's readings, nothing): the next word starts afresh. */
     fun forget() { shown = null; token = "" }
 
+    /** Both the immediate and delayed passes use the same incumbent. Clear
+     * it on deletion, a new word, a caret move or a changed prefix. */
+    fun completion(next: String): String? {
+        if (token.isEmpty() || !next.startsWith(token,true)) return null
+        val middle = shown?.getOrNull(1) ?: return null
+        return middle.text.takeIf { middle.kind == Suggestion.Kind.Word && it.length > next.length && it.startsWith(next,true) }
+    }
+
     /** [slots], in the typing model's order, for the word [token] being typed, as the strip shows them left
      * to right ([Suggestion.SLOTS], null for an empty slot). [typed] is what was typed as its slot: [early]
      * (the pause's strip is still to come) lays an unknown word out with it on the left, and the pause's strip
