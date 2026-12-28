@@ -1,6 +1,5 @@
 package ly.anoma.hex
 
-import androidx.compose.ui.draw.alpha
 
 import android.app.Activity
 import android.content.ClipboardManager
@@ -11,10 +10,7 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.*
@@ -34,13 +30,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ly.anoma.hex.diagnostics.DiagnosticsPage
@@ -49,7 +42,6 @@ import ly.anoma.hex.feedback.FeedbackForm
 import ly.anoma.hex.keyboard.KeyColor
 import ly.anoma.hex.keyboard.hexClip
 import ly.anoma.hex.keyboard.VoiceOnly
-import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.HoldSpace
 import ly.anoma.hex.keyboard.KeyboardHeight
 import ly.anoma.hex.own.AppearancePage
@@ -68,91 +60,6 @@ import ly.anoma.hex.words.WordReplacementsPage
 import ly.anoma.hex.words.WordsFilePage
 import ly.anoma.hex.words.WordsRows
 import ly.anoma.hex.words.WordsStore
-
-internal enum class Page(val title: Int) {
-    SystemSettings(R.string.home_keyboard_settings), Setup(R.string.home_run_setup),
-    Analytics(R.string.analytics_title), Updates(R.string.app_updates_title), Changelog(R.string.release_history),
-    Tonette(R.string.tonette), Templates(R.string.templates), Grammar(R.string.grammar), Suggestions(R.string.suggestions_home),
-    Home(R.string.app_name), Appearance(R.string.own_appearance), Theme(R.string.own_theme), Paint(R.string.own_paint), Motion(R.string.own_motion), Scene(R.string.own_scene), Words(R.string.own_suggestions_title), Bar(R.string.own_bar), Dictionary(R.string.own_dictionary), Writing(R.string.own_writing), Crashes(R.string.own_crash), Backup(R.string.own_backup), Model(R.string.own_model), Dictation(R.string.settings_dictation), Keyboard(R.string.settings_keyboard), Privacy(R.string.settings_privacy),
-    Labs(R.string.settings_labs), Animations(R.string.own_animations), Audio(R.string.own_audio), Haptics(R.string.own_vibration),
-    Language(R.string.settings_dictation_language), Layout(R.string.settings_keyboard_layout), Height(R.string.settings_keyboard_height),
-    Styles(R.string.settings_style),
-    Policy(R.string.settings_privacy_policy), Licences(R.string.settings_licences), Licence(R.string.settings_licences),
-    Feedback(R.string.feedback_send_feedback), Diagnostics(R.string.diagnostics),
-    Replacements(R.string.words_replacements), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
-    HoldDelays(R.string.hold_delay), Holds(R.string.hold_space), Sounds(R.string.dictation_sound),
-    Editing(R.string.own_editing_row), Live(R.string.own_live_style), Phrases(R.string.own_phrase_title),
-    Clipboard(R.string.keyboard_menu_clipboard), Gestures(R.string.gestures_title), VoiceBehavior(R.string.voice_behavior),
-    SoundPacks(R.string.sound_pack), PredictionModel(R.string.models_predict), GrammarModel(R.string.grammar_model_title),
-    RewriteModel(R.string.rewrite_model_title), SoundMix(R.string.sound_mix_title),
-    HardwareShortcuts(R.string.hardware_shortcut);
-    val parent get() = when (this) {
-        Diagnostics -> Labs
-        KeyColors -> Theme
-        Holds, HardwareShortcuts -> Gestures
-        Gestures -> Keyboard
-        Phrases -> Suggestions
-        Clipboard -> Privacy
-        VoiceBehavior -> Dictation
-        Tonette, SoundMix, SoundPacks -> Audio
-        Sounds -> SoundMix
-        PredictionModel, GrammarModel, RewriteModel -> Writing
-        Words, Motion, Scene -> Animations
-        Editing -> Bar
-        Live -> Scene
-        Language, Styles, Replacements, WordsFile -> Dictation
-        Model -> Writing
-        Layout, Height, HoldDelays -> Keyboard
-        Dictionary -> Suggestions
-        Theme -> Appearance
-        Paint -> Theme
-        Policy, Licences -> Privacy
-        Licence -> Licences
-        else -> Home
-    }
-}
-
-/** A dictation style's name, in the app and the keyboard's menu. */
-internal val Style.label get() = when (this) {
-    Style.Polished -> R.string.style_polished
-    Style.Casual -> R.string.style_casual
-    Style.Notes -> R.string.style_notes
-    Style.Verbatim -> R.string.style_verbatim
-}
-
-/** A Settings › Keyboard › Height step's name, as Gboard names its keyboard heights. */
-internal val KeyboardHeight.label get() = when (this) {
-    KeyboardHeight.ExtraShort -> R.string.keyboard_height_extra_short
-    KeyboardHeight.Short -> R.string.keyboard_height_short
-    KeyboardHeight.MidShort -> R.string.keyboard_height_mid_short
-    KeyboardHeight.Normal -> R.string.keyboard_height_normal
-    KeyboardHeight.MidTall -> R.string.keyboard_height_mid_tall
-    KeyboardHeight.Tall -> R.string.keyboard_height_tall
-    KeyboardHeight.ExtraTall -> R.string.keyboard_height_extra_tall
-}
-
-/** A Labs › Keyboard › Hold delay step's name. */
-internal val HoldDelay.label get() = when (this) {
-    HoldDelay.VeryShort -> R.string.hold_delay_very_short
-    HoldDelay.Short -> R.string.hold_delay_short
-    HoldDelay.Default -> R.string.hold_delay_default
-    HoldDelay.Long -> R.string.hold_delay_long
-    HoldDelay.Custom -> R.string.hold_delay_custom
-}
-
-/** A Labs › Keyboard › Hold space choice's name. */
-internal val HoldSpace.label get() = when (this) {
-    HoldSpace.Languages -> R.string.hold_space_languages
-    HoldSpace.Cursor -> R.string.hold_space_cursor_choice
-    HoldSpace.Dictation -> R.string.hold_space_dictation
-}
-
-/** A Labs › Keyboard › Hold space choice's line under its name. */
-private val HoldSpace.detail get() = when (this) {
-    HoldSpace.Languages -> R.string.hold_space_languages_detail
-    HoldSpace.Cursor -> R.string.hold_space_cursor_detail_choice
-    HoldSpace.Dictation -> R.string.hold_space_dictation_detail
-}
 
 /** Faster English dictation's download problem, on its Labs row and the Dictation page's line. */
 private fun fastEnglishProblem(problem: ModelStore.Problem) = when (problem) {
@@ -1050,12 +957,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     }
 }
 
-@Composable internal fun Label(text: String, size: Int = 16, weight: FontWeight = FontWeight.Normal,
-                              muted: Boolean = false, inverted: Boolean = false, lines: Int = Int.MAX_VALUE, mod: Modifier = Modifier) {
-    BasicText(text, mod.revealMatch(text), style = TextStyle(fontFamily = inter, fontWeight = weight, fontSize = size.sp,
-        lineHeight = (size + 5).sp, color = colorResource(if (inverted) R.color.accent_ink else if (muted) R.color.quiet else R.color.ink)),
-        maxLines = lines, overflow = TextOverflow.Ellipsis)
-}
 /** Plain text as paragraphs: hard-wrapped lines joined so they wrap to the screen, and a short first line
  * with no closing punctuation (the policy's section names) set as a heading. */
 @Composable private fun Document(text: String) {
@@ -1076,97 +977,6 @@ private fun reflow(lines: List<String>) = buildString {
         append(if (ends) "\n" else " ")
     }
 }
-@Composable internal fun Action(text: String, onClick: () -> Unit) {
-    Box(Modifier.clickable(enabled = LocalAvailable.current, role = Role.Button, onClick = onClick).sizeIn(minWidth = 48.dp, minHeight = 48.dp).padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center) { Label(text, weight = FontWeight.Medium, size = 15) }
-}
-@Composable internal fun Card(mod: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(mod.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.sheet)), content = content)
-}
-@Composable internal fun Rule() {
-    Spacer(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(colorResource(R.color.rule)))
-}
-@Composable private fun RowScope.RowTitle(title: String, note: String?, noteLines: Int = Int.MAX_VALUE, titleLines: Int = Int.MAX_VALUE) {
-    Column(Modifier.weight(1f)) {
-        Label(title, weight = FontWeight.Medium, lines = titleLines)
-        if (note != null) Label(note, size = 13, muted = true, lines = noteLines)
-    }
-}
-@Composable internal fun Entry(title: String, note: String? = null, value: String = "›", action: (() -> Unit)? = null,
-                               titleLines: Int = Int.MAX_VALUE, noteLines: Int = Int.MAX_VALUE,
-                               defaultLabel: String? = null, dropdown: Boolean = false, expanded: Boolean? = null) {
-    val click = if (action != null) Modifier.clickable(enabled = LocalAvailable.current, role = Role.Button, onClick = action) else Modifier
-    val open = expanded ?: when (value) { "⌃" -> true; "⌄" -> false; else -> null }
-    val disclosure = open?.let { stringResource(if (it) R.string.fold_open else R.string.fold_closed) }
-    Row(Modifier.fillMaxWidth().then(click).semantics { if (disclosure != null) stateDescription = disclosure }
-        .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Existing callers include fold indicators, standalone actions and legacy
-        // values with a trailing chevron. Render exactly one disclosure per row.
-        val symbol = when (value) {
-            "⌃", "⌄", "↗", "+", "✓", "›", "" -> value
-            else -> null
-        }
-        val display = value.removeSuffix("  ›").trimEnd()
-        if (action != null && symbol == null && display.isNotBlank()) {
-            Column(Modifier.weight(1f)) {
-                Label(title, weight = FontWeight.Medium, lines = titleLines)
-                val mark = display == defaultLabel && display != stringResource(R.string.choice_default)
-                Label(if (mark) stringResource(R.string.choice_usual, display) else display,
-                    weight = FontWeight.Medium, size = 15,
-                    mod = if (mark) Modifier.revealMatch(display) else Modifier)
-                if (defaultLabel != null && display != defaultLabel)
-                    Label(stringResource(R.string.choice_factory, defaultLabel), muted = true, size = 13)
-                if (note != null) Label(note, size = 13, muted = true, lines = noteLines)
-            }
-        } else {
-            RowTitle(title, note, noteLines, titleLines)
-        }
-        if (action != null && value.isNotEmpty()) Label(symbol ?: if (open == true) "▴" else if (dropdown) "▾" else "›",
-            muted = true, size = 22, mod = if (symbol == "✓" || symbol == "+") Modifier else Modifier.clearAndSetSemantics {})
-    }
-}
-
-@Composable internal fun ChoiceRow(title: String, note: String? = null, selected: Boolean,
-                                  factory: Boolean = false, action: () -> Unit) {
-    Row(Modifier.fillMaxWidth().selectable(selected, enabled = LocalAvailable.current,
-        role = Role.RadioButton, onClick = action).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.weight(1f)) {
-            Label(title, weight = FontWeight.Medium)
-            if (factory && title != stringResource(R.string.choice_default)) Label(stringResource(R.string.choice_default), size = 13, muted = true)
-            if (note != null) Label(note, size = 13, muted = true)
-        }
-        val color = colorResource(if (selected) R.color.accent else R.color.quiet)
-        Box(Modifier.size(20.dp).border(2.dp, color, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-            if (selected) Spacer(Modifier.size(10.dp).background(color, RoundedCornerShape(50)))
-        }
-    }
-}
-@Composable internal fun Toggle(title: String, note: String?, on: Boolean, enabled: Boolean = true, noteLines: Int = Int.MAX_VALUE,
-                                default: Boolean? = false, change: (Boolean) -> Unit) {
-    val available = enabled && LocalAvailable.current
-    Row(Modifier.fillMaxWidth().then(if (enabled) Modifier else Modifier.alpha(.48f)).toggleable(on, enabled = available, role = Role.Switch, onValueChange = change)
-        .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.weight(1f)) {
-            Label(title, weight = FontWeight.Medium)
-            if (note != null) Label(note, size = 13, muted = true, lines = noteLines)
-            if (default != null) {
-                val current = stringResource(if (on) R.string.choice_on else R.string.choice_off)
-                val status = if (on == default) stringResource(R.string.choice_usual, current)
-                    else stringResource(R.string.choice_changed, current, stringResource(if (default) R.string.choice_on else R.string.choice_off))
-                Label(status, size = 13, muted = true)
-            }
-        }
-        if (default != null && available) ly.anoma.hex.own.ResetValue(title, on, default, change)
-        Box(Modifier.size(38.dp, 23.dp).background(colorResource(if (on) R.color.accent else R.color.modifier), RoundedCornerShape(50))
-            .padding(3.dp), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
-            Spacer(Modifier.size(17.dp).background(colorResource(if (on) R.color.accent_ink else R.color.key), RoundedCornerShape(50)))
-        }
-    }
-}
-
 /** The Test keyboard… field: Keyboard's practice field, or Home's with Labs › Keyboard › Test keyboard on Home. */
 @Composable
 private fun PracticeCard(practice: String, mod: Modifier = Modifier, change: (String) -> Unit) {
