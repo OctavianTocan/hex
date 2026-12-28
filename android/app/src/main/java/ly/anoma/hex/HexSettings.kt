@@ -457,7 +457,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Theme -> {
                         Card {
-                            Toggle(stringResource(R.string.key_colors), null, keyColors) { typing.keyColors = it }
+                            Toggle(stringResource(R.string.key_colors), "Color the return key for actions like Send, Search and Go.", keyColors) { typing.keyColors = it }
                             if (keyColors) {
                                 Rule()
                                 ly.anoma.hex.own.ResetEntry(R.string.key_color, null, stringResource(keyColor.label),
@@ -815,6 +815,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     if (forgetting) ly.anoma.hex.own.ConfirmDialog(stringResource(R.string.learn_fixes_delete_action),
                                         { forgetting = false }, stringResource(R.string.learn_fixes_delete_confirm)) {
                                         fixStore.clear(); AdaptiveTouchStore.clear(context); typing.forgetFastTapsGain()
+                                        ly.anoma.hex.own.ThumbProfiles(context).forgetTraining()
                                         forgetting = false
                                     }
                                 }
@@ -857,7 +858,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         }), size = 13, muted = true)
                                     }
                                     Rule()
-                                    Toggle(stringResource(R.string.signature_same_line), null,
+                                    Toggle(stringResource(R.string.signature_same_line), "Append the signature after the last word instead of starting a new line.",
                                         signatureSameLine) { speech.signatureSameLine = it }
                                 }
                             }

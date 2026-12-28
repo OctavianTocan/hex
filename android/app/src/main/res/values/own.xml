@@ -362,10 +362,10 @@
     <string name="own_nano">Prefer Gemini Nano</string>
     <string name="own_nano_detail">When Grammar or Rewrite is set to Automatic, try Nano first. Otherwise try an installed model that fits in memory.</string>
     <string name="own_nano_check">Checking this device…</string>
-    <string name="own_nano_ready">Gemini Nano is ready</string>
+    <string name="own_nano_ready">Android reports Gemini Nano is installed</string>
     <string name="own_nano_getting">Android is downloading Gemini Nano…</string>
     <string name="own_nano_missing">Available to download through Android</string>
-    <string name="own_nano_unsupported">Gemini Nano is unavailable on this device</string>
+    <string name="own_nano_unsupported">Android can’t offer Gemini Nano right now</string>
     <string name="own_nano_retry">Couldn’t reach Android’s AI service</string>
     <string name="own_animations">Animations</string>
     <string name="own_audio">Sounds</string>

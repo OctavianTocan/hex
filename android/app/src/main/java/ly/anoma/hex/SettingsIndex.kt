@@ -184,11 +184,11 @@ private fun labels(dest: Page) = when (dest) {
     Page.Appearance -> ly.anoma.hex.own.Silhouette.entries.map { it.title } + ly.anoma.hex.own.Depth.entries.map { it.title } +
         listOf(R.string.own_corners, R.string.own_round, R.string.own_space_name, R.string.own_background_plain,
         R.string.own_background_gradient, R.string.own_background_photo, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
-        R.string.own_font, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.own_background)
+        R.string.own_font, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.key_strength, R.string.own_background)
     Page.Keyboard -> ly.anoma.hex.own.VoiceKey.entries.map { it.title } +
         listOf(R.string.local_currency, R.string.own_side_key, R.string.emoji_favourites, R.string.letter_spaces,
         R.string.shifted_words, R.string.adaptive_touch, R.string.honey_grid, R.string.own_voice_key, R.string.number_row,
-        R.string.own_one_handed, R.string.fast_taps, R.string.settings_swipe, R.string.own_second)
+        R.string.thumb_title, R.string.own_one_handed, R.string.fast_taps, R.string.settings_swipe, R.string.own_second)
     Page.Bar -> listOf(R.string.clipboard_keys, R.string.tools_between_words, R.string.keyboard_tools, R.string.hex_key_left, R.string.volume_in_menu)
     Page.Clipboard -> listOf(R.string.clipboard_history, R.string.offer_copied, R.string.own_pictures, R.string.password_manager_suggestions)
     Page.Privacy -> listOf(R.string.own_private)
@@ -209,7 +209,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Layout -> listOf(R.string.swiftkey_layout, R.string.compact_german, R.string.hungarian_qwerty, R.string.arabic_layout, R.string.korean_layout)
     Page.Gestures -> listOf(R.string.delete_words, R.string.own_hardware_full, R.string.hardware_keyboard, R.string.hold_space, R.string.swipe_delete_letters)
     Page.VoiceBehavior -> listOf(R.string.recent_languages_first, R.string.voice_only_mode, R.string.voice_bar_first, R.string.voice_bar_from_menu, R.string.speech_requests)
-    Page.Writing -> listOf(R.string.models_nano, R.string.own_nano)
+    Page.Writing -> listOf(R.string.models_nano, R.string.own_nano, R.string.nano_check_again)
     Page.PredictionModel -> listOf(R.string.models_words, R.string.use_prediction)
     Page.GrammarModel -> ly.anoma.hex.own.Writer.entries.map { it.title }
     Page.RewriteModel -> ly.anoma.hex.own.Writer.entries.filterNot { it.grammarOnly }.map { it.title }
@@ -222,7 +222,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Scene -> listOf(R.string.own_motion_speed, R.string.own_scene_accent, R.string.own_scene_gain,
         R.string.own_scene_scale, R.string.own_scene_decay, R.string.own_scene_mirror, R.string.own_live, R.string.own_voice_slim, R.string.voice_layout, R.string.voice_expanded)
     Page.Motion -> ly.anoma.hex.own.Motion.entries.map { it.title } + listOf(R.string.settings_popups,
-        R.string.own_motion_speed, R.string.own_motion_strength, R.string.own_motion_size, R.string.own_release,
+        R.string.own_motion_speed, R.string.own_motion_strength, R.string.effect_pressed, R.string.own_motion_size, R.string.own_release,
         R.string.own_motion_stay, R.string.own_trail_width, R.string.own_trail_length, R.string.own_trail_fade)
     Page.Dictation -> listOf(R.string.settings_translate, R.string.settings_clean, R.string.listen_for_language, R.string.own_screen, R.string.dictation_vocabulary, R.string.dictation_lowercase, R.string.dictation_format_lists, R.string.dictation_end_with_period, R.string.dictation_spoken_punctuation)
     Page.Haptics -> listOf(R.string.settings_haptics, R.string.key_vibration, R.string.hold_click, R.string.slide_ticks)

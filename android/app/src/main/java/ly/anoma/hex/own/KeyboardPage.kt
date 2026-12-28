@@ -57,6 +57,7 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
     Group(R.string.own_group_layout)
+    ThumbPage(typing)
     Card {
         layout()
         Rule(); SecondLanguageRow()
@@ -67,13 +68,16 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
         Rule(); Switch(R.string.local_currency, R.string.local_currency_detail, remember(revision) { typing.localCurrency }) { typing.localCurrency = it }
     }
     Group(R.string.own_side_key)
+    Label(stringResource(R.string.help_side), size = 13, muted = true)
     val sides = listOf(SideKey.Comma, SideKey.Emoji, SideKey.Switch, SideKey.None)
     Choice(listOf(R.string.own_side_comma, R.string.own_side_emoji, R.string.own_side_switch, R.string.own_side_none),
         sides.indexOf(remember(revision) { look.sideKey })) { look.sideKey = sides[it] }
     SettingTitle(R.string.own_voice_key, remember(revision) { look.voiceKey }, VoiceKey.None) { look.voiceKey = it }
     val voice = remember(revision) { look.voiceKey }
+    Label(stringResource(R.string.help_voice), size = 13, muted = true)
     Card { VoiceKey.entries.forEachIndexed { i, one -> if (i > 0) Rule(); Pick(stringResource(one.title), one == voice) { look.voiceKey = one } } }
     Group(R.string.own_one_handed)
+    Label(stringResource(R.string.help_hand),size = 13, muted = true)
     val hands = listOf(Hand.Left, Hand.Both, Hand.Right)
     Choice(listOf(R.string.own_hand_left, R.string.own_hand_off, R.string.own_hand_right),
         hands.indexOf(remember(revision) { look.hand }), default = 1) { look.hand = hands[it] }
@@ -97,6 +101,7 @@ internal fun AudioPage(typing: TypingPreferences, revision: Int) {
     val look = remember { KeyLook(context) }
     run {
     SoundFamilyTitle(R.string.own_sounds, look.sounds, Sounds.Soft, Tonette.keys.keys, revision) { look.sounds = it }
+    Label(stringResource(R.string.help_sound),size = 13, muted = true)
     Choice(listOf(R.string.own_sound_soft, R.string.own_sound_click, R.string.own_sound_bubble, R.string.own_sound_press, R.string.own_sound_phone,
         R.string.sfx_chip, R.string.sfx_laser, R.string.sfx_switch, R.string.sfx_forge, R.string.sfx_mana, R.string.sfx_bubblejet, R.string.sfx_glitch, R.string.sfx_radar, R.string.sfx_astro, R.string.sfx_rune),
         remember(revision) { look.sounds }.ordinal, showReset = false) {

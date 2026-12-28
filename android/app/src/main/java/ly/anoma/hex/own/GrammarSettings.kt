@@ -25,6 +25,21 @@ internal object GrammarSettings {
         R.string.grammar_mechanics to listOf(R.string.grammar_apostrophe, R.string.grammar_case, R.string.grammar_spacing)
     )
     fun key(c: Context, kind: Int) = "check." + c.resources.getResourceEntryName(kind)
+    fun explanation(kind: Int) = when (kind) {
+        R.string.grammar_spelling -> "Flag common misspellings."
+        R.string.grammar_word_choice -> "Look for easily confused words in context."
+        R.string.grammar_repeat -> "Flag a word typed twice in a row."
+        R.string.grammar_agreement -> "Check that the verb matches its subject."
+        R.string.grammar_verb -> "Look for a verb form that doesn’t fit the surrounding words."
+        R.string.grammar_pronoun -> "Check pronoun forms such as I and me."
+        R.string.grammar_comparison -> "Catch double comparisons such as more better."
+        R.string.grammar_preposition -> "Check short connecting words such as in, on and to."
+        R.string.grammar_article -> "Check a and an against the following word."
+        R.string.grammar_number -> "Look for singular and plural forms that don’t match the quantity."
+        R.string.grammar_apostrophe -> "Check apostrophes in contractions and possessives."
+        R.string.grammar_case -> "Look for missing capitals."
+        else -> "Check for missing or extra spaces."
+    }
     fun check(c: Context, text: String): List<Grammar.Issue> {
         val prefs = prefs(c)
         return Grammar.check(text).filter { prefs.getBoolean(key(c, it.kind), true) }
@@ -111,7 +126,7 @@ internal fun GrammarSettingsPage(models: () -> Unit) {
                 val name = GrammarSettings.key(c, kind)
                 var enabled by remember { mutableStateOf(prefs.getBoolean(name, true)) }
                 if (i > 0) Rule()
-                Toggle(stringResource(kind), null, enabled, default = true) {
+                Toggle(stringResource(kind), GrammarSettings.explanation(kind), enabled, default = true) {
                     enabled = it; prefs.edit().putBoolean(name, it).apply(); revision++
                 }
             }

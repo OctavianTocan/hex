@@ -46,6 +46,8 @@ internal object Rewriter {
         model.run {
             var end = End.Failed
             var source = "Unavailable"
+            var fallback = false
+            var produced = false
             try {
                 if (mine != turn) { end = End.Stopped; return@run }
                 if (PhoneWriter.ready(app, grammar)) {
@@ -53,9 +55,14 @@ internal object Rewriter {
                     val result = PhoneWriter.answer("$system\n\n$body") { mine == turn }
                     if (mine != turn) { end = End.Stopped; return@run }
                     if (result != null) {
-                        tell(clean(result.toByteArray(), text)); end = End.Done
-                        return@run
+                        val cleaned = clean(result.toByteArray(), text)
+                        if (cleaned.isNotBlank()) {
+                            produced = true
+                            tell(cleaned); end = End.Done
+                            return@run
+                        }
                     }
+                    fallback = true
                 }
                 if (chosen == null) return@run
                 source = chosen.name
@@ -79,11 +86,22 @@ internal object Rewriter {
                         // Broken off: half a text must not replace a whole one.
                         if (piece.size == 1 && piece[0] == 0.toByte()) break
                         bytes += piece
-                        tell(clean(bytes, text, format == WritingPrompt.Gemma))
+                        val cleaned = clean(bytes, text, format == WritingPrompt.Gemma)
+                        produced = cleaned.isNotBlank()
+                        tell(cleaned)
                     }
                 }
                 if (mine != turn) end = End.Stopped
             } finally {
+                if (end == End.Done && !produced) end = End.Failed
+                if (mine == turn && end != End.Stopped) {
+                    val last = if (grammar) PhoneWriter.grammar else PhoneWriter.rewrite
+                    last.value = when {
+                        end != End.Done -> "$source · no complete answer"
+                        fallback -> "$source · local fallback after Nano"
+                        else -> source
+                    }
+                }
                 KeyboardStats.event(session, if (grammar) "Grammar" else "Rewrite", source, end.name, KeyboardStats.now() - began)
                 done(end)
             }

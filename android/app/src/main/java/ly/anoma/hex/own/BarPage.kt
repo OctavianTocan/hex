@@ -69,7 +69,7 @@ internal fun EditingPage() {
         }
         run {
             ly.anoma.hex.Rule()
-            Toggle(stringResource(R.string.own_edit_repeat), null, repeat, default = true) { repeat = it; look.repeatArrows = it }
+            Toggle(stringResource(R.string.own_edit_repeat), "Keep moving the cursor while you hold an arrow.", repeat, default = true) { repeat = it; look.repeatArrows = it }
             ly.anoma.hex.Rule()
             Percent(R.string.own_edit_height, height, 100..150, { height = it }) { look.editHeight = height }
         }
@@ -154,7 +154,7 @@ private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> In
                                 is BarTool -> tool.standing
                                 else -> false
                             }
-                            Toggle(stringResource(title(tool)), null, on, default = standard) { now ->
+                            Toggle(stringResource(title(tool)), "Include this action in the keyboard toolbar.", on, default = standard) { now ->
                                 save(tools.map { if (it.first == tool) tool to now else it })
                             }
                         }

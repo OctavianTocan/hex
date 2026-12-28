@@ -340,10 +340,10 @@
     <string name="silent_keys">Silent keys</string>
     <string name="silent_keys_detail">Mute typing clicks only.</string>
     <string name="key_click_volume">Key click volume</string>
-    <string name="key_click_volume_detail">Set a custom level for key clicks. Android’s touch sound setting still applies.</string>
+    <string name="key_click_volume_detail">Lower makes clicks quieter. Higher makes them louder. Android’s touch sound setting still applies.</string>
     <string name="key_click_volume_percent">%1$d%%</string>
     <string name="key_vibration">Tap strength</string>
-    <string name="key_vibration_detail">Set the strength of each tap. Follows the phone’s touch feedback.</string>
+    <string name="key_vibration_detail">Lower makes taps gentler. Higher makes them stronger. Android’s touch feedback setting still applies.</string>
     <string name="key_vibration_unsupported">This phone can’t change vibration strength, so keys keep the default tap</string>
     <string name="key_vibration_percent">%1$d%%</string>
     <string name="custom_height">Custom height</string>

@@ -187,10 +187,13 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         private set
     var feedback: Int? = null
         private set
+    var reviewProvider: String? = null
+        private set
     val canCheck get() = draft != null && !checking
     val quick get() = ime.engine.quickGrammarAllowed
 
     fun stopReview() {
+        reviewProvider = null
         reviewId++
         if (checking) Rewriter.stop()
         checking = false
@@ -203,11 +206,13 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         if (!canCheck || !ime.engine.grammarAllowed) return
         if (read() != before) { leave(); state = State.Changed; redraw(); return }
         val id = ++reviewId
+        reviewProvider = null
         checking = true
         feedback = null
         redraw()
         var answer = ""
         Rewriter.start(ime, Way.Fix.asks, before.text, true, { answer = it }) { end ->
+            val provider = PhoneWriter.grammar.value
             val extra = if (end == Rewriter.End.Done) GrammarEdits.compare(before.text, answer) else null
             host.post {
                 if (id != reviewId || !checking) return@post
@@ -215,6 +220,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
                 Language.leaveWriters()
                 if (read() != before) { leave(); state = State.Changed; redraw(); return@post }
                 val updated = combine(issues, extra.orEmpty())
+                reviewProvider = provider.takeIf { extra != null && it.isNotBlank() }
                 val accepted = updated - issues.toSet()
                 issues = updated
                 if (accepted.isNotEmpty()) index = issues.indexOf(accepted.first())

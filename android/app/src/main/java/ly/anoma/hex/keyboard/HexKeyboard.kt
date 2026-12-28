@@ -477,6 +477,8 @@ class HexKeyboard : InputMethodService() {
     }
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (ly.anoma.hex.own.PhoneWriter.preferred(this) || ly.anoma.hex.own.Moves.of(this).phraseModel == 2)
+            ly.anoma.hex.own.PhoneWriter.foreground()
         if (!restarting) main.post { if (isInputViewShown) lookAround() }
         matchNavigationBar()
         expireClips()

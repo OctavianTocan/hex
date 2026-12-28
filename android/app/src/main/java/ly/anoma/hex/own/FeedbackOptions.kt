@@ -36,6 +36,7 @@ internal fun HapticChoices(enabled: Boolean, strength: Int?) {
     val motor = c.getSystemService(VibratorManager::class.java)?.defaultVibrator
     Entry(stringResource(if (motor?.hasAmplitudeControl() == true) R.string.tap_motor else R.string.tap_fallback),
         stringResource(R.string.tap_intro))
+    Label(stringResource(R.string.help_feedback),size = 13, muted = true)
     val events = listOf(R.string.tap_press, R.string.tap_release, R.string.tap_start, R.string.tap_end, R.string.tap_word)
     val options = listOf(R.string.tap_default, R.string.tap_light, R.string.tap_click, R.string.tap_heavy, R.string.tap_double, R.string.tap_mute)
     for (event in listOf(Tap.Press, Tap.Release, Tap.Word, Tap.Start, Tap.End)) key(event) {

@@ -84,6 +84,7 @@ internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: (
             val name = writingName(context, review)
             val chosen = PhoneWriter.choice(context, review)
             val status = when {
+                chosen == null && PhoneWriter.ready(context,review) -> "Automatic · Try Gemini Nano first"
                 chosen == null -> stringResource(R.string.role_auto, name)
                 name != stringResource(chosen.title) -> stringResource(chosen.title) + "\n" + name
                 else -> stringResource(R.string.using_model, name)
@@ -116,6 +117,7 @@ internal fun phraseStatus(choice: Int, nano: PhoneWriter.Status, words: State, l
         language == null -> stringResource(R.string.no_prediction_layout)
         language !in Sentence.KNOWN -> stringResource(R.string.ghost_word_only, preferred)
         !available -> stringResource(R.string.ghost_backup, preferred)
+        choice == 2 -> "Gemini Nano selected · Local suggestions can appear first."
         else -> stringResource(R.string.using_model, preferred)
     }
 }
