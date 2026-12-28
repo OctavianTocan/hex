@@ -1460,10 +1460,11 @@ internal class KeyboardEngine(
 
     private fun inspectMiddle(owner: WordOwner, receive: (EditorWord?) -> Unit) {
         val began = System.nanoTime()
+        val models = listOfNotNull(word?.decoder?.model,word?.twin?.decoder?.model)
         background.execute {
             if (owner.generation != spelling.generation) return@execute
             val range = guard("cursor context",null as EditorWord?) {
-                target.inspectWord(owner.connection,owner.caret)
+                target.inspectWord(owner.connection,owner.caret) { text -> models.any { it.index(text) >= 0 } }
             }
             val deliver = Runnable {
                 if (owner.valid() && middleAllowed() && System.nanoTime() - began < 350_000_000L) receive(range)
@@ -1481,14 +1482,9 @@ internal class KeyboardEngine(
         return true
     }
 
-    private fun revisit(owner: WordOwner, inspected: EditorWord?): Boolean {
+    private fun revisit(owner: WordOwner, range: EditorWord?): Boolean {
         val active = word ?: return false
         if (surfaceHasDraft() || heldAnchor != null || undo != null || middleUndo != null || swept != null) return false
-        // At the start of an unknown word keep the existing spelling action.
-        val range = if (inspected != null && inspected.spelling.isEmpty() && inspected.right.firstOrNull()?.isLetter() == true &&
-            listOfNotNull(active.decoder.model,active.twin?.decoder?.model).none {
-                it.index(inspected.right.takeWhile(Char::isLetter).lowercase()) >= 0
-            }) target.wordAt(owner.connection,owner.caret) else inspected
         if (!owner.valid()) return false
         val old = wordOffer
         val hostChanged = old != null && old != range
@@ -1589,7 +1585,7 @@ internal class KeyboardEngine(
         val sequence = selectionSeq
         val plan = range.pick(text)
         val success = guard("word replacement",false) {
-            target.replaceWord(owner.connection,range,plan) { owner.valid() && canLookAgain() }
+            target.replaceWord(owner.connection,range,plan) { owner.valid() && (if (middle) middleAllowed() else canLookAgain()) }
         }
         if (success && owner.sameField()) {
             if (selectionSeq == sequence) {

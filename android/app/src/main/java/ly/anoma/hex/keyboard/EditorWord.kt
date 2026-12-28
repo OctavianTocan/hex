@@ -68,8 +68,14 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
             return at(caret,before,after,1)
         }
 
-        fun inspect(input: InputConnection, caret: Int) =
-            context(input,caret)?.let { (before,after) -> inspection(caret,before,after) }
+        fun inspect(input: InputConnection, caret: Int, known: (String) -> Boolean = { true }) =
+            context(input,caret)?.let { (before,after) ->
+                val candidate = inspection(caret,before,after)
+                // Keep correction priority at the start of an unknown word, using the same snapshot.
+                if (candidate?.spelling == "" && after.firstOrNull()?.isLetter() == true &&
+                    !known(after.takeWhile(::part).lowercase())) at(caret,before,after)
+                else candidate
+            }
 
         fun read(input: InputConnection,caret: Int,minimum: Int = 2): EditorWord? =
             context(input,caret)?.let { (before,after) -> at(caret,before,after,minimum) }

@@ -64,9 +64,10 @@ internal object MiddleChoices {
                 if (id and 127 == 0 && !current()) return emptyList()
                 if (model.length(id) !in range.spelling.length+1..range.spelling.length+10 || id == right) continue
                 val following = if (right < 0) -1.0 else model.pairCost(id,right)
-                if (prefix.isEmpty() && following < 0) continue
+                if (prefix.isEmpty() && (following < 0 || left == id)) continue
                 if (model.neverSuggest.blocks(id,swears,left)) continue
                 val word = model.text(id)
+                if (word.equals(next,true)) continue
                 if (!word.startsWith(prefix,true) || !word.endsWith(suffix,true)) continue
                 val bonus = if (following < 0) 0.0 else (model.unigramCost(right)-following).coerceIn(-1.0,4.0)
                 val cost = model.languageCost(left,id) - bonus + order * .65
@@ -76,7 +77,7 @@ internal object MiddleChoices {
                 }
                 for (head in heads) {
                     val link = model.pairCost(head,id)
-                    if (link < 0 || head == right || head == id || head == left ||
+                    if (link < 0 || bonus <= 0 || head == right || head == id || head == left ||
                         model.neverSuggest.blocks(id,swears,head)) continue
                     keep(bridges,Offer(model.text(head)+" "+word, model.languageCost(left,head)+link-bonus+order*.65))
                 }
