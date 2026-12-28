@@ -304,10 +304,11 @@ internal class SpeechPreferences(private val context: Context) {
     var soundSet: SoundSet
         get() = SoundSet.matching(prefs.getString("soundSet", null))
         set(value) { prefs.edit().putString("soundSet", value.name).apply() }
-    // Labs › Dictation › Words in the field, off by default (FieldWords): only the keyboard reads its field.
+    // A revoke followed by a new grant cannot reactivate a previous take.
+    val fieldGrant get() = prefs.getLong("fieldGrant", 0L)
     var fieldWords: Boolean
         get() = prefs.getBoolean("fieldWords", false)
-        set(value) { prefs.edit().putBoolean("fieldWords", value).apply() }
+        set(value) { prefs.edit().putBoolean("fieldWords", value).putLong("fieldGrant", fieldGrant + 1).apply() }
     fun options(nextEnglish: Boolean?): SpeechOptions {
         val translated = translation && translatable && (nextEnglish ?: true)
         // A translated dictation is English the model wrote: nothing learned applies to it, and it hints nothing.

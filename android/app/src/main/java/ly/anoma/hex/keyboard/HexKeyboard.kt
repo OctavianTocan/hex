@@ -784,13 +784,15 @@ class HexKeyboard : InputMethodService() {
         val session = Nearby.session
         val screen = Nearby.hintsForSession()
         val terms = java.util.concurrent.atomic.AtomicReference(emptyList<String>())
+        val grant = preferences.fieldGrant
+        fun granted() = preferences.fieldWords && preferences.fieldGrant == grant
         val revision = engine.editRevision
         val start = engine.selectionStart
         val end = engine.selectionEnd
         val began = android.os.SystemClock.elapsedRealtime()
-        if (preferences.fieldWords && start >= 0 && end >= 0 && kotlin.math.abs(end - start) <= FieldWords.BEFORE) {
+        if (granted() && start >= 0 && end >= 0 && kotlin.math.abs(end - start) <= FieldWords.BEFORE) {
             words.execute { Crashes.guard("field hints", Unit) {
-                if (session !== Nearby.session || !preferences.fieldWords || PrivateTyping.on(this)) return@guard
+                if (session !== Nearby.session || !granted() || PrivateTyping.on(this)) return@guard
                 val around = input.getSurroundingText(FieldWords.BEFORE, FieldWords.AFTER, 0) ?: return@guard
                 if (around.offset < 0 || around.offset + around.selectionStart != start ||
                     around.offset + around.selectionEnd != end) return@guard
@@ -801,14 +803,14 @@ class HexKeyboard : InputMethodService() {
                     options.recognitionHints, DictationLanguage.German !in options.languages)
                 main.post {
                     if (session === Nearby.session && input === currentInputConnection && revision == engine.editRevision &&
-                        start == engine.selectionStart && end == engine.selectionEnd && preferences.fieldWords &&
+                        start == engine.selectionStart && end == engine.selectionEnd && granted() &&
                         android.os.SystemClock.elapsedRealtime() - began <= 350) terms.set(found)
                 }
             } }
         }
         return options.copy(nearby = {
             if (session !== Nearby.session || PrivateTyping.on(this)) emptyList()
-            else (if (preferences.fieldWords) terms.get() else emptyList()) +
+            else (if (granted()) terms.get() else emptyList()) +
                 (if (ly.anoma.hex.own.PictureNames.allowed(this)) screen() else emptyList())
         })
     }
