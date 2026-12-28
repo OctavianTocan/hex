@@ -55,6 +55,8 @@ internal class FitEvidence private constructor(
         return row*11 + column.coerceIn(0,10)
     }
 
+    val hasApplied get() = regions.indices.any { delta(it,"X",false) != 0f || delta(it,"Y",false) != 0f }
+
     fun delta(region: Int, axis: String, shadow: Boolean): Float {
         if (!available) return 0f
         val r = regions[region]
@@ -160,6 +162,10 @@ internal class FitEvidence private constructor(
         private fun read(c: Context,profileId: Long) = runCatching {
             JSONObject(c.getSharedPreferences("thumb.profiles",0).getString("evidence:$profileId","{}") ?: "{}")
         }.getOrElse { JSONObject() }
+
+        // An exercise never switches the live learner or flushes its pending data.
+        fun snapshot(c: Context, profileId: Long, geometry: String) =
+            FitEvidence(c.applicationContext,profileId,geometry)
 
         fun of(c: Context, profileId: Long, geometry: String): FitEvidence {
             val old = current

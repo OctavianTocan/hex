@@ -92,9 +92,13 @@ internal class Moves private constructor(context: Context) {
     var liveStep by percent("liveStep", 0..100, 45)
     var liveStay by percent("liveStay", 0..2000, 0)
     var liveGlow by switch("liveGlow", true)
-    var liveCompose by switch("liveCompose", true)
+    var liveCompose: Boolean
+        get() = saved.getBoolean("liveComposeConsent",false) && saved.getBoolean("liveCompose",false)
+        set(value) = saved.edit { putBoolean("liveCompose",value); putBoolean("liveComposeConsent",value) }
     var phraseCompose by switch("phraseCompose", true)
-    var liveCursor by switch("liveCursor", true)
+    var liveCursor: Boolean
+        get() = saved.getBoolean("liveCursorConsent",false) && saved.getBoolean("liveCursor",false)
+        set(value) = saved.edit { putBoolean("liveCursor",value); putBoolean("liveCursorConsent",value) }
     var phrases: Boolean
         get() = saved.getBoolean("phrases", true) && saved.getBoolean("phraseCursor", true)
         set(value) = saved.edit { putBoolean("phrases", value); remove("phraseCursor") }

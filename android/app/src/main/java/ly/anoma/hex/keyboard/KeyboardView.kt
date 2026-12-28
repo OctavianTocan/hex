@@ -44,7 +44,42 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private val menu: SpeechMenu
     private var phase = SpeechPhase.Idle
     /** What is said, over the keys while it is said. */
-    private val live = LiveWords(context, keys)
+    private val live = LiveWords(context, keys) { strip.panel(true, minimized = true) }
+    private var panel = false
+    private var cursor = false
+    private var composeSpeech = false
+    private var take = 0
+    private var session = -1
+    private var input: android.view.inputmethod.InputConnection? = null
+    fun restoreTranscript() {
+        if (!panel || session != ime.editorSession || phase == SpeechPhase.Idle) return
+        strip.panel(true)
+        live.restore()
+    }
+    private val voiceChanged = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        if (phase != SpeechPhase.Idle) {
+            if (!moves.liveWords) {
+                live.suppressWords()
+                strip.transcript("")
+            }
+            if (!moves.liveWords || !moves.liveCursor || moves.expandedVoice || moves.slimVoice ||
+                composeSpeech && !moves.liveCompose) {
+                cursor = false
+                draft.clear()
+            }
+        }
+    }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        context.getSharedPreferences("own.moves",0).registerOnSharedPreferenceChangeListener(voiceChanged)
+    }
+    override fun onDetachedFromWindow() {
+        context.getSharedPreferences("own.moves",0).unregisterOnSharedPreferenceChangeListener(voiceChanged)
+        grammar.reset()
+        clearPreviews()
+        clearTranscript()
+        super.onDetachedFromWindow()
+    }
     /** Where the key held for More characters was, so TalkBack's focus can go back to it. */
     private var heldAt: IntArray? = null
 
@@ -103,6 +138,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** Everything that can be pressed is felt and heard as a key is: suggestions, the top bar, the pages. The keys and the
      * emoji see to themselves, and so does whatever is marked own_felt. */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (ime.engine.exerciseField) {
+            keys.exerciseTouch(event)
+            return true
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (event.y < keys.top) phrases.clear()
@@ -162,7 +201,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (accessibilityPaneTitle != title) accessibilityPaneTitle = title
     }
     private val resting = Runnable {
-        if (!isShown || !ime.isInputViewShown || ime.engine.checkingWord || ime.engine.wordOffer != null || phase != SpeechPhase.Idle || strip.choosing ||
+        if (ime.engine.exerciseField || !isShown || !ime.isInputViewShown || ime.engine.checkingWord || ime.engine.wordOffer != null || phase != SpeechPhase.Idle || strip.choosing ||
             keys.emojiOpen || menu.visibility == VISIBLE || !moves.phrases || !moves.idlePredictions) return@Runnable
         phrases.atRest()
     }
@@ -171,6 +210,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (moves.phrases && moves.idlePredictions && !ime.engine.checkingWord && ime.engine.wordOffer == null) postDelayed(resting, 80L)
     }
     override fun shown(slots: List<Suggestion?>, typed: String) {
+        if (ime.engine.exerciseField) return phrases.clear()
         strip.suggestions(slots, typed)
         checkGrammar()
         if (strip.recording || strip.choosing || keys.emojiOpen || ime.engine.revisiting || ime.engine.checkingWord || ime.engine.wordOffer != null) return phrases.clear()
@@ -219,7 +259,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (menu.visibility == VISIBLE && menu.usesDraft) closeMenu(configure = false)
         grammar.reset()
     }
-    override fun onDetachedFromWindow() { grammar.reset(); clearPreviews(); super.onDetachedFromWindow() }
+
     override fun undoDictation(shown: Boolean) = strip.undo(shown)
     override fun toolsChanged() = strip.update()
     fun updateOffer(offer: StripNotice?) {
@@ -279,7 +319,12 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         phrases.selectionMoved(start, end)
         if (moved && start == end) predictAtRest()
         checkGrammar()
-        if (strip.recording) draft.moved(start, end)
+        if (strip.recording) {
+            if (cursor && (start < 0 || start != end || !ime.engine.previewsAllowed)) {
+                cursor = false
+                draft.clear()
+            } else draft.moved(start, end)
+        }
         if (!keys.emojiOpen) edit?.moved(start, end)
         if (menu.visibility == VISIBLE) menu.selectionMoved(start, end)
     }
@@ -320,7 +365,22 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             live.think()
             return
         }
-        if (this.phase != phase) clearPreviews()
+        if (this.phase != phase || phase == SpeechPhase.Opening) clearPreviews()
+        if (phase == SpeechPhase.Opening) {
+            take++
+            session = ime.editorSession
+            input = ime.currentInputConnection
+            panel = !compact && moves.expandedVoice && !moves.slimVoice
+            cursor = !moves.expandedVoice && !moves.slimVoice && moves.liveWords && moves.liveCursor &&
+                !ime.earlierSpeechPending && ime.engine.previewsAllowed
+            composeSpeech = cursor && moves.liveCompose
+            strip.panel(panel)
+        } else if (phase == SpeechPhase.Idle) {
+            take++
+            input = null
+            panel = false
+            cursor = false
+        }
         this.phase = phase
         if (!keys.emojiOpen) {
             if (phase == SpeechPhase.Idle) edit?.reset() else edit?.update()
@@ -344,15 +404,24 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun hexKeySideChanged() = strip.placeHexKey()
     /** What was understood so far, and the finished text. */
     fun heard(text: String) {
-        if (!moves.liveWords) return
-        if (phase == SpeechPhase.Transcribing) { strip.transcript(text); return }
-        if (!strip.recording || phase != SpeechPhase.Listening) return
-        val slim = strip.transcript(text)
-        fun overKeys() {
-            if (!slim && !compact && phase == SpeechPhase.Listening && isShown) live.heard(text)
+        if (!moves.liveWords || session != ime.editorSession || input == null || input !== ime.currentInputConnection) return
+        if (phase == SpeechPhase.Transcribing) {
+            if (panel) live.heard(text) else strip.transcript(text)
+            return
         }
-        // A cursor can become usable again after a selection or scroll. Retry on each partial.
-        if (moves.liveCursor) draft.show(text, true, otherwise = ::overKeys) else overKeys()
+        if (!strip.recording || phase != SpeechPhase.Listening) return
+        if (strip.transcript(text)) return
+        val owner = take
+        fun overKeys() {
+            if (owner != take || session != ime.editorSession || input !== ime.currentInputConnection ||
+                !moves.liveWords || phase != SpeechPhase.Listening) return
+            cursor = false
+            if (!compact && isShown) live.heard(text)
+        }
+        if (cursor && moves.liveCursor && !moves.expandedVoice && !moves.slimVoice &&
+            ime.engine.previewsAllowed && ime.engine.selectionStart >= 0)
+            draft.show(text, true, otherwise = ::overKeys, composeSpeech = composeSpeech)
+        else { if (cursor) draft.clear(); overKeys() }
     }
     fun settle(text: String) {
         draft.clear()
@@ -364,6 +433,6 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun flushRollover() = keys.flushRollover()
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }
     /** The editor went away: the next one starts on the letters. */
-    fun clearTranscript() { draft.clear(); live.clear(); strip.transcript("") }
+    fun clearTranscript() { take++; input = null; cursor = false; panel = false; strip.panel(false); draft.clear(); live.clear(); strip.transcript("") }
     fun reset() { phrases.newField(); clearTranscript(); clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); grammar.reset() }
 }

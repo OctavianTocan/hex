@@ -1,4 +1,5 @@
 <resources>
+    <string name="fit_check">Check my fit</string>
     <string name="thumb_title">Fit keys to your thumbs</string>
     <string name="fit_off">Off · Standard</string>
     <string name="fit_improve">Improve fit as I type</string>

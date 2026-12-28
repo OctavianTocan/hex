@@ -67,6 +67,7 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
         else -> null
     }
     val practiceReason = unavailable ?: if (selectedFit.mode != 0) stringResource(R.string.fit_qwerty_only) else null
+    var checking by remember { mutableStateOf(false) }
     var training by remember(profiles.revision,practiceReason,pitch,typing.swiftKeyLayout) { mutableStateOf(false) }
     val modes = listOf("QWERTY","ABC flick","かな flick","Romaji → かな")
     val standard = stringResource(R.string.fit_off)
@@ -136,6 +137,8 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
                 else "Apply your results to create $target. Cancel to stay off.", action = { training = true })
         }
         Rule()
+        Entry(stringResource(R.string.fit_check), "Compare taps on this keyboard without changing your profile.", action = { checking = true })
+        Rule()
         val paused = when {
             !enabled -> "Turn on thumb fitting to use a trained profile."
             practiceReason != null -> practiceReason
@@ -162,6 +165,7 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
             Entry(stringResource(R.string.fit_reset_refinement),"Choose a profile with saved practice.")
         }
     }
+    if (checking) FitCheckPage(profiles, practiceReason ?: touchPause(typing)) { checking = false }
     if (training) {
         Dialog(onDismissRequest = { training = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             BoxWithConstraints(Modifier.fillMaxSize().background(colorResource(R.color.page)).safeDrawingPadding()) {
@@ -311,6 +315,7 @@ private fun ColumnScope.Training(pitch: Float, symbolPitch: Float, bottomInset: 
     val at = taps.size
     val c = all.getOrNull(at)
     if (c != null) {
+        var retry by remember(at) { mutableStateOf("") }
         var pos = at
         var index = 0
         while (pos >= lines[index].length) { pos -= lines[index].length; index++ }
@@ -339,7 +344,7 @@ private fun ColumnScope.Training(pitch: Float, symbolPitch: Float, bottomInset: 
         // Reserve the space occupied by the keyboard's bottom row.
         Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = bottomInset.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Label(stringResource(R.string.fit_tap,c.toString()),size = 14, muted = true,
+            Label(retry + stringResource(R.string.fit_tap,c.toString()),size = 14, muted = true,
                 mod = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 12.dp))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Action(stringResource(R.string.fit_cancel)) { cancel() }
@@ -347,7 +352,8 @@ private fun ColumnScope.Training(pitch: Float, symbolPitch: Float, bottomInset: 
                 if (at > 0) Action(stringResource(R.string.fit_undo)) { if (taps.isNotEmpty()) taps.removeAt(taps.lastIndex) }
             }
             ThumbBoard(standard,if (numeric) symbolPitch else pitch,null,true,
-                taps.takeLast(minOf(pos,5)).filterNotNull(), tap = { if (taps.size < all.length) taps.add(it) },lines = board)
+                taps.takeLast(minOf(pos,5)).filterNotNull(), tap = { if (taps.size < all.length) taps.add(it) },
+                rejected = { retry = it }, lines = board)
         }
         return
     }
@@ -393,7 +399,7 @@ private class Drag {
 @Composable
 private fun ThumbBoard(fit: ThumbFit, pitch: Float, focus: Char?, blank: Boolean, marks: List<Pair<Float,Float>>,
                        select: ((Char)->Unit)? = null, preview: (ThumbFit)->Unit = {}, save: (ThumbFit)->Unit = {},
-                       tap: ((Pair<Float,Float>)->Unit)? = null, lines: List<String> = thumbRows) {
+                       tap: ((Pair<Float,Float>)->Unit)? = null, rejected: (String) -> Unit = {}, lines: List<String> = thumbRows) {
     // Adjust shows only explicit changes, never inferred boundaries.
     val rowHeights = remember(fit) { fit.heights() }
     val edges = remember(fit,lines) {
@@ -427,11 +433,16 @@ private fun ThumbBoard(fit: ThumbFit, pitch: Float, focus: Char?, blank: Boolean
                     else lines[row][hit.coerceIn(0,lines[row].lastIndex)]
                 drag.key?.let { select?.invoke(it) }
             }
-            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> { drag.id = -1; preview(drag.start) }
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                if (blank && drag.id >= 0) rejected(if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN)
+                    "Use one thumb at a time. " else "Tap interrupted. ")
+                drag.id = -1; preview(drag.start)
+            }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_MOVE -> if (e.getPointerId(0) == drag.id) {
                 val up = e.actionMasked == MotionEvent.ACTION_UP
                 val distance = kotlin.math.hypot((x-drag.x)*drag.width/10,(y-drag.y)*drag.height/3)
                 if (blank && up && distance <= slop*2) tap?.invoke(drag.x to drag.y)
+                else if (blank && up) rejected("Tap without sliding. ")
                 else if (!blank && distance <= slop) preview(drag.start)
                 else if (!blank) drag.key?.let { c ->
                     val next = drag.start.copy()

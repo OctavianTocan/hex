@@ -70,7 +70,7 @@ private fun Options(title: Int, setting: KMutableProperty0<Int>, vararg labels: 
 @Composable
 private fun Switch(title: Int, setting: KMutableProperty0<Boolean>, detail: Int? = null, change: () -> Unit = {}) {
     var on by remember { mutableStateOf(setting.get()) }
-    Toggle(stringResource(title), detail?.let { stringResource(it) }, on, default = setting.name in listOf("wordsGlide", "liveGlow", "phrases", "liveCursor", "liveCompose", "phraseCompose", "acceptSpace", "spaceHint", "idlePredictions", "sentenceStarts"), noteLines = Int.MAX_VALUE) {
+    Toggle(stringResource(title), detail?.let { stringResource(it) }, on, default = setting.name in listOf("wordsGlide", "liveGlow", "phrases", "phraseCompose", "acceptSpace", "spaceHint", "idlePredictions", "sentenceStarts"), noteLines = Int.MAX_VALUE) {
         on = it; setting.set(it); change()
     }
 }
@@ -80,7 +80,7 @@ internal fun MotionReset(group: String, refresh: () -> Unit) {
     val prefs = LocalContext.current.getSharedPreferences("own.moves",0)
     fun belongs(key: String) = when (group) {
         "popup" -> key in setOf("popup","speed","strength","size","stay")
-        "cursor" -> key in setOf("liveCursor","liveCompose","liveOpacity")
+        "cursor" -> key in setOf("liveCursor","liveCompose","liveCursorConsent","liveComposeConsent","liveOpacity")
         else -> key.startsWith(group) && key != "liveWords"
     }
     var before by remember(group) { mutableStateOf<Map<String, *>?>(null) }
@@ -220,12 +220,16 @@ internal fun LivePage() {
             Rule(); Dial(R.string.own_live_stay, moves::liveStay, 0..2000, true, refresh)
         }
         }
+        ly.anoma.hex.Available(!moves.slimVoice && !moves.expandedVoice,
+            if (moves.slimVoice) "Shown in the compact bar. Choose Standard for cursor preview."
+            else "Shown in the panel. Choose Standard for cursor preview.") {
         Card {
             Switch(R.string.own_live_cursor, moves::liveCursor, R.string.own_live_cursor_detail, refresh)
             ly.anoma.hex.Needs(remember(revision) { moves.liveCursor }, R.string.own_live_cursor) {
                 Rule(); Switch(R.string.preview_expand, moves::liveCompose, R.string.preview_expand_voice)
                 Rule(); Dial(R.string.own_cursor_opacity, moves::liveOpacity, 35..85)
             }
+        }
             }
         }
     }

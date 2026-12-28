@@ -136,6 +136,7 @@ class HexKeyboard : InputMethodService() {
     internal val editorSession get() = field.current
     internal fun acceptsPaste(session: Int) = field.takes(session, currentInputConnection != null, engine.secure)
     internal val preferences by lazy { SpeechPreferences(this) }
+    internal val earlierSpeechPending get() = capture.awaitingEarlier
     internal val recordingLanguage get() = capture.spokenLanguage ?: preferences.spoken
     /** Labs › Learn from my fixes: the word pairs, their counts and when each was last made, and the
      * tracker's reports. */
@@ -486,6 +487,8 @@ class HexKeyboard : InputMethodService() {
             capture.phase == SpeechPhase.Idle && currentInputConnection != null) engine.configureTyping(keepWord = true)
     }
     private var hadComposition = false
+    internal val editorComposing get() = hadComposition
+    private var recoveryField: Int? = null
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
@@ -499,10 +502,13 @@ class HexKeyboard : InputMethodService() {
         Nearby.forget()
         view?.clearTranscript()
         nextEnglish = null
+        recoveryField = null
         field.started(attribute.packageName)
         capture.leave()
         main.removeCallbacks(resumeTyping)
         hadComposition = false
+        engine.exerciseField = attribute.packageName == packageName &&
+            attribute.privateImeOptions == ly.anoma.hex.own.FitCheck.OPTION
         engine.startInput(attribute)
         if (restarting && viewing) main.post(resumeTyping)
         editorPreview.sampleInk()
@@ -513,7 +519,7 @@ class HexKeyboard : InputMethodService() {
         main.removeCallbacks(resumeTyping)
         if (ly.anoma.hex.own.PhoneWriter.preferred(this) || ly.anoma.hex.own.Moves.of(this).phraseModel == 2)
             ly.anoma.hex.own.PhoneWriter.foreground()
-        if (!restarting) main.post { if (isInputViewShown) lookAround() }
+        if (!restarting && !engine.exerciseField) main.post { if (isInputViewShown && !engine.exerciseField) lookAround() }
         matchNavigationBar()
         expireClips()
         // A subtype or lab change may have arrived while no view existed: it shows the right one.
@@ -544,6 +550,11 @@ class HexKeyboard : InputMethodService() {
         ly.anoma.hex.own.Crashes.guard("key sounds", Unit) { ly.anoma.hex.own.KeySounds.prepare(this, KeyClick.heard(this, feedback.clickPercent)) }
         engine.resumeCaps()
         engine.configureTyping()
+        if (engine.exerciseField) {
+            viewing = true
+            view?.clearPreviews()
+            return
+        }
         // Settings or a backup changed the words that are never suggested.
         Unwanted.all(this).let { if (it !== unwanted) { val first = unwanted == null; unwanted = it; if (!first) engine.unwanted(it) } }
         view?.status(capture.phase, idleHint())
@@ -759,7 +770,7 @@ class HexKeyboard : InputMethodService() {
         } }
     }
     internal fun beginSpeech(command: ((String, Int) -> Unit)? = null): Boolean {
-        if (engine.emojiQuery != null || engine.secure || currentInputConnection == null || !capture.canStart ||
+        if (engine.exerciseField || engine.emojiQuery != null || engine.secure || currentInputConnection == null || !capture.canStart ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             view?.status(capture.phase, idleHint())
             return false
@@ -905,24 +916,27 @@ class HexKeyboard : InputMethodService() {
     /** A dictation's text, for the field it was spoken in ([spokenIn]): typed there even with the keyboard hidden, or
      * dropped when that field is gone. */
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
-        if (!field.takes(spokenIn, currentInputConnection != null, engine.secure)) {
+        if (recoveryField == spokenIn || engine.exerciseField ||
+            !field.takes(spokenIn, currentInputConnection != null, engine.secure)) {
             keep(text, heard, options, field.appOf(spokenIn))
             return
         }
         // The editor sees one transition from provisional words to the final draft.
-        val composing = currentInputConnection?.takeIf { editorPreview.active }
-        composing?.beginBatchEdit()
-        try {
-            if (!capture.hasNewerRecording) view?.settle(text)
-            if (insertSpoken(text,heard,options) && !capture.hasNewerRecording) {
-                bar?.completed() ?: view?.completed()
-            }
-        } finally { composing?.endBatchEdit() }
+        if (editorPreview.uncertainSpeech || editorPreview.active && !editorPreview.clear()) {
+            recoveryField = spokenIn
+            keep(text,heard,options,field.appOf(spokenIn))
+            return
+        }
+        if (!insertSpoken(text,heard,options)) {
+            recoveryField = spokenIn
+        } else if (!capture.hasNewerRecording) {
+            view?.settle(text)
+            bar?.completed() ?: view?.completed()
+        }
         if (!capture.hasNewerRecording) leaveVoiceOnly()
     }
     private fun insertSpoken(text: String, heard: String, options: SpeechOptions): Boolean {
-        // An older queued take can finish while the next take is showing partials.
-        editorPreview.clear()
+        if (editorPreview.active && !editorPreview.clear()) return false
         // Read now, so a toggle or text changed while it transcribed applies to this dictation. Hex's own
         // fields, such as Settings' practice box, never get the signature.
         val own = currentInputEditorInfo?.packageName == packageName
@@ -980,6 +994,7 @@ class HexKeyboard : InputMethodService() {
             insertSpoken(waiting.text, waiting.heard, waiting.options)
     }
     private fun dropKept() {
+        recoveryField = null
         val had = kept != null
         kept = null; main.removeCallbacks(forgetKept)
         // The collapsed bar's "dictation waiting" line goes with it.

@@ -12,7 +12,10 @@ internal interface KeyboardTextTarget {
     val connected: Boolean
     val connectionToken: Any? get() = if (connected) this else null
     fun wordAt(token: Any,caret: Int): EditorWord? = null
+    fun liveWordAt(token: Any,caret: Int): EditorWord? = wordAt(token,caret)
     fun replaceWord(token: Any,word: EditorWord,text: String,owns: () -> Boolean): Boolean = false
+    fun replaceWord(token: Any,word: EditorWord,text: EditorWord.Pick,owns: () -> Boolean): Boolean =
+        replaceWord(token,word,text.written,owns)
     fun honeyContext(token: Any, caret: Int): Pair<String,String>? = null
     fun replaceOwned(token: Any, caret: Int, suffix: String, replacement: String): Boolean = false
     fun before(length: Int): String?
@@ -56,7 +59,11 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
         val input = ic?.takeIf { it === token } ?: return null
         return EditorWord.read(input,caret)?.takeIf { input === ic }
     }
-    override fun replaceWord(token: Any,word: EditorWord,text: String,owns: () -> Boolean): Boolean {
+    override fun liveWordAt(token: Any,caret: Int): EditorWord? {
+        val input = ic?.takeIf { it === token } ?: return null
+        return EditorWord.read(input,caret,1)?.takeIf { input === ic }
+    }
+    override fun replaceWord(token: Any,word: EditorWord,text: EditorWord.Pick,owns: () -> Boolean): Boolean {
         val input = ic?.takeIf { it === token } ?: return false
         return word.replace(input,text) { input === ic && owns() }
     }

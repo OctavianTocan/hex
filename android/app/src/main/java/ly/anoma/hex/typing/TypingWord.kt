@@ -109,6 +109,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     var standIn = false
     // No-learning editors can consult the dictionary without caching their prefixes.
     var retainContext = true
+    internal var exercise = false
     /** Labs › Keyboard › Adaptive touch while it is on: taps are read on your own key centres once it has them. */
     var adaptive: AdaptiveTouch? = null
         set(value) {
@@ -488,7 +489,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             taps.add(if (personal != null) decoder.score(personal, x, y, loose) else tap)
             drawn.add(tap)
             if (pointGrid !== grid) { pointGrid = grid; points.clear(); loosening.clear() }
-            points.add(KeyPoint(x, y)); loosening.add(loose)
+            if (!exercise) { points.add(KeyPoint(x, y)); loosening.add(loose) }
             if (fastTaps != null) speeds.add(fast)
             if (personal != null) personalized = true
         }

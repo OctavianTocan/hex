@@ -249,7 +249,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Keyboard -> ly.anoma.hex.own.VoiceKey.entries.map { it.title } +
         listOf(R.string.local_currency, R.string.own_side_key, R.string.emoji_favourites, R.string.letter_spaces,
         R.string.shifted_words, R.string.adaptive_touch, R.string.honey_grid, R.string.own_voice_key, R.string.number_row,
-        R.string.thumb_title, R.string.fit_adjust, R.string.fit_manage, R.string.fit_start, R.string.fit_improve,
+        R.string.thumb_title, R.string.fit_adjust, R.string.fit_manage, R.string.fit_start, R.string.fit_check, R.string.fit_improve,
         R.string.fit_reset_refinement, R.string.fit_reset_centres, R.string.custom_height, R.string.own_group_touch,
         R.string.own_one_handed, R.string.fast_taps, R.string.settings_swipe, R.string.own_second)
     Page.Bar -> listOf(R.string.clipboard_keys, R.string.tools_between_words, R.string.keyboard_tools, R.string.hex_key_left, R.string.volume_in_menu)
