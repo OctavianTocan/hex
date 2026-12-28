@@ -83,7 +83,9 @@ internal class SpellingSearch<T : SpellingSearch.Owner>(
         }
     }
 
-    private fun finishRevisit(owner: T) {
+    fun pending(owner: T) = pendingRevisit === owner
+
+    fun finishRevisit(owner: T) {
         if (pendingRevisit !== owner) return
         pendingRevisit = null
         if (owner.valid()) resume()

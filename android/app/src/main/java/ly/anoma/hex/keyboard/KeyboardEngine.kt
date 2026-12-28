@@ -807,9 +807,10 @@ internal class KeyboardEngine(
                     val ranked = snapshot.rank()
                     showWord(token,Suggestion.withEmoji(ranked.map(::shown),emojiFor(w)),typed)
                     if (middleAllowed() && !afterOnce().isNullOrEmpty()) {
-                        val range = target.inspectWord(request.connection,request.caret)
-                        if (range != null && request.valid() && range.spelling == token &&
-                            range.start + token.length == request.caret) completeMiddle(request,range,w)
+                        inspectMiddle(request) { range ->
+                            if (range != null && w.token == token && range.spelling == token &&
+                                range.start + token.length == request.caret) completeMiddle(request,range,w)
+                        }
                     }
                     // Only a pause can start the bounded fallback. Do not disturb
                     // a real correction or an already compelling completion.
@@ -1457,11 +1458,37 @@ internal class KeyboardEngine(
         }
     }
 
+    private fun inspectMiddle(owner: WordOwner, receive: (EditorWord?) -> Unit) {
+        val began = System.nanoTime()
+        background.execute {
+            if (owner.generation != spelling.generation) return@execute
+            val range = guard("cursor context",null as EditorWord?) {
+                target.inspectWord(owner.connection,owner.caret)
+            }
+            val deliver = Runnable {
+                if (owner.valid() && middleAllowed() && System.nanoTime() - began < 350_000_000L) receive(range)
+                else spelling.finishRevisit(owner)
+            }
+            main?.post(deliver) ?: deliver.run()
+        }
+    }
+
     private fun lookAgain(owner: WordOwner): Boolean {
+        if (!middleAllowed()) return revisit(owner,target.wordAt(owner.connection,owner.caret))
+        inspectMiddle(owner) { range ->
+            if (spelling.pending(owner) && !guard("cursor choices",false) { revisit(owner,range) }) spelling.finishRevisit(owner)
+        }
+        return true
+    }
+
+    private fun revisit(owner: WordOwner, inspected: EditorWord?): Boolean {
         val active = word ?: return false
         if (surfaceHasDraft() || heldAnchor != null || undo != null || middleUndo != null || swept != null) return false
-        val range = if (middleAllowed()) target.inspectWord(owner.connection,owner.caret)
-            else target.wordAt(owner.connection,owner.caret)
+        // At the start of an unknown word keep the existing spelling action.
+        val range = if (inspected != null && inspected.spelling.isEmpty() && inspected.right.firstOrNull()?.isLetter() == true &&
+            listOfNotNull(active.decoder.model,active.twin?.decoder?.model).none {
+                it.index(inspected.right.takeWhile(Char::isLetter).lowercase()) >= 0
+            }) target.wordAt(owner.connection,owner.caret) else inspected
         if (!owner.valid()) return false
         val old = wordOffer
         val hostChanged = old != null && old != range

@@ -61,8 +61,9 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
         return EditorWord.read(input,caret)?.takeIf { input === ic }
     }
     override fun inspectWord(token: Any,caret: Int): EditorWord? {
-        val input = ic?.takeIf { it === token } ?: return null
-        return EditorWord.inspect(input,caret)?.takeIf { input === ic }
+        // The worker receives only the connection captured by the IME thread.
+        val input = token as? InputConnection ?: return null
+        return EditorWord.inspect(input,caret)
     }
     override fun liveWordAt(token: Any,caret: Int): EditorWord? {
         val input = ic?.takeIf { it === token } ?: return null
