@@ -19,6 +19,7 @@ internal class DotScopeView(context: Context) : View(context) {
     private val heard = Heard()
     private val stage = Stage(resources.displayMetrics.density)
     private var scene = Scene.Dots
+    val fillsWell get() = scene == Scene.Radiance
     private var gain = 1f
     private var running = false
 
@@ -44,7 +45,7 @@ internal class DotScopeView(context: Context) : View(context) {
     }
 
     fun dismiss(host: android.view.ViewGroup) {
-        if (running && scene == Scene.Radiance && finish == null) exit(host, success = false)
+        if (running && fillsWell && finish == null) exit(host, success = false)
     }
 
     private fun exit(host: android.view.ViewGroup, success: Boolean) {
@@ -52,7 +53,7 @@ internal class DotScopeView(context: Context) : View(context) {
         finish?.cancel()
         val bounds = android.graphics.Rect(0,0,width,height)
         host.offsetDescendantRectToMyCoords(this,bounds)
-        val radiance = scene == Scene.Radiance
+        val radiance = fillsWell
         val frame = object : View(context) {
             private val motif = scene
             private val elapsed = heard.processingMs
@@ -64,6 +65,15 @@ internal class DotScopeView(context: Context) : View(context) {
             }
         }
         frame.layout(bounds.left,bounds.top,bounds.right,bounds.bottom)
+        // The overlay no longer inherits the recording field’s rounded outline.
+        if (radiance) {
+            frame.outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, view.height / 2f)
+                }
+            }
+            frame.clipToOutline = true
+        }
         host.overlay.add(frame)
         val animation = ValueAnimator.ofFloat(1f,0f)
         finish = animation
