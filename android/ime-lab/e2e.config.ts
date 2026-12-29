@@ -7,7 +7,7 @@ if (!/^emulator-\d+$/.test(device) ||
   throw Error('Requires the isolated h4xLab29975082 emulator')
 }
 export default {
-  tests: 'keyboard.e2e.ts',
+  tests: '*.e2e.ts',
   workers: 1,
   targets: [{name:'h4x',platform:'custom'}],
 } satisfies E2EConfig

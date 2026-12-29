@@ -8,8 +8,7 @@ function drive(...args: string[]) {
 }
 function tap(x:number,y:number) { drive('tap',String(x),String(y)) }
 function inspect() {
-  let tree = drive('snapshot')
-  if (!tree.includes('selection ')) tree = drive('snapshot')
+  const tree = drive('snapshot','--force-full')
   const field = tree.match(/selection [0-9]+ [0-9]+ [a-z]+ \[(.*?)\]/)?.[1]?.replaceAll('·',' ')
   if (field === undefined) throw Error('Missing editor state')
   const range = tree.match(/selection (\d+) (\d+)/)
@@ -142,4 +141,23 @@ test('autocorrection followed by a prose colon', async () => {
   tap(75,2162)
   tap(325,2010)
   expect(inspect()).toBe('The: x|')
+})
+
+test('revisit a completed word and cross exactly one existing space', async () => {
+  seed(150,490)
+  tap(510,187)
+  tap(268,189)
+  expect(inspect()).toBe('We can me|e tomorrow.')
+  tap(536,1520)
+  expect(inspect()).toBe('We can measure |tomorrow.')
+})
+test('swiped word and alternate accept a comma without swallowing the next gap', async () => {
+  seed(930,360)
+  drive('swipe','479','1669','908','1669')
+  expect(inspect()).toBe('To|')
+  tap(538,1515)
+  expect(inspect()).toBe('Too|')
+  tap(216,2170)
+  tap(325,2010)
+  expect(inspect()).toBe('Too, x|')
 })

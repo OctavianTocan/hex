@@ -25,3 +25,11 @@ Install the h4x APK and LAB/editor/editor.apk on that emulator only. Enable and 
     E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 node_modules/.bin/e2e run keyboard.e2e.ts --retries 0 --reporter list
 
 The custom target avoids a second lease and the headless test keyboard. Stop on focus, IME or AVD mismatch. Refresh the TypeScript files before a rerun. Keep traces in LAB. The Spanish samples check Spanish surrounding text under the same keyboard. Language switching needs a separate run. A failure from a missing key, setup, permissions or different geometry is an infrastructure failure.
+
+## Additional settings run
+
+Use an onboarded lab instance only. In Writing tools → Models → Dictation, explicitly select and download Cohere Transcribe 2 Nano, confirm the 528 MB file has finished, then update in place using the same disposable lab key. Exercise silent capture with emulator host audio disabled. Return to the app’s settings home, close any expanded groups, then run the following separately from the editor tests. It checks persistence and defaults without enabling collection.
+
+    E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 node_modules/.bin/e2e run settings.e2e.ts --retries 0 --reporter list
+
+A successful silent capture cannot establish recognition accuracy, loading of every weight or physical device latency. Confirm any speech performance claim with known synthetic speech and editor-visible text on a supported device. Never package the editor or its signing key in h4x.
