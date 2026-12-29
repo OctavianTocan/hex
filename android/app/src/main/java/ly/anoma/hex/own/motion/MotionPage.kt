@@ -422,18 +422,23 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                     val resolved = Models.pinned(context, options)?.forSpeech(options) ?: options
                     resolved.spoken.code.uppercase().take(4)
                 }
-                val left = remember(context) { ly.anoma.hex.typing.TypingPreferences(context).hexKeyLeft }
                 @Composable fun control(accept: Boolean) {
                     Box(Modifier.size(36.dp).background(colorResource(if (accept) R.color.key else R.color.modifier), CircleShape),
                         contentAlignment = Alignment.Center) {
-                        androidx.compose.foundation.Image(
-                            androidx.compose.ui.res.painterResource(if (accept) R.drawable.ic_check else R.drawable.ic_cancel),
+                        if (accept) AndroidView(
+                            factory = { FinishIcon(it).apply {
+                                setImageResource(R.drawable.ic_check)
+                                imageTintList = android.content.res.ColorStateList.valueOf(ink)
+                            } },
+                            modifier = Modifier.size(19.dp),
+                            update = { it.processing(processing) }
+                        ) else androidx.compose.foundation.Image(
+                            androidx.compose.ui.res.painterResource(R.drawable.ic_cancel),
                             contentDescription = null, modifier = Modifier.size(19.dp),
-                            alpha = if (accept && processing) .4f else 1f,
                             colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(ink)))
                     }
                 }
-                control(left)
+                control(false)
                 Row(Modifier.weight(1f).clip(CircleShape).background(colorResource(R.color.sheet))
                     .padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -451,7 +456,7 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                             textAlign = if (live) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center,
                             fontSize = 15.sp, color = Color(ink)))
                 }
-                control(!left)
+                control(true)
             }
             2 -> {
                 androidx.compose.ui.viewinterop.AndroidView(
