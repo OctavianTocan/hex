@@ -214,10 +214,18 @@ internal fun WriterPage(grammar: Boolean) {
         }
     }
     Heading(R.string.local_for_role)
-    Label(stringResource(R.string.local_explained, role), size = 14, muted = true, mod = Modifier.padding(horizontal = 12.dp))
+    Label(stringResource(R.string.local_explained, role) + "\n" + stringResource(R.string.writer_order), size = 14, muted = true, mod = Modifier.padding(horizontal = 12.dp))
     if (!Language.able) Card { Entry(stringResource(R.string.models_device)) }
-    Writer.entries.filter { grammar || !it.grammarOnly }.sortedByDescending { it.model.store.state.value == State.Ready }.forEach { writer ->
-        key(writer) { Card { Fetch(writer.model, writer.title, writer.detail, writer, changed, revision, grammar) } }
+    // Nobody has scored these on one test, so they stand by size: those the phone has room for, the largest first, then the rest.
+    val (fit, large) = remember(files) { Writer.entries.filter { grammar || !it.grammarOnly }.sortedByDescending { it.model.bytes }.partition { it.model.roomy(context) } }
+    val general = fit.filter { !it.grammarOnly }
+    (fit + large).forEach { writer ->
+        val badges = listOfNotNull(R.string.writer_largest.takeIf { writer == general.firstOrNull() && general.size > 1 },
+            R.string.model_smallest.takeIf { writer == general.lastOrNull() && general.size > 1 }, R.string.writer_too_large.takeIf { writer in large })
+        key(writer) { Card {
+            Fetch(writer.model, writer.title, writer.detail, writer, changed, revision, grammar)
+            if (badges.isNotEmpty()) Column(Modifier.padding(start = 16.dp, bottom = 12.dp)) { Badges(badges) }
+        } }
     }
 }
 

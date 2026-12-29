@@ -25,7 +25,8 @@ import kotlin.math.roundToInt
  * [collapsed]: the keys are hidden in this field, from the recording strip or the Hex menu. A floating [VoicePill]
  * takes the full keyboard's place, waits idle for the next dictation and brings the keys back. */
 internal class VoiceBarView(context: Context, private val tap: () -> Unit, private val cancel: () -> Unit,
-                            expand: () -> Unit = {}, undo: () -> Unit = {}, switch: () -> Unit = {}, change: () -> Unit = {}, val collapsed: Boolean = false) : LinearLayout(context) {
+                            expand: () -> Unit = {}, undo: () -> Unit = {}, switch: () -> Unit = {}, change: () -> Unit = {}, val collapsed: Boolean = false,
+                            /** Stands over the small bar. */ val tools: ly.anoma.hex.own.EditingRow? = null) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
     private val look = ly.anoma.hex.own.KeyLook(context)
     private fun dp(value: Int) = (value * density).roundToInt()
@@ -80,6 +81,8 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
             insets
         }
         setPadding(dp(8), dp(6), dp(8), dp(REST))
+        orientation = VERTICAL
+        if (tools != null) addView(tools, LayoutParams(-1, tools.rowHeight).apply { bottomMargin = dp(6) })
         addView(small, LayoutParams(-1, dp(VoicePill.HEIGHT)))
     }
 

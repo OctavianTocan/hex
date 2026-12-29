@@ -235,9 +235,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val language = TextView(context)
     private val speech = TextView(context)
     private var slim = false
-    /** Radiance in Standard and Compact: the light fills the strip behind inset, shaped controls. */
+    /** Standard and Compact: the scene has the whole strip, behind the controls too. */
     private var glow = false
-    private fun glows() = !idle && !panel && (!slim || singleLine) && scope.fillsWell
+    private fun glows() = !idle && !panel && (!slim || singleLine)
     private val singleLine get() = slim && !compact
     private var transcriptTail = ""
     private var fallback = R.string.keyboard_recording
@@ -573,8 +573,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             marginStart = side + if (hexKeyLeft) idleHex else 0
             marginEnd = side + if (hexKeyLeft) 0 else idleHex
         }
-        // In Standard, Radiance blooms across the bar under the controls, with
-        // no separate sheet flashing behind the light. Preserve the transcript layouts.
+        // The scene runs across the bar under the controls, with no separate sheet
+        // flashing behind it. Preserve the transcript layouts.
         glow = glows()
         scope.open = glow
         collapsing = collapses()
@@ -588,7 +588,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             marginEnd = if (glow) px(FIELD) else side + cancelWidth + dp(4)
         }
         well.clipToOutline = !glow
-        // Inside Radiance's light the words keep clear of the controls. Elsewhere the field already does.
+        // Over a scene that runs behind the controls the words keep clear of them. Elsewhere the field already does.
         if (singleLine) speech.layoutParams = LayoutParams(-1, -1).apply {
             marginStart = if (glow) side + cancelWidth + collapseWidth - px(FIELD) + dp(4) else dp(14)
             marginEnd = if (glow) side + cancelWidth - px(FIELD) + dp(4) else dp(14)
@@ -1001,16 +1001,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                     SpeechPhase.Transcribing -> R.string.keyboard_transcribing
                     else -> R.string.keyboard_recording
                 }
-                scope.layoutParams = LayoutParams(-1, -1).apply {
-                    val aside = if (scope.fills) 0 else dp(6)
-                    marginStart = aside; marginEnd = aside
-                }
+                scope.layoutParams = LayoutParams(-1, -1)
                 showWords()
             } else {
                 val keepText = processing && slim && speech.text.isNotEmpty() &&
                     speech.text != context.getString(R.string.own_voice_wait) && speech.text != context.getString(R.string.own_voice_heard)
-                scope.layoutParams = if (scope.fills) LayoutParams(-1, -1) else
-                    LayoutParams(if (slim) dp(46) else -1, -1, Gravity.END).apply {
+                scope.layoutParams = if (!slim) LayoutParams(-1, -1) else
+                    LayoutParams(dp(46), -1, Gravity.END).apply {
                         marginStart = dp(6)
                         marginEnd = dp(6)
                     }
@@ -1091,8 +1088,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         dressControls()
         well.clipBounds = null
         cancelKey.alpha = 1f
-        // Radiance opens from the center. A second reveal would cut the bloom in half.
-        if (idle || slim || (!panel && scope.fillsWell) || !ValueAnimator.areAnimatorsEnabled()) return
+        // Scenes open from the middle by themselves. A second reveal would cut them in half.
+        if (idle || slim || !panel || !ValueAnimator.areAnimatorsEnabled()) return
         cancelKey.alpha = 0f
         reveal = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 240; interpolator = DecelerateInterpolator()
@@ -1149,7 +1146,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
 
     private companion object {
-        /** From the screen's edge to Radiance's field, as in Gboard. */
+        /** From the screen's edge to the scene's field, as in Gboard. */
         const val FIELD = 12.5f
     }
 }

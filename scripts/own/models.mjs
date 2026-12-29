@@ -25,6 +25,17 @@ const lists = new Map()
 for (const [, name, body] of (artifacts + definitions).matchAll(/const (\w+_LANGUAGES): &\[&str\] = &\[([\s\S]*?)\];/g))
   lists.set(name, [...body.matchAll(/"([^"]+)"/g)].map((m) => m[1]))
 
+// What each error rate was measured on (model_benchmarks.rs). A figure whose test wasn't recorded has no dataset.
+const benchmarks = read("model_benchmarks")
+const records = new Map([...benchmarks.matchAll(/const (\w+): BenchmarkRecord = BenchmarkRecord \{([\s\S]*?)\n\};/g)].map(([, name, body]) => [name, body]))
+const field = (name, key) => {
+  const body = records.get(name) ?? ""
+  const plain = body.match(new RegExp(`\\b${key}: (?:Some\\()?(?:ErrorMetric::)?"?([^",)]+)`))?.[1]
+  const [, metric, , language] = body.match(/unrecorded\(ErrorMetric::(\w+), ([\d.]+), "(\w+)"\)/) ?? []
+  return plain ?? { metric, language }[key] ?? (body.match(/\.\.(\w+_RECORD)/) ? field(body.match(/\.\.(\w+_RECORD)/)[1], key) : undefined)
+}
+const measured = new Map([...benchmarks.matchAll(/TranscriptionModelId::(\w+) => Some\((\w+)\)/g)].map(([, id, name]) => [id, name]))
+
 const rows = []
 const left = []
 for (const [, body] of definitions.matchAll(/\n    ModelDefinition \{([\s\S]*?)\n    \},/g)) {
@@ -37,7 +48,11 @@ for (const [, body] of definitions.matchAll(/\n    ModelDefinition \{([\s\S]*?)\
   if (!FAMILIES.has(file.family)) { left.push(`${name}: ${file.family}`); continue }
   const errors = body.match(/word_error_rate: Some\(([\d.]+)\)/)?.[1] ?? ""
   const hint = /accepts_language_hint: true/.test(body) ? "hint" : ""
-  rows.push([id, name, file.bytes, file.sha256, `${file.repository}/resolve/${file.revision}/${file.file}`, languages.join(" "), errors, hint].join("\t"))
+  const record = measured.get(id)
+  // How many seconds of speech it writes in one, on a computer nobody recorded: good for comparing models, not for a phone.
+  const speed = body.match(/realtime: "~?(\d+)x"/)?.[1] ?? ""
+  const test = errors ? [record ? field(record, "language") : "en", (record && field(record, "dataset")) ?? "", (record && field(record, "metric")) === "Cer" ? "letters" : "words"] : ["", "", ""]
+  rows.push([id, name, file.bytes, file.sha256, `${file.repository}/resolve/${file.revision}/${file.file}`, languages.join(" "), errors, hint, speed, ...test].join("\t"))
 }
 if (rows.length < 5) throw new Error("The Mac's list has changed its shape: only " + rows.length + " models read")
 // Telegram's TinyASR isn't on the Mac: one small pack per group of languages Android dictates, on its own engine (TinyAsr.kt).
@@ -55,7 +70,7 @@ for (const [id, name, bytes, sha256, file, languages] of [
   ["Ar", "Arabic", 31288180, "ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3", "ar", "ar"],
   ["He", "Hebrew", 37799563, "dcda824d137c690816796803af6dfccaab82beb3a1d9387e446803b12aa2d365", "he", "he"],
   ["El", "Greek", 35845004, "d3f8672c1908d2bcc34c92ee33b32ea89deea0c0e94559b923d5b4a7f3cc2361", "el", "el"],
-]) rows.push([`TinyAsr${id}`, `TinyASR · ${name}`, bytes, sha256, `${TINY}/${file}.tzf.gz`, languages, "", "hint"].join("\t"))
+]) rows.push([`TinyAsr${id}`, `TinyASR · ${name}`, bytes, sha256, `${TINY}/${file}.tzf.gz`, languages, "", "hint", "", "", "", ""].join("\t"))
 const out = `${root}android/app/src/main/assets/models/own.txt`
 writeFileSync(out, rows.join("\n") + "\n")
 console.log(`${rows.length} models written. Left out:\n  ${left.join("\n  ")}`)

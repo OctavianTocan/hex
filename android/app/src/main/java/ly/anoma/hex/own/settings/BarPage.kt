@@ -92,9 +92,8 @@ internal fun EditingPage() {
         if (tools.none { it.second }) ly.anoma.hex.Label(stringResource(R.string.own_no_tools))
     }
     ToolOrder(tools, { it.icon }, { it.title }) { list ->
-        order = if (list == EditTool.entries.map { it to (it.ordinal <= EditTool.End.ordinal) }) ""
-            else list.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
-        look.editOrder = order
+        EditTool.arrange(look, list)
+        order = look.editOrder
     }
     }
 }
@@ -156,7 +155,7 @@ private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> In
                         Image(painterResource(look.icon(icon(tool))), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
                         Box(Modifier.weight(1f)) {
                             val standard = when (tool) {
-                                is EditTool -> tool.ordinal <= EditTool.End.ordinal
+                                is EditTool -> tool.standing
                                 is BarTool -> tool.standing
                                 else -> false
                             }

@@ -223,6 +223,10 @@ internal enum class Scene(val title: Int) {
     /** Water: it fills the bar, sloshes, and drains. */
     private fun tide(canvas: Canvas, stage: Stage) = with(stage) {
         val m = motion
+        // It stands in the field's own round vessel.
+        val round = if (corner > 0f) minOf(corner, middle) else RadianceScene.corner(wide, high, dp)
+        path.rewind(); path.addRoundRect(0f, -2f * round, wide, high, round, round, Path.Direction.CW)
+        canvas.clipPath(path)
         val steps = (wide / (3f * dp)).toInt().coerceIn(8, 176)
         for (layer in 2 downTo 0) {
             path.rewind()

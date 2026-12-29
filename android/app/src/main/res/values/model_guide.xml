@@ -1,4 +1,21 @@
 <resources>
+    <string name="model_picks">Best for %1$s</string>
+    <string name="model_smallest">Smallest</string>
+    <string name="model_order_accuracy">Accuracy</string>
+    <string name="model_order_accuracy_detail">Fewest mistakes in %1$s first. The figures come from clear test recordings, so expect more mistakes in everyday use. “About” means the test wasn’t named.</string>
+    <string name="model_order_speed">Speed</string>
+    <string name="model_order_speed_detail">Fastest first. Speeds were measured on a computer. Your phone is slower, and the order can differ.</string>
+    <string name="model_order_size">Size</string>
+    <string name="model_order_size_detail">Smallest download first.</string>
+    <string name="model_errors">%1$s%% of words wrong</string>
+    <string name="model_errors_about">About %1$s%% of words wrong</string>
+    <string name="model_errors_letters">%1$s%% of characters wrong</string>
+    <string name="model_unmeasured">No %1$s test</string>
+    <string name="model_speed">%1$d× as fast as speech</string>
+    <string name="model_speed_unknown">Not measured</string>
+    <string name="writer_order">Nobody has tested these against each other, so the largest that suits your phone comes first. Larger ones usually write better and take longer.</string>
+    <string name="writer_largest">Largest that suits your phone</string>
+    <string name="writer_too_large">Large for this phone</string>
     <string name="guide_details">Model details</string>
     <string name="guide_compare">Compare upstream results</string>
     <string name="guide_english">English · short clips</string>
