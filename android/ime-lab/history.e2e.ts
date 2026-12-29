@@ -28,6 +28,9 @@ if (phase === 'ordinary' || phase === 'restricted') {
   for (let i=0; i<10; i++) test(phase + ' punctuation ' + i, async () => {
     editor()
     drive('tap',phase === 'ordinary' ? '150' : '925','863')
+    drive('tap','540','2160')
+    expect(drive('snapshot','--force-full')).toContain('[Thank·you·so·]')
+    drive('tap',phase === 'ordinary' ? '150' : '925','863')
     drive('tap','216','2170')
     expect(drive('snapshot','--force-full')).toContain('[Thank·you·so,')
   })
@@ -53,5 +56,22 @@ if (phase === 'review' || phase === 'restart' || phase === 'deleted') {
     expect(preview).not.toContain('Thank you so')
     expect(preview).not.toContain('local.h4x.editor')
     expect(preview).not.toContain('"id":')
+  })
+}
+
+if (phase === 'performance') {
+  test('stopped performance history after restart', async () => {
+    const tree = settings()
+    const toggle = tree.split('\n').find(line => line.includes('Measure model performance'))
+    expect(toggle).toContain('[unchecked]')
+    const count = Number(process.env.H4X_EXPECTED_COUNT)
+    expect(count).toBeGreaterThan(0)
+    press('Review performance')
+    const preview = settings()
+    expect(preview).toContain('Save all ' + count + ' events')
+    expect(preview).toContain('wordPreference=')
+    for (const excluded of ['Thank you so','local.h4x.editor','"context":','"proposal":','"id":']) {
+      expect(preview).not.toContain(excluded)
+    }
   })
 }
