@@ -60,7 +60,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         }
         addView(note, LayoutParams(-1, -1).apply { marginStart = dp(SIDE); marginEnd = dp(SIDE) })
         undoChip.apply {
-            setText(R.string.own_tool_undo); contentDescription = context.getString(R.string.keyboard_undo_dictation)
+            setText(R.string.keyboard_undo); contentDescription = context.getString(R.string.keyboard_undo_dictation)
             useInter(500); setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
             gravity = Gravity.CENTER; includeFontPadding = false; isFocusable = true
             val chip = android.graphics.drawable.InsetDrawable(GradientDrawable().apply {

@@ -24,6 +24,7 @@
     <string name="keyboard_note_low_memory">手机内存不足，本次使用了标准听写。</string>
     <string name="keyboard_cancel_dictation">取消听写</string>
     <string name="keyboard_finish_dictation">完成听写</string>
+    <string name="keyboard_undo">撤销</string>
     <string name="keyboard_undo_dictation">撤销听写</string>
     <string name="keyboard_kept">插入听写</string>
     <string name="keyboard_kept_discard">丢弃听写</string>

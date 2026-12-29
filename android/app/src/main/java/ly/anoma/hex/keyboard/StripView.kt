@@ -417,7 +417,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         idleRow.addView(toolsRow, LinearLayout.LayoutParams(0, -1, 1f))
         undoBox.apply {
             undoChip.apply {
-                text = context.getString(R.string.keyboard_undo_dictation); useInter(500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
+                text = context.getString(R.string.keyboard_undo); contentDescription = context.getString(R.string.keyboard_undo_dictation); useInter(500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
                 gravity = Gravity.CENTER; includeFontPadding = false; isFocusable = true
                 background = shape(key, dp(15).toFloat()); setPadding(dp(12), 0, dp(14), 0)
                 compoundDrawablePadding = dp(6)
@@ -861,8 +861,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // needs them) at 360 dp and large text; once the note goes, the chip has its words again.
         val look = undoLook(shared)
         if (undoChip.text.isEmpty() == look.label) {
-            undoChip.text = if (look.label) context.getString(R.string.keyboard_undo_dictation) else ""
-            undoChip.contentDescription = if (look.label) null else context.getString(R.string.keyboard_undo_dictation)
+            undoChip.text = if (look.label) context.getString(R.string.keyboard_undo) else ""
             undoChip.compoundDrawablePadding = if (look.label) dp(6) else 0
             undoChip.setPadding(dp(if (look.label) 12 else 13), 0, dp(if (look.label) 14 else 13), 0)
         }
@@ -1146,6 +1145,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
 }
 
 /** How Undo dictation looks beside the hint line: while a dictation's note shares the line ([shared]) the chip is its
- * ↶ alone and the note may take two lines; otherwise the chip says "Undo dictation" and the line is one. */
+ * ↶ alone and the note may take two lines; otherwise the chip says "Undo" and the line is one. */
 internal data class UndoLook(val label: Boolean, val noteLines: Int)
 internal fun undoLook(shared: Boolean) = if (shared) UndoLook(label = false, noteLines = 2) else UndoLook(label = true, noteLines = 1)
