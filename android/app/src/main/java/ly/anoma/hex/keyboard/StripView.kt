@@ -55,6 +55,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val quiet = color(R.color.quiet)
     private val key = color(R.color.key)
     private val barIcon = if (host.paints.google) BAR_ICON_SOLID else BAR_ICON
+    /** With Google's icons the tools and the microphone stand on scalloped faces and there is no Hex mark, as on a Pixel. */
+    private val pixel = host.paints.google
     private val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val stripHeight = px(if (landscape) KeyboardMetrics.STRIP_LANDSCAPE else KeyboardMetrics.STRIP)
     private val centre = px(if (landscape) KeyboardMetrics.STRIP_CENTER_LANDSCAPE else KeyboardMetrics.STRIP_CENTER)
@@ -262,8 +264,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     /** Hide keys sits beside Cancel. A minimized transcript has Restore there, and a password needs its keys. */
     private var collapsing = false
     private fun collapses() = !idle && !compact && !(panel && minimized) && !ime.engine.secure
-    /** The recording's picture, for the small voice bar to go on from. */
-    internal val light get() = scope
+    /** The light goes out as the keyboard slides away, and is back if it stays after all. */
+    internal fun light(on: Boolean) { scope.animate().alpha(if (on) 1f else 0f).setDuration(80).start() }
     fun panel(show: Boolean, minimized: Boolean = false) {
         panel = show
         this.minimized = minimized
@@ -333,6 +335,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             setOnClickListener { if (choosing) host.backInMenu() }
         }
         toolsKey.visibility = GONE
+        if (pixel) toolsKey.getChildAt(0).background =
+            ly.anoma.hex.own.VoiceFace(context, ly.anoma.hex.own.VoiceShape.Scallop, color(R.color.modifier))
         toolsKey.addView(toolsBack, LayoutParams(dp(barIcon), dp(barIcon), Gravity.CENTER))
         idleRow.addView(toolsKey, LinearLayout.LayoutParams(dp(44), -1))
         review.addView(badge, LayoutParams(dp(28), dp(24), Gravity.CENTER))
@@ -507,7 +511,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             collapseFace.isDuplicateParentStateEnabled = true
             collapseFace.background = ly.anoma.hex.own.VoiceFace(context, ly.anoma.hex.own.VoiceShape.Round, key)
             addView(collapseFace, LayoutParams(pill, pill, Gravity.CENTER))
-            addView(icon(R.drawable.ic_own_collapse), LayoutParams(dp(21), dp(21), Gravity.CENTER))
+            addView(icon(R.drawable.ic_own_collapse), LayoutParams(dp(24), dp(24), Gravity.CENTER))
             voiceClick { ime.collapseKeys(stays = true) }
         }
         addView(collapseKey, LayoutParams(cancelWidth, -1))
@@ -517,8 +521,10 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             hexFace.isDuplicateParentStateEnabled = true
             hexFace.background = finishShape
             addView(hexFace, LayoutParams(pill, pill, Gravity.CENTER))
-            mark.setImageResource(R.drawable.hex_mark); mark.imageTintList = ColorStateList.valueOf(ink)
-            addView(mark, LayoutParams(px(KeyboardMetrics.MARK), px(KeyboardMetrics.MARK), Gravity.CENTER))
+            mark.setImageResource(if (pixel) host.paints.icon(R.drawable.ic_own_dictate) else R.drawable.hex_mark)
+            mark.imageTintList = ColorStateList.valueOf(ink)
+            val size = px(if (pixel) 22f else KeyboardMetrics.MARK)
+            addView(mark, LayoutParams(size, size, Gravity.CENTER))
             check.setImageResource(host.paints.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
             addView(check, LayoutParams(dp(19), dp(19), Gravity.CENTER))
             setTag(R.id.own_felt, true)
@@ -577,6 +583,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val modifier = color(R.color.modifier)
         when {
             !idle -> finishShape.become(ly.anoma.hex.own.VoiceShape.Square, modifier, ly.anoma.hex.own.VoiceFace.STRONG)
+            pixel -> finishShape.become(ly.anoma.hex.own.VoiceShape.Scallop, modifier)
             Themes.gboard(context) -> finishShape.become(ly.anoma.hex.own.VoiceShape.Round, key)
             else -> finishShape.become(ly.anoma.hex.own.VoiceShape.Round, androidx.core.graphics.ColorUtils.setAlphaComponent(modifier, 0))
         }
@@ -918,7 +925,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         if (statusText.maxLines == 1) statusText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (choosing) 17f else 14f)
         if (choosing != roundBack) {
             roundBack = choosing
-            toolsKey.getChildAt(0).background = pressable(if (choosing) key else android.graphics.Color.TRANSPARENT)
+            if (!pixel) toolsKey.getChildAt(0).background = pressable(if (choosing) key else android.graphics.Color.TRANSPARENT)
         }
         hexKey.visibility = if (choosing && statusText.text == context.getString(R.string.own_edit)) INVISIBLE else VISIBLE
     }

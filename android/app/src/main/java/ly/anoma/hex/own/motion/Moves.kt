@@ -80,6 +80,9 @@ internal class Moves private constructor(context: Context) {
     /** What is said shows while it is said. */
     var fullKeys by switch("fullKeys", false)
     var slimVoice by switch("slimVoice", false)
+    var topJoin: TopJoin
+        get() = TopJoin.entries[saved.getInt("topJoin", 0).coerceIn(TopJoin.entries.indices)]
+        set(value) = saved.edit { putInt("topJoin", value.ordinal) }
     var expandedVoice by switch("expandedVoice", false)
     var liveWords by switch("liveWords", true)
 

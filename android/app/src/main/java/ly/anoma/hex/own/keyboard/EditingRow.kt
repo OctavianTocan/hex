@@ -38,6 +38,14 @@ internal enum class EditTool(val icon: Int, val title: Int, val direction: Int? 
     }
 }
 
+/** How the top bar meets the strip: one surface with a line between them as on a Pixel, or without it, or the bar gives way
+ * to a dictation, or it keeps its own shade. The order is what is saved. */
+internal enum class TopJoin(val title: Int, val detail: Int) {
+    Line(R.string.top_join_line, R.string.top_join_line_detail), Blend(R.string.top_join_blend, R.string.top_join_blend_detail),
+    Fade(R.string.top_join_fade, R.string.top_join_fade_detail), Hide(R.string.top_join_hide, R.string.top_join_hide_detail),
+    Tinted(R.string.top_join_tinted, R.string.top_join_tinted_detail)
+}
+
 /** A separate row so that the ordinary tools, autofill and suggestions are still available. */
 internal class EditingRow(context: Context, private val ime: HexKeyboard) : LinearLayout(context) {
     private val look = KeyLook(context)
@@ -71,8 +79,6 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Line
     init {
         orientation = HORIZONTAL
         val ink = context.getColor(R.color.ink)
-        val base = context.getColor(R.color.keyboard)
-        setBackgroundColor(ColorUtils.blendARGB(base, ink, .075f))
         setPadding(dp(2f), dp(3f), dp(2f), dp(3f))
         val enabled = EditTool.order(look).filter { it.second }.map { it.first }
         val iconInset = if (enabled.size > 10) dp(2f) else dp(5f)
@@ -109,7 +115,7 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Line
             buttons[tool] = button
             addView(button, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        update()
+        join(false)
     }
     fun moved(start: Int, end: Int) {
         if (actions.selected && start == end) actions.selecting = false
@@ -120,8 +126,30 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Line
         actions.selecting = false
         moved(ime.engine.selectionStart, ime.engine.selectionEnd)
     }
+    private var dictating = false
+    private val line = android.graphics.Paint().apply { color = context.getColor(R.color.rule) }
+    /** How the row meets the strip under it, and what it does during a dictation ([TopJoin]). */
+    fun join(dictating: Boolean, emoji: Boolean = false) {
+        val how = Moves.of(context).topJoin
+        val tint = if (how == TopJoin.Tinted) ColorUtils.blendARGB(context.getColor(R.color.keyboard), context.getColor(R.color.ink), .075f)
+            else android.graphics.Color.TRANSPARENT
+        setBackgroundColor(tint)
+        this.dictating = dictating
+        if (!emoji) update()
+        val shown = if (dictating && how == TopJoin.Fade) 0f else 1f
+        if (alpha != shown) animate().alpha(shown).setDuration(140).start()
+        invalidate()
+    }
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        super.dispatchDraw(canvas)
+        if (Moves.of(context).topJoin == TopJoin.Line)
+            canvas.drawRect(0f, height - maxOf(1f, resources.displayMetrics.density), width.toFloat(), height.toFloat(), line)
+    }
+    // A faded row can't be pressed by accident.
+    override fun onInterceptTouchEvent(event: android.view.MotionEvent) = dictating && Moves.of(context).topJoin == TopJoin.Fade
     fun update() {
-        visibility = if (!ime.engine.secure && buttons.isNotEmpty()) VISIBLE else GONE
+        val away = dictating && Moves.of(context).topJoin == TopJoin.Hide
+        visibility = if (!ime.engine.secure && buttons.isNotEmpty() && !away) VISIBLE else GONE
         buttons[EditTool.Select]?.apply {
             isSelected = actions.selecting
             setColorFilter(context.getColor(if (isSelected) R.color.accent_ink else R.color.ink))
