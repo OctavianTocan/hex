@@ -217,12 +217,6 @@ internal class KeyboardEngine(
     private fun advanceBefore(before: String, deleted: Int, inserted: String): String =
         (before.dropLast(deleted.coerceIn(0, before.length)) + inserted).takeLast(96)
 
-    private fun sameAnchor(anchor: String?, current: String): Boolean {
-        if (anchor == null) return false
-        return if (anchor.length >= 64 && current.length >= 64) anchor.takeLast(64) == current.takeLast(64)
-        else anchor == current
-    }
-
     private fun wordBeforeCursorMatches(w: TypingWord, before: String? = null): Boolean {
         val token = w.token
         if (token.isEmpty() || secure) return false
@@ -300,30 +294,9 @@ internal class KeyboardEngine(
     }
     private fun hangulKey(text: String) = !symbols && !secure && !keyEventEditor && text.length == 1 &&
         HangulComposer.isJamo(text[0]) && layoutLanguage() == Spoken.Korean
-    // Spaces, each remembered with the text before the cursor it left, so anything else in between
-    // (another key, a tap in the text) cancels it: a space for double-space, a picked suggestion's
-    // own space, and a space a pick held because the text after the cursor already separates it.
-    private var spaceAnchor: String? = null
-    private var spaceAt = 0L
-    private var pickedAnchor: String? = null
-    private var crossedAnchor: String? = null
-    // With Labs › Keyboard › Punctuation after autocorrect on, the space an autocorrection or a text replacement typed
-    // with its fix on space: a clause mark takes it as it takes a pick's ("keyboadr", space, "." gives "keyboard.").
-    // A space typed after an unchanged word keeps it. Off, it is never set, so nothing changes.
-    private var fixedAnchor: String? = null
-    private var heldAfterMark = false
-    private var heldAnchor: String? = null
-        set(value) {
-            field = value
-            heldAfterMark = false
-        }
+    private val anchors = EditorAnchors()
+    private fun clearSpaces() = anchors.reset()
 
-    private fun holdAfterMark(after: String) {
-        heldAnchor = after
-        heldAfterMark = true
-    }
-    /** A mark that just went against the word past a space typed by hand: Delete puts it back after that space. */
-    private var pulledAnchor: String? = null
     var secure = true
         private set
     // Undo dictation, as iPhone Hex's: the dictation just inserted and the text after it then, offered
@@ -345,9 +318,6 @@ internal class KeyboardEngine(
     // the strip offers its other readings, any of which takes its place, and delete takes it back.
     private data class Swiped(val word: String, val alternatives: List<String>)
     private var swiped: Swiped? = null
-    // The text before the cursor right after a swiped word: a letter, digit or opening mark tapped next goes in after
-    // a space, as Gboard keeps one pending; closing marks go against the word (SpaceRules.JOINERS).
-    private var swipeAnchor: String? = null
     // The word delete just took back and the text before the cursor then: the strip offers it again (Gboard).
     private var takenBack: Pair<String, String>? = null
     private val retries = SwipeRetries()
@@ -474,7 +444,7 @@ internal class KeyboardEngine(
             // The cursor left the word a swipe typed (or the place delete took it back from): its strip goes.
             val s = swiped; val back = takenBack
             if (!swiping && ((s != null && (newSelStart != newSelEnd || !endsWith(s.word))) ||
-                    (back != null && (newSelStart != newSelEnd || !sameAnchor(back.second, before()))))) {
+                    (back != null && (newSelStart != newSelEnd || !anchors.sameAnchor(back.second, before()))))) {
                 forgetSwipe(); retries.forget(); showStrip(emptyList())
             }
             refreshCaps()
@@ -702,9 +672,9 @@ internal class KeyboardEngine(
         // anchors for a colon after a correction or a letter after ?!. Never
         // keep a double-space timer or swipe across the switch.
         resetTyping()
-        spaceAnchor = null
-        pulledAnchor = null
-        swipeAnchor = null
+        anchors.spaceAnchor = null
+        anchors.pulledAnchor = null
+        anchors.swipeAnchor = null
         showStrip(emptyList())
     }
     /** As on Gboard, a space after a symbol goes back to the letters. */
@@ -729,7 +699,7 @@ internal class KeyboardEngine(
         steady.forget()
         cancelChip(); word?.reset(); undo = null; expectedCaret = -1; pendingCarets.clear(); prefix = ""; kept.drop()
     }
-    private fun clearSpaces() { crossedAnchor = null; pulledAnchor = null; spaceAnchor = null; pickedAnchor = null; fixedAnchor = null; heldAnchor = null; swipeAnchor = null }
+
 
     // Labs › Keyboard › Adaptive touch while it is on: the word reads your own key centres once it has them.
     internal var exerciseField = false
@@ -1153,7 +1123,7 @@ internal class KeyboardEngine(
         clearSpaces()
         resetTyping()
         val after = advanceBefore(b, 0, inserted)
-        if (holds) heldAnchor = after else pickedAnchor = after
+        if (holds) anchors.heldAnchor = after else anchors.pickedAnchor = after
         wordEnded(after)
         showPredictions(after)
         inputDone()
@@ -1294,8 +1264,8 @@ internal class KeyboardEngine(
         val was = before(); val base = selStart
         if (!replace(old, new)) return false
         val now = before()
-        fun moved(anchor: String?) = if (sameAnchor(anchor, was)) now else anchor
-        spaceAnchor = moved(spaceAnchor); pickedAnchor = moved(pickedAnchor); fixedAnchor = moved(fixedAnchor); pulledAnchor = moved(pulledAnchor)
+        fun moved(anchor: String?) = if (anchors.sameAnchor(anchor, was)) now else anchor
+        anchors.spaceAnchor = moved(anchors.spaceAnchor); anchors.pickedAnchor = moved(anchors.pickedAnchor); anchors.fixedAnchor = moved(anchors.fixedAnchor); anchors.pulledAnchor = moved(anchors.pulledAnchor)
         if (expectedCaret >= 0) recordExpectedCaret(if (base >= 0) base - old.length + new.length else -1)
         return true
     }
@@ -1545,7 +1515,7 @@ internal class KeyboardEngine(
 
     private fun revisit(owner: WordOwner, range: EditorWord?): Boolean {
         val active = word ?: return false
-        if (surfaceHasDraft() || heldAnchor != null || undo != null || middleUndo != null || swept != null) return false
+        if (surfaceHasDraft() || anchors.heldAnchor != null || undo != null || middleUndo != null || swept != null) return false
         if (!owner.valid()) return false
         val old = wordOffer
         val hostChanged = old != null && old != range
@@ -1812,9 +1782,9 @@ internal class KeyboardEngine(
 
     // A space a pick held goes in before the next word starts; returns the text before the cursor.
     private fun takeHeldSpace(before: String): String {
-        val held = sameAnchor(heldAnchor, before)
-        if (!held && !sameAnchor(swipeAnchor, before)) return before
-        heldAnchor = null; swipeAnchor = null
+        val held = anchors.sameAnchor(anchors.heldAnchor, before)
+        if (!held && !anchors.sameAnchor(anchors.swipeAnchor, before)) return before
+        anchors.heldAnchor = null; anchors.swipeAnchor = null
         if (!commitToTarget(" ")) return before
         if (expectedCaret >= 0) recordExpectedCaret(expectedCaret + 1)
         return advanceBefore(before, 0, " ")
@@ -1977,9 +1947,9 @@ internal class KeyboardEngine(
 
     private fun rememberPick(plan: EditorWord.Pick, after: String) {
         when {
-            plan.inserted -> pickedAnchor = after
-            plan.advance > 0 -> if (after.endsWith(" ")) crossedAnchor = after
-            else -> heldAnchor = after
+            plan.inserted -> anchors.pickedAnchor = after
+            plan.advance > 0 -> if (after.endsWith(" ")) anchors.crossedAnchor = after
+            else -> anchors.heldAnchor = after
         }
     }
 
@@ -1999,7 +1969,7 @@ internal class KeyboardEngine(
         val b = before()
         if (old.isNotEmpty() && !wordBeforeCursorMatches(w, b)) { resetTyping(); showStrip(emptyList()); return false }
         val lead = old.isEmpty() && canEndWord() &&
-            (sameAnchor(heldAnchor, b) || !starts(w, b) && TypingWord.endsBareWord(b))
+            (anchors.sameAnchor(anchors.heldAnchor, b) || !starts(w, b) && TypingWord.endsBareWord(b))
         // A next word goes in only where the strip offers next words: never before a letter, as inside a word.
         if (old.isEmpty() && (!canEndWord() || (!lead && !starts(w, b)))) return false
         val committed = smartWord(text)
@@ -2048,7 +2018,7 @@ internal class KeyboardEngine(
             resetTyping()
             val after = if (plan != null) before() else advanceBefore(b, old.length, inserted)
             if (plan != null) rememberPick(plan,after)
-            else if (holds) heldAnchor = after else pickedAnchor = after
+            else if (holds) anchors.heldAnchor = after else anchors.pickedAnchor = after
             wordEnded(after)
             showPredictions(after)
             inputDone()
@@ -2138,31 +2108,31 @@ internal class KeyboardEngine(
         endComposing()
         val now = clock()
         val b = before()
-        when {
+        when (anchors.press(b, now, deliberate, (word != null || (wordField && literalLayout)) && !exactField)) {
             // The text after the cursor already separates the picked word: the first space keeps the held
             // space for the next word, and a second one goes in.
-            sameAnchor(heldAnchor, b) && !sameAnchor(spaceAnchor, b) -> {
-                spaceAnchor = b; spaceAt = now; showPredictions(b); return
+            EditorAnchors.Press.Reserve -> {
+                anchors.spaceAnchor = b; anchors.spaceAt = now; showPredictions(b); return
             }
-            sameAnchor(heldAnchor, b) -> {
+            EditorAnchors.Press.Insert -> {
                 clearSpaces(); resetTyping()
                 if (commitToTarget(" ")) afterSpace(now, deliberate, advanceBefore(b, 0, " "))
                 return
             }
             // Consuming an automatic or borrowed space is not the first
             // manual press of the double-space shortcut.
-            sameAnchor(pickedAnchor, b) || sameAnchor(crossedAnchor, b) -> {
+            EditorAnchors.Press.Consume -> {
                 trace(Reason.ACCEPTED_SPACE_CONSUMED)
                 clearSpaces(); showPredictions(b); return
             }
-            (word != null || (wordField && literalLayout)) && !exactField && sameAnchor(spaceAnchor, b) &&
-                deliberate && now - spaceAt <= SpaceRules.DOUBLE_SPACE_MS && SpaceRules.periodFits(b) -> {
+            EditorAnchors.Press.Continue -> Unit
+            EditorAnchors.Press.Period -> {
                 clearSpaces()
                 if (replace(" ", ". ")) { trace(Reason.MANUAL_PERIOD); resetTyping(); showPredictions(advanceBefore(b, 1, ". ")); inputDone(); sweepSoon(".", ". "); return }
             }
         }
         // Space never changes a swiped word: it is a reading, not a typo (iPhone Hex).
-        val afterSwipe = sameAnchor(swipeAnchor, b)
+        val afterSwipe = anchors.sameAnchor(anchors.swipeAnchor, b)
         clearSpaces()
         val w = word
         if (w != null && !symbols && !exactField && canEndWord() && !afterSwipe) {
@@ -2175,7 +2145,7 @@ internal class KeyboardEngine(
                     teachEnd(b, swap); resetTyping()
                     afterSpace(now, deliberate, advanceBefore(b, swap.original.length, inserted))
                     undo?.let(::underline)
-                    if (feedback.marksTakeFixSpace) fixedAnchor = spaceAnchor
+                    if (feedback.marksTakeFixSpace) anchors.fixedAnchor = anchors.spaceAnchor
                     return
                 }
             }
@@ -2191,7 +2161,7 @@ internal class KeyboardEngine(
                     trace(Reason.CORRECTION_ON_SPACE)
                     afterSpace(now, deliberate, advanceBefore(b, fix.original.length, fix.replacement + " "))
                     undo?.let(::underline)
-                    if (feedback.marksTakeFixSpace) fixedAnchor = spaceAnchor
+                    if (feedback.marksTakeFixSpace) anchors.fixedAnchor = anchors.spaceAnchor
                     if (feedback.keyboardTools) surface?.toolsChanged()
                     return
                 }
@@ -2203,7 +2173,7 @@ internal class KeyboardEngine(
         if (ok) afterSpace(now, deliberate, advanceBefore(b, 0, " ")) else inputDone()
     }
     private fun afterSpace(now: Long, deliberate: Boolean, after: String) {
-        spaceAnchor = after.takeIf { deliberate }; spaceAt = now
+        anchors.spaceAnchor = after.takeIf { deliberate }; anchors.spaceAt = now
         wordEnded(after)
         showPredictions(after); inputDone()
         if (undo == null) revisitSoon()
@@ -2243,7 +2213,7 @@ internal class KeyboardEngine(
     private fun punctuationSpace(mark: String, before: String): Boolean =
         feedback.marksKeepSpace && mark.length == 1 && pad == null && correctingField &&
             plainTextField() && (SpaceRules.bringsSpace(mark[0], before) ||
-                sameAnchor(heldAnchor, before) && mark[0] in ".,!?" && before.lastOrNull()?.let { it in ".,!?" } == true)
+                anchors.sameAnchor(anchors.heldAnchor, before) && mark[0] in ".,!?" && before.lastOrNull()?.let { it in ".,!?" } == true)
 
     fun type(value: String, physical: Boolean = false) {
         if (searched(value)) return
@@ -2260,13 +2230,13 @@ internal class KeyboardEngine(
         // A clause-ending mark takes the space a picked suggestion, an autocorrection or a text replacement typed
         // ("Hello,", or "Hello, " with Space after punctuation); in a URL field, so does any mark that joins a word
         // ("github." and "github/", never "github /").
-        val typedSpace = sameAnchor(pickedAnchor, b) || sameAnchor(fixedAnchor, b)
+        val typedSpace = anchors.sameAnchor(anchors.pickedAnchor, b) || anchors.sameAnchor(anchors.fixedAnchor, b)
         // As Gboard, a mark also goes against the word past a space typed by hand.
         val strays = value.length == 1 && !typedSpace && !physical && feedback.marksTakeFixSpace && pad == null && correctingField && plainTextField() &&
             SpaceRules.takesTypedSpace(value[0], b, word?.decoder?.model?.language?.let { it == "fr" } ?: (layoutLanguage() == Spoken.French))
         // After a sentence or a corrected word these begin a smiley, which keeps its space.
         val smiley = value in ":;" && !exactField &&
-            (value == ";" && sameAnchor(fixedAnchor, b) || b.dropLast(1).lastOrNull()?.let { it in ",.!?;" } == true)
+            (value == ";" && anchors.sameAnchor(anchors.fixedAnchor, b) || b.dropLast(1).lastOrNull()?.let { it in ",.!?;" } == true)
         if (strays || value.length == 1 && SpaceRules.takesPickedSpace(value[0], exactField) && typedSpace && b.endsWith(" ") && !smiley) {
             clearSpaces()
             // Labs › Keyboard › Space after punctuation: the space goes after the mark instead ("here, "), and a space
@@ -2278,21 +2248,21 @@ internal class KeyboardEngine(
             if (replace(" ", inserted)) {
                 resetTyping()
                 val after = advanceBefore(b, 1, inserted)
-                if (moves) pickedAnchor = after
-                else if (right?.startsWith(' ') == true) holdAfterMark(after)
+                if (moves) anchors.pickedAnchor = after
+                else if (right?.startsWith(' ') == true) anchors.holdAfterMark(after)
                 trace(when {
                     moves -> Reason.MARK_PAD
-                    heldAnchor != null -> Reason.MARK_HOLD
+                    anchors.heldAnchor != null -> Reason.MARK_HOLD
                     else -> Reason.MARK_UNCHANGED
                 })
-                if (strays) pulledAnchor = after
+                if (strays) anchors.pulledAnchor = after
                 showPredictions(after); inputDone(); sweepSoon(value, inserted); return
             }
             // The editor may have applied only part of the batch.
             resetTyping(); inputDone(); return
         }
         // Anything that starts another word puts a held space in first; marks go against the word.
-        val afterSwipe = sameAnchor(swipeAnchor, b)
+        val afterSwipe = anchors.sameAnchor(anchors.swipeAnchor, b)
         val text = if (value.any { it in SpaceRules.JOINERS || it.isWhitespace() }) b else takeHeldSpace(b)
         val space = !physical && punctuationSpace(value, text)
         val right = if (space) afterOnce() else null
@@ -2305,8 +2275,8 @@ internal class KeyboardEngine(
                 right?.startsWith(' ') == true -> Reason.MARK_HOLD
                 else -> Reason.MARK_UNCHANGED
             })
-            if (put != value) pickedAnchor = after
-            else if (right?.startsWith(' ') == true) holdAfterMark(after)
+            if (put != value) anchors.pickedAnchor = after
+            else if (right?.startsWith(' ') == true) anchors.holdAfterMark(after)
         }
         if (mark && w != null && pad == null && !exactField && canEndWord() && !afterSwipe) {
             val swap = phrase(w, text)
@@ -2432,8 +2402,8 @@ internal class KeyboardEngine(
         val b = before()
         // Right after a pick held its space, delete takes that space back and deletes nothing.
         // Punctuation borrowed the suffix separator. Backspace must reach the visible mark.
-        if (!heldAfterMark && sameAnchor(heldAnchor, b)) { clearSpaces(); showStrip(emptyList()); return }
-        if (sameAnchor(pulledAnchor, b)) {
+        if (!anchors.heldAfterMark && anchors.sameAnchor(anchors.heldAnchor, b)) { clearSpaces(); showStrip(emptyList()); return }
+        if (anchors.sameAnchor(anchors.pulledAnchor, b)) {
             val pulled = b.trimEnd().takeLast(1) + b.takeLastWhile { it == ' ' }
             clearSpaces()
             if (replace(pulled, " " + pulled.take(1))) { resetTyping(); showPredictions(null); return }
@@ -2634,7 +2604,7 @@ internal class KeyboardEngine(
             typedTail = ""
             // What is typed next goes on in the language that was spoken.
             if (language != null) lean(if (language == "no") "nb" else language)
-            if (apart) { clearSpaces(); pickedAnchor = advanceBefore(before.orEmpty(), if (pulls) 1 else 0, result) }
+            if (apart) { clearSpaces(); anchors.pickedAnchor = advanceBefore(before.orEmpty(), if (pulls) 1 else 0, result) }
             val words = DictationText.words(result).size
             // A signed dictation carries a line Hex added, not just what was said: it is never tracked.
             if (learn && !signature && heard != null && !secure && wordField && !keyEventEditor && learnsTyping &&
@@ -2843,8 +2813,8 @@ internal class KeyboardEngine(
         clearSpaces(); resetTyping()
         if (!commitToTarget(inserted)) return
         swiped = Swiped(text, alternatives); takenBack = null; leaveAlone(text)
-        swipeAnchor = advanceBefore(b, 0, inserted)
-        wordEnded(swipeAnchor.orEmpty()); listen("$swipeAnchor ")
+        anchors.swipeAnchor = advanceBefore(b, 0, inserted)
+        wordEnded(anchors.swipeAnchor.orEmpty()); listen("${anchors.swipeAnchor} ")
         showStrip(alternatives.map { Suggestion(it, Suggestion.Kind.Word) })
         inputDone()
     }
@@ -2898,17 +2868,17 @@ internal class KeyboardEngine(
         val back = takenBack
         if (back != null && back.first == text) {
             val b = before()
-            if (!sameAnchor(back.second, b) || !commitToTarget(text)) { forgetSwipe(); return false }
+            if (!anchors.sameAnchor(back.second, b) || !commitToTarget(text)) { forgetSwipe(); return false }
             takenBack = null
-            swiped = Swiped(text, emptyList()); swipeAnchor = advanceBefore(b, 0, text)
+            swiped = Swiped(text, emptyList()); anchors.swipeAnchor = advanceBefore(b, 0, text)
             showStrip(emptyList()); inputDone(); return true
         }
         val s = swiped ?: return false
         if (text !in s.alternatives) return false
         val b = before()
-        if (!sameAnchor(swipeAnchor, b) || !replace(s.word, text)) { forgetSwipe(); return false }
+        if (!anchors.sameAnchor(anchors.swipeAnchor, b) || !replace(s.word, text)) { forgetSwipe(); return false }
         val alternatives = (listOf(s.word) + s.alternatives.filter { it != text }).take(3)
-        swiped = Swiped(text, alternatives); swipeAnchor = advanceBefore(b, s.word.length, text); leaveAlone(text)
+        swiped = Swiped(text, alternatives); anchors.swipeAnchor = advanceBefore(b, s.word.length, text); leaveAlone(text)
         showStrip(alternatives.map { Suggestion(it, Suggestion.Kind.Word) })
         return true
     }
@@ -2918,7 +2888,7 @@ internal class KeyboardEngine(
     private fun deleteSwiped(): Boolean {
         val s = swiped ?: return false
         val b = before()
-        if (!SwipeText.takesBack(b, swipeAnchor, s.word, feedback.swipeDeleteLetters) || !replace(s.word, "")) return false
+        if (!SwipeText.takesBack(b, anchors.swipeAnchor, s.word, feedback.swipeDeleteLetters) || !replace(s.word, "")) return false
         adaptive?.forget()
         if (dictated != null) offerUndo(null)
         continuation.clear(); clearSpaces(); resetTyping()
