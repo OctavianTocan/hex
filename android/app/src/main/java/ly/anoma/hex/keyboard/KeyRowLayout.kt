@@ -34,32 +34,46 @@ internal class KeyRowLayout(context: Context, cells: Float, private val side: Fl
         out.sortBy { span(it).start }
         return out
     }
-    private fun capLeft(v: View, cell: Float): Int = (side + span(v).start * cell + gap / 2).roundToInt()
-    private fun capRight(v: View, cell: Float): Int = span(v).let { (side + (it.start + it.width) * cell - gap / 2).roundToInt() }
-    private fun hitLeft(keys: List<View>, i: Int, cell: Float) = if (i == 0) 0 else (capRight(keys[i - 1], cell) + capLeft(keys[i], cell)) / 2
-    private fun hitRight(keys: List<View>, i: Int, cell: Float, width: Int) =
-        if (i == keys.lastIndex) width else (capRight(keys[i], cell) + capLeft(keys[i + 1], cell)) / 2
-    private fun cell(width: Int) = (width - 2 * side) / cells
+    private fun bounds(width: Int): List<KeyBounds> {
+        val cell = (width - 2 * side) / cells
+        val keys = shown()
+        val caps = keys.map { key ->
+            val span = span(key)
+            val left = (side + span.start * cell + gap / 2).roundToInt()
+            val right = (side + (span.start + span.width) * cell - gap / 2).roundToInt()
+            KeyBounds(key, left, right)
+        }
+        var edge = 0
+        for ((i, cap) in caps.withIndex()) {
+            cap.left = edge
+            edge = if (i == caps.lastIndex) width else (cap.capRight + caps[i + 1].capLeft) / 2
+            cap.right = edge
+        }
+        return caps
+    }
+
+    private class KeyBounds(val key: View, val capLeft: Int, val capRight: Int) {
+        var left = 0
+        var right = 0
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val height = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(width, height)
-        val cell = cell(width)
-        val keys = shown()
-        for ((i, child) in keys.withIndex()) {
-            val left = hitLeft(keys, i, cell); val right = hitRight(keys, i, cell, width)
+        for (box in bounds(width)) {
+            val child = box.key
+            val left = box.left
+            val right = box.right
             val fit = vertical[child]
             val top = fit?.let { (height*it.first).roundToInt() } ?: insetTop
             val bottom = fit?.let { (height*it.second).roundToInt() } ?: insetBottom
-            child.setPadding(capLeft(child, cell) - left, top, right - capRight(child, cell), bottom)
+            child.setPadding(box.capLeft - left, top, right - box.capRight, bottom)
             child.measure(MeasureSpec.makeMeasureSpec(right - left, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
         }
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        val cell = cell(r - l)
-        val keys = shown()
-        for ((i, child) in keys.withIndex()) child.layout(hitLeft(keys, i, cell), 0, hitRight(keys, i, cell, r - l), b - t)
+        for (box in bounds(r - l)) box.key.layout(box.left, 0, box.right, b - t)
     }
 }
