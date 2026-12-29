@@ -60,7 +60,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (phase != SpeechPhase.Idle) {
             if (!moves.liveWords) {
                 live.suppressWords()
-                strip.transcript("")
+                strip.clearTranscript()
             }
             if (!moves.liveWords || !moves.liveCursor || moves.expandedVoice || moves.slimVoice ||
                 composeSpeech && !moves.liveCompose) {
@@ -425,7 +425,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     fun settle(text: String) {
         draft.clear()
-        strip.transcript("")
+        strip.clearTranscript()
         live.settle(text)
     }
     fun completed() = strip.completed()
@@ -433,6 +433,6 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun flushRollover() = keys.flushRollover()
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }
     /** The editor went away: the next one starts on the letters. */
-    fun clearTranscript() { take++; input = null; cursor = false; panel = false; strip.panel(false); draft.clear(); live.clear(); strip.transcript("") }
+    fun clearTranscript() { take++; input = null; cursor = false; panel = false; strip.panel(false); draft.clear(); live.clear(); strip.clearTranscript() }
     fun reset() { phrases.newField(); clearTranscript(); clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); grammar.reset() }
 }

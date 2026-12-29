@@ -223,6 +223,19 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val language = TextView(context)
     private val speech = TextView(context)
     private var slim = false
+    private val singleLine get() = slim && !compact
+    private val signal = ly.anoma.hex.own.PanelStatus(context, glyphOnly = true).apply {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        visibility = GONE
+    }
+    private var transcriptTail = ""
+    private var fallback = R.string.keyboard_recording
+
+    private fun showWords() {
+        speech.gravity = if (transcriptTail.isEmpty()) Gravity.CENTER else Gravity.CENTER_VERTICAL or Gravity.START
+        speech.text = transcriptTail.ifEmpty { context.getString(fallback) }
+    }
+
     private val scope = DotScopeView(context)
     private val panelState = ly.anoma.hex.own.PanelStatus(context).apply {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO // Announced by the live region on the strip.
@@ -244,7 +257,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 if (hexKeyLeft) marginStart = dp(108) else marginEnd = dp(108)
             }
         }
-        scope.visibility = if (show) INVISIBLE else VISIBLE
+        scope.visibility = if (show || singleLine) INVISIBLE else VISIBLE
         restore.visibility = if (show && minimized && !finishing) VISIBLE else GONE
         if (restore.visibility == VISIBLE) {
             restore.requestFocus()
@@ -442,6 +455,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             ellipsize = android.text.TextUtils.TruncateAt.START
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
         }
+        well.addView(signal, LayoutParams(dp(22), -1, Gravity.START).apply { marginStart = dp(6) })
         well.addView(language, LayoutParams(dp(46), dp(28), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(5) })
         well.addView(speech, LayoutParams(-1, -1).apply { marginStart = dp(60); marginEnd = dp(60) })
         well.addView(panelState, LayoutParams(-1,-1))
@@ -868,23 +882,50 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         hexKey.isEnabled = !processing
         if (!menuVisible) { statusText.isClickable = false; menuKey.text = context.getString(R.string.keyboard_menu_open); statusText.text = hint }
         if (!idle) {
-            if (wasIdle || phase == SpeechPhase.Opening) slim = Moves.of(context).slimVoice
             if (wasIdle || phase == SpeechPhase.Opening) {
+                slim = Moves.of(context).slimVoice
                 val selected = if (ime.nextEnglish == true) "en" else ime.recordingLanguage.code
                 language.text = selected.ifBlank { "Auto" }.uppercase().take(4)
+                if (singleLine) {
+                    transcriptTail = ""
+                    signal.resetMotion()
+                    language.background = null
+                    language.setTextColor(quiet)
+                    language.useInter(550)
+                    language.setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
+                    language.setSingleLine()
+                    language.layoutParams = LayoutParams(dp(36), -1, Gravity.START).apply { marginStart = dp(28) }
+                    speech.layoutParams = LayoutParams(-1, -1).apply { marginStart = dp(69); marginEnd = dp(10) }
+                    speech.setAutoSizeTextTypeUniformWithConfiguration(12, 15, 1, TypedValue.COMPLEX_UNIT_SP)
+                    speech.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+                }
                 placeVoiceControls()
             }
             language.visibility = if (slim) VISIBLE else GONE
             speech.visibility = language.visibility
-            val keepText = processing && slim && speech.text.isNotEmpty() &&
-                speech.text != context.getString(R.string.own_voice_wait) && speech.text != context.getString(R.string.own_voice_heard)
-            scope.layoutParams = LayoutParams(if (slim) dp(46) else -1, -1, Gravity.END).apply { marginStart = dp(10); marginEnd = dp(10) }
-            if (processing && !keepText) speech.text = ""
-            else if (!processing && (phase != SpeechPhase.Listening || wasIdle || speech.text.isEmpty() ||
-                speech.text == context.getString(R.string.own_voice_wait))) {
-                speech.setText(if (phase == SpeechPhase.Opening) R.string.own_voice_wait else R.string.own_voice_heard)
+            if (singleLine) {
+                fallback = when (phase) {
+                    SpeechPhase.Opening -> R.string.own_voice_wait
+                    SpeechPhase.Transcribing -> R.string.keyboard_transcribing
+                    else -> R.string.keyboard_recording
+                }
+                signal.visibility = if (phase == SpeechPhase.Opening) INVISIBLE else VISIBLE
+                signal.processing(processing)
+                showWords()
+            } else {
+                val keepText = processing && slim && speech.text.isNotEmpty() &&
+                    speech.text != context.getString(R.string.own_voice_wait) && speech.text != context.getString(R.string.own_voice_heard)
+                scope.layoutParams = LayoutParams(if (slim) dp(46) else -1, -1, Gravity.END).apply { marginStart = dp(10); marginEnd = dp(10) }
+                if (processing && !keepText) speech.text = ""
+                else if (!processing && (phase != SpeechPhase.Listening || wasIdle || speech.text.isEmpty() ||
+                    speech.text == context.getString(R.string.own_voice_wait))) {
+                    speech.setText(if (phase == SpeechPhase.Opening) R.string.own_voice_wait else R.string.own_voice_heard)
+                }
             }
         } else {
+            transcriptTail = ""
+            signal.processing(false)
+            signal.visibility = GONE
             if (!wasIdle && slim) { slim = false; placeVoiceControls() }
             speech.text = ""
         }
@@ -895,12 +936,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         check.alpha = if (processing) .4f else 1f
         hexKey.contentDescription = context.getString(when {
             idle -> R.string.keyboard_hex
-            processing && panel -> R.string.keyboard_transcribing
+            processing && (panel || singleLine) -> R.string.keyboard_transcribing
             processing -> R.string.h4x_finishing
             else -> R.string.keyboard_finish_dictation
         })
         // Set just after the bar shows, so the live region announces it.
         val state = context.getString(when {
+            singleLine -> fallback
             !processing -> R.string.keyboard_recording
             panel -> R.string.keyboard_transcribing
             else -> R.string.h4x_finishing
@@ -911,13 +953,23 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         if (panel && processing) panel(true) else panelState.processing(false)
         if (idle || phase == SpeechPhase.Opening) scope.clear()
         if (idle) panel(false)
-        scope.visibility = if (panel) INVISIBLE else VISIBLE
-        if (!idle && !panel) scope.run(processing)
+        scope.visibility = if (panel || singleLine) INVISIBLE else VISIBLE
+        if (!idle && !panel && !singleLine) scope.run(processing)
     }
     /** Before [status]: this phase's hint and whether it is idle, so the caller can close the menu first. */
     fun prepare(phase: SpeechPhase, hint: String) { this.hint = hint; idle = phase == SpeechPhase.Idle }
+    fun clearTranscript() {
+        transcriptTail = ""
+        if (singleLine && recording) showWords() else transcript("")
+    }
+
     fun transcript(text: String): Boolean {
-        if (slim && (recording || finishing)) {
+        if (singleLine && recording) {
+            if (text.isNotBlank()) {
+                transcriptTail = text.takeLast(160).dropWhile { it.isLowSurrogate() }.replace('\n', ' ')
+                showWords()
+            }
+        } else if (slim && (recording || finishing)) {
             speech.ellipsize = android.text.TextUtils.TruncateAt.START
             speech.text = text.takeLast(160).replace('\n', ' ')
         }
@@ -925,7 +977,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
     fun completed() = scope.completed(this)
     fun setLevel(value: Float) {
-        if (panel) panelState.level(value) else scope.push(value)
+        if (singleLine) signal.level(value) else if (panel) panelState.level(value) else scope.push(value)
     }
 
     /** Idle: suggestions and the Hex mark. Dictating: the mark is ✓ and the well grows out of it, leftwards (or

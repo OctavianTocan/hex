@@ -13,7 +13,7 @@ import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
 /** The recording level dot opens into one arc. No transition owns a capture callback. */
-internal class PanelStatus(context: Context) : TextView(context) {
+internal class PanelStatus(context: Context, private val glyphOnly: Boolean = false) : TextView(context) {
     private val dp = resources.displayMetrics.density
     private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.accent)
@@ -23,41 +23,46 @@ internal class PanelStatus(context: Context) : TextView(context) {
     private var since = 0L
     private var level = 0f
     private var still = false
+    private var gain = 1f
 
     fun resetMotion() {
         level = 0f
-        still = Moves.of(context).liveStyle == 5
+        val moves = Moves.of(context)
+        still = moves.liveStyle == 5
+        if (glyphOnly) gain = moves.sceneGain / 100f
     }
 
     init {
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         includeFontPadding = false
-        setPaddingRelative((36 * dp).roundToInt(), 0, (6 * dp).roundToInt(), 0)
+        if (!glyphOnly) setPaddingRelative((36 * dp).roundToInt(), 0, (6 * dp).roundToInt(), 0)
         setTextColor(context.getColor(R.color.ink))
         useInter(550)
         setSingleLine()
         setAutoSizeTextTypeUniformWithConfiguration(10,15,1,TypedValue.COMPLEX_UNIT_SP)
         resetMotion()
-        setText(R.string.keyboard_recording)
+        if (!glyphOnly) setText(R.string.keyboard_recording)
     }
 
     fun processing(on: Boolean) {
         if (on == (since != 0L)) return
         since = if (on) SystemClock.uptimeMillis() else 0L
-        if (!on) level = 0f
-        setText(if (on) R.string.keyboard_transcribing else R.string.keyboard_recording)
+        if (!on || glyphOnly) level = 0f
+        if (!glyphOnly) setText(if (on) R.string.keyboard_transcribing else R.string.keyboard_recording)
         invalidate()
     }
 
-    fun level(rms: Float) {
+    fun level(rms: Float) = amplitude((Heard.loudness(rms) * gain).coerceIn(0f, 1f))
+
+    fun amplitude(value: Float) {
         if (since != 0L || still || !isShown || !ValueAnimator.areAnimatorsEnabled()) return
-        level = Heard.loudness(rms)
+        level = value
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val x = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - 18 * dp else 18 * dp
+        val x = if (glyphOnly) width / 2f else if (layoutDirection == LAYOUT_DIRECTION_RTL) width - 18 * dp else 18 * dp
         val y = height / 2f
         val elapsed = SystemClock.uptimeMillis() - since
         val motion = !still && ValueAnimator.areAnimatorsEnabled()
