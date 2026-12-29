@@ -115,3 +115,23 @@ target_link_libraries(hexwords PRIVATE -Wl,--start-group ${BINARY_DIR}/src/libll
 target_link_options(hexwords PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
 add_custom_command(TARGET hexwords POST_BUILD VERBATIM
     COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIB=$<TARGET_FILE:hexwords> -P ${CMAKE_CURRENT_LIST_DIR}/check-imports.cmake)
+
+# Our own: Telegram's TinyASR (cpp/tinyasr, vendored Rust without dependencies), in a library of its own that loads only
+# once one of its models is chosen (own/speech/TinyAsr.kt). Needs cargo and `rustup target add aarch64-linux-android`.
+find_program(CARGO_EXECUTABLE cargo HINTS $ENV{HOME}/.cargo/bin REQUIRED)
+set(TINYASR_OUT ${CMAKE_CURRENT_BINARY_DIR}/tinyasr)
+set(TINYASR_LIB ${TINYASR_OUT}/aarch64-linux-android/release/libtinyasr.a)
+file(GLOB_RECURSE TINYASR_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/tinyasr/src/*.rs)
+add_custom_command(OUTPUT ${TINYASR_LIB} VERBATIM
+    COMMAND ${CARGO_EXECUTABLE} build --release --offline --features c-api --target aarch64-linux-android
+        --manifest-path ${CMAKE_CURRENT_LIST_DIR}/tinyasr/Cargo.toml --target-dir ${TINYASR_OUT}
+    DEPENDS ${TINYASR_SOURCES} ${CMAKE_CURRENT_LIST_DIR}/tinyasr/Cargo.toml)
+add_custom_target(tinyasr_rust DEPENDS ${TINYASR_LIB})
+add_library(hextiny SHARED tiny.cpp)
+add_dependencies(hextiny tinyasr_rust)
+target_compile_features(hextiny PRIVATE cxx_std_17)
+target_include_directories(hextiny PRIVATE ${CMAKE_CURRENT_LIST_DIR}/tinyasr/include)
+target_link_libraries(hextiny PRIVATE ${TINYASR_LIB})
+target_link_options(hextiny PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
+add_custom_command(TARGET hextiny POST_BUILD VERBATIM
+    COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIB=$<TARGET_FILE:hextiny> -P ${CMAKE_CURRENT_LIST_DIR}/check-imports.cmake)

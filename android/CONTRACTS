@@ -66,3 +66,8 @@ Source: Tavi, Rambler recording and small keyboard request, 2026-12-29.
 Standard, Compact, Expanded, both voice bars and their previews MUST share the same dictation control shapes with every animation: a scalloped Cancel and Show keyboard, a round Hide keys and a soft square Finish.
 A press MUST spread from the finger within that shape and fade on release. The microphone and Finish MUST morph into each other in the small bar.
 Source: Tavi, consistent dictation buttons and Gboard button states, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] tinyasr-packs
+TinyASR packs MUST be opt-in downloads pinned by revision, size and SHA-256, and MUST NOT change the selected or default model. Their engine MUST stay unloaded until a pack is used, recognize offline and stop when the dictation is discarded.
+When Automatic allows several languages a pack writes, the spoken one MUST be detected on the phone before recognition. The other engines MUST get the transcription thread back on its own cores.
+Source: Tavi, implement Telegram's TinyASR, 2026-12-29.
