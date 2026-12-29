@@ -123,7 +123,8 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     // A newer score may inform correction and prefix completion without changing
     // the set published to a strip that is already taking taps.
-    class Strip(val previous: Int, val ids: List<Int>, val ranking: WordBlend.Ranking)
+    class Strip(val previous: Int, val ids: List<Int>, val ranking: WordBlend.Ranking,
+                val baselineIds: List<Int> = emptyList())
     @Volatile private var published: Strip? = null
     fun strip(previous: Int) = published?.takeIf { it.previous == previous }
     fun next(previous: Int) = heard?.takeIf { it.previous == previous }?.likeliest.orEmpty()
@@ -207,7 +208,8 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         if (asked !== request) return
         val result = Heard(previous, chances, best(chances, LIKELIEST, chances.indices), share)
         val offer = if (strip == null) Strip(previous, result.likeliest, WordBlend.Ranking(chances, share, "Built-in"))
-            else Strip(previous, best(strip.scores, LIKELIEST, strip.scores.indices), strip)
+            else Strip(previous, best(strip.scores, LIKELIEST, strip.scores.indices), strip,
+                strip.baseline?.scores?.let { best(it, LIKELIEST, it.indices) }.orEmpty())
         synchronized(this) {
             if (asked !== request || request.delivered && strip == null) return
             if (strip != null || !request.deepReady) heard = result
