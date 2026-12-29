@@ -170,22 +170,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         }
         return super.dispatchTouchEvent(event)
     }
-    private fun pressed(on: View?) {
-        tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
-        KeyClick.play(context, android.media.AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent,
-            if (on != null && strip.suggests(on)) ly.anoma.hex.own.Pressed.Word else ly.anoma.hex.own.Pressed.Button)
-    }
-    private fun pressable(group: ViewGroup, x: Float, y: Float): View? {
-        for (i in group.childCount - 1 downTo 0) {
-            val view = group.getChildAt(i)
-            val inX = x - view.left - view.translationX; val inY = y - view.top - view.translationY
-            if (view.visibility != VISIBLE || view === keys || inX < 0 || inY < 0 || inX >= view.width || inY >= view.height) continue
-            if (view.getTag(R.id.own_felt) != null) return null
-            (view as? ViewGroup)?.let { pressable(it, inX + it.scrollX, inY + it.scrollY) }?.let { return it }
-            if (view.isClickable && view.isEnabled) return view
-        }
-        return null
-    }
+    private fun pressed(on: View?) = ButtonFeel.press(this, ime.feedback,
+        if (on != null && strip.suggests(on)) ly.anoma.hex.own.Pressed.Word else ly.anoma.hex.own.Pressed.Button)
+    private fun pressable(group: ViewGroup, x: Float, y: Float) = ButtonFeel.under(group, x, y, except = keys)
     private fun scrolls(view: View): Boolean {
         var at = view.parent as? View
         while (at != null && at !== this) {

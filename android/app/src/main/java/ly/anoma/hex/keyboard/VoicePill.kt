@@ -39,7 +39,10 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     private val undoChip = TextView(context)
     private val note = TextView(context)
     private var phase = SpeechPhase.Idle
-    private var leaving = false
+    var leaving = false
+        private set
+    /** Whether [view] starts or ends a dictation, which Dictation sounds may answer. */
+    fun dictates(view: View) = view === rightKey
     private var canUndo = false
 
     init {

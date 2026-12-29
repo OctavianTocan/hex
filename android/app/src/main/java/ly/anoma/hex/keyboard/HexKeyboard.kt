@@ -574,10 +574,16 @@ class HexKeyboard : InputMethodService() {
         capture.start(hints.dictationOptions(false), field.current, live = Moves.of(this).liveWords)
         nextEnglish = null
     }
+    /** A voice bar's button is at work: its press was felt already, so the dictation it starts or ends adds no second tap.
+     * What starts or ends by itself still does. */
+    private var answering = false
+    private inline fun answer(work: () -> Unit) {
+        answering = true
+        try { work() } finally { answering = false }
+    }
     /** The bar's ✓: finish the dictation, or start one again after a blocked or failed start. */
-    private fun tapVoice() {
-        if (bar == null) return
-        when (capture.phase) {
+    private fun tapVoice() = answer {
+        if (bar != null) when (capture.phase) {
             SpeechPhase.Idle -> beginVoice()
             SpeechPhase.Opening, SpeechPhase.Listening -> finishSpeech()
             SpeechPhase.Transcribing -> Unit
@@ -597,7 +603,7 @@ class HexKeyboard : InputMethodService() {
     /** The collapsed bar's Show keyboard: the keys again in the same field. A recording finishes as with ✓, so what
      * was said still goes in. */
     private fun expandKeys() {
-        finishSpeech()
+        answer { finishSpeech() }
         feedback.voiceBarStays = false
         collapsed = false
         val swap = { if (bar != null) { modeChanged(keepDictation = true); view?.slideIn() } }
@@ -607,7 +613,7 @@ class HexKeyboard : InputMethodService() {
     /** The bar's ✕: always leaves, even when an automatic leave only opened Android's picker. The collapsed bar has
      * Show keyboard instead. */
     private fun cancelVoiceOnly() {
-        cancelSpeech()
+        answer { cancelSpeech() }
         left = false
         leaveVoiceOnly()
     }
@@ -624,6 +630,7 @@ class HexKeyboard : InputMethodService() {
      * lighter tick that iPhone Hex doesn't have, so someone using TalkBack, which is quiet while Hex records,
      * feels both ends: a click and a tick, as Android's own pair for a gesture's start and end. */
     private fun cue(from: SpeechPhase, to: SpeechPhase) {
+        if (answering) return
         fun recording(p: SpeechPhase) = p == SpeechPhase.Opening || p == SpeechPhase.Listening
         val cue = when {
             !recording(from) && recording(to) -> Tap.Start

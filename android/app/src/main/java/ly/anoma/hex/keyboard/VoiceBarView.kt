@@ -133,6 +133,22 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         statusText.text = transcript
     }
 
+    private val settings = ly.anoma.hex.typing.TypingPreferences(context)
+    private var recording = false
+    /** Every button here is felt and heard as the strip's and the pages' are ([KeyboardView]). Where Dictation sounds has
+     * its own sound for what the button does, that one plays instead of the click. */
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        val action = event.actionMasked
+        if (small?.leaving != true && (action == android.view.MotionEvent.ACTION_DOWN || action == android.view.MotionEvent.ACTION_POINTER_DOWN)) {
+            val at = event.actionIndex
+            ButtonFeel.under(this, event.getX(at), event.getY(at))?.let { on ->
+                val dictates = small?.dictates(on) ?: (on === doneKey || on === cancelKey && recording)
+                ButtonFeel.press(on, settings, sound = !(dictates && ly.anoma.hex.speech.SpeechPreferences(context).dictationSounds))
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     // Swapped in under a shown keyboard, the bar has to ask where the system's bars are.
     override fun onAttachedToWindow() { super.onAttachedToWindow(); if (small != null) requestApplyInsets() }
     fun enter() { small?.enter() }
@@ -153,7 +169,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         scope.contentDescription = message
         scope.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         statusText.contentDescription = message
-        val recording = phase == SpeechPhase.Opening || phase == SpeechPhase.Listening
+        recording = phase == SpeechPhase.Opening || phase == SpeechPhase.Listening
         if (phase == SpeechPhase.Idle) scope.dismiss(this)
         scope.visibility = if (phase != SpeechPhase.Idle) VISIBLE else GONE
         if (phase == SpeechPhase.Idle || phase == SpeechPhase.Opening) scope.clear()
@@ -187,7 +203,7 @@ internal fun View.voiceClick(hold: (() -> Unit)? = null, action: () -> Unit) {
     val held = Runnable {
         if (!isPressed) return@Runnable
         isPressed = false // The release is no click any more.
-        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        ButtonFeel.hold(context)
         hold?.invoke()
     }
     if (hold != null) setOnLongClickListener { hold(); true } // For TalkBack: touches are ours.
