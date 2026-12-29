@@ -21,3 +21,7 @@ Source: Tavi, completed-word and hostile-editor regression review, 2026-12-29.
 @cc [owner:OctavianTocan,label:android] speech-load-errors
 A cold model load MUST preserve Android memory checks and distinguish system pressure, insufficient available memory, unsupported architecture and native allocation failure without logging content or silently changing models.
 Source: Tavi, model compatibility and memory review, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] private-correction-trace
+Correction diagnostics MUST start only by separate opt-in, exclude private and restricted fields, retain only bounded decision metadata in memory, clear on stop or expiry and export only on explicit request after preview.
+Source: Tavi, private diagnostics approval, 2026-12-29.

@@ -1,5 +1,6 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.keyboard.CorrectionTrace.Reason
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -343,7 +344,25 @@ internal class KeyboardEngine(
     /** The strip already said, in this field, that its swipes can't be read. */
     private var toldSwipe = false
 
+    private fun trace(reason: Reason) {
+        if (!CorrectionTrace.active || !correctingField || !learnsTyping || !fieldLearns || exerciseField ||
+            secure || exactField || keyEventEditor || privately() || !plainTextField() || !target.connected) return
+        val input = editor ?: return
+        if (input.inputType and InputType.TYPE_MASK_VARIATION != InputType.TYPE_TEXT_VARIATION_NORMAL ||
+            input.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 ||
+            !input.privateImeOptions.isNullOrEmpty()) return
+        CorrectionTrace.record(edits, reason, feedback.autocorrect, feedback.marksKeepSpace, feedback.adaptiveTouch)
+    }
+
+    private fun tracePick(plan: EditorWord.Pick, success: Boolean) = trace(when {
+        !success -> Reason.PICK_UNVERIFIED
+        plan.advance > 0 -> Reason.PICK_ADVANCE
+        plan.inserted -> Reason.PICK_INSERT
+        else -> Reason.PICK_HOLD
+    })
+
     fun startInput(attribute: EditorInfo) {
+        CorrectionTrace.changeField()
         honeySession++
         invalidateChoices()
         showStrip(emptyList())
@@ -1587,6 +1606,7 @@ internal class KeyboardEngine(
         val success = guard("word replacement",false) {
             target.replaceWord(owner.connection,range,plan) { owner.valid() && (if (middle) middleAllowed() else canLookAgain()) }
         }
+        if (owner.sameField()) tracePick(plan, success)
         if (success && owner.sameField()) {
             if (selectionSeq == sequence) {
                 selStart = plan.caret(range.start)
@@ -1950,6 +1970,7 @@ internal class KeyboardEngine(
             val ok = guard("word replacement",false) {
                 target.replaceWord(owner.connection,range,plan) { owner.valid() && canLookAgain() }
             }
+            if (owner.sameField()) tracePick(plan, ok)
             if (!ok || !owner.sameField()) { showStrip(emptyList()); return false }
             composing = false
             composingStart = -1
@@ -2082,12 +2103,13 @@ internal class KeyboardEngine(
             // Consuming an automatic or borrowed space is not the first
             // manual press of the double-space shortcut.
             sameAnchor(pickedAnchor, b) || sameAnchor(crossedAnchor, b) -> {
+                trace(Reason.ACCEPTED_SPACE_CONSUMED)
                 clearSpaces(); showPredictions(b); return
             }
             (word != null || (wordField && literalLayout)) && !exactField && sameAnchor(spaceAnchor, b) &&
                 deliberate && now - spaceAt <= SpaceRules.DOUBLE_SPACE_MS && SpaceRules.periodFits(b) -> {
                 clearSpaces()
-                if (replace(" ", ". ")) { resetTyping(); showPredictions(advanceBefore(b, 1, ". ")); inputDone(); sweepSoon(".", ". "); return }
+                if (replace(" ", ". ")) { trace(Reason.MANUAL_PERIOD); resetTyping(); showPredictions(advanceBefore(b, 1, ". ")); inputDone(); sweepSoon(".", ". "); return }
             }
         }
         // Space never changes a swiped word: it is a reading, not a typo (iPhone Hex).
@@ -2117,6 +2139,7 @@ internal class KeyboardEngine(
                     undo = Undo(lang, fix.original, fix.replacement, speed, caret = selStart).also { fixed(it, b.dropLast(fix.original.length)) }
                     if (expectedCaret >= 0) recordExpectedCaret(expectedCaret + fix.replacement.length + 1 - fix.original.length)
                     teachEnd(b, fix); w.reset()
+                    trace(Reason.CORRECTION_ON_SPACE)
                     afterSpace(now, deliberate, advanceBefore(b, fix.original.length, fix.replacement + " "))
                     undo?.let(::underline)
                     if (feedback.marksTakeFixSpace) fixedAnchor = spaceAnchor
@@ -2222,6 +2245,11 @@ internal class KeyboardEngine(
         val w = word
         val put = if (space && !SpaceRules.separates(right)) "$value " else value
         fun rememberMark(after: String) {
+            if (value.length == 1 && value[0] in SpaceRules.CLAUSE_MARKS) trace(when {
+                put != value -> Reason.MARK_PAD
+                right?.startsWith(' ') == true -> Reason.MARK_HOLD
+                else -> Reason.MARK_UNCHANGED
+            })
             if (put != value) pickedAnchor = after
             else if (right?.startsWith(' ') == true) heldAnchor = after
         }
@@ -2248,6 +2276,7 @@ internal class KeyboardEngine(
                     undo = Undo(lang, fix.original, fix.replacement, speed, trailing = put, caret = selStart).also { fixed(it, text.dropLast(fix.original.length)) }
                     if (caretBase >= 0) recordExpectedCaret(caretBase + fix.replacement.length + put.length - fix.original.length)
                     val after = advanceBefore(text, fix.original.length, fix.replacement + put)
+                    trace(Reason.CORRECTION_ON_MARK)
                     rememberMark(after)
                     wordEnded(after)
                     showPredictions(after)
