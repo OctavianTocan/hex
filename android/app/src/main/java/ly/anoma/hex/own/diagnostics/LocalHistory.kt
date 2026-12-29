@@ -89,7 +89,7 @@ internal object LocalHistory {
     }
 
     private fun insert(db: SQLiteDatabase, kind: Kind, row: JSONObject) {
-        db.execSQL("INSERT INTO events(kind, body) VALUES(?, ?)", arrayOf(kind.code, row.toString()))
+        db.execSQL("INSERT INTO events(kind, body) VALUES(?, ?)", arrayOf<Any>(kind.code, row.toString()))
     }
 
     fun append(kind: Kind, row: () -> JSONObject) {
