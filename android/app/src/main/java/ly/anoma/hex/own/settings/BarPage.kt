@@ -92,8 +92,8 @@ internal fun EditingPage() {
         if (tools.none { it.second }) ly.anoma.hex.Label(stringResource(R.string.own_no_tools))
     }
     ToolOrder(tools, { it.icon }, { it.title }) { list ->
-        EditTool.arrange(look, list)
-        order = look.editOrder
+        order = EditTool.saved(list)
+        look.editOrder = order
     }
     }
 }

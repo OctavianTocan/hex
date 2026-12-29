@@ -236,6 +236,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         draft.position(info)
         grammar.anchor(info)
     }
+    fun stopGrammar() = grammar.cancel()
     private fun checkGrammar() {
         if (menu.visibility == VISIBLE && menu.reviewing) grammar.highlight()
         else if (!strip.recording && !strip.choosing && !asking && !keys.emojiOpen && !ime.voiceEdit.working) grammar.schedule()

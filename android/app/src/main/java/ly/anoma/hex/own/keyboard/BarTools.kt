@@ -65,8 +65,9 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
         }
 
         fun arrange(context: Context, tools: List<Pair<BarTool, Boolean>>) {
-            KeyLook(context).tools = tools.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
+            KeyLook(context).tools = saved(tools)
         }
+        fun saved(tools: List<Pair<BarTool, Boolean>>) = tools.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
     }
 }
 

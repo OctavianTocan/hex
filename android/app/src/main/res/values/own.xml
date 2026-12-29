@@ -165,6 +165,7 @@
     <string name="voice_edit_detail">End with “make it shorter” or “change Saturday to Sunday” and h4x changes your text. Undo types what you said instead.</string>
     <string name="voice_edit_working">Changing your text…</string>
     <string name="voice_edit_done">Changed. Tap to undo and type it instead</string>
+    <string name="voice_edit_model_bar">Needs a writing model</string>
     <string name="voice_edit_model">Typed as you said it. Tap to set up a writing model</string>
     <string name="rewrite_longer">More detail</string>
     <string name="rewrite_emoji">Add emoji</string>

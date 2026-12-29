@@ -3,7 +3,7 @@ Compact dictation MUST keep the keyboard stationary and fill its field with the 
 Source: Tavi, approved compact picker proposal with improved single-line A, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] offline-model-comparison
-Model comparisons MUST stay offline and separate from selection and download. A numbered rank MUST refer to one task and study with every reviewed file hash and revision still matched. The model lists MUST say what they are ordered by. An error rate MUST order models only for the language it was measured in, models without one MUST follow those with one, a figure without a named test MUST read "About", and speeds MUST be said to come from a computer. Writing models MUST NOT be ordered by a quality nobody measured. Upstream results MUST NOT be presented as Android measurements.
+Model comparisons MUST stay offline and separate from selection and download. A numbered rank MUST refer to one task and study with every reviewed file hash and revision still matched. The model lists MUST say what they are ordered by. An error rate MUST order models only for the language it was measured in. Bars and "most accurate" MUST compare only figures from one named test. Models with a figure from another or unnamed test MUST follow those and say so, models without one come last, and speeds MUST be said to come from a computer. Writing models MUST NOT be ordered by a quality nobody measured. Upstream results MUST NOT be presented as Android measurements.
 Source: Tavi, approved compact picker proposal, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] installed-model-removal
@@ -74,7 +74,7 @@ The top bar MUST join the strip as chosen in Recording view, one surface with a 
 Source: Tavi, annotated h4x and PixelBoard recording, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] arrange-in-keyboard
-Arrange tools in the Hex menu MUST choose and order the top bar's and the editing row's tools without leaving the keyboard, and MUST read and write the same saved lists as Settings. It MUST save once, when the page is left in any way, and a tool that is new since then MUST still appear. Every move MUST also be offered to TalkBack.
+Arrange tools in the Hex menu MUST choose and order the top bar's and the editing row's tools without leaving the keyboard, and MUST read and write the same saved lists as Settings. It MUST save once and never rebuild the keyboard during a dictation, when the page is left in any way, and a tool that is new since then MUST still appear. Every move MUST also be offered to TalkBack.
 Source: Tavi, arrange the icons in the keyboard as in Gboard, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] voice-bar-feel
@@ -89,7 +89,7 @@ Source: Tavi, give the other animations what Radiance has, then rework them one 
 
 @cc [owner:OctavianTocan,label:android] rewrite-one-path
 A tapped or typed change, Say a change and a held ✓ MUST go through the same Rewrite page, show the result first and change the field only on Replace, with Undo. Exact word and emoji changes MUST be made by rule and work without a writing model. Change again MUST work on the shown version and Back MUST return one step.
-With Edit by voice on, a normal ✓ MUST make the change when the last sentences can only mean one: they match a known phrase and there is text, and an exact change names a word that is there. Everything else said MUST be typed. Its Undo MUST restore the text and type what was said. If the change can't be made, what was said MUST be typed. While a model works on it, no grammar check may ask one. An instruction with no text to change MUST be typed, not lost, and Hide keys MUST NOT be offered while one is recorded.
+With Edit by voice on, a normal ✓ MUST make the change when the last sentences can only mean one: they match a known phrase, are not asked as a question and there is text, and an exact change names a word that is there and not a thing ("the battery"). Everything else said MUST be typed. Its Undo MUST restore the text and type what was said. If the change can't be made, what was said MUST be typed. While a model works on it, no grammar check may ask one. An instruction with no text to change MUST be typed, not lost, and Hide keys MUST NOT be offered while one is recorded.
 While a change is typed, grammar checks, predictions, corrections and the editing row MUST leave the app's field alone. A model's changes MUST NOT be learned as the person's own fixes.
 Messages under How you write MUST come only from the person, be read only by Like me, and stay out of backups and templates.
 Source: Tavi, build Rambler's and Gboard's missing writing tools without duplicates or conflicts, 2026-12-29.

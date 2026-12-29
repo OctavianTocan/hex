@@ -14,6 +14,10 @@ internal object SpokenEdit {
     private val SOME = Regex("^$PLEASE(?:(?:add|put|use)\\s+(?:some|a few|more)\\s+emojis?|(?:añade|agrega|pon)\\s+(?:unos\\s+|algunos\\s+)?emojis)$", I)
     private val DROP = listOf(Regex("^$PLEASE(?:delete|remove|erase|take out)\\s+(?:the word\\s+)?(.+)$", I), Regex("^$PLEASE(?:borra|quita|elimina)\\s+(?:la palabra\\s+)?(.+)$", I))
     private val LAST = Regex("^(?:the\\s+)?last\\s+(word|sentence)$|^la\\s+última\\s+(palabra|frase)$", I)
+    /** "Could you change it?" and "Replace the battery with a new one" are as likely meant for the reader. */
+    private val TOLD = Regex("^(?:please[, ]+)?(?:can|could|would|will) you\\b.*|^(?:puedes|podrías)\\b.*", I)
+    private val THING = Regex("^(?:the|a|an|my|your|our|his|her|their|this|that|these|those|el|la|los|las|un|una|mi|tu|su|este|esta)\\s.*", I)
+    private val NAMED = Regex("^$PLEASE(?:(?:delete|remove|erase)\\s+(?:the word\\s+.+|(?:the\\s+)?last\\s+(?:word|sentence))|(?:borra|quita|elimina)\\s+(?:la palabra\\s+.+|la\\s+última\\s+(?:palabra|frase)))$", I)
     private const val TEXT = "(?:it|this|that|everything|(?:the|my)\\s+(?:text|message|email|draft|tone))"
     private const val LIKE = "(?:shorter|longer|formal|informal|casual|professional|friendly|friendlier|polite|direct|concise|brief|clear|clearer|simple|simpler|" +
         "funny|funnier|warm|warmer|natural|confident|enthusiastic|serious|detailed|nicer|softer|persuasive)"
@@ -64,9 +68,9 @@ internal object SpokenEdit {
         while (parts.isNotEmpty()) {
             val one = bare(parts.last())
             val before = (text.trimEnd() + " " + parts.dropLast(1).joinToString(" ")).trim()
-            val meant = before.isNotEmpty() && (STYLE.any { it.matches(one) } || SOME.matches(one) || emojiName(one)?.let { it.count(' '::equals) < 3 } == true ||
-                CHANGE.firstNotNullOfOrNull { it.matchEntire(one) }?.let { unquoted(it.groupValues[1]) }?.let { it.lowercase() !in ALL && word(it).containsMatchIn(before) } == true ||
-                dropped(before, one) != null)
+            val meant = before.isNotEmpty() && !parts.last().trimEnd().endsWith("?") && !TOLD.matches(one) && (STYLE.any { it.matches(one) } || SOME.matches(one) || emojiName(one)?.let { it.count(' '::equals) < 3 } == true ||
+                CHANGE.firstNotNullOfOrNull { it.matchEntire(one) }?.let { unquoted(it.groupValues[1]) }?.let { it.lowercase() !in ALL && !THING.matches(it) && word(it).containsMatchIn(before) } == true ||
+                NAMED.matches(one) && dropped(before, one) != null)
             if (!meant) break
             found.addFirst(parts.removeLast())
         }

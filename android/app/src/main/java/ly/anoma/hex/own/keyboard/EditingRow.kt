@@ -39,11 +39,10 @@ internal enum class EditTool(val icon: Int, val title: Int, val direction: Int? 
             return saved + entries.filter { tool -> saved.none { it.first == tool } }.map { it to it.standing }
         }
 
-        /** Saves [tools]; the standard order is saved as nothing, so that it follows later versions. */
-        fun arrange(look: KeyLook, tools: List<Pair<EditTool, Boolean>>) {
-            look.editOrder = if (tools == entries.map { it to it.standing }) ""
+        /** [tools] as they are saved. The standard order is saved as nothing, so that it follows later versions. */
+        fun saved(tools: List<Pair<EditTool, Boolean>>) =
+            if (tools == entries.map { it to it.standing }) ""
                 else tools.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
-        }
     }
 }
 

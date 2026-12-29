@@ -70,7 +70,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     private var additions = emptyList<Issue>()
     private var later: Runnable? = null
     private fun active(at: Int) = generation == at && host.isShown && ime.isInputViewShown &&
-        ime.engine.grammarAllowed && !paused && enabled()
+        ime.engine.grammarAllowed && !paused && enabled() && !ime.voiceEdit.working
     private fun enabled() = Grammar.live(ime) || GrammarSettings.automatic(ime)
     private fun combine(quick: List<Issue>, extra: List<Issue>): List<Issue> {
         val merged = quick.toMutableList()

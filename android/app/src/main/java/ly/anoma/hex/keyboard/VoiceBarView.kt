@@ -117,12 +117,8 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     }
 
     private fun placeScope() {
-        // Radiance and Tide take the entire pill behind the label. Other scenes sit beside it.
-        val target = if (scope.fills) well else row
-        if (scope.parent === target) return
-        (scope.parent as? android.view.ViewGroup)?.removeView(scope)
-        if (scope.fills) well.addView(scope, 0, FrameLayout.LayoutParams(-1, -1))
-        else row.addView(scope, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(8) })
+        // Every scene has the entire pill, behind the label.
+        if (scope.parent == null) well.addView(scope, 0, FrameLayout.LayoutParams(-1, -1))
     }
 
     /** [message] in the well, with the level only while recording.
@@ -134,6 +130,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         statusText.ellipsize = TextUtils.TruncateAt.START
         statusText.maxWidth = (width * .38f).toInt().coerceAtLeast(dp(48))
         statusText.text = transcript
+        scope.alpha = if (transcript.isEmpty()) 1f else if (scope.fillsWell) .65f else .4f
     }
 
     private val settings = ly.anoma.hex.typing.TypingPreferences(context)
@@ -161,7 +158,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     fun status(phase: SpeechPhase, message: String) {
         if (small != null) return small.status(phase, message)
         if (phase == SpeechPhase.Idle || phase == SpeechPhase.Opening) {
-            transcript = ""
+            transcript = ""; scope.alpha = 1f
             statusText.maxWidth = Int.MAX_VALUE
             statusText.ellipsize = TextUtils.TruncateAt.END
         }

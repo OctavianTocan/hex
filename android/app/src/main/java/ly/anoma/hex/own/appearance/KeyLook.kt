@@ -110,6 +110,11 @@ internal class KeyLook(private val context: Context) {
         override fun setValue(thisRef: KeyLook, property: kotlin.reflect.KProperty<*>, value: Boolean) = change { putBoolean(key, value) }
     }
 
+    /** Several at once, as the keyboard is made anew only once for them. Null leaves one as it is. */
+    fun arrange(bar: String?, row: String?, editing: Boolean?) = change {
+        bar?.let { putString("tools", it) }; row?.let { putString("editOrder", it) }; editing?.let { putBoolean("editing", it) }
+    }
+
     /** A hidden tool has a minus before it. Empty means the default order. */
     var tools: String
         get() = saved.getString("tools", "").orEmpty()

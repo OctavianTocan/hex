@@ -2,7 +2,6 @@ package ly.anoma.hex.own
 
 import android.os.Handler
 import ly.anoma.hex.keyboard.HexKeyboard
-import ly.anoma.hex.speech.SpeechOptions
 
 /** "See you Saturday. Make it more formal." The words go in and the change is made to the whole text at once, as it is said.
  * Undo takes the change back and types what was said instead, because it may have been meant for the reader. */
@@ -12,17 +11,24 @@ internal class VoiceEdit(private val ime: HexKeyboard, private val main: Handler
     /** A model is at work on the field, so nothing else may ask one about it. */
     var working = false; private set
     private var back: (() -> Unit)? = null
+    /** Types what is being worked on as it was said, for when the change will not come. */
+    private var spoken: (() -> Unit)? = null
     val canUndo get() = back != null
 
     /** Takes a finished dictation if it ends in a change of the text. False: it is to be typed as it is. */
-    fun take(said: String, options: SpeechOptions, type: (String) -> Boolean): Boolean {
+    fun take(said: String, lost: (String) -> Unit, type: (String) -> Boolean): Boolean {
         val field = now() ?: return false
         if (field.long) return false
         val (words, asks) = SpokenEdit.asks(said, field.text)
         if (asks.isEmpty()) return false
         val mine = begin()
-        if (words.isNotEmpty() && !type(words)) return true
-        main.post { change(mine, asks, type, 0, words) }
+        // Refused: the whole dictation goes the ordinary way, which keeps it.
+        if (words.isNotEmpty() && !type(words)) { turn++; return false }
+        val session = ime.editorSession
+        // Only ever into the field it was said in. Without that field it is kept to be offered, as any dictation.
+        val typed = { what: String -> if (ime.acceptsPaste(session)) type(what) else { lost(what); false } }
+        spoken = { typed(asks.joinToString(" ")) }
+        main.post { change(mine, asks, typed, 0, field.text.takeIf { words.isNotEmpty() }) }
         return true
     }
 
@@ -30,11 +36,11 @@ internal class VoiceEdit(private val ime: HexKeyboard, private val main: Handler
     private fun begin(): Int { stop(); return ++turn }
 
     /** The app may take a moment to say where the cursor is after the words went in. */
-    private fun change(mine: Int, asks: List<String>, type: (String) -> Boolean, tries: Int, words: String) {
+    private fun change(mine: Int, asks: List<String>, type: (String) -> Boolean, tries: Int, before: String?) {
         if (mine != turn) return
-        val field = now()?.takeIf { it.text.isNotEmpty() && (words.isEmpty() || words.takeLast(12) in it.text) }
+        val field = now()?.takeIf { it.text.isNotEmpty() && it.text != before }
         if (field == null) {
-            if (tries < 10) main.postDelayed({ change(mine, asks, type, tries + 1, words) }, 60L) else literal(mine, asks, type)
+            if (tries < 10) main.postDelayed({ change(mine, asks, type, tries + 1, before) }, 60L) else literal(mine, asks, type)
             return
         }
         var text = field.text
@@ -52,7 +58,8 @@ internal class VoiceEdit(private val ime: HexKeyboard, private val main: Handler
                 Language.leaveWriters()
                 when {
                     end == Rewriter.End.Done && answer.isNotBlank() -> put(mine, field, answer, asks, type)
-                    end == Rewriter.End.Stopped -> { turn++; show(Now.Over, null) }
+                    // Something else took the model.
+                    end == Rewriter.End.Stopped -> { literal(mine, asks, type); show(Now.Over, null) }
                     else -> { literal(mine, asks, type); show(Now.NoModel, null) }
                 }
             }
@@ -62,8 +69,9 @@ internal class VoiceEdit(private val ime: HexKeyboard, private val main: Handler
     private fun put(mine: Int, field: Written, text: String, asks: List<String>, type: (String) -> Boolean) {
         val input = ime.currentInputConnection
         ime.engine.settleDictation()
-        val undo = if (input == null) null else if (text == field.text) ({ true }) else field.replace(input, text, ime.engine.selectionStart, ime.engine.selectionEnd)
-        if (undo == null) { turn++; show(Now.Changed, null); return }
+        spoken = null
+        val undo = if (input == null) null else if (text == field.text) ({ true }) else field.replace(input, text, ime.engine.selectionStart, ime.engine.selectionEnd, mayEmpty = true)
+        if (undo == null) { literal(mine, asks, type); show(Now.Changed, null); return }
         ime.engine.pasted()
         back = {
             back = null
@@ -74,15 +82,18 @@ internal class VoiceEdit(private val ime: HexKeyboard, private val main: Handler
 
     private fun literal(mine: Int, asks: List<String>, type: (String) -> Boolean) {
         if (mine == turn) turn++
+        spoken = null
         val said = asks.joinToString(" ")
         // The field has to know about what just changed before anything is typed into it.
         main.postDelayed({ type(said) }, 90L)
     }
 
     fun undo() { back?.invoke() }
-    /** A new field, another dictation or the person's own page: whatever was going on is not wanted any more. */
+    /** A new field, another dictation or the person's own page ends it. What was said and not done yet is typed first. */
     fun stop() {
+        val said = spoken
         if (working) Rewriter.stop()
-        working = false; back = null; turn++
+        working = false; back = null; spoken = null; turn++
+        said?.invoke()
     }
 }

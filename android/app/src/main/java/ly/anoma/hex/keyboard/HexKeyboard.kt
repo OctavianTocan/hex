@@ -191,9 +191,11 @@ class HexKeyboard : InputMethodService() {
 
     /** Another of [Themes] was chosen while this keyboard lives: what is shown is made again in its colours. */
     private val themeChanged: () -> Unit = {
-        matchNavigationBar()
-        refreshSurface()
+        // A held microphone would lose its finger, so a dictation keeps its view until it is over.
+        redress = capture.phase != SpeechPhase.Idle
+        if (!redress) { matchNavigationBar(); refreshSurface() }
     }
+    private var redress = false
 
     override fun onCreate() {
         Themes.wear(this)
@@ -298,7 +300,7 @@ class HexKeyboard : InputMethodService() {
             engine.undoOffered = { bar?.undo(it || voiceEdit.canUndo) }
             return VoiceBarView(this, ::tapVoice, ::cancelVoiceOnly, ::expandKeys, ::undoInBar, ::pickKeyboard, ::finishAsChange, collapsed = kind,
                 tools = if (kind && feedback.voiceBarEditing) ly.anoma.hex.own.EditingRow(this, this, floating = true) else null)
-                .also { bar = it; left = false; it.undo(engine.canUndoDictation) }
+                .also { bar = it; left = false; it.undo(engine.canUndoDictation || voiceEdit.canUndo); it.tools?.reset() }
         }
         bar = null
         val compact = hardwareStrip()
@@ -693,6 +695,8 @@ class HexKeyboard : InputMethodService() {
         cue(feedbackPhase, phase)
         feedbackPhase = phase
         if (phase == SpeechPhase.Idle) instructing = false
+        // Once the dictation has left the strip, so that its exit is seen.
+        if (phase == SpeechPhase.Idle && redress) main.postDelayed({ if (redress) themeChanged() }, 700)
         // Hands-free dictation can outlast the display timeout; a hidden IME would cancel it.
         window?.window.keepAwake(phase)
         val spoken = speechNote(note)
@@ -737,7 +741,7 @@ class HexKeyboard : InputMethodService() {
             insert = {
                 val kind = FieldKind.of(currentInputEditorInfo?.inputType ?: 0)
                 preferences.voiceEdits && !options.translate && kind != FieldKind.Email &&
-                    voiceEdit.take(text, options) { insertSpoken(it, it, options) } || insertSpoken(text, heard, options)
+                    voiceEdit.take(text, lost = { recovery.keep(it, it, options, field.appOf(spokenIn)) }) { insertSpoken(it, it, options) } || insertSpoken(text, heard, options)
             })
         if (outcome == SpeechDelivery.Result.Deferred) return
         if (outcome == SpeechDelivery.Result.Inserted && !capture.hasNewerRecording) {
@@ -758,9 +762,15 @@ class HexKeyboard : InputMethodService() {
             ly.anoma.hex.own.VoiceEdit.Now.Over -> null
         }
         val done = now == ly.anoma.hex.own.VoiceEdit.Now.Done
+        if (now == ly.anoma.hex.own.VoiceEdit.Now.Working) view?.stopGrammar()
         bar?.let {
-            if (capture.phase == SpeechPhase.Idle) it.status(SpeechPhase.Idle, if (said == null || done) "" else getString(said))
-            it.undo(done)
+            // The small bar's line can't be tapped, so it doesn't ask for it.
+            val line = if (said == null || done) "" else getString(if (now == ly.anoma.hex.own.VoiceEdit.Now.NoModel) R.string.voice_edit_model_bar else said)
+            if (capture.phase == SpeechPhase.Idle) it.status(SpeechPhase.Idle, line.ifEmpty { barText(SpeechPhase.Idle) })
+            it.undo(done || engine.canUndoDictation)
+            if (line.isNotEmpty() && now != ly.anoma.hex.own.VoiceEdit.Now.Working) main.postDelayed({
+                if (bar === it && capture.phase == SpeechPhase.Idle && !voiceEdit.working) it.status(SpeechPhase.Idle, barText(SpeechPhase.Idle))
+            }, REWRITTEN_NOTICE_MS)
         }
         val shown = said?.let {
             StripNotice(getString(it), getString(R.string.keyboard_note_dismiss), tap = {

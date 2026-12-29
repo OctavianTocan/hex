@@ -98,14 +98,14 @@ internal fun ModelPage(languageSettings: () -> Unit) {
         AutomaticFiles()
     }
     val (writes, others) = all.partition(::covers)
-    val comparisonLanguages = if (options.translate) emptyList() else options.languages.map { it.code }.distinct()
     val name = among.joinToString { it.label }
     var place by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     var by by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(ModelOrder.Accuracy) }
-    val language = among.getOrElse(place) { among.first() }
+    val shown = place.coerceIn(among.indices)
+    val language = among[shown]
     val ranking = remember(language, all) { ModelRanking(context, language, all) }
-    if (ranking.picks.isNotEmpty()) {
-        Label(stringResource(R.string.model_picks, language.label), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
+    if (ranking.picks.isNotEmpty() && !options.translate) {
+        Label(stringResource(R.string.model_picks, ranking.name), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
         Card(Modifier.selectableGroup()) {
             ranking.picks.groupBy({ it.second }, { it.first }).entries.forEachIndexed { i, (model, best) ->
                 if (i != 0) Rule()
@@ -114,11 +114,22 @@ internal fun ModelPage(languageSettings: () -> Unit) {
         }
     }
     // Which language the order is for matters only where there are several.
-    if (among.size > 1) Tabs(among.map { it.label }, place.coerceIn(among.indices)) { place = it }
+    if (among.size > 1) Tabs(among.map { it.label }, shown) { place = it }
     Tabs(ModelOrder.entries.map { stringResource(it.title) }, by.ordinal) { by = ModelOrder.entries[it] }
-    Label(stringResource(by.detail, language.label), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
-    Group(stringResource(R.string.guide_group, name), ranking.sorted(writes, by), chosen, route, comparisonLanguages, ranking)
-    Group(stringResource(R.string.own_model_not), ranking.sorted(others, by), chosen, route, comparisonLanguages, ranking)
+    val detail = if (by != ModelOrder.Accuracy) by.detail else when {
+        ranking.compared -> R.string.model_order_accuracy_detail
+        ranking.measured -> R.string.model_order_accuracy_few
+        else -> R.string.model_order_accuracy_none
+    }
+    Label(stringResource(detail, ranking.name), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
+    val sorted = ranking.sorted(writes, by)
+    // Said once above them instead of on each.
+    val (tested, untested) = if (by == ModelOrder.Accuracy && ranking.measured) sorted.partition { ranking.errors(it) != null } else sorted to emptyList()
+    Group(stringResource(R.string.guide_group, name), tested, chosen, route, ranking)
+    Group(stringResource(R.string.model_untested, ranking.name), untested, chosen, route, ranking)
+    if (others.isNotEmpty()) ly.anoma.hex.Fold(R.string.own_model_not, others.size.toString(), initial = others.any { it.id == chosen }) {
+        Group(null, ranking.sorted(others, by), chosen, route, null)
+    }
     Comparisons(all)
 }
 
@@ -142,19 +153,19 @@ private fun Tabs(names: List<String>, at: Int, choose: (Int) -> Unit) {
 }
 
 @Composable
-private fun Group(title: String, models: List<Model>, chosen: String, route: SpeechRoute, comparisonLanguages: List<String>, ranking: ModelRanking) {
+private fun Group(title: String?, models: List<Model>, chosen: String, route: SpeechRoute, ranking: ModelRanking?) {
     if (models.isEmpty()) return
-    Label(title, size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
+    if (title != null) Label(title, size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
     Card(Modifier.selectableGroup()) {
         models.forEachIndexed { i, model ->
             if (i != 0) Rule()
-            key(model.id) { Choice(model, ranking, model.id == chosen, route, comparisonLanguages) }
+            key(model.id) { Choice(model, ranking, model.id == chosen, route) }
         }
     }
 }
 
 @Composable
-private fun Choice(model: Model, ranking: ModelRanking, on: Boolean, route: SpeechRoute, comparisonLanguages: List<String>) {
+private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, route: SpeechRoute) {
     val context = LocalContext.current
     val observed by model.store.state.collectAsState()
     val state = remember(model,observed) {
@@ -172,6 +183,7 @@ private fun Choice(model: Model, ranking: ModelRanking, on: Boolean, route: Spee
             ModelStore.Problem.Space -> R.string.own_model_space
             ModelStore.Problem.Server -> R.string.own_model_stopped
         }, size)
+        State.Available -> size
         else -> FileStatus(now) + " · " + size
     }
     val record = review(Purpose.Speech, model.id, model.store)
@@ -182,13 +194,13 @@ private fun Choice(model: Model, ranking: ModelRanking, on: Boolean, route: Spee
             on && state == State.Available -> stringResource(R.string.voice_chosen_pending)
             else -> null
         }
-        val info = listOfNotNull(note + " · " + languages(model), record?.use?.let { stringResource(it) }, memory(context, model), status).joinToString("\n")
+        val info = listOfNotNull(note + " · " + languages(model), memory(context, model), status).joinToString("\n")
         if (state == State.Ready) InstalledModel(model.name, if (on) R.string.guide_remove_pin else R.string.guide_remove_file,
             { remove(context, model) }) {
             Line(model.name, info, on) { Models.choose(context, model.id) }
         } else Line(model.name, info, on) { Models.choose(context, model.id) }
-        ModelMeasures(ranking, model)
-        SpeechDetails(model, record, comparisonLanguages)
+        if (ranking != null) ModelMeasures(ranking, model)
+        SpeechDetails(model, record)
         if (state is State.Loading) ProgressMeter(state.received, model.bytes)
         when (state) {
             State.Ready -> Unit

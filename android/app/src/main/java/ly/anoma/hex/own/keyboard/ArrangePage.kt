@@ -47,13 +47,11 @@ internal class ArrangePage(private val context: Context, private val body: Linea
     fun leave() {
         val bar = bar; val row = row; val editing = editing
         this.bar = null; this.row = null; this.editing = null
-        if (bar == null && row == null && editing == null) return
-        ime.mainExecutor.execute {
-            val look = KeyLook(ime)
-            if (bar != null && bar != BarTool.arranged(ime)) BarTool.arrange(ime, bar)
-            if (row != null && row != EditTool.order(look)) EditTool.arrange(look, row)
-            if (editing != null && editing != look.editing) look.editing = editing
-        }
+        val look = KeyLook(ime)
+        val tools = bar?.takeIf { it != BarTool.arranged(ime) }?.let(BarTool::saved)
+        val order = row?.takeIf { it != EditTool.order(look) }?.let(EditTool::saved)
+        val on = editing?.takeIf { it != look.editing }
+        if (tools != null || order != null || on != null) ime.mainExecutor.execute { look.arrange(tools, order, on) }
     }
 }
 
@@ -73,6 +71,8 @@ private class ArrangeGrid<T : Any>(context: Context, tools: List<Pair<T, Boolean
     }
     private val tall = dp(78)
     private var held: T? = null
+    /** A screen reader asks for a long press without a finger, which nothing could end. */
+    private var touching = false
     private var fingerX = 0f
     private var fingerY = 0f
     private var grabX = 0f
@@ -87,7 +87,7 @@ private class ArrangeGrid<T : Any>(context: Context, tools: List<Pair<T, Boolean
             // The hold is felt by the keyboard's own rules.
             tile.isHapticFeedbackEnabled = false
             tile.setOnClickListener { place(tool, tool !in shown, Int.MAX_VALUE) }
-            tile.setOnLongClickListener { lift(tool); true }
+            tile.setOnLongClickListener { if (touching) lift(tool); touching }
             tile.accessibilityDelegate = object : AccessibilityDelegate() {
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                     super.onInitializeAccessibilityNodeInfo(host, info)
@@ -197,8 +197,9 @@ private class ArrangeGrid<T : Any>(context: Context, tools: List<Pair<T, Boolean
     private fun touch(event: MotionEvent) {
         fingerX = event.x; fingerY = event.y
         when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> touching = true
             MotionEvent.ACTION_MOVE -> drag()
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> drop()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { touching = false; drop() }
         }
     }
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean { val mine = held != null; touch(event); return mine }

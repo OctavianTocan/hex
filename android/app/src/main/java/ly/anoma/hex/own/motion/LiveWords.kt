@@ -340,11 +340,10 @@ internal class LiveWords(context: Context, private val keys: View, private val m
             signal.step(now)
             val button = band.toFloat()
             val waveHeight = height - textHeight - button
-            val aside = if (scene.fills) 0f else side
-            stage.wide = width - 2 * aside
+            stage.wide = width.toFloat()
             stage.high = waveHeight
             canvas.save()
-            canvas.translate(aside, textHeight)
+            canvas.translate(0f, textHeight)
             canvas.clipRect(0f, 0f, stage.wide, stage.high)
             scene.render(canvas, stage, signal)
             canvas.restore()

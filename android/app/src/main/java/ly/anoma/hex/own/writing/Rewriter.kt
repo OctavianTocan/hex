@@ -140,19 +140,21 @@ internal class Written private constructor(private val before: String, private v
     val long = text.length > Rewriter.LONGEST || !selected && (before.length >= MOST || after.length >= MOST)
 
     /** Puts [new] in its place, unless the field changed since. */
-    fun replace(input: InputConnection, new: String, cursor: Int, anchor: Int): (() -> Boolean)? {
-        if (new.isBlank() || cursor != start || anchor != end) return null
+    fun replace(input: InputConnection, new: String, cursor: Int, anchor: Int, mayEmpty: Boolean = false): (() -> Boolean)? {
+        if (new.isBlank() && !mayEmpty || cursor != start || anchor != end) return null
         val now = of(input, cursor, anchor) ?: return null
         if (now.before != before || now.after != after || now.selected != selected) return null
         val whole = all.takeWhile { it.isWhitespace() } + new + all.takeLastWhile { it.isWhitespace() }
         val at = if (selected) minOf(start, end) else 0
         if (exchange(input, at, all, whole, start, end) != true) return null
+        // Undo puts the cursor back where it was, after what was selected.
+        val back = maxOf(start, end)
         return {
             val cursorAfter = at + whole.length
             val window = input.getSurroundingText(whole.length, 0, 0)
             window != null && window.selectionStart == window.selectionEnd && window.selectionStart == whole.length &&
                 (window.offset < 0 || window.offset == at) && window.text.toString() == whole &&
-                exchange(input, at, whole, all, cursorAfter, cursorAfter) == true
+                exchange(input, at, whole, all, cursorAfter, cursorAfter, back) == true
         }
     }
 
