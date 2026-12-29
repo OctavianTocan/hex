@@ -2526,17 +2526,21 @@ internal class KeyboardEngine(
         edited(); resetTyping(); clearSpaces(); word = null; forgetFieldWords(); showStrip(emptyList())
     }
 
-    private fun replaceSpoken(previous: String?, text: String): Boolean {
+    private fun replaceSpoken(previous: String?, text: String, remember: Boolean = false): Boolean {
         if (previous == null || secure || !target.connected) return false
         unmark(); endComposing(); swept = null
         val at = if (hasSelection()) minOf(selStart, selEnd) else selStart - previous.length
         val seq = selectionSeq
         val result = target.exchangeAt(at, previous, text, selStart, selEnd)
-            // Some editors cannot read back text. Only allow a simple insertion there.
+            // A fallback commit only acknowledges dispatch. Never offer an unverified undo.
             ?: return previous.isEmpty() && !hasSelection() && commitToTarget(text)
         if (result) {
             typedTail = ""
             if (seq == selectionSeq) { selStart = at + text.length; selEnd = selStart }
+            // exchangeAt confirmed the text and adjacent content outside the batch.
+            if (remember && selStart == at + text.length && selEnd == selStart) {
+                offerUndo(Dictated(selStart, text, target.after(16).orEmpty(), previous))
+            }
         }
         return result
     }
@@ -2590,10 +2594,9 @@ internal class KeyboardEngine(
                 it.isNotEmpty() && (selStart < 0 || selEnd < 0 || it.length == kotlin.math.abs(selEnd - selStart))
             }
         }
-        if (result.isNotEmpty() && replaceSpoken(displaced, result)) {
+        if (result.isNotEmpty() && replaceSpoken(displaced, result, remember = true)) {
             adaptive?.forget()
             continuation.record(if (signature) result else null)
-            offerUndo(displaced?.let { Dictated(selStart, result, target.after(16).orEmpty(), it) })
             typedTail = ""
             // What is typed next goes on in the language that was spoken.
             if (language != null) lean(if (language == "no") "nb" else language)
@@ -2616,9 +2619,8 @@ internal class KeyboardEngine(
             !hasSelection() -> ""
             else -> target.selected()?.takeIf { it.length == kotlin.math.abs(selStart - selEnd) }
         }
-        if (!replaceSpoken(previous, address)) return false
+        if (!replaceSpoken(previous, address, remember = true)) return false
         showStrip(emptyList())
-        offerUndo(previous?.let { Dictated(selStart, address, target.after(16).orEmpty(), it) })
         return true
     }
 

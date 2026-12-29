@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
  * with Labs › Keyboard › Hex key on the left).
  * Idle it shows three suggestions (the likeliest, or the autocorrection in a small chip, in the
  * middle) or a hint and the Hex menu button. Dictating, the mark becomes ✓ and the strip becomes
- * the recording bar: the dot waveform's well grows out of it, with ✕ beside ✓.
+ * the recording bar: the dot waveform's well grows out of it, with ✕ at the opposite end.
  * [compact] is Labs › Keyboard › Hardware keyboard's strip without keys: no Hex menu key, and no tools or emoji
  * panel whose page the keys are needed for. */
 internal class StripView(context: Context, private val ime: HexKeyboard, private val host: KeyboardView,
@@ -236,7 +236,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         speech.text = transcriptTail.ifEmpty { context.getString(fallback) }
     }
 
-    private val scope = DotScopeView(context)
+    private val scope = DotScopeView(context) {
+        // The retiring scene lives in the host overlay, above the entire idle row.
+        // Show the current row only after removal. A new take can interrupt the exit.
+        if (idle) idleRow.visibility = VISIBLE
+    }
     private val panelState = ly.anoma.hex.own.PanelStatus(context).apply {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO // Announced by the live region on the strip.
         visibility = GONE
@@ -254,7 +258,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         panelState.visibility = if (show) VISIBLE else GONE
         panelState.layoutParams = LayoutParams(-1,-1).apply {
             if (minimized) {
-                if (hexKeyLeft) marginStart = dp(108) else marginEnd = dp(108)
+                marginStart = dp(108)
             }
         }
         scope.visibility = if (show || singleLine) INVISIBLE else VISIBLE
@@ -268,7 +272,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val hexKey = FrameLayout(context)
     private val hexFace = View(context)
     private val mark = ImageView(context)
-    private val check = ImageView(context)
+    private val check = ly.anoma.hex.own.FinishIcon(context)
 
     private var idle = true
     /** Labs › Keyboard › Hex key on the left, as [placeHexKey] last laid the strip out. */
@@ -494,10 +498,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         showIdle(true)
     }
 
-    /** The Hex key's end of the strip: the right, where Gboard has its mic, or the left with Labs › Keyboard ›
-     * Hex key on the left. ✕ sits beside it and the recording well grows out of it towards the other end; the
-     * idle row (hint, suggestions, menu key) keeps its order in the rest. The keyboard is always laid out
-     * left to right, so start is the left. */
+    /** The idle mic follows the keyboard preference. Recording always puts Cancel on
+     * the left and Finish on the right, with the same targets during transcription. */
     fun placeHexKey() {
         val left = ime.feedback.hexKeyLeft
         hexKeyLeft = left
@@ -508,20 +510,21 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
 
     private fun placeVoiceControls() {
-        val left = hexKeyLeft
-        val edge = if (left) Gravity.START else Gravity.END
-        fun FrameLayout.LayoutParams.ends(hexEnd: Int, otherEnd: Int) = apply {
-            marginStart = if (left) hexEnd else otherEnd; marginEnd = if (left) otherEnd else hexEnd
+        val left = idle && hexKeyLeft
+        idleRow.layoutParams = (idleRow.layoutParams as LayoutParams).apply {
+            marginStart = side + if (hexKeyLeft) hexWidth else 0
+            marginEnd = side + if (hexKeyLeft) 0 else hexWidth
         }
-        idleRow.layoutParams = (idleRow.layoutParams as LayoutParams).ends(side + hexWidth, side)
-        val opposite = if (left) Gravity.END else Gravity.START
-        well.layoutParams = if (slim) (well.layoutParams as LayoutParams).ends(side + hexWidth, side + cancelWidth)
-            else (well.layoutParams as LayoutParams).ends(
-                side + hexWidth + cancelWidth - (cancelWidth - pill) / 2 + dp(6), side + px(KeyboardMetrics.GAP / 2))
-        restore.layoutParams = LayoutParams(dp(104),dp(48),Gravity.CENTER_VERTICAL or opposite).ends(0,side)
-        cancelKey.layoutParams = (cancelKey.layoutParams as LayoutParams).apply { gravity = if (slim) opposite else edge }
-            .ends(if (slim) 0 else side + hexWidth, if (slim) side else 0)
-        hexKey.layoutParams = (hexKey.layoutParams as LayoutParams).apply { gravity = edge }.ends(side, 0)
+        well.layoutParams = (well.layoutParams as LayoutParams).apply {
+            marginStart = side + cancelWidth
+            marginEnd = side + hexWidth
+        }
+        restore.layoutParams = LayoutParams(dp(104), dp(48), Gravity.CENTER_VERTICAL or Gravity.START)
+            .apply { marginStart = side + cancelWidth }
+        cancelKey.layoutParams = LayoutParams(cancelWidth, -1, Gravity.START).apply { marginStart = side }
+        hexKey.layoutParams = LayoutParams(hexWidth, -1, if (left) Gravity.START else Gravity.END).apply {
+            if (left) marginStart = side else marginEnd = side
+        }
     }
 
     private var lastCancelX = -1
@@ -872,7 +875,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             val timeout = accessibility?.getRecommendedTimeoutMillis(3500, android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT) ?: 3500
             postDelayed(expireSpeechNote, timeout.toLong())
         }
-        val wasIdle = idleRow.visibility == VISIBLE
+        val wasIdle = idleRow.visibility != GONE
         if (phase == SpeechPhase.Opening || (wasIdle && phase != SpeechPhase.Idle)) scope.clear()
         idle = phase == SpeechPhase.Idle
         updateDot?.visibility = if (idle && updateAvailable && !menuVisible && !choosing) VISIBLE else GONE
@@ -900,7 +903,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                     speech.setAutoSizeTextTypeUniformWithConfiguration(12, 15, 1, TypedValue.COMPLEX_UNIT_SP)
                     speech.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
                 }
-                placeVoiceControls()
             }
             language.visibility = if (slim) VISIBLE else GONE
             speech.visibility = language.visibility
@@ -931,15 +933,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             transcriptTail = ""
             signal.processing(false)
             signal.visibility = GONE
-            if (!wasIdle && slim) { slim = false; placeVoiceControls() }
+            if (!wasIdle) slim = false
             speech.text = ""
         }
         if (idle && !wasIdle) scope.dismiss(this)
-        if (idle != wasIdle) showIdle(idle)
-        // Keep the transcript mounted. Expanded switches to a status arc at stop.
-        // The disabled check acknowledges Accept even with animations off.
+        if (idle != wasIdle) { placeVoiceControls(); showIdle(idle) }
+        // Keep the transcript mounted. Only the disabled Finish button shows progress.
         check.visibility = if (idle) GONE else VISIBLE
-        check.alpha = if (processing) .4f else 1f
+        check.processing(processing)
         hexKey.contentDescription = context.getString(when {
             idle -> R.string.keyboard_hex
             processing && (panel || singleLine) -> R.string.keyboard_transcribing
@@ -986,11 +987,10 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         if (singleLine) signal.level(value) else if (panel) panelState.level(value) else scope.push(value)
     }
 
-    /** Idle: suggestions and the Hex mark. Dictating: the mark is ✓ and the well grows out of it, leftwards (or
-     * rightwards with the Hex key on the left). */
+    /** Idle: suggestions and the Hex mark. Dictating: the mark is ✓ and the well grows out of it, leftwards. */
     private fun showIdle(idle: Boolean) {
         reveal?.cancel(); reveal = null
-        idleRow.visibility = if (idle) VISIBLE else GONE
+        idleRow.visibility = when { !idle -> GONE; scope.exiting -> INVISIBLE; else -> VISIBLE }
         well.visibility = if (idle) GONE else VISIBLE
         cancelKey.visibility = if (idle) GONE else VISIBLE
         mark.visibility = if (idle) VISIBLE else GONE
@@ -1004,8 +1004,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             addUpdateListener {
                 val f = it.animatedValue as Float
                 val w = well.width
-                if (w > 0) well.clipBounds = if (hexKeyLeft) Rect(0, 0, (w * f).roundToInt(), well.height)
-                    else Rect((w * (1 - f)).roundToInt(), 0, w, well.height)
+                if (w > 0) well.clipBounds = Rect((w * (1 - f)).roundToInt(), 0, w, well.height)
                 cancelKey.alpha = f
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {

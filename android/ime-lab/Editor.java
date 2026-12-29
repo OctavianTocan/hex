@@ -28,6 +28,11 @@ public final class Editor extends Activity {
                 if (real == null || mode.equals("normal")) return real;
                 String behavior = mode;
                 return new InputConnectionWrapper(real,false) {
+                    @Override public boolean commitText(CharSequence text, int cursor) {
+                        if (!behavior.equals("refuse")) return super.commitText(text, cursor);
+                        if (text.length() > 0) state.setText("selection 0 0 refused []");
+                        return false;
+                    }
                     @Override public boolean setSelection(int a,int b) {
                         return !behavior.equals("deny") && super.setSelection(a,b);
                     }
@@ -76,19 +81,24 @@ public final class Editor extends Activity {
             prompts.addView(button,new LinearLayout.LayoutParams(0,-2,1));
         }
         form.addView(prompts);
+        Button refuse = new Button(this);
+        refuse.setText("Refuse dictation");
+        refuse.setAllCaps(false);
+        refuse.setOnClickListener(v -> seed("refuse"));
+        form.addView(refuse);
         setContentView(form);
         seed("gap");
     }
 
     private void seed(String id) {
-        mode = java.util.Set.of("deny","delay","short","reject").contains(id) ? id : "normal";
+        mode = java.util.Set.of("deny","delay","short","reject","refuse").contains(id) ? id : "normal";
         field.setImeOptions(EditorInfo.IME_ACTION_DONE | (id.equals("private")
             ? EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING : 0));
         String sample = switch (id) {
             case "thanks", "private" -> "Thank you so|";
             case "help" -> "Can you help|";
             case "let" -> "Let me|";
-            case "empty" -> "|";
+            case "empty","refuse" -> "|";
             case "revisit" -> "We can mee tomorrow.|";
             case "end" -> "hello|";
             case "gap" -> "hello| next";
@@ -101,6 +111,7 @@ public final class Editor extends Activity {
         field.requestFocus();
         field.setText(sample.replace("|",""));
         field.setSelection(sample.indexOf('|'));
+        if (id.equals("refuse")) state.setText("selection 0 0 refuse []");
         InputMethodManager imm = getSystemService(InputMethodManager.class);
         imm.restartInput(field);
         field.post(() -> imm.showSoftInput(field,0));

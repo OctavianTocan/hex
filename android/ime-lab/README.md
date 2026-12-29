@@ -63,3 +63,31 @@ Delete only spacing, confirm performance and the exported documents remain, then
 H4X_HISTORY=deleted. Delete performance and recheck both after restart. Also cover low
 storage and failed exports. A failed operation must be visible and leave prior rows reviewable.
 The runner never turns on collection, chooses a destination or deletes history.
+
+## Dictation handoff
+
+The five cases in `dictation.e2e.ts` use the real IME, Android editor and local
+speech model. Rebuild the editor with `bash editor.sh` for the refuse-write case.
+Use the isolated AVD and bound driver described above, Standard recording view,
+Radiance, English, an installed model slow enough to observe transcription,
+host microphone disabled and the editor in front. Keep the system animations on
+for the initial recording. Use a public speech sample, never a personal recording.
+The lab uses the first 3.2 seconds of `samples/fleurs-en.wav` from transcribe.cpp.
+
+With a lab-only Python 3.13 environment in H4X_PYTHON, install grpcio-tools 1.76.0
+and grpcio 1.86.1 there. Generate the Android emulator client using the installed
+SDK. The helper uses only the matching emulator's local microphone RPC. The
+bound agent-device driver handles the UI. No code or sample enters the app.
+
+    cd "$LAB/runner"
+    "$H4X_PYTHON" -m grpc_tools.protoc -I "$ANDROID_HOME/emulator/lib" --python_out=. --grpc_python_out=. "$ANDROID_HOME/emulator/lib/emulator_controller.proto"
+    export H4X_SPEECH="$LAB/asr/samples/fleurs-en.wav"
+    E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 node_modules/.bin/e2e run dictation.e2e.ts --retries 0 --reporter list
+
+A missing pending state or failed audio stream is inconclusive. The success case
+requires nonempty editor text and an Undo tap that restores the empty field.
+For the visual check, capture the transition with the bound driver and inspect
+the frames from Finish until the idle row returns. Confirm the right check
+changes in place, the left cancel target stays fixed, and the glow clears before
+Undo appears. Repeat with Compact, Expanded, the voice bar and animations off.
+Accessibility snapshots alone cannot rule out a one-frame overlap.

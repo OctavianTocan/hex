@@ -14,7 +14,7 @@ import ly.anoma.hex.own.Stage
 import ly.anoma.hex.own.processing
 
 /** The recording bar's picture of what is heard, in the chosen [Scene]. It moves only while a dictation runs. */
-internal class DotScopeView(context: Context) : View(context) {
+internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit = {}) : View(context) {
     private val moves = Moves.of(context)
     private val heard = Heard()
     private val stage = Stage(resources.displayMetrics.density)
@@ -37,6 +37,7 @@ internal class DotScopeView(context: Context) : View(context) {
     fun push(rms: Float) { if (!running || heard.thinking) return; heard.push(Heard.loudness(rms) * gain, SystemClock.uptimeMillis()); invalidate() }
 
     private var finish: ValueAnimator? = null
+    val exiting get() = finish != null
 
     /** The input view is immediately reusable. Only the scene (never words)
      * finishes in the overlay, and a new take or detachment removes it. */
@@ -102,6 +103,7 @@ internal class DotScopeView(context: Context) : View(context) {
             override fun onAnimationEnd(animation: android.animation.Animator) {
                 host.overlay.remove(frame)
                 finish = null
+                onExitEnd()
             }
         })
         animation.start()

@@ -34,7 +34,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val statusText = TextView(context)
     private val well = FrameLayout(context)
     private val row = LinearLayout(context)
-    private val check = ImageView(context)
+    private val check = ly.anoma.hex.own.FinishIcon(context)
     private val cancelIcon = icon(R.drawable.ic_cancel)
     private val keyboardKey = FrameLayout(context).apply {
         isSoundEffectsEnabled = false
@@ -87,8 +87,8 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         well.clipToOutline = true
         row.addView(statusText, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         well.addView(row, FrameLayout.LayoutParams(-1, -1))
-        addView(keyboardKey, LayoutParams(dp(44), dp(48)))
         addView(cancelKey, LayoutParams(dp(48), dp(48)))
+        addView(keyboardKey, LayoutParams(dp(44), dp(48)))
         addView(well, LayoutParams(0, pill, 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
         addView(doneKey, LayoutParams(dp(48), dp(48)))
         status(SpeechPhase.Idle, context.getString(if (collapsed) R.string.voice_bar_hint else R.string.voice_only_hint))
@@ -140,7 +140,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
             placeScope()
             scope.run(thinking = phase == SpeechPhase.Transcribing)
         }
-        check.alpha = if (phase == SpeechPhase.Transcribing) .4f else 1f
+        check.processing(phase == SpeechPhase.Transcribing)
         // The collapsed bar starts nothing by itself: idle, its key is the Hex key that starts a dictation.
         check.setImageResource(if (collapsed && phase == SpeechPhase.Idle) R.drawable.hex_mark else look.icon(R.drawable.ic_check))
         doneKey.contentDescription = context.getString(when {
