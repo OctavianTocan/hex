@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -391,6 +392,13 @@ private fun Heard.previewSweep(): Float {
     return (1f - remaining / RadianceScene.SWEEP_MS.toFloat()).coerceIn(0f, 1f)
 }
 
+private val cancelShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
+    addPath(VoiceShapes.cancel(size.width).asComposePath())
+}
+private val finishShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
+    addPath(VoiceShapes.finish(size.width).asComposePath())
+}
+
 @Composable
 private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: Scene, accent: Boolean,
                              heard: Heard, processing: Boolean, picture: () -> Int) {
@@ -408,7 +416,24 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
             }
         }
     }
-    val bar = Modifier.fillMaxWidth().clip(RoundedCornerShape(if (scene == Scene.Radiance) 24.dp else 18.dp))
+    @Composable fun control(accept: Boolean, mod: Modifier = Modifier,
+                            shape: androidx.compose.ui.graphics.Shape = CircleShape) {
+        Box(mod.size(36.dp).background(colorResource(if (accept) R.color.key else R.color.modifier), shape),
+            contentAlignment = Alignment.Center) {
+            if (accept) AndroidView(
+                factory = { FinishIcon(it).apply {
+                    setImageResource(R.drawable.ic_check)
+                    imageTintList = android.content.res.ColorStateList.valueOf(ink)
+                } },
+                modifier = Modifier.size(19.dp),
+                update = { it.processing(processing) }
+            ) else androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(R.drawable.ic_cancel),
+                contentDescription = null, modifier = Modifier.size(19.dp),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(ink)))
+        }
+    }
+    val bar = Modifier.fillMaxWidth().clip(if (scene == Scene.Radiance) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(18.dp))
         .background(colorResource(if (scene == Scene.Radiance) R.color.keyboard else R.color.sheet))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
         .background(colorResource(R.color.keyboard)).padding(10.dp),
@@ -421,22 +446,6 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                     val options = SpeechPreferences(context).options(null)
                     val resolved = Models.pinned(context, options)?.forSpeech(options) ?: options
                     resolved.spoken.code.uppercase().take(4)
-                }
-                @Composable fun control(accept: Boolean) {
-                    Box(Modifier.size(36.dp).background(colorResource(if (accept) R.color.key else R.color.modifier), CircleShape),
-                        contentAlignment = Alignment.Center) {
-                        if (accept) AndroidView(
-                            factory = { FinishIcon(it).apply {
-                                setImageResource(R.drawable.ic_check)
-                                imageTintList = android.content.res.ColorStateList.valueOf(ink)
-                            } },
-                            modifier = Modifier.size(19.dp),
-                            update = { it.processing(processing) }
-                        ) else androidx.compose.foundation.Image(
-                            androidx.compose.ui.res.painterResource(R.drawable.ic_cancel),
-                            contentDescription = null, modifier = Modifier.size(19.dp),
-                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(ink)))
-                    }
                 }
                 control(false)
                 Row(Modifier.weight(1f).clip(CircleShape).background(colorResource(R.color.sheet))
@@ -482,7 +491,11 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                 }
             }
             else -> {
-                if (scene == Scene.Radiance) signal(bar.height(48.dp), alreadyClipped = true)
+                if (scene == Scene.Radiance) Box(Modifier.fillMaxWidth().height(48.dp)) {
+                    signal(bar.height(48.dp), alreadyClipped = true)
+                    control(false, Modifier.align(Alignment.CenterStart).padding(start = 6.dp), cancelShape)
+                    control(true, Modifier.align(Alignment.CenterEnd).padding(end = 6.dp), finishShape)
+                }
                 else signal(bar.padding(horizontal = 12.dp, vertical = 6.dp).height(36.dp))
                 if (live) Label(words, size = 17, mod = Modifier.padding(vertical = 8.dp))
             }

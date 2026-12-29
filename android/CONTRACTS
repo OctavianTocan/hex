@@ -37,6 +37,7 @@ Source: Tavi, settings and prediction quality follow-up, 2026-12-29.
 @cc [owner:OctavianTocan,label:android] radiance-dictation
 Radiance MUST remain an optional recording scene. Its preview and keyboard MUST share the renderer, and its exit MUST NOT delay delivery or a new take.
 The Radiance glow MUST fill the rounded recording field to both ends without rectangular insets, including in the preview and exit overlay.
+In Standard, the Radiance field MUST be taller than its controls and keep both lower corners visible outside them. Its light MUST follow the lower outline and fade up both sides. Changing the control faces MUST NOT move their touch targets.
 Radiance MUST bloom from the center, respond to speech with traveling color and dots, contract on cancellation and ripple to the right only on success. Reduced motion MUST skip the transitions.
 Source: Tavi, Radiance dictation animation, phone screenshot and Cap ky58d1n398fq27p, 2026-12-29.
 

@@ -20,6 +20,8 @@ internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit 
     private val stage = Stage(resources.displayMetrics.density)
     private var scene = Scene.Dots
     val fillsWell get() = scene == Scene.Radiance
+    /** Radiance draws its own contour in Standard, open at the top. Pills still need the round clip. */
+    var open = false
     private var gain = 1f
     private var running = false
 
@@ -67,7 +69,7 @@ internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit 
         }
         frame.layout(bounds.left,bounds.top,bounds.right,bounds.bottom)
         // The overlay no longer inherits the recording field’s rounded outline.
-        if (radiance) {
+        if (radiance && !open) {
             frame.outlineProvider = object : android.view.ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: android.graphics.Outline) {
                     outline.setRoundRect(0, 0, view.width, view.height, view.height / 2f)
