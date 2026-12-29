@@ -152,24 +152,25 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         fun allowed(ids: List<Int>) = ids.filter { !neverSuggest.blocks(it, swears, previous) }
         val more = allowed(learned + ids.orEmpty())
         val own = best.map { int(seconds + 4 * it) }
-        val ranking = strip?.ranking
         fun ranked(candidates: List<Int>, scores: ly.anoma.hex.own.WordBlend.Ranking) =
-            (own + candidates).distinct().sortedBy { id ->
+            (own + candidates).distinct().map { id ->
                 val value = scores.cost(id, baseCost(previous, id))
-                habits?.cost(previous, id, value) ?: value
-            }.take(3)
-        val likeliest = when {
-            ranking == null -> if (more.isEmpty()) own else likeliest(own + more, previous, 3)
-            else -> {
-                val baseline = ranking.baseline
-                val local = if (baseline == null) own else ranked(allowed(learned + strip.baselineIds), baseline)
-                if (more.isEmpty()) local else {
-                    val blended = ranked(more, ranking)
-                    val keep = local.firstOrNull { it != previous }
-                    onRanked?.invoke(ranking.source)
-                    if (baseline != null && keep != null && keep !in blended) blended.take(2) + keep
-                    else blended
-                }
+                id to (habits?.cost(previous, id, value) ?: value)
+            }.sortedBy { it.second }.take(3).map { it.first }
+        val likeliest = if (strip == null) {
+            if (more.isEmpty()) own else likeliest(own + more, previous, 3)
+        } else {
+            val ranking = strip.ranking
+            val local = ranking.baseline?.let { baseline ->
+                val candidates = allowed(learned + strip.baselineIds)
+                if (candidates.isEmpty()) own else ranked(candidates, baseline)
+            } ?: own
+            if (more.isEmpty()) local else {
+                val blended = ranked(more, ranking)
+                val keep = local.firstOrNull { it != previous }
+                onRanked?.invoke(ranking.source)
+                if (ranking.usesDownload && keep != null && keep !in blended) blended.take(2) + keep
+                else blended
             }
         }
         val result = likeliest.mapTo(ArrayList()) { text(it) }

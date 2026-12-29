@@ -8,7 +8,7 @@ import kotlin.math.ln
  * many words. Require a clear winner before letting them displace local context. */
 internal object WordBlend {
     class Ranking(val scores: FloatArray, val share: Double, val source: String,
-                  val baseline: Ranking? = null) {
+                  val baseline: Ranking? = null, val usesDownload: Boolean = false) {
         fun cost(word: Int, base: Double) = -ln((1 - share) * exp(-base) + share * scores[word])
     }
 
@@ -31,8 +31,9 @@ internal object WordBlend {
         val localWinner = local?.takeIf { it.best >= MINIMUM && it.best > it.second * MARGIN }
             ?.let { model.index(it.word) } ?: -1
         val clear = peak >= MINIMUM && peak > second * MARGIN
+        val nearPeak = if (clear) near?.maxOrNull() ?: 0f else 0f
         val supported = clear && (near == null || first == localWinner ||
-            first == near.indices.maxByOrNull { near[it] } || peak > (near.maxOrNull() ?: 0f) * MARGIN)
+            near[first] == nearPeak || peak > nearPeak * MARGIN)
         if (!supported) return baseline ?: Ranking(FloatArray(model.words), 0.0, "Built-in")
 
         val strength = (peak / .15f).coerceAtMost(1f)
@@ -42,6 +43,6 @@ internal object WordBlend {
         }
         if (first == localWinner && local != null) scores[first] += local.best
         val source = if (near != null || first == localWinner) "LFM2.5 + local" else "LFM2.5"
-        return Ranking(scores, .55 + .20 * strength, source, baseline)
+        return Ranking(scores, .55 + .20 * strength, source, baseline, usesDownload = true)
     }
 }
