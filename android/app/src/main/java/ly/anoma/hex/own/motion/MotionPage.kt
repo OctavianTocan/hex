@@ -398,8 +398,8 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
     val stage = remember(density) { Stage(density) }
     val ink = colorResource(R.color.ink).toArgb()
     val tint = if (accent) colorResource(R.color.accent).toArgb() else ink
-    @Composable fun signal(mod: Modifier) {
-        Canvas(mod.clip(RoundedCornerShape(12.dp))) {
+    @Composable fun signal(mod: Modifier, alreadyClipped: Boolean = false) {
+        Canvas(if (alreadyClipped) mod else mod.clip(RoundedCornerShape(12.dp))) {
             if (picture() >= 0) drawIntoCanvas {
                 stage.wide = size.width; stage.high = size.height
                 stage.ink = ink; stage.accent = tint
@@ -408,8 +408,8 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
             }
         }
     }
-    val bar = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-        .background(colorResource(R.color.sheet)).padding(horizontal = 12.dp, vertical = 6.dp)
+    val bar = Modifier.fillMaxWidth().clip(RoundedCornerShape(if (scene == Scene.Radiance) 24.dp else 18.dp))
+        .background(colorResource(R.color.sheet))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
         .background(colorResource(R.color.keyboard)).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -477,7 +477,8 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                 }
             }
             else -> {
-                signal(bar.height(36.dp))
+                if (scene == Scene.Radiance) signal(bar.height(48.dp), alreadyClipped = true)
+                else signal(bar.padding(horizontal = 12.dp, vertical = 6.dp).height(36.dp))
                 if (live) Label(words, size = 17, mod = Modifier.padding(vertical = 8.dp))
             }
         }
@@ -492,7 +493,7 @@ private fun SceneTile(scene: Scene, on: Boolean, accent: Boolean, heard: Heard, 
     val other = if (accent) colorResource(R.color.accent).toArgb() else ink
     ShowTile(stringResource(scene.title), on, mod, 64, choose, factory = scene == Scene.Dots) {
         Box(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.sheet)).padding(horizontal = 8.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.sheet)).padding(horizontal = if (scene == Scene.Radiance) 0.dp else 8.dp)) {
                 if (picture() >= 0) drawIntoCanvas {
                     stage.wide = size.width; stage.high = size.height; stage.ink = ink; stage.accent = other
                     stage.previewSweep = heard.previewSweep()

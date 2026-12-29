@@ -32,6 +32,8 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val pill = px(KeyboardMetrics.PILL)
     private val scope = DotScopeView(context)
     private val statusText = TextView(context)
+    private val well = FrameLayout(context)
+    private val row = LinearLayout(context)
     private val check = ImageView(context)
     private val cancelIcon = icon(R.drawable.ic_cancel)
     private val keyboardKey = FrameLayout(context).apply {
@@ -81,19 +83,24 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         }
         scope.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         scope.contentDescription = context.getString(R.string.keyboard_recording)
-        val well = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = shape(R.color.sheet, pill / 2f)
-            clipToOutline = true
-        }
-        well.addView(statusText, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
-        well.addView(scope, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(8) })
+        well.background = shape(R.color.sheet, pill / 2f)
+        well.clipToOutline = true
+        row.addView(statusText, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        well.addView(row, FrameLayout.LayoutParams(-1, -1))
         addView(keyboardKey, LayoutParams(dp(44), dp(48)))
         addView(cancelKey, LayoutParams(dp(48), dp(48)))
         addView(well, LayoutParams(0, pill, 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
         addView(doneKey, LayoutParams(dp(48), dp(48)))
         status(SpeechPhase.Idle, context.getString(if (collapsed) R.string.voice_bar_hint else R.string.voice_only_hint))
+    }
+
+    private fun placeScope() {
+        // Radiance lights the entire pill behind the label. Other scenes sit beside it.
+        val target = if (scope.fillsWell) well else row
+        if (scope.parent === target) return
+        (scope.parent as? android.view.ViewGroup)?.removeView(scope)
+        if (scope.fillsWell) well.addView(scope, 0, FrameLayout.LayoutParams(-1, -1))
+        else row.addView(scope, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(8) })
     }
 
     /** [message] in the well, with the level only while recording.
@@ -128,7 +135,11 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         val recording = phase == SpeechPhase.Opening || phase == SpeechPhase.Listening
         if (phase == SpeechPhase.Idle) scope.dismiss(this)
         scope.visibility = if (phase != SpeechPhase.Idle) VISIBLE else GONE
-        if (phase == SpeechPhase.Transcribing) scope.run(thinking = true) else if (!recording) scope.clear() else { if (phase == SpeechPhase.Opening) scope.clear(); scope.run(thinking = false) }
+        if (phase == SpeechPhase.Idle || phase == SpeechPhase.Opening) scope.clear()
+        if (phase != SpeechPhase.Idle) {
+            placeScope()
+            scope.run(thinking = phase == SpeechPhase.Transcribing)
+        }
         check.alpha = if (phase == SpeechPhase.Transcribing) .4f else 1f
         // The collapsed bar starts nothing by itself: idle, its key is the Hex key that starts a dictation.
         check.setImageResource(if (collapsed && phase == SpeechPhase.Idle) R.drawable.hex_mark else look.icon(R.drawable.ic_check))

@@ -459,7 +459,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         well.addView(language, LayoutParams(dp(46), dp(28), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(5) })
         well.addView(speech, LayoutParams(-1, -1).apply { marginStart = dp(60); marginEnd = dp(60) })
         well.addView(panelState, LayoutParams(-1,-1))
-        well.addView(scope, LayoutParams(-1, -1).apply { marginStart = dp(10); marginEnd = dp(10) })
+        well.addView(scope, 0, LayoutParams(-1, -1))
         // Announce the state from the well, which stays visible when the waveform stops.
         well.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         well.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -873,6 +873,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             postDelayed(expireSpeechNote, timeout.toLong())
         }
         val wasIdle = idleRow.visibility == VISIBLE
+        if (phase == SpeechPhase.Opening || (wasIdle && phase != SpeechPhase.Idle)) scope.clear()
         idle = phase == SpeechPhase.Idle
         updateDot?.visibility = if (idle && updateAvailable && !menuVisible && !choosing) VISIBLE else GONE
         val processing = phase == SpeechPhase.Transcribing
@@ -915,7 +916,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             } else {
                 val keepText = processing && slim && speech.text.isNotEmpty() &&
                     speech.text != context.getString(R.string.own_voice_wait) && speech.text != context.getString(R.string.own_voice_heard)
-                scope.layoutParams = LayoutParams(if (slim) dp(46) else -1, -1, Gravity.END).apply { marginStart = dp(10); marginEnd = dp(10) }
+                scope.layoutParams = if (scope.fillsWell) LayoutParams(-1, -1) else
+                    LayoutParams(if (slim) dp(46) else -1, -1, Gravity.END).apply {
+                        marginStart = dp(10)
+                        marginEnd = dp(10)
+                    }
                 if (processing && !keepText) speech.text = ""
                 else if (!processing && (phase != SpeechPhase.Listening || wasIdle || speech.text.isEmpty() ||
                     speech.text == context.getString(R.string.own_voice_wait))) {
@@ -952,7 +957,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         well.contentDescription = if (idle) null else state
         if (panel && phase == SpeechPhase.Opening) panelState.resetMotion()
         if (panel && processing) panel(true) else panelState.processing(false)
-        if (idle || phase == SpeechPhase.Opening) scope.clear()
+        if (idle) scope.clear()
         if (idle) panel(false)
         scope.visibility = if (panel || singleLine) INVISIBLE else VISIBLE
         if (!idle && !panel && !singleLine) scope.run(processing)
