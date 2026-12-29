@@ -11,7 +11,13 @@ internal object Grammar {
     fun live(context: Context) = prefs(context).getBoolean("grammarHints", true)
     fun live(context: Context, enabled: Boolean) = prefs(context).edit { putBoolean("grammarHints", enabled) }
 
-    data class Issue(val start: Int, val original: String, val suggestion: String, val kind: Int, val why: Int) {
+    /** Who found an issue: these rules, the word lists ([Words] for a spelling nobody has, [Context] for a real word out of
+     * place), a writing model, or the spell checker chosen in Android. */
+    enum class By { Rules, Words, Context, Model, System }
+    /** [fixes] are the ways to put it right, [suggestion] the one chosen. [sure]: it may go into Fix all. */
+    data class Issue(val start: Int, val original: String, val suggestion: String, val kind: Int, val why: Int,
+                     val by: By = By.Rules, val fixes: List<String> = emptyList(), val sure: Boolean = false,
+                     val language: String? = null) {
         val end get() = start + original.length
     }
 

@@ -93,3 +93,21 @@ Source: Tavi, build Rambler's and Gboard's missing writing tools without duplica
 TinyASR packs MUST be opt-in downloads pinned by revision, size and SHA-256, and MUST NOT change the selected or default model. Their engine MUST stay unloaded until a pack is used, recognize offline and stop when the dictation is discarded.
 When Automatic allows several languages a pack writes, the spoken one MUST be detected on the phone before recognition. The other engines MUST get the transcription thread back on its own cores.
 Source: Tavi, implement Telegram's TinyASR, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] spelling-suggestions-only
+Spelling and context checks MUST NOT replace a word without a tap. The exceptions are what autocorrect already does, including slips it learns from words retyped by hand, and a fix the person made automatic after being asked. h4x MUST ask only after the same spelling fix was accepted three times, and only for a spelling no active dictionary has.
+Marks for real words out of place while typing MUST stay off until turned on.
+Source: Tavi, approved all-in-one spelling plan, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] spelling-private
+Spelling MUST be checked on the phone from the shipped word lists. Password, private and no-learning fields MUST get no keyboard marks and teach nothing. Text Android sends the spell checker service MUST NOT be stored, logged, learned from or given to a model.
+The service MUST stay off until turned on. Another spell checker MUST get a message only when its option is on and the person taps for it. Neither choice may arrive with an imported backup.
+Source: Tavi, approved all-in-one spelling plan, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] spelling-one-engine
+The keyboard's marks, message review and Android's spell checker service MUST take their spelling decision from Spelling.check. While typing, the keyboard MUST NOT mark a spelling the app reports it already underlines.
+Source: Tavi, approved all-in-one spelling plan, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] spelling-reversible
+Fix all MUST include only fixes that leave no choice, and one Undo MUST restore the exact text. Every edit in it MUST be verified, and it MUST stop when the text is not what was reviewed.
+Source: Tavi, approved all-in-one spelling plan, 2026-12-29.

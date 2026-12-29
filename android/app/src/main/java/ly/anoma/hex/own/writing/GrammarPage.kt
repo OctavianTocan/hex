@@ -32,6 +32,7 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
     }
     body.addView(page, LinearLayout.LayoutParams(-1, -2))
     highlight()
+    completeSpelling(redraw)
     val one = current
     val heading = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
     val title = one?.kind ?: if (selected) R.string.grammar_selection else R.string.grammar
@@ -75,14 +76,33 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
         sentence.append(right)
         card.addView(label(sentence, 16f).apply { setPadding(dp(6), dp(10), dp(6), dp(3)) })
         card.addView(label(context.getString(one.why), 14f, R.color.quiet))
+        card.addView(label(context.getString(when (one.by) {
+            Grammar.By.Rules -> R.string.spelling_by_rules
+            Grammar.By.Words -> R.string.spelling_by_words
+            Grammar.By.Context -> R.string.spelling_by_context
+            Grammar.By.Model -> R.string.spelling_by_model
+            Grammar.By.System -> R.string.spelling_by_system
+        }), 13f, R.color.quiet))
+        // The other likely spellings. Choosing one changes this suggestion, not the message.
+        val others = one.fixes.filter { it != one.suggestion }
+        if (others.isNotEmpty()) card.addView(LinearLayout(context).apply {
+            others.forEach { fix -> addView(button(R.string.grammar_apply) { choose(fix); redraw() }.apply {
+                text = fix; contentDescription = context.getString(R.string.spelling_choose, fix)
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(3); marginEnd = dp(3); topMargin = dp(6) }) }
+        })
     } else {
         val description = when (state) {
             GrammarReview.State.Empty -> R.string.grammar_empty
             GrammarReview.State.Changed -> R.string.grammar_changed
             GrammarReview.State.Unavailable -> R.string.grammar_unavailable
             GrammarReview.State.TooLong -> R.string.grammar_long
-            GrammarReview.State.Applied, GrammarReview.State.Ignored -> R.string.grammar_finished
-            GrammarReview.State.Ready -> if (quick) R.string.grammar_clean else R.string.grammar_manual
+            GrammarReview.State.Applied, GrammarReview.State.Ignored -> if (spelling) R.string.spelling_checking else R.string.grammar_finished
+            GrammarReview.State.Ready -> when {
+                spelling -> R.string.spelling_checking
+                quick -> R.string.grammar_clean
+                Spelling.on(context) -> R.string.spelling_clean
+                else -> R.string.grammar_manual
+            }
         }
         page.addView(label(context.getString(description), 16f).apply { minimumHeight = dp(56); gravity = Gravity.CENTER_VERTICAL })
     }
@@ -95,12 +115,34 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
     } else {
         action(button(R.string.grammar_ignore) { ignore(); redraw() })
         action(button(R.string.grammar_apply, true) { change(false); redraw() })
+        val more = LinearLayout(context)
+        fun extra(key: TextView) = more.addView(key, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
+        if (canAdd) extra(button(R.string.spelling_add) { addToDictionary(); redraw() })
+        val together = fixable
+        if (together > 1) extra(button(R.string.spelling_fix_all) { fixAll(); redraw() }.apply {
+            text = context.getString(R.string.spelling_fix_all, together)
+        })
+        if (more.childCount > 0) page.addView(more, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+    }
+    always?.let { (typed, meant) ->
+        page.addView(label(context.getString(R.string.spelling_always, typed, meant), 15f).apply { setPadding(dp(6), dp(10), dp(6), dp(3)) })
+        val answer = LinearLayout(context)
+        fun reply(key: TextView) = answer.addView(key, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
+        reply(button(R.string.spelling_always_no) { answerAlways(false); redraw() })
+        reply(button(R.string.spelling_always_yes) { answerAlways(true); redraw() })
+        page.addView(answer, LinearLayout.LayoutParams(-1, -2))
     }
     if (checking) page.addView(button(R.string.own_model_stop) { stopReview(); redraw() })
     if (checking) page.addView(label(context.getString(R.string.grammar_checking), 14f, R.color.quiet))
     feedback?.let { page.addView(label(context.getString(it), 14f, R.color.quiet)) }
     if (quick && canCheck) page.addView(label("Quick check · h4x rules",14f,R.color.quiet))
     reviewProvider?.let { page.addView(label(it,14f,R.color.quiet)) }
+    // Only this tap sends the message to the other app.
+    if (canCheck) systemChecker?.let { name ->
+        page.addView(button(R.string.spelling_ask_system) { askSystem(redraw) }.apply {
+            text = context.getString(R.string.spelling_ask_system, name)
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+    }
     if (canCheck && PhoneWriter.available(context, true)) {
         page.addView(button(if (PhoneWriter.ready(context, true)) R.string.grammar_nano else R.string.grammar_deep) {
             deeper(redraw)
@@ -117,7 +159,7 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
             page.addView(button(if (reason == null) R.string.grammar_setup else R.string.own_rewrite_open) { settings() },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
     }
-    if (Grammar.live(context) || GrammarSettings.automatic(context)) page.addView(label(context.getString(if (muted) R.string.grammar_resume else R.string.grammar_pause),
+    if (Grammar.live(context) || GrammarSettings.automatic(context) || Spelling.on(context)) page.addView(label(context.getString(if (muted) R.string.grammar_resume else R.string.grammar_pause),
         14f, R.color.quiet).apply {
         gravity = Gravity.CENTER; isFocusable = true; minimumHeight = dp(44)
         setOnClickListener { pause(); redraw() }

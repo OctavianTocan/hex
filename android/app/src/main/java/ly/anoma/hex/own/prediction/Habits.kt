@@ -157,7 +157,8 @@ internal class Habits private constructor(private val model: TypingModel, privat
 
     /** [typed], which no dictionary has, was changed into [meant] by hand. */
     @Synchronized fun slipped(typed: String, meant: String) {
-        if (slips.size > MOST_STRANGE) slips.clear()
+        // What the person asked for stays.
+        if (slips.size > MOST_STRANGE) slips.entries.removeIf { slip -> slip.value.values.none { it >= ALWAYS } }
         slips.getOrPut(typed) { ConcurrentHashMap() }.merge(meant, 1f, Float::plus)
         strange.remove(typed)
         unsaved++
@@ -165,6 +166,15 @@ internal class Habits private constructor(private val model: TypingModel, privat
     /** [typed] was what was meant after all. */
     @Synchronized fun unslipped(typed: String, meant: String) {
         if (slips[typed]?.remove(meant) != null) unsaved++
+    }
+    /** From now on [typed] becomes [meant] by itself: the person said so. */
+    @Synchronized fun always(typed: String, meant: String) {
+        slips[typed] = ConcurrentHashMap<String, Float>().also { it[meant] = ALWAYS }
+        strange.remove(typed)
+        unsaved++
+    }
+    private fun settled() = slips.mapNotNull { (typed, all) ->
+        all.entries.firstOrNull { it.value >= ALWAYS }?.let { typed to it.key }
     }
     /** What [typed] was changed into before, and whether that happened often enough to do it unasked. */
     fun meant(typed: String): Pair<String, Boolean>? {
@@ -253,6 +263,8 @@ internal class Habits private constructor(private val model: TypingModel, privat
         private const val LATELY = 40
         /** So often a spelling has to be changed into the same word before that happens by itself. */
         private const val SURE = 2f
+        /** Far more often than anything is changed by hand: how a fix the person asked for is told apart. */
+        private const val ALWAYS = 1_000f
         private const val TWICE = 1.5f
         private const val FAINT = 0.6f
         private const val MOST = 30_000f
@@ -298,6 +310,20 @@ internal class Habits private constructor(private val model: TypingModel, privat
             }
         }
 
+        /** The fixes the person asked for, read once what was saved is loaded. Not on the main thread. */
+        fun always(context: Context): List<Pair<String, String>> {
+            for (language in Spelling.JUDGED) join(context, TypingModel.sharedAsset(context.assets, language))
+            return writer.submit(java.util.concurrent.Callable {
+                models.values.flatMap { it.habits?.settled().orEmpty() }.distinct().sortedBy { it.first }
+            }).get()
+        }
+        /** The fix isn't made by itself any more. Not on the main thread. */
+        fun dropAlways(context: Context, typed: String, meant: String) {
+            always(context)
+            for (model in models.values) model.habits?.let { it.unslipped(typed, meant); it.save() }
+            PersonalFixes.settled(context, typed, meant)
+        }
+
         /** What was learned becomes what the [files] of a backup hold. */
         @Synchronized fun replace(context: Context, files: Map<String, String>) {
             for (model in models.values) model.habits = null
@@ -308,6 +334,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
 
         /** Everything that was learned goes, from memory and from the phone. */
         @Synchronized fun forget(context: Context) {
+            PersonalFixes.forget(context)
             for (model in models.values) model.habits = null
             writer.execute { context.noBackupFilesDir.listFiles { one -> one.name.startsWith("habits-") }?.forEach { it.delete() } }
             if (wanted(context)) for (model in models.values) model.habits = Habits(model, file(context, model.language))
