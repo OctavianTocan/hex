@@ -12,3 +12,19 @@ internal class StripMeasurement(
     fun event(result: String) = KeyboardStats.event(session, "Next-word strip", source, result,
         id = id, settings = settings)
 }
+
+/** A revision can publish a replacement source without starting a second offer. */
+internal class StripOffers {
+    var current: StripMeasurement? = null
+
+    fun publish(session: KeyboardStats.Session, edits: Int, source: String,
+                predictionSettings: () -> PredictionSettings): StripMeasurement {
+        val same = current?.takeIf { it.revision == edits && it.session === session }
+        return when {
+            same == null -> StripMeasurement(session, edits, source, predictionSettings()).also { it.event("offered") }
+            same.source != source -> StripMeasurement(session, edits, source, predictionSettings(), same.id)
+                .also { it.event("updated") }
+            else -> same
+        }
+    }
+}

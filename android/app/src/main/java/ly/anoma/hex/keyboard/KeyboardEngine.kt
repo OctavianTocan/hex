@@ -349,7 +349,7 @@ internal class KeyboardEngine(
     })
 
     fun startInput(attribute: EditorInfo) {
-        stripOffer = null
+        offers.current = null
         lastPick = null
         CorrectionTrace.changeField()
         honeySession++
@@ -888,13 +888,13 @@ internal class KeyboardEngine(
     private fun showWord(token: String, slots: List<Suggestion>, typed: Suggestion?, early: Boolean = false) {
         instead = null
         if (!correctingField || secure || keyEventEditor || exactField) { showStrip(emptyList()); return }
-        stripOffer = null
+        offers.current = null
         surface?.shown(steady.arrange(token,slots,typed,early),token)
     }
     /** Any other strip (next words, a swipe's, nothing): the next word's strip is laid out afresh. */
     private fun showStrip(slots: List<Suggestion>, measurement: StripMeasurement? = null) {
         liveSpelling = null
-        stripOffer = measurement
+        offers.current = measurement
         steady.forget(); offered = false; instead = null
         surface?.suggestions(slots)
     }
@@ -933,13 +933,7 @@ internal class KeyboardEngine(
             guard("next words", emptyList()) { w.predictions(before, capitalize = capsWanted()) { source = it } }.map { shown(Suggestion(it, Suggestion.Kind.Next)) } else emptyList()
         val session = KeyboardStats.consent
         val measurement = if (session != null && next.isNotEmpty() && surface != null && measureField()) {
-            val same = stripOffer?.takeIf { it.revision == edits && it.session === session }
-            when {
-                same == null -> StripMeasurement(session, edits, source, predictionSettings()).also { it.event("offered") }
-                same.source != source -> StripMeasurement(session, edits, source, predictionSettings(), same.id)
-                    .also { it.event("updated") }
-                else -> same
-            }
+            offers.publish(session, edits, source, predictionSettings)
         } else null
         showStrip(next, measurement)
         offered = next.isNotEmpty()
@@ -960,7 +954,7 @@ internal class KeyboardEngine(
     }
 
     /** The strip offers next words now. */
-    private var stripOffer: StripMeasurement? = null
+    private val offers = StripOffers()
     private var lastPick: StripMeasurement? = null
     private var offered = false
     private val habitWatch = ly.anoma.hex.own.HabitWatch()
@@ -1916,7 +1910,7 @@ internal class KeyboardEngine(
      * never reinterpreted as insertion of an ordinary suggestion. */
     internal class SlotAction(val text: String,val valid: () -> Boolean,val pick: () -> Unit)
     internal fun bindSuggestion(text: String, position: Int): SlotAction {
-        val measured = stripOffer?.takeIf { it.revision == edits && it.session === KeyboardStats.consent }
+        val measured = offers.current?.takeIf { it.revision == edits && it.session === KeyboardStats.consent }
         val connection = target.connectionToken
         val session = honeySession
         val generation = spelling.generation
