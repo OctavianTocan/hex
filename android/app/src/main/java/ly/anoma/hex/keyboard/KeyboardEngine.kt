@@ -1090,6 +1090,35 @@ internal class KeyboardEngine(
     internal val grammarAllowed get() = correctingField && learnsTyping && !privately() && !secure && !exactField &&
         !keyEventEditor && plainTextField() && target.connected
     internal val quickGrammarAllowed get() = grammarAllowed && typingLanguage() != null && word?.standIn != true && writes == "en"
+    /** What the spelling check needs to know, read here on the main thread and then used on another. Null where nothing
+     * may be checked. */
+    internal class SpellingWords(val models: List<TypingModel>, val typing: Boolean, val mine: (String) -> Boolean,
+                                 val strange: (String) -> Int)
+    internal fun spellingWords(): SpellingWords? {
+        val w = word ?: return null
+        if (!grammarAllowed || typingLanguage() == null || w.standIn) return null
+        val decoders = listOfNotNull(w, w.twin).map { it.decoder }
+        if (decoders.none { it.model.language in ly.anoma.hex.own.Spelling.JUDGED }) return null
+        val left = leave.toSet()
+        return SpellingWords(decoders.map { it.model }, w.token.isNotEmpty(),
+            { one -> one in left || TypingWord.isShorthand(one) || decoders.any { it.personal?.owns(one) == true } },
+            { one -> decoders.maxOf { it.model.habits?.strangers(one) ?: 0 } })
+    }
+    /** Whether a dictionary of either active language has it. Such a word is never fixed by itself. */
+    internal fun knownSpelling(typed: String) = word?.let { it.knows(typed) || it.twin?.knows(typed) == true } != false
+    /** The person keeps this spelling: no sentence check touches it in this field again. */
+    internal fun keepSpelling(typed: String) = leaveAlone(typed)
+    /** From now on Space and a closing mark turn [typed] into [meant], as with any correction, Undo included. */
+    internal fun alwaysFix(typed: String, meant: String): Boolean {
+        val w = word ?: return false
+        val from = plain(typed)
+        if (!learnsTyping || privately() || from.length < 3 || knownSpelling(from)) return false
+        val habits = habitsOf(plain(meant)) ?: return false
+        val to = if (meant.drop(1).any { it.isUpperCase() }) meant.replace('’', '\'') else plain(meant)
+        habits.always(from, to)
+        for (one in listOfNotNull(w, w.twin)) feedback.allow(one.decoder.model.language, from, to)
+        return true
+    }
     internal val previewsAllowed get() = !japanese && correctingField && learnsTyping && !privately() && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
     internal val canPreviewInEditor get() = previewsAllowed && !composing && !marked && !swiping && plainTextField()
     internal fun atEnd() = previewsAllowed && target.after(1) == "" && target.selected().isNullOrEmpty()
@@ -1543,13 +1572,16 @@ internal class KeyboardEngine(
         val snapshot = strip(again,false,true)
         val accent = if (snapshot.requests.isEmpty() && range.caret <= range.start + whole.length)
             again.accentAlternative() else null
-        if (snapshot.requests.isEmpty() && accent == null) return false
+        // What the spelling check marked here comes first, with the word itself to keep it as it is.
+        val spelled = surface?.spellingFixes(range.start, whole).orEmpty()
+        if (snapshot.requests.isEmpty() && accent == null && spelled.isEmpty()) return false
         fun offer(extra: Map<TypingModel,List<SpellingChoices.Choice>>) {
             if (!owner.valid() || !canLookAgain() || surface?.composingPreview == true) return
             val ranked = if (accent != null) listOf(accent) else snapshot.rank(extra)
-            val others = ranked.filter {
+            val others = (spelled.map(::smartWord) + ranked.filter {
                 it.kind != Suggestion.Kind.Typed && !it.text.equals(whole,true)
-            }.map { smartWord(it.text) }.distinct().take(Suggestion.SLOTS)
+            }.map { smartWord(it.text) }).distinct().take(if (spelled.isEmpty()) Suggestion.SLOTS else Suggestion.SLOTS - 1)
+            val itself = if (spelled.isEmpty()) emptyList() else listOf(whole)
             if (others.isEmpty()) return
             // Do not install replacement actions over a newer edit, even if
             // the app changed its text without a selection callback.
@@ -1565,8 +1597,9 @@ internal class KeyboardEngine(
                 steady.forget()
                 offered = false
                 val held = instead?.takeIf { it.range == range && it.owner?.valid() == true }?.words.orEmpty()
-                instead = Instead((others+held).distinct(),"","",owner,range)
-                surface?.suggestions(others.map { Suggestion(it,Suggestion.Kind.Word) })
+                instead = Instead((itself+others+held).distinct(),"","",owner,range)
+                surface?.suggestions(itself.map { Suggestion(it,Suggestion.Kind.Typed) } +
+                    others.map { Suggestion(it,Suggestion.Kind.Word) })
             } finally { revisiting = false }
         }
         offer(emptyMap())
@@ -1609,6 +1642,14 @@ internal class KeyboardEngine(
         }
         val middle = instead?.middle == true || range.spelling.isEmpty()
         if (middle && !middleAllowed()) { showStrip(emptyList()); return }
+        if (!middle && text == range.spelling) {
+            // The marked word itself was tapped: it stays, and a search still under way offers nothing more for it.
+            leaveAlone(text)
+            invalidateChoices()
+            showStrip(emptyList())
+            surface?.keepSpelling(range.start, text)
+            return
+        }
         val sequence = selectionSeq
         val plan = range.pick(text)
         val success = guard("word replacement",false) {
@@ -1633,7 +1674,8 @@ internal class KeyboardEngine(
             rememberPick(plan, after)
             if (middle) ownerOfWord()?.let { middleUndo = MiddleUndo(it,range,plan) }
             if (!middle && range.spelling.isNotEmpty() && ' ' !in text && learnsTyping && !privately()) guard("learning",Unit) {
-                changed(range.spelling,text,range.left)
+                if (knownSpelling(range.spelling) || surface?.acceptedSpelling(range.spelling,text) != true)
+                    changed(range.spelling,text,range.left)
                 leaveAlone(text)
             }
             inputDone()
@@ -2031,8 +2073,10 @@ internal class KeyboardEngine(
         val not = refused; refused = null
         val k = kept.ended(b, w?.token, listOfNotNull(w, w?.twin).map { it.decoder.model.language }) ?: return
         // Undone and then kept: once is enough.
-        if (not != null && learnsTyping && not.original == k.word && w?.knows(k.word) == false && w.twin?.knows(k.word) != true)
+        if (not != null && learnsTyping && not.original == k.word && w?.knows(k.word) == false && w.twin?.knows(k.word) != true) {
             feedback.undo(not.language, not.original, not.replacement)
+            habitsOf(not.replacement)?.unslipped(plain(not.original), plain(not.replacement))
+        }
         learn(w ?: return, k.word, k.before)
     }
 

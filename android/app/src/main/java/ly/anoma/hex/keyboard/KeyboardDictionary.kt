@@ -6,6 +6,7 @@ import android.os.Looper
 import android.provider.UserDictionary
 import java.util.concurrent.Executor
 import ly.anoma.hex.R
+import ly.anoma.hex.own.PersonalFixes
 import ly.anoma.hex.own.PrivateTyping
 import ly.anoma.hex.own.Unwanted
 import ly.anoma.hex.typing.PersonalDictionary
@@ -61,9 +62,33 @@ internal class KeyboardDictionary(
         view()?.let { show(it, note) }
     }
 
-    private fun show(strip: KeyboardView, note: StripNotice) {
+    /** The person asked for [word] in Android's personal dictionary, whatever Learn new words is set to. */
+    internal fun addWord(word: String, language: String) = words.execute {
+        if (!PersonalDictionary.add(ime, word, language)) main.post {
+            android.widget.Toast.makeText(ime, R.string.own_dictionary_failed, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    /** A marked word was kept: a tap on the line adds it to the dictionary too. */
+    internal fun offerWord(word: String, language: String) = ask(ime.getString(R.string.spelling_kept, word),
+        tap = { addWord(word, language) }, dismiss = {})
+    /** The same fix was accepted three times: a tap on the line makes it automatic, closing the line never asks again. */
+    internal fun askAlways(typed: String, meant: String) = ask(ime.getString(R.string.spelling_always_line, typed, meant),
+        tap = {
+            if (ime.engine.alwaysFix(typed, meant)) PersonalFixes.settled(ime, typed, meant)
+            else PersonalFixes.declined(ime, typed, meant)
+        },
+        dismiss = { PersonalFixes.declined(ime, typed, meant) })
+    private fun ask(line: String, tap: () -> Unit, dismiss: () -> Unit) {
+        val strip = view() ?: return
+        if (!viewing() || strip.shownNotice != null || !ime.engine.grammarAllowed) return
+        val owner = ime.editorSession
+        show(strip, StripNotice(line, ime.getString(R.string.keyboard_note_dismiss),
+            tap = { if (ime.editorSession == owner) tap() }, dismiss = dismiss), QUESTION_MS)
+    }
+
+    private fun show(strip: KeyboardView, note: StripNotice, time: Long = LEARNED_NOTICE_MS) {
         strip.notice(note)
-        main.postDelayed({ if (view()?.shownNotice === note) view()?.notice(null) }, LEARNED_NOTICE_MS)
+        main.postDelayed({ if (view()?.shownNotice === note) view()?.notice(null) }, time)
     }
 
     fun start() = ime.contentResolver.registerContentObserver(UserDictionary.Words.CONTENT_URI, true, dictionaryChanged)
@@ -80,5 +105,7 @@ internal class KeyboardDictionary(
     private companion object {
         /** Labs › Keyboard › Learn new words' line gives the strip back after this long. */
         const val LEARNED_NOTICE_MS = 4_000L
+        /** A question needs longer to be read. */
+        const val QUESTION_MS = 8_000L
     }
 }

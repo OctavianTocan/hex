@@ -902,6 +902,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             else -> target
         }
         private val shorthand = "ok okay ty thx pls plz tmrw tbh idk imo imho lol lmao omg brb btw afaik fyi nvm rn irl jk np yw smh ikr ngl fr gg dm pr prs ci ui ux ios macos api apis url urls json sql ssh cli gpu cpu ram sdk hex wisp seer rune kit gonna wanna gotta kinda sorta yeah yep nope nah hey yo".split(' ').toSet()
+        /** Whether [word], lowercase, is English shorthand ("lol") that no word list has. */
+        internal fun isShorthand(word: String) = word in shorthand
         /** [text] with a smart apostrophe as the straight one the model and the personal dictionary store, so
          * a word typed with ’ completes and corrects as the same word typed with '. */
         internal fun lookup(text: String) = text.replace('\u2019', '\'')

@@ -22,4 +22,11 @@ internal interface KeyboardSurface {
     fun resumeIdlePrediction() {}
     fun beforePredictionKey(letter: String?) {}
     fun acceptPrediction(): Boolean = false
+    /** The fixes for the marked [word] that starts at [start] in the field, likeliest first; none when it isn't marked. */
+    fun spellingFixes(start: Int, word: String): List<String> = emptyList()
+    /** The marked [word] at [start] stays as it is. */
+    fun keepSpelling(start: Int, word: String) {}
+    /** [fix] was picked for [word], a spelling no active dictionary has. True when the spelling check counts it and asks
+     * before it is made by itself, so it isn't also learned as a change made by hand. */
+    fun acceptedSpelling(word: String, fix: String): Boolean = false
 }
