@@ -8,7 +8,8 @@ function drive(...args: string[]) {
 }
 function tap(x:number,y:number) { drive('tap',String(x),String(y)) }
 function inspect() {
-  const tree = drive('snapshot')
+  let tree = drive('snapshot')
+  if (!tree.includes('selection ')) tree = drive('snapshot')
   const field = tree.match(/selection [0-9]+ [0-9]+ [a-z]+ \[(.*?)\]/)?.[1]?.replaceAll('·',' ')
   if (field === undefined) throw Error('Missing editor state')
   const range = tree.match(/selection (\d+) (\d+)/)
@@ -88,5 +89,18 @@ for (const marks of ['?', '!', '?!', '!!', '...']) {
     expect(inspect().replace(' |','|')).toBe('hello'+marks+'| next')
     tap(325,2010)
     expect(inspect().toLowerCase()).toBe('hello'+marks+' x| next')
+  })
+}
+
+for (const [mode,x,y] of [['deny',405,490],['delay',670,490],['reject',150,610],['short',930,490]] as const) {
+  test('middle edit with '+mode+' host', async () => {
+    seed(x,y)
+    expect(inspect()).toBe('We can me|t tomorrow.')
+    tap(513,1520)
+    const result = inspect()
+    console.log({mode,result})
+    if (mode === 'short' || mode === 'reject') expect(result).toBe('We can me|t tomorrow.')
+    else if (mode === 'deny') expect(result).toBe('We can meet| tomorrow.')
+    else expect(result).toBe('We can meet |tomorrow.')
   })
 }

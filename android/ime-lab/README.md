@@ -6,7 +6,7 @@ The editor is a separate APK with no permissions or history. Use only its synthe
 
 | Capability | TinyDroid 0.11.4 Linux x86_64 | Pixel 6 API 36 Google APIs lab |
 | --- | --- | --- |
-| Service and IME | Empty installed and enabled IME lists, returns tinydroid/.Ime with no external session | Android binds HexKeyboard |
+| Service and IME | API 30 is below the app minimum of 31. Empty installed and enabled IME lists, returns tinydroid/.Ime with no external session | Android binds HexKeyboard |
 | Editor | Host sends commitText to its own input context | Actual EditText, selection and InputConnection including configurable delayed, rejected and short reads |
 | Native models | Advertises arm64-v8a. No h4x load established | x86_64 with arm64-v8a translation. Verify each model separately. Never infer phone speed |
 | Screenshots | screencap documented, no h4x run | Bound agent-device screenshots |
