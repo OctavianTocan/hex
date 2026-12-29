@@ -409,7 +409,7 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
         }
     }
     val bar = Modifier.fillMaxWidth().clip(RoundedCornerShape(if (scene == Scene.Radiance) 24.dp else 18.dp))
-        .background(colorResource(R.color.sheet))
+        .background(colorResource(if (scene == Scene.Radiance) R.color.keyboard else R.color.sheet))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
         .background(colorResource(R.color.keyboard)).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {

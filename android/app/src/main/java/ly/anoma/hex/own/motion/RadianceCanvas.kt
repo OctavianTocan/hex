@@ -14,26 +14,30 @@ import kotlin.math.exp
 internal class RadianceCanvas : RadiancePainter {
     private val image = Bitmap.createBitmap(96, 32, Bitmap.Config.ARGB_8888)
     private val pixels = IntArray(image.width * image.height)
+    private val focus = FloatArray(image.width)
     private val bounds = RectF()
     private val brush = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
 
     override fun paint(canvas: Canvas, width: Float, height: Float, dp: Float, tint: Int,
-                       light: FloatArray, spread: Float, rainbow: Float, drift: Float, sweep: Float) {
-        val radius = .06f + .63f * spread
+                       light: FloatArray, radius: Float, rainbow: Float, center: Float, spot: Float) {
         for (i in 0 until image.width) {
             val x = (i + .5f) / image.width
             val u = x * 5
             val k = u.toInt()
             val h = light[k] + (light[k + 1] - light[k]) * smooth(u - k)
-            val edge = smooth((radius - abs(x - .5f)) / .18f) * smooth((x - sweep * 1.2f + .2f) / .2f)
-            val s = (x - .5f - drift - sweep * .55f) / (radius * 1.5f) + .5f
-            var rgb = ColorUtils.blendARGB(0xfffc4f4a.toInt(), 0xffffd914.toInt(), smooth((s - .25f) / .22f))
-            rgb = ColorUtils.blendARGB(rgb, 0xff21c96e.toInt(), smooth((s - .49f) / .18f))
-            rgb = ColorUtils.blendARGB(rgb, 0xff2985ff.toInt(), smooth((s - .65f) / .2f))
-            val color = ColorUtils.blendARGB(tint, rgb, rainbow)
+            val edge = smooth((radius - abs(x - center)) / .18f)
+            val offset = x - spot
+            focus[i] = exp(-12f * offset * offset)
+            val s = (x - center) / maxOf(.4f, radius * 1.65f) + .5f
+            val blue = 0xff3382ff.toInt()
+            var rgb = ColorUtils.blendARGB(blue, 0xffff4f4a.toInt(), smooth((s - .13f) / .25f))
+            rgb = ColorUtils.blendARGB(rgb, 0xffffe014.toInt(), smooth((s - .38f) / .12f))
+            rgb = ColorUtils.blendARGB(rgb, 0xff21c96e.toInt(), smooth((s - .5f) / .16f))
+            rgb = ColorUtils.blendARGB(rgb, blue, smooth((s - .66f) / .18f))
+            val color = ColorUtils.blendARGB(tint, rgb, rainbow * (.55f + .45f * focus[i]))
             for (j in 0 until image.height) {
                 val z = (1f - (j + .5f) / image.height) / h
-                val alpha = (240f * edge * exp(-4.4f * z * z)).toInt()
+                val alpha = (245f * edge * exp(-3.1f * z * z)).toInt()
                 pixels[j * image.width + i] = ColorUtils.setAlphaComponent(color, alpha)
             }
         }
@@ -42,18 +46,18 @@ internal class RadianceCanvas : RadiancePainter {
         brush.color = Color.WHITE
         canvas.drawBitmap(image, null, bounds, brush)
         var row = 0
-        while ((row + .5f) * 2.1f * dp < height) {
-            val y = height - (row + .5f) * 2.1f * dp
+        while ((row + .5f) * 2.3f * dp < height) {
+            val y = height - (row + .5f) * 2.3f * dp
             val offset = (y / height * image.height).toInt().coerceAtMost(image.height - 1) * image.width
-            var x = if (row % 2 == 0) 1.45f * dp else 0f
+            var x = if (row % 2 == 0) 2.3f * dp else 0f
             while (x < width) {
                 val col = (x / width * image.width).toInt().coerceAtMost(image.width - 1)
                 val alpha = Color.alpha(pixels[offset + col])
                 if (alpha > 8) {
-                    brush.alpha = (alpha * .54f).toInt()
-                    canvas.drawCircle(x, y, .34f * dp, brush)
+                    brush.alpha = (alpha * (.12f + .86f * focus[col])).toInt()
+                    canvas.drawCircle(x, y, (.23f + .86f * focus[col]) * dp, brush)
                 }
-                x += 2.9f * dp
+                x += 4.6f * dp
             }
             row++
         }

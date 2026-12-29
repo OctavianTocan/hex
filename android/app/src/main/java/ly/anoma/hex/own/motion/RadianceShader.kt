@@ -11,11 +11,11 @@ internal class RadianceShader : RadiancePainter {
     private val brush = Paint().apply { shader = effect }
 
     override fun paint(canvas: Canvas, width: Float, height: Float, dp: Float, tint: Int,
-                       light: FloatArray, spread: Float, rainbow: Float, drift: Float, sweep: Float) {
+                       light: FloatArray, radius: Float, rainbow: Float, center: Float, spot: Float) {
         effect.setFloatUniform("size", width, height, dp)
         effect.setFloatUniform("leftHeights", light[0], light[1], light[2])
         effect.setFloatUniform("rightHeights", light[3], light[4], light[5])
-        effect.setFloatUniform("phase", spread, rainbow, drift, sweep)
+        effect.setFloatUniform("phase", radius, rainbow, center, spot)
         effect.setColorUniform("tint", tint)
         canvas.drawRect(0f, 0f, width, height, brush)
     }
@@ -37,22 +37,25 @@ internal class RadianceShader : RadiancePainter {
                 h = mix(h, rightHeights.x, smoothstep(2.0, 3.0, u));
                 h = mix(h, rightHeights.y, smoothstep(3.0, 4.0, u));
                 h = mix(h, rightHeights.z, smoothstep(4.0, 5.0, u));
-                float radius = 0.06 + 0.63 * phase.x;
-                float edge = 1.0 - smoothstep(radius - 0.18, radius, abs(x - 0.5));
-                edge *= smoothstep(-0.2, 0.0, x - 1.2 * phase.w);
+                float edge = smoothstep(0.0, 0.18, phase.x - abs(x - phase.z));
                 float z = y / h;
-                float a = edge * 0.94 * exp(-4.4 * z * z);
-                float s = (x - 0.5 - phase.z - phase.w * 0.55) / (radius * 1.5) + 0.5;
-                float3 rgb = mix(float3(0.99,0.31,0.29), float3(1.0,0.85,0.08), smoothstep(0.25,0.47,s));
-                rgb = mix(rgb, float3(0.13,0.79,0.43), smoothstep(0.49,0.67,s));
-                rgb = mix(rgb, float3(0.16,0.52,1.0), smoothstep(0.65,0.85,s));
-                rgb = mix(float3(tint.rgb), rgb, phase.y);
+                float a = edge * 0.96 * exp(-3.1 * z * z);
+                float offset = x - phase.w;
+                float focus = exp(-12.0 * offset * offset);
+                float s = (x - phase.z) / max(0.4, phase.x * 1.65) + 0.5;
+                float3 blue = float3(0.20,0.51,1.0);
+                float3 rgb = mix(blue, float3(1.0,0.31,0.29), smoothstep(0.13,0.38,s));
+                rgb = mix(rgb, float3(1.0,0.88,0.08), smoothstep(0.38,0.5,s));
+                rgb = mix(rgb, float3(0.13,0.79,0.43), smoothstep(0.5,0.66,s));
+                rgb = mix(rgb, blue, smoothstep(0.66,0.84,s));
+                rgb = mix(float3(tint.rgb), rgb, phase.y * (0.55 + 0.45 * focus));
 
-                float2 grid = float2(p.x, size.y - p.y) / (size.z * float2(2.9, 2.1));
+                float2 pitch = float2(4.6, 2.3);
+                float2 grid = float2(p.x, size.y - p.y) / (size.z * pitch);
                 grid.x += 0.5 * mod(floor(grid.y), 2.0);
-                float d = length((fract(grid) - 0.5) * float2(2.9, 2.1)) * size.z;
-                float dotMask = 1.0 - smoothstep(0.34 * size.z - 0.5, 0.34 * size.z + 0.5, d);
-                float dots = dotMask * a * (0.18 + 0.48 * smoothstep(0.28, 0.8, h));
+                float d = length((fract(grid) - 0.5) * pitch) * size.z;
+                float r = (0.23 + 0.86 * focus) * size.z;
+                float dots = (1.0 - smoothstep(r - 0.5, r + 0.5, d)) * a * (0.12 + 0.86 * focus);
                 return half4(rgb * a * (1.0 - dots) + dots, a + dots * (1.0 - a));
             }
         """
