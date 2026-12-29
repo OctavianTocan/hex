@@ -1,0 +1,27 @@
+# Disposable h4x editor
+
+The editor is a separate APK with no permissions or history. Use only its synthetic examples. The subject is the installed production IME. The runner never fills the field to simulate keyboard input. Buttons seed the editor. Its selection label makes trailing spaces observable even when accessibility trims them.
+
+## Compatibility
+
+| Capability | TinyDroid 0.11.4 Linux x86_64 | Pixel 6 API 36 Google APIs lab |
+| --- | --- | --- |
+| Service and IME | Empty installed and enabled IME lists, returns tinydroid/.Ime with no external session | Android binds HexKeyboard |
+| Editor | Host sends commitText to its own input context | Actual EditText, selection and InputConnection including configurable delayed, rejected and short reads |
+| Native models | Advertises arm64-v8a. No h4x load established | x86_64 with arm64-v8a translation. Verify each model separately. Never infer phone speed |
+| Screenshots | screencap documented, no h4x run | Bound agent-device screenshots |
+| E2E | Partial adb, automation restricted to debuggable apps. Cannot drive h4x as IME | e2e 0.26.1 custom target with T3 bound agent-device. Mobile 0.13.1 separately installed, its independent device lease conflicts with T3 |
+
+[Tagged input manager](https://github.com/zhinea/tinydroid/blob/v0.11.4/java/tinydroid/Misc.java#L188-L216) at c965f9a1717b89d2f06f5e654f3affa1d0648c6a. [Usage](https://github.com/zhinea/tinydroid/blob/v0.11.4/docs/usage.md). [PolyForm Noncommercial](https://github.com/zhinea/tinydroid/blob/v0.11.4/LICENSE) applies to this pin. Business use needs a paid license. Keep bundled LICENSE and NOTICE. No paid use or daemon started. A future personal debug Activity could mount shared key drawing, gestures and animation views using a narrow host interface. KeyboardView and StripView currently require HexKeyboard. A standalone surface could check geometry and motion only. Never count that as service binding, editor, permission or model evidence.
+
+## Reproduce
+
+Use Node 24.24, JDK 21, SDK 36 and build-tools 36.0.0. Set LAB to a new, dedicated SSD directory below home. Run bash setup.sh. It installs the [official runner](https://e2e.com/docs/mobile) from the lockfile under LAB/runner and verifies the TinyDroid release archive. No global installation. Do not reuse the directory for another project.
+
+Create a disposable AVD only if absent. Use a unique h4xLab29975082 name with avdmanager create avd -n h4xLab29975082 -p "$LAB/h4xLab29975082.avd" -k 'system-images;android-36;google_apis;x86_64' -d pixel_6. Open only that AVD in T3. Export AD as the absolute bound agent-device path and ANDROID_SERIAL as its emulator serial. Check that the device and binding match. Use a fresh portrait 1080×2400 display at 420 dpi, English QWERTY defaults. Coordinates depend on that profile.
+
+Install the h4x APK and LAB/editor/editor.apk on that emulator only. Enable and select com.octaviantocan.hex/ly.anoma.hex.keyboard.HexKeyboard via Android ime enable and ime set. Enable show_ime_with_hard_keyboard on the AVD. Grant microphone permission only on this disposable AVD to expose the suggestion strip. Do not record user audio. Run the bound driver with open local.h4x.editor --no-test-ime. Verify the visible keyboard and focused editor with keyboard status. Run inside LAB/runner:
+
+    E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 node_modules/.bin/e2e run keyboard.e2e.ts --retries 0 --reporter list
+
+The custom target avoids a second lease and the headless test keyboard. Stop on focus, IME or AVD mismatch. Refresh the TypeScript files before a rerun. Keep traces in LAB. The Spanish samples check Spanish surrounding text under the same keyboard. Language switching needs a separate run. A failure from a missing key, setup, permissions or different geometry is an infrastructure failure.
