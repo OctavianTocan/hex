@@ -60,7 +60,7 @@ internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit 
             private val elapsed = heard.processingMs
             var sweep = 0f
             override fun onDraw(canvas: Canvas) {
-                if (radiance) return stage.radiance.draw(canvas, stage, sweep)
+                if (radiance) return stage.radiance.draw(canvas, stage, sweep, cancelled = !success)
                 canvas.scale(1f,if (heard.mirror) -heard.scale else heard.scale,width/2f,height/2f)
                 motif.processing(canvas,stage,elapsed,1f,true)
             }
@@ -75,23 +75,24 @@ internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit 
             }
             frame.clipToOutline = true
         }
-        host.overlay.add(frame)
+        val overlay = if (radiance && host is StripView) host.sceneExit.overlay else host.overlay
+        overlay.add(frame)
         val animation = ValueAnimator.ofFloat(1f,0f)
         finish = animation
         animation.duration = when {
             !radiance -> 120L
             success -> RadianceScene.SWEEP_MS
-            else -> 180L
+            else -> RadianceScene.CANCEL_MS
         }
         if (radiance) animation.interpolator = android.view.animation.LinearInterpolator()
         animation.addUpdateListener {
             val a = it.animatedValue as Float
             when {
-                radiance && success -> {
+                radiance -> {
                     frame.sweep = 1f - a
+                    if (!success) frame.alpha = 1f - RadianceScene.smooth((frame.sweep - .6f) / .4f)
                     frame.invalidate()
                 }
-                radiance -> frame.alpha = a
                 else -> {
                     frame.alpha = a
                     frame.scaleX = .58f + .42f*a
@@ -101,7 +102,7 @@ internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit 
         }
         animation.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: android.animation.Animator) {
-                host.overlay.remove(frame)
+                overlay.remove(frame)
                 finish = null
                 onExitEnd()
             }

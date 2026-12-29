@@ -220,6 +220,10 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val pictureChip = PictureChip(context) { host.flushRollover(); ime.pictures.paste(it) }
 
     private val well = FrameLayout(context)
+    // Same bounds as the strip. Keep the retiring glow below the actionable keys.
+    internal val sceneExit = FrameLayout(context).apply {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
     private val language = TextView(context)
     private val speech = TextView(context)
     private var slim = false
@@ -468,6 +472,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         well.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         well.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         addView(well, LayoutParams(-1, pill, Gravity.CENTER_VERTICAL))
+        addView(sceneExit, LayoutParams(-1, -1))
         addView(restore, LayoutParams(-1, dp(48), Gravity.CENTER_VERTICAL))
         restore.setOnClickListener { host.restoreTranscript() }
 
@@ -515,9 +520,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             marginStart = side + if (hexKeyLeft) hexWidth else 0
             marginEnd = side + if (hexKeyLeft) 0 else hexWidth
         }
+        // In Standard, Radiance blooms across the bar under the controls, with
+        // no separate sheet flashing behind the light. Preserve the transcript layouts.
+        val glow = !idle && !panel && !slim && scope.fillsWell
+        well.background?.alpha = if (panel || glow) 0 else 255
         well.layoutParams = (well.layoutParams as LayoutParams).apply {
-            marginStart = side + cancelWidth
-            marginEnd = side + hexWidth
+            marginStart = side + if (glow) dp(4) else cancelWidth
+            marginEnd = side + if (glow) dp(4) else hexWidth
         }
         restore.layoutParams = LayoutParams(dp(104), dp(48), Gravity.CENTER_VERTICAL or Gravity.START)
             .apply { marginStart = side + cancelWidth }
@@ -997,7 +1006,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         hexFace.background = if (idle && !Themes.gboard(context)) pressable(android.graphics.Color.TRANSPARENT) else pressable(key)
         well.clipBounds = null
         cancelKey.alpha = 1f
-        if (idle || slim || !ValueAnimator.areAnimatorsEnabled()) return
+        // Radiance opens from the center. A second reveal would cut the bloom in half.
+        if (idle || slim || (!panel && scope.fillsWell) || !ValueAnimator.areAnimatorsEnabled()) return
         cancelKey.alpha = 0f
         reveal = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 240; interpolator = DecelerateInterpolator()

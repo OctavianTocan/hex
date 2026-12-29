@@ -5,13 +5,14 @@ import android.graphics.Canvas
 import android.os.Build
 import kotlin.math.sin
 
-/** One instance per drawing surface. Only the six light heights follow the microphone. */
+/** The preview, live bar and retiring overlay use the same light field. */
 internal class RadianceScene {
     private val light = FloatArray(6)
+    private val frame = FloatArray(6)
     private var color = 0
-    private var spread = 0f
+    private var radius = 0f
     private var spectrum = 0f
-    private var drift = 0f
+    private var crest = 0f
     private var mirrored = false
     private var scale = 1f
     private var ready = false
@@ -28,46 +29,66 @@ internal class RadianceScene {
         if (stage.wide <= 0f || stage.high <= 0f) return
         val motion = ValueAnimator.areAnimatorsEnabled()
         val time = if (motion) heard.time else 1f
-        val accepted = heard.thinking
         val seconds = if (motion) heard.processingMs / 1000f else 1f
-        val release = if (accepted) smooth(seconds / .24f) else 0f
-        color = if (stage.accent == stage.ink) 0xffffe438.toInt() else stage.accent
+        val release = if (heard.thinking) smooth(seconds / .24f) else 0f
+        color = if (stage.accent == stage.ink) 0xffffe541.toInt() else stage.accent
         mirrored = heard.mirror
         scale = heard.scale
-        val bloom = smooth(time / .34f)
-        spread = bloom + (1f - bloom) * release
-        spectrum = 1f - smooth((time - .22f) / .38f) * (1f - release)
-        drift = .12f * sin(seconds * 2.4f) * release
+
+        // Expand from the middle, then let a broad crest carry the dots across the bar.
+        // On Stop the listening clock freezes. Only the separate processing clock advances.
+        val bloom = smooth(time / .29f)
+        val listen = smooth((time - .22f) / .42f)
+        val clock = time + if (heard.thinking) seconds else 0f
+        val strength = if (motion) heard.level else .45f
+        val peak = .5f + .39f * sin(clock * 2.45f) + .09f * sin(clock * 4.1f)
+        crest = peak + (.84f - peak) * (1f - listen) * (1f - release)
+        radius = .11f + .59f * (bloom + (1f - bloom) * release)
+        val shimmer = .09f + strength * (.26f + .16f * sin(time * 3.3f))
+        spectrum = 1f - (1f - shimmer) * listen * (1f - release)
         for (i in light.indices) {
-            val phase = time * 1.65f + i * 1.3f
-            val level = if (motion) .32f * heard.level + .68f * heard.ago(i * .83f) else .43f
-            val listening = .245f + .035f * sin(phase) + level * (.68f + .12f * sin(phase * 1.6f))
-            val opening = .68f + (listening - .68f) * smooth(time / .6f)
-            val processing = .66f + .12f * sin(seconds * 3f - i * 1.2f)
+            val x = i / 5f
+            val level = if (motion) .26f * strength + .74f * heard.ago(i * 1.15f) else strength
+            val distance = x - peak
+            val swell = 1f / (1f + 24f * distance * distance)
+            val ripple = sin(time * 5.3f - x * 10f) * (.04f + .10f * level)
+            val listening = .30f + .41f * level + (.19f + .49f * level) * swell + ripple
+            val opening = .83f + (listening - .83f) * smooth(time / .55f)
+            val processing = .63f + .18f * sin(seconds * 4.6f - x * 6f)
             light[i] = opening + (processing - opening) * release
         }
         ready = true
         draw(canvas, stage, if (motion) stage.previewSweep else 0f)
     }
 
-    /** The overlay reuses the last frame after the view clears its audio buffer. */
-    fun draw(canvas: Canvas, stage: Stage, sweep: Float = 0f) {
+    /** Cancel contracts inward. A successful insert bends once and flicks to the right. */
+    fun draw(canvas: Canvas, stage: Stage, sweep: Float, cancelled: Boolean = false) {
         if (!ready) return
-        val progress = smooth(sweep)
-        val rainbow = spectrum + (1f - spectrum) * smooth(sweep * 3f)
+        val pull = smooth(sweep / .32f)
+        val travel = if (cancelled) 0f else smooth((sweep - .20f) / .8f)
+        val wiggle = if (cancelled) 0f else sin(sweep * 12.57f) * (1f - sweep)
+        val center = .5f + .98f * travel - .075f * wiggle
+        val reach = if (cancelled) radius * (1f - smooth(sweep)) else radius + (.42f - radius) * pull
+        val rainbow = spectrum + (1f - spectrum) * smooth(sweep * 2.8f)
+        val spot = crest + (center + .18f - crest) * pull
+        for (i in frame.indices) {
+            val bend = sin(sweep * 13f - i * 1.05f) * sin(sweep * 3.14159f)
+            frame[i] = if (cancelled) light[i] * (1f - .62f * smooth(sweep))
+                else (light[i] + .24f * bend + .12f * wiggle).coerceAtLeast(.12f)
+        }
         val height = stage.high * scale
         val save = canvas.save()
         canvas.clipRect(0f, 0f, stage.wide, stage.high)
         if (mirrored) canvas.scale(1f, -1f, stage.wide / 2f, stage.middle)
         canvas.translate(0f, stage.high - height)
         val renderer = if (canvas.isHardwareAccelerated) shader ?: fallback else fallback
-        val width = spread + (1f - spread) * smooth(sweep * 3f)
-        renderer.paint(canvas, stage.wide, height, stage.dp, color, light, width, rainbow, drift, progress)
+        renderer.paint(canvas, stage.wide, height, stage.dp, color, frame, reach, rainbow, center, spot)
         canvas.restoreToCount(save)
     }
 
     companion object {
         const val SWEEP_MS = 480L
+        const val CANCEL_MS = 320L
         fun smooth(value: Float): Float {
             val t = value.coerceIn(0f, 1f)
             return t * t * (3f - 2f * t)
@@ -77,5 +98,5 @@ internal class RadianceScene {
 
 internal interface RadiancePainter {
     fun paint(canvas: Canvas, width: Float, height: Float, dp: Float, tint: Int,
-              light: FloatArray, spread: Float, rainbow: Float, drift: Float, sweep: Float)
+              light: FloatArray, radius: Float, rainbow: Float, center: Float, spot: Float)
 }
