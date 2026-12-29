@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
  * [collapsed]: the keys are hidden in this field, from the recording strip or the Hex menu. A floating [VoicePill]
  * takes the full keyboard's place, waits idle for the next dictation and brings the keys back. */
 internal class VoiceBarView(context: Context, private val tap: () -> Unit, private val cancel: () -> Unit,
-                            expand: () -> Unit = {}, undo: () -> Unit = {}, val collapsed: Boolean = false) : LinearLayout(context) {
+                            expand: () -> Unit = {}, undo: () -> Unit = {}, switch: () -> Unit = {}, val collapsed: Boolean = false) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
     private val look = ly.anoma.hex.own.KeyLook(context)
     private fun dp(value: Int) = (value * density).roundToInt()
@@ -38,7 +38,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val row = LinearLayout(context)
     private val check = ly.anoma.hex.own.FinishIcon(context)
     private val cancelIcon = icon(R.drawable.ic_cancel)
-    private val small = if (collapsed) VoicePill(context, tap, expand, undo) else null
+    private val small = if (collapsed) VoicePill(context, tap, expand, undo, switch) else null
     private val cancelKey = FrameLayout(context).apply {
         isSoundEffectsEnabled = false
         contentDescription = context.getString(R.string.voice_only_back)
@@ -68,10 +68,18 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         clipChildren = false; clipToPadding = false
         setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            setPadding(dp(8) + bars.left, dp(6), dp(8) + bars.right, dp(8) + bars.bottom)
+            // Just above the gesture handle, as on a Pixel. Where Android still draws its keyboard buttons, or has
+            // navigation buttons, the pill stands above them.
+            val buttons = maxOf(insets.getInsets(WindowInsets.Type.captionBar()).bottom, insets.getInsets(WindowInsets.Type.tappableElement()).bottom)
+            val bottom = maxOf(dp(REST), if (buttons > 0) buttons + dp(6) else 0)
+            if (paddingBottom != bottom || paddingLeft != dp(8) + bars.left || paddingRight != dp(8) + bars.right) {
+                setPadding(dp(8) + bars.left, dp(6), dp(8) + bars.right, bottom)
+                // Insets can arrive inside the layout pass that sized the window without them (KeyboardView).
+                post { requestLayout() }
+            }
             insets
         }
-        setPadding(dp(8), dp(6), dp(8), dp(8))
+        setPadding(dp(8), dp(6), dp(8), dp(REST))
         addView(small, LayoutParams(-1, dp(VoicePill.HEIGHT)))
     }
 
@@ -125,8 +133,26 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         statusText.text = transcript
     }
 
-    /** A dictation was running when the keys hid: its light goes on in the pill. */
-    fun adopt(light: DotScopeView) { small?.adopt(light) }
+    private val settings = ly.anoma.hex.typing.TypingPreferences(context)
+    private var recording = false
+    /** Every button here is felt and heard as the strip's and the pages' are ([KeyboardView]). Where Dictation sounds has
+     * its own sound for what the button does, that one plays instead of the click. */
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        val action = event.actionMasked
+        if (small?.leaving != true && (action == android.view.MotionEvent.ACTION_DOWN || action == android.view.MotionEvent.ACTION_POINTER_DOWN)) {
+            val at = event.actionIndex
+            ButtonFeel.under(this, event.getX(at), event.getY(at))?.let { on ->
+                val dictates = small?.dictates(on) ?: (on === doneKey || on === cancelKey && recording)
+                ButtonFeel.press(on, settings, sound = !(dictates && ly.anoma.hex.speech.SpeechPreferences(context).dictationSounds))
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    // Swapped in under a shown keyboard, the bar has to ask where the system's bars are.
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (small != null) requestApplyInsets() }
+    fun enter() { small?.enter() }
+    fun leave(then: () -> Unit) { small?.leave(then) ?: then() }
     fun undo(offered: Boolean) { small?.undo(offered) }
 
     fun status(phase: SpeechPhase, message: String) {
@@ -143,7 +169,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         scope.contentDescription = message
         scope.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         statusText.contentDescription = message
-        val recording = phase == SpeechPhase.Opening || phase == SpeechPhase.Listening
+        recording = phase == SpeechPhase.Opening || phase == SpeechPhase.Listening
         if (phase == SpeechPhase.Idle) scope.dismiss(this)
         scope.visibility = if (phase != SpeechPhase.Idle) VISIBLE else GONE
         if (phase == SpeechPhase.Idle || phase == SpeechPhase.Opening) scope.clear()
@@ -164,26 +190,40 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
 
     private fun icon(res: Int) = ImageView(context).apply { setImageResource(look.icon(res)); imageTintList = ColorStateList.valueOf(ink) }
     private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(context.getColor(fill)); cornerRadius = radius }
+
+    private companion object {
+        /** From the pill to the screen's edge: the gesture handle lies in the middle of it. */
+        const val REST = 17
+    }
 }
 
 /** Dispatch release before a queued decoder callback. Keep slide-off, TalkBack and keyboard clicks. */
-internal fun View.voiceClick(action: () -> Unit) {
+internal fun View.voiceClick(hold: (() -> Unit)? = null, action: () -> Unit) {
     setOnClickListener { action() }
+    val held = Runnable {
+        if (!isPressed) return@Runnable
+        isPressed = false // The release is no click any more.
+        ButtonFeel.hold(context)
+        hold?.invoke()
+    }
+    if (hold != null) setOnLongClickListener { hold(); true } // For TalkBack: touches are ours.
     val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
     setOnTouchListener { view, event ->
         when (event.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 view.drawableHotspotChanged(event.x, event.y) // The press spreads from the finger.
                 view.isPressed = view.isEnabled
+                if (hold != null) postDelayed(held, android.view.ViewConfiguration.getLongPressTimeout().toLong())
             }
             android.view.MotionEvent.ACTION_MOVE -> if (event.x < -slop || event.y < -slop ||
                 event.x > view.width + slop || event.y > view.height + slop) view.isPressed = false
             android.view.MotionEvent.ACTION_UP -> {
+                removeCallbacks(held)
                 val hit = view.isPressed && view.isEnabled
                 view.isPressed = false
                 if (hit) view.performClick()
             }
-            android.view.MotionEvent.ACTION_CANCEL -> view.isPressed = false
+            android.view.MotionEvent.ACTION_CANCEL -> { removeCallbacks(held); view.isPressed = false }
         }
         true
     }

@@ -158,7 +158,9 @@ internal class KeyLook(private val context: Context) {
             R.drawable.ic_caps_lock to R.drawable.ic_solid_caps_lock, R.drawable.ic_enter to R.drawable.ic_solid_enter,
             R.drawable.ic_action_search to R.drawable.ic_solid_search, R.drawable.ic_action_go to R.drawable.ic_solid_go,
             R.drawable.ic_action_next to R.drawable.ic_solid_next, R.drawable.ic_action_done to R.drawable.ic_solid_done,
-            R.drawable.ic_action_send to R.drawable.ic_solid_send)
+            R.drawable.ic_action_send to R.drawable.ic_solid_send, R.drawable.ic_cancel to R.drawable.ic_solid_cancel,
+            R.drawable.ic_check to R.drawable.ic_solid_check, R.drawable.ic_keyboard to R.drawable.ic_solid_keyboard,
+            R.drawable.ic_own_collapse to R.drawable.ic_solid_collapse, R.drawable.ic_own_dictate to R.drawable.ic_solid_dictate)
         private val OPEN = mapOf(
             R.drawable.ic_own_edit to R.drawable.ic_open_edit, R.drawable.ic_own_rewrite to R.drawable.ic_open_rewrite,
             R.drawable.ic_clipboard to R.drawable.ic_open_clipboard, R.drawable.ic_own_theme to R.drawable.ic_open_theme,

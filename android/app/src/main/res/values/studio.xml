@@ -274,6 +274,17 @@
     <string name="model_fallback">Selected · using %1$s for now</string>
     <string name="grammar_manual">Quick checks are English only. Use a writing model that supports your language.</string>
     <string name="voice_layout">Recording view</string>
+    <string name="top_join">Top bar</string>
+    <string name="top_join_line">Line</string>
+    <string name="top_join_line_detail">One background with a thin line under the top bar, as on a Pixel.</string>
+    <string name="top_join_blend">Blend</string>
+    <string name="top_join_blend_detail">One background with no line.</string>
+    <string name="top_join_fade">Fade</string>
+    <string name="top_join_fade_detail">The buttons fade out while you dictate. The keyboard keeps its height.</string>
+    <string name="top_join_hide">Hide</string>
+    <string name="top_join_hide_detail">The top bar goes away while you dictate and the keyboard gets shorter.</string>
+    <string name="top_join_tinted">Shaded</string>
+    <string name="top_join_tinted_detail">The top bar keeps its own lighter background.</string>
     <string name="voice_standard">Standard</string>
     <string name="voice_compact">Compact</string>
     <string name="voice_expanded">Expanded</string>

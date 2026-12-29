@@ -49,7 +49,7 @@ internal class LiveWords(context: Context, private val keys: View, private val m
     private var finger = 0f
     private var limit = 0f
     private val keyboard = android.widget.ImageButton(context).apply {
-        setImageResource(R.drawable.ic_keyboard)
+        setImageResource(KeyLook(context).icon(R.drawable.ic_keyboard))
         imageTintList = android.content.res.ColorStateList.valueOf(ink)
         contentDescription = context.getString(R.string.voice_show_keys)
         background = android.graphics.drawable.InsetDrawable(VoiceFace(context, VoiceShape.Scallop,

@@ -8,7 +8,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
@@ -22,8 +22,8 @@ import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
 /** The keyboard with its keys hidden: one floating pill. Show keyboard stays on the left. The right key finishes a
- * dictation or starts the next one. Between them is the light while recording, then Undo or a note. */
-internal class VoicePill(context: Context, tap: () -> Unit, private val expand: () -> Unit, undo: () -> Unit) : FrameLayout(context) {
+ * dictation or starts the next one. Holding Show keyboard picks another keyboard. Between them is the light while recording, then Undo or a note. */
+internal class VoicePill(context: Context, tap: () -> Unit, private val expand: () -> Unit, undo: () -> Unit, switch: () -> Unit) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
     private val look = KeyLook(context)
@@ -34,12 +34,15 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     private val rightFace = VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier))
     private val rightIcon = FinishIcon(context)
     private val keyboardKey = key(VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier)), ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_keyboard)) },
-        R.string.voice_bar_show_keyboard, expand)
-    private val rightKey = key(rightFace, rightIcon, R.string.keyboard_hex, tap)
+        R.string.voice_bar_show_keyboard, expand, switch)
+    private val rightKey = key(rightFace, rightIcon, R.string.keyboard_hex, tap, null)
     private val undoChip = TextView(context)
     private val note = TextView(context)
     private var phase = SpeechPhase.Idle
-    private var carried = false
+    var leaving = false
+        private set
+    /** Whether [view] starts or ends a dictation, which Dictation sounds may answer. */
+    fun dictates(view: View) = view === rightKey
     private var canUndo = false
 
     init {
@@ -69,7 +72,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
             setCompoundDrawablesRelative(context.getDrawable(look.icon(R.drawable.ic_undo))?.mutate()?.apply {
                 setTint(ink); setBounds(0, 0, dp(18), dp(18))
             }, null, null, null)
-            voiceClick(undo)
+            voiceClick(action = undo)
         }
         addView(undoChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(46), Gravity.CENTER))
         addView(keyboardKey, LayoutParams(dp(SIDE), -1, Gravity.START))
@@ -78,19 +81,27 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         status(SpeechPhase.Idle, "")
     }
 
-    /** The keys hid under a running dictation. */
-    fun adopt(other: DotScopeView) {
-        scope.adopt(other); carried = true
+    /** Up from the bottom edge, growing, once the keyboard has slid away. The light opens anew with it. */
+    fun enter() {
         if (!ValueAnimator.areAnimatorsEnabled()) return
-        scaleX = .94f; scaleY = .94f
-        animate().scaleX(1f).scaleY(1f).setDuration(180).setInterpolator(DecelerateInterpolator()).start()
+        scaleX = SMALL; scaleY = SMALL; alpha = 0f; translationY = DROP * density
+        animate().scaleX(1f).scaleY(1f).alpha(1f).translationY(0f).setDuration(260)
+            .setInterpolator(PathInterpolator(.05f, .7f, .1f, 1f)).start()
     }
+    /** The same way back, before the keyboard comes. */
+    fun leave(then: () -> Unit) {
+        if (leaving) return
+        if (!isShown || !ValueAnimator.areAnimatorsEnabled()) return then()
+        leaving = true
+        animate().scaleX(SMALL).scaleY(SMALL).alpha(0f).translationY(DROP * density).setDuration(150)
+            .setInterpolator(PathInterpolator(.3f, 0f, .8f, .15f)).withEndAction(then).start()
+    }
+    override fun dispatchTouchEvent(event: android.view.MotionEvent) = leaving || super.dispatchTouchEvent(event)
 
     fun status(next: SpeechPhase, message: String) {
         val started = phase == SpeechPhase.Idle && next != SpeechPhase.Idle
         if (next == SpeechPhase.Idle) scope.dismiss(light)
-        if (next == SpeechPhase.Idle || !carried && (started || next == SpeechPhase.Opening)) scope.clear()
-        carried = false
+        if (next == SpeechPhase.Idle || started || next == SpeechPhase.Opening) scope.clear()
         phase = next
         val idle = phase == SpeechPhase.Idle
         val processing = phase == SpeechPhase.Transcribing
@@ -105,7 +116,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         contentDescription = if (idle) null else message
         rightFace.become(if (idle) VoiceShape.Scallop else VoiceShape.Square, context.getColor(R.color.modifier),
             if (idle) VoiceFace.SOFT else VoiceFace.STRONG)
-        rightIcon.setImageResource(look.icon(if (idle) R.drawable.ic_mic else R.drawable.ic_check))
+        rightIcon.setImageResource(look.icon(if (idle) R.drawable.ic_own_dictate else R.drawable.ic_check))
         rightIcon.processing(processing)
         rightKey.isEnabled = !processing
         rightKey.contentDescription = context.getString(when {
@@ -124,20 +135,24 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     private fun settle() {
         val free = phase == SpeechPhase.Idle && !scope.exiting
         note.visibility = if (free && note.text.isNotEmpty()) VISIBLE else GONE
-        undoChip.visibility = if (free && canUndo && note.text.isEmpty()) VISIBLE else GONE
+        val undo = free && canUndo && note.text.isEmpty()
+        if (undo && undoChip.visibility != VISIBLE) { undoChip.alpha = 0f; undoChip.animate().alpha(1f).setDuration(120).start() }
+        undoChip.visibility = if (undo) VISIBLE else GONE
     }
 
-    private fun key(face: VoiceFace, icon: ImageView, label: Int, action: () -> Unit) = FrameLayout(context).apply {
+    private fun key(face: VoiceFace, icon: ImageView, label: Int, action: () -> Unit, hold: (() -> Unit)?) = FrameLayout(context).apply {
         isSoundEffectsEnabled = false; isFocusable = true
         contentDescription = context.getString(label)
         addView(View(context).apply { isDuplicateParentStateEnabled = true; background = face }, LayoutParams(dp(38), dp(38), Gravity.CENTER))
         icon.imageTintList = ColorStateList.valueOf(ink)
         addView(icon, LayoutParams(dp(21), dp(21), Gravity.CENTER))
-        voiceClick(action)
+        voiceClick(hold, action)
     }
 
     companion object {
         const val HEIGHT = 54
         private const val SIDE = 56
+        private const val SMALL = .55f
+        private const val DROP = 40f
     }
 }

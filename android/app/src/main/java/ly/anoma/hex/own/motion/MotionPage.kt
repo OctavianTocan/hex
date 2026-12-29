@@ -310,6 +310,13 @@ internal fun ScenePage(customize: () -> Unit) {
         Toggle(stringResource(R.string.own_live), stringResource(R.string.own_live_detail), live, default = true, noteLines = Int.MAX_VALUE) { live = it; moves.liveWords = it }
         ly.anoma.hex.Needs(live, R.string.own_live) { Rule(); Entry(stringResource(R.string.own_live_style), value = "›", action = customize) }
     }
+    if (KeyLook(LocalContext.current).editing) {
+        var join by remember { mutableStateOf(moves.topJoin) }
+        ly.anoma.hex.Fold(R.string.top_join, stringResource(join.title)) {
+            Choice(TopJoin.entries.map { it.title }, join.ordinal) { join = TopJoin.entries[it]; moves.topJoin = join }
+            Label(stringResource(join.detail), size = 14, muted = true, mod = Modifier.padding(horizontal = 10.dp))
+        }
+    }
     // One clock and one voice for them all.
     val heard = remember { Heard() }
     var sample by remember { mutableIntStateOf(R.string.own_live_sample_one) }
@@ -404,6 +411,7 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                              heard: Heard, processing: Boolean, picture: () -> Int) {
     val density = LocalDensity.current.density
     val stage = remember(density) { Stage(density) }
+    val look = KeyLook(LocalContext.current)
     val ink = colorResource(R.color.ink).toArgb()
     val tint = if (accent) colorResource(R.color.accent).toArgb() else ink
     @Composable fun signal(mod: Modifier, alreadyClipped: Boolean = false) {
@@ -418,8 +426,8 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
     }
     @Composable fun face(icon: Int, fill: Int, shape: androidx.compose.ui.graphics.Shape, mod: Modifier = Modifier) {
         Box(mod.size(36.dp).background(colorResource(fill), shape), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(icon),
-                contentDescription = null, modifier = Modifier.size(19.dp),
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(look.icon(icon)),
+                contentDescription = null, modifier = Modifier.size(if (icon == R.drawable.ic_own_collapse) 24.dp else 19.dp),
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(ink)))
         }
     }
@@ -429,7 +437,7 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
         Box(Modifier.size(36.dp).background(colorResource(R.color.modifier), finishShape), contentAlignment = Alignment.Center) {
             AndroidView(
                 factory = { FinishIcon(it).apply {
-                    setImageResource(R.drawable.ic_check)
+                    setImageResource(look.icon(R.drawable.ic_check))
                     imageTintList = android.content.res.ColorStateList.valueOf(ink)
                 } },
                 modifier = Modifier.size(19.dp),

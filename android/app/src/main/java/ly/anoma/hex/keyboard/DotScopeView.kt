@@ -16,7 +16,7 @@ import ly.anoma.hex.own.processing
 /** The recording bar's picture of what is heard, in the chosen [Scene]. It moves only while a dictation runs. */
 internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit = {}) : View(context) {
     private val moves = Moves.of(context)
-    private var heard = Heard()
+    private val heard = Heard()
     private val stage = Stage(resources.displayMetrics.density)
     private var scene = Scene.Dots
     val fillsWell get() = scene == Scene.Radiance
@@ -27,12 +27,6 @@ internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit 
 
     /** Radiance's lower corners in pixels, where the field is rounder than the strip's. */
     var corner by stage::corner
-
-    /** Go on from [other]'s picture when the keys hide under a dictation, so the light doesn't open again. */
-    fun adopt(other: DotScopeView) {
-        heard = other.heard; scene = other.scene; gain = other.gain
-        stage.ink = other.stage.ink; stage.accent = other.stage.accent
-    }
 
     fun clear() {
         running = false; heard.clear()

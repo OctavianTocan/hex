@@ -57,6 +57,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         live.restore()
     }
     private val voiceChanged = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        edit?.join(phase != SpeechPhase.Idle)
         if (phase != SpeechPhase.Idle) {
             if (!moves.liveWords) {
                 live.suppressWords()
@@ -138,6 +139,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** Everything that can be pressed is felt and heard as a key is: suggestions, the top bar, the pages. The keys and the
      * emoji see to themselves, and so does whatever is marked own_felt. */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (sliding) return true
         if (ime.engine.exerciseField) {
             keys.exerciseTouch(event)
             return true
@@ -168,22 +170,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         }
         return super.dispatchTouchEvent(event)
     }
-    private fun pressed(on: View?) {
-        tap(context, ime.feedback.haptics, Tap.Press, ime.feedback.vibrationPercent, this)
-        KeyClick.play(context, android.media.AudioManager.FX_KEYPRESS_STANDARD, ime.feedback.clickPercent,
-            if (on != null && strip.suggests(on)) ly.anoma.hex.own.Pressed.Word else ly.anoma.hex.own.Pressed.Button)
-    }
-    private fun pressable(group: ViewGroup, x: Float, y: Float): View? {
-        for (i in group.childCount - 1 downTo 0) {
-            val view = group.getChildAt(i)
-            val inX = x - view.left - view.translationX; val inY = y - view.top - view.translationY
-            if (view.visibility != VISIBLE || view === keys || inX < 0 || inY < 0 || inX >= view.width || inY >= view.height) continue
-            if (view.getTag(R.id.own_felt) != null) return null
-            (view as? ViewGroup)?.let { pressable(it, inX + it.scrollX, inY + it.scrollY) }?.let { return it }
-            if (view.isClickable && view.isEnabled) return view
-        }
-        return null
-    }
+    private fun pressed(on: View?) = ButtonFeel.press(this, ime.feedback,
+        if (on != null && strip.suggests(on)) ly.anoma.hex.own.Pressed.Word else ly.anoma.hex.own.Pressed.Button)
+    private fun pressable(group: ViewGroup, x: Float, y: Float) = ButtonFeel.under(group, x, y, except = keys)
     private fun scrolls(view: View): Boolean {
         var at = view.parent as? View
         while (at != null && at !== this) {
@@ -261,7 +250,32 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
 
     override fun undoDictation(shown: Boolean) = strip.undo(shown)
-    internal val light get() = strip.light
+    private var sliding = false
+    /** The keyboard slides out below the screen before the small voice bar comes. False if it is on its way already. */
+    fun slideAway(then: () -> Unit) {
+        if (sliding) return
+        if (!isShown || height == 0 || !android.animation.ValueAnimator.areAnimatorsEnabled()) return then()
+        sliding = true
+        strip.light(false)
+        animate().translationY(height.toFloat()).setDuration(220)
+            .setInterpolator(android.view.animation.PathInterpolator(.3f, 0f, .8f, .15f)).withEndAction(then).start()
+    }
+    /** And in again from there. */
+    fun slideIn() {
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return
+        alpha = 0f
+        doOnPreDraw {
+            translationY = height.toFloat(); alpha = 1f
+            animate().translationY(0f).setDuration(280)
+                .setInterpolator(android.view.animation.PathInterpolator(.05f, .7f, .1f, 1f)).start()
+        }
+    }
+    /** A field that opens during a slide gets a keyboard that stands still. */
+    fun stand() {
+        if (!sliding) return
+        sliding = false
+        animate().cancel(); translationY = 0f; strip.light(true)
+    }
     override fun toolsChanged() = strip.update()
     fun updateOffer(offer: StripNotice?) {
         if (ly.anoma.hex.BuildConfig.BUILD_TYPE == "own") strip.updateOffer(offer) else strip.notice(offer)
@@ -386,6 +400,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (!keys.emojiOpen) {
             if (phase == SpeechPhase.Idle) edit?.reset() else edit?.update()
         }
+        edit?.join(phase != SpeechPhase.Idle, emoji = keys.emojiOpen)
         val idle = phase == SpeechPhase.Idle
         strip.prepare(phase, hint)
         if (!idle) { heldAt = null; closeMenu() }

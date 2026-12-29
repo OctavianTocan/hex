@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -252,6 +253,11 @@ class HexKeyboard : InputMethodService() {
         @Suppress("DEPRECATION") // Still the colour Android draws under the IME's back and switcher buttons.
         w.navigationBarColor = if (barKind() == true) android.graphics.Color.TRANSPARENT else Backdrop.bar(this)
         w.isNavigationBarContrastEnforced = false
+        // Android draws its own hide and switch buttons under a keyboard. The small bar has no room for them: Back hides
+        // it and holding Show keyboard switches, which Android asks of a keyboard that hides them (API 36).
+        if (Build.VERSION.SDK_INT >= 36) w.insetsController?.run {
+            if (barKind() == true) hide(android.view.WindowInsets.Type.captionBar()) else show(android.view.WindowInsets.Type.captionBar())
+        }
         val light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         w.insetsController?.setSystemBarsAppearance(if (resources.getBoolean(R.bool.light_bars)) light else 0, light)
     }
@@ -290,7 +296,7 @@ class HexKeyboard : InputMethodService() {
         if (kind != null) {
             view = null; engine.surface = null
             engine.undoOffered = { bar?.undo(it) }
-            return VoiceBarView(this, ::tapVoice, ::cancelVoiceOnly, ::expandKeys, engine::undoDictation, collapsed = kind)
+            return VoiceBarView(this, ::tapVoice, ::cancelVoiceOnly, ::expandKeys, engine::undoDictation, ::pickKeyboard, collapsed = kind)
                 .also { bar = it; left = false; it.undo(engine.canUndoDictation) }
         }
         bar = null
@@ -314,10 +320,8 @@ class HexKeyboard : InputMethodService() {
         if (view == null && bar == null) return // Nothing shown yet: onCreateInputView picks the mode.
         // Neither mode inherits a dictation started in the other, except the keys and their collapsed bar.
         if (!keepDictation) capture.cancel() else { view?.cancelGestures(); view?.reset() }
-        val light = view?.light
+        matchNavigationBar() // First, so that the new view is laid out without buttons that are about to go.
         setInputView(inputView())
-        matchNavigationBar()
-        if (light != null && capture.phase != SpeechPhase.Idle) bar?.adopt(light)
         if (!isInputViewShown) return
         val voice = bar
         if (voice != null) {
@@ -393,6 +397,7 @@ class HexKeyboard : InputMethodService() {
     }
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        view?.stand()
         main.removeCallbacks(resumeTyping)
         if (ly.anoma.hex.own.PhoneWriter.preferred(this) || ly.anoma.hex.own.Moves.of(this).phraseModel == 2)
             ly.anoma.hex.own.PhoneWriter.foreground()
@@ -569,10 +574,16 @@ class HexKeyboard : InputMethodService() {
         capture.start(hints.dictationOptions(false), field.current, live = Moves.of(this).liveWords)
         nextEnglish = null
     }
+    /** A voice bar's button is at work: its press was felt already, so the dictation it starts or ends adds no second tap.
+     * What starts or ends by itself still does. */
+    private var answering = false
+    private inline fun answer(work: () -> Unit) {
+        answering = true
+        try { work() } finally { answering = false }
+    }
     /** The bar's ✓: finish the dictation, or start one again after a blocked or failed start. */
-    private fun tapVoice() {
-        if (bar == null) return
-        when (capture.phase) {
+    private fun tapVoice() = answer {
+        if (bar != null) when (capture.phase) {
             SpeechPhase.Idle -> beginVoice()
             SpeechPhase.Opening, SpeechPhase.Listening -> finishSpeech()
             SpeechPhase.Transcribing -> Unit
@@ -585,20 +596,24 @@ class HexKeyboard : InputMethodService() {
         if (!stays && !feedback.voiceBarFromMenu || engine.secure) return
         if (stays) feedback.voiceBarStays = true
         collapsed = true
-        modeChanged(keepDictation = true)
+        // A field that opens meanwhile settles which of the two shows; then there is nothing left to do here.
+        val swap = { if (bar == null) { modeChanged(keepDictation = true); bar?.enter() } }
+        view?.slideAway(swap) ?: swap()
     }
     /** The collapsed bar's Show keyboard: the keys again in the same field. A recording finishes as with ✓, so what
      * was said still goes in. */
     private fun expandKeys() {
-        finishSpeech()
+        answer { finishSpeech() }
         feedback.voiceBarStays = false
         collapsed = false
-        modeChanged(keepDictation = true)
+        val swap = { if (bar != null) { modeChanged(keepDictation = true); view?.slideIn() } }
+        bar?.leave(swap) ?: swap()
     }
+    private fun pickKeyboard() = getSystemService(InputMethodManager::class.java).showInputMethodPicker()
     /** The bar's ✕: always leaves, even when an automatic leave only opened Android's picker. The collapsed bar has
      * Show keyboard instead. */
     private fun cancelVoiceOnly() {
-        cancelSpeech()
+        answer { cancelSpeech() }
         left = false
         leaveVoiceOnly()
     }
@@ -615,6 +630,7 @@ class HexKeyboard : InputMethodService() {
      * lighter tick that iPhone Hex doesn't have, so someone using TalkBack, which is quiet while Hex records,
      * feels both ends: a click and a tick, as Android's own pair for a gesture's start and end. */
     private fun cue(from: SpeechPhase, to: SpeechPhase) {
+        if (answering) return
         fun recording(p: SpeechPhase) = p == SpeechPhase.Opening || p == SpeechPhase.Listening
         val cue = when {
             !recording(from) && recording(to) -> Tap.Start
