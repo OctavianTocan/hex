@@ -13,6 +13,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import ly.anoma.hex.R
 import ly.anoma.hex.own.Backdrop
+import ly.anoma.hex.own.VoiceFace
+import ly.anoma.hex.own.VoiceShape
 import ly.anoma.hex.speech.SpeechPhase
 import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
@@ -41,7 +43,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         isSoundEffectsEnabled = false
         contentDescription = context.getString(R.string.voice_only_back)
         isFocusable = true
-        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = pressable(R.color.modifier) },
+        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier)) },
             FrameLayout.LayoutParams(pill, pill, Gravity.CENTER))
         addView(cancelIcon,
             FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
@@ -50,7 +52,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val doneKey = FrameLayout(context).apply {
         isSoundEffectsEnabled = false
         contentDescription = context.getString(R.string.keyboard_finish_dictation); isFocusable = true
-        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = pressable(R.color.key) },
+        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, VoiceShape.Square, context.getColor(R.color.modifier), VoiceFace.STRONG) },
             FrameLayout.LayoutParams(pill, pill, Gravity.CENTER))
         check.setImageResource(look.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
         addView(check, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
@@ -162,10 +164,6 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
 
     private fun icon(res: Int) = ImageView(context).apply { setImageResource(look.icon(res)); imageTintList = ColorStateList.valueOf(ink) }
     private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(context.getColor(fill)); cornerRadius = radius }
-    private fun pressable(fill: Int) = android.graphics.drawable.StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(context.getColor(R.color.pressed)) })
-        addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(context.getColor(fill)) })
-    }
 }
 
 /** Dispatch release before a queued decoder callback. Keep slide-off, TalkBack and keyboard clicks. */
@@ -174,7 +172,10 @@ internal fun View.voiceClick(action: () -> Unit) {
     val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
     setOnTouchListener { view, event ->
         when (event.actionMasked) {
-            android.view.MotionEvent.ACTION_DOWN -> view.isPressed = view.isEnabled
+            android.view.MotionEvent.ACTION_DOWN -> {
+                view.drawableHotspotChanged(event.x, event.y) // The press spreads from the finger.
+                view.isPressed = view.isEnabled
+            }
             android.view.MotionEvent.ACTION_MOVE -> if (event.x < -slop || event.y < -slop ||
                 event.x > view.width + slop || event.y > view.height + slop) view.isPressed = false
             android.view.MotionEvent.ACTION_UP -> {

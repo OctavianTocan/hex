@@ -61,3 +61,8 @@ Source: Tavi, approved overnight research follow-up, 2026-12-29.
 Hide keys beside Cancel MUST collapse the keyboard into the small voice bar without stopping, restarting or discarding the dictation. The keyboard MUST stay small after each dictation and in later fields until Show keyboard. Password fields MUST keep their keys.
 Undo in the small bar MUST use the keyboard's own undo offer and its checks.
 Source: Tavi, Rambler recording and small keyboard request, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] dictation-controls
+Standard, Compact, Expanded, both voice bars and their previews MUST share the same dictation control shapes with every animation: a scalloped Cancel and Show keyboard, a round Hide keys and a soft square Finish.
+A press MUST spread from the finger within that shape and fade on release. The microphone and Finish MUST morph into each other in the small bar.
+Source: Tavi, consistent dictation buttons and Gboard button states, 2026-12-29.

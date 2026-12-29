@@ -52,14 +52,8 @@ internal class LiveWords(context: Context, private val keys: View, private val m
         setImageResource(R.drawable.ic_keyboard)
         imageTintList = android.content.res.ColorStateList.valueOf(ink)
         contentDescription = context.getString(R.string.voice_show_keys)
-        background = android.graphics.drawable.StateListDrawable().apply {
-            val pressed = android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(context.getColor(R.color.pressed))
-            }, (6 * density).toInt())
-            addState(intArrayOf(android.R.attr.state_pressed), pressed)
-            addState(intArrayOf(android.R.attr.state_focused), pressed)
-        }
+        background = android.graphics.drawable.InsetDrawable(VoiceFace(context, VoiceShape.Scallop,
+            context.getColor(R.color.modifier)), (6 * density).toInt())
         setPadding(0,0,0,0)
         scaleType = android.widget.ImageView.ScaleType.CENTER
         setOnClickListener {
