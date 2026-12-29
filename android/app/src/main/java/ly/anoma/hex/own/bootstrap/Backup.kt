@@ -34,22 +34,11 @@ import java.io.File
 internal object Backup {
     private const val KIND = "hex-own-backup"
     private const val LARGEST = 20_000_000
-    /** What belongs to one phone or one version only. */
-    private val LEFT_OUT = setOf("thumb.profiles", "adaptiveTouch", "own-starts", "own-assistant", "own-updates", "own-language", "setup", "models", "feedback")
-    internal fun portable(file: String, key: String) = when (file) {
-        "thumb.profiles", "adaptiveTouch" -> false
-        "typing" -> key !in setOf("importedWordsCount", "importedWordsRevision", "importedWords", "voiceOnly",
-            "clipboardHistory", "fastTapsGain")
-        // An imported configuration must never grant editor-preview consent.
-        "own.moves" -> key !in setOf("liveCursor", "liveCompose", "liveCursorConsent", "liveComposeConsent")
-        "speech" -> key !in setOf("fieldWords", "fieldGrant")
-        "own.look" -> key != "photo"
-        else -> true
-    }
+    internal fun portable(file: String, key: String) = PortableSettings.portable(file, key)
     private val HABITS = Regex("habits-[a-z]{2,3}\\.tsv")
 
     private fun names(context: Context) = File(context.dataDir, "shared_prefs").list().orEmpty().filter { it.endsWith(".xml") }
-        .map { it.removeSuffix(".xml") }.filter { it !in LEFT_OUT && '/' !in it }
+        .map { it.removeSuffix(".xml") }.filter { PortableSettings.includes(it) && '/' !in it }
 
     fun write(context: Context): ByteArray {
         Habits.saveNow()
@@ -79,7 +68,7 @@ internal object Backup {
         // Read whole before anything is written.
         val templates = Templates(context)
         val read = runCatching {
-            settings.keys().asSequence().filter { it !in LEFT_OUT && Regex("[\\w.-]{1,80}").matches(it) }.associateWith { name ->
+            settings.keys().asSequence().filter { PortableSettings.includes(it) && Regex("[\\w.-]{1,80}").matches(it) }.associateWith { name ->
                 val one = settings.getJSONObject(name)
                 one.keys().asSequence().filter { portable(name, it) }.associateWith { key ->
                     val (kind, value) = one.getJSONArray(key).let { it.getString(0) to it }

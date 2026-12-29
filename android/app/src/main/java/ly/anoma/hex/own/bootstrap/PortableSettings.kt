@@ -1,0 +1,18 @@
+package ly.anoma.hex.own
+
+internal object PortableSettings {
+    /** What belongs to one phone or one version only. */
+    private val localFiles = setOf("thumb.profiles", "adaptiveTouch", "own-starts", "own-assistant", "own-updates", "own-language", "setup", "models", "feedback")
+    fun includes(file: String) = file !in localFiles
+
+    fun portable(file: String, key: String) = when (file) {
+        "thumb.profiles", "adaptiveTouch" -> false
+        "typing" -> key !in setOf("importedWordsCount", "importedWordsRevision", "importedWords", "voiceOnly",
+            "clipboardHistory", "fastTapsGain")
+        // An imported configuration must never grant editor-preview consent.
+        "own.moves" -> key !in setOf("liveCursor", "liveCompose", "liveCursorConsent", "liveComposeConsent")
+        "speech" -> key !in setOf("fieldWords", "fieldGrant")
+        "own.look" -> key != "photo"
+        else -> true
+    }
+}
