@@ -44,18 +44,18 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         contentDescription = context.getString(R.string.voice_only_back)
         isFocusable = true
         addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier)) },
-            FrameLayout.LayoutParams(pill, pill, Gravity.CENTER))
+            FrameLayout.LayoutParams(px(VoiceFace.FACE), px(VoiceFace.FACE), Gravity.CENTER))
         addView(cancelIcon,
-            FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
+            glyph(R.drawable.ic_cancel))
         voiceClick { cancel() }
     }
     private val doneKey = FrameLayout(context).apply {
         isSoundEffectsEnabled = false
         contentDescription = context.getString(R.string.keyboard_finish_dictation); isFocusable = true
         addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, VoiceShape.Square, context.getColor(R.color.modifier), VoiceFace.STRONG) },
-            FrameLayout.LayoutParams(pill, pill, Gravity.CENTER))
+            FrameLayout.LayoutParams(px(VoiceFace.FACE), px(VoiceFace.FACE), Gravity.CENTER))
         check.setImageResource(look.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
-        addView(check, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
+        addView(check, glyph(R.drawable.ic_check))
         voiceClick { tap() }
     }
 
@@ -188,6 +188,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     fun completed() = small?.completed() ?: scope.completed(this)
     fun setLevel(value: Float) = small?.setLevel(value) ?: scope.push(value)
 
+    private fun glyph(res: Int) = px(look.voiceIcon(res)).let { FrameLayout.LayoutParams(it, it, Gravity.CENTER) }
     private fun icon(res: Int) = ImageView(context).apply { setImageResource(look.icon(res)); imageTintList = ColorStateList.valueOf(ink) }
     private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(context.getColor(fill)); cornerRadius = radius }
 

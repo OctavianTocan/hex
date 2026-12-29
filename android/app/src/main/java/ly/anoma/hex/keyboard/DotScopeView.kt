@@ -11,7 +11,6 @@ import ly.anoma.hex.own.Moves
 import ly.anoma.hex.own.RadianceScene
 import ly.anoma.hex.own.Scene
 import ly.anoma.hex.own.Stage
-import ly.anoma.hex.own.processing
 
 /** The recording bar's picture of what is heard, in the chosen [Scene]. It moves only while a dictation runs. */
 internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit = {}) : View(context) {
@@ -43,6 +42,9 @@ internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit 
 
     private var finish: ValueAnimator? = null
     val exiting get() = finish != null
+    /** The light of a cancelled dictation is folding away. */
+    var folding = false
+        private set
 
     /** The input view is immediately reusable. Only the scene (never words)
      * finishes in the overlay, and a new take or detachment removes it. */
@@ -51,7 +53,7 @@ internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit 
     }
 
     fun dismiss(host: android.view.ViewGroup) {
-        if (running && fillsWell && finish == null) exit(host, success = false)
+        if (running && finish == null) exit(host, success = false)
     }
 
     private fun exit(host: android.view.ViewGroup, success: Boolean) {
@@ -62,12 +64,11 @@ internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit 
         val radiance = fillsWell
         val frame = object : View(context) {
             private val motif = scene
-            private val elapsed = heard.processingMs
+            private val last = heard.still()
             var sweep = 0f
             override fun onDraw(canvas: Canvas) {
-                if (radiance) return stage.radiance.draw(canvas, stage, sweep, cancelled = !success)
-                canvas.scale(1f,if (heard.mirror) -heard.scale else heard.scale,width/2f,height/2f)
-                motif.processing(canvas,stage,elapsed,1f,true)
+                stage.wide = width.toFloat(); stage.high = height.toFloat()
+                motif.leave(canvas, stage, last, sweep, cancelled = !success)
             }
         }
         frame.layout(bounds.left,bounds.top,bounds.right,bounds.bottom)
@@ -80,35 +81,22 @@ internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit 
             }
             frame.clipToOutline = true
         }
-        val overlay = if (radiance && host is StripView) host.sceneExit.overlay else host.overlay
+        val overlay = if (host is StripView) host.sceneExit.overlay else host.overlay
         overlay.add(frame)
-        val animation = ValueAnimator.ofFloat(1f,0f)
+        folding = !success
+        val animation = ValueAnimator.ofFloat(0f,1f)
         finish = animation
-        animation.duration = when {
-            !radiance -> 120L
-            success -> RadianceScene.SWEEP_MS
-            else -> RadianceScene.CANCEL_MS
-        }
-        if (radiance) animation.interpolator = android.view.animation.LinearInterpolator()
+        animation.duration = if (success) RadianceScene.SWEEP_MS else RadianceScene.CANCEL_MS
+        animation.interpolator = android.view.animation.LinearInterpolator()
         animation.addUpdateListener {
-            val a = it.animatedValue as Float
-            when {
-                radiance -> {
-                    frame.sweep = 1f - a
-                    if (!success) frame.alpha = 1f - RadianceScene.smooth((frame.sweep - .6f) / .4f)
-                    frame.invalidate()
-                }
-                else -> {
-                    frame.alpha = a
-                    frame.scaleX = .58f + .42f*a
-                    frame.scaleY = a
-                }
-            }
+            frame.sweep = it.animatedValue as Float
+            if (!success) frame.alpha = 1f - RadianceScene.smooth((frame.sweep - .82f) / .18f)
+            frame.invalidate()
         }
         animation.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: android.animation.Animator) {
                 overlay.remove(frame)
-                finish = null
+                finish = null; folding = false
                 onExitEnd()
             }
         })

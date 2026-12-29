@@ -63,7 +63,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val side = px(KeyboardMetrics.SIDE)
     private val hexWidth = maxOf(dp(46), px(KeyboardMetrics.HEX_KEY))
     private val pill = px(KeyboardMetrics.PILL)
-    private val cancelWidth = dp(46)
+    /** Gboard's places: Cancel and Finish 34.5 dp from the edges, Hide keys at 78. Their targets meet between them. */
+    private val cancelWidth = dp(54)
+    private val collapseWidth = dp(44)
+    private val face = px(ly.anoma.hex.own.VoiceFace.FACE)
+    private val shift = ly.anoma.hex.own.VoiceFace.EDGE * density - side - cancelWidth / 2f
+    private val look = ly.anoma.hex.own.KeyLook(context)
 
     private val idleRow = LinearLayout(context)
     private val statusText = TextView(context)
@@ -146,7 +151,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     // Ours are more, and spread over the line (BarTools.kt).
     private val toolsRow = BarRow(context, BarTool.entries.associateWith { tool ->
         toolButton(tool.icon, tool.title, barIcon) { host.use(tool, ime) }
-    })
+    }, if (host.paints.google) (cancelWidth / 2f - shift) / density else null)
     private val clipboard = context.getSystemService(ClipboardManager::class.java)
     // Labs › Keyboard › Keyboard tools between words: a key at the line's start that swaps the suggestions for the
     // tools and back. The tools stay until the suggestions change (typing, a pick, another field).
@@ -176,6 +181,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         review.contentDescription = context.getString(R.string.grammar_count, number)
         update()
     }
+    private val toolsFace = ly.anoma.hex.own.VoiceFace(context, ly.anoma.hex.own.VoiceShape.Scallop, color(R.color.modifier))
     private val toolsBack = icon(R.drawable.ic_back).apply { alpha = 0f }
     private var swapping = false
     private var toolsPinned = false
@@ -229,26 +235,26 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val language = TextView(context)
     private val speech = TextView(context)
     private var slim = false
-    /** Standard Radiance: the light fills the strip behind inset, shaped controls. */
+    /** Radiance in Standard and Compact: the light fills the strip behind inset, shaped controls. */
     private var glow = false
-    private fun glows() = !idle && !panel && !slim && scope.fillsWell
+    private fun glows() = !idle && !panel && (!slim || singleLine) && scope.fillsWell
     private val singleLine get() = slim && !compact
-    private val signal = ly.anoma.hex.own.PanelStatus(context, glyphOnly = true).apply {
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        visibility = GONE
-    }
     private var transcriptTail = ""
     private var fallback = R.string.keyboard_recording
 
+    /** Compact: the animation has the whole field. The words, once there are any, stand in front of it and it steps back. */
     private fun showWords() {
-        speech.gravity = if (transcriptTail.isEmpty()) Gravity.CENTER else Gravity.CENTER_VERTICAL or Gravity.START
-        speech.text = transcriptTail.ifEmpty { context.getString(fallback) }
+        speech.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        speech.text = transcriptTail
+        val back = when { transcriptTail.isEmpty() -> 1f; scope.fillsWell -> .65f; else -> .4f }
+        if (scope.alpha != back) scope.animate().alpha(back).setDuration(220).start()
     }
 
     private val scope = DotScopeView(context) {
         // The retiring scene lives in the host overlay, above the entire idle row.
         // Show the current row only after removal. A new take can interrupt the exit.
         if (idle) idleRow.visibility = VISIBLE
+        idleRow.clipBounds = null
     }
     private val panelState = ly.anoma.hex.own.PanelStatus(context).apply {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO // Announced by the live region on the strip.
@@ -278,7 +284,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 marginStart = dp(108)
             }
         }
-        scope.visibility = if (show || singleLine) INVISIBLE else VISIBLE
+        scope.visibility = if (show) INVISIBLE else VISIBLE
         restore.visibility = if (show && minimized && !finishing) VISIBLE else GONE
         if (restore.visibility == VISIBLE) {
             restore.requestFocus()
@@ -335,10 +341,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             setOnClickListener { if (choosing) host.backInMenu() }
         }
         toolsKey.visibility = GONE
-        if (pixel) toolsKey.getChildAt(0).background =
-            ly.anoma.hex.own.VoiceFace(context, ly.anoma.hex.own.VoiceShape.Scallop, color(R.color.modifier))
         toolsKey.addView(toolsBack, LayoutParams(dp(barIcon), dp(barIcon), Gravity.CENTER))
-        idleRow.addView(toolsKey, LinearLayout.LayoutParams(dp(44), -1))
+        if (pixel) {
+            toolsKey.getChildAt(0).background = toolsFace
+            toolsKey.getChildAt(0).layoutParams = LayoutParams(face, face, Gravity.CENTER)
+            for (i in 0 until toolsKey.childCount) toolsKey.getChildAt(i).translationX = shift
+        }
+        idleRow.addView(toolsKey, LinearLayout.LayoutParams(if (pixel) cancelWidth else dp(44), -1))
         review.addView(badge, LayoutParams(dp(28), dp(24), Gravity.CENTER))
         idleRow.addView(review, LinearLayout.LayoutParams(dp(44), -1))
         idleRow.addView(statusText, LinearLayout.LayoutParams(0, -1, 1f))
@@ -483,7 +492,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             ellipsize = android.text.TextUtils.TruncateAt.START
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
         }
-        well.addView(signal, LayoutParams(dp(22), -1, Gravity.START).apply { marginStart = dp(6) })
         well.addView(language, LayoutParams(dp(46), dp(28), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(5) })
         well.addView(speech, LayoutParams(-1, -1).apply { marginStart = dp(60); marginEnd = dp(60) })
         well.addView(panelState, LayoutParams(-1,-1))
@@ -502,31 +510,32 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             voiceClick { cancelTake() }
             cancelFace.isDuplicateParentStateEnabled = true
             cancelFace.background = ly.anoma.hex.own.VoiceFace(context, ly.anoma.hex.own.VoiceShape.Scallop, color(R.color.modifier))
-            addView(cancelFace, LayoutParams(pill, pill, Gravity.CENTER))
-            addView(icon(R.drawable.ic_cancel), LayoutParams(dp(19), dp(19), Gravity.CENTER))
+            addView(cancelFace, LayoutParams(face, face, Gravity.CENTER))
+            addView(icon(R.drawable.ic_cancel), glyph(R.drawable.ic_cancel))
         }
         addView(cancelKey, LayoutParams(cancelWidth, -1))
         collapseKey.apply {
             contentDescription = context.getString(R.string.own_hide_keys); isFocusable = true; visibility = GONE
             collapseFace.isDuplicateParentStateEnabled = true
             collapseFace.background = ly.anoma.hex.own.VoiceFace(context, ly.anoma.hex.own.VoiceShape.Round, key)
-            addView(collapseFace, LayoutParams(pill, pill, Gravity.CENTER))
-            addView(icon(R.drawable.ic_own_collapse), LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            val round = px(ly.anoma.hex.own.VoiceFace.ROUND)
+            addView(collapseFace, LayoutParams(round, round, Gravity.CENTER))
+            addView(icon(R.drawable.ic_own_collapse), glyph(R.drawable.ic_own_collapse))
             voiceClick { ime.collapseKeys(stays = true) }
         }
-        addView(collapseKey, LayoutParams(cancelWidth, -1))
+        addView(collapseKey, LayoutParams(collapseWidth, -1))
 
         hexKey.apply {
             isFocusable = true
             hexFace.isDuplicateParentStateEnabled = true
             hexFace.background = finishShape
-            addView(hexFace, LayoutParams(pill, pill, Gravity.CENTER))
+            addView(hexFace, LayoutParams(face, face, Gravity.CENTER))
             mark.setImageResource(if (pixel) host.paints.icon(R.drawable.ic_own_dictate) else R.drawable.hex_mark)
             mark.imageTintList = ColorStateList.valueOf(ink)
-            val size = px(if (pixel) 22f else KeyboardMetrics.MARK)
+            val size = px(if (pixel) look.voiceIcon(R.drawable.ic_own_dictate) else KeyboardMetrics.MARK)
             addView(mark, LayoutParams(size, size, Gravity.CENTER))
             check.setImageResource(host.paints.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
-            addView(check, LayoutParams(dp(19), dp(19), Gravity.CENTER))
+            addView(check, glyph(R.drawable.ic_check))
             setTag(R.id.own_felt, true)
             setOnClickListener { ime.toggleSpeech() }
             setOnTouchListener { v, e -> hexTouch(v, e) }
@@ -549,9 +558,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
 
     private fun placeVoiceControls() {
         val left = idle && hexKeyLeft
+        val idleHex = if (pixel) cancelWidth else hexWidth
+        val hex = if (idle) idleHex else cancelWidth
         idleRow.layoutParams = (idleRow.layoutParams as LayoutParams).apply {
-            marginStart = side + if (hexKeyLeft) hexWidth else 0
-            marginEnd = side + if (hexKeyLeft) 0 else hexWidth
+            marginStart = side + if (hexKeyLeft) idleHex else 0
+            marginEnd = side + if (hexKeyLeft) 0 else idleHex
         }
         // In Standard, Radiance blooms across the bar under the controls, with
         // no separate sheet flashing behind the light. Preserve the transcript layouts.
@@ -559,26 +570,31 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         scope.open = glow
         collapsing = collapses()
         collapseKey.visibility = if (collapsing) VISIBLE else GONE
-        collapseKey.layoutParams = LayoutParams(cancelWidth, -1, Gravity.START).apply { marginStart = side + cancelWidth }
+        collapseKey.layoutParams = LayoutParams(collapseWidth, -1, Gravity.START).apply { marginStart = side + cancelWidth }
         well.background?.alpha = if (panel || glow) 0 else 255
         well.layoutParams = (well.layoutParams as LayoutParams).apply {
-            // The field lines up with the keycaps and is taller than its controls, so both corners stay visible.
+            // The field is taller than its controls and reaches past them, so both corners stay visible.
             height = if (glow) -1 else pill
-            marginStart = side + if (glow) px(KeyboardMetrics.GAP / 2) else if (collapsing) 2 * cancelWidth else cancelWidth
-            marginEnd = side + if (glow) px(KeyboardMetrics.GAP / 2) else hexWidth
+            marginStart = if (glow) px(FIELD) else side + cancelWidth + if (collapsing) collapseWidth else dp(4)
+            marginEnd = if (glow) px(FIELD) else side + cancelWidth + dp(4)
         }
         well.clipToOutline = !glow
+        // Inside Radiance's light the words keep clear of the controls. Elsewhere the field already does.
+        if (singleLine) speech.layoutParams = LayoutParams(-1, -1).apply {
+            marginStart = if (glow) side + cancelWidth + collapseWidth - px(FIELD) + dp(4) else dp(14)
+            marginEnd = if (glow) side + cancelWidth - px(FIELD) + dp(4) else dp(14)
+        }
         dressControls()
         restore.layoutParams = LayoutParams(dp(104), dp(48), Gravity.CENTER_VERTICAL or Gravity.START)
             .apply { marginStart = side + cancelWidth }
         cancelKey.layoutParams = LayoutParams(cancelWidth, -1, Gravity.START).apply { marginStart = side }
-        hexKey.layoutParams = LayoutParams(hexWidth, -1, if (left) Gravity.START else Gravity.END).apply {
+        hexKey.layoutParams = LayoutParams(hex, -1, if (left) Gravity.START else Gravity.END).apply {
             if (left) marginStart = side else marginEnd = side
         }
     }
 
-    /** Recording gives the faces their shapes in every layout. Standard Radiance also moves them inside its light. The
-     * touch targets stay put, so a held key keeps its finger. */
+    /** Recording gives the faces their shapes and places in every layout. The touch targets keep their outer edges, so a
+     * held key keeps its finger. */
     private fun dressControls() {
         val modifier = color(R.color.modifier)
         when {
@@ -587,11 +603,10 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             Themes.gboard(context) -> finishShape.become(ly.anoma.hex.own.VoiceShape.Round, key)
             else -> finishShape.become(ly.anoma.hex.own.VoiceShape.Round, androidx.core.graphics.ColorUtils.setAlphaComponent(modifier, 0))
         }
-        val inset = if (glow) dp(4) * 1f else 0f
-        for (i in 0 until cancelKey.childCount) cancelKey.getChildAt(i).translationX = inset
-        for (i in 0 until collapseKey.childCount) collapseKey.getChildAt(i).translationX = inset
-        for (i in 0 until hexKey.childCount) hexKey.getChildAt(i).translationX = -inset
-        val size = if (glow && landscape) .82f else 1f
+        for (i in 0 until cancelKey.childCount) cancelKey.getChildAt(i).translationX = shift
+        val inset = when { idle && !pixel -> 0f; idle && hexKeyLeft -> shift; else -> -shift }
+        for (i in 0 until hexKey.childCount) hexKey.getChildAt(i).translationX = inset
+        val size = if (landscape) .82f else 1f
         for (face in listOf(cancelFace, collapseFace, hexFace)) { face.scaleX = size; face.scaleY = size }
     }
 
@@ -607,6 +622,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // The menu (or a previous take) can replace × between the two taps.
         if (event.actionMasked == MotionEvent.ACTION_DOWN && event.eventTime < cancelUntil &&
             event.x >= lastCancelX && event.x < lastCancelX + cancelWidth) return true
+        // What the light still hides can't be pressed.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && idleRow.clipBounds != null && event.x < hexKey.left) return true
         return super.dispatchTouchEvent(event)
     }
 
@@ -961,28 +978,24 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 language.text = selected.ifBlank { "Auto" }.uppercase().take(4)
                 if (singleLine) {
                     transcriptTail = ""
-                    signal.resetMotion()
-                    language.background = null
-                    language.setTextColor(quiet)
-                    language.useInter(550)
-                    language.setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
-                    language.setSingleLine()
-                    language.layoutParams = LayoutParams(dp(36), -1, Gravity.START).apply { marginStart = dp(28) }
-                    speech.layoutParams = LayoutParams(-1, -1).apply { marginStart = dp(69); marginEnd = dp(10) }
+                    // A soft edge in the keyboard's colour keeps the words clear of whatever moves behind them.
+                    speech.setShadowLayer(5f * density, 0f, 0f, color(R.color.keyboard))
                     speech.setAutoSizeTextTypeUniformWithConfiguration(12, 15, 1, TypedValue.COMPLEX_UNIT_SP)
                     speech.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
                 }
             }
-            language.visibility = if (slim) VISIBLE else GONE
-            speech.visibility = language.visibility
+            language.visibility = if (slim && !singleLine) VISIBLE else GONE
+            speech.visibility = if (slim) VISIBLE else GONE
             if (singleLine) {
                 fallback = when (phase) {
                     SpeechPhase.Opening -> R.string.own_voice_wait
                     SpeechPhase.Transcribing -> R.string.keyboard_transcribing
                     else -> R.string.keyboard_recording
                 }
-                signal.visibility = if (phase == SpeechPhase.Opening) INVISIBLE else VISIBLE
-                signal.processing(processing)
+                scope.layoutParams = LayoutParams(-1, -1).apply {
+                    val aside = if (scope.fillsWell) 0 else dp(10)
+                    marginStart = aside; marginEnd = aside
+                }
                 showWords()
             } else {
                 val keepText = processing && slim && speech.text.isNotEmpty() &&
@@ -1000,8 +1013,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }
         } else {
             transcriptTail = ""
-            signal.processing(false)
-            signal.visibility = GONE
+            scope.animate().cancel(); scope.alpha = 1f
             if (!wasIdle) slim = false
             speech.text = ""
         }
@@ -1029,8 +1041,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         if (panel && processing) panel(true) else panelState.processing(false)
         if (idle) scope.clear()
         if (idle) panel(false)
-        scope.visibility = if (panel || singleLine) INVISIBLE else VISIBLE
-        if (!idle && !panel && !singleLine) scope.run(processing)
+        scope.visibility = if (panel) INVISIBLE else VISIBLE
+        if (!idle && !panel) scope.run(processing)
     }
     /** Before [status]: this phase's hint and whether it is idle, so the caller can close the menu first. */
     fun prepare(phase: SpeechPhase, hint: String) { this.hint = hint; idle = phase == SpeechPhase.Idle }
@@ -1053,13 +1065,17 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
     fun completed() = scope.completed(this)
     fun setLevel(value: Float) {
-        if (singleLine) signal.level(value) else if (panel) panelState.level(value) else scope.push(value)
+        if (panel) panelState.level(value) else scope.push(value)
     }
 
     /** Idle: suggestions and the Hex mark. Dictating: the mark is ✓ and the well grows out of it, leftwards. */
     private fun showIdle(idle: Boolean) {
         reveal?.cancel(); reveal = null
-        idleRow.visibility = when { !idle -> GONE; scope.exiting -> INVISIBLE; else -> VISIBLE }
+        // Cancelled, the tools button is there at once in Cancel's place and only the rest of the row waits for the light.
+        val folding = idle && scope.folding && toolsKey.visibility == VISIBLE
+        idleRow.visibility = when { !idle -> GONE; scope.exiting && !folding -> INVISIBLE; else -> VISIBLE }
+        idleRow.clipBounds = if (folding) Rect(0, 0, toolsKey.layoutParams.width, stripHeight) else null
+        if (folding && pixel) toolsFace.afterglow()
         well.visibility = if (idle) GONE else VISIBLE
         cancelKey.visibility = if (idle) GONE else VISIBLE
         mark.visibility = if (idle) VISIBLE else GONE
@@ -1115,11 +1131,17 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         setOnClickListener { host.flushRollover(); action() }
     }
     private fun icon(button: FrameLayout) = button.getChildAt(1)
+    private fun glyph(res: Int) = px(look.voiceIcon(res)).let { LayoutParams(it, it, Gravity.CENTER) }
     private fun icon(res: Int) = ImageView(context).apply { setImageResource(host.paints.icon(res)); imageTintList = ColorStateList.valueOf(ink) }
     private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(fill); cornerRadius = radius }
     private fun pressable(fill: Int) = android.graphics.drawable.StateListDrawable().apply {
         addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color(R.color.pressed)) })
         addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(fill) })
+    }
+
+    private companion object {
+        /** From the screen's edge to Radiance's field, as in Gboard. */
+        const val FIELD = 12.5f
     }
 }
 

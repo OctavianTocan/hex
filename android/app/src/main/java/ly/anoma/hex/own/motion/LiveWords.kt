@@ -53,7 +53,7 @@ internal class LiveWords(context: Context, private val keys: View, private val m
         imageTintList = android.content.res.ColorStateList.valueOf(ink)
         contentDescription = context.getString(R.string.voice_show_keys)
         background = android.graphics.drawable.InsetDrawable(VoiceFace(context, VoiceShape.Scallop,
-            context.getColor(R.color.modifier)), (6 * density).toInt())
+            context.getColor(R.color.modifier)), (5 * density).toInt())
         setPadding(0,0,0,0)
         scaleType = android.widget.ImageView.ScaleType.CENTER
         setOnClickListener {

@@ -43,7 +43,10 @@ internal enum class EditTool(val icon: Int, val title: Int, val direction: Int? 
 internal enum class TopJoin(val title: Int, val detail: Int) {
     Line(R.string.top_join_line, R.string.top_join_line_detail), Blend(R.string.top_join_blend, R.string.top_join_blend_detail),
     Fade(R.string.top_join_fade, R.string.top_join_fade_detail), Hide(R.string.top_join_hide, R.string.top_join_hide_detail),
-    Tinted(R.string.top_join_tinted, R.string.top_join_tinted_detail)
+    Tinted(R.string.top_join_tinted, R.string.top_join_tinted_detail);
+
+    fun fill(keyboard: Int, ink: Int) = if (this == Tinted) ColorUtils.blendARGB(keyboard, ink, .11f) else android.graphics.Color.TRANSPARENT
+    companion object { fun line(ink: Int) = ColorUtils.setAlphaComponent(ink, 72) }
 }
 
 /** A separate row so that the ordinary tools, autofill and suggestions are still available. */
@@ -127,13 +130,11 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Line
         moved(ime.engine.selectionStart, ime.engine.selectionEnd)
     }
     private var dictating = false
-    private val line = android.graphics.Paint().apply { color = context.getColor(R.color.rule) }
+    private val line = android.graphics.Paint().apply { color = TopJoin.line(context.getColor(R.color.ink)) }
     /** How the row meets the strip under it, and what it does during a dictation ([TopJoin]). */
     fun join(dictating: Boolean, emoji: Boolean = false) {
         val how = Moves.of(context).topJoin
-        val tint = if (how == TopJoin.Tinted) ColorUtils.blendARGB(context.getColor(R.color.keyboard), context.getColor(R.color.ink), .075f)
-            else android.graphics.Color.TRANSPARENT
-        setBackgroundColor(tint)
+        setBackgroundColor(how.fill(context.getColor(R.color.keyboard), context.getColor(R.color.ink)))
         this.dictating = dictating
         if (!emoji) update()
         val shown = if (dictating && how == TopJoin.Fade) 0f else 1f

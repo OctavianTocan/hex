@@ -134,6 +134,19 @@ internal class KeyLook(private val context: Context) {
         Icons.OpenCode -> OPEN[drawable]
     } ?: drawable
 
+    /** How large, in dp, to draw a dictation control's [drawable] so that its ink is as large as Gboard's: 11 dp for ✕,
+     * 13 for ✓ and Hide keys, 17 for the keyboard and the microphone. The other sets' lines have their own margins. */
+    fun voiceIcon(drawable: Int): Float {
+        val google = icons == Icons.Google
+        return when (drawable) {
+            R.drawable.ic_cancel -> if (google) 18.6f else 19f
+            R.drawable.ic_check -> if (google) 19.6f else 19f
+            R.drawable.ic_own_collapse -> if (google) 25.2f else 24f
+            R.drawable.ic_keyboard -> if (google) 20f else 21f
+            else -> 21.3f
+        }
+    }
+
     private fun change(put: SharedPreferences.Editor.() -> Unit) {
         saved.edit(action = put)
         Themes.redress(context)
@@ -160,7 +173,12 @@ internal class KeyLook(private val context: Context) {
             R.drawable.ic_action_next to R.drawable.ic_solid_next, R.drawable.ic_action_done to R.drawable.ic_solid_done,
             R.drawable.ic_action_send to R.drawable.ic_solid_send, R.drawable.ic_cancel to R.drawable.ic_solid_cancel,
             R.drawable.ic_check to R.drawable.ic_solid_check, R.drawable.ic_keyboard to R.drawable.ic_solid_keyboard,
-            R.drawable.ic_own_collapse to R.drawable.ic_solid_collapse, R.drawable.ic_own_dictate to R.drawable.ic_solid_dictate)
+            R.drawable.ic_own_collapse to R.drawable.ic_solid_collapse, R.drawable.ic_own_dictate to R.drawable.ic_solid_dictate,
+            R.drawable.ic_own_start to R.drawable.ic_solid_start, R.drawable.ic_own_end to R.drawable.ic_solid_end, R.drawable.ic_own_all to R.drawable.ic_solid_all,
+            R.drawable.ic_own_up to R.drawable.ic_solid_up, R.drawable.ic_own_down to R.drawable.ic_solid_down, R.drawable.ic_own_left to R.drawable.ic_solid_left,
+            R.drawable.ic_own_right to R.drawable.ic_solid_right, R.drawable.ic_own_select to R.drawable.ic_solid_select, R.drawable.ic_copy to R.drawable.ic_solid_copy,
+            R.drawable.ic_own_redo to R.drawable.ic_solid_redo, R.drawable.ic_own_link to R.drawable.ic_solid_link, R.drawable.ic_own_mail to R.drawable.ic_solid_mail,
+            R.drawable.ic_own_phone to R.drawable.ic_solid_phone)
         private val OPEN = mapOf(
             R.drawable.ic_own_edit to R.drawable.ic_open_edit, R.drawable.ic_own_rewrite to R.drawable.ic_open_rewrite,
             R.drawable.ic_clipboard to R.drawable.ic_open_clipboard, R.drawable.ic_own_theme to R.drawable.ic_open_theme,
