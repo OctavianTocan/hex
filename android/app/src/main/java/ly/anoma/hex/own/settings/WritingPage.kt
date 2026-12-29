@@ -202,6 +202,7 @@ internal fun WriterPage(grammar: Boolean) {
             }
         }
     }
+    if (!grammar) MyVoiceCard()
     Card {
         Entry(stringResource(R.string.models_nano), stringResource(if (nano == PhoneWriter.Status.Ready)
             R.string.guide_nano_ready else R.string.guide_nano_wait))

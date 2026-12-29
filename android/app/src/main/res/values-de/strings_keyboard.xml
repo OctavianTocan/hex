@@ -23,6 +23,7 @@
     <string name="keyboard_note_low_memory">Wenig Arbeitsspeicher: Standarddiktat verwendet.</string>
     <string name="keyboard_cancel_dictation">Diktat abbrechen</string>
     <string name="keyboard_finish_dictation">Diktat beenden</string>
+    <string name="keyboard_undo">Rückgängig</string>
     <string name="keyboard_undo_dictation">Diktat rückgängig machen</string>
     <string name="keyboard_kept">Diktat einfügen</string>
     <string name="keyboard_kept_discard">Diktat verwerfen</string>

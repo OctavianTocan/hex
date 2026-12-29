@@ -8,13 +8,16 @@ import ly.anoma.hex.speech.SpeechModel
 import java.util.Locale
 
 /** What rewriting can do, in the order the page shows it. */
-internal enum class Way(val title: Int, val asks: String) {
+internal enum class Way(val title: Int, val asks: String, val longer: Float = 1.3f) {
     Fix(R.string.own_rewrite_fix, "Correct the spelling, grammar, capital letters and punctuation. Change nothing else, and keep the wording."),
     Clearer(R.string.own_rewrite_clearer, "Make it clear and natural to read. Keep everything it says and how formal it is."),
     Shorter(R.string.own_rewrite_shorter, "Make it much shorter. Keep what matters."),
+    Longer(R.string.rewrite_longer, "Write it out in more detail and in full sentences. Add no fact, name, time or promise that isn't there.", 2.2f),
     Friendlier(R.string.own_rewrite_friendlier, "Make it warm and casual, as in a message to a friend."),
     Formal(R.string.own_rewrite_formal, "Make it polite and professional, as in a message at work."),
     Points(R.string.own_rewrite_points, "Turn it into a list of short points, each on its own line that starts with \"- \"."),
+    Emoji(R.string.rewrite_emoji, "Add a few emoji that fit, after the words they belong to. Change no words.", 1.6f),
+    Mine(R.string.rewrite_mine, "Rewrite it the way the person writes in the examples. Keep everything it says.", 1.6f),
 }
 
 /** Changes a text as somebody asks, by the language model on this phone, as the Mac app does through OpenCode. */
@@ -31,11 +34,11 @@ internal object Rewriter {
     /** Which text is being written: one that isn't the newest any more ends. */
     @Volatile private var turn = 0
 
-    /** [tell] gets the text so far, again and again, and [done] how it ended, both on the model's thread. */
-    fun start(context: Context, asks: String, text: String, grammar: Boolean = false, tell: (String) -> Unit, done: (End) -> Unit): Int {
+    /** [manner] goes with the fixed instructions and [longer] is how much the text may grow. [tell] gets the text so far, again and again, and [done] how it ended, both on the model's thread. */
+    fun start(context: Context, asks: String, text: String, grammar: Boolean = false, longer: Float = 1.3f, manner: String = "", tell: (String) -> Unit, done: (End) -> Unit): Int {
         val app = context.applicationContext
         val chosen = PhoneWriter.local(app, grammar)
-        val system = if (grammar) WritingPrompt.PROOFREAD else SYSTEM
+        val system = if (grammar) WritingPrompt.PROOFREAD else SYSTEM + manner
         val body = (chosen?.prompt ?: WritingPrompt.ChatML).body(if (grammar) WritingPrompt.CHECK else asks, text)
         val model = chosen?.model ?: Writer.Lfm.model
         val mine = stop()
@@ -76,7 +79,7 @@ internal object Rewriter {
                 model.stop(false)
                 if (mine != turn) { end = End.Stopped; return@run }
                 val format = chosen.prompt
-                val read = model.ask(app, format.head(system), body, format.tail, 1.3f)
+                val read = model.ask(app, format.head(system), body, format.tail, longer)
                 if (read < 0) end = End.TooLong
                 if (read > 0) {
                     var bytes = ByteArray(0)

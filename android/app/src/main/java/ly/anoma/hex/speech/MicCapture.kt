@@ -135,6 +135,13 @@ internal class MicCapture(
      * was heard is transcribed. */
     fun finish() = finishFrom(null)
 
+    /** Finishes the recording as an instruction: its text goes to [command] and never into the field. */
+    fun finishAs(panel: android.view.View?, command: (String, Int) -> Unit) {
+        val ticket = active?.takeUnless { it.finish || it.cancelled } ?: return
+        ticket.command = command
+        finishFrom(panel)
+    }
+
     fun finishFrom(panel: android.view.View?) {
         val ticket = active ?: return
         if (ticket.finish || ticket.cancelled) return
@@ -245,8 +252,9 @@ internal class MicCapture(
             next.text?.let { text ->
                 // A spoken instruction belongs only to its own recording. Never type it
                 // as a transcript, including after its original editor has gone away.
-                if (next.command == null) insert(text, next.heard ?: text, next.written ?: next.options, next.field)
-                else if (!next.left) next.command.invoke(text, next.field)
+                val command = next.command
+                if (command == null) insert(text, next.heard ?: text, next.written ?: next.options, next.field)
+                else if (!next.left) command(text, next.field)
             }
             val returnedAt = System.nanoTime()
             sound(next)

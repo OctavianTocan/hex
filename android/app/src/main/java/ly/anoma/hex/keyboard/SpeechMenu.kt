@@ -74,7 +74,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     val usesDraft get() = reviewing || page == Page.Rewrite || page == Page.Edit || page == Page.Clipboard
     fun grammarPage(direct: Boolean) { this.direct = direct; grammar.open(); show(Page.Grammar) }
     fun rewritePage(direct: Boolean) { this.direct = direct; rewrite.open(); show(Page.Rewrite) }
-    fun rewriteSaid(kept: ly.anoma.hex.own.Written?, what: String) = rewrite.said(kept, what)
+    fun rewriteAsked(kept: ly.anoma.hex.own.Written?, versions: List<String>, what: String?) = rewrite.asked(kept, versions, what)
     /** The menu is gone: nothing goes on behind it. */
     fun closed() {
         rewrite.leave(); grammar.leave()

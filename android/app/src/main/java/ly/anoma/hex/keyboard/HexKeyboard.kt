@@ -296,7 +296,7 @@ class HexKeyboard : InputMethodService() {
         if (kind != null) {
             view = null; engine.surface = null
             engine.undoOffered = { bar?.undo(it) }
-            return VoiceBarView(this, ::tapVoice, ::cancelVoiceOnly, ::expandKeys, engine::undoDictation, ::pickKeyboard, collapsed = kind)
+            return VoiceBarView(this, ::tapVoice, ::cancelVoiceOnly, ::expandKeys, engine::undoDictation, ::pickKeyboard, ::finishAsChange, collapsed = kind)
                 .also { bar = it; left = false; it.undo(engine.canUndoDictation) }
         }
         bar = null
@@ -507,22 +507,63 @@ class HexKeyboard : InputMethodService() {
             tap = {}, dismiss = {}))
     }
     /** A spoken Rewrite instruction never enters the draft or recent dictations. */
-    internal fun listenForChange(text: ly.anoma.hex.own.Written?) {
+    internal fun listenForChange(text: ly.anoma.hex.own.Written?, versions: List<String>) {
         if (text == null || capture.phase != SpeechPhase.Idle) return
         beginSpeech { instruction, owner ->
             main.post {
                 if (capture.phase == SpeechPhase.Idle && field.takes(owner, currentInputConnection != null, engine.secure))
-                    view?.rewriteSaid(text, instruction)
+                    view?.rewriteAsked(text, versions, instruction)
             }
         }
     }
+    internal fun askForChange(text: ly.anoma.hex.own.Written?, versions: List<String>) { if (text != null) view?.askForChange(text, versions) }
+    /** The recording is an instruction, for the text there is. The keys stay for the page that shows its result. */
+    internal var instructing = false
+        private set
+    /** ✓ held: what was said is what to do with the text, not more of it. Its result is shown first, as Rewrite's always is. */
+    internal fun finishAsChange() {
+        if (instructing) return finishSpeech()
+        if (capture.phase != SpeechPhase.Listening && capture.phase != SpeechPhase.Opening) return
+        view?.clearPreviews()
+        instructing = true
+        capture.finishAs(bar ?: view) { said, owner -> main.post { change(said, owner) } }
+    }
+    private fun change(said: String, owner: Int) {
+        if (capture.phase != SpeechPhase.Idle || !field.takes(owner, currentInputConnection != null, engine.secure)) return
+        fun now() = currentInputConnection?.let { ly.anoma.hex.own.Written.of(it, engine.selectionStart, engine.selectionEnd) }
+        val (words, what) = ly.anoma.hex.own.SpokenEdit.split(said)
+        val options = hints.dictationOptions(false)
+        // With nothing to change, what was said is not lost: it goes in as any dictation.
+        if (words.isEmpty() && now()?.text.isNullOrEmpty()) { insertSpoken(said, said, options); return }
+        if (words.isNotEmpty() && !insertSpoken(words, words, options)) return
+        showChange(what, 0, ::now)
+    }
+    /** The app may take a moment to tell where the cursor is after the words went in. */
+    private fun showChange(what: String, tries: Int, now: () -> ly.anoma.hex.own.Written?) {
+        val text = now()
+        when {
+            text != null && text.text.isNotEmpty() -> {
+                if (view != null) view?.rewriteAsked(text, emptyList(), what)
+                else { borrowed = true; showKeys { view?.rewriteAsked(text, emptyList(), what) } }
+            }
+            tries < 8 -> main.postDelayed({ showChange(what, tries + 1, now) }, 60L)
+        }
+    }
+    /** The small voice bar lent its place to the Rewrite page and gets it back afterwards. */
+    private var borrowed = false
+    /** A page over the keys closed. */
+    internal fun pageClosed() {
+        if (borrowed) main.post { if (view?.choosing == false && view?.searchingEmoji == false && view?.shownNotice == null && capture.phase == SpeechPhase.Idle) giveBack() }
+    }
+    private fun giveBack() { if (borrowed) { borrowed = false; collapseKeys(stays = true) } }
     /** The new text is in the field, and [undo] brings the old one back; null when the field changed meanwhile. */
     internal fun rewritten(undo: (() -> Boolean)?) {
         if (undo != null) engine.pasted()
         val note = StripNotice(getString(if (undo != null) R.string.own_rewrite_done else R.string.own_rewrite_changed),
             getString(R.string.keyboard_note_dismiss), tap = { if (undo?.invoke() == true) engine.pasted() }, dismiss = {})
         view?.notice(note)
-        main.postDelayed({ if (view?.shownNotice === note) view?.notice(null) }, REWRITTEN_NOTICE_MS)
+        // Typing or another notice since then means the keys are wanted.
+        main.postDelayed({ if (view?.shownNotice === note) { view?.notice(null); giveBack() } else borrowed = false }, REWRITTEN_NOTICE_MS)
     }
     internal fun beginSpeech(command: ((String, Int) -> Unit)? = null): Boolean {
         if (engine.exerciseField || engine.emojiQuery != null || engine.secure || currentInputConnection == null || !capture.canStart ||
@@ -534,6 +575,7 @@ class HexKeyboard : InputMethodService() {
         view?.closeEmoji()
         view?.clearPreviews()
         engine.clearForDictation()
+        instructing = command != null
         capture.start(hints.dictationOptions(command != null), field.current, command = command, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
         nextEnglish = null
         return capture.phase == SpeechPhase.Opening || capture.phase == SpeechPhase.Listening
@@ -601,10 +643,10 @@ class HexKeyboard : InputMethodService() {
         view?.slideAway(swap) ?: swap()
     }
     /** The collapsed bar's Show keyboard: the keys again in the same field. Only the view changes, so a dictation goes on. */
-    private fun expandKeys() {
-        feedback.voiceBarStays = false
+    private fun expandKeys() { feedback.voiceBarStays = false; showKeys() }
+    private fun showKeys(then: () -> Unit = {}) {
         collapsed = false
-        val swap = { if (bar != null) { modeChanged(keepDictation = true); view?.slideIn() } }
+        val swap = { if (bar != null) { modeChanged(keepDictation = true); view?.slideIn(); then() } }
         bar?.leave(swap) ?: swap()
     }
     private fun pickKeyboard() = getSystemService(InputMethodManager::class.java).showInputMethodPicker()
@@ -641,6 +683,7 @@ class HexKeyboard : InputMethodService() {
     private fun showStatus(phase: SpeechPhase, note: String?) {
         cue(feedbackPhase, phase)
         feedbackPhase = phase
+        if (phase == SpeechPhase.Idle) instructing = false
         // Hands-free dictation can outlast the display timeout; a hidden IME would cancel it.
         window?.window.keepAwake(phase)
         val spoken = speechNote(note)
@@ -771,7 +814,7 @@ class HexKeyboard : InputMethodService() {
     }
     // The keyboard dismissed: the next showing has its keys again (Labs › Keyboard › Voice bar from the Hex menu), or
     // the bar with Labs › Keyboard › Open as the voice bar on.
-    override fun onWindowHidden() { leaveEditor(fieldGone = false); collapsed = opensCollapsed(); ly.anoma.hex.own.Language.leaveAll(); ly.anoma.hex.own.KeySounds.leave(); super.onWindowHidden() }
+    override fun onWindowHidden() { leaveEditor(fieldGone = false); borrowed = false; collapsed = opensCollapsed(); ly.anoma.hex.own.Language.leaveAll(); ly.anoma.hex.own.KeySounds.leave(); super.onWindowHidden() }
     // The speech model is a few hundred MB while loaded; give it back on memory pressure or background/hidden trim
     // (Android 14+ delivers TRIM_MEMORY_UI_HIDDEN and TRIM_MEMORY_BACKGROUND rather than RUNNING_*).
     override fun onTrimMemory(level: Int) {

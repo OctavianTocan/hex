@@ -269,7 +269,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private var minimized = false
     /** Hide keys sits beside Cancel. A minimized transcript has Restore there, and a password needs its keys. */
     private var collapsing = false
-    private fun collapses() = !idle && !compact && !(panel && minimized) && !ime.engine.secure
+    private fun collapses() = !idle && !compact && !(panel && minimized) && !ime.engine.secure && !ime.instructing
     /** The light goes out as the keyboard slides away, and is back if it stays after all. */
     internal fun light(on: Boolean) { scope.animate().alpha(if (on) 1f else 0f).setDuration(80).start() }
     fun panel(show: Boolean, minimized: Boolean = false) {
@@ -328,6 +328,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private var originY = 0f
     private val slide = 10 * density
     private val hold = Runnable { if (tracking) held = ime.beginSpeech() }
+    /** ✓ held: the recording becomes an instruction for the text. A press that began as the microphone's is push to talk. */
+    private val change = Runnable {
+        if (!tracking || !startedAsCheck || !recording || finishing) return@Runnable
+        tracking = false; hexKey.isPressed = false
+        ly.anoma.hex.keyboard.ButtonFeel.hold(context)
+        ime.finishAsChange()
+    }
 
     init {
         // Everything centres on the line Gboard's toolbar icons sit on, a little above the middle.
@@ -417,7 +424,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         idleRow.addView(toolsRow, LinearLayout.LayoutParams(0, -1, 1f))
         undoBox.apply {
             undoChip.apply {
-                text = context.getString(R.string.keyboard_undo_dictation); useInter(500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
+                text = context.getString(R.string.keyboard_undo); contentDescription = context.getString(R.string.keyboard_undo_dictation); useInter(500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
                 gravity = Gravity.CENTER; includeFontPadding = false; isFocusable = true
                 background = shape(key, dp(15).toFloat()); setPadding(dp(12), 0, dp(14), 0)
                 compoundDrawablePadding = dp(6)
@@ -538,6 +545,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             addView(check, glyph(R.drawable.ic_check))
             setTag(R.id.own_felt, true)
             setOnClickListener { ime.toggleSpeech() }
+            // For TalkBack: touches are ours.
+            setOnLongClickListener { (recording && !finishing).also { if (it) ime.finishAsChange() } }
             setOnTouchListener { v, e -> hexTouch(v, e) }
         }
         addView(hexKey, LayoutParams(hexWidth, -1))
@@ -639,12 +648,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 held = false; tracking = true; originX = e.x; originY = e.y
                 v.drawableHotspotChanged(e.x, e.y); v.isPressed = true
                 if (!recording) postDelayed(hold, 350)
+                else postDelayed(change, android.view.ViewConfiguration.getLongPressTimeout().toLong())
             }
             MotionEvent.ACTION_MOVE -> if (tracking) {
                 if (recording) {
                     val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
                     if (e.x < -slop || e.x > v.width + slop || e.y < -slop || e.y > v.height + slop) {
-                        tracking = false; v.isPressed = false
+                        tracking = false; v.isPressed = false; removeCallbacks(change)
                     }
                 } else if (!held && hypot(originX - e.x, originY - e.y) > slide) {
                     removeCallbacks(hold); host.openMenu()
@@ -652,13 +662,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 }
             }
             MotionEvent.ACTION_UP -> {
-                removeCallbacks(hold); v.isPressed = false
+                removeCallbacks(hold); removeCallbacks(change); v.isPressed = false
                 if (held) ime.finishSpeech()
                 else if (tracking && startedAsCheck == recording && !finishing) v.performClick()
                 held = false; tracking = false
             }
             MotionEvent.ACTION_CANCEL -> {
-                removeCallbacks(hold)
+                removeCallbacks(hold); removeCallbacks(change)
                 // A cancelled hold that discards plays Labs › Dictation sounds' cancel sound, as ✕ does: it is a discard.
                 if (held) { if (DictationField.cancelledHoldFinishes(ime.isInputViewShown && isShown)) ime.finishSpeech() else ime.cancelSpeech() }
                 held = false; tracking = false; v.isPressed = false
@@ -861,8 +871,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // needs them) at 360 dp and large text; once the note goes, the chip has its words again.
         val look = undoLook(shared)
         if (undoChip.text.isEmpty() == look.label) {
-            undoChip.text = if (look.label) context.getString(R.string.keyboard_undo_dictation) else ""
-            undoChip.contentDescription = if (look.label) null else context.getString(R.string.keyboard_undo_dictation)
+            undoChip.text = if (look.label) context.getString(R.string.keyboard_undo) else ""
             undoChip.compoundDrawablePadding = if (look.label) dp(6) else 0
             undoChip.setPadding(dp(if (look.label) 12 else 13), 0, dp(if (look.label) 14 else 13), 0)
         }
@@ -1103,7 +1112,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
 
     fun cancelGestures() {
-        removeCallbacks(hold)
+        removeCallbacks(hold); removeCallbacks(change)
         held = false; tracking = false
         hexKey.isPressed = false
     }
@@ -1146,6 +1155,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
 }
 
 /** How Undo dictation looks beside the hint line: while a dictation's note shares the line ([shared]) the chip is its
- * ↶ alone and the note may take two lines; otherwise the chip says "Undo dictation" and the line is one. */
+ * ↶ alone and the note may take two lines; otherwise the chip says "Undo" and the line is one. */
 internal data class UndoLook(val label: Boolean, val noteLines: Int)
 internal fun undoLook(shared: Boolean) = if (shared) UndoLook(label = false, noteLines = 2) else UndoLook(label = true, noteLines = 1)

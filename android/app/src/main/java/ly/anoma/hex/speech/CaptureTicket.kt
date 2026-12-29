@@ -17,7 +17,9 @@ internal class PreparedPreview(val window: FinishWindow, val ready: PreparedSpee
     val completedAt = System.nanoTime()
 }
 
-internal class CaptureTicket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?, val live: Boolean, val command: ((String, Int) -> Unit)?) {
+internal class CaptureTicket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?, val live: Boolean, command: ((String, Int) -> Unit)?) {
+    /** Where its text goes instead of into the field. Finishing may still make it one ([MicCapture.finishAs]). */
+    @Volatile var command = command
     // Apply the same engine limit to previews, settled phrases and final audio.
     val partLimit = if (options.modelId.startsWith("Cohere")) 16_000 * 35 else PART
     var measure: ly.anoma.hex.own.KeyboardStats.Session? = null

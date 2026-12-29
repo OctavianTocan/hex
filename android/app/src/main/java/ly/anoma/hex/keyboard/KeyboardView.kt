@@ -191,7 +191,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     private val resting = Runnable {
         if (ime.engine.exerciseField || !isShown || !ime.isInputViewShown || ime.engine.checkingWord || ime.engine.wordOffer != null || phase != SpeechPhase.Idle || strip.choosing ||
-            keys.emojiOpen || menu.visibility == VISIBLE || !moves.phrases || !moves.idlePredictions) return@Runnable
+            keys.emojiOpen || asking || menu.visibility == VISIBLE || !moves.phrases || !moves.idlePredictions) return@Runnable
         phrases.atRest()
     }
     fun predictAtRest() {
@@ -202,7 +202,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (ime.engine.exerciseField) return phrases.clear()
         strip.suggestions(slots, typed)
         checkGrammar()
-        if (strip.recording || strip.choosing || keys.emojiOpen || ime.engine.revisiting || ime.engine.checkingWord || ime.engine.wordOffer != null) return phrases.clear()
+        if (strip.recording || strip.choosing || asking || keys.emojiOpen || ime.engine.revisiting || ime.engine.checkingWord || ime.engine.wordOffer != null) return phrases.clear()
         if (typed.isEmpty()) {
             if (slots.any { it?.kind == Suggestion.Kind.Next } ||
                 moves.phrases && moves.idlePredictions) phrases.schedule()
@@ -218,7 +218,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         phrases.completion(typed, word?.text?.drop(typed.length).orEmpty())
     }
     // A restart can bind the surface before Android marks it visible.
-    override val correctionAllowed get() = phase == SpeechPhase.Idle && !strip.choosing && !keys.emojiOpen
+    override val correctionAllowed get() = phase == SpeechPhase.Idle && !strip.choosing && !asking && !keys.emojiOpen
     override fun pauseIdlePrediction() {
         removeCallbacks(resting)
         if (phase == SpeechPhase.Idle) phrases.clear()
@@ -226,7 +226,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     override fun resumeIdlePrediction() = predictAtRest()
     override val composingPreview get() = ime.editorPreview.active
     override fun beforePredictionKey(letter: String?) = phrases.beforeKey(letter)
-    override fun acceptPrediction() = !strip.recording && !strip.choosing && !keys.emojiOpen && phrases.acceptSpace()
+    override fun acceptPrediction() = !strip.recording && !strip.choosing && !asking && !keys.emojiOpen && phrases.acceptSpace()
     override fun clearEditFeedback() {
         clearPreviews()
         strip.dismissSpeechNote()
@@ -238,13 +238,13 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     private fun checkGrammar() {
         if (menu.visibility == VISIBLE && menu.reviewing) grammar.highlight()
-        else if (!strip.recording && !strip.choosing && !keys.emojiOpen) grammar.schedule()
+        else if (!strip.recording && !strip.choosing && !asking && !keys.emojiOpen) grammar.schedule()
         else grammar.cancel()
     }
     fun newGrammarField() {
         phrases.newField()
         // Search owns the letter keys until it is explicitly closed, even on a restart.
-        closeEmoji()
+        closeEmoji(); dropAsk()
         if (menu.visibility == VISIBLE && menu.usesDraft) closeMenu(configure = false)
         grammar.reset()
     }
@@ -292,13 +292,14 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** Emoji in place of the strip and the keys, the window's height unchanged (Gboard's panel
      * replaces its toolbar too); ABC brings both back. Never in the strip without keys, which has no page for it. */
     fun openEmoji() {
+        if (asking) return // The line takes words. Its own instruction can ask for emoji.
         if (compact || strip.recording) return
         grammar.cancel(); clearPreviews(); edit?.visibility = GONE
         closeMenu(); ime.engine.clearForDictation()
         strip.visibility = GONE; keys.openEmoji(strip.stripHeight); keys.fadeIn()
     }
     /** Labs › Keyboard › Emoji search is open: Back leaves it. */
-    val searchingEmoji get() = keys.emojiOpen && keys.searching
+    val searchingEmoji get() = keys.emojiOpen && keys.searching || asking
     fun closeEmoji() {
         if (!keys.emojiOpen) return
         edit?.reset(); keys.closeEmoji(); keys.fadeIn(); strip.appear(); strip.update()
@@ -314,6 +315,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     // A hardware strip stays short during checks. Expand only on an explicit review tap.
     private fun showMenu(review: Boolean) {
         if ((compact && !review) || strip.recording) return
+        dropAsk()
         grammar.cancel(); clearPreviews(); closeEmoji()
         resizeMenu()
         keys.visibility = GONE; menu.appear()
@@ -325,8 +327,50 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun openEditing(direct: Boolean = true) { if (ime.engine.secure) return; openMenu(); if (menu.visibility == VISIBLE) menu.editPage(direct) }
     fun openGrammar(direct: Boolean = true) { showMenu(true); if (menu.visibility == VISIBLE) menu.grammarPage(direct) }
     fun openRewriting(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.rewritePage(direct) }
-    /** Somebody said what to change on the page above. */
-    fun rewriteSaid(kept: ly.anoma.hex.own.Written?, what: String) { openRewriting(); if (menu.visibility == VISIBLE) menu.rewriteSaid(kept, what) }
+    /** Somebody typed or said what to change on the page above, or nothing after all ([what] null). */
+    fun rewriteAsked(kept: ly.anoma.hex.own.Written?, versions: List<String>, what: String?) {
+        openRewriting(); if (menu.visibility == VISIBLE) menu.rewriteAsked(kept, versions, what)
+    }
+    private var ask: AskBar? = null
+    /** The keys type into the keyboard's own line, so nothing may look at, mark or move in the app's field. */
+    private val asking get() = ask != null
+    private var askAgain: ((String?) -> Unit)? = null
+    /** Type a change: its line takes the strip's place and the top bar's, so the keys stay where they are. */
+    fun askForChange(kept: ly.anoma.hex.own.Written?, versions: List<String>) {
+        if (compact || strip.recording || asking || ime.engine.secure) return
+        closeMenu(); closeEmoji()
+        grammar.cancel(); clearPreviews()
+        val top = edit?.takeIf { it.visibility == VISIBLE }?.rowHeight ?: 0
+        askAgain = { what -> rewriteAsked(kept, versions, what) }
+        val bar = AskBar(context, if (top > 0) 3 else 1, cancel = { leaveAsk() }, send = ::sendAsk)
+        ask = bar
+        addView(bar, indexOfChild(strip), LayoutParams(-1, strip.stripHeight + top))
+        edit?.visibility = GONE; strip.visibility = GONE
+        ime.engine.searchEmoji(EmojiQuery(changed = bar::show, done = ::sendAsk, most = AskBar.MOST))
+        keys.refreshSearchKeys()
+        ime.emojiSearchOpen(true)
+    }
+    private fun sendAsk() {
+        val what = ime.engine.emojiQuery?.text?.trim().orEmpty()
+        if (what.isEmpty()) return
+        val then = askAgain; dropAsk(); then?.invoke(what)
+    }
+    /** ✕ or Back: the page again, as it was. True when there was a line to leave. */
+    fun leaveAsk(): Boolean {
+        if (!asking) return false
+        val then = askAgain; dropAsk(); then?.invoke(null)
+        return true
+    }
+    private fun dropAsk() {
+        val bar = ask ?: return
+        ask = null; askAgain = null
+        keys.cancelGestures()
+        ime.engine.searchEmoji(null)
+        keys.refreshSearchKeys()
+        ime.emojiSearchOpen(false)
+        removeView(bar)
+        strip.visibility = VISIBLE; edit?.join(phase != SpeechPhase.Idle); strip.update()
+    }
     /** The Hex menu or one of its pages stands in the keys' place. */
     val choosing get() = menu.visibility == VISIBLE
     fun selectionMoved(start: Int, end: Int, moved: Boolean) {
@@ -340,7 +384,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
                 draft.clear()
             } else draft.moved(start, end)
         }
-        if (!keys.emojiOpen) edit?.moved(start, end)
+        if (!keys.emojiOpen && !asking) edit?.moved(start, end)
         if (menu.visibility == VISIBLE) menu.selectionMoved(start, end)
     }
     fun openAccents(accents: List<String>, from: View) {
@@ -357,6 +401,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (configure) ime.engine.configureTyping(keepWord = true)
         strip.update()
         if (configure) checkGrammar()
+        ime.pageClosed()
         // TalkBack's focus goes back to the key that was held, as on Gboard, not to the first suggestion.
         // By place: typing on a symbol page draws its keys again.
         val at = heldAt ?: return
@@ -451,5 +496,5 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }
     /** The editor went away: the next one starts on the letters. */
     fun clearTranscript() { take++; input = null; cursor = false; panel = false; strip.panel(false); draft.clear(); live.clear(); strip.clearTranscript() }
-    fun reset() { phrases.newField(); clearTranscript(); clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); grammar.reset() }
+    fun reset() { phrases.newField(); clearTranscript(); clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); dropAsk(); grammar.reset() }
 }

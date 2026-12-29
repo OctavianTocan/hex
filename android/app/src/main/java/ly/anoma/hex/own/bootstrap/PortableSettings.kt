@@ -2,7 +2,7 @@ package ly.anoma.hex.own
 
 internal object PortableSettings {
     /** What belongs to one phone or one version only. */
-    private val localFiles = setOf("thumb.profiles", "adaptiveTouch", "own-starts", "own-assistant", "own-updates", "own-language", "setup", "models", "feedback")
+    private val localFiles = setOf("thumb.profiles", "adaptiveTouch", "own-starts", "own-assistant", "own-updates", "own-language", "own.voice", "setup", "models", "feedback")
     fun includes(file: String) = file !in localFiles
 
     fun portable(file: String, key: String) = when (file) {
