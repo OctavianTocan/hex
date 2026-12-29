@@ -3,7 +3,8 @@ package ly.anoma.hex.keyboard
 import ly.anoma.hex.own.KeyboardStats
 
 /** One ID joins the winning model response, first visible frame and the decision about that offer. */
-internal class PredictionRun(private val session: KeyboardStats.Session, private val language: String) {
+internal class PredictionRun(private val session: KeyboardStats.Session, private val language: String,
+                             private val settings: ly.anoma.hex.own.PredictionSettings) {
     private val id = KeyboardStats.id()
     private val requested = KeyboardStats.now()
     private var began = requested
@@ -29,23 +30,23 @@ internal class PredictionRun(private val session: KeyboardStats.Session, private
         finished = true
         source = model
         KeyboardStats.event(session, "Prediction", model, result, KeyboardStats.now() - began,
-            language, id, details = mapOf("queueMs" to queue))
+            language, id, settings = settings, details = mapOf("queueMs" to queue))
     }
 
     @Synchronized fun show(suffix: String) {
         if (shown != 0L || decided) return
         shown = KeyboardStats.now()
         KeyboardStats.event(session, "Time to preview", source, "shown", shown - requested, language, id,
-            context, if (session.examples) suffix else null, mapOf("characters" to suffix.length.toLong()))
+            context, if (session.examples) suffix else null, mapOf("characters" to suffix.length.toLong()), settings)
     }
 
     @Synchronized fun close(result: String) {
         if (decided) return
         decided = true
         if (shown > 0) KeyboardStats.event(session, "Choice", source, result, language = language, id = id,
-            details = mapOf("visibleMs" to KeyboardStats.now() - shown))
+            settings = settings, details = mapOf("visibleMs" to KeyboardStats.now() - shown))
         else if (started && !finished) response(source, "superseded")
     }
 
-    fun undone() = KeyboardStats.event(session, "Correction", source, "backspace after accept", language = language, id = id)
+    fun undone() = KeyboardStats.event(session, "Correction", source, "backspace after accept", language = language, id = id, settings = settings)
 }

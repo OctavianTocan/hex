@@ -1,6 +1,8 @@
 package ly.anoma.hex.keyboard
 
 import ly.anoma.hex.keyboard.CorrectionTrace.Reason
+import ly.anoma.hex.own.KeyboardStats
+import ly.anoma.hex.own.PredictionSettings
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -70,6 +72,7 @@ internal class KeyboardEngine(
     private val emojiNamed: (String) -> List<String> = { emptyList() },
     /** A full stop has the whole sentence looked through again (own/prediction/SentenceCheck.kt). */
     private val wholeSentence: () -> Boolean = { false },
+    private val predictionSettings: () -> PredictionSettings,
     private val underlineCorrections: () -> Boolean = { true },
 ) {
     private companion object {
@@ -344,14 +347,18 @@ internal class KeyboardEngine(
     /** The strip already said, in this field, that its swipes can't be read. */
     private var toldSwipe = false
 
-    private fun trace(reason: Reason) {
-        if (!CorrectionTrace.active || !correctingField || !learnsTyping || !fieldLearns || exerciseField ||
-            secure || exactField || keyEventEditor || privately() || !plainTextField() || !target.connected) return
-        val input = editor ?: return
+    private fun measureField(): Boolean {
+        if (!correctingField || !learnsTyping || !fieldLearns || exerciseField ||
+            secure || exactField || keyEventEditor || privately() || !plainTextField() || !target.connected) return false
+        val input = editor ?: return false
         if (input.inputType and InputType.TYPE_MASK_VARIATION != InputType.TYPE_TEXT_VARIATION_NORMAL ||
             input.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 ||
-            !input.privateImeOptions.isNullOrEmpty()) return
-        CorrectionTrace.record(edits, reason, feedback.autocorrect, feedback.marksKeepSpace, feedback.adaptiveTouch)
+            !input.privateImeOptions.isNullOrEmpty()) return false
+        return true
+    }
+
+    private fun trace(reason: Reason) {
+        if (CorrectionTrace.active && measureField()) CorrectionTrace.record(edits, reason, predictionSettings())
     }
 
     private fun tracePick(plan: EditorWord.Pick, success: Boolean) = trace(when {
@@ -362,6 +369,8 @@ internal class KeyboardEngine(
     })
 
     fun startInput(attribute: EditorInfo) {
+        stripOffer = null
+        lastPick = null
         CorrectionTrace.changeField()
         honeySession++
         invalidateChoices()
@@ -899,11 +908,13 @@ internal class KeyboardEngine(
     private fun showWord(token: String, slots: List<Suggestion>, typed: Suggestion?, early: Boolean = false) {
         instead = null
         if (!correctingField || secure || keyEventEditor || exactField) { showStrip(emptyList()); return }
+        stripOffer = null
         surface?.shown(steady.arrange(token,slots,typed,early),token)
     }
     /** Any other strip (next words, a swipe's, nothing): the next word's strip is laid out afresh. */
-    private fun showStrip(slots: List<Suggestion>) {
+    private fun showStrip(slots: List<Suggestion>, measurement: StripMeasurement? = null) {
         liveSpelling = null
+        stripOffer = measurement
         steady.forget(); offered = false; instead = null
         surface?.suggestions(slots)
     }
@@ -935,11 +946,22 @@ internal class KeyboardEngine(
         val w = word
         if (before != null && named(before)) return
         if (w != null && before != null) listen(before)
+        var source = "Built-in"
         val next = if (w != null && before != null && !symbols && canEndWord() &&
             !KeyboardTools.showsInEmptyField(feedback.keyboardTools, before) { afterOnce() } &&
             !KeyboardTools.showsAfterSentence(feedback.keyboardTools && feedback.toolsBetweenWords, before))
-            guard("next words", emptyList()) { w.predictions(before, capitalize = capsWanted()) }.map { shown(Suggestion(it, Suggestion.Kind.Next)) } else emptyList()
-        showStrip(next)
+            guard("next words", emptyList()) { w.predictions(before, capitalize = capsWanted()) { source = it } }.map { shown(Suggestion(it, Suggestion.Kind.Next)) } else emptyList()
+        val session = KeyboardStats.consent
+        val measurement = if (session != null && next.isNotEmpty() && surface != null && measureField()) {
+            val same = stripOffer?.takeIf { it.revision == edits && it.session === session }
+            when {
+                same == null -> StripMeasurement(session, edits, source, predictionSettings()).also { it.event("offered") }
+                same.source != source -> StripMeasurement(session, edits, source, predictionSettings(), same.id)
+                    .also { it.event("updated") }
+                else -> same
+            }
+        } else null
+        showStrip(next, measurement)
         offered = next.isNotEmpty()
     }
 
@@ -952,12 +974,14 @@ internal class KeyboardEngine(
         if (!TypingWord.boundary(before.lastOrNull())) return
         val at = edits
         val text = target.before(sentence.windowSize())?.takeIf { it.endsWith(before) } ?: before
-        sentence.follow(text, w.decoder.model.context(TypingWord.previousWord(before)), measure = previewsAllowed) {
+        sentence.follow(text, w.decoder.model.context(TypingWord.previousWord(before)), settings = if (KeyboardStats.consent != null && previewsAllowed && measureField()) predictionSettings() else null) {
             main?.post { if (word === w && edits == at && w.token.isEmpty() && swiped == null && !swiping && offered) showPredictions(before()) }
         }
     }
 
     /** The strip offers next words now. */
+    private var stripOffer: StripMeasurement? = null
+    private var lastPick: StripMeasurement? = null
     private var offered = false
     private val habitWatch = ly.anoma.hex.own.HabitWatch()
     /** The language the last words were in, when it is the second one. */
@@ -1099,6 +1123,7 @@ internal class KeyboardEngine(
         override val hardwareTyping get() = this@KeyboardEngine.hardwareTyping
         override val swiping get() = this@KeyboardEngine.swiping
         override val attached get() = surface != null
+        override fun measurementSettings() = if (measureField()) predictionSettings() else null
         override val previewsAllowed get() = this@KeyboardEngine.previewsAllowed
         override val canPreviewInEditor get() = this@KeyboardEngine.canPreviewInEditor
         override fun atEnd() = this@KeyboardEngine.atEnd()
@@ -1910,7 +1935,8 @@ internal class KeyboardEngine(
     /** Capture the action when the slot is painted. A stale correction is
      * never reinterpreted as insertion of an ordinary suggestion. */
     internal class SlotAction(val text: String,val valid: () -> Boolean,val pick: () -> Unit)
-    internal fun bindSuggestion(text: String): SlotAction {
+    internal fun bindSuggestion(text: String, position: Int): SlotAction {
+        val measured = stripOffer?.takeIf { it.revision == edits && it.session === KeyboardStats.consent }
         val connection = target.connectionToken
         val session = honeySession
         val generation = spelling.generation
@@ -1926,7 +1952,13 @@ internal class KeyboardEngine(
         return SlotAction(text,::valid) {
             if (valid()) {
                 if (owner != null && range != null) replaceEarlier(owner,range,text)
-                else if (wordOffer == null || liveSpelling?.words?.contains(text) == false) chooseSuggestion(text)
+                else if (wordOffer == null || liveSpelling?.words?.contains(text) == false) {
+                    val accepted = chooseSuggestion(text)
+                    if (measured != null && measureField()) {
+                        measured.event(if (accepted) "picked slot $position" else "unconfirmed")
+                        if (accepted) lastPick = measured
+                    }
+                }
             }
         }
     }
@@ -2364,6 +2396,8 @@ internal class KeyboardEngine(
     }
 
     fun delete() {
+        lastPick?.let { if (measureField()) it.event("backspace after pick") }
+        lastPick = null
         surface?.beforePredictionKey(null)
         surface?.clearEditFeedback()
         emojiQuery?.let { it.delete(); return }
@@ -2710,6 +2744,7 @@ internal class KeyboardEngine(
     /** Any edit through the keys ends the Undo dictation offer, a signed dictation's effect on the next, and the
      * last key press's read of the text after the cursor. */
     private fun edited() {
+        lastPick = null
         invalidateChoices()
         instead = null
         honeyRemoved = null

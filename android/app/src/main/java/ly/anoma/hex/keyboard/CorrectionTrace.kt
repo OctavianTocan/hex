@@ -1,12 +1,13 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.PredictionSettings
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** Main-thread only. No strings, cursor positions, editor identities or per-key events enter the buffer. */
+/** Main-thread only. No user strings, cursor positions, editor identities or per-key events enter the buffer. */
 internal object CorrectionTrace {
     enum class Reason {
         PICK_ADVANCE, PICK_INSERT, PICK_HOLD, PICK_UNVERIFIED,
@@ -14,7 +15,7 @@ internal object CorrectionTrace {
         CORRECTION_ON_SPACE, CORRECTION_ON_MARK
     }
     private data class Decision(val order: Int, val field: Int, val action: Int, val reason: Reason,
-                                val correct: Boolean, val spacing: Boolean, val touch: Boolean)
+                                val settings: PredictionSettings)
     private val rows = ArrayDeque<Decision>()
     private val handler by lazy { Handler(Looper.getMainLooper()) }
     private val expire = Runnable { stop() }
@@ -46,18 +47,20 @@ internal object CorrectionTrace {
 
     fun changeField() { lastRevision = null }
 
-    fun record(revision: Int, reason: Reason, correct: Boolean, spacing: Boolean, touch: Boolean) {
+    fun record(revision: Int, reason: Reason, settings: PredictionSettings) {
         if (!active) return
         if (lastRevision == null) field++
         if (lastRevision != revision) action++
         lastRevision = revision
         if (rows.size == 128) rows.removeFirst()
-        rows.addLast(Decision(++sequence, field, action, reason, correct, spacing, touch))
+        rows.addLast(Decision(++sequence, field, action, reason, settings))
         count = rows.size
     }
 
     fun preview() = buildString {
-        appendLine("order field action reason autocorrect punctuation adaptive")
-        for (r in rows) appendLine("${r.order} ${r.field} ${r.action} ${r.reason} ${r.correct} ${r.spacing} ${r.touch}")
+        val setups = rows.map { it.settings.summary }.distinct()
+        setups.forEachIndexed { index, value -> appendLine("Setup ${index + 1} · $value") }
+        appendLine("order field action reason setup")
+        for (r in rows) appendLine("${r.order} ${r.field} ${r.action} ${r.reason} ${setups.indexOf(r.settings.summary) + 1}")
     }
 }

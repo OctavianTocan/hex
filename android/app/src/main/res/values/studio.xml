@@ -391,7 +391,7 @@
     <string name="voice_latest">Latest</string>
     <string name="voice_restore">Show transcript</string>
     <string name="trace_name">Trace corrections and spacing</string>
-    <string name="trace_help">Off by default. Keep up to 128 decisions in memory for 10 minutes. No words or app names. Only ordinary text fields qualify. Turning off clears the trace.</string>
+    <string name="trace_help">Off by default. Keep up to 128 decisions and their typing settings in memory for 10 minutes. No words or app names. Only ordinary text fields qualify. Turning off clears the trace.</string>
     <string name="trace_preview">Review decisions</string>
     <string name="trace_clear">Stop and clear</string>
     <string name="trace_export">Save reviewed report…</string>

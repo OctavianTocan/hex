@@ -171,7 +171,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
      * rest; nothing after a handle, path, number or a second space, or before a space is typed.
      * `before` is the text before the cursor; a bare word counts as one just finished. Capitalised
      * as shift would be, by default at a sentence's start. */
-    fun predictions(before: String, capitalize: Boolean? = null): List<String> {
+    fun predictions(before: String, capitalize: Boolean? = null, onRanked: (String) -> Unit = {}): List<String> {
         if (standIn) return emptyList()
         val text = if (endsBareWord(before)) "$before " else before
         val words = when {
@@ -183,7 +183,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
                 val previous = lookup(finished.lowercase())
                 val index = model.context(previous)
                 if (retainContext) model.habits?.stand(text)
-                val next = if (index >= 0) model.nextWords(index, suggestSwearWords, fill = false) else emptyList()
+                val next = if (index >= 0) model.nextWords(index, suggestSwearWords, fill = false, onRanked = onRanked) else emptyList()
                 (next + commonWords[model.language].orEmpty()).filter {
                     it.lowercase() != previous && !model.neverSuggest.blocks(it.lowercase(), suggestSwearWords, index)
                 }
