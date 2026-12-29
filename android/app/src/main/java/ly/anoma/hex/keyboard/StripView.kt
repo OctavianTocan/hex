@@ -258,9 +258,16 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         visibility = GONE
     }
     private var panel = false
+    private var minimized = false
+    /** Hide keys sits beside Cancel. A minimized transcript has Restore there, and a password needs its keys. */
+    private var collapsing = false
+    private fun collapses() = !idle && !compact && !(panel && minimized) && !ime.engine.secure
+    /** The recording's picture, for the small voice bar to go on from. */
+    internal val light get() = scope
     fun panel(show: Boolean, minimized: Boolean = false) {
         panel = show
-        if (glow != glows()) placeVoiceControls()
+        this.minimized = minimized
+        if (glow != glows() || collapsing != collapses()) placeVoiceControls()
         well.background?.alpha = if (show || glow) 0 else 255
         panelState.processing(show && finishing)
         panelState.visibility = if (show) VISIBLE else GONE
@@ -280,6 +287,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val hexKey = FrameLayout(context)
     private val hexFace = View(context)
     private val cancelFace = View(context)
+    private val collapseKey = FrameLayout(context)
+    private val collapseFace = View(context)
     private val mark = ImageView(context)
     private val check = ly.anoma.hex.own.FinishIcon(context)
 
@@ -490,6 +499,15 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             addView(icon(R.drawable.ic_cancel), LayoutParams(dp(19), dp(19), Gravity.CENTER))
         }
         addView(cancelKey, LayoutParams(cancelWidth, -1))
+        collapseKey.apply {
+            contentDescription = context.getString(R.string.own_hide_keys); isFocusable = true; visibility = GONE
+            collapseFace.isDuplicateParentStateEnabled = true
+            collapseFace.background = pressable(key)
+            addView(collapseFace, LayoutParams(pill, pill, Gravity.CENTER))
+            addView(icon(R.drawable.ic_own_collapse), LayoutParams(dp(21), dp(21), Gravity.CENTER))
+            voiceClick { ime.collapseKeys(stays = true) }
+        }
+        addView(collapseKey, LayoutParams(cancelWidth, -1))
 
         hexKey.apply {
             isFocusable = true
@@ -529,11 +547,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // no separate sheet flashing behind the light. Preserve the transcript layouts.
         glow = glows()
         scope.open = glow
+        collapsing = collapses()
+        collapseKey.visibility = if (collapsing) VISIBLE else GONE
+        collapseKey.layoutParams = LayoutParams(cancelWidth, -1, Gravity.START).apply { marginStart = side + cancelWidth }
         well.background?.alpha = if (panel || glow) 0 else 255
         well.layoutParams = (well.layoutParams as LayoutParams).apply {
             // The field lines up with the keycaps and is taller than its controls, so both corners stay visible.
             height = if (glow) -1 else pill
-            marginStart = side + if (glow) px(KeyboardMetrics.GAP / 2) else cancelWidth
+            marginStart = side + if (glow) px(KeyboardMetrics.GAP / 2) else if (collapsing) 2 * cancelWidth else cancelWidth
             marginEnd = side + if (glow) px(KeyboardMetrics.GAP / 2) else hexWidth
         }
         well.clipToOutline = !glow
@@ -555,9 +576,10 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         }
         val inset = if (glow) dp(4) * 1f else 0f
         for (i in 0 until cancelKey.childCount) cancelKey.getChildAt(i).translationX = inset
+        for (i in 0 until collapseKey.childCount) collapseKey.getChildAt(i).translationX = inset
         for (i in 0 until hexKey.childCount) hexKey.getChildAt(i).translationX = -inset
         val size = if (glow && landscape) .82f else 1f
-        for (face in listOf(cancelFace, hexFace)) { face.scaleX = size; face.scaleY = size }
+        for (face in listOf(cancelFace, collapseFace, hexFace)) { face.scaleX = size; face.scaleY = size }
     }
 
     private var lastCancelX = -1
@@ -1082,14 +1104,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private fun icon(res: Int) = ImageView(context).apply { setImageResource(host.paints.icon(res)); imageTintList = ColorStateList.valueOf(ink) }
     private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(fill); cornerRadius = radius }
     /** An oval, or [outline] drawn on a 100 by 100 square. */
-    private fun pressable(fill: Int, outline: android.graphics.Path? = null) = android.graphics.drawable.StateListDrawable().apply {
-        fun face(colour: Int): android.graphics.drawable.Drawable =
-            if (outline == null) GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(colour) }
-            else android.graphics.drawable.ShapeDrawable(android.graphics.drawable.shapes.PathShape(outline, 100f, 100f))
-                .apply { paint.color = colour }
-        addState(intArrayOf(android.R.attr.state_pressed), face(color(R.color.pressed)))
-        addState(intArrayOf(), face(fill))
-    }
+    private fun pressable(fill: Int, outline: android.graphics.Path? = null) =
+        if (outline != null) ly.anoma.hex.own.VoiceShapes.face(outline, fill, color(R.color.pressed))
+        else android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color(R.color.pressed)) })
+            addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(fill) })
+        }
 }
 
 /** How Undo dictation looks beside the hint line: while a dictation's note shares the line ([shared]) the chip is its

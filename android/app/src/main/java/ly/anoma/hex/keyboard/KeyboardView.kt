@@ -261,6 +261,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
 
     override fun undoDictation(shown: Boolean) = strip.undo(shown)
+    internal val light get() = strip.light
     override fun toolsChanged() = strip.update()
     fun updateOffer(offer: StripNotice?) {
         if (ly.anoma.hex.BuildConfig.BUILD_TYPE == "own") strip.updateOffer(offer) else strip.notice(offer)
