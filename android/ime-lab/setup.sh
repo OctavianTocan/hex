@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 umask 077
 mkdir -p "$LAB/runner" "$LAB/td"
 export TMPDIR="$LAB" npm_config_cache="$LAB/npm-cache" E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1
-cp package*.json *.ts "$LAB/runner/"
+cp package*.json *.ts speech-input.py "$LAB/runner/"
 npm ci --prefix "$LAB/runner" --ignore-scripts --no-audit --no-fund
 bash editor.sh
 cd "$LAB"
