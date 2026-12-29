@@ -108,7 +108,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         scope.visibility = if (idle) GONE else VISIBLE
         if (!idle) {
             // Radiance lights the whole pill. The other pictures keep clear of the keys.
-            val aside = if (scope.fillsWell) 0 else dp(SIDE)
+            val aside = if (scope.fills) 0 else dp(SIDE)
             scope.layoutParams = LayoutParams(-1, -1).apply { marginStart = aside; marginEnd = aside }
             scope.run(thinking = processing)
         }

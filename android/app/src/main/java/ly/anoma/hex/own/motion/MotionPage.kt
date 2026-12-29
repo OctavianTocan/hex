@@ -476,7 +476,7 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                 }
                 else controls { mod ->
                     Box(mod.height(36.dp).clip(CircleShape).background(colorResource(R.color.sheet)), contentAlignment = Alignment.CenterStart) {
-                        signal(back.fillMaxSize().padding(horizontal = 10.dp), alreadyClipped = true)
+                        signal(back.fillMaxSize().padding(horizontal = if (scene.fills) 0.dp else 6.dp), alreadyClipped = true)
                         said(Modifier.padding(horizontal = 14.dp))
                     }
                 }
@@ -505,7 +505,7 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                     signal(bar.height(48.dp), alreadyClipped = true)
                     Box(Modifier.padding(horizontal = 6.dp)) { controls { mod -> androidx.compose.foundation.layout.Spacer(mod) } }
                 }
-                else controls { mod -> Box(mod) { signal(bar.padding(horizontal = 12.dp).height(36.dp)) } }
+                else controls { mod -> Box(mod) { signal(bar.padding(horizontal = if (scene.fills) 0.dp else 8.dp).height(36.dp)) } }
                 if (live) Label(words, size = 17, mod = Modifier.padding(vertical = 8.dp))
             }
         }
@@ -560,12 +560,12 @@ private fun TypingPreview(join: TopJoin) {
 @Composable
 private fun SceneTile(scene: Scene, on: Boolean, accent: Boolean, heard: Heard, picture: () -> Int, mod: Modifier, choose: () -> Unit) {
     val density = LocalDensity.current.density
-    val stage = remember(density) { Stage(density).apply { plain = true } }
+    val stage = remember(density) { Stage(density) }
     val ink = colorResource(R.color.ink).toArgb()
     val other = if (accent) colorResource(R.color.accent).toArgb() else ink
     ShowTile(stringResource(scene.title), on, mod, 64, choose, factory = scene == Scene.Dots) {
         Box(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.sheet)).padding(horizontal = if (scene == Scene.Radiance) 0.dp else 8.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.sheet)).padding(horizontal = if (scene.fills) 0.dp else 8.dp)) {
                 if (picture() >= 0) drawIntoCanvas {
                     stage.wide = size.width; stage.high = size.height; stage.ink = ink; stage.accent = other
                     stage.previewSweep = heard.previewSweep()

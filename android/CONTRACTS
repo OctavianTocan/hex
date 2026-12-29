@@ -79,8 +79,9 @@ Disabled buttons and changes nobody tapped for MUST NOT play a tap sound. A dict
 Source: Tavi, missing taps in the small and voice-only bars, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] scene-choreography
-Every recording scene MUST open from the middle, let one crest travel along the bar, stand in more than one layer, and leave with a sweep on success or a fold on Cancel. Each MUST keep its own shapes. Loudness MUST still set the height, and an exit MUST NOT delay delivery or a new take. Reduced motion MUST skip all of it.
-Source: Tavi, give the other animations what Radiance has, 2026-12-29.
+Every recording scene MUST come, move, finish and leave by its own shapes: lines grow and are reeled in at their tips, columns and blocks change height in turn, pieces roll, rise, open or scatter. A scene MUST NOT be scaled, masked, tinted or cross-faded as one picture, and nothing may be cut at the bar's ends.
+Finishing MUST go on with the same shapes. Loudness MUST set the height while listening, and an exit MUST NOT delay delivery or a new take. Reduced motion MUST show a still picture.
+Source: Tavi, give the other animations what Radiance has, then rework them one by one, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] rewrite-one-path
 A tapped, typed, spoken or held-✓ change MUST go through the same Rewrite page, show its result first and change the field only on Replace, with Undo. Exact word and emoji changes MUST be made by rule and work without a writing model. Change again MUST work on the shown version and Back MUST return one step.
