@@ -450,6 +450,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Toggle(stringResource(R.string.voice_bar_editing), stringResource(R.string.voice_bar_editing_detail),
                                 remember(revision) { typing.voiceBarEditing }, noteLines = Int.MAX_VALUE) { typing.voiceBarEditing = it }
                             Rule()
+                            Toggle(stringResource(R.string.voice_bar_tools), stringResource(R.string.voice_bar_tools_detail),
+                                remember(revision) { typing.voiceBarTools }, default = true, noteLines = Int.MAX_VALUE) { typing.voiceBarTools = it }
+                            Rule()
+                            Toggle(stringResource(R.string.voice_bar_words), stringResource(R.string.voice_bar_words_detail),
+                                remember(revision) { typing.voiceBarWords }, noteLines = Int.MAX_VALUE) { typing.voiceBarWords = it }
+                            Rule()
                             Available(setup.mic || voiceBarFromMenu, stringResource(R.string.need_microphone)) {
                             Toggle(stringResource(R.string.voice_bar_from_menu), stringResource(R.string.voice_bar_from_menu_detail),
                                 voiceBarFromMenu) { typing.voiceBarFromMenu = it }

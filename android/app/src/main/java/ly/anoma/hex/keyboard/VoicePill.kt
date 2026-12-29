@@ -23,12 +23,20 @@ import kotlin.math.roundToInt
 
 /** The keyboard with its keys hidden: one floating pill. Show keyboard stays on the left. The right key finishes a
  * dictation, held as an instruction for the text, or starts the next one. Holding Show keyboard picks another keyboard. Between them is the light while recording, then Undo or a note. */
-internal class VoicePill(context: Context, tap: () -> Unit, private val expand: () -> Unit, undo: () -> Unit, switch: () -> Unit, change: () -> Unit) : FrameLayout(context) {
+internal class VoicePill(context: Context, tap: () -> Unit, private val expand: () -> Unit, undo: () -> Unit, switch: () -> Unit, change: () -> Unit,
+                         private val middle: ly.anoma.hex.own.PillMiddle? = null) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
     private val look = KeyLook(context)
     private val ink = context.getColor(R.color.ink)
-    private val scope = DotScopeView(context) { settle() }
+    /** What stands between the keys without a dictation, uncovered by its light. */
+    private val rest = object : FrameLayout(context) {
+        val veil = ly.anoma.hex.own.Unveil(::invalidate)
+        override fun dispatchDraw(canvas: android.graphics.Canvas) = veil.draw(canvas, width.toFloat(), height.toFloat()) { super.dispatchDraw(canvas) }
+        // What the light still covers can't be pressed.
+        override fun onInterceptTouchEvent(event: android.view.MotionEvent) = veil.active
+    }
+    private val scope = DotScopeView(context, rest.veil) { settle() }
     // The retiring light stays in this layer, under the keys.
     private val light = FrameLayout(context)
     private val rightFace = VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier))
@@ -58,7 +66,9 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
             gravity = Gravity.CENTER; includeFontPadding = false; maxLines = 2; ellipsize = TextUtils.TruncateAt.END
             setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1, TypedValue.COMPLEX_UNIT_SP)
         }
-        addView(note, LayoutParams(-1, -1).apply { marginStart = dp(SIDE); marginEnd = dp(SIDE) })
+        addView(rest, LayoutParams(-1, -1))
+        middle?.let { rest.addView(it, LayoutParams(-1, -1).apply { marginStart = dp(SIDE); marginEnd = dp(SIDE) }) }
+        rest.addView(note, LayoutParams(-1, -1).apply { marginStart = dp(SIDE); marginEnd = dp(SIDE) })
         undoChip.apply {
             setText(R.string.keyboard_undo); contentDescription = context.getString(R.string.keyboard_undo_dictation)
             useInter(500); setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
@@ -74,7 +84,12 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
             }, null, null, null)
             voiceClick(action = undo)
         }
-        addView(undoChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(46), Gravity.CENTER))
+        if (middle == null) rest.addView(undoChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(46), Gravity.CENTER))
+        else {
+            // Beside the tools or words there is room for its arrow only.
+            undoChip.text = ""; undoChip.compoundDrawablePadding = 0; undoChip.setPadding(dp(11), 0, dp(11), 0)
+            rest.addView(undoChip, LayoutParams(dp(UNDO), dp(46), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(SIDE) })
+        }
         addView(keyboardKey, LayoutParams(dp(SIDE), -1, Gravity.START))
         addView(rightKey, LayoutParams(dp(SIDE), -1, Gravity.END))
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -130,12 +145,20 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     fun completed() = scope.completed(light)
     fun setLevel(value: Float) = scope.push(value)
 
-    /** Undo waits for the light to leave. A note that needs reading comes before it. */
+    /** The light uncovers it as it leaves. A note that needs reading comes before the others. */
     private fun settle() {
-        val free = phase == SpeechPhase.Idle && !scope.exiting
+        val free = phase == SpeechPhase.Idle
+        val quiet = free && note.text.isEmpty()
+        middle?.let {
+            if (quiet && it.visibility != VISIBLE) it.arrange()
+            it.visibility = if (quiet) VISIBLE else GONE
+            val start = dp(if (canUndo) SIDE + UNDO + 2 else SIDE)
+            (it.layoutParams as LayoutParams).run { if (marginStart != start) { marginStart = start; it.layoutParams = this } }
+        }
         note.visibility = if (free && note.text.isNotEmpty()) VISIBLE else GONE
         val undo = free && canUndo && note.text.isEmpty()
-        if (undo && undoChip.visibility != VISIBLE) { undoChip.alpha = 0f; undoChip.animate().alpha(1f).setDuration(120).start() }
+        if (undo && undoChip.visibility != VISIBLE && !scope.exiting) { undoChip.alpha = 0f; undoChip.animate().alpha(1f).setDuration(120).start() }
+        if (!undo || scope.exiting) { undoChip.animate().cancel(); undoChip.alpha = 1f }
         undoChip.visibility = if (undo) VISIBLE else GONE
     }
 
@@ -153,6 +176,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     companion object {
         const val HEIGHT = 54
         private const val SIDE = 54
+        private const val UNDO = 40
         private const val SMALL = .55f
         private const val DROP = 40f
     }

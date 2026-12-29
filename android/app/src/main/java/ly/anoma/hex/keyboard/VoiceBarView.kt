@@ -26,6 +26,7 @@ import kotlin.math.roundToInt
  * takes the full keyboard's place, waits idle for the next dictation and brings the keys back. */
 internal class VoiceBarView(context: Context, private val tap: () -> Unit, private val cancel: () -> Unit,
                             expand: () -> Unit = {}, undo: () -> Unit = {}, switch: () -> Unit = {}, change: () -> Unit = {}, val collapsed: Boolean = false,
+                            /** Stands in the small bar while nobody dictates. */ val middle: ly.anoma.hex.own.PillMiddle? = null,
                             /** Stands over the small bar. */ val tools: ly.anoma.hex.own.EditingRow? = null) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
     private val look = ly.anoma.hex.own.KeyLook(context)
@@ -39,7 +40,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val row = LinearLayout(context)
     private val check = ly.anoma.hex.own.FinishIcon(context)
     private val cancelIcon = icon(R.drawable.ic_cancel)
-    private val small = if (collapsed) VoicePill(context, tap, expand, undo, switch, change) else null
+    private val small = if (collapsed) VoicePill(context, tap, expand, undo, switch, change, middle) else null
     private val cancelKey = FrameLayout(context).apply {
         isSoundEffectsEnabled = false
         contentDescription = context.getString(R.string.voice_only_back)

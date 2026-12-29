@@ -38,6 +38,9 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
     Private(R.drawable.ic_own_private, R.string.own_private, standing = false),
     Undo(R.drawable.ic_undo, R.string.own_tool_undo);
 
+    /** It opens in the keys' place or changes them. */
+    val needsKeys get() = this in setOf(Emoji, Edit, Clipboard, Grammar, Rewrite, OneHanded)
+
     companion object {
         /** The ones that would do something now, also those taken out of the bar if [all]. [compact]: the bar stands without
          * keys, so nothing can open in their place. */
@@ -74,27 +77,31 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
 /** Does what [tool] says. Pages opened from the Hex menu go back to it, the others to the keys. */
 internal fun KeyboardView.use(tool: BarTool, ime: HexKeyboard) {
     val menu = choosing
+    if (!tool.needsKeys) { tool.run(ime); return closeMenu() }
     when (tool) {
         BarTool.Emoji -> openEmoji()
         BarTool.Edit -> openEditing(direct = !menu)
         BarTool.Clipboard -> openClipboard(direct = !menu)
-        BarTool.Names -> { closeMenu(); PictureNames.scan(ime) }
         BarTool.Grammar -> openGrammar(direct = !menu)
         BarTool.Rewrite -> openRewriting(direct = !menu)
-        BarTool.Theme -> { closeMenu(); ime.openSettings(MainActivity.PAGE_THEME) }
-        BarTool.Settings -> { closeMenu(); ime.openSettings(null) }
         BarTool.OneHanded -> {
             closeMenu()
             val look = KeyLook(ime)
             look.hand = if (look.hand == Hand.Both) Hand.Right else Hand.Both
         }
-        BarTool.Private -> {
-            PrivateTyping.turn(ime, !PrivateTyping.on(ime))
-            ime.engine.privacyChanged()
-            closeMenu()
-        }
-        BarTool.Paste -> { ime.pasteClipboard(); closeMenu() }
-        BarTool.Undo -> { ime.engine.undoAutocorrection(); closeMenu() }
+        else -> Unit
+    }
+}
+/** The tools that do their work without the keys, so that they do it from the small voice bar too. */
+internal fun BarTool.run(ime: HexKeyboard) {
+    when (this) {
+        BarTool.Names -> PictureNames.scan(ime)
+        BarTool.Theme -> ime.openSettings(MainActivity.PAGE_THEME)
+        BarTool.Settings -> ime.openSettings(null)
+        BarTool.Private -> { PrivateTyping.turn(ime, !PrivateTyping.on(ime)); ime.engine.privacyChanged() }
+        BarTool.Paste -> ime.pasteClipboard()
+        BarTool.Undo -> ime.engine.undoAutocorrection()
+        else -> Unit
     }
 }
 

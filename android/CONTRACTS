@@ -59,6 +59,7 @@ Source: Tavi, approved overnight research follow-up, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] small-voice-bar
 Hide keys beside Cancel MUST collapse the keyboard into the small voice bar without stopping, restarting or discarding the dictation. Show keyboard MUST NOT finish or cancel it either. The editing toolbar MUST stand over the small bar only when chosen in settings. The keyboard MUST stay small after each dictation and in later fields until Show keyboard. Password fields MUST keep their keys.
+While nobody dictates, the small bar MUST show the top bar's tools and word suggestions between its buttons only as chosen in settings, each on its own. A tool that needs the keys MUST bring them back for it without changing that choice.
 Undo in the small bar MUST use the keyboard's own undo offer and its checks.
 Source: Tavi, Rambler recording and small keyboard request, 2026-12-29.
 
@@ -84,7 +85,7 @@ Source: Tavi, missing taps in the small and voice-only bars, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] scene-choreography
 Every recording scene MUST come, move, finish and leave by its own shapes: lines grow and are reeled in at their tips, columns and blocks change height in turn, pieces roll, rise, open or scatter. A scene MUST NOT be scaled, masked, tinted or cross-faded as one picture, and nothing may be cut at the bar's ends.
-Finishing MUST go on with the same shapes. Loudness MUST set the height while listening, and an exit MUST NOT delay delivery or a new take. Reduced motion MUST show a still picture.
+Finishing MUST go on with the same shapes. What follows a dictation MUST be uncovered where its light leaves, never appear at once after it. Loudness MUST set the height while listening, and an exit MUST NOT delay delivery or a new take. Reduced motion MUST show a still picture.
 Source: Tavi, give the other animations what Radiance has, then rework them one by one, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] rewrite-one-path

@@ -316,6 +316,13 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var voiceBarEditing: Boolean
         get() = prefs.getBoolean(VOICE_BAR_EDITING, false)
         set(value) { prefs.edit().putBoolean(VOICE_BAR_EDITING, value).apply() }
+    /** What the small voice bar has between its buttons while nobody dictates: the top bar's tools, word suggestions, or both. */
+    var voiceBarTools: Boolean
+        get() = prefs.getBoolean(VOICE_BAR_TOOLS, true)
+        set(value) { prefs.edit().putBoolean(VOICE_BAR_TOOLS, value).apply() }
+    var voiceBarWords: Boolean
+        get() = prefs.getBoolean(VOICE_BAR_WORDS, false)
+        set(value) { prefs.edit().putBoolean(VOICE_BAR_WORDS, value).apply() }
     /** Settings › Keyboard › Height: Normal until another step is chosen. */
     var height: KeyboardHeight
         get() = KeyboardHeight.of(prefs.getString(HEIGHT, null))
@@ -441,6 +448,8 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val VOICE_BAR_FIRST = "voiceBarFirst"
         const val VOICE_BAR_STAYS = "voiceBarStays"
         const val VOICE_BAR_EDITING = "voiceBarEditing"
+        const val VOICE_BAR_TOOLS = "voiceBarTools"
+        const val VOICE_BAR_WORDS = "voiceBarWords"
         const val HEIGHT = "keyboardHeight"
         const val CUSTOM_HEIGHT = "customKeyboardHeight"
         const val CUSTOM_HEIGHT_PERCENT = "customKeyboardHeightPercent"

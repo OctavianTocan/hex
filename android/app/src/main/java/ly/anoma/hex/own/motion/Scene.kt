@@ -163,6 +163,13 @@ internal enum class Scene(val title: Int) {
         draw(canvas, stage, heard)
     }
 
+    /** How much of what lies behind shows at [x] while the scene leaves. All of it once [sweep] is 1. */
+    fun uncovered(x: Float, sweep: Float, cancelled: Boolean): Float = RadianceScene.smooth(when {
+        cancelled -> (kotlin.math.abs(x - .5f) * 2f - (1f - 1.35f * RadianceScene.smooth(sweep))) / .35f
+        this == Radiance -> (RadianceScene.tail(sweep) + .18f - x) / .24f
+        else -> (SceneMotion.front(sweep) - .14f - x) / .24f
+    })
+
     private fun draw(canvas: Canvas, stage: Stage, heard: Heard) {
         if (stage.wide <= 0f || stage.high <= 0f) return
         val saved = canvas.save()
