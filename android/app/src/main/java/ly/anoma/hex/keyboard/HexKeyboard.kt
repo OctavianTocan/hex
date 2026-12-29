@@ -260,6 +260,7 @@ class HexKeyboard : InputMethodService() {
         @Suppress("DEPRECATION") // Still the colour Android draws under the IME's back and switcher buttons.
         w.navigationBarColor = if (barKind() == true) android.graphics.Color.TRANSPARENT else Backdrop.bar(this)
         w.isNavigationBarContrastEnforced = false
+        clearWindow(barKind() == true)
         // Android draws its own hide and switch buttons under a keyboard. The small bar has no room for them: Back hides
         // it and holding Show keyboard switches, which Android asks of a keyboard that hides them (API 36).
         if (Build.VERSION.SDK_INT >= 36) w.insetsController?.run {
@@ -267,6 +268,11 @@ class HexKeyboard : InputMethodService() {
         }
         val light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         w.insetsController?.setSystemBarsAppearance(if (resources.getBoolean(R.bool.light_bars)) light else 0, light)
+    }
+    /** The small bar floats: around it the app shows, not the keyboard's colour, which the window has in every other mode. */
+    private fun clearWindow(clear: Boolean) {
+        window?.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(
+            if (clear) android.graphics.Color.TRANSPARENT else getColor(R.color.keyboard)))
     }
     override fun onCreateInputView(): View = inputView()
 
@@ -677,13 +683,18 @@ class HexKeyboard : InputMethodService() {
         collapsed = true
         // A field that opens meanwhile settles which of the two shows; then there is nothing left to do here.
         val swap = { if (bar == null) { modeChanged(keepDictation = true); bar?.enter() } }
+        // The app shows behind the keys as they go, and as they come again.
+        clearWindow(true)
         view?.slideAway(swap) ?: swap()
     }
     /** The collapsed bar's Show keyboard: the keys again in the same field. Only the view changes, so a dictation goes on. */
     private fun expandKeys() { feedback.voiceBarStays = false; showKeys() }
     private fun showKeys(then: () -> Unit = {}) {
         collapsed = false
-        val swap = { if (bar != null) { modeChanged(keepDictation = true); view?.slideIn(); then() } }
+        val swap = { if (bar != null) { modeChanged(keepDictation = true)
+            view?.let { keys -> clearWindow(true); keys.slideIn { if (view === keys) clearWindow(false) } }
+            then()
+        } }
         bar?.leave(swap) ?: swap()
     }
     private fun pickKeyboard() = getSystemService(InputMethodManager::class.java).showInputMethodPicker()

@@ -70,6 +70,7 @@ Source: Tavi, consistent dictation buttons and Gboard button states, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] pixel-bar
 With Google's icons chosen, the idle strip MUST show the tools and a sparkling microphone on scalloped faces instead of the Hex mark, and every dictation control and editing tool MUST use that icon set. Other icon sets MUST keep their own icons and the Hex mark.
+Around the small voice bar the app MUST show, never the keyboard's own colour.
 The small voice bar MUST NOT be overlapped by Android's keyboard buttons. Where they are hidden, holding Show keyboard MUST open the keyboard picker.
 The top bar MUST join the strip as chosen in Recording view, one surface with a line by default. Its setting MUST picture the bar while typing and while dictating.
 Source: Tavi, annotated h4x and PixelBoard recording, 2026-12-29.
