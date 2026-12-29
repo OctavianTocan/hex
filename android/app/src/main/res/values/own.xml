@@ -76,7 +76,6 @@
     <string name="own_model">Dictation model</string>
     <string name="own_model_hex">Uses the default speech engine for your language and translates with Whisper.</string>
     <string name="own_model_advised">Best for %1$s</string>
-    <string name="own_model_advice">You can select any model. If it needs a different language, h4x keeps your choice and offers a switch.</string>
     <string name="own_model_also">Also for %1$s</string>
     <string name="own_model_not">Other languages and modes</string>
     <string name="own_model_mb">%1$d MB</string>

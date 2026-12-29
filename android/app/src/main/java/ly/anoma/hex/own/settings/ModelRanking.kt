@@ -37,7 +37,9 @@ internal enum class ModelOrder(val title: Int, val detail: Int) {
 
 /** One language's models, in an order that can be told. Only figures from one and the same test are compared, so those models
  * come first, then those with a figure from another test for [language], then those without one. */
-internal class ModelRanking(context: Context, val language: DictationLanguage, models: List<Model>) {
+internal class ModelRanking(context: Context, val language: DictationLanguage, models: List<Model>,
+                            /** The ones that can be recommended as they are: they write every language in use. */
+                            offered: List<Model>) {
     /** [same]: from the test this language is ordered by. */
     data class Errors(val percent: Double, val same: Boolean, val letters: Boolean)
     val name: String = java.util.Locale.forLanguageTag(language.code).getDisplayLanguage(java.util.Locale.getDefault()).ifBlank { language.label }
@@ -51,6 +53,7 @@ internal class ModelRanking(context: Context, val language: DictationLanguage, m
     private val best = rates.values.filter { it.same }.takeIf { it.size > 1 }?.minOf { it.percent }
     val compared get() = best != null
     val measured get() = rates.isNotEmpty()
+    private val open = offered.filter { it in able }
     private val fastest = able.mapNotNull { it.speed }.maxOrNull()
 
     private fun find(model: Model): Errors? {
@@ -66,18 +69,24 @@ internal class ModelRanking(context: Context, val language: DictationLanguage, m
     private val advice: List<String> = advised.map { it.first.id }
     private fun place(model: Model): Int = advice.indexOf(model.id).let { if (it < 0) advice.size else it }
 
-    /** What some model is the first at, and all that are level there, the advised one leading. */
-    private val firsts: List<Pair<Int, List<Model>>> = listOfNotNull(
-        advised.firstOrNull { it.second == Badge.Recommended }?.let { R.string.own_badge_recommended to listOf(it.first) },
-        best?.let { least -> R.string.own_badge_accurate to able.filter { rates[it.id]?.run { same && percent == least } == true } },
-        fastest?.let { most -> R.string.own_badge_fastest to able.filter { it.speed == most } },
-        able.takeIf { it.size > 1 }?.let { all -> R.string.model_smallest to listOf(all.minBy { it.bytes }) })
-        .map { (title, level) -> title to level.sortedBy(::place) }
+    private val recommended = advised.firstOrNull { it.second == Badge.Recommended }?.first?.id
+
+    /** What some model is the first at among [open], and all that are level there, the advised one leading. */
+    private val firsts: List<Pair<Int, List<Model>>> = listOf(
+        R.string.own_badge_recommended to open.filter { it.id == recommended },
+        R.string.own_badge_accurate to open.filter { rates[it.id]?.same == true }.takeIf { it.size > 1 }.level { rates.getValue(it.id).percent },
+        R.string.own_badge_fastest to open.filter { it.speed != null }.level { -it.speed!!.toDouble() },
+        R.string.model_smallest to open.takeIf { it.size > 1 }.level { it.bytes.toDouble() })
+        .filter { it.second.isNotEmpty() }.map { (title, level) -> title to level.sortedBy(::place) }
+    private fun List<Model>?.level(by: (Model) -> Double): List<Model> {
+        val least = this?.minOfOrNull(by) ?: return emptyList()
+        return filter { by(it) == least }
+    }
     val picks: List<Pair<Int, Model>> = firsts.map { (title, level) -> title to level.first() }
     fun badges(model: Model) = firsts.filter { (_, level) -> level.any { it.id == model.id } }.map { it.first }
 
     fun sorted(models: List<Model>, by: ModelOrder): List<Model> {
-        val accurate = compareBy<Model>({ errors(it)?.same != true }, { errors(it)?.percent ?: Double.MAX_VALUE }, ::place, { it.bytes })
+        val accurate = compareBy<Model>({ errors(it)?.same != true }, { errors(it)?.percent ?: Double.MAX_VALUE }, { it.id != recommended }, { it.bytes })
         return models.sortedWith(when (by) {
             ModelOrder.Accuracy -> accurate
             ModelOrder.Speed -> compareByDescending<Model> { it.speed ?: 0 }.then(accurate)

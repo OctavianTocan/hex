@@ -252,7 +252,6 @@
     <string name="model_bundled">Built-in speech model</string>
     <string name="model_fast">Parakeet · English only · 135 MB</string>
     <string name="model_voice_ready">Ready for dictation</string>
-    <string name="model_selectable">Select to use for dictation</string>
     <string name="tonette_assignments">Assignments</string>
     <string name="tonette_title">Sound library</string>
     <string name="forget_gain">Reset learned tap timing</string>
@@ -323,7 +322,6 @@
     <string name="voice_switch">Switch dictation to %1$s</string>
     <string name="voice_use_original">Use %1$s and turn off translation</string>
     <string name="voice_chosen_pending">Selected · download to use</string>
-    <string name="voice_select_first">You can select this before downloading</string>
     <string name="sound_pack">Sound set</string>
     <string name="sound_pack_detail">One set for typing and dictation</string>
     <string name="sound_fine">Fine tuning</string>

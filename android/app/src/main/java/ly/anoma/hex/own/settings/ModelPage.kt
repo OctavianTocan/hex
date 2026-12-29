@@ -103,8 +103,8 @@ internal fun ModelPage(languageSettings: () -> Unit) {
     var by by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(ModelOrder.Accuracy) }
     val shown = place.coerceIn(among.indices)
     val language = among[shown]
-    val ranking = remember(language, all) { ModelRanking(context, language, all) }
-    if (ranking.picks.isNotEmpty() && !options.translate) {
+    val ranking = remember(language, all, among) { ModelRanking(context, language, all, writes) }
+    if (ranking.picks.isNotEmpty()) {
         Label(stringResource(R.string.model_picks, ranking.name), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
         Card(Modifier.selectableGroup()) {
             ranking.picks.groupBy({ it.second }, { it.first }).entries.forEachIndexed { i, (model, best) ->
@@ -115,6 +115,7 @@ internal fun ModelPage(languageSettings: () -> Unit) {
     }
     // Which language the order is for matters only where there are several.
     if (among.size > 1) Tabs(among.map { it.label }, shown) { place = it }
+    if (writes.isNotEmpty()) {
     Tabs(ModelOrder.entries.map { stringResource(it.title) }, by.ordinal) { by = ModelOrder.entries[it] }
     val detail = if (by != ModelOrder.Accuracy) by.detail else when {
         ranking.compared -> R.string.model_order_accuracy_detail
@@ -122,13 +123,17 @@ internal fun ModelPage(languageSettings: () -> Unit) {
         else -> R.string.model_order_accuracy_none
     }
     Label(stringResource(detail, ranking.name), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
+    }
     val sorted = ranking.sorted(writes, by)
     // Said once above them instead of on each.
     val (tested, untested) = if (by == ModelOrder.Accuracy && ranking.measured) sorted.partition { ranking.errors(it) != null } else sorted to emptyList()
     Group(stringResource(R.string.guide_group, name), tested, chosen, route, ranking)
     Group(stringResource(R.string.model_untested, ranking.name), untested, chosen, route, ranking)
-    if (others.isNotEmpty()) ly.anoma.hex.Fold(R.string.own_model_not, others.size.toString(), initial = others.any { it.id == chosen }) {
-        Group(null, ranking.sorted(others, by), chosen, route, null)
+    // They write this language and not the others in use, so choosing one gives those up.
+    val (some, rest) = if (options.translate) emptyList<Model>() to others else others.partition { it.writes(language) }
+    Group(stringResource(R.string.model_only, ranking.name), ranking.sorted(some, by), chosen, route, ranking)
+    if (rest.isNotEmpty()) ly.anoma.hex.Fold(R.string.own_model_not, rest.size.toString(), initial = rest.any { it.id == chosen }) {
+        Group(null, ranking.sorted(rest, by), chosen, route, null)
     }
     Comparisons(all)
 }

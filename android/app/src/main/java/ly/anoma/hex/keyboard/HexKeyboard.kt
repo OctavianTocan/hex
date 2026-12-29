@@ -385,7 +385,6 @@ class HexKeyboard : InputMethodService() {
         // Retire that destination and offer a pending transcript for explicit recovery instead.
         Nearby.forget()
         view?.clearTranscript()
-        voiceEdit.stop()
         nextEnglish = null
         delivery.reset()
         field.started(attribute.packageName)
@@ -395,6 +394,8 @@ class HexKeyboard : InputMethodService() {
         engine.exerciseField = attribute.packageName == packageName &&
             attribute.privateImeOptions == ly.anoma.hex.own.FitCheck.OPTION
         engine.startInput(attribute)
+        // Only now is the field it was said in gone for sure, so that what was said is kept and not typed into this one.
+        voiceEdit.stop()
         if (restarting && viewing) main.post(resumeTyping)
         editorPreview.sampleInk()
         inField = true
@@ -748,7 +749,8 @@ class HexKeyboard : InputMethodService() {
             view?.settle(text)
             bar?.completed() ?: view?.completed()
         }
-        if (!capture.hasNewerRecording) leaveVoiceOnly()
+        // Its change still needs this keyboard: [showEdit] leaves then.
+        if (!capture.hasNewerRecording && !voiceEdit.pending) leaveVoiceOnly()
     }
 
     /** What was said changes the text itself. Its progress and its Undo are where any dictation's are. */
@@ -772,6 +774,11 @@ class HexKeyboard : InputMethodService() {
                 if (bar === it && capture.phase == SpeechPhase.Idle && !voiceEdit.working) it.status(SpeechPhase.Idle, barText(SpeechPhase.Idle))
             }, REWRITTEN_NOTICE_MS)
         }
+        // The words, if they are typed after all, take a moment longer.
+        val session = editorSession
+        if (now != ly.anoma.hex.own.VoiceEdit.Now.Working) main.postDelayed({
+            if (session == editorSession && capture.phase == SpeechPhase.Idle && !voiceEdit.pending) leaveVoiceOnly()
+        }, if (done) 600L else 250L)
         val shown = said?.let {
             StripNotice(getString(it), getString(R.string.keyboard_note_dismiss), tap = {
                 if (done) voiceEdit.undo()

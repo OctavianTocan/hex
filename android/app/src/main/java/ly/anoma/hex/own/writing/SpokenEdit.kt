@@ -39,7 +39,8 @@ internal object SpokenEdit {
     private val ASKS = Regex("^$PLEASE(?:make (?:it|this|that)|change|replace|swap|rewrite|rephrase|shorten|translate|turn (?:it|this|that) into|" +
         "(?:add|insert|put|use) .*emojis?|hazlo|cambia|reemplaza|sustituye|reescribe|traduce|acorta|(?:añade|agrega|pon) .*emojis?)\\b.*", I)
 
-    private fun bare(said: String) = said.trim().trimEnd('.', '!', '?', '…', ',').trim()
+    private val COURTESY = Regex(",?\\s+(?:please|por favor)$", I)
+    private fun bare(said: String) = said.trim().trimEnd('.', '!', '?', '…', ',').trim().replace(COURTESY, "")
     private fun unquoted(word: String) = word.trim().trim('"', '“', '”', '\'', '‘', '’').trim()
 
     fun wantsEmoji(said: String) = SOME.matches(bare(said))

@@ -14,6 +14,8 @@ internal class VoiceEdit(private val ime: HexKeyboard, private val main: Handler
     /** Types what is being worked on as it was said, for when the change will not come. */
     private var spoken: (() -> Unit)? = null
     val canUndo get() = back != null
+    /** What was said is neither done nor typed yet. */
+    val pending get() = spoken != null
 
     /** Takes a finished dictation if it ends in a change of the text. False: it is to be typed as it is. */
     fun take(said: String, lost: (String) -> Unit, type: (String) -> Boolean): Boolean {
@@ -22,8 +24,8 @@ internal class VoiceEdit(private val ime: HexKeyboard, private val main: Handler
         val (words, asks) = SpokenEdit.asks(said, field.text)
         if (asks.isEmpty()) return false
         val mine = begin()
-        // Refused: the whole dictation goes the ordinary way, which keeps it.
-        if (words.isNotEmpty() && !type(words)) { turn++; return false }
+        // Refused: those words are kept to be offered, so the rest joins them.
+        if (words.isNotEmpty() && !type(words)) { turn++; lost(asks.joinToString(" ")); return true }
         val session = ime.editorSession
         // Only ever into the field it was said in. Without that field it is kept to be offered, as any dictation.
         val typed = { what: String -> if (ime.acceptsPaste(session)) type(what) else { lost(what); false } }
@@ -40,7 +42,7 @@ internal class VoiceEdit(private val ime: HexKeyboard, private val main: Handler
         if (mine != turn) return
         val field = now()?.takeIf { it.text.isNotEmpty() && it.text != before }
         if (field == null) {
-            if (tries < 10) main.postDelayed({ change(mine, asks, type, tries + 1, before) }, 60L) else literal(mine, asks, type)
+            if (tries < 10) main.postDelayed({ change(mine, asks, type, tries + 1, before) }, 60L) else { literal(mine, asks, type); show(Now.Over, null) }
             return
         }
         var text = field.text
@@ -92,8 +94,10 @@ internal class VoiceEdit(private val ime: HexKeyboard, private val main: Handler
     /** A new field, another dictation or the person's own page ends it. What was said and not done yet is typed first. */
     fun stop() {
         val said = spoken
+        val told = working || back != null
         if (working) Rewriter.stop()
         working = false; back = null; spoken = null; turn++
+        if (told) show(Now.Over, null)
         said?.invoke()
     }
 }
