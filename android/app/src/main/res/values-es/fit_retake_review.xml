@@ -1,0 +1,8 @@
+<resources>
+    <string name="fit_retake_counts">Esta práctica: %1$d/%2$d toques · %3$d teclas</string>
+    <string name="fit_retake_empty">No se registraron toques.</string>
+    <string name="fit_retake_saved">Práctica guardada: %1$d toques · %2$d teclas</string>
+    <string name="fit_retake_effect">Al reemplazar la práctica se borrarán los ajustes aprendidos después. Se conservará tu distribución manual.</string>
+    <string name="fit_retake_keep">Conservar el ajuste actual</string>
+    <string name="fit_retake_replace">Reemplazar la práctica guardada</string>
+</resources>

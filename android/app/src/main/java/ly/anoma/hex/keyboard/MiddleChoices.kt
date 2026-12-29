@@ -1,6 +1,7 @@
 package ly.anoma.hex.keyboard
 
 import ly.anoma.hex.typing.TypingModel
+import ly.anoma.hex.typing.TypingWord
 
 /** Only the neighboring intact words affect the score. Never feed the future to Sentence as history. */
 internal object MiddleChoices {
@@ -21,12 +22,16 @@ internal object MiddleChoices {
         if (split !in 0..range.spelling.length || range.right.isEmpty() && split == range.spelling.length) return emptyList()
         val prefix = range.spelling.take(split)
         val suffix = range.spelling.drop(split)
+        // Use the ordinary typing lookup: a smart apostrophe is one UTF-16 unit, as is its lookup key.
+        // Keep the original fragments and absolute editor offsets when composing the chosen result.
+        val keyedPrefix = TypingWord.lookup(prefix)
+        val keyedSuffix = TypingWord.lookup(suffix)
         val leftText = range.left.trimEnd(' ')
-        val previous = leftText.takeLastWhile(::letter).lowercase().takeUnless {
+        val previous = TypingWord.lookup(leftText.takeLastWhile(::letter).lowercase()).takeUnless {
             leftText.length == it.length && range.start > range.left.length
         }.orEmpty()
         val tail = range.right.trimStart(' ')
-        val next = tail.takeWhile(::letter).lowercase().takeUnless {
+        val next = TypingWord.lookup(tail.takeWhile(::letter).lowercase()).takeUnless {
             it.isEmpty() || it.length == tail.length && range.right.length == 48 ||
                 tail.getOrNull(it.length)?.let { c -> c.isDigit() || c in "_/@-" || c.category == CharCategory.NON_SPACING_MARK } == true
         }.orEmpty()
@@ -59,7 +64,7 @@ internal object MiddleChoices {
             }
             // Traverse the prefix interval, including predecessors absent from the left model's top three.
             // At a gap, also join a likely left continuation to an attested right predecessor.
-            val ids = model.prefixIds(prefix.lowercase())
+            val ids = model.prefixIds(keyedPrefix.lowercase())
             for (id in ids) {
                 if (id and 127 == 0 && !current()) return emptyList()
                 if (model.length(id) !in range.spelling.length+1..range.spelling.length+10 || id == right) continue
@@ -68,7 +73,7 @@ internal object MiddleChoices {
                 if (model.neverSuggest.blocks(id,swears,left)) continue
                 val word = model.text(id)
                 if (word.equals(next,true)) continue
-                if (!word.startsWith(prefix,true) || !word.endsWith(suffix,true)) continue
+                if (!word.startsWith(keyedPrefix,true) || !word.endsWith(keyedSuffix,true)) continue
                 val bonus = if (following < 0) 0.0 else (model.unigramCost(right)-following).coerceIn(-1.0,4.0)
                 val cost = model.languageCost(left,id) - bonus + order * .65
                 if (prefix.isNotEmpty() || model.pairCost(left,id) >= 0) {

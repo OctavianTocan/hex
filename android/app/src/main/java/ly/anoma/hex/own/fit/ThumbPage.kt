@@ -378,10 +378,25 @@ private fun ColumnScope.Training(pitch: Float, symbolPitch: Float, bottomInset: 
         if (marks.isNotEmpty()) ThumbBoard(standard,symbolPitch,null,false,marks,lines = symbols)
     }
     Card {
-        if (profile.trained) Entry("Applying replaces practice and refinements for $target. Manual changes stay.")
-        if (letters.isNotEmpty() || marks.isNotEmpty()) Entry(stringResource(R.string.fit_save,target),action = { save(proposed) })
+        fun recorded(fit: ThumbFit) = thumbSamples.sumOf { fit.data.optInt("n$it") }
+        fun practicedKeys(fit: ThumbFit) = thumbSamples.count { fit.data.optInt("n$it") > 0 }
+        if (proposed.trained) {
+            Entry(stringResource(R.string.fit_retake_counts,recorded(proposed),all.length,practicedKeys(proposed)))
+        } else {
+            Entry(stringResource(R.string.fit_retake_empty))
+        }
+        if (profile.trained) {
+            Entry(stringResource(R.string.fit_retake_saved,recorded(profile),practicedKeys(profile)))
+            if (proposed.trained) Entry(stringResource(R.string.fit_retake_effect))
+            Entry(stringResource(R.string.fit_retake_keep),action = cancel)
+        }
+        if (proposed.trained) {
+            val label = if (profile.trained) stringResource(R.string.fit_retake_replace)
+                else stringResource(R.string.fit_save,target)
+            Entry(label,action = { save(proposed) })
+        }
         if (at > 0) Entry(stringResource(R.string.fit_undo),action = { taps.removeAt(taps.lastIndex) })
-        Entry(stringResource(R.string.fit_cancel_practice),action = cancel)
+        if (!profile.trained) Entry(stringResource(R.string.fit_cancel_practice),action = cancel)
     }
 }
 
