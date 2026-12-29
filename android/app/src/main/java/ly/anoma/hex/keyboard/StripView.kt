@@ -929,6 +929,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             if (!wasIdle && slim) { slim = false; placeVoiceControls() }
             speech.text = ""
         }
+        if (idle && !wasIdle) scope.dismiss(this)
         if (idle != wasIdle) showIdle(idle)
         // Keep the transcript mounted. Expanded switches to a status arc at stop.
         // The disabled check acknowledges Accept even with animations off.

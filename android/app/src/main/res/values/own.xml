@@ -279,6 +279,7 @@
     <string name="own_motion_stamp">Stamp</string>
     <string name="own_motion_glide">Glide</string>
     <string name="own_scene_dots">Dots</string>
+    <string name="own_scene_radiance">Radiance</string>
     <string name="own_scene_bars">Bars</string>
     <string name="own_scene_butterfly">Butterfly</string>
     <string name="own_scene_waves">Waves</string>

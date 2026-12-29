@@ -8,6 +8,7 @@ import android.view.View
 import ly.anoma.hex.R
 import ly.anoma.hex.own.Heard
 import ly.anoma.hex.own.Moves
+import ly.anoma.hex.own.RadianceScene
 import ly.anoma.hex.own.Scene
 import ly.anoma.hex.own.Stage
 import ly.anoma.hex.own.processing
@@ -39,14 +40,25 @@ internal class DotScopeView(context: Context) : View(context) {
     /** The input view is immediately reusable. Only the scene (never words)
      * finishes in the overlay, and a new take or detachment removes it. */
     fun completed(host: android.view.ViewGroup) {
-        if (!isShown || !heard.thinking || !ValueAnimator.areAnimatorsEnabled() || width <= 0 || height <= 0) return
+        if (heard.thinking) exit(host, success = true)
+    }
+
+    fun dismiss(host: android.view.ViewGroup) {
+        if (running && scene == Scene.Radiance && finish == null) exit(host, success = false)
+    }
+
+    private fun exit(host: android.view.ViewGroup, success: Boolean) {
+        if (!isShown || !ValueAnimator.areAnimatorsEnabled() || width <= 0 || height <= 0) return
         finish?.cancel()
         val bounds = android.graphics.Rect(0,0,width,height)
         host.offsetDescendantRectToMyCoords(this,bounds)
+        val radiance = scene == Scene.Radiance
         val frame = object : View(context) {
             private val motif = scene
             private val elapsed = heard.processingMs
+            var sweep = 0f
             override fun onDraw(canvas: Canvas) {
+                if (radiance) return stage.radiance.draw(canvas, stage, sweep)
                 canvas.scale(1f,if (heard.mirror) -heard.scale else heard.scale,width/2f,height/2f)
                 motif.processing(canvas,stage,elapsed,1f,true)
             }
@@ -55,12 +67,26 @@ internal class DotScopeView(context: Context) : View(context) {
         host.overlay.add(frame)
         val animation = ValueAnimator.ofFloat(1f,0f)
         finish = animation
-        animation.duration = 120
+        animation.duration = when {
+            !radiance -> 120L
+            success -> RadianceScene.SWEEP_MS
+            else -> 180L
+        }
+        if (radiance) animation.interpolator = android.view.animation.LinearInterpolator()
         animation.addUpdateListener {
             val a = it.animatedValue as Float
-            frame.alpha = a
-            frame.scaleX = .58f + .42f*a
-            frame.scaleY = a
+            when {
+                radiance && success -> {
+                    frame.sweep = 1f - a
+                    frame.invalidate()
+                }
+                radiance -> frame.alpha = a
+                else -> {
+                    frame.alpha = a
+                    frame.scaleX = .58f + .42f*a
+                    frame.scaleY = a
+                }
+            }
         }
         animation.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: android.animation.Animator) {

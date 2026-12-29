@@ -83,6 +83,8 @@ internal class Heard {
 
 /** The surface a [Scene] is drawn on. [ink] and [accent] are the same where the theme's colour is not wanted. */
 internal class Stage(val dp: Float) {
+    var previewSweep = 0f
+    val radiance by lazy { RadianceScene() }
     var wide = 0f
     var high = 0f
     var ink = Color.BLACK
@@ -121,9 +123,11 @@ internal enum class Scene(val title: Int) {
     Loot(R.string.chain_loot),
     Laser(R.string.chain_laser),
     Pixels(R.string.chain_pixels),
-    Shield(R.string.chain_shield);
+    Shield(R.string.chain_shield),
+    Radiance(R.string.own_scene_radiance);
 
     fun render(canvas: Canvas, stage: Stage, heard: Heard) {
+        if (this == Radiance) return stage.radiance.render(canvas, stage, heard)
         val saved = canvas.save()
         canvas.clipRect(0f, 0f, stage.wide, stage.high)
         canvas.scale(1f, if (heard.mirror) -heard.scale else heard.scale, stage.wide / 2f, stage.middle)
@@ -250,6 +254,7 @@ internal enum class Scene(val title: Int) {
                             canvas.drawArc(at-r, center-r, at+r, center+r, wave*17, 260f, false, paint)
                         }
                     }
+                    Radiance -> return@with
                     Shield, Loot -> {
                         val sides = if (this@Scene == Shield) 6 else 4
                         val radius = pitch * (.22f + .24f * a)

@@ -385,6 +385,12 @@ internal fun ScenePage(customize: () -> Unit) {
     }
 }
 
+private fun Heard.previewSweep(): Float {
+    if (!thinking) return 0f
+    val remaining = 1800L - processingMs
+    return (1f - remaining / RadianceScene.SWEEP_MS.toFloat()).coerceIn(0f, 1f)
+}
+
 @Composable
 private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: Scene, accent: Boolean,
                              heard: Heard, processing: Boolean, picture: () -> Int) {
@@ -397,6 +403,7 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
             if (picture() >= 0) drawIntoCanvas {
                 stage.wide = size.width; stage.high = size.height
                 stage.ink = ink; stage.accent = tint
+                stage.previewSweep = heard.previewSweep()
                 scene.render(it.nativeCanvas, stage, heard)
             }
         }
@@ -488,6 +495,7 @@ private fun SceneTile(scene: Scene, on: Boolean, accent: Boolean, heard: Heard, 
             Canvas(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.sheet)).padding(horizontal = 8.dp)) {
                 if (picture() >= 0) drawIntoCanvas {
                     stage.wide = size.width; stage.high = size.height; stage.ink = ink; stage.accent = other
+                    stage.previewSweep = heard.previewSweep()
                     scene.render(it.nativeCanvas, stage, heard)
                 }
             }
