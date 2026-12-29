@@ -61,7 +61,7 @@ internal class PredictionSession(private val main: Handler?, private val editor:
         if (model.language !in ly.anoma.hex.own.Sentence.KNOWN) return false
         val start = editor.predictionDraft() ?: return false
         if (!start.endsWith(typed)) return false
-        run?.start(start)
+        run?.start()
         val prefix = start.dropLast(typed.length)
         val opener = prefix.isBlank() || prefix.endsWith('\n') || prefix.trimEnd().lastOrNull() in listOf('.', '!', '?')
         if (opener && !starters || prefix.isNotEmpty() && !prefix.last().isWhitespace()) return false
@@ -135,7 +135,7 @@ internal class PredictionSession(private val main: Handler?, private val editor:
                 if (before.isNotEmpty() && !before.last().isWhitespace()) return
                 val initial = before.isBlank() || before.endsWith('\n') || before.trimEnd().lastOrNull() in listOf('.', '!', '?')
                 if (initial && !starters) return
-                run?.start(start)
+                run?.start()
                 net.enqueue {
                     if (!current() || editor.edits != generation) return@enqueue
                     val rest = guard("resting word", null) {
@@ -157,7 +157,7 @@ internal class PredictionSession(private val main: Handler?, private val editor:
             if (!starters || !editor.canPreviewInEditor || trim.endsWith("...")) return
             val lead = if (start.isNotEmpty() && !start.last().isWhitespace()) " " else ""
             val deadline = maxOf(showAfter, android.os.SystemClock.uptimeMillis() + 390L)
-            run?.start(start)
+            run?.start()
             fun deliver(starter: String?) {
                 if (!current()) return
                 run?.response("Sentence start", if (starter == null) "miss" else "candidate")
@@ -185,7 +185,7 @@ internal class PredictionSession(private val main: Handler?, private val editor:
             }
             return
         }
-        run?.start(start)
+        run?.start()
         val sent = android.os.SystemClock.elapsedRealtime()
         net?.enqueue {
             if (!current() || editor.edits != generation) return@enqueue

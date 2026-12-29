@@ -327,7 +327,7 @@ internal class KeyboardEngine(
     /** The strip already said, in this field, that its swipes can't be read. */
     private var toldSwipe = false
 
-    private fun measureField(): Boolean {
+    internal fun measureField(): Boolean {
         if (!correctingField || !learnsTyping || !fieldLearns || exerciseField ||
             secure || exactField || keyEventEditor || privately() || !plainTextField() || !target.connected) return false
         val input = editor ?: return false
@@ -338,7 +338,7 @@ internal class KeyboardEngine(
     }
 
     private fun trace(reason: Reason) {
-        if (CorrectionTrace.active && measureField()) CorrectionTrace.record(edits, reason, predictionSettings())
+        if (CorrectionTrace.active && measureField()) CorrectionTrace.record(reason, predictionSettings())
     }
 
     private fun tracePick(plan: EditorWord.Pick, success: Boolean) = trace(when {
@@ -351,7 +351,6 @@ internal class KeyboardEngine(
     fun startInput(attribute: EditorInfo) {
         offers.current = null
         lastPick = null
-        CorrectionTrace.changeField()
         honeySession++
         invalidateChoices()
         showStrip(emptyList())

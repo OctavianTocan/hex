@@ -341,7 +341,8 @@ class HexKeyboard : InputMethodService() {
         for (file in listOf("thumb.profiles", "own.typing", AdaptiveTouchStore.FILE))
             getSharedPreferences(file, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(touchChanged)
         contentResolver.registerContentObserver(UserDictionary.Words.CONTENT_URI, true, dictionaryChanged)
-        capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Keyboard, mayMeasure = { engine.previewsAllowed }, update = ::showStatus, meter = ::showLevel,
+        capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Keyboard, mayMeasure = { engine.previewsAllowed },
+            mayLogHistory = { engine.measureField() }, update = ::showStatus, meter = ::showLevel,
             insert = ::commitSpeech, partly = { words, owner ->
                 if (field.takes(owner, currentInputConnection != null, engine.secure) && Moves.of(this).liveWords) {
                     bar?.heard(words) ?: view?.heard(words)

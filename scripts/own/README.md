@@ -278,11 +278,14 @@ correct acceptance and overlapping suggestions receive no extra credit.
 
 ### Local analytics
 
-Timing and prediction decisions are opt-in. Keeping short examples is a separate choice.
-The no-backup directory holds two rotating 72 KiB logs. Match rows by ID to join the proposed
-suffix and context with the decision. A matching next letter alone does not count as acceptance.
-A disappearance without a choice is labelled dismissed. Neither is a reliable negative label
-for training. Do not feed the logs to the updater, crash reporter, backups or templates.
+Performance and spacing have separate switches and separate delete actions. Stopping either
+keeps its history. Performance remembers the switch. Spacing starts off after a process restart.
+Both histories live in the no-backup directory. On upgrade, import both old logs once without
+example text or IDs. Offer identity stays in memory. A pick records its original source and settings.
+Refresh captures a review boundary. Page summaries cover the displayed records only. Manual
+JSON Lines export streams everything up to that boundary, oldest first. Deleting the local history
+does not remove an exported document. Keep these records out of backups, crash reports,
+templates and updates. A dismissal or a backspace alone does not establish a mistake.
 
 ### Sound libraries
 

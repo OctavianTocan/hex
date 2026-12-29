@@ -8,7 +8,6 @@ internal class PredictionRun(private val session: KeyboardStats.Session, private
     private val id = KeyboardStats.id()
     private val requested = KeyboardStats.now()
     private var began = requested
-    private var context: String? = null
     private var source = "Word completion"
     private var shown = 0L
     private var decided = false
@@ -16,12 +15,11 @@ internal class PredictionRun(private val session: KeyboardStats.Session, private
 
     private var started = false
 
-    @Synchronized fun start(text: String) {
+    @Synchronized fun start() {
         if (decided || shown != 0L) return
         // A failed phrase lookup can still yield a normal word ending for the same edit.
         started = true
         finished = false
-        if (session.examples) context = text.takeLast(80).substringAfterLast('\n')
         began = KeyboardStats.now()
     }
 
@@ -37,7 +35,7 @@ internal class PredictionRun(private val session: KeyboardStats.Session, private
         if (shown != 0L || decided) return
         shown = KeyboardStats.now()
         KeyboardStats.event(session, "Time to preview", source, "shown", shown - requested, language, id,
-            context, if (session.examples) suffix else null, mapOf("characters" to suffix.length.toLong()), settings)
+            mapOf("characters" to suffix.length.toLong()), settings)
     }
 
     @Synchronized fun close(result: String) {

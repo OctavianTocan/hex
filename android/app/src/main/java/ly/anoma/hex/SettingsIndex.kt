@@ -300,7 +300,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Labs -> listOf(R.string.pick_model, R.string.learn_fixes, R.string.learn_fixes_delete, R.string.quick_dictation, R.string.speech_recognizer,
         R.string.signature_same_line, R.string.signature, R.string.fast_english, R.string.test_keyboard_on_home)
     Page.Updates -> ly.anoma.hex.updates.Updates.keywords + listOf(R.string.update_corner, R.string.dot_right, R.string.dot_left, R.string.dot_none)
-    Page.Analytics -> listOf(R.string.trace_name, R.string.log_speed, R.string.log_examples, R.string.copy_log, R.string.erase_log)
+    Page.Analytics -> listOf(R.string.trace_name, R.string.log_speed, R.string.trace_preview, R.string.trace_clear, R.string.copy_log, R.string.erase_log)
     Page.Editing -> listOf(R.string.own_edit_height, R.string.own_edit_order, R.string.own_edit_repeat)
     Page.Height -> ly.anoma.hex.keyboard.KeyboardHeight.entries.map { it.label }
     Page.KeyColors -> ly.anoma.hex.keyboard.KeyColor.entries.map { it.label }
