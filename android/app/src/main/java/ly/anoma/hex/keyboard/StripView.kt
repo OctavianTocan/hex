@@ -627,7 +627,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // New suggestions (a letter typed, a word picked, another field) bring them back from the tools key's swap.
         if (!next.contentEquals(offered)) toolsPinned = false
         offered = next
-        for (i in actions.indices) actions[i] = next[i]?.let(ime.engine::bindSuggestion)
+        for (i in actions.indices) actions[i] = next[i]?.let { ime.engine.bindSuggestion(it, i + 1) }
         wordMotion.before()
         for (i in 0..2) {
             val slot = shown[i]

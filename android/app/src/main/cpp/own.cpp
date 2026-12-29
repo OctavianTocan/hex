@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -32,7 +33,15 @@ Java_ly_anoma_hex_own_OwnSpeech_00024Native_load(JNIEnv *env, jobject, jstring f
         options.n_threads = std::clamp<int>(threads, 1, 4);
         transcribe_session *session = nullptr;
         const auto status = transcribe_open(text(env, file).c_str(), &load, &options, &session);
-        return status == TRANSCRIBE_OK ? reinterpret_cast<jlong>(session) : 0;
+        // Only return small, stable failure codes across JNI. Never expose
+        // engine logs or misclassify unsupported weights as memory pressure.
+        if (status == TRANSCRIBE_OK) return reinterpret_cast<jlong>(session);
+        if (status == TRANSCRIBE_ERR_UNSUPPORTED_ARCH || status == TRANSCRIBE_ERR_UNSUPPORTED_VARIANT) return -1;
+        if (status == TRANSCRIBE_ERR_OOM) return -2;
+        if (status == TRANSCRIBE_ERR_GGUF || status == TRANSCRIBE_ERR_FILE_NOT_FOUND) return -3;
+        return 0;
+    } catch (const std::bad_alloc &) {
+        return -2;
     } catch (...) { return 0; }
 }
 

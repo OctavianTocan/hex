@@ -10,6 +10,7 @@ internal interface PredictionEditor {
     val hardwareTyping: Boolean
     val swiping: Boolean
     val attached: Boolean
+    fun measurementSettings(): ly.anoma.hex.own.PredictionSettings?
     val previewsAllowed: Boolean
     val canPreviewInEditor: Boolean
     fun atEnd(): Boolean
@@ -87,7 +88,8 @@ internal class PredictionSession(private val main: Handler?, private val editor:
     internal fun measurePrediction(): PredictionRun? {
         val session = ly.anoma.hex.own.KeyboardStats.consent ?: return null
         if (!editor.hardwareTyping || !editor.previewsAllowed) return null
-        return PredictionRun(session, editor.word?.decoder?.model?.language ?: return null)
+        return PredictionRun(session, editor.word?.decoder?.model?.language ?: return null,
+            editor.measurementSettings() ?: return null)
     }
 
     internal fun restToken(): String? {

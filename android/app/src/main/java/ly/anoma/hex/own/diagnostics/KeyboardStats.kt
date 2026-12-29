@@ -64,7 +64,7 @@ internal object KeyboardStats {
     fun now() = System.nanoTime() / 1_000_000L
     fun event(session: Session?, type: String, model: String, result: String, ms: Long = -1,
               language: String = "", id: Long = 0, context: String? = null, proposal: String? = null,
-              details: Map<String, Long> = emptyMap()) {
+              details: Map<String, Long> = emptyMap(), settings: PredictionSettings? = null) {
         if (session == null || session !== consent) return
         val time = System.currentTimeMillis()
         worker.execute {
@@ -72,6 +72,7 @@ internal object KeyboardStats {
             runCatching {
                 val row = JSONObject().put("v", 1).put("time", time).put("task", type)
                     .put("model", model).put("result", result)
+                if (settings != null) row.put("settings", settings.summary).put("v", 2)
                 if (id > 0) row.put("id", id)
                 if (ms >= 0) row.put("ms", ms)
                 if (language.isNotEmpty()) row.put("language", language)
@@ -98,7 +99,13 @@ internal object KeyboardStats {
                 file.useLines { lines -> lines.mapNotNull { runCatching { JSONObject(it) }.getOrNull() }.toList() }
             }.getOrElse { error = true; emptyList() }
         }
-        val report = records.groupBy { it.getString("task") + " · " + it.getString("model") }
+        val configurations = records.mapNotNull { it.optString("settings").takeIf(String::isNotEmpty) }.distinct()
+        val key = configurations.mapIndexed { i, value -> "Setup ${i + 1} · $value" }.joinToString("\n\n")
+        val report = records.groupBy {
+            val index = configurations.indexOf(it.optString("settings"))
+            val setup = if (index >= 0) "Setup ${index + 1} · " else ""
+            setup + it.getString("task") + " · " + it.getString("model")
+        }
             .map { (title, items) ->
                 val times = items.filter { it.has("ms") }.map { it.getLong("ms") }.sorted()
                 val breakdown = items.groupingBy { it.getString("result") }.eachCount().entries.joinToString(" · ") { (k,n) -> "$n $k" }
@@ -109,6 +116,6 @@ internal object KeyboardStats {
                 }
                 "$title\n$breakdown$latency"
             }.joinToString("\n\n")
-        Snapshot(records.size, report, records.any { it.has("proposal") }, records.joinToString("\n"))
+        Snapshot(records.size, listOf(report, key).filter(String::isNotBlank).joinToString("\n\n"), records.any { it.has("proposal") }, records.joinToString("\n"))
     }
 }

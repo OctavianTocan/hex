@@ -46,13 +46,13 @@
     <string name="use_orukeet">European dictation with similar storage to Parakeet v3.</string>
     <string name="use_fluidspeechpro">Automatically detects European languages, including Spanish.</string>
     <string name="use_whisperlargev3turbo">All h4x speech languages. Larger than Whisper Small.</string>
-    <string name="use_qwen3asr06b">Smaller Qwen speech file. Includes Cantonese.</string>
+    <string name="use_qwen3asr06b">Android CPU model (Q8_0). Includes Cantonese. Device speed unverified.</string>
     <string name="use_qwen3asr17b">Same 30 languages as 0.6B. More than twice the storage.</string>
     <string name="use_qwencleoasr17b">Arabic only. Specializes in Egyptian Arabic.</string>
     <string name="use_ivritwhisperlargev3turbo">Whisper for Hebrew dictation.</string>
     <string name="use_coheretranscribe">Original 14-language model. One hint at a time.</string>
-    <string name="use_coheretranscribe2">Full second generation. One language hint at a time.</string>
-    <string name="use_coheretranscribe2nano">Same 14 languages as full v2. Saves about 1.82 GB.</string>
+    <string name="use_coheretranscribe2">One language hint at a time. Peak memory unverified.</string>
+    <string name="use_coheretranscribe2nano">Same 14 languages as full v2. Saves about 1.82 GB. Peak memory unverified.</string>
     <string name="use_koasrnano450m">Korean-focused. Includes English, excludes Spanish.</string>
     <string name="use_underdogbark3pro">Verbatim English, including fillers.</string>
     <string name="use_underdogbark3clean">English with fewer fillers and repetitions.</string>

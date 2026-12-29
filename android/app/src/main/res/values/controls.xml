@@ -20,7 +20,7 @@
     <string name="sentence_offers">Suggest sentence starters</string>
     <string name="pause_offers">Predict when the cursor rests</string>
     <string name="log_speed">Measure model performance</string>
-    <string name="stats_help">Track speed, languages and prediction outcomes on this device. No uploads. Text is off by default.</string>
+    <string name="stats_help">Compare prediction sources, offers, picks and speed by typing settings on this device. No uploads. Text is off by default.</string>
     <string name="log_examples">Include prediction examples</string>
     <string name="examples_help">Save proposed phrases with up to 80 preceding characters. This can include private messages. Password fields and private typing are excluded. Turning this off keeps past examples until you erase them.</string>
     <string name="stop_logging">Stop recording on this device. Delete all saved analytics, including examples?</string>
@@ -31,11 +31,11 @@
     <string name="stats_window">Newest events only · up to 144 KB. Refresh before copying to include recent typing.</string>
     <string name="copy_log">Copy analytics</string>
     <string name="copy_private">Includes personal text. Only paste into a trusted destination.</string>
-    <string name="copy_numbers">Timings and outcomes only · JSON Lines</string>
+    <string name="copy_numbers">Timings, outcomes and settings · JSON Lines</string>
     <string name="storage_error_log">Could not save all changes. Check free space and try again.</string>
     <string name="copy_error_log">Could not copy. Try again.</string>
     <string name="log_copied">Copied to the clipboard</string>
-    <string name="stats_legend">Median is the middle time. 95% of requests finished within p95. A dismissal means the suggestion disappeared without a decision.</string>
+    <string name="stats_legend">A strip offer is a set of suggestions sent to the keyboard. An update changes its source. Backspace after a pick does not prove a mistake. Median is the middle time. 95% of requests finished within p95. A dismissal means the suggestion disappeared without a decision.</string>
     <string name="hint_short">Space</string>
     <string name="more_matches">Show more matches</string>
     <string name="block_word">Stop suggesting “%1$s”?</string>

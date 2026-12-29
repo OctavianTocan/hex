@@ -9,3 +9,27 @@ Source: Tavi, approved compact picker proposal, 2026-12-29.
 @cc [owner:OctavianTocan,label:android] installed-model-removal
 Installed model deletion MUST require independent, named confirmation explaining shared effects. Removing a speech pin MUST preserve the selection. Removing a writer MUST clear matching choices for both tasks. Removing Faster English MUST preserve manual opt-out.
 Source: Tavi, approved compact picker proposal, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] punctuation-boundary
+With automatic punctuation spacing enabled, typing a word before a separated suffix MUST preserve the suffix separator and provide one gap after the punctuation cluster. Consuming a picked or borrowed space MUST NOT arm double-space period.
+Source: Tavi, correction and spacing plan, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] anchored-correction
+A delayed or refused word replacement MUST NOT move the caret independently into surrounding text or trigger a duplicate write.
+Source: Tavi, completed-word and hostile-editor regression review, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] speech-load-errors
+A cold model load MUST preserve Android memory checks and distinguish system pressure, insufficient available memory, unsupported architecture and native allocation failure without logging content or silently changing models.
+Source: Tavi, model compatibility and memory review, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] private-correction-trace
+Correction diagnostics MUST start only by separate opt-in, exclude private and restricted fields, retain only bounded decision metadata in memory, clear on stop or expiry and export only on explicit request after preview.
+Source: Tavi, private diagnostics approval, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] prediction-settings
+Opted-in typing measurements MUST preserve the settings at decision time, distinguish word and phrase preferences from the serving source and keep picks tied to their original offer. Settings summaries MUST NOT contain user text, app identities, profile names or the contents of a preferences file.
+Source: Tavi, settings and prediction quality follow-up, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] prediction-strip
+The next-word strip MUST preserve the selected predictor, apply existing vocabulary restrictions and ignore stale results. A delayed downloaded response MUST NOT replace a published contextual offer. Strip ranking MUST NOT change the correction or ghost phrase scoring policy.
+Source: Tavi, settings and prediction quality follow-up, 2026-12-29.

@@ -20,13 +20,33 @@ internal object OwnSpeech {
     fun whole(context: Context) = memory(context).totalMem
 
     /** Whether the phone has the memory to load it now. */
-    fun fits(context: Context, model: Model) = memory(context).let { !it.lowMemory && it.availMem > needs(model) }
+    private fun admits(info: ActivityManager.MemoryInfo, model: Model) =
+        !info.lowMemory && info.availMem > needs(model)
+
+    fun fits(context: Context, model: Model) = admits(memory(context), model)
+
+    fun requireRoom(context: Context, model: Model) {
+        val info = memory(context)
+        val required = needs(model)
+        if (admits(info, model)) return
+        val reason = if (info.lowMemory) ly.anoma.hex.R.string.voice_system_pressure
+            else ly.anoma.hex.R.string.model_voice_memory
+        throw SpeechUnavailable(context.getString(reason, model.name, info.availMem / 1_048_576, required / 1_048_576 + 1))
+    }
 
     fun open(context: Context, model: Model, threads: Int): Boolean {
         if (holds(model)) return true
         free()
         val file = model.store.verified(context) ?: return false
-        session = try { Native.load(file.absolutePath, threads) } catch (_: UnsatisfiedLinkError) { 0L }
+        val result = try { Native.load(file.absolutePath, threads) } catch (_: UnsatisfiedLinkError) { 0L }
+        val reason = when (result) {
+            -1L -> ly.anoma.hex.R.string.voice_architecture
+            -2L -> ly.anoma.hex.R.string.voice_allocation
+            -3L -> ly.anoma.hex.R.string.voice_invalid_file
+            else -> null
+        }
+        if (reason != null) throw SpeechUnavailable(context.getString(reason, model.name))
+        session = result
         used = session != 0L || used
         held = model.id.takeIf { session != 0L }
         return session != 0L

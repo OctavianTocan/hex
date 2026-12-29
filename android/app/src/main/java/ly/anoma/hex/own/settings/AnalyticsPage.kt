@@ -18,6 +18,7 @@ import ly.anoma.hex.keyboard.hexClip
 
 @Composable
 internal fun AnalyticsPage() {
+    CorrectionTraceCard()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(false) }

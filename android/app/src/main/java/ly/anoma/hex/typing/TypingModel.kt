@@ -67,10 +67,11 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         for (i in 0 until n) out[i] = u8(blob + from + i)
         return n
     }
-    fun languageCost(prev: Int, word: Int): Double {
+    fun languageCost(prev: Int, word: Int): Double = told(prev, word, baseCost(prev, word))
+    private fun baseCost(prev: Int, word: Int): Double {
         val backoff = 0.92 + frequencyCost(word) * 0.125
         val pair = pair(prev, word)
-        return told(prev, word, if (pair >= 0) minOf(backoff, u8(bi + pair) * 0.125) else backoff)
+        return if (pair >= 0) minOf(backoff, u8(bi + pair) * 0.125) else backoff
     }
     /** The [most] likeliest of [some] after [previous]. Each cost is asked for once: the sentence may become known meanwhile,
      * and a sort whose costs change under it throws. */
@@ -135,7 +136,7 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     fun context(spelling: String) = neverSuggest.context(spelling, index(spelling))
     /** The three likeliest allowed words after `previous`; [fill] tops a short list up with the
      * commonest words. */
-    fun nextWords(previous: Int, swears: Boolean, fill: Boolean = true): List<String> {
+    fun nextWords(previous: Int, swears: Boolean, fill: Boolean = true, onRanked: ((String) -> Unit)? = null): List<String> {
         if (previous < 0) return completions("", swears, previous).map { text(it) }
         val best = ArrayList<Int>(4)
         for (at in int(rows + 4 * previous) until int(rows + 4 * (previous + 1))) {
@@ -145,9 +146,17 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
             if (i >= 0) best.add(i, at) else if (best.size < 3) best.add(at)
             if (best.size > 3) best.removeAt(3)
         }
-        val more = (habits?.next(previous).orEmpty() + sentence?.next(previous).orEmpty()).filter { !neverSuggest.blocks(it, swears, previous) }
+        val strip = if (onRanked != null) sentence?.strip(previous) else null
+        val ids = if (onRanked != null) strip?.ids else sentence?.next(previous)
+        val more = (habits?.next(previous).orEmpty() + ids.orEmpty()).filter { !neverSuggest.blocks(it, swears, previous) }
         val likeliest = best.map { int(seconds + 4 * it) }.let { own ->
-            if (more.isEmpty()) own else likeliest(own + more, previous, 3)
+            val ranking = strip?.ranking
+            if (ranking != null && more.isNotEmpty()) onRanked?.invoke(ranking.source)
+            if (more.isEmpty()) own else if (ranking == null) likeliest(own + more, previous, 3)
+            else (own + more).distinct().map { id ->
+                val value = ranking.cost(id, baseCost(previous, id))
+                id to (habits?.cost(previous, id, value) ?: value)
+            }.sortedBy { it.second }.take(3).map { it.first }
         }
         val result = likeliest.mapTo(ArrayList()) { text(it) }
         if (fill && result.size < 3) for (i in completions("", swears, previous)) { val w = text(i); if (w !in result) result.add(w); if (result.size == 3) break }

@@ -188,8 +188,7 @@ internal object SpeechModel {
         if (loads) {
             unload()
             freeEnglish()
-            if (!OwnSpeech.fits(app,model)) throw ly.anoma.hex.own.SpeechUnavailable(
-                app.getString(ly.anoma.hex.R.string.model_voice_memory,model.name))
+            OwnSpeech.requireRoom(app, model)
             if (!OwnSpeech.open(app,model,threads)) throw ly.anoma.hex.own.SpeechUnavailable(
                 app.getString(ly.anoma.hex.R.string.voice_load_error,model.name))
             opened++

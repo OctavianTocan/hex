@@ -265,7 +265,11 @@
     <string name="custom_voice_sounds">Custom voice sounds</string>
     <string name="tonette_results">%1$d matching sounds</string>
     <string name="model_not_installed">%1$s is selected but needs a download.</string>
-    <string name="model_voice_memory">There isn’t enough free memory for %1$s right now.</string>
+    <string name="model_voice_memory">%1$s needs %3$d MiB free. Android reports %2$d MiB.</string>
+    <string name="voice_system_pressure">Android reports low memory. Try %1$s again later.</string>
+    <string name="voice_architecture">This version cannot run %1$s. Choose another model.</string>
+    <string name="voice_allocation">Memory allocation failed while opening %1$s.</string>
+    <string name="voice_invalid_file">Couldn’t read %1$s. Check the model download.</string>
     <string name="model_current">Current dictation model</string>
     <string name="model_fallback">Selected · using %1$s for now</string>
     <string name="grammar_manual">Quick checks are English only. Use a writing model that supports your language.</string>
@@ -386,4 +390,11 @@
     <string name="voice_downloaded">Downloaded</string>
     <string name="voice_latest">Latest</string>
     <string name="voice_restore">Show transcript</string>
+    <string name="trace_name">Trace corrections and spacing</string>
+    <string name="trace_help">Off by default. Keep up to 128 decisions and their typing settings in memory for 10 minutes. No words or app names. Only ordinary text fields qualify. Turning off clears the trace.</string>
+    <string name="trace_preview">Review decisions</string>
+    <string name="trace_clear">Stop and clear</string>
+    <string name="trace_export">Save reviewed report…</string>
+    <string name="trace_saved">Report saved</string>
+    <string name="trace_legend">Hold reserves a gap for the next word. Pad adds a space. Advance crosses an existing separator. Unverified means the editor did not confirm the expected result immediately. Save only to a private location.</string>
 </resources>

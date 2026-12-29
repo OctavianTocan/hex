@@ -96,7 +96,10 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         wide?.suggest(gate, text, "", limit, level, swears, null)
 
     @Volatile private var heard: Heard? = null
-    private class Request(val text: String, val prompt: String) {
+    private class Request(val text: String, val prompt: String, val general: Boolean) {
+        val started = System.nanoTime()
+        var delivered = false
+        var deepReady = false
         @Volatile var quick: FloatArray? = null
         @Volatile var downloaded: FloatArray? = null
     }
@@ -108,6 +111,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         if (asked != null) Language.words.discardContext()
         asked = null
         heard = null
+        published = null
     }
 
     /** What [word] costs after [previous] when the word pairs say [cost], in nats. */
@@ -117,7 +121,18 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         return -ln((1 - now.share) * exp(-cost) + now.share * now.chances[word])
     }
 
-    fun next(previous: Int): List<Int> = heard?.takeIf { it.previous == previous }?.likeliest.orEmpty()
+    // A newer score may inform correction and prefix completion without changing
+    // the set published to a strip that is already taking taps.
+    class Strip(val previous: Int, val ids: List<Int>, val ranking: WordBlend.Ranking)
+    @Volatile private var published: Strip? = null
+    fun strip(previous: Int) = published?.takeIf { it.previous == previous }
+    fun next(previous: Int) = heard?.takeIf { it.previous == previous }?.likeliest.orEmpty()
+
+    private val conversationWords by lazy {
+        runCatching {
+            context.assets.open("nets/memory-${model.language}.bin").use { DraftNetwork(ByteBuffer.wrap(it.readBytes())) }
+        }.getOrNull()
+    }
 
     /** The likeliest of the words from one number until another, as [TypingModel.range] gives a prefix's, that are longer than it. */
     fun completions(range: Long, prefix: Int, previous: Int): List<Int> {
@@ -139,16 +154,16 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     /** [text] now stands before the cursor and [previous] is its last word. [ready] is called, on another thread, once what
      * comes next is known, unless it already was or the text went on meanwhile. */
-    @Synchronized fun follow(text: String, previous: Int, measure: Boolean = false, ready: () -> Unit) {
+    @Synchronized fun follow(text: String, previous: Int, settings: PredictionSettings? = null, ready: () -> Unit) {
         val said = text.trimEnd()
         if (previous < 0 || said.isEmpty()) { forget(); return }
-        if (said == asked?.text) return
-        // What it knew was about another text.
-        val request = Request(said, PredictionWindow.next(asked?.prompt, said))
-        asked = request; heard = null
         val general = useDownload(context) && model.language in KNOWN && Language.words.here(context)
+        if (said == asked?.text && asked?.general == general) return
+        // What it knew was about another text.
+        val request = Request(said, PredictionWindow.next(asked?.prompt, said), general)
+        asked = request; heard = null; published = null
         if (net == null && !general) return
-        val measurement = if (measure) KeyboardStats.consent else null
+        val measurement = if (settings != null) KeyboardStats.consent else null
         val sent = if (measurement == null) 0L else KeyboardStats.now()
         worker.execute {
             if (asked !== request) return@execute
@@ -157,33 +172,49 @@ internal class Sentence(private val context: Context, private val net: SentenceN
                 val near = net?.let { quick(it, said) }
                 if (measurement != null && net != null) KeyboardStats.event(measurement, "Next word", "Built-in",
                     if (near != null) "ranked" else "miss", KeyboardStats.now() - started, model.language,
-                    details = mapOf("queueMs" to started - sent))
+                    settings = settings, details = mapOf("queueMs" to started - sent))
                 request.quick = near
                 // The strip changes once, not twice, while the language model keeps up.
-                if (near != null && !(general && keepsUp && Language.words.awake)) tell(request, previous, near, QUICK_SHARE, ready)
+                if (near != null) {
+                    if (general && keepsUp && Language.words.awake) {
+                        worker.schedule({ tell(request, previous, near, QUICK_SHARE, ready) }, SOON, TimeUnit.NANOSECONDS)
+                    } else tell(request, previous, near, QUICK_SHARE, ready)
+                }
+                val local = if (general) conversationWords?.let {
+                    try { it.read(said).choice("") } finally { it.forget() }
+                } else null
                 if (general) Language.words.run {
                     if (asked !== request) return@run
                     val from = System.nanoTime()
                     val far = if (useDownload(context)) deep(request.prompt) else null
                     val duration = System.nanoTime() - from
-                    keepsUp = far != null && duration < SOON
+                    if (asked !== request || !useDownload(context)) return@run
+                    keepsUp = far != null && System.nanoTime() - request.started < SOON
                     if (measurement != null) KeyboardStats.event(measurement, "Next word", "LFM2.5",
-                        if (far != null) "ranked" else "miss", duration / 1_000_000L, model.language,
-                        details = mapOf("totalMs" to KeyboardStats.now() - sent, "computeUs" to duration / 1000L))
+                        when { far == null -> "miss"; keepsUp -> "ranked"; else -> "ranked late" }, duration / 1_000_000L, model.language,
+                        settings = settings, details = mapOf("totalMs" to KeyboardStats.now() - sent, "computeUs" to duration / 1000L))
                     request.downloaded = far
                     val ranked = if (far != null && near != null) FloatArray(far.size) { DEEP * far[it] + (1 - DEEP) * near[it] } else far
-                    if (ranked != null) tell(request, previous, ranked, DEEP_SHARE, ready) else if (near != null) tell(request, previous, near, QUICK_SHARE, ready)
+                    if (ranked != null && far != null) {
+                        tell(request, previous, ranked, DEEP_SHARE, ready, WordBlend.rank(model, near, far, local))
+                    } else if (near != null) tell(request, previous, near, QUICK_SHARE, ready)
                 }
             }
         }
     }
 
-    private fun tell(request: Request, previous: Int, chances: FloatArray, share: Double, ready: () -> Unit) {
+    private fun tell(request: Request, previous: Int, chances: FloatArray, share: Double, ready: () -> Unit, strip: WordBlend.Ranking? = null) {
         if (asked !== request) return
         val result = Heard(previous, chances, best(chances, LIKELIEST, chances.indices), share)
+        val offer = if (strip == null) Strip(previous, result.likeliest, WordBlend.Ranking(chances, share, "Built-in"))
+            else Strip(previous, best(strip.scores, LIKELIEST, strip.scores.indices), strip)
         synchronized(this) {
-            if (asked !== request) return
-            heard = result
+            if (asked !== request || request.delivered && strip == null) return
+            if (strip != null || !request.deepReady) heard = result
+            if (strip != null) request.deepReady = true
+            if (request.delivered || strip != null && System.nanoTime() - request.started > SOON) return
+            published = offer
+            request.delivered = true
         }
         ready()
     }

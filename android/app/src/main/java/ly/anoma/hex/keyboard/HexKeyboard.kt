@@ -187,6 +187,10 @@ class HexKeyboard : InputMethodService() {
             secondLanguage = { TwoLanguages.second(this, typingLanguage) },
             privately = { PrivateTyping.on(this) },
             wholeSentence = { SentenceCheck.on(this) },
+            predictionSettings = {
+                ly.anoma.hex.own.PredictionSettings.capture(this, feedback, thumbProfiles.active.isNotEmpty(),
+                    typingLanguage, TwoLanguages.second(this, typingLanguage))
+            },
             underlineCorrections = { ly.anoma.hex.own.GrammarSettings.underlineFixes(this) },
             emojiNamed = { name -> emojiSearchIndex.load {}; emojiSearchIndex.index?.search(name, 3).orEmpty() })
     }

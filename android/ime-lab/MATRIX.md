@@ -1,0 +1,23 @@
+# Lab acceptance matrix
+
+Run the same cases before and after the change. Record the APK revision, API, ABI, keyboard locale, visible settings and initial selection. Separate a wrong precondition from a failing outcome. Use only disposable fields on the dedicated emulator. Never count source inspection, seeded text, installer success or a missing candidate as a passing interaction.
+
+| Area | Arrange and act | Observable requirement |
+| --- | --- | --- |
+| Text boundaries | Ordinary word, accepted pick, active typo and revisited typo. EN and ES, switch between fetch and tap. Insert comma, period, question, exclamation, colon, ?!, !! and ellipsis. | One word gap when enabled. No deleted neighbor. Check exact final text, selection, next letter, two Backspaces and undo. Retain times, schemes, URLs, smileys, ¿ and ¡. |
+| Revisits and suffixes | Put caret inside or just after a completed word, before space, multiple spaces, tab, newline, punctuation, existing word and at end. Inspect actual strip and choose the intended item. | Replace only owned range. Cross one ordinary space or supply one at end. Preserve punctuation, unselected neighbors and middle completion suffix. |
+| Host races | Real Android editor in deny, delay, reject and short modes. Also race two taps, move caret and switch host. | One mutation maximum. Rejection cannot move the caret. Never assume a partial context is a full field. Unconfirmed writes cannot teach learning. |
+| Space and gesture | Manual double Space at 949, 950 and 951 ms measured on device. Repeat after pick, crossed gap, swipe, alternate, correction and ghost. | Only two qualifying manual spaces may insert a period. Check before and after accepting predictions, with options on and off. Host CLI intervals alone do not prove an exact boundary. |
+| Dictation | Compact and expanded, ghost off and panel only. Start, collapse, reopen, cancel, Stop, OK. Use consented synthetic audio only. | Zero initial host preview when disabled. Show actual words, icon and restore while listening. No live waveform or switch row after Stop. Stable footprint, cancellation, exactly one final insertion. Record monotonic OK to visible editor and stop to ready separately, cold and warm. |
+| Speech | Verify pinned files and license, select each explicitly, cold load, reuse and switch. Compare unsupported architecture, invalid file, low system memory, estimate refusal, native allocation and decode. | Keep selection. No silent download or fallback. Verify native ARM64 and real decode separately from emulator translation and file metadata. Never override pressure. |
+| Trace | Start disabled, ordinary versus password, private, no-learning, exact and unknown fields. Repeat after opt-in. Clear, expire, restart, preview and save. | No rows while excluded or off. Limit 128 rows and ten minutes. Verify exported allowlist and absence of text, app, absolute coordinates, audio or raw inputs. |
+| Thumb | Same held-out prompts with fitting and adaptation both off, each alone and both on. Repeat with refinement disabled, change layout/profile/language, undo and reset. | Compare raw key and word accuracy, corrected outcomes, rescues and Backspaces separately. Preserve training and profile identity. No duplicate compensation. |
+| Settings | Inspect current, defaults and dependencies, model deletion cancel, split on eligible large screens, change layouts, test field hints both ways. | Split and field hints default off. Preserve incompatible saved choices, explicit model and independent suggestion preferences. No unexpected field access. |
+
+The executable editor scenarios cover a subset. Remaining cases require real UI evidence before they can be marked passed. A standalone TinyDroid preview would be a separate view-level check.
+
+## Comparing predictors
+
+- Use identical neutral prompts, layout, second language, personalization state and target words. Count first-choice and top-three hits, missing contexts and changes between samples. Record the selected preference and the actual source separately. Keep the ghost phrase model fixed.
+- Compare available ranking scores separately from real editor publication. In a supported Android lab, include cold start, a warm result before the deadline, a late result, a miss and a switch to built-in with unchanged text. The next-word strip may receive one contextual update. No late reorder, stale choice or model switch is allowed.
+- For separately authorized measurements, check that an offer, source update, picked physical slot and immediate backspace share the same ID. A backspace alone cannot establish an error. Verify that changing one setting produces a new setup while the earlier decision keeps its original values. No diagnostic examples are needed.
