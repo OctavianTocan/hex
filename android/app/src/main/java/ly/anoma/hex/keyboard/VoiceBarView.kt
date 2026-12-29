@@ -126,6 +126,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         scope.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         statusText.contentDescription = message
         val recording = phase == SpeechPhase.Opening || phase == SpeechPhase.Listening
+        if (phase == SpeechPhase.Idle) scope.dismiss(this)
         scope.visibility = if (phase != SpeechPhase.Idle) VISIBLE else GONE
         if (phase == SpeechPhase.Transcribing) scope.run(thinking = true) else if (!recording) scope.clear() else { if (phase == SpeechPhase.Opening) scope.clear(); scope.run(thinking = false) }
         check.alpha = if (phase == SpeechPhase.Transcribing) .4f else 1f
