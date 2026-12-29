@@ -1,9 +1,13 @@
 package ly.anoma.hex.own
 
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,12 +15,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.util.Locale
 import ly.anoma.hex.Action
 import ly.anoma.hex.Card
@@ -90,29 +97,80 @@ internal fun ModelPage(languageSettings: () -> Unit) {
         ly.anoma.hex.ChoiceRow(stringResource(R.string.models_auto), stringResource(R.string.own_model_hex), chosen == "", factory = true) { Models.choose(context, "") }
         AutomaticFiles()
     }
-    Comparisons(all)
     val (writes, others) = all.partition(::covers)
-    val comparisonLanguages = if (options.translate) emptyList() else options.languages.map { it.code }.distinct()
     val name = among.joinToString { it.label }
-    Label(stringResource(R.string.own_model_advice), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
-    Group(stringResource(R.string.guide_group, name), writes, chosen, route, comparisonLanguages, stringResource(R.string.guide_match, name))
-    Group(stringResource(R.string.own_model_not), others, chosen, route, comparisonLanguages, stringResource(R.string.guide_partial))
+    var place by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    var by by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(ModelOrder.Accuracy) }
+    val shown = place.coerceIn(among.indices)
+    val language = among[shown]
+    val ranking = remember(language, all, among) { ModelRanking(context, language, all, writes) }
+    if (ranking.picks.isNotEmpty()) {
+        Label(stringResource(R.string.model_picks, ranking.name), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
+        Card(Modifier.selectableGroup()) {
+            ranking.picks.groupBy({ it.second }, { it.first }).entries.forEachIndexed { i, (model, best) ->
+                if (i != 0) Rule()
+                ly.anoma.hex.ChoiceRow(best.map { stringResource(it) }.joinToString(" · "), model.name + " · " + size(model.bytes), model.id == chosen) { Models.choose(context, model.id) }
+            }
+        }
+    }
+    // Which language the order is for matters only where there are several.
+    if (among.size > 1) Tabs(among.map { it.label }, shown) { place = it }
+    if (writes.isNotEmpty()) {
+    Tabs(ModelOrder.entries.map { stringResource(it.title) }, by.ordinal) { by = ModelOrder.entries[it] }
+    val detail = if (by != ModelOrder.Accuracy) by.detail else when {
+        ranking.compared -> R.string.model_order_accuracy_detail
+        ranking.measured -> R.string.model_order_accuracy_few
+        else -> R.string.model_order_accuracy_none
+    }
+    Label(stringResource(detail, ranking.name), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
+    }
+    val sorted = ranking.sorted(writes, by)
+    // Said once above them instead of on each.
+    val (tested, untested) = if (by == ModelOrder.Accuracy && ranking.measured) sorted.partition { ranking.errors(it) != null } else sorted to emptyList()
+    Group(stringResource(R.string.guide_group, name), tested, chosen, route, ranking)
+    Group(stringResource(R.string.model_untested, ranking.name), untested, chosen, route, ranking)
+    // They write this language and not the others in use, so choosing one gives those up.
+    val (some, rest) = if (options.translate) emptyList<Model>() to others else others.partition { it.writes(language) }
+    Group(stringResource(R.string.model_only, ranking.name), ranking.sorted(some, by), chosen, route, ranking)
+    if (rest.isNotEmpty()) ly.anoma.hex.Fold(R.string.own_model_not, rest.size.toString(), initial = rest.any { it.id == chosen }) {
+        Group(null, ranking.sorted(rest, by), chosen, route, null)
+    }
+    Comparisons(all)
 }
 
+/** One of a few, side by side. */
 @Composable
-private fun Group(title: String, models: List<Model>, chosen: String, route: SpeechRoute, comparisonLanguages: List<String>, match: String) {
-    if (models.isEmpty()) return
-    Label(title, size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
-    Card(Modifier.selectableGroup()) {
-        models.forEachIndexed { i, model ->
-            if (i != 0) Rule()
-            key(model.id) { Choice(model, match, model.id == chosen, route, comparisonLanguages) }
+private fun Tabs(names: List<String>, at: Int, choose: (Int) -> Unit) {
+    Row(Modifier.selectableGroup().padding(horizontal = 4.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        names.forEachIndexed { i, name ->
+            val on = i == at
+            androidx.compose.foundation.layout.Box(Modifier.heightIn(min = 44.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+                .background(androidx.compose.ui.res.colorResource(if (on) R.color.accent else R.color.sheet))
+                .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { choose(i) }.padding(horizontal = 18.dp),
+                contentAlignment = androidx.compose.ui.Alignment.Center) {
+                androidx.compose.foundation.text.BasicText(name, style = androidx.compose.ui.text.TextStyle(fontFamily = ly.anoma.hex.inter, fontWeight = FontWeight.Medium,
+                    fontSize = 15.sp, color = androidx.compose.ui.res.colorResource(if (on) R.color.accent_ink else R.color.ink)))
+            }
         }
     }
 }
 
 @Composable
-private fun Choice(model: Model, match: String, on: Boolean, route: SpeechRoute, comparisonLanguages: List<String>) {
+private fun Group(title: String?, models: List<Model>, chosen: String, route: SpeechRoute, ranking: ModelRanking?) {
+    if (models.isEmpty()) return
+    if (title != null) Label(title, size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
+    Card(Modifier.selectableGroup()) {
+        models.forEachIndexed { i, model ->
+            if (i != 0) Rule()
+            key(model.id) { Choice(model, ranking, model.id == chosen, route) }
+        }
+    }
+}
+
+@Composable
+private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, route: SpeechRoute) {
     val context = LocalContext.current
     val observed by model.store.state.collectAsState()
     val state = remember(model,observed) {
@@ -130,29 +188,24 @@ private fun Choice(model: Model, match: String, on: Boolean, route: SpeechRoute,
             ModelStore.Problem.Space -> R.string.own_model_space
             ModelStore.Problem.Server -> R.string.own_model_stopped
         }, size)
+        State.Available -> size
         else -> FileStatus(now) + " · " + size
     }
     val record = review(Purpose.Speech, model.id, model.store)
     Column {
-        val info = listOfNotNull(record?.use?.let { stringResource(it) },
-            languages(model) + " · " + match, note, memory(context, model)).joinToString("\n")
-        if (state == State.Ready) {
-            val status = if (on) {
-                if (route.reason == null) stringResource(R.string.selected_model,model.name)
-                else route.reason
-            } else stringResource(R.string.model_selectable)
-            InstalledModel(model.name, if (on) R.string.guide_remove_pin else R.string.guide_remove_file,
-                { remove(context, model) }) {
-                Line(model.name, info + "\n" + status, on) { Models.choose(context, model.id) }
-            }
-        } else Line(model.name, info + "\n" + when {
-            !on -> stringResource(R.string.voice_select_first)
-            state == State.Available -> stringResource(R.string.voice_chosen_pending)
-            else -> stringResource(R.string.selected_model,model.name)
-        }, on) {
-            Models.choose(context, model.id)
+        // The facts to choose by, then only what is unusual about its state.
+        val status = when {
+            on && state == State.Ready -> route.reason
+            on && state == State.Available -> stringResource(R.string.voice_chosen_pending)
+            else -> null
         }
-        SpeechDetails(model, record, comparisonLanguages)
+        val info = listOfNotNull(note + " · " + languages(model), memory(context, model), status).joinToString("\n")
+        if (state == State.Ready) InstalledModel(model.name, if (on) R.string.guide_remove_pin else R.string.guide_remove_file,
+            { remove(context, model) }) {
+            Line(model.name, info, on) { Models.choose(context, model.id) }
+        } else Line(model.name, info, on) { Models.choose(context, model.id) }
+        if (ranking != null) ModelMeasures(ranking, model)
+        SpeechDetails(model, record)
         if (state is State.Loading) ProgressMeter(state.received, model.bytes)
         when (state) {
             State.Ready -> Unit

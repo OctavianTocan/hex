@@ -272,7 +272,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Layout -> listOf(R.string.swiftkey_layout, R.string.compact_german, R.string.hungarian_qwerty, R.string.arabic_layout, R.string.korean_layout)
     Page.Gestures -> listOf(R.string.delete_words, R.string.delete_words_delay, R.string.delete_words_speedup,
         R.string.own_hardware_full, R.string.hardware_keyboard, R.string.hardware_shortcut_hold, R.string.hold_space, R.string.swipe_delete_letters)
-    Page.VoiceBehavior -> listOf(R.string.recent_languages_first, R.string.voice_only_mode, R.string.voice_bar_first, R.string.voice_bar_from_menu, R.string.speech_requests)
+    Page.VoiceBehavior -> listOf(R.string.recent_languages_first, R.string.voice_only_mode, R.string.voice_bar_first, R.string.voice_bar_from_menu, R.string.voice_bar_editing, R.string.speech_requests)
     Page.Writing -> listOf(R.string.models_nano, R.string.own_nano, R.string.nano_check_again)
     Page.PredictionModel -> listOf(R.string.models_words, R.string.use_prediction)
     Page.GrammarModel -> ly.anoma.hex.own.Writer.entries.map { it.title }
@@ -293,7 +293,7 @@ private fun labels(dest: Page) = when (dest) {
         ly.anoma.hex.own.Trail.entries.map { it.title } + listOf(R.string.own_press, R.string.own_trail, R.string.settings_popups, R.string.popup_options,
         R.string.own_motion_speed, R.string.own_motion_strength, R.string.effect_pressed, R.string.own_motion_size, R.string.own_release,
         R.string.own_motion_stay, R.string.own_trail_width, R.string.own_trail_length, R.string.own_trail_fade)
-    Page.Dictation -> listOf(R.string.field_words, R.string.settings_translate, R.string.settings_clean, R.string.listen_for_language, R.string.own_screen, R.string.dictation_vocabulary, R.string.dictation_lowercase, R.string.dictation_format_lists, R.string.dictation_end_with_period, R.string.dictation_spoken_punctuation)
+    Page.Dictation -> listOf(R.string.field_words, R.string.settings_translate, R.string.voice_edit, R.string.settings_clean, R.string.listen_for_language, R.string.own_screen, R.string.dictation_vocabulary, R.string.dictation_lowercase, R.string.dictation_format_lists, R.string.dictation_end_with_period, R.string.dictation_spoken_punctuation)
     Page.Haptics -> listOf(R.string.settings_haptics, R.string.key_vibration, R.string.hold_click, R.string.slide_ticks,
         R.string.tap_press, R.string.tap_release, R.string.tap_start, R.string.tap_end, R.string.tap_word, R.string.tap_mute)
     Page.Audio -> listOf(R.string.silent_keys, R.string.dictation_sounds, R.string.key_click_volume)

@@ -447,6 +447,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 SpeechRequests.setEnabled(context, it); speechRequests = it
                             }
                             Rule()
+                            Toggle(stringResource(R.string.voice_bar_editing), stringResource(R.string.voice_bar_editing_detail),
+                                remember(revision) { typing.voiceBarEditing }, noteLines = Int.MAX_VALUE) { typing.voiceBarEditing = it }
+                            Rule()
                             Available(setup.mic || voiceBarFromMenu, stringResource(R.string.need_microphone)) {
                             Toggle(stringResource(R.string.voice_bar_from_menu), stringResource(R.string.voice_bar_from_menu_detail),
                                 voiceBarFromMenu) { typing.voiceBarFromMenu = it }
@@ -536,6 +539,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 listening -> R.string.settings_translate_heard
                                 else -> R.string.settings_translate_detail
                             }), translate, enabled = translatable) { speech.translation = it }
+                            var voiceEdits by remember(revision) { mutableStateOf(speech.voiceEdits) }
+                            Rule(); Toggle(stringResource(R.string.voice_edit), stringResource(R.string.voice_edit_detail), voiceEdits,
+                                default = true, noteLines = Int.MAX_VALUE) { voiceEdits = it; speech.voiceEdits = it }
                             Rule(); Toggle(stringResource(R.string.settings_clean),
                                 stringResource(if (cleanAvailable) R.string.settings_clean_detail else R.string.settings_clean_unavailable),
                                 clean, enabled = cleanAvailable, default = true) { speech.clean = it }

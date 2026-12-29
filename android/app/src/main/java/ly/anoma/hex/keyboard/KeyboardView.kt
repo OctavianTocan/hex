@@ -244,9 +244,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         draft.position(info)
         grammar.anchor(info)
     }
+    fun stopGrammar() = grammar.cancel()
     private fun checkGrammar() {
         if (menu.visibility == VISIBLE && menu.reviewing) grammar.highlight()
-        else if (!strip.recording && !strip.choosing && !asking && !keys.emojiOpen) grammar.schedule()
+        else if (!strip.recording && !strip.choosing && !asking && !keys.emojiOpen && !ime.voiceEdit.working) grammar.schedule()
         else grammar.cancel()
     }
     fun newGrammarField() {
@@ -333,8 +334,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** The strip's Clipboard tool: the menu's Clipboard page, which going back closes. */
     fun openClipboard(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.clipboardPage(direct) }
     fun openEditing(direct: Boolean = true) { if (ime.engine.secure) return; openMenu(); if (menu.visibility == VISIBLE) menu.editPage(direct) }
-    fun openGrammar(direct: Boolean = true) { showMenu(true); if (menu.visibility == VISIBLE) menu.grammarPage(direct) }
-    fun openRewriting(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.rewritePage(direct) }
+    fun openGrammar(direct: Boolean = true) { ime.voiceEdit.stop(); showMenu(true); if (menu.visibility == VISIBLE) menu.grammarPage(direct) }
+    fun openRewriting(direct: Boolean = true) { ime.voiceEdit.stop(); openMenu(); if (menu.visibility == VISIBLE) menu.rewritePage(direct) }
     /** Somebody typed or said what to change on the page above, or nothing after all ([what] null). */
     fun rewriteAsked(kept: ly.anoma.hex.own.Written?, versions: List<String>, what: String?) {
         openRewriting(); if (menu.visibility == VISIBLE) menu.rewriteAsked(kept, versions, what)

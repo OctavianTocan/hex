@@ -457,8 +457,7 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
             finish()
         }
     }
-    val bar = Modifier.fillMaxWidth().clip(if (scene == Scene.Radiance) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(18.dp))
-        .background(colorResource(if (scene == Scene.Radiance) R.color.keyboard else R.color.sheet))
+    val bar = Modifier.fillMaxWidth()
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.keyboard))) {
     if (join != null) TopBarPicture(join, dictating = true)
     Column(Modifier.fillMaxWidth().padding(10.dp),
@@ -470,15 +469,9 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                         style = TextStyle(fontFamily = inter, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Color(ink)))
                 }
                 val back = Modifier.graphicsLayer { alpha = if (!live) 1f else if (scene == Scene.Radiance) .65f else .4f }
-                if (scene == Scene.Radiance) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
                     signal(back.then(bar).height(48.dp), alreadyClipped = true)
                     Box(Modifier.padding(horizontal = 6.dp)) { controls { mod -> said(mod.padding(horizontal = 4.dp)) } }
-                }
-                else controls { mod ->
-                    Box(mod.height(36.dp).clip(CircleShape).background(colorResource(R.color.sheet)), contentAlignment = Alignment.CenterStart) {
-                        signal(back.fillMaxSize().padding(horizontal = if (scene.fills) 0.dp else 6.dp), alreadyClipped = true)
-                        said(Modifier.padding(horizontal = 14.dp))
-                    }
                 }
             }
             2 -> {
@@ -501,11 +494,10 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                 }
             }
             else -> {
-                if (scene == Scene.Radiance) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
                     signal(bar.height(48.dp), alreadyClipped = true)
                     Box(Modifier.padding(horizontal = 6.dp)) { controls { mod -> androidx.compose.foundation.layout.Spacer(mod) } }
                 }
-                else controls { mod -> Box(mod) { signal(bar.padding(horizontal = if (scene.fills) 0.dp else 8.dp).height(36.dp)) } }
                 if (live) Label(words, size = 17, mod = Modifier.padding(vertical = 8.dp))
             }
         }

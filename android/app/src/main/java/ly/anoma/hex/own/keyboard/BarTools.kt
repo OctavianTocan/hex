@@ -65,8 +65,9 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
         }
 
         fun arrange(context: Context, tools: List<Pair<BarTool, Boolean>>) {
-            KeyLook(context).tools = tools.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
+            KeyLook(context).tools = saved(tools)
         }
+        fun saved(tools: List<Pair<BarTool, Boolean>>) = tools.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
     }
 }
 
@@ -145,17 +146,15 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>,
 internal const val BAR_ICON = 20
 internal const val BAR_ICON_SOLID = 21
 
-/** Every tool with its name, four across, at the top of the Hex menu. */
-internal fun toolGrid(context: Context, tools: List<BarTool>, use: (BarTool) -> Unit): View {
+/** An icon on a key with its name under it, as the Hex menu shows a tool. [on] fills it with the accent. */
+internal fun toolTile(context: Context, icon: Int, title: Int, on: Boolean = false): LinearLayout {
     val density = context.resources.displayMetrics.density
-    val look = KeyLook(context)
     fun dp(n: Int) = (n * density).roundToInt()
     fun face(color: Int) = GradientDrawable().apply { cornerRadius = 16 * density; setColor(context.getColor(color)) }
-    fun tile(tool: BarTool) = LinearLayout(context).apply {
+    return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(4), dp(4), dp(4), dp(4))
-        isFocusable = true; contentDescription = context.getString(tool.title)
-        val on = tool == BarTool.Private && PrivateTyping.on(context)
+        isFocusable = true; contentDescription = context.getString(title)
         addView(FrameLayout(context).apply {
             isDuplicateParentStateEnabled = true
             background = StateListDrawable().apply {
@@ -163,17 +162,23 @@ internal fun toolGrid(context: Context, tools: List<BarTool>, use: (BarTool) -> 
                 addState(intArrayOf(), face(if (on) R.color.accent else R.color.key))
             }
             addView(ImageView(context).apply {
-                setImageResource(look.icon(tool.icon))
+                setImageResource(KeyLook(context).icon(icon))
                 imageTintList = ColorStateList.valueOf(context.getColor(if (on) R.color.accent_ink else R.color.ink))
             }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }, LinearLayout.LayoutParams(-1, dp(48)))
         addView(TextView(context).apply {
-            setText(tool.title); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); useInter(500); includeFontPadding = false
+            setText(title); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); useInter(500); includeFontPadding = false
             setTextColor(context.getColor(R.color.ink)); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(-1, dp(22)))
-        setOnClickListener { use(tool) }
     }
+}
+
+/** Every tool with its name, four across, at the top of the Hex menu. */
+internal fun toolGrid(context: Context, tools: List<BarTool>, use: (BarTool) -> Unit): View {
+    fun dp(n: Int) = (n * context.resources.displayMetrics.density).roundToInt()
+    fun tile(tool: BarTool) = toolTile(context, tool.icon, tool.title, tool == BarTool.Private && PrivateTyping.on(context))
+        .apply { setOnClickListener { use(tool) } }
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(8), 0, dp(8), dp(4))

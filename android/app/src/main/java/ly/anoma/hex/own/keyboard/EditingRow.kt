@@ -28,13 +28,21 @@ internal enum class EditTool(val icon: Int, val title: Int, val direction: Int? 
     Redo(R.drawable.ic_own_redo, R.string.own_redo),
     Delete(R.drawable.ic_delete, R.string.own_edit_delete);
 
+    /** In the row until the person says otherwise. */
+    val standing get() = ordinal <= End.ordinal
+
     companion object {
         fun order(look: KeyLook): List<Pair<EditTool, Boolean>> {
             val saved = look.editOrder.split(',').mapNotNull { item ->
                 entries.find { it.name == item.removePrefix("-") }?.let { it to !item.startsWith("-") }
             }.distinctBy { it.first }
-            return saved + entries.filter { tool -> saved.none { it.first == tool } }.map { it to (it.ordinal <= End.ordinal) }
+            return saved + entries.filter { tool -> saved.none { it.first == tool } }.map { it to it.standing }
         }
+
+        /** [tools] as they are saved. The standard order is saved as nothing, so that it follows later versions. */
+        fun saved(tools: List<Pair<EditTool, Boolean>>) =
+            if (tools == entries.map { it to it.standing }) ""
+                else tools.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
     }
 }
 
@@ -50,7 +58,9 @@ internal enum class TopJoin(val title: Int, val detail: Int) {
 }
 
 /** A separate row so that the ordinary tools, autofill and suggestions are still available. */
-internal class EditingRow(context: Context, private val ime: HexKeyboard) : LinearLayout(context) {
+internal class EditingRow(context: Context, private val ime: HexKeyboard,
+                          /** Over the small voice bar: a pill of its own that no dictation and no top bar style touches. */
+                          private val floating: Boolean = false) : LinearLayout(context) {
     private val look = KeyLook(context)
     private val actions = object : EditActions(ime) {
         fun run(tool: EditTool) {
@@ -82,7 +92,8 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Line
     init {
         orientation = HORIZONTAL
         val ink = context.getColor(R.color.ink)
-        setPadding(dp(2f), dp(3f), dp(2f), dp(3f))
+        val side = dp(if (floating) 10f else 2f)
+        setPadding(side, dp(3f), side, dp(3f))
         val enabled = EditTool.order(look).filter { it.second }.map { it.first }
         val iconInset = if (enabled.size > 10) dp(2f) else dp(5f)
         for (tool in enabled) {
@@ -133,6 +144,11 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Line
     private val line = android.graphics.Paint().apply { color = TopJoin.line(context.getColor(R.color.ink)) }
     /** How the row meets the strip under it, and what it does during a dictation ([TopJoin]). */
     fun join(dictating: Boolean, emoji: Boolean = false) {
+        if (floating) {
+            background = GradientDrawable().apply { setColor(context.getColor(R.color.sheet)); cornerRadius = rowHeight / 2f }
+            clipToOutline = true; elevation = 3f * resources.displayMetrics.density
+            return update()
+        }
         val how = Moves.of(context).topJoin
         setBackgroundColor(how.fill(context.getColor(R.color.keyboard), context.getColor(R.color.ink)))
         this.dictating = dictating
@@ -143,7 +159,7 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard) : Line
     }
     override fun dispatchDraw(canvas: android.graphics.Canvas) {
         super.dispatchDraw(canvas)
-        if (Moves.of(context).topJoin == TopJoin.Line)
+        if (!floating && Moves.of(context).topJoin == TopJoin.Line)
             canvas.drawRect(0f, height - maxOf(1f, resources.displayMetrics.density), width.toFloat(), height.toFloat(), line)
     }
     // A faded row can't be pressed by accident.

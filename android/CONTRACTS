@@ -3,7 +3,7 @@ Compact dictation MUST keep the keyboard stationary and fill its field with the 
 Source: Tavi, approved compact picker proposal with improved single-line A, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] offline-model-comparison
-Model comparisons MUST stay offline and separate from selection and download. A rank MUST refer to one task and study with every reviewed file hash and revision still matched. Upstream results MUST NOT be presented as Android measurements.
+Model comparisons MUST stay offline and separate from selection and download. A numbered rank MUST refer to one task and study with every reviewed file hash and revision still matched. The model lists MUST say what they are ordered by. An error rate MUST order models only for the language it was measured in. Bars and "most accurate" MUST compare only figures from one named test. Models with a figure from another or unnamed test MUST follow those and say so, models without one come last, and speeds MUST be said to come from a computer. Writing models MUST NOT be ordered by a quality nobody measured. Upstream results MUST NOT be presented as Android measurements.
 Source: Tavi, approved compact picker proposal, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] installed-model-removal
@@ -36,7 +36,7 @@ Source: Tavi, settings and prediction quality follow-up, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] radiance-dictation
 Radiance MUST remain an optional recording scene. Its preview and keyboard MUST share the renderer, and its exit MUST NOT delay delivery or a new take.
-The Radiance glow MUST fill the rounded recording field to both ends without rectangular insets, including in the preview and exit overlay.
+Every recording scene MUST run across the whole bar behind the controls in Standard, Compact and the small bar. The Radiance glow MUST fill the rounded recording field to both ends without rectangular insets, including in the preview and exit overlay.
 In Standard, the Radiance field MUST be taller than its controls and keep both lower corners visible outside them. Its light MUST follow the lower outline and fade up both sides. Changing the control faces MUST NOT move their touch targets.
 Radiance MUST bloom from the center, respond to speech with traveling color and dots, contract on cancellation and ripple to the right only on success. Reduced motion MUST skip the transitions.
 Source: Tavi, Radiance dictation animation, phone screenshot and Cap ky58d1n398fq27p, 2026-12-29.
@@ -58,7 +58,7 @@ Retaking existing thumb practice MUST show old and new recorded tap and covered-
 Source: Tavi, approved overnight research follow-up, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] small-voice-bar
-Hide keys beside Cancel MUST collapse the keyboard into the small voice bar without stopping, restarting or discarding the dictation. Show keyboard MUST NOT finish or cancel it either. The keyboard MUST stay small after each dictation and in later fields until Show keyboard. Password fields MUST keep their keys.
+Hide keys beside Cancel MUST collapse the keyboard into the small voice bar without stopping, restarting or discarding the dictation. Show keyboard MUST NOT finish or cancel it either. The editing toolbar MUST stand over the small bar only when chosen in settings. The keyboard MUST stay small after each dictation and in later fields until Show keyboard. Password fields MUST keep their keys.
 Undo in the small bar MUST use the keyboard's own undo offer and its checks.
 Source: Tavi, Rambler recording and small keyboard request, 2026-12-29.
 
@@ -73,6 +73,10 @@ The small voice bar MUST NOT be overlapped by Android's keyboard buttons. Where 
 The top bar MUST join the strip as chosen in Recording view, one surface with a line by default. Its setting MUST picture the bar while typing and while dictating.
 Source: Tavi, annotated h4x and PixelBoard recording, 2026-12-29.
 
+@cc [owner:OctavianTocan,label:android] arrange-in-keyboard
+Arrange tools in the Hex menu MUST choose and order the top bar's and the editing row's tools without leaving the keyboard, and MUST read and write the same saved lists as Settings. It MUST save once and never rebuild the keyboard during a dictation, when the page is left in any way, and a tool that is new since then MUST still appear. Every move MUST also be offered to TalkBack.
+Source: Tavi, arrange the icons in the keyboard as in Gboard, 2026-12-29.
+
 @cc [owner:OctavianTocan,label:android] voice-bar-feel
 Every enabled button in the small voice bar and the voice-only bar MUST give one press vibration and one tap sound as the finger lands, through the same path and settings as the keyboard's other buttons. The dictation a button starts or ends MUST NOT add a second vibration, and Dictation sounds MUST replace that button's tap sound rather than join it.
 Disabled buttons and changes nobody tapped for MUST NOT play a tap sound. A dictation that starts or ends by itself keeps its vibration.
@@ -84,8 +88,8 @@ Finishing MUST go on with the same shapes. Loudness MUST set the height while li
 Source: Tavi, give the other animations what Radiance has, then rework them one by one, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] rewrite-one-path
-A tapped, typed, spoken or held-✓ change MUST go through the same Rewrite page, show its result first and change the field only on Replace, with Undo. Exact word and emoji changes MUST be made by rule and work without a writing model. Change again MUST work on the shown version and Back MUST return one step.
-Only a deliberate gesture may turn dictation into an instruction. A normal ✓ MUST type every word said. An instruction with no text to change MUST be typed, not lost, and Hide keys MUST NOT be offered while one is recorded.
+A tapped or typed change, Say a change and a held ✓ MUST go through the same Rewrite page, show the result first and change the field only on Replace, with Undo. Exact word and emoji changes MUST be made by rule and work without a writing model. Change again MUST work on the shown version and Back MUST return one step.
+With Edit by voice on, a normal ✓ MUST make the change when the last sentences can only mean one: they match a known phrase, are not asked as a question and there is text, and an exact change names a word that is there and not a thing ("the battery"). Everything else said MUST be typed. Its Undo MUST restore the text and type what was said. If the change can't be made, what was said MUST be typed. While a model works on it, no grammar check may ask one. An instruction with no text to change MUST be typed, not lost, and Hide keys MUST NOT be offered while one is recorded.
 While a change is typed, grammar checks, predictions, corrections and the editing row MUST leave the app's field alone. A model's changes MUST NOT be learned as the person's own fixes.
 Messages under How you write MUST come only from the person, be read only by Like me, and stay out of backups and templates.
 Source: Tavi, build Rambler's and Gboard's missing writing tools without duplicates or conflicts, 2026-12-29.

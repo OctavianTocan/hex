@@ -29,6 +29,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         NextDictation(R.string.keyboard_menu_next_dictation), Feedback(R.string.keyboard_menu_feedback),
         Accents(R.string.keyboard_menu_accents), Clipboard(R.string.keyboard_menu_clipboard),
         Grammar(R.string.grammar), Edit(R.string.own_edit), Rewrite(R.string.own_rewrite),
+        Arrange(R.string.arrange),
     }
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var page = Page.Home
@@ -37,6 +38,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         pictures = { ime.pictures.recent() }, pastePicture = { close(); ime.pictures.paste(it) }, secureField = { ime.engine.secure })
     private val edit = ly.anoma.hex.own.EditPage(context, body, ime)
     private val rewrite = ly.anoma.hex.own.RewritePage(context, body, ime, redraw = { show(Page.Rewrite) }, close)
+    private val arrange = ly.anoma.hex.own.ArrangePage(context, body, ime)
     private var direct = false
     private val prefs get() = ime.preferences
     init { addView(body); isFillViewport = true }
@@ -77,7 +79,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     fun rewriteAsked(kept: ly.anoma.hex.own.Written?, versions: List<String>, what: String?) = rewrite.asked(kept, versions, what)
     /** The menu is gone: nothing goes on behind it. */
     fun closed() {
-        rewrite.leave(); grammar.leave()
+        rewrite.leave(); grammar.leave(); arrange.leave()
         if (reviewing) body.removeAllViews()
     }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); closed() }
@@ -85,14 +87,16 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
 
     private fun show(next: Page) {
         // The Clipboard page redraws in place after a hold, Pin or Clear: it keeps its scroll.
-        val again = next == Page.Clipboard && page == Page.Clipboard
+        val again = (next == Page.Clipboard || next == Page.Arrange) && page == next
         if (next != page && alpha == 1f) body.fadeIn()
         if (reviewing && next != page) grammar.leave()
         if (page == Page.Rewrite && next != page) rewrite.leave()
+        if (page == Page.Arrange && next != page) arrange.leave()
         page = next; title(s(next.title)); body.removeAllViews(); if (!again) scrollTo(0, 0)
         when (next) {
             Page.Home -> {
                 body.addView(toolGrid(context, BarTool.now(ime, compact = false, all = true), use))
+                row(s(R.string.arrange), s(R.string.keyboard_menu_arrow)) { show(Page.Arrange) }
                 row(s(R.string.keyboard_menu_style), more(s(prefs.style.label))) { show(Page.Style) }
                 row(s(R.string.keyboard_menu_language), more(prefs.language?.label ?: automatic())) { show(Page.Language) }
                 if (prefs.translation && prefs.translatable)
@@ -150,6 +154,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
             Page.Edit -> edit.fill()
             Page.Grammar -> grammar.fill(body, { show(Page.Grammar) }, close)
             Page.Rewrite -> rewrite.fill()
+            Page.Arrange -> arrange.fill(::row) { show(Page.Arrange) }
         }
     }
 

@@ -214,10 +214,18 @@ internal fun WriterPage(grammar: Boolean) {
         }
     }
     Heading(R.string.local_for_role)
-    Label(stringResource(R.string.local_explained, role), size = 14, muted = true, mod = Modifier.padding(horizontal = 12.dp))
+    Label(stringResource(R.string.local_explained, role) + "\n" + stringResource(R.string.writer_order), size = 14, muted = true, mod = Modifier.padding(horizontal = 12.dp))
     if (!Language.able) Card { Entry(stringResource(R.string.models_device)) }
-    Writer.entries.filter { grammar || !it.grammarOnly }.sortedByDescending { it.model.store.state.value == State.Ready }.forEach { writer ->
-        key(writer) { Card { Fetch(writer.model, writer.title, writer.detail, writer, changed, revision, grammar) } }
+    // Nobody has scored these on one test, so they stand by size: the downloaded ones, those the phone has room for, the rest.
+    val offered = remember(files) { Writer.entries.filter { grammar || !it.grammarOnly }.sortedByDescending { it.model.bytes } }
+    val general = offered.filter { !it.grammarOnly && it.model.roomy(context) }
+    offered.sortedBy { if (it.model.store.state.value == State.Ready) 0 else if (it.model.roomy(context)) 1 else 2 }.forEach { writer ->
+        val badges = if (general.size < 2) emptyList() else listOfNotNull(R.string.writer_largest.takeIf { writer == general.first() },
+            R.string.model_smallest.takeIf { writer == general.last() })
+        key(writer) { Card {
+            if (badges.isNotEmpty()) Column(Modifier.padding(start = 16.dp, top = 12.dp)) { Badges(badges) }
+            Fetch(writer.model, writer.title, writer.detail, writer, changed, revision, grammar)
+        } }
     }
 }
 

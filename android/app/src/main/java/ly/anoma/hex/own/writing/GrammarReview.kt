@@ -88,7 +88,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     private var asked: SystemSpelling? = null
     private var again: Runnable? = null
     private fun active(at: Int) = generation == at && host.isShown && ime.isInputViewShown &&
-        ime.engine.grammarAllowed && !paused && enabled()
+        ime.engine.grammarAllowed && !paused && enabled() && !ime.voiceEdit.working
     private fun enabled() = Grammar.live(ime) || GrammarSettings.automatic(ime) || Spelling.on(ime)
     private fun skipped(one: Issue) = ignored.any { it.start == one.start && it.original == one.original && it.kind == one.kind }
     private fun spellingWords() = if (Spelling.on(ime)) ime.engine.spellingWords() else null

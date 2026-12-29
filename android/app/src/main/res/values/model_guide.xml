@@ -1,4 +1,22 @@
 <resources>
+    <string name="model_picks">Best for %1$s</string>
+    <string name="model_smallest">Smallest</string>
+    <string name="model_order_accuracy">Accuracy</string>
+    <string name="model_order_accuracy_detail">Models from the same %1$s test come first, the fewest mistakes on top. Then those from other tests, which can’t be compared exactly.</string>
+    <string name="model_order_accuracy_few">There are too few %1$s test results to compare. Models with one come first, then the recommended one, then the smallest.</string>
+    <string name="model_order_accuracy_none">There are no %1$s test results to compare here. The recommended model comes first, then the smallest.</string>
+    <string name="model_only">%1$s, but not all your languages</string>
+    <string name="model_untested">No %1$s result to compare</string>
+    <string name="model_order_speed">Speed</string>
+    <string name="model_order_speed_detail">Fastest first. Your phone is slower than the computer they were measured on, and the order can differ. Models nobody timed come last.</string>
+    <string name="model_order_size">Size</string>
+    <string name="model_order_size_detail">Smallest download first.</string>
+    <string name="model_errors">%1$s%% of words wrong</string>
+    <string name="model_errors_other">%1$s%% of words wrong, another test</string>
+    <string name="model_errors_letters">%1$s%% of characters wrong</string>
+    <string name="model_speed">%1$d× as fast as speech, on a computer</string>
+    <string name="writer_order">Nobody has tested these against each other. Downloaded ones come first, then the largest that suits your phone.</string>
+    <string name="writer_largest">Largest that suits your phone</string>
     <string name="guide_details">Model details</string>
     <string name="guide_compare">Compare upstream results</string>
     <string name="guide_english">English · short clips</string>
@@ -20,8 +38,6 @@
     <string name="guide_cpu">Requires asimddp and asimdhp on every CPU core. This device does not report both on every core.</string>
     <string name="guide_no_file">Not downloaded</string>
     <string name="guide_ready">Memory available now</string>
-    <string name="guide_match">Covers %1$s</string>
-    <string name="guide_partial">Different language or mode · check details</string>
     <string name="guide_auto">Automatic dictation files</string>
     <string name="guide_tiny">Whisper Tiny · 32 MB · bundled fallback for dictation and translation.</string>
     <string name="guide_small">Whisper Small · 190 MB · optional upgrade for dictation and translation</string>

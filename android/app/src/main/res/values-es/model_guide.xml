@@ -20,8 +20,6 @@
     <string name="guide_cpu">Requiere asimddp y asimdhp en todos los núcleos. Este dispositivo no indica ambas funciones en todos los núcleos.</string>
     <string name="guide_no_file">Sin descargar</string>
     <string name="guide_ready">Hay memoria disponible</string>
-    <string name="guide_match">Compatible con %1$s</string>
-    <string name="guide_partial">Idioma o modo diferente · consulta los detalles</string>
     <string name="guide_auto">Archivos de dictado automático</string>
     <string name="guide_tiny">Whisper Tiny · 32 MB · incluido para dictado y traducción.</string>
     <string name="guide_small">Whisper Small · 190 MB · mejora opcional para dictado y traducción</string>

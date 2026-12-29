@@ -25,7 +25,8 @@ import kotlin.math.roundToInt
  * [collapsed]: the keys are hidden in this field, from the recording strip or the Hex menu. A floating [VoicePill]
  * takes the full keyboard's place, waits idle for the next dictation and brings the keys back. */
 internal class VoiceBarView(context: Context, private val tap: () -> Unit, private val cancel: () -> Unit,
-                            expand: () -> Unit = {}, undo: () -> Unit = {}, switch: () -> Unit = {}, change: () -> Unit = {}, val collapsed: Boolean = false) : LinearLayout(context) {
+                            expand: () -> Unit = {}, undo: () -> Unit = {}, switch: () -> Unit = {}, change: () -> Unit = {}, val collapsed: Boolean = false,
+                            /** Stands over the small bar. */ val tools: ly.anoma.hex.own.EditingRow? = null) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
     private val look = ly.anoma.hex.own.KeyLook(context)
     private fun dp(value: Int) = (value * density).roundToInt()
@@ -80,6 +81,8 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
             insets
         }
         setPadding(dp(8), dp(6), dp(8), dp(REST))
+        orientation = VERTICAL
+        if (tools != null) addView(tools, LayoutParams(-1, tools.rowHeight).apply { bottomMargin = dp(6) })
         addView(small, LayoutParams(-1, dp(VoicePill.HEIGHT)))
     }
 
@@ -114,12 +117,8 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     }
 
     private fun placeScope() {
-        // Radiance and Tide take the entire pill behind the label. Other scenes sit beside it.
-        val target = if (scope.fills) well else row
-        if (scope.parent === target) return
-        (scope.parent as? android.view.ViewGroup)?.removeView(scope)
-        if (scope.fills) well.addView(scope, 0, FrameLayout.LayoutParams(-1, -1))
-        else row.addView(scope, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(8) })
+        // Every scene has the entire pill, behind the label.
+        if (scope.parent == null) well.addView(scope, 0, FrameLayout.LayoutParams(-1, -1))
     }
 
     /** [message] in the well, with the level only while recording.
@@ -131,6 +130,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         statusText.ellipsize = TextUtils.TruncateAt.START
         statusText.maxWidth = (width * .38f).toInt().coerceAtLeast(dp(48))
         statusText.text = transcript
+        scope.alpha = if (transcript.isEmpty()) 1f else if (scope.fillsWell) .65f else .4f
     }
 
     private val settings = ly.anoma.hex.typing.TypingPreferences(context)
@@ -158,7 +158,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     fun status(phase: SpeechPhase, message: String) {
         if (small != null) return small.status(phase, message)
         if (phase == SpeechPhase.Idle || phase == SpeechPhase.Opening) {
-            transcript = ""
+            transcript = ""; scope.alpha = 1f
             statusText.maxWidth = Int.MAX_VALUE
             statusText.ellipsize = TextUtils.TruncateAt.END
         }

@@ -238,6 +238,10 @@ internal class SpeechPreferences(private val context: Context) {
     var clean: Boolean
         get() = prefs.getBoolean("clean", true)
         set(value) { prefs.edit().putBoolean("clean", value).apply() }
+    /** "Make it shorter" changes the text instead of being typed ([ly.anoma.hex.own.VoiceEdit]). */
+    var voiceEdits: Boolean
+        get() = prefs.getBoolean("voiceEdits", true)
+        set(value) { prefs.edit().putBoolean("voiceEdits", value).apply() }
     var translation: Boolean
         get() = prefs.getBoolean("translation", false)
         set(value) { prefs.edit().putBoolean("translation", value).apply() }

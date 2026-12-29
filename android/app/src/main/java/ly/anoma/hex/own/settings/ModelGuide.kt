@@ -92,16 +92,11 @@ private fun Memory(bytes: Long, enough: Boolean) {
 }
 
 @Composable
-internal fun SpeechDetails(model: Model, record: Review?, languagesInUse: List<String>) {
+internal fun SpeechDetails(model: Model, record: Review?) {
     val context = LocalContext.current
     val comparisons = studies.filter { model.id in it.wer && it.current(Models.all(context)) }
-    // Rank each language separately. Never imply a score for mixed speech or translation.
-    val highlights = mutableListOf<String>()
-    for (code in languagesInUse) {
-        val study = comparisons.firstOrNull { it.language == code } ?: continue
-        highlights.add(stringResource(study.title) + " · " + study.result(model.id))
-    }
-    GuideDetails(summary = highlights.takeIf { it.isNotEmpty() }?.joinToString("\n")) {
+    GuideDetails {
+        record?.use?.let { Label(stringResource(it), size = 14) }
         val locale = Locale.getDefault()
         val languages = if ("*" in model.languages) DictationLanguage.entries.joinToString { it.label }
             else model.languages.joinToString { Locale.forLanguageTag(it).getDisplayLanguage(locale).ifBlank { it } }

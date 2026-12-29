@@ -12,6 +12,8 @@
     <string name="own_letter_size">Letter size</string>
     <string name="own_corners">Key corners</string>
     <item name="own_felt" type="id" />
+    <item name="arrange_earlier" type="id" />
+    <item name="arrange_later" type="id" />
     <string name="own_icons">Icons</string>
     <string name="own_icons_google">Google</string>
     <string name="own_icons_opencode">OpenCode</string>
@@ -74,7 +76,6 @@
     <string name="own_model">Dictation model</string>
     <string name="own_model_hex">Uses the default speech engine for your language and translates with Whisper.</string>
     <string name="own_model_advised">Best for %1$s</string>
-    <string name="own_model_advice">You can select any model. If it needs a different language, h4x keeps your choice and offers a switch.</string>
     <string name="own_model_also">Also for %1$s</string>
     <string name="own_model_not">Other languages and modes</string>
     <string name="own_model_mb">%1$d MB</string>
@@ -159,6 +160,12 @@
     <string name="own_rewrite_friendlier">Friendlier</string>
     <string name="own_rewrite_formal">More formal</string>
     <string name="own_rewrite_points">Bullet points</string>
+    <string name="voice_edit">Edit by voice</string>
+    <string name="voice_edit_detail">End with “make it shorter” or “change Saturday to Sunday” and h4x changes your text. Undo types what you said instead.</string>
+    <string name="voice_edit_working">Changing your text…</string>
+    <string name="voice_edit_done">Changed. Tap to undo and type it instead</string>
+    <string name="voice_edit_model_bar">Needs a writing model</string>
+    <string name="voice_edit_model">Typed as you said it. Tap to set up a writing model</string>
     <string name="rewrite_longer">More detail</string>
     <string name="rewrite_emoji">Add emoji</string>
     <string name="rewrite_mine">Like me</string>
@@ -363,6 +370,13 @@
     <string name="own_three">3</string>
     <string name="own_four">4</string>
     <string name="own_five">5</string>
+    <string name="arrange">Arrange tools</string>
+    <string name="arrange_how">Tap to show or hide. Hold and drag to move. Go back to save.</string>
+    <string name="arrange_bar">Top bar</string>
+    <string name="arrange_hidden">Hidden</string>
+    <string name="arrange_shown">Shown</string>
+    <string name="arrange_earlier">Move earlier</string>
+    <string name="arrange_later">Move later</string>
     <string name="own_editing_row">Editing row</string>
     <string name="own_editing_detail">Add a second strip above suggestions. Drag to reorder the tools. All enabled tools fit in one row.</string>
     <string name="own_edit_repeat">Hold arrows to repeat</string>
