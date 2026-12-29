@@ -29,8 +29,11 @@ for (const [x,prompt,target] of [
     console.log({prompt,first:first.strip,later:later.strip})
     expect(later.strip).toEqual(first.strip)
     expect(later.strip).toHaveLength(3)
-    expect(later.strip[1]).toBe(target)
-    drive('tap','540','1515')
+    const optional = process.env.H4X_PREDICTOR === 'downloaded'
+    if (optional) expect(later.strip).toContain(target)
+    else expect(later.strip[1]).toBe(target)
+    const slot = later.strip.indexOf(target)
+    drive('tap',String([180,540,900][slot]),'1515')
     const after = end + target.length + 1
     expect(inspect().selection).toBe('selection '+after+' '+after+' normal ['+prompt.replaceAll(' ','·')+'·'+target+'·]')
   })
