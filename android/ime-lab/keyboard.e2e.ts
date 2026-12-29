@@ -103,3 +103,43 @@ for (const [mode,x,y] of [['deny',405,490],['delay',670,490],['reject',150,610],
     else expect(result).toBe('We can meet |tomorrow.')
   })
 }
+
+function typo() {
+  seed(930,360)
+  tap(486,1660)
+  tap(270,1660)
+  tap(645,1840)
+  expect(inspect()).toBe('Teh|')
+}
+function twice() { drive('tap','536','2161','--count','2','--interval-ms','170') }
+
+test('a pick and a consumed Space cannot arm a period', async () => {
+  typo()
+  tap(538,1515)
+  expect(inspect()).toBe('The |')
+  twice()
+  expect(inspect()).toBe('The  |')
+})
+test('two manual spaces still give a period', async () => {
+  seed(150,360)
+  expect(inspect()).toBe('hello|')
+  twice()
+  expect(inspect()).toBe('hello. |')
+})
+test('punctuation accepts the correction and provides one gap', async () => {
+  typo()
+  tap(216,2170)
+  expect(inspect()).toBe('The, |')
+  tap(325,2010)
+  expect(inspect()).toBe('The, x|')
+})
+test('autocorrection followed by a prose colon', async () => {
+  typo()
+  tap(536,2161)
+  expect(inspect()).toBe('The |')
+  tap(75,2162)
+  tap(540,2010)
+  tap(75,2162)
+  tap(325,2010)
+  expect(inspect()).toBe('The: x|')
+})
