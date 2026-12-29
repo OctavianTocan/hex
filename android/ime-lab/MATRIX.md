@@ -15,3 +15,9 @@ Run the same cases before and after the change. Record the APK revision, API, AB
 | Settings | Inspect current, defaults and dependencies, model deletion cancel, split on eligible large screens, change layouts, test field hints both ways. | Split and field hints default off. Preserve incompatible saved choices, explicit model and independent suggestion preferences. No unexpected field access. |
 
 The executable editor scenarios cover a subset. Remaining cases require real UI evidence before they can be marked passed. A standalone TinyDroid preview would be a separate view-level check.
+
+## Comparing predictors
+
+- Use identical neutral prompts, layout, second language, personalization state and target words. Count first-choice and top-three hits, missing contexts and changes between samples. Record the selected preference and the actual source separately. Keep the ghost phrase model fixed.
+- Compare available ranking scores separately from real editor publication. In a supported Android lab, include cold start, a warm result before the deadline, a late result, a miss and a switch to built-in with unchanged text. The next-word strip may receive one contextual update. No late reorder, stale choice or model switch is allowed.
+- For separately authorized measurements, check that an offer, source update, picked physical slot and immediate backspace share the same ID. A backspace alone cannot establish an error. Verify that changing one setting produces a new setup while the earlier decision keeps its original values. No diagnostic examples are needed.

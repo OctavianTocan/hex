@@ -67,13 +67,27 @@ public final class Editor extends Activity {
             if (field.getText().toString().equals("We can mee tomorrow.")) field.setSelection(9);
         });
         form.addView(revisit);
+        LinearLayout prompts = new LinearLayout(this);
+        for (String id : new String[]{"thanks","help","let","private"}) {
+            Button button = new Button(this);
+            button.setText(id);
+            button.setAllCaps(false);
+            button.setOnClickListener(v -> seed(id));
+            prompts.addView(button,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        form.addView(prompts);
         setContentView(form);
         seed("gap");
     }
 
     private void seed(String id) {
         mode = java.util.Set.of("deny","delay","short","reject").contains(id) ? id : "normal";
+        field.setImeOptions(EditorInfo.IME_ACTION_DONE | (id.equals("private")
+            ? EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING : 0));
         String sample = switch (id) {
+            case "thanks", "private" -> "Thank you so|";
+            case "help" -> "Can you help|";
+            case "let" -> "Let me|";
             case "empty" -> "|";
             case "revisit" -> "We can mee tomorrow.|";
             case "end" -> "hello|";

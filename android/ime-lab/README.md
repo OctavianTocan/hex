@@ -33,3 +33,13 @@ Use an onboarded lab instance only. In Writing tools → Models → Dictation, e
     E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 node_modules/.bin/e2e run settings.e2e.ts --retries 0 --reporter list
 
 A successful silent capture cannot establish recognition accuracy, loading of every weight or physical device latency. Confirm any speech performance claim with known synthetic speech and editor-visible text on a supported device. Never package the editor or its signing key in h4x.
+
+## Next-word suggestions
+
+Use the same editor and runner as the keyboard cases, with h4x in the foreground as the active input method and the editor field focused. Keep analytics and examples disabled. Run the following separately from the settings cases.
+
+    E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 node_modules/.bin/e2e run predictions.e2e.ts --retries 0 --reporter list
+
+Three English prompts use real Space, two consecutive accessibility snapshots and a tap on the center suggestion. The editor must contain exactly the expected completion plus one trailing space and the correct caret. The snapshots sample stability after Space. They cannot detect a change before the first snapshot. These cases assume the built-in predictor and an unpersonalized vocabulary. Inspect the active model in Settings before comparing results. On the x86_64 lab image the ARM dot-product and half-precision checks prevent using the downloaded model. Never override those checks.
+
+The private button seeds the same synthetic prompt as thanks with Android's no-personalized-learning flag. It exists for a separately authorized opt-in privacy check. No test in this directory enables diagnostics. When authorized, compare the ordinary and restricted field counts with examples off, change one setting, repeat in the ordinary field and inspect both setup summaries. Stop and clear after review. Keep private fields excluded even when the editor asks for suggestions.
