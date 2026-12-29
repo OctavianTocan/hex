@@ -20,12 +20,15 @@ internal object OwnSpeech {
     fun whole(context: Context) = memory(context).totalMem
 
     /** Whether the phone has the memory to load it now. */
-    fun fits(context: Context, model: Model) = memory(context).let { !it.lowMemory && it.availMem > needs(model) }
+    private fun admits(info: ActivityManager.MemoryInfo, model: Model) =
+        !info.lowMemory && info.availMem > needs(model)
+
+    fun fits(context: Context, model: Model) = admits(memory(context), model)
 
     fun requireRoom(context: Context, model: Model) {
         val info = memory(context)
         val required = needs(model)
-        if (!info.lowMemory && info.availMem > required) return
+        if (admits(info, model)) return
         val reason = if (info.lowMemory) ly.anoma.hex.R.string.voice_system_pressure
             else ly.anoma.hex.R.string.model_voice_memory
         throw SpeechUnavailable(context.getString(reason, model.name, info.availMem / 1_048_576, required / 1_048_576 + 1))

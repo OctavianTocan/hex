@@ -679,7 +679,14 @@ internal class KeyboardEngine(
         symbols = !symbols; more = false; symbolTyped = false; shift.forgetTap(); showPlane()
         val w = word
         if (w != null && w.token.isNotEmpty() && wordBeforeCursorMatches(w)) { showSuggestions(w); return }
-        resetTyping(); clearSpaces(); showStrip(emptyList())
+        // Changing planes edits no text. Keep the checked word and separator
+        // anchors for a colon after a correction or a letter after ?!. Never
+        // keep a double-space timer or swipe across the switch.
+        resetTyping()
+        spaceAnchor = null
+        pulledAnchor = null
+        swipeAnchor = null
+        showStrip(emptyList())
     }
     /** As on Gboard, a space after a symbol goes back to the letters. */
     fun spaced() {
@@ -2216,7 +2223,8 @@ internal class KeyboardEngine(
         val strays = value.length == 1 && !typedSpace && !physical && feedback.marksTakeFixSpace && pad == null && correctingField && plainTextField() &&
             SpaceRules.takesTypedSpace(value[0], b, word?.decoder?.model?.language?.let { it == "fr" } ?: (layoutLanguage() == Spoken.French))
         // After a sentence or a corrected word these begin a smiley, which keeps its space.
-        val smiley = value in ":;" && !exactField && b.dropLast(1).lastOrNull()?.let { it in ",.!?;" } == true
+        val smiley = value in ":;" && !exactField &&
+            (value == ";" && sameAnchor(fixedAnchor, b) || b.dropLast(1).lastOrNull()?.let { it in ",.!?;" } == true)
         if (strays || value.length == 1 && SpaceRules.takesPickedSpace(value[0], exactField) && typedSpace && b.endsWith(" ") && !smiley) {
             clearSpaces()
             // Labs › Keyboard › Space after punctuation: the space goes after the mark instead ("here, "), and a space
@@ -2230,6 +2238,11 @@ internal class KeyboardEngine(
                 val after = advanceBefore(b, 1, inserted)
                 if (moves) pickedAnchor = after
                 else if (right?.startsWith(' ') == true) heldAnchor = after
+                trace(when {
+                    moves -> Reason.MARK_PAD
+                    heldAnchor != null -> Reason.MARK_HOLD
+                    else -> Reason.MARK_UNCHANGED
+                })
                 if (strays) pulledAnchor = after
                 showPredictions(after); inputDone(); sweepSoon(value, inserted); return
             }

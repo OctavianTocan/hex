@@ -6,6 +6,8 @@ internal object SpaceRules {
     /** Two spaces this close together after a word become ". " (Gboard: 0.87 s did, 1.07 s didn't). */
     const val DOUBLE_SPACE_MS = 950L
 
+    private val schemes = setOf("http", "https", "ftp", "file", "mailto", "tel", "sms", "geo", "content")
+
     /** Marks that take the space a picked suggestion typed ("Hello" picked, then "," gives "Hello,"). */
     const val CLAUSE_MARKS = ",.!?;:)]}"
 
@@ -32,6 +34,7 @@ internal object SpaceRules {
     fun bringsSpace(mark: Char, before: String): Boolean {
         if (mark !in ",.!?;:") return false
         val last = before.takeLastWhile { !it.isWhitespace() }
+        if (mark == ':' && last.lowercase() in schemes) return false
         val word = last.trimEnd('"', '”', '’', '\'')
         if (word.lastOrNull()?.isLetter() != true || word.any { it in "@/\\:._#=<>{}()[]&%$" || it.isDigit() }) return false
         return mark != '.' || word.length > 1 && !word.startsWith("www", ignoreCase = true)

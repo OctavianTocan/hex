@@ -9,7 +9,7 @@ import androidx.compose.runtime.setValue
 /** Main-thread only. No strings, cursor positions, editor identities or per-key events enter the buffer. */
 internal object CorrectionTrace {
     enum class Reason {
-        PICK_ADVANCE, PICK_INSERT, PICK_HOLD, PICK_UNVERIFIED, STALE_OFFER,
+        PICK_ADVANCE, PICK_INSERT, PICK_HOLD, PICK_UNVERIFIED,
         ACCEPTED_SPACE_CONSUMED, MANUAL_PERIOD, MARK_HOLD, MARK_PAD, MARK_UNCHANGED,
         CORRECTION_ON_SPACE, CORRECTION_ON_MARK
     }
