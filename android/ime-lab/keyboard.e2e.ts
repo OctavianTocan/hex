@@ -145,14 +145,15 @@ test('autocorrection followed by a prose colon', async () => {
 
 test('revisit a completed word and cross exactly one existing space', async () => {
   seed(150,490)
-  tap(510,187)
-  tap(268,189)
+  expect(inspect()).toBe('We can mee tomorrow.|')
+  tap(512,734)
   expect(inspect()).toBe('We can me|e tomorrow.')
   tap(536,1520)
   expect(inspect()).toBe('We can measure |tomorrow.')
 })
 test('swiped word and alternate accept a comma without swallowing the next gap', async () => {
   seed(930,360)
+  expect(inspect()).toBe('|')
   drive('swipe','479','1669','908','1669')
   expect(inspect()).toBe('To|')
   tap(538,1515)

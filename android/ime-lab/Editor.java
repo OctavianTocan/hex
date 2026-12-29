@@ -59,6 +59,14 @@ public final class Editor extends Activity {
             button.setOnClickListener(v -> seed(id));
             row.addView(button,new LinearLayout.LayoutParams(0,-2,1));
         }
+        // Move the real editor caret without inviting Android's spelling popup
+        // to intercept the next tap. The IME still receives onUpdateSelection.
+        Button revisit = new Button(this);
+        revisit.setText("Return to first word fragment");
+        revisit.setOnClickListener(v -> {
+            if (field.getText().toString().equals("We can mee tomorrow.")) field.setSelection(9);
+        });
+        form.addView(revisit);
         setContentView(form);
         seed("gap");
     }
@@ -67,6 +75,7 @@ public final class Editor extends Activity {
         mode = java.util.Set.of("deny","delay","short","reject").contains(id) ? id : "normal";
         String sample = switch (id) {
             case "empty" -> "|";
+            case "revisit" -> "We can mee tomorrow.|";
             case "end" -> "hello|";
             case "gap" -> "hello| next";
             case "hola" -> "hola| mañana";
