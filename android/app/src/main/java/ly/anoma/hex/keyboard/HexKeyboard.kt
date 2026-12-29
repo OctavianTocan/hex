@@ -600,10 +600,8 @@ class HexKeyboard : InputMethodService() {
         val swap = { if (bar == null) { modeChanged(keepDictation = true); bar?.enter() } }
         view?.slideAway(swap) ?: swap()
     }
-    /** The collapsed bar's Show keyboard: the keys again in the same field. A recording finishes as with ✓, so what
-     * was said still goes in. */
+    /** The collapsed bar's Show keyboard: the keys again in the same field. Only the view changes, so a dictation goes on. */
     private fun expandKeys() {
-        answer { finishSpeech() }
         feedback.voiceBarStays = false
         collapsed = false
         val swap = { if (bar != null) { modeChanged(keepDictation = true); view?.slideIn() } }

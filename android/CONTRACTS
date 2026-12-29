@@ -1,5 +1,5 @@
 @cc [owner:OctavianTocan,label:android] compact-dictation-status
-Compact dictation MUST keep the keyboard stationary and show only real transcript text or the current status. Accept MUST retire microphone levels immediately, retain the last real words while transcribing and leave cancellation available without delaying the final commit. Reduced motion MUST use a still indicator.
+Compact dictation MUST keep the keyboard stationary and fill its field with the chosen animation behind real transcript text. Status words MUST be left to accessibility, not drawn. Accept MUST retire microphone levels immediately, retain the last real words while transcribing and leave cancellation available without delaying the final commit. Reduced motion MUST use a still indicator.
 Source: Tavi, approved compact picker proposal with improved single-line A, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] offline-model-comparison
@@ -58,25 +58,29 @@ Retaking existing thumb practice MUST show old and new recorded tap and covered-
 Source: Tavi, approved overnight research follow-up, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] small-voice-bar
-Hide keys beside Cancel MUST collapse the keyboard into the small voice bar without stopping, restarting or discarding the dictation. The keyboard MUST stay small after each dictation and in later fields until Show keyboard. Password fields MUST keep their keys.
+Hide keys beside Cancel MUST collapse the keyboard into the small voice bar without stopping, restarting or discarding the dictation. Show keyboard MUST NOT finish or cancel it either. The keyboard MUST stay small after each dictation and in later fields until Show keyboard. Password fields MUST keep their keys.
 Undo in the small bar MUST use the keyboard's own undo offer and its checks.
 Source: Tavi, Rambler recording and small keyboard request, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] dictation-controls
 Standard, Compact, Expanded, both voice bars and their previews MUST share the same dictation control shapes with every animation: a scalloped Cancel and Show keyboard, a round Hide keys and a soft square Finish.
-A press MUST spread from the finger within that shape and fade on release. The microphone and Finish MUST morph into each other in the small bar.
+A press MUST spread from the finger within that shape and fade on release. The microphone and Finish MUST morph into each other in the small bar. Faces, icons and their places MUST keep Gboard's measured sizes (VoiceFace, KeyLook.voiceIcon). Cancel MUST turn into the tools button at once while the light folds into the middle.
 Source: Tavi, consistent dictation buttons and Gboard button states, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] pixel-bar
-With Google's icons chosen, the idle strip MUST show the tools and a sparkling microphone on scalloped faces instead of the Hex mark, and every dictation control MUST use that icon set. Other icon sets MUST keep their own icons and the Hex mark.
+With Google's icons chosen, the idle strip MUST show the tools and a sparkling microphone on scalloped faces instead of the Hex mark, and every dictation control and editing tool MUST use that icon set. Other icon sets MUST keep their own icons and the Hex mark.
 The small voice bar MUST NOT be overlapped by Android's keyboard buttons. Where they are hidden, holding Show keyboard MUST open the keyboard picker.
-The top bar MUST join the strip as chosen in Recording view, one surface with a line by default.
+The top bar MUST join the strip as chosen in Recording view, one surface with a line by default. Its setting MUST picture the bar while typing and while dictating.
 Source: Tavi, annotated h4x and PixelBoard recording, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] voice-bar-feel
 Every enabled button in the small voice bar and the voice-only bar MUST give one press vibration and one tap sound as the finger lands, through the same path and settings as the keyboard's other buttons. The dictation a button starts or ends MUST NOT add a second vibration, and Dictation sounds MUST replace that button's tap sound rather than join it.
 Disabled buttons and changes nobody tapped for MUST NOT play a tap sound. A dictation that starts or ends by itself keeps its vibration.
 Source: Tavi, missing taps in the small and voice-only bars, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] scene-choreography
+Every recording scene MUST open from the middle, let one crest travel along the bar, stand in more than one layer, and leave with a sweep on success or a fold on Cancel. Each MUST keep its own shapes. Loudness MUST still set the height, and an exit MUST NOT delay delivery or a new take. Reduced motion MUST skip all of it.
+Source: Tavi, give the other animations what Radiance has, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] tinyasr-packs
 TinyASR packs MUST be opt-in downloads pinned by revision, size and SHA-256, and MUST NOT change the selected or default model. Their engine MUST stay unloaded until a pack is used, recognize offline and stop when the dictation is discarded.

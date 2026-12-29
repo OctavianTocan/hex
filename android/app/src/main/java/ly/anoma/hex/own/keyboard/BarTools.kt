@@ -99,13 +99,16 @@ internal fun KeyboardView.use(tool: BarTool, ime: HexKeyboard) {
 
 /** The tools in the top bar, as Gboard's with one distance between them all, the menu before them and the Hex key after them
  * included, so that fewer of them stand further apart. The ones that don't fit are in the Hex menu. */
-internal class BarRow(context: Context, private val buttons: Map<BarTool, View>) : ViewGroup(context) {
+/* [edge]: how far the middles of the menu and the Hex key are from the row, in dp, where both are the same. */
+internal class BarRow(context: Context, private val buttons: Map<BarTool, View>,
+                      edge: Float? = null) : ViewGroup(context) {
     private val density = resources.displayMetrics.density
     private var tools = emptyList<BarTool>()
     private var shown = emptyList<BarTool>()
     private var place = 0
     /** From the menu's middle, which is this far before the row, to the Hex key's, in steps from one tool to the next. */
-    private val before = MENU / 2 * density
+    private val before = (edge ?: (MENU / 2)) * density
+    private val after = (edge ?: (KeyboardMetrics.HEX_KEY / 2)) * density
     private var step = 0f
     init { buttons.values.forEach(::addView) }
 
@@ -117,7 +120,7 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>)
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec); val height = MeasureSpec.getSize(heightMeasureSpec)
-        val whole = before + width + KeyboardMetrics.HEX_KEY / 2 * density
+        val whole = before + width + after
         val room = ((whole / (LEAST * density)).toInt() - 1).coerceAtLeast(1)
         // Undo is there only for a moment, so it comes last, and takes the last place when there is no other.
         val steady = tools - BarTool.Undo

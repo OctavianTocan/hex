@@ -73,6 +73,12 @@ internal class Heard {
         return levels[whole] + (levels[whole + 1] - levels[whole]) * (at - whole)
     }
     fun at(x: Float) = ago(32f * (1f - x.coerceIn(0f, 1f)))
+    /** This picture, to leave with after the next dictation has begun. */
+    fun still() = Heard().also {
+        levels.copyInto(it.levels); it.fraction = fraction; it.time = time; it.level = level
+        it.speed = speed; it.decay = decay; it.scale = scale; it.mirror = mirror
+        it.thinking = thinking; it.processingMs = processingMs
+    }
     companion object {
         const val EVERY = 75
         private const val MOST = 128
@@ -87,6 +93,9 @@ internal class Stage(val dp: Float) {
     /** Radiance's lower corners in pixels, or 0 for its usual contour. */
     var corner = 0f
     val radiance by lazy { RadianceScene() }
+    val show by lazy { SceneStage() }
+    /** The settings' many small tiles go without the echo. */
+    var plain = false
     var wide = 0f
     var high = 0f
     var ink = Color.BLACK
@@ -133,24 +142,22 @@ internal enum class Scene(val title: Int) {
         val saved = canvas.save()
         canvas.clipRect(0f, 0f, stage.wide, stage.high)
         canvas.scale(1f, if (heard.mirror) -heard.scale else heard.scale, stage.wide / 2f, stage.middle)
-        if (!heard.thinking) draw(canvas,stage,heard)
-        else {
-            val motion = android.animation.ValueAnimator.areAnimatorsEnabled()
-            val elapsed = if (motion) heard.processingMs else 400L
-            val t = (elapsed / 155f).coerceIn(0f,1f)
-            val blend = t*t*(3-2*t)
-            if (blend < 1f) {
-                val last = canvas.saveLayerAlpha(0f,0f,stage.wide,stage.high,
-                    (255*(1f-blend)).toInt())
-                draw(canvas,stage,heard)
-                canvas.restoreToCount(last)
-            }
-            processing(canvas,stage,(elapsed * heard.speed).toLong(),blend,motion)
-        }
+        stage.show.render(canvas, stage, this, heard)
         canvas.restoreToCount(saved)
     }
 
-    fun draw(canvas: Canvas, stage: Stage, heard: Heard) = with(stage) {
+    /** The last picture going away, [sweep] from 0 to 1. */
+    fun leave(canvas: Canvas, stage: Stage, heard: Heard, sweep: Float, cancelled: Boolean) {
+        if (this == Radiance) return stage.radiance.draw(canvas, stage, sweep, cancelled)
+        val saved = canvas.save()
+        canvas.clipRect(0f, 0f, stage.wide, stage.high)
+        canvas.scale(1f, if (heard.mirror) -heard.scale else heard.scale, stage.wide / 2f, stage.middle)
+        stage.show.leave(canvas, stage, this, heard, sweep, cancelled)
+        canvas.restoreToCount(saved)
+    }
+
+    /** [back]: how many samples later than the microphone, for an echo. */
+    fun draw(canvas: Canvas, stage: Stage, heard: Heard, back: Float = 0f) = with(stage) {
         if (wide <= 0f || high <= 0f) return@with
         val step = when (this@Scene) {
             Strings, Waves, Silk, Pulse, Tide, Ridge, Laser -> 2.5f
@@ -160,6 +167,9 @@ internal enum class Scene(val title: Int) {
         } * dp
         val count = (wide / step).toInt().coerceIn(5, 176)
         val pitch = wide / count
+        // Loudness still sets the height. The wandering crest leans on it, and keeps a little life in silence.
+        val moves = android.animation.ValueAnimator.areAnimatorsEnabled()
+        val crest = RadianceScene.crest(heard.time)
         val phase = heard.time / (32 * Heard.EVERY / 1000f)
         val passes = when (this@Scene) { Silk -> 4; Strings, Waves, Tide, Laser -> 3; Helix, Ridge -> 2; else -> 1 }
         // Every point has the same age as the microphone sample it depicts. Positive phase travels left.
@@ -168,7 +178,10 @@ internal enum class Scene(val title: Int) {
             for (i in 0..count) {
                 val x = i.toFloat() / count
                 val at = x * wide
-                val a = heard.at(x)
+                val said = if (back == 0f) heard.at(x) else heard.ago(32f * (1f - x) + back)
+                val near = x - crest
+                val swell = 1f / (1f + 24f * near * near)
+                val a = if (moves) (said * (.74f + .46f * swell) + .08f * swell).coerceIn(0f, 1f) else said
                 val age = x + phase
                 val wave = age * 22f
                 val h = middle * (.05f + .77f * a)

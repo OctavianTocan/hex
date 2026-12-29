@@ -117,6 +117,8 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         rightFace.become(if (idle) VoiceShape.Scallop else VoiceShape.Square, context.getColor(R.color.modifier),
             if (idle) VoiceFace.SOFT else VoiceFace.STRONG)
         rightIcon.setImageResource(look.icon(if (idle) R.drawable.ic_own_dictate else R.drawable.ic_check))
+        val glyph = (look.voiceIcon(if (idle) R.drawable.ic_own_dictate else R.drawable.ic_check) * density).roundToInt()
+        if (rightIcon.layoutParams.width != glyph) rightIcon.layoutParams = LayoutParams(glyph, glyph, Gravity.CENTER)
         rightIcon.processing(processing)
         rightKey.isEnabled = !processing
         rightKey.contentDescription = context.getString(when {
@@ -143,15 +145,17 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     private fun key(face: VoiceFace, icon: ImageView, label: Int, action: () -> Unit, hold: (() -> Unit)?) = FrameLayout(context).apply {
         isSoundEffectsEnabled = false; isFocusable = true
         contentDescription = context.getString(label)
-        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = face }, LayoutParams(dp(38), dp(38), Gravity.CENTER))
+        val size = (VoiceFace.FACE * density).roundToInt()
+        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = face }, LayoutParams(size, size, Gravity.CENTER))
         icon.imageTintList = ColorStateList.valueOf(ink)
-        addView(icon, LayoutParams(dp(21), dp(21), Gravity.CENTER))
+        val glyph = (look.voiceIcon(if (icon === rightIcon) R.drawable.ic_own_dictate else R.drawable.ic_keyboard) * density).roundToInt()
+        addView(icon, LayoutParams(glyph, glyph, Gravity.CENTER))
         voiceClick(hold, action)
     }
 
     companion object {
         const val HEIGHT = 54
-        private const val SIDE = 56
+        private const val SIDE = 54
         private const val SMALL = .55f
         private const val DROP = 40f
     }

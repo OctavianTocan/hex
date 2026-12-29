@@ -275,6 +275,8 @@
     <string name="grammar_manual">Quick checks are English only. Use a writing model that supports your language.</string>
     <string name="voice_layout">Recording view</string>
     <string name="top_join">Top bar</string>
+    <string name="top_join_typing">While you type</string>
+    <string name="top_join_dictating">While you dictate</string>
     <string name="top_join_line">Line</string>
     <string name="top_join_line_detail">One background with a thin line under the top bar, as on a Pixel.</string>
     <string name="top_join_blend">Blend</string>

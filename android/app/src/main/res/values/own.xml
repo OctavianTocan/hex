@@ -359,7 +359,7 @@
     <string name="own_live_middle">Center</string>
     <string name="own_live_bottom">Bottom</string>
     <string name="own_voice_slim">Compact voice bar</string>
-    <string name="own_voice_slim_detail">Keep typing while you dictate. Show the language, live words and sound level in the bar.</string>
+    <string name="own_voice_slim_detail">Keep typing while you dictate. Show your words in one line in front of the animation.</string>
     <string name="own_voice_wait">Starting…</string>
     <string name="own_voice_heard">Listening…</string>
     <string name="own_phrase_example">"Can you tell "</string>

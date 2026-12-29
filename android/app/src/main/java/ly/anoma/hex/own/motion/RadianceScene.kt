@@ -41,7 +41,7 @@ internal class RadianceScene {
         val listen = smooth((time - .22f) / .42f)
         val clock = time + if (heard.thinking) seconds else 0f
         val strength = if (motion) heard.level else .45f
-        val peak = .5f + .39f * sin(clock * 2.45f) + .09f * sin(clock * 4.1f)
+        val peak = crest(clock)
         crest = peak + (.84f - peak) * (1f - listen) * (1f - release)
         radius = .11f + .59f * (bloom + (1f - bloom) * release)
         val shimmer = .09f + strength * (.26f + .16f * sin(time * 3.3f))
@@ -61,19 +61,19 @@ internal class RadianceScene {
         draw(canvas, stage, if (motion) stage.previewSweep else 0f)
     }
 
-    /** Cancel contracts inward. A successful insert bends once and flicks to the right. */
+    /** Cancel draws the light in to the middle, low, where it turns to colour and closes. A successful insert bends once and flicks to the right. */
     fun draw(canvas: Canvas, stage: Stage, sweep: Float, cancelled: Boolean = false) {
         if (!ready) return
         val pull = smooth(sweep / .32f)
         val travel = if (cancelled) 0f else smooth((sweep - .20f) / .8f)
         val wiggle = if (cancelled) 0f else sin(sweep * 12.57f) * (1f - sweep)
         val center = .5f + .98f * travel - .075f * wiggle
-        val reach = if (cancelled) radius * (1f - smooth(sweep)) else radius + (.42f - radius) * pull
-        val rainbow = spectrum + (1f - spectrum) * smooth(sweep * 2.8f)
-        val spot = crest + (center + .18f - crest) * pull
+        val reach = if (cancelled) minOf(radius, folded(sweep)) else radius + (.42f - radius) * pull
+        val rainbow = if (cancelled) smooth((sweep - .2f) / .35f) else spectrum + (1f - spectrum) * smooth(sweep * 2.8f)
+        val spot = if (cancelled) .42f else crest + (center + .18f - crest) * pull
         for (i in frame.indices) {
             val bend = sin(sweep * 13f - i * 1.05f) * sin(sweep * 3.14159f)
-            frame[i] = if (cancelled) light[i] * (1f - .62f * smooth(sweep))
+            frame[i] = if (cancelled) .34f + .2f * sin(sweep * 3.14159f)
                 else (light[i] + .24f * bend + .12f * wiggle).coerceAtLeast(.12f)
         }
         val height = stage.high * scale
@@ -89,9 +89,13 @@ internal class RadianceScene {
 
     companion object {
         const val SWEEP_MS = 480L
-        const val CANCEL_MS = 320L
+        const val CANCEL_MS = 360L
+        /** Half the width a cancelled light still has, as a share of the bar: in at once, then slowly to nothing. */
+        fun folded(sweep: Float) = .31f - .24f * sweep + .5f * (1f - smooth(sweep / .09f))
         /** One lower contour for the strip, voice bar, previews and exits. Small bars stay pills. */
         fun corner(width: Float, height: Float, dp: Float) = minOf(20f * dp, height / 2f, width / 2f)
+        /** Where along the bar the crest is after [time] seconds, from 0 to 1. Every scene shares its walk. */
+        fun crest(time: Float) = .5f + .39f * sin(time * 2.45f) + .09f * sin(time * 4.1f)
         fun smooth(value: Float): Float {
             val t = value.coerceIn(0f, 1f)
             return t * t * (3f - 2f * t)

@@ -310,13 +310,6 @@ internal fun ScenePage(customize: () -> Unit) {
         Toggle(stringResource(R.string.own_live), stringResource(R.string.own_live_detail), live, default = true, noteLines = Int.MAX_VALUE) { live = it; moves.liveWords = it }
         ly.anoma.hex.Needs(live, R.string.own_live) { Rule(); Entry(stringResource(R.string.own_live_style), value = "›", action = customize) }
     }
-    if (KeyLook(LocalContext.current).editing) {
-        var join by remember { mutableStateOf(moves.topJoin) }
-        ly.anoma.hex.Fold(R.string.top_join, stringResource(join.title)) {
-            Choice(TopJoin.entries.map { it.title }, join.ordinal) { join = TopJoin.entries[it]; moves.topJoin = join }
-            Label(stringResource(join.detail), size = 14, muted = true, mod = Modifier.padding(horizontal = 10.dp))
-        }
-    }
     // One clock and one voice for them all.
     val heard = remember { Heard() }
     var sample by remember { mutableIntStateOf(R.string.own_live_sample_one) }
@@ -369,7 +362,17 @@ internal fun ScenePage(customize: () -> Unit) {
         processing -> R.string.home_transcribing
         else -> R.string.own_voice_heard
     }
-    RecordingPreview(layout, live, stringResource(previewText), chosen, accent, heard, processing) { picture }
+    val topBar = KeyLook(LocalContext.current).editing
+    var join by remember { mutableStateOf(moves.topJoin) }
+    RecordingPreview(layout, live, stringResource(previewText), chosen, accent, heard, processing, join.takeIf { topBar }) { picture }
+    if (topBar) ly.anoma.hex.Fold(R.string.top_join, stringResource(join.title)) {
+        Choice(TopJoin.entries.map { it.title }, join.ordinal) { join = TopJoin.entries[it]; moves.topJoin = join }
+        Label(stringResource(join.detail), size = 14, muted = true, mod = Modifier.padding(horizontal = 10.dp))
+        Label(stringResource(R.string.top_join_typing), size = 14, weight = FontWeight.Medium, mod = Modifier.padding(start = 10.dp))
+        TypingPreview(join)
+        Label(stringResource(R.string.top_join_dictating), size = 14, weight = FontWeight.Medium, mod = Modifier.padding(start = 10.dp))
+        RecordingPreview(0, false, "", chosen, accent, heard, processing, join) { picture }
+    }
     ly.anoma.hex.Fold(R.string.voice_scenes, stringResource(chosen.title)) {
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SettingTitle(R.string.own_scene, chosen, Scene.Dots) { chosen = it; moves.scene = it }
@@ -408,7 +411,7 @@ private val finishShape = androidx.compose.foundation.shape.GenericShape { size,
 
 @Composable
 private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: Scene, accent: Boolean,
-                             heard: Heard, processing: Boolean, picture: () -> Int) {
+                             heard: Heard, processing: Boolean, join: TopJoin? = null, picture: () -> Int) {
     val density = LocalDensity.current.density
     val stage = remember(density) { Stage(density) }
     val look = KeyLook(LocalContext.current)
@@ -425,22 +428,22 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
         }
     }
     @Composable fun face(icon: Int, fill: Int, shape: androidx.compose.ui.graphics.Shape, mod: Modifier = Modifier) {
-        Box(mod.size(36.dp).background(colorResource(fill), shape), contentAlignment = Alignment.Center) {
+        Box(mod.size((if (shape == CircleShape) VoiceFace.ROUND else VoiceFace.FACE).dp).background(colorResource(fill), shape), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(look.icon(icon)),
-                contentDescription = null, modifier = Modifier.size(if (icon == R.drawable.ic_own_collapse) 24.dp else 19.dp),
+                contentDescription = null, modifier = Modifier.size(look.voiceIcon(icon).dp),
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(ink)))
         }
     }
     @Composable fun cancel() = face(R.drawable.ic_cancel, R.color.modifier, cancelShape)
     @Composable fun hideKeys() = face(R.drawable.ic_own_collapse, R.color.key, CircleShape)
     @Composable fun finish() {
-        Box(Modifier.size(36.dp).background(colorResource(R.color.modifier), finishShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(VoiceFace.FACE.dp).background(colorResource(R.color.modifier), finishShape), contentAlignment = Alignment.Center) {
             AndroidView(
                 factory = { FinishIcon(it).apply {
                     setImageResource(look.icon(R.drawable.ic_check))
                     imageTintList = android.content.res.ColorStateList.valueOf(ink)
                 } },
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(look.voiceIcon(R.drawable.ic_check).dp),
                 update = { it.processing(processing) }
             )
         }
@@ -456,33 +459,26 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
     }
     val bar = Modifier.fillMaxWidth().clip(if (scene == Scene.Radiance) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(18.dp))
         .background(colorResource(if (scene == Scene.Radiance) R.color.keyboard else R.color.sheet))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-        .background(colorResource(R.color.keyboard)).padding(10.dp),
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.keyboard))) {
+    if (join != null) TopBarPicture(join, dictating = true)
+    Column(Modifier.fillMaxWidth().padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (layout) {
-            1 -> controls { mod ->
-                val context = LocalContext.current
-                val language = remember(context) {
-                    val options = SpeechPreferences(context).options(null)
-                    val resolved = Models.pinned(context, options)?.forSpeech(options) ?: options
-                    resolved.spoken.code.uppercase().take(4)
+            1 -> {
+                @Composable fun said(mod: Modifier) = Box(mod, contentAlignment = Alignment.CenterStart) {
+                    if (live) BasicText(words, maxLines = 1, overflow = TextOverflow.StartEllipsis,
+                        style = TextStyle(fontFamily = inter, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Color(ink)))
                 }
-                Row(mod.clip(CircleShape).background(colorResource(R.color.sheet))
-                    .padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val status = stringResource(if (processing) R.string.keyboard_transcribing else R.string.keyboard_recording)
-                    AndroidView(factory = { PanelStatus(it, glyphOnly = true) }, modifier = Modifier.size(22.dp, 32.dp),
-                        update = {
-                            it.contentDescription = status
-                            it.processing(processing)
-                            if (!processing && picture() >= 0) it.amplitude(heard.level)
-                        })
-                    Label(language.ifBlank { "AUTO" }, size = 12, muted = true, lines = 1)
-                    BasicText(if (live) words else status, Modifier.weight(1f), maxLines = 1,
-                        overflow = TextOverflow.StartEllipsis,
-                        style = TextStyle(fontFamily = inter, fontWeight = FontWeight.Medium,
-                            textAlign = if (live) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center,
-                            fontSize = 15.sp, color = Color(ink)))
+                val back = Modifier.graphicsLayer { alpha = if (!live) 1f else if (scene == Scene.Radiance) .65f else .4f }
+                if (scene == Scene.Radiance) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+                    signal(back.then(bar).height(48.dp), alreadyClipped = true)
+                    Box(Modifier.padding(horizontal = 6.dp)) { controls { mod -> said(mod.padding(horizontal = 4.dp)) } }
+                }
+                else controls { mod ->
+                    Box(mod.height(36.dp).clip(CircleShape).background(colorResource(R.color.sheet)), contentAlignment = Alignment.CenterStart) {
+                        signal(back.fillMaxSize().padding(horizontal = 10.dp), alreadyClipped = true)
+                        said(Modifier.padding(horizontal = 14.dp))
+                    }
                 }
             }
             2 -> {
@@ -514,12 +510,57 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
             }
         }
     }
+    }
+}
+
+/** The top bar as the keyboard draws it with [join]. */
+@Composable
+private fun TopBarPicture(join: TopJoin, dictating: Boolean) {
+    if (dictating && join == TopJoin.Hide) return
+    val look = KeyLook(LocalContext.current)
+    val ink = colorResource(R.color.ink)
+    val line = Color(TopJoin.line(ink.toArgb()))
+    Row(Modifier.fillMaxWidth().height(40.dp)
+        .background(Color(join.fill(colorResource(R.color.keyboard).toArgb(), ink.toArgb())))
+        .drawWithContent {
+            drawContent()
+            if (join == TopJoin.Line) drawRect(line, androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
+                androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+        }, verticalAlignment = Alignment.CenterVertically) {
+        if (!dictating || join != TopJoin.Fade) for ((tool, on) in EditTool.order(look)) if (on)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(look.icon(tool.icon)), contentDescription = null,
+                    modifier = Modifier.size(19.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ink))
+            }
+    }
+}
+
+/** The top bar over the strip while nothing is dictated. */
+@Composable
+private fun TypingPreview(join: TopJoin) {
+    val look = KeyLook(LocalContext.current)
+    val pixel = look.icons == Icons.Google
+    val ink = androidx.compose.ui.graphics.ColorFilter.tint(colorResource(R.color.ink))
+    @Composable fun key(icon: Int, faced: Boolean) = Box(Modifier.size(36.dp)
+        .background(if (faced && pixel) colorResource(R.color.modifier) else Color.Transparent, cancelShape), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(icon), contentDescription = null,
+            modifier = Modifier.size(20.dp), colorFilter = ink)
+    }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.keyboard))) {
+        TopBarPicture(join, dictating = false)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            key(look.icon(R.drawable.ic_tools), true)
+            key(look.icon(R.drawable.ic_own_theme), false)
+            key(look.icon(R.drawable.ic_settings), false)
+            key(if (pixel) look.icon(R.drawable.ic_own_dictate) else R.drawable.hex_mark, true)
+        }
+    }
 }
 
 @Composable
 private fun SceneTile(scene: Scene, on: Boolean, accent: Boolean, heard: Heard, picture: () -> Int, mod: Modifier, choose: () -> Unit) {
     val density = LocalDensity.current.density
-    val stage = remember(density) { Stage(density) }
+    val stage = remember(density) { Stage(density).apply { plain = true } }
     val ink = colorResource(R.color.ink).toArgb()
     val other = if (accent) colorResource(R.color.accent).toArgb() else ink
     ShowTile(stringResource(scene.title), on, mod, 64, choose, factory = scene == Scene.Dots) {

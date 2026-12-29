@@ -73,6 +73,13 @@ internal class VoiceFace(context: Context, private var shape: VoiceShape, privat
         morph = run(MORPH_MS) { share = it }
     }
 
+    /** The control pressed here became this one: its shade fades on in the new shape. */
+    fun afterglow() {
+        press?.cancel()
+        spread = 1f
+        press = run(FADE_MS) { shade = 1 - it }
+    }
+
     override fun setHotspot(x: Float, y: Float) { this.x = x; this.y = y }
     override fun isStateful() = true
     override fun onStateChange(state: IntArray): Boolean {
@@ -123,6 +130,10 @@ internal class VoiceFace(context: Context, private var shape: VoiceShape, privat
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 
     companion object {
+        /** Gboard's sizes in dp: the face of a control, of the round one, and how far a control's middle is from the edge. */
+        const val FACE = 38f
+        const val ROUND = 33f
+        const val EDGE = 34.5f
         /** How dark a press gets: Finish answers more strongly than the rest. */
         const val SOFT = .2f
         const val STRONG = .5f

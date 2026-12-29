@@ -381,7 +381,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             return
         }
         if (this.phase != phase || phase == SpeechPhase.Opening) clearPreviews()
-        if (phase == SpeechPhase.Opening) {
+        // Also when the keys come back from the small voice bar in the middle of a dictation.
+        val starting = phase == SpeechPhase.Opening || this.phase == SpeechPhase.Idle && phase == SpeechPhase.Listening
+        if (starting) {
             take++
             session = ime.editorSession
             input = ime.currentInputConnection
@@ -407,8 +409,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         strip.status(phase, hint, menu.visibility == VISIBLE, note)
         checkGrammar()
         when (phase) {
-            SpeechPhase.Opening -> live.begin(full = !compact)
-            SpeechPhase.Listening -> Unit
+            SpeechPhase.Opening, SpeechPhase.Listening -> if (starting) live.begin(full = !compact)
             SpeechPhase.Transcribing -> live.think()
             SpeechPhase.Idle -> live.rest()
         }
