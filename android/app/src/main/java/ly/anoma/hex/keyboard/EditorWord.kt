@@ -112,24 +112,27 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
         if (replacement.isBlank() || !owns() || !matches() || !owns()) return false
         input.beginBatchEdit()
         val next = plan.caret(start)
+        // Android measures positive offsets from the replacement end, with 1
+        // immediately after it. A rejected or delayed write must never leave
+        // an independent setSelection queued against the old sentence.
+        val cursor = 1 + plan.advance
         try {
             if (!owns() || !matches() || !owns() || !input.finishComposingText() || !owns()) return false
             val end = start+spelling.length
             val written = if (spelling.isEmpty()) {
-                input.commitText(replacement,1)
+                input.commitText(replacement,cursor)
             } else if (Build.VERSION.SDK_INT >= 34) {
-                input.replaceText(start,end,replacement,1,null)
+                input.replaceText(start,end,replacement,cursor,null)
             } else {
                 // Compose can queue both commands until endBatchEdit. Reading
                 // inside the batch can show the old word even after success.
                 if (!input.setComposingRegion(start,end)) return false
                 if (!owns()) return false
-                input.commitText(replacement,1).also { ok ->
+                input.commitText(replacement,cursor).also { ok ->
                     if (!ok && owns()) input.finishComposingText()
                 }
             }
             if (!written || !owns()) return false
-            if (next != start+replacement.length && !input.setSelection(next,next)) return false
         } finally { input.endBatchEdit() }
 
         // A length filter or rejected edit is not evidence for learning.

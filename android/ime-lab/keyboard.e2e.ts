@@ -100,7 +100,6 @@ for (const [mode,x,y] of [['deny',405,490],['delay',670,490],['reject',150,610],
     const result = inspect()
     console.log({mode,result})
     if (mode === 'short' || mode === 'reject') expect(result).toBe('We can me|t tomorrow.')
-    else if (mode === 'deny') expect(result).toBe('We can meet| tomorrow.')
     else expect(result).toBe('We can meet |tomorrow.')
   })
 }

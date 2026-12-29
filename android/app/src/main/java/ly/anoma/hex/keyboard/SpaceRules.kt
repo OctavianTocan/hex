@@ -30,7 +30,7 @@ internal object SpaceRules {
     /** Whether [mark], typed right against the end of [before], brings its own space. Not in an address, a number, a file's
      * path or initials ("e.g.", "U.S."). */
     fun bringsSpace(mark: Char, before: String): Boolean {
-        if (mark !in ",.!?;") return false
+        if (mark !in ",.!?;:") return false
         val last = before.takeLastWhile { !it.isWhitespace() }
         val word = last.trimEnd('"', '”', '’', '\'')
         if (word.lastOrNull()?.isLetter() != true || word.any { it in "@/\\:._#=<>{}()[]&%$" || it.isDigit() }) return false
