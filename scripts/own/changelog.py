@@ -31,7 +31,7 @@ def legacy():
         yield dict(versionCode=code, versionName=f"0.2.4-{stamp}", notes=notes(f"{ref}^..{ref}"))
 
 
-def history(feed, code, name):
+def published_history(feed):
     previous = feed["versionCode"]
     if "revision" in feed:
         base = feed["revision"]
@@ -46,6 +46,11 @@ def history(feed, code, name):
         raise ValueError("Published release doesn't match its changelog")
     if int(git("show", "-s", "--format=%ct", base)) // 60 != previous:
         raise ValueError("The published revision and build number disagree")
+    return previous, base, older
+
+
+def history(feed, code, name):
+    previous, base, older = published_history(feed)
     git("merge-base", "--is-ancestor", base, "HEAD")
     if code == previous and git("rev-parse", base) == git("rev-parse", "HEAD"):
         return older
