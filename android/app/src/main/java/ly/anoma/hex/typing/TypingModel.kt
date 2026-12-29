@@ -156,21 +156,20 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
             (own + candidates).distinct().map { id ->
                 val value = scores.cost(id, baseCost(previous, id))
                 id to (habits?.cost(previous, id, value) ?: value)
-            }.sortedBy { it.second }.take(3).map { it.first }
+            }.sortedBy { it.second }
         val likeliest = if (strip == null) {
             if (more.isEmpty()) own else likeliest(own + more, previous, 3)
         } else {
             val ranking = strip.ranking
             val local = ranking.baseline?.let { baseline ->
                 val candidates = allowed(learned + strip.baselineIds)
-                if (candidates.isEmpty()) own else ranked(candidates, baseline)
+                if (candidates.isEmpty()) own else ranked(candidates, baseline).take(3).map { it.first }
             } ?: own
             if (more.isEmpty()) local else {
                 val blended = ranked(more, ranking)
                 val keep = local.firstOrNull { it != previous }
                 onRanked?.invoke(ranking.source)
-                if (ranking.usesDownload && keep != null && keep !in blended) blended.take(2) + keep
-                else blended
+                ly.anoma.hex.own.WordBlend.alternatives(blended, keep.takeIf { ranking.usesDownload })
             }
         }
         val result = likeliest.mapTo(ArrayList()) { text(it) }
