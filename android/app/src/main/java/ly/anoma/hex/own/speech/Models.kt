@@ -16,7 +16,7 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
                      /** Words it gets wrong out of a hundred, on the test the Mac app shows (LibriSpeech, or its own language's). */
                      val errors: Double?,
                      /** It can be told which language is spoken; the others hear it for themselves. */
-                     private val hint: Boolean) {
+                     val hint: Boolean) {
     val store = ModelStore("own-$id", bytes, hash, "https://huggingface.co/$path", "gguf", wifiFirst = true)
 
     fun writes(language: DictationLanguage) = "*" in languages || language.code in languages

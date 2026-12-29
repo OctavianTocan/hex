@@ -44,6 +44,10 @@ internal interface OfflineScreen
 internal class ModelStore internal constructor(private val name: String, private val size: Long, private val hash: String,
                                               private val url: String, private val extension: String,
                                               internal val wifiFirst: Boolean = false) {
+    /** Metadata comparison only. File verification remains in verified(). */
+    fun matchesPin(sha256: String, revision: String) =
+        revision.isNotEmpty() && hash == sha256 && url.substringAfter("/resolve/", "").substringBefore('/') == revision
+
     companion object {
         /** Whisper small, the default speech model. */
         val small = ModelStore("whisper-small", 190085487L, "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",

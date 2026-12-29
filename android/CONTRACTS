@@ -1,0 +1,11 @@
+@cc [owner:OctavianTocan,label:android] compact-dictation-status
+Compact dictation MUST keep the keyboard stationary and show only real transcript text or the current status. Accept MUST retire microphone levels immediately, retain the last real words while transcribing and leave cancellation available without delaying the final commit. Reduced motion MUST use a still indicator.
+Source: Tavi, approved compact picker proposal with improved single-line A, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] offline-model-comparison
+Model comparisons MUST stay offline and separate from selection and download. A rank MUST refer to one task and study with every reviewed file hash and revision still matched. Upstream results MUST NOT be presented as Android measurements.
+Source: Tavi, approved compact picker proposal, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] installed-model-removal
+Installed model deletion MUST require independent, named confirmation explaining shared effects. Removing a speech pin MUST preserve the selection. Removing a writer MUST clear matching choices for both tasks. Removing Faster English MUST preserve manual opt-out.
+Source: Tavi, approved compact picker proposal, 2026-12-29.

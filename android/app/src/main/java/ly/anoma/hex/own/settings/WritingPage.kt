@@ -131,8 +131,26 @@ internal fun PredictionPage(phrases: () -> Unit) {
     LaunchedEffect(Unit) { Language.words.store.refresh(context) }
     var enabled by remember { mutableStateOf(Sentence.useDownload(context)) }
     val state by Language.words.store.state.collectAsState()
+    val speech = remember { ly.anoma.hex.speech.SpeechPreferences(context) }
+    val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, speech.spoken)
+    val match = layout?.layoutCode in Sentence.KNOWN
+    val preferred = stringResource(if (enabled) R.string.guide_prediction else R.string.models_basic)
+    val active = when {
+        layout == null -> stringResource(R.string.no_prediction_layout)
+        !enabled -> stringResource(R.string.models_basic)
+        !match -> stringResource(R.string.models_basic) + " · " + stringResource(R.string.guide_layout_missing)
+        !Language.able -> stringResource(R.string.models_basic) + " · " + stringResource(R.string.guide_cpu)
+        state != State.Ready -> stringResource(R.string.models_basic) + " · " + FileStatus(state)
+        !Language.words.here(context) -> stringResource(R.string.models_basic) + " · " + stringResource(R.string.own_writing_broken)
+        !Language.words.canLoad(context) -> stringResource(R.string.prediction_low_memory)
+        else -> stringResource(R.string.models_words)
+    }
     Card {
+        Entry(stringResource(R.string.selected_model, preferred),
+            stringResource(R.string.using_model, active) + "\n" + stringResource(R.string.guide_default, stringResource(R.string.guide_prediction)))
+        Rule()
         Entry(stringResource(R.string.models_basic), stringResource(R.string.basic_detail), noteLines = Int.MAX_VALUE)
+        BuiltInGuide(R.string.guide_local)
         Rule()
         Entry(stringResource(R.string.own_phrase_title), stringResource(R.string.phrase_model_detail), noteLines = Int.MAX_VALUE, action = phrases)
     }
@@ -172,7 +190,26 @@ internal fun WriterPage(grammar: Boolean) {
             ly.anoma.hex.ChoiceRow(stringResource(R.string.models_auto), if (choice == null) writingName(context, grammar) else null, choice == null, factory = true) {
                 PhoneWriter.choose(context, grammar, null); changed()
             }
-            if (choice != null) Entry(stringResource(R.string.selected_model, stringResource(choice.title)), writingName(context, grammar), noteLines = Int.MAX_VALUE)
+            if (choice != null) {
+                val reason = when {
+                    !Language.able -> stringResource(R.string.guide_cpu)
+                    choice.model.broken(context) -> stringResource(R.string.own_writing_broken)
+                    !choice.model.here(context) -> FileStatus(choice.model.store.state.value)
+                    !choice.model.canLoad(context) -> stringResource(R.string.model_low_memory)
+                    else -> stringResource(R.string.using_model, stringResource(choice.title))
+                }
+                Entry(stringResource(R.string.selected_model, stringResource(choice.title)), reason, noteLines = Int.MAX_VALUE)
+            }
+        }
+    }
+    Card {
+        Entry(stringResource(R.string.models_nano), stringResource(if (nano == PhoneWriter.Status.Ready)
+            R.string.guide_nano_ready else R.string.guide_nano_wait))
+        BuiltInGuide(R.string.guide_nano)
+        if (grammar) {
+            Rule()
+            Entry(stringResource(R.string.models_rules), stringResource(R.string.guide_rules))
+            BuiltInGuide(R.string.guide_local)
         }
     }
     Heading(R.string.local_for_role)
@@ -188,10 +225,10 @@ private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = nu
     val context = LocalContext.current
     val state by model.store.state.collectAsState()
     var broken by remember { mutableStateOf(model.broken(context)) }
-    val size = if (model.bytes < 1_000_000_000) stringResource(R.string.own_model_mb, model.store.megabytes)
-        else stringResource(R.string.own_model_gb, model.bytes / 1_000_000_000f)
+    val size = stringResource(R.string.own_model_mb, model.store.megabytes)
     val note = when (val now = state) {
-        State.Available -> if (!model.roomy(context)) stringResource(R.string.own_writing_small, size) else size
+        State.Available -> FileStatus(state) + " · " +
+            if (!model.roomy(context)) stringResource(R.string.own_writing_small, size) else size
         State.Ready -> stringResource(R.string.models_installed, size) + when {
             broken -> " · " + stringResource(R.string.own_writing_broken)
             !model.canLoad(context) -> " · " + stringResource(R.string.model_low_memory)
@@ -206,7 +243,33 @@ private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = nu
         }, size)
     }
     Column {
-        Entry(stringResource(title), stringResource(detail) + "\n" + note, noteLines = Int.MAX_VALUE)
+        @Composable fun description() {
+            val language = when {
+                writer == null -> null
+                writer.grammarOnly -> stringResource(R.string.guide_grammar_lang)
+                else -> stringResource(R.string.guide_writer_short)
+            }
+            Entry(stringResource(title), listOfNotNull(stringResource(detail), language, note).joinToString("\n"),
+                noteLines = Int.MAX_VALUE)
+        }
+        if (state == State.Ready) {
+            val effect = when {
+                writer == null -> R.string.guide_remove_words
+                writer.grammarOnly -> R.string.guide_remove_grammar
+                else -> R.string.guide_remove_writer
+            }
+            InstalledModel(stringResource(title), effect, {
+                model.delete(context)
+                broken = false
+                if (writer != null) PhoneWriter.removed(context, writer)
+                changed()
+            }) { description() }
+        } else description()
+        WritingDetails(model, when {
+            writer == null -> Purpose.Prediction
+            grammar -> Purpose.Grammar
+            else -> Purpose.Rewrite
+        })
         if (!Language.able) return@Column
         if (state is State.Loading) ProgressMeter((state as State.Loading).received, model.bytes)
         Column(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
@@ -223,11 +286,7 @@ private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = nu
                         if (!writer.grammarOnly && PhoneWriter.choice(context, !grammar) == writer)
                             Label(stringResource(R.string.used_by_other, stringResource(if (grammar) R.string.own_rewrite else R.string.grammar)), size = 14, muted = true)
                     }
-                    ConfirmAction(stringResource(R.string.own_model_delete), stringResource(title)) {
-                        model.delete(context); broken = false
-                        if (writer != null) PhoneWriter.removed(context, writer)
-                        changed()
-                    }
+
                 }
                 State.WaitingForWifi -> {
                     Action(stringResource(R.string.own_model_mobile)) { model.store.useMobileData(context) }

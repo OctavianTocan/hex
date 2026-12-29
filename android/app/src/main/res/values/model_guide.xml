@@ -1,0 +1,79 @@
+<resources>
+    <string name="guide_details">Model details</string>
+    <string name="guide_compare">Compare upstream results</string>
+    <string name="guide_english">English · short clips</string>
+    <string name="guide_spanish">Spanish · read speech</string>
+    <string name="guide_asr">Open ASR v1.18.0 · 4 Dec 2026. Cohere reports nine English sets, seven public and two hidden. Decoding varies by entry or is unspecified.</string>
+    <string name="guide_fleurs">Spanish FLEURS · September scoring. Ultra on Photon GPU and v3 on NeMo bf16. Split and decoding unspecified.</string>
+    <string name="guide_wer">Word error rate · lower is better. Only matched upstream models are ranked. Android accuracy and speed are unknown.</string>
+    <string name="guide_rank">%1$d of %2$d · %3$s%% word error</string>
+    <string name="guide_release">Upstream release · %1$s</string>
+    <string name="guide_unknown">Release date unavailable</string>
+    <string name="guide_unranked">No comparable ranking for this task</string>
+    <string name="guide_device">Android quality and speed unavailable</string>
+    <string name="guide_review">Offline guide v1 · reviewed 28 Dec 2026</string>
+    <string name="guide_example">Upstream example · word error, lower is better. Unlisted test conditions are unknown.</string>
+    <string name="guide_mixed">English and Spanish supported separately. Mixed speech has not been evaluated here.</string>
+    <string name="guide_hint">Accepts a language hint</string>
+    <string name="guide_detect">Detects the language automatically</string>
+    <string name="guide_memory">Needs over %1$d MB available to load, with no low-memory warning.</string>
+    <string name="guide_cpu">Requires asimddp and asimdhp on every CPU core. This device does not report both on every core.</string>
+    <string name="guide_no_file">Not downloaded</string>
+    <string name="guide_ready">Memory available now</string>
+    <string name="guide_match">Covers %1$s</string>
+    <string name="guide_partial">Different language or mode · check details</string>
+    <string name="guide_auto">Automatic dictation files</string>
+    <string name="guide_tiny">Whisper Tiny · 32 MB · bundled fallback for dictation and translation.</string>
+    <string name="guide_small">Whisper Small · 190 MB · optional upgrade for dictation and translation</string>
+    <string name="guide_fast">Parakeet 110M · 135 MB · requires Faster English, English speech, at most one candidate and no translation.</string>
+    <string name="guide_default">Default · %1$s</string>
+    <string name="guide_local">Built in · no download</string>
+    <string name="guide_nano">Android manages Gemini Nano. Version, languages and storage depend on the device.</string>
+    <string name="guide_writer">Language coverage varies. Examples describe intended use. Full coverage is unverified.</string>
+    <string name="guide_rules">Built-in grammar rules remain available. Rewrite requires a writer.</string>
+    <string name="guide_layouts">English, Spanish, German, French and Portuguese</string>
+    <string name="guide_classic">English only · builds phrases one word at a time</string>
+    <string name="guide_layout_missing">Unavailable for the current layout</string>
+    <string name="guide_grammar_lang">English, Kazakh and Russian only</string>
+    <string name="guide_nano_wait">Gemini Nano is not ready</string>
+    <string name="guide_nano_ready">Gemini Nano is ready</string>
+    <string name="guide_prediction">Use downloaded model when available</string>
+    <string name="guide_group">For %1$s</string>
+    <string name="guide_pin">Pinned speech files cannot translate. Choose Automatic for translation.</string>
+    <string name="use_parakeetunifiedenglish">English dictation with a language hint.</string>
+    <string name="use_parakeetv2">Dedicated English recognition.</string>
+    <string name="use_parakeetv3">Detects 25 European languages, including English and Spanish.</string>
+    <string name="use_orukeet">European dictation with similar storage to Parakeet v3.</string>
+    <string name="use_fluidspeechpro">Automatically detects European languages, including Spanish.</string>
+    <string name="use_whisperlargev3turbo">All h4x speech languages. Larger than Whisper Small.</string>
+    <string name="use_qwen3asr06b">Smaller Qwen speech file. Includes Cantonese.</string>
+    <string name="use_qwen3asr17b">Same 30 languages as 0.6B. More than twice the storage.</string>
+    <string name="use_qwencleoasr17b">Arabic only. Specializes in Egyptian Arabic.</string>
+    <string name="use_ivritwhisperlargev3turbo">Whisper for Hebrew dictation.</string>
+    <string name="use_coheretranscribe">Original 14-language model. One hint at a time.</string>
+    <string name="use_coheretranscribe2">Full second generation. One language hint at a time.</string>
+    <string name="use_coheretranscribe2nano">Same 14 languages as full v2. Saves about 1.82 GB.</string>
+    <string name="use_koasrnano450m">Korean-focused. Includes English, excludes Spanish.</string>
+    <string name="use_underdogbark3pro">Verbatim English, including fillers.</string>
+    <string name="use_underdogbark3clean">English with fewer fillers and repetitions.</string>
+    <string name="use_parakeetultra">25 European languages. Similar storage to v3.</string>
+    <string name="use_nemotron35asr">27 languages. Streaming latency in h4x is unknown.</string>
+    <string name="use_gigaamv3">Russian only. Smallest optional speech pin.</string>
+    <string name="use_nbwhispermedium">Norwegian dictation with a language hint.</string>
+    <string name="use_kbwhispermedium">Swedish dictation with a language hint.</string>
+    <string name="use_granitespeech5">Smallest selectable file covering English and Spanish.</string>
+    <string name="example_fast" formatted="false">Upstream v2.0 · English LibriSpeech test-clean 2.4%. Exact conversion unverified.</string>
+    <string name="example_parakeetunifiedenglish" formatted="false">English LibriSpeech test-clean · offline 1.63% (NVIDIA)</string>
+    <string name="example_parakeetv2" formatted="false">Older English evaluation · eight sets, greedy decoding without a language model · 6.05%</string>
+    <string name="example_orukeet" formatted="false">English LibriSpeech test-clean · 2,620 utterances · 1.46%</string>
+    <string name="example_fluidspeechpro" formatted="false">Fluid Open ASR multilingual · Spanish 3.38%, v3 3.71%. Separate from the Ultra study.</string>
+    <string name="example_underdogbark3pro" formatted="false">Bark study · seven English sets · 4.29%</string>
+    <string name="example_underdogbark3clean" formatted="false">DisfluencySpeech · cleaned English references, 250 clips · 4.08%</string>
+    <string name="example_kbwhispermedium" formatted="false">KBLab · Swedish FLEURS 6.6%, Common Voice 5.4%, NST 5.8%</string>
+    <string name="guide_loading">Downloading · %1$d%%</string>
+    <string name="guide_waiting">Waiting for Wi-Fi</string>
+    <string name="guide_stopped">Download stopped</string>
+    <string name="guide_writer_short">Full language coverage unverified</string>
+    <string name="guide_announcement">Upstream announcement · %1$s</string>
+    <string name="guide_revision">Multilingual revision · %1$s</string>
+</resources>
