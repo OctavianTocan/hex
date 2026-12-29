@@ -32,6 +32,7 @@ private fun HistoryCard(kind: Kind) {
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf<LocalHistory.Page?>(null) }
+    var requested by remember { mutableStateOf<LocalHistory.Page?>(null) }
     var reviewing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(true) }
     var status by remember { mutableIntStateOf(0) }
@@ -43,7 +44,10 @@ private fun HistoryCard(kind: Kind) {
     }
     LaunchedEffect(Unit) { refresh() }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        val snapshot = page
+        // Recreation while the picker is open must never substitute a newer, unreviewed page.
+        val snapshot = requested
+        requested = null
+        if (uri != null && snapshot == null) status = R.string.review_again
         if (uri != null && snapshot != null) {
             busy = true
             reviewing = false
@@ -104,7 +108,16 @@ private fun HistoryCard(kind: Kind) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp)) {
                         Label(stringResource(if (spacing) R.string.trace_legend else R.string.stats_legend), size = 13)
                         Action(stringResource(R.string.trace_export, snapshot.count)) {
-                            if (!busy) save.launch(if (spacing) "h4x-spacing.jsonl" else "h4x-performance.jsonl")
+                            if (!busy && requested == null) {
+                                requested = snapshot
+                                try {
+                                    save.launch(if (spacing) "h4x-spacing.jsonl" else "h4x-performance.jsonl")
+                                } catch (_: RuntimeException) {
+                                    requested = null
+                                    reviewing = false
+                                    status = R.string.storage_error_log
+                                }
+                            }
                         }
                         Action(stringResource(R.string.home_cancel)) { reviewing = false }
                         if (snapshot.more) Action(stringResource(R.string.history_older)) {

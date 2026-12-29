@@ -14,7 +14,7 @@ import org.json.JSONObject
 
 /** All mutations share one queue. Document I/O never holds the database or the keyboard. */
 internal object LocalHistory {
-    enum class Kind { Performance, Spacing }
+    enum class Kind(val code: Int) { Performance(0), Spacing(1) }
     class Page(val kind: Kind, val count: Long, val through: Long, val before: Long,
                val rows: List<JSONObject>, val more: Boolean, val generation: Long)
 
@@ -30,9 +30,11 @@ internal object LocalHistory {
     fun attach(root: File) {
         directory = File(root, "local-metrics")
         enqueue {
-            if (legacy().any { it.exists() }) database()
             val consent = File(directory, "consent")
             if (consent.exists()) KeyboardStats.restore(consent.readText())
+        }
+        enqueue {
+            if (legacy().any { it.exists() }) database()
         }
     }
 
@@ -87,7 +89,7 @@ internal object LocalHistory {
     }
 
     private fun insert(db: SQLiteDatabase, kind: Kind, row: JSONObject) {
-        db.execSQL("INSERT INTO events(kind, body) VALUES(?, ?)", arrayOf(kind.ordinal, row.toString()))
+        db.execSQL("INSERT INTO events(kind, body) VALUES(?, ?)", arrayOf(kind.code, row.toString()))
     }
 
     fun append(kind: Kind, row: () -> JSONObject) {
@@ -106,8 +108,8 @@ internal object LocalHistory {
         try {
             val db = database()
             if (kind == Kind.Performance) for (file in legacy()) check(!file.exists() || file.delete())
-            db.delete("events", "kind=?", arrayOf(kind.ordinal.toString()))
-            generation[kind.ordinal]++
+            db.delete("events", "kind=?", arrayOf(kind.code.toString()))
+            generation[kind.code]++
             true
         } catch (_: Exception) { error = true; false }
     }
@@ -115,8 +117,8 @@ internal object LocalHistory {
     suspend fun page(kind: Kind, previous: Page? = null): Page? = withContext(io) {
         try {
             val db = database()
-            val key = kind.ordinal.toString()
-            val version = generation[kind.ordinal]
+            val key = kind.code.toString()
+            val version = generation[kind.code]
             val prior = previous?.takeIf { it.generation == version && it.kind == kind }
             val (count, through) = if (prior != null) prior.count to prior.through else
                 db.rawQuery("SELECT count(*), max(seq) FROM events WHERE kind=?", arrayOf(key)).use {
@@ -144,9 +146,9 @@ internal object LocalHistory {
                 var after = 0L
                 while (after < page.through) {
                     val chunk = withContext(io) {
-                        check(page.generation == generation[page.kind.ordinal])
+                        check(page.generation == generation[page.kind.code])
                         database().rawQuery("SELECT seq, body FROM events WHERE kind=? AND seq>? AND seq<=? ORDER BY seq LIMIT 64",
-                            arrayOf(page.kind.ordinal.toString(), after.toString(), page.through.toString())).use {
+                            arrayOf(page.kind.code.toString(), after.toString(), page.through.toString())).use {
                             buildString {
                                 while (it.moveToNext()) {
                                     after = it.getLong(0)

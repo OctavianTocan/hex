@@ -34,4 +34,5 @@
     <string name="stop_suggestion">Stop suggesting</string>
     <string name="history_older">Show older events</string>
     <string name="history_deleted">Local history deleted</string>
+    <string name="review_again">The review closed before saving. Review the history again to export it.</string>
 </resources>
