@@ -26,7 +26,7 @@ internal object GrammarSettings {
     )
     fun key(c: Context, kind: Int) = "check." + c.resources.getResourceEntryName(kind)
     fun explanation(kind: Int) = when (kind) {
-        R.string.grammar_spelling -> "Flag common misspellings."
+        R.string.grammar_spelling -> "Flag misspelled words."
         R.string.grammar_word_choice -> "Look for easily confused words in context."
         R.string.grammar_repeat -> "Flag a word typed twice in a row."
         R.string.grammar_agreement -> "Check that the verb matches its subject."
@@ -67,6 +67,8 @@ internal fun GrammarSettingsPage(models: () -> Unit) {
     val nano by PhoneWriter.status.collectAsState()
     LaunchedEffect(Unit) { PhoneWriter.check() }
     var underline by remember { mutableStateOf(prefs.getBoolean("underlines", true)) }
+    var spelling by remember { mutableStateOf(Spelling.on(c)) }
+    SpellingSettings(spelling) { spelling = it; Spelling.turn(c, it) }
     Heading(R.string.grammar_quick)
     Card {
         Toggle(stringResource(R.string.grammar_hints), stringResource(R.string.grammar_intro), live, default = true) {
@@ -74,7 +76,7 @@ internal fun GrammarSettingsPage(models: () -> Unit) {
         }
         Rule()
         // GrammarReview schedules both kinds of check on the same delay.
-        ly.anoma.hex.Available(live || automatic, stringResource(R.string.need_grammar_checks)) {
+        ly.anoma.hex.Available(live || automatic || spelling, stringResource(R.string.need_grammar_checks)) {
             ly.anoma.hex.Available(android.os.Build.VERSION.SDK_INT >= 34, stringResource(R.string.need_grammar_marks)) {
                 Toggle(stringResource(R.string.grammar_mark), stringResource(R.string.grammar_mark_detail), underline, default = true) {
                     underline = it

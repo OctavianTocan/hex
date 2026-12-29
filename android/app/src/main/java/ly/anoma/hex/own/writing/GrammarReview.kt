@@ -1,10 +1,13 @@
 package ly.anoma.hex.own
 
 import ly.anoma.hex.keyboard.exchange
+import android.text.Spanned
+import android.text.style.SuggestionSpan
 import android.view.View
 import android.view.inputmethod.InputConnection
 import ly.anoma.hex.keyboard.HexKeyboard
 import ly.anoma.hex.R
+import ly.anoma.hex.own.Grammar.By
 import ly.anoma.hex.own.Grammar.Issue
 import java.util.concurrent.Executor
 
@@ -57,7 +60,8 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         private set
     private var draft: Draft? = null
     private val marks = GrammarMarks(ime, host, updates)
-    private val undo = ArrayDeque<Issue>()
+    /** Each step back, with its edits in the order they were made. Fix all is one step. */
+    private val undo = ArrayDeque<List<Issue>>()
     private var ignored = emptySet<Issue>()
     val canUndo get() = undo.isNotEmpty()
     val selected get() = draft?.selected == true
@@ -69,13 +73,42 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     private var saved: Draft? = null
     private var additions = emptyList<Issue>()
     private var later: Runnable? = null
+    /** Spellings left as they are in this field, and the fixes already worked out for it. */
+    private val kept = HashSet<String>()
+    private val memo = Spelling.Memo()
+    /** The spelling issues of the last check, for the strip and to open the review with. [whole] unless a word was still
+     * being typed then. */
+    private class Spelled(val source: Draft, val issues: List<Issue>, val whole: Boolean)
+    private var spelled: Spelled? = null
+    @Volatile private var spellingId = 0
+    /** The open review still waits for its spelling, or is having it checked. */
+    private var unspelled = false
+    var spelling = false
+        private set
+    private var asked: SystemSpelling? = null
+    private var again: Runnable? = null
     private fun active(at: Int) = generation == at && host.isShown && ime.isInputViewShown &&
         ime.engine.grammarAllowed && !paused && enabled() && !ime.voiceEdit.working
-    private fun enabled() = Grammar.live(ime) || GrammarSettings.automatic(ime)
+    private fun enabled() = Grammar.live(ime) || GrammarSettings.automatic(ime) || Spelling.on(ime)
+    private fun skipped(one: Issue) = ignored.any { it.start == one.start && it.original == one.original && it.kind == one.kind }
+    private fun spellingWords() = if (Spelling.on(ime)) ime.engine.spellingWords() else null
+    /** Runs on the word worker. Null when [current] stopped holding before the end. */
+    private fun spell(text: String, words: ly.anoma.hex.keyboard.KeyboardEngine.SpellingWords, left: Set<String>,
+                      typingAt: Int, current: () -> Boolean): List<Issue>? {
+        val prefs = GrammarSettings.prefs(ime)
+        fun wanted(kind: Int) = prefs.getBoolean(GrammarSettings.key(ime, kind), true)
+        return Spelling.check(text, words.models, { it in left || words.mine(it) }, words.strange,
+            context = wanted(R.string.grammar_word_choice), typingAt, memo, current)?.map {
+            if (it.known) Issue(it.start, it.word, it.fixes[0], R.string.grammar_word_choice, R.string.spelling_mixup_why,
+                By.Context, it.fixes, false, it.language)
+            else Issue(it.start, it.word, it.fixes[0], R.string.grammar_spelling, R.string.spelling_unknown_why,
+                By.Words, it.fixes, it.sure, it.language)
+        }?.filter { wanted(it.kind) }
+    }
     private fun combine(quick: List<Issue>, extra: List<Issue>): List<Issue> {
         val merged = quick.toMutableList()
         for (item in extra) {
-            if (item in ignored) continue
+            if (skipped(item)) continue
             val collisions = merged.filter { it.start < item.end && item.start < it.end }
             if (collisions.isEmpty()) {
                 merged.add(item)
@@ -96,7 +129,35 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     private fun display(at: Int, source: Draft, found: List<Issue>) {
         if (!active(at)) return
         count(found.size)
-        if (found.isEmpty()) marks.clear() else marks.show(source.offset, found) { active(at) && read() == source }
+        again?.let(host::removeCallbacks); again = null
+        if (found.isEmpty()) return marks.clear()
+        val shown = unmarked(source, found)
+        marks.show(source.offset, shown) { active(at) && read() == source }
+        // An app's own spell checker answers a little later than this one: look once more, and step back where it marked.
+        if (shown.any { it.by == By.Words }) again = Runnable {
+            again = null
+            if (active(at) && read() == source) {
+                val now = unmarked(source, shown)
+                if (now.size < shown.size) marks.show(source.offset, now) { active(at) && read() == source }
+            }
+        }.also { host.postDelayed(it, 1200) }
+    }
+
+    /** [found] without the spellings the app underlines itself, where it says so. They still count as issues. */
+    private fun unmarked(source: Draft, found: List<Issue>): List<Issue> {
+        if (found.none { it.by == By.Words }) return found
+        val theirs = runCatching<List<IntRange>> {
+            val from = minOf(source.start, source.end); val to = maxOf(source.start, source.end)
+            val window = ime.currentInputConnection?.getSurroundingText(from - source.offset,
+                (source.offset + source.text.length - to).coerceAtLeast(0), InputConnection.GET_TEXT_WITH_STYLES)
+                ?: return@runCatching emptyList()
+            val text = window.text as? Spanned ?: return@runCatching emptyList()
+            val offset = (if (window.offset >= 0) window.offset else from - minOf(window.selectionStart, window.selectionEnd)) - source.offset
+            text.getSpans(0, text.length, SuggestionSpan::class.java)
+                .filter { it.flags and (SuggestionSpan.FLAG_MISSPELLED or SuggestionSpan.FLAG_GRAMMAR_ERROR) != 0 }
+                .map { offset + text.getSpanStart(it) until offset + text.getSpanEnd(it) }
+        }.getOrDefault(emptyList())
+        return found.filterNot { one -> one.by == By.Words && theirs.any { it.first < one.end && one.start <= it.last } }
     }
 
     // Check just the sentence around the caret. Never send text away or apply model output automatically.
@@ -133,18 +194,27 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         val input = ime.currentInputConnection ?: return@Runnable
         val start = ime.engine.selectionStart
         val end = ime.engine.selectionEnd
-        val skipped = ignored
         val quick = ime.engine.quickGrammarAllowed && Grammar.live(ime)
+        val words = spellingWords()
+        val left = kept.toSet()
+        val mixups = Spelling.mixups(ime)
         worker.execute {
             if (at != generation) return@execute
             val source = runCatching { Draft.read(input, start, end, ime.editorPreview) }.getOrNull()
-            val found = if (!quick || source == null || source.text.length > Draft.LIMIT) emptyList()
-                else runCatching { GrammarSettings.check(ime, source.text).filterNot { it in skipped } }.getOrDefault(emptyList())
+            val rules = if (!quick || source == null || source.text.length > Draft.LIMIT) emptyList()
+                else runCatching { GrammarSettings.check(ime, source.text) }.getOrDefault(emptyList())
+            // Null when nothing was checked, which is not the same as nothing found.
+            val own = if (words == null || source == null || source.text.length > Draft.LIMIT) null
+                else runCatching {
+                    spell(source.text, words, left, if (words.typing) source.start - source.offset else -1) { at == generation }
+                }.getOrNull()
             host.post {
                 if (!active(at) || ime.currentInputConnection !== input) return@post
                 if (source == null || source.text.isBlank() || source.text.length > Draft.LIMIT) {
-                    count(0); saved = null; additions = emptyList(); return@post
+                    count(0); saved = null; additions = emptyList(); spelled = null; return@post
                 }
+                spelled = own?.let { Spelled(source, it, words?.typing == false) }
+                val found = combine(rules.filterNot(::skipped), own.orEmpty().filter { mixups || it.by != By.Context })
                 if (source == saved && GrammarSettings.automatic(ime)) {
                     display(at, source, combine(found, additions))
                 } else {
@@ -157,7 +227,12 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
             }
         }
     }
+    private companion object {
+        /** The most edits one Fix all makes. */
+        const val ALL = 25
+    }
     private fun stopLive() {
+        again?.let(host::removeCallbacks); again = null
         marks.clear()
         generation++
         host.removeCallbacks(check)
@@ -176,10 +251,11 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         count(0)
     }
     fun reset() {
-        saved = null; additions = emptyList()
+        saved = null; additions = emptyList(); spelled = null
         cancel()
         leave()
         ignored = emptySet()
+        kept.clear(); memo.clear()
         paused = false
     }
     private var reviewId = 0
@@ -195,7 +271,10 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     fun stopReview() {
         reviewProvider = null
         reviewId++
-        if (checking) Rewriter.stop()
+        val system = asked
+        asked = null
+        system?.cancel()
+        if (checking && system == null) Rewriter.stop()
         checking = false
         feedback = null
     }
@@ -251,6 +330,8 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     fun leave() {
         marks.clear()
         stopReview()
+        spellingId++; spelling = false; unspelled = false
+        always = null
         draft = null
         undo.clear()
         issues = emptyList()
@@ -274,54 +355,232 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         }
         if (state == State.Ready && now != null) {
             draft = now
-            val rules = if (quick) GrammarSettings.check(ime, now.text) else emptyList()
-            issues = if (now == saved && GrammarSettings.automatic(ime)) combine(rules, additions) else rules
             // Manually reopening the panel lets you reconsider an ignored suggestion.
             ignored = emptySet()
+            val rules = if (quick) GrammarSettings.check(ime, now.text) else emptyList()
+            val own = spelled?.takeIf { it.whole && it.source.text == now.text }?.issues
+            unspelled = own == null
+            issues = combine(rules, own.orEmpty().filterNot { PersonalFixes.plain(it.original) in kept })
+            if (now == saved && GrammarSettings.automatic(ime)) issues = combine(issues, additions)
         }
     }
     fun next() { if (issues.isNotEmpty()) index = (index + 1) % issues.size }
+    /** Not an issue here. A spelling left alone once is left alone everywhere in this field. */
     fun ignore() {
         val one = current ?: return
         ignored = ignored + one
         issues = issues - one
+        if (one.by == By.Words || one.by == By.Context) {
+            keep(one.original)
+            issues = issues.filterNot { it.by == one.by && PersonalFixes.plain(it.original) == PersonalFixes.plain(one.original) }
+        }
         if (index >= issues.size) index = 0
         state = State.Ignored
     }
+    private fun keep(word: String) {
+        kept.add(PersonalFixes.plain(word))
+        ime.engine.keepSpelling(word)
+    }
+    val canAdd get() = current?.by == By.Words
+    /** The spelling joins Android's personal dictionary, without a capital only its sentence gave it. */
+    fun addToDictionary() {
+        val one = current?.takeIf { it.by == By.Words } ?: return
+        val before = draft?.text?.substring(0, one.start) ?: return
+        val start = ly.anoma.hex.typing.TypingWord.startsSentence(before)
+        ime.addSpelling(if (start) one.original.replaceFirstChar { it.lowercase() } else one.original, one.language ?: return)
+        ignore()
+    }
+    /** Another of the current issue's fixes. */
+    fun choose(fix: String) {
+        val one = current?.takeIf { fix in it.fixes } ?: return
+        issues = issues.map { if (it === one) it.copy(suggestion = fix) else it }
+    }
+
+    /** Checks the spelling of an open review that no check while typing covered. */
+    fun completeSpelling(redraw: () -> Unit) {
+        val before = draft ?: return
+        if (!unspelled) return
+        unspelled = false
+        val words = spellingWords() ?: return
+        val left = kept.toSet()
+        val id = ++spellingId
+        spelling = true
+        worker.execute {
+            val own = runCatching { spell(before.text, words, left, -1) { id == spellingId } }.getOrNull()
+            host.post {
+                if (id != spellingId) return@post
+                spelling = false
+                val now = draft ?: return@post
+                if (now.text != before.text) unspelled = true
+                else if (own != null) {
+                    val was = current
+                    issues = combine(issues, own.filterNot { PersonalFixes.plain(it.original) in kept })
+                    index = issues.indexOf(was).coerceAtLeast(0)
+                }
+                redraw()
+            }
+        }
+    }
+
+    /** The other checker's name while it may be asked. */
+    val systemChecker get() = if (SystemSpelling.on(ime) && ime.engine.grammarAllowed) SystemSpelling.name(ime) else null
+    /** Sends this one message to the spell checker chosen in Android. Its answers wait for a tap like all others. */
+    fun askSystem(redraw: () -> Unit) {
+        val before = draft ?: return
+        val name = systemChecker ?: return
+        if (!canCheck) return
+        if (read() != before) { leave(); state = State.Changed; redraw(); return }
+        val id = ++reviewId
+        reviewProvider = null; feedback = null
+        asked = SystemSpelling.ask(ime, before.text) { found ->
+            if (id != reviewId) return@ask
+            checking = false; asked = null
+            if (read() != before) { leave(); state = State.Changed; redraw(); return@ask }
+            val updated = combine(issues, found.orEmpty())
+            val accepted = updated - issues.toSet()
+            issues = updated
+            if (accepted.isNotEmpty()) index = issues.indexOf(accepted.first())
+            reviewProvider = name.takeIf { found != null }
+            feedback = when {
+                found == null -> R.string.spelling_system_silent
+                accepted.isEmpty() -> R.string.spelling_system_nothing
+                else -> R.string.spelling_system_more
+            }
+            redraw()
+        }
+        checking = asked != null
+        if (asked == null) feedback = R.string.spelling_system_silent
+        redraw()
+    }
+
+    /** The question whether an often accepted fix should happen by itself, and its answer. */
+    var always: Pair<String, String>? = null
+        private set
+    fun answerAlways(yes: Boolean) {
+        val (typed, meant) = always ?: return
+        always = null
+        if (yes && ime.engine.alwaysFix(typed, meant)) PersonalFixes.settled(ime, typed, meant)
+        else PersonalFixes.declined(ime, typed, meant)
+    }
+
+    // The strip offers what was marked, by its place in the field. A word that moved or changed is not found.
+    private fun marked(start: Int, word: String): Issue? = spelled?.let { now ->
+        now.issues.firstOrNull { now.source.offset + it.start == start && it.original == word &&
+            (it.by == By.Words || Spelling.mixups(ime)) && PersonalFixes.plain(word) !in kept }
+    }
+    fun fixesAt(start: Int, word: String) = if (paused || !Spelling.on(ime)) emptyList() else marked(start, word)?.fixes.orEmpty()
+    /** The language of the kept word when it could join the dictionary, else null. */
+    fun keepAt(start: Int, word: String): String? {
+        val one = marked(start, word)
+        keep(word)
+        return one?.takeIf { it.by == By.Words }?.language
+    }
+    /** Whether the check counts a fix the strip put in for an unknown [word], marked yet or not; [ask] when it was accepted
+     * often enough to be made automatic. */
+    fun accepted(word: String, fix: String, ask: () -> Unit): Boolean {
+        if (!Spelling.on(ime)) return false
+        if (PersonalFixes.accepted(ime, word, fix)) ask()
+        return true
+    }
+
     fun settings() = ime.openSettings(ly.anoma.hex.MainActivity.PAGE_WRITING)
     fun pause() { paused = !paused }
 
-    fun change(revert: Boolean) {
-        val one = (if (revert) undo.lastOrNull() else current) ?: return
-        val before = draft ?: return
+    /** Fixes that may go in together: one clear spelling, or a rule that leaves no choice. */
+    private fun together() = issues.filter { it.sure || it.by == By.Rules && when (it.kind) {
+        R.string.grammar_spelling, R.string.grammar_case, R.string.grammar_spacing -> true
+        // "your" and "its" are words of their own.
+        R.string.grammar_apostrophe -> it.why == R.string.grammar_apostrophe_why
+        else -> false
+    } }
+    /** How many edits Fix all would make now. */
+    val fixable get() = together().size.coerceAtMost(ALL)
+
+    /** Makes one edit and makes sure of it. False when the text is not what was reviewed, or the app did something else with
+     * the edit; the review is left then, unless the text is still untouched. [follows] another edit of the same tap, whose
+     * new caret Android has not reported yet. */
+    private fun put(one: Issue, follows: Boolean): Boolean {
+        val before = draft ?: return false
         val input = ime.currentInputConnection
-        if (input == null || read() != before) { leave(); state = State.Changed; return }
-        stopReview()
+        val now = if (input == null || !ime.engine.grammarAllowed) null
+            else if (follows) runCatching { Draft.read(input, before.start, before.end) }.getOrNull() else read()
+        if (input == null || now != before) { leave(); state = State.Changed; return false }
         val after = before.changed(one)
         ime.engine.pasted()
         val done = runCatching { before.apply(input, one, after) }.getOrDefault(false)
         if (!done && runCatching { Draft.read(input, before.start, before.end) }.getOrNull() == before) {
             // The edit was refused or rolled back. Earlier corrections remain undoable.
             android.widget.Toast.makeText(ime, R.string.grammar_edit_refused, android.widget.Toast.LENGTH_SHORT).show()
-            return
+            return false
         }
         if (!done || runCatching { Draft.read(input, after.start, after.end) }.getOrNull() != after) {
-            leave(); state = State.Unavailable; return
+            leave(); state = State.Unavailable; return false
         }
-        if (revert) undo.removeLast()
-        else undo.addLast(one.copy(original = one.suggestion, suggestion = one.original))
-        // Rebase ignored ranges for an edit before them. No saved grammar decisions across fields.
-        ignored = ignored.mapTo(mutableSetOf()) { if (it.start >= one.end)
-            it.copy(start = it.start + one.suggestion.length - one.original.length) else it }
+        // Rebase what comes after the edit. No saved grammar decisions across fields.
+        val delta = one.suggestion.length - one.original.length
+        fun moved(it: Issue) = if (it.start >= one.end) it.copy(start = it.start + delta) else it
+        ignored = ignored.mapTo(mutableSetOf(), ::moved)
+        issues = issues.filter { it.end <= one.start || it.start >= one.end }.map(::moved)
         draft = after
-        val basic = if (quick) GrammarSettings.check(ime, after.text).filterNot { it in ignored } else emptyList()
-        val remaining = issues.filter { it.kind == R.string.grammar_model &&
-            (it.end <= one.start || it.start >= one.end) }.map {
-            if (it.start >= one.end) it.copy(start = it.start + one.suggestion.length - one.original.length) else it
+        return true
+    }
+    /** Whether [typed], fixed as in [one], says something about the person's own slips: a spelling no active dictionary has,
+     * not a real word or a model's idea. */
+    private fun counts(one: Issue, typed: String) = !ime.engine.knownSpelling(typed) &&
+        (one.by == By.Words || one.by == By.Rules && one.kind == R.string.grammar_spelling)
+    private fun reversed(one: Issue) = one.copy(original = one.suggestion, suggestion = one.original)
+    /** The rules again, for the text as it now is. */
+    private fun recheck(near: Int) {
+        val text = draft?.text ?: return
+        val basic = if (quick) GrammarSettings.check(ime, text).filterNot(::skipped) else emptyList()
+        issues = combine(basic, issues.filter { it.by != By.Rules })
+        index = issues.indexOfFirst { it.start >= near }.coerceAtLeast(0)
+    }
+
+    fun change(revert: Boolean) {
+        if (revert) return stepBack()
+        val one = current ?: return
+        stopReview()
+        always = null
+        if (!put(one, false)) return
+        undo.addLast(listOf(reversed(one)))
+        recheck(one.start)
+        state = State.Applied
+        if (counts(one, one.original) && PersonalFixes.accepted(ime, one.original, one.suggestion)) always = one.original to one.suggestion
+    }
+
+    /** Puts in every fix that leaves no choice, last one first so the places of the others stay right. */
+    fun fixAll() {
+        val all = together().sortedByDescending { it.start }.take(ALL)
+        if (all.isEmpty()) return
+        stopReview()
+        always = null
+        val done = ArrayList<Issue>()
+        for (one in all) {
+            if (!put(one, done.isNotEmpty())) break
+            done += reversed(one)
         }
-        issues = combine(basic, remaining)
-        index = issues.indexOfFirst { it.start >= one.start }.coerceAtLeast(0)
-        state = if (revert) State.Ready else State.Applied
+        // After a change from outside nothing is left to undo safely.
+        if (draft == null || done.isEmpty()) return
+        undo.addLast(done)
+        recheck(0)
+        state = State.Applied
+    }
+
+    private fun stepBack() {
+        val step = undo.removeLastOrNull() ?: return
+        stopReview()
+        always = null
+        for ((made, one) in step.asReversed().withIndex()) {
+            if (put(one, made > 0)) continue
+            // What the app refused can still be tried again.
+            if (draft != null) { undo.addLast(step.dropLast(made)); recheck(0) }
+            return
+        }
+        if (step.size == 1 && counts(step[0], step[0].suggestion)) PersonalFixes.takenBack(ime, step[0].suggestion, step[0].original)
+        recheck(step.last().start)
+        unspelled = true
+        state = State.Ready
     }
 
     /** A short excerpt around the replacement, preserving whitespace and intact words. */

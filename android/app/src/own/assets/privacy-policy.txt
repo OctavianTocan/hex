@@ -1,13 +1,15 @@
 h4x for Android
-Updated December 26, 2026
+Updated December 29, 2026
 
 h4x is an independent Android keyboard based on the open source Hex project. This page describes the fork.
 
 Typing and editing
 h4x uses the words around the cursor to offer suggestions and corrections. Grammar checks English after a pause when hints are on. For a deeper check or a rewrite, you choose when to run the model and which edits to apply. These tools run on the phone. The app you type into can still read and save the text you enter.
 
+Spelling is checked on the phone in English and Spanish. If you choose h4x as Android’s spell checker, Android sends it text from other apps to check. h4x answers from its word lists and your personal dictionary, and does not save, log or learn from that text. A separate option adds a button that sends one message to the spell checker you chose in Android, such as Google’s. It is off until you turn it on, and nothing is sent until you tap the button. That app’s own privacy policy then applies.
+
 Learning and personal words
-Depending on your settings, h4x can keep word counts, word pairs, corrections, learned dictation fixes and tap patterns on the phone. Private typing stops new learning. Grammar hints stay off in password and private fields. Android’s personal dictionary is shared with other keyboards and survives uninstalling h4x. You can manage those entries in Android’s dictionary settings.
+Depending on your settings, h4x can keep word counts, word pairs, corrections, learned dictation fixes, how often you accepted a spelling fix and tap patterns on the phone. Private typing stops new learning. Grammar hints stay off in password and private fields. Android’s personal dictionary is shared with other keyboards and survives uninstalling h4x. You can manage those entries in Android’s dictionary settings.
 
 Dictation
 h4x uses the microphone when you start dictating. It processes speech on the phone. When another app asks for voice input and you use h4x to respond, that app receives the resulting text. You can turn off microphone access in Android settings.

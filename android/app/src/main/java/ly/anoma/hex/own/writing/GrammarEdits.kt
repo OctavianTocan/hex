@@ -47,7 +47,7 @@ internal object GrammarEdits {
             val fix = after.substring(b[right].range.first, b[j - 1].range.last + 1)
             if (old.length > 64 || fix.length > 64 || from < (result.lastOrNull()?.end ?: 0) ||
                 old.isBlank() || fix.isBlank() || '\n' in old || '\n' in fix) continue
-            result += Issue(from, old, fix, R.string.grammar_model, R.string.grammar_model_why)
+            result += Issue(from, old, fix, R.string.grammar_model, R.string.grammar_model_why, Grammar.By.Model)
         }
         return result.takeIf { it.isNotEmpty() }
     }

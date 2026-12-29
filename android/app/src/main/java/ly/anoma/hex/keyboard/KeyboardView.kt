@@ -227,6 +227,14 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     override val composingPreview get() = ime.editorPreview.active
     override fun beforePredictionKey(letter: String?) = phrases.beforeKey(letter)
     override fun acceptPrediction() = !strip.recording && !strip.choosing && !asking && !keys.emojiOpen && phrases.acceptSpace()
+    override fun spellingFixes(start: Int, word: String) = grammar.fixesAt(start, word)
+    override fun keepSpelling(start: Int, word: String) {
+        val language = grammar.keepAt(start, word) ?: return
+        post { ime.offerSpelling(word, language) }
+    }
+    override fun acceptedSpelling(word: String, fix: String) = grammar.accepted(word, fix) {
+        post { ime.askAlways(word, fix) }
+    }
     override fun clearEditFeedback() {
         clearPreviews()
         strip.dismissSpeechNote()

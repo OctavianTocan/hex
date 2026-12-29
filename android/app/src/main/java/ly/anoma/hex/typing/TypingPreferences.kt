@@ -391,6 +391,9 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         val key = pair(language, original, replacement)
         prefs.edit().putInt(key, (prefs.getInt(key, 0) + 1).coerceAtMost(2)).apply()
     }
+    /** The person asked for this fix after all: earlier refusals of it no longer count. */
+    fun allow(language: String, original: String, replacement: String) =
+        prefs.edit().remove(pair(language, original, replacement)).apply()
     companion object {
         const val SUGGEST_SWEAR_WORDS = "suggestSwearWords"
         const val NUMBER_ROW = "numberRow"

@@ -61,6 +61,16 @@
             </intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/input_method" />
         </service>
+        <!-- Grammar › Offer h4x as Android's spell checker. Off in the manifest: the switch enables it, so until then Android
+             never lists h4x there or picks it by itself. Only the system may bind it (own/writing/SpellService.kt). -->
+        <service android:name=".own.SpellService" android:label="@string/spelling_service"
+            android:exported="true" android:enabled="false"
+            android:permission="android.permission.BIND_TEXT_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.textservice.SpellCheckerService" />
+            </intent-filter>
+            <meta-data android:name="android.view.textservice.scs" android:resource="@xml/spell_checker" />
+        </service>
         <!-- The language models run in a process of their own, there only while one is loaded (own/writing/Thinker.kt). -->
         <service android:name=".own.Thinker" android:exported="false" android:process=":models" />
         <!-- Labs › Dictate from Quick Settings. Off in the manifest: the Labs switch enables the tile service, so with the

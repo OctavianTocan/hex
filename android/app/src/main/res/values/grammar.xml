@@ -1,7 +1,7 @@
 <resources>
     <string name="grammar">Grammar</string>
     <string name="grammar_hints">Grammar hints</string>
-    <string name="grammar_detail">Tap the number to review English suggestions. Check anytime in the Hex menu.</string>
+    <string name="grammar_detail">Tap the number to review spelling and grammar suggestions. Check anytime in the Hex menu.</string>
     <string name="grammar_repeat">Repeated word</string>
     <string name="grammar_repeat_why">This word appears twice in a row.</string>
     <string name="grammar_agreement">Subject and verb</string>
@@ -35,7 +35,7 @@
     <string name="grammar_long">Select up to 4,000 characters to review.</string>
     <string name="grammar_unavailable">Hex can’t review this field right now.</string>
     <string name="grammar_change">Change %1$s to %2$s</string>
-    <string name="grammar_count">Review grammar, %1$d</string>
+    <string name="grammar_count">Review spelling and grammar, %1$d</string>
     <string name="grammar_pause">Pause hints in this field</string>
     <string name="grammar_resume">Resume hints in this field</string>
     <string name="grammar_model">Suggested edit</string>
