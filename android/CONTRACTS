@@ -23,8 +23,8 @@ A cold model load MUST preserve Android memory checks and distinguish system pre
 Source: Tavi, model compatibility and memory review, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] private-correction-trace
-Correction diagnostics MUST start only by separate opt-in, exclude private and restricted fields, retain only bounded decision metadata in memory, clear on stop or expiry and export only on explicit request after preview.
-Source: Tavi, private diagnostics approval, 2026-12-29.
+Correction and spacing diagnostics and performance history MUST require independent opt-ins and exclude private and restricted fields. Keep only decision, timing and settings metadata on this installation until explicit deletion, including across stops and restarts. Never persist text examples, audio, coordinates or identifiers. Page reviews and stream only explicit exports after preview. Storage failures MUST be visible and MUST NOT block typing or silently evict history.
+Source: Tavi, local analytics retention and deletion follow-up, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] prediction-settings
 Opted-in typing measurements MUST preserve the settings at decision time, distinguish word and phrase preferences from the serving source and keep picks tied to their original offer. Settings summaries MUST NOT contain user text, app identities, profile names or the contents of a preferences file.

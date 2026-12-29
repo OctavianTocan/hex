@@ -148,15 +148,29 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         }
         val strip = if (onRanked != null) sentence?.strip(previous) else null
         val ids = if (onRanked != null) strip?.ids else sentence?.next(previous)
-        val more = (habits?.next(previous).orEmpty() + ids.orEmpty()).filter { !neverSuggest.blocks(it, swears, previous) }
-        val likeliest = best.map { int(seconds + 4 * it) }.let { own ->
-            val ranking = strip?.ranking
-            if (ranking != null && more.isNotEmpty()) onRanked?.invoke(ranking.source)
-            if (more.isEmpty()) own else if (ranking == null) likeliest(own + more, previous, 3)
-            else (own + more).distinct().map { id ->
-                val value = ranking.cost(id, baseCost(previous, id))
+        val learned = habits?.next(previous).orEmpty()
+        fun allowed(ids: List<Int>) = ids.filter { !neverSuggest.blocks(it, swears, previous) }
+        val more = allowed(learned + ids.orEmpty())
+        val own = best.map { int(seconds + 4 * it) }
+        fun ranked(candidates: List<Int>, scores: ly.anoma.hex.own.WordBlend.Ranking) =
+            (own + candidates).distinct().map { id ->
+                val value = scores.cost(id, baseCost(previous, id))
                 id to (habits?.cost(previous, id, value) ?: value)
-            }.sortedBy { it.second }.take(3).map { it.first }
+            }.sortedBy { it.second }
+        val likeliest = if (strip == null) {
+            if (more.isEmpty()) own else likeliest(own + more, previous, 3)
+        } else {
+            val ranking = strip.ranking
+            val local = ranking.baseline?.let { baseline ->
+                val candidates = allowed(learned + strip.baselineIds)
+                if (candidates.isEmpty()) own else ranked(candidates, baseline).take(3).map { it.first }
+            } ?: own
+            if (more.isEmpty()) local else {
+                val blended = ranked(more, ranking)
+                val keep = local.firstOrNull { it != previous }
+                onRanked?.invoke(ranking.source)
+                ly.anoma.hex.own.WordBlend.alternatives(blended, keep.takeIf { ranking.usesDownload })
+            }
         }
         val result = likeliest.mapTo(ArrayList()) { text(it) }
         if (fill && result.size < 3) for (i in completions("", swears, previous)) { val w = text(i); if (w !in result) result.add(w); if (result.size == 3) break }

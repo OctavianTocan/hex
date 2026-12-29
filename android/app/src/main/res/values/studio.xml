@@ -391,10 +391,10 @@
     <string name="voice_latest">Latest</string>
     <string name="voice_restore">Show transcript</string>
     <string name="trace_name">Trace corrections and spacing</string>
-    <string name="trace_help">Off by default. Keep up to 128 decisions and their typing settings in memory for 10 minutes. No words or app names. Only ordinary text fields qualify. Turning off clears the trace.</string>
+    <string name="trace_help">Record decisions and typing settings in ordinary fields only. No words or app names. Recording stops on restart. History stays on this device until you delete it.</string>
     <string name="trace_preview">Review decisions</string>
-    <string name="trace_clear">Stop and clear</string>
-    <string name="trace_export">Save reviewed report…</string>
-    <string name="trace_saved">Report saved</string>
+    <string name="trace_clear">Delete correction and spacing history</string>
+    <string name="trace_export">Save all %1$d events…</string>
+    <string name="trace_saved">Report saved. Delete local history below if you no longer need it.</string>
     <string name="trace_legend">Hold reserves a gap for the next word. Pad adds a space. Advance crosses an existing separator. Unverified means the editor did not confirm the expected result immediately. Save only to a private location.</string>
 </resources>

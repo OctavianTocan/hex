@@ -49,10 +49,10 @@ test('pinned model survives app update and silent capture', async () => {
   expect(row('Typing predictions')).toContain('Using Built-in suggestions')
   closeGroup('Writing tools')
 })
-test('independent, disabled analytics and examples', async () => {
+test('independent analytics defaults without text capture', async () => {
   visit('Data and support','Local analytics,')
   expect(row('Trace corrections and spacing')).toContain('[unchecked]')
   expect(row('Measure model performance')).toContain('[unchecked]')
-  expect(row('Include prediction examples')).toContain('[disabled] [unchecked]')
+  expect(tree()).not.toContain('Include prediction examples')
   closeGroup('Data and support')
 })

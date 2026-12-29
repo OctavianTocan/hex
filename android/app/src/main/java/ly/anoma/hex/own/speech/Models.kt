@@ -45,25 +45,10 @@ internal enum class Badge(val title: Int) {
 /** The models of assets/models/own.txt (scripts/own/models.mjs writes it) and the one chosen for dictation. */
 internal object Models {
     private const val CHOSEN = "model"
-    private var read: List<Model>? = null
     private var shown by mutableStateOf<String?>(null)
 
-    @Synchronized fun all(context: Context): List<Model> = read ?: context.assets.open("models/own.txt").bufferedReader().useLines { lines ->
-        lines.filter { it.isNotBlank() }.map {
-            val part = it.split('\t')
-            Model(part[0], part[1], part[2].toLong(), part[3], part[4], part[5].split(' '), part[6].toDoubleOrNull(), part[7] == "hint")
-        }.toList()
-    }.also { read = it }
-
-    /** The Mac app's advice for this language, null while Automatic listens for it, best first (assets/models/advice.txt). */
-    fun advice(context: Context, language: DictationLanguage?): List<Pair<Model, Badge>> {
-        val code = language?.code ?: "auto"
-        val line = context.assets.open("models/advice.txt").bufferedReader().useLines { lines -> lines.firstOrNull { it.startsWith("$code\t") } }
-        return line.orEmpty().split('\t').drop(1).mapNotNull { choice ->
-            val (id, badge) = choice.split(' ')
-            all(context).firstOrNull { it.id == id }?.to(Badge.entries.firstOrNull { it.name == badge } ?: return@mapNotNull null)
-        }
-    }
+    fun all(context: Context) = SpeechCatalog.all(context)
+    fun advice(context: Context, language: DictationLanguage?) = SpeechCatalog.advice(context, language)
 
     private fun kept(context: Context) = context.getSharedPreferences("own", Context.MODE_PRIVATE)
 

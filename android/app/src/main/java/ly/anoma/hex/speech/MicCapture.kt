@@ -44,6 +44,7 @@ internal class MicCapture(
     /** Speech began in a recording started with a [SpeechEnd] (Labs › Dictation › Speech recognizer for apps). */
     private val speaking: () -> Unit = {},
     private val mayMeasure: () -> Boolean = { false },
+    private val mayLogHistory: () -> Boolean = { false },
     /** What was understood so far, while a recording started with `live` goes on. Only the finished text counts. */
     private val partly: (String, Int) -> Unit = { _, _ -> },
 ) {
@@ -97,7 +98,7 @@ internal class MicCapture(
         }
         val ticket = CaptureTicket(resolved, field, end, audio, live && command == null, command)
         if (place == DictationPlace.Keyboard && options.mayLearn && command == null &&
-            mayMeasure()) {
+            mayMeasure() && mayLogHistory()) {
             ticket.measure = ly.anoma.hex.own.KeyboardStats.consent
         }
         DictationSounds.prepare(context)?.let { ticket.sounds = true; ticket.guardMs = it; ticket.startPending = true }
@@ -252,7 +253,7 @@ internal class MicCapture(
             next.spent?.takeIf { place != DictationPlace.Keyboard ||
                 next.command == null && next.options.mayLearn && !next.left && mayMeasure() }?.let {
                 val times = durations(place, next, it, if (next.text != null) returnedAt else 0L)
-                val measured = next.measure != null && next.measure === ly.anoma.hex.own.KeyboardStats.consent
+                val measured = next.measure != null && next.measure === ly.anoma.hex.own.KeyboardStats.consent && mayLogHistory()
                 if (place != DictationPlace.Keyboard || measured) lastDictation.value = times
                 if (measured && !next.left) {
                     val model = it.modelUsed + " · " + times.ran.name

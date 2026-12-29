@@ -129,7 +129,7 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
         acceptVisible = accept
         waitingForSpace = rest.startsWith(" ")
         run = ime.engine.predictions.measurePrediction()
-        run?.start(typed)
+        run?.start()
         run?.response("Continuation", "candidate")
         show(rest)
         if (waitingForSpace) {
@@ -200,7 +200,7 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
                     anchor != ime.engine.selectionStart || (feedback[typed + suffix] ?: 0) <= -2) return
                 acceptVisible = ime.engine.predictions.completion(typed, suffix) ?: return
                 offer = Offer(typed, typed + suffix, edit, anchor)
-                run?.start(typed)
+                run?.start()
                 run?.response("Word completion", "candidate")
                 show(suffix,"Word completion")
             }

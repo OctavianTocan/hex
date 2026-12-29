@@ -341,7 +341,8 @@ class HexKeyboard : InputMethodService() {
         for (file in listOf("thumb.profiles", "own.typing", AdaptiveTouchStore.FILE))
             getSharedPreferences(file, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(touchChanged)
         contentResolver.registerContentObserver(UserDictionary.Words.CONTENT_URI, true, dictionaryChanged)
-        capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Keyboard, mayMeasure = { engine.previewsAllowed }, update = ::showStatus, meter = ::showLevel,
+        capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Keyboard, mayMeasure = { engine.previewsAllowed },
+            mayLogHistory = { engine.measureField() }, update = ::showStatus, meter = ::showLevel,
             insert = ::commitSpeech, partly = { words, owner ->
                 if (field.takes(owner, currentInputConnection != null, engine.secure) && Moves.of(this).liveWords) {
                     bar?.heard(words) ?: view?.heard(words)
@@ -495,7 +496,7 @@ class HexKeyboard : InputMethodService() {
     }
     private var hadComposition = false
     internal val editorComposing get() = hadComposition
-    private var recoveryField: Int? = null
+    private val delivery = SpeechDelivery()
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
@@ -509,7 +510,7 @@ class HexKeyboard : InputMethodService() {
         Nearby.forget()
         view?.clearTranscript()
         nextEnglish = null
-        recoveryField = null
+        delivery.reset()
         field.started(attribute.packageName)
         capture.leave()
         main.removeCallbacks(resumeTyping)
@@ -963,28 +964,20 @@ class HexKeyboard : InputMethodService() {
     private fun showLevel(level: Float) {
         bar?.setLevel(level); view?.setLevel(level)
     }
-    /** A dictation's text, for the field it was spoken in ([spokenIn]): typed there even with the keyboard hidden, or
-     * dropped when that field is gone. */
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
-        if (recoveryField == spokenIn || engine.exerciseField ||
-            !field.takes(spokenIn, currentInputConnection != null, engine.secure)) {
-            recovery.keep(text, heard, options, field.appOf(spokenIn))
-            return
-        }
-        // The editor sees one transition from provisional words to the final draft.
-        if (editorPreview.uncertainSpeech || editorPreview.active && !editorPreview.clear()) {
-            recoveryField = spokenIn
-            recovery.keep(text,heard,options,field.appOf(spokenIn))
-            return
-        }
-        if (!insertSpoken(text,heard,options)) {
-            recoveryField = spokenIn
-        } else if (!capture.hasNewerRecording) {
+        val outcome = delivery.finish(spokenIn,
+            accepts = { !engine.exerciseField && field.takes(spokenIn, currentInputConnection != null, engine.secure) },
+            retirePreview = { !editorPreview.uncertainSpeech && (!editorPreview.active || editorPreview.clear()) },
+            recover = { recovery.keep(text, heard, options, field.appOf(spokenIn)) },
+            insert = { insertSpoken(text, heard, options) })
+        if (outcome == SpeechDelivery.Result.Deferred) return
+        if (outcome == SpeechDelivery.Result.Inserted && !capture.hasNewerRecording) {
             view?.settle(text)
             bar?.completed() ?: view?.completed()
         }
         if (!capture.hasNewerRecording) leaveVoiceOnly()
     }
+
     private fun insertSpoken(text: String, heard: String, options: SpeechOptions): Boolean {
         if (editorPreview.active && !editorPreview.clear()) return false
         // Read now, so a toggle or text changed while it transcribed applies to this dictation. Hex's own
@@ -1029,7 +1022,7 @@ class HexKeyboard : InputMethodService() {
             insertSpoken(waiting.text, waiting.heard, waiting.options)
     }
     private fun dropKept() {
-        recoveryField = null
+        delivery.reset()
         val had = recovery.clear()
         // The collapsed bar's "dictation waiting" line goes with it.
         val voice = bar

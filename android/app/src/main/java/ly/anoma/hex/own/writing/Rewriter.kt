@@ -40,7 +40,7 @@ internal object Rewriter {
         val model = chosen?.model ?: Writer.Lfm.model
         val mine = stop()
         val session = KeyboardStats.consent?.takeIf {
-            context is ly.anoma.hex.keyboard.HexKeyboard && context.engine.grammarAllowed
+            context is ly.anoma.hex.keyboard.HexKeyboard && context.engine.grammarAllowed && context.engine.measureField()
         }
         val began = KeyboardStats.now()
         model.run {

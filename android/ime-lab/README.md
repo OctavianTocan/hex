@@ -36,10 +36,30 @@ A successful silent capture cannot establish recognition accuracy, loading of ev
 
 ## Next-word suggestions
 
-Use the same editor and runner as the keyboard cases, with h4x in the foreground as the active input method and the editor field focused. Keep analytics and examples disabled. Run the following separately from the settings cases.
+Use the same editor and runner as the keyboard cases, with h4x in the foreground as the active input method and the editor field focused. Keep analytics disabled. Run the following separately from the settings cases.
 
     E2E_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 node_modules/.bin/e2e run predictions.e2e.ts --retries 0 --reporter list
 
-Three English prompts use real Space, two consecutive accessibility snapshots and a tap on the center suggestion. The editor must contain exactly the expected completion plus one trailing space and the correct caret. The snapshots sample stability after Space. They cannot detect a change before the first snapshot. These cases assume the built-in predictor and an unpersonalized vocabulary. Inspect the active model in Settings before comparing results. On the x86_64 lab image the ARM dot-product and half-precision checks prevent using the downloaded model. Never override those checks.
+Three English prompts use real Space, two consecutive accessibility snapshots and a tap on the center suggestion. The editor must contain exactly the expected completion plus one trailing space and the correct caret. The snapshots sample stability after Space. They cannot detect a change before the first snapshot. These cases assume the built-in predictor and an unpersonalized vocabulary. Inspect the active model in Settings before comparing results. On the x86_64 lab image the ARM dot-product and half-precision checks prevent using the downloaded model. Never override those checks. For an explicitly selected downloaded engine on supported
+hardware, set H4X_PREDICTOR=downloaded. This run checks that the expected word remains
+available in any slot and taps that slot. Verify serving source separately in the reviewed
+measurements before attributing a hit to the downloaded engine.
 
-The private button seeds the same synthetic prompt as thanks with Android's no-personalized-learning flag. It exists for a separately authorized opt-in privacy check. No test in this directory enables diagnostics. When authorized, compare the ordinary and restricted field counts with examples off, change one setting, repeat in the ordinary field and inspect both setup summaries. Stop and clear after review. Keep private fields excluded even when the editor asks for suggestions.
+## History checkpoints
+
+Only on a separately authorized disposable installation, start with empty histories. Enable
+both switches yourself. Run history.e2e.ts with H4X_HISTORY=ordinary in the foreground
+editor 13 times for 130 real comma presses. Use Refresh to note both counts. Keep recording
+past ten minutes, repeat one ordinary batch and confirm both grow. Run H4X_HISTORY=restricted
+once. This uses the same prompt with no personalized learning. Neither count may grow.
+Stop both switches. With Local analytics visible at the top, run H4X_HISTORY=review.
+Restart the process, return to that page and run H4X_HISTORY=restart with H4X_EXPECTED_COUNT
+set to the stopped spacing count. Close the preview and scroll to the performance controls.
+Repeat with H4X_HISTORY=performance and H4X_EXPECTED_COUNT set to the performance count.
+
+Review each report. Cancel the picker first, then save to a private disposable destination.
+Confirm the JSON Lines counts match the reviewed boundaries and newer events stay out.
+Delete only spacing, confirm performance and the exported documents remain, then run
+H4X_HISTORY=deleted. Delete performance and recheck both after restart. Also cover low
+storage and failed exports. A failed operation must be visible and leave prior rows reviewable.
+The runner never turns on collection, chooses a destination or deletes history.
