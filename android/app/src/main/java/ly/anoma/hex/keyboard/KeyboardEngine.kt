@@ -111,6 +111,9 @@ internal class KeyboardEngine(
             // Keep its original expiry and never offer it in a different draft.
             if (value != null) dictated?.let { if (undoable(it)) value.undoDictation(true) else offerUndo(null) }
         }
+    /** The small voice bar has no surface but offers the same Undo dictation. */
+    var undoOffered: (Boolean) -> Unit = {}
+    val canUndoDictation get() = dictated != null
     private val models = HashMap<String, SpatialDecoder>()
     private var word: TypingWord? = null
     private var editor: EditorInfo? = null
@@ -2715,7 +2718,7 @@ internal class KeyboardEngine(
         val shown = dictated != null
         dictated = next
         if (next != null) main?.postDelayed(dropDictation, UNDO_MS)
-        if (shown || next != null) surface?.undoDictation(next != null)
+        if (shown || next != null) { surface?.undoDictation(next != null); undoOffered(next != null) }
     }
     /** Any edit through the keys ends the Undo dictation offer, a signed dictation's effect on the next, and the
      * last key press's read of the text after the cursor. */

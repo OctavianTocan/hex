@@ -56,3 +56,8 @@ Source: Tavi, approved overnight research follow-up, 2026-12-29.
 @cc [owner:OctavianTocan,label:android] thumb-retake-review
 Retaking existing thumb practice MUST show old and new recorded tap and covered-key counts and offer keeping the saved fit before explicit replacement. Keeping it MUST NOT change its saved samples, refinements or manual settings. A wholly skipped practice MUST NOT replace it.
 Source: Tavi, approved overnight research follow-up, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] small-voice-bar
+Hide keys beside Cancel MUST collapse the keyboard into the small voice bar without stopping, restarting or discarding the dictation. The keyboard MUST stay small after each dictation and in later fields until Show keyboard. Password fields MUST keep their keys.
+Undo in the small bar MUST use the keyboard's own undo offer and its checks.
+Source: Tavi, Rambler recording and small keyboard request, 2026-12-29.

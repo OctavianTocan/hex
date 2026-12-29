@@ -84,6 +84,8 @@ internal class Heard {
 /** The surface a [Scene] is drawn on. [ink] and [accent] are the same where the theme's colour is not wanted. */
 internal class Stage(val dp: Float) {
     var previewSweep = 0f
+    /** Radiance's lower corners in pixels, or 0 for its usual contour. */
+    var corner = 0f
     val radiance by lazy { RadianceScene() }
     var wide = 0f
     var high = 0f

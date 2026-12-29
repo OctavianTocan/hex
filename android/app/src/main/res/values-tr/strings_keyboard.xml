@@ -10,7 +10,6 @@
     <string name="voice_only_listening">Dinleniyor…</string>
     <string name="voice_only_unavailable">Dikte burada başlatılamıyor</string>
     <string name="voice_only_back">Klavyenize dönün</string>
-    <string name="voice_bar_hint">Konuşmak için Hex\'e dokunun</string>
     <string name="voice_bar_show_keyboard">Klavyeyi göster</string>
     <string name="voice_bar_kept">Dikte bekliyor. Eklemek için klavyeyi gösterin</string>
     <string name="keyboard_note_microphone">Mikrofon kullanılamıyor. Tekrar deneyin.</string>

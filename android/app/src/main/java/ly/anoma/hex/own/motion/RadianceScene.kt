@@ -83,7 +83,7 @@ internal class RadianceScene {
         canvas.translate(0f, stage.high - height)
         val renderer = if (canvas.isHardwareAccelerated) shader ?: fallback else fallback
         renderer.paint(canvas, stage.wide, height, stage.dp, color, frame, reach, rainbow, center, spot,
-            corner(stage.wide, height, stage.dp))
+            if (stage.corner > 0f) minOf(stage.corner, height / 2f) else corner(stage.wide, height, stage.dp))
         canvas.restoreToCount(save)
     }
 

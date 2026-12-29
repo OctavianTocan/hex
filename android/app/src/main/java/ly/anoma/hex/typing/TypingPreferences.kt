@@ -308,6 +308,10 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var voiceBarFirst: Boolean
         get() = prefs.getBoolean(VOICE_BAR_FIRST, false)
         set(value) { prefs.edit().putBoolean(VOICE_BAR_FIRST, value).apply() }
+    /** The keys were hidden from the recording strip: every field opens with the small voice bar until Show keyboard. */
+    var voiceBarStays: Boolean
+        get() = prefs.getBoolean(VOICE_BAR_STAYS, false)
+        set(value) { prefs.edit().putBoolean(VOICE_BAR_STAYS, value).apply() }
     /** Settings › Keyboard › Height: Normal until another step is chosen. */
     var height: KeyboardHeight
         get() = KeyboardHeight.of(prefs.getString(HEIGHT, null))
@@ -428,6 +432,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val VOICE_ONLY = "voiceOnly"
         const val VOICE_BAR_FROM_MENU = "voiceBarFromMenu"
         const val VOICE_BAR_FIRST = "voiceBarFirst"
+        const val VOICE_BAR_STAYS = "voiceBarStays"
         const val HEIGHT = "keyboardHeight"
         const val CUSTOM_HEIGHT = "customKeyboardHeight"
         const val CUSTOM_HEIGHT_PERCENT = "customKeyboardHeightPercent"

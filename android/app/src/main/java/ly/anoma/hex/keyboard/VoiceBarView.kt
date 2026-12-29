@@ -20,10 +20,10 @@ import kotlin.math.roundToInt
 /** Labs › Keyboard › Voice-only mode: the whole keyboard while its voice subtype is current. The well,
  * waveform and round keys are the strip's, so dictating from another keyboard's voice key looks the same:
  * the status and level while it records, ✓ to finish (or to start again), ✕ to go back without it.
- * [collapsed]: Labs › Keyboard › Voice bar from the Hex menu's bar in the full keyboard's place instead. It waits
- * idle with the Hex mark to start, and its first key is Show keyboard, which brings the keys back in the same field. */
+ * [collapsed]: the keys are hidden in this field, from the recording strip or the Hex menu. A floating [VoicePill]
+ * takes the full keyboard's place, waits idle for the next dictation and brings the keys back. */
 internal class VoiceBarView(context: Context, private val tap: () -> Unit, private val cancel: () -> Unit,
-                            private val expand: () -> Unit = {}, val collapsed: Boolean = false) : LinearLayout(context) {
+                            expand: () -> Unit = {}, undo: () -> Unit = {}, val collapsed: Boolean = false) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
     private val look = ly.anoma.hex.own.KeyLook(context)
     private fun dp(value: Int) = (value * density).roundToInt()
@@ -36,16 +36,10 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val row = LinearLayout(context)
     private val check = ly.anoma.hex.own.FinishIcon(context)
     private val cancelIcon = icon(R.drawable.ic_cancel)
-    private val keyboardKey = FrameLayout(context).apply {
-        isSoundEffectsEnabled = false
-        isFocusable = true
-        contentDescription = context.getString(R.string.voice_bar_show_keyboard)
-        addView(icon(R.drawable.ic_keyboard), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-        voiceClick { expand() }
-    }
+    private val small = if (collapsed) VoicePill(context, tap, expand, undo) else null
     private val cancelKey = FrameLayout(context).apply {
         isSoundEffectsEnabled = false
-        contentDescription = context.getString(if (collapsed) R.string.voice_bar_show_keyboard else R.string.voice_only_back)
+        contentDescription = context.getString(R.string.voice_only_back)
         isFocusable = true
         addView(View(context).apply { isDuplicateParentStateEnabled = true; background = pressable(R.color.modifier) },
             FrameLayout.LayoutParams(pill, pill, Gravity.CENTER))
@@ -64,6 +58,22 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     }
 
     init {
+        if (small != null) float(small) else dock()
+    }
+
+    /** The app shows around the pill, as it does around a floating keyboard. */
+    private fun float(small: VoicePill) {
+        clipChildren = false; clipToPadding = false
+        setOnApplyWindowInsetsListener { _, insets ->
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            setPadding(dp(8) + bars.left, dp(6), dp(8) + bars.right, dp(8) + bars.bottom)
+            insets
+        }
+        setPadding(dp(8), dp(6), dp(8), dp(8))
+        addView(small, LayoutParams(-1, dp(VoicePill.HEIGHT)))
+    }
+
+    private fun dock() {
         orientation = HORIZONTAL
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         gravity = Gravity.CENTER_VERTICAL
@@ -88,10 +98,9 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         row.addView(statusText, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         well.addView(row, FrameLayout.LayoutParams(-1, -1))
         addView(cancelKey, LayoutParams(dp(48), dp(48)))
-        addView(keyboardKey, LayoutParams(dp(44), dp(48)))
         addView(well, LayoutParams(0, pill, 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
         addView(doneKey, LayoutParams(dp(48), dp(48)))
-        status(SpeechPhase.Idle, context.getString(if (collapsed) R.string.voice_bar_hint else R.string.voice_only_hint))
+        status(SpeechPhase.Idle, context.getString(R.string.voice_only_hint))
     }
 
     private fun placeScope() {
@@ -107,26 +116,26 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
      * ✓ waits only while transcribing: idle it starts a dictation, so a blocked or failed start can retry. */
     private var transcript = ""
     fun heard(words: String) {
+        if (small != null) return // Its light has the whole field.
         transcript = words.takeLast(160).replace('\n',' ')
         statusText.ellipsize = TextUtils.TruncateAt.START
         statusText.maxWidth = (width * .38f).toInt().coerceAtLeast(dp(48))
         statusText.text = transcript
     }
 
+    /** A dictation was running when the keys hid: its light goes on in the pill. */
+    fun adopt(light: DotScopeView) { small?.adopt(light) }
+    fun undo(offered: Boolean) { small?.undo(offered) }
+
     fun status(phase: SpeechPhase, message: String) {
+        if (small != null) return small.status(phase, message)
         if (phase == SpeechPhase.Idle || phase == SpeechPhase.Opening) {
             transcript = ""
             statusText.maxWidth = Int.MAX_VALUE
             statusText.ellipsize = TextUtils.TruncateAt.END
         }
-        val back = collapsed && phase == SpeechPhase.Idle
-        keyboardKey.visibility = if (collapsed && !back) VISIBLE else GONE
-        cancelIcon.setImageResource(look.icon(if (back) R.drawable.ic_keyboard else R.drawable.ic_cancel))
-        cancelKey.contentDescription = context.getString(when {
-            back -> R.string.voice_bar_show_keyboard
-            phase != SpeechPhase.Idle || collapsed -> R.string.keyboard_cancel_dictation
-            else -> R.string.voice_only_back
-        })
+        cancelKey.contentDescription = context.getString(
+            if (phase != SpeechPhase.Idle) R.string.keyboard_cancel_dictation else R.string.voice_only_back)
         doneKey.isEnabled = phase != SpeechPhase.Transcribing
         statusText.text = if (phase == SpeechPhase.Transcribing) transcript else message
         scope.contentDescription = message
@@ -141,8 +150,6 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
             scope.run(thinking = phase == SpeechPhase.Transcribing)
         }
         check.processing(phase == SpeechPhase.Transcribing)
-        // The collapsed bar starts nothing by itself: idle, its key is the Hex key that starts a dictation.
-        check.setImageResource(if (collapsed && phase == SpeechPhase.Idle) R.drawable.hex_mark else look.icon(R.drawable.ic_check))
         doneKey.contentDescription = context.getString(when {
             recording -> R.string.keyboard_finish_dictation
             phase == SpeechPhase.Transcribing -> R.string.h4x_finishing
@@ -150,8 +157,8 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         })
     }
 
-    fun completed() = scope.completed(this)
-    fun setLevel(value: Float) = scope.push(value)
+    fun completed() = small?.completed() ?: scope.completed(this)
+    fun setLevel(value: Float) = small?.setLevel(value) ?: scope.push(value)
 
     private fun icon(res: Int) = ImageView(context).apply { setImageResource(look.icon(res)); imageTintList = ColorStateList.valueOf(ink) }
     private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(context.getColor(fill)); cornerRadius = radius }

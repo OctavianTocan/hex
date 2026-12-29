@@ -87,17 +87,17 @@ class HexKeyboard : InputMethodService() {
     /** The bar's mode, asked only while the lab is on: with it off the system query never runs. */
     private fun voiceOnly(subtype: InputMethodSubtype? = null) =
         feedback.voiceOnly && VoiceOnly.shows(true, subtype?.mode ?: subtypeMode())
-    /** Labs › Keyboard › Voice bar from the Hex menu: the menu's Voice only collapsed the keys for this showing. */
+    /** The keys are hidden: by the recording strip until Show keyboard, or by the Hex menu's Voice only for this showing. */
     private var collapsed = false
     /** What the input view should be: null for the keys, false for the voice subtype's bar, true for the collapsed bar.
      * The voice subtype's bar wins, and a password field always gets its keys. */
     private fun barKind(subtype: InputMethodSubtype? = null): Boolean? = when {
         voiceOnly(subtype) -> false
-        VoiceOnly.collapses(feedback.voiceBarFromMenu, collapsed, engine.secure) -> true
+        VoiceOnly.collapses(feedback.voiceBarFromMenu || feedback.voiceBarStays, collapsed, engine.secure) -> true
         else -> null
     }
-    /** Whether a new showing starts as the collapsed bar (Labs › Keyboard › Open as the voice bar). */
-    private fun opensCollapsed() = VoiceOnly.opensCollapsed(feedback.voiceBarFromMenu, feedback.voiceBarFirst)
+    /** Whether a new showing starts as the collapsed bar: left that way, or Labs › Keyboard › Open as the voice bar. */
+    private fun opensCollapsed() = feedback.voiceBarStays || VoiceOnly.opensCollapsed(feedback.voiceBarFromMenu, feedback.voiceBarFirst)
     private lateinit var capture: MicCapture
     /** The field dictations are spoken in, so a text only ever goes back into its own. */
     private val field = DictationField()
@@ -250,7 +250,7 @@ class HexKeyboard : InputMethodService() {
     private fun matchNavigationBar() {
         val w = window?.window ?: return
         @Suppress("DEPRECATION") // Still the colour Android draws under the IME's back and switcher buttons.
-        w.navigationBarColor = Backdrop.bar(this)
+        w.navigationBarColor = if (barKind() == true) android.graphics.Color.TRANSPARENT else Backdrop.bar(this)
         w.isNavigationBarContrastEnforced = false
         val light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         w.insetsController?.setSystemBarsAppearance(if (resources.getBoolean(R.bool.light_bars)) light else 0, light)
@@ -289,7 +289,9 @@ class HexKeyboard : InputMethodService() {
         val kind = barKind()
         if (kind != null) {
             view = null; engine.surface = null
-            return VoiceBarView(this, ::tapVoice, ::cancelVoiceOnly, ::expandKeys, collapsed = kind).also { bar = it; left = false }
+            engine.undoOffered = { bar?.undo(it) }
+            return VoiceBarView(this, ::tapVoice, ::cancelVoiceOnly, ::expandKeys, engine::undoDictation, collapsed = kind)
+                .also { bar = it; left = false; it.undo(engine.canUndoDictation) }
         }
         bar = null
         val compact = hardwareStrip()
@@ -312,7 +314,10 @@ class HexKeyboard : InputMethodService() {
         if (view == null && bar == null) return // Nothing shown yet: onCreateInputView picks the mode.
         // Neither mode inherits a dictation started in the other, except the keys and their collapsed bar.
         if (!keepDictation) capture.cancel() else { view?.cancelGestures(); view?.reset() }
+        val light = view?.light
         setInputView(inputView())
+        matchNavigationBar()
+        if (light != null && capture.phase != SpeechPhase.Idle) bar?.adopt(light)
         if (!isInputViewShown) return
         val voice = bar
         if (voice != null) {
@@ -399,7 +404,7 @@ class HexKeyboard : InputMethodService() {
         val kind = barKind()
         if (kind != bar?.collapsed || (kind == null && view == null)) setInputView(inputView())
         bar?.takeIf { it.collapsed }?.let {
-            // The collapsed bar stays idle in a new field until its Hex key is tapped.
+            // The collapsed bar stays idle in a new field until its microphone is tapped.
             it.status(capture.phase, barText(capture.phase))
             viewing = true; watchClipboard()
             return
@@ -573,10 +578,12 @@ class HexKeyboard : InputMethodService() {
             SpeechPhase.Transcribing -> Unit
         }
     }
-    /** Labs › Keyboard › Voice bar from the Hex menu: the menu's Voice only collapses the keys into the bar in this
-     * field; the text, the cursor and the field stay, as does a dictation still transcribing. */
-    internal fun collapseKeys() {
-        if (!feedback.voiceBarFromMenu || engine.secure) return
+    /** The keys collapse into the small voice bar. The text, the cursor and the field stay, as does a dictation going on.
+     * From the recording strip it [stays] that way in every field until Show keyboard; from the Hex menu's Voice only
+     * (Labs › Keyboard › Voice bar from the Hex menu) it lasts this showing. */
+    internal fun collapseKeys(stays: Boolean = false) {
+        if (!stays && !feedback.voiceBarFromMenu || engine.secure) return
+        if (stays) feedback.voiceBarStays = true
         collapsed = true
         modeChanged(keepDictation = true)
     }
@@ -584,16 +591,13 @@ class HexKeyboard : InputMethodService() {
      * was said still goes in. */
     private fun expandKeys() {
         finishSpeech()
+        feedback.voiceBarStays = false
         collapsed = false
         modeChanged(keepDictation = true)
     }
-    /** The bar's ✕: always leaves, even when an automatic leave only opened Android's picker. The collapsed bar's
-     * first key is Show keyboard instead. */
+    /** The bar's ✕: always leaves, even when an automatic leave only opened Android's picker. The collapsed bar has
+     * Show keyboard instead. */
     private fun cancelVoiceOnly() {
-        if (bar?.collapsed == true) {
-            if (capture.phase == SpeechPhase.Idle) expandKeys() else cancelSpeech()
-            return
-        }
         cancelSpeech()
         left = false
         leaveVoiceOnly()
@@ -646,15 +650,16 @@ class HexKeyboard : InputMethodService() {
         view?.status(phase, hint, note != null)
     }
     /** The bar's line for [phase] when there is no note. */
-    private fun barText(phase: SpeechPhase) = getString(when (phase) {
-        SpeechPhase.Opening, SpeechPhase.Listening -> R.string.voice_only_listening
-        SpeechPhase.Transcribing -> R.string.h4x_finishing
-        SpeechPhase.Idle -> when {
-            bar?.collapsed != true -> R.string.voice_only_hint
-            recovery.current?.let(::offerable) == true -> R.string.voice_bar_kept
-            else -> R.string.voice_bar_hint
-        }
-    })
+    private fun barText(phase: SpeechPhase): String {
+        val waiting = recovery.current?.let(::offerable) == true
+        // The small bar's microphone needs no hint.
+        if (phase == SpeechPhase.Idle && bar?.collapsed == true && !waiting) return ""
+        return getString(when (phase) {
+            SpeechPhase.Opening, SpeechPhase.Listening -> R.string.voice_only_listening
+            SpeechPhase.Transcribing -> R.string.h4x_finishing
+            SpeechPhase.Idle -> if (bar?.collapsed == true) R.string.voice_bar_kept else R.string.voice_only_hint
+        })
+    }
     private fun showLevel(level: Float) {
         bar?.setLevel(level); view?.setLevel(level)
     }
