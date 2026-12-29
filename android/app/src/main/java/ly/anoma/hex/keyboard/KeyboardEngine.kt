@@ -1488,7 +1488,7 @@ internal class KeyboardEngine(
         background.execute {
             if (owner.generation != spelling.generation) return@execute
             val range = guard("cursor context",null as EditorWord?) {
-                target.inspectWord(owner.connection,owner.caret) { text -> models.any { it.index(text) >= 0 } }
+                target.inspectWord(owner.connection,owner.caret) { text -> models.any { it.index(TypingWord.lookup(text)) >= 0 } }
             }
             val deliver = Runnable {
                 if (owner.valid() && middleAllowed() && System.nanoTime() - began < 350_000_000L) receive(range)
@@ -2573,7 +2573,7 @@ internal class KeyboardEngine(
         }
         // Spacing is decided on the straight quotes, as it always was, so a dictation's spacing is
         // unchanged: the same smart quotes as the keys and the strip then go in with their spacing.
-        val spaced = dictationInsertion(shaped, before, after?.firstOrNull(), standalone)
+        val spaced = dictationInsertion(shaped, before, after?.firstOrNull(), standalone, language == "es")
         val said = if (smartQuotesHere()) SmartQuotes.text(spaced, before?.lastOrNull()) else spaced
         // At the end of the text a space follows, as after a picked word: the next word stands apart, and a mark takes the space.
         val apart = before != null && !signature && (after == "" || after?.startsWith("\n") == true) && correctingField && plainTextField() &&

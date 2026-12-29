@@ -1,0 +1,8 @@
+<resources>
+    <string name="fit_retake_counts">This practice: %1$d/%2$d taps · %3$d keys</string>
+    <string name="fit_retake_empty">No taps recorded.</string>
+    <string name="fit_retake_saved">Saved practice: %1$d taps · %2$d keys</string>
+    <string name="fit_retake_effect">Replacing practice clears later touch refinements. Your manual layout stays.</string>
+    <string name="fit_retake_keep">Keep current fit</string>
+    <string name="fit_retake_replace">Replace saved practice</string>
+</resources>

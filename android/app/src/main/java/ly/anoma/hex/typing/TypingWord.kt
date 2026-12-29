@@ -904,7 +904,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         private val shorthand = "ok okay ty thx pls plz tmrw tbh idk imo imho lol lmao omg brb btw afaik fyi nvm rn irl jk np yw smh ikr ngl fr gg dm pr prs ci ui ux ios macos api apis url urls json sql ssh cli gpu cpu ram sdk hex wisp seer rune kit gonna wanna gotta kinda sorta yeah yep nope nah hey yo".split(' ').toSet()
         /** [text] with a smart apostrophe as the straight one the model and the personal dictionary store, so
          * a word typed with ’ completes and corrects as the same word typed with '. */
-        private fun lookup(text: String) = text.replace('\u2019', '\'')
+        internal fun lookup(text: String) = text.replace('\u2019', '\'')
         // The word before the cursor, lowercase; an elided one without its apostrophe ("l'" as "l").
         fun previousWord(before: String) = before.trimEnd().takeLastWhile { it.isLetter() || it == '\'' || it == '\u2019' }
             .lowercase(Locale.ROOT).replace('\u2019', '\'').trimEnd('\'')
