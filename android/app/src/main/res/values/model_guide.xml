@@ -4,7 +4,7 @@
     <string name="guide_english">English · short clips</string>
     <string name="guide_spanish">Spanish · read speech</string>
     <string name="guide_asr">Open ASR v1.18.0 · 4 Dec 2026. Cohere reports nine English sets, seven public and two hidden. Decoding varies by entry or is unspecified.</string>
-    <string name="guide_fleurs">Spanish FLEURS · September scoring. Ultra on Photon GPU and v3 on NeMo bf16. Split and decoding unspecified.</string>
+    <string name="guide_fleurs">Spanish FLEURS · September 2026 scoring on the same recordings. Ultra ran in Photon on an NVIDIA GPU and v3 in NeMo bf16.</string>
     <string name="guide_wer">Word error rate · lower is better. Only matched upstream models are ranked. Android accuracy and speed are unknown.</string>
     <string name="guide_rank">%1$d of %2$d · %3$s%% word error</string>
     <string name="guide_release">Upstream release · %1$s</string>

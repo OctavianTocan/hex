@@ -125,17 +125,17 @@ internal fun review(task: Purpose, id: String, store: ModelStore) = reviews[id]?
 
 /** The order and denominator belong to one comparison. Never renumber a
  * filtered subset or substitute a new conversion into an old comparison. */
-internal data class Study(val title: Int, val conditions: Int, val source: String, val wer: Map<String, String>) {
+internal data class Study(val language: String, val title: Int, val conditions: Int, val source: String, val wer: Map<String, String>) {
     fun current(models: List<Model>) = wer.keys.all { id ->
         models.find { it.id == id }?.let { review(Purpose.Speech, id, it.store) } != null
     }
 }
 
 internal val studies = listOf(
-    Study(R.string.guide_english, R.string.guide_asr, "https://huggingface.co/CohereLabs/cohere-transcribe-2.0",
+    Study("en", R.string.guide_english, R.string.guide_asr, "https://huggingface.co/CohereLabs/cohere-transcribe-2.0",
         linkedMapOf("CohereTranscribe2" to "4.97", "CohereTranscribe2Nano" to "5.77",
             "Qwen3Asr17B" to "6.15", "ParakeetUltra" to "6.56", "CohereTranscribe" to "6.72",
             "ParakeetV3" to "6.95", "Qwen3Asr06B" to "7.07")),
-    Study(R.string.guide_spanish, R.string.guide_fleurs, "https://huggingface.co/moondream/parakeet-ultra",
+    Study("es", R.string.guide_spanish, R.string.guide_fleurs, "https://huggingface.co/moondream/parakeet-ultra",
         linkedMapOf("ParakeetUltra" to "2.72", "ParakeetV3" to "3.12"))
 )

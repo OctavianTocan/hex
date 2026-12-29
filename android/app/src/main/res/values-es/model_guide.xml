@@ -4,7 +4,7 @@
     <string name="guide_english">Inglés · clips breves</string>
     <string name="guide_spanish">Español · lectura en voz alta</string>
     <string name="guide_asr">Open ASR v1.18.0 · 4 dic 2026. Cohere incluye nueve conjuntos en inglés, siete públicos y dos ocultos. La decodificación varía o no se especifica.</string>
-    <string name="guide_fleurs">FLEURS en español · puntuación de septiembre. Ultra en GPU Photon y v3 en NeMo bf16. Partición y decodificación sin especificar.</string>
+    <string name="guide_fleurs">FLEURS en español · evaluación de septiembre de 2026 con las mismas grabaciones. Ultra se ejecutó en Photon con GPU NVIDIA y v3 en NeMo bf16.</string>
     <string name="guide_wer">Tasa de error de palabras · cuanto menor, mejor. Solo se clasifican modelos originales comparables. Se desconocen la precisión y velocidad en Android.</string>
     <string name="guide_rank">%1$d de %2$d · %3$s%% de error de palabras</string>
     <string name="guide_release">Publicación original · %1$s</string>

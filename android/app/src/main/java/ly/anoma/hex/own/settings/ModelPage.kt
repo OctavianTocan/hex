@@ -92,26 +92,27 @@ internal fun ModelPage(languageSettings: () -> Unit) {
     }
     Comparisons(all)
     val (writes, others) = all.partition(::covers)
+    val comparisonLanguages = if (options.translate) emptyList() else options.languages.map { it.code }.distinct()
     val name = among.joinToString { it.label }
     Label(stringResource(R.string.own_model_advice), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
-    Group(stringResource(R.string.guide_group, name), writes, chosen, route, stringResource(R.string.guide_match, name))
-    Group(stringResource(R.string.own_model_not), others, chosen, route, stringResource(R.string.guide_partial))
+    Group(stringResource(R.string.guide_group, name), writes, chosen, route, comparisonLanguages, stringResource(R.string.guide_match, name))
+    Group(stringResource(R.string.own_model_not), others, chosen, route, comparisonLanguages, stringResource(R.string.guide_partial))
 }
 
 @Composable
-private fun Group(title: String, models: List<Model>, chosen: String, route: SpeechRoute, match: String) {
+private fun Group(title: String, models: List<Model>, chosen: String, route: SpeechRoute, comparisonLanguages: List<String>, match: String) {
     if (models.isEmpty()) return
     Label(title, size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
     Card(Modifier.selectableGroup()) {
         models.forEachIndexed { i, model ->
             if (i != 0) Rule()
-            key(model.id) { Choice(model, match, model.id == chosen, route) }
+            key(model.id) { Choice(model, match, model.id == chosen, route, comparisonLanguages) }
         }
     }
 }
 
 @Composable
-private fun Choice(model: Model, match: String, on: Boolean, route: SpeechRoute) {
+private fun Choice(model: Model, match: String, on: Boolean, route: SpeechRoute, comparisonLanguages: List<String>) {
     val context = LocalContext.current
     val observed by model.store.state.collectAsState()
     val state = remember(model,observed) {
@@ -151,7 +152,7 @@ private fun Choice(model: Model, match: String, on: Boolean, route: SpeechRoute)
         }, on) {
             Models.choose(context, model.id)
         }
-        SpeechDetails(model, record)
+        SpeechDetails(model, record, comparisonLanguages)
         if (state is State.Loading) ProgressMeter(state.received, model.bytes)
         when (state) {
             State.Ready -> Unit
