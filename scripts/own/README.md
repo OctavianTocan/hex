@@ -61,7 +61,15 @@ delays and cancellation. The editor checks the connection, field, selection and
 word before accepting a result. `KanaEdits` tracks expected callbacks and
 `HoneyRange` bounds scrub deletion. `SuggestionLayout` fits the displayed text.
 
-`MicCapture` keeps the recorder, transcriber and delivery queue. `CaptureTicket`
+`HexKeyboard` owns the input session. `TypingEngineFactory` wires its callbacks.
+`HardwareKeyHandler`, `KeyboardClipboard`, `KeyboardDictionary`, `KeyboardHints`
+and `AutofillChips` handle their respective input and suggestion lifecycles.
+`KeyPlaneView` shares `PlaneMetrics` with row builders, special layouts and
+the emoji panel. `PlaneTouch` tracks gestures and `EditingKeyPress` handles
+held Space and Delete.
+
+`MicCapture` owns the recorder and delivery queue. `CaptureDecoder` schedules
+previews and decodes the final audio for short and long takes. `CaptureTicket`
 holds one take, `RecordingSilence` handles sample windows, `DictationTimes`
 computes durations and `SpeechRecovery` retains interrupted text only in memory.
 The updater stays in `src/own`. Keep release automation separate from source

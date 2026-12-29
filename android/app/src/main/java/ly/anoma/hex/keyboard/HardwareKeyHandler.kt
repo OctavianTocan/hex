@@ -12,7 +12,7 @@ internal class HardwareKeyHandler(
     private val hasBar: () -> Boolean,
     private val phase: () -> SpeechPhase,
 ) {
-    /** The keys Hex took in [onKeyDown], so their lift goes with them. */
+    /** Keys handled by [down] also send their matching key-up event here. */
     private val taken = HashSet<Int>()
     // Labs › Keyboard › Hardware keyboard: the dictation shortcut's Space is down, so its repeats are swallowed even
     // once the modifier is let go first, and whether this press started a dictation that its release finishes (Hold

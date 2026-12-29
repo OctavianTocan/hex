@@ -220,11 +220,11 @@ internal class CaptureDecoder(
     }
 }
 
-/** The longest stretch read at once, the shortest, and how long a quiet spot to part at is, in samples. */
+/** Minimum number of samples in a decoded segment, including padding. */
 private const val SHORTEST = 17_600
-/** How much is read again each time while somebody still speaks, at most. */
 // A settled phrase can be prepared after four seconds and a safe break
 // even if no live words are requested. Rolling tails are never final.
 private const val MIN_PREFIX = 16_000 * 4
+/** Maximum number of samples to revisit in a rolling preview. */
 private const val LOOK = 16_000 * 8
 private val LEADING_NOISE = Regex("""^(?:\[[^\]]{1,80}\]\s*)+""")
