@@ -1,0 +1,9 @@
+<resources>
+    <string name="guide_delete">Delete %1$s</string>
+    <string name="guide_remove_pin">Dictation will keep this choice. Download the file again or choose another model to dictate.</string>
+    <string name="guide_remove_file">You can download this file again. Your dictation choice stays the same.</string>
+    <string name="guide_remove_words">Word suggestions and ghost text share this file. Both will use built-in suggestions when they need it.</string>
+    <string name="guide_remove_writer">Grammar and Rewrite share this file. Each tool set to this model will return to Automatic.</string>
+    <string name="guide_remove_grammar">If Grammar uses this model, it will return to Automatic.</string>
+    <string name="guide_remove_fast">Faster English will turn off and stay off until you enable it again.</string>
+</resources>

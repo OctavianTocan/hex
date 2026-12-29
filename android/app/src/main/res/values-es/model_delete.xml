@@ -1,0 +1,9 @@
+<resources>
+    <string name="guide_delete">Eliminar %1$s</string>
+    <string name="guide_remove_pin">El dictado conservará esta selección. Para dictar, vuelve a descargar el archivo o elige otro modelo.</string>
+    <string name="guide_remove_file">Puedes volver a descargar el archivo. Se mantendrá tu selección de dictado.</string>
+    <string name="guide_remove_words">Las sugerencias de palabras y el texto predictivo comparten este archivo. Ambos usarán las sugerencias integradas cuando lo necesiten.</string>
+    <string name="guide_remove_writer">Gramática y Reescritura comparten este archivo. Cada herramienta que tenga seleccionado este modelo volverá al modo automático.</string>
+    <string name="guide_remove_grammar">Si Gramática usa este modelo, volverá al modo automático.</string>
+    <string name="guide_remove_fast">El dictado rápido en inglés se desactivará hasta que vuelvas a activarlo.</string>
+</resources>

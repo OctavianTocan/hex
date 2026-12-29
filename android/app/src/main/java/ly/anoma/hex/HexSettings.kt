@@ -735,11 +735,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         is ModelStore.State.Retry -> Entry(stringResource(fastEnglishProblem(english.problem)),
                                             value = stringResource(R.string.model_try_again), action = { ModelStore.english.download(context) })
                                         ModelStore.State.Ready -> {
-                                            Entry(stringResource(R.string.fast_english_ready, size))
-                                            ly.anoma.hex.own.ConfirmAction(stringResource(R.string.fast_english_delete), stringResource(R.string.fast_english)) {
+                                            ly.anoma.hex.own.InstalledModel(stringResource(R.string.fast_english), R.string.guide_remove_fast, {
                                                 ModelStore.english.delete(context); speech.fastEnglish = false
                                                 speech.fastEnglishOffByHand = ModelChoice.offByHandWhenFasterEnglishTurned(false, speech.fastEnglishOffByHand)
-                                            }
+                                            }) { Entry(stringResource(R.string.fast_english_ready, size)) }
                                         }
                                     }
                                 }
