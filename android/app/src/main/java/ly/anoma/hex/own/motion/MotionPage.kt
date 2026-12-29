@@ -393,10 +393,10 @@ private fun Heard.previewSweep(): Float {
 }
 
 private val cancelShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
-    addPath(VoiceShapes.cancel(size.width).asComposePath())
+    addPath(VoiceShape.Scallop.path(size.width).asComposePath())
 }
 private val finishShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
-    addPath(VoiceShapes.finish(size.width).asComposePath())
+    addPath(VoiceShape.Square.path(size.width).asComposePath())
 }
 
 @Composable
@@ -416,21 +416,34 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
             }
         }
     }
-    @Composable fun control(accept: Boolean, mod: Modifier = Modifier,
-                            shape: androidx.compose.ui.graphics.Shape = CircleShape) {
-        Box(mod.size(36.dp).background(colorResource(if (accept) R.color.key else R.color.modifier), shape),
-            contentAlignment = Alignment.Center) {
-            if (accept) AndroidView(
+    @Composable fun face(icon: Int, fill: Int, shape: androidx.compose.ui.graphics.Shape, mod: Modifier = Modifier) {
+        Box(mod.size(36.dp).background(colorResource(fill), shape), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(icon),
+                contentDescription = null, modifier = Modifier.size(19.dp),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(ink)))
+        }
+    }
+    @Composable fun cancel() = face(R.drawable.ic_cancel, R.color.modifier, cancelShape)
+    @Composable fun hideKeys() = face(R.drawable.ic_own_collapse, R.color.key, CircleShape)
+    @Composable fun finish() {
+        Box(Modifier.size(36.dp).background(colorResource(R.color.modifier), finishShape), contentAlignment = Alignment.Center) {
+            AndroidView(
                 factory = { FinishIcon(it).apply {
                     setImageResource(R.drawable.ic_check)
                     imageTintList = android.content.res.ColorStateList.valueOf(ink)
                 } },
                 modifier = Modifier.size(19.dp),
                 update = { it.processing(processing) }
-            ) else androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(R.drawable.ic_cancel),
-                contentDescription = null, modifier = Modifier.size(19.dp),
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(ink)))
+            )
+        }
+    }
+    /** The keyboard's own order around whatever the layout shows between the controls. */
+    @Composable fun controls(middle: @Composable (Modifier) -> Unit) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            cancel(); hideKeys()
+            middle(Modifier.weight(1f))
+            finish()
         }
     }
     val bar = Modifier.fillMaxWidth().clip(if (scene == Scene.Radiance) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(18.dp))
@@ -439,16 +452,14 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
         .background(colorResource(R.color.keyboard)).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (layout) {
-            1 -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            1 -> controls { mod ->
                 val context = LocalContext.current
                 val language = remember(context) {
                     val options = SpeechPreferences(context).options(null)
                     val resolved = Models.pinned(context, options)?.forSpeech(options) ?: options
                     resolved.spoken.code.uppercase().take(4)
                 }
-                control(false)
-                Row(Modifier.weight(1f).clip(CircleShape).background(colorResource(R.color.sheet))
+                Row(mod.clip(CircleShape).background(colorResource(R.color.sheet))
                     .padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     val status = stringResource(if (processing) R.string.keyboard_transcribing else R.string.keyboard_recording)
@@ -465,14 +476,12 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                             textAlign = if (live) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center,
                             fontSize = 15.sp, color = Color(ink)))
                 }
-                control(true)
             }
             2 -> {
-                androidx.compose.ui.viewinterop.AndroidView(
-                    factory = { PanelStatus(it) },
-                    modifier = Modifier.fillMaxWidth().height(34.dp),
-                    update = { it.processing(processing) }
-                )
+                controls { mod ->
+                    AndroidView(factory = { PanelStatus(it) }, modifier = mod.height(34.dp),
+                        update = { it.processing(processing) })
+                }
                 Box(Modifier.fillMaxWidth().height(204.dp)) {
                     if (live) Box(Modifier.fillMaxWidth().height(if (processing) 204.dp else 96.dp)
                         .padding(10.dp), contentAlignment = Alignment.Center) {
@@ -482,21 +491,17 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                         signal(Modifier.fillMaxWidth().padding(top = if (live) 96.dp else 0.dp)
                             .height(if (live) 60.dp else 156.dp))
                         Box(Modifier.align(Alignment.BottomStart).size(48.dp), contentAlignment = Alignment.Center) {
-                            androidx.compose.foundation.Image(
-                                androidx.compose.ui.res.painterResource(R.drawable.ic_keyboard),
-                                contentDescription = null, modifier = Modifier.size(20.dp),
-                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(ink)))
+                            face(R.drawable.ic_keyboard, R.color.modifier, cancelShape)
                         }
                     }
                 }
             }
             else -> {
-                if (scene == Scene.Radiance) Box(Modifier.fillMaxWidth().height(48.dp)) {
+                if (scene == Scene.Radiance) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
                     signal(bar.height(48.dp), alreadyClipped = true)
-                    control(false, Modifier.align(Alignment.CenterStart).padding(start = 6.dp), cancelShape)
-                    control(true, Modifier.align(Alignment.CenterEnd).padding(end = 6.dp), finishShape)
+                    Box(Modifier.padding(horizontal = 6.dp)) { controls { mod -> androidx.compose.foundation.layout.Spacer(mod) } }
                 }
-                else signal(bar.padding(horizontal = 12.dp, vertical = 6.dp).height(36.dp))
+                else controls { mod -> Box(mod) { signal(bar.padding(horizontal = 12.dp).height(36.dp)) } }
                 if (live) Label(words, size = 17, mod = Modifier.padding(vertical = 8.dp))
             }
         }

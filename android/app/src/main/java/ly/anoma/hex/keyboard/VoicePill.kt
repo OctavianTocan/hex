@@ -3,7 +3,6 @@ package ly.anoma.hex.keyboard
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
@@ -16,7 +15,8 @@ import android.widget.TextView
 import ly.anoma.hex.R
 import ly.anoma.hex.own.FinishIcon
 import ly.anoma.hex.own.KeyLook
-import ly.anoma.hex.own.VoiceShapes
+import ly.anoma.hex.own.VoiceFace
+import ly.anoma.hex.own.VoiceShape
 import ly.anoma.hex.speech.SpeechPhase
 import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
@@ -31,9 +31,9 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     private val scope = DotScopeView(context) { settle() }
     // The retiring light stays in this layer, under the keys.
     private val light = FrameLayout(context)
-    private val rightFace = View(context)
+    private val rightFace = VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier))
     private val rightIcon = FinishIcon(context)
-    private val keyboardKey = key(View(context), ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_keyboard)) },
+    private val keyboardKey = key(VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier)), ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_keyboard)) },
         R.string.voice_bar_show_keyboard, expand)
     private val rightKey = key(rightFace, rightIcon, R.string.keyboard_hex, tap)
     private val undoChip = TextView(context)
@@ -60,9 +60,11 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
             setText(R.string.own_tool_undo); contentDescription = context.getString(R.string.keyboard_undo_dictation)
             useInter(500); setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
             gravity = Gravity.CENTER; includeFontPadding = false; isFocusable = true
-            background = android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
+            val chip = android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
                 setColor(context.getColor(R.color.modifier)); cornerRadius = 18f * density
             }, 0, dp(5), 0, dp(5))
+            background = android.graphics.drawable.RippleDrawable(
+                ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, (255 * VoiceFace.SOFT).toInt())), chip, null)
             setPadding(dp(14), 0, dp(16), 0); compoundDrawablePadding = dp(6)
             setCompoundDrawablesRelative(context.getDrawable(look.icon(R.drawable.ic_undo))?.mutate()?.apply {
                 setTint(ink); setBounds(0, 0, dp(18), dp(18))
@@ -101,7 +103,8 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         }
         note.text = if (idle) message else ""
         contentDescription = if (idle) null else message
-        rightFace.background = face(if (idle) VoiceShapes.cancel(100f) else VoiceShapes.finish(100f))
+        rightFace.become(if (idle) VoiceShape.Scallop else VoiceShape.Square, context.getColor(R.color.modifier),
+            if (idle) VoiceFace.SOFT else VoiceFace.STRONG)
         rightIcon.setImageResource(look.icon(if (idle) R.drawable.ic_mic else R.drawable.ic_check))
         rightIcon.processing(processing)
         rightKey.isEnabled = !processing
@@ -124,13 +127,10 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         undoChip.visibility = if (free && canUndo && note.text.isEmpty()) VISIBLE else GONE
     }
 
-    private fun face(outline: Path) = VoiceShapes.face(outline, context.getColor(R.color.modifier), context.getColor(R.color.pressed))
-    private fun key(back: View, icon: ImageView, label: Int, action: () -> Unit) = FrameLayout(context).apply {
+    private fun key(face: VoiceFace, icon: ImageView, label: Int, action: () -> Unit) = FrameLayout(context).apply {
         isSoundEffectsEnabled = false; isFocusable = true
         contentDescription = context.getString(label)
-        back.isDuplicateParentStateEnabled = true
-        back.background = face(VoiceShapes.cancel(100f))
-        addView(back, LayoutParams(dp(38), dp(38), Gravity.CENTER))
+        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = face }, LayoutParams(dp(38), dp(38), Gravity.CENTER))
         icon.imageTintList = ColorStateList.valueOf(ink)
         addView(icon, LayoutParams(dp(21), dp(21), Gravity.CENTER))
         voiceClick(action)
