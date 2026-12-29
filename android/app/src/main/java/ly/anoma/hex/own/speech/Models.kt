@@ -17,7 +17,9 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
                      val errors: Double?,
                      /** It can be told which language is spoken; the others hear it for themselves. */
                      val hint: Boolean) {
-    val store = ModelStore("own-$id", bytes, hash, "https://huggingface.co/$path", "gguf", wifiFirst = true)
+    /** Telegram's TinyASR runs on its own engine ([TinyAsr]); every other model runs on transcribe.cpp. */
+    val tiny = path.endsWith(".tzf.gz")
+    val store = ModelStore("own-$id", bytes, hash, "https://huggingface.co/$path", if (tiny) "tzf.gz" else "gguf", wifiFirst = true)
 
     fun writes(language: DictationLanguage) = "*" in languages || language.code in languages
     /** Automatic dictation may narrow its hints to a model's actual languages.
@@ -33,7 +35,10 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
         return options.copy(spoken = first, candidates = hints)
     }
     fun writes(options: SpeechOptions) = forSpeech(options) != null
-    fun language(options: SpeechOptions) = options.languages.singleOrNull()?.code?.takeIf { hint }
+    /** The language to tell it. TinyASR gets every language it may choose among, the preferred one first. */
+    fun language(options: SpeechOptions) =
+        if (tiny) options.languages.joinToString(",") { it.code }
+        else options.languages.singleOrNull()?.code?.takeIf { hint }
 }
 
 /** What the Mac app says about a model it advises for a language. */

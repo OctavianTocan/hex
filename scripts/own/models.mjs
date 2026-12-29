@@ -40,6 +40,22 @@ for (const [, body] of definitions.matchAll(/\n    ModelDefinition \{([\s\S]*?)\
   rows.push([id, name, file.bytes, file.sha256, `${file.repository}/resolve/${file.revision}/${file.file}`, languages.join(" "), errors, hint].join("\t"))
 }
 if (rows.length < 5) throw new Error("The Mac's list has changed its shape: only " + rows.length + " models read")
+// Telegram's TinyASR isn't on the Mac: one small pack per group of languages Android dictates, on its own engine (TinyAsr.kt).
+const TINY = "TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models"
+for (const [id, name, bytes, sha256, file, languages] of [
+  ["EnEsItPt", "English, Spanish, Italian, Portuguese", 32201841, "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20", "en-es-it-pt", "en es it pt"],
+  ["FrDe", "French, German", 32274593, "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226", "fr-de", "fr de"],
+  ["Nordic", "Dutch, Swedish, Norwegian", 38278216, "f3953e13b986071c11fc333ae6d9ca973fc0a67e9364fb5203e4ac7082e8d234", "nl-sv-no-da-is-af", "nl sv no da is af"],
+  ["EnRuUk", "English, Russian, Ukrainian", 33400935, "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53", "en-ru-uk", "en ru uk"],
+  ["PlCsSk", "Polish", 31813763, "66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd", "pl-cs-sk", "pl cs sk"],
+  ["HuFiEt", "Hungarian", 37774766, "1a9748a89206e1dd0d34111d36e9c26e6ce81118da9258287601adcaaebca353", "hu-fi-et", "hu fi et"],
+  ["TrAz", "Turkish", 31313496, "8c24de3262e4615cb0734a32be7ebf9e48eaddf60d9a9bfd4f95d16bb0691a78", "tr-az", "tr az"],
+  ["Zh", "Chinese", 37248428, "533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59", "zh", "zh"],
+  ["IdMs", "Indonesian", 31307736, "5f4dc3a9a59b4ffbac3dfcef3cbd487c1859cb3967f38c1400e7a85230ae7eac", "id-ms", "id ms"],
+  ["Ar", "Arabic", 31288180, "ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3", "ar", "ar"],
+  ["He", "Hebrew", 37799563, "dcda824d137c690816796803af6dfccaab82beb3a1d9387e446803b12aa2d365", "he", "he"],
+  ["El", "Greek", 35845004, "d3f8672c1908d2bcc34c92ee33b32ea89deea0c0e94559b923d5b4a7f3cc2361", "el", "el"],
+]) rows.push([`TinyAsr${id}`, `TinyASR · ${name}`, bytes, sha256, `${TINY}/${file}.tzf.gz`, languages, "", "hint"].join("\t"))
 const out = `${root}android/app/src/main/assets/models/own.txt`
 writeFileSync(out, rows.join("\n") + "\n")
 console.log(`${rows.length} models written. Left out:\n  ${left.join("\n  ")}`)

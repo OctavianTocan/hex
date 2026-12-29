@@ -85,6 +85,29 @@ val prepareSpeechModel by tasks.registering {
     }
 }
 
+// What every TinyASR pack shares: its voice detector and the model that hears which language is spoken. The packs
+// themselves are downloaded on the phone (Settings › Dictation model). Android's packager unpacks *.gz, hence ".bin".
+val tinyAssets = layout.buildDirectory.dir("generated/tinyasr/assets")
+val prepareTinyAsr by tasks.registering {
+    val from = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models"
+    val files = mapOf("silero_vad.onnx.gz" to "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+        "tinylid.bin.gz" to "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876")
+    inputs.property("from", from)
+    inputs.property("files", files)
+    val folder = tinyAssets.map { it.dir("tinyasr") }
+    outputs.dir(folder)
+    doLast {
+        for ((name, sha256) in files) {
+            val connection = URI("$from/$name").toURL().openConnection().apply { connectTimeout = 30_000; readTimeout = 120_000 }
+            val bytes = connection.getInputStream().use { it.readBytes() }
+            check(MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) } == sha256) {
+                "TinyASR checksum mismatch: $name"
+            }
+            folder.get().asFile.also { it.mkdirs() }.resolve("$name.bin").writeBytes(bytes)
+        }
+    }
+}
+
 // Labs › Dictation sounds plays desktop Hex's own sound sets, read from the repository rather than copied: the
 // dictation sounds of each set only (none of the onboarding sounds), as assets/sounds/<set>/<sound>.wav.
 val soundAssets = layout.buildDirectory.dir("generated/sounds/assets")
@@ -160,7 +183,7 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild.cmake {
             arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
-            targets += listOf("hexspeech", "hexenglish", "hexwords")
+            targets += listOf("hexspeech", "hexenglish", "hexwords", "hextiny")
         }
     }
     externalNativeBuild.cmake {
@@ -228,6 +251,7 @@ android {
     // Labs › Dictation sounds hands SoundPool each sound through openFd too.
     androidResources { noCompress += listOf("bin", "hextm", "valid", "capitals", "spellings", "wav") }
     sourceSets["main"].assets.srcDir(modelAssets)
+    sourceSets["main"].assets.srcDir(tinyAssets)
     sourceSets["main"].assets.srcDir(soundAssets)
     if (providers.gradleProperty("ownChangelog").isPresent) {
         sourceSets["own"].assets.srcDir(layout.buildDirectory.dir("generated/own-changelog"))
@@ -284,7 +308,7 @@ val verifyTypingModels by tasks.registering {
         }
     }
 }
-tasks.named("preBuild").configure { dependsOn(prepareSpeechModel, prepareDictationSounds, verifyInter, verifyTypingModels) }
+tasks.named("preBuild").configure { dependsOn(prepareSpeechModel, prepareTinyAsr, prepareDictationSounds, verifyInter, verifyTypingModels) }
 // Every native library the APK ships, Hex's own and AndroidX's prebuilt ones, gets the check Hex's get when they are built
 // (src/main/cpp/check-imports.cmake): no call that starts, replaces or traces a process or loads a shared object, and
 // nothing exported but JNI entry points.
