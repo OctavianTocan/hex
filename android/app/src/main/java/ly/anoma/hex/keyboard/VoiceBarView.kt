@@ -114,11 +114,11 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     }
 
     private fun placeScope() {
-        // Radiance lights the entire pill behind the label. Other scenes sit beside it.
-        val target = if (scope.fillsWell) well else row
+        // Radiance and Tide take the entire pill behind the label. Other scenes sit beside it.
+        val target = if (scope.fills) well else row
         if (scope.parent === target) return
         (scope.parent as? android.view.ViewGroup)?.removeView(scope)
-        if (scope.fillsWell) well.addView(scope, 0, FrameLayout.LayoutParams(-1, -1))
+        if (scope.fills) well.addView(scope, 0, FrameLayout.LayoutParams(-1, -1))
         else row.addView(scope, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(8) })
     }
 

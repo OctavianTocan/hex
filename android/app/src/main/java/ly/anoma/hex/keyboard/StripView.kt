@@ -1002,17 +1002,17 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                     else -> R.string.keyboard_recording
                 }
                 scope.layoutParams = LayoutParams(-1, -1).apply {
-                    val aside = if (scope.fillsWell) 0 else dp(10)
+                    val aside = if (scope.fills) 0 else dp(6)
                     marginStart = aside; marginEnd = aside
                 }
                 showWords()
             } else {
                 val keepText = processing && slim && speech.text.isNotEmpty() &&
                     speech.text != context.getString(R.string.own_voice_wait) && speech.text != context.getString(R.string.own_voice_heard)
-                scope.layoutParams = if (scope.fillsWell) LayoutParams(-1, -1) else
+                scope.layoutParams = if (scope.fills) LayoutParams(-1, -1) else
                     LayoutParams(if (slim) dp(46) else -1, -1, Gravity.END).apply {
-                        marginStart = dp(10)
-                        marginEnd = dp(10)
+                        marginStart = dp(6)
+                        marginEnd = dp(6)
                     }
                 if (processing && !keepText) speech.text = ""
                 else if (!processing && (phase != SpeechPhase.Listening || wasIdle || speech.text.isEmpty() ||
