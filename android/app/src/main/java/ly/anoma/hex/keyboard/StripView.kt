@@ -227,6 +227,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val language = TextView(context)
     private val speech = TextView(context)
     private var slim = false
+    /** Standard Radiance: the light fills the strip behind inset, shaped controls. */
+    private var glow = false
+    private fun glows() = !idle && !panel && !slim && scope.fillsWell
     private val singleLine get() = slim && !compact
     private val signal = ly.anoma.hex.own.PanelStatus(context, glyphOnly = true).apply {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -257,7 +260,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private var panel = false
     fun panel(show: Boolean, minimized: Boolean = false) {
         panel = show
-        well.background?.alpha = if (show) 0 else 255
+        if (glow != glows()) placeVoiceControls()
+        well.background?.alpha = if (show || glow) 0 else 255
         panelState.processing(show && finishing)
         panelState.visibility = if (show) VISIBLE else GONE
         panelState.layoutParams = LayoutParams(-1,-1).apply {
@@ -275,6 +279,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val cancelKey = FrameLayout(context)
     private val hexKey = FrameLayout(context)
     private val hexFace = View(context)
+    private val cancelFace = View(context)
     private val mark = ImageView(context)
     private val check = ly.anoma.hex.own.FinishIcon(context)
 
@@ -480,8 +485,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             contentDescription = context.getString(R.string.keyboard_cancel_dictation); isFocusable = true
             setTag(R.id.own_felt, true) // Dictation has cues of its own.
             voiceClick { cancelTake() }
-            addView(View(context).apply { isDuplicateParentStateEnabled = true; background = pressable(color(R.color.modifier)) },
-                LayoutParams(pill, pill, Gravity.CENTER))
+            cancelFace.isDuplicateParentStateEnabled = true
+            addView(cancelFace, LayoutParams(pill, pill, Gravity.CENTER))
             addView(icon(R.drawable.ic_cancel), LayoutParams(dp(19), dp(19), Gravity.CENTER))
         }
         addView(cancelKey, LayoutParams(cancelWidth, -1))
@@ -522,18 +527,37 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         }
         // In Standard, Radiance blooms across the bar under the controls, with
         // no separate sheet flashing behind the light. Preserve the transcript layouts.
-        val glow = !idle && !panel && !slim && scope.fillsWell
+        glow = glows()
+        scope.open = glow
         well.background?.alpha = if (panel || glow) 0 else 255
         well.layoutParams = (well.layoutParams as LayoutParams).apply {
-            marginStart = side + if (glow) dp(4) else cancelWidth
-            marginEnd = side + if (glow) dp(4) else hexWidth
+            // The field lines up with the keycaps and is taller than its controls, so both corners stay visible.
+            height = if (glow) -1 else pill
+            marginStart = side + if (glow) px(KeyboardMetrics.GAP / 2) else cancelWidth
+            marginEnd = side + if (glow) px(KeyboardMetrics.GAP / 2) else hexWidth
         }
+        well.clipToOutline = !glow
+        dressControls()
         restore.layoutParams = LayoutParams(dp(104), dp(48), Gravity.CENTER_VERTICAL or Gravity.START)
             .apply { marginStart = side + cancelWidth }
         cancelKey.layoutParams = LayoutParams(cancelWidth, -1, Gravity.START).apply { marginStart = side }
         hexKey.layoutParams = LayoutParams(hexWidth, -1, if (left) Gravity.START else Gravity.END).apply {
             if (left) marginStart = side else marginEnd = side
         }
+    }
+
+    /** Only the faces move and change shape. The touch targets stay put, so a held key keeps its finger. */
+    private fun dressControls() {
+        cancelFace.background = pressable(color(R.color.modifier), if (glow) ly.anoma.hex.own.VoiceShapes.cancel(100f) else null)
+        hexFace.background = when {
+            idle && !Themes.gboard(context) -> pressable(android.graphics.Color.TRANSPARENT)
+            else -> pressable(key, if (glow) ly.anoma.hex.own.VoiceShapes.finish(100f) else null)
+        }
+        val inset = if (glow) dp(4) * 1f else 0f
+        for (i in 0 until cancelKey.childCount) cancelKey.getChildAt(i).translationX = inset
+        for (i in 0 until hexKey.childCount) hexKey.getChildAt(i).translationX = -inset
+        val size = if (glow && landscape) .82f else 1f
+        for (face in listOf(cancelFace, hexFace)) { face.scaleX = size; face.scaleY = size }
     }
 
     private var lastCancelX = -1
@@ -1003,7 +1027,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         well.visibility = if (idle) GONE else VISIBLE
         cancelKey.visibility = if (idle) GONE else VISIBLE
         mark.visibility = if (idle) VISIBLE else GONE
-        hexFace.background = if (idle && !Themes.gboard(context)) pressable(android.graphics.Color.TRANSPARENT) else pressable(key)
+        dressControls()
         well.clipBounds = null
         cancelKey.alpha = 1f
         // Radiance opens from the center. A second reveal would cut the bloom in half.
@@ -1057,9 +1081,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private fun icon(button: FrameLayout) = button.getChildAt(1)
     private fun icon(res: Int) = ImageView(context).apply { setImageResource(host.paints.icon(res)); imageTintList = ColorStateList.valueOf(ink) }
     private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(fill); cornerRadius = radius }
-    private fun pressable(fill: Int) = android.graphics.drawable.StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color(R.color.pressed)) })
-        addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(fill) })
+    /** An oval, or [outline] drawn on a 100 by 100 square. */
+    private fun pressable(fill: Int, outline: android.graphics.Path? = null) = android.graphics.drawable.StateListDrawable().apply {
+        fun face(colour: Int): android.graphics.drawable.Drawable =
+            if (outline == null) GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(colour) }
+            else android.graphics.drawable.ShapeDrawable(android.graphics.drawable.shapes.PathShape(outline, 100f, 100f))
+                .apply { paint.color = colour }
+        addState(intArrayOf(android.R.attr.state_pressed), face(color(R.color.pressed)))
+        addState(intArrayOf(), face(fill))
     }
 }
 

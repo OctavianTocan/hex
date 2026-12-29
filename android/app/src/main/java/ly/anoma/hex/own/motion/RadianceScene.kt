@@ -82,13 +82,16 @@ internal class RadianceScene {
         if (mirrored) canvas.scale(1f, -1f, stage.wide / 2f, stage.middle)
         canvas.translate(0f, stage.high - height)
         val renderer = if (canvas.isHardwareAccelerated) shader ?: fallback else fallback
-        renderer.paint(canvas, stage.wide, height, stage.dp, color, frame, reach, rainbow, center, spot)
+        renderer.paint(canvas, stage.wide, height, stage.dp, color, frame, reach, rainbow, center, spot,
+            corner(stage.wide, height, stage.dp))
         canvas.restoreToCount(save)
     }
 
     companion object {
         const val SWEEP_MS = 480L
         const val CANCEL_MS = 320L
+        /** One lower contour for the strip, voice bar, previews and exits. Small bars stay pills. */
+        fun corner(width: Float, height: Float, dp: Float) = minOf(20f * dp, height / 2f, width / 2f)
         fun smooth(value: Float): Float {
             val t = value.coerceIn(0f, 1f)
             return t * t * (3f - 2f * t)
@@ -98,5 +101,5 @@ internal class RadianceScene {
 
 internal interface RadiancePainter {
     fun paint(canvas: Canvas, width: Float, height: Float, dp: Float, tint: Int,
-              light: FloatArray, radius: Float, rainbow: Float, center: Float, spot: Float)
+              light: FloatArray, radius: Float, rainbow: Float, center: Float, spot: Float, corner: Float)
 }

@@ -11,11 +11,12 @@ internal class RadianceShader : RadiancePainter {
     private val brush = Paint().apply { shader = effect }
 
     override fun paint(canvas: Canvas, width: Float, height: Float, dp: Float, tint: Int,
-                       light: FloatArray, radius: Float, rainbow: Float, center: Float, spot: Float) {
+                       light: FloatArray, radius: Float, rainbow: Float, center: Float, spot: Float, corner: Float) {
         effect.setFloatUniform("size", width, height, dp)
         effect.setFloatUniform("leftHeights", light[0], light[1], light[2])
         effect.setFloatUniform("rightHeights", light[3], light[4], light[5])
         effect.setFloatUniform("phase", radius, rainbow, center, spot)
+        effect.setFloatUniform("corner", corner)
         effect.setColorUniform("tint", tint)
         canvas.drawRect(0f, 0f, width, height, brush)
     }
@@ -26,6 +27,7 @@ internal class RadianceShader : RadiancePainter {
             uniform float3 leftHeights;
             uniform float3 rightHeights;
             uniform float4 phase;
+            uniform float corner;
             layout(color) uniform half4 tint;
 
             half4 main(float2 p) {
@@ -39,7 +41,14 @@ internal class RadianceShader : RadiancePainter {
                 h = mix(h, rightHeights.z, smoothstep(4.0, 5.0, u));
                 float edge = smoothstep(0.0, 0.18, phase.x - abs(x - phase.z));
                 float z = y / h;
-                float a = edge * 0.96 * exp(-3.1 * z * z);
+                // The field is open at the top. Its lower outline carries light through both corners and up the sides.
+                float2 q = float2(abs(p.x - 0.5 * size.x) - 0.5 * size.x + corner, corner - size.y + p.y);
+                float inside = corner - length(max(q, 0.0)) - min(max(q.x, q.y), 0.0);
+                float cover = clamp(inside + 0.5, 0.0, 1.0);
+                float n = inside / (5.0 * size.z);
+                float rim = exp(-n * n) * (1.0 - smoothstep(0.2, 1.0, y));
+                float body = exp(-3.1 * z * z);
+                float a = cover * edge * 0.96 * (1.0 - (1.0 - body) * (1.0 - 0.9 * rim));
                 float offset = x - phase.w;
                 float focus = exp(-12.0 * offset * offset);
                 float s = (x - phase.z) / max(0.4, phase.x * 1.65) + 0.5;
