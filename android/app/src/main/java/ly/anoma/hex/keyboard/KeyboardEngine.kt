@@ -311,7 +311,17 @@ internal class KeyboardEngine(
     // with its fix on space: a clause mark takes it as it takes a pick's ("keyboadr", space, "." gives "keyboard.").
     // A space typed after an unchanged word keeps it. Off, it is never set, so nothing changes.
     private var fixedAnchor: String? = null
+    private var heldAfterMark = false
     private var heldAnchor: String? = null
+        set(value) {
+            field = value
+            heldAfterMark = false
+        }
+
+    private fun holdAfterMark(after: String) {
+        heldAnchor = after
+        heldAfterMark = true
+    }
     /** A mark that just went against the word past a space typed by hand: Delete puts it back after that space. */
     private var pulledAnchor: String? = null
     var secure = true
@@ -2269,7 +2279,7 @@ internal class KeyboardEngine(
                 resetTyping()
                 val after = advanceBefore(b, 1, inserted)
                 if (moves) pickedAnchor = after
-                else if (right?.startsWith(' ') == true) heldAnchor = after
+                else if (right?.startsWith(' ') == true) holdAfterMark(after)
                 trace(when {
                     moves -> Reason.MARK_PAD
                     heldAnchor != null -> Reason.MARK_HOLD
@@ -2296,7 +2306,7 @@ internal class KeyboardEngine(
                 else -> Reason.MARK_UNCHANGED
             })
             if (put != value) pickedAnchor = after
-            else if (right?.startsWith(' ') == true) heldAnchor = after
+            else if (right?.startsWith(' ') == true) holdAfterMark(after)
         }
         if (mark && w != null && pad == null && !exactField && canEndWord() && !afterSwipe) {
             val swap = phrase(w, text)
@@ -2421,7 +2431,8 @@ internal class KeyboardEngine(
         if (sentence != null && unsweep(sentence)) return
         val b = before()
         // Right after a pick held its space, delete takes that space back and deletes nothing.
-        if (sameAnchor(heldAnchor, b)) { clearSpaces(); showStrip(emptyList()); return }
+        // Punctuation borrowed the suffix separator. Backspace must reach the visible mark.
+        if (!heldAfterMark && sameAnchor(heldAnchor, b)) { clearSpaces(); showStrip(emptyList()); return }
         if (sameAnchor(pulledAnchor, b)) {
             val pulled = b.trimEnd().takeLast(1) + b.takeLastWhile { it == ' ' }
             clearSpaces()

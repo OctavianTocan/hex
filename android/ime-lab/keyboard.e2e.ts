@@ -162,3 +162,11 @@ test('swiped word and alternate accept a comma without swallowing the next gap',
   tap(325,2010)
   expect(inspect()).toBe('Too, x|')
 })
+
+test('Backspace immediately after a comma preserves the existing separator', async () => {
+  seed(670,360)
+  expect(inspect()).toBe('hola| mañana')
+  tap(216,2170)
+  tap(996,2005)
+  expect(inspect()).toBe('hola| mañana')
+})
