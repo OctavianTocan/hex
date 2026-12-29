@@ -2436,6 +2436,8 @@ internal class KeyboardEngine(
     }
     /** Text went in through the editor's own paste (the strip's Paste tool): the word in progress is not
      * what is before the cursor any more. */
+    /** A model is about to change the text: the dictation in it is judged by what the person did, and followed no further. */
+    fun settleDictation() = tracker.settle()
     fun pasted() { edited(); typedTail = ""; adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList()); revisitSoon() }
 
     fun enter() {

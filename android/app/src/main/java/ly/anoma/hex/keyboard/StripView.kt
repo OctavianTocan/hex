@@ -269,7 +269,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private var minimized = false
     /** Hide keys sits beside Cancel. A minimized transcript has Restore there, and a password needs its keys. */
     private var collapsing = false
-    private fun collapses() = !idle && !compact && !(panel && minimized) && !ime.engine.secure
+    private fun collapses() = !idle && !compact && !(panel && minimized) && !ime.engine.secure && !ime.instructing
     /** The light goes out as the keyboard slides away, and is back if it stays after all. */
     internal fun light(on: Boolean) { scope.animate().alpha(if (on) 1f else 0f).setDuration(80).start() }
     fun panel(show: Boolean, minimized: Boolean = false) {
@@ -328,6 +328,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private var originY = 0f
     private val slide = 10 * density
     private val hold = Runnable { if (tracking) held = ime.beginSpeech() }
+    /** ✓ held: the recording becomes an instruction for the text. A press that began as the microphone's is push to talk. */
+    private val change = Runnable {
+        if (!tracking || !startedAsCheck || !recording || finishing) return@Runnable
+        tracking = false; hexKey.isPressed = false
+        ly.anoma.hex.keyboard.ButtonFeel.hold(context)
+        ime.finishAsChange()
+    }
 
     init {
         // Everything centres on the line Gboard's toolbar icons sit on, a little above the middle.
@@ -538,6 +545,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             addView(check, glyph(R.drawable.ic_check))
             setTag(R.id.own_felt, true)
             setOnClickListener { ime.toggleSpeech() }
+            // For TalkBack: touches are ours.
+            setOnLongClickListener { (recording && !finishing).also { if (it) ime.finishAsChange() } }
             setOnTouchListener { v, e -> hexTouch(v, e) }
         }
         addView(hexKey, LayoutParams(hexWidth, -1))
@@ -639,12 +648,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 held = false; tracking = true; originX = e.x; originY = e.y
                 v.drawableHotspotChanged(e.x, e.y); v.isPressed = true
                 if (!recording) postDelayed(hold, 350)
+                else postDelayed(change, android.view.ViewConfiguration.getLongPressTimeout().toLong())
             }
             MotionEvent.ACTION_MOVE -> if (tracking) {
                 if (recording) {
                     val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
                     if (e.x < -slop || e.x > v.width + slop || e.y < -slop || e.y > v.height + slop) {
-                        tracking = false; v.isPressed = false
+                        tracking = false; v.isPressed = false; removeCallbacks(change)
                     }
                 } else if (!held && hypot(originX - e.x, originY - e.y) > slide) {
                     removeCallbacks(hold); host.openMenu()
@@ -652,13 +662,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 }
             }
             MotionEvent.ACTION_UP -> {
-                removeCallbacks(hold); v.isPressed = false
+                removeCallbacks(hold); removeCallbacks(change); v.isPressed = false
                 if (held) ime.finishSpeech()
                 else if (tracking && startedAsCheck == recording && !finishing) v.performClick()
                 held = false; tracking = false
             }
             MotionEvent.ACTION_CANCEL -> {
-                removeCallbacks(hold)
+                removeCallbacks(hold); removeCallbacks(change)
                 // A cancelled hold that discards plays Labs › Dictation sounds' cancel sound, as ✕ does: it is a discard.
                 if (held) { if (DictationField.cancelledHoldFinishes(ime.isInputViewShown && isShown)) ime.finishSpeech() else ime.cancelSpeech() }
                 held = false; tracking = false; v.isPressed = false
@@ -1102,7 +1112,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
 
     fun cancelGestures() {
-        removeCallbacks(hold)
+        removeCallbacks(hold); removeCallbacks(change)
         held = false; tracking = false
         hexKey.isPressed = false
     }

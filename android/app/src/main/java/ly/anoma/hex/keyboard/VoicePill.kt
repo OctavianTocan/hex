@@ -22,8 +22,8 @@ import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
 /** The keyboard with its keys hidden: one floating pill. Show keyboard stays on the left. The right key finishes a
- * dictation or starts the next one. Holding Show keyboard picks another keyboard. Between them is the light while recording, then Undo or a note. */
-internal class VoicePill(context: Context, tap: () -> Unit, private val expand: () -> Unit, undo: () -> Unit, switch: () -> Unit) : FrameLayout(context) {
+ * dictation, held as an instruction for the text, or starts the next one. Holding Show keyboard picks another keyboard. Between them is the light while recording, then Undo or a note. */
+internal class VoicePill(context: Context, tap: () -> Unit, private val expand: () -> Unit, undo: () -> Unit, switch: () -> Unit, change: () -> Unit) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
     private val look = KeyLook(context)
@@ -34,8 +34,8 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     private val rightFace = VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier))
     private val rightIcon = FinishIcon(context)
     private val keyboardKey = key(VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier)), ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_keyboard)) },
-        R.string.voice_bar_show_keyboard, expand, switch)
-    private val rightKey = key(rightFace, rightIcon, R.string.keyboard_hex, tap, null)
+        R.string.voice_bar_show_keyboard, expand, switch) { true }
+    private val rightKey = key(rightFace, rightIcon, R.string.keyboard_hex, tap, change) { phase == SpeechPhase.Opening || phase == SpeechPhase.Listening }
     private val undoChip = TextView(context)
     private val note = TextView(context)
     private var phase = SpeechPhase.Idle
@@ -142,7 +142,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         undoChip.visibility = if (undo) VISIBLE else GONE
     }
 
-    private fun key(face: VoiceFace, icon: ImageView, label: Int, action: () -> Unit, hold: (() -> Unit)?) = FrameLayout(context).apply {
+    private fun key(face: VoiceFace, icon: ImageView, label: Int, action: () -> Unit, hold: () -> Unit, holds: () -> Boolean) = FrameLayout(context).apply {
         isSoundEffectsEnabled = false; isFocusable = true
         contentDescription = context.getString(label)
         val size = (VoiceFace.FACE * density).roundToInt()
@@ -150,7 +150,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         icon.imageTintList = ColorStateList.valueOf(ink)
         val glyph = (look.voiceIcon(if (icon === rightIcon) R.drawable.ic_own_dictate else R.drawable.ic_keyboard) * density).roundToInt()
         addView(icon, LayoutParams(glyph, glyph, Gravity.CENTER))
-        voiceClick(hold, action)
+        voiceClick(hold, holds, action)
     }
 
     companion object {

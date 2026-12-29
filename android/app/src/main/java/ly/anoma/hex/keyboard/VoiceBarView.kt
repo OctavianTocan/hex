@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
  * [collapsed]: the keys are hidden in this field, from the recording strip or the Hex menu. A floating [VoicePill]
  * takes the full keyboard's place, waits idle for the next dictation and brings the keys back. */
 internal class VoiceBarView(context: Context, private val tap: () -> Unit, private val cancel: () -> Unit,
-                            expand: () -> Unit = {}, undo: () -> Unit = {}, switch: () -> Unit = {}, val collapsed: Boolean = false) : LinearLayout(context) {
+                            expand: () -> Unit = {}, undo: () -> Unit = {}, switch: () -> Unit = {}, change: () -> Unit = {}, val collapsed: Boolean = false) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
     private val look = ly.anoma.hex.own.KeyLook(context)
     private fun dp(value: Int) = (value * density).roundToInt()
@@ -38,7 +38,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val row = LinearLayout(context)
     private val check = ly.anoma.hex.own.FinishIcon(context)
     private val cancelIcon = icon(R.drawable.ic_cancel)
-    private val small = if (collapsed) VoicePill(context, tap, expand, undo, switch) else null
+    private val small = if (collapsed) VoicePill(context, tap, expand, undo, switch, change) else null
     private val cancelKey = FrameLayout(context).apply {
         isSoundEffectsEnabled = false
         contentDescription = context.getString(R.string.voice_only_back)
@@ -199,7 +199,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
 }
 
 /** Dispatch release before a queued decoder callback. Keep slide-off, TalkBack and keyboard clicks. */
-internal fun View.voiceClick(hold: (() -> Unit)? = null, action: () -> Unit) {
+internal fun View.voiceClick(hold: (() -> Unit)? = null, holds: () -> Boolean = { true }, action: () -> Unit) {
     setOnClickListener { action() }
     val held = Runnable {
         if (!isPressed) return@Runnable
@@ -207,14 +207,14 @@ internal fun View.voiceClick(hold: (() -> Unit)? = null, action: () -> Unit) {
         ButtonFeel.hold(context)
         hold?.invoke()
     }
-    if (hold != null) setOnLongClickListener { hold(); true } // For TalkBack: touches are ours.
+    if (hold != null) setOnLongClickListener { holds().also { if (it) hold() } } // For TalkBack: touches are ours.
     val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
     setOnTouchListener { view, event ->
         when (event.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 view.drawableHotspotChanged(event.x, event.y) // The press spreads from the finger.
                 view.isPressed = view.isEnabled
-                if (hold != null) postDelayed(held, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                if (hold != null && holds()) postDelayed(held, android.view.ViewConfiguration.getLongPressTimeout().toLong())
             }
             android.view.MotionEvent.ACTION_MOVE -> if (event.x < -slop || event.y < -slop ||
                 event.x > view.width + slop || event.y > view.height + slop) view.isPressed = false

@@ -113,7 +113,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         val sentence = text.substring(start, end)
         if (sentence.count(Char::isLetter) < 3) return
         var answer = ""
-        automaticTurn = Rewriter.start(ime, Way.Fix.asks, sentence, true, { answer = it }) { result ->
+        automaticTurn = Rewriter.start(ime, Way.Fix.asks, sentence, true, tell = { answer = it }) { result ->
             val edits = if (result == Rewriter.End.Done) GrammarEdits.compare(sentence, answer) else null
             host.post {
                 if (!active(at)) return@post
@@ -211,7 +211,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         feedback = null
         redraw()
         var answer = ""
-        Rewriter.start(ime, Way.Fix.asks, before.text, true, { answer = it }) { end ->
+        Rewriter.start(ime, Way.Fix.asks, before.text, true, tell = { answer = it }) { end ->
             val provider = PhoneWriter.grammar.value
             val extra = if (end == Rewriter.End.Done) GrammarEdits.compare(before.text, answer) else null
             host.post {

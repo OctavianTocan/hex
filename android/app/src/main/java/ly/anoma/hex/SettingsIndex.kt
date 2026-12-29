@@ -276,7 +276,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Writing -> listOf(R.string.models_nano, R.string.own_nano, R.string.nano_check_again)
     Page.PredictionModel -> listOf(R.string.models_words, R.string.use_prediction)
     Page.GrammarModel -> ly.anoma.hex.own.Writer.entries.map { it.title }
-    Page.RewriteModel -> ly.anoma.hex.own.Writer.entries.filterNot { it.grammarOnly }.map { it.title }
+    Page.RewriteModel -> listOf(R.string.rewrite_mine_title) + ly.anoma.hex.own.Writer.entries.filterNot { it.grammarOnly }.map { it.title }
     Page.Grammar -> listOf(R.string.grammar_mark, R.string.grammar_hints, R.string.grammar_auto, R.string.grammar_pace,
         R.string.rule_demo, R.string.grammar_deeper) + ly.anoma.hex.own.GrammarSettings.groups.keys +
         ly.anoma.hex.own.GrammarSettings.groups.values.flatten()

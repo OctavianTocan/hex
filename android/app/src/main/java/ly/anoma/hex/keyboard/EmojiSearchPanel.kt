@@ -20,15 +20,15 @@ import ly.anoma.hex.typing.EmojiSearch
 import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
-/** Labs › Keyboard › Emoji search's query while its field is open: the keys type here ([KeyboardEngine.emojiQuery]),
- * never into the app's field. Return ends the search, as on iPhone Hex. Nothing typed here is kept. */
-internal class EmojiQuery(private val changed: (String) -> Unit, private val done: () -> Unit) {
+/** The text of a field of the keyboard's own, Emoji search's or [AskBar]'s, while it is open: the keys type here
+ * ([KeyboardEngine.emojiQuery]), never into the app's field. Return ends it, as on iPhone Hex. Nothing typed here is kept. */
+internal class EmojiQuery(private val changed: (String) -> Unit, private val done: () -> Unit, private val most: Int = 40) {
     var text = ""
         private set
 
     fun type(value: String) {
         if ('\n' in value) { done(); return }
-        text = (text + value).take(MAX); changed(text)
+        text = (text + value).take(most); changed(text)
     }
 
     /** Delete takes back the last character as people see it. */
@@ -38,8 +38,6 @@ internal class EmojiQuery(private val changed: (String) -> Unit, private val don
     }
 
     fun enter() = done()
-
-    private companion object { const val MAX = 40 }
 }
 
 /** The bundled emoji search index, read once and lazily on [background] the first time a search opens; a failed read

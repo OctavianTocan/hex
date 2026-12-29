@@ -29,7 +29,7 @@ internal class HardwareKeyHandler(
     // Labs › Keyboard › Emoji search: Back while it is open leaves the search and the panel for the letters, typing into
     // the field again, instead of hiding the keyboard. Android 13 and later deliver Back to the keyboard's window as a
     // back callback, held only while the search is open; Android 12 sends the key.
-    private fun leaveEmojiSearch() { view()?.closeEmoji(); ime.engine.letters() }
+    private fun leaveEmojiSearch() { if (view()?.leaveAsk() == true) return; view()?.closeEmoji(); ime.engine.letters() }
     private val searchBack: Any? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
         android.window.OnBackInvokedCallback { leaveEmojiSearch() } else null
     internal fun emojiSearchOpen(open: Boolean) {

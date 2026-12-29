@@ -187,6 +187,8 @@ integration. Running `update.sh` includes publication.
   so corrections, completions, next words and swipes follow them; `KeyboardEngine.wordEnded` and `listen` tell them the text
 - **Swipes**: `SwipeNet` in `Nets.kt` reads the path, `SwipeDecoder` weighs its words with it. FUTO's model license wants
   "Powered by FUTO Swipe" to stay in the settings
+- **Rewrite**: `RewritePage` takes every change, tapped, typed (`AskBar`), said or held on ✓. `SpokenEdit` makes exact
+  word and emoji changes by rule before `Rewriter` asks a model. `MyVoice` keeps the messages for Like me.
 - **Writing models**: `PhoneWriter` checks Android's on-device Gemini Nano service. Rewrite and deeper grammar checks
   have separate choices. `Writer` lists the local alternatives for `Language` and llama.cpp (`cpp/words.cpp`).
   Android reporting Nano as available only means the model is installed. On a
