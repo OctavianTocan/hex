@@ -1,0 +1,79 @@
+<resources>
+    <string name="guide_details">Detalles del modelo</string>
+    <string name="guide_compare">Comparar resultados originales</string>
+    <string name="guide_english">Inglés · clips breves</string>
+    <string name="guide_spanish">Español · lectura en voz alta</string>
+    <string name="guide_asr">Open ASR v1.18.0 · 4 dic 2026. Cohere incluye nueve conjuntos en inglés, siete públicos y dos ocultos. La decodificación varía o no se especifica.</string>
+    <string name="guide_fleurs">FLEURS en español · evaluación de septiembre de 2026 con las mismas grabaciones. Ultra se ejecutó en Photon con GPU NVIDIA y v3 en NeMo bf16.</string>
+    <string name="guide_wer">Tasa de error de palabras · cuanto menor, mejor. Solo se clasifican modelos originales comparables. Se desconocen la precisión y velocidad en Android.</string>
+    <string name="guide_rank">%1$d de %2$d · %3$s%% de error de palabras</string>
+    <string name="guide_release">Publicación original · %1$s</string>
+    <string name="guide_unknown">Fecha de publicación no disponible</string>
+    <string name="guide_unranked">Sin clasificación comparable para esta tarea</string>
+    <string name="guide_device">Calidad y velocidad en Android no disponibles</string>
+    <string name="guide_review">Guía sin conexión v1 · revisada el 28 dic 2026</string>
+    <string name="guide_example">Ejemplo original · error de palabras, cuanto menor, mejor. Se desconocen las condiciones no indicadas.</string>
+    <string name="guide_mixed">Admite inglés y español por separado. Aquí no se ha evaluado el habla mixta.</string>
+    <string name="guide_hint">Admite una indicación de idioma</string>
+    <string name="guide_detect">Detecta el idioma automáticamente</string>
+    <string name="guide_memory">Para cargarlo se necesitan más de %1$d MB disponibles y sin aviso de memoria baja.</string>
+    <string name="guide_cpu">Requiere asimddp y asimdhp en todos los núcleos. Este dispositivo no indica ambas funciones en todos los núcleos.</string>
+    <string name="guide_no_file">Sin descargar</string>
+    <string name="guide_ready">Hay memoria disponible</string>
+    <string name="guide_match">Compatible con %1$s</string>
+    <string name="guide_partial">Idioma o modo diferente · consulta los detalles</string>
+    <string name="guide_auto">Archivos de dictado automático</string>
+    <string name="guide_tiny">Whisper Tiny · 32 MB · incluido para dictado y traducción.</string>
+    <string name="guide_small">Whisper Small · 190 MB · mejora opcional para dictado y traducción</string>
+    <string name="guide_fast">Parakeet 110M · 135 MB · requiere dictado rápido en inglés, inglés hablado, un candidato como máximo y sin traducción.</string>
+    <string name="guide_default">Predeterminado · %1$s</string>
+    <string name="guide_local">Integrado · sin descarga</string>
+    <string name="guide_nano">Android gestiona Gemini Nano. La versión, los idiomas y el espacio dependen del dispositivo.</string>
+    <string name="guide_writer">Los idiomas varían. Los ejemplos indican el uso previsto. La cobertura completa no está verificada.</string>
+    <string name="guide_rules">Las reglas de gramática integradas siguen disponibles. Reescribir requiere un modelo.</string>
+    <string name="guide_layouts">Inglés, español, alemán, francés y portugués</string>
+    <string name="guide_classic">Solo inglés · crea frases palabra por palabra</string>
+    <string name="guide_layout_missing">No disponible para la distribución actual</string>
+    <string name="guide_grammar_lang">Solo inglés, kazajo y ruso</string>
+    <string name="guide_nano_wait">Gemini Nano no está listo</string>
+    <string name="guide_nano_ready">Gemini Nano está listo</string>
+    <string name="guide_prediction">Usar el modelo descargado cuando esté disponible</string>
+    <string name="guide_group">Para %1$s</string>
+    <string name="guide_pin">Los modelos de voz seleccionados no traducen. Elige Automático para traducir.</string>
+    <string name="use_parakeetunifiedenglish">Dictado en inglés con indicación de idioma.</string>
+    <string name="use_parakeetv2">Reconocimiento exclusivo de inglés.</string>
+    <string name="use_parakeetv3">Detecta 25 idiomas europeos, incluidos inglés y español.</string>
+    <string name="use_orukeet">Dictado europeo con un tamaño similar a Parakeet v3.</string>
+    <string name="use_fluidspeechpro">Detecta idiomas europeos, incluido el español.</string>
+    <string name="use_whisperlargev3turbo">Todos los idiomas de dictado de h4x. Ocupa más que Whisper Small.</string>
+    <string name="use_qwen3asr06b">Modelo de voz Qwen más pequeño. Incluye cantonés.</string>
+    <string name="use_qwen3asr17b">Los mismos 30 idiomas que 0.6B. Ocupa más del doble.</string>
+    <string name="use_qwencleoasr17b">Solo árabe. Especializado en árabe egipcio.</string>
+    <string name="use_ivritwhisperlargev3turbo">Whisper para dictar en hebreo.</string>
+    <string name="use_coheretranscribe">Modelo original de 14 idiomas. Una indicación a la vez.</string>
+    <string name="use_coheretranscribe2">Segunda generación completa. Una indicación de idioma a la vez.</string>
+    <string name="use_coheretranscribe2nano">Los mismos 14 idiomas que v2. Ahorra unos 1,82 GB.</string>
+    <string name="use_koasrnano450m">Especializado en coreano. Incluye inglés y excluye español.</string>
+    <string name="use_underdogbark3pro">Inglés literal, incluidas las muletillas.</string>
+    <string name="use_underdogbark3clean">Inglés con menos muletillas y repeticiones.</string>
+    <string name="use_parakeetultra">25 idiomas europeos. Tamaño similar a v3.</string>
+    <string name="use_nemotron35asr">27 idiomas. Se desconoce la latencia en h4x.</string>
+    <string name="use_gigaamv3">Solo ruso. El archivo seleccionable más pequeño.</string>
+    <string name="use_nbwhispermedium">Dictado en noruego con indicación de idioma.</string>
+    <string name="use_kbwhispermedium">Dictado en sueco con indicación de idioma.</string>
+    <string name="use_granitespeech5">El archivo seleccionable más pequeño para inglés y español.</string>
+    <string name="example_fast" formatted="false">v2.0 original · LibriSpeech test-clean en inglés 2,4 %. Conversión exacta sin verificar.</string>
+    <string name="example_parakeetunifiedenglish" formatted="false">LibriSpeech test-clean en inglés · sin conexión 1,63 % (NVIDIA)</string>
+    <string name="example_parakeetv2" formatted="false">Evaluación anterior en inglés · ocho conjuntos, decodificación voraz sin modelo de lenguaje · 6,05 %</string>
+    <string name="example_orukeet" formatted="false">LibriSpeech test-clean en inglés · 2620 enunciados · 1,46 %</string>
+    <string name="example_fluidspeechpro" formatted="false">Open ASR multilingüe de Fluid · español 3,38 %, v3 3,71 %. Estudio distinto al de Ultra.</string>
+    <string name="example_underdogbark3pro" formatted="false">Estudio de Bark · siete conjuntos en inglés · 4,29 %</string>
+    <string name="example_underdogbark3clean" formatted="false">DisfluencySpeech · referencias depuradas en inglés, 250 clips · 4,08 %</string>
+    <string name="example_kbwhispermedium" formatted="false">KBLab · sueco FLEURS 6,6 %, Common Voice 5,4 %, NST 5,8 %</string>
+    <string name="guide_loading">Descargando · %1$d%%</string>
+    <string name="guide_waiting">Esperando conexión wifi</string>
+    <string name="guide_stopped">Descarga detenida</string>
+    <string name="guide_writer_short">Cobertura completa de idiomas sin verificar</string>
+    <string name="guide_announcement">Anuncio original · %1$s</string>
+    <string name="guide_revision">Revisión multilingüe · %1$s</string>
+</resources>

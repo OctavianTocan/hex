@@ -140,7 +140,8 @@ internal class Language internal constructor(val name: String, val bytes: Long, 
         }, wait, TimeUnit.NANOSECONDS)
     }
 
-    private fun fits(context: Context) = memory(context).let { !it.lowMemory && it.availMem > bytes + bytes / 4 + SPARE }
+    val requiredMemory get() = bytes + bytes / 4 + SPARE
+    private fun fits(context: Context) = memory(context).let { !it.lowMemory && it.availMem > requiredMemory }
     /** Whether this phone could ever hold it. */
     fun canLoad(context: Context) = awake || fits(context)
     fun roomy(context: Context) = bytes + SPARE < memory(context).totalMem / 3

@@ -253,20 +253,35 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
     val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, speech.spoken)
     val state = phraseStatus(choice, nano, words, layout?.layoutCode)
     LaunchedEffect(Unit) { Language.words.store.refresh(context); PhoneWriter.check() }
-    ly.anoma.hex.Needs(enabled, R.string.own_phrase_on) {
-    SettingTitle(R.string.ghost_engine, choice, 0) { moves.phraseModel = it; revision++ }
+    val engines = listOf(R.string.ghost_local to R.string.ghost_local_detail, R.string.models_words to R.string.ghost_deep_detail,
+        R.string.models_nano to R.string.ghost_nano_detail, R.string.ghost_classic to R.string.guide_classic)
     Card {
-        listOf(R.string.ghost_local to R.string.ghost_local_detail, R.string.models_words to R.string.ghost_deep_detail,
-            R.string.models_nano to R.string.ghost_nano_detail, R.string.ghost_classic to R.string.ghost_classic_detail).forEachIndexed { index, (title, detail) ->
+        Entry(stringResource(R.string.selected_model, stringResource(engines.getOrElse(choice) { engines.first() }.first)),
+            (if (enabled) state else stringResource(R.string.ghost_off)) + "\n" +
+                stringResource(R.string.guide_default, stringResource(R.string.ghost_local)))
+    }
+    ly.anoma.hex.Needs(enabled, R.string.own_phrase_on) {
+        SettingTitle(R.string.ghost_engine, choice, 0) { moves.phraseModel = it; revision++ }
+    }
+    Card {
+        engines.forEachIndexed { index, (title, detail) ->
             if (index > 0) Rule()
-            ly.anoma.hex.ChoiceRow(stringResource(title), stringResource(detail), index == choice, index == 0) {
-                moves.phraseModel = index; revision++
+            val availability = when (index) {
+                1 -> FileStatus(words) + " · " + stringResource(R.string.guide_layouts)
+                2 -> stringResource(if (nano == PhoneWriter.Status.Ready) R.string.guide_nano_ready else R.string.guide_nano_wait)
+                else -> stringResource(R.string.guide_local)
             }
+            val matches = if (index == Sentence.CLASSIC) layout?.layoutCode == "en" else layout?.layoutCode in Sentence.KNOWN
+            CompositionLocalProvider(ly.anoma.hex.LocalAvailable provides (enabled && ly.anoma.hex.LocalAvailable.current)) {
+                ly.anoma.hex.ChoiceRow(stringResource(title), stringResource(detail) + "\n" + availability +
+                    (if (matches) "" else "\n" + stringResource(R.string.guide_layout_missing)), index == choice, index == 0) {
+                    moves.phraseModel = index; revision++
+                }
+            }
+            if (index == 1) WritingDetails(Language.words, Purpose.Phrase)
+            else BuiltInGuide(if (index == 2) R.string.guide_nano else R.string.guide_local)
         }
     }
-    }
-    Label(if (enabled) state else stringResource(R.string.ghost_off), muted = true, size = 14, lines = Int.MAX_VALUE,
-        mod = Modifier.padding(horizontal = 12.dp))
     if (choice == 1) Card {
         Entry(stringResource(R.string.models_predict), stringResource(R.string.ghost_download), action = downloads, noteLines = Int.MAX_VALUE)
     }

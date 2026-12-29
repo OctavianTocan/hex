@@ -407,22 +407,44 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
         .background(colorResource(R.color.keyboard)).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (layout) {
-            1 -> Row(bar, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            1 -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 val context = LocalContext.current
                 val language = remember(context) {
                     val options = SpeechPreferences(context).options(null)
                     val resolved = Models.pinned(context, options)?.forSpeech(options) ?: options
                     resolved.spoken.code.uppercase().take(4)
                 }
-                Box(Modifier.background(colorResource(R.color.accent), CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 5.dp)) {
-                    Label(language, size = 13, inverted = true, lines = 1)
+                val left = remember(context) { ly.anoma.hex.typing.TypingPreferences(context).hexKeyLeft }
+                @Composable fun control(accept: Boolean) {
+                    Box(Modifier.size(36.dp).background(colorResource(if (accept) R.color.key else R.color.modifier), CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.Image(
+                            androidx.compose.ui.res.painterResource(if (accept) R.drawable.ic_check else R.drawable.ic_cancel),
+                            contentDescription = null, modifier = Modifier.size(19.dp),
+                            alpha = if (accept && processing) .4f else 1f,
+                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(ink)))
+                    }
                 }
-                // Match the live compact bar. Keep the latest words in view as the phrase grows.
-                BasicText(words, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.StartEllipsis,
-                    style = TextStyle(fontFamily = inter, fontWeight = FontWeight.Medium,
-                        fontSize = 15.sp, color = Color(ink)))
-                signal(Modifier.width(46.dp).height(32.dp))
+                control(left)
+                Row(Modifier.weight(1f).clip(CircleShape).background(colorResource(R.color.sheet))
+                    .padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val status = stringResource(if (processing) R.string.keyboard_transcribing else R.string.keyboard_recording)
+                    AndroidView(factory = { PanelStatus(it, glyphOnly = true) }, modifier = Modifier.size(22.dp, 32.dp),
+                        update = {
+                            it.contentDescription = status
+                            it.processing(processing)
+                            if (!processing && picture() >= 0) it.amplitude(heard.level)
+                        })
+                    Label(language.ifBlank { "AUTO" }, size = 12, muted = true, lines = 1)
+                    BasicText(if (live) words else status, Modifier.weight(1f), maxLines = 1,
+                        overflow = TextOverflow.StartEllipsis,
+                        style = TextStyle(fontFamily = inter, fontWeight = FontWeight.Medium,
+                            textAlign = if (live) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center,
+                            fontSize = 15.sp, color = Color(ink)))
+                }
+                control(!left)
             }
             2 -> {
                 androidx.compose.ui.viewinterop.AndroidView(
