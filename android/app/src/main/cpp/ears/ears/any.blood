@@ -19,8 +19,11 @@ fn is_large(path: str) -> bool { path.ends_with(".gguf") || path.ends_with(".bin
 /// Can it hear this language? The larger models are given it as it is: most do without.
 pub fn Model.knows(m: Model, code: str) -> bool { m.large.len() > 0 || ears.voice.language_of(m.tiny[0], code) is .Some(_) }
 
-/// The languages to choose among when none is given, and the user's own words. TinyASR takes neither here.
-pub fn Model.tell(mut m: Model, among: [str], own: [str]) { if m.large.len() > 0 { m.large[0].tell(among, own) } }
+/// The languages to choose among when none is given, the likeliest first, and the user's own words. TinyASR takes neither here.
+/// `english`: the language that Whisper is to write in English, "*" for any.
+pub fn Model.tell(mut m: Model, among: [str], own: [str], english: str) {
+    if m.large.len() > 0 { m.large[0].tell(among, own); m.large[0].english = english.clone() }
+}
 
 /// What is said in `x` (16 kHz), all at once. `code`: its language ("fr"), or "" when a larger model may find it.
 pub fn Model.words(mut m: Model, x: [f32], code: str) -> str needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } fails { ears.tensors.Wrong } {
@@ -33,6 +36,20 @@ pub fn Model.words(mut m: Model, x: [f32], code: str) -> str needs { ears.stop.S
     let .Some(l) = ears.voice.language_of(m.tiny[0], code) else { fail ears.tensors.Wrong { why: "no \"$code\" in this file" } }
     ears.whole.words(m.tiny[0], x, l, 4)
 }
+
+/// The same, and when each word was said, a line for each after the first: its start and its end in ms, and the word, with tabs.
+/// Only Parakeet knows; the others have one line for all they heard at once.
+pub fn Model.timed(mut m: Model, x: [f32], code: str) -> str needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    if m.large.len() == 0 { return m.words(x, code)? }
+    if code == "" && m.large[0].must_be_told() { fail ears.tensors.Wrong { why: "this model must be told the language" } }
+    m.large[0].language = code.clone()
+    let heard = m.large[0].heard(x)
+    let out = heard.words.replace("\n", " ")
+    for w in heard.parts { out.push("\n${ms(w.t)}\t${ms(w.te)}\t${w.w}") }
+    out
+}
+
+fn ms(s: f64) -> u64 { (std.num.max(s, 0.0) * 1000.0).round().to_u64() }
 
 /// A voice being heard, by either.
 pub struct Voice {

@@ -76,6 +76,31 @@ pub fn known(pieces: [str], words: [str]) -> Vec<Own> {
     out
 }
 
+/// Did these words, told to Whisper before a recording of `samples`, lead it astray? It wrote nothing, or only them (one alone may
+/// have been said), or one phrase again and again, faster than anybody speaks. After the rules of h4x's hexspeech.cpp.
+pub fn misled(said: str, told: str, samples: u64) -> bool {
+    let words = spoken(said)
+    if words.len() == 0 { return true }
+    if told.contains(",") && words == spoken(told) { return true }
+    if words.len() * 16000 <= 4 * samples { return false }
+    for p in 3..words.len() / 2 + 1 {
+        if words.len() % p != 0 { continue }
+        let same = true
+        for i in p..words.len() { if words[i] != words[i - p] { same = false; break } }
+        if same { return true }
+    }
+    false
+}
+
+/// Its words without marks and capitals.
+fn spoken(s: str) -> Vec<str> {
+    let plain = Vec.new<u8>()
+    for b in std.bytes.of_str(s.lower()) { plain.push(if b >= 128 || (b >= 48 && b <= 57) || (b >= 97 && b <= 122) { b } else { 32 }) }
+    let out = Vec.new<str>()
+    for w in std.text.from_utf8_lossy(plain).split(" ") { if w != "" { out.push(w.clone()) } }
+    out
+}
+
 fn letters_of(s: str) -> Vec<u32> { ears.text.scalars(ears.text.norm(s)) }
 
 fn vowel(c: u32) -> bool { c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' }

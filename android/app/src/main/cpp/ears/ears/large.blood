@@ -39,6 +39,8 @@ pub struct Large {
     said: Vec<str>,
     own: Vec<ears.hints.Own>,
     told: Vec<u64>,
+    /// The language that Whisper writes in English, "*" for any, "" for none.
+    pub english: str,
 }
 
 /// From now on: the languages to choose among when none is given, and the user's own words.
@@ -75,7 +77,7 @@ fn opened(path: str, vad: [u8], card: bool) -> Large needs { ears.stop.Stop, ear
     // taken out rather than matched, which would copy it all
     let vad = parts[0].vad.pop() catch { _ => fail ears.tensors.Wrong { why: parts[0].wrong.clone() } }
     let kind = parts[1].kind.pop() catch { _ => fail ears.tensors.Wrong { why: "$path: ${parts[1].wrong}" } }
-    Large { kind, vad: [vad], language: "", among: Vec.new(), shut: Vec.new(), said: Vec.new(), own: Vec.new(), told: Vec.new() }
+    Large { kind, vad: [vad], language: "", among: Vec.new(), shut: Vec.new(), said: Vec.new(), own: Vec.new(), told: Vec.new(), english: "" }
 }
 
 struct Read { kind: Vec<Kind>, vad: Vec<ears.vad.Vad>, wrong: str }
@@ -117,12 +119,12 @@ pub fn Large.must_be_told(m: Large) -> bool { m.kind is .Canary(_) }
 pub fn Large.words(m: Large, x: [f32]) -> str needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } { m.heard(x).words }
 
 /// `language`: the one of most of the words ("fr"), or "" when the model does not say.
-pub struct Heard { pub words: str, pub language: str }
+pub struct Heard { pub words: str, pub language: str, pub parts: Vec<ears.text.Word> }
 
 /// The same, and in which language.
 pub fn Large.heard(m: Large, x: [f32]) -> Heard needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     let ws = if m.kind is .Whisper(w) && w.together() && x.len() / FRAME > ONCE { m.all_written(x) } else { m.said(x, ears.whole.voiced(m.vad[0], HIGH, LOW, x)) }
-    Heard { words: text(ws), language: tongue(ws) }
+    Heard { words: text(ws), language: tongue(ws), parts: ws }
 }
 
 fn tongue(words: [ears.text.Word]) -> str {
@@ -207,7 +209,7 @@ fn Large.all_written(m: Large, x: [f32]) -> Vec<ears.text.Word> needs { ears.sto
 fn Large.written(m: Large, x: [f32], a: u64, b: u64) -> Vec<ears.text.Word> needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     let out: Vec<ears.text.Word> = []
     let sound = x[a * FRAME..std.num.min(b, x.len() / FRAME) * FRAME]
-    let said = if m.kind is .Whisper(w) { w.hear(sound, m.language, m.among, m.told) } else if m.kind is .Canary(c) {
+    let said = if m.kind is .Whisper(w) { w.hear(sound, ears.whisper.Known { language: m.language.clone(), among: m.among.clone(), told: m.told.clone(), english: m.english.clone() }) } else if m.kind is .Canary(c) {
         ears.whisper.Said { text: c.hear(sound, m.language), language: "" }
     } else if m.kind is .Cohere(c) { ears.whisper.Said { text: c.hear(sound, m.language, m.among), language: "" } } else { return out }
     if said.text == "" { return out }

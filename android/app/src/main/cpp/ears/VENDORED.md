@@ -11,6 +11,9 @@ Changed by h4x on 30 December 2026:
 - `ears/whole.blood`: a voice without words is not heard a second time (`SKIPPED`). Meetings may want that back.
 - `ears/hints.blood`: new. The user's own words, for Parakeet by their pieces and for Whisper as words said before. After transcribe.cpp's rules.
 - `ears/langs.blood` and the engines: without a language they can choose among a few instead of all.
+  Whisper stays with the first of them unless another is likely enough (`sure` in `ears/whisper.blood`, which says how that was counted).
+- `ears/whisper.blood`: translation into English, and a second hearing without the user's words when they led it astray (`misled`).
+- `ears/any.blood`: `Model.timed`, when each word was said, for Parakeet. Same words, same starts as transcribe.cpp for 95 of 100 words.
 - `bench/h4x.blood`, `app/try.cpp`: new, for comparing and for trying the door on a computer.
 
 It is compiled for processors with the dot product (`SDOT` in `ears/cpu.blood`, which the script switches on in a copy); others aren't

@@ -48,10 +48,10 @@ internal object OwnSpeech {
         free()
         val file = model.store.verified(context) ?: return false
         if (model.engine != Engine.Transcribe) return openSmall(context, model, file)
-        if (Ears.runs(context, model)) {
+        if (Ears.runs(context, model.id)) {
             val opened = try { Ears.open(context, file, threads) } catch (_: UnsatisfiedLinkError) { 0L }
             if (keep(model, opened, Engine.Blood)) return true
-            Ears.refuse(context, model)
+            Ears.refuse(context, model.id)
         }
         val result = try { Native.load(file.absolutePath, threads) } catch (_: UnsatisfiedLinkError) { 0L }
         val reason = when (result) {
@@ -79,7 +79,7 @@ internal object OwnSpeech {
     /** After a decode that failed: whether [model] can be tried once more, on transcribe.cpp. */
     fun otherwise(context: Context, model: Model): Boolean {
         if (engine != Engine.Blood || !holds(model)) return false
-        Ears.refuse(context, model)
+        Ears.refuse(context, model.id)
         free()
         return true
     }

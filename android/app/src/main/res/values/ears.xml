@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ears">Blood STT</string>
-    <string name="ears_detail">Runs the downloaded Whisper, Parakeet, Canary and Cohere 2 models with a newer engine. On a computer it made about as many mistakes as today’s. It hasn’t been tried on a phone yet. A model it can’t run keeps today’s engine.</string>
+    <string name="ears_detail">Runs the downloaded models with a newer engine: Whisper, Parakeet, Canary and Cohere 2, and Automatic’s too. On a computer it made about as many mistakes as today’s. It hasn’t been tried on a phone yet. A model it can’t run keeps today’s engine.</string>
     <string name="ears_broken">h4x ended twice while this was at work, so today’s engine does it again. Switch this off and on to give it another try.</string>
 </resources>

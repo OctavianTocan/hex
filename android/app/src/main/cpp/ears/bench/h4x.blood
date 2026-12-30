@@ -1,4 +1,5 @@
 //! One line for each file, for h4x's comparison: `h4x <model> <voice detector> <language, several with commas, or -> <threads> <own words with commas, or -> <wav>...`
+//! `en>` before the languages: in English. `@` before them: with the times of words.
 namespace bench.h4x
 
 fn ms(ns: u64) -> str { std.text.fmt_f64_fixed(ns.to_f64() / 1000000.0, 1) }
@@ -16,12 +17,16 @@ pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Clock } fa
         let t0 = std.sys.Clock.now()
         let m = ears.any.open(a[0], ears.voice.read(a[1])?)?
         std.sys.Stdio.write_out("load\t${ms(std.sys.Clock.now() - t0)}\t\n")?
-        let among = list(a[2])
-        m.tell(if among.len() > 1 { among.clone() } else { Vec.new<str>() }, list(a[4]))
+        let english = a[2].starts_with("en>")
+        let timed = a[2].starts_with("@")
+        let tongues = a[2].replace("en>", "").replace("@", "")
+        let among = list(tongues)
+        m.tell(if among.len() > 1 { among.clone() } else { Vec.new<str>() }, list(a[4]), if english { "*" } else { "" })
         for f in a[5..] {
             let x = ears.voice.sound(f)?
             let t = std.sys.Clock.now()
-            let said = m.words(x, if among.len() == 1 { a[2] } else { "" })?
+            let code = if among.len() == 1 { tongues.clone() } else { "" }
+            let said = if timed { m.timed(x, code)? } else { m.words(x, code)? }
             let took = std.sys.Clock.now() - t
             let parts = Vec.new<str>()
             for p in f.split("/") { parts.push(p.clone()) }

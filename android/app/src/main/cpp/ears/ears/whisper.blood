@@ -39,6 +39,8 @@ pub struct Whisper {
     /// What comes before words that were said earlier.
     earlier: u64,
     task: Vec<u64>,
+    /// In place of the first of `task`: what is said, in English.
+    english: u64,
 }
 
 /// What makes rows of the bands.
@@ -49,6 +51,12 @@ struct Ear {
     layers: Vec<ears.writer.Block>,
     last: ears.fast.Norm,
 }
+
+/// What is known of a recording. `language`: a code ("fr"), or "" for the model to tell, among `among`, of which the first is the
+/// likeliest, or among all when there are none. `told`: what `Whisper.told` made of the user's words. `english`: the language
+/// that is wanted in English, "*" for any, "" for none.
+@derive(std.Default)
+pub struct Known { pub language: str = "", pub among: Vec<str> = [], pub told: Vec<u64> = [], pub english: str = "" }
 
 /// What was said, and in which language ("fr").
 @derive(std.Default)
@@ -135,19 +143,25 @@ pub fn Whisper.told(m: Whisper, own: [str]) -> Vec<u64> {
     out
 }
 
-/// What is said in `x` (16 kHz, 30 s at most). `language`: a code ("fr"), or "" for it to tell, `among` some or, when there are
-/// none, all. `told`: what `Whisper.told` made of the user's words.
-pub fn Whisper.hear(m: Whisper, x: [f32], language: str, among: [str], told: [u64]) -> Said needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
+/// What is said in `x` (16 kHz, 30 s at most).
+pub fn Whisper.hear(m: Whisper, x: [f32], known: Known) -> Said needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     if m.card.len() > 0 {
         let line = ears.line.Line.of([(0u64, x.len())])
-        let all = m.hear_all(x, mut line, [], language)
+        let all = m.hear_all(x, mut line, [], known.language)
         return std.mem.take(mut all[0])
     }
-    let (said, again) = m.write(x, language, among, told, REST)
+    let (said, again) = m.write(x, known, known.told, REST)
+    let told: [u64] = known.told
+    if told.len() > 0 && (again || ears.hints.misled(said.text, m.spell(told), x.len())) {
+        // the user's own words did that, as they do before a short or an unclear recording: it hears it without them
+        told = []
+        let second = m.write(x, known, told, REST)
+        said = second.0
+        again = second.1
+    }
     if !again { return said }
     // it learned on 30 s each time: with less after the voice it may start over, large ones above all
-    let (said, _) = m.write(x, language, among, told, FULL)
-    said
+    m.write(x, known, told, FULL).0
 }
 
 /// Does it write several sounds at a time?
@@ -177,17 +191,32 @@ pub fn Whisper.hear_all(m: Whisper, x: [f32], mut line: ears.line.Line, vad: [ea
     out
 }
 
-/// The likeliest language after the thought `y`, of `among` if it knows any of those.
-fn Whisper.tongue(m: Whisper, y: [f32], among: [str]) -> u64 {
+/// The likeliest language after the thought `y`. Of `among`, if it knows any of those, it is the first one unless another is as
+/// good as certain: `sure`, of 1.
+fn Whisper.tongue(m: Whisper, y: [f32], among: [str], sure: f32) -> u64 {
     let z = m.pieces[0].here(y, 1)[m.speaks..m.speaks + m.tongues].to_vec()
-    let few = z.clone()
-    let any = false
-    for i in 0..m.tongues {
-        let one = false
-        for a in among { if m.names[m.speaks + i] == "<|$a|>" { one = true } }
-        if one { any = true } else { few[i] = -1000000.0 }
-    }
-    ears.fast.best_of(if any { few } else { z })
+    let at = Vec.new<u64>()
+    let few = Vec.new<f32>()
+    let norse: Option<u64> = .None
+    for a in among { if m.speech(a) is .Some(i) { if a == "no" { norse = .Some(at.len()) }; at.push(i); few.push(z[i]) } }
+    if at.len() == 0 { return ears.fast.best_of(z) }
+    // it calls short Bokmål Nynorsk: both count for that one
+    if norse is .Some(_) { few.push(if m.speech("nn") is .Some(k) { z[k] } else { -1000000.0 }) }
+    ears.num.softmax(mut few)
+    if norse is .Some(i) { let more = few.pop() ?? 0.0; few[i] += more }
+    let best = ears.fast.best_of(few)
+    if few[best] >= sure { at[best] } else { at[0] }
+}
+
+/// How sure it must be, of 1, that another language than the first allowed one is spoken in so many samples. Whisper Small, 884 cuts
+/// of FLEURS in English, Spanish and Romanian, two allowed: at 2 s the first is missed 3 times of 100 and the other 19 times, at 3 s 3
+/// and 8, at 6 s 1 and 1. At 0.99 below 4 s, as before, the other was missed 34 times at 2 s and 25 at 3 s.
+fn sure(samples: u64) -> f32 { if samples < 3 * 16000 { 0.9 } else if samples < 5 * 16000 { 0.8 } else { 0.6 } }
+
+/// Which of its languages this is.
+fn Whisper.speech(m: Whisper, code: str) -> Option<u64> {
+    for i in 0..m.tongues { if m.names[m.speaks + i] == "<|$code|>" { return .Some(i) } }
+    .None
 }
 
 fn Whisper.said(m: Whisper, w: ears.card.Wrote) -> Said {
@@ -197,7 +226,7 @@ fn Whisper.said(m: Whisper, w: ears.card.Wrote) -> Said {
 
 /// `rest`: how many frames of silence it is given after the voice. True: it said something twice, and
 /// was stopped there when it had not all of its 30 s.
-fn Whisper.write(m: Whisper, x: [f32], language: str, among: [str], told: [u64], rest: u64) -> (Said, bool) needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
+fn Whisper.write(m: Whisper, x: [f32], known: Known, told: [u64], rest: u64) -> (Said, bool) needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     let (rows, t) = m.encode(x, rest)
     if t == 0 { return (Said { text: "", language: "" }, false) }
     let desk = m.writer[0].sit(rows, t)
@@ -211,17 +240,17 @@ fn Whisper.write(m: Whisper, x: [f32], language: str, among: [str], told: [u64],
     let tongue: u64 = 0
     let done: u64 = 0
     if m.tongues > 0 {
-        let known = false
-        for i in 0..m.tongues { if m.names[m.speaks + i] == "<|$language|>" { tongue = i; known = true } }
-        if !known {
+        if m.speech(known.language) is .Some(i) { tongue = i } else {
             // before it is told anything: words in one language would speak for that one
             y = m.step(m.start, 0, mut desk)
-            tongue = m.tongue(y, among)
+            tongue = m.tongue(y, known.among, sure(x.len()))
             if told.len() == 0 { done = 1 } else { desk.clear() }
         }
         ask.push(m.speaks + tongue)
     }
     for k in m.task { ask.push(k) }
+    let name = if m.tongues > 0 { m.names[m.speaks + tongue].replace("<|", "").replace("|>", "") } else { "en" }
+    if m.tongues > 0 && (known.english == "*" || known.english == name) { ask[ask.len() - m.task.len()] = m.english }
     let rows: Vec<f32> = []
     for i in done..ask.len() { rows.append_move(m.row(ask[i], i)) }
     y = m.writer[0].steps(mut desk, rows, ask.len() - done)
@@ -241,7 +270,6 @@ fn Whisper.write(m: Whisper, x: [f32], language: str, among: [str], told: [u64],
         at += 1
         y = m.step(id, at, mut desk)
     }
-    let name = if m.tongues > 0 { m.names[m.speaks + tongue].replace("<|", "").replace("|>", "") } else { "en" }
     (Said { text: m.spell(ears.writer.unlooped(said)), language: name }, false)
 }
 
@@ -333,6 +361,7 @@ pub fn Whisper.load(g: ears.gguf.Gguf, b: [u8]) -> Whisper needs { ears.stop.Sto
         speaks,
         tongues,
         earlier: plain - 2,
+        english: plain - 5,
         task,
     }
 }

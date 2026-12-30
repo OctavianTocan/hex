@@ -23,8 +23,8 @@ static double run(int after) {
 }
 int main(int c, char **v) {
     auto b = file(v[4]); for (size_t i = 44; i + 1 < b.size(); i += 2) sound.push_back((int16_t)((uint8_t)b[i] | (uint8_t)b[i + 1] << 8) / 32768.f);
-    { const std::string l = v[3], own = c > 5 ? v[5] : ""; const bool one = l.find(',') == std::string::npos;
-      lang = (one ? l + "\n\n" : "\n" + l + "\n") + own; std::replace(lang.begin() + (long)(l.size() + 1), lang.end(), ',', '\n'); }
+    { const std::string l = v[3]; std::string own = c > 5 ? v[5] : ""; const bool one = l.find(',') == std::string::npos;
+      std::replace(own.begin(), own.end(), ',', '\n'); lang = (one ? l + "\n\n" : "\n" + l + "\n") + "\n\n" + own; }
     const auto vad = file(v[2]);
     ears_app app{nullptr,
         [](void *) -> uint32_t { std::unique_lock<std::mutex> l(m); ready = true; cv.notify_all(); cv.wait(l, [] { return asked || closing; }); return closing ? 0 : sound.size(); },
