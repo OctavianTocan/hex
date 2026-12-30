@@ -39,7 +39,7 @@ internal class Pose {
  * the key starts at the key. [come] and [go] are in milliseconds at full speed.
  */
 internal enum class Motion(val title: Int, val come: Long, val go: Long) {
-    /** Gboard's: out of the key, a touch too large, and back into it. */
+    /** Hex's own from the start: out of the key, a touch too large, and back into it. */
     Rise(R.string.own_motion_rise, 110, 90) {
         override fun coming(t: Float, k: Float, pose: Pose, fromX: Float, fromY: Float) {
             val s = SWELL.getInterpolation(t)
@@ -198,6 +198,17 @@ internal enum class Motion(val title: Int, val come: Long, val go: Long) {
             pose.cut = 1 - out(t); pose.blur = (1 - out(t)) * 5; pose.y = .16f * k * (1 - t)
         }
         override fun going(t: Float, k: Float, pose: Pose) { pose.alpha = 1 - t; pose.cut = t * t }
+    },
+    /** As the keyboard in Android's source, from which Gboard comes, does it: there within a frame at 98 %, and gone in 53 ms
+     * at 94 % (LatinIME, config_key_preview_*). */
+    Snap(R.string.own_motion_snap, 17, 53) {
+        override fun coming(t: Float, k: Float, pose: Pose, fromX: Float, fromY: Float) { pose.size(1 - .02f * k * (1 - out(t))) }
+        override fun going(t: Float, k: Float, pose: Pose) { pose.size(1 - .06f * k * t * t) }
+    },
+    /** There at once and gone at once. */
+    Instant(R.string.own_motion_instant, 1, 1) {
+        override fun coming(t: Float, k: Float, pose: Pose, fromX: Float, fromY: Float) = Unit
+        override fun going(t: Float, k: Float, pose: Pose) = Unit
     };
 
     /** At [t] of its coming, from 0 to 1, with strength [k], where 1 is the usual. [fromX] and [fromY] lead to the last pop-up. */

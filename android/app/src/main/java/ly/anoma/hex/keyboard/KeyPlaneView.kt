@@ -106,6 +106,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     private val secondSpace = SpacePress(this)
     internal val deletePress = DeletePress(this)
     internal val touches = PlaneTouch(this)
+    internal val next = NextKey(this)
 
     /** Labs › Keyboard › Tick while sliding: a release tick for each step of a space bar or Delete slide, with Haptics on. */
     internal fun slideTick() {
@@ -608,7 +609,10 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
+        next.draw(canvas)
         touches.drawTrail(canvas)
+        deletePress.track?.draw(canvas)
+        (primarySpace.ruler ?: secondSpace.ruler)?.draw(canvas)
     }
 
     /** The letter a touch types: its own key's, or a neighbour's the word list makes likelier when the

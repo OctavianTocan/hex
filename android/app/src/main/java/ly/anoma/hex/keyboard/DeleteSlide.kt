@@ -23,23 +23,66 @@ internal class DeleteGesture(private val start: Float, private val step: Float, 
 
 /** Selects whole words back from the cursor while a delete slide runs. Words are what Option-Delete
  * takes on a Mac: the spaces and punctuation before the cursor go with the word in front of them. */
-internal class DeleteSlide(private val target: KeyboardTextTarget, cursor: Int, before: String) {
+internal class DeleteSlide(private val target: KeyboardTextTarget, cursor: Int, private val before: String,
+                           private val lengths: IntArray = wordLengths(before)) {
+    /** The field it began in. Another one is never touched, not even to put its cursor back. */
+    private val token = target.connectionToken
     private val anchor = maxOf(0, cursor, before.length)
-    private val lengths = wordLengths(before)
     var words = 0
         private set
+    /** How much is there to mark. */
+    val most get() = lengths.size
+    private val length get() = if (words == 0) 0 else lengths[words - 1]
+    /** What is marked now. */
+    val marked get() = before.takeLast(length)
+    /** Every selection asked for: an editor reports them late, and any other one is somebody else's. */
+    private val asked = hashSetOf(anchor)
 
     /** Selects [count] words back from the cursor; true when the number of selected words changed. */
     fun select(count: Int): Boolean {
         val next = count.coerceIn(0, lengths.size)
-        if (next == words) return false
+        if (next == words || target.connectionToken !== token) return false
         words = next
         val from = if (next == 0) anchor else (anchor - lengths[next - 1]).coerceIn(0, anchor)
+        asked += from
         target.setSelection(from, anchor)
         return true
     }
+    /** The editor selected [start] to [end]: whether that is this slide's doing. */
+    fun owns(start: Int, end: Int) = target.connectionToken === token && end == anchor && start in asked
+    /** Whether the same field still has exactly the marked text selected. Deleting without this could take something else. */
+    fun intact() = words > 0 && target.connectionToken === token && target.selected() == marked
 
     companion object {
+        /** How many letters a [DeleteTrack] marks one by one before it goes on by words. */
+        const val LETTERS = 24
+        /** How much text before the cursor a slide reads. */
+        const val READS = 2000
+        /** How many characters [text] has as people see them. */
+        fun characters(text: String): Int {
+            val it = java.text.BreakIterator.getCharacterInstance().apply { setText(text) }
+            var count = 0
+            while (it.next() != java.text.BreakIterator.DONE) count++
+            return count
+        }
+        /** Cumulative UTF-16 lengths for a [DeleteTrack]: the last [LETTERS] characters as people see them, then whole
+         * words. [cut]: [before] is not the field's beginning, so its first character or word may be half of one. */
+        fun trackLengths(before: String, cut: Boolean): IntArray {
+            val out = ArrayList<Int>()
+            val it = java.text.BreakIterator.getCharacterInstance().apply { setText(before) }
+            var at = it.last()
+            while (out.size < LETTERS) {
+                at = it.previous()
+                if (at == java.text.BreakIterator.DONE) break
+                out += before.length - at
+            }
+            val letters = out.lastOrNull() ?: 0
+            // An emoji made of several is one character, though a word may seem to end inside it.
+            for (length in wordLengths(before)) if (length > letters && it.isBoundary(before.length - length)) out += length
+            if (cut) out.remove(before.length)
+            return out.toIntArray()
+        }
+
         /** The UTF-16 length of the last character of [before] as people see it (a grapheme cluster). */
         fun lastCharacter(before: String): Int {
             if (before.isEmpty()) return 0

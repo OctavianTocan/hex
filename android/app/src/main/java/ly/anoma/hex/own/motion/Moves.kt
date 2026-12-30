@@ -59,13 +59,14 @@ internal class Moves private constructor(context: Context) {
     var wordExit by percent("wordExit", 25..200)
     var wordGlideTime by percent("wordGlideTime", 50..400, 170)
     var wordStagger by percent("wordStagger", 0..85, 50)
-    var wordPause by percent("wordPause", 50..350, 130)
+    /** How long nobody may have typed before the waiting suggestions show ([wordsWait]). */
+    var wordPause by percent("wordPause", PAUSES, PAUSE)
     var wordDeparture by percent("wordDeparture", 0..2, 0)
     var wordCurve by percent("wordCurve", 0..2, 0)
     fun resetWords() = saved.edit { for (name in saved.all.keys) if (name.startsWith("word")) remove(name) }
     /** A suggestion that stays goes over to its new place. */
     var wordsGlide by switch("wordsGlide", true)
-    /** While somebody types fast the suggestions wait for a short pause. */
+    /** While one key follows another faster than [wordPause] the suggestions stand still, and settle once the typing stops. */
     var wordsWait by switch("wordsWait", false)
     /** What is to be seen while somebody speaks, whether it has the theme's colour, and how strongly it answers the voice. */
     var scene: Scene
@@ -117,6 +118,13 @@ internal class Moves private constructor(context: Context) {
     var liveOpacity by percent("liveOpacity", 35..85, 60)
     fun resetLive() = saved.edit { for (name in saved.all.keys) if (name.startsWith("live") && name != "liveWords") remove(name) }
 
+    /** All of [preset]'s values, and nothing else. */
+    fun put(preset: PressPreset) = saved.edit {
+        putString("popup", preset.popup.name); putInt("speed", preset.speed); putInt("strength", preset.strength)
+        putInt("size", preset.size); putInt("stay", preset.stay)
+        putInt("press", preset.press.ordinal); putInt("pressStrength", preset.force); putInt("pressRelease", preset.release)
+    }
+
     /** The pop-ups as they come. */
     fun usual() = saved.edit { for (one in listOf("popup", "speed", "strength", "size", "stay")) remove(one) }
     val isUsual get() = popup == Motion.Rise && speed == 100 && strength == 100 && size == 100 && stay == STAY
@@ -136,6 +144,9 @@ internal class Moves private constructor(context: Context) {
         val SIZES = 80..140
         val STAYS = 0..400
         val GAINS = 50..200
+        /** Ordinary typing is a key every 150 to 250 ms, so a shorter pause than that never waits for anything. */
+        val PAUSES = 50..800
+        const val PAUSE = 300
         private const val STAY = 50
         @Volatile private var one: Moves? = null
         fun of(context: Context): Moves = one ?: Moves(context.applicationContext ?: context).also { one = it }

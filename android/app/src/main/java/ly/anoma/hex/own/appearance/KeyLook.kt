@@ -46,6 +46,12 @@ internal class KeyLook(private val context: Context) {
     var font: KeyFont
         get() = saved.getString("font", null).let { name -> KeyFont.entries.firstOrNull { it.name == name } } ?: earlierFont
         set(value) = change { putString("font", value.name) }
+    /** How heavy the letters on the keys are; 400 is regular. Kept as chosen when another font has no such weight. */
+    var weight: Int
+        get() = saved.getInt("weight", REGULAR).coerceIn(WEIGHTS)
+        set(value) = change { putInt("weight", value.coerceIn(WEIGHTS)) }
+    /** What a label that is [usual] has in the chosen weight. All go up or down together, so what stands out still does. */
+    fun weigh(usual: Int) = font.nearest(usual + weight - REGULAR)
     /** What the switch before the choice of fonts said. With Gboard's look it stood for Gboard's font. */
     private val earlierFont get() = when {
         !saved.contains("phoneFont") -> KeyFont.Google
@@ -164,6 +170,8 @@ internal class KeyLook(private val context: Context) {
         val SIZES = 85..200
         val VEILS = 20..90
         val SHARES = 0..100
+        val WEIGHTS = 100..900
+        const val REGULAR = 400
         private const val ROUNDEST = 20
         /** [ly.anoma.hex.keyboard.KeyboardMetrics.CORNER] as a share of [ROUNDEST]. */
         const val CORNERS = 35

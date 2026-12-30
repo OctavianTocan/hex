@@ -75,6 +75,18 @@ for (const [id, name, bytes, sha256, file, languages] of [
 // "own:" is a file on our update server (Models.kt), kept under the revision it was made from.
 rows.push(["Kirinki110M", "Kirinki 110M", 135373440, "804314144e0d156af1bf0541c4fa40db844a86e979e65070d071a9d0713051a4",
   "own:models/kirinki-110m/resolve/8ac5740cafdc1a3b3dbb1d7af26cead32ed9e716/kirinki-110m-Q8_0.gguf", "en", "", "", "", "", "", ""].join("\t"))
+// Models that our engine can run and the Mac doesn't offer: small ones, and better ones for Spanish or Romanian. Each was opened with
+// the pinned engine and read 24 clear and 10 noisy FLEURS clips a language on a computer (audit in design/android-models.md).
+for (const [id, name, bytes, sha256, file, languages, hint] of [
+  ["GigaAmMultilingual", "GigaAM Multilingual v2", 465101952, "787de12c943d14c947376447260da75272e92a1ff3eb981203b3985fb82379b6", "handy-computer/gigaam-multilingual-v2-e2e-rnnt-gguf/resolve/900498822f139362454a97a487a9e9778ca57b01/gigaam-multilingual-v2-e2e-rnnt-Q4_K_M.gguf", "ru en kk ky uz be fr es ba ka hy ro tk az tg de it nl pl pt tt", ""],
+  ["CohereTranscribe2NanoSmall", "Cohere Transcribe 2 Nano, small", 334728224, "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81", "handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q4_K_M.gguf", "en fr de es it pt nl pl el ar ja zh vi ko", "hint"],
+  ["Canary180M", "Canary 180M Flash", 218447648, "f942ab746040b531a29ab78ca3afc8dc9564efd8e4c942b5541e53644be9c408", "handy-computer/canary-180m-flash-gguf/resolve/8b01fc77ac169a0a05c5c0332bbfe54acf65c26f/canary-180m-flash-Q8_0.gguf", "en de es fr", "hint"],
+  ["Canary1BV2", "Canary 1B v2", 735476448, "49e0a67e219bec95a254c2348460b6350e75a7ac6f93a131e48244b4c7cb53b9", "handy-computer/canary-1b-v2-gguf/resolve/692af661b140183b60e44f55ad03c59e1e77d078/canary-1b-v2-Q4_K_M.gguf", "bg hr cs da nl en et fi fr de el hu it lv lt mt pl pt ro ru sk sl es sv uk", "hint"],
+  ["NemotronUnified", "Nemotron Labs Unified", 485229440, "60135c7fea8cfcce6df60da3edfc2de7cd372238b6dc32f8308d1e1b78eb3e21", "handy-computer/nemotron-labs-unified-asr-0.6b-gguf/resolve/b4e9896606dea32ab54d35ad8751e54864fb1af2/nemotron-labs-unified-asr-0.6b-Q4_K_M.gguf", "bg hr cs da nl en et fi fr de el hu it lv lt mt pl pt ro ru sk sl es sv uk", ""],
+  ["ParakeetV3Small", "Parakeet v3, small", 485425504, "b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181", "handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q4_K_M.gguf", "bg hr cs da nl en et fi fr de el hu it lv lt mt pl pt ro ru sk sl es sv uk", ""],
+  ["MoonshineBase", "Moonshine Base", 77476480, "7f0027dfd857d310b63a85ef57cadf183da712cc374f85a648f8bc18aaa2efc8", "handy-computer/moonshine-base-gguf/resolve/124f8cf8d3c1c56ad0f6ebc44aaafc0622e62d97/moonshine-base-Q8_0.gguf", "en", ""],
+  ["MoonshineMedium", "Moonshine Medium", 295793568, "f7c9564249b508f6012927ec4f9e536087da53a7047f858ca9975bea5f75299e", "handy-computer/moonshine-streaming-medium-gguf/resolve/56302cde2ae162d1357a833d91775bcd06e91e1b/moonshine-streaming-medium-Q8_0.gguf", "en", ""],
+]) rows.push([id, name, bytes, sha256, file, languages, "", hint, "", "", "", ""].join("\t"))
 const out = `${root}android/app/src/main/assets/models/own.txt`
 writeFileSync(out, rows.join("\n") + "\n")
 console.log(`${rows.length} models written. Left out:\n  ${left.join("\n  ")}`)

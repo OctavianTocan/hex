@@ -24,14 +24,14 @@ internal class Release(private val said: JSONObject) {
     fun news(after: Long, upTo: Long = code): List<News> {
         val all = said.optJSONArray("news") ?: JSONArray()
         return (0 until all.length()).map(all::getJSONObject)
-            .map { one -> News(one.getLong("code"), one.getJSONArray("notes").let { notes -> List(notes.length(), notes::getString) }) }
+            .map { one -> News(one.getLong("code"), one.optString("name"), one.getJSONArray("notes").let { notes -> List(notes.length(), notes::getString) }) }
             .filter { it.code in after + 1..upTo }.sortedByDescending { it.code }
     }
     override fun toString() = said.toString()
 }
 
 /** What one change brought, and its minute. */
-internal class News(val code: Long, val notes: List<String>)
+internal class News(val code: Long, val name: String, val notes: List<String>)
 
 /** Reads `latest.json` and the package beside it (scripts/own/publish.sh puts both there). */
 internal class Server(private val context: Context) {

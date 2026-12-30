@@ -40,6 +40,7 @@ internal val hexTypography = Typography().run {
 // Android supplies missing script/emoji glyphs; all Hex-owned Latin labels use the same resource.
 // In our Hex the font is the one chosen in Appearance (KeyFont.kt).
 internal fun TextView.useInter(weight: Int) {
-    typeface = KeyLook(context).font.typeface(resources, weight)
+    val look = KeyLook(context)
+    typeface = look.font.typeface(resources, look.weigh(weight))
     fontFeatureSettings = "tnum"
 }

@@ -74,7 +74,7 @@ internal class WordsStore(context: Context) {
     /** Counts imports and undos, so Settings reloads an editor's text after one. */
     val imports get() = prefs.getInt(IMPORTS, 0)
 
-    private companion object {
+    companion object {
         const val UNDO = "wordsUndo"
         const val IMPORTS = "wordsImports"
     }

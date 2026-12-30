@@ -1,0 +1,5 @@
+<!-- A record dot between two people's voices. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,8.5 A3.5,3.5 0 1,1 11.99,8.5 Z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M6.7,7 A7.2,7.2 0 0,0 6.7,17 M17.3,7 A7.2,7.2 0 0,1 17.3,17" android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" />
+</vector>

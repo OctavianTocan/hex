@@ -43,6 +43,8 @@ internal object Updates {
     val why = MutableStateFlow("")
     /** What this version brought, until the person has seen it. A first installation brings nothing new. */
     val brought = MutableStateFlow(emptyList<News>())
+    /** The versions before those, to read on without looking for the changelog. */
+    val earlier = MutableStateFlow(emptyList<News>())
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "h4x updates") }
     private const val MINUTE = 60_000L
     private const val JOB = 7101
@@ -74,7 +76,14 @@ internal object Updates {
         offer.value = said?.let { fits(c, it) }
         if (offer.value == null) Server(c).clear()
         val before = kept(c).getLong("seen", 0)
-        if (before != 0L) brought.value = runCatching { said?.news(before, installed(c)) }.getOrNull().orEmpty()
+        // From this package itself: the server's last answer can be older than what is installed, or missing, and then the
+        // news were skipped and still counted as read.
+        val now = installed(c)
+        if (before != 0L && before < now) {
+            val all = ly.anoma.hex.own.packagedReleases(c).filter { it.code <= now && it.notes.isNotEmpty() }.map { News(it.code, it.name, it.notes) }
+            brought.value = all.filter { it.code > before }
+            earlier.value = all.filter { it.code <= before }
+        }
         if (brought.value.isEmpty()) seen(c)
         plan(c)
     }
@@ -82,6 +91,7 @@ internal object Updates {
     fun seen(c: Context) {
         kept(c).edit().putLong("seen", installed(c)).apply()
         brought.value = emptyList()
+        earlier.value = emptyList()
     }
 
     private fun plan(c: Context) {

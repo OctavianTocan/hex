@@ -2,6 +2,7 @@
     <bool name="light_bars">false</bool>
     <color name="page">#111316</color>
     <color name="sheet">#202329</color>
+    <color name="recording">#FF6B72</color>
     <color name="ink">#F5F6F7</color>
     <color name="quiet">#AEB3BC</color>
     <color name="rule">#343940</color>

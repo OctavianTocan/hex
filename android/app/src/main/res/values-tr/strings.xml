@@ -127,9 +127,9 @@
     <!-- Hex Preview has its own copy, with its update check (src/preview/res/values-tr): edit both. -->
     <string name="settings_privacy_detail">Hex, konuşmayı ve yazdıklarınızı bu telefonda işler. Pano geçmişi açıksa son beş dikte bir saat boyunca bellekte kalır. Daha erken silmek için pano geçmişini temizleyin.</string>
     <string name="settings_privacy_labs">Bazı Labs özellikleri, yalnızca siz açtığınızda bu telefonda bir şeyler saklar ve bunları asla göndermez:</string>
-    <string name="settings_privacy_lab_fixes">Dikte ettikten sonra düzelttiğiniz kelime çiftleri. Labs\'taki “Hex\'in öğrendiklerini sil” bunları kaldırır.</string>
-    <string name="settings_privacy_lab_touch">Her tuşa dokunduğunuz yerin ortalaması. Labs\'taki “Hex\'in öğrendiklerini sil” bunu kaldırır.</string>
-    <string name="settings_privacy_lab_fast_taps">Hızlı dokunuşların ne kadar esnek okunacağını belirten tek bir sayı; geri aldığınız otomatik düzeltmelerden ve seçtiğiniz düzeltmelerden ayarlanır. Kapatmak veya Labs\'taki “Hex\'in öğrendiklerini sil” onu sıfırlar.</string>
+    <string name="settings_privacy_lab_fixes">Dikte ettikten sonra düzelttiğiniz kelime çiftleri. Reset learning içindeki “Hex\'in öğrendiklerini sil” bunları kaldırır.</string>
+    <string name="settings_privacy_lab_touch">Her tuşa dokunduğunuz yerin ortalaması. Reset learning içindeki “Hex\'in öğrendiklerini sil” bunu kaldırır.</string>
+    <string name="settings_privacy_lab_fast_taps">Hızlı dokunuşların ne kadar esnek okunacağını belirten tek bir sayı; geri aldığınız otomatik düzeltmelerden ve seçtiğiniz düzeltmelerden ayarlanır. Kapatmak veya Reset learning içindeki “Hex\'in öğrendiklerini sil” onu sıfırlar.</string>
     <string name="settings_privacy_lab_model">Yalnızca son diktelerinizin yazıya dökülme süresinin konuşma sürenize oranı ve birkaç sayım; asla kelimeler veya ses değil. Kapatmak bunları siler.</string>
     <string name="settings_privacy_lab_clipboard">Kopyaladıklarınızı okur ve son 20 metni, sabitlemediğiniz sürece her birini bir saat tutar; bir uygulamanın hassas olarak işaretlediği metinleri ve bir parola alanı açıkken kopyalanan her şeyi atlar. Kapatmak bunları siler.</string>
     <string name="settings_privacy_lab_words">İçe aktarmayı seçtiğiniz bir dosyadaki kelimeler. Kapatmak önerileri durdurur; “İçe aktarılan kelimeleri kaldır” bunları siler.</string>

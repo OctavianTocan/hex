@@ -230,6 +230,8 @@ internal class MicCapture(
 
     private fun publish(value: SpeechPhase, note: String? = null) {
         phase = value
+        // A meeting that records gives the microphone up for as long as somebody dictates.
+        ly.anoma.hex.own.MeetingLink.dictation(context, value == SpeechPhase.Opening || value == SpeechPhase.Listening)
         update(value, note)
     }
 

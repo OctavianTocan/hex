@@ -203,6 +203,9 @@ class HexKeyboard : InputMethodService() {
         Themes.wear(this)
         setTheme(R.style.HexIme)
         super.onCreate()
+        // Always see-through. Left alone, Android takes a solid surface for a solid background and changes it when the
+        // small bar clears the window: until the new one is drawn, what should be clear around the bar is black.
+        window?.window?.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
         Themes.watch(themeChanged)
         getSharedPreferences("typing", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(typingChanged)
         for (file in listOf("thumb.profiles", "own.typing", AdaptiveTouchStore.FILE))
@@ -625,6 +628,8 @@ class HexKeyboard : InputMethodService() {
             view?.status(capture.phase, idleHint())
             return false
         }
+        // The microphone would hear it.
+        view?.stopReading()
         // Hardware shortcuts can arrive while the picker hides the microphone strip.
         view?.closeEmoji()
         view?.clearPreviews()

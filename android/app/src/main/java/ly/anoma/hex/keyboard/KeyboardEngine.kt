@@ -901,10 +901,27 @@ internal class KeyboardEngine(
         instead = null
         if (!correctingField || secure || keyEventEditor || exactField) { showStrip(emptyList()); return }
         offers.current = null
+        showNextKey()
         surface?.shown(steady.arrange(token,slots,typed,early),token)
+    }
+    /** Off the main thread, and only while the word is still the same. Two languages at once are only clear where they agree. */
+    private fun showNextKey() {
+        val w = word
+        surface?.nextLetter(null)
+        if (!feedback.nextKey || w == null) return
+        val one = w.nextKey() ?: return
+        val other = w.twin?.takeIf { it.token == w.token }?.nextKey()
+        val typed = w.token; val at = edits
+        val work = Runnable {
+            val next = guard("next key", null) { one()?.takeIf { key -> other == null || other().let { it == null || it == key } } }
+            val show = Runnable { if (word === w && w.token == typed && edits == at) surface?.nextLetter(next) }
+            main?.post(show) ?: show.run()
+        }
+        background?.execute(work) ?: work.run()
     }
     /** Any other strip (next words, a swipe's, nothing): the next word's strip is laid out afresh. */
     private fun showStrip(slots: List<Suggestion>, measurement: StripMeasurement? = null) {
+        surface?.nextLetter(null)
         liveSpelling = null
         offers.current = measurement
         steady.forget(); offered = false; instead = null
@@ -1128,6 +1145,19 @@ internal class KeyboardEngine(
         habits.always(from, to)
         for (one in listOfNotNull(w, w.twin)) feedback.allow(one.decoder.model.language, from, to)
         return true
+    }
+    /** Only what somebody could show anybody: no password, no private typing, no field that asks not to be learned from. */
+    internal val mayReadAloud get() = correctingField && learnsTyping && !privately() && !secure && !exactField && !keyEventEditor && target.connected
+    /** The selection, else the whole field. A selection the app won't give is never taken for none. */
+    internal fun readable(): ly.anoma.hex.own.Readable {
+        if (!mayReadAloud) return ly.anoma.hex.own.Readable.Empty
+        val chosen = target.selected().orEmpty()
+        val text = if (chosen.isNotEmpty() || hasSelection()) chosen else target.whole(ly.anoma.hex.own.ReadAloud.MOST)
+        return when {
+            text == null || text.isEmpty() && hasSelection() || text.length > ly.anoma.hex.own.ReadAloud.MOST -> ly.anoma.hex.own.Readable.Unknown
+            text.none { it.isLetterOrDigit() } -> ly.anoma.hex.own.Readable.Empty
+            else -> ly.anoma.hex.own.Readable.Text(text)
+        }
     }
     internal val previewsAllowed get() = !japanese && correctingField && learnsTyping && !privately() && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
     internal val canPreviewInEditor get() = previewsAllowed && !composing && !marked && !swiping && plainTextField()
@@ -2239,7 +2269,7 @@ internal class KeyboardEngine(
     private fun lateFix(w: TypingWord, before: String): Pair<String, Correction>? {
         val typed = w.token
         val rest = before.dropLast(typed.length)
-        if (!wholeSentence() || !plainTextField() || w.standIn || knownSpelling(typed) ||
+        if (w.slipped || !wholeSentence() || !plainTextField() || w.standIn || knownSpelling(typed) ||
             corrected.any { (fix, stood) -> plain(fix.original) == plain(typed) && sameEnd(stood, rest) }) return null
         val (language, meant) = guard("late fix", null) { mend(w, typed, rest, null) } ?: return null
         return language to Correction(typed, meant)
@@ -2287,6 +2317,20 @@ internal class KeyboardEngine(
             plainTextField() && (SpaceRules.bringsSpace(mark[0], before) ||
                 anchors.sameAnchor(anchors.heldAnchor, before) && mark[0] in ".,!?" && before.lastOrNull()?.let { it in ".,!?" } == true)
 
+    /** A digit from the letters page inside a word: most likely a slip on the way to a letter, so the word goes on with it
+     * ([TypingWord.digit]). The digit itself is typed as ever. */
+    private fun slipped(value: String): Boolean {
+        val w = word ?: return false
+        if (value.length != 1 || value[0] !in '0'..'9' || symbols || pad != null || japanese || !correctingField || secure || exactField ||
+            keyEventEditor || hasSelection() || w.token.isEmpty() || !wordBeforeCursorMatches(w) || !canEndWord()) return false
+        if (!w.digit(value[0])) return false
+        undo = null; clearSpaces()
+        val start = if (expectedCaret >= 0) expectedCaret else minOf(selStart, selEnd)
+        recordExpectedCaret(if (start >= 0) start + 1 else -1)
+        if (commitToTarget(value)) { teacher?.untapped(); showSuggestions(w) } else resetTyping()
+        inputDone()
+        return true
+    }
     fun type(value: String, physical: Boolean = false) {
         if (searched(value)) return
         if (!target.connected) return
@@ -2296,6 +2340,7 @@ internal class KeyboardEngine(
         edited()
         // A mark or digit committed over a physical keyboard's word would replace it, as commitText does.
         endComposing()
+        if (!physical && slipped(value)) return
         if (value == SmartQuotes.CLOSING_DOUBLE.toString() && closeQuote(SmartQuotes.CLOSING_DOUBLE)) return
         val b = SmartQuotes.decade(value, before()) { old, new -> smartQuotesHere() && replace(old, new) } // "anni ‘" + "8"
         val mark = value.length == 1 && TypingWord.endsWord(value[0])
@@ -2583,6 +2628,22 @@ internal class KeyboardEngine(
         if (emojiQuery != null || secure || keyEventEditor || selStart < 0 || selStart != selEnd || !target.connected) return null
         adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList())
         return DeleteSlide(target, selStart, target.before(2000).orEmpty())
+    }
+    /** Gestures › Hold and slide to delete: as [deleteSlide], by letters and then words, and only with text to mark. */
+    fun deleteTrack(): DeleteSlide? {
+        if (emojiQuery != null || secure || keyEventEditor || selStart < 0 || selStart != selEnd || !target.connected) return null
+        if (!target.selected().isNullOrEmpty()) return null
+        val before = target.before(DeleteSlide.READS)?.takeIf { it.isNotEmpty() } ?: return null
+        val lengths = DeleteSlide.trackLengths(before, cut = before.length >= DeleteSlide.READS)
+        if (lengths.isEmpty()) return null
+        adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList())
+        return DeleteSlide(target, selStart, before, lengths)
+    }
+    /** The track lifted: its text goes if the field still has exactly that selected. */
+    fun deleteMarked(slide: DeleteSlide): Boolean {
+        if (emojiQuery != null || secure || !slide.intact()) return false
+        deleteSelection()
+        return true
     }
     /** Labs › Keyboard › Delete words when held: a held Delete takes the word before the cursor (what a delete slide
      * would select first). Returns the UTF-16 length removed, 0 with nothing before the cursor, or -1 where words
