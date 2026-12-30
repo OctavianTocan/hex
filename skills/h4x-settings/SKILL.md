@@ -1,6 +1,6 @@
 ---
 name: h4x-settings
-description: Write a settings file for h4x, the Android keyboard and dictation app (OctavianTocan's fork of Hex). Use when someone wants to change, tune or set up h4x by message, such as its key press animation, fonts and letter weight, theme, layout, autocorrect, suggestions, sounds, vibration or dictation, when they send an h4x-settings-guide.toml, or when a .toml for h4x was refused and needs fixing. Also use before changing how h4x reads these files. Not for desktop Hex, whose settings the hex skill covers.
+description: Write a settings file for h4x, the Android keyboard and dictation app (OctavianTocan's fork of Hex). Use when someone wants to change, tune or set up h4x by message, such as its key press animation, fonts and letter weight, theme, layout, autocorrect, suggestions, sounds, vibration, dictation, vocabulary or word replacements, when they send an h4x-settings-guide.toml, or when a .toml for h4x was refused and needs fixing. Also use before changing how h4x reads these files. Not for desktop Hex, whose settings the hex skill covers.
 license: MIT
 ---
 
@@ -71,9 +71,32 @@ the block. Send one block, because h4x reads only the first.
 
 Private typing, clipboard history, analytics, reading the text field or the
 screen, live words at the cursor, connecting to Android's spell checker or other
-apps, thumb practice, the dictionary, a background photo and single sound
+apps, thumb practice, the dictionary, word replacements, a background photo and single sound
 picks. These decide what is kept or read, or are personal data, so people change
 them by hand. Say where to find it instead of inventing a name.
+
+### Word replacements
+
+"Write GitHub when it hears jet hub" is a word replacement. Those come in a
+**words file**, a JSON file ending in `.hexwords`, not in the TOML file:
+
+```json
+{
+  "format": "hex.words",
+  "version": 1,
+  "vocabulary": [{"term": "OpenCode"}],
+  "replacements": [{"heard": "jet hub", "write": "GitHub"}]
+}
+```
+
+They open it in **Settings › Vocabulary and replacements › Words file**, review
+it and tap Add. It **adds** to their lists and never removes anything, so it is
+also the safer way to add names when you don't know their present vocabulary.
+Up to 8 words heard each, and `write` can't be empty on a phone. The whole
+format is in [docs/specs/hex-words.md](../../docs/specs/hex-words.md).
+
+For the dictionary and typing shortcuts such as omw, point them to
+**Vocabulary and replacements › Dictionary and shortcuts**.
 
 ## When you need to know what they have
 
@@ -92,7 +115,8 @@ Any of these shows the changes first:
 - In h4x, **Settings › Settings file**, then **Open a file…** or **Paste from
   the clipboard**.
 
-**Undo these changes** is there until they leave that screen.
+**Undo these changes** is there until they leave that screen. An import is all or
+nothing: if Android closes h4x midway, its next start puts everything back.
 
 ## If h4x refuses it
 

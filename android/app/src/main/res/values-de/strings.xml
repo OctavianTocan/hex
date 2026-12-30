@@ -134,9 +134,9 @@
     <string name="settings_privacy_line">Deine Stimme und deine Worte bleiben auf diesem Telefon</string>
     <string name="settings_privacy_detail">Hex verarbeitet Sprache und Eingaben auf diesem Gerät. Bei aktiviertem Zwischenablageverlauf bleiben bis zu fünf Diktate eine Stunde lang im Arbeitsspeicher. Du kannst sie in der Zwischenablage früher löschen.</string>
     <string name="settings_privacy_labs">Manche Labs speichern etwas auf diesem Telefon, erst wenn du sie einschaltest, und senden es nie:</string>
-    <string name="settings_privacy_lab_fixes">Die Wortpaare, die du nach dem Diktieren korrigiert hast. „Löschen, was Hex gelernt hat“ in Labs entfernt sie.</string>
-    <string name="settings_privacy_lab_touch">Ein Durchschnitt davon, wo du jede Taste antippst. „Löschen, was Hex gelernt hat“ in Labs entfernt ihn.</string>
-    <string name="settings_privacy_lab_fast_taps">Eine Zahl dafür, wie viel großzügiger schnelles Tippen gelesen wird, abgestimmt anhand der Autokorrekturen, die du rückgängig machst, und der Korrekturen, die du wählst. Ausschalten oder „Löschen, was Hex gelernt hat“ in Labs setzt sie zurück.</string>
+    <string name="settings_privacy_lab_fixes">Die Wortpaare, die du nach dem Diktieren korrigiert hast. „Löschen, was Hex gelernt hat“ unter „Reset learning“ entfernt sie.</string>
+    <string name="settings_privacy_lab_touch">Ein Durchschnitt davon, wo du jede Taste antippst. „Löschen, was Hex gelernt hat“ unter „Reset learning“ entfernt ihn.</string>
+    <string name="settings_privacy_lab_fast_taps">Eine Zahl dafür, wie viel großzügiger schnelles Tippen gelesen wird, abgestimmt anhand der Autokorrekturen, die du rückgängig machst, und der Korrekturen, die du wählst. Ausschalten oder „Löschen, was Hex gelernt hat“ unter „Reset learning“ setzt sie zurück.</string>
     <string name="settings_privacy_lab_model">Nur wie lange deine letzten Diktate zum Transkribieren gebraucht haben, verglichen damit, wie lange du gesprochen hast, und einige Zählwerte, nie Worte oder Audio. Ausschalten löscht sie.</string>
     <string name="settings_privacy_lab_clipboard">Liest, was du kopierst, und behält die letzten 20 Texte, jeden eine Stunde lang, außer du pinnst ihn an. Text, den eine App als vertraulich markiert, und alles, was bei geöffnetem Passwortfeld kopiert wird, wird übersprungen. Ausschalten löscht sie.</string>
     <string name="settings_privacy_lab_words">Die Wörter aus einer Datei, die du importierst. Ausschalten beendet die Vorschläge; „Importierte Wörter entfernen“ löscht sie.</string>

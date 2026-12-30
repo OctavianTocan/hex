@@ -117,6 +117,7 @@ internal object SettingsSchema {
         "Private typing, clipboard history and local analytics" to "they decide what is kept",
         "Dictation’s words in the field, live words at the cursor and names from screenshots" to "they read what is on your screen",
         "Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard" to "they connect h4x to other apps or to Android",
+        "Word replacements" to "they come in a words file (.hexwords), opened in Vocabulary and replacements",
         "Thumb practice and profiles, your dictionary and imported words, rewriting samples, a background photo and single sounds" to "they are your data, not switches",
     )
 

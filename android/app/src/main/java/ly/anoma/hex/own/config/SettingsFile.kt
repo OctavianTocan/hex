@@ -5,6 +5,9 @@ import android.content.SharedPreferences
 import android.net.Uri
 import ly.anoma.hex.keyboard.KeyboardHeight
 import ly.anoma.hex.typing.TypingPreferences
+import ly.anoma.hex.words.WordsStore
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * A small TOML file that changes the settings it names and no others. It is read whole and checked whole before anything is
@@ -95,30 +98,91 @@ internal object SettingsFile {
         named["dictation.language"]?.let { add(Triple("speech", "picked", it)) }
         // Off by somebody's own wish, which choosing by itself never turns on again.
         if (named["dictation.faster_english"] == false) add(Triple("speech", "fastEnglishOffByHand", true))
+        // As when the list is edited by hand: an older words file's Undo would bring back other words, and an open editor reads again.
+        if ("dictation.vocabulary" in named) {
+            add(Triple("speech", WordsStore.UNDO, null))
+            add(Triple("speech", WordsStore.IMPORTS, WordsStore(context).imports + 1))
+        }
     }
 
     /**
      * Writes [ready]'s changes and nothing else, and returns what puts them back, or null when the phone couldn't save them all:
-     * then what was already written is taken back. Android saves each preference file whole, but has nothing that saves several
-     * at once. Not on the main thread; [refresh] follows on it.
+     * then what was already written is taken back. Not on the main thread; [refresh] follows on it.
      */
     fun apply(context: Context, ready: Plan.Ready): Undo? {
         val writes = LinkedHashMap<String, LinkedHashMap<String, Any?>>()
         for ((file, key, value) in besides(context, ready.changes.associate { it.setting.path to it.stored })) writes.getOrPut(file) { LinkedHashMap() }[key] = value
         for (change in ready.changes) for ((key, value) in change.setting.change(change.stored)) writes.getOrPut(change.setting.file) { LinkedHashMap() }[key] = value
+        return save(context, writes)?.let(::Undo)
+    }
+    /** Puts every preference back that [apply] touched, all of them or none. False when the phone couldn't save them. */
+    fun undo(context: Context, undo: Undo): Boolean = save(context, undo.before) != null
+
+    /**
+     * Android saves each preference file whole, but has nothing that saves several at once. So what they held is saved first and
+     * taken away last: while it is there the change isn't finished, and [recover] puts everything back. Returns what they held,
+     * or null when it couldn't be done and was put back.
+     */
+    private fun save(context: Context, writes: Map<String, Map<String, Any?>>): Map<String, Map<String, Any?>>? {
         val before = writes.mapValues { (file, keys) -> store(context, file).all.let { all -> keys.keys.associateWith { all[it] } } }
-        val done = ArrayList<String>()
-        for ((file, values) in writes) {
-            done += file
-            if (!write(context, file, values)) {
-                done.forEach { write(context, it, before.getValue(it)) }
-                return null
+        val pending = store(context, PENDING)
+        if (!pending.edit().putString(BEFORE, encode(before)).commit()) { pending.edit().remove(BEFORE).commit(); return null }
+        if (writes.all { (file, values) -> write(context, file, values) } && pending.edit().remove(BEFORE).commit()) return before
+        // What can't be put back either stays noted for the next start.
+        pending.edit().putString(BEFORE, encode(before)).commit()
+        putBack(context, before)
+        return null
+    }
+
+    /** At every start of the app or its keyboard, before a setting is read: takes back a change that was cut short. */
+    fun recover(context: Context) {
+        val left = store(context, PENDING).getString(BEFORE, null) ?: return
+        putBack(context, decode(left))
+    }
+
+    private fun putBack(context: Context, before: Map<String, Map<String, Any?>>) {
+        if (before.map { (file, values) -> write(context, file, values) }.all { it }) store(context, PENDING).edit().remove(BEFORE).commit()
+    }
+
+    /** Never in a backup (PortableSettings): it is about this phone, for the moment of a change. */
+    const val PENDING = "own.import"
+    private const val BEFORE = "before"
+
+    private fun encode(files: Map<String, Map<String, Any?>>) = JSONObject().apply {
+        for ((file, values) in files) put(file, JSONObject().apply {
+            for ((key, value) in values) {
+                val held: JSONArray = when (value) {
+                    null -> JSONArray(listOf("none"))
+                    is Boolean -> JSONArray(listOf("flag", value))
+                    is Int -> JSONArray(listOf("int", value))
+                    is Long -> JSONArray(listOf("long", value.toString()))
+                    is Float -> JSONArray(listOf("float", value.toDouble()))
+                    is String -> JSONArray(listOf("text", value))
+                    is Set<*> -> JSONArray(listOf("set", JSONArray(value.toList())))
+                    else -> error("A preference can’t hold ${value.javaClass}")
+                }
+                put(key, held)
+            }
+        })
+    }.toString()
+
+    private fun decode(text: String): Map<String, Map<String, Any?>> = JSONObject(text).let { files ->
+        files.keys().asSequence().associateWith { file ->
+            val values = files.getJSONObject(file)
+            values.keys().asSequence().associateWith { key ->
+                val one = values.getJSONArray(key)
+                when (one.getString(0)) {
+                    "none" -> null
+                    "flag" -> one.getBoolean(1)
+                    "int" -> one.getInt(1)
+                    "long" -> one.getString(1).toLong()
+                    "float" -> one.getDouble(1).toFloat()
+                    "text" -> one.getString(1)
+                    else -> one.getJSONArray(1).let { list -> List(list.length(), list::getString).toSet() }
+                }
             }
         }
-        return Undo(before)
     }
-    /** Puts every preference back that [apply] touched. False when the phone couldn't save one. */
-    fun undo(context: Context, undo: Undo): Boolean = undo.before.map { (file, values) -> write(context, file, values) }.all { it }
 
     private fun store(context: Context, file: String): SharedPreferences = context.getSharedPreferences(file, Context.MODE_PRIVATE)
     private fun write(context: Context, file: String, values: Map<String, Any?>): Boolean {

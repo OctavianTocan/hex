@@ -129,8 +129,12 @@ A draft or a predicted phrase MUST NOT stand in an app's own text unless the app
 Source: Tavi, the draft never had the opacity that was set, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] typing-settings-map
-Typing settings MUST live in one of six places by what they are about: Corrections and punctuation, Tap accuracy, Thumb fitting, Learning, Suggestions, Gestures. Each control MUST appear once, except resets, which Learning lists together. Settings that change how a tap is read MUST name the setting they need and say what separates them. Regrouping or rewording a setting MUST NOT change its stored key, value or default.
+Typing settings MUST live in one of seven places by what they are about: Vocabulary and replacements, Corrections and punctuation, Tap accuracy, Thumb fitting, Reset learning, Suggestions, Gestures. Each control MUST appear once, except resets, which Reset learning lists together. Settings that change how a tap is read MUST name the setting they need and say what separates them. Regrouping or rewording a setting MUST NOT change its stored key, value or default.
 Source: Tavi, typing settings audit and approved six-section layout, 2026-12-30.
+
+@cc [owner:OctavianTocan,label:android] vocabulary-first
+Vocabulary and replacements MUST stand on the settings home itself, above the groups that fold. It holds the words somebody gives h4x or lets it learn, for dictation and for typing: Custom vocabulary, Word replacements, the words file, learned fixes, the dictionary with its shortcuts, new and frequent words, and imported words. No other page repeats them or links to them. Moving them there MUST NOT change what is stored.
+Source: Tavi, vocabulary and word replacements at the top, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] rounded-top-corners
 With Rounded top corners on, the full keyboard MUST curve up into both lower corners of the app, above whichever row is first: the editing toolbar when it shows, otherwise the strip. The corners MUST take that row's color, gradient or photo.
@@ -151,6 +155,6 @@ The letter weight MUST move every keyboard label by the same amount within what 
 Source: Tavi, font and weight options, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] settings-file
-A settings file MUST change only the settings it names. It MUST be read and checked whole, with every name, type and range, before anything is written, and one mistake MUST leave everything as it was. Every change MUST be shown and confirmed first, wherever the file comes from, and can be undone from the same screen. If a preference can't be saved, those already written MUST be put back.
+A settings file MUST change only the settings it names. It MUST be read and checked whole, with every name, type and range, before anything is written, and one mistake MUST leave everything as it was. Every change MUST be shown and confirmed first, wherever the file comes from, and can be undone from the same screen. If a preference can't be saved, those already written MUST be put back. If the app is closed midway, its next start MUST put them all back before a setting is read; the same holds for Undo.
 SettingsSchema is the only list of settings; the reference in skills/h4x-settings is made from it. A file MUST NOT grant access to text fields, the screen or other apps, turn on recording or history, or run anything. The shared guide MUST leave out somebody's own words.
 Source: Tavi, settings an agent can write, 2026-12-30.

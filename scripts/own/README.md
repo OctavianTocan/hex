@@ -97,7 +97,9 @@ integration. Running `update.sh` includes publication.
   teaches agents to write one.
 - **Key press presets**: `PressPreset` holds whole sets of values for the controls in `MotionPage`. Custom is what matches none.
 - **Waiting suggestions**: `Settling` decides when a held change shows, for the strip and for the preview in settings.
-- **Typing settings**: `TypingPages` holds Corrections and punctuation, Tap accuracy, Learning, Suggestions and the swipe rows of
+- **Vocabulary and replacements**: `VocabularyPage`, first on the settings home, holds every word somebody gives h4x or lets it learn.
+  `DictionaryPage` and `WordsSettings` are its subpages.
+- **Typing settings**: `TypingPages` holds Corrections and punctuation, Tap accuracy, Reset learning, Suggestions and the swipe rows of
   Gestures. Thumb fitting is `ThumbPage`. `KeyboardPage` keeps layout, languages, height, side keys and one-handed mode.
 - **Personal layouts**. Thumb fitting shows Fit keys to your thumbs, the profile chooser and Start practice.
   Off is Standard and is the default. Turning fitting off remembers the last named profile.
@@ -249,7 +251,7 @@ integration. Running `update.sh` includes publication.
 Play Protect refuses an app from outside Google Play that declares one, or that asks for SMS or notification access.
 Permission to install apps is fine: the same build passed its scan with it, and updates need it.
 `build.sh` stops when one of them comes in. Vocabulary and word replacements move from the original with Hex's own words file:
-export it there, open it here (Dictation, Custom vocabulary, Words file).
+export it there, open it here (Vocabulary and replacements, Words file).
 
 ## When the update stops
 

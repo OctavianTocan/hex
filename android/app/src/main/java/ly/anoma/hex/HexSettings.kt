@@ -50,13 +50,10 @@ import ly.anoma.hex.own.ModelPage
 import ly.anoma.hex.own.ThemePage
 import ly.anoma.hex.own.Themes
 import ly.anoma.hex.speech.*
-import ly.anoma.hex.typing.AdaptiveTouchStore
 import ly.anoma.hex.typing.TypingPreferences
 import ly.anoma.hex.updates.Updates
-import ly.anoma.hex.words.ImportedWordsRows
 import ly.anoma.hex.words.WordReplacementsPage
 import ly.anoma.hex.words.WordsFilePage
-import ly.anoma.hex.words.WordsRows
 import ly.anoma.hex.words.WordsStore
 
 /** Faster English dictation's download problem, on its Labs row and the Dictation page's line. */
@@ -121,22 +118,14 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val formatLists = remember(revision) { speech.formatLists }
     val spokenPunctuation = remember(revision) { speech.spokenPunctuation }
     val customVocabulary = remember(revision) { speech.customVocabulary }
-    // An import or its Undo changes the terms under the editor, so it reloads them.
     val words = remember(context) { WordsStore(context) }
-    val imports = remember(revision) { words.imports }
-    var vocabularyDraft by remember(imports) { mutableStateOf(speech.vocabularyTerms.joinToString("\n")) }
     val signature = remember(revision) { speech.signature }
     val signatureSameLine = remember(revision) { speech.signatureSameLine }
     val fastEnglish = remember(revision) { speech.fastEnglish }
     val pickModel = remember(revision) { speech.pickModel }
     // Labs › Pick the English model for this phone chose faster English dictation, and nobody turned it off since.
     val chosenForPhone = remember(revision) { pickModel && !speech.fastEnglishOffByHand && ModelChoiceStore(context).state.decided }
-    val learnFixes = remember(revision) { speech.learnFixes }
     val fieldWords = remember(revision) { speech.fieldWords }
-    val fixStore = remember(context) { DictationFixStore(context) }
-    val learnedFixes = remember(revision, learnFixes) { if (learnFixes) fixStore.learned() else emptyList() }
-    val disabledFixes = remember(revision, learnFixes) { if (learnFixes) fixStore.disabled() else emptySet() }
-    var forgetting by remember { mutableStateOf(false) }
     val english = ModelStore.english.state.collectAsState().value
     var signatureDraft by remember { mutableStateOf(speech.signatureText) }
     val toolsBetweenWords = remember(revision) { typing.toolsBetweenWords }
@@ -166,7 +155,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val testOnHome = remember(revision) { typing.testKeyboardOnHome }
     // A hidden field or leaving Labs shows the saved line again, never an unsaved draft.
     LaunchedEffect(page, signature) { if (page != Page.Labs || !signature) signatureDraft = speech.signatureText }
-    LaunchedEffect(page, learnFixes) { if (page != Page.Labs || !learnFixes) forgetting = false }
     var copied by remember(transcript) { mutableStateOf(false) }
     var history by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val positions = remember { mutableMapOf<Page, androidx.compose.foundation.ScrollState>() }
@@ -495,8 +483,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         ly.anoma.hex.own.ThumbPage(typing, revision)
                         if (!testOnHome) PracticeCard(practice) { practice = it }
                     }
-                    Page.Learning -> ly.anoma.hex.own.LearningPage(typing, revision, { open(Page.Dictionary) },
-                        { open(Page.Labs); targetLabel = context.getString(R.string.learn_fixes_delete) })
+                    Page.Learning -> ly.anoma.hex.own.LearningPage(typing, revision)
+                    Page.Vocabulary -> ly.anoma.hex.own.VocabularyPage(speech, typing, words, revision) { open(it) }
                     Page.Templates -> ly.anoma.hex.own.TemplatePage()
                     Page.Crashes -> ly.anoma.hex.own.CrashPage()
                     Page.Backup -> ly.anoma.hex.own.BackupPage()
@@ -548,22 +536,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Rule(); Toggle(stringResource(R.string.settings_clean),
                                 stringResource(if (cleanAvailable) R.string.settings_clean_detail else R.string.settings_clean_unavailable),
                                 clean, enabled = cleanAvailable, default = true) { speech.clean = it }
-                            Rule()
-                            Fold(R.string.dictation_vocabulary, stringResource(R.string.dictation_vocabulary_detail)) {
-                            Toggle(stringResource(R.string.dictation_vocabulary), stringResource(R.string.dictation_vocabulary_detail),
-                                customVocabulary) { speech.customVocabulary = it }
-                            if (customVocabulary) {
-                                val ink = colorResource(R.color.ink)
-                                BasicTextField(value = vocabularyDraft, onValueChange = {
-                                    vocabularyDraft = it; speech.vocabularyTerms = it.split('\n'); words.edited()
-                                }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 14.dp),
-                                    textStyle = TextStyle(color = ink, fontFamily = inter, fontSize = 16.sp),
-                                    cursorBrush = SolidColor(ink), decorationBox = { field ->
-                                        Box { if (vocabularyDraft.isEmpty()) Label(stringResource(R.string.dictation_vocabulary_hint), muted = true); field() }
-                                    })
-                            }
-                            WordsRows(speech, words, revision, customVocabulary, { open(Page.Replacements) }, { open(Page.WordsFile) })
-                            }
                         }
                         Card {
                             Entry(stringResource(R.string.own_model), value = own(Page.Model), action = { open(Page.Model) },
@@ -661,14 +633,14 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Feedback -> FeedbackForm(done = { open(Page.Home) })
                     Page.Diagnostics -> if (BuildConfig.DIAGNOSTICS) DiagnosticsPage()
-                    Page.Replacements, Page.WordsFile -> {
+                    Page.Replacements -> {
                         if (!customVocabulary) Card {
                             Entry(stringResource(R.string.dictation_vocabulary),
                                 stringResource(R.string.need_option,stringResource(R.string.dictation_vocabulary)),
-                                action = { open(Page.Dictation); targetLabel = context.getString(R.string.dictation_vocabulary) })
-                        } else if (page == Page.Replacements) WordReplacementsPage(speech, words, revision)
-                        else WordsFilePage(speech, words, revision)
+                                action = { open(Page.Vocabulary); targetLabel = context.getString(R.string.dictation_vocabulary) })
+                        } else WordReplacementsPage(speech, words, revision)
                     }
+                    Page.WordsFile -> WordsFilePage(speech, words, revision)
                     Page.Labs -> {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Label(stringResource(R.string.labs_dictation), muted = true, size = 14,
@@ -725,39 +697,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 }
                                 if (!pickModel) ly.anoma.hex.own.ConfirmAction(stringResource(R.string.forget_timings)) {
                                     ModelChoiceStore(context).clear()
-                                }
-                                Rule()
-                                // Labs › Learn from my fixes: off, the keyboard tracks nothing, applies nothing and
-                                // offers no hints; on, the learned word pairs are listed with a switch each.
-                                Toggle(stringResource(R.string.learn_fixes), stringResource(R.string.learn_fixes_detail),
-                                    learnFixes, noteLines = Int.MAX_VALUE) {
-                                    speech.learnFixes = it
-                                    if (!it) forgetting = false
-                                }
-                                if (learnFixes) {
-                                    if (learnedFixes.isEmpty()) {
-                                        Rule()
-                                        Label(stringResource(R.string.learn_fixes_empty), muted = true, size = 13,
-                                            lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
-                                    } else {
-                                        learnedFixes.forEach { fix ->
-                                            Rule()
-                                            Toggle(fix.heard + " → " + fix.meant,
-                                                stringResource(R.string.learn_fixes_count, fix.count),
-                                                fix.id !in disabledFixes, default = true) { on -> fixStore.disable(fix.id, !on) }
-                                        }
-                                    }
-                                }
-                                // Also reachable when only touch or fast-tap learning exists.
-                                run {
-                                    Rule()
-                                    Entry(stringResource(R.string.learn_fixes_delete), value = "", action = { forgetting = true })
-                                    if (forgetting) ly.anoma.hex.own.ConfirmDialog(stringResource(R.string.learn_fixes_delete_action),
-                                        { forgetting = false }, stringResource(R.string.fit_delete_all)) {
-                                        fixStore.clear(); AdaptiveTouchStore.clear(context); typing.forgetFastTapsGain()
-                                        ly.anoma.hex.own.ThumbProfiles(context).forgetTraining()
-                                        forgetting = false
-                                    }
                                 }
                                 Rule()
                                 Toggle(stringResource(R.string.quick_dictation), stringResource(R.string.quick_dictation_detail),
