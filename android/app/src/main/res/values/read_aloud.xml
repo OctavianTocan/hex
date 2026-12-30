@@ -4,8 +4,16 @@
     <string name="read_pause">Pause reading</string>
     <string name="read_resume">Go on reading</string>
     <string name="read_starting">Getting the voice ready</string>
-    <string name="read_no_voice">No offline voice for this language. Install one in Android’s text-to-speech settings.</string>
-    <string name="read_failed">Android’s voice stopped.</string>
+    <string name="read_no_voice">No voice for this language. Download one in h4x’s settings, under Dictation, Read aloud.</string>
+    <string name="read_failed">The voice stopped. The phone may be short of memory.</string>
     <string name="read_nothing">There is no text to read.</string>
     <string name="read_select">This app doesn’t share its whole text. Select what to read first.</string>
+    <string name="voices_note">Voices that read a text to you, on your phone</string>
+    <string name="voices_about">Read aloud is a button for the top bar. It reads what you selected, or the whole field. Everything stays on your phone.</string>
+    <string name="voices_try">Hear it</string>
+    <string name="voices_phone">Your phone’s voice</string>
+    <string name="voices_phone_note">The one from Android’s settings</string>
+    <string name="voices_download">Tap to download</string>
+    <string name="voices_mobile">Use mobile data</string>
+    <string name="voices_delete_effect">This frees its space. Languages that used it go back to your phone’s voice.</string>
 </resources>

@@ -9,14 +9,18 @@ internal object OwnSpeech {
     private const val ROOM = 250_000_000L
     private var session = 0L
     private var held: String? = null
-    /** Whether [session] is [TinyAsr]'s. */
-    private var tiny = false
-    @Volatile private var tinyUsed = false
-    @Volatile private var used = false
+    /** Whose [session] is. */
+    private var engine = Engine.Transcribe
+    /** The engines whose library is loaded, so that stopping a dictation loads none. */
+    private val used = java.util.concurrent.ConcurrentHashMap.newKeySet<Engine>()
 
     fun holds(model: Model) = session != 0L && held == model.id
 
-    fun needs(model: Model) = (if (model.tiny) TinyAsr.MEMORY else model.bytes) + ROOM
+    fun needs(model: Model) = ROOM + when (model.engine) {
+        Engine.Tiny -> TinyAsr.MEMORY
+        Engine.Freya -> Freya.MEMORY
+        Engine.Transcribe -> model.bytes
+    }
     private fun memory(context: Context) = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
     /** The memory apps can have now, and what this phone has in all. */
     fun free(context: Context) = memory(context).availMem
@@ -41,7 +45,7 @@ internal object OwnSpeech {
         if (holds(model)) return true
         free()
         val file = model.store.verified(context) ?: return false
-        if (model.tiny) return openTiny(context, model, file)
+        if (model.engine != Engine.Transcribe) return openSmall(context, model, file)
         val result = try { Native.load(file.absolutePath, threads) } catch (_: UnsatisfiedLinkError) { 0L }
         val reason = when (result) {
             -1L -> ly.anoma.hex.R.string.voice_architecture
@@ -50,29 +54,36 @@ internal object OwnSpeech {
             else -> null
         }
         if (reason != null) throw SpeechUnavailable(context.getString(reason, model.name))
-        session = result
-        used = session != 0L || used
-        held = model.id.takeIf { session != 0L }
-        return session != 0L
+        return keep(model, result)
     }
 
-    private fun openTiny(context: Context, model: Model, file: java.io.File): Boolean {
-        val opened = try { TinyAsr.open(context, file) } catch (_: UnsatisfiedLinkError) { 0L } catch (_: OutOfMemoryError) {
-            throw SpeechUnavailable(context.getString(ly.anoma.hex.R.string.voice_allocation, model.name))
-        }
+    private fun openSmall(context: Context, model: Model, file: java.io.File): Boolean = keep(model, try {
+        if (model.engine == Engine.Tiny) TinyAsr.open(context, file) else Freya.open(context, file)
+    } catch (_: UnsatisfiedLinkError) { 0L } catch (_: OutOfMemoryError) {
+        throw SpeechUnavailable(context.getString(ly.anoma.hex.R.string.voice_allocation, model.name))
+    })
+
+    private fun keep(model: Model, opened: Long): Boolean {
         if (opened == 0L) return false
-        session = opened; held = model.id; tiny = true; tinyUsed = true
+        session = opened; held = model.id; engine = model.engine; used += engine
         return true
     }
 
     fun decode(pcm: ShortArray, count: Int, language: String?, words: List<String>, job: Long): String? =
-        if (tiny) TinyAsr.decode(session, pcm, count, language.orEmpty(), words, job)
-        else Native.decode(session, pcm, count, language, words.takeIf { it.isNotEmpty() }?.toTypedArray(), job)?.decodeToString()?.trim()
+        when (engine) {
+            Engine.Tiny -> TinyAsr.decode(session, pcm, count, language.orEmpty(), words, job)
+            Engine.Freya -> Freya.decode(session, pcm, count, words, job)
+            Engine.Transcribe -> Native.decode(session, pcm, count, language, words.takeIf { it.isNotEmpty() }?.toTypedArray(), job)?.decodeToString()?.trim()
+        }
 
-    fun abort(job: Long) { if (used) Native.abort(job); if (tinyUsed) TinyAsr.abort(job) }
+    fun abort(job: Long) = used.forEach {
+        when (it) { Engine.Tiny -> TinyAsr.abort(job); Engine.Freya -> Freya.abort(job); Engine.Transcribe -> Native.abort(job) }
+    }
     fun free() {
-        if (session != 0L) { if (tiny) TinyAsr.free(session) else Native.free(session) }
-        session = 0L; held = null; tiny = false
+        if (session != 0L) when (engine) {
+            Engine.Tiny -> TinyAsr.free(session); Engine.Freya -> Freya.free(session); Engine.Transcribe -> Native.free(session)
+        }
+        session = 0L; held = null
     }
 
     private object Native {

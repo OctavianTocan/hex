@@ -9,6 +9,9 @@ Silero Team. See apache-2.0.txt.
 Kirinki-110M by Feanor Labs, built on NVIDIA's Parakeet TDT-CTC 110M. CC BY 4.0, see cc-by-4.0.txt.
 https://huggingface.co/FeanorLabs/Kirinki-110M. Changes: converted to GGUF and quantized to 8 bits (Q8_0) for h4x from
 revision 8ac5740cafdc1a3b3dbb1d7af26cead32ed9e716; downloaded only when you ask.
+Freya's Miskal, its engine and model by Freya Voice AI (https://github.com/freyavoiceai/miskal and
+https://huggingface.co/freyavoice/miskal-en), Apache License 2.0; the model is downloaded only when you ask. Changes to the engine:
+a decode can be stopped halfway, and a fault in it ends the call instead of the app. See apache-2.0.txt.
 Kotlin and AndroidX: Apache License 2.0. LLVM libc++: Apache 2.0 with LLVM exceptions.
 The keyboard's emoji panel: the AndroidX emoji picker and Guava, by Google. Apache License 2.0.
 The keyboard's emoji suggestions: Unicode emoji-test.txt 18.0 and CLDR 49 names and
@@ -141,3 +144,9 @@ llama.cpp and ggml by Georgi Gerganov and contributors, which run the language m
 The language models, both by Liquid AI under the LFM Open License v1.0, downloaded from Hugging Face only when you ask:
 LFM2.5-230M for suggestions (https://huggingface.co/LiquidAI/LFM2.5-230M-GGUF) and LFM3-1.7B for rewriting
 (https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF).
+
+audio.cpp by ShugoAI LLC, which runs the voices that read aloud, from https://github.com/0xShug0/audio.cpp. Apache License 2.0
+(apache-2.0.txt), with ggml, cJSON, libyaml, SentencePiece, utf8proc and lz4 in it. Changes: it never looks for more backends in files.
+The voices, converted by audio.cpp's authors (https://huggingface.co/audio-cpp/audio.cpp-gguf) and downloaded only when you ask:
+Phonon by Gradium, CC BY-NC 4.0, not for commercial use; PocketTTS and PocketTTS Small by Kyutai, CC BY 4.0 (cc-by-4.0.txt);
+Supertonic 3 by Supertone, BigScience OpenRAIL-M; NeuTTS Mini by Neuphonic, NeuTTS Open License 1.1.

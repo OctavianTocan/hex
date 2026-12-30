@@ -116,6 +116,49 @@ target_link_options(hexwords PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
 add_custom_command(TARGET hexwords POST_BUILD VERBATIM
     COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIB=$<TARGET_FILE:hexwords> -P ${CMAKE_CURRENT_LIST_DIR}/check-imports.cmake)
 
+# Our own: audio.cpp for the voices that read aloud (own/speech/Voices.kt), in a library of its own that is loaded only once one of
+# them was downloaded. It has more than a hundred models; AUDIOCPP_MODELS names the ones the app offers. Kokoro and Piper aren't among
+# them: they need eSpeak-ng, whose data can't be made while building for another processor. Its ggml.c mixes both kinds of line endings,
+# which the patch doesn't fit, so those go first. Like llama.cpp, it needs a processor with the dot product instructions.
+find_program(SED_EXECUTABLE sed REQUIRED)
+ExternalProject_Add(audio_cpp
+    URL https://codeload.github.com/0xShug0/audio.cpp/tar.gz/75530533603eacd70e2402625d17bda7fe15d1f3
+    URL_HASH SHA256=0c3903c76c68614346a334e375a4c985db918a695a7ce4599d989e51976ef84a
+    TLS_VERIFY ON
+    DOWNLOAD_EXTRACT_TIMESTAMP ON
+    LIST_SEPARATOR |
+    PATCH_COMMAND ${SED_EXECUTABLE} -i "s/\\r$//" external/ggml/src/ggml.c
+          COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -d external -i ${CMAKE_CURRENT_LIST_DIR}/ggml-no-debugger.patch
+          COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/audio-no-loader.patch
+    CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DANDROID_ABI=${ANDROID_ABI}
+        -DANDROID_PLATFORM=${ANDROID_PLATFORM} -DANDROID_STL=${ANDROID_STL}
+        -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=${ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES}
+        -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM} -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+        "-DCMAKE_C_FLAGS=${HEXENGLISH_FLAGS}" "-DCMAKE_CXX_FLAGS=${HEXENGLISH_FLAGS} -fvisibility-inlines-hidden"
+        -DAUDIOCPP_DEPLOYMENT_BUILD=ON -DAUDIOCPP_MODEL_SET=custom
+        -DAUDIOCPP_MODELS=pocket_tts|pocket_tts_small|supertonic|neutts_mini
+        -DAUDIOCPP_BUILD_C_API=ON -DAUDIOCPP_BUILD_C_API_STATIC=ON -DENGINE_ENABLE_OPENMP=OFF -DGGML_OPENMP=OFF
+        -DENGINE_ENABLE_LLAMAFILE=OFF -DENGINE_ENABLE_NATIVE_CPU=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
+    BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target audiocpp_static --parallel 4
+    INSTALL_COMMAND ""
+    BUILD_BYPRODUCTS <BINARY_DIR>/bin/libaudiocpp.a <BINARY_DIR>/libengine_runtime.a <BINARY_DIR>/libcjson_vendor.a
+        <BINARY_DIR>/libyaml_vendor.a <BINARY_DIR>/external/sentencepiece/src/libsentencepiece.a <BINARY_DIR>/ggml/src/libggml.a
+        <BINARY_DIR>/ggml/src/libggml-cpu.a <BINARY_DIR>/ggml/src/libggml-base.a)
+ExternalProject_Get_Property(audio_cpp SOURCE_DIR BINARY_DIR)
+add_library(hexvoice SHARED voices.cpp)
+add_dependencies(hexvoice audio_cpp)
+target_compile_features(hexvoice PRIVATE cxx_std_17)
+target_include_directories(hexvoice PRIVATE ${SOURCE_DIR}/include)
+target_link_libraries(hexvoice PRIVATE -Wl,--start-group ${BINARY_DIR}/bin/libaudiocpp.a ${BINARY_DIR}/libengine_runtime.a
+    ${BINARY_DIR}/libcjson_vendor.a ${BINARY_DIR}/libyaml_vendor.a ${BINARY_DIR}/external/sentencepiece/src/libsentencepiece.a
+    ${BINARY_DIR}/ggml/src/libggml.a ${BINARY_DIR}/ggml/src/libggml-cpu.a ${BINARY_DIR}/ggml/src/libggml-base.a
+    -Wl,--end-group android log)
+# The C++ library marks the types behind std::function as visible, whatever the flags say; the list hides them again.
+target_link_options(hexvoice PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL
+    -Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/only-jni.map)
+add_custom_command(TARGET hexvoice POST_BUILD VERBATIM
+    COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIB=$<TARGET_FILE:hexvoice> -P ${CMAKE_CURRENT_LIST_DIR}/check-imports.cmake)
+
 # Our own: Telegram's TinyASR (cpp/tinyasr, vendored Rust without dependencies), in a library of its own that loads only
 # once one of its models is chosen (own/speech/TinyAsr.kt). Needs cargo and `rustup target add aarch64-linux-android`.
 find_program(CARGO_EXECUTABLE cargo HINTS $ENV{HOME}/.cargo/bin REQUIRED)
@@ -135,3 +178,29 @@ target_link_libraries(hextiny PRIVATE ${TINYASR_LIB})
 target_link_options(hextiny PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
 add_custom_command(TARGET hextiny POST_BUILD VERBATIM
     COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIB=$<TARGET_FILE:hextiny> -P ${CMAKE_CURRENT_LIST_DIR}/check-imports.cmake)
+
+# Our own: Freya's Miskal, a very small model for English, on its authors' engine in Rust, in a library of its own that loads only
+# once that model is chosen (own/speech/Freya.kt). miskal-in-app.patch lets a dictation be stopped halfway and keeps a fault inside
+# the call: as published, one would end the app. Cargo checks what the engine needs against the hashes in its Cargo.lock.
+ExternalProject_Add(miskal
+    URL https://codeload.github.com/freyavoiceai/miskal/tar.gz/8bd09632c250f84f52153f9a3393c2b67b28cbce
+    URL_HASH SHA256=8e4fca91a77c6d2f34f28b1a9dbea92be970f1919d137751c0ddbd57a9f85bce
+    TLS_VERIFY ON
+    DOWNLOAD_EXTRACT_TIMESTAMP ON
+    PATCH_COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/miskal-in-app.patch
+    CONFIGURE_COMMAND ""
+    # One of those crates is also built as a shared library, which takes the phone's linker.
+    BUILD_COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=${ANDROID_TOOLCHAIN_ROOT}/bin/aarch64-linux-android${ANDROID_PLATFORM_LEVEL}-clang
+        ${CARGO_EXECUTABLE} rustc --release --locked --lib --crate-type staticlib --target aarch64-linux-android
+        --manifest-path <SOURCE_DIR>/Cargo.toml --target-dir <BINARY_DIR>
+    INSTALL_COMMAND ""
+    BUILD_BYPRODUCTS <BINARY_DIR>/aarch64-linux-android/release/liblct_engine.a)
+ExternalProject_Get_Property(miskal SOURCE_DIR BINARY_DIR)
+add_library(hexfreya SHARED freya.cpp)
+add_dependencies(hexfreya miskal)
+target_compile_features(hexfreya PRIVATE cxx_std_17)
+target_include_directories(hexfreya PRIVATE ${SOURCE_DIR}/include)
+target_link_libraries(hexfreya PRIVATE ${BINARY_DIR}/aarch64-linux-android/release/liblct_engine.a)
+target_link_options(hexfreya PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
+add_custom_command(TARGET hexfreya POST_BUILD VERBATIM
+    COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIB=$<TARGET_FILE:hexfreya> -P ${CMAKE_CURRENT_LIST_DIR}/check-imports.cmake)

@@ -1,16 +1,4 @@
-after: 29977539
-- New: Record a meeting from h4x or a Quick Settings button. It keeps going in the background with a notification, shows the words as they are said, tells the speakers apart, and gives you a title and a short summary. Everything stays on your phone. Tell the others that you record.
-- New: Seventeen vocabulary packs, such as coding, medicine and Spanish work words. Switch on as many as you like in Vocabulary and replacements.
-- New: Hold Delete and slide left to mark text, then lift to delete it. Off until you switch it on in Gestures.
-- New: A ruler over the keys while you move the cursor with the space bar. Off until you switch it on in Gestures.
-- New: The keyboard can mark the letter that nearly always comes next. Off until you switch it on in Suggestions.
-- New: Read aloud, for the selected text or the whole field, with your phone's own voices. Add it to the top bar.
-- New: Eight more speech models to download, with one that is far better at Romanian.
-- New: Key press presets, smart fonts and more fonts.
-- New: A settings file that you can save, share, or have an assistant write for you. You see every change before it is used.
-- Better: Vocabulary and word replacements are first in Settings.
-- Better: Suggestions move more calmly when they change.
-- Better: Deleting whole words has a clear red look.
-- Better: This page shows the notes of every version you skipped, not only the last one.
-- Fixed: A number typed in the middle of a word no longer stops suggestions and correction.
-- Fixed: No more black rectangle around the small dictation bar.
+after: 29977656
+- New: Read aloud can use natural voices that run on your phone: 18 to download, from 46 MB, in English, Spanish, Romanian and four more languages. Choose and try them in Settings, Dictation, Voices.
+- New: Thirteen more speech models, from 35 MB to 3 GB. The large ones make very few mistakes but are slow and need a phone with a lot of memory.
+- New: Freya Miskal, an English speech model of only 6 MB.

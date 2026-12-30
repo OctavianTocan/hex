@@ -9,6 +9,8 @@ import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.ModelStore
 import ly.anoma.hex.speech.SpeechOptions
 
+internal enum class Engine(val extension: String) { Transcribe("gguf"), Tiny("tzf.gz"), Freya("fry") }
+
 /** What [Model.errors] was counted on. [dataset] is null where the source didn't say. */
 internal data class ErrorTest(val language: String, val dataset: String?, val letters: Boolean)
 
@@ -22,9 +24,9 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
                      val hint: Boolean,
                      /** Seconds of speech written in one, on some computer: it compares models with each other, never a phone. */
                      val speed: Int? = null, val test: ErrorTest? = null) {
-    /** Telegram's TinyASR runs on its own engine ([TinyAsr]); every other model runs on transcribe.cpp. */
-    val tiny = url.endsWith(".tzf.gz")
-    val store = ModelStore("own-$id", bytes, hash, url, if (tiny) "tzf.gz" else "gguf", wifiFirst = true)
+    /** Telegram's TinyASR and Freya's Miskal each run on their own engine; every other model runs on transcribe.cpp. */
+    val engine = when { url.endsWith(".tzf.gz") -> Engine.Tiny; url.endsWith(".fry") -> Engine.Freya; else -> Engine.Transcribe }
+    val store = ModelStore("own-$id", bytes, hash, url, engine.extension, wifiFirst = true)
 
     /** It writes nonsense, or English, unless it is told one language. */
     private val oneLanguage get() = id.startsWith("Cohere") || id.startsWith("Canary")
@@ -44,7 +46,7 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
     fun writes(options: SpeechOptions) = forSpeech(options) != null
     /** The language to tell it. TinyASR gets every language it may choose among, the preferred one first. */
     fun language(options: SpeechOptions) =
-        if (tiny) options.languages.joinToString(",") { it.code }
+        if (engine == Engine.Tiny) options.languages.joinToString(",") { it.code }
         else options.languages.singleOrNull()?.code?.takeIf { hint }
 }
 
@@ -57,7 +59,7 @@ internal enum class Badge(val title: Int) {
 /** The models of assets/models/own.txt (scripts/own/models.mjs writes it) and the one chosen for dictation. */
 internal object Models {
     /** How many seconds a model hears well at once. */
-    fun seconds(id: String) = if (listOf("Cohere", "Canary", "Moonshine", "SenseVoice").any(id::startsWith)) 35 else 55
+    fun seconds(id: String) = if (listOf("Cohere", "Canary", "Moonshine", "SenseVoice", "Miskal").any(id::startsWith)) 35 else 55
     private const val CHOSEN = "model"
     private var shown by mutableStateOf<String?>(null)
 

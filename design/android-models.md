@@ -49,17 +49,20 @@ three seconds for each second of speech even on the computer, so expect to wait 
 | Canary-Qwen 2.5B | 1.7 GB | 8.3 / 5.3 % | no | 2,658 MB |
 | Voxtral Mini 3B | 3.0 GB | 3.0 / 3.1 % | 1.4 / 6.8 % | 3,148 MB |
 
-### Medium
+### Medium, in the app
 
 - **Freya STT Nano, "Miskal"** (https://x.com/alpsencerozturk/status/2138313263465071057). The published files are 5.9 MB, or 7.7 MB
   with its language model, not 27 MB; 22 million parameters is right. English only, Apache 2.0, weights and engine both public
   (`freyavoice/miskal-en`, `freyavoiceai/miskal`). Its authors report 11.3 % words wrong over seven English test sets, 10.7 % with
   the language model, and 14 to 37 MB of memory. On our clips (24 clear, 10 noisy) it got 15.7 / 33.2 % wrong in 18 MB the fast
-  way, 14.1 / 28.2 % in 26 MB with a wider search, and 12.0 / 24.3 % in 28 MB with its language model, at about 0.2 seconds for
-  each second of speech. Moonshine Base is more exact on clear speech and ten times the size. The engine is Rust with kernels for phone processors and
-  a C interface, and builds on a computer. To solve first: it writes small letters without punctuation and numbers as words, its
-  C interface can't stop a decode halfway, and as built a fault in it ends the whole app, so it needs a process of its own or
-  another build setting. A second model with the same engine is Turkish.
+  way, 14.1 / 28.2 % in 26 MB with a wider search, and 12.0 / 24.3 % in 28 MB with its language model, which is how h4x runs it.
+  Moonshine Base is more exact on clear speech and ten times the size. It writes no punctuation; h4x adds capitals, the last full
+  stop and digits. `miskal-in-app.patch` lets a dictation be stopped halfway (45 ms at most on a computer) and keeps a fault from
+  ending the app. The build for phone processors wrote the same words as the one for computers. After two seconds of silence it
+  writes "okay", so it relies on h4x not sending silence. A second model with the same engine is Turkish.
+
+### Medium
+
 - **LFM3-Omni 2B, Qwen3-ForcedAligner, OWSM, FireRed and others** through `audio.cpp`, below.
 
 ### High
@@ -74,17 +77,20 @@ three seconds for each second of speech even on the computer, so expect to wait 
 
 ## Reading aloud
 
-Today h4x uses the phone's own voices. All of these are **medium together**: [audio.cpp](https://github.com/0xShug0/audio.cpp)
-has to be built into the app once, with its own way to stop, stream and free memory. The first ones worth having afterwards:
+In the app, through [audio.cpp](https://github.com/0xShug0/audio.cpp) in a library of its own (`cpp/voice.h`, `own/speech/Voices.kt`),
+beside the phone's own voices. Measured on a computer with four threads, after the voice was opened:
 
-| Voice | Size | Why |
-|---|---|---|
-| Phonon 40M | 95 MB a language | English and Spanish, small enough to keep |
-| PocketTTS Small | from 46 MB | the smallest |
-| Kokoro 82M | from 189 MB | many voices |
-| NeuTTS Mini | 191 MB | English and Spanish |
-| Supertonic 3 | from 193 MB | English and Spanish |
-| Piper | 62 MB | one file a voice |
+| Voice | Size | Languages | First sound | For a second of speech | Most memory |
+|---|---|---|---|---|---|
+| Phonon 40M | 95 MB a language | en es de fr it pt | 0.3 s | 0.43 s | 259 MB |
+| PocketTTS | 128 MB a language | en es de fr it pt | 0.1 s | 0.43 s | 306 MB |
+| PocketTTS Small | 47 to 112 MB | en | 0.2 s | 0.34 s (7M) | 111 MB (7M) |
+| Supertonic 3 | 193 MB | en es ro de fr it pt | a sentence at a time | 0.34 s | 220 MB |
+| NeuTTS Mini | 191 MB | en es de fr it pt | 1.0 s | 0.49 s | 297 MB |
+
+All of them stop within 70 ms. A dictation model wrote down every sentence they were tested with, in English, Spanish and Romanian,
+without a mistake. Next on the same engine: **Kokoro 82M** (from 189 MB, many voices) and **Piper** (62 MB, one file a voice), which first
+need eSpeak-ng's data made apart from the Android build.
 
 Heavy on a phone but the same engine: Qwen3-TTS 0.6B (2 GB), OmniVoice (1.4 GB), Kitten TTS 2 (2.2 GB), VoxCPM2 (3 GB).
 

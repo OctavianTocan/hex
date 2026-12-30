@@ -75,6 +75,9 @@ for (const [id, name, bytes, sha256, file, languages] of [
 // "own:" is a file on our update server (Models.kt), kept under the revision it was made from.
 rows.push(["Kirinki110M", "Kirinki 110M", 135373440, "804314144e0d156af1bf0541c4fa40db844a86e979e65070d071a9d0713051a4",
   "own:models/kirinki-110m/resolve/8ac5740cafdc1a3b3dbb1d7af26cead32ed9e716/kirinki-110m-Q8_0.gguf", "en", "", "", "", "", "", ""].join("\t"))
+// Freya's Miskal, the smallest of all, on its own engine (Freya.kt). What it needs beside this file is in the app.
+rows.push(["MiskalEnglish", "Freya Miskal", 5854208, "4e33219daf775b16fc2ea7decd5d8c689e833d67d9ad525382e9876e75b1030e",
+  "freyavoice/miskal-en/resolve/498b3147c4750e775a09d7de59778cbc600a9b82/miskal-en.fry", "en", "", "", "", "", "", ""].join("\t"))
 // Models that our engine can run and the Mac doesn't offer: small ones, and better ones for Spanish or Romanian. Each was opened with
 // the pinned engine and read 24 clear and 10 noisy FLEURS clips a language on a computer (audit in design/android-models.md).
 for (const [id, name, bytes, sha256, file, languages, hint] of [

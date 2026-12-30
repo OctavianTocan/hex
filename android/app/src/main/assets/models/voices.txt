@@ -1,0 +1,89 @@
+phonon-en	Phonon English	gradium_phonon		en	95281792	6e13f07a475e43184973ce214db523d60ac5c5d3abce2ffe8896630f2a0e5892	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-en/phonon-40m-en-q8_0.gguf
+>	default	Phonon	*	256136	0de1098d1051686a138d068e83ff09deb5053328bc74ec9541a1fdb90bfc24da	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-en/default-voice.safetensors
+phonon-es	Phonon Spanish	gradium_phonon		es	95282848	3332af2672c6b9778653e42d1d0488d3d324c6a232cb69db54ff575366594608	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-es/phonon-40m-es-q8_0.gguf
+>	default	Phonon	*	256136	be8c5f329070f40c39007bea13cee9503fe71599704cfe55c67d6eb51f5e6eb2	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-es/default-voice.safetensors
+phonon-de	Phonon German	gradium_phonon		de	95281728	135066cfcc7bb3cea14038ab3c6e48964d9384dcf8259b6e113ab19503a617e6	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-de/phonon-40m-de-q8_0.gguf
+>	default	Phonon	*	256136	28af62a4ed8af73b560dd5f78f48045969a74306f2d85aedcb4c820025f74870	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-de/default-voice.safetensors
+phonon-fr	Phonon French	gradium_phonon		fr	95278976	659b36edb82884879cd2dea1386692158b76ff38045eb2064188512a2224aae8	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-fr/phonon-40m-fr-q8_0.gguf
+>	default	Phonon	*	256136	a8c97074fdb4044fc8da2873bdccd8b2a64beeedab859d241d5fc11c0c400aad	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-fr/default-voice.safetensors
+phonon-it	Phonon Italian	gradium_phonon		it	95279456	ca333a9408e26fa6a4a6b092184e17ccd573ea152c25297db5120fab34a62ebf	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-it/phonon-40m-it-q8_0.gguf
+>	default	Phonon	*	256136	008eb371f8ffba5d539f86bc8d802f0edc285f8b61be6d8d7cb0a585346bb107	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-it/default-voice.safetensors
+phonon-pt	Phonon Portuguese	gradium_phonon		pt	95283008	1a43eaed59ca6dc0319960a215c586c99f93ac52cd1d73f10cd36251cf871f48	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-pt/phonon-40m-pt-q8_0.gguf
+>	default	Phonon	*	256136	842930df459e1d636cdd3414cd60ab2631ebfdff29460a922415e506b1cc5ed1	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-pt/default-voice.safetensors
+phonon-multilingual	Phonon, five languages	gradium_phonon		en es de fr pt	95272800	7b45487841095aade29d48b520d9564b651f08538fc7b32e6afa92bfb43ac26b	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-multilingual/phonon-40m-multilingual-q8_0.gguf
+>	default	Phonon	*	256136	dc537478eaadc1a5257fcda2e3501ab81e14c111a5d95a5838f350db2afd0f1a	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Gradium-Phonon-GGUF/40m-multilingual/default-voice.safetensors
+pocket-en	PocketTTS	pocket_tts	english	en	127867968	3f71cf6a51f93c2f2e554e98970a3f49fb9a98d0c64bed5a815e65be3d2ff588	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/english/pocket-tts-english-q8_0.gguf
+>	alba	Alba	*	6194424	69c32db63ca56843d994f81f343f62e0bf2d73f7e4c9bc73e44bb1110b1d8845	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/english/embeddings/alba.safetensors
+>	anna	Anna	*	7816440	5ea82f78db006c9fd34e32ddd5aae82674b5b32646097977436458d00af80dfa	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/english/embeddings/anna.safetensors
+>	charles	Charles	*	6194424	299edc20182eeccfbf94e308626f259da4fbf339daa8d5905218f2b1774639b8	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/english/embeddings/charles.safetensors
+>	eve	Eve	*	6538488	ea9c2faf862a6c9d2cb61910fdf02842ae56940382cc8c1000fdb1b43269692b	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/english/embeddings/eve.safetensors
+>	george	George	*	6243576	0c1c6c57c55a98d81254b33728150c7776f40647fe95258d1a6c1a02780b5d02	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/english/embeddings/george.safetensors
+>	jane	Jane	*	7374072	37386227ca8ec5bf1b8e516c13d132ce5ff5437a304fe90129a1c62f41d9a008	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/english/embeddings/jane.safetensors
+>	mary	Mary	*	6194424	a8f2adf260cab966fe0a113d6b549d6efdeaa79de544ae0ff34b5b6a41445a59	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/english/embeddings/mary.safetensors
+>	michael	Michael	*	7275768	8937f724ac4719b9aa51ea0ba1f18f9de0af7a663ad6263558266c1a53c9722d	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/english/embeddings/michael.safetensors
+>	paul	Paul	*	6980856	ed7a019168f94dfe77009f1b0de59387abc6fbb0db954d38ce722ecb77da61aa	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/english/embeddings/paul.safetensors
+>	vera	Vera	*	6735096	4bf50ddd957b5d218b264fdcf18efbbc7384d12da3eca98ca19b9e8dd6976acc	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/english/embeddings/vera.safetensors
+pocket-es	PocketTTS	pocket_tts	spanish	es	127869504	d2645064c191d0b9b8daf6d24d2b8a310d89f694c9b3523c1258bc9455adcaff	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/spanish/pocket-tts-spanish-q8_0.gguf
+>	lola	Lola	*	5948664	5ec51484cea179be24582c3d3326398c5175a6d4ed7e1f2eb3491f8933e5a243	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/spanish/embeddings/lola.safetensors
+>	alba	Alba	*	6194424	694be334ed6dda508b125e22a6ae480036d1c99923cccd92a643a348867f3235	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/spanish/embeddings/alba.safetensors
+>	anna	Anna	*	7816440	fe964cdad79e8c2c0d2ca30bc9dc8479c6f38b45b77512975a6e272109367337	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/spanish/embeddings/anna.safetensors
+>	charles	Charles	*	6194424	d620942926b0a30dcf002212221c89bb4f3b8b9b9bd2cc7d034c5e1c792a675f	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/spanish/embeddings/charles.safetensors
+>	eve	Eve	*	6538488	3fdb6a2ddd06f339b015ec90aea2ea004c260fe463c9526e020249b307096a41	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/spanish/embeddings/eve.safetensors
+>	george	George	*	6243576	da140d63300c46c31b49ec26402a0b4efed5d773da8310cf4ccca115853cdc87	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/spanish/embeddings/george.safetensors
+>	jane	Jane	*	7374072	1bf9bfe3172412c44d0c7227e49eeb40b060f6833e2f6f365f0bbcde757afd09	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/spanish/embeddings/jane.safetensors
+>	michael	Michael	*	7275768	ca3dfdaff6a2bf70ef9b2ab69bc66dce6d16fb06d4d7473be92610d3e43e9e15	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/spanish/embeddings/michael.safetensors
+>	paul	Paul	*	6980856	fcd677f0459352f7cdf62d7a1424a663bd49fc8921fb2b8e346ef9b45c92dd04	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/spanish/embeddings/paul.safetensors
+>	rafael	Rafael	*	6194424	9a4d50795a8a0b30d925124572b687b9a88485bb1d15a92a403b61d9d1569195	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/spanish/embeddings/rafael.safetensors
+pocket-de	PocketTTS	pocket_tts	german	de	127868448	d99a966c42026dbe119863ad8a8c96ddd3c8d2e800dfe2ab75a0caa579293268	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/german/pocket-tts-german-q8_0.gguf
+>	juergen	Juergen	*	6243576	826efa0f02676cb34743e329ff3042f406b9aa05e6110e7ce9a342e289e5f29c	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/german/embeddings/juergen.safetensors
+>	alba	Alba	*	6194424	b5a1933388634f63f0f709d3139f64d3c78281160d4a3bf6ea3bd1abc3ba94b6	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/german/embeddings/alba.safetensors
+>	anna	Anna	*	7816440	6aa8e46421e4a8a602976918ed407fde55e7603b313acbe2e4432905b8bee7bc	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/german/embeddings/anna.safetensors
+>	michael	Michael	*	7275768	6a491e111f277fab05bc05696691d621fd0847ae3b3be9271beb64453970d0f2	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/german/embeddings/michael.safetensors
+pocket-fr	PocketTTS	pocket_tts	french	fr	128117408	ae7e6d536c20245d216a7ec9404124cf67f913380bf41a6380c55d6ca9dbaef5	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/french/pocket-tts-french-q8_0.gguf
+>	estelle	Estelle	*	7571256	d9efd55657f74ba9483caec23f9fd1d155e121b058feef86af3760d54ea8aa15	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/french/embeddings/estelle.safetensors
+>	alba	Alba	*	6244152	4c80b1438668290542068bbc9515abd2c267f4cc86764c6633fcde395d1b2681	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/french/embeddings/alba.safetensors
+>	cosette	Cosette	*	6244152	e3c3d60c8c494592f03b2e9b1e963a90b6953229b78d6f6889898066129ebc89	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/french/embeddings/cosette.safetensors
+>	marius	Marius	*	6244152	f2b741148f2bc01f617e0aedfc5767f477b150b36f98490fa49f8ed0a39556fd	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/french/embeddings/marius.safetensors
+pocket-it	PocketTTS	pocket_tts	italian	it	127868704	aa25eb6c0d73fa90a26c07ed5453f44c321ff483b33e96e5c3693b6f76ef9149	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/italian/pocket-tts-italian-q8_0.gguf
+>	giovanni	Giovanni	*	4621552	e2b47d9d63ad18cfb2e98591b714a0464456a739b1b4316b6427fcf9d5ea671f	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/italian/embeddings/giovanni.safetensors
+>	alba	Alba	*	6194424	7d2bd2e5df41e5ede229857bcc2b56d41856725465260c330ba847e8a945442c	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/italian/embeddings/alba.safetensors
+>	anna	Anna	*	7816440	2d1bb064780b6b3c4a77a336c51335fde6dd07b506ccf329d2d0872ad6327c5f	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/italian/embeddings/anna.safetensors
+>	michael	Michael	*	7275768	3a52c4eb205affd8da5b8d8d2e384328b258f6652f2ad170311bb28f5cdab714	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/italian/embeddings/michael.safetensors
+pocket-pt	PocketTTS	pocket_tts	portuguese	pt	127869632	e6e76fde1770586b11fab5a7d4fa07006d911098718991e242ca6006bd0513cd	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/portuguese/pocket-tts-portuguese-q8_0.gguf
+>	rafael	Rafael	*	6194424	7e7194d9ab6f1fb78db6f3a0574a605cd5ac666e6c78825f68028aa5e14592bd	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/portuguese/embeddings/rafael.safetensors
+>	alba	Alba	*	6194424	855b277ffa0e1f1600acacdb72f4e8609af7db7bbb5236dd904d1472c27541d2	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/portuguese/embeddings/alba.safetensors
+>	anna	Anna	*	7816440	70ef78480c1d90f502826c10b0512effa34262453e22a76d5992d5fa1e8182bb	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/portuguese/embeddings/anna.safetensors
+>	michael	Michael	*	7275768	d9348313f6e9d7badd420cffac11a59dc5767eeeccc7a679f8cfaaffecce7f2c	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-GGUF/portuguese/embeddings/michael.safetensors
+pocket-small-2m	PocketTTS Small 2M	pocket_tts_small		en	46792352	107e012237171ca2aa4c940818da7db34fc25657eeec95cf5e2db5830a426614	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-Small-GGUF/english-2m/english-2m-f32.gguf
+>	alba	Alba	*	522632	3f561ebfdb6670e89b441bcdf35b3e86e25a620dfaa4eaf5637a63833d367b7c	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-Small-GGUF/english-2m/embeddings/alba.safetensors
+pocket-small-7m	PocketTTS Small 7M	pocket_tts_small		en	66564096	e58b4a0643b5b9b61b6bd1c9caf1bfb1fb0f457c46534d32cd5ff798296cb2e1	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-Small-GGUF/english-7m/english-7m-f32.gguf
+>	alba	Alba	*	1042832	fef27ae7a34132e88c81090316145671362da386ab4e5c6b048e5d16800d746b	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-Small-GGUF/english-7m/embeddings/alba.safetensors
+pocket-small-18m	PocketTTS Small 18M	pocket_tts_small		en	111809536	d66ba8fa4cce2c12901a46a93ead2785ea5e6ac689e6127ffec14c41c17b8031	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-Small-GGUF/english-18m/english-18m-f32.gguf
+>	alba	Alba	*	4163992	11554cbe9f3d3a3e10722932df9952bb44928e534f7af3200524659166b5627a	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/PocketTTS-Small-GGUF/english-18m/embeddings/alba.safetensors
+supertonic	Supertonic 3	supertonic		en es ro de fr it pt	193181124	9afe45ae82a5ffa0a4f0ec4d375ad280a7a2c126e8e1d0699d90514eabc7b918	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Supertonic-3-GGUF/supertonic-3-q8_0.gguf
+>	F1	Woman 1	*
+>	F2	Woman 2	*
+>	F3	Woman 3	*
+>	F4	Woman 4	*
+>	F5	Woman 5	*
+>	M1	Man 1	*
+>	M2	Man 2	*
+>	M3	Man 3	*
+>	M4	Man 4	*
+>	M5	Man 5	*
+neutts-mini	NeuTTS Mini	neutts_mini		en es de fr it pt	191082560	d5033f4fe4428cea093a33774107c5b7f98e5c4d1f83c7b86718085c3d14d167	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/NeuTTS-Mini-1-GGUF/neutts-mini-1-q8_0.gguf
+>	amelia	Amelia	en
+>	oscar	Oscar	en
+>	lucia	Lucia	es
+>	carmen	Carmen	es
+>	diego	Diego	es
+>	jonas	Jonas	de
+>	lena	Lena	de
+>	felix	Felix	de
+>	camille	Camille	fr
+>	chloe	Chloe	fr
+>	louis	Louis	fr
+>	giulia	Giulia	it
+>	marco	Marco	it
+>	rafael	Rafael	pt
+>	beatriz	Beatriz	pt

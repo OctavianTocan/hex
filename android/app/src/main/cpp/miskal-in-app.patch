@@ -1,0 +1,160 @@
+diff --git i/Cargo.toml w/Cargo.toml
+index 88b79bf..51076e2 100644
+--- i/Cargo.toml
++++ w/Cargo.toml
+@@ -13,7 +13,7 @@ serde_json = "1"
+ opt-level = 3
+ lto = "fat"
+ codegen-units = 1
+-panic = "abort"
++panic = "unwind"
+ debug = false
+ 
+ [lib]
+diff --git i/include/lct.h w/include/lct.h
+index 8d5ee61..45a7f5c 100644
+--- i/include/lct.h
++++ w/include/lct.h
+@@ -2,6 +2,7 @@
+ #ifndef LCT_H
+ #define LCT_H
+ #include <stddef.h>
++#include <stdbool.h>
+ #include <stdint.h>
+ #ifdef __cplusplus
+ extern "C" {
+@@ -15,6 +16,9 @@ LctHandle *lct_load(const char *model_path, const char *spm_path, int kernel, in
+    "loops", "offsets" (sample counts), "rms_db" override it; "threads" (process-wide), "kernel" "int8" | "f32" | "ref", "tight".
+    Without a preset: greedy, or beam search with "beam" > 0. Returns NULL on error; lct_last_error() gives the message. */
+ LctHandle *lct_load_json(const char *model_path, const char *spm_path, const char *options_json);
++/* Hex: asked between two steps of a decode, on whichever thread runs it, whether to give up; lct_transcribe_pcm then returns NULL.
++   Set once. */
++void lct_set_dropped(bool (*dropped)(void));
+ /* Message of the last failed call on this thread ("" if none); owned by the library. */
+ const char *lct_last_error(void);
+ /* Engine version, e.g. "0.2.0". */
+diff --git i/src/capi.rs w/src/capi.rs
+index 4c25107..41093a6 100644
+--- i/src/capi.rs
++++ w/src/capi.rs
+@@ -26,6 +26,20 @@ pub extern "C" fn lct_version() -> *const c_char {
+     concat!(env!("CARGO_PKG_VERSION"), "\0").as_ptr() as *const c_char
+ }
+ 
++/// Hex: [dropped] is asked between two steps of a decode, on whichever thread runs it. Set once.
++#[no_mangle]
++pub extern "C" fn lct_set_dropped(dropped: extern "C" fn() -> bool) {
++    let _ = crate::DROPPED.set(dropped);
++}
++
++/// Hex: a fault ends the call, not the app.
++fn caught<R>(call: impl FnOnce() -> Option<R>) -> Option<R> {
++    std::panic::catch_unwind(std::panic::AssertUnwindSafe(call)).unwrap_or_else(|_| {
++        set_error("stopped or failed");
++        None
++    })
++}
++
+ pub struct LctHandle {
+     model: Model,
+     spm: Spm,
+@@ -209,13 +223,14 @@ pub unsafe extern "C" fn lct_load_json(model_path: *const c_char, spm_path: *con
+         set_error("lct_load_json: options are not UTF-8");
+         return std::ptr::null_mut();
+     };
+-    match load_json(mp, sp, options) {
+-        Ok(h) => Box::into_raw(Box::new(h)),
++    caught(|| match load_json(mp, sp, options) {
++        Ok(h) => Some(Box::into_raw(Box::new(h))),
+         Err(e) => {
+             set_error(&format!("lct_load_json: {e}"));
+-            std::ptr::null_mut()
++            None
+         }
+-    }
++    })
++    .unwrap_or(std::ptr::null_mut())
+ }
+ 
+ /// Transcribe mono float samples in [-1, 1] at sample_rate (resampled to the model rate if needed). NULL on error.
+@@ -227,12 +242,15 @@ pub unsafe extern "C" fn lct_transcribe_pcm(h: *const LctHandle, samples: *const
+     let h = &*h;
+     let x = if n == 0 { &[][..] } else { std::slice::from_raw_parts(samples, n) };
+     let sr = h.model.cfg.sample_rate;
+-    let ids = if sample_rate as usize == sr {
+-        decode_ids(&h.model, x, &h.opts, None)
+-    } else {
+-        decode_ids(&h.model, &crate::wav::resample(x, sample_rate as usize, sr), &h.opts, None)
+-    };
+-    to_c(h.spm.decode(&ids))
++    caught(|| {
++        let ids = if sample_rate as usize == sr {
++            decode_ids(&h.model, x, &h.opts, None)
++        } else {
++            decode_ids(&h.model, &crate::wav::resample(x, sample_rate as usize, sr), &h.opts, None)
++        };
++        Some(to_c(h.spm.decode(&ids)))
++    })
++    .unwrap_or(std::ptr::null_mut())
+ }
+ 
+ /// Transcribe a WAV file (PCM 8/16/24/32-bit or float, any channel count, any rate). NULL on error.
+diff --git i/src/lib.rs w/src/lib.rs
+index d58ee0c..dbf25ce 100644
+--- i/src/lib.rs
++++ w/src/lib.rs
+@@ -15,6 +15,15 @@ pub mod spm;
+ pub mod tlm;
+ pub mod wav;
+ 
++/// Hex: asked between two steps of a decode whether its dictation was dropped. If so the decode ends there: capi.rs
++/// catches it and returns NULL.
++pub static DROPPED: std::sync::OnceLock<extern "C" fn() -> bool> = std::sync::OnceLock::new();
++pub(crate) fn go_on() {
++    if DROPPED.get().is_some_and(|dropped| dropped()) {
++        std::panic::resume_unwind(Box::new("dropped"));
++    }
++}
++
+ #[derive(Clone, Copy, Debug, PartialEq)]
+ pub enum Decoder {
+     RnntGreedy,
+diff --git i/src/lmdec.rs w/src/lmdec.rs
+index 3d9ca40..fe592bd 100644
+--- i/src/lmdec.rs
++++ w/src/lmdec.rs
+@@ -499,6 +499,7 @@ impl<'a> Ctx<'a> {
+         let mut nodes: Vec<u32> = Vec::new();
+         let t_max = t_lens.iter().copied().max().unwrap_or(0);
+         for t in 0..t_max {
++            crate::go_on();
+             nodes.clear();
+             for (o, b) in beams.iter().enumerate() {
+                 if t < t_lens[o] {
+diff --git i/src/model.rs w/src/model.rs
+index e2347c7..c38f008 100644
+--- i/src/model.rs
++++ w/src/model.rs
+@@ -573,6 +573,7 @@ impl Model {
+     // ---------------- blocks ----------------
+ 
+     fn block_forward(&self, blk: &Block, x: &mut [f32], t: usize, rope: &Rope, film: Option<(usize, usize)>, ws: &mut Work) {
++        crate::go_on();
+         let d = self.cfg.d_model;
+         let n_sub = if self.cfg.macaron { 4 } else { 3 };
+         let film_at = |sub: usize| -> Option<(&[f32], &[f32])> {
+diff --git i/src/pool.rs w/src/pool.rs
+index 643cf79..5064bde 100644
+--- i/src/pool.rs
++++ w/src/pool.rs
+@@ -143,7 +143,9 @@ pub fn active_threads(wanted: usize) -> usize {
+ 
+ /// Run `f(tid, nth)` across `nth` threads (`0..nth`). If `nth <= 1` or already inside a pool worker, runs inline.
+ pub fn parallel_for<F: Fn(usize, usize) + Sync>(nth: usize, f: F) {
+-    if nth <= 1 || IN_POOL.with(|c| c.get()) {
++    // Hex: a fault in one of the workers that stay would leave the caller waiting for ever, so there are none in the app;
++    // par_map's threads end with their work and hand a fault back.
++    if cfg!(target_os = "android") || nth <= 1 || IN_POOL.with(|c| c.get()) {
+         f(0, 1);
+         return;
+     }
