@@ -11,8 +11,9 @@ import java.util.Locale
 
 /** Reads a text aloud with a voice that is on the phone: Android's own, or one that was downloaded and picked for the language
  * ([Voices]). Nothing is kept, and a voice that needs a connection is never used. */
-internal class ReadAloud(context: Context, private val text: String, language: String,
-                         private val tell: (ReadAloud) -> Unit, /** A word begins at this place. */ private val word: () -> Unit) {
+internal class ReadAloud(private val context: Context, private val text: String, language: String,
+                         private val tell: (ReadAloud) -> Unit, /** A word begins at this place. */ private val word: () -> Unit,
+                         /** Only with the voice that was picked: somebody is trying it. */ private val trial: Boolean = false) {
     enum class State { Starting, Reading, Paused, Over, NoVoice, Failed }
     var state = State.Starting
         private set
@@ -30,23 +31,33 @@ internal class ReadAloud(context: Context, private val text: String, language: S
         .setOnAudioFocusChangeListener({ if (it <= AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause() }, Handler(Looper.getMainLooper())).build()
     private val said = pieces.map { text.substring(it.first, it.last + 1) }
     private val spoken = Locale.forLanguageTag(language).language
-    private val voice: Voicing = Voices.picked(context, spoken)?.let { (model, speaker) -> MadeVoicing(context, said, spoken, sound, model, speaker) }
+    private var voice: Voicing = Voices.picked(context, spoken)?.let { (model, speaker) -> MadeVoicing(context, said, spoken, sound, model, speaker) }
         ?: PhoneVoicing(context, said, spoken, sound)
     private var begun = false
 
-    init {
-        voice.prepare(object : Voicing.Hears {
-            override fun ready() { if (state == State.Starting) go() }
-            override fun at(piece: Int, letter: Int, word: Boolean) {
-                if (state != State.Reading) return
-                this@ReadAloud.piece = piece
-                at = pieces[piece].first + letter
-                if (word) this@ReadAloud.word()
-                tell(this@ReadAloud)
-            }
-            override fun over() { if (state == State.Reading) { at = text.length; end(State.Over) } }
-            override fun failed(none: Boolean) = end(if (none) State.NoVoice else State.Failed)
-        })
+    private val hears = object : Voicing.Hears {
+        override fun ready() { if (state == State.Starting) go() }
+        override fun at(piece: Int, letter: Int, word: Boolean) {
+            if (state != State.Reading) return
+            this@ReadAloud.piece = piece
+            at = pieces[piece].first + letter
+            if (word) this@ReadAloud.word()
+            tell(this@ReadAloud)
+        }
+        override fun over() { if (state == State.Reading) { at = text.length; end(State.Over) } }
+        override fun failed(none: Boolean) { if (!replace()) end(if (none) State.NoVoice else State.Failed) }
+    }
+    init { voice.prepare(hears) }
+
+    /** The phone's own voice goes on where a downloaded one can't, as when memory runs short. */
+    private fun replace(): Boolean {
+        if (trial || over || voice is PhoneVoicing) return false
+        voice.close()
+        voice = PhoneVoicing(context, said, spoken, sound)
+        begun = false
+        if (state == State.Reading) state = State.Starting
+        voice.prepare(hears)
+        return true
     }
 
     private fun go() {

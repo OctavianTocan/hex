@@ -106,7 +106,7 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
 
     override fun prepare(hears: Voicing.Hears) {
         this.hears = hears
-        Voices.run {
+        Voices.run(::fail) {
             if (closed) return@run
             val open = Voices.open(app, model)
             main.post { if (!closed) if (open) hears.ready() else hears.failed(false) }
@@ -114,7 +114,7 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
     }
 
     override fun go(piece: Int, letter: Int) {
-        Voices.run { make(piece, letter) }
+        Voices.run(::fail) { make(piece, letter) }
         main.post(watch)
     }
 

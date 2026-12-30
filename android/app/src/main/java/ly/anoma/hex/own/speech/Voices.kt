@@ -73,7 +73,7 @@ internal object Voices {
         return (model to speaker).takeIf { here(context, model, speaker) }
     }
 
-    /** Gets the sound as it is made; false stops it. Called on the voice's own thread. */
+    /** Gets the sound as it is made; false stops it. Called on the voice's own thread, by its name: proguard-rules.pro keeps it. */
     fun interface Sound { fun sound(samples: ShortArray, rate: Int): Boolean }
     enum class Said { Done, Stopped, Failed }
 
@@ -83,8 +83,8 @@ internal object Voices {
     private var held: String? = null
     private var uses = 0
 
-    /** Runs [work] on the voice's thread, after whatever it is doing. */
-    fun run(work: () -> Unit) { worker.execute { runCatching(work) } }
+    /** Runs [work] on the voice's thread, after whatever it is doing. [failed] hears of anything that went wrong in it. */
+    fun run(failed: () -> Unit = {}, work: () -> Unit) { worker.execute { try { work() } catch (_: Throwable) { failed() } } }
 
     /** Only on the voice's thread. */
     fun open(context: Context, model: VoiceModel): Boolean {

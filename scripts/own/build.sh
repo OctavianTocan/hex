@@ -45,6 +45,7 @@ packed=$(unzip -Z1 "$apk" 'lib/*')
 for library in $(grep -rhoE 'loadLibrary\("[a-z]+"\)' "$root/android/app/src/main/java" | cut -d'"' -f2 | sort -u); do
   grep -q "/lib$library.so$" <<< "$packed" || stop "The app loads lib$library.so but it isn't in the build."
 done
+python3 -I "$own/verify/native_names.py" "$apk" "$tools/dexdump" || stop "The app and its libraries would miss each other."
 # Play Protect refuses apps from outside Google Play that declare one of these.
 declares=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk")
 if grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|(READ|RECEIVE)_SMS' <<< "$declares"; then stop "Play Protect would refuse this app."; fi

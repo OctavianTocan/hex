@@ -56,7 +56,7 @@ internal fun VoicesPage() {
             if (said == ReadAloud.State.Reading || said == ReadAloud.State.Starting) quiet()
             else {
                 quiet()
-                trying = ReadAloud(context, samples[at] ?: samples.getValue("en"), at, tell = { said = it.state }, word = {}).also { said = it.state }
+                trying = ReadAloud(context, samples[at] ?: samples.getValue("en"), at, tell = { said = it.state }, word = {}, trial = true).also { said = it.state }
             }
         }
     }
