@@ -147,6 +147,8 @@ ExternalProject_Add(audio_cpp
         <BINARY_DIR>/libyaml_vendor.a <BINARY_DIR>/external/sentencepiece/src/libsentencepiece.a <BINARY_DIR>/ggml/src/libggml.a
         <BINARY_DIR>/_deps/espeak-static/build/lib/libespeak-ng.a <BINARY_DIR>/_deps/espeak-static/build/lib/libucd.a
         <BINARY_DIR>/ggml/src/libggml-cpu.a <BINARY_DIR>/ggml/src/libggml-base.a)
+ExternalProject_Add_StepDependencies(audio_cpp patch ${CMAKE_CURRENT_LIST_DIR}/patch-once.cmake ${CMAKE_CURRENT_LIST_DIR}/ggml-no-debugger.patch
+    ${CMAKE_CURRENT_LIST_DIR}/audio-no-loader.patch ${CMAKE_CURRENT_LIST_DIR}/audio-espeak.patch)
 ExternalProject_Get_Property(audio_cpp SOURCE_DIR BINARY_DIR)
 add_library(hexvoice SHARED voices.cpp)
 add_dependencies(hexvoice audio_cpp)
