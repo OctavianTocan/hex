@@ -170,6 +170,9 @@ Source: Tavi, precise cursor by sliding on space, 2026-12-30.
 @cc [owner:OctavianTocan,label:android] read-aloud
 Read aloud MUST start only from a tap, read the selection or else the whole field, and MUST say so when the app gives neither whole. It MUST use a voice on the phone, never one that needs a connection. It MUST NOT run in passwords, private typing or fields that ask not to be learned from, and MUST keep nothing. It MUST stop with the field, the keyboard, another page or a dictation, before the microphone opens. Going on after a pause MUST start at the word that was being said.
 Source: Tavi, text to speech in the bar, 2026-12-30.
+@cc [owner:OctavianTocan,label:android] next-key
+The likely next key MUST be off until chosen, MUST come only from the word lists, sentence model and habits already on the phone, and MUST show at most one key, only when it is at least 80 % of what follows. It MUST NOT type, move a touch area, or record anything, and MUST be gone with the word.
+Source: Tavi, highlight the next key, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] rounded-top-corners
 With Rounded top corners on, the full keyboard MUST curve up into both lower corners of the app, above whichever row is first: the editing toolbar when it shows, otherwise the strip. The corners MUST take that row's color, gradient or photo.

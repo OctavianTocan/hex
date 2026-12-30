@@ -119,6 +119,10 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var cursorRulerStep: Int
         get() = CursorRuler.clamp(prefs.getInt(CURSOR_RULER_STEP, CursorRuler.DEFAULT))
         set(value) { prefs.edit().putInt(CURSOR_RULER_STEP, CursorRuler.clamp(value)).apply() }
+    /** Suggestions › Show the likely next key ([ly.anoma.hex.keyboard.NextKey]). Off by default. */
+    var nextKey: Boolean
+        get() = prefs.getBoolean(NEXT_KEY, false)
+        set(value) { prefs.edit().putBoolean(NEXT_KEY, value).apply() }
     /** Labs › Keyboard › Delete words when held › Initial delay: the gap after the first word, in ms (#3032). Kept
      * while the lab is off. */
     var deleteWordsDelay: Int
@@ -435,6 +439,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val CURSOR_RULER_STEP = "cursorRulerStep"
         const val SLIDE_DELETE = "slideDelete"
         const val SLIDE_DELETE_STEP = "slideDeleteStep"
+        const val NEXT_KEY = "nextKey"
         const val DELETE_WORDS = "deleteWords"
         const val DELETE_WORDS_DELAY = "deleteWordsDelay"
         const val DELETE_WORDS_SPEEDUP = "deleteWordsSpeedup"
