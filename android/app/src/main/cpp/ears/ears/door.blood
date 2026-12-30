@@ -3,8 +3,9 @@
 namespace ears.door
 
 /// The app's side. `next`: samples of the next recording, 0 when there is none any more, once there is one. `take`: copies it.
-/// `told`: what is known about it, in lines: its language ("fr") or nothing, the languages it may be in with commas or nothing,
-/// then the user's own words, one a line. It gives the length, never more than fits. `said` or `failed` ends a recording.
+/// `told`: what is known about it, in lines: its language ("fr") or nothing; the languages it may be in with commas, the likeliest
+/// first, or nothing; the language that is wanted in English, "*" for any, or nothing; "times" when each word's are wanted
+/// (Model.timed) or nothing; then the user's own words, one a line. It gives the length, never more than fits. `said` or `failed` ends a recording.
 shareable extern service App {
     fn hold(app: std.ffi.Ptr<u8>) = "ears_app_hold"
     fn next() -> u32 = "ears_app_next"
@@ -37,11 +38,12 @@ pub fn open(app: std.ffi.Ptr<u8>, path: [u8], vad: [u8], threads: u32) -> i32 {
             let k = App.told(mut room).to_u64()
             let lines = std.text.from_utf8_lossy(room[0..k]).split("\n")
             let own = Vec.new<str>()
-            for i in 2..lines.len() { if lines[i] != "" { own.push(lines[i].clone()) } }
+            for i in 4..lines.len() { if lines[i] != "" { own.push(lines[i].clone()) } }
             let among = Vec.new<str>()
             if lines.len() > 1 { for c in lines[1].split(",") { if c != "" { among.push(c.clone()) } } }
-            m.tell(among, own)
-            let words = m.words(x, lines[0]) catch { _ => { App.failed(); continue } }
+            m.tell(among, own, if lines.len() > 2 { lines[2] } else { "" })
+            let timed = lines.len() > 3 && lines[3] == "times"
+            let words = try { if timed { m.timed(x, lines[0])? } else { m.words(x, lines[0])? } } catch { _ => { App.failed(); continue } }
             App.said(std.bytes.of_str(words))
         }
     }

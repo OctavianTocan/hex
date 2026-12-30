@@ -410,9 +410,11 @@ Java_ly_anoma_hex_speech_Whisper_decode(JNIEnv *env, jobject, jlong handle, jboo
     if (!state) return nullptr;
     // Labs › Automatic listens for the language: with more than one candidate, whisper-language-choice.patch reads the
     // language from this decode's own first window (one decoder step, about 3 ms on the host, where whisper.cpp's own
-    // detection encodes a second, full window: about 2 s) and keeps the keyboard's unless another is at least 99% likely
-    // among them, or 95% from 4 s of audio. On 2,466 cuts of 1.5-10 s in 14 languages the most a wrong language reached
-    // was 0.98 below 3 s, 0.90 at 4 s and 0.56 from 5 s (benchmark/README.md). Whisper calls short Bokmål Nynorsk, so
+    // detection encodes a second, full window: about 2 s) and keeps the keyboard's unless another is at least 90% likely
+    // among them, 80% from 3 s of audio, 60% from 5 s. h4x: it was 99%, and 95% from 4 s, so that the keyboard's was next to
+    // never missed. But on 884 cuts of FLEURS in English, Spanish and Romanian, two allowed, that wrote the other one as the
+    // keyboard's in 34 of 100 at 2 s, 25 at 3 s and 10 at 4 s. Now it is 19, 8 and 4, and the keyboard's is missed in 3, 3 and 1
+    // where it was 1, 1 and 0 (cpp/ears: Blood STT asks the same model the same way and has the same limits). Whisper calls short Bokmål Nynorsk, so
     // "no" counts both; Danish is never a candidate. Only Spanish is translated; the others are transcribed.
     std::vector<int> ids, of;
     for (size_t i = 0; languages.size() > 1 && i < languages.size(); ++i) {
@@ -423,7 +425,7 @@ Java_ly_anoma_hex_speech_Whisper_decode(JNIEnv *env, jobject, jlong handle, jboo
     }
     const auto listen = [&](whisper_state *s) {
         if (!ids.empty()) hex_whisper_state_set_languages(s, ids.data(), of.data(), static_cast<int>(ids.size()),
-                                                          count < 4 * 16000 ? 0.99f : 0.95f, translate ? whisper_lang_id("es") : -1);
+                                                          count < 3 * 16000 ? 0.9f : count < 5 * 16000 ? 0.8f : 0.6f, translate ? whisper_lang_id("es") : -1);
     };
     listen(state.get());
     ggml_threadpool *pool = nullptr;

@@ -618,8 +618,8 @@ internal fun lastDictationLines(t: DictationTimes?): String = buildString {
 }
 
 /** Labs › Automatic listens for the language in the last dictation: the language written, whether that kept the keyboard's
- * (the first candidate) or switched from it, each candidate's probability against what a switch takes (hexspeech.cpp: 99%
- * under 4 s of audio, 95% from 4 s; [keptMs] decides, as the audio decoded is the kept audio, padded to 1.1 s), and the
+ * (the first candidate) or switched from it, each candidate's probability against what a switch takes (hexspeech.cpp: 90%
+ * under 3 s of audio, 80% under 5 s, then 60%; [keptMs] decides, as the audio decoded is the kept audio, padded to 1.1 s), and the
  * choice's time. Language names and numbers only. */
 internal fun languageWords(c: LanguageChoice, keptMs: Long): String = buildString {
     append("language ").append(c.language.label)
@@ -629,7 +629,7 @@ internal fun languageWords(c: LanguageChoice, keptMs: Long): String = buildStrin
     append("; ").append(c.candidates.indices.joinToString(", ") {
         String.format(Locale.ROOT, "%s %.1f%%", c.candidates[it].label, 100 * probabilities[it])
     })
-    append(if (keptMs < 4000) ", switching takes 99%" else ", switching takes 95%")
+    append(", switching takes ${if (keptMs < 3000) 90 else if (keptMs < 5000) 80 else 60}%")
     append(String.format(Locale.ROOT, "; chosen in %.1f ms", c.micros / 1000.0))
 }
 

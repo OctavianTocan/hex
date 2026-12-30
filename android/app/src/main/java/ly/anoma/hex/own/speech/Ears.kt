@@ -9,8 +9,9 @@ import ly.anoma.hex.BuildConfig
 import java.io.File
 import java.util.zip.GZIPInputStream
 
-/** Blood STT through libhexears.so, for the models that would run on transcribe.cpp, while its switch is on. A file it can't
- * read and a recording it fails at go to transcribe.cpp instead. [OwnSpeech] calls it, under the speech model's lock. */
+/** Blood STT through libhexears.so, for Hex's own models and those that would run on transcribe.cpp, while its switch is on. A
+ * file it can't read and a recording it fails at go to the engine they had before. [OwnSpeech] and SpeechModel call it, under
+ * the speech model's lock, and only one of them has a session at a time. */
 internal object Ears {
     private const val ON = "on"
     /** Times it was at work when the app ended, one after another. */
@@ -31,10 +32,11 @@ internal object Ears {
     /** After two such ends in a row it is left alone until somebody switches it on again. */
     fun broken(context: Context) = kept(context).getInt(LOST, 0) >= 2
 
-    fun runs(context: Context, model: Model) = offered && on(context) && !broken(context) && mark(model) !in refused(context)
+    /** [model]: its id, or the name of one of Hex's own files. */
+    fun runs(context: Context, model: String) = offered && on(context) && !broken(context) && mark(model) !in refused(context)
     private fun refused(context: Context) = kept(context).getStringSet(REFUSED, null).orEmpty()
-    private fun mark(model: Model) = "${BuildConfig.VERSION_CODE} ${model.id}"
-    fun refuse(context: Context, model: Model) = kept(context).edit { putStringSet(REFUSED, refused(context) + mark(model)) }
+    private fun mark(model: String) = "${BuildConfig.VERSION_CODE} $model"
+    fun refuse(context: Context, model: String) = kept(context).edit { putStringSet(REFUSED, refused(context) + mark(model)) }
 
     /** Marks it as being at work, so that an end of the app on the way is noticed the next time. */
     private inline fun <T> watched(context: Context, work: () -> T): T {
@@ -53,9 +55,11 @@ internal object Ears {
         Native.open(file.path.encodeToByteArray(), voice, threads)
     }
 
-    /** [among]: the languages to choose among when [language] is not given. */
-    fun decode(context: Context, session: Long, pcm: ShortArray, count: Int, language: String?, among: List<String>, words: List<String>, job: Long): String? {
-        val told = listOf(language.orEmpty(), among.joinToString(",")) + words.map { it.replace('\n', ' ') }
+    /** [among]: the languages to choose among when [language] is not given, the likeliest first. [english]: the one to write in
+     * English, "*" for any. [times]: when each word was said comes after the text, as from Parakeet.decode. */
+    fun decode(context: Context, session: Long, pcm: ShortArray, count: Int, language: String?, among: List<String>, words: List<String>, job: Long,
+               english: String = "", times: Boolean = false): String? {
+        val told = listOf(language.orEmpty(), among.joinToString(","), english, if (times) "times" else "") + words.map { it.replace('\n', ' ') }
         return watched(context) { Native.decode(session, pcm, count, told.joinToString("\n").encodeToByteArray(), job)?.decodeToString()?.trim() }
     }
 
