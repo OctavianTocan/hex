@@ -1,0 +1,13 @@
+--- a/src/framework/core/backend.cpp
++++ b/src/framework/core/backend.cpp
+@@ -19,9 +19,7 @@
+ namespace engine::core {
+ 
+ void ensure_backends_loaded() {
+-    if (ggml_backend_reg_count() == 0) {
+-        ggml_backend_load_all();
+-    }
++    // Hex: the processor's backend is linked in, and a keyboard's process never looks for more of them in files.
+ }
+ 
+ namespace {

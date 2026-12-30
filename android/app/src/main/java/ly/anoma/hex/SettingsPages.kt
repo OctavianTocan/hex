@@ -40,7 +40,7 @@ internal enum class Page(val title: Int) {
     Editing(R.string.own_editing_row), Live(R.string.own_live_style), Phrases(R.string.own_phrase_title),
     Clipboard(R.string.keyboard_menu_clipboard), Gestures(R.string.gestures_title), VoiceBehavior(R.string.voice_behavior),
     SoundPacks(R.string.sound_pack), PredictionModel(R.string.models_predict), GrammarModel(R.string.grammar_model_title),
-    RewriteModel(R.string.rewrite_model_title), SoundMix(R.string.sound_mix_title),
+    RewriteModel(R.string.rewrite_model_title), SoundMix(R.string.sound_mix_title), Voices(R.string.read_aloud),
     HardwareShortcuts(R.string.hardware_shortcut);
     val parent get() = when (this) {
         Diagnostics -> Labs
@@ -48,7 +48,7 @@ internal enum class Page(val title: Int) {
         Holds, HardwareShortcuts -> Gestures
         Phrases -> Suggestions
         Clipboard -> Privacy
-        VoiceBehavior -> Dictation
+        VoiceBehavior, Voices -> Dictation
         Tonette, SoundMix, SoundPacks -> Audio
         Sounds -> SoundMix
         PredictionModel, GrammarModel, RewriteModel -> Writing

@@ -140,7 +140,7 @@ internal fun ModelPage(languageSettings: () -> Unit) {
 
 /** One of a few, side by side. */
 @Composable
-private fun Tabs(names: List<String>, at: Int, choose: (Int) -> Unit) {
+internal fun Tabs(names: List<String>, at: Int, choose: (Int) -> Unit) {
     Row(Modifier.selectableGroup().padding(horizontal = 4.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         names.forEachIndexed { i, name ->
@@ -224,7 +224,7 @@ private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, route: Spe
 }
 
 @Composable
-private fun size(bytes: Long): String =
+internal fun size(bytes: Long): String =
     stringResource(R.string.own_model_mb, ((bytes + 500_000) / 1_000_000).toInt())
 
 /** Said before someone downloads 2 GB for nothing: the phone can never hold it, or can't right now. */

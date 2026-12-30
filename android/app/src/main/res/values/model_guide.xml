@@ -79,6 +79,7 @@
     <string name="use_kbwhispermedium">Swedish dictation with a language hint.</string>
     <string name="use_granitespeech5">Smallest selectable file covering English and Spanish.</string>
     <string name="use_kirinki110m">Dedicated English recognition. Small download, writes fillers as spoken.</string>
+    <string name="use_miskalenglish">English only, and the smallest there is. Writes no commas or question marks, and makes more mistakes when it is noisy.</string>
     <string name="example_fast" formatted="false">Upstream v2.0 · English LibriSpeech test-clean 2.4%. Exact conversion unverified.</string>
     <string name="example_parakeetunifiedenglish" formatted="false">English LibriSpeech test-clean · offline 1.63% (NVIDIA)</string>
     <string name="example_parakeetv2" formatted="false">Older English evaluation · eight sets, greedy decoding without a language model · 6.05%</string>
@@ -88,6 +89,7 @@
     <string name="example_underdogbark3clean" formatted="false">DisfluencySpeech · cleaned English references, 250 clips · 4.08%</string>
     <string name="example_kbwhispermedium" formatted="false">KBLab · Swedish FLEURS 6.6%, Common Voice 5.4%, NST 5.8%</string>
     <string name="example_kirinki110m" formatted="false">h4x test of this file · DisfluencySpeech, word for word · 3.5%, Parakeet 110M 5.5%</string>
+    <string name="example_miskalenglish" formatted="false">h4x test of this file · FLEURS English, 34 clips · clear 12.0%, with noise 24.3%</string>
     <string name="guide_loading">Downloading · %1$d%%</string>
     <string name="guide_waiting">Waiting for Wi-Fi</string>
     <string name="guide_stopped">Download stopped</string>

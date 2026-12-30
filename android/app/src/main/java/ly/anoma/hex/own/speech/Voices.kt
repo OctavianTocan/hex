@@ -1,0 +1,124 @@
+package ly.anoma.hex.own
+
+import android.app.ActivityManager
+import android.content.Context
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import ly.anoma.hex.speech.ModelStore
+import ly.anoma.hex.speech.SpeechModel
+
+/** Somebody a [VoiceModel] can speak as: one of its own by [id], or one kept in a file beside it. */
+internal class Speaker(val id: String, val name: String, private val language: String, val store: ModelStore?) {
+    fun speaks(language: String) = this.language == "*" || this.language == language
+}
+
+/** A voice from assets/models/voices.txt for reading aloud. [tongue] is what the model itself calls its language, for a family
+ * that has to be told when it is opened. */
+internal class VoiceModel(val id: String, val name: String, val family: String, val tongue: String, val languages: List<String>, val bytes: Long,
+                          val store: ModelStore, val speakers: List<Speaker>) {
+    fun speaks(language: String) = language in languages
+}
+
+/** Voices that are downloaded and run on the phone, through audio.cpp (cpp/voice.h) in a library of its own, which loads only
+ * once one of them reads something. */
+internal object Voices {
+    private const val FILE = "read"
+    /** What reading needs beside the file. */
+    private const val ROOM = 350_000_000L
+    private const val IDLE = 45L
+    /** The library is built with the same instructions as the one for language models. */
+    val able get() = Language.able
+
+    @Volatile private var read: List<VoiceModel>? = null
+    /** Lines of the file: a model, then its speakers, each starting with ">". */
+    fun all(context: Context): List<VoiceModel> = read ?: synchronized(this) {
+        read ?: context.applicationContext.assets.open("models/voices.txt").bufferedReader().useLines { parse(it) }.also { read = it }
+    }
+    private fun parse(lines: Sequence<String>): List<VoiceModel> {
+        val out = ArrayList<VoiceModel>()
+        var speakers = ArrayList<Speaker>()
+        for (line in lines) {
+            val part = line.split('\t')
+            if (line.startsWith(">")) {
+                val id = part[1]
+                val store = if (part.size > 4) ModelStore("voice-${out.last().id}-$id", part[4].toLong(), part[5], url(part[6]), "safetensors", wifiFirst = true) else null
+                speakers += Speaker(id, part[2], part[3], store)
+            } else if (line.isNotBlank()) {
+                speakers = ArrayList()
+                out += VoiceModel(part[0], part[1], part[2], part[3], part[4].split(' '), part[5].toLong(),
+                    ModelStore("voice-${part[0]}", part[5].toLong(), part[6], url(part[7]), "gguf", wifiFirst = true), speakers)
+            }
+        }
+        return out
+    }
+    private fun url(from: String) = "https://huggingface.co/$from"
+
+    /** Whether all it needs is on the phone. */
+    fun here(context: Context, model: VoiceModel, speaker: Speaker) =
+        model.store.installed(context) != null && (speaker.store == null || speaker.store.installed(context) != null)
+
+    private fun kept(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    /** "model/speaker" for a language, or null for the phone's own voice. */
+    fun choice(context: Context, language: String): String? = kept(context).getString(language, null)
+    fun choose(context: Context, language: String, model: VoiceModel?, speaker: Speaker?) =
+        kept(context).edit().apply { if (model == null || speaker == null) remove(language) else putString(language, "${model.id}/${speaker.id}") }.apply()
+
+    /** The voice picked for a language, once it is on the phone. */
+    fun picked(context: Context, language: String): Pair<VoiceModel, Speaker>? {
+        if (!able) return null
+        val (id, who) = choice(context, language)?.split('/')?.takeIf { it.size == 2 } ?: return null
+        val model = all(context).firstOrNull { it.id == id && it.speaks(language) } ?: return null
+        val speaker = model.speakers.firstOrNull { it.id == who && it.speaks(language) } ?: return null
+        return (model to speaker).takeIf { here(context, model, speaker) }
+    }
+
+    /** Gets the sound as it is made; false stops it. Called on the voice's own thread. */
+    fun interface Sound { fun sound(samples: ShortArray, rate: Int): Boolean }
+    enum class Said { Done, Stopped, Failed }
+
+    // One voice is in memory at a time, and one thread uses it.
+    private val worker = Executors.newSingleThreadScheduledExecutor { Thread(it, "h4x voice") }
+    private var handle = 0L
+    private var held: String? = null
+    private var uses = 0
+
+    /** Runs [work] on the voice's thread, after whatever it is doing. */
+    fun run(work: () -> Unit) { worker.execute { runCatching(work) } }
+
+    /** Only on the voice's thread. */
+    fun open(context: Context, model: VoiceModel): Boolean {
+        uses++
+        if (handle != 0L && held == model.id) return true
+        drop()
+        val file = model.store.verified(context) ?: return false
+        fun room() = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
+            .let { !it.lowMemory && it.availMem > model.bytes + ROOM }
+        if (!room()) { SpeechModel.releaseNow(); if (!room()) return false }
+        handle = try { Native.open(file.path.encodeToByteArray(), model.family.encodeToByteArray(), model.tongue.encodeToByteArray(), SpeechModel.threads) }
+            catch (_: LinkageError) { 0L }
+        held = model.id.takeIf { handle != 0L }
+        return handle != 0L
+    }
+    fun say(context: Context, text: String, language: String, speaker: Speaker, to: Sound): Said {
+        if (handle == 0L) return Said.Failed
+        val file: File? = speaker.store?.let { it.verified(context) ?: return Said.Failed }
+        return when (Native.say(handle, text.encodeToByteArray(), language.encodeToByteArray(), if (file == null) speaker.id.encodeToByteArray() else null,
+            file?.path?.encodeToByteArray(), 0f, to)) { 0 -> Said.Done; 1 -> Said.Stopped; else -> Said.Failed }
+    }
+    /** Gives the memory back once nobody has read anything for a while. */
+    fun rest() {
+        val then = uses
+        worker.schedule({ if (uses == then) drop() }, IDLE, TimeUnit.SECONDS)
+    }
+    /** Before a voice's file is deleted. */
+    fun forget() = run { drop() }
+    private fun drop() { if (handle != 0L) Native.free(handle); handle = 0L; held = null }
+
+    private object Native {
+        init { System.loadLibrary("hexvoice") }
+        external fun open(file: ByteArray, family: ByteArray, language: ByteArray, threads: Int): Long
+        external fun free(voice: Long)
+        external fun say(voice: Long, text: ByteArray, language: ByteArray, speaker: ByteArray?, file: ByteArray?, speed: Float, to: Sound): Int
+    }
+}

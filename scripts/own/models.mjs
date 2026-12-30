@@ -75,6 +75,9 @@ for (const [id, name, bytes, sha256, file, languages] of [
 // "own:" is a file on our update server (Models.kt), kept under the revision it was made from.
 rows.push(["Kirinki110M", "Kirinki 110M", 135373440, "804314144e0d156af1bf0541c4fa40db844a86e979e65070d071a9d0713051a4",
   "own:models/kirinki-110m/resolve/8ac5740cafdc1a3b3dbb1d7af26cead32ed9e716/kirinki-110m-Q8_0.gguf", "en", "", "", "", "", "", ""].join("\t"))
+// Freya's Miskal, the smallest of all, on its own engine (Freya.kt). What it needs beside this file is in the app.
+rows.push(["MiskalEnglish", "Freya Miskal", 5854208, "4e33219daf775b16fc2ea7decd5d8c689e833d67d9ad525382e9876e75b1030e",
+  "freyavoice/miskal-en/resolve/498b3147c4750e775a09d7de59778cbc600a9b82/miskal-en.fry", "en", "", "", "", "", "", ""].join("\t"))
 // Models that our engine can run and the Mac doesn't offer: small ones, and better ones for Spanish or Romanian. Each was opened with
 // the pinned engine and read 24 clear and 10 noisy FLEURS clips a language on a computer (audit in design/android-models.md).
 for (const [id, name, bytes, sha256, file, languages, hint] of [
@@ -86,6 +89,19 @@ for (const [id, name, bytes, sha256, file, languages, hint] of [
   ["ParakeetV3Small", "Parakeet v3, small", 485425504, "b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181", "handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q4_K_M.gguf", "bg hr cs da nl en et fi fr de el hu it lv lt mt pl pt ro ru sk sl es sv uk", ""],
   ["MoonshineBase", "Moonshine Base", 77476480, "7f0027dfd857d310b63a85ef57cadf183da712cc374f85a648f8bc18aaa2efc8", "handy-computer/moonshine-base-gguf/resolve/124f8cf8d3c1c56ad0f6ebc44aaafc0622e62d97/moonshine-base-Q8_0.gguf", "en", ""],
   ["MoonshineMedium", "Moonshine Medium", 295793568, "f7c9564249b508f6012927ec4f9e536087da53a7047f858ca9975bea5f75299e", "handy-computer/moonshine-streaming-medium-gguf/resolve/56302cde2ae162d1357a833d91775bcd06e91e1b/moonshine-streaming-medium-Q8_0.gguf", "en", ""],
+  ["MoonshineTiny", "Moonshine Tiny", 35466912, "2fd348d7b38f97d309cc3ec6848f3f57f537b80244950f07d2637e463f95a3a1", "handy-computer/moonshine-tiny-gguf/resolve/c71a93b8f1cb2b7f7336f31bb54bc96960c16f41/moonshine-tiny-Q8_0.gguf", "en", ""],
+  ["MoonshineSmall", "Moonshine Small", 198506848, "d03670f69629b649085d0f44a63d97668b4119117cc9611a4e4ad94341713dfc", "handy-computer/moonshine-streaming-small-gguf/resolve/e53f28b0cb90308390c852068b950a1aadd238b0/moonshine-streaming-small-Q8_0.gguf", "en", ""],
+  ["SenseVoiceSmall", "SenseVoice Small", 252684608, "6c759ee4c9748c9b3f7a5a60ca74f0f7e685fb9d45d1378fce7cfd62f59adf29", "handy-computer/SenseVoiceSmall-gguf/resolve/ff8f085a8fa2e5ccae0e849ef19ebc6dc18e608b/SenseVoiceSmall-Q8_0.gguf", "zh yue en ja ko", ""],
+  ["GraniteSpeech5English", "Granite Speech 5.0, English", 505606496, "0408fe0b33be19af5be423d8ba6b43768608b6f065e1ac97b78c84b55c140738", "handy-computer/granite-speech-5.0-470m-turboctc-gguf/resolve/0cf5be9f4bcd479989e6a24d142094d34d552daa/granite-speech-5.0-470m-turboctc-Q8_0.gguf", "en", ""],
+  ["NemotronStreamingEnglish", "Nemotron Streaming English", 475436032, "dc959ca31499b114e395c44eb4f0778968f20e5cfb03305a08a39925b2da8e1e", "handy-computer/nemotron-speech-streaming-en-0.6b-gguf/resolve/7df420cc3fb915a3b334560dac712af44fc41ef5/nemotron-speech-streaming-en-0.6b-Q4_K_M.gguf", "en", ""],
+  ["Qwen3Asr06BSmall", "Qwen3-ASR 0.6B, small", 589560480, "5b58f32a58ffa2c8783e0b0963485623e286e6272d953dfc9e28bc3447dee0c0", "handy-computer/Qwen3-ASR-0.6B-gguf/resolve/7e7c69a577fa2725dfedbe34b5e999336e30a19b/Qwen3-ASR-0.6B-Q4_K_M.gguf", "zh en yue ar de fr es pt id it ko ru th vi ja tr hi ms nl sv da fi pl cs fil fa el ro hu mk", "hint"],
+  ["Parakeet11BEnglish", "Parakeet 1.1B English", 825248000, "5c27d9289e23019c459b1cef87baa5b672343733ccd3762796e68aec447169cd", "handy-computer/parakeet-tdt_ctc-1.1b-gguf/resolve/3c3c2d921217597c4b3027e4012b524bad9c8bdc/parakeet-tdt_ctc-1.1b-Q4_K_M.gguf", "en", ""],
+  ["Canary1BFlash", "Canary 1B Flash", 677141344, "ba671f83391f22e81bb62b5d3a941d38afef7c14e56cbf24fbb455ca7de81f7a", "handy-computer/canary-1b-flash-gguf/resolve/c1a2a0729e7fe5c0ac99b5919fe274930b1b0793/canary-1b-flash-Q4_K_M.gguf", "en de es fr", "hint"],
+  ["WhisperLargeV3TurboSmall", "Whisper large-v3-turbo, small", 536069696, "c6e172d0074f0fa9440b88247854b50643cd4bb58b8515c797bbed16d858c7df", "handy-computer/whisper-large-v3-turbo-gguf/resolve/18ada752005f5fddef499256f9a458d0b37a203a/whisper-large-v3-turbo-Q4_K_M.gguf", "*", "hint"],
+  ["WhisperLargeV3", "Whisper large-v3", 997303008, "6fe933811cec4cd3159debc46520ecd3aac6c7e322ece2ac61fcfdab184e1fe0", "handy-computer/whisper-large-v3-gguf/resolve/274ad1d1cf680b7ee53cc70f78461394cd3a344b/whisper-large-v3-Q4_K_M.gguf", "*", "hint"],
+  ["GraniteSpeech412B", "Granite Speech 4.1 2B", 1602904896, "c63e6d7e2f4811a732f3870b48d122e38d5d19c6b60c9c0eee731b2be911916c", "handy-computer/granite-speech-4.1-2b-gguf/resolve/6c6a92dfc36d2b9eda767ef2fb2320237672c4b6/granite-speech-4.1-2b-Q4_K_M.gguf", "en fr de es pt ja", "hint"],
+  ["CanaryQwen25B", "Canary-Qwen 2.5B", 1737575808, "db5162229d6fa22597d06a613bd9b543eddb3ee02e6afc5e759120fde02bebf7", "handy-computer/canary-qwen-2.5b-gguf/resolve/a4480da236b7d99d7a12186868de021ef4ff5ced/canary-qwen-2.5b-Q4_K_M.gguf", "en", "hint"],
+  ["Voxtral3B", "Voxtral Mini 3B", 2984721056, "3a6717aa8f8989108d260cbd237584289eec43cc987e10133c33643515936205", "handy-computer/Voxtral-Mini-3B-2507-gguf/resolve/3d4e8e74a2ada47b400b2957575b2a9c058efe80/Voxtral-Mini-3B-2507-Q4_K_M.gguf", "en es fr pt hi de nl it", "hint"],
 ]) rows.push([id, name, bytes, sha256, file, languages, "", hint, "", "", "", ""].join("\t"))
 const out = `${root}android/app/src/main/assets/models/own.txt`
 writeFileSync(out, rows.join("\n") + "\n")
