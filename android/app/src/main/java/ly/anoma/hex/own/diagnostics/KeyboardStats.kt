@@ -13,14 +13,17 @@ internal object KeyboardStats {
 
     fun attach(noBackup: File) = LocalHistory.attach(noBackup)
 
-    @Synchronized fun restore(value: String) {
-        if (!configured && value in setOf("timings", "examples")) consent = Session()
+    /** The saved switch, unless it was already changed in this process. True when it turned recording on. */
+    @Synchronized fun restore(value: String): Boolean {
+        if (configured || value !in setOf("timings", "examples")) return false
+        consent = Session()
+        return true
     }
 
+    /** [LocalHistory.configure] calls this and remembers the choice. */
     @Synchronized fun configure(enabled: Boolean) {
         configured = true
         consent = if (enabled) Session() else null
-        LocalHistory.configure(enabled)
     }
 
     @Synchronized fun retireOffers() {

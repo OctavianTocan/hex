@@ -340,8 +340,10 @@ internal class KeyboardEngine(
         return true
     }
 
-    private fun trace(reason: Reason) {
-        if (CorrectionTrace.active && measureField()) CorrectionTrace.record(reason, predictionSettings())
+    /** [typed] and [meant] only say what kind of slip it was ([Slip]); neither is kept. */
+    private fun trace(reason: Reason, typed: String? = null, meant: String? = null, language: String? = null) {
+        if (CorrectionTrace.active && measureField()) CorrectionTrace.record(reason, predictionSettings(),
+            if (typed != null && meant != null) Slip.of(typed, meant) else null, language)
     }
 
     private fun tracePick(plan: EditorWord.Pick, success: Boolean) = trace(when {
@@ -1241,6 +1243,7 @@ internal class KeyboardEngine(
             append(text, at, text.length)
         }
         if (!swap(old, new)) return
+        for (fix in undos) trace(Reason.SENTENCE_CORRECTED, fix.original, fix.replacement, fix.language)
         val base = if (selStart >= 0 && selStart == selEnd) selStart - new.length else -1
         if (learnsTyping) for ((i, fix) in undos.withIndex()) {
             fixed(fix, text.substring(0, start) + new.substring(0, places[i].first))
@@ -1300,6 +1303,7 @@ internal class KeyboardEngine(
         for (fix in last.fixes) {
             // Once, as after any correction: the full stop may have been the mistake.
             if (learnsTyping) feedback.undo(fix.language, fix.original, fix.replacement)
+            trace(Reason.SENTENCE_UNDONE, fix.original, fix.replacement, fix.language)
             leaveAlone(fix.original); corrected.removeAll { it.first == fix }
             habitsOf(fix.replacement)?.unslipped(plain(fix.original), plain(fix.replacement))
         }
@@ -2048,7 +2052,13 @@ internal class KeyboardEngine(
             guard("fix", null) { corrector(w).let { by -> by.replacement()?.let { by.decoder.model.language to it } } } else null
         run {
             if (keptBefore != null) { learn(w, old, keptBefore); leaveAlone(old) }
-            over?.let { (language, fix) -> if (!sameSpelling(fix, old)) feedback.undo(language, old, fix) }
+            over?.let { (language, fix) -> if (!sameSpelling(fix, old)) {
+                feedback.undo(language, old, fix)
+                trace(Reason.TYPED_KEPT, old, fix, language)
+            } }
+            // A completion is no mistake; a spelling a letter or two away is one autocorrect left alone.
+            if (keptBefore == null && old.isNotEmpty() && !plain(text).startsWith(plain(old)) &&
+                ly.anoma.hex.own.SentenceCheck.near(plain(old), plain(text))) trace(Reason.FIXED_BY_HAND, old, text, w.decoder.model.language)
             if (old.isNotEmpty() && !exactField) guard("learning", Unit) { changed(old, text, b.dropLast(old.length)) }
             leaveAlone(text)
             // Looser fast taps: a correction picked for a fast word says its taps strayed further than they were read.
@@ -2198,7 +2208,7 @@ internal class KeyboardEngine(
                     undo = Undo(lang, fix.original, fix.replacement, speed, caret = selStart).also { fixed(it, b.dropLast(fix.original.length)) }
                     if (expectedCaret >= 0) recordExpectedCaret(expectedCaret + fix.replacement.length + 1 - fix.original.length)
                     teachEnd(b, fix); w.reset()
-                    trace(Reason.CORRECTION_ON_SPACE)
+                    trace(Reason.CORRECTION_ON_SPACE, fix.original, fix.replacement, lang)
                     afterSpace(now, deliberate, advanceBefore(b, fix.original.length, fix.replacement + " "))
                     undo?.let(::underline)
                     if (feedback.marksTakeFixSpace) anchors.fixedAnchor = anchors.spaceAnchor
@@ -2341,7 +2351,7 @@ internal class KeyboardEngine(
                     undo = Undo(lang, fix.original, fix.replacement, speed, trailing = put, caret = selStart).also { fixed(it, text.dropLast(fix.original.length)) }
                     if (caretBase >= 0) recordExpectedCaret(caretBase + fix.replacement.length + put.length - fix.original.length)
                     val after = advanceBefore(text, fix.original.length, fix.replacement + put)
-                    trace(Reason.CORRECTION_ON_MARK)
+                    trace(Reason.CORRECTION_ON_MARK, fix.original, fix.replacement, lang)
                     rememberMark(after)
                     wordEnded(after)
                     showPredictions(after)
@@ -2725,6 +2735,7 @@ internal class KeyboardEngine(
     private fun revert(last: Undo): Boolean {
         val b = before()
         if (last.caret < 0 || last.caret != selStart || !endsWith(last.committed) || !replace(last.committed, last.original)) return false
+        trace(Reason.CORRECTION_UNDONE, last.original, last.replacement, last.language)
         // A no-learning field still takes the undo; only the rejection is not remembered for next time.
         if (learnsTyping) {
             feedback.undo(last.language, last.original, last.replacement)
@@ -2933,6 +2944,7 @@ internal class KeyboardEngine(
         val s = swiped ?: return false
         val b = before()
         if (!SwipeText.takesBack(b, anchors.swipeAnchor, s.word, feedback.swipeDeleteLetters) || !replace(s.word, "")) return false
+        trace(Reason.SWIPE_TAKEN_BACK)
         adaptive?.forget()
         if (dictated != null) offerUndo(null)
         continuation.clear(); clearSpaces(); resetTyping()

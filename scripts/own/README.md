@@ -289,11 +289,15 @@ correct acceptance and overlapping suggestions receive no extra credit.
 ### Local analytics
 
 Performance and spacing have separate switches and separate delete actions. Stopping either
-keeps its history. Performance remembers the switch. Spacing starts off after a process restart.
+keeps its history. `LocalHistory` remembers both switches in `consent` and `consent-spacing`,
+replaced through AtomicFile, and turns them on again when the process starts. The page reads
+`LocalHistory.since`, never a copy. A correction event holds a reason, a `Slip` (the kind of
+difference, worked out in memory), the language, the settings and the time to the minute.
 Both histories live in the no-backup directory. On upgrade, import both old logs once without
 example text or IDs. Offer identity stays in memory. A pick records its original source and settings.
 Refresh captures a review boundary. Page summaries cover the displayed records only. Manual
-JSON Lines export streams everything up to that boundary, oldest first. Deleting the local history
+JSON Lines export streams everything up to that boundary, oldest first. Share local analytics
+puts both files and a README in one zip in `cache/analytics-out`, after saying what is in it. Deleting the local history
 does not remove an exported document. Keep these records out of backups, crash reports,
 templates and updates. A dismissal or a backspace alone does not establish a mistake.
 
