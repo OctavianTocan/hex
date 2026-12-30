@@ -143,6 +143,9 @@ integration. Running `update.sh` includes publication.
   ensemble uses agreement, frequency, competing continuations, spelling and the neural
   scores for each word in the suggestion. Each keyboard language loads its own assets on demand.
   Classic English, LFM2.5 230M and Gemini Nano retain their existing selection IDs.
+  Android refuses Gemini Nano (`BACKGROUND_USE_BLOCKED`) while another app is in front, which is
+  where a keyboard types. `PhoneWriter` then rests it for ten minutes, or until someone types in
+  h4x itself, and LFM2.5 answers if it is downloaded. Local analytics records the reason as a Refusal.
   The three strip suggestions have their own ranking. For ghost text, a confident local
   fallback may win if a selected model is slow. An answer never
   replaces a suggestion already on screen.

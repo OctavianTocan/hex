@@ -13,10 +13,8 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -76,11 +74,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val slotRow = LinearLayout(context)
     // Android's inline autofill suggestions (Labs › Keyboard › Password manager suggestions), in the
     // slots' place while the service has any: its own chips, which Hex lays out and never reads.
-    private val inlineArea = LinearLayout(context)
-    private val inlineRow = HorizontalScrollView(context)
-    private val inlineChips = LinearLayout(context)
-    // Pinned suggestions may not scroll (Android's inline contract), so they sit at the area's edge.
-    private val inlinePinned = LinearLayout(context)
+    private val inlineArea = ly.anoma.hex.own.AutofillRow(context)
     // Android can post a click after ACTION_UP. Bind it to the word under the
     // finger, including long presses, even if a delayed refresh arrives meanwhile.
     private inner class SuggestionSlot(val index: Int) : FrameLayout(this@StripView.context) {
@@ -408,14 +402,6 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             slotRow.addView(slotViews[i], LinearLayout.LayoutParams(0, -1, 1f))
         }
         idleRow.addView(slotRow, LinearLayout.LayoutParams(0, -1, 1f))
-        inlineArea.orientation = LinearLayout.HORIZONTAL
-        inlineArea.gravity = Gravity.CENTER_VERTICAL
-        inlineChips.gravity = Gravity.CENTER_VERTICAL
-        inlineRow.isHorizontalScrollBarEnabled = false
-        inlineRow.addView(inlineChips, FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, -1))
-        inlineArea.addView(inlineRow, LinearLayout.LayoutParams(0, -1, 1f))
-        inlinePinned.gravity = Gravity.CENTER_VERTICAL
-        inlineArea.addView(inlinePinned, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, -1))
         inlineArea.visibility = GONE
         idleRow.addView(inlineArea, LinearLayout.LayoutParams(0, -1, 1f))
         toolsRow.visibility = GONE
@@ -800,20 +786,16 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
      * Two empty lists bring the slots and their words back; a note or notice still has the line to
      * itself, and the chips return after it. */
     fun inlineSuggestions(unpinned: List<View>, pinned: List<View>) {
-        fillInline(inlineChips, unpinned)
-        fillInline(inlinePinned, pinned)
+        inlineArea.show(unpinned, pinned, autofillRoom)
         update()
     }
-    /** A chip keeps the size Android inflated it at: InlineContentView has no onMeasure, so its
-     * content would measure nothing if this row wrapped it. */
-    private fun fillInline(row: LinearLayout, views: List<View>) {
-        row.removeAllViews()
-        for (view in views) {
-            val params = LinearLayout.LayoutParams(view.layoutParams
-                ?: ViewGroup.LayoutParams(dp(56), dp(30)))
-            params.marginEnd = dp(6)
-            row.addView(view, params)
-        }
+    /** What the two buttons leave between them, in pixels. */
+    val autofillRoom: Int get() {
+        val whole = if (width > 0) width else resources.displayMetrics.widthPixels
+        val lead = if (ime.feedback.keyboardTools && !compact) (if (pixel) cancelWidth else dp(44)) else 0
+        // Without the tools button the menu's ⋯ stands beside the chips.
+        val menu = if (lead == 0 && !compact) dp(44) else 0
+        return whole - 2 * side - lead - menu - if (pixel) cancelWidth else hexWidth
     }
     fun update() {
         updateDot?.visibility = if (idle && updateAvailable && !choosing) VISIBLE else GONE
@@ -827,7 +809,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val picture = if (idle && !choosing && !spoken && !noted && !undo && !compact && !ime.engine.secure) ime.pictures.offer() else null
         pictureChip.show(picture)
         val chips = idle && !choosing && !spoken && !noted && !undo && picture == null &&
-            (inlineChips.childCount > 0 || inlinePinned.childCount > 0)
+            inlineArea.filled
         // Typing uses up the copy that was offered, as a tap or its ✕ does; next words only stand back for it.
         if (!onlyNext) copy?.let { ClipboardHistory.offered(it.copiedAt) }
         val fresh = JustCopied.offer(enabled = ime.feedback.offerCopied, history = ime.feedback.clipboardHistory,
@@ -889,11 +871,18 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         toolsKey.visibility = if (lead) VISIBLE else GONE
         swapping = swap
         val private = ly.anoma.hex.own.PrivateTyping.on(context)
-        if (private != masked) {
-            masked = private
-            (icon(toolsKey) as ImageView).setImageResource(host.paints.icon(if (private) R.drawable.ic_own_private else R.drawable.ic_tools))
+        // The four squares open the menu. While the key only changes the line, it shows which line comes next.
+        val glyph = when {
+            pinned -> R.drawable.ic_own_show_words
+            private -> R.drawable.ic_own_private
+            swap -> R.drawable.ic_own_show_tools
+            else -> R.drawable.ic_tools
         }
-        icon(toolsKey).turnInto(toolsBack, choosing || pinned)
+        if (glyph != toolsGlyph) {
+            toolsGlyph = glyph
+            (icon(toolsKey) as ImageView).setImageResource(host.paints.icon(glyph))
+        }
+        icon(toolsKey).turnInto(toolsBack, choosing)
         toolsKey.contentDescription = context.getString(when {
             choosing -> R.string.own_back
             pinned -> R.string.keyboard_tools_hide
@@ -954,8 +943,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         hexKey.visibility = if (choosing && statusText.text == context.getString(R.string.own_edit)) INVISIBLE else VISIBLE
     }
     private var roundBack = false
-    /** The menu key wears the mask of private typing. */
-    private var masked = false
+    /** What the tools key shows: the menu, the mask of private typing, or the line it changes to. */
+    private var toolsGlyph = R.drawable.ic_tools
 
     /** Shows [phase]'s strip; [note] says [hint] is a dictation's note. The caller has already closed the menu if
      * dictation is running. */

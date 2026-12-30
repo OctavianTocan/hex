@@ -288,7 +288,7 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
             else BuiltInGuide(if (index == 2) R.string.guide_nano else R.string.guide_local)
         }
     }
-    if (choice == 1) Card {
+    if (choice == 1 || choice == 2 && !Language.words.here(context)) Card {
         Entry(stringResource(R.string.models_predict), stringResource(R.string.ghost_download), action = downloads, noteLines = Int.MAX_VALUE)
     }
     if (choice == 2 && nano != PhoneWriter.Status.Ready) Card {

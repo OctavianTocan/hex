@@ -66,8 +66,6 @@ class HexRecognitionService : RecognitionService() {
         callback.onSupportResult(RecognitionSupport.Builder().setInstalledOnDeviceLanguages(languages()).build())
     }
 
-    private class EmptySegment : Exception()
-
     private inner class Recording(val pipe: ParcelFileDescriptor, val to: Callback, val partial: Boolean,
                                   val options: ly.anoma.hex.speech.SpeechOptions) {
         val decoder = LocalSpeech(applicationContext)
@@ -112,9 +110,8 @@ class HexRecognitionService : RecognitionService() {
                         if (cancelled) return
                         if (voiced > 160) {
                             val text = decoder.decode(pcm,count,options,job).text.orEmpty().trim()
-                            // A failed voiced segment invalidates the whole pipe. Never
-                            // return the first part of a recording as a final answer.
-                            if (options.modelId.isNotEmpty() && text.isEmpty()) throw EmptySegment()
+                            // Noise gives no words and costs only itself. A chosen model that fails
+                            // throws instead, so an answer never leaves out part of the recording.
                             if (text.isNotEmpty()) {
                                 if (words.isNotEmpty()) words.append(' ')
                                 words.append(text)
@@ -153,8 +150,6 @@ class HexRecognitionService : RecognitionService() {
                     flush(true)
                 }
                 finish(words.toString(), SpeechRecognizer.ERROR_NO_MATCH)
-            } catch (_: EmptySegment) {
-                finish("",SpeechRecognizer.ERROR_NO_MATCH)
             } catch (_: ly.anoma.hex.own.SpeechUnavailable) {
                 finish("",SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
             } catch (_: UnsatisfiedLinkError) {

@@ -39,7 +39,7 @@ internal class PillMiddle(private val ime: HexKeyboard, private val tools: Boole
         setOnClickListener { act() }
     }
     private val row = BarRow(ime, BarTool.entries.associateWith { tool -> icon(tool.icon, tool.title) { use(tool) } }, edge = 4f)
-    private val swap = icon(R.drawable.ic_tools, R.string.keyboard_tools_show) { pinned = !pinned; arrange() }
+    private val swap = icon(R.drawable.ic_own_show_tools, R.string.keyboard_tools_show) { pinned = !pinned; arrange() }
     private val slots = List(Suggestion.SLOTS) { at ->
         TextView(ime).apply {
             gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false
@@ -62,6 +62,8 @@ internal class PillMiddle(private val ime: HexKeyboard, private val tools: Boole
         val worded = words && offered.any { it != null } && !(tools && pinned)
         swap.visibility = if (tools && words && offered.any { it != null }) VISIBLE else GONE
         swap.contentDescription = ime.getString(if (worded) R.string.keyboard_tools_show else R.string.keyboard_tools_hide)
+        swap.tooltipText = swap.contentDescription
+        (swap.getChildAt(0) as ImageView).setImageResource(look.icon(if (worded) R.drawable.ic_own_show_tools else R.drawable.ic_own_show_words))
         swap.isSelected = !worded
         slots.forEachIndexed { i, slot -> slot.visibility = if (worded && offered[i] != null) VISIBLE else GONE }
         row.visibility = if (tools && !worded) VISIBLE else GONE
