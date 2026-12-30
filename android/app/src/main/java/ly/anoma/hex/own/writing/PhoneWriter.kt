@@ -39,6 +39,24 @@ internal object PhoneWriter {
         }
         return false
     }
+    /** Typing in h4x itself, where Android lets Nano answer after refusing it behind another app. */
+    @Synchronized fun inside() {
+        if (trouble.value?.message != R.string.nano_foreground) return
+        retryAt = 0
+        trouble.value = null
+    }
+    /** Why Nano gave no answer, for the local analytics. Never anything it said. */
+    private fun reason(error: Throwable?) = when (error) {
+        null -> "incomplete"
+        is TimeoutCancellationException -> "timed out"
+        is GenAiException -> when (error.errorCode) {
+            GenAiException.ErrorCode.BACKGROUND_USE_BLOCKED -> "blocked behind another app"
+            GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED -> "battery limit"
+            GenAiException.ErrorCode.BUSY -> "busy"
+            else -> "error ${error.errorCode}"
+        }
+        else -> "error"
+    }
     fun canPredict() = status.value == Status.Ready && now() >= retryAt && running == null && test == null
     @Synchronized private fun outcome(ok: Boolean, error: Throwable? = null) {
         if (ok) {
@@ -59,7 +77,11 @@ internal object PhoneWriter {
                 wait = delay ?: 3_600_000L
                 R.string.nano_quota
             }
-            GenAiException.ErrorCode.BACKGROUND_USE_BLOCKED -> R.string.nano_foreground
+            GenAiException.ErrorCode.BACKGROUND_USE_BLOCKED -> {
+                // Asking again in the same app gets the same answer. [inside] lifts this in h4x itself.
+                wait = 600_000L
+                R.string.nano_foreground
+            }
             GenAiException.ErrorCode.NOT_ENOUGH_DISK_SPACE -> R.string.nano_storage
             GenAiException.ErrorCode.NEEDS_SYSTEM_UPDATE, GenAiException.ErrorCode.AICORE_INCOMPATIBLE -> R.string.nano_update
             GenAiException.ErrorCode.FEATURE_NOT_FOUND, GenAiException.ErrorCode.NOT_SUPPORTED,
@@ -228,7 +250,8 @@ internal object PhoneWriter {
     @Volatile private var predicting: Job? = null
     fun stopPrediction() { predicting?.cancel() }
 
-    @Synchronized fun predict(prompt: String, current: () -> Boolean, done: (String?) -> Unit) {
+    /** [refused] hears why Nano was asked and gave nothing. */
+    @Synchronized fun predict(prompt: String, current: () -> Boolean, refused: (String) -> Unit = {}, done: (String?) -> Unit) {
         if (!current()) return
         stopPrediction()
         if (!canPredict()) { done(null); return }
@@ -245,10 +268,13 @@ internal object PhoneWriter {
                     } finally { client.close() }
                 }
             } catch (e: Exception) { failure = e; null } catch (e: LinkageError) { failure = e; null }
+            val answered = failure is GenAiException || current() && (failure !is CancellationException || failure is TimeoutCancellationException)
+            if (isActive && text == null && answered) refused(reason(failure))
             // A fast local answer can win before AICore reports a quota. Respect
             // that delay even though this particular draft no longer needs it.
             if (isActive && failure is GenAiException && !current()) {
                 if (failure.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED ||
+                    failure.errorCode == GenAiException.ErrorCode.BACKGROUND_USE_BLOCKED ||
                     failure.errorCode == GenAiException.ErrorCode.BUSY) outcome(false, failure)
             } else if (isActive && current()) {
                 outcome(!text.isNullOrBlank(),failure)
@@ -274,7 +300,7 @@ internal fun PhoneWriterCard(showPreference: Boolean = true, changed: () -> Unit
     val ghost by PhoneWriter.ghost.collectAsState()
     val view = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(view) {
-        val listener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused -> if (focused) PhoneWriter.foreground() }
+        val listener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused -> if (focused) { PhoneWriter.inside(); PhoneWriter.foreground() } }
         view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
         onDispose { if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
     }

@@ -42,6 +42,10 @@ Source: Tavi, toolbar toggle, 2026-12-30.
 The next-word strip MUST preserve the selected predictor, apply existing vocabulary restrictions and ignore stale results. A delayed downloaded response MUST NOT replace a published contextual offer. Strip ranking MUST NOT change the correction or ghost phrase scoring policy.
 Source: Tavi, settings and prediction quality follow-up, 2026-12-29.
 
+@cc [owner:OctavianTocan,label:android] nano-behind-apps
+Android MAY refuse Gemini Nano while another app is in front. Ghost text MUST then ask the downloaded model, else h4x Context, without waiting for Nano again in that app. Opted-in analytics MUST record why Nano gave no answer, never what it was asked or said.
+Source: Tavi, ghost text follow-up, 2026-12-30.
+
 @cc [owner:OctavianTocan,label:android] radiance-dictation
 Radiance MUST remain an optional recording scene. Its preview and keyboard MUST share the renderer, and its exit MUST NOT delay delivery or a new take.
 Every recording scene MUST run across the whole bar behind the controls in Standard, Compact and the small bar. The Radiance glow MUST fill the rounded recording field to both ends without rectangular insets, including in the preview and exit overlay.
