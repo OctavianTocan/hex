@@ -202,8 +202,10 @@ internal object SpeechModel {
         prepareOwn(app,options)
         if (abandoned == job) return Decoded(null)
         decodeStarts()
-        modelUsed = model.name
-        val text = OwnSpeech.decode(pcm,count,model.language(options),model.among(options),options.recognitionHints,job)
+        fun heard() = OwnSpeech.decode(app,pcm,count,model.language(options),model.among(options),options.recognitionHints,job)
+        modelUsed = OwnSpeech.name(model)
+        var text = heard()
+        if (text == null && abandoned != job && OwnSpeech.otherwise(app,model)) { prepareOwn(app,options); modelUsed = OwnSpeech.name(model); text = heard() }
         if (text == null && abandoned != job) throw ly.anoma.hex.own.SpeechUnavailable(
             app.getString(ly.anoma.hex.R.string.voice_decode_error,model.name))
         return Decoded(text)

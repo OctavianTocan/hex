@@ -120,7 +120,10 @@ extern "C" JNIEXPORT void JNICALL
 Java_ly_anoma_hex_own_Ears_00024Native_cancel(JNIEnv *, jobject, jlong job) {
     std::lock_guard<std::mutex> hold(marks);
     if (running == job) stop = true;
-    else if (cancelled.size() < 64) cancelled.insert(job);
+    else {
+        cancelled.insert(job);
+        if (cancelled.size() > 64) cancelled.erase(cancelled.begin());
+    }
 }
 // UTF-8, or null when it was cancelled or failed.
 extern "C" JNIEXPORT jbyteArray JNICALL

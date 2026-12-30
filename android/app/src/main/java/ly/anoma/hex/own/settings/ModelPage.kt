@@ -135,6 +135,12 @@ internal fun ModelPage(languageSettings: () -> Unit) {
     if (rest.isNotEmpty()) ly.anoma.hex.Fold(R.string.own_model_not, rest.size.toString(), initial = rest.any { it.id == chosen }) {
         Group(null, ranking.sorted(rest, by), chosen, route, null)
     }
+    if (Ears.offered) Card {
+        ly.anoma.hex.Toggle(stringResource(R.string.ears), stringResource(when {
+            !Ears.on(context) || !Ears.broken(context) -> R.string.ears_detail
+            else -> R.string.ears_broken
+        }), Ears.on(context)) { on -> Ears.choose(context, on); ly.anoma.hex.speech.SpeechModel.releaseSoon() }
+    }
     Comparisons(all)
 }
 

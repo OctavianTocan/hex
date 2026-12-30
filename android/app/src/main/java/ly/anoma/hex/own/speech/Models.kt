@@ -9,7 +9,8 @@ import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.ModelStore
 import ly.anoma.hex.speech.SpeechOptions
 
-internal enum class Engine(val extension: String) { Transcribe("gguf"), Tiny("tzf.gz"), Freya("fry") }
+/** [Blood] is no model's own: it runs those of [Transcribe] while [Ears] is on. */
+internal enum class Engine(val extension: String) { Transcribe("gguf"), Tiny("tzf.gz"), Freya("fry"), Blood("gguf") }
 
 /** What [Model.errors] was counted on. [dataset] is null where the source didn't say. */
 internal data class ErrorTest(val language: String, val dataset: String?, val letters: Boolean)
