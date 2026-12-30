@@ -18,8 +18,8 @@ public:
     static std::unique_ptr<Voice> open(const std::string &file, const std::string &family, const std::string &language, int threads) {
         auto voice = std::unique_ptr<Voice>(new Voice());
         voice->threads = threads;
-        // These hear the language from the text, and refuse to be told.
-        voice->told = family != "gradium_phonon" && family.rfind("pocket_tts", 0) != 0;
+        // These hear the language from the text or know it from the speaker, and refuse to be told another name for it.
+        voice->told = family != "gradium_phonon" && family != "kokoro_tts" && family.rfind("pocket_tts", 0) != 0;
         if (audiocpp_registry_create(nullptr, &voice->registry) != AUDIOCPP_OK) return nullptr;
         Options load;
         if (!language.empty()) audiocpp_options_set(load.all, "language", language.c_str());

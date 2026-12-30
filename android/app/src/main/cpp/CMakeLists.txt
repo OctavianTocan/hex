@@ -118,8 +118,8 @@ add_custom_command(TARGET hexwords POST_BUILD VERBATIM
 
 # Our own: audio.cpp for the voices that read aloud (own/speech/Voices.kt) and for knowing somebody's voice again in another
 # meeting (own/meeting/MeetingVoices.kt), in a library of its own that is loaded only once a model for one of them was downloaded.
-# It has more than a hundred models; AUDIOCPP_MODELS names the ones the app offers. Kokoro and Piper aren't among
-# them: they need eSpeak-ng, whose data can't be made while building for another processor. Its ggml.c mixes both kinds of line endings,
+# It has more than a hundred models; AUDIOCPP_MODELS names the ones the app offers. Kokoro needs eSpeak-ng to know how words sound:
+# audio-espeak.patch builds that for Android too, and its data is in assets/espeak. Its ggml.c mixes both kinds of line endings,
 # which the patch doesn't fit, so those go first. Like llama.cpp, it needs a processor with the dot product instructions.
 find_program(SED_EXECUTABLE sed REQUIRED)
 ExternalProject_Add(audio_cpp
@@ -131,19 +131,21 @@ ExternalProject_Add(audio_cpp
     PATCH_COMMAND ${SED_EXECUTABLE} -i "s/\\r$//" external/ggml/src/ggml.c
           COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -d external -i ${CMAKE_CURRENT_LIST_DIR}/ggml-no-debugger.patch
           COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/audio-no-loader.patch
+          COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/audio-espeak.patch
     CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DANDROID_ABI=${ANDROID_ABI}
         -DANDROID_PLATFORM=${ANDROID_PLATFORM} -DANDROID_STL=${ANDROID_STL}
         -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=${ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES}
         -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM} -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON
         "-DCMAKE_C_FLAGS=${HEXENGLISH_FLAGS}" "-DCMAKE_CXX_FLAGS=${HEXENGLISH_FLAGS} -fvisibility-inlines-hidden"
         -DAUDIOCPP_DEPLOYMENT_BUILD=ON -DAUDIOCPP_MODEL_SET=custom
-        -DAUDIOCPP_MODELS=pocket_tts|pocket_tts_small|supertonic|neutts_mini|speaker_encoders
+        -DAUDIOCPP_MODELS=pocket_tts|pocket_tts_small|supertonic|neutts_mini|kokoro_tts|speaker_encoders -DAUDIOCPP_STATIC_ESPEAK=ON
         -DAUDIOCPP_BUILD_C_API=ON -DAUDIOCPP_BUILD_C_API_STATIC=ON -DENGINE_ENABLE_OPENMP=OFF -DGGML_OPENMP=OFF
         -DENGINE_ENABLE_LLAMAFILE=OFF -DENGINE_ENABLE_NATIVE_CPU=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target audiocpp_static --parallel 4
     INSTALL_COMMAND ""
     BUILD_BYPRODUCTS <BINARY_DIR>/bin/libaudiocpp.a <BINARY_DIR>/libengine_runtime.a <BINARY_DIR>/libcjson_vendor.a
         <BINARY_DIR>/libyaml_vendor.a <BINARY_DIR>/external/sentencepiece/src/libsentencepiece.a <BINARY_DIR>/ggml/src/libggml.a
+        <BINARY_DIR>/_deps/espeak-static/build/lib/libespeak-ng.a <BINARY_DIR>/_deps/espeak-static/build/lib/libucd.a
         <BINARY_DIR>/ggml/src/libggml-cpu.a <BINARY_DIR>/ggml/src/libggml-base.a)
 ExternalProject_Get_Property(audio_cpp SOURCE_DIR BINARY_DIR)
 add_library(hexvoice SHARED voices.cpp)
@@ -152,6 +154,7 @@ target_compile_features(hexvoice PRIVATE cxx_std_17)
 target_include_directories(hexvoice PRIVATE ${SOURCE_DIR}/include)
 target_link_libraries(hexvoice PRIVATE -Wl,--start-group ${BINARY_DIR}/bin/libaudiocpp.a ${BINARY_DIR}/libengine_runtime.a
     ${BINARY_DIR}/libcjson_vendor.a ${BINARY_DIR}/libyaml_vendor.a ${BINARY_DIR}/external/sentencepiece/src/libsentencepiece.a
+    ${BINARY_DIR}/_deps/espeak-static/build/lib/libespeak-ng.a ${BINARY_DIR}/_deps/espeak-static/build/lib/libucd.a
     ${BINARY_DIR}/ggml/src/libggml.a ${BINARY_DIR}/ggml/src/libggml-cpu.a ${BINARY_DIR}/ggml/src/libggml-base.a
     -Wl,--end-group android log)
 # The C++ library marks the types behind std::function as visible, whatever the flags say; the list hides them again.

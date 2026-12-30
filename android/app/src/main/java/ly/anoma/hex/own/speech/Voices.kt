@@ -2,7 +2,10 @@ package ly.anoma.hex.own
 
 import android.app.ActivityManager
 import android.content.Context
+import android.system.ErrnoException
+import android.system.Os
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import ly.anoma.hex.speech.ModelStore
@@ -86,6 +89,26 @@ internal object Voices {
     /** Runs [work] on the voice's thread, after whatever it is doing. [failed] hears of anything that went wrong in it. */
     fun run(failed: () -> Unit = {}, work: () -> Unit) { worker.execute { try { work() } catch (_: Throwable) { failed() } } }
 
+    /** Kokoro reads how words sound, which eSpeak tells it from files: the ones in the app are written out once for each version of it. */
+    private fun sounds(context: Context): Boolean = try {
+        val all = File(context.noBackupFilesDir, "espeak")
+        val mine = File(all, context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toString())
+        if (!mine.isDirectory) {
+            all.deleteRecursively()
+            val part = File(all, "part")
+            fun copy(path: String) {
+                val inside = context.assets.list(path).orEmpty()
+                if (inside.isNotEmpty()) inside.forEach { copy("$path/$it") }
+                else File(part, "espeak-ng-data" + path.removePrefix("espeak")).also { it.parentFile?.mkdirs() }.outputStream()
+                    .use { to -> context.assets.open(path).use { it.copyTo(to) } }
+            }
+            copy("espeak")
+            if (!part.renameTo(mine)) throw IOException()
+        }
+        Os.setenv("AUDIOCPP_ESPEAK_DATA", File(mine, "espeak-ng-data").path, true)
+        true
+    } catch (_: IOException) { false } catch (_: ErrnoException) { false }
+
     /** Only on the voice's thread. */
     fun open(context: Context, model: VoiceModel): Boolean {
         uses++
@@ -95,6 +118,7 @@ internal object Voices {
         fun room() = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
             .let { !it.lowMemory && it.availMem > model.bytes + ROOM }
         if (!room()) { SpeechModel.releaseNow(); if (!room()) return false }
+        if (model.family == "kokoro_tts" && !sounds(context)) return false
         handle = try { Native.open(file.path.encodeToByteArray(), model.family.encodeToByteArray(), model.tongue.encodeToByteArray(), SpeechModel.threads) }
             catch (_: LinkageError) { 0L }
         held = model.id.takeIf { handle != 0L }

@@ -36,6 +36,12 @@ MODELS = [
     ('neutts-mini', 'NeuTTS Mini', 'neutts_mini', '', 'en es de fr it pt', 'NeuTTS-Mini-1-GGUF/neutts-mini-1-q8_0.gguf',
      [(n, n.capitalize(), l, None) for l, names in {'en': 'amelia oscar', 'es': 'lucia carmen diego', 'de': 'jonas lena felix', 'fr': 'camille chloe louis',
                                                     'it': 'giulia marco', 'pt': 'rafael beatriz'}.items() for n in names.split()]),
+    # The first letter of a Kokoro speaker says the language: a is American, b is British.
+    ('kokoro', 'Kokoro', 'kokoro_tts', '', 'en es fr it pt', 'Kokoro-82M-GGUF/kokoro-82m-q8_0.gguf',
+     [(n, n[3:].capitalize() + (', British' if n[0] == 'b' else ''), {'a': 'en', 'b': 'en', 'e': 'es', 'f': 'fr', 'i': 'it', 'p': 'pt'}[n[0]], None) for n in
+      ('af_heart af_bella af_nicole af_alloy af_aoede af_jessica af_kore af_nova af_river af_sarah af_sky am_michael am_fenrir am_puck am_adam '
+       'am_echo am_eric am_liam am_onyx am_santa bf_emma bf_alice bf_isabella bf_lily bm_george bm_daniel bm_fable bm_lewis '
+       'ef_dora em_alex em_santa ff_siwis if_sara im_nicola pf_dora pm_alex pm_santa').split()]),
 ]
 
 wanted = [p for m in MODELS for p in [m[5]] + [s[3] for s in m[6] if s[3]]]
