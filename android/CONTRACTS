@@ -154,6 +154,10 @@ Source: Tavi, the draft never had the opacity that was set, 2026-12-30.
 Typing settings MUST live in one of six places by what they are about: Corrections and punctuation, Tap accuracy, Thumb fitting, Learning, Suggestions, Gestures. Each control MUST appear once, except resets, which Learning lists together. Settings that change how a tap is read MUST name the setting they need and say what separates them. Regrouping or rewording a setting MUST NOT change its stored key, value or default.
 Source: Tavi, typing settings audit and approved six-section layout, 2026-12-30.
 
+@cc [owner:OctavianTocan,label:android] read-aloud
+Read aloud MUST start only from a tap, read the selection or else the whole field, and MUST say so when the app gives neither whole. It MUST use a voice on the phone, never one that needs a connection. It MUST NOT run in passwords, private typing or fields that ask not to be learned from, and MUST keep nothing. It MUST stop with the field, the keyboard, another page or a dictation, before the microphone opens. Going on after a pause MUST start at the word that was being said.
+Source: Tavi, text to speech in the bar, 2026-12-30.
+
 @cc [owner:OctavianTocan,label:android] rounded-top-corners
 With Rounded top corners on, the full keyboard MUST curve up into both lower corners of the app, above whichever row is first: the editing toolbar when it shows, otherwise the strip. The corners MUST take that row's color, gradient or photo.
 The band they stand in MUST stay the app's: it takes no touch, and the app is laid out down to the first row. The small voice bar and the voice-only bar have none.

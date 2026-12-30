@@ -625,6 +625,8 @@ class HexKeyboard : InputMethodService() {
             view?.status(capture.phase, idleHint())
             return false
         }
+        // The microphone would hear it.
+        view?.stopReading()
         // Hardware shortcuts can arrive while the picker hides the microphone strip.
         view?.closeEmoji()
         view?.clearPreviews()

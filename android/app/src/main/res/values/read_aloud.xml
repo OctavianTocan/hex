@@ -1,0 +1,11 @@
+<resources>
+    <string name="read_aloud">Read aloud</string>
+    <string name="read_stop">Stop reading</string>
+    <string name="read_pause">Pause reading</string>
+    <string name="read_resume">Go on reading</string>
+    <string name="read_starting">Getting the voice ready</string>
+    <string name="read_no_voice">No offline voice for this language. Install one in Android’s text-to-speech settings.</string>
+    <string name="read_failed">Android’s voice stopped.</string>
+    <string name="read_nothing">There is no text to read.</string>
+    <string name="read_select">This app doesn’t share its whole text. Select what to read first.</string>
+</resources>
