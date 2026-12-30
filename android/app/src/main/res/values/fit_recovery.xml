@@ -4,7 +4,7 @@
     <string name="fit_flick">Tap for the first letter. Flick left for the second, up for the third or right for the fourth. Flick down for the group number. On the dash key, flick left to undo the last flick or right to advance the cursor.</string>
     <string name="nano_busy">Android’s AI service is busy. Let the current request finish.</string>
     <string name="nano_quota">Android paused Nano to limit battery use. Local models can still answer.</string>
-    <string name="nano_foreground">Android blocked background generation. Keep the keyboard or this screen visible when you retry.</string>
+    <string name="nano_foreground">Android stopped Nano because another app was in front. Your downloaded model or h4x Context answers there instead.</string>
     <string name="nano_storage">Free some device storage, then check availability and download again.</string>
     <string name="nano_update">Update Android and AICore, then check availability again.</string>
     <string name="nano_setup">Nano is unavailable right now. On a new phone, allow setup to finish and check again.</string>

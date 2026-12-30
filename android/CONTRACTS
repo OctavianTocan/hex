@@ -146,3 +146,7 @@ Source: Tavi, typing settings audit and approved six-section layout, 2026-12-30.
 With Rounded top corners on, the full keyboard MUST curve up into both lower corners of the app, above whichever row is first: the editing toolbar when it shows, otherwise the strip. The corners MUST take that row's color, gradient or photo.
 The band they stand in MUST stay the app's: it takes no touch, and the app is laid out down to the first row. The small voice bar and the voice-only bar have none.
 Source: Tavi, Gboard corners annotation, 2026-12-30.
+
+@cc [owner:OctavianTocan,label:android] nano-behind-apps
+Android MAY refuse Gemini Nano while another app is in front. Ghost text MUST then ask the downloaded model, else h4x Context, without waiting for Nano again in that app. Opted-in analytics MUST record why Nano gave no answer, never what it was asked or said.
+Source: Tavi, ghost text follow-up, 2026-12-30.
