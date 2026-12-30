@@ -26,6 +26,8 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
     val tiny = url.endsWith(".tzf.gz")
     val store = ModelStore("own-$id", bytes, hash, url, if (tiny) "tzf.gz" else "gguf", wifiFirst = true)
 
+    /** It writes nonsense, or English, unless it is told one language. */
+    private val oneLanguage get() = id.startsWith("Cohere") || id.startsWith("Canary")
     fun writes(language: DictationLanguage) = "*" in languages || language.code in languages
     /** Automatic dictation may narrow its hints to a model's actual languages.
      * An explicit speech language or translation request is never rewritten. */
@@ -36,7 +38,7 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
             DictationLanguage.entries.filter(::writes).take(1)
         }
         val first = supported.firstOrNull() ?: return null
-        val hints = if (id.startsWith("Cohere")) listOf(first) else supported
+        val hints = if (oneLanguage) listOf(first) else supported
         return options.copy(spoken = first, candidates = hints)
     }
     fun writes(options: SpeechOptions) = forSpeech(options) != null
@@ -54,6 +56,8 @@ internal enum class Badge(val title: Int) {
 
 /** The models of assets/models/own.txt (scripts/own/models.mjs writes it) and the one chosen for dictation. */
 internal object Models {
+    /** How many seconds a model hears well at once. */
+    fun seconds(id: String) = if (listOf("Cohere", "Canary", "Moonshine").any(id::startsWith)) 35 else 55
     private const val CHOSEN = "model"
     private var shown by mutableStateOf<String?>(null)
 

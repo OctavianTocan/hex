@@ -8,7 +8,6 @@ private val jobs = AtomicLong()
 
 internal fun nextDecodeJob() = jobs.incrementAndGet()
 
-private const val PART = 16_000 * 55
 
 // The recorder only appends samples. On one ticket the same unpadded range,
 // start, options and padding therefore describe exactly the same decoder input.
@@ -21,7 +20,7 @@ internal class CaptureTicket(val options: SpeechOptions, val field: Int, val end
     /** Where its text goes instead of into the field. Finishing may still make it one ([MicCapture.finishAs]). */
     @Volatile var command = command
     // Apply the same engine limit to previews, settled phrases and final audio.
-    val partLimit = if (options.modelId.startsWith("Cohere")) 16_000 * 35 else PART
+    val partLimit = 16_000 * ly.anoma.hex.own.Models.seconds(options.modelId)
     var measure: ly.anoma.hex.own.KeyboardStats.Session? = null
     var reused = false
     val job = nextDecodeJob()
