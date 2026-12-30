@@ -1,0 +1,164 @@
+package ly.anoma.hex.speech
+
+import android.content.Context
+import java.text.Normalizer
+import java.util.Locale
+import ly.anoma.hex.typing.TypingPreferences
+
+/** Ready-made word lists somebody can switch on, as many at once as they like (assets/packs/packs.tsv, made and checked by
+ * scripts/own/packs.py). A pack spells its words as they are written and knows what a speech model makes of them. The
+ * person's own words, replacements and learned fixes always win, and a word that is ordinary speech too is only changed
+ * where its pack's subject is being talked about. */
+internal object VocabularyPacks {
+    private const val MOST = 6
+    private const val REACH = 25
+    private const val KEY = "packs"
+    private val TOKEN = Regex("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}]*(?:['’][\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}]*)*")
+
+    /** [asks]: how many of the pack's [near] words have to be around, 0 for none. */
+    class Rule(val key: String, val written: String, val asks: Int)
+    class Pack(val id: String, val lang: String, val group: String, val name: String, val near: Set<String>, val terms: List<String>, val rules: List<Rule>) {
+        fun speaks(language: String) = lang == "*" || lang == language
+    }
+
+    fun parse(lines: Sequence<String>): List<Pack> {
+        val out = ArrayList<Pack>()
+        var head: List<String>? = null
+        var near = emptySet<String>(); var terms = emptyList<String>(); var rules = ArrayList<Rule>()
+        fun close() { head?.let { out += Pack(it[1], it[2], it[3], it[4], near, terms, rules) } }
+        for (line in lines) {
+            val part = line.split('\t')
+            when {
+                line.startsWith("#") || line.isBlank() -> Unit
+                part[0] == "P" -> { close(); head = part; near = emptySet(); terms = emptyList(); rules = ArrayList() }
+                part[0] == "N" -> near = part[1].split(' ').toSet()
+                part[0] == "T" -> terms = part.drop(1)
+                else -> rules += Rule(part[0], part[1], part[2].toInt())
+            }
+        }
+        close()
+        return out
+    }
+
+    @Volatile private var read: List<Pack>? = null
+    /** Under 100 KB of text, read the first time somebody needs it. */
+    fun all(context: Context): List<Pack> = read ?: synchronized(this) {
+        read ?: context.applicationContext.assets.open("packs/packs.tsv").bufferedReader().useLines(::parse).also { read = it }
+    }
+
+    private fun prefs(context: Context) = context.getSharedPreferences("speech", Context.MODE_PRIVATE)
+    /** Ids only. One that a later version no longer has is kept and does nothing. */
+    fun chosen(context: Context): Set<String> = prefs(context).getString(KEY, null)?.split(',')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+    fun choose(context: Context, ids: Set<String>) {
+        prefs(context).edit().putString(KEY, ids.sorted().joinToString(",")).apply()
+        // The keyboard reads its extra words again when this changes, as after an import.
+        val typing = context.getSharedPreferences("typing", Context.MODE_PRIVATE)
+        typing.edit().putInt(TypingPreferences.IMPORTED_WORDS, typing.getInt(TypingPreferences.IMPORTED_WORDS, 0) + 1).apply()
+    }
+
+    /** Single words of the chosen packs, for the keyboard to know: they are offered, and never corrected away. */
+    fun words(context: Context, language: String): List<String> {
+        val chosen = chosen(context)
+        if (chosen.isEmpty()) return emptyList()
+        return all(context).filter { it.id in chosen && it.speaks(language) }.flatMap { it.terms }
+            .flatMap { it.split(' ', '-') }.filter { word -> word.length >= 3 && word.all { it.isLetter() || it == '\'' } }.distinct()
+    }
+
+    private var made: Index? = null
+    private var madeOf: Set<String> = emptySet()
+    /** The chosen packs ready to be used, or null when there is none. The same one until the choice changes. */
+    @Synchronized fun index(context: Context): Index? {
+        val chosen = chosen(context)
+        if (chosen.isEmpty()) return null
+        if (made == null || chosen != madeOf) { made = Index(all(context).filter { it.id in chosen }); madeOf = chosen }
+        return made
+    }
+
+    private class Need(val near: Set<String>, val least: Int)
+    private class Token(val start: Int, val end: Int, val key: String)
+    private fun tokens(text: String) = TOKEN.findAll(text).map {
+        Token(it.range.first, it.range.last + 1, Normalizer.normalize(it.value.lowercase(Locale.ROOT), Normalizer.Form.NFC).replace('’', '\''))
+    }.toList()
+    fun key(text: String) = tokens(text).joinToString(" ") { it.key }
+
+    /** Packs merged. Several may want the same words: the one whose subject is around wins, and where that doesn't settle it
+     * nothing is changed. */
+    class Index(packs: List<Pack>) {
+        private val byLanguage = HashMap<String, Map<String, Map<String, List<Need>>>>()
+        private val packs = packs.toList()
+
+        private fun rules(language: String) = synchronized(byLanguage) {
+            byLanguage.getOrPut(language) {
+                val out = HashMap<String, HashMap<String, ArrayList<Need>>>()
+                for (pack in packs) if (pack.speaks(language)) for (rule in pack.rules)
+                    out.getOrPut(rule.key) { HashMap() }.getOrPut(rule.written) { ArrayList() } += Need(pack.near, rule.asks)
+                out
+            }
+        }
+
+        private fun pick(found: Map<String, List<Need>>?, around: Set<String>): String? {
+            if (found == null) return null
+            var best = 0; var close: String? = null; var tied = false
+            var sure: String? = null; var several = false
+            for ((written, needs) in found) {
+                val score = around.count { word -> needs.any { word in it.near } }
+                if (score > 0 && score >= needs.minOf { it.least }) {
+                    if (score > best) { best = score; close = written; tied = false } else if (score == best) tied = true
+                } else if (needs.any { it.least == 0 }) { several = sure != null; if (sure == null) sure = written }
+            }
+            return if (close != null) close.takeUnless { tied } else sure.takeUnless { several }
+        }
+
+        /** [own]: keys ([key]) of what the person listed or wrote as a replacement. Nothing in a pack touches those. */
+        fun apply(text: String, language: String, own: Set<String> = emptySet()): String {
+            val rules = rules(language)
+            if (rules.isEmpty() || text.isBlank()) return text
+            val tokens = tokens(text)
+            val out = StringBuilder(text.length)
+            var copied = 0
+            var i = 0
+            while (i < tokens.size) {
+                var taken = 1
+                for (n in minOf(MOST, tokens.size - i) downTo 1) {
+                    if ((i until i + n - 1).any { !joined(text, tokens[it].end, tokens[it + 1].start) }) continue
+                    val said = (i until i + n).joinToString(" ") { tokens[it].key }
+                    if (own.isNotEmpty() && said in own) { taken = n; break }
+                    val stem = said.removeSuffix("'s").takeIf { it.length < said.length }
+                    val exact = rules[said]
+                    val other = if (stem != null) rules[stem] else null
+                    if (exact == null && other == null) continue
+                    val around = HashSet<String>()
+                    for (k in maxOf(0, i - REACH) until i) around += tokens[k].key
+                    for (k in i + n until minOf(tokens.size, i + n + REACH)) around += tokens[k].key
+                    val whole = pick(exact, around)
+                    val written = whole ?: pick(other, around) ?: continue
+                    if (own.isNotEmpty() && key(written) in own) { taken = n; break }
+                    val start = tokens[i].start; val end = tokens[i + n - 1].end
+                    val tail = if (whole == null) text.substring(end - 2, end) else ""
+                    taken = n
+                    if (text.substring(start, end).replace('’', '\'') == written + tail.replace('’', '\'')) break
+                    // A small word at the start of a sentence keeps its capital; "iPhone" and "npm install" stay as they are written.
+                    val shown = if (text[start].isUpperCase() && written[0].isLowerCase() && written.drop(1).none { it.isUpperCase() })
+                        written.replaceFirstChar { it.titlecase(Locale.ROOT) } else written
+                    out.append(text, copied, start).append(shown).append(tail)
+                    copied = end
+                    break
+                }
+                i += taken
+            }
+            return if (copied == 0) text else out.append(text, copied, text.length).toString()
+        }
+        private fun joined(text: String, from: Int, to: Int): Boolean {
+            val gap = text.substring(from, to)
+            return gap == "." || gap.trim(' ', '\t').let { it.isEmpty() || it == "-" }
+        }
+    }
+
+    /** What the person decided themselves, as [Index.apply] wants it. */
+    fun own(terms: List<String>, replacements: List<WordReplacement>, fixes: List<DictationFix>): Set<String> = buildSet {
+        terms.forEach { add(key(it)) }
+        replacements.forEach { add(key(it.heard)); add(key(it.write)) }
+        fixes.forEach { add(key(it.heard)); add(key(it.meant)) }
+        remove("")
+    }
+}

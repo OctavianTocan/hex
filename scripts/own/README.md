@@ -54,6 +54,7 @@ source ownership. They do not create extra Gradle variants.
 | `keyboard`, `fit` | Typing choices, profiles, fitting evidence and the voluntary exercise. `FitCheckPage` presents the session. `KeyPlaneView` supplies live controls to `FittedTargets` and routes exercise gestures separately. |
 | `prediction`, `writing` | Local models, prefix scoring, grammar and rewrite. The corpus tools compile the same prediction sources. |
 | Release notes | `scripts/own/release-notes.md`, by hand, for the next build only: its first line names the build before. Without it the `- ` lines of the commits are used, and a build without any stops. After an update the app shows every version since the last one opened, then the earlier ones, from its own package. |
+| Vocabulary packs | `scripts/own/packs/*.txt` are the sources, written for h4x. `python3 -I scripts/own/packs.py` checks every entry against the word models and writes `assets/packs/packs.tsv`. With `--try SENTENCES LANG` it shows what all packs at once change in real text: run it after every edit. `VocabularyPacks` applies them after dictation. |
 | `speech` | Language and model selection, local recognition and spoken addresses. Retain the native bindings in `cpp/own.cpp`, `cpp/words.cpp` and `cpp/tiny.cpp`. TinyASR (`cpp/tinyasr`) is vendored Rust: whichever computer builds the app needs cargo and `rustup target add aarch64-linux-android`. |
 
 Shared Hex classes own Android lifecycle and editor access. `PredictionSession`

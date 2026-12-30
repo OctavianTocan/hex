@@ -33,7 +33,7 @@ internal enum class Page(val title: Int) {
     Styles(R.string.settings_style),
     Policy(R.string.settings_privacy_policy), Licences(R.string.settings_licences), Licence(R.string.settings_licences),
     Feedback(R.string.feedback_send_feedback), Diagnostics(R.string.diagnostics),
-    Replacements(R.string.words_replacements), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
+    Replacements(R.string.words_replacements), Packs(R.string.packs), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
     HoldDelays(R.string.hold_delay), Holds(R.string.hold_space), Sounds(R.string.dictation_sound),
     Editing(R.string.own_editing_row), Live(R.string.own_live_style), Phrases(R.string.own_phrase_title),
     Clipboard(R.string.keyboard_menu_clipboard), Gestures(R.string.gestures_title), VoiceBehavior(R.string.voice_behavior),
@@ -53,7 +53,7 @@ internal enum class Page(val title: Int) {
         Words, Motion, Scene -> Animations
         Editing -> Bar
         Live -> Scene
-        Language, Styles, Replacements, WordsFile -> Dictation
+        Language, Styles, Replacements, Packs, WordsFile -> Dictation
         Model -> Writing
         Layout, Height -> Keyboard
         HoldDelays -> Gestures

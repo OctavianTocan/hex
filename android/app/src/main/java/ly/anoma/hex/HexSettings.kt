@@ -563,6 +563,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         Box { if (vocabularyDraft.isEmpty()) Label(stringResource(R.string.dictation_vocabulary_hint), muted = true); field() }
                                     })
                             }
+                            Rule(); Entry(stringResource(R.string.packs), stringResource(R.string.packs_note), action = { open(Page.Packs) })
                             WordsRows(speech, words, revision, customVocabulary, { open(Page.Replacements) }, { open(Page.WordsFile) })
                             }
                         }
@@ -662,6 +663,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Feedback -> FeedbackForm(done = { open(Page.Home) })
                     Page.Diagnostics -> if (BuildConfig.DIAGNOSTICS) DiagnosticsPage()
+                    Page.Packs -> ly.anoma.hex.own.PacksPage()
                     Page.Replacements, Page.WordsFile -> {
                         if (!customVocabulary) Card {
                             Entry(stringResource(R.string.dictation_vocabulary),

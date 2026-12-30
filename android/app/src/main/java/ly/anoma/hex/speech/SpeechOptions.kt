@@ -159,7 +159,9 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    val mayLearn: Boolean = true,
                                    // Read once per take. Empty is the only mode that may switch engines.
                                    val modelId: String = "",
-                                   val automaticLanguage: Boolean = false) {
+                                   val automaticLanguage: Boolean = false,
+                                   /** The chosen vocabulary packs, and what the person decided that they may not touch. */
+                                   val packs: VocabularyPacks.Index? = null, val packsLeave: Set<String> = emptySet()) {
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it
@@ -321,9 +323,11 @@ internal class SpeechPreferences(private val context: Context) {
         // Formatting forces the spellings in vocabulary. Learned words join it only when they carry a capital,
         // as iOS's spellings do; their other words are recognition hints alone.
         val vocabulary = forcedSpellings(terms, learned, learnFixes, translated)
+        val packs = if (translated) null else VocabularyPacks.index(context)
         return SpeechOptions(style, spoken, clean, translated, lowercase, endWithPeriod, formatLists, spokenPunctuation,
             vocabulary, fastEnglish, learned, learnFixes, recognitionHints(terms, learned, learnFixes, translated),
             if (customVocabulary) wordReplacements else emptyList(), candidates,
-            modelId = ly.anoma.hex.own.Models.selection(context), automaticLanguage = language == null)
+            modelId = ly.anoma.hex.own.Models.selection(context), automaticLanguage = language == null, packs = packs,
+            packsLeave = if (packs == null) emptySet() else VocabularyPacks.own(terms, if (customVocabulary) wordReplacements else emptyList(), learned))
     }
 }
