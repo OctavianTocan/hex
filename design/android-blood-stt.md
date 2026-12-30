@@ -1,0 +1,107 @@
+# One speech engine for h4x: Blood STT
+
+Plan, 30 December 2026. Asked for by Tavi: Blood STT becomes the only engine that turns speech into text, with no switch and no
+fallback. **Nothing of it is built yet.** What was read, what was run and what is only intended is said each time.
+
+Source: https://github.com/forktheseguys/blood-stt at `5c70afacc55d8e1ecfcc932de71646c5c40f0d4b`, Apache-2.0, made for Blood 0.0.23.
+Each copy has to carry its `LICENSE`, `NOTICE` and `THIRD-PARTY.md`, and say that the files were changed.
+
+## What was found by reading
+
+**Android.** The Blood compiler installed here, 0.0.25, lists `android-arm64` and turned Blood STT into intermediate code for it.
+Nothing was linked or run. Its guide rules out static libraries for Android, so this has to be a shared one, made by
+`--emit cdylib` or by the Android tools from that intermediate code, as `tools/mac.sh` does for a Mac.
+
+**Processors.** Blood STT chooses its arithmetic when it is built. ARM has a fast path (`SDOT`), used for Macs until now. A phone
+without those instructions would crash on it, so h4x needs two builds of the library and has to choose before loading one.
+
+**Models.** Read from the headers of the files h4x pins, compared with what the loaders accept.
+
+| h4x's model | Design in the file | Blood STT | Instead |
+| --- | --- | --- | --- |
+| TinyASR, 12 files | TinyASR | reads the format | |
+| Whisper Small, the default, and Tiny in the app | whisper.cpp | reads the format | |
+| Whisper large-v3-turbo, ivrit.ai, NB and KB Medium | Whisper | reads the format | |
+| Parakeet v2, v3, Ultra, Orukeet, Fluid Speech Pro, Underdog Bark ×2, English 110M | Parakeet TDT | reads the format | |
+| Parakeet Unified English | Parakeet RNN-T | whole recordings only | |
+| Cohere Transcribe 2, 2 Nano, KoASR Nano | `cohere_v2` | reads the format | |
+| Kirinki 110M | not looked at: it is on our own server | same size as English 110M, probably | |
+| **Qwen3-ASR 0.6B and 1.7B** | `qwen3_asr` | **refused** | Whisper large-v3-turbo |
+| **QwenCleo 1.7B** (Egyptian Arabic) | `qwen3_asr` | **refused** | Cohere Transcribe 2, not trained for the dialect |
+| **Cohere Transcribe** (the first) | `cohere_asr` | **refused** | Cohere Transcribe 2 |
+| **Nemotron 3.5** | Parakeet that hears bit by bit | **refused** | Parakeet v3, or Whisper large-v3-turbo for ar, hi, ja, ko, zh, vi, tr |
+| **GigaAM v3** (Russian) | `gigaam` | **refused** | Parakeet v3 |
+| **Granite Speech 5.0** | `granite_speech5_ctc` | **refused** | Cohere Transcribe 2 Nano |
+
+"Reads the format" means that the loader accepts the design. No h4x file was opened with it. Canary comes as a new model.
+Somebody who chose a refused model is told so and offered the other one. h4x never changes it silently, and never deletes the file.
+
+**What h4x has and Blood STT has not:**
+
+| h4x needs | Blood STT today | Work |
+| --- | --- | --- |
+| Stop a decode at once | no way to stop | a mark for each job, asked between layers and between pieces |
+| Own words as hints for Whisper, Parakeet and TinyASR | none | a prompt for Whisper, a bias in the searches of the others |
+| Translation into English | none | Whisper's translate piece in `Whisper.task` |
+| Choose among a few languages | one language or all | keep only the allowed ones, and give back how likely each was |
+| When each word was said (sentence ends) | known inside for Parakeet, not given out | give it out |
+| Model from the app or a file already open | a path | take a file descriptor; the bundled Tiny has none |
+| Say why it failed | a text in English | fixed codes: cancelled, memory, file, design, failed |
+| Sound and text never in a log | not looked at in full | check every place that writes |
+
+**Memory.** Its own numbers, on a Linux server, for the same file: Whisper Small 561 MB where transcribe.cpp takes 332, large-v3-turbo
+1,432 against 673, Cohere Nano 754 against 670. Parakeet v3 is about level, Ultra and Canary take less. It opens files up to 16 times slower.
+Whisper Small is h4x's default and lives in the keyboard's process, which Android ends when memory is short. This is the largest risk of
+the change, and only a phone can answer it. h4x's own rule for whether a model fits (file plus 250 MB) would be too low.
+
+**Speed.** Its page shows 1.0 to 3.5 times less time than transcribe.cpp for most models with the same file. All of that is a server or a Mac. There is no
+Android number at all.
+
+## The design
+
+One library, `libhexears.so`, and one Kotlin door, `Ears`, in place of `Whisper`, `Parakeet`, `OwnSpeech` and `TinyAsr`:
+
+```
+open(file, voice detector, threads) -> session, or why not
+decode(session, job, sound, languages, words, translate) -> text, words with times, language, or why not
+cancel(job)            from any thread, for exactly this job
+close(session)
+```
+
+- `CaptureDecoder` stays as it is: it already prepares text at pauses, joins only final pieces and never types a preview.
+- One lock, one loaded model, freed after two minutes or when Android asks, as now.
+- A cancel belongs to its job and goes away with it. The engine says why it ended, and Kotlin never guesses.
+- A model file is deleted only when its SHA-256 is wrong. Too little memory or a failed decode keeps it.
+- whisper.cpp, transcribe.cpp and the Rust TinyASR go in the same change. llama.cpp stays: it writes text and hears nothing.
+
+## What was proved, and what was not
+
+`scripts/own/verify/speech_lifecycle.py` tries every order of events for two keyboard takes and one of Android's speech service:
+
+| | Situations | Rules broken |
+| --- | --: | --: |
+| h4x today | 448,025 | 2 |
+| The design above | 437,741 | 0 |
+
+The rules: a take ends once, with its text, a reason or a cancel; the text covers the whole recording; keyboard takes arrive in order; a
+cancelled decode stops; a cancel is never read as a broken model; no mark is left behind.
+
+**Both failures of today are in the code as read.** One slot holds the last cancelled job (`SpeechModel.abandoned`, and one in each
+library). If the speech service and the keyboard are cancelled right after one another, the second takes the first one's place. Then
+the first decode runs on, or, if it had just stopped, `decodeStandard` takes the empty result for a broken file and deletes the downloaded
+Whisper Small. It needs both in use at the same moment, so it should be rare. It was not made to happen on a phone.
+
+Not covered: the Kotlin and native code itself, the lock (taken as given), memory, changing the model or language on the way, takes longer
+than two steps, meetings, downloads, threads inside the engine. No proof can say that the words are right: only recordings can.
+
+## Steps, and what decides each
+
+1. **Build it here** and compare with today's engines: same h4x files, same recordings, in English, Spanish and Romanian, mixed, noisy and
+   long. Words wrong, time, start cold and warm, memory at most. If a model gets clearly worse, stop and say so.
+2. **Extend it** with the table above, cancel first.
+3. **Build it for Android**, both libraries, with the check of imports that the others pass.
+4. **Replace** the four doors with `Ears`, tell people about refused models, then take the old engines out.
+5. **Measure on a phone or emulator**, once allowed: memory of Whisper Small in the keyboard above all.
+6. **Extend the model** with loading, memory, changes of model and language and meetings, and compare it with the finished code line by line.
+
+Step 1 waits for a permission: Claude Code's safety check refuses to build and run code that was downloaded.
