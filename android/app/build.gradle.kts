@@ -184,6 +184,7 @@ android {
         buildConfigField("String", "FEEDBACK_KEY", "\"$feedbackKey\"")
         // Labs › Diagnostics: Hex Preview and debug builds (below), never the Play release.
         buildConfigField("boolean", "DIAGNOSTICS", "false")
+        buildConfigField("boolean", "EARS", "${providers.gradleProperty("ownEars").isPresent}")
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild.cmake {
             arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
@@ -259,6 +260,10 @@ android {
     sourceSets["main"].assets.srcDir(soundAssets)
     if (providers.gradleProperty("ownChangelog").isPresent) {
         sourceSets["own"].assets.srcDir(layout.buildDirectory.dir("generated/own-changelog"))
+    }
+    // Blood STT, which scripts/own/ears.sh compiles: Gradle can't, as its compiler isn't everywhere.
+    if (providers.gradleProperty("ownEars").isPresent) {
+        sourceSets["own"].jniLibs.srcDir(layout.buildDirectory.dir("generated/own-ears"))
     }
     // The same plain-text Android policy ships in Settings and in the Play listing drafts.
     sourceSets["main"].assets.srcDir(rootProject.file("play/policy"))

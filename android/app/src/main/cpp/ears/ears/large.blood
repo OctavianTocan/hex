@@ -32,6 +32,26 @@ pub struct Large {
     /// The language to write ("fr"), or "" for the model to tell. Parakeet always tells by itself; Canary
     /// never does, and must be given it.
     pub language: str,
+    /// Without one: the languages it may choose among, none for all; and the pieces that belong to none of them.
+    among: Vec<str>,
+    shut: Vec<u64>,
+    /// The user's own words, as Parakeet or Whisper takes them.
+    said: Vec<str>,
+    own: Vec<ears.hints.Own>,
+    told: Vec<u64>,
+}
+
+/// From now on: the languages to choose among when none is given, and the user's own words.
+pub fn Large.tell(mut m: Large, among: [str], own: [str]) {
+    if m.among[..] != among {
+        m.among = among.to_vec()
+        m.shut = if m.kind is .Fast(f) { ears.langs.foreign(f.pieces, among) } else { Vec.new() }
+    }
+    if m.said[..] != own {
+        m.said = own.to_vec()
+        m.own = if m.kind is .Fast(f) { ears.hints.known(f.pieces, own) } else { Vec.new() }
+        m.told = if m.kind is .Whisper(w) { w.told(own) } else { Vec.new() }
+    }
 }
 
 /// The model in the file `path` (GGUF, or a `ggml-<model>.bin` of whisper.cpp), whichever it is, and the voice detector. The file is looked at
@@ -55,7 +75,7 @@ fn opened(path: str, vad: [u8], card: bool) -> Large needs { ears.stop.Stop, ear
     // taken out rather than matched, which would copy it all
     let vad = parts[0].vad.pop() catch { _ => fail ears.tensors.Wrong { why: parts[0].wrong.clone() } }
     let kind = parts[1].kind.pop() catch { _ => fail ears.tensors.Wrong { why: "$path: ${parts[1].wrong}" } }
-    Large { kind, vad: [vad], language: "" }
+    Large { kind, vad: [vad], language: "", among: Vec.new(), shut: Vec.new(), said: Vec.new(), own: Vec.new(), told: Vec.new() }
 }
 
 struct Read { kind: Vec<Kind>, vad: Vec<ears.vad.Vad>, wrong: str }
@@ -153,18 +173,18 @@ fn Large.said(m: Large, x: [f32], speech: [bool]) -> Vec<ears.text.Word> needs {
 /// The words from frame `a` to `b`.
 fn Large.piece(m: Large, x: [f32], a: u64, b: u64, last: u64) -> Vec<ears.text.Word> needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     // the model is used where it is: a `let` of it would copy it all
-    if m.kind is .Fast(f) { timed(f, x, a, b, last) } else { m.written(x, a, b) }
+    if m.kind is .Fast(f) { m.timed(f, x, a, b, last) } else { m.written(x, a, b) }
 }
 
 /// With a model that says when. A word belongs where it starts.
-fn timed(m: ears.fast.Fast, x: [f32], a: u64, b: u64, last: u64) -> Vec<ears.text.Word> needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
+fn Large.timed(m: Large, f: ears.fast.Fast, x: [f32], a: u64, b: u64, last: u64) -> Vec<ears.text.Word> needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     let to = std.num.min(b + AFTER, x.len() / FRAME)
     let sound = Vec.filled<f32>(HUSH * FRAME, 0.0)
     ears.num.append(mut sound, x[a * FRAME..to * FRAME])
-    let heard = m.hear(sound)
+    let heard = f.hear(sound, m.own, m.shut)
     for i in 0..heard.len() { heard[i].frame = std.num.max(a + heard[i].frame * 2, HUSH) - HUSH }
     let out: Vec<ears.text.Word> = []
-    for w in ears.text.words(m.pieces, heard, 0.0) {
+    for w in ears.text.words(f.pieces, heard, 0.0) {
         if w.t * 25.0 + 0.5 < b.to_f64() || b >= last { out.push(w.clone()) }
     }
     out
@@ -187,9 +207,9 @@ fn Large.all_written(m: Large, x: [f32]) -> Vec<ears.text.Word> needs { ears.sto
 fn Large.written(m: Large, x: [f32], a: u64, b: u64) -> Vec<ears.text.Word> needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     let out: Vec<ears.text.Word> = []
     let sound = x[a * FRAME..std.num.min(b, x.len() / FRAME) * FRAME]
-    let said = if m.kind is .Whisper(w) { w.hear(sound, m.language) } else if m.kind is .Canary(c) {
+    let said = if m.kind is .Whisper(w) { w.hear(sound, m.language, m.among, m.told) } else if m.kind is .Canary(c) {
         ears.whisper.Said { text: c.hear(sound, m.language), language: "" }
-    } else if m.kind is .Cohere(c) { ears.whisper.Said { text: c.hear(sound, m.language), language: "" } } else { return out }
+    } else if m.kind is .Cohere(c) { ears.whisper.Said { text: c.hear(sound, m.language, m.among), language: "" } } else { return out }
     if said.text == "" { return out }
     out.push(ears.text.Word { w: said.text, t: a.to_f64() / 25.0, te: b.to_f64() / 25.0, tw: b.to_f64() / 25.0, ts: Vec.new(), join: false, language: said.language })
     out

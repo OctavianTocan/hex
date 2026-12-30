@@ -14,12 +14,14 @@ internal object OwnSpeech {
     /** The engines whose library is loaded, so that stopping a dictation loads none. */
     private val used = java.util.concurrent.ConcurrentHashMap.newKeySet<Engine>()
 
+    /** For Diagnostics: the model, and the engine when it is the newer one. */
+    fun name(model: Model) = if (engine == Engine.Blood && holds(model)) model.name + " · Blood STT" else model.name
     fun holds(model: Model) = session != 0L && held == model.id
 
     fun needs(model: Model) = ROOM + when (model.engine) {
         Engine.Tiny -> TinyAsr.MEMORY
         Engine.Freya -> Freya.MEMORY
-        Engine.Transcribe -> model.bytes
+        else -> model.bytes
     }
     private fun memory(context: Context) = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
     /** The memory apps can have now, and what this phone has in all. */
@@ -46,6 +48,11 @@ internal object OwnSpeech {
         free()
         val file = model.store.verified(context) ?: return false
         if (model.engine != Engine.Transcribe) return openSmall(context, model, file)
+        if (Ears.runs(context, model)) {
+            val opened = try { Ears.open(context, file, threads) } catch (_: UnsatisfiedLinkError) { 0L }
+            if (keep(model, opened, Engine.Blood)) return true
+            Ears.refuse(context, model)
+        }
         val result = try { Native.load(file.absolutePath, threads) } catch (_: UnsatisfiedLinkError) { 0L }
         val reason = when (result) {
             -1L -> ly.anoma.hex.R.string.voice_architecture
@@ -63,25 +70,35 @@ internal object OwnSpeech {
         throw SpeechUnavailable(context.getString(ly.anoma.hex.R.string.voice_allocation, model.name))
     })
 
-    private fun keep(model: Model, opened: Long): Boolean {
+    private fun keep(model: Model, opened: Long, by: Engine = model.engine): Boolean {
         if (opened == 0L) return false
-        session = opened; held = model.id; engine = model.engine; used += engine
+        session = opened; held = model.id; engine = by; used += by
         return true
     }
 
-    fun decode(pcm: ShortArray, count: Int, language: String?, among: List<String>, words: List<String>, job: Long): String? =
+    /** After a decode that failed: whether [model] can be tried once more, on transcribe.cpp. */
+    fun otherwise(context: Context, model: Model): Boolean {
+        if (engine != Engine.Blood || !holds(model)) return false
+        Ears.refuse(context, model)
+        free()
+        return true
+    }
+
+    fun decode(context: Context, pcm: ShortArray, count: Int, language: String?, among: List<String>, words: List<String>, job: Long): String? =
         when (engine) {
             Engine.Tiny -> TinyAsr.decode(session, pcm, count, language.orEmpty(), words, job)
             Engine.Freya -> Freya.decode(session, pcm, count, words, job)
+            Engine.Blood -> Ears.decode(context, session, pcm, count, language, among, words, job)
             Engine.Transcribe -> Native.decode(session, pcm, count, language, among.toTypedArray(), words.toTypedArray(), job)?.decodeToString()?.trim()
         }
 
     fun abort(job: Long) = used.forEach {
-        when (it) { Engine.Tiny -> TinyAsr.abort(job); Engine.Freya -> Freya.abort(job); Engine.Transcribe -> Native.abort(job) }
+        when (it) { Engine.Tiny -> TinyAsr.abort(job); Engine.Freya -> Freya.abort(job); Engine.Blood -> Ears.abort(job); Engine.Transcribe -> Native.abort(job) }
     }
     fun free() {
         if (session != 0L) when (engine) {
-            Engine.Tiny -> TinyAsr.free(session); Engine.Freya -> Freya.free(session); Engine.Transcribe -> Native.free(session)
+            Engine.Tiny -> TinyAsr.free(session); Engine.Freya -> Freya.free(session); Engine.Blood -> Ears.free(session)
+            Engine.Transcribe -> Native.free(session)
         }
         session = 0L; held = null
     }

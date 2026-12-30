@@ -12,6 +12,8 @@ revision 8ac5740cafdc1a3b3dbb1d7af26cead32ed9e716; downloaded only when you ask.
 Freya's Miskal, its engine and model by Freya Voice AI (https://github.com/freyavoiceai/miskal and
 https://huggingface.co/freyavoice/miskal-en), Apache License 2.0; the model is downloaded only when you ask. Changes to the engine:
 a decode can be stopped halfway, and a fault in it ends the call instead of the app. See apache-2.0.txt.
+Blood STT by the blood-stt authors (https://github.com/forktheseguys/blood-stt), Apache License 2.0, changed for h4x, and built with
+Blood, MIT. See blood-stt.txt and apache-2.0.txt.
 Kotlin and AndroidX: Apache License 2.0. LLVM libc++: Apache 2.0 with LLVM exceptions.
 The keyboard's emoji panel: the AndroidX emoji picker and Guava, by Google. Apache License 2.0.
 The keyboard's emoji suggestions: Unicode emoji-test.txt 18.0 and CLDR 49 names and

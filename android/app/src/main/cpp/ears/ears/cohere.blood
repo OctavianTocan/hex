@@ -111,8 +111,9 @@ fn Cohere.find(m: Cohere, name: str) -> Option<u64> {
     .None
 }
 
-/// What is said in `x` (16 kHz, 30 s at most). `language`: a code ("fr"), or "" for it to find.
-pub fn Cohere.hear(m: Cohere, x: [f32], language: str) -> str needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
+/// What is said in `x` (16 kHz, 30 s at most). `language`: a code ("fr"), or "" for it to find, `among` some or, when there are
+/// none, all.
+pub fn Cohere.hear(m: Cohere, x: [f32], language: str, among: [str]) -> str needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     if x.len() < 1280 { return "" }
     let (rows, t) = m.ear.hear(x)
     if t == 0 { return "" }
@@ -122,12 +123,18 @@ pub fn Cohere.hear(m: Cohere, x: [f32], language: str) -> str needs { ears.stop.
     for s in m.blocks { desk.push(s.cross.sound(rows, t, m.heads)) }
     let y: Vec<f32> = []
     let at: u64 = 0
-    let ask = m.before.clone()
-    ask.push(if m.find("<|$language|>") is .Some(id) { id } else { m.find("<|unklang|>") ?? m.before[0] })
-    for id in ask {
+    for id in m.before {
         y = m.step(id, at, mut desk)
         at += 1
     }
+    let tongue = m.find("<|$language|>")
+    if tongue is .None && among.len() > 0 {
+        // the next piece is the language: the likeliest of these
+        let z = m.pieces.apply_one(y)
+        for a in among { if m.find("<|$a|>") is .Some(id) { if tongue is .None || z[id] > z[tongue ?? id] { tongue = .Some(id) } } }
+    }
+    y = m.step(tongue ?? (m.find("<|unklang|>") ?? m.before[0]), at, mut desk)
+    at += 1
     let said: Vec<u64> = []
     while said.len() < MOST && !ears.stop.Stop.asked() && !ears.writer.looping(said) {
         let id = ears.fast.best_of(m.pieces.apply_one(y))

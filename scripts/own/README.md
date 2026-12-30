@@ -6,6 +6,7 @@ The `own` branch builds h4x from the newest [Hex](https://github.com/anomalyco/h
 | | |
 |---|---|
 | `update.sh` | takes over the newest Hex, builds, publishes, pushes |
+| `ears.sh` | compiles Blood STT (`cpp/ears`) on this computer, which has its compiler, `~/.blood/bin/blood` 0.0.25. `build.sh` calls it and sends the result along |
 | `build.sh`, `publish.sh` | build and publish our Android changes. Lines beginning with "- " in Android commit bodies are the user-facing notes |
 | `changelog.py` | group new notes by the actual build, then bundle them with previous releases for Settings → Changelog |
 | `status.sh` | whether phones are offered the newest |
@@ -57,7 +58,7 @@ source ownership. They do not create extra Gradle variants.
 | `prediction`, `writing` | Local models, prefix scoring, grammar and rewrite. The corpus tools compile the same prediction sources. |
 | Release notes | `scripts/own/release-notes.md`, by hand, for the next build only: its first line names the build before. Without it the `- ` lines of the commits are used, and a build without any stops. After an update the app shows every version since the last one opened, then the earlier ones, from its own package. |
 | Vocabulary packs | `scripts/own/packs/*.txt` are the sources, written for h4x. `python3 -I scripts/own/packs.py` checks every entry against the word models and writes `assets/packs/packs.tsv`. With `--try SENTENCES LANG` it shows what all packs at once change in real text: run it after every edit. `VocabularyPacks` applies them after dictation. |
-| `speech` | Language and model selection, local recognition and spoken addresses. Retain the native bindings in `cpp/own.cpp`, `cpp/words.cpp` and `cpp/tiny.cpp`. TinyASR (`cpp/tinyasr`) is vendored Rust: whichever computer builds the app needs cargo and `rustup target add aarch64-linux-android`. |
+| `speech` | Language and model selection, local recognition and spoken addresses. Retain the native bindings in `cpp/own.cpp`, `cpp/words.cpp` and `cpp/tiny.cpp`. TinyASR (`cpp/tinyasr`) is vendored Rust: whichever computer builds the app needs cargo and `rustup target add aarch64-linux-android`. `Ears` (Blood STT, `cpp/ears/VENDORED.md`) runs the models of transcribe.cpp while its switch is on, and whatever it can’t run falls back to that. |
 
 Shared Hex classes own Android lifecycle and editor access. `PredictionSession`
 uses `PredictionEditor` to validate and accept a candidate. `SpellingSearch` owns

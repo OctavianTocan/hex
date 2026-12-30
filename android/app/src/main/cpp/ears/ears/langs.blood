@@ -95,3 +95,29 @@ pub fn letter(s: str, i: u64) -> str {
     }
     ""
 }
+
+/// Letters that only some languages are written with.
+const LETTERS: [(u32, u32, str); 17] = [
+    (0x370, 0x3FF, " el "), (0x400, 0x52F, " ru uk be bg mk sr kk ky mn tg tt ba cv "), (0x530, 0x58F, " hy "), (0x590, 0x5FF, " he yi "),
+    (0x600, 0x77F, " ar arz fa ur ps sd ug ckb "), (0x900, 0x97F, " hi mr ne sa "), (0x980, 0x9FF, " bn as "), (0xA00, 0xA7F, " pa "),
+    (0xA80, 0xAFF, " gu "), (0xB80, 0xBFF, " ta "), (0xC00, 0xC7F, " te "), (0xE00, 0xE7F, " th "), (0x10A0, 0x10FF, " ka "),
+    (0x1100, 0x11FF, " ko "), (0x3040, 0x30FF, " ja "), (0x4E00, 0x9FFF, " zh yue ja ko "), (0xAC00, 0xD7AF, " ko "),
+]
+
+/// The pieces with letters that none of the languages `among` is written with; none when `among` is empty.
+pub fn foreign(pieces: [str], among: [str]) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if among.len() == 0 { return out }
+    let shut: Vec<(u32, u32)> = []
+    for l in LETTERS {
+        let used = false
+        for a in among { if l.2.contains(" $a ") { used = true } }
+        if !used { shut.push((l.0, l.1)) }
+    }
+    for i in 0..pieces.len() {
+        let bad = false
+        for c: u32 in pieces[i].chars() { if c >= 0x370 { for s in shut { if c >= s.0 && c <= s.1 { bad = true } } } }
+        if bad { out.push(i) }
+    }
+    out
+}

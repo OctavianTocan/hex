@@ -42,7 +42,7 @@ fn bad() -> ears.tensors.Wrong { ears.tensors.Wrong { why: "model file: corrupte
 pub fn known(b: [u8]) -> bool { b.len() > 4 && b[0] == 'l' && b[1] == 'm' && b[2] == 'g' && b[3] == 'g' }
 
 /// The bytes of a piece as the letters that stand for them in the other files.
-fn letters(b: [u8]) -> str {
+pub fn letters(b: [u8]) -> str {
     let out = ""
     for x in b {
         let v = x.to_u32()

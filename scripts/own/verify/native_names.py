@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as folder, zipfile.ZipFile(apk) as package:
             exported |= set(re.findall(r'\bJava_\w+', table))
 if not native or not exported: sys.exit('Nothing was read from the app.')
 wrong = []
-for file in [*cpp.glob('*.cpp'), *cpp.glob('*.h')]:
+for file in [*cpp.glob('*.cpp'), *cpp.glob('*.h'), *cpp.glob('ears/app/*.cpp')]:
     for name, kind in re.findall(r'Get(?:Static)?MethodID\([^;]*?"([^"]+)",\s*"([^"]+)"\)', file.read_text(errors='replace')):
         if (name, kind) not in have: wrong.append(f'{file.name} calls {name}{kind}, which is not in the app (proguard-rules.pro)')
 mangle = lambda text: ''.join(c if c.isascii() and c.isalnum() else {'/': '_', '_': '_1'}.get(c, f'_0{ord(c):04x}') for c in text)

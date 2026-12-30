@@ -148,6 +148,9 @@ pub fn Writer.sit(m: Writer, rows: [f32], t: u64) -> Desk needs { ears.stop.Stop
     Desk { sound, own }
 }
 
+/// As if it had written nothing yet.
+pub fn Desk.clear(mut desk: Desk) { for l in 0..desk.own.len() { desk.own[l] = Seen { k: Vec.new(), v: Vec.new() } } }
+
 /// Its thoughts after one more piece, whose row (with its place in it) is `x`.
 pub fn Writer.step(m: Writer, mut desk: Desk, x: [f32]) -> Vec<f32> needs { ears.stop.Stop, std.tasks.Tasks } {
     let d = x.len()
@@ -166,6 +169,64 @@ pub fn Writer.step(m: Writer, mut desk: Desk, x: [f32]) -> Vec<f32> needs { ears
     }
     m.last.run(mut x)
     x
+}
+
+/// The same after `n` more pieces at once, whose rows are `x`: its thoughts after the last of them. Each looks only at itself and
+/// those before it.
+pub fn Writer.steps(m: Writer, mut desk: Desk, x: [f32], n: u64) -> Vec<f32> needs { ears.stop.Stop, std.tasks.Tasks } {
+    let d = x.len() / n
+    let e = d / m.heads
+    let less = 1.0 / e.to_f32().sqrt()
+    let x = x.to_vec()
+    for l in 0..m.blocks.len() {
+        if ears.stop.Stop.asked() { break }
+        let s = m.blocks[l]
+        let y = x.clone()
+        s.own.norm.run(mut y)
+        let was = desk.own[l].k.len() / d
+        ears.num.append(mut desk.own[l].k, s.own.k.apply(y, n))
+        ears.num.append(mut desk.own[l].v, s.own.v.apply(y, n))
+        let q = s.own.q.apply(y, n)
+        let seen = desk.own[l]
+        let out = Vec.filled<f32>(n * d, 0.0)
+        let b = ears.par.block(n, n * (was + n) * d)
+        std.tasks.par_for_chunks_mut(mut out, b * d, { c: u64, mut o: [f32] => {
+            let a = Vec.filled<f32>(was + n, 0.0)
+            for r in 0..o.len() / d {
+                let i = c * b + r
+                let k = was + i + 1
+                for h in 0..m.heads {
+                    for j in 0..k { a[j] = less * ears.num.dot(q[i * d + h * e..i * d + (h + 1) * e], seen.k[j * d + h * e..j * d + (h + 1) * e]) }
+                    ears.num.softmax(mut a[0..k])
+                    for j in 0..k { ears.num.axpy1(mut o[r * d + h * e..r * d + (h + 1) * e], a[j], seen.v[j * d + h * e..j * d + (h + 1) * e]) }
+                }
+            }
+        } })
+        ears.num.add(mut x, s.own.out.apply(out, n))
+        let y = x.clone()
+        s.cross[0].norm.run(mut y)
+        let q = s.cross[0].q.apply(y, n)
+        let whole = desk.sound[l]
+        let b = ears.par.block(n, n * d * 1500)
+        std.tasks.par_for_chunks_mut(mut out, b * d, { c: u64, mut o: [f32] => {
+            let r = o.len() / d
+            for h in 0..m.heads {
+                let one = Vec.with_capacity<f32>(r * e)
+                for i in c * b..c * b + r { ears.num.append(mut one, q[i * d + h * e..i * d + (h + 1) * e]) }
+                let a = whole.k[h].times(one, r, [])
+                ears.num.scale(mut a, less)
+                let t = a.len() / r
+                for i in 0..r { ears.num.softmax(mut a[i * t..(i + 1) * t]) }
+                let v = whole.v[h].times(a, r, [])
+                for i in 0..r { ears.num.put(mut o[i * d + h * e..i * d + (h + 1) * e], v[i * e..(i + 1) * e]) }
+            }
+        } })
+        ears.num.add(mut x, s.cross[0].out.apply(out, n))
+        s.think(mut x, n, d)
+    }
+    let y = x[(n - 1) * d..].to_vec()
+    m.last.run(mut y)
+    y
 }
 
 /// How long a run at the end is said four times over, 0 for none.
