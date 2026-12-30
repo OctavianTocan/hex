@@ -21,14 +21,30 @@ internal class Speaker(val id: String, val name: String, private val language: S
 internal class VoiceModel(val id: String, val name: String, val family: String, val tongue: String, val languages: List<String>, val bytes: Long,
                           val store: ModelStore, val speakers: List<Speaker>) {
     fun speaks(language: String) = language in languages
+    /** Kokoro makes a sentence in one go: nothing sounds until all of it is there, and every second of it takes another 100 MB.
+     * So it gets a few words at a time. */
+    val inOneGo = family == "kokoro_tts"
+    /** What reading needs beside the file. */
+    val room = if (inOneGo) 600_000_000L else 350_000_000L
+    fun parts(text: String): List<String> {
+        val out = ArrayList<String>()
+        var rest = text
+        while (inOneGo && rest.length > BREATH) {
+            // Where a reader would breathe, if that isn't too soon.
+            val stop = rest.substring(0, BREATH).indexOfLast { it in ",;:.!?)…—–" }.takeIf { it >= BREATH / 3 && rest[it + 1].isWhitespace() }
+                ?: rest.lastIndexOf(' ', BREATH).takeIf { it > 0 } ?: (BREATH - 1)
+            out += rest.substring(0, stop + 1).trim(); rest = rest.substring(stop + 1).trim()
+        }
+        if (rest.isNotEmpty()) out += rest
+        return out
+    }
+    private companion object { const val BREATH = 80 }
 }
 
 /** Voices that are downloaded and run on the phone, through audio.cpp (cpp/voice.h) in a library of its own, which loads only
  * once one of them reads something. */
 internal object Voices {
     private const val FILE = "read"
-    /** What reading needs beside the file. */
-    private const val ROOM = 350_000_000L
     private const val IDLE = 45L
     /** The library is built with the same instructions as the one for language models. */
     val able get() = Language.able
@@ -116,7 +132,7 @@ internal object Voices {
         drop()
         val file = model.store.verified(context) ?: return false
         fun room() = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
-            .let { !it.lowMemory && it.availMem > model.bytes + ROOM }
+            .let { !it.lowMemory && it.availMem > model.bytes + model.room }
         if (!room()) { SpeechModel.releaseNow(); if (!room()) return false }
         if (model.family == "kokoro_tts" && !sounds(context)) return false
         handle = try { Native.open(file.path.encodeToByteArray(), model.family.encodeToByteArray(), model.tongue.encodeToByteArray(), SpeechModel.threads) }

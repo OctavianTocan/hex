@@ -127,7 +127,8 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
             val text = pieces[i].substring(from).replace(Regex("\\s+"), " ").trim()
             if (text.none { it.isLetterOrDigit() }) continue
             val mark = synchronized(lock) { Mark(i, from, written).also { marks += it } }
-            if (Voices.say(app, text, language, speaker) { samples, rate -> play(samples, rate) } != Voices.Said.Done) return fail()
+            for (part in model.parts(text)) if (part.any { it.isLetterOrDigit() }
+                && Voices.say(app, part, language, speaker) { samples, rate -> play(samples, rate) } != Voices.Said.Done) return fail()
             synchronized(lock) { mark.frames = written - mark.from }
         }
         val out = synchronized(lock) { end = written; track } ?: return
