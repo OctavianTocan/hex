@@ -9,6 +9,8 @@ pub const FULL: u64 = 3000
 const REST: u64 = 100
 /// The most pieces it writes for one hearing.
 const MOST: u64 = 224
+/// And the most it is told before.
+const BEFORE: u64 = 223
 
 pub struct Whisper {
     bands: Vec<ears.fast.Band>,
@@ -34,6 +36,8 @@ pub struct Whisper {
     /// The first language, and how many.
     speaks: u64,
     tongues: u64,
+    /// What comes before words that were said earlier.
+    earlier: u64,
     task: Vec<u64>,
 }
 
@@ -106,23 +110,43 @@ fn Whisper.encode(m: Whisper, sound: [f32], rest: u64) -> (Vec<f32>, u64) needs 
     (y, t)
 }
 
-fn Whisper.step(m: Whisper, id: u64, at: u64, mut desk: ears.writer.Desk) -> Vec<f32> needs { ears.stop.Stop, std.tasks.Tasks } {
+fn Whisper.step(m: Whisper, id: u64, at: u64, mut desk: ears.writer.Desk) -> Vec<f32> needs { ears.stop.Stop, std.tasks.Tasks } { m.writer[0].step(mut desk, m.row(id, at)) }
+
+/// Piece `id` at place `at`.
+fn Whisper.row(m: Whisper, id: u64, at: u64) -> Vec<f32> {
     let x = if m.pieces[0].w is .Int(q) { q.row(id) } else { Vec.filled<f32>(m.d, 0.0) }
     ears.num.add(mut x, m.after[at * m.d..(at + 1) * m.d])
-    m.writer[0].step(mut desk, x)
+    x
 }
 
-/// What is said in `x` (16 kHz, 30 s at most). `language`: a code ("fr"), or "" for it to tell.
-pub fn Whisper.hear(m: Whisper, x: [f32], language: str) -> Said needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
+/// The user's words as something said earlier, so that it knows how they are written: as many as there is room for.
+pub fn Whisper.told(m: Whisper, own: [str]) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if own.len() == 0 { return out }
+    let at = ears.hints.index(m.names[..m.end])
+    for w in own {
+        let s = if out.len() == 0 { " " } else { ", " }
+        // each byte as the letter that stands for it
+        let bytes = ears.ggml.letters(std.bytes.of_str("$s${w.trim()}"))
+        let ids = ears.hints.cut(at, bytes) ?? Vec.new()
+        if out.len() + ids.len() > std.num.min(BEFORE, m.after.len() / m.d / 2 - 1) { break }
+        for k in ids { out.push(k) }
+    }
+    out
+}
+
+/// What is said in `x` (16 kHz, 30 s at most). `language`: a code ("fr"), or "" for it to tell, `among` some or, when there are
+/// none, all. `told`: what `Whisper.told` made of the user's words.
+pub fn Whisper.hear(m: Whisper, x: [f32], language: str, among: [str], told: [u64]) -> Said needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     if m.card.len() > 0 {
         let line = ears.line.Line.of([(0u64, x.len())])
         let all = m.hear_all(x, mut line, [], language)
         return std.mem.take(mut all[0])
     }
-    let (said, again) = m.write(x, language, REST)
+    let (said, again) = m.write(x, language, among, told, REST)
     if !again { return said }
     // it learned on 30 s each time: with less after the voice it may start over, large ones above all
-    let (said, _) = m.write(x, language, FULL)
+    let (said, _) = m.write(x, language, among, told, FULL)
     said
 }
 
@@ -153,6 +177,19 @@ pub fn Whisper.hear_all(m: Whisper, x: [f32], mut line: ears.line.Line, vad: [ea
     out
 }
 
+/// The likeliest language after the thought `y`, of `among` if it knows any of those.
+fn Whisper.tongue(m: Whisper, y: [f32], among: [str]) -> u64 {
+    let z = m.pieces[0].here(y, 1)[m.speaks..m.speaks + m.tongues].to_vec()
+    let few = z.clone()
+    let any = false
+    for i in 0..m.tongues {
+        let one = false
+        for a in among { if m.names[m.speaks + i] == "<|$a|>" { one = true } }
+        if one { any = true } else { few[i] = -1000000.0 }
+    }
+    ears.fast.best_of(if any { few } else { z })
+}
+
 fn Whisper.said(m: Whisper, w: ears.card.Wrote) -> Said {
     let name = if m.tongues > 0 && w.tongue > 0 { m.names[w.tongue].replace("<|", "").replace("|>", "") } else { "en" }
     Said { text: if w.again { "" } else { m.spell(ears.writer.unlooped(w.said)) }, language: name }
@@ -160,24 +197,35 @@ fn Whisper.said(m: Whisper, w: ears.card.Wrote) -> Said {
 
 /// `rest`: how many frames of silence it is given after the voice. True: it said something twice, and
 /// was stopped there when it had not all of its 30 s.
-fn Whisper.write(m: Whisper, x: [f32], language: str, rest: u64) -> (Said, bool) needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
+fn Whisper.write(m: Whisper, x: [f32], language: str, among: [str], told: [u64], rest: u64) -> (Said, bool) needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     let (rows, t) = m.encode(x, rest)
     if t == 0 { return (Said { text: "", language: "" }, false) }
     let desk = m.writer[0].sit(rows, t)
-    let at: u64 = 0
-    let y = m.step(m.start, at, mut desk)
+    let ask: Vec<u64> = []
+    if told.len() > 0 {
+        ask.push(m.earlier)
+        for k in told { ask.push(k) }
+    }
+    ask.push(m.start)
+    let y: Vec<f32> = []
     let tongue: u64 = 0
+    let done: u64 = 0
     if m.tongues > 0 {
         let known = false
         for i in 0..m.tongues { if m.names[m.speaks + i] == "<|$language|>" { tongue = i; known = true } }
-        if !known { tongue = ears.fast.best_of(m.pieces[0].here(y, 1)[m.speaks..m.speaks + m.tongues]) }
-        at += 1
-        y = m.step(m.speaks + tongue, at, mut desk)
+        if !known {
+            // before it is told anything: words in one language would speak for that one
+            y = m.step(m.start, 0, mut desk)
+            tongue = m.tongue(y, among)
+            if told.len() == 0 { done = 1 } else { desk.clear() }
+        }
+        ask.push(m.speaks + tongue)
     }
-    for k in m.task {
-        at += 1
-        y = m.step(k, at, mut desk)
-    }
+    for k in m.task { ask.push(k) }
+    let rows: Vec<f32> = []
+    for i in done..ask.len() { rows.append_move(m.row(ask[i], i)) }
+    y = m.writer[0].steps(mut desk, rows, ask.len() - done)
+    let at = ask.len() - 1
     let said: Vec<u64> = []
     let most = std.num.min(MOST, m.after.len() / m.d - at - 1)
     while said.len() < most && !ears.stop.Stop.asked() && !ears.writer.looping(said) {
@@ -284,6 +332,7 @@ pub fn Whisper.load(g: ears.gguf.Gguf, b: [u8]) -> Whisper needs { ears.stop.Sto
         end,
         speaks,
         tongues,
+        earlier: plain - 2,
         task,
     }
 }

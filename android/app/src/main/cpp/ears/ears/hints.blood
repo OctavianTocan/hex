@@ -1,0 +1,245 @@
+//! The user's own words. A model that says when it heard each piece (Parakeet) listens as always; where it heard something close
+//! to one of them, both are weighed over the same sound, and theirs wins when it is not much less likely. The rules and their
+//! numbers are transcribe.cpp's. Whisper is told them before it listens (`cut`).
+namespace ears.hints
+
+/// How much less likely one of theirs may be: for its first piece, and for each one more.
+const FIRST: f64 = 2.8
+const MORE: f64 = 1.0
+/// The most of them, the pieces of one, the words it may stand for, and the places looked at in one hearing.
+const MOST: u64 = 128
+const LONG: u64 = 12
+const WIDE: u64 = 4
+const PLACES: u64 = 16
+/// Frames looked at before the first piece of a place and after its last.
+const LEAD: u64 = 4
+const TAIL: u64 = 6
+const FRAMES: u64 = 96
+const NONE: u64 = 0xffffffff
+
+/// One of theirs.
+pub struct Own { text: str, pub ids: Vec<u64>, letters: Vec<u32>, bones: Vec<u32> }
+
+/// A word that was heard: its pieces from `a` to `b`, up to `core` without the marks after it.
+struct Heard { a: u64, core: u64, b: u64, text: str, letters: Vec<u32> }
+
+/// Pieces `a` to `b` may be the word `own`; the smaller `off`, the closer. They are weighed from frame `from` to `to`, where
+/// `after` has to follow, if anything.
+@derive(Copy)
+pub struct Place { pub a: u64, pub b: u64, pub own: u64, off: f64, pub from: u64, pub to: u64, pub after: Option<u64>, more: f64 }
+
+/// Where to look a piece up.
+pub fn index(pieces: [str]) -> Map<str, u64> {
+    let out = Map.new<str, u64>()
+    for i in 0..pieces.len() { if !out.contains(pieces[i]) { out.insert(pieces[i].clone(), i) } }
+    out
+}
+
+/// `s` in pieces, as the model learned it: from single letters, the two that were joined first in training, again and again.
+/// None when a letter has no piece.
+pub fn cut(at: Map<str, u64>, s: str) -> Option<Vec<u64>> {
+    let parts: Vec<str> = []
+    for c: u32 in s.chars() { parts.push(std.text.from_scalar(c)) }
+    while parts.len() > 1 {
+        let best = (NONE, 0u64)
+        for i in 0..parts.len() - 1 {
+            let id = at.get("${parts[i]}${parts[i + 1]}") ?? NONE
+            if id < best.0 { best = (id, i) }
+        }
+        if best.0 == NONE { break }
+        let less: Vec<str> = []
+        for i in 0..parts.len() { if i == best.1 + 1 { less[best.1].push(parts[i]) } else { less.push(parts[i].clone()) } }
+        parts = less
+    }
+    let out: Vec<u64> = []
+    for p in parts {
+        let id = at.get(p) ?? NONE
+        if id == NONE { return .None }
+        out.push(id)
+    }
+    .Some(out)
+}
+
+/// Those of `words` the model can write. A space is "▁" in its pieces.
+pub fn known(pieces: [str], words: [str]) -> Vec<Own> {
+    let out: Vec<Own> = []
+    if words.len() == 0 { return out }
+    let at = index(pieces)
+    for w in words {
+        if out.len() == MOST { break }
+        let letters = letters_of(w)
+        if letters.len() == 0 { continue }
+        let .Some(ids) = cut(at, "▁${w.trim().replace(" ", "▁")}") else { continue }
+        if ids.len() > LONG { continue }
+        out.push(Own { text: "${w.trim()}", ids, bones: bones(letters), letters })
+    }
+    out
+}
+
+fn letters_of(s: str) -> Vec<u32> { ears.text.scalars(ears.text.norm(s)) }
+
+fn vowel(c: u32) -> bool { c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' }
+
+/// What is left of a word that is only half heard: its consonants, those that sound alike as one.
+fn bones(s: [u32]) -> Vec<u32> {
+    let out: Vec<u32> = []
+    let i: u64 = 0
+    while i < s.len() {
+        let c = s[i]
+        if i == 0 && (vowel(c) || c == 'y') { out.push('*') } else if vowel(c) || c == 'y' || c == 'w' || c == 'h' && i > 0 {} else if c == 'x' {
+            put(mut out, 'k')
+            put(mut out, 's')
+        } else if c == 'p' && i + 1 < s.len() && s[i + 1] == 'h' {
+            put(mut out, 'f')
+            i += 1
+        } else { put(mut out, if c == 'b' || c == 'v' { 'p' } else if c == 'd' { 't' } else if c == 'g' || c == 'c' || c == 'q' { 'k' } else if c == 'z' { 's' } else { c }) }
+        i += 1
+    }
+    out
+}
+
+fn put(mut out: Vec<u32>, c: u32) { if out.len() == 0 || out[out.len() - 1] != c { out.push(c) } }
+
+/// How many letters must change to make `b` of `a`.
+fn apart(a: [u32], b: [u32]) -> u64 {
+    let row: Vec<u64> = []
+    for j in 0..b.len() + 1 { row.push(j) }
+    for i in 0..a.len() {
+        let left = row[0]
+        row[0] = i + 1
+        for j in 0..b.len() {
+            let up = row[j + 1]
+            row[j + 1] = std.num.min(std.num.min(up, row[j]) + 1, left + if a[i] == b[j] { 0 } else { 1 })
+            left = up
+        }
+    }
+    row[b.len()]
+}
+
+const FAR: f64 = 1000.0
+
+/// How far what was heard is from one of theirs.
+fn off(own: Own, s: [u32]) -> f64 {
+    if s == own.letters[..] { return 0.01 }
+    let (l, n) = (own.letters.len(), s.len())
+    // a short word is close to many others
+    if l < 5 || n * 2 < l || n > l * 2 { return FAR }
+    let b = bones(s)
+    let (d, e) = (apart(s, own.letters), apart(b, own.bones))
+    let same = b.len() > 0 && own.bones.len() > 0 && b[0] == own.bones[0]
+    let most: u64 = if own.bones.len() >= 5 || l >= 6 && same { 1 } else { 0 }
+    if d > std.num.max(l / 3, 1) && e > most { return FAR }
+    d.to_f64() / l.to_f64() + 0.5 * e.to_f64()
+}
+
+/// The words in these pieces.
+fn heard(pieces: [str], said: [ears.model.Token]) -> Vec<Heard> {
+    let out: Vec<Heard> = []
+    for i in 0..said.len() {
+        let p = pieces[said[i].id.to_u64()].clone()
+        if out.len() == 0 || p.starts_with("▁") { out.push(Heard { a: i, core: i, b: i, text: "", letters: Vec.new() }) }
+        let n = out.len() - 1
+        out[n].b = i + 1
+        // marks after a word are not part of it; those within are, once a letter follows
+        if ears.text.any(p, { c => ears.text.alnum(c) }) { out[n].core = i + 1 }
+    }
+    for k in 0..out.len() {
+        let s = ""
+        for i in out[k].a..out[k].core { s.push(pieces[said[i].id.to_u64()]) }
+        out[k].text = s.replace("▁", "")
+        out[k].letters = letters_of(out[k].text)
+    }
+    out
+}
+
+/// An address, a path or a number with parts is left alone.
+fn plain(s: str) -> bool { !ears.text.any(s, { c => c == '.' || c == '/' || c == '@' || c == ':' || c == '\\' || c == '_' }) }
+
+/// Its plural and the like are heard rightly already.
+fn grown(own: [u32], s: [u32]) -> bool {
+    if s.len() <= own.len() || s[..own.len()] != own { return false }
+    let rest = ""
+    for c in s[own.len()..] { rest.push(std.text.from_scalar(c)) }
+    rest == "s" || rest == "es" || rest == "ed" || rest == "ing" || rest == "er" || rest == "ers" || rest == "d" && own[own.len() - 1] == 'e'
+}
+
+/// Where one of theirs may have been said, the closest first.
+pub fn places(pieces: [str], own: [Own], said: [ears.model.Token], frames: u64) -> Vec<Place> {
+    let out: Vec<Place> = []
+    let ws = heard(pieces, said)
+    for i in 0..ws.len() {
+        let text = ""
+        let letters: Vec<u32> = []
+        for n in 1..WIDE + 1 {
+            if i + n > ws.len() { break }
+            let w = ws[i + n - 1]
+            // nothing but the last may have a mark after it
+            if w.core == w.a || !plain(w.text) || n > 1 && ws[i + n - 2].core != ws[i + n - 2].b { break }
+            text = if n == 1 { w.text.clone() } else { "$text ${w.text}" }
+            for c in w.letters { letters.push(c) }
+            for k in 0..own.len() {
+                if text == own[k].text || n == 1 && letters == own[k].letters || grown(own[k].letters, letters) { continue }
+                let d = off(own[k], letters)
+                // as close without its first or its last word: then that one is not part of it
+                if d == FAR || n > 1 && (off(own[k], letters[..letters.len() - w.letters.len()]) <= d || off(own[k], letters[ws[i].letters.len()..]) <= d) { continue }
+                if around(said, ws[i].a, w.core, k, d, frames) is .Some(p) { out.push(p) }
+            }
+        }
+    }
+    let sorted: Vec<Place> = []
+    while sorted.len() < PLACES {
+        // the closest of those not taken yet
+        let best: Option<u64> = .None
+        for i in 0..out.len() { if out[i].off < FAR && (best is .None || out[i].off < out[best ?? 0].off) { best = .Some(i) } }
+        let .Some(i) = best else { break }
+        sorted.push(out[i])
+        out[i].off = FAR
+    }
+    sorted
+}
+
+fn around(said: [ears.model.Token], a: u64, b: u64, own: u64, off: f64, frames: u64) -> Option<Place> {
+    let from = std.num.max(said[a].frame, LEAD) - LEAD
+    if a > 0 { from = std.num.max(from, said[a - 1].frame) }
+    let to = std.num.min(said[b - 1].frame + 1 + TAIL, frames - 1)
+    let after: Option<u64> = .None
+    if b < said.len() && said[b].frame <= to {
+        to = said[b].frame
+        after = .Some(said[b].id.to_u64())
+    }
+    if to < from || to - from >= FRAMES { return .None }
+    .Some(Place { a, b, own, off, from, to, after, more: 0.0 })
+}
+
+/// How sure it is that theirs was said there: `theirs` and `was` say how likely each is (logarithms). Below zero: it was not.
+pub fn Place.weigh(mut p: Place, own: [Own], theirs: f64, was: f64) -> bool {
+    p.more = theirs + FIRST + MORE * (own[p.own].ids.len() - 1).to_f64() - was
+    p.more >= 0.0
+}
+
+/// `said` with theirs at `wins`, the surest first where two want the same piece.
+pub fn put_in(said: [ears.model.Token], own: [Own], wins: [Place]) -> Vec<ears.model.Token> {
+    let out: Vec<ears.model.Token> = []
+    let i: u64 = 0
+    while i < said.len() {
+        let here: Option<Place> = .None
+        for p in wins {
+            if p.a != i { continue }
+            let best = true
+            for q in wins { if q.a < p.b && p.a < q.b && q.more > p.more { best = false } }
+            if best { here = .Some(p) }
+        }
+        if here is .Some(p) {
+            let ids = own[p.own].ids.clone()
+            let (first, last) = (said[p.a].frame, said[p.b - 1].frame)
+            for j in 0..ids.len() {
+                out.push(ears.model.Token { id: ids[j].to_u32(), frame: first + if ids.len() > 1 { (last - first) * j / (ids.len() - 1) } else { 0 }, logp: 0.0 })
+            }
+            i = p.b
+        } else {
+            out.push(said[i].clone())
+            i += 1
+        }
+    }
+    out
+}
