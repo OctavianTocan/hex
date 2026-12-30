@@ -122,6 +122,11 @@ internal class DeletePress(private val plane: KeyPlaneView) {
     private val deleteGesture = DeleteGesture(KeyboardMetrics.DELETE_START * plane.metrics.density, KeyboardMetrics.DELETE_STEP * plane.metrics.density,
         KeyboardMetrics.DELETE_CANCEL * plane.metrics.density, plane.slop.toFloat())
     private var deleteSlide: DeleteSlide? = null
+    /** Hold and slide to delete, from the hold until the finger lifts. */
+    var track: DeleteTrack? = null
+        private set
+    private var held: KeyCap? = null
+    private var lastX = 0f
     // Labs › Keyboard › Delete words when held: the gap before the next word, or 0 while the held key repeats letters
     // (the lab off, or a field whose words can't be read, from the first repeat to the lift).
     private var wordGap = 0L
@@ -129,6 +134,7 @@ internal class DeletePress(private val plane: KeyPlaneView) {
         override fun run() {
             if (!deleting) return
             val first = !repeated
+            if (first && openTrack()) return
             repeated = true
             if (first || wordGap > 0) {
                 val removed = plane.ime.engine.deleteWord()
@@ -144,6 +150,30 @@ internal class DeletePress(private val plane: KeyPlaneView) {
         }
     }
 
+    /** False where it is off or the text can't be read, as in a password: then Delete repeats as ever. */
+    private fun openTrack(): Boolean {
+        val key = held?.takeIf { plane.ime.feedback.slideDelete } ?: return false
+        val slide = plane.ime.engine.deleteTrack() ?: return false
+        track = DeleteTrack(plane, key, slide, lastX)
+        tap(plane.context, plane.ime.feedback.haptics, Tap.Press, plane.ime.feedback.vibrationPercent, plane)
+        plane.invalidate()
+        return true
+    }
+    /** The track closes. Without [keep] the text is as it was before. */
+    private fun closeTrack(keep: Boolean) {
+        val open = track ?: return
+        track = null
+        if (keep) open.lift() else open.restore()
+        plane.invalidate()
+    }
+    /** The field's selection is now [start] to [end]. One the track didn't ask for means that the text or the cursor changed
+     * under it: it closes and touches nothing. */
+    fun selectionMoved(start: Int, end: Int) {
+        if (track?.owns(start, end) != false) return
+        track = null; deleting = false
+        plane.invalidate()
+    }
+
     /** Delete: a lifted press deletes once; held still it repeats, slid left it selects words to delete. */
     fun newDeleteKey(): KeyCap = plane.caps.icon(R.drawable.ic_delete, plane.context.getString(R.string.keyboard_delete), plane.modifier, plane.ime.engine::delete, size = 28).also { k ->
         k.sound = AudioManager.FX_KEYPRESS_DELETE
@@ -152,6 +182,7 @@ internal class DeletePress(private val plane: KeyPlaneView) {
             plane.removeCallbacks(repeatDelete); val pressed = k.isPressed; k.isPressed = false
             val slide = deleteSlide
             when {
+                track != null -> closeTrack(keep = typing)
                 slide != null -> if (slide.words > 0) plane.ime.engine.deleteSelection()
                 typing && deleting && !repeated && deleteGesture.tap -> k.performClick()
             }
@@ -161,17 +192,23 @@ internal class DeletePress(private val plane: KeyPlaneView) {
         k.setOnTouchListener { v, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                    if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && plane.roll.up(v)) lift(typing = true)
+                    // A second finger types a tapped or slid Delete first, but gives back what a track had marked.
+                    if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && plane.roll.up(v)) lift(typing = track == null)
                     val idx = e.actionIndex
                     deletePointer = e.getPointerId(idx)
-                    plane.roll.down(v) { lift(typing = true) }
+                    plane.roll.down(v) { lift(typing = track == null) }
+                    held = k; lastX = e.getX(idx)
                     repeated = false; deleting = true; v.isPressed = true; deleteSlide = null
                     deleteGesture.down(e.getX(idx))
                     plane.postDelayed(repeatDelete, KeyboardMetrics.DELETE_REPEAT_DELAY)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val idx = e.findPointerIndex(deletePointer)
-                    if (deleting && idx >= 0) {
+                    if (idx >= 0) lastX = e.getX(idx)
+                    val open = track
+                    if (open != null) {
+                        if (idx >= 0 && open.move(lastX)) plane.slideTick()
+                    } else if (deleting && idx >= 0) {
                         val words = deleteGesture.move(e.getX(idx))
                         if (words > 0 && deleteSlide == null && !repeated) {
                             plane.removeCallbacks(repeatDelete)
@@ -198,6 +235,7 @@ internal class DeletePress(private val plane: KeyPlaneView) {
                 MotionEvent.ACTION_CANCEL -> {
                     deletePointer = MotionEvent.INVALID_POINTER_ID
                     plane.roll.up(v); plane.removeCallbacks(repeatDelete); deleting = false; v.isPressed = false
+                    closeTrack(keep = false)
                     deleteSlide?.select(0); deleteSlide = null
                 }
             }
@@ -207,6 +245,7 @@ internal class DeletePress(private val plane: KeyPlaneView) {
 
     fun reset() {
         plane.removeCallbacks(repeatDelete)
+        closeTrack(keep = false)
         deleteSlide?.select(0)
         deleteSlide = null
         deleting = false

@@ -142,6 +142,10 @@ Source: Tavi, the draft never had the opacity that was set, 2026-12-30.
 Typing settings MUST live in one of six places by what they are about: Corrections and punctuation, Tap accuracy, Thumb fitting, Learning, Suggestions, Gestures. Each control MUST appear once, except resets, which Learning lists together. Settings that change how a tap is read MUST name the setting they need and say what separates them. Regrouping or rewording a setting MUST NOT change its stored key, value or default.
 Source: Tavi, typing settings audit and approved six-section layout, 2026-12-30.
 
+@cc [owner:OctavianTocan,label:android] slide-to-delete
+Hold and slide to delete MUST be off until chosen and MUST leave a tapped Delete as it is. Nothing MUST be deleted before the finger lifts. Lifting MUST delete exactly the marked characters, and only while the same field has exactly them selected. Sliding back, a second finger, a cancelled touch or the keyboard closing MUST restore the cursor. A change by the app or another field MUST end it without touching any text. It MUST NOT run in password fields or keep, log or send the marked text.
+Source: Tavi, slide-to-delete Delete key, 2026-12-30.
+
 @cc [owner:OctavianTocan,label:android] rounded-top-corners
 With Rounded top corners on, the full keyboard MUST curve up into both lower corners of the app, above whichever row is first: the editing toolbar when it shows, otherwise the strip. The corners MUST take that row's color, gradient or photo.
 The band they stand in MUST stay the app's: it takes no touch, and the app is laid out down to the first row. The small voice bar and the voice-only bar have none.

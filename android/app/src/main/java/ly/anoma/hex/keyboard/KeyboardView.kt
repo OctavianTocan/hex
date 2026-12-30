@@ -389,6 +389,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** The Hex menu or one of its pages stands in the keys' place. */
     val choosing get() = menu.visibility == VISIBLE
     fun selectionMoved(start: Int, end: Int, moved: Boolean) {
+        keys.deletePress.selectionMoved(start, end)
         if (moved) strip.dismissSpeechNote(keepWithUndo = true)
         phrases.selectionMoved(start, end)
         if (moved && start == end) predictAtRest()

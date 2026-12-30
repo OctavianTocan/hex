@@ -274,7 +274,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Phrases -> listOf(R.string.preview_expand, R.string.own_phrase_length,
         R.string.own_phrase_confidence, R.string.ghost_engine, R.string.accept_space, R.string.own_phrase_on, R.string.pause_offers, R.string.sentence_offers, R.string.hint_space_title, R.string.ghost_local, R.string.ghost_classic, R.string.own_cursor_opacity, R.string.own_phrase_pause)
     Page.Layout -> listOf(R.string.swiftkey_layout, R.string.compact_german, R.string.hungarian_qwerty, R.string.arabic_layout, R.string.korean_layout)
-    Page.Gestures -> listOf(R.string.settings_swipe, R.string.delete_words, R.string.delete_words_delay, R.string.delete_words_speedup,
+    Page.Gestures -> listOf(R.string.settings_swipe, R.string.slide_delete, R.string.slide_delete_step, R.string.delete_words, R.string.delete_words_delay, R.string.delete_words_speedup,
         R.string.own_hardware_full, R.string.hardware_keyboard, R.string.hardware_shortcut_hold, R.string.hold_space, R.string.swipe_delete_letters)
     Page.VoiceBehavior -> listOf(R.string.recent_languages_first, R.string.voice_only_mode, R.string.voice_bar_first, R.string.voice_bar_from_menu, R.string.voice_bar_editing, R.string.voice_bar_tools, R.string.voice_bar_words, R.string.speech_requests)
     Page.Writing -> listOf(R.string.models_nano, R.string.own_nano, R.string.nano_check_again)

@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import ly.anoma.hex.keyboard.HeldDeleteWords
+import ly.anoma.hex.keyboard.TrackScale
 import ly.anoma.hex.typing.TypingPreferences
 
 /** Labs › Keyboard › Delete words when held (#3007), inside the Keyboard group's card: the toggle and, while it is on,
@@ -23,6 +24,17 @@ internal fun DeleteWordsRows(typing: TypingPreferences, revision: Int) {
     // Saved when the drag ends, so the settings listener doesn't recompose the page at every step.
     var delay by remember(revision) { mutableIntStateOf(typing.deleteWordsDelay) }
     var speedup by remember(revision) { mutableIntStateOf(typing.deleteWordsSpeedup) }
+    val slides = remember(revision) { typing.slideDelete }
+    var step by remember(revision) { mutableIntStateOf(typing.slideDeleteStep) }
+    Toggle(stringResource(R.string.slide_delete), stringResource(R.string.slide_delete_detail), slides, noteLines = Int.MAX_VALUE) {
+        typing.slideDelete = it
+    }
+    if (slides) StepSlider(stringResource(R.string.slide_delete_step), stringResource(R.string.slide_delete_step_dp, step), step,
+        TrackScale.MIN, TrackScale.MAX, 1, TrackScale.DEFAULT, change = { step = it }, done = { typing.slideDeleteStep = step },
+        detail = stringResource(R.string.slide_delete_step_detail), unit = R.string.slide_delete_step_dp)
+    Rule()
+    // Holding Delete can do one of the two.
+    Available(!slides, stringResource(R.string.slide_delete_instead)) {
     Toggle(stringResource(R.string.delete_words), stringResource(R.string.delete_words_detail), on) {
         typing.deleteWords = it
     }
@@ -33,6 +45,7 @@ internal fun DeleteWordsRows(typing: TypingPreferences, revision: Int) {
     StepSlider(stringResource(R.string.delete_words_speedup), stringResource(R.string.delete_words_speedup_percent, speedup),
         speedup, HeldDeleteWords.SPEEDUP_MIN, HeldDeleteWords.SPEEDUP_MAX, HeldDeleteWords.SPEEDUP_STEP, HeldDeleteWords.SPEEDUP,
         change = { speedup = it }, done = { typing.deleteWordsSpeedup = speedup },unit = R.string.delete_words_speedup_percent)
+    }
     }
 }
 

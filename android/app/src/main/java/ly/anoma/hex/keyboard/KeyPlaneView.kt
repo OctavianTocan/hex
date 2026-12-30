@@ -609,6 +609,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
         touches.drawTrail(canvas)
+        deletePress.track?.draw(canvas)
     }
 
     /** The letter a touch types: its own key's, or a neighbour's the word list makes likelier when the
