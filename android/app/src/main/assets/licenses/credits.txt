@@ -103,7 +103,7 @@ CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION W
 SOFTWARE.
 
 The bold icons of the keys and the top bar: Google's Material Symbols, Rounded. Copyright Google LLC, Apache License 2.0
-(apache-2.0.txt). Changes: only their paths are kept, in white.
+(apache-2.0.txt). Changes: only their paths are kept, in white, and one of the menu's squares can be an arrow.
 
 Ninety of the themes, from Apprentice to Zenbones, are made from the color schemes of https://github.com/tinted-theming/schemes.
 MIT License, Copyright (c) 2022 Tinted Theming. See tinted-theming.txt. Changes: their colors are spread over Hex's own set.
@@ -112,8 +112,8 @@ Hex's own key sounds are made from the recipes of Cuelume. MIT License, Copyrigh
 Changes: one recipe is drier, and the sounds are made beforehand.
 
 OpenCode's icons, offered in Appearance, from https://github.com/anomalyco/opencode. MIT License, Copyright (c) 2025
-opencode. See opencode.txt. Changes: only their paths are kept, in white; some are turned or mirrored, and the shift arrow is
-also filled.
+opencode. See opencode.txt. Changes: only their paths are kept, in white; some are turned or mirrored, the shift arrow is
+also filled, and one of the menu's squares can be an arrow.
 
 The keys' other fonts, all under the SIL Open Font License 1.1 (fonts-ofl.txt): Google Sans, Geist, Nunito, Lexend, Atkinson
 Hyperlegible Next and JetBrains Mono, from https://github.com/google/fonts, and OpenMono, OpenCode's font, from

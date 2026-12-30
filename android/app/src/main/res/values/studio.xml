@@ -349,7 +349,7 @@
     <string name="ghost_classic">Classic English</string>
     <string name="ghost_classic_detail">The original model. Builds a phrase one word at a time.</string>
     <string name="ghost_deep_detail">Shares a 149 MB download with word suggestions. h4x Context can help while it loads.</string>
-    <string name="ghost_nano_detail">Uses Android’s on-device model. h4x Context can help if it takes too long.</string>
+    <string name="ghost_nano_detail">Uses Android’s on-device model. Android can block it while you type in other apps. Then LFM2.5 answers if you downloaded it, or h4x Context.</string>
     <string name="ghost_off">Ghost text is off</string>
     <string name="ghost_word_only">%1$s selected · Only word endings are available for this layout and setup.</string>
     <string name="ghost_backup">%1$s isn’t ready. Using h4x Context for now.</string>
