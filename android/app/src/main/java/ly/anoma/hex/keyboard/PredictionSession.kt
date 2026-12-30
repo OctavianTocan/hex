@@ -196,7 +196,7 @@ internal class PredictionSession(private val main: Handler?, private val editor:
                     { name, found ->
                         provider = if (choice == 2 && name != "Gemini Nano") "$name · local alternative to Nano" else name
                         run?.response(name, if (found) "candidate" else "miss", waited)
-                    }) { phrase ->
+                    }, { reason -> run?.refused("Gemini Nano", reason) }) { phrase ->
                     if (phrase != null) main?.postAtTime({
                         if (current() && valid()) {
                             phraseProvider = provider

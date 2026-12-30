@@ -31,6 +31,10 @@ internal class PredictionRun(private val session: KeyboardStats.Session, private
             language, id, settings = settings, details = mapOf("queueMs" to queue))
     }
 
+    /** The chosen model was asked and gave nothing. Another one may still answer this run. */
+    @Synchronized fun refused(model: String, reason: String) = KeyboardStats.event(session, "Refusal", model, reason,
+        KeyboardStats.now() - began, language, id, settings = settings)
+
     @Synchronized fun show(suffix: String) {
         if (shown != 0L || decided) return
         shown = KeyboardStats.now()

@@ -30,9 +30,21 @@ Source: Tavi, local analytics retention and deletion follow-up, 2026-12-29; anal
 Opted-in typing measurements MUST preserve the settings at decision time, distinguish word and phrase preferences from the serving source and keep picks tied to their original offer. Settings summaries MUST NOT contain user text, app identities, profile names or the contents of a preferences file.
 Source: Tavi, settings and prediction quality follow-up, 2026-12-29.
 
+@cc [owner:OctavianTocan,label:android] password-row
+Password manager chips MUST stay between the top bar's two buttons. Android draws them above the keyboard, so their row MUST clip every chip to what it shows. A login and one pinned icon MUST fit side by side with a gap; further logins scroll whole, pinned chips stand still and a pinned chip that leaves no room for a login MUST scroll instead of covering anything. This MUST hold in portrait, landscape, one-handed typing and with the buttons swapped. h4x MUST NOT read, log or keep what a chip says, and tapping one is left to Android.
+Source: Tavi, password manager layout, 2026-12-30.
+
+@cc [owner:OctavianTocan,label:android] tools-toggle
+The four squares MUST only ever open the menu. While that key changes between suggestions and tools, it MUST show the line a tap brings, in the chosen icon set, with a matching spoken label and an unchanged size and touch target. Private typing keeps its mask, except while a tap brings the suggestions back.
+Source: Tavi, toolbar toggle, 2026-12-30.
+
 @cc [owner:OctavianTocan,label:android] prediction-strip
 The next-word strip MUST preserve the selected predictor, apply existing vocabulary restrictions and ignore stale results. A delayed downloaded response MUST NOT replace a published contextual offer. Strip ranking MUST NOT change the correction or ghost phrase scoring policy.
 Source: Tavi, settings and prediction quality follow-up, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] nano-behind-apps
+Android MAY refuse Gemini Nano while another app is in front. Ghost text MUST then ask the downloaded model, else h4x Context, without waiting for Nano again in that app. Opted-in analytics MUST record why Nano gave no answer, never what it was asked or said.
+Source: Tavi, ghost text follow-up, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] radiance-dictation
 Radiance MUST remain an optional recording scene. Its preview and keyboard MUST share the renderer, and its exit MUST NOT delay delivery or a new take.

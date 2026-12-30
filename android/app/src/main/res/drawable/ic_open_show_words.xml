@@ -1,0 +1,4 @@
+<!-- Words where the menu has squares, and the same arrow: a tap brings the suggestions. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="16" android:viewportHeight="16">
+    <path android:pathData="M2 4.33333H14M2 8H6.66667M2 11.6654H6.66667M10.3333 9.33203L12.6667 11.6654L10.3333 13.9987" android:strokeColor="#FFFFFF" android:strokeWidth="1" android:strokeLineCap="square" />
+</vector>

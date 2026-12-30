@@ -1,0 +1,4 @@
+<!-- The menu's squares, the last one an arrow: a tap brings the tools. Squares from OpenCode's grid-plus (MIT, see assets/licenses/credits.txt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="16" android:viewportHeight="16">
+    <path android:pathData="M6.66667 9.33203V13.9987H2V9.33203H6.66667ZM6.66667 2V6.66667H2V2H6.66667ZM13.9948 2V6.66667H9.32812V2H13.9948ZM10.3333 9.33203L12.6667 11.6654L10.3333 13.9987" android:strokeColor="#FFFFFF" android:strokeWidth="1" android:strokeLineCap="square" />
+</vector>
