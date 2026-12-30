@@ -381,6 +381,8 @@
     <string name="arrange_earlier">Move earlier</string>
     <string name="arrange_later">Move later</string>
     <string name="own_editing_row">Editing row</string>
+    <string name="own_shoulders">Rounded top corners</string>
+    <string name="own_shoulders_detail">The app above curves into the keyboard, so the top bar looks like part of it. With the editing toolbar on, the corners sit above that.</string>
     <string name="own_editing_detail">Add a second strip above suggestions. Drag to reorder the tools. All enabled tools fit in one row.</string>
     <string name="own_edit_repeat">Hold arrows to repeat</string>
     <string name="own_edit_height">Row height</string>

@@ -31,10 +31,10 @@ internal class HandColumn private constructor(context: Context, private val hand
     }
 
     /** Into the space beside the keys, once their own layout is done. */
-    fun place(width: Int, height: Int, insetLeft: Int, insetRight: Int) {
-        measure(MeasureSpec.makeMeasureSpec(wide, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+    fun place(width: Int, top: Int, bottom: Int, insetLeft: Int, insetRight: Int) {
+        measure(MeasureSpec.makeMeasureSpec(wide, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(bottom - top, MeasureSpec.EXACTLY))
         val x = if (hand == Hand.Right) insetLeft else width - insetRight - wide
-        layout(x, 0, x + wide, height)
+        layout(x, top, x + wide, bottom)
     }
 
     companion object {

@@ -97,6 +97,8 @@ internal class KeyLook(private val context: Context) {
         get() = saved.getInt("veil", 45).coerceIn(VEILS)
         set(value) = change { putInt("veil", value.coerceIn(VEILS)) }
     var honeycomb by setting("honeycomb", false)
+    /** The app above ends in round corners set into the keyboard ([Shoulders]). */
+    var shoulders by setting("shoulders", true)
     var editing by setting("editing", false)
     var repeatArrows by setting("repeatArrows", true)
     var editHeight: Int

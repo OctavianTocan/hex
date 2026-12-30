@@ -124,7 +124,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         bar.layout(left, y, left + w, y + h)
         if (hold) {
             remove(scrim)
-            scrim.layout(0, 0, host.width, host.height); host.overlay.add(scrim); dimmed = true
+            scrim.layout(0, host.paddingTop, host.width, host.height); host.overlay.add(scrim); dimmed = true
             PopMotion.dim(scrim, SCRIM)
         }
         host.overlay.add(bar)

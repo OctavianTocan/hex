@@ -252,7 +252,7 @@ private fun labels(dest: Page) = when (dest) {
         R.string.thumb_title, R.string.fit_adjust, R.string.fit_manage, R.string.fit_start, R.string.fit_check, R.string.fit_improve,
         R.string.fit_reset_refinement, R.string.fit_reset_centres, R.string.custom_height, R.string.own_group_touch,
         R.string.own_one_handed, R.string.fast_taps, R.string.settings_swipe, R.string.own_second)
-    Page.Bar -> listOf(R.string.clipboard_keys, R.string.tools_between_words, R.string.keyboard_tools, R.string.hex_key_left, R.string.volume_in_menu)
+    Page.Bar -> listOf(R.string.own_shoulders, R.string.clipboard_keys, R.string.tools_between_words, R.string.keyboard_tools, R.string.hex_key_left, R.string.volume_in_menu)
     Page.Clipboard -> listOf(R.string.clipboard_history, R.string.offer_copied, R.string.own_pictures, R.string.password_manager_suggestions)
     Page.Privacy -> listOf(R.string.own_private)
     Page.Holds -> ly.anoma.hex.keyboard.HoldSpace.entries.map { it.label }

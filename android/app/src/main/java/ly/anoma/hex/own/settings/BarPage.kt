@@ -45,7 +45,15 @@ private val ROW = 56.dp
 @Composable
 internal fun BarPage(enabled: Boolean, editing: () -> Unit) {
     val context = LocalContext.current
-    Card { ly.anoma.hex.Entry(stringResource(R.string.own_editing_row), action = editing) }
+    val look = remember { KeyLook(context) }
+    var shoulders by remember { mutableStateOf(look.shoulders) }
+    Card {
+        Toggle(stringResource(R.string.own_shoulders), stringResource(R.string.own_shoulders_detail), shoulders, default = true, noteLines = Int.MAX_VALUE) {
+            shoulders = it; look.shoulders = it
+        }
+        ly.anoma.hex.Rule()
+        ly.anoma.hex.Entry(stringResource(R.string.own_editing_row), action = editing)
+    }
     var tools by remember { mutableStateOf(BarTool.arranged(context)) }
     val factory = BarTool.entries.map { it to it.standing }
     fun apply(list: List<Pair<BarTool, Boolean>>) {

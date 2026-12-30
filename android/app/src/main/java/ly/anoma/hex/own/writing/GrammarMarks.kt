@@ -64,7 +64,7 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
             display(emptyList())
             val origin = IntArray(2)
             host.getLocationOnScreen(origin)
-            val screen = RectF(0f, 0f, host.resources.displayMetrics.widthPixels.toFloat(), origin[1].toFloat())
+            val screen = RectF(0f, 0f, host.resources.displayMetrics.widthPixels.toFloat(), (origin[1] + host.paddingTop).toFloat())
             val editor = cursor.editorBoundsInfo?.editorBounds?.let { RectF(it) }
             val transform = cursor.matrix
             if (editor != null && (!transform.mapRect(editor) || !screen.intersect(editor))) return@receive
