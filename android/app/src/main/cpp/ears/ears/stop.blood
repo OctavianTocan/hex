@@ -1,0 +1,10 @@
+//! Leaving a hearing before its end: the person let go of it. Every engine asks between two layers and between two pieces of
+//! words, on any thread, and then gives back nothing or what it had. Whoever asked throws that away.
+namespace ears.stop
+
+pub shareable service Stop {
+    fn asked() -> bool
+}
+
+/// Nobody ever stops it.
+pub layer Never: Stop { fn asked() -> bool { false } }
