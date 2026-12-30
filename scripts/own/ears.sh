@@ -23,14 +23,10 @@ BLOOD_CPU=cortex-a76 "$blood" build ears.door --emit cdylib --target android-arm
   -Wl,-z,max-page-size=16384 -Wl,--no-undefined -Wl,--version-script="$from/../only-jni.map" -Wl,-soname,libhexears.so \
   app/bridge.cpp -L"$libs" -lears -o "$libs/libhexears.so"
 "$tools/llvm-strip" "$libs"/*.so
-# What a library may ask of the phone, as for every other one (check-imports.cmake). The engine has one door of its own.
+# Phones with memory pages of 16 KB refuse one that isn't laid out for them. What it imports and exports, Gradle checks (check-imports.cmake).
 for library in "$libs"/*.so; do
-  ! "$tools/llvm-nm" -D --undefined-only "$library" | grep -E ' U (fork|execlp|execve|prctl|dlopen|system)(@|$)' || stop "${library##*/} imports what no library here may."
-  # Phones with memory pages of 16 KB refuse one that isn't laid out for them.
   "$tools/llvm-readelf" -lW "$library" | awk '$1 == "LOAD" && $NF != "0x4000" && $NF != "0x10000" { exit 1 }' || stop "${library##*/} is not laid out in 16 KB pages."
 done
-! "$tools/llvm-nm" -D --defined-only "$libs/libears.so" | awk '{ print $3 }' | grep -vE '^(ears_open|blood_[a-z_]+)$' || stop "libears.so exports more than its door."
-! "$tools/llvm-nm" -D --defined-only "$libs/libhexears.so" | awk '{ print $3 }' | grep -v '^Java_' || stop "libhexears.so exports more than its door."
 rm -rf "$made/src"
 echo "$print" > "$made/print"
 say "Compiled Blood STT, $(du -ch "$libs"/*.so | tail -n1 | cut -f1)"
