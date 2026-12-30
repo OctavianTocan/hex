@@ -7,7 +7,9 @@ import java.util.Base64
 import java.util.Locale
 import ly.anoma.hex.keyboard.CustomHeight
 import ly.anoma.hex.keyboard.HardwareShortcut
+import ly.anoma.hex.keyboard.CursorRuler
 import ly.anoma.hex.keyboard.HeldDeleteWords
+import ly.anoma.hex.keyboard.TrackScale
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.KeyClick
 import ly.anoma.hex.keyboard.KeyVibration
@@ -101,6 +103,22 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var deleteWords: Boolean
         get() = prefs.getBoolean(DELETE_WORDS, false)
         set(value) { prefs.edit().putBoolean(DELETE_WORDS, value).apply() }
+    /** Gestures › Hold and slide to delete ([ly.anoma.hex.keyboard.DeleteTrack]). Off by default. */
+    var slideDelete: Boolean
+        get() = prefs.getBoolean(SLIDE_DELETE, false)
+        set(value) { prefs.edit().putBoolean(SLIDE_DELETE, value).apply() }
+    /** How far the finger goes for one letter there, in dp. */
+    var slideDeleteStep: Int
+        get() = TrackScale.clamp(prefs.getInt(SLIDE_DELETE_STEP, TrackScale.DEFAULT))
+        set(value) { prefs.edit().putInt(SLIDE_DELETE_STEP, TrackScale.clamp(value)).apply() }
+    /** Gestures › Cursor ruler ([ly.anoma.hex.keyboard.CursorRuler]). Off by default: the slide itself is always there. */
+    var cursorRuler: Boolean
+        get() = prefs.getBoolean(CURSOR_RULER, false)
+        set(value) { prefs.edit().putBoolean(CURSOR_RULER, value).apply() }
+    /** How far the finger goes for one character with it, in dp. */
+    var cursorRulerStep: Int
+        get() = CursorRuler.clamp(prefs.getInt(CURSOR_RULER_STEP, CursorRuler.DEFAULT))
+        set(value) { prefs.edit().putInt(CURSOR_RULER_STEP, CursorRuler.clamp(value)).apply() }
     /** Labs › Keyboard › Delete words when held › Initial delay: the gap after the first word, in ms (#3032). Kept
      * while the lab is off. */
     var deleteWordsDelay: Int
@@ -413,6 +431,10 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val TOOLS_BETWEEN_WORDS = "toolsBetweenWords"
         const val SMART_QUOTES = "smartQuotes"
         const val SWIPE_DELETE_LETTERS = "swipeDeleteLetters"
+        const val CURSOR_RULER = "cursorRuler"
+        const val CURSOR_RULER_STEP = "cursorRulerStep"
+        const val SLIDE_DELETE = "slideDelete"
+        const val SLIDE_DELETE_STEP = "slideDeleteStep"
         const val DELETE_WORDS = "deleteWords"
         const val DELETE_WORDS_DELAY = "deleteWordsDelay"
         const val DELETE_WORDS_SPEEDUP = "deleteWordsSpeedup"
