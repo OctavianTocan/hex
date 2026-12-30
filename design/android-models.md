@@ -99,6 +99,11 @@ Heavy on a phone but the same engine: Qwen3-TTS 0.6B (2 GB), OmniVoice (1.4 GB),
 ## Meetings and sound
 
 - **Low, in the app:** Nemotron 3 Diarization, 109 MB, for who speaks when.
-- **Medium, through audio.cpp:** ReDimNet2 and WeSpeaker (know a voice again, 26 to 50 MB), Smart Turn (when somebody has finished, 32 MB),
-  FireRed VAD, and taking noise away with MossFormer2 or DeFormer (about 100 MB).
+- **In the app:** WeSpeaker ResNet34-LM, 27 MB, knows a voice again in another meeting, if somebody asked for that. On 38 recordings of 26
+  people, half of them made to sound like a room, with 3 to 6 s of each clip: 13 of 14 known again on another day, 1 of 689 taken for somebody else,
+  about 75 ms for a second of sound and 113 MB. ReDimNet2 did as well in a first test but is four times slower and takes 303 MB.
+- **Tried and left out:** Smart Turn (32 MB), which should hear when somebody has finished. It finds every real end, but it also says
+  "finished" at 27 of 42 pauses in the middle of a sentence, so it would cut people off. DeFormer takes music apart into instruments, not noise
+  away from speech, and needs over a minute for a few seconds.
+- **Medium, not tried yet:** FireRed VAD, and taking noise away with MossFormer2 (about 100 MB).
 - **High:** Dialog-DCN and Qwen-Audio (4 to 70 GB).

@@ -48,6 +48,9 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
     fun language(options: SpeechOptions) =
         if (engine == Engine.Tiny) options.languages.joinToString(",") { it.code }
         else options.languages.singleOrNull()?.code?.takeIf { hint }
+    /** The languages it may choose among when it isn't told one: it would take any of the hundred it knows otherwise. A model
+     * that can't be told a language still leaves out letters none of these is written with. */
+    fun among(options: SpeechOptions): List<String> = if (engine != Engine.Transcribe || language(options) != null) emptyList() else options.languages.map { it.code }
 }
 
 /** What the Mac app says about a model it advises for a language. */

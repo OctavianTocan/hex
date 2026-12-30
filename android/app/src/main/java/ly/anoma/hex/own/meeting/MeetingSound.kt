@@ -1,11 +1,15 @@
 package ly.anoma.hex.own
 
+import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /** Makes a finished meeting's sound about eight times smaller: AAC in an .m4a, which every phone and computer plays. */
 internal object MeetingSound {
@@ -63,6 +67,20 @@ internal object MeetingSound {
             }
         } catch (_: Exception) { return false
         } finally { runCatching { codec?.stop() }; codec?.release(); source.release() }
+    }
+
+    /** [work] with the sound as it was recorded, however it is kept now. Null when it can't be read. */
+    inline fun <T> plain(context: Context, sound: File, noinline go: () -> Boolean, work: (RandomAccessFile) -> T?): T? {
+        val made = File(context.cacheDir, "meeting-sound.wav")
+        return try {
+            val wav = if (sound.extension == "wav") sound else made.takeIf { expand(sound, it, go) } ?: return null
+            RandomAccessFile(wav, "r").use(work)
+        } catch (_: IOException) { null } finally { made.delete() }
+    }
+    fun read(file: RandomAccessFile, from: Long, to: Long): ShortArray {
+        val bytes = ByteArray(((to - from) * 2).toInt())
+        file.seek(MeetingRules.HEADER + from * 2); file.readFully(bytes)
+        return ShortArray(bytes.size / 2).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
     }
 
     private fun encode(wav: File, part: File, samples: Long, go: () -> Boolean): Boolean {

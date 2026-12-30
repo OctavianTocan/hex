@@ -1,4 +1,4 @@
-after: 29977656
-- New: Read aloud can use natural voices that run on your phone: 18 to download, from 46 MB, in English, Spanish, Romanian and four more languages. Choose and try them in Settings, Dictation, Voices.
-- New: Thirteen more speech models, from 35 MB to 3 GB. The large ones make very few mistakes but are slow and need a phone with a lot of memory.
-- New: Freya Miskal, an English speech model of only 6 MB.
+after: 29977738
+- Fixed: The downloaded voices for Read aloud were silent. They speak now, and if one can’t, the phone’s own voice takes over.
+- New: Meetings can name people by their voice. Name a speaker, ask them, and choose to remember their voice: the next meeting you label names them by itself. It stays on this phone, and you can make h4x forget anybody under Meetings.
+- Better: When you allow several languages, the downloaded speech models are told which ones, so they no longer guess a language you don’t speak.

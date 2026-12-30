@@ -22,6 +22,22 @@ static std::string text(JNIEnv *env, jstring from) {
     return out;
 }
 
+// A Kotlin list as the library wants one.
+struct Texts {
+    std::vector<std::string> all;
+    std::vector<const char *> each;
+    Texts(JNIEnv *env, jobjectArray from) {
+        for (jsize i = 0, n = from ? env->GetArrayLength(from) : 0; i < n; ++i) {
+            auto one = static_cast<jstring>(env->GetObjectArrayElement(from, i));
+            all.push_back(text(env, one));
+            env->DeleteLocalRef(one);
+        }
+        for (const auto &one : all) each.push_back(one.c_str());
+    }
+    const char *const *data() const { return each.empty() ? nullptr : each.data(); }
+    int32_t size() const { return static_cast<int32_t>(each.size()); }
+};
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_ly_anoma_hex_own_OwnSpeech_00024Native_load(JNIEnv *env, jobject, jstring file, jint threads) {
     try {
@@ -57,7 +73,7 @@ Java_ly_anoma_hex_own_OwnSpeech_00024Native_abort(JNIEnv *, jobject, jlong job) 
 
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_ly_anoma_hex_own_OwnSpeech_00024Native_decode(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint count,
-                                                   jstring language, jobjectArray vocabulary, jlong job) {
+                                                   jstring language, jobjectArray among, jobjectArray vocabulary, jlong job) {
     try {
         auto session = reinterpret_cast<transcribe_session *>(handle);
         if (!session || !samples || count < 1 || count > env->GetArrayLength(samples)) return nullptr;
@@ -66,20 +82,16 @@ Java_ly_anoma_hex_own_OwnSpeech_00024Native_decode(JNIEnv *env, jobject, jlong h
         if (env->ExceptionCheck()) return nullptr;
         std::vector<float> pcm(count);
         std::transform(sound.begin(), sound.end(), pcm.begin(), [](jshort s) { return s / 32768.0f; });
-        std::vector<std::string> terms;
-        for (jsize i = 0, n = vocabulary ? env->GetArrayLength(vocabulary) : 0; i < n; ++i) {
-            auto term = static_cast<jstring>(env->GetObjectArrayElement(vocabulary, i));
-            terms.push_back(text(env, term));
-            env->DeleteLocalRef(term);
-        }
-        std::vector<const char *> words;
-        for (const auto &term : terms) words.push_back(term.c_str());
+        const Texts words(env, vocabulary), languages(env, among);
         const std::string spoken = text(env, language);
         transcribe_run_params params;
         transcribe_run_params_init(&params);
         params.language = spoken.empty() ? nullptr : spoken.c_str();
-        params.vocabulary = words.empty() ? nullptr : words.data();
-        params.n_vocabulary = static_cast<int32_t>(words.size());
+        params.vocabulary = words.data();
+        params.n_vocabulary = words.size();
+        // Only looked at without a language.
+        params.allowed_languages = languages.data();
+        params.n_allowed_languages = languages.size();
         struct Guard {
             transcribe_session *s;
             ~Guard() { transcribe_set_abort_callback(s, nullptr, nullptr); }

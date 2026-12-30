@@ -152,6 +152,7 @@ class MeetingActivity : ComponentActivity() {
                     ChoiceRow(stringResource(name), selected = days == n, factory = n == 7) { days = n; store.days = n; scope.launch { again++ } }
                 }
             }
+            Voices()
             Label(stringResource(R.string.meeting_private), size = 14, muted = true)
         }
     }
@@ -214,7 +215,11 @@ class MeetingActivity : ComponentActivity() {
         if (!busy && said.isNotEmpty()) Summary(meeting, said.map { it.text }) { title = store.title(meeting) }
         var turns by remember(meeting.id) { mutableStateOf(store.turns(meeting.id)) }
         var names by remember(meeting.id) { mutableStateOf(store.people(meeting.id)) }
-        if (!busy && said.isNotEmpty()) People(meeting, turns, names, sound, { names = it; store.speakers(meeting.id, turns, it) }) { turns = it; store.speakers(meeting.id, it, names) }
+        if (!busy && said.isNotEmpty()) People(meeting, turns, names, sound, { names = it; store.speakers(meeting.id, turns, it) }) { said ->
+            // What somebody typed stays.
+            names = said.names.filterValues { new -> names.values.none { MeetingVoices.same(it, new) } } + names.filterValues { it.isNotBlank() }
+            turns = said.turns; store.speakers(meeting.id, turns, names)
+        }
         if (turns.isNotEmpty()) SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for (turn in turns) Column {
                 Label((names[turn.who] ?: store.speaker(turn.who)) + " · " + MeetingRules.clock(turn.from), size = 13, weight = FontWeight.SemiBold)
@@ -250,12 +255,13 @@ class MeetingActivity : ComponentActivity() {
 
     /** Who spoke. Only when somebody asks: it takes a model of its own and reads the recording again. */
     @Composable private fun People(meeting: Meeting, turns: List<MeetingRules.Turn>, names: Map<Int, String>, sound: Boolean, rename: (Map<Int, String>) -> Unit,
-                                   found: (List<MeetingRules.Turn>) -> Unit) {
+                                   found: (MeetingSpeakers.Said) -> Unit) {
         val state by MeetingSpeakers.store.state.collectAsState()
         val here = remember(state) { MeetingSpeakers.store.installed(this) != null }
         var asked by remember(meeting.id) { mutableIntStateOf(0) }
         var step by remember(meeting.id) { mutableStateOf<Float?>(null) }
         var failed by remember(meeting.id) { mutableStateOf(false) }
+        var heard by remember(meeting.id) { mutableStateOf(emptySet<String>()) }
         LaunchedEffect(meeting.id, asked) {
             if (asked == 0) return@LaunchedEffect
             val from = store.sound(meeting.id) ?: return@LaunchedEffect
@@ -264,7 +270,7 @@ class MeetingActivity : ComponentActivity() {
             val made = try { MeetingSpeakers.label(this@MeetingActivity, from) { step = it } } finally {
                 step = null; window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
-            if (made.isNullOrEmpty()) failed = true else if (store.folder(meeting.id).exists()) found(made)
+            if (made == null || made.turns.isEmpty()) failed = true else if (store.folder(meeting.id).exists()) { heard = made.names.values.toSet(); found(made) }
         }
         Card {
             val now = step
@@ -278,18 +284,78 @@ class MeetingActivity : ComponentActivity() {
                 !sound -> stringResource(R.string.meeting_people_no_sound)
                 else -> stringResource(R.string.meeting_people_note)
             }, value = "")
+            val still = heard.filter { name -> names.values.any { MeetingVoices.same(it, name) } }
+            if (now == null && still.isNotEmpty())
+                Label(stringResource(R.string.meeting_voice_found, still.joinToString()), size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp))
             for (who in turns.map { it.who }.distinct().sorted()) {
                 Rule()
                 val plain = store.speaker(who)
                 BasicTextField(names[who].orEmpty(), { rename(names + (who to it)) }, Modifier.fillMaxWidth().semantics { contentDescription = plain }.padding(16.dp), singleLine = true,
                     textStyle = TextStyle(fontSize = 16.sp, color = colorResource(R.color.ink)), cursorBrush = SolidColor(colorResource(R.color.ink)),
                     decorationBox = { field -> androidx.compose.foundation.layout.Box { if (names[who].isNullOrEmpty()) Label(plain, muted = true); field() } })
+                val name = names[who]?.trim().orEmpty()
+                if (name.isNotEmpty() && sound && now == null && MeetingVoices.able) Voice(meeting, turns, who, name)
             }
             if (now == null && loading == null && sound) {
                 if (!here) Action(stringResource(R.string.meeting_people_download)) { MeetingSpeakers.store.download(this@MeetingActivity) }
                 else Action(stringResource(if (turns.isEmpty()) R.string.meeting_people_do else R.string.meeting_people_again)) { asked++ }
             }
         }
+    }
+
+    /** Has this person's voice remembered under their name, once somebody said that they agreed. */
+    @Composable private fun Voice(meeting: Meeting, turns: List<MeetingRules.Turn>, who: Int, name: String) {
+        val scope = rememberCoroutineScope()
+        val state by MeetingVoices.store.state.collectAsState()
+        val here = remember(state) { MeetingVoices.store.installed(this) != null }
+        var known by remember(name) { mutableStateOf(MeetingVoices.known(this).any { MeetingVoices.same(it.name, name) }) }
+        var asking by remember(meeting.id, who) { mutableStateOf(false) }
+        var listening by remember(meeting.id, who) { mutableStateOf(false) }
+        var failed by remember(meeting.id, who, name) { mutableStateOf(false) }
+        if (known) return
+        val loading = state as? ly.anoma.hex.speech.ModelStore.State.Loading
+        when {
+            listening -> Label(stringResource(R.string.meeting_voice_listening, name), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp))
+            !asking -> {
+                if (failed) Label(stringResource(R.string.meeting_voice_failed, name), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
+                Action(stringResource(R.string.meeting_voice_remember, name)) { asking = true; failed = false }
+            }
+            else -> {
+                Entry(stringResource(R.string.meeting_voice_ask, name), stringResource(R.string.meeting_voice_ask_note, name), value = "")
+                Row {
+                    if (here) Action(stringResource(R.string.meeting_voice_agreed, name)) {
+                        listening = true
+                        scope.launch {
+                            val done = withContext(Dispatchers.IO) {
+                                store.sound(meeting.id)?.let { from -> MeetingSound.plain(this@MeetingActivity, from, { true }) { MeetingVoices.remember(this@MeetingActivity, it, turns, who, name) } }
+                            } == true
+                            listening = false; asking = false; known = done; failed = !done
+                        }
+                    }
+                    else if (loading != null) Label(stringResource(R.string.meeting_people_loading, loading.percent), size = 14, muted = true, mod = Modifier.padding(16.dp))
+                    else if (state == ly.anoma.hex.speech.ModelStore.State.WaitingForWifi) Label(stringResource(R.string.meeting_people_wifi), size = 14, muted = true, mod = Modifier.padding(16.dp))
+                    else Action(stringResource(R.string.meeting_voice_download)) { MeetingVoices.store.download(this@MeetingActivity) }
+                    Action(stringResource(R.string.meeting_voice_no)) { asking = false }
+                }
+            }
+        }
+    }
+
+    /** Everybody whose voice is remembered, and the way to forget each. */
+    @Composable private fun Voices() {
+        var known by remember { mutableStateOf(MeetingVoices.known(this)) }
+        var sure by remember { mutableStateOf<String?>(null) }
+        if (known.isEmpty()) return
+        Label(stringResource(R.string.meeting_voices), weight = FontWeight.Medium)
+        Card {
+            known.forEachIndexed { i, one ->
+                if (i > 0) Rule()
+                Entry(one.name, if (sure == one.name) stringResource(R.string.meeting_voice_forget_sure) else null, value = "", action = {
+                    if (sure != one.name) sure = one.name else { MeetingVoices.forget(this@MeetingActivity, one.name); sure = null; known = MeetingVoices.known(this@MeetingActivity) }
+                })
+            }
+        }
+        Label(stringResource(R.string.meeting_voices_note), size = 14, muted = true)
     }
 
     /** Written the first time a finished meeting is opened, if there is a model for it; again only when somebody asks. */

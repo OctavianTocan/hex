@@ -69,11 +69,11 @@ internal object OwnSpeech {
         return true
     }
 
-    fun decode(pcm: ShortArray, count: Int, language: String?, words: List<String>, job: Long): String? =
+    fun decode(pcm: ShortArray, count: Int, language: String?, among: List<String>, words: List<String>, job: Long): String? =
         when (engine) {
             Engine.Tiny -> TinyAsr.decode(session, pcm, count, language.orEmpty(), words, job)
             Engine.Freya -> Freya.decode(session, pcm, count, words, job)
-            Engine.Transcribe -> Native.decode(session, pcm, count, language, words.takeIf { it.isNotEmpty() }?.toTypedArray(), job)?.decodeToString()?.trim()
+            Engine.Transcribe -> Native.decode(session, pcm, count, language, among.toTypedArray(), words.toTypedArray(), job)?.decodeToString()?.trim()
         }
 
     fun abort(job: Long) = used.forEach {
@@ -91,6 +91,6 @@ internal object OwnSpeech {
         external fun load(file: String, threads: Int): Long
         external fun free(session: Long)
         external fun abort(job: Long)
-        external fun decode(session: Long, pcm: ShortArray, count: Int, language: String?, words: Array<String>?, job: Long): ByteArray?
+        external fun decode(session: Long, pcm: ShortArray, count: Int, language: String?, among: Array<String>, words: Array<String>, job: Long): ByteArray?
     }
 }

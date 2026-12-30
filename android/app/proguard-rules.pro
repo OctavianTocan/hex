@@ -6,6 +6,11 @@
     native <methods>;
 }
 
+# libhexvoice gives its sound to this by name (voices.cpp). Nothing in Kotlin calls it, so it would be taken out.
+-keep interface ly.anoma.hex.own.Voices$Sound {
+    boolean sound(short[], int);
+}
+
 # Drop diagnostic calls from managed release code, including dependencies.
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int) return false;
