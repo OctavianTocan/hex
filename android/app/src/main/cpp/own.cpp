@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <atomic>
+#include <memory>
 #include <new>
 #include <string>
 #include <vector>
 
 #include "transcribe.h"
+#include "transcribe/diarize.h"
 
 // The Mac app's models on the phone's processor, through the same transcribe.cpp as hexenglish.cpp. Beside that file
 // this one takes a language, and works for every family of models.
@@ -93,3 +95,64 @@ Java_ly_anoma_hex_own_OwnSpeech_00024Native_decode(JNIEnv *env, jobject, jlong h
         return result;
     } catch (...) { return nullptr; }
 }
+
+// Who speaks when (own/meeting/MeetingSpeakers.kt), by the same engine: a recording goes in piece by piece, so that hours of it
+// need no more memory than minutes.
+struct Speakers {
+    transcribe_model *model = nullptr;
+    transcribe_diarize_session *session = nullptr;
+    ~Speakers() { transcribe_diarize_session_free(session); transcribe_model_free(model); }
+};
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_ly_anoma_hex_own_MeetingSpeakers_00024Native_open(JNIEnv *env, jobject, jstring file, jint threads) {
+    try {
+        transcribe_log_set([](transcribe_log_level, const char *, void *) {}, nullptr);
+        auto made = std::make_unique<Speakers>();
+        transcribe_model_load_params load;
+        transcribe_model_load_params_init(&load);
+        load.backend = TRANSCRIBE_BACKEND_CPU;
+        if (transcribe_model_load_file(text(env, file).c_str(), &load, &made->model) != TRANSCRIBE_OK) return 0;
+        transcribe_diarize_session_params options;
+        transcribe_diarize_session_params_init(&options);
+        options.n_threads = std::clamp<int>(threads, 1, 4);
+        if (transcribe_diarize_session_init(made->model, &options, &made->session) != TRANSCRIBE_OK ||
+            transcribe_diarize_stream_begin(made->session, nullptr) != TRANSCRIBE_OK) return 0;
+        return reinterpret_cast<jlong>(made.release());
+    } catch (...) { return 0; }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_ly_anoma_hex_own_MeetingSpeakers_00024Native_feed(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint count) {
+    try {
+        auto speakers = reinterpret_cast<Speakers *>(handle);
+        if (!speakers || !samples || count < 1 || count > env->GetArrayLength(samples)) return false;
+        std::vector<jshort> sound(count);
+        env->GetShortArrayRegion(samples, 0, count, sound.data());
+        std::vector<float> pcm(count);
+        std::transform(sound.begin(), sound.end(), pcm.begin(), [](jshort s) { return s / 32768.0f; });
+        return transcribe_diarize_stream_feed(speakers->session, pcm.data(), count) == TRANSCRIBE_OK;
+    } catch (...) { return false; }
+}
+
+// From, to (ms) and who, for every turn; null when it failed.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_ly_anoma_hex_own_MeetingSpeakers_00024Native_turns(JNIEnv *env, jobject, jlong handle) {
+    try {
+        auto speakers = reinterpret_cast<Speakers *>(handle);
+        if (!speakers || transcribe_diarize_stream_flush(speakers->session) != TRANSCRIBE_OK) return nullptr;
+        std::vector<jlong> out;
+        for (int i = 0, n = transcribe_diarize_n_segments(speakers->session); i < n; ++i) {
+            transcribe_speaker_segment turn;
+            transcribe_speaker_segment_init(&turn);
+            if (transcribe_diarize_get_segment(speakers->session, i, &turn) != TRANSCRIBE_OK) return nullptr;
+            out.insert(out.end(), {turn.t0_ms, turn.t1_ms, turn.speaker_id});
+        }
+        auto result = env->NewLongArray(static_cast<jsize>(out.size()));
+        if (result) env->SetLongArrayRegion(result, 0, static_cast<jsize>(out.size()), out.data());
+        return result;
+    } catch (...) { return nullptr; }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_ly_anoma_hex_own_MeetingSpeakers_00024Native_free(JNIEnv *, jobject, jlong handle) { delete reinterpret_cast<Speakers *>(handle); }

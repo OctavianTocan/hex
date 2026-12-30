@@ -212,7 +212,16 @@ class MeetingActivity : ComponentActivity() {
             muted = true, size = 14)
         val said = words.filter { it.text.isNotBlank() }
         if (!busy && said.isNotEmpty()) Summary(meeting, said.map { it.text }) { title = store.title(meeting) }
-        SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        var turns by remember(meeting.id) { mutableStateOf(store.turns(meeting.id)) }
+        var names by remember(meeting.id) { mutableStateOf(store.people(meeting.id)) }
+        if (!busy && said.isNotEmpty()) People(meeting, turns, names, sound, { names = it; store.speakers(meeting.id, turns, it) }) { turns = it; store.speakers(meeting.id, it, names) }
+        if (turns.isNotEmpty()) SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (turn in turns) Column {
+                Label((names[turn.who] ?: store.speaker(turn.who)) + " · " + MeetingRules.clock(turn.from), size = 13, weight = FontWeight.SemiBold)
+                Label(turn.text.orEmpty().trim())
+            }
+        } }
+        else SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for (line in said) Column {
                 Label(MeetingRules.clock(line.from * 1000 / MeetingRules.RATE), size = 12, muted = true)
                 Label(line.text.trim())
@@ -222,7 +231,8 @@ class MeetingActivity : ComponentActivity() {
         if (busy) return
         Card {
             Entry(stringResource(R.string.meeting_copy), stringResource(R.string.meeting_copy_note), action = {
-                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(hexClip(getString(R.string.meeting), said.joinToString("\n\n") { it.text.trim() }))
+                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(hexClip(getString(R.string.meeting), if (turns.isEmpty()) said.joinToString("\n\n") { it.text.trim() }
+                    else turns.joinToString("\n\n") { (names[it.who] ?: store.speaker(it.who)) + ": " + it.text.orEmpty().trim() }))
             })
             Rule()
             Entry(stringResource(R.string.meeting_share_words), action = { scope.launch { offer(meeting, words = true) } })
@@ -235,6 +245,50 @@ class MeetingActivity : ComponentActivity() {
             Entry(stringResource(if (sure) R.string.meeting_delete_sure else R.string.meeting_delete), value = "", action = {
                 if (!sure) sure = true else { store.delete(meeting.id); shown = null; changed() }
             })
+        }
+    }
+
+    /** Who spoke. Only when somebody asks: it takes a model of its own and reads the recording again. */
+    @Composable private fun People(meeting: Meeting, turns: List<MeetingRules.Turn>, names: Map<Int, String>, sound: Boolean, rename: (Map<Int, String>) -> Unit,
+                                   found: (List<MeetingRules.Turn>) -> Unit) {
+        val state by MeetingSpeakers.store.state.collectAsState()
+        val here = remember(state) { MeetingSpeakers.store.installed(this) != null }
+        var asked by remember(meeting.id) { mutableIntStateOf(0) }
+        var step by remember(meeting.id) { mutableStateOf<Float?>(null) }
+        var failed by remember(meeting.id) { mutableStateOf(false) }
+        LaunchedEffect(meeting.id, asked) {
+            if (asked == 0) return@LaunchedEffect
+            val from = store.sound(meeting.id) ?: return@LaunchedEffect
+            failed = false; step = 0f
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val made = try { MeetingSpeakers.label(this@MeetingActivity, from) { step = it } } finally {
+                step = null; window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+            if (made.isNullOrEmpty()) failed = true else if (store.folder(meeting.id).exists()) found(made)
+        }
+        Card {
+            val now = step
+            val loading = state as? ly.anoma.hex.speech.ModelStore.State.Loading
+            Entry(stringResource(R.string.meeting_people), when {
+                now != null -> stringResource(R.string.meeting_people_working, (now * 100).toInt())
+                loading != null -> stringResource(R.string.meeting_people_loading, loading.percent)
+                state == ly.anoma.hex.speech.ModelStore.State.WaitingForWifi -> stringResource(R.string.meeting_people_wifi)
+                failed -> stringResource(R.string.meeting_people_failed)
+                turns.isNotEmpty() -> stringResource(R.string.meeting_people_check)
+                !sound -> stringResource(R.string.meeting_people_no_sound)
+                else -> stringResource(R.string.meeting_people_note)
+            }, value = "")
+            for (who in turns.map { it.who }.distinct().sorted()) {
+                Rule()
+                val plain = store.speaker(who)
+                BasicTextField(names[who].orEmpty(), { rename(names + (who to it)) }, Modifier.fillMaxWidth().semantics { contentDescription = plain }.padding(16.dp), singleLine = true,
+                    textStyle = TextStyle(fontSize = 16.sp, color = colorResource(R.color.ink)), cursorBrush = SolidColor(colorResource(R.color.ink)),
+                    decorationBox = { field -> androidx.compose.foundation.layout.Box { if (names[who].isNullOrEmpty()) Label(plain, muted = true); field() } })
+            }
+            if (now == null && loading == null && sound) {
+                if (!here) Action(stringResource(R.string.meeting_people_download)) { MeetingSpeakers.store.download(this@MeetingActivity) }
+                else Action(stringResource(if (turns.isEmpty()) R.string.meeting_people_do else R.string.meeting_people_again)) { asked++ }
+            }
         }
     }
 

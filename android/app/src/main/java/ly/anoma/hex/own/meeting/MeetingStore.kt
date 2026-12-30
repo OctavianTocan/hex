@@ -26,7 +26,8 @@ internal class LiveMeeting(val id: String, val began: Long, val held: Boolean, v
 /** Meetings on this phone, each in a folder of its own as upstream lays it out: manifest.json, microphone.wav, transcript.ndjson
  * and transcript.md. The recorder's process alone writes a meeting while it runs, which it shows by holding [lock]; the title is
  * the screens' own file, so neither overwrites the other. */
-internal class MeetingStore(context: Context) {
+internal class MeetingStore(private val context: Context) {
+    fun speaker(who: Int): String = context.getString(ly.anoma.hex.R.string.meeting_speaker, who)
     val root = File(context.filesDir, "meetings")
     private val prefs = context.getSharedPreferences("meetings", Context.MODE_PRIVATE)
     fun folder(id: String) = File(root, id)
@@ -108,6 +109,19 @@ internal class MeetingStore(context: Context) {
     fun note(id: String, notes: MeetingNotes) = write(AtomicFile(File(folder(id), NOTES)),
         JSONObject().put("title", notes.title).put("summary", notes.summary).put("partly", notes.partly).toString())
 
+    /** Who said what, once somebody asked for it: the screens' own file too. The transcript stays as it was written. */
+    fun turns(id: String): List<MeetingRules.Turn> = runCatching {
+        val said = JSONObject(AtomicFile(File(folder(id), SPEAKERS)).readFully().decodeToString()).getJSONArray("turns")
+        List(said.length()) { said.getJSONObject(it) }.map { MeetingRules.Turn(it.getLong("start_ms"), it.getLong("end_ms"), it.getInt("speaker"), it.getString("text")) }
+    }.getOrDefault(emptyList())
+    fun people(id: String): Map<Int, String> = runCatching {
+        val names = JSONObject(AtomicFile(File(folder(id), SPEAKERS)).readFully().decodeToString()).getJSONObject("names")
+        names.keys().asSequence().associate { it.toInt() to names.getString(it) }
+    }.getOrDefault(emptyMap())
+    fun speakers(id: String, turns: List<MeetingRules.Turn>, names: Map<Int, String>) = write(AtomicFile(File(folder(id), SPEAKERS)), JSONObject()
+        .put("names", JSONObject().apply { names.filterValues { it.isNotBlank() }.forEach { (who, name) -> put(who.toString(), name.trim().take(60)) } })
+        .put("turns", JSONArray(turns.map { JSONObject().put("start_ms", it.from).put("end_ms", it.to).put("speaker", it.who).put("text", it.text.orEmpty()) })).toString())
+
     fun transcript(id: String): List<MeetingRules.Line> {
         val file = lines(id)
         if (!file.exists()) return emptyList()
@@ -131,6 +145,13 @@ internal class MeetingStore(context: Context) {
         append("\n- **Duration:** ").append(MeetingRules.clock(meeting.durationMs))
         notes(meeting.id)?.let { append("\n\n## Summary\n\n").append(it.summary) }
         append("\n\n## Transcript\n")
+        val turns = turns(meeting.id)
+        if (turns.isNotEmpty()) {
+            val names = people(meeting.id)
+            for (turn in turns) append("\n**").append(names[turn.who] ?: speaker(turn.who)).append(" · ").append(MeetingRules.clock(turn.from)).append("**\n")
+                .append(turn.text.orEmpty().trim()).append('\n')
+            return@buildString
+        }
         for (line in transcript(meeting.id)) if (line.text.isNotBlank())
             append("\n**").append(MeetingRules.clock(line.from * 1000 / MeetingRules.RATE)).append("**\n").append(line.text.trim()).append('\n')
     }
@@ -147,5 +168,5 @@ internal class MeetingStore(context: Context) {
         if (kept <= 0) return
         for (one in all()) if (one.state == MeetingState.Complete && now - (one.endedAt ?: one.startedAt) > kept * 86_400_000L) delete(one.id)
     }
-    companion object { const val LIVE = "live.json"; private const val TITLE = "title.txt"; private const val NOTES = "notes.json"; private val ASKING = Any() }
+    companion object { const val LIVE = "live.json"; private const val TITLE = "title.txt"; private const val NOTES = "notes.json"; private const val SPEAKERS = "speakers.json"; private val ASKING = Any() }
 }

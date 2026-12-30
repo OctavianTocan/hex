@@ -80,6 +80,39 @@ internal object MeetingRules {
         return kept
     }
 
+    /** What one person said without another in between, in ms. */
+    data class Turn(val from: Long, val to: Long, val who: Int, val text: String? = null)
+    /** The turns to read: in order, one after the other, a person's own pauses inside them. Where two speak at once the longer
+     * one keeps the moment, and what is left shorter than a word is nobody's turn. Long ones are cut, as a model hears half a
+     * minute well. */
+    fun turns(found: List<Turn>): List<Turn> {
+        val out = ArrayList<Turn>()
+        for (next in found.filter { it.to > it.from }.sortedWith(compareBy({ it.from }, { it.to }))) {
+            val last = out.lastOrNull()
+            when {
+                last == null -> out += next
+                last.who == next.who && next.from - last.to <= PAUSE_MS -> out[out.lastIndex] = last.copy(to = maxOf(last.to, next.to))
+                next.to <= last.to -> Unit
+                next.from >= last.to -> out += next
+                next.to - next.from > last.to - last.from && next.from > last.from -> { out[out.lastIndex] = last.copy(to = next.from); out += next }
+                else -> out += next.copy(from = last.to)
+            }
+        }
+        // Leaving a short one out can bring two of the same person together.
+        val joined = ArrayList<Turn>()
+        for (turn in out.filter { it.to - it.from >= SHORT_MS }) {
+            val last = joined.lastOrNull()
+            if (last != null && last.who == turn.who && turn.from - last.to <= PAUSE_MS) joined[joined.lastIndex] = last.copy(to = turn.to) else joined += turn
+        }
+        return joined.flatMap { turn ->
+            val pieces = ((turn.to - turn.from + TURN_MS - 1) / TURN_MS).toInt()
+            List(pieces) { i -> turn.copy(from = turn.from + (turn.to - turn.from) * i / pieces, to = turn.from + (turn.to - turn.from) * (i + 1) / pieces) }
+        }
+    }
+    private const val PAUSE_MS = 1_500L
+    private const val SHORT_MS = 400L
+    private const val TURN_MS = 30_000L
+
     fun clock(ms: Long): String {
         val s = ms.coerceAtLeast(0) / 1000
         return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(s / 60, s % 60)

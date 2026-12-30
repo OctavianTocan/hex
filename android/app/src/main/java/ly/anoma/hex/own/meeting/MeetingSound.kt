@@ -25,6 +25,46 @@ internal object MeetingSound {
         return false
     }
 
+    /** The other way, for reading any part of it again: 16 kHz, one channel, 16 bits. Whether all of it came. */
+    fun expand(from: File, to: File, go: () -> Boolean): Boolean {
+        val source = android.media.MediaExtractor()
+        var codec: MediaCodec? = null
+        try {
+            source.setDataSource(from.path)
+            val track = (0 until source.trackCount).firstOrNull { source.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: return false
+            val format = source.getTrackFormat(track)
+            if (format.getInteger(MediaFormat.KEY_SAMPLE_RATE) != MeetingRules.RATE || format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) != 1) return false
+            source.selectTrack(track)
+            val reader = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).also { codec = it }
+            reader.configure(format, null, null, 0); reader.start()
+            val info = MediaCodec.BufferInfo()
+            var fed = false
+            RandomAccessFile(to, "rw").use { file ->
+                file.setLength(0); file.write(ByteArray(MeetingRules.HEADER.toInt()))
+                while (true) {
+                    if (!go()) return false
+                    if (!fed) reader.dequeueInputBuffer(WAIT_US).takeIf { it >= 0 }?.let { slot ->
+                        val size = source.readSampleData(reader.getInputBuffer(slot)!!, 0)
+                        fed = size < 0
+                        reader.queueInputBuffer(slot, 0, maxOf(size, 0), if (fed) 0 else source.sampleTime, if (fed) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                        if (!fed) source.advance()
+                    }
+                    val slot = reader.dequeueOutputBuffer(info, WAIT_US)
+                    if (slot < 0) continue
+                    val some = ByteArray(info.size)
+                    reader.getOutputBuffer(slot)!!.apply { position(info.offset); get(some) }
+                    file.write(some)
+                    reader.releaseOutputBuffer(slot, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                }
+                val bytes = file.length() - MeetingRules.HEADER
+                file.seek(0); file.write(MeetingRules.header(bytes))
+                return bytes > 0
+            }
+        } catch (_: Exception) { return false
+        } finally { runCatching { codec?.stop() }; codec?.release(); source.release() }
+    }
+
     private fun encode(wav: File, part: File, samples: Long, go: () -> Boolean): Boolean {
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, MeetingRules.RATE, 1).apply {
             setInteger(MediaFormat.KEY_BIT_RATE, BITS)
