@@ -235,6 +235,7 @@ internal object SettingsSchema {
         choice("look.shade", "own.theme", "shade", numbered<Shade>(), Shade.Automatic.ordinal)
         choice("look.font", LOOK, "font", named<KeyFont>(), KeyFont.Google.name, now = { KeyLook(it).font.name })
         number("look.font_weight", LOOK, "weight", Takes.Number(KeyLook.WEIGHTS, ""), KeyLook.REGULAR, "400 is regular, 700 bold. A font without it uses its nearest")
+        choice("look.smart_font", LOOK, SmartFont.KEY, Takes.Choice(mapOf<String, Any?>("none" to null) + SmartFont.entries.associate { it.id to it.id }), null, "Only for dictations shown on h4x’s home, never the keys or other apps")
         number("look.letter_size", LOOK, "letters", percent(KeyLook.SIZES), 100)
         choice("look.icons", LOOK, "icons", named<Icons>(), Icons.Google.name, now = { KeyLook(it).icons.name })
         flag("look.key_borders", LOOK, "borders", true)

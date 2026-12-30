@@ -97,6 +97,8 @@ integration. Running `update.sh` includes publication.
   teaches agents to write one.
 - **Key press presets**: `PressPreset` holds whole sets of values for the controls in `MotionPage`. Custom is what matches none.
 - **Waiting suggestions**: `Settling` decides when a held change shows, for the strip and for the preview in settings.
+- **Smart fonts**: `SmartFonts` draws them on its own page and, when chosen, for dictations on Home. `smart-fonts.py` makes the files
+  from their makers' own and checks that every sample line still shapes the same.
 - **Vocabulary and replacements**: `VocabularyPage`, first on the settings home, holds every word somebody gives h4x or lets it learn.
   `DictionaryPage` and `WordsSettings` are its subpages.
 - **Typing settings**: `TypingPages` holds Corrections and punctuation, Tap accuracy, Reset learning, Suggestions and the swipe rows of

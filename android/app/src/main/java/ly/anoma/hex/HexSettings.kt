@@ -277,7 +277,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             transcriptCard = it.boundsInWindow()
                             transcriptCut = transcriptCard!!.height < it.size.height - 1 || transcriptCard!!.width < it.size.width - 1
                         }) {
-                            SelectionContainer { Label(transcript, mod = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), lines = Int.MAX_VALUE) }
+                            val smart = remember(revision) { ly.anoma.hex.own.SmartFont.chosen(context) }
+                            if (smart != null) ly.anoma.hex.own.SmartText(transcript, smart, Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp))
+                            else SelectionContainer { Label(transcript, mod = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), lines = Int.MAX_VALUE) }
                             // iPhone Hex's Copy and Clear. Android 13 and later show their own copied preview.
                             Row(Modifier.padding(horizontal = 4.dp)) {
                                 Action(stringResource(if (copied) R.string.home_copied else R.string.home_copy)) {
@@ -355,6 +357,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Appearance -> AppearancePage(typing, revision, part, { part = it }, { open(Page.Theme) }, { open(Page.Paint) }) {
                         PracticeCard(practice) { practice = it }
                     }
+                    Page.SmartFonts -> ly.anoma.hex.own.SmartFontsPage(revision)
                     Page.Theme -> {
                         Card {
                             Toggle(stringResource(R.string.key_colors), "Color the return key for actions like Send, Search and Go.", keyColors) { typing.keyColors = it }

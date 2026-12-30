@@ -29,6 +29,9 @@ Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-
 Copyright © 2020-23, Reddit, Inc. (https://github.com/reddit/redditsans)
 Copyright 2011 The Lora Project Authors (https://github.com/cyrealtype/Lora-Cyrillic), with Reserved Font Name "Lora".
 Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+Copyright 2016-2020 The Inter Project Authors (https://github.com/rsms/inter)
+Copyright (c) 2023 Vercel, in collaboration with basement.studio
+Copyright 2026 Blake Cyze (https://github.com/blakecyze/smart-fonts)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

@@ -148,6 +148,7 @@ Made by `scripts/own/settings-reference.py` from `SettingsSchema.kt`. Don’t ed
 | `look.shade` | `"automatic"`, `"light"`, `"dark"` | `"automatic"` |  |
 | `look.font` | `"google"`, `"open_code"`, `"inter"`, `"phone"`, `"geist"`, `"nunito"`, `"lexend"`, `"atkinson"`, `"jet_brains"`, `"space_grotesk"`, `"oxanium"`, `"sora"`, `"manrope"`, `"pixelify_sans"`, `"orbitron"`, `"outfit"`, `"exo2"`, `"bricolage_grotesque"`, `"chivo_mono"`, `"comfortaa"`, `"rubik"`, `"roboto"`, `"dm_sans"`, `"figtree"`, `"plus_jakarta_sans"`, `"ibm_plex_sans"`, `"quicksand"`, `"fredoka"`, `"reddit_mono"`, `"lora"`, `"caveat"` | `"google"` |  |
 | `look.font_weight` | 100 to 900 | `400` | 400 is regular, 700 bold. A font without it uses its nearest |
+| `look.smart_font` | `"none"`, `"slop_sans"`, `"geist_subtext"`, `"geist_markdown"`, `"geist_charts"`, `"geist_hex"`, `"geist_shortcuts"`, `"geist_mono_highlight"` | `"none"` | Only for dictations shown on h4x’s home, never the keys or other apps |
 | `look.letter_size` | 85 to 200 percent | `100` |  |
 | `look.icons` | `"google"`, `"hex"`, `"open_code"` | `"google"` |  |
 | `look.key_borders` | `true` or `false` | `true` |  |

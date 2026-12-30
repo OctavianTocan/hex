@@ -154,6 +154,11 @@ Source: Tavi, animated suggestions audit, 2026-12-30.
 The letter weight MUST move every keyboard label by the same amount within what the font has, so emphasis survives, and MUST be kept when another font lacks it. Regular MUST look as the keyboard did before the choice existed. Font previews MUST use the typeface the keys use.
 Source: Tavi, font and weight options, 2026-12-30.
 
+@cc [owner:OctavianTocan,label:android] smart-fonts
+Smart fonts MUST only be used on text h4x shows itself, and only when chosen; never on keycaps, in other apps or for surrounding text. They MUST change what is drawn, never the text, its copy or what a screen reader says. Lines MUST be shaped whole, with no-break spaces, because Android otherwise shapes word by word. What a font can't show MUST be shown plainly.
+Every font MUST come from its maker's file with a pinned SHA-256 through scripts/own/smart-fonts.py, hold only ordinary OpenType tables and be free to redistribute. Slop Sans MUST NOT be presented as finding out who wrote a text.
+Source: Tavi, Smart Fonts, 2026-12-30.
+
 @cc [owner:OctavianTocan,label:android] settings-file
 A settings file MUST change only the settings it names. It MUST be read and checked whole, with every name, type and range, before anything is written, and one mistake MUST leave everything as it was. Every change MUST be shown and confirmed first, wherever the file comes from, and can be undone from the same screen. If a preference can't be saved, those already written MUST be put back. If the app is closed midway, its next start MUST put them all back before a setting is read; the same holds for Undo.
 SettingsSchema is the only list of settings; the reference in skills/h4x-settings is made from it. A file MUST NOT grant access to text fields, the screen or other apps, turn on recording or history, or run anything. The shared guide MUST leave out somebody's own words.

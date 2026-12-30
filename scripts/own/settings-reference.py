@@ -75,6 +75,7 @@ def takes(text):
         return None, ['automatic', 'none'] + re.findall(r'"(\w+)"', re.search(r'val all = listOf\((.*?)\)', files[code / 'own/keyboard/TwoLanguages.kt'])[1])
     if 'WordMove.entries' in text: return None, ['none' if n == 'still' else n for n in names('WordMove')]
     if 'Spoken.entries' in text: return None, ['automatic'] + ['nb' if k == 'no' else k for k in strings('Spoken')]
+    if 'SmartFont.entries' in text: return None, ['none'] + strings('SmartFont')
     if 'DictationLanguage.entries' in text: return None, ['automatic'] + strings('DictationLanguage')
     if 'writers' in text: return None, ['automatic'] + [n for n in names('Writer') if 'filter' not in text or n != 'loqira']
     if (m := re.match(r'Takes\.Order\((\w+)\.entries', text)): return 'a list, in order, of ' + ', '.join(f'`"{n}"`' for n in names(m[1])) + '. What is left out is hidden', None
@@ -87,7 +88,7 @@ def takes(text):
 
 def usual(text, options):
     if text in ('true', 'false'): return text
-    if text == 'null': return '"automatic"'
+    if text == 'null': return f'"{options[0]}"'
     if options:
         if text.isdigit(): return f'"{options[int(text)]}"'
         if text.startswith('"'): return f'"{text.strip(chr(34)) or "automatic"}"'
