@@ -1,0 +1,236 @@
+package ly.anoma.hex.own
+
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import ly.anoma.hex.*
+import ly.anoma.hex.R
+import ly.anoma.hex.keyboard.hexClip
+
+/** Starts, stops and shows meetings. A microphone may only stay on in the background when a screen in sight started it, so every
+ * way to record comes through here, and only after a tap. */
+class MeetingActivity : ComponentActivity() {
+    private val store by lazy { MeetingStore(this) }
+    private var shown by mutableStateOf<String?>(null)
+    private var explain by mutableStateOf(false)
+    private var refused by mutableIntStateOf(0)
+    private var live by mutableStateOf<LiveMeeting?>(null)
+    private var meetings by mutableStateOf<List<Meeting>>(emptyList())
+    private val heard: () -> Unit = { live = MeetingLink.live; live?.let { if (!it.stopping) shown = null } }
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { record() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        shown = savedInstanceState?.getString("shown")
+        MeetingLink.heard += heard
+        heard()
+        setContent { HexTheme { Screen() } }
+        if (savedInstanceState == null) act(intent)
+    }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); act(intent) }
+    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("shown", shown) }
+    override fun onDestroy() { MeetingLink.heard -= heard; super.onDestroy() }
+
+    private fun act(intent: Intent) {
+        when (intent.action) {
+            // Coming back to this screen from the recent apps brings the old intent along: that is no tap.
+            RECORD -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) ask()
+            STOP -> stop()
+        }
+        intent.action = null
+    }
+    private fun stop() { shown = live?.id; MeetingService.send(this, MeetingService.STOP) }
+
+    /** Says once what is kept and that the others have to know, then asks Android's questions, then records. */
+    private fun ask() {
+        refused = 0
+        if (live != null) return
+        if (!store.told) { explain = true; return }
+        val wanted = buildList {
+            add(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (wanted.isEmpty()) record() else permission.launch(wanted.toTypedArray())
+    }
+    private fun record() {
+        refused = when {
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> R.string.meeting_no_microphone
+            !MeetingService.visible(this) -> R.string.meeting_no_notification
+            filesDir.usableSpace < MeetingRules.START_ROOM -> R.string.meeting_no_room
+            else -> 0
+        }
+        if (refused != 0 || live != null) return
+        shown = null
+        runCatching { startForegroundService(Intent(this, MeetingService::class.java).setAction(MeetingService.START)) }
+            .onFailure { refused = R.string.meeting_not_started }
+    }
+    private fun finishWords(id: String) {
+        runCatching { startForegroundService(Intent(this, MeetingService::class.java).setAction(MeetingService.FINISH).putExtra(MeetingService.ID, id)) }
+    }
+
+    @Composable private fun Screen() {
+        val scope = rememberCoroutineScope()
+        var again by remember { mutableIntStateOf(0) }
+        LaunchedEffect(live, again) {
+            meetings = withContext(Dispatchers.IO) {
+                if (live == null && !store.running()) store.sweep(System.currentTimeMillis())
+                store.all()
+            }
+            // Words that were not finished: a crash, or Android's time limit for work without a microphone.
+            if (live == null) meetings.firstOrNull { it.state == MeetingState.Recording || it.state == MeetingState.Transcribing }
+                ?.takeIf { withContext(Dispatchers.IO) { !store.running() } }?.let { finishWords(it.id) }
+        }
+        val open = meetings.firstOrNull { it.id == shown }
+        BackHandler(open != null || explain) { if (explain) explain = false else shown = null }
+        Column(Modifier.fillMaxSize().background(colorResource(R.color.page)).safeDrawingPadding().verticalScroll(rememberScrollState())
+            .padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (open != null) return@Column Detail(open) { again++ }
+            Label(stringResource(R.string.meetings), size = 26, weight = FontWeight.SemiBold)
+            if (explain) Card {
+                Entry(stringResource(R.string.meeting_tell), stringResource(R.string.meeting_tell_note))
+                Rule()
+                Action(stringResource(R.string.meeting_told)) { store.told = true; explain = false; ask() }
+            }
+            Recorder()
+            if (refused != 0) Card {
+                Entry(stringResource(refused))
+                if (refused == R.string.meeting_no_microphone || refused == R.string.meeting_no_notification)
+                    Action(stringResource(R.string.setup_settings)) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+            }
+            if (meetings.any { it.id != live?.id }) Card {
+                meetings.filter { it.id != live?.id }.forEachIndexed { i, one ->
+                    if (i > 0) Rule()
+                    Entry(store.title(one), MeetingRules.clock(one.durationMs) + " · " + stringResource(when (one.state) {
+                        MeetingState.Complete -> R.string.meeting_ready
+                        MeetingState.Failed -> R.string.meeting_failed
+                        else -> R.string.meeting_writing
+                    }), action = { shown = one.id })
+                }
+            }
+            var days by remember { mutableIntStateOf(store.days) }
+            Label(stringResource(R.string.meeting_keep), weight = FontWeight.Medium)
+            Card {
+                listOf(1 to R.string.meeting_day, 7 to R.string.meeting_week, 30 to R.string.meeting_month, 0 to R.string.meeting_always).forEachIndexed { i, (n, name) ->
+                    if (i > 0) Rule()
+                    ChoiceRow(stringResource(name), selected = days == n, factory = n == 7) { days = n; store.days = n; scope.launch { again++ } }
+                }
+            }
+            Label(stringResource(R.string.meeting_private), size = 14, muted = true)
+        }
+    }
+
+    @Composable private fun Recorder() = Card {
+        val now = live
+        if (now == null) { Entry(stringResource(R.string.meeting_start), stringResource(R.string.meeting_start_note), action = ::ask); return@Card }
+        var time by remember { mutableLongStateOf(0L) }
+        LaunchedEffect(now.began) { while (true) { time = SystemClock.elapsedRealtime() - now.began; delay(500) } }
+        Entry(stringResource(when { now.stopping -> R.string.meeting_writing; now.held -> R.string.meeting_paused; else -> R.string.meeting_recording }),
+            if (now.stopping) stringResource(R.string.meeting_writing_note) else if (now.silenced) stringResource(R.string.meeting_taken) else null,
+            value = if (now.stopping) "" else MeetingRules.clock(time))
+        if (!now.stopping) Row {
+            Action(stringResource(if (now.held) R.string.meeting_resume else R.string.meeting_pause)) {
+                MeetingService.send(this@MeetingActivity, if (now.held) MeetingService.RESUME else MeetingService.PAUSE)
+            }
+            Action(stringResource(R.string.meeting_stop), ::stop)
+        }
+    }
+
+    @Composable private fun Detail(meeting: Meeting, changed: () -> Unit) {
+        val scope = rememberCoroutineScope()
+        var words by remember(meeting.id) { mutableStateOf<List<MeetingRules.Line>>(emptyList()) }
+        var title by remember(meeting.id) { mutableStateOf(store.title(meeting)) }
+        var sound by remember(meeting) { mutableStateOf(store.audio(meeting.id).exists()) }
+        var sure by remember(meeting.id) { mutableStateOf(false) }
+        LaunchedEffect(meeting) { words = withContext(Dispatchers.IO) { store.transcript(meeting.id) } }
+        val name = stringResource(R.string.meeting_name)
+        BasicTextField(title, { title = it; store.rename(meeting.id, it) }, Modifier.fillMaxWidth().semantics { contentDescription = name },
+            textStyle = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = colorResource(R.color.ink)),
+            cursorBrush = SolidColor(colorResource(R.color.ink)))
+        val busy = meeting.state == MeetingState.Recording || meeting.state == MeetingState.Transcribing
+        Label(MeetingRules.clock(meeting.durationMs) + if (busy) " · " + stringResource(R.string.meeting_writing) else "", muted = true, size = 14)
+        meeting.error?.let { Card { Entry(it); if (sound && !busy) Action(stringResource(R.string.meeting_again)) { finishWords(meeting.id) } } }
+        if (meeting.gaps.isNotEmpty()) Label(stringResource(R.string.meeting_gaps, meeting.gaps.joinToString { MeetingRules.clock(it.startMs) + " (" + MeetingRules.clock(it.durationMs) + ")" }),
+            muted = true, size = 14)
+        val said = words.filter { it.text.isNotBlank() }
+        SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (line in said) Column {
+                Label(MeetingRules.clock(line.from * 1000 / MeetingRules.RATE), size = 12, muted = true)
+                Label(line.text.trim())
+            }
+        } }
+        if (said.isEmpty() && !busy) Label(stringResource(R.string.meeting_nothing), muted = true)
+        if (busy) return
+        Card {
+            Entry(stringResource(R.string.meeting_copy), stringResource(R.string.meeting_copy_note), action = {
+                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(hexClip(getString(R.string.meeting), said.joinToString("\n\n") { it.text.trim() }))
+            })
+            Rule()
+            Entry(stringResource(R.string.meeting_share_words), action = { scope.launch { offer(meeting, words = true) } })
+            if (sound) {
+                Rule(); Entry(stringResource(R.string.meeting_share_sound), action = { scope.launch { offer(meeting, words = false) } })
+                if (meeting.state == MeetingState.Complete) { Rule(); Entry(stringResource(R.string.meeting_drop_sound), stringResource(R.string.meeting_drop_sound_note), value = "",
+                    action = { store.deleteAudio(meeting.id); sound = store.audio(meeting.id).exists() }) }
+            }
+            Rule()
+            Entry(stringResource(if (sure) R.string.meeting_delete_sure else R.string.meeting_delete), value = "", action = {
+                if (!sure) sure = true else { store.delete(meeting.id); shown = null; changed() }
+            })
+        }
+    }
+
+    /** A copy of its own for the app that is chosen, gone the next time something is shared. */
+    private suspend fun offer(meeting: Meeting, words: Boolean) {
+        val file = withContext(Dispatchers.IO) {
+            val folder = File(cacheDir, "meetings-out").apply { deleteRecursively(); mkdirs() }
+            val name = store.title(meeting).replace(Regex("[^\\p{L}\\p{N} ._-]"), "-").take(60)
+            if (words) File(folder, "$name.md").apply { writeText(store.document(meeting)) }
+            else File(folder, "$name.wav").also { store.audio(meeting.id).copyTo(it) }
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.words", file)
+        val send = Intent(Intent.ACTION_SEND).setType(if (words) "text/markdown" else "audio/wav").putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(null, uri)
+        startActivity(Intent.createChooser(send, null))
+    }
+
+    companion object {
+        internal const val RECORD = "ly.anoma.hex.meeting.RECORD"
+        internal const val STOP = "ly.anoma.hex.meeting.STOP_AND_SHOW"
+    }
+}

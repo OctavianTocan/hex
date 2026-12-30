@@ -52,6 +52,7 @@ source ownership. They do not create extra Gradle variants.
 | `bootstrap`, `diagnostics` | Startup, reset and portable preferences. Statistics keep their existing consent and storage rules. |
 | `settings`, `appearance`, `motion`, `feedback` | Settings pages, visual choices, animation and sounds. Shared page names and controls live in `SettingsPages` and `SettingsControls`. |
 | `keyboard`, `fit` | Typing choices, profiles, fitting evidence and the voluntary exercise. `FitCheckPage` presents the session. `KeyPlaneView` supplies live controls to `FittedTargets` and routes exercise gestures separately. |
+| `meeting` | Meeting recording, in the `:meeting` process. `MeetingRules` decides without Android, `MeetingService` listens and writes, `MeetingStore` owns the files, and `MeetingLink` tells the keyboard. The release's permission check has to expect the foreground service, its microphone type and notifications. |
 | `prediction`, `writing` | Local models, prefix scoring, grammar and rewrite. The corpus tools compile the same prediction sources. |
 | `speech` | Language and model selection, local recognition and spoken addresses. Retain the native bindings in `cpp/own.cpp`, `cpp/words.cpp` and `cpp/tiny.cpp`. TinyASR (`cpp/tinyasr`) is vendored Rust: whichever computer builds the app needs cargo and `rustup target add aarch64-linux-android`. |
 
