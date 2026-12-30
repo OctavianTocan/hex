@@ -405,15 +405,17 @@ internal class HabitWatch {
 
 /** The switch for [Habits], and the way to have it all forgotten. */
 @Composable
-internal fun HabitRows() {
+internal fun HabitRow() {
     val context = LocalContext.current
     var on by remember { mutableStateOf(Habits.wanted(context)) }
-    var forgotten by remember { mutableStateOf(false) }
     Toggle(stringResource(R.string.own_habits), stringResource(R.string.own_habits_detail), on, default = true, noteLines = Int.MAX_VALUE) { on = it; Habits.want(context, it) }
-    run {
-        Rule()
-        if (forgotten) Entry(stringResource(R.string.own_habits_forgotten)) else ConfirmAction(stringResource(R.string.own_habits_forget), onConfirm = { Habits.forget(context); forgotten = true })
-    }
+}
+
+@Composable
+internal fun HabitForget() {
+    val context = LocalContext.current
+    var forgotten by remember { mutableStateOf(false) }
+    if (forgotten) Entry(stringResource(R.string.own_habits_forgotten)) else ConfirmAction(stringResource(R.string.own_habits_forget), onConfirm = { Habits.forget(context); forgotten = true })
 }
 
 /** Which other language the same keys type. */

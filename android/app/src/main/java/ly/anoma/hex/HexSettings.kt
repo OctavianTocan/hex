@@ -139,10 +139,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     var forgetting by remember { mutableStateOf(false) }
     val english = ModelStore.english.state.collectAsState().value
     var signatureDraft by remember { mutableStateOf(speech.signatureText) }
-    val emojiFavourites = remember(revision) { typing.emojiFavourites }
     val toolsBetweenWords = remember(revision) { typing.toolsBetweenWords }
     val clipboardKeys = remember(revision) { typing.clipboardKeys }
-    val smartQuotes = remember(revision) { typing.smartQuotes }
     val swipeDeleteLetters = remember(revision) { typing.swipeDeleteLetters }
     val holdSpace = remember(revision) { typing.holdSpace }
     val swiftKeyLayout = remember(revision) { typing.swiftKeyLayout }
@@ -409,6 +407,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Clipboard -> ly.anoma.hex.own.ClipboardOptions(typing, revision)
                     Page.Gestures -> {
+                        ly.anoma.hex.own.SwipeRows(typing, revision) { open(Page.HoldDelays) }
                         Card {
                             Needs(typing.swipe, R.string.settings_swipe) {
                                 Toggle(stringResource(R.string.swipe_delete_letters), stringResource(R.string.swipe_delete_letters_detail),
@@ -489,15 +488,15 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                     }
                     Page.Grammar -> ly.anoma.hex.own.GrammarSettingsPage { open(Page.GrammarModel) }
-                    Page.Suggestions -> {
-                        ly.anoma.hex.own.SuggestionsPage(typing, revision, { open(Page.Dictionary) }, { open(Page.Phrases) })
-                        Card {
-                            Toggle(stringResource(R.string.smart_quotes), stringResource(R.string.smart_quotes_detail),
-                                smartQuotes) { typing.smartQuotes = it }
-                            Rule()
-                            ImportedWordsRows(typing, revision)
-                        }
+                    Page.Suggestions -> ly.anoma.hex.own.SuggestionsPage(typing, revision) { open(Page.Phrases) }
+                    Page.Typing -> ly.anoma.hex.own.CorrectionsPage(typing, revision)
+                    Page.Accuracy -> ly.anoma.hex.own.AccuracyPage(typing, revision)
+                    Page.Fit -> {
+                        ly.anoma.hex.own.ThumbPage(typing, revision)
+                        if (!testOnHome) PracticeCard(practice) { practice = it }
                     }
+                    Page.Learning -> ly.anoma.hex.own.LearningPage(typing, revision, { open(Page.Dictionary) },
+                        { open(Page.Labs); targetLabel = context.getString(R.string.learn_fixes_delete) })
                     Page.Templates -> ly.anoma.hex.own.TemplatePage()
                     Page.Crashes -> ly.anoma.hex.own.CrashPage()
                     Page.Backup -> ly.anoma.hex.own.BackupPage()
@@ -611,15 +610,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 if (percent != null) typing.customHeightPercent = percent
                             }
                             }
-                        }, holds = { open(Page.HoldDelays) })
+                        })
                         if (!testOnHome) PracticeCard(practice) { practice = it }
-                        Card {
-                            Entry(stringResource(R.string.gestures_title), stringResource(R.string.gestures_detail), action = { open(Page.Gestures) })
-                        }
-                        Card {
-                            Toggle(stringResource(R.string.emoji_favourites), stringResource(R.string.emoji_favourites_detail),
-                                emojiFavourites, noteLines = Int.MAX_VALUE) { typing.emojiFavourites = it }
-                        }
                     }
                     Page.Privacy -> {
                         Card {
