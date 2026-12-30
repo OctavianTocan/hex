@@ -174,7 +174,7 @@ class MeetingService : Service() {
                         val time = SystemClock.elapsedRealtime()
                         if (time - saved >= SAVE_MS) {
                             saved = time
-                            hush(mic.activeRecordingConfiguration?.isClientSilenced == true, written)
+                            hush(mic?.activeRecordingConfiguration?.isClientSilenced == true, written)
                             file.seek(0); file.write(MeetingRules.header(written * 2)); file.fd.sync()
                             save(MeetingState.Recording, written)
                             if (limits(id)) break
