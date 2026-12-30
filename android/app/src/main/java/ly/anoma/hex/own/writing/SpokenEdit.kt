@@ -61,29 +61,77 @@ internal object SpokenEdit {
         return if (after.isNotEmpty() && after[0].isLetterOrDigit()) "$before $after" else if (before.isEmpty()) after.trimStart() else before + after
     }
 
-    /** The sentences at the end of [said] that ask for a change of the text, [text] and what was said before them, and those
-     * words. Every one has to read as nothing else, and an exact change has to name something that is there. */
-    fun asks(said: String, text: String): Pair<String, List<String>> {
-        val parts = Regex("(?<=[.!?…])\\s+").split(said.trim()).toMutableList()
-        val found = ArrayDeque<String>()
-        while (parts.isNotEmpty()) {
-            val one = bare(parts.last())
-            val before = (text.trimEnd() + " " + parts.dropLast(1).joinToString(" ")).trim()
-            val meant = before.isNotEmpty() && !parts.last().trimEnd().endsWith("?") && !TOLD.matches(one) && (STYLE.any { it.matches(one) } || SOME.matches(one) || emojiName(one)?.let { it.count(' '::equals) < 3 } == true ||
-                CHANGE.firstNotNullOfOrNull { it.matchEntire(one) }?.let { unquoted(it.groupValues[1]) }?.let { it.lowercase() !in ALL && !THING.matches(it) && word(it).containsMatchIn(before) } == true ||
-                NAMED.matches(one) && dropped(before, one) != null)
-            if (!meant) break
-            found.addFirst(parts.removeLast())
+    /** A dictation with its own changes made. [late] are the ones for the text in the field or for a model. */
+    class Said(val words: String, val late: List<String>, val changed: Boolean)
+
+    /** Takes a sentence back. "Forget that" and "never mind" are as likely meant for the reader. */
+    private val SCRATCH = Regex("^(?:(?:no|oh|wait|actually)[, ]+)*(?:scratch|strike) that\\b[,.!…]*\\s*|^(?:no[, ]+)?(?:borra|tacha) eso(?![\\p{L}])[,.!…]*\\s*", I)
+    /** "I meant Sunday, not Saturday." The first is the new word. */
+    private val MEANT = listOf(
+        Regex("^(?:(?:no|oh|wait|sorry|actually)[, ]+)*(?:i mean|i meant|make that|make it)\\s+(.+?),?\\s+(?:not|instead of)\\s+(.+)$", I),
+        Regex("^(?:(?:no|oh|wait|sorry|actually)[, ]+)*(?:say|put|write)\\s+(.+?)\\s+instead of\\s+(.+)$", I),
+        Regex("^(?:(?:no|perdón)[, ]+)*(?:quise decir|quería decir)\\s+(.+?),?\\s+(?:no|en vez de)\\s+(.+)$", I))
+    private fun meant(one: String) = MEANT.firstNotNullOfOrNull { it.matchEntire(one) }?.let { unquoted(it.groupValues[2]) to unquoted(it.groupValues[1]) }
+
+    /** Whether [part] can only be a change of [before], the text up to it. An exact change has to name something there. */
+    private fun asks(part: String, before: String): Boolean {
+        val one = bare(part)
+        return before.isNotEmpty() && !part.trimEnd().endsWith("?") && !TOLD.matches(one) && (STYLE.any { it.matches(one) } || SOME.matches(one) ||
+            emojiName(one)?.let { it.count(' '::equals) < 3 } == true || meant(one)?.let { word(it.first).containsMatchIn(before) } == true ||
+            CHANGE.firstNotNullOfOrNull { it.matchEntire(one) }?.let { unquoted(it.groupValues[1]) }?.let { it.lowercase() !in ALL && !THING.matches(it) && word(it).containsMatchIn(before) } == true ||
+            NAMED.matches(one) && dropped(before, one) != null)
+    }
+
+    /** Reads a dictation sentence by sentence and makes each change where it was said, wherever that is. Pure and always from
+     * the start, so the live words and the finished ones come out the same. [field] is the text already there. */
+    fun fold(said: String, field: String, emoji: (String) -> String?): Said {
+        var words = ""
+        val late = ArrayList<String>()
+        var changed = false
+        var from = 0
+        val gaps = Regex("(?<=[.!?…])\\s+").findAll(said).map { it.range } + sequenceOf(said.length until said.length)
+        for (gap in gaps) {
+            var part = said.substring(from, gap.first)
+            val space = if (from == 0) "" else said.substring(0, from).takeLastWhile(Char::isWhitespace)
+            from = gap.last + 1
+            SCRATCH.find(part)?.takeIf { words.isNotBlank() }?.let {
+                words = words.take(Regex("[.!?…]\\s+").findAll(words).lastOrNull()?.let { end -> end.range.first + 1 } ?: 0)
+                changed = true
+                part = part.drop(it.value.length).replaceFirstChar(Char::uppercase)
+            }
+            if (part.isBlank()) continue
+            if (asks(part, (field.trimEnd() + " " + words).trim())) {
+                val now = if (words.isBlank()) null else apply(words, part, emoji)
+                if (now != null) { words = now; changed = true } else late += part.trim()
+            } else words = if (words.isBlank()) part else words + space.ifEmpty { " " } + part
         }
-        return parts.joinToString(" ") to found
+        return Said(words.trim(), late, changed)
+    }
+
+    /** Somebody changing their mind in words no rule knows: "Oh wait, Tuesday doesn't work, say Thursday." */
+    private val DOUBT = Regex("[.!?…,;–—]\\s+(?:(?:oh|no|or|well|and|but),?\\s+)?(?:wait\\b(?! (?:for|until|till|a|to|in|on|at|here|there))|actually\\b|scratch that|correction\\b|on second thought|" +
+        "i meant?\\b|make that\\b|(?:no|sorry),? (?:make|it's|not|let's|say)\\b|let's (?:say|make it)|say\\b.*\\binstead\\b|mejor dicho|quise decir|no, espera|perdón,)", I)
+    fun doubts(said: String) = DOUBT.containsMatchIn(said)
+    const val TIDY = "The person dictated this and may have corrected themselves while speaking. Where they did, keep only what they settled on and " +
+        "remove the words they took back and the words that only announce the correction. Use only words that are in the text. Change nothing else. " +
+        "If they corrected nothing, answer with the same text."
+
+    private fun counted(text: String) = Regex("[\\p{L}\\p{N}]+(?:['’][\\p{L}]+)*").findAll(text).map { it.value.lowercase().replace('’', '\'') }.toList()
+    /** A tidied dictation only leaves words out, in the order they were said. Any other answer, or one that drops most of it, isn't used. */
+    fun onlyLess(said: String, tidied: String): Boolean {
+        val had = counted(said); val has = counted(tidied)
+        if (has.isEmpty() || has.size * 4 < had.size) return false
+        var at = 0
+        for (word in had) if (at < has.size && word == has[at]) at++
+        return at == has.size
     }
 
     /** [text] with the one change [said] names, or null when that is for the model. [emoji] finds one by its name. */
     fun apply(text: String, said: String, emoji: (String) -> String?): String? {
         emojiName(said)?.let { name -> return emoji(name)?.let { text.trimEnd() + " " + it } }
         dropped(text, said)?.let { return it }
-        val change = CHANGE.firstNotNullOfOrNull { it.matchEntire(bare(said)) } ?: return null
-        val old = unquoted(change.groupValues[1]); val new = unquoted(change.groupValues[2])
+        val (old, new) = meant(bare(said)) ?: CHANGE.firstNotNullOfOrNull { it.matchEntire(bare(said)) }
+            ?.let { unquoted(it.groupValues[1]) to unquoted(it.groupValues[2]) } ?: return null
         if (old.isEmpty() || new.isEmpty() || old.lowercase() in ALL) return null
         // A word of its own, once: with several the person may mean one of them, and the model reads which.
         val found = word(old).findAll(text).toList()

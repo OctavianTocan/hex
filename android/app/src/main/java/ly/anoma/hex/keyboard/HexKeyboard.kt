@@ -212,7 +212,9 @@ class HexKeyboard : InputMethodService() {
             mayLogHistory = { engine.measureField() }, update = ::showStatus, meter = ::showLevel,
             insert = ::commitSpeech, partly = { words, owner ->
                 if (field.takes(owner, currentInputConnection != null, engine.secure) && Moves.of(this).liveWords) {
-                    bar?.heard(words) ?: view?.heard(words)
+                    // A change shows in the live words as it is said.
+                    val shown = if (liveEdits) voiceEdit.live(words) else words
+                    bar?.heard(shown) ?: view?.heard(shown)
                 }
             })
         // The lab off is the keyboard it always was: never touch the system's subtype list for it.
@@ -565,6 +567,7 @@ class HexKeyboard : InputMethodService() {
         if (capture.phase != SpeechPhase.Listening && capture.phase != SpeechPhase.Opening) return
         view?.clearPreviews()
         instructing = true
+        liveEdits = false
         capture.finishAs(bar ?: view) { said, owner -> main.post { change(said, owner) } }
     }
     private fun change(said: String, owner: Int) {
@@ -617,7 +620,9 @@ class HexKeyboard : InputMethodService() {
         voiceEdit.stop()
         emojiSearchIndex.load {}
         instructing = command != null
-        capture.start(hints.dictationOptions(command != null), field.current, command = command, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
+        val options = hints.dictationOptions(command != null)
+        liveEdits = command == null && editsByVoice(options)
+        capture.start(options, field.current, command = command, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
         nextEnglish = null
         return capture.phase == SpeechPhase.Opening || capture.phase == SpeechPhase.Listening
     }
@@ -656,7 +661,9 @@ class HexKeyboard : InputMethodService() {
         engine.clearForDictation()
         voiceEdit.stop()
         emojiSearchIndex.load {}
-        capture.start(hints.dictationOptions(false), field.current, live = Moves.of(this).liveWords)
+        val options = hints.dictationOptions(false)
+        liveEdits = editsByVoice(options)
+        capture.start(options, field.current, live = Moves.of(this).liveWords)
         nextEnglish = null
     }
     /** A voice bar's button is at work: its press was felt already, so the dictation it starts or ends adds no second tap.
@@ -776,19 +783,22 @@ class HexKeyboard : InputMethodService() {
             retirePreview = { !editorPreview.uncertainSpeech && (!editorPreview.active || editorPreview.clear()) },
             recover = { recovery.keep(text, heard, options, field.appOf(spokenIn)) },
             insert = {
-                val kind = FieldKind.of(currentInputEditorInfo?.inputType ?: 0)
-                preferences.voiceEdits && !options.translate && kind != FieldKind.Email &&
+                editsByVoice(options) &&
                     voiceEdit.take(text, lost = { recovery.keep(it, it, options, field.appOf(spokenIn)) }) { insertSpoken(it, it, options) } || insertSpoken(text, heard, options)
             })
         if (outcome == SpeechDelivery.Result.Deferred) return
         if (outcome == SpeechDelivery.Result.Inserted && !capture.hasNewerRecording) {
-            view?.settle(text)
+            view?.settle(if (editsByVoice(options)) voiceEdit.live(text) else text)
             bar?.completed() ?: view?.completed()
         }
         // Its change still needs this keyboard: [showEdit] leaves then.
         if (!capture.hasNewerRecording && !voiceEdit.pending) leaveVoiceOnly()
     }
 
+    /** Read once as a dictation starts: its live words come many times a second. */
+    private var liveEdits = false
+    private fun editsByVoice(options: SpeechOptions) = preferences.voiceEdits && !options.translate &&
+        FieldKind.of(currentInputEditorInfo?.inputType ?: 0) != FieldKind.Email
     /** What was said changes the text itself. Its progress and its Undo are where any dictation's are. */
     internal val voiceEdit by lazy { ly.anoma.hex.own.VoiceEdit(this, main, ::showEdit) }
     private fun showEdit(now: ly.anoma.hex.own.VoiceEdit.Now, note: String?) {
