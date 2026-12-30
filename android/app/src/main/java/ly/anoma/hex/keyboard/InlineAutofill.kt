@@ -14,6 +14,8 @@ internal object InlineAutofill {
     const val CHIP = 30f
     const val MIN_WIDTH = 56f
     const val MAX_WIDTH = 240f
+    /** Between two chips, and at both ends of their row, in dp. */
+    const val GAP = 6f
 
     /** Android's suggestions split by its pinned flag: [unpinned] fill the scrolling row in
      * Android's order and [pinned] the fixed row at its edge, since pinned UI may not scroll. Each
@@ -27,7 +29,19 @@ internal object InlineAutofill {
     /** A chip's height in px: [CHIP] dp, never taller than the [strip] it sits in. */
     fun chipHeight(strip: Int, density: Float): Int = minOf((CHIP * density).roundToInt(), strip)
 
-    /** A chip's minimum and maximum width in px. */
-    fun chipWidths(density: Float): IntRange =
-        (MIN_WIDTH * density).roundToInt()..(MAX_WIDTH * density).roundToInt()
+    /** A chip's minimum and maximum width in px. In a row of [room] px a login and a pinned icon show whole side by side,
+     * so the service shortens a long name itself instead of the row cutting it off. An icon is no narrower than any chip. */
+    fun chipWidths(density: Float, room: Int = Int.MAX_VALUE): IntRange {
+        val least = (MIN_WIDTH * density).roundToInt()
+        val beside = room - ((MIN_WIDTH + 3 * GAP) * density).roundToInt()
+        return least..beside.coerceIn(least, (MAX_WIDTH * density).roundToInt())
+    }
+
+    /** How many of the pinned chips, [widths] wide in px, stay at the edge of [room]. With [logins] to scroll these keep
+     * at least a chip's width, so a wide pinned chip never pushes them out. */
+    fun fixed(widths: List<Int>, logins: Boolean, room: Int, density: Float): Int {
+        val gap = (GAP * density).roundToInt()
+        var left = room - if (logins) (MIN_WIDTH * density).roundToInt() else 0
+        return widths.takeWhile { width -> left -= width + gap; left >= if (logins) 0 else -gap }.size
+    }
 }

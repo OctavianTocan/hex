@@ -41,7 +41,8 @@ internal class AutofillChips(
         val strip = (if (ime.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
             KeyboardMetrics.STRIP_LANDSCAPE else KeyboardMetrics.STRIP) * density
         val height = InlineAutofill.chipHeight(strip.roundToInt(), density)
-        val widths = InlineAutofill.chipWidths(density)
+        // The row as it is now, which one-handed typing narrows, or as wide as it can be before the first layout.
+        val widths = InlineAutofill.chipWidths(density, currentStrip()?.autofillRoom ?: ime.resources.displayMetrics.widthPixels)
         // Password managers draw their own chip only when the style bundle carries the androidx
         // UiVersions they know; its text follows the strip's. The chip's background is set too,
         // tinted with the key colour: left out, the service draws its own white pill, and the

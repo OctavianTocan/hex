@@ -301,6 +301,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** Android's inline autofill suggestions (the service's own views) in the strip's word slots. */
     fun inlineSuggestions(unpinned: List<View>, pinned: List<View>) =
         strip.inlineSuggestions(unpinned, pinned)
+    /** How wide their row is, in pixels. */
+    val autofillRoom get() = strip.autofillRoom
 
     /** A dictation is running, and no page opens over it. */
     val talking get() = strip.recording
