@@ -57,9 +57,12 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     private var draft = ""
     private var fallback: (() -> Unit)? = null
     private val timeout = Runnable { unavailable() }
+    private var again: (() -> Unit)? = null
+    private val recheck = Runnable { val redraw = again; again = null; if (ime.editorPreview.lostColor(this)) redraw?.invoke() }
 
     fun show(text: String, dictating: Boolean, otherwise: () -> Unit = {}, displayed: (() -> Unit)? = null,
              canAccept: Boolean = true, composeSpeech: Boolean = false) {
+        host.removeCallbacks(recheck); again = null
         spaceAvailable = canAccept
         hint.clear()
         didShow = null
@@ -74,6 +77,8 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
                     hint.watch(it, ime.engine.selectionStart, text.length, ime.editorPreview.predictionColor(opacity))
                 }
                 lastStatus = R.string.preview_composing
+                again = { show(text, dictating, otherwise, null, canAccept, composeSpeech) }
+                host.postDelayed(recheck, 90)
                 return
             }
             ime.editorPreview.clearOwned(this)
@@ -233,6 +238,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
     }
 
     fun clear() {
+        host.removeCallbacks(recheck); again = null
         ime.editorPreview.clearOwned(this)
         dismissWindow()
     }

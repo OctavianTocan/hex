@@ -121,4 +121,5 @@ Source: Tavi, approved all-in-one spelling plan, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] draft-one-opacity
 Words shown at the cursor while dictating MUST all have the opacity set under Cursor preview opacity, from the first word to the newest, and the sample on its settings page MUST show that same opacity.
+A draft or a predicted phrase MUST NOT stand in an app's own text unless the app is seen to keep its faded colour. Where it doesn't, the words are drawn over the field in that opacity, or not in the field at all.
 Source: Tavi, the draft never had the opacity that was set, 2026-12-30.
