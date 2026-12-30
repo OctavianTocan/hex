@@ -57,7 +57,7 @@ internal enum class Badge(val title: Int) {
 /** The models of assets/models/own.txt (scripts/own/models.mjs writes it) and the one chosen for dictation. */
 internal object Models {
     /** How many seconds a model hears well at once. */
-    fun seconds(id: String) = if (listOf("Cohere", "Canary", "Moonshine").any(id::startsWith)) 35 else 55
+    fun seconds(id: String) = if (listOf("Cohere", "Canary", "Moonshine", "SenseVoice").any(id::startsWith)) 35 else 55
     private const val CHOSEN = "model"
     private var shown by mutableStateOf<String?>(null)
 
