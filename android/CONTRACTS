@@ -105,6 +105,16 @@ Source: Tavi, implement Telegram's TinyASR, 2026-12-29.
 A speech model we converted ourselves MUST be an opt-in download from the update server, pinned by source revision, size and SHA-256, and MUST NOT change the selected or default model. Its server's address MUST stay out of the repository, its file MUST stay on the server while a published version lists it, and its credits MUST name its authors, licence and our changes. Error figures shown for it MUST name the test and come from that exact file.
 Source: Tavi, add Kirinki-110M to the dictation models, 2026-12-30.
 
+@cc [owner:OctavianTocan,label:android] typing-continuity
+Deleting back into a word typed earlier MUST offer its completions as while it was typed, and deleting back to a space the next words. A new line MUST start with a capital wherever sentences do, also while the app still answers for the line before.
+With the sentence check on, Space and a comma MUST correct a spelling no dictionary has as its full stop would, but never one put back by hand. A same-length word of five letters or more in which over half the letters differ is offered, never put in by itself. After one or two letters your own and imported words MUST NOT outrank everyday ones for being yours.
+The grammar count MUST stay until the next check has an answer. Opening it reads the text anew.
+Source: Tavi, recording of 30 December 2026, 13:00.
+
+@cc [owner:OctavianTocan,label:android] writing-memory
+A writing model on the phone MUST be offered also while memory looks short: a tap first frees what h4x holds, then checks. If it still doesn't fit, h4x MUST name the model, what it needs and what Android has free. The check itself MUST stay.
+Source: Tavi, recording of 30 December 2026, 13:00.
+
 @cc [owner:OctavianTocan,label:android] spelling-suggestions-only
 Spelling and context checks MUST NOT replace a word without a tap. The exceptions are what autocorrect already does, including slips it learns from words retyped by hand, and a fix the person made automatic after being asked. h4x MUST ask only after the same spelling fix was accepted three times, and only for a spelling no active dictionary has.
 Marks for real words out of place while typing MUST stay off until turned on.

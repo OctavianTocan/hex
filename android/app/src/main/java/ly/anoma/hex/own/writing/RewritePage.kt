@@ -1,9 +1,7 @@
 package ly.anoma.hex.own
 
 import android.content.Context
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.StateListDrawable
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
@@ -14,7 +12,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.MainActivity
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.HexKeyboard
@@ -29,7 +26,6 @@ import kotlin.math.roundToInt
 internal class RewritePage(private val context: Context, private val body: LinearLayout, private val ime: HexKeyboard,
                            private val redraw: () -> Unit, private val close: () -> Unit) {
     private val density = context.resources.displayMetrics.density
-    private val look = KeyLook(context)
     private val main = Handler(Looper.getMainLooper())
     private var written: Written? = null
     /** What was asked, null while choosing. */
@@ -44,7 +40,6 @@ internal class RewritePage(private val context: Context, private val body: Linea
     private var provider = ""
     private var shown: TextView? = null
     /** The main key while a finger is on it. */
-    private val pressedAccent = ColorUtils.blendARGB(context.getColor(R.color.accent), context.getColor(R.color.accent_ink), 0.18f)
 
     private fun dp(n: Float) = (density * n).roundToInt()
 
@@ -98,12 +93,11 @@ internal class RewritePage(private val context: Context, private val body: Linea
             now.long -> tells(page, if (now.selected) R.string.own_rewrite_long_selected else R.string.own_rewrite_long)
             noSamples -> tells(page, R.string.rewrite_mine_empty, R.string.rewrite_mine_add) { close(); ime.openSettings(MainActivity.PAGE_WRITING) }
             // An exact change needs no model, so its result comes before asking for one.
-            asks != null && (text.isNotEmpty() || end == null || PhoneWriter.available(context)) -> result(page)
-            !PhoneWriter.available(context) -> { tells(page,
+            asks != null && (text.isNotEmpty() || end == null || PhoneWriter.reachable(context)) -> result(page)
+            !PhoneWriter.reachable(context) -> { tells(page,
                 when {
                     !Language.able -> R.string.own_rewrite_unable
                     PhoneWriter.choice(context, false)?.model?.broken(context) == true -> R.string.own_writing_broken
-                    PhoneWriter.shortOfMemory(context, false) -> R.string.own_rewrite_memory
                     else -> R.string.own_rewrite_get
                 }, R.string.own_rewrite_open.takeIf { Language.able }) {
                 close(); ime.openSettings(MainActivity.PAGE_WRITING)
@@ -167,7 +161,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
         if (SpokenEdit.wantsEmoji(what)) return choose(Way.Emoji)
         asks = what; text = ""; end = null; provider = ""
         val exact = SpokenEdit.apply(now, what) { name -> ime.emojiSearchIndex.index?.search(name, 1)?.firstOrNull() }
-        if (exact != null || !PhoneWriter.available(context)) {
+        if (exact != null || !PhoneWriter.reachable(context)) {
             text = exact.orEmpty(); end = if (exact != null) Rewriter.End.Done else Rewriter.End.Failed
             return redraw()
         }
@@ -187,7 +181,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
         if (how != null && provider.isNotEmpty() && how != Rewriter.End.Stopped)
             page.addView(label(provider, 14f, R.color.quiet))
         val words = label(when {
-            how == Rewriter.End.NoRoom -> context.getString(R.string.own_rewrite_memory)
+            how == Rewriter.End.NoRoom -> PhoneWriter.shortage(context, false)
             how == Rewriter.End.TooLong -> context.getString(if (written?.selected == true) R.string.own_rewrite_long_selected else R.string.own_rewrite_long)
             how == Rewriter.End.Failed || how == Rewriter.End.Done && text.isEmpty() -> context.getString(R.string.own_rewrite_failed)
             text.isEmpty() -> context.getString(R.string.own_rewrite_reading)
@@ -240,11 +234,8 @@ internal class RewritePage(private val context: Context, private val body: Linea
         maxLines = 2; ellipsize = TextUtils.TruncateAt.END
         setTextColor(context.getColor(if (main) R.color.accent_ink else R.color.ink))
         val gap = dp(3.5f)
-        fun shape(color: Int) = InsetDrawable(GradientDrawable().apply { cornerRadius = look.corner * density; setColor(color) }, gap)
-        background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), shape(if (main) pressedAccent else context.getColor(R.color.pressed)))
-            addState(intArrayOf(), shape(context.getColor(if (main) R.color.accent else R.color.key)))
-        }
+        background = InsetDrawable(ExpressiveShape(context.getColor(if (main) R.color.accent else R.color.key),
+            context.getColor(if (main) R.color.accent_ink else R.color.ink), density, 12f), gap)
         // After the background, which brings its own: the words keep off the key's edge.
         setPadding(gap + dp(6f), 0, gap + dp(6f), 0)
         isFocusable = true

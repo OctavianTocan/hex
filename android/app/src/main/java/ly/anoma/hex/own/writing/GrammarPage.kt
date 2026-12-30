@@ -18,14 +18,7 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
         text = words; textSize = size; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, weight, false); setTextColor(context.getColor(color))
         setPadding(dp(6), dp(3), dp(6), dp(3))
     }
-    fun button(name: Int, main: Boolean = false, action: () -> Unit) =
-        label(context.getString(name), 15f, if (main) R.color.accent_ink else R.color.ink, 550).apply {
-            isFocusable = true; gravity = Gravity.CENTER; minimumHeight = dp(44)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(13).toFloat(); setColor(context.getColor(if (main) R.color.accent else R.color.key))
-            }
-            setOnClickListener { action() }
-        }
+    fun button(name: Int, main: Boolean = false, action: () -> Unit) = expressiveButton(context, context.getString(name), main, act = action)
     val page = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(10), 0, dp(10), dp(6))
@@ -108,13 +101,13 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
     }
     val row = LinearLayout(context)
     page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-    fun action(key: TextView) = row.addView(key, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
+    fun action(key: TextView) = row.addView(key, LinearLayout.LayoutParams(0, -2, 1f).apply { if (row.childCount > 0) marginStart = dp(12) })
     if (one == null) {
         if (state == GrammarReview.State.Changed) action(button(R.string.grammar_again) { open(); redraw() })
-        action(button(R.string.grammar_done, true, close))
+        action(expressiveButton(context, context.getString(R.string.grammar_done), true, large = true, act = close))
     } else {
-        action(button(R.string.grammar_ignore) { ignore(); redraw() })
-        action(button(R.string.grammar_apply, true) { change(false); redraw() })
+        action(expressiveButton(context, context.getString(R.string.grammar_ignore), false, R.drawable.ic_dismiss, large = true) { ignore(); redraw() })
+        action(expressiveButton(context, context.getString(R.string.grammar_apply), true, R.drawable.ic_check, large = true) { change(false); redraw() })
         val more = LinearLayout(context)
         fun extra(key: TextView) = more.addView(key, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
         if (canAdd) extra(button(R.string.spelling_add) { addToDictionary(); redraw() })
@@ -134,8 +127,7 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
     }
     if (checking) page.addView(button(R.string.own_model_stop) { stopReview(); redraw() })
     if (checking) page.addView(label(context.getString(R.string.grammar_checking), 14f, R.color.quiet))
-    feedback?.let { page.addView(label(context.getString(it), 14f, R.color.quiet)) }
-    if (quick && canCheck) page.addView(label("Quick check · h4x rules",14f,R.color.quiet))
+    feedback?.let { page.addView(label(it, 14f, R.color.quiet)) }
     reviewProvider?.let { page.addView(label(it,14f,R.color.quiet)) }
     // Only this tap sends the message to the other app.
     if (canCheck) systemChecker?.let { name ->
@@ -143,14 +135,14 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
             text = context.getString(R.string.spelling_ask_system, name)
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
     }
-    if (canCheck && PhoneWriter.available(context, true)) {
+    // Offered also while memory looks short: a tap first gives back what h4x itself holds, and says what is missing if it must.
+    if (canCheck && PhoneWriter.reachable(context, true)) {
         page.addView(button(if (PhoneWriter.ready(context, true)) R.string.grammar_nano else R.string.grammar_deep) {
             deeper(redraw)
         }.apply { text = context.getString(R.string.grammar_using, writingName(context, true)) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
     } else if (canCheck) {
         val reason = when {
             PhoneWriter.choice(context, true)?.model?.broken(context) == true -> R.string.own_writing_broken
-            PhoneWriter.shortOfMemory(context, true) -> R.string.own_rewrite_memory
             !Language.able && PhoneWriter.status.value == PhoneWriter.Status.Unsupported -> R.string.own_rewrite_unable
             else -> null
         }

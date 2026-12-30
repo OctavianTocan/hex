@@ -41,4 +41,6 @@
     <string name="spelling_system_silent">Android’s spell checker didn’t answer.</string>
     <string name="spelling_system_nothing">Android’s spell checker found nothing more.</string>
     <string name="spelling_system_more">Suggestions from Android’s spell checker added.</string>
+    <!-- 1: the model, 2: what it needs, 3: what is free. -->
+    <string name="writing_memory">%1$s needs %2$s of free memory to start, and Android has %3$s to give right now. A smaller writing model in Settings needs less.</string>
 </resources>

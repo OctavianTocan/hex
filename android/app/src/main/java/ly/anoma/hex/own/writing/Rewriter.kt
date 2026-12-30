@@ -37,7 +37,7 @@ internal object Rewriter {
     /** [manner] goes with the fixed instructions and [longer] is how much the text may grow. [tell] gets the text so far, again and again, and [done] how it ended, both on the model's thread. */
     fun start(context: Context, asks: String, text: String, grammar: Boolean = false, longer: Float = 1.3f, manner: String = "", tell: (String) -> Unit, done: (End) -> Unit): Int {
         val app = context.applicationContext
-        val chosen = PhoneWriter.local(app, grammar)
+        val chosen = PhoneWriter.candidate(app, grammar)
         val system = if (grammar) WritingPrompt.PROOFREAD else SYSTEM + manner
         val body = (chosen?.prompt ?: WritingPrompt.ChatML).body(if (grammar) WritingPrompt.CHECK else asks, text)
         val model = chosen?.model ?: Writer.Lfm.model
@@ -72,7 +72,8 @@ internal object Rewriter {
                 Language.freeOthers(model)
                 // Recover the dictation model's memory before loading a local writer.
                 SpeechModel.releaseNow()
-                if (!model.ready(app)) {
+                // Android counts memory given back a moment later.
+                if (!model.ready(app) && !(model.here(app) && !model.canLoad(app) && settle() && model.ready(app))) {
                     end = if (model.here(app) && !model.canLoad(app)) End.NoRoom else End.Failed
                     return@run
                 }
@@ -111,6 +112,8 @@ internal object Rewriter {
         }
         return mine
     }
+
+    private fun settle(): Boolean { Thread.sleep(250); return true }
 
     /** Ends the text being written. */
     @Synchronized fun cancelIfCurrent(id: Int) { if (turn == id) stop() }

@@ -241,10 +241,11 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         automaticTurn?.let(Rewriter::cancelIfCurrent)
         automaticTurn = null
     }
+    /** The number on the strip stays until the next check knows better: it would blink with every letter. It is only a way in,
+     * and [open] reads the text anew, so it never leads to an old place. */
     fun schedule() {
         stopLive()
-        count(0)
-        if (!paused && ime.engine.grammarAllowed && enabled()) host.postDelayed(check, GrammarSettings.pause(ime).toLong())
+        if (!paused && ime.engine.grammarAllowed && enabled()) host.postDelayed(check, GrammarSettings.pause(ime).toLong()) else count(0)
     }
     fun cancel() {
         stopLive()
@@ -261,7 +262,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     private var reviewId = 0
     var checking = false
         private set
-    var feedback: Int? = null
+    var feedback: String? = null
         private set
     var reviewProvider: String? = null
         private set
@@ -303,13 +304,12 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
                 val accepted = updated - issues.toSet()
                 issues = updated
                 if (accepted.isNotEmpty()) index = issues.indexOf(accepted.first())
-                feedback = when {
-                    end == Rewriter.End.NoRoom -> R.string.own_rewrite_memory
+                feedback = if (end == Rewriter.End.NoRoom) PhoneWriter.shortage(ime, true) else ime.getString(when {
                     end == Rewriter.End.TooLong -> R.string.grammar_shorter
                     extra == null -> R.string.grammar_model_failed
                     accepted.isEmpty() -> R.string.grammar_model_no_more
                     else -> R.string.grammar_model_more
-                }
+                })
                 redraw()
             }
         }
@@ -441,15 +441,15 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
             issues = updated
             if (accepted.isNotEmpty()) index = issues.indexOf(accepted.first())
             reviewProvider = name.takeIf { found != null }
-            feedback = when {
+            feedback = ime.getString(when {
                 found == null -> R.string.spelling_system_silent
                 accepted.isEmpty() -> R.string.spelling_system_nothing
                 else -> R.string.spelling_system_more
-            }
+            })
             redraw()
         }
         checking = asked != null
-        if (asked == null) feedback = R.string.spelling_system_silent
+        if (asked == null) feedback = ime.getString(R.string.spelling_system_silent)
         redraw()
     }
 

@@ -256,7 +256,6 @@
     <string name="tonette_title">Sound library</string>
     <string name="forget_gain">Reset what fast taps learned</string>
     <string name="forget_timings">Delete past dictation timings</string>
-    <string name="model_rules_memory">Quick checks only · low memory</string>
     <string name="model_low_memory">Free up memory to use this model</string>
     <string name="model_wrong_language">Your choice is saved. %1$s needs a different language or mode.</string>
     <string name="nano_failed">Gemini Nano didn’t finish downloading. Check your connection and free space.</string>
