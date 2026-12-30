@@ -145,8 +145,10 @@ The language models, both by Liquid AI under the LFM Open License v1.0, download
 LFM2.5-230M for suggestions (https://huggingface.co/LiquidAI/LFM2.5-230M-GGUF) and LFM3-1.7B for rewriting
 (https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF).
 
-audio.cpp by ShugoAI LLC, which runs the voices that read aloud, from https://github.com/0xShug0/audio.cpp. Apache License 2.0
+audio.cpp by ShugoAI LLC, which runs the voices that read aloud and compares voices in meetings, from https://github.com/0xShug0/audio.cpp. Apache License 2.0
 (apache-2.0.txt), with ggml, cJSON, libyaml, SentencePiece, utf8proc and lz4 in it. Changes: it never looks for more backends in files.
 The voices, converted by audio.cpp's authors (https://huggingface.co/audio-cpp/audio.cpp-gguf) and downloaded only when you ask:
 Phonon by Gradium, CC BY-NC 4.0, not for commercial use; PocketTTS and PocketTTS Small by Kyutai, CC BY 4.0 (cc-by-4.0.txt);
 Supertonic 3 by Supertone, BigScience OpenRAIL-M; NeuTTS Mini by Neuphonic, NeuTTS Open License 1.1.
+Remembered voices in meetings: WeSpeaker ResNet34-LM by the WeSpeaker community, from
+https://huggingface.co/pyannote/wespeaker-voxceleb-resnet34-LM, CC BY 4.0 (cc-by-4.0.txt), converted by audio.cpp's authors.

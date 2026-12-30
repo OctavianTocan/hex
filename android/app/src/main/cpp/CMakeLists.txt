@@ -116,8 +116,9 @@ target_link_options(hexwords PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
 add_custom_command(TARGET hexwords POST_BUILD VERBATIM
     COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIB=$<TARGET_FILE:hexwords> -P ${CMAKE_CURRENT_LIST_DIR}/check-imports.cmake)
 
-# Our own: audio.cpp for the voices that read aloud (own/speech/Voices.kt), in a library of its own that is loaded only once one of
-# them was downloaded. It has more than a hundred models; AUDIOCPP_MODELS names the ones the app offers. Kokoro and Piper aren't among
+# Our own: audio.cpp for the voices that read aloud (own/speech/Voices.kt) and for knowing somebody's voice again in another
+# meeting (own/meeting/MeetingVoices.kt), in a library of its own that is loaded only once a model for one of them was downloaded.
+# It has more than a hundred models; AUDIOCPP_MODELS names the ones the app offers. Kokoro and Piper aren't among
 # them: they need eSpeak-ng, whose data can't be made while building for another processor. Its ggml.c mixes both kinds of line endings,
 # which the patch doesn't fit, so those go first. Like llama.cpp, it needs a processor with the dot product instructions.
 find_program(SED_EXECUTABLE sed REQUIRED)
@@ -136,7 +137,7 @@ ExternalProject_Add(audio_cpp
         -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM} -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON
         "-DCMAKE_C_FLAGS=${HEXENGLISH_FLAGS}" "-DCMAKE_CXX_FLAGS=${HEXENGLISH_FLAGS} -fvisibility-inlines-hidden"
         -DAUDIOCPP_DEPLOYMENT_BUILD=ON -DAUDIOCPP_MODEL_SET=custom
-        -DAUDIOCPP_MODELS=pocket_tts|pocket_tts_small|supertonic|neutts_mini
+        -DAUDIOCPP_MODELS=pocket_tts|pocket_tts_small|supertonic|neutts_mini|speaker_encoders
         -DAUDIOCPP_BUILD_C_API=ON -DAUDIOCPP_BUILD_C_API_STATIC=ON -DENGINE_ENABLE_OPENMP=OFF -DGGML_OPENMP=OFF
         -DENGINE_ENABLE_LLAMAFILE=OFF -DENGINE_ENABLE_NATIVE_CPU=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target audiocpp_static --parallel 4
