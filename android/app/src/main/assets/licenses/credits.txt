@@ -116,9 +116,19 @@ opencode. See opencode.txt. Changes: only their paths are kept, in white; some a
 also filled, and one of the menu's squares can be an arrow.
 
 The keys' other fonts, all under the SIL Open Font License 1.1 (fonts-ofl.txt): Google Sans, Geist, Nunito, Lexend, Atkinson
-Hyperlegible Next and JetBrains Mono, from https://github.com/google/fonts, and OpenMono, OpenCode's font, from
+Hyperlegible Next, JetBrains Mono, Roboto, DM Sans, Figtree, Plus Jakarta Sans, IBM Plex Sans, Quicksand, Fredoka, Reddit Mono,
+Lora and Caveat, from https://github.com/google/fonts, and OpenMono, OpenCode's font, from
 https://github.com/anomalyco/opencode. Google Sans is cut to the Latin, Greek and Cyrillic letters and to its weights from
 400 to 700; the others are unchanged.
+
+The smart fonts, all under the SIL Open Font License 1.1 (fonts-ofl.txt). In each, the no-break space is drawn as an ordinary one.
+Slop Sans by Michael Ryaboy at Context.dev, from https://github.com/context-dot-dev/slopsans, on Inter's outlines. Changes: its
+hidden passage scores are left out. Those were distilled from DualDet-v3-9B by EcoGPT, https://ecogpt.com and
+https://huggingface.co/ecogpt/dualdet-v3-9b (ecogpt.txt).
+Geist Mono Highlight by Shu Ding, from https://geist-mono-highlight.vercel.app, on Vercel's Geist Mono, with the model of gpu-lexer.
+MIT License, Copyright (c) 2026 Shu Ding (gpu-lexer.txt).
+Geist Subtext, Markdown, Charts, Hex and Shortcuts by Blake Cyze, from https://github.com/blakecyze/smart-fonts. They are not
+official Vercel fonts.
 
 Powered by FUTO Swipe. Three of FUTO Holdings' models, from https://huggingface.co/futo-org/futo-swipe, under the FUTO Model
 Weights License 1.0 (futo-swipe.txt): honorable_sturgeon, which reads swipes, magic_macaw, which

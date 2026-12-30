@@ -10,8 +10,9 @@ internal enum class Page(val title: Int) {
     Analytics(R.string.analytics_title), Updates(R.string.app_updates_title), Changelog(R.string.release_history),
     Tonette(R.string.tonette), Templates(R.string.templates), Grammar(R.string.grammar), Suggestions(R.string.suggestions_home),
     Typing(R.string.typing_title), Accuracy(R.string.accuracy_group), Fit(R.string.fit_page), Learning(R.string.learning_title),
+    Vocabulary(R.string.vocabulary_title),
     Home(R.string.app_name),
-    Appearance(R.string.own_appearance),
+    Appearance(R.string.own_appearance), SmartFonts(R.string.smart_fonts),
     Theme(R.string.own_theme),
     Paint(R.string.own_paint),
     Motion(R.string.own_motion),
@@ -22,6 +23,7 @@ internal enum class Page(val title: Int) {
     Writing(R.string.own_writing),
     Crashes(R.string.own_crash),
     Backup(R.string.own_backup),
+    SettingsFile(R.string.settings_file),
     Model(R.string.own_model),
     Dictation(R.string.settings_dictation),
     Keyboard(R.string.settings_keyboard),
@@ -53,11 +55,11 @@ internal enum class Page(val title: Int) {
         Words, Motion, Scene -> Animations
         Editing -> Bar
         Live -> Scene
-        Language, Styles, Replacements, Packs, WordsFile -> Dictation
+        Language, Styles -> Dictation
+        Dictionary, Replacements, Packs, WordsFile -> Vocabulary
         Model -> Writing
         Layout, Height -> Keyboard
         HoldDelays -> Gestures
-        Dictionary -> Learning
         Theme -> Appearance
         Paint -> Theme
         Policy, Licences -> Privacy

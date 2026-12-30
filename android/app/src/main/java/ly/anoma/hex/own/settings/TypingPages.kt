@@ -41,6 +41,7 @@ import ly.anoma.hex.keyboard.ClipboardHistory
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.KeyClick
 import ly.anoma.hex.label
+import ly.anoma.hex.speech.DictationFixStore
 import ly.anoma.hex.typing.AdaptiveTouchModel
 import ly.anoma.hex.typing.AdaptiveTouchStore
 import ly.anoma.hex.typing.TypingPreferences
@@ -92,18 +93,10 @@ internal fun AccuracyPage(typing: TypingPreferences, revision: Int) {
     } }
 }
 
-/** Settings › Learning: what the keyboard learns from typing, the words it was given, and every way to make it forget. */
+/** Settings › Reset learning: every way to make the keyboard forget. What it learns is switched in [VocabularyPage] and [AccuracyPage]. */
 @Composable
-internal fun LearningPage(typing: TypingPreferences, revision: Int, dictionary: () -> Unit, dictation: () -> Unit) {
+internal fun LearningPage(typing: TypingPreferences, revision: Int) {
     val context = LocalContext.current
-    Heading(R.string.learning_words)
-    Card {
-        HabitRow()
-        Rule(); Switch(R.string.learn_words, R.string.learn_words_detail, remember(revision) { typing.learnWords }) { typing.learnWords = it }
-        Rule(); Entry(stringResource(R.string.own_dictionary), stringResource(R.string.own_dictionary_detail), action = dictionary)
-        Rule(); ly.anoma.hex.words.ImportedWordsRows(typing, revision)
-    }
-    Heading(R.string.learning_forget)
     Label(stringResource(R.string.learning_forget_note), size = 13, muted = true, lines = Int.MAX_VALUE,
         mod = Modifier.padding(horizontal = 16.dp))
     Card {
@@ -114,7 +107,13 @@ internal fun LearningPage(typing: TypingPreferences, revision: Int, dictionary: 
         // While it is on the keyboard holds what it tuned and would write it again.
         Rule(); ConfirmEntry(R.string.forget_gain, R.string.forget_gain_note, !remember(revision) { typing.fastTaps }) { typing.forgetFastTapsGain() }
         Rule(); RefinementForget()
-        Rule(); Entry(stringResource(R.string.learn_fixes), stringResource(R.string.forget_dictation_note), action = dictation)
+    }
+    // The only one that clears fixes from dictation, and everything learned from touch with them.
+    Card {
+        ConfirmEntry(R.string.learn_fixes_delete, R.string.fit_delete_all, true) {
+            DictationFixStore(context).clear(); AdaptiveTouchStore.clear(context); typing.forgetFastTapsGain()
+            ThumbProfiles(context).forgetTraining()
+        }
     }
 }
 

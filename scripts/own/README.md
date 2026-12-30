@@ -11,6 +11,7 @@ The `own` branch builds h4x from the newest [Hex](https://github.com/anomalyco/h
 | `status.sh` | whether phones are offered the newest |
 | `push.sh` | pushes the branch to the fork, the remote `fork` |
 | `themes.mjs`, `models.mjs` | write the lists of OpenCode's themes and of the Mac app's models |
+| `settings-reference.py` | writes `skills/h4x-settings/references/settings.md` from `SettingsSchema.kt`; run it after changing a setting |
 | `nets.py` | turns FUTO Swipe's models into `assets/nets`; run by hand, only for new models |
 
 ## App name
@@ -93,7 +94,17 @@ integration. Running `update.sh` includes publication.
   Two spaces sit beside F and H. Flick a letter up for a capital, left to delete, or right
   to restore a recent deletion in the same field. Numbers and symbols use hexagonal keys too.
   The layout preview and keyboard share the same row map in `HoneyGrid`.
-- **Typing settings**: `TypingPages` holds Corrections and punctuation, Tap accuracy, Learning, Suggestions and the swipe rows of
+- **Settings file**: `own/config` reads a small TOML file that changes only what it names. `Toml` reads it, `SettingsSchema`
+  lists every setting with its preference key, range and default, `SettingsFile` checks, applies and undoes, and
+  `SettingsFileActivity` takes files and text from other apps. The [h4x-settings skill](../../skills/h4x-settings/SKILL.md)
+  teaches agents to write one.
+- **Key press presets**: `PressPreset` holds whole sets of values for the controls in `MotionPage`. Custom is what matches none.
+- **Waiting suggestions**: `Settling` decides when a held change shows, for the strip and for the preview in settings.
+- **Smart fonts**: `SmartFonts` draws them on its own page and, when chosen, for dictations on Home. `smart-fonts.py` makes the files
+  from their makers' own and checks that every sample line still shapes the same.
+- **Vocabulary and replacements**: `VocabularyPage`, first on the settings home, holds every word somebody gives h4x or lets it learn.
+  `DictionaryPage` and `WordsSettings` are its subpages.
+- **Typing settings**: `TypingPages` holds Corrections and punctuation, Tap accuracy, Reset learning, Suggestions and the swipe rows of
   Gestures. Thumb fitting is `ThumbPage`. `KeyboardPage` keeps layout, languages, height, side keys and one-handed mode.
 - **Personal layouts**. Thumb fitting shows Fit keys to your thumbs, the profile chooser and Start practice.
   Off is Standard and is the default. Turning fitting off remembers the last named profile.
@@ -248,7 +259,7 @@ integration. Running `update.sh` includes publication.
 Play Protect refuses an app from outside Google Play that declares one, or that asks for SMS or notification access.
 Permission to install apps is fine: the same build passed its scan with it, and updates need it.
 `build.sh` stops when one of them comes in. Vocabulary and word replacements move from the original with Hex's own words file:
-export it there, open it here (Dictation, Custom vocabulary, Words file).
+export it there, open it here (Vocabulary and replacements, Words file).
 
 ## When the update stops
 

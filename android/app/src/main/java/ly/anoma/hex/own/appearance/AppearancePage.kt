@@ -81,7 +81,7 @@ internal enum class LookPart(val title: Int) {
 internal data class KeySample(
     val ground: Ground, val veil: Int, val borders: Boolean, val round: Boolean, val font: KeyFont,
     val letters: Int, val corners: Int, val depth: Depth, val icons: Icons, val silhouette: Silhouette,
-    val spaceName: Boolean, val detail: Int, val intensity: Int, val gradient: Int, val hints: Boolean, val honeycomb: Boolean
+    val spaceName: Boolean, val detail: Int, val intensity: Int, val gradient: Int, val hints: Boolean, val honeycomb: Boolean, val weight: Int = KeyLook.REGULAR
 )
 
 /** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
@@ -95,6 +95,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val borders = remember(revision) { look.borders }
     val round = remember(revision) { look.round }
     val font = remember(revision) { look.font }
+    val weight = remember(revision) { look.weight }
     var corners by remember(revision) { mutableIntStateOf(look.corners) }
     val icons = remember(revision) { look.icons }
     val silhouette = remember(revision) { look.silhouette }
@@ -118,7 +119,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     val now = KeySample(ground, veil, borders, round, font, letters, corners, depth, icons, silhouette,
-        spaceName, detail, intensity, gradient, hints, look.honeycomb)
+        spaceName, detail, intensity, gradient, hints, look.honeycomb, weight)
     val before = remember { now }
     var comparing by remember { mutableStateOf(false) }
     var replay by remember { mutableIntStateOf(0) }
@@ -201,6 +202,10 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 SettingTitle(R.string.own_font, font, KeyFont.Google) { look.font = it }
                 FontChoice(font) { look.font = it }
                 }
+                SettingTitle(R.string.own_font_weight, weight, KeyLook.REGULAR) { look.weight = it }
+                WeightChoice(font, font.nearest(weight)) { look.weight = it }
+                Label(stringResource(if (weight != font.nearest(weight)) R.string.own_weight_missing else R.string.own_weight_note, font.title ?: stringResource(R.string.own_phone_font)),
+                    size = 13, muted = true, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 8.dp))
                 Card {
                     Percent(R.string.own_letter_size, letters, KeyLook.SIZES, { letters = it }) { look.letters = letters }
                 }
@@ -303,6 +308,7 @@ private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette,
 @Composable
 private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
     val cols = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
+    val resources = LocalContext.current.resources
     Card {
         for (row in KeyFont.entries.chunked(cols)) Row(Modifier.fillMaxWidth().padding(3.dp)) {
             for (font in row) {
@@ -312,13 +318,39 @@ private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
                     .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { choose(font) }.padding(6.dp), contentAlignment = Alignment.Center) {
                     val name = font.title ?: stringResource(R.string.own_phone_font)
                     Text(if (font == KeyFont.Google) stringResource(R.string.choice_usual, name) else name, modifier = Modifier.revealMatch(name), fontSize = 16.sp,
-                        fontFamily = remember(font) { font.family }, color = colorResource(if (on) R.color.accent_ink else R.color.ink))
+                        fontFamily = remember(font) { font.family(resources, KeyLook.REGULAR) }, color = colorResource(if (on) R.color.accent_ink else R.color.ink))
                 }
             }
             if (row.size < cols) Spacer(Modifier.weight(1f))
         }
     }
 }
+
+/** The weights [font] has, each written in itself. */
+@Composable
+private fun WeightChoice(font: KeyFont, chosen: Int, choose: (Int) -> Unit) {
+    val resources = LocalContext.current.resources
+    val cols = if (LocalDensity.current.fontScale > 1.35f) 2 else 3
+    // A font without the exact weight shows the nearest one it offers.
+    val on = font.choices.minByOrNull { kotlin.math.abs(it - chosen) }
+    Card {
+        for (row in font.choices.chunked(cols)) Row(Modifier.fillMaxWidth().padding(3.dp)) {
+            for (weight in row) {
+                val picked = weight == on
+                val name = stringResource(WEIGHT_NAMES[weight / 100 - 1])
+                Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (picked) colorResource(R.color.accent) else Color.Transparent)
+                    .selectable(picked, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { choose(weight) }.padding(6.dp), contentAlignment = Alignment.Center) {
+                    Text(if (weight == KeyLook.REGULAR) stringResource(R.string.choice_usual, name) else name, modifier = Modifier.revealMatch(name), fontSize = 16.sp,
+                        fontFamily = remember(font, weight) { font.family(resources, weight) }, color = colorResource(if (picked) R.color.accent_ink else R.color.ink))
+                }
+            }
+            repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+private val WEIGHT_NAMES = listOf(R.string.weight_thin, R.string.weight_extra_light, R.string.weight_light, R.string.weight_regular, R.string.weight_medium,
+    R.string.weight_semibold, R.string.weight_bold, R.string.weight_extra_bold, R.string.weight_black)
 
 @Composable
 internal fun Choice(names: List<Int>, chosen: Int, default: Int? = 0, showReset: Boolean = true, choose: (Int) -> Unit) {

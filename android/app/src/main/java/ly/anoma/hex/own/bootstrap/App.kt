@@ -9,6 +9,8 @@ class App : Application() {
         // The language models' own process has nothing to show and starts afresh each time (Thinker.kt).
         if (getProcessName() != packageName) return
         Crashes.start(this)
+        // Before anything reads a setting.
+        Crashes.guard("settings-file", Unit) { SettingsFile.recover(this) }
         KeyboardStats.attach(noBackupFilesDir)
         MeetingLink.start(this)
         // Older versions could enable the recognizer solely for Android's assistant role.

@@ -86,7 +86,8 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
     val soft = readable(filledSoft)
     val hintInk = readable(Color(overrideKeys?.quiet ?: colours.quiet))
     val measurer = rememberTextMeasurer(64)
-    val font = remember(keyFont) { keyFont.family }
+    val font = remember(keyFont, sample.weight) { keyFont.family(context.resources, sample.weight) }
+    val hintFont = remember(keyFont, sample.weight) { keyFont.family(context.resources, 500 + sample.weight - KeyLook.REGULAR) }
     val shift = painterResource(symbol(R.drawable.ic_shift))
     val delete = painterResource(symbol(R.drawable.ic_delete))
     val enter = painterResource(symbol(R.drawable.ic_enter))
@@ -204,7 +205,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 val inset = if (borders) silhouette.hintInset(sample.detail) * bounds.width else 0f
                 val hintAt = Offset(at.x + bounds.width - 3.35f * whole - inset, at.y + .45f * whole)
                 write(measurer, hint.toString(), hintAt to Size(2.6f * whole, 2.8f * whole),
-                    TextStyle(color = hintInk, fontFamily = font, fontSize = (2.1f * whole).toSp()))
+                    TextStyle(color = hintInk, fontFamily = hintFont, fontSize = (2.1f * whole).toSp()))
                 written("$c", at.copy(y = at.y + .55f * whole) to bounds, minOf(5f, 615f / letters), tone)
             } else written("$c", place, 5f, tone)
         }

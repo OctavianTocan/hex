@@ -31,7 +31,7 @@ LATE = {29977232: ["Better: Suggestions stay when you delete back into a word, a
                    "Fixed: A word that looks quite different is offered instead of put in by itself."]}
 
 
-def current(previous, base):
+def notes_now(previous, base):
     if NEXT.exists():
         head, *lines = [line for line in NEXT.read_text().splitlines() if line.strip()]
         if head == f"after: {previous}":
@@ -81,7 +81,7 @@ def history(feed, code, name):
         return older
     if code <= previous or int(git("show", "-s", "--format=%ct", "HEAD")) // 60 != code:
         raise ValueError("Release build must be newer than the published build")
-    current = dict(versionCode=code, versionName=name, notes=current(previous, base))
+    current = dict(versionCode=code, versionName=name, notes=notes_now(previous, base))
     return [current, *older[:19]]
 
 

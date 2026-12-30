@@ -93,6 +93,29 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
 
     practice()
     Card { Toggle(stringResource(R.string.settings_popups), "Show the pressed character above your finger in fields that allow previews.", popups, default = true) { popups = it; typing.popups = it } }
+    Heading(R.string.press_presets)
+    // Any control below that is moved away from a preset's value makes it the person's own.
+    val preset = PressPreset.of(chosen, speed, strength, size, stay, press, force, release)
+    Label(stringResource(preset?.detail ?: R.string.press_custom_note), size = 13, muted = true, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 8.dp))
+    if (!popups) Label(stringResource(R.string.press_popups_off), size = 13, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 8.dp))
+    var played by remember { mutableIntStateOf(0) }
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PressPreset.entries.chunked(3).forEachIndexed { row, three ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                three.forEachIndexed { at, one ->
+                    MotionTile(one.popup, one == preset, one.speed, one.strength, one.size, one.stay, row * 3 + at, if (one == preset) played else 0,
+                        Modifier.weight(1f), title = one.title, factory = one == PressPreset.Usual, face = one) {
+                        moves.put(one)
+                        chosen = one.popup; speed = one.speed; strength = one.strength; size = one.size; stay = one.stay
+                        press = one.press; force = one.force; release = one.release
+                        played++
+                    }
+                }
+                repeat(3 - three.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+    if (preset == null) Label(stringResource(R.string.press_custom), size = 14, weight = FontWeight.SemiBold, mod = Modifier.padding(horizontal = 8.dp))
     ly.anoma.hex.Fold(R.string.popup_options, stringResource(chosen.title)) {
     ly.anoma.hex.Needs(popups, R.string.settings_popups) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -104,6 +127,7 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
                             chosen = motion; moves.popup = motion; again++
                         }
                     }
+                    repeat(3 - three.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -221,7 +245,9 @@ internal fun ShowTile(name: String, on: Boolean, mod: Modifier, high: Int, choos
 
 /** A key that is pressed once when the page opens, one tile after the other, and again whenever it is chosen or changed. */
 @Composable
-private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, size: Int, stay: Int, place: Int, again: Int, mod: Modifier, choose: () -> Unit) {
+private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, size: Int, stay: Int, place: Int, again: Int, mod: Modifier,
+                       title: Int = motion.title, factory: Boolean = motion == Motion.Rise,
+                       /** A preset, whose key moves too. */ face: PressPreset? = null, choose: () -> Unit) {
     val pose = remember { Pose() }
     val before = remember { Pose() }
     // Moves on with every picture, and is 0 while nothing pops up.
@@ -229,6 +255,10 @@ private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, s
     val up by remember { derivedStateOf { picture > 0 } }
     var opened by remember { mutableStateOf(false) }
     val available = ly.anoma.hex.LocalAvailable.current
+    val context = LocalContext.current
+    val key = remember(context, face) {
+        if (face == null) null else android.widget.TextView(context).apply { text = motion.name.take(1).lowercase(); textSize = 17f; gravity = android.view.Gravity.CENTER }
+    }
     LaunchedEffect(again,available) {
         if (!available) return@LaunchedEffect
         picture = 0
@@ -237,13 +267,20 @@ private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, s
         opened = true
         if (!ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
         if (again == 0) delay(350L + place * 130L)
+        if (key != null && face != null) ly.anoma.hex.keyboard.pressKey(key, face.press, face.force, face.release, true, .75f, -.6f)
         // A little slower than on the keys, as nobody's own finger tells when to look.
         val pace = speed / 100f * .8f; val k = strength / 100f
         // The one that flies has to come from somewhere.
         val from = if (motion == Motion.Glide) -1.1f else 0f
         val began = withFrameMillis { it }; var now = began
         val goes = began + maxOf(motion.come / pace, 260f).toLong() + 160 + stay
+        var lifted = false
         while (true) {
+            // The key comes up first, and the pop-up stays as long after it as it does on the keyboard.
+            if (!lifted && now >= goes - stay) {
+                lifted = true
+                if (key != null && face != null) ly.anoma.hex.keyboard.pressKey(key, face.press, face.force, face.release, false, 0f, 0f)
+            }
             val arrived = ((now - began) * pace / motion.come).coerceIn(0f, 1f)
             pose.rest(); if (arrived < 1f) motion.coming(arrived, k, pose, from, 0f)
             if (now >= goes) {
@@ -257,9 +294,14 @@ private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, s
         picture = 0
     }
     val density = LocalDensity.current.density
-    ShowTile(stringResource(motion.title), on, mod, 104, choose, factory = motion == Motion.Rise) {
+    val plain = colorResource(R.color.key).toArgb(); val pushed = colorResource(R.color.pressed).toArgb(); val letter = colorResource(R.color.ink).toArgb()
+    ShowTile(stringResource(title), on, mod, 104, choose, factory = factory) {
         val round = 38 * size / 100
-        Box(Modifier.padding(bottom = 10.dp).size(34.dp, 38.dp).background(colorResource(if (up) R.color.pressed else R.color.key), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+        if (key != null) AndroidView({ key }, Modifier.padding(bottom = 10.dp).size(34.dp, 38.dp)) {
+            it.setTextColor(letter)
+            it.background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 7 * density; setColor(if (up) pushed else plain) }
+        }
+        else Box(Modifier.padding(bottom = 10.dp).size(34.dp, 38.dp).background(colorResource(if (up) R.color.pressed else R.color.key), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
             Label(motion.name.take(1).lowercase(), size = 17)
         }
         // Always there, so that the last key's place is right from the first picture on.

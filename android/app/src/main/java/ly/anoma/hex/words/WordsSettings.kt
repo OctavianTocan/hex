@@ -34,6 +34,7 @@ import ly.anoma.hex.Action
 import ly.anoma.hex.Card
 import ly.anoma.hex.Entry
 import ly.anoma.hex.Label
+import ly.anoma.hex.Needs
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
 import ly.anoma.hex.Toggle
@@ -44,7 +45,7 @@ import ly.anoma.hex.speech.WordReplacements
 import java.io.File
 import java.io.IOException
 
-/** Settings › Dictation › Custom vocabulary › Word replacements: add and remove the person's own entries. Any
+/** Settings › Vocabulary and replacements › Word replacements: add and remove the person's own entries. Any
  * edit ends the last import's Undo. [revision] changes whenever the speech preferences do. */
 @Composable
 internal fun WordReplacementsPage(speech: SpeechPreferences, store: WordsStore, revision: Int) {
@@ -105,7 +106,7 @@ private fun problemText(problem: WordReplacements.Problem) = when (problem) {
     WordReplacements.Problem.Full -> R.string.words_problem_full
 }
 
-/** Settings › Dictation › Custom vocabulary › Words file: open one, or export the terms and Word replacements
+/** Settings › Vocabulary and replacements › Words file: open one, or export the terms and Word replacements
  * through the share sheet or Save to…, with the learned fixes in use only when the person includes them. */
 @Composable
 internal fun WordsFilePage(speech: SpeechPreferences, store: WordsStore, revision: Int) {
@@ -194,11 +195,13 @@ internal fun WordsRows(speech: SpeechPreferences, store: WordsStore, revision: I
                        replacements: () -> Unit, file: () -> Unit) {
     val count = remember(revision) { speech.wordReplacements.size }
     val canUndo = remember(revision) { store.canUndo }
-    if (on) {
-        Rule(); Entry(stringResource(R.string.words_replacements),
+    Rule()
+    Needs(on, R.string.dictation_vocabulary) {
+        Entry(stringResource(R.string.words_replacements),
             if (count == 0) stringResource(R.string.words_replacements_none)
             else pluralStringResource(R.plurals.words_replacement_count, count, count), action = replacements)
-        Rule(); Entry(stringResource(R.string.words_file), stringResource(R.string.words_file_detail), action = file)
     }
+    // Also while Custom vocabulary is off: opening a file offers to turn it on.
+    Rule(); Entry(stringResource(R.string.words_file), stringResource(R.string.words_file_detail), action = file)
     if (canUndo) { Rule(); ly.anoma.hex.own.ConfirmAction(stringResource(R.string.words_undo_last)) { store.undo() } }
 }

@@ -81,7 +81,7 @@ internal object OwnWords {
 
 private const val SHOWN = 150
 
-/** Settings › Keyboard › Dictionary: the words Hex learned or was given, shortcuts that turn into longer texts, and the words it
+/** Settings › Vocabulary and replacements › Dictionary and shortcuts: the words Hex learned or was given, shortcuts that turn into longer texts, and the words it
  * was told never to suggest. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

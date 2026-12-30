@@ -118,23 +118,25 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val suggestionLayout = SuggestionLayout(slotRow, slotViews, dp(56).toFloat())
     private val words = suggestionLayout.words
     private val wordMotion = WordMotion(slotRow, words)
-    // While somebody types fast the suggestions can wait for a short pause (Moves.wordsWait).
-    private var askedAt = 0L
+    // While somebody types fast the words on show stay as they are until a pause (Moves.wordsWait). They are only a picture then:
+    // each choice belongs to the edit it was made for, so an old one can't be inserted, and a tap brings the present ones.
     private var shownToken = ""
     private var shownEditor = -1
     private var shownRevision = -1
-    private var waitsSince = 0L
+    private val settling = ly.anoma.hex.own.Settling()
     private var waiting: Pair<List<Suggestion?>, String>? = null
     private var waitingEditor = -1
     private var waitingRevision = -1
     private var waitingGeneration = -1L
     private var waitingConnection: Any? = null
-    private val showWaiting = Runnable {
-        val pending = waiting
-        waiting = null
-        if (pending != null && waitingEditor == ime.editorSession && waitingRevision == ime.engine.editRevision &&
-            waitingGeneration == ime.engine.choiceRevision && waitingConnection === ime.currentInputConnection &&
-            !ime.engine.secure && isShown) showSuggestions(pending.first,pending.second)
+    private val showWaiting = Runnable { settle() }
+    /** Shows what waits. When the text went on without saying so, nothing old stays on show. */
+    private fun settle() {
+        val pending = waiting ?: return
+        waiting = null; removeCallbacks(showWaiting)
+        if (waitingEditor != ime.editorSession || waitingConnection !== ime.currentInputConnection || ime.engine.secure) return showSuggestions(emptyList(), "")
+        if (waitingRevision == ime.engine.editRevision && waitingGeneration == ime.engine.choiceRevision) showSuggestions(pending.first, pending.second)
+        else showSuggestions(emptyList(), "")
     }
     private val dividers = List(2) { View(context) }
     private var offered = arrayOfNulls<String>(3)
@@ -379,6 +381,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             slotViews[i].apply {
                 isFocusable = true
                 setOnClickListener {
+                    if (waiting != null) { settle(); return@setOnClickListener }
                     val original = choice()
                     host.flushRollover()
                     original?.pick?.invoke()
@@ -666,24 +669,20 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
      * otherwise the likeliest word in the middle and the next on the left, as Gboard and iPhone place
      * them. The emoji always keeps the last slot (Labs › Keyboard › Emoji suggestions). */
     fun suggestions(slots: List<Suggestion?>, token: String = "") {
-        val now = SystemClock.uptimeMillis()
-        val quick = now - askedAt < 180
-        askedAt = now
-        // Never delay an edit: an old literal or a stale side candidate must
-        // not remain tappable just because the middle word still matches.
-        val matches = token == shownToken && shownEditor == ime.editorSession &&
-            actions.all { it == null || it.valid() } &&
-            shownRevision == ime.engine.editRevision &&
-            offered.indices.all { i -> offered[i] == slots.getOrNull(i)?.text }
-        if (quick && matches && ime.engine.wordOffer == null && token.isNotEmpty() && slots.any { it != null } && offered.any { it != null } && !ime.engine.swiping && Moves.of(context).wordsWait &&
-            (waiting == null || now - waitsSince < 500)) {
-            if (waiting == null) waitsSince = now
+        val moves = ly.anoma.hex.own.Moves.of(context)
+        if (shownEditor != ime.editorSession) settling.forget()
+        val wait = settling.after(ime.engine.editRevision, moves.wordPause.toLong(), SystemClock.uptimeMillis())
+        // Never for another field, an offer to correct an older word, a swipe or somebody who has the words read aloud. An empty
+        // strip has nothing to keep still, and one that is to be empty makes way for the tools.
+        if (moves.wordsWait && wait > 0 && shownEditor == ime.editorSession && !ime.engine.secure && ime.engine.wordOffer == null && !ime.engine.swiping &&
+            offered.any { it != null } && slots.any { it != null } &&
+            context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
             waitingEditor = ime.editorSession
             waitingRevision = ime.engine.editRevision
             waitingGeneration = ime.engine.choiceRevision
             waitingConnection = ime.currentInputConnection
             waiting = slots to token
-            removeCallbacks(showWaiting); postDelayed(showWaiting, Moves.of(context).wordPause.toLong().coerceAtMost(500 - (now - waitsSince)))
+            removeCallbacks(showWaiting); postDelayed(showWaiting, wait)
         } else showSuggestions(slots, token)
     }
     private fun showSuggestions(slots: List<Suggestion?>, token: String) {
@@ -1109,7 +1108,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     override fun onDetachedFromWindow() {
         removeCallbacks(expireSpeechNote)
         removeCallbacks(copyExpired)
-        removeCallbacks(showWaiting); waiting = null; waitingConnection = null; deferred = null; shownToken = ""; wordMotion.stop()
+        removeCallbacks(showWaiting); waiting = null; waitingConnection = null; settling.forget(); deferred = null; shownToken = ""; wordMotion.stop()
         actions.fill(null)
         offered.fill(null)
         cancelGestures()
