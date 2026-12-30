@@ -5,6 +5,10 @@
     <string name="slide_delete_step_dp">%1$d dp</string>
     <string name="slide_delete_step_detail">How far to slide for each letter. After 24 letters it marks whole words.</string>
     <string name="slide_delete_instead">Not used while Hold and slide to delete is on.</string>
+    <string name="cursor_ruler">Cursor ruler</string>
+    <string name="cursor_ruler_detail">Slide on the space bar to move the cursor. A ruler shows each character, and sliding back brings the cursor back.</string>
+    <string name="cursor_ruler_step">Slide distance for the cursor</string>
+    <string name="cursor_ruler_step_detail">How far to slide for each character. Higher is more precise.</string>
     <plurals name="slide_delete_done">
         <item quantity="one">%1$d character deleted</item>
         <item quantity="other">%1$d characters deleted</item>

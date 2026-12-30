@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import ly.anoma.hex.keyboard.CursorRuler
 import ly.anoma.hex.keyboard.HeldDeleteWords
 import ly.anoma.hex.keyboard.TrackScale
 import ly.anoma.hex.typing.TypingPreferences
@@ -47,6 +48,17 @@ internal fun DeleteWordsRows(typing: TypingPreferences, revision: Int) {
         change = { speedup = it }, done = { typing.deleteWordsSpeedup = speedup },unit = R.string.delete_words_speedup_percent)
     }
     }
+}
+
+/** Gestures › Cursor ruler, and how far a character is on it. */
+@Composable
+internal fun CursorRulerRows(typing: TypingPreferences, revision: Int) {
+    val on = remember(revision) { typing.cursorRuler }
+    var step by remember(revision) { mutableIntStateOf(typing.cursorRulerStep) }
+    Toggle(stringResource(R.string.cursor_ruler), stringResource(R.string.cursor_ruler_detail), on, noteLines = Int.MAX_VALUE) { typing.cursorRuler = it }
+    if (on) StepSlider(stringResource(R.string.cursor_ruler_step), stringResource(R.string.slide_delete_step_dp, step), step,
+        CursorRuler.MIN, CursorRuler.MAX, 1, CursorRuler.DEFAULT, change = { step = it }, done = { typing.cursorRulerStep = step },
+        detail = stringResource(R.string.cursor_ruler_step_detail), unit = R.string.slide_delete_step_dp)
 }
 
 /** A titled slider from [min] to [max] in steps of [step], with its value shown at the end. */

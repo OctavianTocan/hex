@@ -158,6 +158,10 @@ Source: Tavi, typing settings audit and approved six-section layout, 2026-12-30.
 Hold and slide to delete MUST be off until chosen and MUST leave a tapped Delete as it is. Nothing MUST be deleted before the finger lifts. Lifting MUST delete exactly the marked characters, and only while the same field has exactly them selected. Sliding back, a second finger, a cancelled touch or the keyboard closing MUST restore the cursor. A change by the app or another field MUST end it without touching any text. It MUST NOT run in password fields or keep, log or send the marked text.
 Source: Tavi, slide-to-delete Delete key, 2026-12-30.
 
+@cc [owner:OctavianTocan,label:android] cursor-ruler
+The cursor ruler MUST be off until chosen, MUST only show what a slide on the space bar does, MUST NOT change text or show any, and MUST look unlike the red delete ruler. A tapped or held space bar MUST do what it did. Sliding back to the start MUST bring the cursor back to where it was.
+Source: Tavi, precise cursor by sliding on space, 2026-12-30.
+
 @cc [owner:OctavianTocan,label:android] rounded-top-corners
 With Rounded top corners on, the full keyboard MUST curve up into both lower corners of the app, above whichever row is first: the editing toolbar when it shows, otherwise the strip. The corners MUST take that row's color, gradient or photo.
 The band they stand in MUST stay the app's: it takes no touch, and the app is laid out down to the first row. The small voice bar and the voice-only bar have none.

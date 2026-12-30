@@ -8,7 +8,21 @@ import ly.anoma.hex.R
 import ly.anoma.hex.typing.KeyPoint
 
 internal class SpacePress(private val plane: KeyPlaneView) : View.OnTouchListener {
-    private val spaceGesture = SpaceGesture(KeyboardMetrics.CURSOR_START * plane.metrics.density, KeyboardMetrics.CURSOR_STEP * plane.metrics.density, plane.slop.toFloat())
+    private var step = KeyboardMetrics.CURSOR_STEP * plane.metrics.density
+    private var spaceGesture = SpaceGesture(KeyboardMetrics.CURSOR_START * plane.metrics.density, step, plane.slop.toFloat())
+    /** While a slide moves the cursor, with Cursor ruler on. */
+    var ruler: CursorRuler? = null
+        private set
+    private var slideFrom = 0f
+    /** The finger's way for a character follows the setting while the ruler is on, and is Gboard's otherwise. */
+    private fun measure() {
+        val feedback = plane.ime.feedback
+        val now = (if (feedback.cursorRuler) feedback.cursorRulerStep.toFloat() else KeyboardMetrics.CURSOR_STEP) * plane.metrics.density
+        if (now == step) return
+        step = now
+        spaceGesture = SpaceGesture(KeyboardMetrics.CURSOR_START * plane.metrics.density, step, plane.slop.toFloat())
+    }
+    private fun closeRuler() { if (ruler != null) { ruler = null; plane.invalidate() } }
     private var cursorSlide: CursorSlide? = null
     var point: KeyPoint? = null
     /** Labs › Keyboard › Hold space to dictate: the space bar's hold started a dictation, which it finishes on lifting. */
@@ -35,6 +49,7 @@ internal class SpacePress(private val plane: KeyPlaneView) : View.OnTouchListene
     private var pointer = MotionEvent.INVALID_POINTER_ID
     private fun finishSpace(v: View) {
         plane.removeCallbacks(holdSpace)
+        closeRuler()
         val pressed = v.isPressed
         val slid = cursorSlide != null || spaceGesture.held
         v.isPressed = false
@@ -57,10 +72,11 @@ internal class SpacePress(private val plane: KeyPlaneView) : View.OnTouchListene
                 // Another key going down while space is held types the space first, unless it moved the cursor.
                 plane.roll.down(v) {
                     plane.removeCallbacks(holdSpace); val typing = v.isPressed && (plane.searching || (cursorSlide == null && !spaceGesture.held))
-                    v.isPressed = false; cursorSlide = null
+                    v.isPressed = false; cursorSlide = null; closeRuler()
                     if (typing) v.performClick()
                     point = null
                 }
+                closeRuler(); measure()
                 v.isPressed = true; cursorSlide = null; spaceGesture.down(x, y, e.eventTime)
                 point = KeyPoint((v.left + x - plane.shiftPx(v)).toDouble(), (plane.bottomRow.top - plane.rows.top + y).toDouble())
                 if (!plane.searching) plane.postDelayed(holdSpace, plane.ime.feedback.holdSpaceMillis(ViewConfiguration.getLongPressTimeout().toLong()))
@@ -73,7 +89,14 @@ internal class SpacePress(private val plane: KeyPlaneView) : View.OnTouchListene
                     if (!spaceGesture.still) plane.removeCallbacks(holdSpace)
                     // After a hold the trackpad starts at the first whole character, not on a drift under one.
                     if (characters != null && !plane.searching && (characters != 0 || cursorSlide != null)) {
+                        if (cursorSlide == null && plane.ime.feedback.cursorRuler) {
+                            // The first character is there at once: the ruler starts from where that one is.
+                            slideFrom = e.getX(idx) - characters * step
+                            ruler = CursorRuler(plane, v as KeyCap, step)
+                        }
                         val moved = (cursorSlide ?: plane.ime.engine.cursorSlide().also { cursorSlide = it }).moveTo(characters)
+                        // The text goes the other way under the needle than the cursor over the text.
+                        ruler?.move(slideFrom - e.getX(idx))
                         if (moved) plane.slideTick()
                     }
                 }
@@ -110,6 +133,7 @@ internal class SpacePress(private val plane: KeyPlaneView) : View.OnTouchListene
         heldSpaceKey = null
         pointer = MotionEvent.INVALID_POINTER_ID
         cursorSlide = null
+        closeRuler()
         point = null
         talkingSpace = false
     }

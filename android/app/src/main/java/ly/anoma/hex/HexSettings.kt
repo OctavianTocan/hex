@@ -416,6 +416,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Rule()
                             DeleteWordsRows(typing, revision)
                             Rule()
+                            CursorRulerRows(typing, revision)
+                            Rule()
                             ly.anoma.hex.own.ResetEntry(R.string.hold_space, stringResource(R.string.hold_space_detail),
                                 stringResource(holdSpace.label), holdSpace, HoldSpace.Languages, { open(Page.Holds) }, stringResource(HoldSpace.Languages.label)) {
                                 typing.holdSpace = it

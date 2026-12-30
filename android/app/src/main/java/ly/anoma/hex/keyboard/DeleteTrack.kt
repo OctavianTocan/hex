@@ -38,6 +38,10 @@ internal class TrackScale(private val step: Float, private val letters: Int = De
  * as it was marked ([DeleteSlide.intact]). */
 internal class DeleteTrack(private val plane: KeyPlaneView, private val key: KeyCap, private val slide: DeleteSlide, private val origin: Float) {
     private val density = plane.metrics.density
+    // Red for what is about to go, whatever the theme: Material's error colours.
+    private val light = plane.resources.getBoolean(R.bool.light_bars)
+    private val red = if (light) 0xFFB3261E.toInt() else 0xFFF2B8B5.toInt()
+    private val onRed = if (light) 0xFFFFFFFF.toInt() else 0xFF601410.toInt()
     private val scale = TrackScale(plane.ime.feedback.slideDeleteStep * density)
     private val began = SystemClock.uptimeMillis()
     private val moves = ValueAnimator.areAnimatorsEnabled()
@@ -101,10 +105,10 @@ internal class DeleteTrack(private val plane: KeyPlaneView, private val key: Key
         if (slide.words > 0) {
             span(near, handle)
             val inner = 8 * density
-            paint.color = paints.choice
+            paint.color = red
             canvas.drawRoundRect(box, inner, inner, paint)
             canvas.clipRect(box)
-            paint.color = paints.choiceInk; paint.textSize = 15 * density
+            paint.color = onRed; paint.textSize = 15 * density
             paint.isStrikeThruText = true
             // The end of the text stands next to the cursor's side, and more of it shows as the finger goes on.
             val text = slide.marked.replace('\n', ' ').takeLast(SHOWN)
@@ -115,7 +119,7 @@ internal class DeleteTrack(private val plane: KeyPlaneView, private val key: Key
         }
         canvas.restore()
         // The handle of an expressive slider: a thin upright bar, taller than its track.
-        paint.color = paints.choice
+        paint.color = if (slide.words > 0) red else paints.quiet
         val half = 2 * density
         canvas.drawRoundRect(handle - half, top - half, handle + half, bottom + half, half, half, paint)
         if (open < 1f) plane.postInvalidateOnAnimation()
