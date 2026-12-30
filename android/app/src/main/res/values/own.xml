@@ -161,9 +161,9 @@
     <string name="own_rewrite_formal">More formal</string>
     <string name="own_rewrite_points">Bullet points</string>
     <string name="voice_edit">Edit by voice</string>
-    <string name="voice_edit_detail">End with “make it shorter” or “change Saturday to Sunday” and h4x changes your text. Undo types what you said instead.</string>
+    <string name="voice_edit_detail">Correct yourself or ask for a change at any point while you talk: “change Saturday to Sunday”, “scratch that”, “make it shorter”. Undo brings back what you said.</string>
     <string name="voice_edit_working">Changing your text…</string>
-    <string name="voice_edit_done">Changed. Tap to undo and type it instead</string>
+    <string name="voice_edit_done">Changed. Tap to bring back what you said</string>
     <string name="voice_edit_model_bar">Needs a writing model</string>
     <string name="voice_edit_model">Typed as you said it. Tap to set up a writing model</string>
     <string name="rewrite_longer">More detail</string>
