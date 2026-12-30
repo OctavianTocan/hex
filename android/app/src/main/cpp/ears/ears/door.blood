@@ -3,14 +3,20 @@
 namespace ears.door
 
 /// The app's side. `next`: samples of the next recording, 0 when there is none any more, once there is one. `take`: copies it.
+/// `told`: what is known about it, in lines: its language ("fr") or nothing, the languages it may be in with commas or nothing,
+/// then the user's own words, one a line. It gives the length, never more than fits. `said` or `failed` ends a recording.
 shareable extern service App {
     fn hold(app: std.ffi.Ptr<u8>) = "ears_app_hold"
     fn next() -> u32 = "ears_app_next"
     fn take(mut x: [f32]) = "ears_app_take"
-    fn language(mut code: [u8]) -> u32 = "ears_app_language"
+    fn told(mut out: [u8]) -> u32 = "ears_app_told"
     fn said(words: [u8]) = "ears_app_said"
+    fn failed() = "ears_app_failed"
     fn stopped() -> u32 = "ears_app_stopped"
 }
+
+/// Room for what is told.
+const TOLD: u64 = 16384
 
 /// The app is asked, from whichever thread is at work.
 layer ByApp: ears.stop.Stop needs { App } { fn asked() -> bool { App.stopped() != 0 } }
@@ -27,9 +33,15 @@ pub fn open(app: std.ffi.Ptr<u8>, path: [u8], vad: [u8], threads: u32) -> i32 {
             if n == 0 { return 0 }
             let x = Vec.filled<f32>(n.to_u64(), 0.0)
             App.take(mut x)
-            let code: [u8; 16] = [0u8; 16]
-            let k = App.language(mut code).to_u64()
-            let words = m.words(x, std.text.from_utf8_lossy(code[0..k])) catch { _ => "" }
+            let room = Vec.filled<u8>(TOLD, 0u8)
+            let k = App.told(mut room).to_u64()
+            let lines = std.text.from_utf8_lossy(room[0..k]).split("\n")
+            let own = Vec.new<str>()
+            for i in 2..lines.len() { if lines[i] != "" { own.push(lines[i].clone()) } }
+            let among = Vec.new<str>()
+            if lines.len() > 1 { for c in lines[1].split(",") { if c != "" { among.push(c.clone()) } } }
+            m.tell(among, own)
+            let words = m.words(x, lines[0]) catch { _ => { App.failed(); continue } }
             App.said(std.bytes.of_str(words))
         }
     }

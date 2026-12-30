@@ -1,4 +1,4 @@
-// The door from outside, on a computer: try <model> <voice detector> <language> <wav>
+// The door from outside, on a computer: try <model> <voice detector> <language, or several with commas> <wav> [own words with commas]
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -21,14 +21,17 @@ static double run(int after) {
     auto t = C::now(); if (after >= 0) { cv.wait_for(l, std::chrono::milliseconds(after), [] { return answered; }); if (answered) return -1; stop = 1; t = C::now(); }
     cv.wait(l, [] { return answered; }); return std::chrono::duration<double, std::milli>(C::now() - t).count();
 }
-int main(int, char **v) {
+int main(int c, char **v) {
     auto b = file(v[4]); for (size_t i = 44; i + 1 < b.size(); i += 2) sound.push_back((int16_t)((uint8_t)b[i] | (uint8_t)b[i + 1] << 8) / 32768.f);
-    lang = v[3]; const auto vad = file(v[2]);
+    { const std::string l = v[3], own = c > 5 ? v[5] : ""; const bool one = l.find(',') == std::string::npos;
+      lang = (one ? l + "\n\n" : "\n" + l + "\n") + own; std::replace(lang.begin() + (long)(l.size() + 1), lang.end(), ',', '\n'); }
+    const auto vad = file(v[2]);
     ears_app app{nullptr,
         [](void *) -> uint32_t { std::unique_lock<std::mutex> l(m); ready = true; cv.notify_all(); cv.wait(l, [] { return asked || closing; }); return closing ? 0 : sound.size(); },
         [](void *, float *o, size_t n) { std::copy_n(sound.data(), n, o); },
         [](void *, uint8_t *o, size_t) -> uint32_t { memcpy(o, lang.data(), lang.size()); return lang.size(); },
         [](void *, const uint8_t *w, size_t n) { std::lock_guard<std::mutex> l(m); words.assign((const char *)w, n); asked = false; answered = true; cv.notify_all(); },
+        [](void *) { std::lock_guard<std::mutex> l(m); words = "(failed)"; asked = false; answered = true; cv.notify_all(); },
         [](void *) -> uint32_t { ++asks; return stop; }};
     int code = -1; std::thread t([&] { code = ears_open(&app, (const uint8_t *)v[1], strlen(v[1]), (const uint8_t *)vad.data(), vad.size(), 4); std::lock_guard<std::mutex> l(m); ready = answered = true; cv.notify_all(); });
     { std::unique_lock<std::mutex> l(m); cv.wait(l, [] { return ready; }); }
