@@ -150,9 +150,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val hungarianQwerty = remember(revision) { typing.hungarianQwerty }
     val arabicLayout = remember(revision) { typing.arabicLayout }
     val koreanLayout = remember(revision) { typing.koreanLayout }
-    val fastTaps = remember(revision) { typing.fastTaps }
-    val letterSpaces = remember(revision) { typing.letterSpaces }
-    val shiftedWords = remember(revision) { typing.shiftedWords }
     val voiceOnly = remember(revision) { typing.voiceOnly }
     val voiceBarFromMenu = remember(revision) { typing.voiceBarFromMenu }
     val voiceBarFirst = remember(revision) { typing.voiceBarFirst }
@@ -622,22 +619,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         Card {
                             Toggle(stringResource(R.string.emoji_favourites), stringResource(R.string.emoji_favourites_detail),
                                 emojiFavourites, noteLines = Int.MAX_VALUE) { typing.emojiFavourites = it }
-                            Rule()
-                            Needs(typing.spatial, R.string.settings_spatial) {
-                                Toggle(stringResource(R.string.fast_taps), stringResource(R.string.fast_taps_detail),
-                                    fastTaps, noteLines = Int.MAX_VALUE) { typing.fastTaps = it }
-                            }
-                            if (!fastTaps) ly.anoma.hex.own.ConfirmAction(stringResource(R.string.forget_gain)) {
-                                typing.forgetFastTapsGain()
-                            }
-                            Rule()
-                            Needs(typing.spatial, R.string.settings_spatial) {
-                                Toggle(stringResource(R.string.letter_spaces), stringResource(R.string.letter_spaces_detail),
-                                    letterSpaces) { typing.letterSpaces = it }
-                                Rule()
-                                Toggle(stringResource(R.string.shifted_words), stringResource(R.string.shifted_words_detail),
-                                    shiftedWords) { typing.shiftedWords = it }
-                            }
                         }
                     }
                     Page.Privacy -> {

@@ -254,7 +254,7 @@
     <string name="model_voice_ready">Ready for dictation</string>
     <string name="tonette_assignments">Assignments</string>
     <string name="tonette_title">Sound library</string>
-    <string name="forget_gain">Reset learned tap timing</string>
+    <string name="forget_gain">Reset what fast taps learned</string>
     <string name="forget_timings">Delete past dictation timings</string>
     <string name="model_rules_memory">Quick checks only · low memory</string>
     <string name="model_low_memory">Free up memory to use this model</string>
@@ -401,11 +401,12 @@
     <string name="voice_downloaded">Downloaded</string>
     <string name="voice_latest">Latest</string>
     <string name="voice_restore">Show transcript</string>
-    <string name="trace_name">Trace corrections and spacing</string>
-    <string name="trace_help">Record decisions and typing settings in ordinary fields only. No words or app names. Recording stops on restart. History stays on this device until you delete it.</string>
+    <string name="trace_name">Record typing mistakes and spacing</string>
+    <string name="trace_help">Records what autocorrect changed, what you undid or fixed yourself, and the kind of mistake, such as a missing letter. Never the words, letters or app. Password and private fields are skipped. Stays on after a restart until you turn it off.</string>
     <string name="trace_preview">Review decisions</string>
     <string name="trace_clear">Delete correction and spacing history</string>
     <string name="trace_export">Save all %1$d events…</string>
+    <string name="trace_summary">Most common in the last %1$d events</string>
     <string name="trace_saved">Report saved. Delete local history below if you no longer need it.</string>
-    <string name="trace_legend">Hold reserves a gap for the next word. Pad adds a space. Advance crosses an existing separator. Unverified means the editor did not confirm the expected result immediately. Save only to a private location.</string>
+    <string name="trace_legend">A kind of mistake compares what was typed with what replaced it. It doesn’t prove which one you meant. Hold reserves a gap for the next word. Pad adds a space. Advance crosses an existing separator. Unverified means the editor did not confirm the expected result immediately. Save only to a private location.</string>
 </resources>

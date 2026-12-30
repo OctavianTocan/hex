@@ -3,7 +3,7 @@
     <string name="thumb_title">Fit keys to your thumbs</string>
     <string name="fit_off">Off · Standard</string>
     <string name="fit_improve">Improve fit as I type</string>
-    <string name="fit_improve_detail">Use confirmed spellings to adjust letter targets. Turn off to use your saved practice alone.</string>
+    <string name="fit_improve_detail">Keeps adjusting your practiced profile from spellings you confirm. It changes which key a tap near an edge presses. Turn off to use your practice as saved.</string>
     <string name="fit_paused">%1$s\nPaused · %2$s</string>
     <string name="fit_reset_refinement">Reset refinements</string>
     <string name="fit_reset_centres">Reset Adaptive touch</string>

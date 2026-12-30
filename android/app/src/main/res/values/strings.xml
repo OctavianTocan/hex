@@ -124,7 +124,7 @@
     <string name="settings_autocorrect">Autocorrect</string>
     <string name="settings_autocorrect_detail">Fixes typos when you press space</string>
     <string name="settings_spatial">Spatial autocorrect</string>
-    <string name="settings_spatial_detail">Uses where you tap to fix typos</string>
+    <string name="settings_spatial_detail">Works out the word from where each tap landed, not only the letter it hit. The Tap accuracy settings in Keyboard need this.</string>
     <string name="settings_swipe">Swipe typing</string>
     <string name="settings_swipe_detail">Slide across a word’s letters to type it</string>
     <string name="settings_swear_words">Suggest swear words</string>
@@ -293,15 +293,15 @@
     <string name="korean_layout">Korean layout</string>
     <string name="korean_layout_detail">Add 한국어 to Keyboard layout. 두벌식 keys form syllables without predictions.</string>
     <string name="learn_words">Learn new words</string>
-    <string name="learn_words_detail">A word you keep as typed, when no dictionary knows it, joins your personal dictionary</string>
+    <string name="learn_words_detail">Adds an unknown word to your personal dictionary when you keep it as typed, or use it three times with Learn how you write on</string>
     <string name="fast_taps">Looser fast taps</string>
-    <string name="fast_taps_detail">Give quick taps more room. Learn from corrections you pick or undo on this phone.</string>
+    <string name="fast_taps_detail">When you type quickly, taps may land further from the key. Tunes itself from corrections you pick or undo.</string>
     <string name="letter_spaces">Letters over the space bar as spaces</string>
     <string name="letter_spaces_detail">A letter tapped just above the space bar can be the space you missed, even several times in one word</string>
     <string name="shifted_words">Whole word one key off</string>
     <string name="shifted_words_detail">A word typed with your whole hand one key to the side can still be read as the word you meant</string>
     <string name="adaptive_touch">Adaptive touch</string>
-    <string name="adaptive_touch_detail">Learn where you tap to improve spelling suggestions. This works independently of thumb fitting. Only averages stay on this phone.</string>
+    <string name="adaptive_touch_detail">Learns where you usually hit each key while you type, and reads your words with that. No practice needed. Separate from Fit keys to your thumbs. Only averages stay on this phone.</string>
     <string name="adaptive_touch_learning">Learning: %1$d of %2$d taps</string>
     <string name="adaptive_touch_active">Active, using your own key centres</string>
     <string name="adaptive_touch_reset">Reset touch learning</string>

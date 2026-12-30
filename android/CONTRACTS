@@ -23,8 +23,8 @@ A cold model load MUST preserve Android memory checks and distinguish system pre
 Source: Tavi, model compatibility and memory review, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] private-correction-trace
-Correction and spacing diagnostics and performance history MUST require independent opt-ins and exclude private and restricted fields. Keep only decision, timing and settings metadata on this installation until explicit deletion, including across stops and restarts. Never persist text examples, audio, coordinates or identifiers. Page reviews and stream only explicit exports after preview. Storage failures MUST be visible and MUST NOT block typing or silently evict history.
-Source: Tavi, local analytics retention and deletion follow-up, 2026-12-29.
+Correction and spacing diagnostics and performance history MUST require independent opt-ins and exclude private and restricted fields. Each opt-in MUST survive restarts until the person turns it off, be replaced atomically and never be granted by a backup or template. Keep only decision, kind of slip, timing and settings metadata on this installation until explicit deletion, including across stops and restarts. Never persist text examples, letters, audio, coordinates or identifiers; correction times MUST be no finer than a minute. The page MUST show whether each history is recording, since when, what it holds and how long it is kept. Share or export only after an explicit action that first lists what is included, never automatically. Storage failures MUST be visible and MUST NOT block typing or silently evict history.
+Source: Tavi, local analytics retention and deletion follow-up, 2026-12-29; analytics turning themselves off and sharing, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] prediction-settings
 Opted-in typing measurements MUST preserve the settings at decision time, distinguish word and phrase preferences from the serving source and keep picks tied to their original offer. Settings summaries MUST NOT contain user text, app identities, profile names or the contents of a preferences file.
@@ -127,3 +127,7 @@ Source: Tavi, approved all-in-one spelling plan, 2026-12-29.
 Words shown at the cursor while dictating MUST all have the opacity set under Cursor preview opacity, from the first word to the newest, and the sample on its settings page MUST show that same opacity.
 A draft or a predicted phrase MUST NOT stand in an app's own text unless the app is seen to keep its faded colour. Where it doesn't, the words are drawn over the field in that opacity, or not in the field at all.
 Source: Tavi, the draft never had the opacity that was set, 2026-12-30.
+
+@cc [owner:OctavianTocan,label:android] typing-settings-map
+Settings that change how a tap is read MUST sit together under Tap accuracy, name the setting they need and say what separates them. Regrouping or rewording a setting MUST NOT change its stored key, value or default.
+Source: Tavi, typing settings audit, 2026-12-30.

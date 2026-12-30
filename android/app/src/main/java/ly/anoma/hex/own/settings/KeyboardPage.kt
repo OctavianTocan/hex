@@ -54,7 +54,22 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
     val look = remember { KeyLook(context) }
     val profile = remember(revision) { ThumbProfiles(context).active }
     ThumbPage(typing,revision)
-    Card { TouchRows(typing, revision) }
+    // Everything that changes how a tap is read, in one place. None of it moves a key.
+    Fold(R.string.accuracy_group, stringResource(R.string.accuracy_summary), initial = true) {
+        Label(stringResource(R.string.accuracy_note), size = 13, muted = true, lines = Int.MAX_VALUE,
+            mod = Modifier.padding(horizontal = 16.dp))
+        Card { TouchRows(typing, revision) }
+        Card { Needs(remember(revision) { typing.spatial }, R.string.settings_spatial) {
+            val fast = remember(revision) { typing.fastTaps }
+            Toggle(stringResource(R.string.fast_taps), stringResource(R.string.fast_taps_detail), fast,
+                noteLines = Int.MAX_VALUE) { typing.fastTaps = it }
+            if (!fast) ConfirmAction(stringResource(R.string.forget_gain)) { typing.forgetFastTapsGain() }
+            Rule(); Toggle(stringResource(R.string.letter_spaces), stringResource(R.string.letter_spaces_detail),
+                remember(revision) { typing.letterSpaces }) { typing.letterSpaces = it }
+            Rule(); Toggle(stringResource(R.string.shifted_words), stringResource(R.string.shifted_words_detail),
+                remember(revision) { typing.shiftedWords }) { typing.shiftedWords = it }
+        } }
+    }
     Fold(R.string.own_group_layout, stringResource(R.string.settings_keyboard_layout), initial = true) {
     Card {
         layout()

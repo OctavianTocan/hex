@@ -247,7 +247,7 @@ private fun labels(dest: Page) = when (dest) {
         R.string.own_background_gradient, R.string.own_background_photo, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
         R.string.own_font, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.key_strength, R.string.own_background)
     Page.Keyboard -> ly.anoma.hex.own.VoiceKey.entries.map { it.title } +
-        listOf(R.string.split_unfolded, R.string.local_currency, R.string.own_side_key, R.string.emoji_favourites, R.string.letter_spaces,
+        listOf(R.string.accuracy_group, R.string.split_unfolded, R.string.local_currency, R.string.own_side_key, R.string.emoji_favourites, R.string.letter_spaces,
         R.string.shifted_words, R.string.adaptive_touch, R.string.honey_grid, R.string.own_voice_key, R.string.number_row,
         R.string.thumb_title, R.string.fit_adjust, R.string.fit_manage, R.string.fit_start, R.string.fit_check, R.string.fit_improve,
         R.string.fit_reset_refinement, R.string.fit_reset_centres, R.string.custom_height, R.string.own_group_touch,
@@ -301,7 +301,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Labs -> listOf(R.string.pick_model, R.string.learn_fixes, R.string.learn_fixes_delete, R.string.quick_dictation, R.string.speech_recognizer,
         R.string.signature_same_line, R.string.signature, R.string.fast_english, R.string.test_keyboard_on_home)
     Page.Updates -> ly.anoma.hex.updates.Updates.keywords + listOf(R.string.update_corner, R.string.dot_right, R.string.dot_left, R.string.dot_none)
-    Page.Analytics -> listOf(R.string.trace_name, R.string.log_speed, R.string.trace_preview, R.string.trace_clear, R.string.copy_log, R.string.erase_log)
+    Page.Analytics -> listOf(R.string.share_analytics, R.string.trace_name, R.string.log_speed, R.string.trace_preview, R.string.trace_clear, R.string.copy_log, R.string.erase_log)
     Page.Editing -> listOf(R.string.own_edit_height, R.string.own_edit_order, R.string.own_edit_repeat)
     Page.Height -> ly.anoma.hex.keyboard.KeyboardHeight.entries.map { it.label }
     Page.KeyColors -> ly.anoma.hex.keyboard.KeyColor.entries.map { it.label }

@@ -1,22 +1,33 @@
 package ly.anoma.hex.own
 
 import android.database.sqlite.SQLiteDatabase
+import android.util.AtomicFile
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
 import java.io.OutputStream
+import java.io.Writer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
+import ly.anoma.hex.keyboard.CorrectionTrace
 import org.json.JSONObject
 
 /** All mutations share one queue. Document I/O never holds the database or the keyboard. */
 internal object LocalHistory {
-    enum class Kind(val code: Int) { Performance(0), Spacing(1) }
+    /** [consent]: the file that remembers its switch. [export]: its name in a shared copy. */
+    enum class Kind(val code: Int, val consent: String, val export: String) {
+        Performance(0, "consent", "performance.jsonl"), Spacing(1, "consent-spacing", "corrections.jsonl")
+    }
+    /** [oldest] and [newest]: when its first and last events happened, null for an event saved without a time. */
     class Page(val kind: Kind, val count: Long, val through: Long, val before: Long,
-               val rows: List<JSONObject>, val more: Boolean, val generation: Long)
+               val rows: List<JSONObject>, val more: Boolean, val generation: Long,
+               val oldest: Long? = null, val newest: Long? = null)
 
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "h4x local measurements") }
     private val io = worker.asCoroutineDispatcher()
@@ -26,26 +37,51 @@ internal object LocalHistory {
     private val generation = LongArray(Kind.entries.size)
     var error by mutableStateOf(false)
         private set
+    /** Each history being recorded and when its switch was turned on. The one answer to "is it on", for the page too. */
+    val since = mutableStateMapOf<Kind, Long>()
+    /** Switches whose last change could not be saved: they hold only until the keyboard restarts. */
+    val unsaved = mutableStateMapOf<Kind, Boolean>()
 
     fun attach(root: File) {
         directory = File(root, "local-metrics")
-        enqueue {
-            val consent = File(directory, "consent")
-            if (consent.exists()) KeyboardStats.restore(consent.readText())
+        // One at a time, so an unreadable file leaves the other switch as it was.
+        for (kind in Kind.entries) enqueue {
+            val saved = consent(kind)
+            if (saved.baseFile.exists()) restore(kind, saved.readFully().decodeToString(), saved.baseFile.lastModified())
         }
         enqueue {
             if (legacy().any { it.exists() }) database()
         }
     }
 
-    fun configure(enabled: Boolean) = enqueue {
-        val file = File(directory, "consent")
-        if (file.exists() && !file.delete()) file.writeText("off")
-        if (enabled) {
-            directory.mkdirs()
-            file.writeText("timings")
+    private fun consent(kind: Kind) = AtomicFile(File(directory, kind.consent))
+
+    @Synchronized private fun restore(kind: Kind, value: String, time: Long) {
+        val on = if (kind == Kind.Performance) KeyboardStats.restore(value) else CorrectionTrace.restore(value)
+        if (on) since[kind] = time
+    }
+
+    /** Turns [kind] on or off, now and after a restart. The file is replaced whole: a crash leaves the old choice or the new
+     * one, never none. */
+    @Synchronized fun configure(kind: Kind, enabled: Boolean) {
+        if (kind == Kind.Performance) KeyboardStats.configure(enabled) else CorrectionTrace.configure(enabled)
+        if (enabled) since[kind] = System.currentTimeMillis() else since.remove(kind)
+        enqueue {
+            try {
+                directory.mkdirs()
+                val file = consent(kind)
+                val out = file.startWrite()
+                try { out.write((if (enabled) "timings" else "off").toByteArray()); file.finishWrite(out) }
+                catch (failure: Exception) { file.failWrite(out); throw failure }
+                // finishWrite only logs a failed rename.
+                check(file.readFully().decodeToString() == if (enabled) "timings" else "off")
+                unsaved.remove(kind)
+            } catch (failure: Exception) { unsaved[kind] = true; throw failure }
         }
     }
+
+    /** Bytes the saved histories take on this phone. */
+    fun size() = directory.listFiles().orEmpty().filter { it.name.startsWith("history.db") }.sumOf { it.length() }
 
     private fun enqueue(block: () -> Unit) {
         worker.execute { try { block() } catch (_: Exception) { error = true } }
@@ -136,32 +172,68 @@ internal object LocalHistory {
                     rows.add(JSONObject(it.getString(1)))
                 }
             }
-            Page(kind, count, through, before, rows, more, version)
+            fun edge(order: String) = db.rawQuery("SELECT body FROM events WHERE kind=? AND seq<=? ORDER BY seq $order LIMIT 1",
+                arrayOf(key, through.toString())).use { if (it.moveToFirst()) JSONObject(it.getString(0)).optLong("time") else 0L }
+                .takeIf { it > 0L }
+            Page(kind, count, through, before, rows, more, version, prior?.oldest ?: edge("ASC"), prior?.newest ?: edge("DESC"))
         } catch (_: Exception) { error = true; null }
+    }
+
+    /** The last [most] events of [page]'s history, newest first, for a summary of what keeps happening. */
+    suspend fun recent(page: Page, most: Int): List<JSONObject> = withContext(io) {
+        try {
+            check(page.generation == generation[page.kind.code])
+            database().rawQuery("SELECT body FROM events WHERE kind=? AND seq<=? ORDER BY seq DESC LIMIT ?",
+                arrayOf(page.kind.code.toString(), page.through.toString(), most.toString())).use {
+                buildList { while (it.moveToNext()) add(JSONObject(it.getString(0))) }
+            }
+        } catch (_: Exception) { emptyList() }
     }
 
     suspend fun export(page: Page, destination: () -> OutputStream?) = withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
-            requireNotNull(destination()).bufferedWriter().use { writer ->
-                var after = 0L
-                while (after < page.through) {
-                    val chunk = withContext(io) {
-                        check(page.generation == generation[page.kind.code])
-                        database().rawQuery("SELECT seq, body FROM events WHERE kind=? AND seq>? AND seq<=? ORDER BY seq LIMIT 64",
-                            arrayOf(page.kind.code.toString(), after.toString(), page.through.toString())).use {
-                            buildString {
-                                while (it.moveToNext()) {
-                                    after = it.getLong(0)
-                                    appendLine(it.getString(1))
-                                }
-                            }
-                        }
-                    }
-                    check(chunk.isNotEmpty())
-                    writer.write(chunk)
-                }
-            }
+            requireNotNull(destination()).bufferedWriter().use { write(page, it) }
             true
         } catch (_: Exception) { false }
+    }
+
+    /** One zip with every history in [pages], exactly as reviewed, and [about], which says what is in it. */
+    suspend fun bundle(pages: List<Page>, about: String, destination: () -> OutputStream?) =
+        withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                ZipOutputStream(requireNotNull(destination()).buffered()).use { zip ->
+                    val writer = zip.writer()
+                    zip.putNextEntry(ZipEntry("README.txt"))
+                    writer.write(about); writer.flush()
+                    zip.closeEntry()
+                    for (page in pages) {
+                        zip.putNextEntry(ZipEntry(page.kind.export))
+                        write(page, writer); writer.flush()
+                        zip.closeEntry()
+                    }
+                }
+                true
+            } catch (_: Exception) { false }
+        }
+
+    /** Every event up to the one [page] was reviewed at, oldest first. */
+    private suspend fun write(page: Page, writer: Writer) {
+        var after = 0L
+        while (after < page.through) {
+            val chunk = withContext(io) {
+                check(page.generation == generation[page.kind.code])
+                database().rawQuery("SELECT seq, body FROM events WHERE kind=? AND seq>? AND seq<=? ORDER BY seq LIMIT 64",
+                    arrayOf(page.kind.code.toString(), after.toString(), page.through.toString())).use {
+                    buildString {
+                        while (it.moveToNext()) {
+                            after = it.getLong(0)
+                            appendLine(it.getString(1))
+                        }
+                    }
+                }
+            }
+            check(chunk.isNotEmpty())
+            writer.write(chunk)
+        }
     }
 }

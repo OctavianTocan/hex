@@ -24,6 +24,8 @@ internal class PredictionSettings private constructor(val summary: String) {
                 append(" punctuation=${keys.marksKeepSpace} pullSpace=${keys.marksTakeFixSpace}")
                 append(" swipe=${keys.swipe} learnWords=${keys.learnWords} adaptive=${keys.adaptiveTouch}")
                 append(" thumbFitEnabled=$fit refineSetting=${keys.improveFit}")
+                append(" spatial=${keys.spatial} fastTaps=${keys.fastTaps} letterSpaces=${keys.letterSpaces} shiftedWords=${keys.shiftedWords}")
+                append(" sentenceCheck=${SentenceCheck.on(context)}")
             })
         }
     }

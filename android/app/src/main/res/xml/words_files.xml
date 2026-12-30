@@ -3,5 +3,7 @@
      the copy of a picture that is pasted, with the app it is pasted into. -->
 <paths>
     <cache-path name="words" path="words-out/" />
+    <!-- Local analytics, only the copy made when somebody shares it (own/settings/AnalyticsShare.kt). -->
+    <cache-path name="analytics" path="analytics-out/" />
     <cache-path name="pictures" path="pictures/" />
 </paths>
