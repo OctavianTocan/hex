@@ -283,15 +283,17 @@ internal class SpatialDecoder(val model: TypingModel) {
                 }
             }
         }
-        if (shifted != null && !knownLiteral && typed.length >= ShiftedHand.MIN_LETTERS)
-            shiftedReading(shifted(), taps.size, previous, swears)?.let(readings::add)
+        val oneKeyOff = if (shifted != null && !knownLiteral && typed.length >= ShiftedHand.MIN_LETTERS)
+            shiftedReading(shifted(), taps.size, previous, swears) else null
+        oneKeyOff?.let(readings::add)
         readings.sortWith(compareBy<Reading> { it.cost }.thenBy { it.text })
         val best = readings.firstOrNull()
         // A listed rare word takes a one-word fix as a spelling nobody knows does, but is split into
         // words only as a known word is.
         val margin = if (best == null || !knownLiteral || foldAccents(best.text.lowercase()) == foldAccents(typed) ||
             (listed != null && ' ' !in best.text)) SURE else SURER
-        var replace = if (best != null && cost - best.cost >= margin) best.text else null
+        // Another word altogether is offered, never put in by itself ("wlwrk" is no "alarm").
+        var replace = if (best != null && cost - best.cost >= margin && (best === oneKeyOff || !unlike(typed, best.text))) best.text else null
         var shown = readings.asSequence().filter { it.cost < cost && !it.text.equals(typed, ignoreCase = true) }
             .distinctBy { it.text.lowercase() }.toMutableList()
         // Nothing above read a spelling that is no word at all: a missed space may still explain it,
@@ -320,7 +322,7 @@ internal class SpatialDecoder(val model: TypingModel) {
         }
         // A long spelling nobody knows may hold two slips (#3770). Only when nothing with one explains it.
         if (replace == null && !knownLiteral && typed.length >= TWO_SLIPS_FROM) {
-            twoSlips(taps, previous, swears)?.takeIf { cost - it.cost >= TWO_SLIPS_MARGIN }?.let { found ->
+            twoSlips(taps, previous, swears)?.takeIf { cost - it.cost >= TWO_SLIPS_MARGIN && !unlike(typed, it.text) }?.let { found ->
                 if (shown.isEmpty() || found.cost < shown[0].cost) {
                     replace = found.text
                     shown.removeAll { it.text.equals(found.text, ignoreCase = true) }
@@ -330,6 +332,12 @@ internal class SpatialDecoder(val model: TypingModel) {
         }
         if (best == null && replace == null) return none
         return Decision(replace, shown.take(3))
+    }
+
+    /** Whether more than half the letters of [typed] would change, in a word long enough to tell. */
+    private fun unlike(typed: String, reading: String): Boolean {
+        val a = foldAccents(typed); val b = foldAccents(reading.lowercase())
+        return a.length >= UNLIKE_FROM && a.length == b.length && 2 * a.indices.count { a[it] != b[it] } > a.length
     }
 
     private fun twoSlips(taps: List<Tap>, previous: Int, swears: Boolean): Reading? =
@@ -606,6 +614,8 @@ internal class SpatialDecoder(val model: TypingModel) {
         private const val SURER = 5.0
         /** Two slips are looked for in words this long, and must read this much better. */
         private const val TWO_SLIPS_FROM = 6
+        /** Shorter words are often typed with two slips in three letters ("yhr"). */
+        private const val UNLIKE_FROM = 5
         private const val TWO_SLIPS_MARGIN = 2.0
         private val spatialOrder = compareBy<Found> { it.cost }.thenBy { it.word }
         const val EDIT_COST = 7.0

@@ -131,18 +131,27 @@ internal object PhoneWriter {
     /** Automatic keeps the previous preference. A manually chosen model never silently changes. */
     fun local(context: Context, grammar: Boolean = false): Writer? {
         choice(context, grammar)?.let { return it.takeIf { it.model.here(context) && it.model.canLoad(context) } }
-        if (!Language.able) return null
-        val first = if (prefs(context).getBoolean("preferGemma", true)) Writer.Gemma else Writer.Lfm
-        val order = listOf(first, Writer.Lfm, Writer.Gemma, Writer.Liquid, Writer.QwenChat, Writer.Qwen,
-            Writer.QwenSmall, Writer.Loqira).distinct().filter { (grammar || !it.grammarOnly) && it.model.here(context) }
-        return order.firstOrNull { it.model.canLoad(context) }
+        return installed(context, grammar).firstOrNull { it.model.canLoad(context) }
     }
-    fun shortOfMemory(context: Context, grammar: Boolean): Boolean {
-        val selected = choice(context, grammar)
-        return Writer.entries.any {
-            (selected == null || it == selected) && (grammar || !it.grammarOnly) &&
-                it.model.here(context) && !it.model.canLoad(context)
-        }
+    /** Every writer on this phone that Automatic may take, the preferred one first. */
+    private fun installed(context: Context, grammar: Boolean): List<Writer> {
+        if (!Language.able) return emptyList()
+        val first = if (prefs(context).getBoolean("preferGemma", true)) Writer.Gemma else Writer.Lfm
+        return listOf(first, Writer.Lfm, Writer.Gemma, Writer.Liquid, Writer.QwenChat, Writer.Qwen,
+            Writer.QwenSmall, Writer.Loqira).distinct().filter { (grammar || !it.grammarOnly) && it.model.here(context) }
+    }
+    /** The writer a tap uses: [local], or the one that needs least, which may fit once h4x let go of its other models. */
+    fun candidate(context: Context, grammar: Boolean = false): Writer? {
+        choice(context, grammar)?.let { return it.takeIf { it.model.here(context) } }
+        return local(context, grammar) ?: installed(context, grammar).minByOrNull { it.model.bytes }
+    }
+    fun reachable(context: Context, grammar: Boolean = false) = ready(context, grammar) || candidate(context, grammar) != null
+    /** Why [candidate] couldn't start, in what Android measured just now. */
+    fun shortage(context: Context, grammar: Boolean): String {
+        val writer = candidate(context, grammar)
+        if (writer == null || Language.pressed(context)) return context.getString(R.string.own_rewrite_memory)
+        fun size(bytes: Long) = android.text.format.Formatter.formatShortFileSize(context, bytes)
+        return context.getString(R.string.writing_memory, context.getString(writer.title), size(writer.model.requiredMemory), size(Language.available(context)))
     }
     fun available(context: Context, grammar: Boolean = false) = ready(context, grammar) || local(context, grammar) != null
 

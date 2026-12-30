@@ -66,11 +66,11 @@ internal class JointStrip private constructor(
         /** Pure merge shared by live words and the word under the caret. */
         fun merge(typed: Suggestion?, entries: List<TypingWord.Ranked>): List<Suggestion> {
             val fixed = entries.firstOrNull { it.slot.kind == Suggestion.Kind.Fix }?.slot
-            val ordered = entries.sortedBy { it.cost }.distinctBy { it.slot.text.lowercase() }
+            val ordered = entries.sortedBy { it.cost }.distinctBy { TypingWord.lookup(it.slot.text.lowercase()) }
             val result = ordered.take(if (typed == null) Suggestion.SLOTS else Suggestion.SLOTS-1)
                 .map { it.slot }.toMutableList()
             if (fixed != null && result.isNotEmpty()) {
-                val same = result.indexOfFirst { it.text.equals(fixed.text,true) }
+                val same = result.indexOfFirst { TypingWord.lookup(it.text).equals(TypingWord.lookup(fixed.text),true) }
                 result[if (same >= 0) same else result.lastIndex] = fixed
                 // A real completion can lead while the word is unfinished.
                 // Among corrections, put the one Space will use in the center.

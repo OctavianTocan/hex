@@ -429,7 +429,11 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         if (fix && (shortcut || owned || text.equals(token,true))) return -40.0
         val index = model.index(lookup(text.lowercase(Locale.ROOT)))
         val cost = when {
-            decoder.personal?.owns(text) == true -> 2.0
+            // Your own words, and an imported list can hold thousands, need letters that point at them: after one or two an
+            // everyday word is far likelier than a name.
+            decoder.personal?.owns(text) == true -> minOf(
+                if (completes) (14.0 - 3.0 * token.length).coerceIn(2.0,SpatialDecoder.USER_WORD_COST) else 2.0,
+                if (index >= 0) model.languageCost(previous,index).coerceAtLeast(0.0) else SpatialDecoder.USER_WORD_COST)
             index >= 0 -> model.languageCost(previous,index).coerceIn(0.0,18.0)
             else -> 11.0
         }

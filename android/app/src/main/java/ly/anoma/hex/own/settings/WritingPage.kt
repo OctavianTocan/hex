@@ -31,11 +31,10 @@ internal fun ProgressMeter(received: Long, total: Long) {
 }
 
 internal fun writingName(context: android.content.Context, grammar: Boolean): String {
-    val writer = PhoneWriter.local(context, grammar)
+    val writer = PhoneWriter.candidate(context, grammar)
     return context.getString(when {
         PhoneWriter.ready(context, grammar) -> R.string.models_nano
         writer != null -> writer.title
-        PhoneWriter.shortOfMemory(context, grammar) -> if (grammar) R.string.model_rules_memory else R.string.model_low_memory
         PhoneWriter.choice(context, grammar) != null -> R.string.models_missing
         grammar -> R.string.models_rules
         else -> R.string.models_none

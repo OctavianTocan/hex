@@ -157,6 +157,9 @@ internal class Language internal constructor(val name: String, val bytes: Long, 
         private val END = ByteArray(0)
         private fun kept(context: Context) = context.getSharedPreferences("own-language", Context.MODE_PRIVATE)
         private fun memory(context: Context) = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
+        /** What apps can have now, and whether Android itself calls the phone short of it. */
+        fun available(context: Context) = memory(context).availMem
+        fun pressed(context: Context) = memory(context).lowMemory
         /** The processor has the instructions the library is built with. */
         val able: Boolean by lazy {
             runCatching { File("/proc/cpuinfo").readLines().filter { it.startsWith("Features") } }.getOrDefault(emptyList())
