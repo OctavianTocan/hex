@@ -101,6 +101,10 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var deleteWords: Boolean
         get() = prefs.getBoolean(DELETE_WORDS, false)
         set(value) { prefs.edit().putBoolean(DELETE_WORDS, value).apply() }
+    /** Suggestions › Show the likely next key ([ly.anoma.hex.keyboard.NextKey]). Off by default. */
+    var nextKey: Boolean
+        get() = prefs.getBoolean(NEXT_KEY, false)
+        set(value) { prefs.edit().putBoolean(NEXT_KEY, value).apply() }
     /** Labs › Keyboard › Delete words when held › Initial delay: the gap after the first word, in ms (#3032). Kept
      * while the lab is off. */
     var deleteWordsDelay: Int
@@ -413,6 +417,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val TOOLS_BETWEEN_WORDS = "toolsBetweenWords"
         const val SMART_QUOTES = "smartQuotes"
         const val SWIPE_DELETE_LETTERS = "swipeDeleteLetters"
+        const val NEXT_KEY = "nextKey"
         const val DELETE_WORDS = "deleteWords"
         const val DELETE_WORDS_DELAY = "deleteWordsDelay"
         const val DELETE_WORDS_SPEEDUP = "deleteWordsSpeedup"

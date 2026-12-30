@@ -1,0 +1,4 @@
+<resources>
+    <string name="next_key">Show the likely next key</string>
+    <string name="next_key_detail">A soft ring marks the letter that nearly always comes next. It uses the word list on your phone, types nothing by itself, and stays away when it isn’t sure.</string>
+</resources>

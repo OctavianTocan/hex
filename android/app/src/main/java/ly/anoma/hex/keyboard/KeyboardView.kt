@@ -265,6 +265,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
 
     override fun undoDictation(shown: Boolean) = strip.undo(shown)
+    override fun nextLetter(letter: Char?) = keys.next.show(letter)
     private var sliding = false
     /** The keyboard slides out below the screen before the small voice bar comes. False if it is on its way already. */
     fun slideAway(then: () -> Unit) {

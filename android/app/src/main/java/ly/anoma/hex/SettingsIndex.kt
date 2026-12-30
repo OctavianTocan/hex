@@ -285,7 +285,7 @@ private fun labels(dest: Page) = when (dest) {
         R.string.spelling_automatic, R.string.grammar_mark, R.string.grammar_hints, R.string.grammar_auto, R.string.grammar_pace,
         R.string.rule_demo, R.string.grammar_deeper) + ly.anoma.hex.own.GrammarSettings.groups.keys +
         ly.anoma.hex.own.GrammarSettings.groups.values.flatten()
-    Page.Suggestions -> listOf(R.string.settings_swear_words, R.string.emoji_suggestions, R.string.emoji_search, R.string.emoji_favourites)
+    Page.Suggestions -> listOf(R.string.settings_swear_words, R.string.next_key, R.string.emoji_suggestions, R.string.emoji_search, R.string.emoji_favourites)
     Page.Scene -> ly.anoma.hex.own.Scene.entries.map { it.title } + listOf(R.string.voice_scenes, R.string.voice_scene_controls,
         R.string.own_motion_speed, R.string.own_scene_accent, R.string.own_scene_gain,
         R.string.own_scene_scale, R.string.own_scene_decay, R.string.own_scene_mirror, R.string.own_live, R.string.voice_standard,

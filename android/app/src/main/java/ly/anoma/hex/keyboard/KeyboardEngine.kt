@@ -901,10 +901,16 @@ internal class KeyboardEngine(
         instead = null
         if (!correctingField || secure || keyEventEditor || exactField) { showStrip(emptyList()); return }
         offers.current = null
+        // Two languages at once are only clear where they agree.
+        surface?.nextLetter(if (!feedback.nextKey) null else word?.let { w ->
+            val next = w.nextLetter(); val twin = w.twin
+            next?.takeIf { twin == null || twin.token != w.token || twin.nextLetter().let { other -> other == null || other == next } }
+        })
         surface?.shown(steady.arrange(token,slots,typed,early),token)
     }
     /** Any other strip (next words, a swipe's, nothing): the next word's strip is laid out afresh. */
     private fun showStrip(slots: List<Suggestion>, measurement: StripMeasurement? = null) {
+        surface?.nextLetter(null)
         liveSpelling = null
         offers.current = measurement
         steady.forget(); offered = false; instead = null
