@@ -1,0 +1,22 @@
+//! One line for each file, for h4x's comparison: `h4x <model> <voice detector> <language or -> <threads> <wav>...`
+namespace bench.h4x
+
+fn ms(ns: u64) -> str { std.text.fmt_f64_fixed(ns.to_f64() / 1000000.0, 1) }
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError, ears.tensors.Wrong, std.Malformed, std.Overflow } {
+    let a = std.os.args()
+    provide { std.tasks.PoolTasks, ears.par.Few(std.num.parse_u64(a[3])?), ears.card.Cards.No, ears.stop.Never } {
+        let t0 = std.sys.Clock.now()
+        let m = ears.any.open(a[0], ears.voice.read(a[1])?)?
+        std.sys.Stdio.write_out("load\t${ms(std.sys.Clock.now() - t0)}\t\n")?
+        for f in a[4..] {
+            let x = ears.voice.sound(f)?
+            let t = std.sys.Clock.now()
+            let said = m.words(x, if a[2] == "-" { "" } else { a[2] })?
+            let took = std.sys.Clock.now() - t
+            let parts = Vec.new<str>()
+            for p in f.split("/") { parts.push(p.clone()) }
+            std.sys.Stdio.write_out("${parts[parts.len() - 1]}\t${ms(took)}\t${said.replace("\n", " ")}\n")?
+        }
+    }
+}

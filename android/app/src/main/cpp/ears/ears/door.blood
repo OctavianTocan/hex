@@ -1,0 +1,37 @@
+//! What an app that is not in Blood calls: one call for as long as a model is open. The app is asked for each recording and
+//! given its words, so that nothing is held between calls.
+namespace ears.door
+
+/// The app's side. `next`: samples of the next recording, 0 when there is none any more, once there is one. `take`: copies it.
+shareable extern service App {
+    fn hold(app: std.ffi.Ptr<u8>) = "ears_app_hold"
+    fn next() -> u32 = "ears_app_next"
+    fn take(mut x: [f32]) = "ears_app_take"
+    fn language(mut code: [u8]) -> u32 = "ears_app_language"
+    fn said(words: [u8]) = "ears_app_said"
+    fn stopped() -> u32 = "ears_app_stopped"
+}
+
+/// The app is asked, from whichever thread is at work.
+layer ByApp: ears.stop.Stop needs { App } { fn asked() -> bool { App.stopped() != 0 } }
+
+/// `app`: a `struct ears_app` (app/ears_app.h). 0: closed as asked. 1: the model can't be used.
+@export("ears_open")
+pub fn open(app: std.ffi.Ptr<u8>, path: [u8], vad: [u8], threads: u32) -> i32 {
+    provide { App, std.sys.SystemFs, std.tasks.PoolTasks, ears.par.Few(threads.to_u64()), ears.card.Cards.No, ByApp } {
+        App.hold(app)
+        let name = std.text.from_utf8_lossy(path)
+        let m = ears.any.open(name, vad) catch { _ => return 1 }
+        loop {
+            let n = App.next()
+            if n == 0 { return 0 }
+            let x = Vec.filled<f32>(n.to_u64(), 0.0)
+            App.take(mut x)
+            let code: [u8; 16] = [0u8; 16]
+            let k = App.language(mut code).to_u64()
+            let words = m.words(x, std.text.from_utf8_lossy(code[0..k])) catch { _ => "" }
+            App.said(std.bytes.of_str(words))
+        }
+    }
+    0
+}

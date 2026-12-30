@@ -1,7 +1,28 @@
 # One speech engine for h4x: Blood STT
 
 Plan, 30 December 2026. Asked for by Tavi: Blood STT becomes the only engine that turns speech into text, with no switch and no
-fallback. **Nothing of it is built yet.** What was read, what was run and what is only intended is said each time.
+fallback. What was read, what was run and what is only intended is said each time.
+
+## Where it stands, 30 December, evening
+
+- **Android library:** built, both kinds, 1.3 MB with all five engines. It imports none of the calls `check-imports.cmake` forbids. Never run on a phone.
+- **ARM:** both kinds wrote the same sentence as on a PC, letter for letter, with TinyASR in QEMU. Speed there means nothing.
+- **Cancel:** on a PC, through the same door, a decode is gone 71 to 152 ms after it is cancelled, with TinyASR, English 110M, Whisper Small and Cohere Nano. The next decode was right each time.
+- **Same files, same recordings** (FLEURS, 24 clear and 10 noisy clips a language; words wrong of 100, today then Blood STT):
+
+| | English | English, noise | Spanish | Spanish, noise | Romanian | Romanian, noise | Memory, MB |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TinyASR | 10.8, 10.0 | 23.8, 19.8 | 9.2, 7.8 | 17.4, 20.0 | | | 145, 165 |
+| English 110M | 9.4, 9.2 | 16.3, 14.4 | | | | | 506, 315 |
+| Cohere Nano | 6.5, 6.5 | 5.0, 3.5 | 4.1, 4.1 | 6.1, 6.1 | | | 855, 1002 |
+| Whisper Small | 8.1, 7.3 | 25.2, 21.8 | 7.0, 7.4 | 60.9, 28.3 | 37.3, 36.8 | 55.0, 59.0 | 380, 649 |
+| Parakeet v3 | 6.1, 5.9 | 5.4, 9.4 | 8.4, 4.1 | 13.0, 10.0 | 12.8, 12.1 | 34.7, 32.4 | 1482, 1405 |
+
+Parakeet's Spanish with noise is without the second hearing (24.8 with it); the other rows were taken before that change. Ten clips are few: one
+clip makes up most of its difference in English. Times were taken on a busy computer and are not given. Long recordings were cut for
+today's engines at fixed places, not where h4x cuts them, so they are not compared here.
+
+Still missing: own words as hints, translation, choosing among a few languages, times of words, reasons for a failure, less memory for Whisper.
 
 Source: https://github.com/forktheseguys/blood-stt at `5c70afacc55d8e1ecfcc932de71646c5c40f0d4b`, Apache-2.0, made for Blood 0.0.23.
 Each copy has to carry its `LICENSE`, `NOTICE` and `THIRD-PARTY.md`, and say that the files were changed.
