@@ -37,14 +37,26 @@ Second group:
 | Qwen3-ASR 0.6B, small | 590 MB | 7.6 / 7.9 % | 3.3 / 18.5 % | 1,149 MB |
 | Parakeet 1.1B English | 825 MB | 8.1 / 11.6 % | no | 1,560 MB |
 | Canary 1B Flash | 677 MB | 5.8 / 5.5 % | 5.2 / 42.7 % | 1,414 MB |
-<!-- REST -->
+
+The largest ones read only 5 and 5 clips a language, Voxtral 3 and 3. Voxtral needs a phone with a lot of memory and took about
+three seconds for each second of speech even on the computer, so expect to wait for it.
+
+| Model | Size | English | Spanish | Most memory |
+|---|---|---|---|---|
+| Whisper large-v3-turbo, small | 536 MB | 10.8 / 7.4 % | 1.5 / 11.6 % | 657 MB |
+| Whisper large-v3 | 997 MB | 8.3 / 8.4 % | 1.5 / 11.6 % | 1,357 MB |
+| Granite Speech 4.1 2B | 1.6 GB | 6.7 / 25.3 % | 6.9 / 15.2 % | 1,676 MB |
+| Canary-Qwen 2.5B | 1.7 GB | 8.3 / 5.3 % | no | 2,658 MB |
+| Voxtral Mini 3B | 3.0 GB | 3.0 / 3.1 % | 1.4 / 6.8 % | 3,148 MB |
 
 ### Medium
 
 - **Freya STT Nano, "Miskal"** (https://x.com/alpsencerozturk/status/2138313263465071057). The published files are 5.9 MB, or 7.7 MB
   with its language model, not 27 MB; 22 million parameters is right. English only, Apache 2.0, weights and engine both public
   (`freyavoice/miskal-en`, `freyavoiceai/miskal`). Its authors report 11.3 % words wrong over seven English test sets, 10.7 % with
-  the language model, and 14 to 37 MB of memory. We have not measured it. The engine is Rust with kernels for phone processors and
+  the language model, and 14 to 37 MB of memory. On our clips (24 clear, 10 noisy) it got 15.7 / 33.2 % wrong in 18 MB the fast
+  way, 14.1 / 28.2 % in 26 MB with a wider search, and 12.0 / 24.3 % in 28 MB with its language model, at about 0.2 seconds for
+  each second of speech. Moonshine Base is more exact on clear speech and ten times the size. The engine is Rust with kernels for phone processors and
   a C interface, and builds on a computer. To solve first: it writes small letters without punctuation and numbers as words, its
   C interface can't stop a decode halfway, and as built a fault in it ends the whole app, so it needs a process of its own or
   another build setting. A second model with the same engine is Turkish.
