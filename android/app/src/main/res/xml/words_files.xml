@@ -5,5 +5,7 @@
     <cache-path name="words" path="words-out/" />
     <!-- Local analytics, only the copy made when somebody shares it (own/settings/AnalyticsShare.kt). -->
     <cache-path name="analytics" path="analytics-out/" />
+    <!-- The guide to settings files, made when somebody shares it (own/config/SettingsFilePage.kt). -->
+    <cache-path name="settings" path="settings-out/" />
     <cache-path name="pictures" path="pictures/" />
 </paths>

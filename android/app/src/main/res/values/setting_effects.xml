@@ -22,9 +22,9 @@
     <string name="effect_travel">Lower keeps suggestions near their final position. Higher moves or turns them farther as they appear.</string>
     <string name="effect_stagger">Lower reveals letters together. Higher spreads their arrival across the animation.</string>
     <string name="effect_zoom">Lower starts closer to normal size. Higher makes the change in size more pronounced.</string>
-    <string name="effect_exit">Lower clears old suggestions quickly. Higher leaves them visible longer as they disappear.</string>
+    <string name="effect_exit">Lower clears old suggestions quickly and lets new ones start sooner. Higher leaves them visible longer as they disappear.</string>
     <string name="effect_glide">Lower moves a familiar word to its new slot faster. Higher makes the slide last longer.</string>
-    <string name="effect_pause">Lower refreshes suggestions between quick taps. Higher waits for a longer break in typing.</string>
+    <string name="effect_pause">How long to wait after your last key. People usually type a letter every 150 to 250 ms, so choose more than that to keep suggestions still.</string>
     <string name="effect_live_size">Lower fits more dictated words on screen. Higher makes each word larger.</string>
     <string name="effect_live_fade">Lower switches between keys and live words quickly. Higher lengthens the fade in both directions.</string>
     <string name="effect_live_tint">Lower starts new words in the regular text color. Higher adds more of your accent color.</string>

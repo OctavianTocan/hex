@@ -128,7 +128,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
         R.string.group_typing to listOf(Page.Typing, Page.Accuracy, Page.Fit, Page.Learning, Page.Suggestions, Page.Gestures),
         R.string.group_write to listOf(Page.Grammar, Page.Writing),
         R.string.group_device to listOf(Page.Appearance, Page.Animations, Page.Audio, Page.Haptics, Page.Templates),
-        R.string.group_data to listOf(Page.Privacy, Page.Analytics, Page.Backup, Page.Crashes),
+        R.string.group_data to listOf(Page.Privacy, Page.Analytics, Page.SettingsFile, Page.Backup, Page.Crashes),
         R.string.advanced_group to buildList {
             if (BuildConfig.BUILD_TYPE == "own") add(Page.Updates)
             add(Page.Changelog)
@@ -178,7 +178,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                 addLabel(path.last())
                 for (id in labels(dest).distinct()) {
                     val part = if (dest != Page.Appearance) LookPart.Start else when (id) {
-                        R.string.own_font, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons, R.string.own_space_name -> LookPart.Letters
+                        R.string.own_font, R.string.own_font_weight, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons, R.string.own_space_name -> LookPart.Letters
                         R.string.own_background, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_background_plain,
                         R.string.own_background_gradient, R.string.own_background_photo -> LookPart.Background
                         else -> LookPart.Keys
@@ -234,7 +234,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
     }
 }
 
-private val notes = mapOf(Page.Changelog to R.string.release_history_summary, Page.Analytics to R.string.analytics_summary, Page.Updates to R.string.update_corner, Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note,
+private val notes = mapOf(Page.SettingsFile to R.string.settings_file_note, Page.Changelog to R.string.release_history_summary, Page.Analytics to R.string.analytics_summary, Page.Updates to R.string.update_corner, Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note,
     Page.Writing to R.string.shortcut_model, Page.Templates to R.string.shortcut_templates,
     Page.Appearance to R.string.shortcut_appearance, Page.Animations to R.string.shortcut_motion,
     Page.Audio to R.string.shortcut_sounds, Page.Haptics to R.string.shortcut_haptics,
@@ -246,7 +246,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Appearance -> ly.anoma.hex.own.Silhouette.entries.map { it.title } + ly.anoma.hex.own.Depth.entries.map { it.title } +
         listOf(R.string.own_corners, R.string.own_round, R.string.own_space_name, R.string.own_background_plain,
         R.string.own_background_gradient, R.string.own_background_photo, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
-        R.string.own_font, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.key_strength, R.string.own_background)
+        R.string.own_font, R.string.own_font_weight, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.key_strength, R.string.own_background)
     Page.Keyboard -> ly.anoma.hex.own.VoiceKey.entries.map { it.title } +
         listOf(R.string.split_unfolded, R.string.local_currency, R.string.own_side_key, R.string.honey_grid, R.string.own_voice_key,
         R.string.number_row, R.string.custom_height, R.string.own_one_handed, R.string.own_second)
@@ -266,6 +266,7 @@ private fun labels(dest: Page) = when (dest) {
         R.string.hardware_shortcut_shift_space, R.string.hardware_shortcut_off)
     Page.Sounds -> ly.anoma.hex.speech.SoundSet.entries.map { it.label }
     Page.Tonette -> listOf(R.string.tonette_presets, R.string.tonette_assign, R.string.tonette_search)
+    Page.SettingsFile -> listOf(R.string.settings_file_open, R.string.settings_file_paste, R.string.settings_file_guide)
     Page.Backup -> listOf(R.string.own_backup_save, R.string.own_backup_open)
     Page.Templates -> listOf(R.string.template_new, R.string.template_default, R.string.template_saved, R.string.template_restore)
     Page.Live -> listOf(R.string.preview_expand, R.string.own_live_cursor, R.string.own_cursor_opacity,
@@ -290,7 +291,7 @@ private fun labels(dest: Page) = when (dest) {
         R.string.own_motion_speed, R.string.own_scene_accent, R.string.own_scene_gain,
         R.string.own_scene_scale, R.string.own_scene_decay, R.string.own_scene_mirror, R.string.own_live, R.string.voice_standard,
         R.string.voice_compact, R.string.voice_layout, R.string.voice_expanded)
-    Page.Motion -> ly.anoma.hex.own.Motion.entries.map { it.title } + ly.anoma.hex.own.Press.entries.map { it.title } +
+    Page.Motion -> listOf(R.string.press_presets) + ly.anoma.hex.own.PressPreset.entries.map { it.title } + ly.anoma.hex.own.Motion.entries.map { it.title } + ly.anoma.hex.own.Press.entries.map { it.title } +
         ly.anoma.hex.own.Trail.entries.map { it.title } + listOf(R.string.own_press, R.string.own_trail, R.string.settings_popups, R.string.popup_options,
         R.string.own_motion_speed, R.string.own_motion_strength, R.string.effect_pressed, R.string.own_motion_size, R.string.own_release,
         R.string.own_motion_stay, R.string.own_trail_width, R.string.own_trail_length, R.string.own_trail_fade)

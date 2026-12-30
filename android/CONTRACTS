@@ -136,3 +136,21 @@ Source: Tavi, typing settings audit and approved six-section layout, 2026-12-30.
 With Rounded top corners on, the full keyboard MUST curve up into both lower corners of the app, above whichever row is first: the editing toolbar when it shows, otherwise the strip. The corners MUST take that row's color, gradient or photo.
 The band they stand in MUST stay the app's: it takes no touch, and the app is laid out down to the first row. The small voice bar and the voice-only bar have none.
 Source: Tavi, Gboard corners annotation, 2026-12-30.
+
+@cc [owner:OctavianTocan,label:android] key-press-presets
+A key press preset MUST be nothing but values for the existing pop-up and key press controls, and MUST change them only when it is chosen. Any other combination MUST show as Custom. The Gboard-like preset MUST keep the timings of Android's open-source keyboard: there in 17 ms from 98 %, held 70 ms after release, gone in 53 ms at 94 %.
+Source: Tavi, key press presets, 2026-12-30.
+
+@cc [owner:OctavianTocan,label:android] suggestions-wait
+With Wait for a pause on, suggestions on show MUST stay as they are while keys follow each other faster than the chosen pause, and MUST show the present ones once nothing was typed for that long. The first key after a rest updates at once. A held word MUST NOT be inserted: a tap on it shows the present suggestions. Another field, a secure field, a swipe, an offer for an older word and touch exploration never wait. The preview MUST follow the same rule.
+Each way a suggestion moves MUST be visible as such: a word that moves is readable well before it arrives.
+Source: Tavi, animated suggestions audit, 2026-12-30.
+
+@cc [owner:OctavianTocan,label:android] letter-weight
+The letter weight MUST move every keyboard label by the same amount within what the font has, so emphasis survives, and MUST be kept when another font lacks it. Regular MUST look as the keyboard did before the choice existed. Font previews MUST use the typeface the keys use.
+Source: Tavi, font and weight options, 2026-12-30.
+
+@cc [owner:OctavianTocan,label:android] settings-file
+A settings file MUST change only the settings it names. It MUST be read and checked whole, with every name, type and range, before anything is written, and one mistake MUST leave everything as it was. Every change MUST be shown and confirmed first, wherever the file comes from, and can be undone from the same screen. If a preference can't be saved, those already written MUST be put back.
+SettingsSchema is the only list of settings; the reference in skills/h4x-settings is made from it. A file MUST NOT grant access to text fields, the screen or other apps, turn on recording or history, or run anything. The shared guide MUST leave out somebody's own words.
+Source: Tavi, settings an agent can write, 2026-12-30.

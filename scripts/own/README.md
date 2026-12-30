@@ -11,6 +11,7 @@ The `own` branch builds h4x from the newest [Hex](https://github.com/anomalyco/h
 | `status.sh` | whether phones are offered the newest |
 | `push.sh` | pushes the branch to the fork, the remote `fork` |
 | `themes.mjs`, `models.mjs` | write the lists of OpenCode's themes and of the Mac app's models |
+| `settings-reference.py` | writes `skills/h4x-settings/references/settings.md` from `SettingsSchema.kt`; run it after changing a setting |
 | `nets.py` | turns FUTO Swipe's models into `assets/nets`; run by hand, only for new models |
 
 ## App name
@@ -90,6 +91,12 @@ integration. Running `update.sh` includes publication.
   Two spaces sit beside F and H. Flick a letter up for a capital, left to delete, or right
   to restore a recent deletion in the same field. Numbers and symbols use hexagonal keys too.
   The layout preview and keyboard share the same row map in `HoneyGrid`.
+- **Settings file**: `own/config` reads a small TOML file that changes only what it names. `Toml` reads it, `SettingsSchema`
+  lists every setting with its preference key, range and default, `SettingsFile` checks, applies and undoes, and
+  `SettingsFileActivity` takes files and text from other apps. The [h4x-settings skill](../../skills/h4x-settings/SKILL.md)
+  teaches agents to write one.
+- **Key press presets**: `PressPreset` holds whole sets of values for the controls in `MotionPage`. Custom is what matches none.
+- **Waiting suggestions**: `Settling` decides when a held change shows, for the strip and for the preview in settings.
 - **Typing settings**: `TypingPages` holds Corrections and punctuation, Tap accuracy, Learning, Suggestions and the swipe rows of
   Gestures. Thumb fitting is `ThumbPage`. `KeyboardPage` keeps layout, languages, height, side keys and one-handed mode.
 - **Personal layouts**. Thumb fitting shows Fit keys to your thumbs, the profile chooser and Start practice.

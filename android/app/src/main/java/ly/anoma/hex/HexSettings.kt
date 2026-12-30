@@ -500,6 +500,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Templates -> ly.anoma.hex.own.TemplatePage()
                     Page.Crashes -> ly.anoma.hex.own.CrashPage()
                     Page.Backup -> ly.anoma.hex.own.BackupPage()
+                    Page.SettingsFile -> ly.anoma.hex.own.SettingsFilePage()
                     Page.Model -> ModelPage { open(Page.Language) }
                     Page.Dictation -> {
                         Card {

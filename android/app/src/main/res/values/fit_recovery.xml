@@ -29,13 +29,13 @@
     <string name="incoming_fade">Bring the new word into view without moving it.</string>
     <string name="incoming_rise">Move the word up from below its slot.</string>
     <string name="incoming_drop">Lower the word into its slot from above.</string>
-    <string name="incoming_slide">Slide the word in from one side.</string>
+    <string name="incoming_slide">Slide the word in from one side in a straight line.</string>
     <string name="incoming_zoom">Start small and grow to normal size.</string>
     <string name="incoming_flip">Rotate the word into view around a horizontal axis.</string>
     <string name="incoming_focus">Start blurred and sharpen the text as it appears.</string>
     <string name="incoming_still">Replace suggestions immediately without animation.</string>
-    <string name="incoming_spring">Bounce the word into place and let it settle.</string>
+    <string name="incoming_spring">Overshoot the slot, dip back and settle, like a spring.</string>
     <string name="incoming_fan">Swing the word upright from a tilted position.</string>
     <string name="incoming_stretch">Start narrow and tall, then widen to normal proportions.</string>
-    <string name="incoming_arc">Move sideways along a shallow curve.</string>
+    <string name="incoming_arc">Come in from the side over the top, in a curve.</string>
 </resources>

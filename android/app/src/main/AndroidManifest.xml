@@ -48,6 +48,30 @@
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
+        <!-- A settings file from another app, or a chat's answer shared as text (own/config). It only shows what would change. -->
+        <activity android:name=".own.SettingsFileActivity" android:exported="true" android:label="@string/settings_file_label">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/toml" />
+                <data android:mimeType="text/toml" />
+                <data android:mimeType="text/x-toml" />
+                <data android:mimeType="application/x-toml" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/toml" />
+                <data android:mimeType="text/toml" />
+                <data android:mimeType="text/x-toml" />
+                <data android:mimeType="application/x-toml" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+        </activity>
         <!-- Shares an exported words file from Hex's cache (res/xml/words_files.xml); not exported, per-share grants. -->
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.words"
             android:exported="false" android:grantUriPermissions="true">

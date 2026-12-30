@@ -22,6 +22,7 @@ internal enum class Page(val title: Int) {
     Writing(R.string.own_writing),
     Crashes(R.string.own_crash),
     Backup(R.string.own_backup),
+    SettingsFile(R.string.settings_file),
     Model(R.string.own_model),
     Dictation(R.string.settings_dictation),
     Keyboard(R.string.settings_keyboard),

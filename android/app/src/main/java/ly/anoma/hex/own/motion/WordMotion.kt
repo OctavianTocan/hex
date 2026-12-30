@@ -22,8 +22,8 @@ import ly.anoma.hex.useInter
 /**
  * Lets the suggestions change without seeming to be swapped. A word that is still offered stays, and goes over to its new place
  * where that is another one. Only what is really new comes in one of the ways of [WordMove], and what it stood for goes at the
- * same time. Whatever comes is there within a tenth of a second or two, and each word minds only its own change: the next
- * letter typed doesn't start the others again. [words] stand in slots, which stand in [row].
+ * same time. A word can be read within a tenth of a second or so, whatever it still does after that, and each word minds only its own
+ * change: the next letter typed doesn't start the others again. [words] stand in slots, which stand in [row].
  */
 internal class WordMotion(private val row: ViewGroup, private val words: List<TextView>) {
     private val moves = Moves.of(row.context)
@@ -89,7 +89,7 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
         zoom = moves.wordZoom / 100f
         glides = moves.wordGlideTime / pace
         val exit = when (moves.wordDeparture) { 1 -> WordMove.Fade; 2 -> WordMove.Still; else -> style }
-        val duration = (GONE[exit.ordinal] * moves.wordExit / 100f / pace).coerceIn(1f, 145f)
+        val duration = (GONE[exit.ordinal] * moves.wordExit / 100f / pace).coerceIn(1f, 300f)
         val now = SystemClock.uptimeMillis()
         val old = doing.map { it.text }
         val fresh = words.map { it.text.toString() }
@@ -197,22 +197,25 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
 
     private fun come(view: TextView, move: WordMove, t: Float) {
         val left = (1 - out(t)) * distance
-        view.alpha = minOf(1f, t * 1.6f / fade)
+        // What moves is seen early, or the way it takes is over before anybody sees the word: then all of them are a fade.
+        view.alpha = minOf(1f, t * SEEN[move.ordinal] / fade)
         when (move) {
-            WordMove.Rise -> view.translationY = 11 * density * left
-            WordMove.Drop -> view.translationY = -11 * density * left
-            WordMove.Slide -> view.translationX += 16 * density * left * direction
-            WordMove.Zoom -> { view.scaleX = 1 - .28f * left * zoom; view.scaleY = view.scaleX }
+            WordMove.Rise -> view.translationY = 15 * density * left
+            WordMove.Drop -> view.translationY = -15 * density * left
+            WordMove.Slide -> view.translationX += 30 * density * left * direction
+            WordMove.Zoom -> { view.scaleX = maxOf(.1f, 1 - .5f * left * zoom); view.scaleY = view.scaleX }
             WordMove.Flip -> {
                 // It turns up once the other has turned away.
                 val half = ((t - .4f) / .6f).coerceIn(0f, 1f)
                 view.cameraDistance = 4000 * density; view.rotationX = -80 * (1 - out(half)) * minOf(distance, 1.1f); view.alpha = if (half > 0f) minOf(1f, half * 2 / fade) else 0f
             }
-            WordMove.Spring -> view.translationY = 13f * density * left * kotlin.math.cos(t * 7.5f)
-            WordMove.Fan -> { view.rotation = -13 * left * direction; view.translationY = 7 * left * density }
-            WordMove.Stretch -> { view.scaleX = 1 - .35f * left * zoom; view.scaleY = 1 + .12f * left * zoom }
-            WordMove.Arc -> { view.translationX += 21 * density * left * direction; view.translationY = -9 * density * kotlin.math.sin(t * 3.14159f) * distance }
-            WordMove.Focus -> PopMotion.blur(view, 7 * left)
+            // Past its place, back below it and still: a swing of its own, as the easing would have ended it before the first.
+            WordMove.Spring -> view.translationY = 14f * density * distance * kotlin.math.exp(-3f * t) * kotlin.math.cos(11f * t) * (1 - t)
+            WordMove.Fan -> { view.rotation = -24 * left * direction; view.translationY = 8 * left * density }
+            WordMove.Stretch -> { view.scaleX = maxOf(.1f, 1 - .6f * left * zoom); view.scaleY = 1 + .3f * left * zoom }
+            // Over the top, where Slide keeps to the line.
+            WordMove.Arc -> { view.translationX += 34 * density * left * direction; view.translationY = -13 * density * kotlin.math.sin(out(t) * 3.14159f) * distance }
+            WordMove.Focus -> PopMotion.blur(view, 11 * left)
             else -> Unit
         }
     }
@@ -268,15 +271,33 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
         override fun updateDrawState(paint: TextPaint) {
             if (part >= 1f) return
             paint.alpha = (paint.alpha * part).toInt()
-            if (moves.words == WordMove.Cascade) paint.baselineShift += (7 * density * distance * (1 - out(part))).toInt()
+            if (moves.words == WordMove.Cascade) paint.baselineShift += (10 * density * distance * (1 - out(part))).toInt()
         }
     }
 
     private companion object {
         /** In the order of [WordMove], in milliseconds. */
-        val LONG = floatArrayOf(130f, 220f, 140f, 170f, 170f, 170f, 170f, 230f, 180f, 1f, 265f, 200f, 185f, 220f)
+        val LONG = floatArrayOf(130f, 280f, 140f, 210f, 210f, 220f, 220f, 260f, 240f, 1f, 430f, 270f, 250f, 290f)
+        /** How soon it can be seen: 1.6 is after five eighths of its time, 5 after a fifth. */
+        val SEEN = floatArrayOf(1.6f, 1.6f, 1.6f, 3.2f, 3.2f, 3.2f, 3f, 2f, 2.6f, 1f, 5f, 3.4f, 3.2f, 3.6f)
         val GONE = floatArrayOf(80f, 90f, 100f, 110f, 110f, 110f, 100f, 100f, 110f, 1f, 95f, 115f, 100f, 120f)
     }
+}
+
+/** When suggestions that wait for a pause may show: at once after a rest, and while one key follows another within the pause only
+ * once nothing was typed for that long. What comes later for the same key, as a model's answer does, counts from the key. */
+internal class Settling {
+    private var key: Any? = null
+    private var typed = 0L
+    private var quick = false
+
+    /** How long suggestions for [edit] still wait at [now], 0 for not at all. */
+    fun after(edit: Any, pause: Long, now: Long): Long {
+        if (edit != key) { quick = key != null && now - typed < pause; key = edit; typed = now }
+        return if (quick) (typed + pause - now).coerceAtLeast(0L) else 0L
+    }
+    /** Another field, or nothing on show any more: the next key is the first. */
+    fun forget() { key = null; quick = false }
 }
 
 /** The line of suggestions while somebody types, over and over, for the page where its movement is chosen. */
@@ -284,13 +305,19 @@ internal class WordShow(context: Context) : LinearLayout(context) {
     private val words = List(3) { TextView(context) }
     private val motion = WordMotion(this, words)
     private var at = 0
+    private val settling = Settling()
+    private var held = emptyList<String>()
+    private val late = Runnable { put(held) }
     private val step = object : Runnable {
         override fun run() {
-            put(STEPS[at])
-            at = (at + 1) % STEPS.size
+            // Typed at one pace, whatever is chosen, and held back by the rule the keyboard has ([Settling]).
             val moves = Moves.of(context)
-            val gap = if (moves.wordsWait) moves.wordPause.toLong() else 0L
-            postDelayed(this, when (at) { 0 -> 1500L; STEPS.size - 1 -> 700L; else -> 330L + gap })
+            val line = STEPS[at]
+            val wait = settling.after(at, moves.wordPause.toLong(), SystemClock.uptimeMillis())
+            removeCallbacks(late)
+            if (moves.wordsWait && wait > 0) { held = line; postDelayed(late, wait) } else put(line)
+            at = (at + 1) % STEPS.size
+            postDelayed(this, when (at) { 0 -> 1700L; STEPS.size - 1 -> 1100L; else -> TYPED })
         }
     }
     init {
@@ -309,9 +336,11 @@ internal class WordShow(context: Context) : LinearLayout(context) {
     fun dress() = words.forEach { it.setTextColor(context.getColor(R.color.ink)) }
     private fun put(line: List<String>) { motion.before(); line.forEachIndexed { i, text -> words[i].text = text }; motion.after() }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); at = 0; postDelayed(step, 600) }
-    override fun onDetachedFromWindow() { removeCallbacks(step); motion.stop(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { removeCallbacks(step); removeCallbacks(late); motion.stop(); super.onDetachedFromWindow() }
 
     private companion object {
+        /** Between two letters, as somebody types them who knows where they are. */
+        const val TYPED = 230L
         val STEPS = listOf(listOf("t", "the", "to"), listOf("to", "tomorrow", "today"), listOf("tom", "tomorrow", "Tom"),
             listOf("tomo", "tomorrow", "tomatoes"), listOf("morning", "at", "night"), listOf("evening", "afternoon", "at"))
     }

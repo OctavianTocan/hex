@@ -37,7 +37,7 @@ private fun Dial(title: Int, setting: KMutableProperty0<Int>, range: IntRange, m
     Percent(title, value, range, { value = it }, if (ms) R.string.hold_delay_millis else R.string.key_click_volume_percent,
         default = when (setting.name) {
             "wordStagger" -> 50
-            "wordPause" -> 130
+            "wordPause" -> Moves.PAUSE
             "wordGlideTime" -> 170
             "liveStep" -> 45
             "liveStay" -> 0
@@ -155,7 +155,10 @@ internal fun WordsPage() {
             ly.anoma.hex.Available(chosen == WordMove.Zoom || chosen == WordMove.Stretch,"Choose Zoom or Stretch.") {
                 Card { Dial(R.string.own_word_zoom_amount, moves::wordZoom, 20..150, change = refresh) }
             }
-            Options(R.string.own_word_curve, moves::wordCurve, R.string.own_word_out, R.string.own_word_smooth, R.string.own_word_linear)
+            // Letters and Fade have no way to go, and Spring swings by a rule of its own.
+            ly.anoma.hex.Available(chosen !in setOf(WordMove.Fade, WordMove.Letters, WordMove.Spring),"Choose a motion that moves the word, other than Spring.") {
+                Options(R.string.own_word_curve, moves::wordCurve, R.string.own_word_out, R.string.own_word_smooth, R.string.own_word_linear)
+            }
             Options(R.string.own_word_exit, moves::wordDeparture, R.string.own_word_match, R.string.own_word_fade, R.string.own_word_still, change = refresh)
             ly.anoma.hex.Available(remember(revision) { moves.wordDeparture } != 2,"Choose an exit animation.") {
                 Card { Dial(R.string.own_word_exit_duration, moves::wordExit, 25..200) }
@@ -170,7 +173,7 @@ internal fun WordsPage() {
         Card {
             Switch(R.string.own_word_wait, moves::wordsWait, R.string.own_word_wait_detail, refresh)
             ly.anoma.hex.Needs(remember(revision) { moves.wordsWait },R.string.own_word_wait) {
-                Rule(); Dial(R.string.own_word_pause, moves::wordPause, 50..350, true)
+                Rule(); Dial(R.string.own_word_pause, moves::wordPause, Moves.PAUSES, true)
             }
         }
     }
