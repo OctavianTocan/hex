@@ -211,6 +211,7 @@ class MeetingActivity : ComponentActivity() {
         if (meeting.gaps.isNotEmpty()) Label(stringResource(R.string.meeting_gaps, meeting.gaps.joinToString { MeetingRules.clock(it.startMs) + " (" + MeetingRules.clock(it.durationMs) + ")" }),
             muted = true, size = 14)
         val said = words.filter { it.text.isNotBlank() }
+        if (!busy && said.isNotEmpty()) Summary(meeting, said.map { it.text }) { title = store.title(meeting) }
         SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for (line in said) Column {
                 Label(MeetingRules.clock(line.from * 1000 / MeetingRules.RATE), size = 12, muted = true)
@@ -234,6 +235,38 @@ class MeetingActivity : ComponentActivity() {
             Entry(stringResource(if (sure) R.string.meeting_delete_sure else R.string.meeting_delete), value = "", action = {
                 if (!sure) sure = true else { store.delete(meeting.id); shown = null; changed() }
             })
+        }
+    }
+
+    /** Written the first time a finished meeting is opened, if there is a model for it; again only when somebody asks. */
+    @Composable private fun Summary(meeting: Meeting, lines: List<String>, named: () -> Unit) {
+        var notes by remember(meeting.id) { mutableStateOf(store.notes(meeting.id)) }
+        var asked by remember(meeting.id) { mutableIntStateOf(if (notes == null) 1 else 0) }
+        var step by remember(meeting.id) { mutableStateOf<Float?>(null) }
+        var failed by remember(meeting.id) { mutableStateOf(false) }
+        val able = remember(meeting.id) { PhoneWriter.reachable(this) }
+        LaunchedEffect(meeting.id, asked) {
+            if (asked == 0 || !able) return@LaunchedEffect
+            failed = false; step = 0f
+            val made = try { MeetingNotes.write(this@MeetingActivity, lines) { step = it } } finally { step = null }
+            if (made == null) failed = true else {
+                withContext(Dispatchers.IO) { if (store.folder(meeting.id).exists()) store.note(meeting.id, made) }
+                notes = made; named()
+            }
+        }
+        Card {
+            val now = step
+            val made = notes
+            when {
+                now != null -> Entry(stringResource(R.string.meeting_summary), stringResource(R.string.meeting_summary_writing, (now * 100).toInt()), value = "")
+                made != null -> {
+                    Entry(stringResource(R.string.meeting_summary), made.summary, value = "")
+                    Label(stringResource(if (made.partly) R.string.meeting_summary_partly else R.string.meeting_summary_check), size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp))
+                }
+                !able -> Entry(stringResource(R.string.meeting_summary), stringResource(R.string.meeting_summary_none), value = "")
+                failed -> Entry(stringResource(R.string.meeting_summary), stringResource(R.string.meeting_summary_failed), value = "")
+            }
+            if (able && now == null) Action(stringResource(if (made == null) R.string.meeting_again else R.string.meeting_summary_again)) { asked++ }
         }
     }
 

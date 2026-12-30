@@ -25,6 +25,13 @@
     <string name="meeting_nothing">No speech was heard.</string>
     <string name="meeting_gaps">Not recorded at: %1$s</string>
     <string name="meeting_name">Meeting name</string>
+    <string name="meeting_summary">Summary</string>
+    <string name="meeting_summary_writing">Being written on this phone, %1$d%% done.</string>
+    <string name="meeting_summary_check">Written by a small model on this phone. Check anything important in the transcript.</string>
+    <string name="meeting_summary_partly">This meeting was very long, so only parts of it were read. Check anything important in the transcript.</string>
+    <string name="meeting_summary_none">Choose a writing model in h4x’s settings to get a title and a summary.</string>
+    <string name="meeting_summary_failed">The summary couldn’t be written.</string>
+    <string name="meeting_summary_again">Write again</string>
     <string name="meeting_copy">Copy transcript</string>
     <string name="meeting_copy_note">Then paste it where you type.</string>
     <string name="meeting_share_words">Share transcript</string>

@@ -97,8 +97,16 @@ internal class MeetingStore(context: Context) {
     fun all() = root.listFiles().orEmpty().filter { it.isDirectory }.mapNotNull { read(it.name) }.sortedByDescending { it.startedAt }
 
     fun title(meeting: Meeting) = runCatching { File(folder(meeting.id), TITLE).readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        ?: notes(meeting.id)?.title?.takeIf { it.isNotEmpty() }
         ?: DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(meeting.startedAt))
     fun rename(id: String, title: String) = File(folder(id), TITLE).writeText(title.trim().take(120))
+
+    /** The screens' own file, as the title is. */
+    fun notes(id: String) = runCatching {
+        JSONObject(AtomicFile(File(folder(id), NOTES)).readFully().decodeToString()).let { MeetingNotes(it.getString("title"), it.getString("summary"), it.optBoolean("partly")) }
+    }.getOrNull()
+    fun note(id: String, notes: MeetingNotes) = write(AtomicFile(File(folder(id), NOTES)),
+        JSONObject().put("title", notes.title).put("summary", notes.summary).put("partly", notes.partly).toString())
 
     fun transcript(id: String): List<MeetingRules.Line> {
         val file = lines(id)
@@ -120,7 +128,9 @@ internal class MeetingStore(context: Context) {
     fun document(meeting: Meeting): String = buildString {
         append("# ").append(title(meeting)).append("\n\n- **Date:** ")
         append(DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.SHORT).format(Date(meeting.startedAt)))
-        append("\n- **Duration:** ").append(MeetingRules.clock(meeting.durationMs)).append("\n\n## Transcript\n")
+        append("\n- **Duration:** ").append(MeetingRules.clock(meeting.durationMs))
+        notes(meeting.id)?.let { append("\n\n## Summary\n\n").append(it.summary) }
+        append("\n\n## Transcript\n")
         for (line in transcript(meeting.id)) if (line.text.isNotBlank())
             append("\n**").append(MeetingRules.clock(line.from * 1000 / MeetingRules.RATE)).append("**\n").append(line.text.trim()).append('\n')
     }
@@ -137,5 +147,5 @@ internal class MeetingStore(context: Context) {
         if (kept <= 0) return
         for (one in all()) if (one.state == MeetingState.Complete && now - (one.endedAt ?: one.startedAt) > kept * 86_400_000L) delete(one.id)
     }
-    companion object { const val LIVE = "live.json"; private const val TITLE = "title.txt"; private val ASKING = Any() }
+    companion object { const val LIVE = "live.json"; private const val TITLE = "title.txt"; private const val NOTES = "notes.json"; private val ASKING = Any() }
 }
