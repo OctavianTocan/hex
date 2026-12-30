@@ -901,12 +901,23 @@ internal class KeyboardEngine(
         instead = null
         if (!correctingField || secure || keyEventEditor || exactField) { showStrip(emptyList()); return }
         offers.current = null
-        // Two languages at once are only clear where they agree.
-        surface?.nextLetter(if (!feedback.nextKey) null else word?.let { w ->
-            val next = w.nextLetter(); val twin = w.twin
-            next?.takeIf { twin == null || twin.token != w.token || twin.nextLetter().let { other -> other == null || other == next } }
-        })
+        showNextKey()
         surface?.shown(steady.arrange(token,slots,typed,early),token)
+    }
+    /** Off the main thread, and only while the word is still the same. Two languages at once are only clear where they agree. */
+    private fun showNextKey() {
+        val w = word
+        surface?.nextLetter(null)
+        if (!feedback.nextKey || w == null) return
+        val one = w.nextKey() ?: return
+        val other = w.twin?.takeIf { it.token == w.token }?.nextKey()
+        val typed = w.token; val at = edits
+        val work = Runnable {
+            val next = guard("next key", null) { one()?.takeIf { key -> other == null || other().let { it == null || it == key } } }
+            val show = Runnable { if (word === w && w.token == typed && edits == at) surface?.nextLetter(next) }
+            main?.post(show) ?: show.run()
+        }
+        background?.execute(work) ?: work.run()
     }
     /** Any other strip (next words, a swipe's, nothing): the next word's strip is laid out afresh. */
     private fun showStrip(slots: List<Suggestion>, measurement: StripMeasurement? = null) {

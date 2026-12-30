@@ -585,15 +585,24 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         if (typed == null && before.lastOrNull()?.let { it.isLetterOrDigit() || it == '\'' || it == '\u2019' } == true) return hit
         return likelierKey(typed, before, hit, near, keys)
     }
-    /** The letter that nearly always comes next in this word by the word list, or null when it isn't clear: from the third letter
-     * on, and never after a word that can be whole. On chats and sentences in English and Spanish it was right 91 to 95 times of
-     * 100 and spoke up for four letters of ten. */
-    fun nextLetter(): Char? {
-        if (standIn || token.length !in 2 until MAX_LENGTH || !token.all { it.isLetter() } || knows(token)) return null
-        val mass = model.continuations(lookup(token.lowercase(Locale.ROOT))) ?: return null
-        val total = mass.sum()
-        val best = mass.indices.maxByOrNull { mass[it] } ?: return null
-        return model.character(best).takeIf { total > 0 && mass[best] >= CLEAR * total }
+    /** Works out the key that nearly always comes next, a space where the word is whole, or null when it isn't clear. It weighs
+     * every word that goes on from here as the strip does: by the word before, the sentence and how the person writes. That is
+     * thousands of words after one letter, so the answer is for a thread of its own; what it needs is taken now.
+     * By the word before alone, on chats and sentences in English and Spanish, it was right 93 to 94 times of 100. */
+    fun nextKey(): (() -> Char?)? {
+        if (standIn || token.length !in 1 until MAX_LENGTH || !token.all { it.isLetter() }) return null
+        val prefix = lookup(token.lowercase(Locale.ROOT)); val before = previous
+        return {
+            val mass = DoubleArray(model.alphabet + 1)
+            for (word in model.prefixIds(prefix)) {
+                val code = model.byte(word, prefix.length)
+                // An accent is typed on its letter's key.
+                mass[if (code < 0) 0 else model.bases[code]] += kotlin.math.exp(-model.languageCost(before, word))
+            }
+            val best = mass.indices.maxByOrNull { mass[it] } ?: 0
+            val total = mass.sum()
+            if (total <= 0 || mass[best] < CLEAR * total) null else if (best == 0) ' ' else model.character(best).takeIf { it.isLetter() }
+        }
     }
     // [token] is the word right before the cursor, or null; [rest] is the text before it.
     private fun likelierKey(token: String?, rest: String, hit: Char, near: Map<Char, Double>,

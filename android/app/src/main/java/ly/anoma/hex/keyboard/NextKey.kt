@@ -8,8 +8,8 @@ import android.os.SystemClock
 import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.R
 
-/** Suggestions › Show the likely next key: a soft ring around the letter that nearly always comes next in the word. It is only
- * drawn: no touch lands differently and nothing is typed. The word list says which one it is ([TypingWord.nextLetter]). */
+/** Suggestions › Show the likely next key: a soft ring around the key that nearly always comes next: a letter, or
+ * space when the word is whole. It is only drawn: no touch lands differently and nothing is typed ([TypingWord.nextKey]). */
 internal class NextKey(private val plane: KeyPlaneView) {
     private var letter: Char? = null
     private var since = 0L
@@ -20,12 +20,14 @@ internal class NextKey(private val plane: KeyPlaneView) {
 
     fun show(next: Char?) {
         if (next == letter) return
+        // The one before goes at once: a ring that lingers would point at the wrong key.
         letter = next; since = SystemClock.uptimeMillis()
         plane.invalidate()
     }
 
     fun draw(canvas: Canvas) {
-        val key = plane.letters[letter ?: return]?.takeIf { it.isShown && it.width > 0 } ?: return
+        val next = letter ?: return
+        val key = (if (next == ' ') plane.spaceKey else plane.letters[next])?.takeIf { it.isShown && it.width > 0 } ?: return
         if (plane.emojiOpen || plane.searching) return
         val open = if (ValueAnimator.areAnimatorsEnabled()) ((SystemClock.uptimeMillis() - since) / OPEN_MS).coerceIn(0f, 1f) else 1f
         key.getDrawingRect(at); plane.offsetDescendantRectToMyCoords(key, at)

@@ -155,7 +155,7 @@ Typing settings MUST live in one of six places by what they are about: Correctio
 Source: Tavi, typing settings audit and approved six-section layout, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] next-key
-The likely next key MUST be off until chosen, MUST come only from the word list on the phone, and MUST show at most one letter, only when it is at least 80 % of what follows and the word can't be whole. It MUST NOT type, move a touch area, or record anything, and MUST be gone with the word.
+The likely next key MUST be off until chosen, MUST come only from the word lists, sentence model and habits already on the phone, and MUST show at most one key, only when it is at least 80 % of what follows. It MUST NOT type, move a touch area, or record anything, and MUST be gone with the word.
 Source: Tavi, highlight the next key, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] rounded-top-corners
