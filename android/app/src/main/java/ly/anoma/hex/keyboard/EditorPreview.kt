@@ -12,19 +12,19 @@ import android.view.inputmethod.SurroundingText
  */
 internal class EditorPreview(private val ime: HexKeyboard) {
     private data class Tail(val input: InputConnection, val start: Int, val prefix: String,
-                            val text: String, val speech: Boolean, val owner: Any) {
+                            val text: String, val speech: Boolean, val owner: Any, val color: Int) {
         val end get() = start + text.length
         val caret get() = if (speech) end else start
 
         // A tap can move the selection all the way to the start of the message.
         // Include the complete original range even when it is now far beyond the caret.
         fun window(): SurroundingText? {
-            val near = input.getSurroundingText(text.length + CONTEXT, text.length + 1, 0) ?: return null
+            val near = input.getSurroundingText(text.length + CONTEXT, text.length + 1, InputConnection.GET_TEXT_WITH_STYLES) ?: return null
             if (near.offset < 0) return null
             if (near.offset + near.text.length >= end) return near
             val after = end - near.offset - maxOf(near.selectionStart, near.selectionEnd) + 1
             if (after <= text.length + 1 || after > MAX_START + LIMIT + 1) return near
-            return input.getSurroundingText(text.length + CONTEXT, after, 0)
+            return input.getSurroundingText(text.length + CONTEXT, after, InputConnection.GET_TEXT_WITH_STYLES)
         }
 
         fun suffix(window: SurroundingText): String? {
@@ -33,6 +33,14 @@ internal class EditorPreview(private val ime: HexKeyboard) {
             val value = window.text.toString()
             if (!value.regionMatches(left, prefix, 0, prefix.length)) return null
             return value.substring(left + prefix.length)
+        }
+
+        /** Whether the app still shows it in its faded colour. One that answers without styles can't be known to. */
+        fun faded(window: SurroundingText): Boolean {
+            val all = window.text as? android.text.Spanned ?: return false
+            val from = start - window.offset
+            return from >= 0 && from + text.length <= all.length &&
+                all.getSpans(from, from + text.length, android.text.style.ForegroundColorSpan::class.java).any { it.foregroundColor == color }
         }
 
         fun inspect() = window()?.takeIf { suffix(it) == text }
@@ -49,6 +57,19 @@ internal class EditorPreview(private val ime: HexKeyboard) {
     var uncertainSpeech = false
         private set
     private var ink: Int? = null
+    /** Apps that took the draft and dropped its colour, WhatsApp among them: there it would look like text already typed.
+     * Only in memory. The draft is drawn over their field instead. */
+    private val unfaded = HashSet<String>()
+    private fun app() = ime.currentInputEditorInfo?.packageName.orEmpty()
+    /** Some apps restyle their text a moment later. True when [owner]'s draft has lost its colour since: it is taken out. */
+    fun lostColor(owner: Any): Boolean {
+        val now = tail?.takeIf { it.owner === owner } ?: return false
+        val window = now.inspect() ?: return false
+        if (now.faded(window)) return false
+        unfaded += app()
+        clear()
+        return true
+    }
     fun newField() { filtered = false; uncertainSpeech = false; ink = null }
 
     fun sampleInk() {
@@ -78,7 +99,7 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         val input = ime.currentInputConnection ?: return false
         val start = ime.engine.selectionStart
         val type = ime.currentInputEditorInfo?.inputType ?: return false
-        if (filtered || uncertainSpeech || value.isBlank() || value.length > LIMIT || !ime.engine.canPreviewInEditor || start < 0 || !speech && start > MAX_START ||
+        if (filtered || app() in unfaded || uncertainSpeech || value.isBlank() || value.length > LIMIT || !ime.engine.canPreviewInEditor || start < 0 || !speech && start > MAX_START ||
             type and InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0) return false
         val old = tail
         val prefix = if (old == null) {
@@ -91,12 +112,13 @@ internal class EditorPreview(private val ime: HexKeyboard) {
             if (old.owner !== owner || old.input !== input || old.speech != speech || old.start != start) return false
             val current = old.inspect() ?: return false
             if (current.selectionStart != current.selectionEnd || current.offset + current.selectionEnd != old.caret) return false
+            if (!old.faded(current)) { unfaded += app(); clear(); return false }
             old.prefix
         }
         val text = if (speech) dictationInsertion(value, prefix, null, false) else value
         if (old?.text == text) return true
-        val styled = PreviewInk.style(text, speech, opacity, ink)
-        val next = Tail(input, start, prefix, text, speech, owner)
+        val styled = PreviewInk.style(text, opacity, ink)
+        val next = Tail(input, start, prefix, text, speech, owner, predictionColor(opacity))
         input.beginBatchEdit()
         try {
             // Mark the verified range explicitly. Some editors end composition between partials.
@@ -120,6 +142,7 @@ internal class EditorPreview(private val ime: HexKeyboard) {
             clear()
             return false
         }
+        if (!next.faded(placed)) { unfaded += app(); clear(); return false }
         return true
     }
 

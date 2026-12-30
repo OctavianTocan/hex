@@ -71,6 +71,10 @@ for (const [id, name, bytes, sha256, file, languages] of [
   ["He", "Hebrew", 37799563, "dcda824d137c690816796803af6dfccaab82beb3a1d9387e446803b12aa2d365", "he", "he"],
   ["El", "Greek", 35845004, "d3f8672c1908d2bcc34c92ee33b32ea89deea0c0e94559b923d5b4a7f3cc2361", "el", "el"],
 ]) rows.push([`TinyAsr${id}`, `TinyASR · ${name}`, bytes, sha256, `${TINY}/${file}.tzf.gz`, languages, "", "hint", "", "", "", ""].join("\t"))
+// Kirinki isn't on the Mac either, and nobody publishes it in our engine's format: we converted it and quantized it to 8 bits.
+// "own:" is a file on our update server (Models.kt), kept under the revision it was made from.
+rows.push(["Kirinki110M", "Kirinki 110M", 135373440, "804314144e0d156af1bf0541c4fa40db844a86e979e65070d071a9d0713051a4",
+  "own:models/kirinki-110m/resolve/8ac5740cafdc1a3b3dbb1d7af26cead32ed9e716/kirinki-110m-Q8_0.gguf", "en", "", "", "", "", "", ""].join("\t"))
 const out = `${root}android/app/src/main/assets/models/own.txt`
 writeFileSync(out, rows.join("\n") + "\n")
 console.log(`${rows.length} models written. Left out:\n  ${left.join("\n  ")}`)

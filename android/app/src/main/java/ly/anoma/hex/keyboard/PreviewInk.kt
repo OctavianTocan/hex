@@ -15,27 +15,9 @@ internal object PreviewInk {
         return (alpha shl 24) or ((ink ?: 0xff777777.toInt()) and 0xffffff)
     }
 
-    fun style(text: String, speech: Boolean, opacity: Int, ink: Int?): SpannableString {
-        val result = SpannableString(text)
-        if (!speech) {
-            if (text.isNotEmpty()) result.setSpan(ForegroundColorSpan(predictionColor(opacity, ink)),
-                0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            return result
-        }
-        val base = (ink ?: 0xff808080.toInt()) and 0xffffff
-        fun tint(start: Int, end: Int, weight: Int) {
-            if (start >= end) return
-            val alpha = (255 * weight.coerceIn(30, 94) + 50) / 100
-            result.setSpan(ForegroundColorSpan((alpha shl 24) or base), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        // Three bounded runs, even for long drafts. Keep the newly changing
-        // spoken words lighter than the part the speaker has already read.
-        val last = text.lastIndexOf(' ').coerceAtLeast(0)
-        val previous = if (last > 0) text.lastIndexOf(' ', last - 1).coerceAtLeast(0) else 0
-        tint(0, previous, opacity + 18)
-        tint(previous, last, opacity + 7)
-        tint(last, text.length, opacity)
-        return result
+    /** All of it in the opacity that was set: a draft in several strengths never looks like the one chosen. */
+    fun style(text: String, opacity: Int, ink: Int?) = SpannableString(text).apply {
+        if (text.isNotEmpty()) setSpan(ForegroundColorSpan(predictionColor(opacity, ink)), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
     fun usable(ink: Int) = ink.takeIf { Color.alpha(it) >= 128 }

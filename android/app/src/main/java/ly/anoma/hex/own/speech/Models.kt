@@ -12,8 +12,8 @@ import ly.anoma.hex.speech.SpeechOptions
 /** What [Model.errors] was counted on. [dataset] is null where the source didn't say. */
 internal data class ErrorTest(val language: String, val dataset: String?, val letters: Boolean)
 
-/** A speech model from the Mac app's list. */
-internal class Model(val id: String, val name: String, val bytes: Long, hash: String, path: String,
+/** A speech model from assets/models/own.txt. [url] is where its pinned file is. */
+internal class Model(val id: String, val name: String, val bytes: Long, hash: String, url: String,
                      /** The languages it writes; "*" is all of Hex's. */
                      val languages: List<String>,
                      /** Words it gets wrong out of a hundred, on the test the Mac app shows (LibriSpeech, or its own language's). */
@@ -23,8 +23,8 @@ internal class Model(val id: String, val name: String, val bytes: Long, hash: St
                      /** Seconds of speech written in one, on some computer: it compares models with each other, never a phone. */
                      val speed: Int? = null, val test: ErrorTest? = null) {
     /** Telegram's TinyASR runs on its own engine ([TinyAsr]); every other model runs on transcribe.cpp. */
-    val tiny = path.endsWith(".tzf.gz")
-    val store = ModelStore("own-$id", bytes, hash, "https://huggingface.co/$path", if (tiny) "tzf.gz" else "gguf", wifiFirst = true)
+    val tiny = url.endsWith(".tzf.gz")
+    val store = ModelStore("own-$id", bytes, hash, url, if (tiny) "tzf.gz" else "gguf", wifiFirst = true)
 
     fun writes(language: DictationLanguage) = "*" in languages || language.code in languages
     /** Automatic dictation may narrow its hints to a model's actual languages.

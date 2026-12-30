@@ -187,11 +187,17 @@ internal fun LivePage() {
     var revision by remember { mutableIntStateOf(0) }
     val refresh = { revision++; Unit }
     val sample = remember { LiveWords(context, View(context)) }
+    val atCursor = remember(revision) { moves.liveWords && moves.liveCursor && !moves.slimVoice && !moves.expandedVoice }
+    val opacity = remember(revision) { moves.liveOpacity }
+    val words = stringResource(R.string.own_live_sample_final)
     Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.keyboard))) {
-        AndroidView({ sample }, Modifier.fillMaxSize())
+        // At the cursor the words are a draft in the app, so the sample is one too, in the opacity chosen below.
+        if (atCursor) AndroidView({ ly.anoma.hex.keyboard.PhraseExample(it) }, Modifier.fillMaxSize().padding(16.dp),
+            update = { it.update("", words, opacity, false) })
+        else AndroidView({ sample }, Modifier.fillMaxSize())
     }
     LaunchedEffect(revision) {
-        if (!moves.liveWords || !android.animation.ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
+        if (atCursor || !moves.liveWords || !android.animation.ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
         while (true) {
             sample.begin()
             for (line in listOf(R.string.own_live_sample_one, R.string.own_live_sample_two, R.string.own_live_sample_three)) {
@@ -227,7 +233,7 @@ internal fun LivePage() {
             Switch(R.string.own_live_cursor, moves::liveCursor, R.string.own_live_cursor_detail, refresh)
             ly.anoma.hex.Needs(remember(revision) { moves.liveCursor }, R.string.own_live_cursor) {
                 Rule(); Switch(R.string.preview_expand, moves::liveCompose, R.string.preview_expand_voice)
-                Rule(); Dial(R.string.own_cursor_opacity, moves::liveOpacity, 35..85)
+                Rule(); Dial(R.string.own_cursor_opacity, moves::liveOpacity, 35..85, change = refresh)
             }
         }
             }
