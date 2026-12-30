@@ -239,7 +239,7 @@ private val notes = mapOf(Page.Changelog to R.string.release_history_summary, Pa
     Page.Appearance to R.string.shortcut_appearance, Page.Animations to R.string.shortcut_motion,
     Page.Audio to R.string.shortcut_sounds, Page.Haptics to R.string.shortcut_haptics,
     Page.Typing to R.string.typing_note, Page.Accuracy to R.string.accuracy_summary, Page.Fit to R.string.fit_page_note,
-    Page.Learning to R.string.learning_note, Page.Gestures to R.string.gestures_detail,
+    Page.Packs to R.string.packs_note, Page.Learning to R.string.learning_note, Page.Gestures to R.string.gestures_detail,
     Page.Keyboard to R.string.shortcut_keyboard, Page.Editing to R.string.shortcut_edit, Page.Dictation to R.string.shortcut_voice)
 
 private fun labels(dest: Page) = when (dest) {

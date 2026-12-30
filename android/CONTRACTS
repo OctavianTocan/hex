@@ -6,6 +6,10 @@ Source: Tavi, approved compact picker proposal with improved single-line A, 2026
 Model comparisons MUST stay offline and separate from selection and download. A numbered rank MUST refer to one task and study with every reviewed file hash and revision still matched. The model lists MUST say what they are ordered by. An error rate MUST order models only for the language it was measured in. Bars and "most accurate" MUST compare only figures from one named test. Models with a figure from another or unnamed test MUST follow those and say so, models without one come last, and speeds MUST be said to come from a computer. Writing models MUST NOT be ordered by a quality nobody measured. Upstream results MUST NOT be presented as Android measurements.
 Source: Tavi, approved compact picker proposal, 2026-12-29.
 
+@cc [owner:OctavianTocan,label:android] vocabulary-packs
+Vocabulary packs MUST be off until chosen, MUST be choosable together in any number and across languages, and MUST leave the person's own vocabulary, replacements and learned fixes untouched and first. A word that is ordinary speech too MUST only change with its subject around it. Where chosen packs disagree and the subject doesn't settle it, the text MUST stay as it was. Applying packs twice MUST change nothing more. Switching a pack off MUST leave nothing behind. Sources and their check MUST stay in the repository.
+Source: Tavi, vocabulary packs and several at once, 2026-12-30.
+
 @cc [owner:OctavianTocan,label:android] installed-model-removal
 Installed model deletion MUST require independent, named confirmation explaining shared effects. Removing a speech pin MUST preserve the selection. Removing a writer MUST clear matching choices for both tasks. Removing Faster English MUST preserve manual opt-out.
 Source: Tavi, approved compact picker proposal, 2026-12-29.

@@ -1,0 +1,2624 @@
+# Made by scripts/own/packs.py. P id lang group name; N near words; T terms to know while typing; heard, written, needs near.
+P	ai	*	Technology	AI and machine learning
+N	ai model models prompt prompts training inference agent agents chatbot token tokens context weights fine tune neural dataset benchmark embedding llm assistant machine learning
+T	OpenAI	ChatGPT	GPT-4	GPT-5	Anthropic	Claude	Claude Code	Gemini	Gemini Nano	Gemma	DeepMind	DeepSeek	Mistral	Mixtral	Llama	Llama.cpp	Qwen	Kimi	Cohere	Perplexity	Grok	Midjourney	Stable Diffusion	DALL-E	ElevenLabs	Whisper	Hugging Face	Ollama	LM Studio	vLLM	LangChain	LlamaIndex	Copilot	GitHub Copilot	Cursor	Windsurf	OpenRouter	Replicate	Groq	PyTorch	TensorFlow	Keras	JAX	scikit-learn	NumPy	pandas	SciPy	Matplotlib	XGBoost	CUDA	ONNX	TensorRT	MLX	NVIDIA	TPU	GPU	NPU	VRAM	LLM	LLMs	RAG	retrieval-augmented generation	LoRA	QLoRA	RLHF	DPO	fine-tuning	fine-tune	pretraining	zero-shot	few-shot	chain-of-thought	mixture of experts	quantization	GGUF	softmax	backpropagation	gradient descent	overfitting	underfitting	hyperparameter	hyperparameters	embedding	embeddings	tokenization	attention head	transformer	convolutional	autoencoder	generative AI	multimodal	hallucination	guardrails	system prompt	prompt injection	context window	vector database	reinforcement learning	supervised learning	perceptron	MCP	agentic	text-to-speech	speech-to-text	diarization
+openai	OpenAI	2
+open ai	OpenAI	0
+open a i	OpenAI	0
+chatgpt	ChatGPT	2
+chat gpt	ChatGPT	0
+chat g p t	ChatGPT	0
+chad gpt	ChatGPT	0
+chat gbt	ChatGPT	0
+gpt 4	GPT-4	0
+gpt four	GPT-4	0
+gpt 5	GPT-5	0
+gpt five	GPT-5	0
+anthropic	Anthropic	2
+and tropic	Anthropic	0
+an tropic	Anthropic	0
+anthropics	Anthropic	0
+claude	Claude	1
+claude code	Claude Code	0
+cloud code	Claude Code	1
+clod code	Claude Code	0
+claud code	Claude Code	0
+gemini	Gemini	0
+gemini nano	Gemini Nano	0
+gemma	Gemma	0
+deepmind	DeepMind	0
+deep mind	DeepMind	1
+deepseek	DeepSeek	0
+deep seek	DeepSeek	1
+mistral	Mistral	0
+mixtral	Mixtral	0
+mix trall	Mixtral	0
+llama	Llama	2
+llama cpp	Llama.cpp	0
+llama c p p	Llama.cpp	0
+qwen	Qwen	0
+quen	Qwen	0
+q wen	Qwen	0
+kimi	Kimi	0
+cohere	Cohere	2
+perplexity	Perplexity	2
+grok	Grok	0
+midjourney	Midjourney	0
+mid journey	Midjourney	1
+stable diffusion	Stable Diffusion	2
+dall e	DALL-E	0
+dolly image	DALL-E image	0
+elevenlabs	ElevenLabs	0
+eleven labs	ElevenLabs	0
+whisper	Whisper	2
+hugging face	Hugging Face	0
+hugging phase	Hugging Face	0
+hugging faces	Hugging Face	0
+ollama	Ollama	0
+oh llama	Ollama	1
+o llama	Ollama	1
+lm studio	LM Studio	0
+l m studio	LM Studio	0
+vllm	vLLM	0
+v llm	vLLM	0
+v l l m	vLLM	1
+langchain	LangChain	0
+lang chain	LangChain	0
+llamaindex	LlamaIndex	0
+llama index	LlamaIndex	0
+copilot	Copilot	2
+co pilot	Copilot	0
+github copilot	GitHub Copilot	0
+github co pilot	GitHub Copilot	0
+cursor	Cursor	2
+windsurf	Windsurf	2
+wind surf editor	Windsurf editor	0
+openrouter	OpenRouter	0
+open router	OpenRouter	0
+replicate	Replicate	2
+groq	Groq	0
+pytorch	PyTorch	0
+pie torch	PyTorch	0
+pi torch	PyTorch	0
+py torch	PyTorch	0
+tensorflow	TensorFlow	2
+tensor flow	TensorFlow	0
+keras	Keras	0
+care us	Keras	1
+jax	JAX	0
+scikit learn	scikit-learn	0
+sci kit learn	scikit-learn	0
+psychic learn	scikit-learn	0
+numpy	NumPy	0
+num pie	NumPy	0
+numb pie	NumPy	0
+num pi	NumPy	0
+scipy	SciPy	0
+sci pie	SciPy	0
+sigh pie	SciPy	0
+matplotlib	Matplotlib	0
+matt plot lib	Matplotlib	0
+mat plot lib	Matplotlib	0
+xgboost	XGBoost	0
+x g boost	XGBoost	0
+xg boost	XGBoost	0
+cuda	CUDA	0
+kuda	CUDA	0
+onnx	ONNX	0
+onyx model	ONNX model	0
+o n n x	ONNX	1
+tensorrt	TensorRT	0
+tensor rt	TensorRT	0
+mlx	MLX	0
+nvidia	NVIDIA	0
+in video gpu	NVIDIA GPU	0
+n vidia	NVIDIA	0
+tpu	TPU	0
+gpu	GPU	2
+npu	NPU	0
+vram	VRAM	0
+v ram	VRAM	0
+vee ram	VRAM	0
+llm	LLM	2
+llms	LLMs	2
+l l ms	LLMs	0
+rag	RAG	2
+retrieval augmented generation	retrieval-augmented generation	0
+lora	LoRA	0
+low ra	LoRA	0
+qlora	QLoRA	0
+q lora	QLoRA	0
+cue lora	QLoRA	0
+rlhf	RLHF	0
+dpo	DPO	0
+fine tuning	fine-tuning	2
+fine tune	fine-tune	2
+pre training	pretraining	0
+zero shot	zero-shot	2
+few shot	few-shot	2
+chain of thought	chain-of-thought	2
+quantisation	quantization	0
+gguf	GGUF	0
+g g u f	GGUF	0
+soft max	softmax	0
+back propagation	backpropagation	1
+over fitting	overfitting	0
+under fitting	underfitting	0
+hyper parameter	hyperparameter	0
+hyper parameters	hyperparameters	0
+convolution all	convolutional	0
+auto encoder	autoencoder	0
+generative ai	generative AI	0
+multi modal	multimodal	0
+guard rails	guardrails	1
+per septron	perceptron	0
+mcp	MCP	0
+a gentic	agentic	0
+age antic	agentic	0
+text to speech	text-to-speech	0
+speech to text	speech-to-text	0
+diary zation	diarization	0
+dire ization	diarization	0
+P	apps	*	Technology	Apps and services
+N	app message messages send sent post posted account chat page workspace notes note open link share email calendar video channel meeting call document
+T	WhatsApp	Telegram	Signal	Slack	Discord	Notion	Obsidian	Evernote	Todoist	Trello	Asana	Jira	Confluence	Linear	Airtable	Monday.com	ClickUp	Miro	Canva	Dropbox	Google Drive	Google Docs	Google Sheets	Google Calendar	Gmail	Outlook	Microsoft Teams	Zoom	Google Meet	FaceTime	iMessage	iCloud	iPhone	iPad	MacBook	AirPods	YouTube	TikTok	Instagram	Threads	Bluesky	Mastodon	Reddit	LinkedIn	Pinterest	Snapchat	Twitch	Spotify	SoundCloud	Netflix	Disney+	PayPal	Revolut	Venmo	Wise	Stripe	Bizum	Uber	Airbnb	Booking.com	Google Maps	Waze	Duolingo	Shopify	WordPress	Squarespace	Substack	Zapier	1Password	Bitwarden	Raycast	Omarchy	Hyprland	Samsung Galaxy	Google Pixel	Bluetooth	Wi-Fi	USB-C	HDMI	eSIM	QR code
+whatsapp	WhatsApp	2
+what's app	WhatsApp	1
+whats app	WhatsApp	0
+what sapp	WhatsApp	0
+telegram	Telegram	2
+signal	Signal	2
+slack	Slack	2
+discord	Discord	2
+notion	Notion	2
+obsidian	Obsidian	2
+evernote	Evernote	0
+ever note	Evernote	1
+todoist	Todoist	0
+to doist	Todoist	0
+too do ist	Todoist	0
+trello	Trello	0
+trail o	Trello	1
+asana	Asana	2
+a sauna	Asana	0
+jira	Jira	2
+gyra	Jira	0
+jeera	Jira	0
+confluence	Confluence	2
+linear	Linear	2
+airtable	Airtable	0
+air table	Airtable	1
+monday com	Monday.com	0
+monday dot com	Monday.com	0
+clickup	ClickUp	0
+click up	ClickUp	1
+miro	Miro	2
+canva	Canva	0
+can va	Canva	0
+dropbox	Dropbox	0
+drop box	Dropbox	1
+google drive	Google Drive	0
+google docs	Google Docs	2
+google sheets	Google Sheets	0
+google calendar	Google Calendar	0
+gmail	Gmail	0
+g mail	Gmail	1
+gee mail	Gmail	0
+outlook	Outlook	2
+microsoft teams	Microsoft Teams	0
+zoom	Zoom	2
+google meet	Google Meet	0
+facetime	FaceTime	0
+face time	FaceTime	1
+imessage	iMessage	0
+i message	iMessage	1
+icloud	iCloud	0
+i cloud	iCloud	1
+iphone	iPhone	2
+i phone	iPhone	1
+ipad	iPad	2
+i pad	iPad	0
+macbook	MacBook	0
+mac book	MacBook	0
+airpods	AirPods	0
+air pods	AirPods	0
+youtube	YouTube	2
+you tube	YouTube	1
+u tube	YouTube	1
+tiktok	TikTok	0
+tick tock	TikTok	0
+tik tok	TikTok	0
+tic toc	TikTok	0
+instagram	Instagram	0
+threads	Threads	2
+bluesky	Bluesky	0
+blue sky app	Bluesky app	0
+mastodon	Mastodon	2
+reddit	Reddit	2
+read it post	Reddit post	0
+red it	Reddit	1
+linkedin	LinkedIn	2
+linked in	LinkedIn	1
+pinterest	Pinterest	0
+pin trist	Pinterest	0
+snapchat	Snapchat	0
+snap chat	Snapchat	0
+twitch	Twitch	2
+spotify	Spotify	0
+spot ify	Spotify	0
+soundcloud	SoundCloud	0
+sound cloud	SoundCloud	1
+netflix	Netflix	0
+net flicks	Netflix	0
+net flix	Netflix	0
+disney plus	Disney+	0
+paypal	PayPal	0
+pay pal	PayPal	0
+revolut	Revolut	0
+revolute	Revolut	0
+venmo	Venmo	0
+ven mo	Venmo	0
+wise	Wise	2
+stripe	Stripe	2
+bizum	Bizum	0
+bee zoom	Bizum	0
+bisum	Bizum	0
+uber	Uber	2
+oober	Uber	0
+airbnb	Airbnb	0
+air bnb	Airbnb	0
+air b n b	Airbnb	0
+air b and b	Airbnb	0
+booking com	Booking.com	0
+booking dot com	Booking.com	0
+google maps	Google Maps	2
+waze	Waze	0
+ways app	Waze app	1
+duolingo	Duolingo	0
+duo lingo	Duolingo	0
+shopify	Shopify	0
+shop ify	Shopify	0
+wordpress	WordPress	2
+word press	WordPress	1
+squarespace	Squarespace	0
+square space	Squarespace	1
+substack	Substack	0
+sub stack	Substack	0
+zapier	Zapier	0
+zap ear	Zapier	0
+zappier	Zapier	0
+1password	1Password	0
+one password	1Password	0
+bitwarden	Bitwarden	0
+bit warden	Bitwarden	0
+raycast	Raycast	0
+ray cast	Raycast	1
+omarchy	Omarchy	0
+oh marky	Omarchy	0
+omarky	Omarchy	0
+hyprland	Hyprland	0
+hyper land	Hyprland	0
+samsung galaxy	Samsung Galaxy	0
+google pixel	Google Pixel	0
+bluetooth	Bluetooth	0
+blue tooth	Bluetooth	0
+wi fi	Wi-Fi	0
+why fi	Wi-Fi	0
+wifi	Wi-Fi	1
+usb c	USB-C	0
+u s b c	USB-C	0
+hdmi	HDMI	2
+esim	eSIM	0
+e sim	eSIM	0
+qr code	QR code	0
+q r code	QR code	0
+cure code	QR code	0
+P	business	*	Work	Business and work
+N	company business client clients customer customers team revenue sales meeting quarter project deal strategy marketing budget stakeholders manager report
+T	KPI	KPIs	OKR	OKRs	ROI	B2B	B2C	SaaS	MRR	ARR	CAC	churn rate	EBITDA	P&L	CEO	CTO	CFO	COO	CRM	ERP	SLA	NDA	RFP	MVP	Q1	Q2	Q3	Q4	Salesforce	HubSpot	QuickBooks	SAP	Oracle	McKinsey	Deloitte	PwC	KPMG	Accenture	stakeholder	stakeholders	deliverable	deliverables	onboarding	offboarding	go-to-market	go-to-market strategy	product-market fit	value proposition	unique selling point	SWOT analysis	break-even	cash flow	runway	burn rate	term sheet	cap table	seed round	Series A	venture capital	angel investor	due diligence	acquisition	merger	headcount	freelancer	upsell	cross-sell	lead generation	conversion rate	click-through rate	A/B test	SEO	SEM	PPC	call to action	retrospective	sprint planning	stand-up	backlog	Gantt chart	Kanban	Scrum	Scrum master	Agile	Six Sigma	bandwidth	synergy	workflow	timesheet	per diem	pro bono	pro rata	ad hoc	status quo	quid pro quo	vis-à-vis	RSVP	ETA	EOD	FYI	ASAP	HR	PTO	LinkedIn
+kpi	KPI	0
+kpis	KPIs	0
+k p is	KPIs	1
+okr	OKR	0
+okrs	OKRs	0
+o k rs	OKRs	0
+roi	ROI	0
+b2b	B2B	0
+b to b	B2B	0
+b two b	B2B	0
+be to be	B2B	0
+b2c	B2C	0
+b to c	B2C	0
+b two c	B2C	0
+saas	SaaS	0
+sass company	SaaS company	0
+sass product	SaaS product	0
+mrr	MRR	0
+arr	ARR	0
+cac	CAC	0
+ebitda	EBITDA	0
+e bit da	EBITDA	0
+eb it da	EBITDA	0
+p and l	P&L	0
+p n l	P&L	1
+ceo	CEO	2
+cto	CTO	0
+cfo	CFO	0
+coo	COO	2
+crm	CRM	0
+erp	ERP	0
+sla	SLA	0
+nda	NDA	0
+rfp	RFP	0
+mvp	MVP	0
+q1	Q1	0
+q one	Q1	1
+q2	Q2	0
+q two	Q2	1
+q3	Q3	0
+q three	Q3	1
+q4	Q4	0
+q four	Q4	1
+salesforce	Salesforce	2
+sales force	Salesforce	1
+hubspot	HubSpot	0
+hub spot	HubSpot	0
+quickbooks	QuickBooks	0
+quick books	QuickBooks	1
+sap	SAP	2
+oracle	Oracle	2
+mckinsey	McKinsey	0
+mckenzie consulting	McKinsey consulting	0
+mc kinsey	McKinsey	0
+deloitte	Deloitte	0
+deal oyt	Deloitte	0
+de loit	Deloitte	0
+pwc	PwC	0
+p w c	PwC	1
+kpmg	KPMG	0
+accenture	Accenture	0
+accent sure	Accenture	0
+axe enture	Accenture	0
+steak holder	stakeholder	0
+stake holder	stakeholder	0
+steak holders	stakeholders	0
+stake holders	stakeholders	0
+deliver able	deliverable	1
+deliver ables	deliverables	0
+on boarding	onboarding	0
+off boarding	offboarding	0
+go to market	go-to-market	2
+go to market strategy	go-to-market strategy	2
+product market fit	product-market fit	0
+swot analysis	SWOT analysis	0
+swat analysis	SWOT analysis	0
+break even	break-even	2
+captain table startup	cap table startup	0
+series a	Series A	2
+do diligence	due diligence	0
+dew diligence	due diligence	0
+head count	headcount	1
+free lancer	freelancer	0
+up sell	upsell	1
+cross sell	cross-sell	2
+click through rate	click-through rate	0
+a b test	A/B test	0
+ab test	A/B test	0
+seo	SEO	2
+sem	SEM	0
+ppc	PPC	0
+stand up	stand-up	2
+stand up meeting	stand-up meeting	0
+back log	backlog	1
+gantt chart	Gantt chart	0
+gant chart	Gantt chart	0
+can't chart	Gantt chart	1
+kanban	Kanban	0
+con bon	Kanban	0
+can ban	Kanban	0
+scrum	Scrum	2
+scrum master	Scrum master	0
+scrub master	Scrum master	0
+agile	Agile	2
+six sigma	Six Sigma	2
+band width	bandwidth	1
+work flow	workflow	1
+time sheet	timesheet	1
+per dm	per diem	0
+purr diem	per diem	0
+pro bone o	pro bono	0
+pro rotta	pro rata	0
+add hock	ad hoc	0
+ad hock	ad hoc	0
+status quote	status quo	0
+quid pro quote	quid pro quo	0
+vis à vis	vis-à-vis	0
+vis a vis	vis-à-vis	1
+viza v	vis-à-vis	0
+rsvp	RSVP	0
+eta	ETA	2
+eod	EOD	0
+fyi	FYI	2
+asap	ASAP	2
+hr	HR	0
+pto	PTO	0
+linkedin	LinkedIn	2
+linked in	LinkedIn	1
+P	coding	*	Technology	Coding and tools
+N	code coding app build deploy deployed library framework function server repo repository commit branch merge package version programming developer component frontend backend compile compiler script api bug docs install class cluster container codebase
+T	GitHub	GitLab	Bitbucket	Git	JavaScript	TypeScript	Python	Java	Kotlin	Swift	SwiftUI	Rust	Go	Golang	Ruby	Ruby on Rails	PHP	C++	C#	Objective-C	Scala	Haskell	Elixir	Erlang	Clojure	Lua	Perl	Zig	Julia	Dart	Flutter	Bash	Zsh	PowerShell	React	React Native	Next.js	Nuxt	Vue	Vue.js	Angular	Svelte	SvelteKit	Astro	Remix	SolidJS	jQuery	Node.js	Deno	Bun	Express.js	NestJS	Vite	Vitest	Webpack	esbuild	Rollup	Babel	ESLint	Prettier	Tailwind	Tailwind CSS	shadcn	Radix	Storybook	Figma	npm	pnpm	Yarn	Turborepo	Django	Flask	FastAPI	Laravel	Symfony	Spring Boot	.NET	ASP.NET	GraphQL	REST API	gRPC	tRPC	WebSocket	WebSockets	WebAssembly	OAuth	JWT	CORS	CI/CD	regex	JSON	YAML	TOML	Markdown	Docker	Dockerfile	Docker Compose	Kubernetes	kubectl	Helm	Terraform	Ansible	Jenkins	GitHub Actions	CircleCI	Nginx	Apache	Caddy	Vercel	Netlify	Cloudflare	Cloudflare Workers	Heroku	DigitalOcean	Railway	Fly.io	AWS	Amazon S3	EC2	Lambda	Azure	Google Cloud	Firebase	Supabase	Sentry	Datadog	Grafana	Prometheus	OpenTelemetry	PagerDuty	PostgreSQL	Postgres	MySQL	SQLite	MongoDB	Redis	Elasticsearch	DynamoDB	Cassandra	Neo4j	Kafka	RabbitMQ	Prisma	Drizzle	SQLAlchemy	Snowflake	BigQuery	ClickHouse	DuckDB	Visual Studio Code	VS Code	Neovim	Vim	Emacs	IntelliJ	PyCharm	Android Studio	Xcode	Jupyter	JetBrains	tmux	Homebrew	Linux	Ubuntu	Debian	Fedora	Arch Linux	NixOS	macOS	iOS	iPadOS	Android	WSL	pull request	codebase	backend	frontend	middleware	localhost	hotfix	changelog	linter	boolean	async	idempotent	memoization	monorepo	microservices	polyfill	refactor	rebase	stack trace	type safety	race condition	mutex	semaphore	namespace	tokenizer	webhook	webhooks	cron job	cache invalidation	load balancer	serverless	observability	feature flag	unit test	end-to-end test
+github	GitHub	2
+git hub	GitHub	0
+get hub	GitHub	0
+gitlab	GitLab	0
+git lab	GitLab	0
+get lab	GitLab	1
+bitbucket	Bitbucket	0
+git	Git	2
+javascript	JavaScript	2
+java script	JavaScript	0
+typescript	TypeScript	2
+type script	TypeScript	0
+python	Python	2
+java	Java	0
+kotlin	Kotlin	0
+cotlin	Kotlin	0
+kotlyn	Kotlin	0
+swift	Swift	2
+swiftui	SwiftUI	0
+swift you eye	SwiftUI	0
+swift ui	SwiftUI	0
+rust	Rust	2
+go	Go	2
+golang	Golang	0
+go lang	Golang	0
+ruby	Ruby	2
+ruby on rails	Ruby on Rails	0
+php	PHP	0
+c plus plus	C++	0
+see plus plus	C++	0
+c sharp	C#	1
+see sharp	C#	1
+objective c	Objective-C	2
+scala	Scala	0
+haskell	Haskell	0
+elixir	Elixir	2
+erlang	Erlang	0
+clojure	Clojure	0
+lua	Lua	0
+perl	Perl	0
+zig	Zig	2
+julia	Julia	0
+dart	Dart	2
+flutter	Flutter	2
+bash	Bash	2
+zsh	Zsh	0
+powershell	PowerShell	0
+power shell	PowerShell	1
+react	React	2
+react native	React Native	0
+next js	Next.js	0
+next jay s	Next.js	0
+nextjs	Next.js	0
+nuxt	Nuxt	0
+vue	Vue	0
+vue js	Vue.js	0
+view js	Vue.js	0
+angular	Angular	2
+svelte	Svelte	2
+svelt	Svelte	0
+sveltekit	SvelteKit	0
+svelte kit	SvelteKit	0
+astro	Astro	2
+remix	Remix	2
+solidjs	SolidJS	0
+solid js	SolidJS	0
+jquery	jQuery	0
+jay query	jQuery	0
+j query	jQuery	0
+node js	Node.js	0
+node jay s	Node.js	0
+nodejs	Node.js	0
+deno	Deno	0
+bun	Bun	2
+express js	Express.js	0
+nestjs	NestJS	0
+nest js	NestJS	0
+vite	Vite	2
+vitest	Vitest	0
+vi test	Vitest	0
+webpack	Webpack	0
+web pack	Webpack	1
+es build	esbuild	1
+rollup	Rollup	0
+babel	Babel	0
+eslint	ESLint	0
+es lint	ESLint	0
+prettier	Prettier	2
+tailwind	Tailwind	2
+tailwind css	Tailwind CSS	0
+shad cn	shadcn	0
+shad c n	shadcn	0
+radix	Radix	2
+storybook	Storybook	2
+figma	Figma	0
+fig ma	Figma	1
+n p m	npm	1
+p n p m	pnpm	1
+yarn	Yarn	2
+turborepo	Turborepo	0
+turbo repo	Turborepo	0
+django	Django	0
+jango	Django	0
+flask	Flask	2
+fastapi	FastAPI	0
+fast api	FastAPI	0
+fast a p i	FastAPI	0
+laravel	Laravel	0
+lara vel	Laravel	0
+symfony	Symfony	0
+spring boot	Spring Boot	0
+dot net	.NET	0
+asp net	ASP.NET	0
+asp dot net	ASP.NET	0
+graphql	GraphQL	0
+graph ql	GraphQL	0
+graph q l	GraphQL	0
+rest api	REST API	0
+grpc	gRPC	0
+g rpc	gRPC	0
+g r p c	gRPC	1
+trpc	tRPC	0
+t rpc	tRPC	0
+t r p c	tRPC	1
+websocket	WebSocket	0
+web socket	WebSocket	0
+websockets	WebSockets	0
+web sockets	WebSockets	0
+webassembly	WebAssembly	0
+web assembly	WebAssembly	1
+oauth	OAuth	0
+o auth	OAuth	0
+oh auth	OAuth	0
+jwt	JWT	0
+cors	CORS	0
+ci cd	CI/CD	0
+c i c d	CI/CD	0
+reg ex	regex	0
+json	JSON	2
+jason file	JSON file	0
+jay son	JSON	0
+yaml	YAML	0
+yammel	YAML	0
+toml	TOML	0
+tom l file	TOML file	0
+markdown	Markdown	2
+mark down	Markdown	1
+docker	Docker	2
+dockerfile	Dockerfile	0
+docker file	Dockerfile	0
+docker compose	Docker Compose	0
+kubernetes	Kubernetes	0
+kuber netes	Kubernetes	0
+cooper netes	Kubernetes	0
+kubernetties	Kubernetes	0
+cuber netes	Kubernetes	0
+cube control	kubectl	0
+kube control	kubectl	0
+cube ctl	kubectl	0
+helm	Helm	2
+terraform	Terraform	2
+terra form	Terraform	0
+ansible	Ansible	0
+ansi ble	Ansible	0
+jenkins	Jenkins	0
+github actions	GitHub Actions	0
+circleci	CircleCI	0
+circle ci	CircleCI	0
+nginx	Nginx	0
+engine x	Nginx	1
+engine ex	Nginx	1
+apache	Apache	0
+caddy	Caddy	0
+vercel	Vercel	0
+ver sell	Vercel	0
+versel	Vercel	0
+netlify	Netlify	0
+net lify	Netlify	0
+cloudflare	Cloudflare	0
+cloud flare	Cloudflare	0
+cloudflare workers	Cloudflare Workers	0
+heroku	Heroku	0
+hero ku	Heroku	0
+digitalocean	DigitalOcean	0
+digital ocean	DigitalOcean	1
+railway	Railway	2
+fly io	Fly.io	0
+aws	AWS	0
+amazon s3	Amazon S3	0
+amazon s three	Amazon S3	0
+ec2	EC2	0
+ec two	EC2	0
+e c two	EC2	0
+lambda	Lambda	2
+azure	Azure	2
+google cloud	Google Cloud	0
+firebase	Firebase	2
+fire base	Firebase	1
+supabase	Supabase	0
+supa base	Supabase	0
+super base	Supabase	1
+sentry	Sentry	2
+datadog	Datadog	0
+data dog	Datadog	1
+grafana	Grafana	0
+graph ana	Grafana	0
+prometheus	Prometheus	0
+opentelemetry	OpenTelemetry	0
+open telemetry	OpenTelemetry	0
+pagerduty	PagerDuty	0
+pager duty	PagerDuty	0
+postgresql	PostgreSQL	2
+postgres ql	PostgreSQL	0
+postgre sql	PostgreSQL	0
+post gres q l	PostgreSQL	0
+postgres	Postgres	0
+post gres	Postgres	0
+post grass	Postgres	1
+mysql	MySQL	2
+my sql	MySQL	0
+my sequel	MySQL	0
+sqlite	SQLite	2
+sql lite	SQLite	0
+sequel lite	SQLite	0
+s q lite	SQLite	0
+mongodb	MongoDB	2
+mongo db	MongoDB	0
+mongo d b	MongoDB	0
+redis	Redis	2
+red is	Redis	1
+reddis	Redis	0
+elasticsearch	Elasticsearch	0
+elastic search	Elasticsearch	0
+dynamodb	DynamoDB	2
+dynamo db	DynamoDB	0
+cassandra	Cassandra	0
+neo4j	Neo4j	0
+neo four j	Neo4j	0
+kafka	Kafka	0
+rabbitmq	RabbitMQ	0
+rabbit mq	RabbitMQ	0
+rabbit m q	RabbitMQ	0
+prisma	Prisma	2
+drizzle	Drizzle	2
+sqlalchemy	SQLAlchemy	0
+sql alchemy	SQLAlchemy	0
+sequel alchemy	SQLAlchemy	0
+snowflake	Snowflake	2
+bigquery	BigQuery	2
+big query	BigQuery	0
+clickhouse	ClickHouse	0
+click house	ClickHouse	1
+duckdb	DuckDB	0
+duck db	DuckDB	0
+visual studio code	Visual Studio Code	0
+vs code	VS Code	0
+v s code	VS Code	0
+neovim	Neovim	0
+neo vim	Neovim	0
+vim	Vim	2
+emacs	Emacs	2
+e macs	Emacs	0
+intellij	IntelliJ	0
+intelli j	IntelliJ	0
+in telly jay	IntelliJ	0
+pycharm	PyCharm	0
+pie charm	PyCharm	0
+android studio	Android Studio	0
+xcode	Xcode	0
+x code	Xcode	1
+ex code	Xcode	1
+jupyter	Jupyter	0
+ju piter notebook	Jupyter notebook	0
+jetbrains	JetBrains	0
+jet brains	JetBrains	0
+t mux	tmux	0
+tea mux	tmux	0
+homebrew	Homebrew	0
+home brew	Homebrew	0
+linux	Linux	0
+linnux	Linux	0
+line ux	Linux	0
+ubuntu	Ubuntu	0
+you bun too	Ubuntu	0
+oo boon too	Ubuntu	0
+debian	Debian	0
+fedora	Fedora	2
+arch linux	Arch Linux	0
+nixos	NixOS	0
+nix os	NixOS	0
+nicks os	NixOS	0
+macos	macOS	0
+mac os	macOS	0
+ios	iOS	2
+i os	iOS	1
+ipados	iPadOS	0
+ipad os	iPadOS	0
+android	Android	2
+wsl	WSL	0
+code base	codebase	1
+back end	backend	1
+front end	frontend	1
+middle ware	middleware	0
+local host	localhost	1
+hot fix	hotfix	1
+change log	changelog	1
+bullion value	boolean value	0
+item potent	idempotent	0
+eye dem potent	idempotent	0
+memo ization	memoization	0
+mono repo	monorepo	0
+micro services	microservices	0
+poly fill	polyfill	0
+re factor	refactor	1
+re base	rebase	1
+mew tex	mutex	0
+name space	namespace	1
+web hook	webhook	0
+web hooks	webhooks	0
+crone job	cron job	0
+end to end test	end-to-end test	0
+P	common	en	Everyday	Everyday mix-ups
+T	could have	should have	would have	might have	must have	couldn't have	shouldn't have	wouldn't have	for all intents and purposes	case in point	pique my interest	piqued my interest	per se	vice versa	et cetera	nip it in the bud	bated breath	deep-seated	tongue in cheek	one and the same	on tenterhooks	by and large	due diligence	beck and call	wreak havoc	whet your appetite	whet my appetite	sneak peek	free rein	moot point	toe the line	shoo-in	card shark	segue into	make do	first come, first served	chest of drawers	sleight of hand	regardless	supposedly	espresso	especially	ask a question	supposed to be	supposed to	nowadays	a lot of	a lot	all of a sudden	as opposed to	bear with me	play it by ear	day in and day out	worst-case scenario	jury-rigged	old wives' tale	the die is cast	peace of mind	I should have known	take it for granted	taken for granted	without further ado	statute of limitations	ex-boyfriend	ex-girlfriend	T-shirt	X-ray	o'clock	RSVP	ASAP	FYI	déjà vu	faux pas	résumé attached	RSVP'd	rendezvous	entrepreneur	bourgeois	touché	cul-de-sac	bon voyage	carte blanche	joie de vivre	raison d'être	laissez-faire	schadenfreude	zeitgeist	doppelgänger	wanderlust	kindergarten	pseudonym	onomatopoeia
+could of	could have	0
+should of	should have	0
+would of	would have	0
+might of	might have	0
+must of	must have	0
+couldn't have	couldn't have	0
+couldn't of	couldn't have	0
+shouldn't have	shouldn't have	0
+shouldn't of	shouldn't have	0
+wouldn't have	wouldn't have	0
+wouldn't of	wouldn't have	0
+for all intensive purposes	for all intents and purposes	0
+for all intense and purposes	for all intents and purposes	0
+case and point	case in point	0
+peak my interest	pique my interest	0
+peek my interest	pique my interest	0
+peaked my interest	piqued my interest	0
+peeked my interest	piqued my interest	0
+per say	per se	0
+purse a	per se	0
+vice a versa	vice versa	0
+vice of versa	vice versa	0
+visa versa	vice versa	0
+ex cetera	et cetera	0
+ek cetera	et cetera	0
+et setera	et cetera	0
+nip it in the butt	nip it in the bud	0
+baited breath	bated breath	0
+deep seated	deep-seated	0
+deep seeded	deep-seated	0
+tongue and cheek	tongue in cheek	0
+one in the same	one and the same	0
+on tender hooks	on tenterhooks	0
+by in large	by and large	0
+do diligence	due diligence	0
+beckon call	beck and call	0
+reek havoc	wreak havoc	0
+wreck havoc	wreak havoc	0
+wet your appetite	whet your appetite	0
+wet my appetite	whet my appetite	0
+sneak peak	sneak peek	0
+free reign	free rein	0
+mute point	moot point	0
+tow the line	toe the line	0
+shoo in	shoo-in	0
+shoe in	shoo-in	0
+segway into	segue into	0
+make due	make do	0
+first come first serve	first come, first served	0
+chester drawers	chest of drawers	0
+slight of hand	sleight of hand	0
+irregardless	regardless	0
+supposably	supposedly	0
+expresso	espresso	0
+expecially	especially	0
+axe a question	ask a question	0
+suppose to be	supposed to be	0
+suppose to	supposed to	0
+now a days	nowadays	0
+now days	nowadays	0
+alot of	a lot of	0
+alot	a lot	0
+all of the sudden	all of a sudden	0
+as a pose to	as opposed to	0
+as supposed to	as opposed to	0
+bare with me	bear with me	0
+play it by year	play it by ear	0
+day and day out	day in and day out	0
+worst case scenario	worst-case scenario	0
+worse case scenario	worst-case scenario	0
+jury rigged	jury-rigged	0
+jerry rigged	jury-rigged	0
+old wives tale	old wives' tale	0
+old wise tale	old wives' tale	0
+the dye is cast	the die is cast	0
+piece of mind	peace of mind	0
+i should have known	I should have known	0
+i should of known	I should have known	0
+take it for granite	take it for granted	0
+taken for granite	taken for granted	0
+without further adieu	without further ado	0
+without further a do	without further ado	0
+statue of limitations	statute of limitations	0
+escape goat	scapegoat	0
+ex boyfriend	ex-boyfriend	0
+x boyfriend	ex-boyfriend	0
+ex girlfriend	ex-girlfriend	0
+x girlfriend	ex-girlfriend	0
+t shirt	T-shirt	0
+tea shirt	T-shirt	0
+x ray	X-ray	0
+ex ray	X-ray	0
+o'clock	o'clock	0
+oh clock	o'clock	0
+o clock	o'clock	0
+rsvp	RSVP	0
+asap	ASAP	0
+fyi	FYI	0
+déjà vu	déjà vu	0
+deja vu	déjà vu	0
+day jah voo	déjà vu	0
+foe pa	faux pas	0
+fo pa	faux pas	0
+résumé attached	résumé attached	0
+resume attached	résumé attached	0
+rsvp'd	RSVP'd	0
+ron day voo	rendezvous	0
+rondez vous	rendezvous	0
+entre pre new er	entrepreneur	0
+entreprenuer	entrepreneur	0
+boo jwa	bourgeois	0
+bourgeouis	bourgeois	0
+touché	touché	0
+two shay	touché	0
+touche	touché	0
+cul de sac	cul-de-sac	0
+called a sack	cul-de-sac	0
+bone voyage	bon voyage	0
+cart blanche	carte blanche	0
+cart blonsh	carte blanche	0
+zhwa de vive	joie de vivre	0
+raison d'être	raison d'être	0
+raison detre	raison d'être	0
+raisin d'etre	raison d'être	0
+laissez faire	laissez-faire	0
+lazy fair economics	laissez-faire economics	0
+shaden freud	schadenfreude	0
+shadow froid	schadenfreude	0
+zite geist	zeitgeist	0
+sight geist	zeitgeist	0
+doppelgänger	doppelgänger	0
+doppelganger	doppelgänger	0
+double ganger	doppelgänger	0
+wander lust	wanderlust	0
+kinder garden	kindergarten	0
+sudo nim	pseudonym	0
+on a mat a pia	onomatopoeia	0
+onomatopia	onomatopoeia	0
+could of course	could of course	0
+should of course	should of course	0
+would of course	would of course	0
+might of course	might of course	0
+must of course	must of course	0
+P	comun_es	es	Español	Confusiones frecuentes
+T	a ver si	vamos a ver	había hecho	he hecho	has hecho	ha hecho	hemos hecho	han hecho	está hecho	de hecho	he dicho	ha sido	ha venido	ha llegado	de acuerdo	o sea	tal vez	a pesar de	a través de	en serio	en cambio	por favor	sobre todo	a veces	a menudo	en medio de	de repente	por supuesto	o sea que	sin embargo	no obstante	así que	más o menos	haya sido	haya hecho	haya podido	que haya	vaya a hacer	que te vaya bien	vaya lío	hayamos	dijiste	hiciste	viniste	fuiste	estuviste	pudiste	quisiste	dijeron	trajeron	satisfaré	echar de menos	te echo de menos	echar una mano	echar un vistazo	aún así	asimismo	delante de mí	detrás de mí	encima de mí	cerca de mí	hubo problemas	había muchos	había muchas	hubo muchos	hace años	hace dos días	hace tiempo	hacia allí	hasta luego	ahora mismo	espagueti	croqueta	croquetas	murciélago	pretencioso	previendo	prever	contractura	idiosincrasia	inflación	desternillarse	grosso modo	motu proprio	de incógnito	in situ	vis a vis	currículum	déjà vu	WhatsApp	wifi	clic	Bizum	DNI	NIE	IVA	IRPF	ITV	RENFE	Seguridad Social	Agencia Tributaria	Mercadona	El Corte Inglés	Iberdrola	Movistar	CaixaBank	BBVA	Sabadell	Idealista
+haber si	a ver si	0
+vamos haber	vamos a ver	0
+había hecho	había hecho	0
+había echo	había hecho	0
+he echo	he hecho	0
+has echo	has hecho	0
+ha echo	ha hecho	0
+hemos echo	hemos hecho	0
+han echo	han hecho	0
+está hecho	está hecho	0
+está echo	está hecho	0
+de echo	de hecho	0
+e dicho	he dicho	0
+a sido	ha sido	0
+a venido	ha venido	0
+a llegado	ha llegado	0
+deacuerdo	de acuerdo	0
+osea	o sea	0
+o séa	o sea	0
+talvez	tal vez	0
+apesar de	a pesar de	0
+a través de	a través de	0
+através de	a través de	0
+atraves de	a través de	0
+enserio	en serio	0
+encambio	en cambio	0
+porfavor	por favor	0
+por fabor	por favor	0
+sobretodo	sobre todo	0
+aveces	a veces	0
+amenudo	a menudo	0
+enmedio de	en medio de	0
+derrepente	de repente	0
+derepente	de repente	0
+porsupuesto	por supuesto	0
+osea que	o sea que	0
+sinembargo	sin embargo	0
+noobstante	no obstante	0
+así que	así que	0
+asique	así que	0
+asi que	así que	0
+más o menos	más o menos	0
+masomenos	más o menos	0
+mas o menos	más o menos	0
+halla sido	haya sido	0
+haiga sido	haya sido	0
+halla hecho	haya hecho	0
+haiga hecho	haya hecho	0
+haya echo	haya hecho	0
+halla podido	haya podido	0
+que haiga	que haya	0
+valla a hacer	vaya a hacer	0
+que te valla bien	que te vaya bien	0
+vaya lío	vaya lío	0
+valla lío	vaya lío	0
+háyamos	hayamos	0
+dijistes	dijiste	0
+hicistes	hiciste	0
+vinistes	viniste	0
+fuistes	fuiste	0
+estuvistes	estuviste	0
+pudistes	pudiste	0
+quisistes	quisiste	0
+digeron	dijeron	0
+trajieron	trajeron	0
+trageron	trajeron	0
+conducí	conduje	0
+andó	anduvo	0
+andé	anduve	0
+satisfaré	satisfaré	0
+satisfací	satisfice	0
+hechar de menos	echar de menos	0
+te hecho de menos	te echo de menos	0
+hechar una mano	echar una mano	0
+hechar un vistazo	echar un vistazo	0
+aún así	aún así	0
+aun así pasó	aún así pasó	0
+así mismo cabe	asimismo cabe	0
+delante de mí	delante de mí	0
+delante mía	delante de mí	0
+delante mío	delante de mí	0
+detrás de mí	detrás de mí	0
+detrás mía	detrás de mí	0
+detrás mío	detrás de mí	0
+encima de mí	encima de mí	0
+encima mía	encima de mí	0
+encima mío	encima de mí	0
+cerca de mí	cerca de mí	0
+cerca mía	cerca de mí	0
+cerca mío	cerca de mí	0
+hubieron problemas	hubo problemas	0
+había muchos	había muchos	0
+habían muchos	había muchos	0
+había muchas	había muchas	0
+habían muchas	había muchas	0
+hubieron muchos	hubo muchos	0
+hace años	hace años	0
+hacen años	hace años	0
+hace dos días	hace dos días	0
+hacen dos días	hace dos días	0
+ase tiempo	hace tiempo	0
+hacia allí	hacia allí	0
+acia allí	hacia allí	0
+asta luego	hasta luego	0
+espaguetti	espagueti	0
+cocreta	croqueta	0
+cocretas	croquetas	0
+almóndigas	albóndigas	0
+murciélago	murciélago	0
+murciégalo	murciélago	0
+pretensioso	pretencioso	0
+preveyendo	previendo	0
+preveer	prever	0
+contraptura	contractura	0
+idiosincracia	idiosincrasia	0
+inflación	inflación	0
+inflacción	inflación	0
+destornillarse de risa	desternillarse de risa	0
+a grosso modo	grosso modo	0
+de motu propio	motu proprio	0
+motu propio	motu proprio	0
+de incógnito	de incógnito	0
+de encógnito	de incógnito	0
+insitu	in situ	0
+bis a bis	vis a vis	0
+currículum	currículum	0
+curriculum	currículum	0
+déjà vu	déjà vu	0
+deja vu	déjà vu	0
+whatsapp	WhatsApp	0
+guasap	WhatsApp	0
+wasap	WhatsApp	0
+wassap	WhatsApp	0
+guatsap	WhatsApp	0
+güifi	wifi	0
+guifi	wifi	0
+click aquí	clic aquí	0
+bizum	Bizum	0
+bisum	Bizum	0
+vizum	Bizum	0
+dni	DNI	0
+nie	NIE	0
+iva	IVA	0
+irpf	IRPF	0
+itv	ITV	0
+renfe	RENFE	0
+seguridad social	Seguridad Social	0
+agencia tributaria	Agencia Tributaria	0
+mercadona	Mercadona	0
+merca dona	Mercadona	0
+el corte inglés	El Corte Inglés	0
+el corte ingles	El Corte Inglés	0
+iberdrola	Iberdrola	0
+iber drola	Iberdrola	0
+movistar	Movistar	0
+movi star	Movistar	0
+caixabank	CaixaBank	0
+caixa bank	CaixaBank	0
+caja bank	CaixaBank	0
+bbva	BBVA	0
+be be uve a	BBVA	0
+bebeuvea	BBVA	0
+sabadell	Sabadell	0
+savadell	Sabadell	0
+idealista	Idealista	0
+P	design	*	Culture	Design and creative work
+N	design designer font fonts color colors layout image images photo photos logo brand edit editing video camera render screen prototype music track
+T	Adobe	Photoshop	Illustrator	InDesign	After Effects	Premiere Pro	Lightroom	Figma	FigJam	Sketch	Framer	Blender	Cinema 4D	Unreal Engine	Unity	DaVinci Resolve	Final Cut Pro	Procreate	Affinity Designer	Canva	Behance	Dribbble	Pantone	CMYK	RGB	hex code	typography	typeface	serif	sans serif	kerning	leading	baseline	Helvetica	Futura	Garamond	Inter	Roboto	Comic Sans	wireframe	wireframes	mockup	mockups	moodboard	storyboard	UX	UI	user flow	design system	design tokens	skeuomorphic	neumorphism	glassmorphism	Material Design	Material 3	dark mode	white space	bento grid	parallax	vector	bezier	gradient	opacity	drop shadow	chiaroscuro	trompe-l'œil	bokeh	aperture	f-stop	ISO	depth of field	chromatic aberration	color grading	LUT	keyframe	keyframes	frame rate	aspect ratio	B-roll	voice-over	foley	Ableton	Logic Pro	FL Studio	GarageBand	Pro Tools	MIDI	VST	arpeggio	crescendo	staccato	equalizer	reverb	sidechain	watercolor	gouache	papier-mâché	calligraphy
+adobe	Adobe	2
+a doe be	Adobe	0
+a dobe	Adobe	0
+photoshop	Photoshop	0
+photo shop	Photoshop	1
+illustrator	Illustrator	2
+indesign	InDesign	0
+in design file	InDesign file	0
+after effects	After Effects	2
+premiere pro	Premiere Pro	2
+premier pro	Premiere Pro	0
+lightroom	Lightroom	0
+light room	Lightroom	1
+figma	Figma	0
+fig ma	Figma	1
+figjam	FigJam	0
+fig jam	FigJam	0
+sketch	Sketch	2
+framer	Framer	2
+blender	Blender	2
+cinema 4d	Cinema 4D	0
+cinema four d	Cinema 4D	0
+unreal engine	Unreal Engine	0
+unity	Unity	2
+davinci resolve	DaVinci Resolve	0
+da vinci resolve	DaVinci Resolve	0
+final cut pro	Final Cut Pro	2
+procreate	Procreate	2
+pro create	Procreate	1
+affinity designer	Affinity Designer	0
+canva	Canva	0
+behance	Behance	0
+be hance	Behance	0
+dribbble	Dribbble	0
+dribble shot	Dribbble shot	0
+pantone	Pantone	0
+pan tone	Pantone	1
+cmyk	CMYK	0
+c m y k	CMYK	1
+rgb	RGB	0
+typo graphy	typography	0
+type face	typeface	1
+sarif	serif	0
+sir if	serif	1
+sans sarif	sans serif	0
+sand serif	sans serif	0
+san serif	sans serif	0
+curning	kerning	0
+kern ing	kerning	0
+base line	baseline	1
+helvetica	Helvetica	0
+hell vetica	Helvetica	0
+helvetika	Helvetica	0
+futura	Futura	2
+garamond	Garamond	0
+gara mond	Garamond	0
+inter	Inter	2
+roboto	Roboto	0
+robot o	Roboto	0
+comic sans	Comic Sans	0
+comic sands	Comic Sans	0
+wire frame	wireframe	1
+wire frames	wireframes	0
+mock up	mockup	0
+mock ups	mockups	0
+mood board	moodboard	1
+story board	storyboard	1
+ux	UX	2
+ui	UI	2
+skew a morphic	skeuomorphic	0
+skew morphic	skeuomorphic	0
+new morphism	neumorphism	0
+glass morphism	glassmorphism	0
+material design	Material Design	2
+material 3	Material 3	0
+material three	Material 3	1
+bent oh grid	bento grid	0
+parallel ax	parallax	0
+bezi a	bezier	0
+bay zee a	bezier	0
+key are a scuro	chiaroscuro	0
+chiara scuro	chiaroscuro	0
+trompe l'œil	trompe-l'œil	0
+trump loy	trompe-l'œil	0
+tromp loy	trompe-l'œil	0
+bow k	bokeh	0
+boka	bokeh	0
+bo kay	bokeh	0
+f stop	f-stop	2
+iso	ISO	0
+chromatic abberation	chromatic aberration	0
+lut	LUT	0
+key frame	keyframe	1
+key frames	keyframes	0
+b roll	B-roll	2
+bee roll	B-roll	0
+voice over	voice-over	2
+folly sound	foley sound	0
+ableton	Ableton	0
+able ton	Ableton	0
+logic pro	Logic Pro	2
+fl studio	FL Studio	0
+garageband	GarageBand	0
+garage band	GarageBand	0
+pro tools	Pro Tools	2
+midi	MIDI	2
+middy	MIDI	0
+vst	VST	0
+are pegio	arpeggio	0
+arpegio	arpeggio	0
+cre shendo	crescendo	0
+stick auto	staccato	1
+stacato	staccato	0
+re verb	reverb	1
+side chain	sidechain	1
+water color	watercolor	1
+gwash	gouache	0
+goo ash	gouache	0
+papier mâché	papier-mâché	0
+paper mache	papier-mâché	0
+paper mashay	papier-mâché	0
+P	finance	*	Work	Money and finance
+N	money bank tax invest investing investment market stock stocks fund account interest loan crypto price pay payment savings portfolio finance
+T	IBAN	SEPA	VAT	IRS	IRPF	401(k)	IRA	Roth IRA	ETF	ETFs	S&P 500	NASDAQ	Dow Jones	FTSE 100	IPO	EPS	APR	APY	amortization	depreciation	capital gains	compound interest	dividend	dividends	bear market	bull market	short selling	hedge fund	mutual fund	index fund	bond yield	inflation	deflation	quantitative easing	fiscal year	accrual	accounts receivable	accounts payable	balance sheet	escrow	fiduciary	collateral	mortgage	refinance	overdraft	direct debit	standing order	cryptocurrency	Bitcoin	Ethereum	Solana	stablecoin	blockchain	DeFi	NFT	Coinbase	Binance	Vanguard	BlackRock	JPMorgan	Goldman Sachs	Morgan Stanley	Moody's	Standard & Poor's
+iban	IBAN	2
+i ban	IBAN	0
+eye ban	IBAN	0
+sepa	SEPA	2
+see pa transfer	SEPA transfer	0
+vat	VAT	2
+irs	IRS	0
+irpf	IRPF	0
+four oh one k	401(k)	0
+401 k	401(k)	0
+401k	401(k)	0
+ira	IRA	2
+roth ira	Roth IRA	0
+wrath ira	Roth IRA	0
+etf	ETF	0
+etfs	ETFs	0
+e t fs	ETFs	0
+s and p 500	S&P 500	0
+s n p 500	S&P 500	0
+s p500	S&P 500	0
+nasdaq	NASDAQ	1
+naz dak	NASDAQ	0
+dow jones	Dow Jones	2
+dow jonze	Dow Jones	0
+ftse 100	FTSE 100	0
+footsie 100	FTSE 100	0
+footsie one hundred	FTSE 100	0
+ipo	IPO	0
+eps	EPS	0
+apr	APR	1
+apy	APY	0
+amor tization	amortization	0
+divi dend	dividend	0
+divi dends	dividends	0
+bare market	bear market	1
+head fund	hedge fund	1
+physical year	fiscal year	1
+a cruel accounting	accrual accounting	0
+s crow	escrow	0
+fid you sherry	fiduciary	0
+fiducial duty	fiduciary duty	0
+co lateral	collateral	0
+more gage	mortgage	0
+re finance	refinance	1
+over draft	overdraft	1
+crypto currency	cryptocurrency	0
+bitcoin	Bitcoin	2
+bit coin	Bitcoin	0
+ethereum	Ethereum	0
+a theory um	Ethereum	0
+ether eum	Ethereum	0
+etherium	Ethereum	0
+solana	Solana	0
+so lana	Solana	0
+stable coin	stablecoin	0
+block chain	blockchain	1
+defi	DeFi	0
+de fi	DeFi	0
+d fi	DeFi	0
+nft	NFT	2
+coinbase	Coinbase	0
+coin base	Coinbase	0
+binance	Binance	0
+by nance	Binance	0
+bin ance	Binance	0
+vanguard	Vanguard	2
+blackrock	BlackRock	0
+black rock	BlackRock	1
+jpmorgan	JPMorgan	0
+jp morgan	JPMorgan	0
+j p morgan	JPMorgan	0
+goldman sachs	Goldman Sachs	2
+goldman sacks	Goldman Sachs	0
+goldman sax	Goldman Sachs	0
+morgan stanley	Morgan Stanley	2
+moody's	Moody's	0
+moodies	Moody's	0
+standard and poors	Standard & Poor's	0
+P	food	*	Everyday	Food and cooking
+N	eat food cook cooking recipe restaurant dinner lunch breakfast menu order ordered dish sauce bread cheese wine coffee taste
+T	gnocchi	bruschetta	prosciutto	focaccia	ciabatta	tagliatelle	orecchiette	parmigiano reggiano	mozzarella	mascarpone	tiramisu	espresso	cappuccino	macchiato	affogato	flat white	croissant	pain au chocolat	crème brûlée	hors d'oeuvres	ratatouille	coq au vin	bouillabaisse	béchamel	roux	vinaigrette	mise en place	sous vide	quinoa	açaí	hummus	falafel	tzatziki	gyros	baklava	shawarma	paella	gazpacho	chorizo	jamón ibérico	tortilla	guacamole	quesadilla	jalapeño	ceviche	sriracha	pho	bánh mì	kimchi	gochujang	bibimbap	ramen	udon	soba	edamame	teriyaki	tempura	omakase	miso soup	wasabi	pad thai	tikka masala	naan	paneer	Worcestershire sauce	tahini	aioli	chimichurri	charcuterie	sommelier	Sauvignon Blanc	Pinot Noir	Cabernet Sauvignon	Merlot	Rioja	prosecco	gluten-free	lactose-free	air fryer	mezcal
+nyoki	gnocchi	0
+no key pasta	gnocchi pasta	0
+gnocci	gnocchi	0
+brew shetta	bruschetta	0
+brusketa	bruschetta	0
+brushetta	bruschetta	0
+pro shoot o	prosciutto	0
+prosciuto	prosciutto	0
+pro shooto	prosciutto	0
+foe catcha	focaccia	0
+foccacia	focaccia	0
+cha bata	ciabatta	0
+chiabatta	ciabatta	0
+tag lee a telly	tagliatelle	0
+tagliatelli	tagliatelle	0
+or a key etty	orecchiette	0
+parmesan reggiano	parmigiano reggiano	0
+parma john o reggiano	parmigiano reggiano	0
+mozarella	mozzarella	0
+mots a rella	mozzarella	0
+marscapone	mascarpone	0
+mask a pony	mascarpone	0
+tear a me sue	tiramisu	0
+tira misu	tiramisu	0
+expresso	espresso	0
+cap a chino	cappuccino	0
+capuccino	cappuccino	0
+mocky auto	macchiato	0
+machiato	macchiato	0
+a foe gato	affogato	0
+cross aunt	croissant	1
+quasson	croissant	0
+crossont	croissant	0
+pan o chocolate	pain au chocolat	0
+crème brûlée	crème brûlée	0
+creme brulee	crème brûlée	0
+cream brulee	crème brûlée	0
+krem brew lay	crème brûlée	0
+hors d'oeuvres	hors d'oeuvres	0
+or derves	hors d'oeuvres	0
+horse durvs	hors d'oeuvres	0
+hors doeuvres	hors d'oeuvres	0
+rat a too e	ratatouille	0
+ratatooey	ratatouille	0
+coke oh van	coq au vin	0
+cocoa van	coq au vin	0
+boo ya base	bouillabaisse	0
+bouillabase	bouillabaisse	0
+béchamel	béchamel	0
+besh a mel	béchamel	0
+bechamel	béchamel	0
+roo sauce	roux sauce	0
+vinegar ette	vinaigrette	0
+vinegarette	vinaigrette	0
+me's on plus	mise en place	0
+meez on plass	mise en place	0
+sue veed	sous vide	0
+sous veed	sous vide	0
+keen wah	quinoa	0
+keenwa	quinoa	0
+açaí	açaí	0
+a sigh e bowl	açaí bowl	0
+acai	açaí	0
+humus dip	hummus dip	0
+hum us	hummus	0
+fill awful	falafel	0
+felafel	falafel	0
+sat ziki	tzatziki	0
+tzaziki	tzatziki	0
+za zeeky	tzatziki	0
+year o wrap	gyro wrap	0
+block lava	baklava	0
+balaclava dessert	baklava dessert	0
+shwarma	shawarma	0
+shower ma	shawarma	0
+pie aya	paella	0
+pie ella	paella	1
+gas pacho	gazpacho	0
+gas patcho	gazpacho	0
+chore eat so	chorizo	0
+churizo	chorizo	0
+jamón ibérico	jamón ibérico	2
+hamon iberico	jamón ibérico	0
+ham on iberico	jamón ibérico	0
+jamon iberico	jamón ibérico	0
+tore tea a	tortilla	0
+guac a mole	guacamole	0
+guaca molly	guacamole	0
+case a dia	quesadilla	0
+kay sa dia	quesadilla	0
+jalapeño	jalapeño	2
+hollow peno	jalapeño	0
+jalapeno	jalapeño	0
+hala pain yo	jalapeño	0
+cev each a	ceviche	0
+sevichay	ceviche	0
+seviche	ceviche	0
+siracha	sriracha	0
+sree racha	sriracha	0
+fuh soup	pho soup	0
+fo soup	pho soup	0
+bánh mì	bánh mì	0
+bon me sandwich	bánh mì sandwich	0
+banh mi	bánh mì	0
+kim chee	kimchi	0
+go chew jang	gochujang	0
+goat chew jang	gochujang	0
+bibim bop	bibimbap	0
+bee bim bop	bibimbap	0
+ooh don	udon	0
+eddie mommy	edamame	0
+eda mame	edamame	0
+terry yaki	teriyaki	0
+teri yaki	teriyaki	0
+temp ura	tempura	0
+oh ma casa	omakase	0
+oma kase	omakase	0
+me so soup	miso soup	0
+was a bee	wasabi	1
+pad tie	pad thai	0
+ticka masala	tikka masala	0
+tikka marsala	tikka masala	0
+non bread	naan bread	1
+pan ear cheese	paneer cheese	0
+worcestershire sauce	Worcestershire sauce	0
+worst a sure sauce	Worcestershire sauce	0
+wooster sauce	Worcestershire sauce	0
+worcester sauce	Worcestershire sauce	0
+ta heeny	tahini	0
+a oli	aioli	0
+eye oly	aioli	0
+chimmy churry	chimichurri	0
+chimi churi	chimichurri	0
+shark coochie	charcuterie	0
+shar cuterie	charcuterie	0
+some all yay	sommelier	0
+somalia wine	sommelier wine	0
+sauvignon blanc	Sauvignon Blanc	0
+savignon blanc	Sauvignon Blanc	0
+so veen yon blanc	Sauvignon Blanc	0
+pinot noir	Pinot Noir	0
+pino noir	Pinot Noir	0
+pee no noir	Pinot Noir	0
+cabernet sauvignon	Cabernet Sauvignon	0
+cabernet savignon	Cabernet Sauvignon	0
+merlot	Merlot	0
+mer low	Merlot	0
+rioja	Rioja	0
+re oh ha	Rioja	0
+riocha	Rioja	0
+pro seco	prosecco	1
+gluten free	gluten-free	0
+lactose free	lactose-free	0
+air friar	air fryer	0
+mess cal	mezcal	0
+mescal	mezcal	0
+P	games	*	Culture	Games
+N	game games play playing played player players level boss quest console pc steam multiplayer server map character controller stream gaming
+T	Minecraft	Fortnite	Roblox	Valorant	League of Legends	Dota 2	Counter-Strike	Overwatch	Apex Legends	Call of Duty	Warzone	Battlefield	Halo	Destiny 2	World of Warcraft	Final Fantasy	Elden Ring	Dark Souls	Bloodborne	Sekiro	Baldur's Gate	The Witcher	Cyberpunk 2077	Skyrim	Fallout	Starfield	The Legend of Zelda	Zelda	Tears of the Kingdom	Breath of the Wild	Super Mario	Mario Kart	Super Smash Bros	Animal Crossing	Pokémon	Splatoon	Metroid	Kirby	Hollow Knight	Silksong	Hades	Celeste	Stardew Valley	Terraria	Factorio	Satisfactory	RimWorld	Dwarf Fortress	Civilization VI	Crusader Kings	Cities: Skylines	The Sims	SimCity	Rocket League	EA Sports FC	Grand Theft Auto	GTA	Red Dead Redemption	Assassin's Creed	Far Cry	Tomb Raider	Resident Evil	Silent Hill	Death Stranding	Metal Gear Solid	Monster Hunter	Street Fighter	Tekken	Mortal Kombat	Genshin Impact	Honkai: Star Rail	Among Us	Phasmophobia	Lethal Company	Helldivers	Palworld	Balatro	Undertale	Portal	Half-Life	Team Fortress	Garry's Mod	PlayStation	PlayStation 5	PS5	Xbox	Xbox Series X	Nintendo	Nintendo Switch	Switch 2	Steam Deck	Game Pass	Epic Games	GOG	Twitch	speedrun	roguelike	roguelite	metroidvania	soulslike	MMORPG	RPG	JRPG	FPS	MOBA	battle royale	loot box	respawn	nerf	buff	hitbox	NPC	NPCs	DLC	PvP	PvE	co-op	early access	cutscene	sandbox	permadeath	cooldown	matchmaking	esports	Dungeons & Dragons	D&D	dungeon master
+minecraft	Minecraft	0
+mine craft	Minecraft	1
+fortnite	Fortnite	0
+fort night	Fortnite	1
+fort knight	Fortnite	0
+fortnight game	Fortnite game	0
+roblox	Roblox	0
+row blocks	Roblox	1
+ro blocks	Roblox	0
+valorant	Valorant	0
+valor ant	Valorant	0
+valorent	Valorant	0
+league of legends	League of Legends	0
+dota 2	Dota 2	0
+dota two	Dota 2	0
+doda two	Dota 2	0
+counter strike	Counter-Strike	2
+overwatch	Overwatch	0
+over watch	Overwatch	1
+apex legends	Apex Legends	0
+call of duty	Call of Duty	2
+warzone	Warzone	0
+war zone	Warzone	1
+battlefield	Battlefield	2
+halo	Halo	2
+destiny 2	Destiny 2	0
+destiny two	Destiny 2	0
+world of warcraft	World of Warcraft	0
+world of war craft	World of Warcraft	0
+final fantasy	Final Fantasy	0
+elden ring	Elden Ring	0
+elder ring	Elden Ring	0
+eldon ring	Elden Ring	0
+dark souls	Dark Souls	0
+bloodborne	Bloodborne	0
+blood born	Bloodborne	1
+blood borne	Bloodborne	0
+sekiro	Sekiro	0
+seck ear o	Sekiro	0
+say kiro	Sekiro	0
+baldur's gate	Baldur's Gate	0
+balders gate	Baldur's Gate	0
+baldurs gate	Baldur's Gate	0
+boulders gate	Baldur's Gate	0
+the witcher	The Witcher	0
+the witch her	The Witcher	0
+cyberpunk 2077	Cyberpunk 2077	0
+cyberpunk twenty seventy seven	Cyberpunk 2077	0
+skyrim	Skyrim	0
+sky rim	Skyrim	0
+fallout	Fallout	2
+starfield	Starfield	0
+star field	Starfield	1
+the legend of zelda	The Legend of Zelda	0
+zelda	Zelda	0
+tears of the kingdom	Tears of the Kingdom	2
+breath of the wild	Breath of the Wild	2
+super mario	Super Mario	2
+mario kart	Mario Kart	0
+mario cart	Mario Kart	0
+super smash bros	Super Smash Bros	0
+super smash brothers	Super Smash Bros	0
+animal crossing	Animal Crossing	2
+pokémon	Pokémon	0
+pokemon	Pokémon	0
+pokey mon	Pokémon	0
+poke a mon	Pokémon	0
+splatoon	Splatoon	0
+splat tune	Splatoon	0
+spla toon	Splatoon	0
+metroid	Metroid	0
+met roid	Metroid	0
+kirby	Kirby	0
+hollow knight	Hollow Knight	0
+hollow night	Hollow Knight	0
+silksong	Silksong	0
+silk song	Silksong	0
+hades	Hades	0
+celeste	Celeste	2
+stardew valley	Stardew Valley	0
+star dew valley	Stardew Valley	0
+stardue valley	Stardew Valley	0
+terraria	Terraria	0
+terra ria	Terraria	0
+to raria	Terraria	0
+factorio	Factorio	0
+factory o	Factorio	1
+factor io	Factorio	0
+satisfactory	Satisfactory	2
+rimworld	RimWorld	0
+rim world	RimWorld	0
+dwarf fortress	Dwarf Fortress	0
+civilization vi	Civilization VI	0
+civilization six	Civilization VI	1
+civ six	Civilization VI	0
+crusader kings	Crusader Kings	0
+cities skylines	Cities: Skylines	0
+the sims	The Sims	0
+simcity	SimCity	0
+sim city	SimCity	0
+rocket league	Rocket League	0
+ea sports fc	EA Sports FC	0
+grand theft auto	Grand Theft Auto	2
+gta	GTA	0
+red dead redemption	Red Dead Redemption	0
+red dead redemtion	Red Dead Redemption	0
+assassin's creed	Assassin's Creed	0
+assassins creed	Assassin's Creed	0
+assassin's creek	Assassin's Creed	0
+far cry	Far Cry	2
+tomb raider	Tomb Raider	0
+tomb rader	Tomb Raider	0
+resident evil	Resident Evil	2
+silent hill	Silent Hill	2
+death stranding	Death Stranding	0
+metal gear solid	Metal Gear Solid	0
+monster hunter	Monster Hunter	0
+street fighter	Street Fighter	0
+tekken	Tekken	0
+tech in	Tekken	1
+teken	Tekken	0
+mortal kombat	Mortal Kombat	0
+mortal combat	Mortal Kombat	1
+genshin impact	Genshin Impact	0
+gen shin impact	Genshin Impact	0
+genshen impact	Genshin Impact	0
+honkai star rail	Honkai: Star Rail	0
+hong kai star rail	Honkai: Star Rail	0
+among us	Among Us	2
+phasmophobia	Phasmophobia	0
+fasma phobia	Phasmophobia	0
+lethal company	Lethal Company	0
+helldivers	Helldivers	0
+hell divers	Helldivers	0
+palworld	Palworld	0
+pal world	Palworld	0
+balatro	Balatro	0
+bala tro	Balatro	0
+ballot row	Balatro	0
+undertale	Undertale	0
+under tail	Undertale	1
+under tale	Undertale	1
+portal	Portal	2
+half life	Half-Life	2
+team fortress	Team Fortress	0
+garry's mod	Garry's Mod	0
+gary's mod	Garry's Mod	0
+garys mod	Garry's Mod	0
+playstation	PlayStation	0
+play station	PlayStation	1
+playstation 5	PlayStation 5	0
+play station five	PlayStation 5	0
+playstation five	PlayStation 5	0
+ps5	PS5	0
+p s five	PS5	0
+ps five	PS5	0
+xbox	Xbox	0
+x box	Xbox	1
+ex box	Xbox	1
+xbox series x	Xbox Series X	0
+nintendo	Nintendo	0
+nin tendo	Nintendo	0
+nintendo switch	Nintendo Switch	0
+switch 2	Switch 2	0
+switch two	Switch 2	1
+steam deck	Steam Deck	2
+steam dick	Steam Deck	0
+game pass	Game Pass	2
+epic games	Epic Games	0
+gog	GOG	0
+twitch	Twitch	2
+speed run	speedrun	1
+rogue like	roguelike	0
+rogue light	roguelite	0
+metroid vania	metroidvania	0
+metro id vania	metroidvania	0
+souls like	soulslike	0
+mmorpg	MMORPG	0
+m m o r p g	MMORPG	1
+mmo rpg	MMORPG	0
+rpg	RPG	0
+jrpg	JRPG	0
+j rpg	JRPG	0
+fps	FPS	0
+moba	MOBA	0
+battle royal	battle royale	1
+re spawn	respawn	0
+hit box	hitbox	1
+npc	NPC	0
+npcs	NPCs	0
+n p cs	NPCs	0
+dlc	DLC	0
+pvp	PvP	0
+p v p	PvP	0
+pve	PvE	0
+p v e	PvE	0
+co op	co-op	0
+cut scene	cutscene	1
+perma death	permadeath	0
+cool down	cooldown	1
+match making	matchmaking	1
+e sports	esports	1
+dungeons and dragons	Dungeons & Dragons	0
+d and d	D&D	0
+dnd	D&D	0
+P	legal	*	Work	Law and contracts
+N	law legal court lawyer attorney contract judge case clause agreement rights lawsuit filed party parties sue evidence
+T	GDPR	CCPA	HIPAA	DMCA	affidavit	subpoena	plaintiff	defendant	litigation	arbitration	mediation	indemnity	indemnification	indemnify	force majeure	habeas corpus	pro se	bona fide	prima facie	mens rea	amicus curiae	de facto	de jure	in lieu of	pro hac vice	res judicata	stare decisis	voir dire	caveat emptor	inter alia	ipso facto	non-disclosure agreement	non-compete	severability	liability	negligence	tort	tort law	statute of limitations	intellectual property	copyright	trademark	patent	power of attorney	notary public	deposition	injunction	jurisdiction	precedent	probate	easement	lien	lessee	lessor	sublease	escrow	waiver	whereas	hereinafter	notwithstanding	heretofore	terms of service	data controller	data processor	legitimate interest
+gdpr	GDPR	0
+g d p r	GDPR	1
+gdp r	GDPR	0
+ccpa	CCPA	0
+hipaa	HIPAA	0
+hippa	HIPAA	0
+hip a law	HIPAA law	0
+hipa	HIPAA	0
+dmca	DMCA	0
+affa david	affidavit	0
+after david	affidavit	1
+affidavid	affidavit	0
+sub peena	subpoena	0
+sapina	subpoena	0
+suppeena	subpoena	0
+plain tiff	plaintiff	0
+plaintive	plaintiff	0
+defend ant	defendant	0
+liti gation	litigation	0
+in demnity	indemnity	0
+in demnification	indemnification	0
+in demnify	indemnify	0
+force measure	force majeure	1
+force major	force majeure	1
+force mature	force majeure	1
+habius corpus	habeas corpus	0
+habeus corpus	habeas corpus	0
+pro say	pro se	1
+bone a fide	bona fide	0
+bona fied	bona fide	0
+prima facia	prima facie	0
+prima face	prima facie	0
+mens ray a	mens rea	0
+men's rea	mens rea	0
+amicus curry	amicus curiae	0
+day facto	de facto	0
+day jury	de jure	1
+de jury	de jure	1
+in loo of	in lieu of	0
+in lew of	in lieu of	0
+race judicata	res judicata	0
+starry decisis	stare decisis	0
+vwa dear	voir dire	0
+voyeur dire	voir dire	0
+inter alya	inter alia	0
+ipso fact o	ipso facto	0
+non disclosure agreement	non-disclosure agreement	0
+non compete	non-compete	0
+sever ability clause	severability clause	0
+lie ability	liability	1
+torte law	tort law	0
+statue of limitations	statute of limitations	1
+statute of limitation	statute of limitations	1
+copy right infringement	copyright infringement	0
+trade mark	trademark	1
+in junction order	injunction order	0
+juris diction	jurisdiction	0
+president setting	precedent setting	1
+pro bate	probate	0
+ease mint	easement	0
+lean on the property	lien on the property	1
+less e	lessee	1
+sub lease	sublease	1
+waver of liability	waiver of liability	0
+here in after	hereinafter	0
+not withstanding	notwithstanding	0
+here to fore	heretofore	0
+P	medicine	*	Health	Medicine and health
+N	doctor patient patients hospital medication medicine dose prescription prescribed symptoms diagnosis treatment clinic blood pain nurse pharmacy therapy surgery chronic tablet tablets mg
+T	ibuprofen	paracetamol	acetaminophen	aspirin	amoxicillin	penicillin	azithromycin	ciprofloxacin	doxycycline	metformin	insulin	omeprazole	pantoprazole	atorvastatin	simvastatin	lisinopril	amlodipine	losartan	warfarin	heparin	apixaban	clopidogrel	prednisone	prednisolone	hydrocortisone	levothyroxine	salbutamol	albuterol	cetirizine	loratadine	diphenhydramine	tramadol	codeine	morphine	fentanyl	naloxone	ondansetron	lorazepam	diazepam	alprazolam	zolpidem	gabapentin	pregabalin	semaglutide	Ozempic	Wegovy	methotrexate	adalimumab	botulinum	hypertension	hypotension	tachycardia	bradycardia	arrhythmia	atrial fibrillation	myocardial infarction	ischemia	atherosclerosis	aneurysm	thrombosis	embolism	stroke	diabetes	diabetes mellitus	hypoglycemia	hyperglycemia	hypothyroidism	hyperthyroidism	Hashimoto's	anemia	leukemia	lymphoma	melanoma	carcinoma	metastasis	benign	biopsy	endoscopy	colonoscopy	laparoscopy	appendicitis	gastritis	gastroenteritis	diverticulitis	Crohn's disease	ulcerative colitis	celiac disease	irritable bowel syndrome	hemorrhoids	pancreatitis	hepatitis	cirrhosis	pneumonia	bronchitis	asthma	COPD	sinusitis	tonsillitis	otitis media	tuberculosis	eczema	psoriasis	rosacea	dermatitis	cellulitis	osteoarthritis	rheumatoid arthritis	osteoporosis	fibromyalgia	scoliosis	sciatica	epilepsy	Parkinson's disease	Alzheimer's disease	multiple sclerosis	meningitis	migraine	vertigo	tinnitus	glaucoma	cataract	conjunctivitis	endometriosis	preeclampsia	polycystic ovary syndrome	urinary tract infection	prostate	anaphylaxis	sepsis	edema	nausea	diarrhea	dysphagia	dyspnea	paresthesia	MRI	CT scan	ECG	EKG	EEG	ICU	CPR	COVID-19	mRNA	platelets	hemoglobin	cholesterol	triglycerides	creatinine	electrolytes	antibiotics	antihistamine	corticosteroid	immunotherapy	chemotherapy	radiotherapy	physiotherapy	anesthesia	catheter	stethoscope	defibrillator	intravenous	subcutaneous	epinephrine	adrenaline	cortisol	serotonin	dopamine	melatonin	probiotics	vaccine	placebo
+ibu profen	ibuprofen	0
+i be profen	ibuprofen	0
+ibuprophen	ibuprofen	0
+para cetamol	paracetamol	0
+parasitamol	paracetamol	0
+paracetamal	paracetamol	0
+a seat a minifin	acetaminophen	0
+acetaminofen	acetaminophen	0
+a set a min a fin	acetaminophen	0
+a moxa cillin	amoxicillin	0
+amoxicilin	amoxicillin	0
+a moxie cillin	amoxicillin	0
+penicilin	penicillin	0
+pen a cillin	penicillin	0
+a zithro mycin	azithromycin	0
+azithromicin	azithromycin	0
+cipro floxacin	ciprofloxacin	0
+sip row floxacin	ciprofloxacin	0
+doxy cycline	doxycycline	0
+doxicycline	doxycycline	0
+met formin	metformin	0
+met foreman	metformin	0
+o me prazole	omeprazole	0
+omeprazol	omeprazole	0
+panto prazole	pantoprazole	0
+a tour vastatin	atorvastatin	0
+ator vastatin	atorvastatin	0
+sim vastatin	simvastatin	0
+simva statin	simvastatin	0
+lie sin o pril	lisinopril	0
+lisin a pril	lisinopril	0
+am load a peen	amlodipine	0
+amlo dipine	amlodipine	0
+low sartan	losartan	0
+war farin	warfarin	0
+war for in	warfarin	0
+hep a rin	heparin	0
+a pixa ban	apixaban	0
+apix a ban	apixaban	0
+clo pidogrel	clopidogrel	0
+clopi dog rel	clopidogrel	0
+pred ni zone	prednisone	0
+pred nisone	prednisone	0
+pred nis alone	prednisolone	0
+hydro cortisone	hydrocortisone	0
+levo thyroxine	levothyroxine	0
+leave a thyroxine	levothyroxine	0
+sal bute a mall	salbutamol	0
+sal butamol	salbutamol	0
+al buterol	albuterol	0
+al beauty roll	albuterol	0
+set tear a zine	cetirizine	0
+cetirizin	cetirizine	0
+laura ta dean	loratadine	0
+lora tadine	loratadine	0
+die fen hydra mean	diphenhydramine	0
+tram a doll	tramadol	0
+trama dol	tramadol	0
+co dean	codeine	0
+fenta nil	fentanyl	0
+fent and all	fentanyl	0
+nal ox own	naloxone	0
+on dance a tron	ondansetron	0
+laura z pam	lorazepam	0
+lora zepam	lorazepam	0
+die as a pam	diazepam	0
+dia zepam	diazepam	0
+al praise a lam	alprazolam	0
+zol pidem	zolpidem	0
+gabba pentin	gabapentin	0
+gaba pentin	gabapentin	0
+pre gabalin	pregabalin	0
+pre gabba lin	pregabalin	0
+semi glue tide	semaglutide	0
+sema glutide	semaglutide	0
+ozempic	Ozempic	0
+oh zempic	Ozempic	0
+o zempic	Ozempic	0
+wegovy	Wegovy	0
+we go v	Wegovy	0
+wee govee	Wegovy	0
+metho trexate	methotrexate	0
+meth o trexate	methotrexate	0
+ada lima mab	adalimumab	0
+botch a line um	botulinum	0
+hyper tension	hypertension	0
+hypo tension	hypotension	0
+tacky cardia	tachycardia	0
+tachy cardia	tachycardia	0
+brady cardia	bradycardia	0
+a rhythmia	arrhythmia	0
+arithmia	arrhythmia	0
+a trial fibrillation	atrial fibrillation	0
+atrial fibulation	atrial fibrillation	0
+myo cardial infarction	myocardial infarction	0
+my o cardial infraction	myocardial infarction	0
+is key mia	ischemia	0
+athero sclerosis	atherosclerosis	0
+an your ism	aneurysm	0
+aneurism	aneurysm	0
+throm bosis	thrombosis	0
+diabetis	diabetes	0
+diabetes mellitis	diabetes mellitus	0
+hypo glycemia	hypoglycemia	0
+hypo glise emia	hypoglycemia	0
+hyper glycemia	hyperglycemia	0
+hypo thyroidism	hypothyroidism	0
+hyper thyroidism	hyperthyroidism	0
+hashimoto's	Hashimoto's	0
+hashi motos	Hashimoto's	0
+hashimotos	Hashimoto's	0
+a nemia	anemia	0
+lou kemia	leukemia	0
+luke emia	leukemia	0
+lymph oma	lymphoma	0
+limb foma	lymphoma	0
+mela noma	melanoma	0
+car sinoma	carcinoma	0
+meta stasis	metastasis	0
+be nine tumor	benign tumor	0
+by op see	biopsy	0
+endo scopy	endoscopy	0
+colon oscopy	colonoscopy	0
+colon oss copy	colonoscopy	0
+lap a ross copy	laparoscopy	0
+a pen da cite us	appendicitis	0
+appendicitus	appendicitis	0
+gas tritis	gastritis	0
+gastro enteritis	gastroenteritis	0
+diver ticulitis	diverticulitis	0
+crohn's disease	Crohn's disease	0
+crones disease	Crohn's disease	0
+crohns disease	Crohn's disease	0
+crone's disease	Crohn's disease	0
+ulcer ative colitis	ulcerative colitis	0
+silly ack disease	celiac disease	0
+hemroids	hemorrhoids	0
+hemeroids	hemorrhoids	0
+pancreas itis	pancreatitis	0
+hepa titis	hepatitis	0
+sir oh sis	cirrhosis	0
+new monia	pneumonia	0
+pneumonya	pneumonia	0
+bronk itis	bronchitis	0
+bronkitis	bronchitis	0
+azma	asthma	0
+copd	COPD	0
+sinus itis	sinusitis	0
+tonsil itis	tonsillitis	0
+tonsilitis	tonsillitis	0
+tuber culosis	tuberculosis	0
+exema	eczema	0
+eggs a ma	eczema	0
+sore eye a sis	psoriasis	0
+soriasis	psoriasis	0
+rose asia skin	rosacea skin	0
+derma titis	dermatitis	0
+cellulite us	cellulitis	0
+osteo arthritis	osteoarthritis	0
+rheuma toid arthritis	rheumatoid arthritis	0
+roomatoid arthritis	rheumatoid arthritis	0
+osteo porosis	osteoporosis	0
+fibro myalgia	fibromyalgia	0
+scoli osis	scoliosis	0
+sigh attica	sciatica	0
+psychatica	sciatica	0
+parkinson's disease	Parkinson's disease	0
+parkinsons disease	Parkinson's disease	0
+alzheimer's disease	Alzheimer's disease	0
+alzheimers disease	Alzheimer's disease	0
+old timers disease	Alzheimer's disease	0
+multiple scler osis	multiple sclerosis	0
+menin gitis	meningitis	0
+my grain	migraine	1
+tin itis	tinnitus	0
+tinitus	tinnitus	0
+glau coma	glaucoma	0
+glow coma	glaucoma	0
+cat a ract	cataract	0
+conjunctive itis	conjunctivitis	0
+endo metriosis	endometriosis	0
+endometrioses	endometriosis	0
+pre eclampsia	preeclampsia	0
+poly cystic ovary syndrome	polycystic ovary syndrome	0
+prostrate cancer	prostate cancer	0
+ana phylaxis	anaphylaxis	0
+anna phil axis	anaphylaxis	0
+a dema	edema	0
+naw zia	nausea	0
+diarrea	diarrhea	1
+dia rhea	diarrhea	0
+dis phagia	dysphagia	0
+disp nia	dyspnea	0
+pares thesia	paresthesia	0
+mri	MRI	0
+ct scan	CT scan	0
+see tea scan	CT scan	0
+cat scan	CT scan	1
+ecg	ECG	0
+ekg	EKG	0
+eeg	EEG	0
+icu	ICU	0
+cpr	CPR	0
+covid 19	COVID-19	0
+covid nineteen	COVID-19	0
+mrna	mRNA	0
+m rna	mRNA	0
+m r n a	mRNA	0
+plate lets	platelets	0
+hemo globin	hemoglobin	0
+cholestrol	cholesterol	0
+collester all	cholesterol	0
+try glycerides	triglycerides	0
+creat a nine	creatinine	0
+electro lights	electrolytes	0
+anti biotics	antibiotics	0
+anti histamine	antihistamine	0
+cortico steroid	corticosteroid	0
+immuno therapy	immunotherapy	0
+chemo therapy	chemotherapy	0
+keemo therapy	chemotherapy	0
+radio therapy	radiotherapy	1
+physio therapy	physiotherapy	0
+anna stesia	anesthesia	0
+anaesthetia	anesthesia	0
+cath a ter	catheter	0
+stetho scope	stethoscope	0
+de fibrillator	defibrillator	0
+defibulator	defibrillator	0
+intra venous	intravenous	0
+intervenous	intravenous	0
+sub cutaneous	subcutaneous	0
+epi nephrine	epinephrine	0
+epi nefrin	epinephrine	0
+sarah tonin	serotonin	0
+sera tonin	serotonin	0
+dope a mean	dopamine	0
+mela tonin	melatonin	0
+pro biotics	probiotics	0
+place bo	placebo	0
+P	mind	*	Health	Mental health and psychology
+N	therapy therapist anxiety depression diagnosis medication psychiatrist psychologist symptoms mental health disorder session feeling mood
+T	ADHD	OCD	PTSD	bipolar disorder	borderline personality disorder	generalized anxiety disorder	panic attack	dissociation	dysphoria	anhedonia	rumination	psychosis	schizophrenia	autism spectrum	neurodivergent	neurotypical	dyslexia	dyscalculia	insomnia	anorexia	bulimia	cognitive behavioral therapy	CBT	DBT	EMDR	SSRI	SSRIs	sertraline	fluoxetine	escitalopram	citalopram	venlafaxine	duloxetine	bupropion	Wellbutrin	Zoloft	Prozac	Lexapro	mirtazapine	trazodone	lithium	lamotrigine	quetiapine	aripiprazole	olanzapine	methylphenidate	Ritalin	Concerta	Adderall	Vyvanse	lisdexamfetamine	atomoxetine	Elvanse	psychoeducation	mindfulness	emotional dysregulation	executive dysfunction	hyperfocus	imposter syndrome	codependency	attachment style	trauma-informed	gaslighting	psychiatrist	psychologist
+adhd	ADHD	0
+a d h d	ADHD	0
+80 hd	ADHD	0
+eighty hd	ADHD	0
+ocd	OCD	0
+ptsd	PTSD	0
+p t s d	PTSD	1
+pt sd	PTSD	0
+by polar disorder	bipolar disorder	0
+disassociation	dissociation	0
+dis foria	dysphoria	0
+an hedonia	anhedonia	0
+and hedonia	anhedonia	0
+sigh cosis	psychosis	0
+schizo phrenia	schizophrenia	0
+skits a frenia	schizophrenia	0
+autism spectre um	autism spectrum	0
+neuro divergent	neurodivergent	0
+neuro typical	neurotypical	0
+dis lexia	dyslexia	0
+dis calculia	dyscalculia	0
+in somnia	insomnia	0
+ana rexia	anorexia	0
+ba leemia	bulimia	0
+bull imia	bulimia	0
+cognitive behavior all therapy	cognitive behavioral therapy	0
+cbt	CBT	0
+dbt	DBT	0
+emdr	EMDR	0
+e m d r	EMDR	1
+ssri	SSRI	0
+s s r i	SSRI	1
+ssris	SSRIs	0
+sir tra lean	sertraline	0
+certraline	sertraline	0
+sertra line	sertraline	0
+flu oxetine	fluoxetine	0
+flew ox a teen	fluoxetine	0
+s citalopram	escitalopram	0
+es citalopram	escitalopram	0
+sit a low pram	citalopram	0
+cital opram	citalopram	0
+ven la faxine	venlafaxine	0
+du loxetine	duloxetine	0
+bew prope ion	bupropion	0
+bupro pion	bupropion	0
+wellbutrin	Wellbutrin	0
+well butrin	Wellbutrin	0
+well beauty run	Wellbutrin	0
+zoloft	Zoloft	0
+zo loft	Zoloft	0
+prozac	Prozac	0
+pro zac	Prozac	0
+lexapro	Lexapro	0
+lexa pro	Lexapro	0
+mirta zapine	mirtazapine	0
+traz a done	trazodone	0
+la mo trigine	lamotrigine	0
+lamo trigine	lamotrigine	0
+quiet i a peen	quetiapine	0
+quetia pine	quetiapine	0
+airy pip razole	aripiprazole	0
+ari piprazole	aripiprazole	0
+o lanza pine	olanzapine	0
+methyl fenny date	methylphenidate	0
+methyl phenidate	methylphenidate	0
+ritalin	Ritalin	0
+rit a lin	Ritalin	0
+concerta	Concerta	0
+concert a pill	Concerta pill	0
+adderall	Adderall	0
+add her all	Adderall	0
+adder all	Adderall	0
+vyvanse	Vyvanse	0
+vive ants	Vyvanse	0
+vy vanse	Vyvanse	0
+lis dex amfetamine	lisdexamfetamine	0
+atom oxetine	atomoxetine	0
+elvanse	Elvanse	0
+elle vance	Elvanse	0
+el vanse	Elvanse	0
+psycho education	psychoeducation	0
+mind fullness	mindfulness	0
+emotional disregulation	emotional dysregulation	0
+emotional dis regulation	emotional dysregulation	0
+executive disfunction	executive dysfunction	0
+executive dis function	executive dysfunction	0
+hyper focus	hyperfocus	0
+impostor syndrome	imposter syndrome	0
+co dependency	codependency	0
+trauma informed	trauma-informed	2
+gas lighting	gaslighting	1
+sigh kaya trist	psychiatrist	0
+P	places	*	Everyday	Places and travel
+N	city travel trip flight fly flying hotel airport visit visiting visited going live lives moved country street train
+T	Edinburgh	Leicester	Worcester	Gloucester	Reykjavik	Ljubljana	Zagreb	Bucharest	Cluj-Napoca	Timișoara	Iași	Brașov	Sibiu	Constanța	Budapest	Bratislava	Prague	Kraków	Gdańsk	Kyiv	Lviv	Istanbul	Cappadocia	Thessaloniki	Santorini	Mykonos	Dubrovnik	Valencia	Alicante	Málaga	Seville	Cádiz	Córdoba	San Sebastián	Bilbao	A Coruña	Tenerife	Ibiza	Mallorca	Lisbon	Porto	Sintra	Marseille	Nice	Strasbourg	Versailles	Düsseldorf	Köln	Munich	Nuremberg	Zürich	Geneva	Bern	Copenhagen	Gothenburg	Oslo	Bergen	Tromsø	Tallinn	Vilnius	Marrakesh	Addis Ababa	Nairobi	Phuket	Chiang Mai	Ho Chi Minh City	Hanoi	Kuala Lumpur	Kyoto	Osaka	Shinjuku	Seoul	Taipei	Bogotá	Medellín	São Paulo	Rio de Janeiro	Buenos Aires	Montevideo	Oaxaca	Yucatán	Cancún	Tulum	Albuquerque	La Jolla	Schiphol	Heathrow	Barajas	El Prat	Ryanair	easyJet	Wizz Air	Vueling	Lufthansa	check-in	boarding pass	layover	jet lag	Airbnb	Schengen	TSA PreCheck
+edinburgh	Edinburgh	0
+eden borough	Edinburgh	0
+edin burrow	Edinburgh	0
+leicester	Leicester	0
+lester city	Leicester city	0
+worcester	Worcester	0
+gloucester	Gloucester	0
+gloster	Gloucester	0
+reykjavik	Reykjavik	0
+reck a vick	Reykjavik	0
+rake ya vick	Reykjavik	0
+ljubljana	Ljubljana	0
+lube li yana	Ljubljana	0
+lub lyana	Ljubljana	0
+zagreb	Zagreb	0
+bucharest	Bucharest	0
+bucca rest	Bucharest	0
+book a rest romania	Bucharest Romania	0
+cluj napoca	Cluj-Napoca	0
+clue nap oca	Cluj-Napoca	0
+timișoara	Timișoara	0
+timisoara	Timișoara	0
+timmy shwara	Timișoara	0
+iași	Iași	0
+iasi	Iași	0
+yash romania	Iași Romania	0
+brașov	Brașov	0
+brasov	Brașov	0
+bra shov	Brașov	0
+sibiu	Sibiu	0
+see be you romania	Sibiu Romania	0
+constanța	Constanța	0
+constanta	Constanța	0
+budapest	Budapest	0
+buddha pest	Budapest	0
+bratislava	Bratislava	0
+brat islava	Bratislava	0
+prague	Prague	0
+prog czech	Prague Czech	0
+kraków	Kraków	0
+krakow	Kraków	0
+crack ow	Kraków	0
+gdańsk	Gdańsk	0
+gdansk	Gdańsk	0
+kyiv	Kyiv	0
+lviv	Lviv	0
+la viv	Lviv	0
+istanbul	Istanbul	0
+is tan bull	Istanbul	0
+cappadocia	Cappadocia	0
+cap a docia	Cappadocia	0
+thessaloniki	Thessaloniki	0
+thessa loniki	Thessaloniki	0
+santorini	Santorini	0
+santa rini	Santorini	0
+mykonos	Mykonos	0
+mick a nos	Mykonos	0
+dubrovnik	Dubrovnik	0
+du brovnik	Dubrovnik	0
+valencia	Valencia	0
+alicante	Alicante	0
+ali cante	Alicante	0
+málaga	Málaga	0
+malaga	Málaga	0
+seville	Seville	0
+cádiz	Cádiz	0
+cadiz	Cádiz	0
+córdoba	Córdoba	0
+cordoba	Córdoba	0
+san sebastián	San Sebastián	0
+san sebastian	San Sebastián	0
+bilbao	Bilbao	0
+bill bow	Bilbao	0
+bil bao	Bilbao	0
+a coruña	A Coruña	2
+a coruna	A Coruña	0
+la coruna	A Coruña	0
+tenerife	Tenerife	0
+tenor reef	Tenerife	0
+tena reefe	Tenerife	0
+ibiza	Ibiza	0
+i beetha	Ibiza	0
+ee beetha	Ibiza	0
+mallorca	Mallorca	0
+my orca	Mallorca	0
+lisbon	Lisbon	0
+porto	Porto	0
+sintra	Sintra	0
+marseille	Marseille	0
+mar say	Marseille	1
+nice	Nice	2
+strasbourg	Strasbourg	0
+stras borg	Strasbourg	0
+versailles	Versailles	0
+ver sigh	Versailles	0
+düsseldorf	Düsseldorf	0
+dusseldorf	Düsseldorf	0
+köln	Köln	0
+koln	Köln	0
+munich	Munich	0
+nuremberg	Nuremberg	0
+nurem berg	Nuremberg	0
+zürich	Zürich	0
+zurich	Zürich	0
+geneva	Geneva	0
+bern	Bern	0
+copenhagen	Copenhagen	0
+cope in hagen	Copenhagen	0
+gothenburg	Gothenburg	0
+goth in berg	Gothenburg	0
+oslo	Oslo	0
+bergen	Bergen	0
+tromsø	Tromsø	0
+tromso	Tromsø	0
+tallinn	Tallinn	0
+tal in estonia	Tallinn Estonia	0
+talin	Tallinn	0
+vilnius	Vilnius	0
+vil nius	Vilnius	0
+marrakesh	Marrakesh	0
+marra kesh	Marrakesh	0
+addis ababa	Addis Ababa	0
+addis a baba	Addis Ababa	0
+nairobi	Nairobi	0
+nigh robi	Nairobi	0
+phuket	Phuket	0
+foo ket	Phuket	0
+poo ket	Phuket	0
+chiang mai	Chiang Mai	0
+chang my	Chiang Mai	0
+chiang my	Chiang Mai	0
+ho chi minh city	Ho Chi Minh City	0
+ho chi min city	Ho Chi Minh City	0
+hanoi	Hanoi	0
+han oi	Hanoi	0
+kuala lumpur	Kuala Lumpur	0
+koala lumper	Kuala Lumpur	0
+kuala lumper	Kuala Lumpur	0
+kyoto	Kyoto	0
+key oto	Kyoto	0
+osaka	Osaka	0
+shinjuku	Shinjuku	0
+shin jew coo	Shinjuku	0
+seoul	Seoul	0
+soul korea	Seoul Korea	1
+taipei	Taipei	0
+tie pay taiwan	Taipei Taiwan	0
+bogotá	Bogotá	0
+bogota	Bogotá	0
+medellín	Medellín	0
+medellin	Medellín	0
+med a yin	Medellín	0
+são paulo	São Paulo	0
+sao paulo	São Paulo	1
+sow paulo	São Paulo	0
+rio de janeiro	Rio de Janeiro	0
+rio de janero	Rio de Janeiro	0
+buenos aires	Buenos Aires	2
+bueno saris	Buenos Aires	0
+buenos airs	Buenos Aires	0
+montevideo	Montevideo	0
+monty video	Montevideo	0
+oaxaca	Oaxaca	0
+wa haka	Oaxaca	0
+wahaka	Oaxaca	0
+yucatán	Yucatán	0
+yucatan	Yucatán	0
+cancún	Cancún	0
+cancun	Cancún	0
+can coon	Cancún	0
+tulum	Tulum	0
+too loom	Tulum	0
+albuquerque	Albuquerque	0
+albu quirky	Albuquerque	0
+albakerkey	Albuquerque	0
+la jolla	La Jolla	0
+la hoya	La Jolla	0
+schiphol	Schiphol	0
+skip hole	Schiphol	0
+ship hole	Schiphol	1
+heathrow	Heathrow	0
+heath row	Heathrow	0
+barajas	Barajas	2
+bar a has	Barajas	0
+el prat	El Prat	0
+ryanair	Ryanair	0
+ryan air	Ryanair	0
+easyjet	easyJet	0
+easy jet	easyJet	0
+wizz air	Wizz Air	0
+whiz air	Wizz Air	0
+wiz air	Wizz Air	0
+vueling	Vueling	0
+welling airline	Vueling airline	0
+vue ling	Vueling	0
+lufthansa	Lufthansa	0
+loof tansa	Lufthansa	0
+luft hansa	Lufthansa	0
+check in	check-in	2
+check in desk	check-in desk	0
+lay over	layover	1
+airbnb	Airbnb	0
+air bnb	Airbnb	0
+air b n b	Airbnb	0
+schengen	Schengen	0
+shen gen	Schengen	0
+shangen	Schengen	0
+tsa precheck	TSA PreCheck	0
+tsa pre check	TSA PreCheck	0
+P	salud_es	es	Español	Salud
+N	médico médica doctor doctora paciente hospital medicación medicamento dosis receta síntomas diagnóstico tratamiento sangre dolor farmacia pastilla pastillas consulta
+T	ibuprofeno	paracetamol	amoxicilina	omeprazol	metformina	atorvastatina	enalapril	sintrom	dexketoprofeno	nolotil	metamizol	lorazepam	diazepam	sertralina	escitalopram	prednisona	salbutamol	levotiroxina	heparina	insulina	hipertensión	hipotensión	taquicardia	arritmia	fibrilación auricular	infarto	ictus	trombosis	diabetes	hipoglucemia	hipotiroidismo	hipertiroidismo	colesterol	triglicéridos	anemia	leucemia	linfoma	metástasis	biopsia	endoscopia	colonoscopia	apendicitis	gastroenteritis	neumonía	bronquitis	asma	sinusitis	amigdalitis	otitis	dermatitis atópica	psoriasis	artrosis	artritis reumatoide	osteoporosis	fibromialgia	escoliosis	ciática	hernia discal	esguince	migraña	vértigo	epilepsia	alzhéimer	párkinson	esclerosis múltiple	TDAH	ansiedad	depresión	trastorno	psicólogo	psicóloga	psiquiatra	fisioterapia	fisioterapeuta	traumatólogo	otorrino	urgencias	ambulatorio	análisis de sangre	resonancia magnética	radiografía	electrocardiograma	ecografía	tensión arterial	analgésico	antiinflamatorio	antihistamínico	antibiótico	vacuna	anestesia	quimioterapia	radioterapia
+ibu profeno	ibuprofeno	0
+iboprofeno	ibuprofeno	0
+para cetamol	paracetamol	0
+paracetamól	paracetamol	0
+parasetamol	paracetamol	0
+amoxi cilina	amoxicilina	0
+amosicilina	amoxicilina	0
+omeprasol	omeprazol	0
+ome prazol	omeprazol	0
+met formina	metformina	0
+atorva estatina	atorvastatina	0
+enala pril	enalapril	0
+sin trom	sintrom	0
+dexqueto profeno	dexketoprofeno	0
+nolo til	nolotil	0
+meta mizol	metamizol	0
+lora cepam	lorazepam	0
+loracepam	lorazepam	0
+diacepam	diazepam	0
+dia cepam	diazepam	0
+sertra lina	sertralina	0
+es citalopram	escitalopram	0
+predni sona	prednisona	0
+salbuta mol	salbutamol	0
+ventolín inhalador	Ventolin inhalador	0
+levo tiroxina	levotiroxina	0
+eparina	heparina	0
+hipertensión	hipertensión	2
+hiper tensión	hipertensión	0
+ipertensión	hipertensión	0
+hipotensión	hipotensión	2
+hipo tensión	hipotensión	0
+taqui cardia	taquicardia	0
+a ritmia	arritmia	0
+fibrilación auricular	fibrilación auricular	0
+fibrilación articular	fibrilación auricular	0
+infarcto	infarto	0
+tronbosis	trombosis	0
+diabetis	diabetes	0
+diavetes	diabetes	0
+hipo glucemia	hipoglucemia	0
+hipo tiroidismo	hipotiroidismo	0
+hiper tiroidismo	hipertiroidismo	0
+colesterón	colesterol	0
+triglicéridos	triglicéridos	0
+tri glicéridos	triglicéridos	0
+leuco emia	leucemia	0
+linfóma	linfoma	0
+metástasis	metástasis	2
+metastasis	metástasis	0
+viopsia	biopsia	0
+endoscopía	endoscopia	0
+endo scopia	endoscopia	0
+colonoscopía	colonoscopia	0
+colono scopia	colonoscopia	0
+apendicítis	apendicitis	0
+gastro enteritis	gastroenteritis	0
+neumonía	neumonía	2
+neumonia	neumonía	0
+pulmonía doble	neumonía doble	0
+bronquítis	bronquitis	0
+hasma	asma	0
+sinusítis	sinusitis	0
+amígdalitis	amigdalitis	0
+dermatitis atópica	dermatitis atópica	0
+soriasis	psoriasis	0
+artritis reumatoidea	artritis reumatoide	0
+osteo porosis	osteoporosis	0
+fibro mialgia	fibromialgia	0
+escoleosis	escoliosis	0
+ciática	ciática	0
+ceática	ciática	0
+ezguince	esguince	0
+migraña	migraña	2
+migránia	migraña	0
+vértigo	vértigo	2
+epilexia	epilepsia	0
+alzhéimer	alzhéimer	0
+alzeimer	alzhéimer	0
+alzheimer	alzhéimer	1
+párkinson	párkinson	0
+parkinson	párkinson	0
+esclerosis múltiple	esclerosis múltiple	0
+tdah	TDAH	0
+te de a hache	TDAH	0
+t d a h	TDAH	0
+depresión	depresión	2
+transtorno	trastorno	0
+psicólogo	psicólogo	2
+sicólogo	psicólogo	0
+psicóloga	psicóloga	2
+sicóloga	psicóloga	0
+siquiatra	psiquiatra	0
+psiquíatra	psiquiatra	0
+fisio terapia	fisioterapia	0
+fisio terapeuta	fisioterapeuta	0
+traumatólogo	traumatólogo	0
+traumátologo	traumatólogo	0
+otorino	otorrino	0
+análisis de sangre	análisis de sangre	2
+análisis de sangres	análisis de sangre	0
+resonancia magnética	resonancia magnética	2
+radiografía	radiografía	2
+radio grafía	radiografía	0
+electro cardiograma	electrocardiograma	0
+ecografía	ecografía	2
+eco grafía	ecografía	0
+tensión arterial	tensión arterial	2
+analgésico	analgésico	2
+análgesico	analgésico	0
+anti inflamatorio	antiinflamatorio	0
+antinflamatorio	antiinflamatorio	0
+antihistamínico	antihistamínico	2
+anti histamínico	antihistamínico	0
+antibiótico	antibiótico	2
+anti biótico	antibiótico	0
+quimio terapia	quimioterapia	0
+radio terapia	radioterapia	0
+P	science	*	Learning	Science and learning
+N	science scientific study studies research theory experiment physics chemistry biology math maths university professor exam lecture thesis cell energy equation paper
+T	Schrödinger	Heisenberg	Einstein	Newton	Euler	Gauss	Fourier	Laplace	Bayesian	Bayes' theorem	Pythagorean theorem	Riemann	Avogadro's number	Bohr	Maxwell	Darwin	Mendel	Curie	Copernicus	photosynthesis	mitochondria	mitochondrion	chloroplast	ribosome	cytoplasm	endoplasmic reticulum	Golgi apparatus	DNA	RNA	CRISPR	genome	genotype	phenotype	chromosome	meiosis	mitosis	eukaryote	prokaryote	osmosis	homeostasis	enzyme	polymerase	polymerase chain reaction	PCR test	stoichiometry	covalent bond	ionic bond	valence electron	isotope	catalyst	exothermic	endothermic	redox reaction	quantum mechanics	quantum entanglement	thermodynamics	entropy	Higgs boson	neutrino	photon	antimatter	supernova	exoplanet	James Webb Space Telescope	Hubble	NASA	ESA	CERN	plate tectonics	Pangaea	Mesozoic	Cretaceous	paleontology	hypothesis	null hypothesis	p-value	standard deviation	peer-reviewed	meta-analysis	double-blind	et al.	PhD	postdoc	dissertation	bibliography	Google Scholar	LaTeX	Zotero	Anki	asymptote	derivative	integral	eigenvalue	eigenvector	polynomial	logarithm	hypotenuse	quadratic formula	Fibonacci
+schrödinger	Schrödinger	0
+shrow dinger	Schrödinger	0
+schrodinger	Schrödinger	0
+shro dinger	Schrödinger	0
+heisenberg	Heisenberg	0
+highs in berg	Heisenberg	0
+einstein	Einstein	0
+ein stein	Einstein	0
+newton	Newton	0
+euler	Euler	0
+oiler equation	Euler equation	0
+oilers formula	Euler's formula	0
+gauss	Gauss	0
+gows	Gauss	0
+fourier	Fourier	0
+four ea transform	Fourier transform	0
+furrier transform	Fourier transform	0
+laplace	Laplace	0
+la place transform	Laplace transform	0
+bayesian	Bayesian	0
+bay asian	Bayesian	1
+basian	Bayesian	0
+bayes theorem	Bayes' theorem	0
+bays theorem	Bayes' theorem	0
+pythagorean theorem	Pythagorean theorem	0
+pythagoras theorem	Pythagorean theorem	0
+pie thagorean theorem	Pythagorean theorem	0
+riemann	Riemann	0
+ree man	Riemann	0
+avogadro's number	Avogadro's number	0
+avocados number	Avogadro's number	0
+avogadros number	Avogadro's number	0
+bohr	Bohr	0
+bore model	Bohr model	0
+maxwell	Maxwell	0
+darwin	Darwin	0
+mendel	Mendel	0
+curie	Curie	0
+copernicus	Copernicus	0
+cope ernicus	Copernicus	0
+photo synthesis	photosynthesis	1
+mighty chondria	mitochondria	0
+mito chondria	mitochondria	0
+might oh conria	mitochondria	0
+chlora plast	chloroplast	0
+ribo some	ribosome	0
+site o plasm	cytoplasm	0
+cyto plasm	cytoplasm	0
+endoplasmic ridiculum	endoplasmic reticulum	0
+end a plasmic reticulum	endoplasmic reticulum	0
+golgi apparatus	Golgi apparatus	0
+goal gee apparatus	Golgi apparatus	0
+dna	DNA	0
+rna	RNA	0
+crispr	CRISPR	0
+crisper gene	CRISPR gene	0
+crisper cas nine	CRISPR-Cas9	0
+gene ohm	genome	0
+jean ohm	genome	0
+gene o type	genotype	0
+fee no type	phenotype	0
+pheno type	phenotype	0
+chrome a zone	chromosome	0
+chroma some	chromosome	0
+my osis	meiosis	0
+my toe sis	mitosis	0
+you carry oat	eukaryote	0
+eu karyote	eukaryote	0
+pro carry oat	prokaryote	0
+oz mosis	osmosis	0
+homey o stasis	homeostasis	0
+homeo stasis	homeostasis	0
+n zyme	enzyme	0
+polymer ase	polymerase	0
+pcr test	PCR test	0
+stoic eometry	stoichiometry	0
+stoy key ometry	stoichiometry	0
+co valent bond	covalent bond	0
+ironic bond	ionic bond	0
+valance electron	valence electron	0
+ice o tope	isotope	0
+cat a list	catalyst	0
+exo thermic	exothermic	0
+endo thermic	endothermic	0
+red ox reaction	redox reaction	0
+thermo dynamics	thermodynamics	0
+n tropy	entropy	0
+higgs boson	Higgs boson	0
+higgs bosun	Higgs boson	0
+higgs bow son	Higgs boson	0
+new trino	neutrino	0
+foe ton	photon	0
+anti matter	antimatter	1
+super nova	supernova	0
+exo planet	exoplanet	0
+james webb space telescope	James Webb Space Telescope	0
+james web space telescope	James Webb Space Telescope	0
+hubble	Hubble	0
+nasa	NASA	2
+esa	ESA	2
+cern	CERN	0
+sern	CERN	0
+plate techtonics	plate tectonics	0
+pangaea	Pangaea	0
+pan jia	Pangaea	0
+pan gea	Pangaea	0
+mesozoic	Mesozoic	0
+mess a zoic	Mesozoic	0
+cretaceous	Cretaceous	0
+cre tay shus	Cretaceous	0
+paley on tology	paleontology	0
+high pothesis	hypothesis	0
+knoll hypothesis	null hypothesis	0
+p value	p-value	2
+standard deviate ion	standard deviation	0
+peer reviewed	peer-reviewed	2
+meta analysis	meta-analysis	0
+double blind	double-blind	2
+at all 2024	et al. 2024	0
+phd	PhD	0
+p h d	PhD	1
+ph d	PhD	0
+post doc	postdoc	0
+google scholar	Google Scholar	2
+latex	LaTeX	2
+la tech document	LaTeX document	0
+lay tech document	LaTeX document	0
+zotero	Zotero	0
+zo terro	Zotero	0
+zotera	Zotero	0
+anki	Anki	0
+on key cards	Anki cards	0
+an key deck	Anki deck	0
+ace symptote	asymptote	0
+asymptode	asymptote	0
+i gen value	eigenvalue	0
+eigen value	eigenvalue	0
+i gen vector	eigenvector	0
+eigen vector	eigenvector	0
+poly nomial	polynomial	0
+log a rhythm	logarithm	0
+logarythm	logarithm	0
+high pot in use	hypotenuse	0
+hypotenus	hypotenuse	0
+fibonacci	Fibonacci	0
+fib a nachi	Fibonacci	0
+fibonachi	Fibonacci	0
+P	trabajo_es	es	Español	Trabajo, dinero y trámites
+N	empresa trabajo cliente clientes contrato factura facturas banco dinero impuestos equipo proyecto reunión trámite pago sueldo hacienda
+T	autónomo	autónomos	cuota de autónomos	Seguridad Social	Agencia Tributaria	declaración de la renta	IRPF	IVA	modelo 303	modelo 130	modelo 390	retención	base imponible	nómina	finiquito	indemnización	despido improcedente	convenio colectivo	baja laboral	excedencia	SEPE	ERTE	SMI	NIE	NIF	CIF	DNI electrónico	certificado digital	Cl@ve	empadronamiento	padrón municipal	extranjería	permiso de residencia	hipoteca	euríbor	TAE	TIN	transferencia	domiciliación	IBAN	PYME	startup	ROI	KPI	B2B	marketing	presupuesto	albarán	factura proforma	plazo de entrega	proveedor	acta de la reunión	orden del día	teletrabajo	recursos humanos	currículum vítae	notario	escritura pública	burofax	cláusula	arrendamiento	fianza	inquilino	contrato de alquiler	comunidad de propietarios	LinkedIn	Excel	PowerPoint	Google Drive
+autónomo	autónomo	2
+au tónomo	autónomo	0
+autónomos	autónomos	2
+cuota de autónomos	cuota de autónomos	0
+seguridad social	Seguridad Social	2
+agencia tributaria	Agencia Tributaria	2
+declaración de la renta	declaración de la renta	2
+irpf	IRPF	0
+i erre pe efe	IRPF	0
+iva	IVA	0
+modelo trescientos tres	modelo 303	0
+modelo ciento treinta	modelo 130	0
+modelo trescientos noventa	modelo 390	0
+retención	retención	2
+nómina	nómina	2
+nomina de enero	nómina de enero	0
+fini quito	finiquito	0
+indemnización	indemnización	2
+indennización	indemnización	0
+indemnizacion	indemnización	0
+despido inprocedente	despido improcedente	0
+exedencia	excedencia	0
+sepe	SEPE	0
+erte	ERTE	0
+smi	SMI	0
+nie	NIE	0
+nif	NIF	0
+cif	CIF	0
+dni electrónico	DNI electrónico	0
+clave pin	Cl@ve PIN	0
+empadronamento	empadronamiento	0
+padrón municipal	padrón municipal	2
+extranjería	extranjería	2
+extranjeria	extranjería	0
+ipoteca	hipoteca	0
+euríbor	euríbor	0
+euribor	euríbor	0
+tae	TAE	0
+tin	TIN	0
+domiciliación	domiciliación	2
+domicialización	domiciliación	0
+iban	IBAN	2
+pyme	PYME	0
+pime	PYME	0
+start up	startup	0
+estartap	startup	0
+roi	ROI	0
+kpi	KPI	0
+b2b	B2B	0
+be dos be	B2B	0
+márquetin	marketing	0
+marquetin	marketing	0
+albarán	albarán	2
+albaran	albarán	0
+factura pro forma	factura proforma	0
+provedor	proveedor	0
+acta de la reunión	acta de la reunión	2
+orden del día	orden del día	2
+tele trabajo	teletrabajo	0
+currículum vítae	currículum vítae	0
+curriculum vitae	currículum vítae	0
+currículum vite	currículum vítae	0
+escritura pública	escritura pública	2
+buro fax	burofax	0
+cláusula	cláusula	2
+clausula	cláusula	0
+linkedin	LinkedIn	0
+linked in	LinkedIn	0
+excel	Excel	0
+exel	Excel	0
+powerpoint	PowerPoint	0
+power point	PowerPoint	0
+pauer point	PowerPoint	0
+google drive	Google Drive	0
+google draiv	Google Drive	0

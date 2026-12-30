@@ -31,7 +31,7 @@ internal fun HexKeyboard.createTypingEngine(
     return KeyboardEngine(InputConnectionTarget(this), feedback, { layoutLanguage }, { typingLanguage },
         { SpatialDecoder(Sentence.join(this, Habits.join(this, TypingModel.sharedAsset(assets, it))).also { model -> model.leaveOut(Unwanted.all(this)) })
             .also { Sentence.loadSwipeNet(this) } },
-        readPersonal = { PersonalWords.read(contentResolver, it, (if (feedback.importedWords) ImportedWords.read(this) else emptyList()) + Names.missing(this, it)) },
+        readPersonal = { PersonalWords.read(contentResolver, it, (if (feedback.importedWords) ImportedWords.read(this) else emptyList()) + Names.missing(this, it) + ly.anoma.hex.speech.VocabularyPacks.words(this, it)) },
         background = words,
         emoji = EmojiWords(assets, words),
         learned = { if (preferences.learnFixes && !PrivateTyping.on(this)) fixes.record(it) },

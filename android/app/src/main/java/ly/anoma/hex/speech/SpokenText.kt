@@ -15,7 +15,8 @@ internal object SpokenText {
         // A translated dictation is the model's English: none of this phone's Word replacements or learned fixes touch it.
         val fixed = if (options.translate) raw else DictationFixes.apply(
             WordReplacements.without(options.fixes, options.replacements), WordReplacements.apply(options.replacements, raw))
-        val spelled = VocabularySpelling.apply(options.vocabulary, fixed)
+        // Vocabulary packs come after what the person taught h4x and before their own spellings, so theirs always win.
+        val spelled = VocabularySpelling.apply(options.vocabulary, packed(fixed, options))
         if (options.style == Style.Verbatim || raw.isBlank()) return finished(style(spelled, options.style, language), options, language)
         val spoken = SpokenCleanup.counts(SpokenCleanup.symbols(spelled.trim(), language), language)
         val cleaned = if (options.clean) SpokenCleanup.clean(spoken, language) else spoken
@@ -24,9 +25,12 @@ internal object SpokenText {
         return FrenchSpacing.apply(finished(styled, options, language), language)
     }
 
+    private fun packed(text: String, options: SpeechOptions) =
+        if (options.translate) text else options.packs?.apply(text, options.spoken.code, options.packsLeave) ?: text
+
     /** Lowercase follows the language's own case: Turkish İ is i and I is ı. */
     private fun finished(styled: String, options: SpeechOptions, language: String): String {
-        val text = VocabularySpelling.apply(options.vocabulary, styled)
+        val text = VocabularySpelling.apply(options.vocabulary, packed(styled, options))
         return if (options.lowercase) text.lowercase(LetterCase.locale(language)) else text
     }
 
