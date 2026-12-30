@@ -155,7 +155,7 @@ Typing settings MUST live in one of six places by what they are about: Correctio
 Source: Tavi, typing settings audit and approved six-section layout, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] digit-slip
-One digit typed inside a word from the letters page MUST NOT end the word: suggestions MUST go on. Space MUST only change the digit, into a letter beside it or into nothing after a double hit, and only with letters on both sides. A second digit, a password, an exact field or the symbols page MUST keep what is typed. "mp3s", "k8s" and "log4j" MUST stay as they are.
+A digit typed inside a word from the letters page MUST NOT end the word, nor a second one apart from it in a longer word: suggestions MUST go on. Space MUST only change those digits, into a letter beside it or into nothing after a double hit, and only with letters on both sides. Digits side by side, a third one, a password, an exact field or the symbols page MUST keep what is typed. "mp3s", "k8s" and "log4j" MUST stay as they are.
 Source: Tavi, a number in the middle of a word breaks suggestions, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] rounded-top-corners

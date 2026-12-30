@@ -50,14 +50,16 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         private set
     /** The same word read in the other of two languages (own/keyboard/TwoLanguages.kt), or null. It hears every letter this one does. */
     var twin: TypingWord? = null
-    /** Where in [token] a digit stands that may be a slip: the finger was meant for the letters under the number row, or held
-     * one too long. -1 without. A second digit makes it a number or a code, which is nobody's word. */
-    private var slip = -1
-    private var meantLetter = ' '
-    /** [token] with that digit as the letter under it: what the dictionary is asked about. The text itself keeps the digit. */
-    private val read get() = if (slip < 0) token else token.replaceRange(slip, slip + 1,
-        (if (token.count { it.isUpperCase() } > 1 && token.none { it.isLowerCase() }) meantLetter.uppercaseChar() else meantLetter).toString())
-    val slipped get() = slip >= 0
+    /** Where in [token] digits stand that may be slips: the finger was meant for the letters under the number row, or held one
+     * too long. Two next to each other, or as many as that in a short word, make it a number or a code. */
+    private val slips = ArrayList<Pair<Int, Char>>(MOST_SLIPS)
+    /** [token] with those digits as the letters under them: what the dictionary is asked about. The text keeps the digits. */
+    private val read: String get() {
+        if (slips.isEmpty()) return token
+        val capitals = token.count { it.isUpperCase() } > 1 && token.none { it.isLowerCase() }
+        return StringBuilder(token).also { for ((at, letter) in slips) it[at] = if (capitals) letter.uppercaseChar() else letter }.toString()
+    }
+    val slipped get() = slips.isNotEmpty()
     private var previous = -1
     private var literalOnly = false
     private val taps = ArrayList<SpatialDecoder.Tap>()
@@ -147,7 +149,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         twin?.reset(before)
         token = ""; taps.clear(); drawn.clear(); points.clear(); loosening.clear(); speeds.clear(); personalized = false; decision = null; literalOnly = false
         firstRedirect = Int.MAX_VALUE
-        slip = -1
+        slips.clear()
         physical = false; physicalFix = null
         this.before = before
         previousText = previousWord(before).takeIf { it.isNotEmpty() }
@@ -371,8 +373,9 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         if (slipped && !standIn) {
             // As finished as it is, then as the beginning of a longer word, for the letters around the digit.
             unslipped().take(2).forEach { add(shown(it)) }
-            taps.getOrNull(token.take(slip).count { it != '\'' && it != '\u2019' })?.choices?.take(3)?.forEach { code ->
-                model.completionsAfter(lower.replaceRange(slip, slip + 1, model.character(code).toString()), previous, suggestSwearWords)
+            val (at, _) = slips.last()
+            slipTap(at)?.choices?.take(3)?.forEach { code ->
+                model.completionsAfter(lower.replaceRange(at, at + 1, model.character(code).toString()), previous, suggestSwearWords)
                     .take(2).forEach { add(shown(model.text(it))) }
             }
             if (token.length >= 4) unslipped(any = true).take(2).forEach { add(shown(it)) }
@@ -516,12 +519,12 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             if (personal != null) personalized = true
         }
     }
-    /** A digit typed in the word. False when it can't be a slip: the word has one already, or was not tapped here. */
+    /** A digit typed in the word. False when it can't be a slip: a number or a code, or a word that was not tapped here. */
     fun digit(text: Char): Boolean {
         val grid = pointGrid ?: return false
         val letters = token.count { it != '\'' && it != '\u2019' }
-        if (slip >= 0 || text !in '0'..'9' || !spatial || standIn || literalOnly || letters == 0 || taps.size != letters ||
-            token.length >= MAX_LENGTH) return false
+        if (text !in '0'..'9' || !spatial || standIn || literalOnly || letters == 0 || taps.size != letters || token.length >= MAX_LENGTH ||
+            slipped && (slips.size >= MOST_SLIPS || token.last().isDigit() || letters < LETTERS_FOR_TWO)) return false
         // The number row's ten keys stand over the whole of the first letter row, however many keys that has.
         val top = grid.centres.values.minOf { it.y }
         val row = grid.centres.values.filter { it.y < top + grid.pitchY / 2 }
@@ -530,40 +533,42 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         val tap = decoder.score(grid, x, top)
         val under = tap.choices.firstOrNull() ?: return false
         twin?.digit(text)
-        slip = token.length; meantLetter = model.character(under)
+        slips += token.length to model.character(under)
         token += text; decision = null
         taps.add(tap); drawn.add(tap)
         if (!exercise) { points.add(KeyPoint(x, top)); loosening.add(1.0) }
         if (fastTaps != null) speeds.add(0.0)
         return true
     }
-    /** The word with the digit as each letter it may stand for, likeliest first, or without it where the finger caught the digit
-     * beside the letter it was meant for ("wo0rd"). [any]: as every letter, which is for offering only. */
+    private fun slipTap(at: Int) = taps.getOrNull(token.take(at).count { it != '\'' && it != '\u2019' })
+    /** The word with each digit as a letter it may stand for, likeliest first, or without it where the finger caught the digit
+     * beside the letter it was meant for ("wo0rd"). [any]: one digit as every letter, which is for offering only. */
     private fun unslipped(any: Boolean = false): List<String> {
-        val at = slip
-        if (at < 0 || taps.size <= at) return emptyList()
+        if (any && slips.size != 1) return emptyList()
         val lower = lookup(read.lowercase(Locale.ROOT))
-        val tap = taps[token.take(at).count { it != '\'' && it != '\u2019' }]
-        val found = ArrayList<Pair<String, Double>>()
-        fun weigh(word: String, cost: Double) {
+        var ways = listOf(lower to 0.0)
+        // From the last digit, so that leaving one out moves none of the others.
+        for ((at, _) in slips.asReversed()) {
+            val tap = slipTap(at) ?: return emptyList()
+            val near = tap.choices.map { model.character(it) }
+            val double = any || listOfNotNull(lower.getOrNull(at - 1), lower.getOrNull(at + 1)).any { it in near }
+            ways = ways.flatMap { (word, cost) ->
+                val letters = (if (any) (1..model.alphabet).toList() else tap.choices.toList()).filter { model.character(it).isLetter() }
+                    .map { word.replaceRange(at, at + 1, model.character(it).toString()) to cost + minOf(tap.cost[it], FAR) }
+                if (double) letters + (word.removeRange(at, at + 1) to cost + CAUGHT) else letters
+            }
+        }
+        return ways.mapNotNull { (word, cost) ->
             val id = model.index(word)
             val yours = (decoder.personal?.index(word) ?: -1) >= 0
-            if (id < 0 && !yours || blocked(word)) return
-            found += word to cost + if (yours) SpatialDecoder.USER_WORD_COST else model.languageCost(previous, id)
-        }
-        for (code in if (any) (1..model.alphabet).toList() else tap.choices.toList()) {
-            val letter = model.character(code)
-            if (letter.isLetter()) weigh(lower.replaceRange(at, at + 1, letter.toString()), minOf(tap.cost[code], FAR))
-        }
-        val near = tap.choices.map { model.character(it) }
-        if (any || listOfNotNull(lower.getOrNull(at - 1), lower.getOrNull(at + 1)).any { it in near })
-            weigh(lower.removeRange(at, at + 1), CAUGHT)
-        return found.sortedBy { it.second }.map { it.first }.distinct()
+            if (id < 0 && !yours || blocked(word)) null
+            else word to cost + if (yours) SpatialDecoder.USER_WORD_COST else model.languageCost(previous, id)
+        }.sortedBy { it.second }.map { it.first }.distinct()
     }
-    /** What space makes of a word with a digit in it. Only the digit may change, only with letters on both sides and three or
-     * more of them, so that "mp3", "covid19", "b2b" and "log4j" stay as they are. */
+    /** What space makes of a word with digits in it. Only they may change, only with letters on both sides and three or more of
+     * them, so that "mp3", "covid19", "b2b" and "log4j" stay as they are. */
     private fun unslip(): String? {
-        if (standIn || literalOnly || slip !in 1 until token.length - 1 || token.length < 4 ||
+        if (standIn || literalOnly || slips.any { it.first !in 1 until token.length - 1 } || token.length < 4 ||
             token.lowercase(Locale.ROOT) in digitWords || token.drop(1).any { it.isUpperCase() } && !read.all { it.isUpperCase() }) return null
         return unslipped().firstOrNull()?.let(::shown)
     }
@@ -596,7 +601,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             if (speeds.size > taps.size) speeds.removeAt(speeds.lastIndex)
         }
         token = token.dropLast(1); decision = null
-        if (slip >= token.length) slip = -1
+        slips.removeAll { it.first >= token.length }
     }
     private fun decision() = decision ?: guarded(decoder.decide(lookup(read.lowercase()), taps, previous, suggestSwearWords,
         letterSpaces, shifted())).also { decision = it }
@@ -911,6 +916,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         const val MAX_LENGTH = 32
         /** What a digit costs as a letter nowhere near it, and as no letter at all, in nats. */
         private const val FAR = 8.0
+        private const val MOST_SLIPS = 2
+        private const val LETTERS_FOR_TWO = 4
         private const val CAUGHT = 4.0
         // Written so on purpose.
         private val digitWords = setOf("gr8t", "gr8est", "h8er", "h8ers", "h8ing", "w8ing", "sk8er", "sk8ers", "sk8ing", "l8er", "m8ey", "b4hand")

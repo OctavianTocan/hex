@@ -2292,7 +2292,7 @@ internal class KeyboardEngine(
     private fun slipped(value: String): Boolean {
         val w = word ?: return false
         if (value.length != 1 || value[0] !in '0'..'9' || symbols || pad != null || japanese || !correctingField || secure || exactField ||
-            keyEventEditor || hasSelection() || w.token.isEmpty() || w.slipped || !wordBeforeCursorMatches(w) || !canEndWord()) return false
+            keyEventEditor || hasSelection() || w.token.isEmpty() || !wordBeforeCursorMatches(w) || !canEndWord()) return false
         if (!w.digit(value[0])) return false
         undo = null; clearSpaces()
         val start = if (expectedCaret >= 0) expectedCaret else minOf(selStart, selEnd)
