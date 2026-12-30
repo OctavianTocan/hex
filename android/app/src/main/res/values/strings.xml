@@ -323,6 +323,10 @@
     <string name="voice_bar_from_menu_detail">Add Voice only to the Hex menu to collapse the keys into a dictation bar.</string>
     <string name="voice_bar_editing">Editing toolbar with the small bar</string>
     <string name="voice_bar_editing_detail">Keep the arrows, copy, paste and your other editing buttons above the small voice bar.</string>
+    <string name="voice_bar_tools">Tools in the small bar</string>
+    <string name="voice_bar_tools_detail">Show your top bar tools between its buttons when you aren’t dictating.</string>
+    <string name="voice_bar_words">Suggestions in the small bar</string>
+    <string name="voice_bar_words_detail">Show word suggestions there. With tools on too, a button switches between them.</string>
     <string name="voice_bar_first">Open as the voice bar</string>
     <string name="voice_bar_first_detail">Open with the dictation bar. Show keyboard restores the keys for this session. Password fields always show keys.</string>
     <string name="hardware_keyboard">Hardware keyboard</string>

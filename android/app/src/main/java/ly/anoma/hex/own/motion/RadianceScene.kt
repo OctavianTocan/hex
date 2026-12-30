@@ -96,6 +96,8 @@ internal class RadianceScene {
         fun corner(width: Float, height: Float, dp: Float) = minOf(20f * dp, height / 2f, width / 2f)
         /** Where along the bar the crest is after [time] seconds, from 0 to 1. Every scene shares its walk. */
         fun crest(time: Float) = .5f + .39f * sin(time * 2.45f) + .09f * sin(time * 4.1f)
+        /** The left edge of the light as it flicks to the right after a success. */
+        fun tail(sweep: Float) = .5f + .98f * smooth((sweep - .2f) / .8f) - (.7f - .28f * smooth(sweep / .32f))
         fun smooth(value: Float): Float {
             val t = value.coerceIn(0f, 1f)
             return t * t * (3f - 2f * t)

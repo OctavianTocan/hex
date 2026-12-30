@@ -25,6 +25,7 @@ import ly.anoma.hex.own.BAR_ICON
 import ly.anoma.hex.own.BAR_ICON_SOLID
 import ly.anoma.hex.own.BarRow
 import ly.anoma.hex.own.BarTool
+import ly.anoma.hex.own.fadeIn
 import ly.anoma.hex.own.Moves
 import ly.anoma.hex.own.PictureChip
 import ly.anoma.hex.own.Themes
@@ -70,7 +71,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val shift = ly.anoma.hex.own.VoiceFace.EDGE * density - side - cancelWidth / 2f
     private val look = ly.anoma.hex.own.KeyLook(context)
 
-    private val idleRow = LinearLayout(context)
+    private val idleRow = ly.anoma.hex.own.UnveilRow(context)
     private val statusText = TextView(context)
     private val slotRow = LinearLayout(context)
     // Android's inline autofill suggestions (Labs › Keyboard › Password manager suggestions), in the
@@ -250,12 +251,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         if (scope.alpha != back) scope.animate().alpha(back).setDuration(220).start()
     }
 
-    private val scope = DotScopeView(context) {
-        // The retiring scene lives in the host overlay, above the entire idle row.
-        // Show the current row only after removal. A new take can interrupt the exit.
-        if (idle) idleRow.visibility = VISIBLE
-        idleRow.clipBounds = null
-    }
+    // The retiring scene lives in the host overlay, above the idle row, and uncovers it. A new take can interrupt the exit.
+    private val scope = DotScopeView(context, idleRow.veil)
     private val panelState = ly.anoma.hex.own.PanelStatus(context).apply {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO // Announced by the live region on the strip.
         visibility = GONE
@@ -354,6 +351,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             toolsKey.getChildAt(0).layoutParams = LayoutParams(face, face, Gravity.CENTER)
             for (i in 0 until toolsKey.childCount) toolsKey.getChildAt(i).translationX = shift
         }
+        idleRow.keep = { if (toolsKey.visibility == VISIBLE) toolsKey.width else 0 }
         idleRow.addView(toolsKey, LinearLayout.LayoutParams(if (pixel) cancelWidth else dp(44), -1))
         review.addView(badge, LayoutParams(dp(28), dp(24), Gravity.CENTER))
         idleRow.addView(review, LinearLayout.LayoutParams(dp(44), -1))
@@ -632,7 +630,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         if (event.actionMasked == MotionEvent.ACTION_DOWN && event.eventTime < cancelUntil &&
             event.x >= lastCancelX && event.x < lastCancelX + cancelWidth) return true
         // What the light still hides can't be pressed.
-        if (event.actionMasked == MotionEvent.ACTION_DOWN && idleRow.clipBounds != null && event.x < hexKey.left) return true
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && idleRow.veil.active && idle && event.x < hexKey.left) return true
         return super.dispatchTouchEvent(event)
     }
 
@@ -1077,11 +1075,16 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     /** Idle: suggestions and the Hex mark. Dictating: the mark is ✓ and the well grows out of it, leftwards. */
     private fun showIdle(idle: Boolean) {
         reveal?.cancel(); reveal = null
-        // Cancelled, the tools button is there at once in Cancel's place and only the rest of the row waits for the light.
-        val folding = idle && scope.folding && toolsKey.visibility == VISIBLE
-        idleRow.visibility = when { !idle -> GONE; scope.exiting && !folding -> INVISIBLE; else -> VISIBLE }
-        idleRow.clipBounds = if (folding) Rect(0, 0, toolsKey.layoutParams.width, stripHeight) else null
-        if (folding && pixel) toolsFace.afterglow()
+        // The tools button is there at once in Cancel's place. The light uncovers the rest of the row, or it fades in without one.
+        idleRow.animate().cancel(); idleRow.alpha = 1f
+        idleRow.visibility = if (idle) VISIBLE else GONE
+        if (idle && scope.folding && toolsKey.visibility == VISIBLE && pixel) toolsFace.afterglow()
+        if (idle && !scope.exiting && isShown) idleRow.fadeIn()
+        mark.animate().cancel(); mark.alpha = 1f; mark.scaleX = 1f; mark.scaleY = 1f
+        if (idle && isShown && ValueAnimator.areAnimatorsEnabled()) {
+            mark.alpha = 0f; mark.scaleX = .7f; mark.scaleY = .7f
+            mark.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start()
+        }
         well.visibility = if (idle) GONE else VISIBLE
         cancelKey.visibility = if (idle) GONE else VISIBLE
         mark.visibility = if (idle) VISIBLE else GONE

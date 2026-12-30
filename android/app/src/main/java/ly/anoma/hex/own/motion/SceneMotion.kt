@@ -42,7 +42,7 @@ internal class SceneMotion {
         // One bump of light runs along the bar again and again while words are written down. It starts and ends outside.
         pulse = if (moves) -.2f + 1.4f * ((ms * heard.speed / 1250f) % 1f) else .5f
         crest = RadianceScene.crest(heard.time)
-        front = if (leaving && !cancelled) -.12f + 1.5f * (sweep * (.55f + .45f * sweep)) else -1f
+        front = if (leaving && !cancelled) front(sweep) else -1f
         fold = if (leaving && cancelled) smooth(sweep) else 0f
     }
 
@@ -91,6 +91,8 @@ internal class SceneMotion {
     }
 
     companion object {
+        /** Where the sweep of a successful end is. It starts before the bar and ends behind it. */
+        fun front(sweep: Float) = -.12f + 1.5f * (sweep * (.55f + .45f * sweep))
         private val SPECTRUM = intArrayOf(0xff3382ff.toInt(), 0xffff4f4a.toInt(), 0xffffc814.toInt(), 0xff21c96e.toInt(), 0xff3382ff.toInt())
         fun spectrum(x: Float): Int {
             val at = x.coerceIn(0f, 1f) * (SPECTRUM.size - 1)

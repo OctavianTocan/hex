@@ -26,6 +26,8 @@ import ly.anoma.hex.BuildConfig
 import ly.anoma.hex.MainActivity
 import ly.anoma.hex.R
 import ly.anoma.hex.diagnostics.Diagnostics
+import ly.anoma.hex.own.use
+import ly.anoma.hex.own.run
 import ly.anoma.hex.own.Backdrop
 import ly.anoma.hex.own.Crashes
 import ly.anoma.hex.own.Habits
@@ -236,7 +238,10 @@ class HexKeyboard : InputMethodService() {
 
     /** The strip and the keys swapped while the same field stays open ([KeyboardView] built again at once). */
     private fun refreshSurface() {
-        if (bar != null) { setInputView(inputView()); bar?.status(capture.phase, barText(capture.phase)) } else rebuildView()
+        if (bar == null) return rebuildView()
+        setInputView(inputView())
+        if (engine.surface != null && isInputViewShown) engine.configureTyping(keepWord = true)
+        bar?.status(capture.phase, barText(capture.phase))
     }
 
     private fun rebuildView() {
@@ -255,6 +260,7 @@ class HexKeyboard : InputMethodService() {
         @Suppress("DEPRECATION") // Still the colour Android draws under the IME's back and switcher buttons.
         w.navigationBarColor = if (barKind() == true) android.graphics.Color.TRANSPARENT else Backdrop.bar(this)
         w.isNavigationBarContrastEnforced = false
+        clearWindow(barKind() == true)
         // Android draws its own hide and switch buttons under a keyboard. The small bar has no room for them: Back hides
         // it and holding Show keyboard switches, which Android asks of a keyboard that hides them (API 36).
         if (Build.VERSION.SDK_INT >= 36) w.insetsController?.run {
@@ -262,6 +268,11 @@ class HexKeyboard : InputMethodService() {
         }
         val light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         w.insetsController?.setSystemBarsAppearance(if (resources.getBoolean(R.bool.light_bars)) light else 0, light)
+    }
+    /** The small bar floats: around it the app shows, not the keyboard's colour, which the window has in every other mode. */
+    private fun clearWindow(clear: Boolean) {
+        window?.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(
+            if (clear) android.graphics.Color.TRANSPARENT else getColor(R.color.keyboard)))
     }
     override fun onCreateInputView(): View = inputView()
 
@@ -296,10 +307,16 @@ class HexKeyboard : InputMethodService() {
         bar?.removeCallbacks(pendingLeave)
         val kind = barKind()
         if (kind != null) {
-            view = null; engine.surface = null
+            view = null
+            val parts = if (kind) barParts() else null
+            shownParts = parts
+            val middle = if (parts != null && (parts.second || parts.third))
+                ly.anoma.hex.own.PillMiddle(this, parts.second, parts.third, ::useFromBar) else null
+            // Without words nothing is looked up for a bar that would not show it.
+            engine.surface = middle?.takeIf { parts?.third == true }
             engine.undoOffered = { bar?.undo(it || voiceEdit.canUndo) }
             return VoiceBarView(this, ::tapVoice, ::cancelVoiceOnly, ::expandKeys, ::undoInBar, ::pickKeyboard, ::finishAsChange, collapsed = kind,
-                tools = if (kind && feedback.voiceBarEditing) ly.anoma.hex.own.EditingRow(this, this, floating = true) else null)
+                middle = middle, tools = if (parts?.first == true) ly.anoma.hex.own.EditingRow(this, this, floating = true) else null)
                 .also { bar = it; left = false; it.undo(engine.canUndoDictation || voiceEdit.canUndo); it.tools?.reset() }
         }
         bar = null
@@ -312,6 +329,14 @@ class HexKeyboard : InputMethodService() {
             })
             view = it; engine.surface = it
         }
+    }
+
+    /** What the small bar is made of: the editing toolbar, the tools and the words. */
+    private fun barParts() = Triple(feedback.voiceBarEditing, feedback.voiceBarTools, feedback.voiceBarWords)
+    private var shownParts: Triple<Boolean, Boolean, Boolean>? = null
+    /** A tool that needs the keys brings them back for it. The small bar stays the choice for the next field. */
+    private fun useFromBar(tool: ly.anoma.hex.own.BarTool) {
+        if (tool.needsKeys) showKeys { view?.use(tool, this) } else { tool.run(this); bar?.middle?.arrange() }
     }
 
     /** The voice subtype, or its lab, changed under a shown or remembered view: swap it and start dictation.
@@ -328,7 +353,7 @@ class HexKeyboard : InputMethodService() {
         if (!isInputViewShown) return
         val voice = bar
         if (voice != null) {
-            if (voice.collapsed) { voice.status(capture.phase, barText(capture.phase)); viewing = true; watchClipboard() }
+            if (voice.collapsed) { if (engine.surface != null) engine.configureTyping(keepWord = keepDictation); voice.status(capture.phase, barText(capture.phase)); viewing = true; watchClipboard() }
             else beginVoice()
         } else {
             // The swapped-in keyboard is shown for the first time: give it what onStartInputView would. Back from the
@@ -413,10 +438,12 @@ class HexKeyboard : InputMethodService() {
         if (voiceOnly()) collapsed = false
         val kind = barKind()
         val small = bar?.takeIf { it.collapsed }
-        if (kind != bar?.collapsed || (kind == null && view == null) || small != null && (small.tools != null) != feedback.voiceBarEditing) setInputView(inputView())
+        if (kind != bar?.collapsed || (kind == null && view == null) || small != null && shownParts != barParts()) setInputView(inputView())
         bar?.tools?.reset()
         bar?.takeIf { it.collapsed }?.let {
             // The collapsed bar stays idle in a new field until its microphone is tapped.
+            if (engine.surface != null) { engine.resumeCaps(); engine.configureTyping(); dictionary.refresh() }
+            it.middle?.arrange()
             it.status(capture.phase, barText(capture.phase))
             viewing = true; watchClipboard()
             return
@@ -472,6 +499,7 @@ class HexKeyboard : InputMethodService() {
         if (wasComposing && !hadComposition && oldSelStart == newSelStart && oldSelEnd == newSelEnd &&
             capture.phase == SpeechPhase.Idle && !editorPreview.active) engine.compositionEnded()
         bar?.tools?.moved(newSelStart, newSelEnd)
+        bar?.middle?.arrange()
         view?.selectionMoved(newSelStart, newSelEnd, oldSelStart != newSelStart || oldSelEnd != newSelEnd)
     }
 
@@ -655,13 +683,18 @@ class HexKeyboard : InputMethodService() {
         collapsed = true
         // A field that opens meanwhile settles which of the two shows; then there is nothing left to do here.
         val swap = { if (bar == null) { modeChanged(keepDictation = true); bar?.enter() } }
+        // The app shows behind the keys as they go, and as they come again.
+        clearWindow(true)
         view?.slideAway(swap) ?: swap()
     }
     /** The collapsed bar's Show keyboard: the keys again in the same field. Only the view changes, so a dictation goes on. */
     private fun expandKeys() { feedback.voiceBarStays = false; showKeys() }
     private fun showKeys(then: () -> Unit = {}) {
         collapsed = false
-        val swap = { if (bar != null) { modeChanged(keepDictation = true); view?.slideIn(); then() } }
+        val swap = { if (bar != null) { modeChanged(keepDictation = true)
+            view?.let { keys -> clearWindow(true); keys.slideIn { if (view === keys) clearWindow(false) } }
+            then()
+        } }
         bar?.leave(swap) ?: swap()
     }
     private fun pickKeyboard() = getSystemService(InputMethodManager::class.java).showInputMethodPicker()

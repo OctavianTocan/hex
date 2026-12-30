@@ -13,7 +13,8 @@ import ly.anoma.hex.own.Scene
 import ly.anoma.hex.own.Stage
 
 /** The recording bar's picture of what is heard, in the chosen [Scene]. It moves only while a dictation runs. */
-internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit = {}) : View(context) {
+internal class DotScopeView(context: Context, /** Uncovers what comes after it as it leaves. */ private val veil: ly.anoma.hex.own.Unveil? = null,
+                            private val onExitEnd: () -> Unit = {}) : View(context) {
     private val moves = Moves.of(context)
     private val heard = Heard()
     private val stage = Stage(resources.displayMetrics.density)
@@ -86,6 +87,8 @@ internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit 
         val overlay = if (host is StripView) host.sceneExit.overlay else host.overlay
         overlay.add(frame)
         folding = !success
+        val leaving = scene
+        veil?.follow(leaving, 0f, !success)
         val animation = ValueAnimator.ofFloat(0f,1f)
         finish = animation
         animation.duration = if (success) RadianceScene.SWEEP_MS else RadianceScene.CANCEL_MS
@@ -95,11 +98,12 @@ internal class DotScopeView(context: Context, private val onExitEnd: () -> Unit 
             // Gboard's light dims as it closes. The other scenes go by their own shapes.
             if (!success && radiance) frame.alpha = 1f - RadianceScene.smooth((frame.sweep - .82f) / .18f)
             frame.invalidate()
+            veil?.follow(leaving, frame.sweep, !success)
         }
         animation.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: android.animation.Animator) {
                 overlay.remove(frame)
-                finish = null; folding = false
+                finish = null; folding = false; veil?.done()
                 onExitEnd()
             }
         })

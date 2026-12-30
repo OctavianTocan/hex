@@ -270,13 +270,13 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             .setInterpolator(android.view.animation.PathInterpolator(.3f, 0f, .8f, .15f)).withEndAction(then).start()
     }
     /** And in again from there. */
-    fun slideIn() {
-        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return
+    fun slideIn(then: () -> Unit) {
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return then()
         alpha = 0f
         doOnPreDraw {
             translationY = height.toFloat(); alpha = 1f
             animate().translationY(0f).setDuration(280)
-                .setInterpolator(android.view.animation.PathInterpolator(.05f, .7f, .1f, 1f)).start()
+                .setInterpolator(android.view.animation.PathInterpolator(.05f, .7f, .1f, 1f)).withEndAction(then).start()
         }
     }
     /** A field that opens during a slide gets a keyboard that stands still. */
