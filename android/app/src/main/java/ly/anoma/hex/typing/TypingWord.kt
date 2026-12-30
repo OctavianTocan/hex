@@ -50,6 +50,16 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         private set
     /** The same word read in the other of two languages (own/keyboard/TwoLanguages.kt), or null. It hears every letter this one does. */
     var twin: TypingWord? = null
+    /** Where in [token] digits stand that may be slips: the finger was meant for the letters under the number row, or held one
+     * too long. Two next to each other, or as many as that in a short word, make it a number or a code. */
+    private val slips = ArrayList<Pair<Int, Char>>(MOST_SLIPS)
+    /** [token] with those digits as the letters under them: what the dictionary is asked about. The text keeps the digits. */
+    private val read: String get() {
+        if (slips.isEmpty()) return token
+        val capitals = token.count { it.isUpperCase() } > 1 && token.none { it.isLowerCase() }
+        return StringBuilder(token).also { for ((at, letter) in slips) it[at] = if (capitals) letter.uppercaseChar() else letter }.toString()
+    }
+    val slipped get() = slips.isNotEmpty()
     private var previous = -1
     private var literalOnly = false
     private val taps = ArrayList<SpatialDecoder.Tap>()
@@ -139,6 +149,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         twin?.reset(before)
         token = ""; taps.clear(); drawn.clear(); points.clear(); loosening.clear(); speeds.clear(); personalized = false; decision = null; literalOnly = false
         firstRedirect = Int.MAX_VALUE
+        slips.clear()
         physical = false; physicalFix = null
         this.before = before
         previousText = previousWord(before).takeIf { it.isNotEmpty() }
@@ -269,9 +280,9 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
      * in either language. An uncommon validation-only form may have a much
      * more likely neighbor, but that remains an explicit choice only. */
     internal fun spellingLimit(): Double? {
-        if (standIn || shortcut || protected() || token.length !in 3..24 || !token.all(Char::isLetter) ||
-            owned || blocked(token)) return null
-        val lower = lookup(token.lowercase(Locale.ROOT))
+        if (standIn || shortcut || protected() || token.length !in 3..24 || !read.all(Char::isLetter) ||
+            owned || blocked(read)) return null
+        val lower = lookup(read.lowercase(Locale.ROOT))
         if (model.index(lower) >= 0 || (model.capitals?.percent(lower) ?: -1) >= 95 ||
             model.spellings?.of(lower) != null || slang) return null
         val rare = model.validCost(lower)
@@ -285,7 +296,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     }
 
     internal fun spellingRequest(limit: Double) =
-        SpellingChoices.Request(model,token.lowercase(Locale.ROOT),previous,suggestSwearWords,limit)
+        SpellingChoices.Request(model,read.lowercase(Locale.ROOT),previous,suggestSwearWords,limit)
 
     internal fun spellingSlot(text: String): Suggestion? {
         if (blocked(text) || text.equals(token,true)) return null
@@ -336,8 +347,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         val fix = if (autocorrect && !standIn) replacement() else null
         val near = if (!autocorrect && nearWords && !standIn) replacement() else null
         val pool = ArrayList<String>(4)
-        val lower = lookup(token.lowercase())
-        val showTyped = standIn || fix != null || near != null || blocked(token) || knows(lower)
+        val lower = lookup(read.lowercase())
+        val showTyped = standIn || slipped || fix != null || near != null || blocked(token) || knows(lower)
         // Rank a bounded set before truncating. A late prefix match deserves
         // to compete with an early spelling guess on either language pass.
         val size = 14
@@ -359,6 +370,16 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             val s = if (lowered && decoder.personal?.owns(it) != true) it.lowercase(Locale.ROOT) else it
             if (pool.size < size && s != token && pool.none { p -> p.equals(s, ignoreCase = true) } && !blocked(s)) pool.add(s)
         }
+        if (slipped && !standIn) {
+            // As finished as it is, then as the beginning of a longer word, for the letters around the digit.
+            unslipped().take(2).forEach { add(shown(it)) }
+            val (at, _) = slips.last()
+            slipTap(at)?.choices?.take(3)?.forEach { code ->
+                model.completionsAfter(lower.replaceRange(at, at + 1, model.character(code).toString()), previous, suggestSwearWords)
+                    .take(2).forEach { add(shown(model.text(it))) }
+            }
+            if (token.length >= 4) unslipped(any = true).take(2).forEach { add(shown(it)) }
+        }
         if (nearWords && fix == null && !standIn && model.language == "en") suggestOnly[lower]?.let { add(matchCase(token, it)) }
         if (!standIn && !literalOnly) meant()?.let { add(it.first) }
         if (!standIn && token.length >= 2) ly.anoma.hex.own.Nearby.completions(lower).forEach { add(it) }
@@ -373,7 +394,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             add(matchCase(token, elision))
         // Your own word, completed once two letters match, before the dictionary's: a word you added is
         // likelier what you mean than a reading's runner-up ("zor" offers "Zorbex" beside the fix "or").
-        val personalCompletions = decoder.personal?.completions(lookup(token)).orEmpty()
+        val personalCompletions = decoder.personal?.completions(lookup(read)).orEmpty()
         if (token.length >= 2) personalCompletions.firstOrNull()?.let { add(yours(it)) }
         val short = if (!standIn) model.completionsAfter(lower, previous, suggestSwearWords).map { shown(model.text(it)) } else emptyList()
         // Keep a still-valid completion eligible even if it just slipped out
@@ -418,7 +439,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     }
 
     private fun completesToken(text: String) = text.length > token.length &&
-        lookup(text).startsWith(lookup(token),ignoreCase = true)
+        lookup(text).startsWith(lookup(read),ignoreCase = true)
 
     /** Lower is better. Context, habits and the dictionary all use the same
      * language cost. Keep a modest lead while the next letter supports it. */
@@ -451,16 +472,16 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     }
 
     /** Whether the word is one you added. No other language's reading changes it. */
-    val owned get() = (decoder.personal?.index(lookup(token.lowercase())) ?: -1) >= 0
+    val owned get() = !slipped && (decoder.personal?.index(lookup(read.lowercase())) ?: -1) >= 0
     /** English shorthand ("lol"): a word only where English is what is written. */
-    val slang get() = model.language == "en" && lookup(token.lowercase()) in shorthand
+    val slang get() = !slipped && model.language == "en" && lookup(read.lowercase()) in shorthand
     /** A text replacement of yours. */
     val shortcut get() = decoder.personal?.shortcut(lookup(token)) != null
     /** How well the word fits this language, in nats, less being better: as it is typed, as what its taps may mean ([near]), and as
      * the beginning of a longer one ([unfinished]). */
     fun fit(unfinished: Boolean, near: Boolean): Double {
         if (standIn || token.isEmpty()) return Double.POSITIVE_INFINITY
-        val lower = lookup(token.lowercase())
+        val lower = lookup(read.lowercase())
         val id = model.index(lower)
         var best = when {
             id >= 0 -> model.languageCost(previous, id)
@@ -476,7 +497,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     }
 
     // A candidate cased as the word was typed, with the capital the strip shows for names and brand spellings.
-    private fun shown(word: String) = matchCase(token, displayed(word))
+    private fun shown(word: String) = matchCase(read, displayed(word))
     /** A letter tapped at (x, y); [fast] is how fast it came after the last key (FastTaps.fast), read only while
      * Labs › Keyboard › Looser fast taps is on. */
     @JvmOverloads
@@ -497,6 +518,59 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             if (fastTaps != null) speeds.add(fast)
             if (personal != null) personalized = true
         }
+    }
+    /** A digit typed in the word. False when it can't be a slip: a number or a code, or a word that was not tapped here. */
+    fun digit(text: Char): Boolean {
+        val grid = pointGrid ?: return false
+        val letters = token.count { it != '\'' && it != '\u2019' }
+        if (text !in '0'..'9' || !spatial || standIn || literalOnly || letters == 0 || taps.size != letters || token.length >= MAX_LENGTH ||
+            slipped && (slips.size >= MOST_SLIPS || token.last().isDigit() || letters < LETTERS_FOR_TWO)) return false
+        // The number row's ten keys stand over the whole of the first letter row, however many keys that has.
+        val top = grid.centres.values.minOf { it.y }
+        val row = grid.centres.values.filter { it.y < top + grid.pitchY / 2 }
+        val from = row.minOf { it.x } - grid.pitchX / 2
+        val x = from + ((if (text == '0') 9 else text - '1') + .5) / 10 * (row.maxOf { it.x } + grid.pitchX / 2 - from)
+        val tap = decoder.score(grid, x, top)
+        val under = tap.choices.firstOrNull() ?: return false
+        twin?.digit(text)
+        slips += token.length to model.character(under)
+        token += text; decision = null
+        taps.add(tap); drawn.add(tap)
+        if (!exercise) { points.add(KeyPoint(x, top)); loosening.add(1.0) }
+        if (fastTaps != null) speeds.add(0.0)
+        return true
+    }
+    private fun slipTap(at: Int) = taps.getOrNull(token.take(at).count { it != '\'' && it != '\u2019' })
+    /** The word with each digit as a letter it may stand for, likeliest first, or without it where the finger caught the digit
+     * beside the letter it was meant for ("wo0rd"). [any]: one digit as every letter, which is for offering only. */
+    private fun unslipped(any: Boolean = false): List<String> {
+        if (any && slips.size != 1) return emptyList()
+        val lower = lookup(read.lowercase(Locale.ROOT))
+        var ways = listOf(lower to 0.0)
+        // From the last digit, so that leaving one out moves none of the others.
+        for ((at, _) in slips.asReversed()) {
+            val tap = slipTap(at) ?: return emptyList()
+            val near = tap.choices.map { model.character(it) }
+            val double = any || listOfNotNull(lower.getOrNull(at - 1), lower.getOrNull(at + 1)).any { it in near }
+            ways = ways.flatMap { (word, cost) ->
+                val letters = (if (any) (1..model.alphabet).toList() else tap.choices.toList()).filter { model.character(it).isLetter() }
+                    .map { word.replaceRange(at, at + 1, model.character(it).toString()) to cost + minOf(tap.cost[it], FAR) }
+                if (double) letters + (word.removeRange(at, at + 1) to cost + CAUGHT) else letters
+            }
+        }
+        return ways.mapNotNull { (word, cost) ->
+            val id = model.index(word)
+            val yours = (decoder.personal?.index(word) ?: -1) >= 0
+            if (id < 0 && !yours || blocked(word)) null
+            else word to cost + if (yours) SpatialDecoder.USER_WORD_COST else model.languageCost(previous, id)
+        }.sortedBy { it.second }.map { it.first }.distinct()
+    }
+    /** What space makes of a word with digits in it. Only they may change, only with letters on both sides and three or more of
+     * them, so that "mp3", "covid19", "b2b" and "log4j" stay as they are. */
+    private fun unslip(): String? {
+        if (standIn || literalOnly || slips.any { it.first !in 1 until token.length - 1 } || token.length < 4 ||
+            token.lowercase(Locale.ROOT) in digitWords || token.drop(1).any { it.isUpperCase() } && !read.all { it.isUpperCase() }) return null
+        return unslipped().firstOrNull()?.let(::shown)
     }
     /** An apostrophe typed inside a contraction ("don't", "o'clock") keeps the word and its earlier letter taps. */
     fun apostrophe(mark: String) {
@@ -527,8 +601,9 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             if (speeds.size > taps.size) speeds.removeAt(speeds.lastIndex)
         }
         token = token.dropLast(1); decision = null
+        slips.removeAll { it.first >= token.length }
     }
-    private fun decision() = decision ?: guarded(decoder.decide(lookup(token.lowercase()), taps, previous, suggestSwearWords,
+    private fun decision() = decision ?: guarded(decoder.decide(lookup(read.lowercase()), taps, previous, suggestSwearWords,
         letterSpaces, shifted())).also { decision = it }
     // The word's taps moved by one key, read on the drawn keys whether or not Adaptive touch reads [taps] on your own, made
     // only when the decoder asks; null while Whole word one key off is off or a tap's place on the keys isn't known.
@@ -545,7 +620,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     private fun guarded(personal: SpatialDecoder.Decision): SpatialDecoder.Decision {
         val replace = personal.replace
         if (!personalized || adaptive?.guards == false || replace == null && firstRedirect >= taps.size) return personal
-        val typed = lookup(token.lowercase())
+        val typed = lookup(read.lowercase())
         val baseline = decoder.decide(typed, drawn, previous, suggestSwearWords, letterSpaces, shifted())
         // Offsets on the other letters must not veto a drawn-grid correction
         // that would have recovered a redirected tap.
@@ -644,7 +719,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         else s
     /** What space puts in place of the word alone, or null. */
     fun replacement(): String? {
-        val fix = withCapitals() ?: return null
+        val fix = (if (slipped) unslip() else withCapitals()) ?: return null
         if (addsCapitals || token.any { it.isUpperCase() } || decoder.personal?.owns(fix) == true) return fix
         return fix.lowercase(Locale.ROOT).takeIf { it != token }
     }
@@ -653,11 +728,11 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         // for a layout or a language with a model. Your shortcuts go in through textReplacement before it.
         if (standIn || token.isEmpty()) return null
         val personal = decoder.personal
-        personal?.shortcut(lookup(token))?.let { return it }
+        personal?.shortcut(lookup(read))?.let { return it }
         // Your own word: never corrected into another, and spelled your way ("github" -> "GitHub").
-        personal?.index(lookup(token))?.takeIf { it >= 0 }?.let { return yours(personal.text(it)).takeIf { s -> s != token } }
+        personal?.index(lookup(read))?.takeIf { it >= 0 }?.let { return yours(personal.text(it)).takeIf { s -> s != token } }
         if (literalOnly || blocked(token)) return null
-        val lower = lookup(token.lowercase(Locale.ROOT))
+        val lower = lookup(read.lowercase(Locale.ROOT))
         val allCaps = token.length >= 2 && token.all { it.isUpperCase() }
         if (token.drop(1).any { it.isUpperCase() } && !allCaps) return null
         if (model.language == "en" && lower in shorthand) return null
@@ -697,11 +772,11 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     }
 
     /** Whether [replacement] is one that lists or your own changes settle, not a guess from the letters. */
-    val settled get() = model.language == "en" && lookup(token.lowercase(Locale.ROOT)) in englishFixes || meant()?.second == true
+    val settled get() = !slipped && model.language == "en" && lookup(read.lowercase(Locale.ROOT)) in englishFixes || meant()?.second == true
 
     /** What this spelling was changed into by hand before, and whether often enough to do it unasked. */
     private fun meant(): Pair<String, Boolean>? {
-        val lower = lookup(token.lowercase(Locale.ROOT))
+        val lower = lookup(read.lowercase(Locale.ROOT))
         if (lower.length < 3 || knows(lower)) return null
         val (word, sure) = model.habits?.meant(lower) ?: return null
         if (blocked(word)) return null
@@ -712,7 +787,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
      * it — a name or a brand with its own spelling, a capital typed kept — or null to leave it exactly as typed. */
     private fun spellingFix(): String? {
         physicalFix?.let { if (it.first == token) return it.second }
-        val now = HardwareFixes.fix(model, decoder.personal, lookup(token.lowercase(Locale.ROOT)), previousText,
+        val now = HardwareFixes.fix(model, decoder.personal, lookup(read.lowercase(Locale.ROOT)), previousText,
             suggestSwearWords) { blocked(it) }?.let { capitalised(it) ?: cased(it) }
         physicalFix = token to now
         return now
@@ -816,6 +891,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     // Keeps the word this space finished for the next word's revision or join. After a split or a
     // join it reads other letters than were typed: kept as it reads, without taps.
     private fun remember(result: Correction?, space: KeyPoint?, grid: KeyGrid?) {
+        // Kept with its digit: only the letters after it would be taken for the word.
+        if (slipped && result == null) return
         val full = before + token
         val after = (if (result == null) full else full.dropLast(result.original.length) + result.replacement) + " "
         val text = after.dropLast(1).takeLastWhile { it.isLetter() || it == '\'' || it == '\u2019' }
@@ -829,7 +906,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     fun suggestions(): List<String> {
         if (standIn || token.length !in 1..MAX_LENGTH) return emptyList()
         val options = LinkedHashMap<String, Int>()
-        for (w in model.completions(lookup(token.lowercase()), suggestSwearWords, previous,retainContext)) options[model.text(w)] = model.frequencyCost(w)
+        for (w in model.completions(lookup(read.lowercase()), suggestSwearWords, previous,retainContext)) options[model.text(w)] = model.frequencyCost(w)
         if (spatial && options.size < 3 && token.length >= 2 && !protected()) for (r in decision().readings)
             options.putIfAbsent(r.text, r.frequency)
         return options.entries.sortedWith(compareBy<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
@@ -837,6 +914,13 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     }
     companion object {
         const val MAX_LENGTH = 32
+        /** What a digit costs as a letter nowhere near it, and as no letter at all, in nats. */
+        private const val FAR = 8.0
+        private const val MOST_SLIPS = 2
+        private const val LETTERS_FOR_TWO = 4
+        private const val CAUGHT = 4.0
+        // Written so on purpose.
+        private val digitWords = setOf("gr8t", "gr8est", "h8er", "h8ers", "h8ing", "w8ing", "sk8er", "sk8ers", "sk8ing", "l8er", "m8ey", "b4hand")
         /** What it costs a word, in nats, that it is only begun. */
         private const val UNFINISHED = 1.0
         /** How far past its own touch area a likelier letter may reach, in dp, and the nats of odds
