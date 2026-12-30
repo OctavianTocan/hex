@@ -87,3 +87,41 @@ neutts-mini	NeuTTS Mini	neutts_mini		en es de fr it pt	191082560	d5033f4fe4428ce
 >	marco	Marco	it
 >	rafael	Rafael	pt
 >	beatriz	Beatriz	pt
+kokoro	Kokoro	kokoro_tts		en es fr it pt	189550976	9a4ca6176460cdc8c7845b804c0bbe85a4791ee3ffff568a3fdadbb708c63f47	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Kokoro-82M-GGUF/kokoro-82m-q8_0.gguf
+>	af_heart	Heart	en
+>	af_bella	Bella	en
+>	af_nicole	Nicole	en
+>	af_alloy	Alloy	en
+>	af_aoede	Aoede	en
+>	af_jessica	Jessica	en
+>	af_kore	Kore	en
+>	af_nova	Nova	en
+>	af_river	River	en
+>	af_sarah	Sarah	en
+>	af_sky	Sky	en
+>	am_michael	Michael	en
+>	am_fenrir	Fenrir	en
+>	am_puck	Puck	en
+>	am_adam	Adam	en
+>	am_echo	Echo	en
+>	am_eric	Eric	en
+>	am_liam	Liam	en
+>	am_onyx	Onyx	en
+>	am_santa	Santa	en
+>	bf_emma	Emma, British	en
+>	bf_alice	Alice, British	en
+>	bf_isabella	Isabella, British	en
+>	bf_lily	Lily, British	en
+>	bm_george	George, British	en
+>	bm_daniel	Daniel, British	en
+>	bm_fable	Fable, British	en
+>	bm_lewis	Lewis, British	en
+>	ef_dora	Dora	es
+>	em_alex	Alex	es
+>	em_santa	Santa	es
+>	ff_siwis	Siwis	fr
+>	if_sara	Sara	it
+>	im_nicola	Nicola	it
+>	pf_dora	Dora	pt
+>	pm_alex	Alex	pt
+>	pm_santa	Santa	pt

@@ -11,3 +11,35 @@
  }
  
  namespace {
+--- a/include/engine/framework/io/dynamic_library.h
++++ b/include/engine/framework/io/dynamic_library.h
+@@ -11,7 +11,7 @@
+ #define NOMINMAX
+ #endif
+ #include <windows.h>
+-#else
++#elif !defined(__ANDROID__)
+ #include <dlfcn.h>
+ #endif
+ 
+@@ -23,6 +23,13 @@
+ using DynamicLibraryHandle = void *;
+ #endif
+ 
++#ifdef __ANDROID__
++// Hex: a keyboard's process never loads a library from a name or a path. Whoever asks does without.
++inline DynamicLibraryHandle open_dynamic_library(std::initializer_list<const char *>) { return nullptr; }
++inline DynamicLibraryHandle open_dynamic_library(const std::string &) { return nullptr; }
++inline void close_dynamic_library(DynamicLibraryHandle) {}
++inline void * dynamic_library_symbol(DynamicLibraryHandle, const char *) { return nullptr; }
++#else
+ inline DynamicLibraryHandle open_dynamic_library(std::initializer_list<const char *> names) {
+     for (const char * name : names) {
+ #ifdef _WIN32
+@@ -66,5 +73,6 @@
+     return dlsym(handle, name);
+ #endif
+ }
++#endif
+ 
+ }  // namespace engine::io

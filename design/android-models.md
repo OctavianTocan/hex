@@ -87,10 +87,12 @@ beside the phone's own voices. Measured on a computer with four threads, after t
 | PocketTTS Small | 47 to 112 MB | en | 0.2 s | 0.34 s (7M) | 111 MB (7M) |
 | Supertonic 3 | 193 MB | en es ro de fr it pt | a sentence at a time | 0.34 s | 220 MB |
 | NeuTTS Mini | 191 MB | en es de fr it pt | 1.0 s | 0.49 s | 297 MB |
+| Kokoro 82M | 190 MB | en es fr it pt | 80 letters at a time | 0.73 s | 705 MB |
 
 All of them stop within 70 ms. A dictation model wrote down every sentence they were tested with, in English, Spanish and Romanian,
-without a mistake. Next on the same engine: **Kokoro 82M** (from 189 MB, many voices) and **Piper** (62 MB, one file a voice), which first
-need eSpeak-ng's data made apart from the Android build.
+without a mistake. Kokoro makes a whole sentence before any of it sounds, and 14 seconds in one go take 1.7 GB, so it gets 80 letters at a
+time. It is the slowest of them and has the most speakers, 37. It needs eSpeak-ng, whose library is built for Android (`cpp/audio-espeak.patch`)
+and whose data is made on a computer (`scripts/own/espeak.sh`). **Piper** left out: its converted file holds one English voice.
 
 Heavy on a phone but the same engine: Qwen3-TTS 0.6B (2 GB), OmniVoice (1.4 GB), Kitten TTS 2 (2.2 GB), VoxCPM2 (3 GB).
 
