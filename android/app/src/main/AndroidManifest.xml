@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Record meeting (own/meeting): the microphone stays on in the background only while its notification shows. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Whether the phone's network charges for data (unmetered Wi-Fi or not), so the speech model waits for Wi-Fi
          unless the person chooses mobile data. Hex asks for nothing else about the network. -->
@@ -75,6 +79,18 @@
         </service>
         <!-- The language models run in a process of their own, there only while one is loaded (own/writing/Thinker.kt). -->
         <service android:name=".own.Thinker" android:exported="false" android:process=":models" />
+        <!-- A meeting records in a process of its own, so that a keyboard that crashes doesn't end it. -->
+        <service android:name=".own.MeetingService" android:exported="false" android:process=":meeting"
+            android:foregroundServiceType="microphone|shortService" />
+        <activity android:name=".own.MeetingActivity" android:exported="false" android:label="@string/meetings"
+            android:theme="@style/HexApp" android:launchMode="singleTask" android:taskAffinity="${applicationId}.meetings"
+            android:windowSoftInputMode="adjustResize" />
+        <service android:name=".own.MeetingTile" android:exported="true" android:label="@string/meeting" android:icon="@drawable/ic_own_meeting"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <!-- Labs › Dictate from Quick Settings. Off in the manifest: the Labs switch enables the tile service, so with the
              lab off Android offers no Hex tile. The sheet is Hex's own (not exported), in a task of its own so it opens
              over the app in front rather than bringing Hex forward, and kept out of Recents. -->

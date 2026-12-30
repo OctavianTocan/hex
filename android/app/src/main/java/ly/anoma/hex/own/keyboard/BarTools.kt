@@ -37,6 +37,7 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
     OneHanded(R.drawable.ic_own_hand, R.string.own_one_handed, standing = false),
     Paste(R.drawable.ic_paste, R.string.keyboard_tool_paste),
     Private(R.drawable.ic_own_private, R.string.own_private, standing = false),
+    Meeting(R.drawable.ic_own_meeting, R.string.meeting),
     Undo(R.drawable.ic_undo, R.string.own_tool_undo);
 
     /** It opens in the keys' place or changes them. */
@@ -54,7 +55,7 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
                 Grammar -> !compact && ime.engine.grammarAllowed
                 Rewrite -> !compact && !ime.engine.secure && (Language.able || PhoneWriter.ready(ime))
                 Read -> !compact && ime.engine.mayReadAloud
-                Theme, Settings, Private -> true
+                Theme, Settings, Private, Meeting -> true
                 OneHanded -> !compact && HandColumn.reachable(ime)
                 Paste -> ime.hasClipboard()
                 Undo -> ime.engine.canUndoAutocorrection
@@ -101,6 +102,8 @@ internal fun BarTool.run(ime: HexKeyboard) {
         BarTool.Names -> PictureNames.scan(ime)
         BarTool.Theme -> ime.openSettings(MainActivity.PAGE_THEME)
         BarTool.Settings -> ime.openSettings(null)
+        BarTool.Meeting -> ime.startActivity(android.content.Intent(ime, MeetingActivity::class.java)
+            .setAction(if (MeetingLink.live == null) MeetingActivity.RECORD else null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         BarTool.Private -> { PrivateTyping.turn(ime, !PrivateTyping.on(ime)); ime.engine.privacyChanged() }
         BarTool.Paste -> ime.pasteClipboard()
         BarTool.Undo -> ime.engine.undoAutocorrection()
@@ -122,6 +125,21 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>,
     private val after = (edge ?: (KeyboardMetrics.HEX_KEY / 2)) * density
     private var step = 0f
     init { buttons.values.forEach(::addView) }
+
+    /** Red while a meeting records, for as long as the row is there. */
+    private val recording: () -> Unit = {
+        val button = buttons.getValue(BarTool.Meeting)
+        val live = MeetingLink.live
+        val on = live != null && !live.stopping
+        fun tint(view: View) {
+            if (view is ImageView) view.imageTintList = ColorStateList.valueOf(context.getColor(if (on) R.color.recording else R.color.ink))
+            if (view is ViewGroup) for (i in 0 until view.childCount) tint(view.getChildAt(i))
+        }
+        tint(button)
+        button.contentDescription = context.getString(if (!on) R.string.meeting else if (live.held) R.string.meeting_paused else R.string.meeting_recording)
+    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); MeetingLink.heard += recording; recording(); MeetingLink.look(context) }
+    override fun onDetachedFromWindow() { MeetingLink.heard -= recording; super.onDetachedFromWindow() }
 
     fun show(now: List<BarTool>) {
         if (now == tools) return

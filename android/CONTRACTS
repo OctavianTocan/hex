@@ -49,6 +49,11 @@ Source: Tavi, settings and prediction quality follow-up, 2026-12-29.
 @cc [owner:OctavianTocan,label:android] nano-behind-apps
 Android MAY refuse Gemini Nano while another app is in front. Ghost text MUST then ask the downloaded model, else h4x Context, without waiting for Nano again in that app. Opted-in analytics MUST record why Nano gave no answer, never what it was asked or said.
 Source: Tavi, ghost text follow-up, 2026-12-30.
+@cc [owner:OctavianTocan,label:android] meeting-recording
+A meeting MUST start only after a tap, from a screen in sight, once the person was told to tell everybody. It MUST show a notification with Pause and Stop for as long as it runs, MUST NOT start when that notification can't show, and MUST NOT start again by itself after a crash, a restart or its limit. Paused or stopped, the microphone MUST be closed. Calls and other apps that take the microphone MUST be reported as a gap, never worked around. The sound file MUST keep the meeting's own time and MUST be whole again after a crash up to its last complete sample. Each piece of the transcript MUST follow on from the one before without repeating or leaving out sound. Dictation gets the microphone first and MUST end only its own pause.
+Everything MUST stay on the phone until the person shares it. An unfinished meeting MUST NOT be swept away, and its sound MUST NOT be deleted on its own before its words are written. The large sound file MUST stay until the small one is whole.
+A summary MUST be written on the phone by the chosen writing model, MUST say that it can be wrong and when it read only parts, and MUST NOT change the transcript or a title the person gave.
+Source: Tavi, meeting recording like desktop Hex, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] radiance-dictation
 Radiance MUST remain an optional recording scene. Its preview and keyboard MUST share the renderer, and its exit MUST NOT delay delivery or a new take.

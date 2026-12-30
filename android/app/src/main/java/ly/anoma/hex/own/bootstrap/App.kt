@@ -10,6 +10,7 @@ class App : Application() {
         if (getProcessName() != packageName) return
         Crashes.start(this)
         KeyboardStats.attach(noBackupFilesDir)
+        MeetingLink.start(this)
         // Older versions could enable the recognizer solely for Android's assistant role.
         val old = getSharedPreferences("own-assistant", MODE_PRIVATE)
         if (old.getBoolean("enabledRecognizer", false)) Crashes.guard("recognizer", Unit) {
