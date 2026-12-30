@@ -26,6 +26,8 @@ internal interface KeyboardTextTarget {
     /** Read one consistent draft, only at the end of an unselected field. */
     fun draftAtEnd(length: Int): String? =
         if (after(1) == "" && selected().isNullOrEmpty()) before(length) else null
+    /** The whole text, or null when the app gives none or only a part. */
+    fun whole(most: Int): String? = null
     fun capsMode(mask: Int): Int
     fun commit(text: String): Boolean
     fun exchangeAt(at: Int, from: String, to: String, cursor: Int, anchor: Int): Boolean? = null
@@ -113,6 +115,18 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
         if (near == null) return super.draftAtEnd(length)?.takeIf { input === ic }
         if (near.selectionStart != near.selectionEnd || near.selectionEnd != near.text.length) return null
         return near.text.toString().takeLast(length)
+    }
+    override fun whole(most: Int): String? {
+        val input = ic ?: return null
+        val text = input.getExtractedText(android.view.inputmethod.ExtractedTextRequest().apply { hintMaxChars = most + 1 }, 0) ?: return null
+        // A part says where it starts, or that it only covers a change.
+        if (input !== ic || text.startOffset != 0 || text.partialStartOffset >= 0) return null
+        val said = text.text?.toString() ?: return null
+        // Some editors give a window without saying so: what stands around the cursor has to be in it, and nothing after it.
+        val end = maxOf(text.selectionStart, text.selectionEnd)
+        if (said.length > most || end !in 0..said.length) return null
+        val after = input.getTextAfterCursor(said.length - end + 1, 0) ?: return null
+        return said.takeIf { after.toString() == said.substring(end) }
     }
     override fun capsMode(mask: Int) = ic?.getCursorCapsMode(mask) ?: 0
     override fun commit(text: String) = ic?.commitText(text, 1) ?: false

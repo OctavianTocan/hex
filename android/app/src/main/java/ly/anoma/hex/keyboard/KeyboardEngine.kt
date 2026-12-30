@@ -1129,6 +1129,19 @@ internal class KeyboardEngine(
         for (one in listOfNotNull(w, w.twin)) feedback.allow(one.decoder.model.language, from, to)
         return true
     }
+    /** Only what somebody could show anybody: no password, no private typing, no field that asks not to be learned from. */
+    internal val mayReadAloud get() = correctingField && learnsTyping && !privately() && !secure && !exactField && !keyEventEditor && target.connected
+    /** The selection, else the whole field. A selection the app won't give is never taken for none. */
+    internal fun readable(): ly.anoma.hex.own.Readable {
+        if (!mayReadAloud) return ly.anoma.hex.own.Readable.Empty
+        val chosen = target.selected().orEmpty()
+        val text = if (chosen.isNotEmpty() || hasSelection()) chosen else target.whole(ly.anoma.hex.own.ReadAloud.MOST)
+        return when {
+            text == null || text.isEmpty() && hasSelection() || text.length > ly.anoma.hex.own.ReadAloud.MOST -> ly.anoma.hex.own.Readable.Unknown
+            text.none { it.isLetterOrDigit() } -> ly.anoma.hex.own.Readable.Empty
+            else -> ly.anoma.hex.own.Readable.Text(text)
+        }
+    }
     internal val previewsAllowed get() = !japanese && correctingField && learnsTyping && !privately() && !secure && !exactField && !keyEventEditor && !hasSelection() && target.connected
     internal val canPreviewInEditor get() = previewsAllowed && !composing && !marked && !swiping && plainTextField()
     internal fun atEnd() = previewsAllowed && target.after(1) == "" && target.selected().isNullOrEmpty()

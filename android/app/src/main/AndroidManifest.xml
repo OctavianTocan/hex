@@ -18,6 +18,8 @@
         <provider android:authorities="user_dictionary" />
         <!-- The names of the phone's apps are words people write (own/keyboard/Names.kt). -->
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+        <!-- The phone's voices, for Read aloud (own/speech/ReadAloud.kt). -->
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
     <application android:name=".own.App" android:label="@string/app_name" android:icon="@mipmap/ic_launcher"
         android:theme="@style/HexApp" android:allowBackup="false"
