@@ -172,7 +172,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         }
         val width = (right - left).toInt()
         val opacity = Moves.of(host.context).run { if (speech) liveOpacity else cursorOpacity }
-        fun indented(value: String) = PreviewInk.style(value, speech, opacity, ink).apply {
+        fun indented(value: String) = PreviewInk.style(value, opacity, ink).apply {
             setSpan(android.text.style.LeadingMarginSpan.Standard(indent, 0), 0, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         fun measure(value: CharSequence) = android.text.StaticLayout.Builder.obtain(value, 0, value.length, label.paint, width)

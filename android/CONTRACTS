@@ -118,3 +118,7 @@ Source: Tavi, approved all-in-one spelling plan, 2026-12-29.
 @cc [owner:OctavianTocan,label:android] spelling-reversible
 Fix all MUST include only fixes that leave no choice, and one Undo MUST restore the exact text. Every edit in it MUST be verified, and it MUST stop when the text is not what was reviewed.
 Source: Tavi, approved all-in-one spelling plan, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] draft-one-opacity
+Words shown at the cursor while dictating MUST all have the opacity set under Cursor preview opacity, from the first word to the newest, and the sample on its settings page MUST show that same opacity.
+Source: Tavi, the draft never had the opacity that was set, 2026-12-30.

@@ -73,7 +73,7 @@ internal class PhraseExample(context: Context) : TextView(context) {
         hint = showHint && suggestion.isNotEmpty()
         tint = PreviewInk.predictionColor(opacity, currentTextColor)
         text = SpannableStringBuilder(prefix)
-            .append(PreviewInk.style(suggestion, false, opacity, currentTextColor))
+            .append(PreviewInk.style(suggestion, opacity, currentTextColor))
         invalidate()
     }
 

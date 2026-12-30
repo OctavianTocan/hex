@@ -95,7 +95,7 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         }
         val text = if (speech) dictationInsertion(value, prefix, null, false) else value
         if (old?.text == text) return true
-        val styled = PreviewInk.style(text, speech, opacity, ink)
+        val styled = PreviewInk.style(text, opacity, ink)
         val next = Tail(input, start, prefix, text, speech, owner)
         input.beginBatchEdit()
         try {
