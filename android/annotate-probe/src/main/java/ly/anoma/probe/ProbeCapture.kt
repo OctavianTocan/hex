@@ -52,7 +52,7 @@ class ProbeCapture : Service() {
             .addAction(Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_pause), "Stop", stop).build()).setOngoing(true).build(),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         running = true; began = SystemClock.elapsedRealtime()
-        projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, data).also { it.registerCallback(object : MediaProjection.Callback() {
+        projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, data)?.also { it.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() = finish("Android ended the capture")
             override fun onCapturedContentResize(width: Int, height: Int) { Report.add("content is now ${width}x$height"); on.post { size(width, height) } }
             override fun onCapturedContentVisibilityChanged(visible: Boolean) = Report.add("content visible: $visible")
