@@ -2239,7 +2239,7 @@ internal class KeyboardEngine(
     private fun lateFix(w: TypingWord, before: String): Pair<String, Correction>? {
         val typed = w.token
         val rest = before.dropLast(typed.length)
-        if (!wholeSentence() || !plainTextField() || w.standIn || knownSpelling(typed) ||
+        if (w.slipped || !wholeSentence() || !plainTextField() || w.standIn || knownSpelling(typed) ||
             corrected.any { (fix, stood) -> plain(fix.original) == plain(typed) && sameEnd(stood, rest) }) return null
         val (language, meant) = guard("late fix", null) { mend(w, typed, rest, null) } ?: return null
         return language to Correction(typed, meant)
@@ -2287,6 +2287,20 @@ internal class KeyboardEngine(
             plainTextField() && (SpaceRules.bringsSpace(mark[0], before) ||
                 anchors.sameAnchor(anchors.heldAnchor, before) && mark[0] in ".,!?" && before.lastOrNull()?.let { it in ".,!?" } == true)
 
+    /** A digit from the letters page inside a word: most likely a slip on the way to a letter, so the word goes on with it
+     * ([TypingWord.digit]). The digit itself is typed as ever. */
+    private fun slipped(value: String): Boolean {
+        val w = word ?: return false
+        if (value.length != 1 || value[0] !in '0'..'9' || symbols || pad != null || japanese || !correctingField || secure || exactField ||
+            keyEventEditor || hasSelection() || w.token.isEmpty() || w.slipped || !wordBeforeCursorMatches(w) || !canEndWord()) return false
+        if (!w.digit(value[0])) return false
+        undo = null; clearSpaces()
+        val start = if (expectedCaret >= 0) expectedCaret else minOf(selStart, selEnd)
+        recordExpectedCaret(if (start >= 0) start + 1 else -1)
+        if (commitToTarget(value)) { teacher?.untapped(); showSuggestions(w) } else resetTyping()
+        inputDone()
+        return true
+    }
     fun type(value: String, physical: Boolean = false) {
         if (searched(value)) return
         if (!target.connected) return
@@ -2296,6 +2310,7 @@ internal class KeyboardEngine(
         edited()
         // A mark or digit committed over a physical keyboard's word would replace it, as commitText does.
         endComposing()
+        if (!physical && slipped(value)) return
         if (value == SmartQuotes.CLOSING_DOUBLE.toString() && closeQuote(SmartQuotes.CLOSING_DOUBLE)) return
         val b = SmartQuotes.decade(value, before()) { old, new -> smartQuotesHere() && replace(old, new) } // "anni ‘" + "8"
         val mark = value.length == 1 && TypingWord.endsWord(value[0])
