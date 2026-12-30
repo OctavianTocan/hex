@@ -49,6 +49,7 @@ import ly.anoma.hex.R
 import ly.anoma.hex.Rule
 import ly.anoma.hex.Toggle
 import ly.anoma.hex.inter
+import ly.anoma.hex.own.NoteKind
 import ly.anoma.hex.updates.Updates.Check
 import ly.anoma.hex.updates.Updates.Phase
 
@@ -67,13 +68,14 @@ internal fun UpdateOver(activity: ComponentActivity) {
     if (release != null && !later) UpdatePage(release) { later = true }
     else if (release != null) Unit
     else if (brought.isNotEmpty()) Page(stringResource(R.string.own_update_brought), null, brought, stringResource(R.string.own_update_go_on), 1f,
-        { Updates.seen(activity) }) { Updates.seen(activity) }
+        { Updates.seen(activity) }, Updates.earlier.collectAsState().value) { Updates.seen(activity) }
 }
 
 /** What is shown over the whole screen: Hex's sign, a title, the news, and one button, as in our other apps. [says] stands
  * over the button; while [act] is null the button is the wave that shows how far the phone [got]. */
 @Composable
-private fun Page(title: String, says: String?, news: List<News>, act: String?, got: Float, back: () -> Unit, tap: () -> Unit) {
+private fun Page(title: String, says: String?, news: List<News>, act: String?, got: Float, back: () -> Unit,
+                 earlier: List<News> = emptyList(), tap: () -> Unit) {
     val page = colorResource(R.color.page); val accent = colorResource(R.color.accent)
     val ink = Ink(accent.toArgb(), colorResource(R.color.accent_ink).toArgb(), blend(accent.toArgb(), page.toArgb(), 0.22f),
         blend(page.toArgb(), accent.toArgb(), 0.2f))
@@ -90,15 +92,25 @@ private fun Page(title: String, says: String?, news: List<News>, act: String?, g
                     Spacer(Modifier.height(28.dp))
                     Label(title, size = 45, weight = FontWeight.SemiBold, lines = 4, mod = Modifier.semantics { heading() })
                     Spacer(Modifier.height(28.dp))
-                    news.groupBy { day(it.code) }.entries.forEachIndexed { at, (day, brought) ->
-                        if (at != 0) Spacer(Modifier.height(24.dp))
-                        Label(day, weight = FontWeight.Bold, mod = Modifier.semantics { heading() })
-                        brought.flatMap { it.notes }.forEach { note ->
-                            Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(12.dp)) {
+                    // Every version by itself: several of one day once ran together under "Today", as if there were only one.
+                    @Composable fun versions(some: List<News>) = some.filter { it.notes.isNotEmpty() }.forEachIndexed { at, one ->
+                        if (at != 0) Spacer(Modifier.height(28.dp))
+                        Label(day(one.code), weight = FontWeight.Bold, lines = 2, mod = Modifier.semantics { heading() })
+                        if (one.name.isNotEmpty()) Label(one.name, size = 13, muted = true)
+                        for ((kind, notes) in NoteKind.sorted(one.notes)) {
+                            if (kind != NoteKind.Plain) Label(stringResource(kind.title), size = 14, weight = FontWeight.Medium, mod = Modifier.padding(top = 14.dp))
+                            for (note in notes) Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(12.dp)) {
                                 Box(Modifier.height(line), Alignment.Center) { Box(Modifier.size(6.dp).background(accent, CircleShape)) }
                                 Label(note, lines = Int.MAX_VALUE, mod = Modifier.weight(1f))
                             }
                         }
+                    }
+                    versions(news)
+                    if (earlier.isNotEmpty()) {
+                        Spacer(Modifier.height(44.dp))
+                        Label(stringResource(R.string.notes_earlier), size = 24, weight = FontWeight.SemiBold, mod = Modifier.semantics { heading() })
+                        Spacer(Modifier.height(18.dp))
+                        versions(earlier)
                     }
                 }
             }
@@ -120,8 +132,9 @@ private fun Modifier.fadesOut() = graphicsLayer { compositingStrategy = Composit
         Offset(0f, size.height - edge), Size(size.width, edge), blendMode = BlendMode.DstIn)
 }
 
-/** "Today", "Yesterday", then the date, of a minute since 1970. */
-private fun day(minute: Long) = DateUtils.getRelativeTimeSpanString(minute * 60_000, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString()
+/** "Today", "Yesterday", then the date, of a minute since 1970, and its time: there can be several in a day. */
+@Composable private fun day(minute: Long) = DateUtils.getRelativeTimeSpanString(minute * 60_000, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString() +
+    " · " + DateUtils.formatDateTime(LocalContext.current, minute * 60_000, DateUtils.FORMAT_SHOW_TIME)
 
 /** Fills the app while a newer version waits. Back leaves the app, or only the page ([away]) when it can't be had now. */
 @Composable

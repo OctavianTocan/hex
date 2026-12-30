@@ -1,4 +1,8 @@
 <resources>
+    <string name="notes_new">New</string>
+    <string name="notes_better">Better</string>
+    <string name="notes_fixed">Fixed</string>
+    <string name="notes_earlier">Earlier versions</string>
     <string name="release_history">Changelog</string>
     <string name="release_history_summary">Release notes, version history and the build on this device.</string>
     <string name="release_current">Installed version</string>
