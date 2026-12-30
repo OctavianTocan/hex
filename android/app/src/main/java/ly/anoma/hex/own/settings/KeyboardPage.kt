@@ -45,31 +45,14 @@ import ly.anoma.hex.typing.AdaptiveTouchModel
 import ly.anoma.hex.typing.AdaptiveTouchStore
 import ly.anoma.hex.typing.TypingPreferences
 
-/** Settings › Keyboard: everything the keyboard does while you type, by what it is about. How it looks is in Appearance, and
- * Hex's own trials, which are off until somebody wants them, stay in Labs. [layout] is Hex's rows for the layout and the height;
- * the others open the pages of their names. */
+/** Settings › Keyboard: the keys themselves, their languages, layout and size. What typing on them does has pages of its own
+ * (TypingPages.kt). How it looks is in Appearance, and Hex's own trials, which are off until somebody wants them, stay in Labs.
+ * [layout] is Hex's rows for the layout and the height. */
 @Composable
-internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Composable () -> Unit, holds: () -> Unit) {
+internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Composable () -> Unit) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
     val profile = remember(revision) { ThumbProfiles(context).active }
-    ThumbPage(typing,revision)
-    // Everything that changes how a tap is read, in one place. None of it moves a key.
-    Fold(R.string.accuracy_group, stringResource(R.string.accuracy_summary), initial = true) {
-        Label(stringResource(R.string.accuracy_note), size = 13, muted = true, lines = Int.MAX_VALUE,
-            mod = Modifier.padding(horizontal = 16.dp))
-        Card { TouchRows(typing, revision) }
-        Card { Needs(remember(revision) { typing.spatial }, R.string.settings_spatial) {
-            val fast = remember(revision) { typing.fastTaps }
-            Toggle(stringResource(R.string.fast_taps), stringResource(R.string.fast_taps_detail), fast,
-                noteLines = Int.MAX_VALUE) { typing.fastTaps = it }
-            if (!fast) ConfirmAction(stringResource(R.string.forget_gain)) { typing.forgetFastTapsGain() }
-            Rule(); Toggle(stringResource(R.string.letter_spaces), stringResource(R.string.letter_spaces_detail),
-                remember(revision) { typing.letterSpaces }) { typing.letterSpaces = it }
-            Rule(); Toggle(stringResource(R.string.shifted_words), stringResource(R.string.shifted_words_detail),
-                remember(revision) { typing.shiftedWords }) { typing.shiftedWords = it }
-        } }
-    }
     Fold(R.string.own_group_layout, stringResource(R.string.settings_keyboard_layout), initial = true) {
     Card {
         layout()
@@ -107,22 +90,6 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
     }
 
     }
-    Fold(R.string.own_group_touch, stringResource(R.string.settings_swipe)) {
-    Card {
-        Switch(R.string.settings_swipe, R.string.settings_swipe_detail, remember(revision) { typing.swipe }) { typing.swipe = it }
-        Rule(); Entry(stringResource(R.string.own_futo), stringResource(R.string.own_futo_detail), noteLines = Int.MAX_VALUE)
-        Rule(); val delay = remember(revision) { typing.holdDelay }
-        ResetEntry(R.string.hold_delay, stringResource(R.string.hold_delay_detail),
-            value = when (delay) {
-                HoldDelay.Default -> stringResource(R.string.hold_delay_millis, delay.millis)
-                HoldDelay.Custom -> stringResource(delay.label) + " · " + stringResource(R.string.hold_delay_millis, typing.holdKeysMillis)
-                else -> stringResource(delay.label)
-            },
-            current = delay, default = HoldDelay.Default, action = holds,
-            defaultLabel = stringResource(R.string.hold_delay_millis, HoldDelay.Default.millis)) { typing.holdDelay = it }
-    }
-    }
-
 }
 
 @Composable
@@ -174,7 +141,7 @@ private fun Group(title: Int) = Label(stringResource(title), size = 14, muted = 
     mod = Modifier.padding(start = 16.dp, top = 8.dp).semantics { heading() })
 
 @Composable
-private fun Switch(title: Int, detail: Int, on: Boolean, change: (Boolean) -> Unit) =
+internal fun Switch(title: Int, detail: Int, on: Boolean, change: (Boolean) -> Unit) =
     Toggle(stringResource(title), stringResource(detail), on, noteLines = Int.MAX_VALUE,
         default = title !in setOf(R.string.settings_swear_words, R.string.number_row, R.string.delete_words), change = change)
 
@@ -190,40 +157,6 @@ internal fun touchPause(typing: TypingPreferences): String? {
             "Choose a keyboard layout with a typing model."
         else -> null
     }
-}
-
-@Composable
-private fun TouchRows(typing: TypingPreferences, revision: Int) {
-    val context = LocalContext.current
-    val on = remember(revision) { typing.adaptiveTouch }
-    val stored = remember(revision) { AdaptiveTouchStore.stored(context) }
-    var resetting by remember { mutableStateOf(false) }
-    val paused = touchPause(typing)
-    val detail = stringResource(R.string.adaptive_touch_detail)
-    Toggle(stringResource(R.string.adaptive_touch),
-        if (on && paused != null) stringResource(R.string.fit_paused, detail, paused) else detail,
-        on, default = true) {
-        typing.adaptiveTouch = it
-    }
-    if (on && paused == null) {
-        // How far it has learned: labelled taps on one key plane, and whether any reads your own centres.
-        val (taps, active) = remember(revision) { AdaptiveTouchStore.get(context).let { it.taps to it.anyActive } }
-        Label(if (active) "Personal centers are ready on at least one layout."
-            else "Most taps on one layout · $taps. At least ${AdaptiveTouchModel.ACTIVE_TAPS} taps across " +
-                "${AdaptiveTouchModel.ACTIVE_SESSIONS} sessions must improve accuracy.",
-            muted = true, size = 13, mod = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
-    }
-    if (!stored) {
-        if (ly.anoma.hex.LocalSearchTarget.current == stringResource(R.string.fit_reset_centres))
-            Entry(stringResource(R.string.fit_reset_centres),"No learned centers to erase.")
-        return
-    }
-    Rule()
-    if (resetting) ConfirmDialog(stringResource(R.string.adaptive_touch_reset_action),
-        { resetting = false }, "Erase learned letter centers on all layouts? Thumb practice and refinements stay.") {
-        AdaptiveTouchStore.clear(context); resetting = false
-    }
-    Entry(stringResource(R.string.fit_reset_centres), action = { resetting = true })
 }
 
 @Composable
@@ -270,44 +203,6 @@ internal fun SoundMix(typing: TypingPreferences, family: Sounds) {
     }
 }
 
-
-@Composable
-internal fun SuggestionsPage(typing: TypingPreferences, revision: Int, dictionary: () -> Unit, phrases: () -> Unit) {
-    val context = LocalContext.current
-    Card {
-        Entry(stringResource(R.string.own_phrase_title), stringResource(R.string.own_phrase_summary), action = phrases)
-    }
-    Fold(R.string.own_group_words, stringResource(R.string.settings_autocorrect), initial = true) {
-    Card {
-        Entry(stringResource(R.string.own_dictionary), stringResource(R.string.own_dictionary_detail), action = dictionary)
-        val autocorrect = remember(revision) { typing.autocorrect }
-        Rule(); Switch(R.string.settings_autocorrect, R.string.settings_autocorrect_detail, autocorrect) { typing.autocorrect = it }
-        // Spatial rankings still feed suggestions while automatic replacement is off.
-        Rule(); Switch(R.string.settings_spatial, R.string.settings_spatial_detail, remember(revision) { typing.spatial }) { typing.spatial = it }
-        Rule()
-        Needs(autocorrect, R.string.settings_autocorrect) {
-            SentenceCheckRow()
-            Rule(); CorrectionNotice()
-        }
-        Rule(); Switch(R.string.settings_auto_capitalisation, R.string.settings_auto_capitalisation_detail,
-            remember(revision) { typing.autoCapitalize }) { typing.autoCapitalize = it }
-        Rule(); Switch(R.string.marks_take_fix_space, R.string.own_marks_against,
-            remember(revision) { typing.marksTakeFixSpace }) { typing.marksTakeFixSpace = it }
-        Rule(); Switch(R.string.marks_keep_space, R.string.own_marks_space,
-            remember(revision) { typing.marksKeepSpace }) { typing.marksKeepSpace = it }
-        Rule(); Switch(R.string.closing_quote_takes_space, R.string.closing_quote_takes_space_detail,
-            remember(revision) { typing.closingQuoteTakesSpace }) { typing.closingQuoteTakesSpace = it }
-        Rule(); HabitRows()
-        Rule(); Switch(R.string.learn_words, R.string.learn_words_detail, remember(revision) { typing.learnWords }) { typing.learnWords = it }
-        Rule(); Switch(R.string.settings_swear_words, R.string.settings_swear_words_detail,
-            remember(revision) { typing.suggestSwearWords }) { typing.suggestSwearWords = it }
-        Rule(); Switch(R.string.emoji_suggestions, R.string.emoji_suggestions_detail,
-            remember(revision) { typing.emojiSuggestions }) { typing.emojiSuggestions = it }
-        Rule(); Switch(R.string.emoji_search, R.string.emoji_search_detail, remember(revision) { typing.emojiSearch }) { typing.emojiSearch = it }
-    }
-    }
-
-}
 
 @Composable
 private fun HoneyOption(look: KeyLook, profile: String) {

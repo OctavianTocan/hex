@@ -273,8 +273,20 @@ class HexKeyboard : InputMethodService() {
     }
     /** The small bar floats: around it the app shows, not the keyboard's colour, which the window has in every other mode. */
     private fun clearWindow(clear: Boolean) {
-        window?.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(
-            if (clear) android.graphics.Color.TRANSPARENT else getColor(R.color.keyboard)))
+        val ground = android.graphics.drawable.ColorDrawable(if (clear) android.graphics.Color.TRANSPARENT else getColor(R.color.keyboard))
+        // Behind the round corners the app shows too. The voice subtype's bar has none.
+        val rise = if (barKind() == null) ly.anoma.hex.own.Shoulders.rise(this) else 0
+        window?.window?.setBackgroundDrawable(if (rise == 0) ground else ly.anoma.hex.own.Shoulders(ground, rise))
+    }
+    /** The app ends under the round corners, not above them: it is laid out as far as the first row, draws in the band and
+     * gets its touches there. */
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        val rise = view?.takeIf { bar == null && it.isShown }?.rise ?: return
+        val whole = window?.window?.decorView?.height ?: return
+        if (rise == 0 || outInsets.contentTopInsets + rise > whole) return
+        outInsets.contentTopInsets += rise
+        outInsets.visibleTopInsets += rise
     }
     override fun onCreateInputView(): View = inputView()
 

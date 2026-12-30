@@ -124,7 +124,7 @@
     <string name="settings_autocorrect">Autocorrect</string>
     <string name="settings_autocorrect_detail">Fixes typos when you press space</string>
     <string name="settings_spatial">Spatial autocorrect</string>
-    <string name="settings_spatial_detail">Works out the word from where each tap landed, not only the letter it hit. The Tap accuracy settings in Keyboard need this.</string>
+    <string name="settings_spatial_detail">Works out the word from where each tap landed, not only the letter it hit. The settings below build on it.</string>
     <string name="settings_swipe">Swipe typing</string>
     <string name="settings_swipe_detail">Slide across a word’s letters to type it</string>
     <string name="settings_swear_words">Suggest swear words</string>

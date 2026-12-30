@@ -90,7 +90,9 @@ integration. Running `update.sh` includes publication.
   Two spaces sit beside F and H. Flick a letter up for a capital, left to delete, or right
   to restore a recent deletion in the same field. Numbers and symbols use hexagonal keys too.
   The layout preview and keyboard share the same row map in `HoneyGrid`.
-- **Personal layouts**. Keyboard shows Fit keys to your thumbs, the profile chooser and Start practice.
+- **Typing settings**: `TypingPages` holds Corrections and punctuation, Tap accuracy, Learning, Suggestions and the swipe rows of
+  Gestures. Thumb fitting is `ThumbPage`. `KeyboardPage` keeps layout, languages, height, side keys and one-handed mode.
+- **Personal layouts**. Thumb fitting shows Fit keys to your thumbs, the profile chooser and Start practice.
   Off is Standard and is the default. Turning fitting off remembers the last named profile.
   The first switch opens a choice. Starting practice while off creates a profile only on Apply.
   A selected profile can be inactive on another layout or with Honeycomb. Off and profile

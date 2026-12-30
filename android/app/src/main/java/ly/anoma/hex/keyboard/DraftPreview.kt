@@ -131,7 +131,7 @@ internal class DraftPreview(private val ime: HexKeyboard, private val host: View
         val height = xy[3] - top
         val location = IntArray(2)
         host.getLocationOnScreen(location)
-        if (draft.isBlank() || !xy.all { it.isFinite() } || !bounds.contains(cursor, top) || top < 0 || xy[3] > location[1] ||
+        if (draft.isBlank() || !xy.all { it.isFinite() } || !bounds.contains(cursor, top) || top < 0 || xy[3] > location[1] + host.paddingTop ||
             height !in 10*d..64*d || !bounds.right.isFinite() || !bounds.bottom.isFinite()) return unavailable()
         // The app owns the editor. Reuse its baseline, line height and remaining visible lines.
         val baseline = xy[5]

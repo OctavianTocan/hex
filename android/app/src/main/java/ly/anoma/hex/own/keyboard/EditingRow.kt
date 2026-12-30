@@ -141,6 +141,9 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard,
         moved(ime.engine.selectionStart, ime.engine.selectionEnd)
     }
     private var dictating = false
+    /** Its own colour, for the corners above it; null while it shows the keyboard's ground. */
+    val shade get() = Moves.of(context).topJoin.fill(context.getColor(R.color.keyboard), context.getColor(R.color.ink))
+        .takeIf { it != android.graphics.Color.TRANSPARENT }
     private val line = android.graphics.Paint().apply { color = TopJoin.line(context.getColor(R.color.ink)) }
     /** How the row meets the strip under it, and what it does during a dictation ([TopJoin]). */
     fun join(dictating: Boolean, emoji: Boolean = false) {

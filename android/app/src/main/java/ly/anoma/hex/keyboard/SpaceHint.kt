@@ -64,7 +64,7 @@ internal class SpaceHint(private val host: View, private val updates: CursorUpda
         if (!pill.fit(room, height, fontSize, color)) return hide()
         val left = edge.roundToInt() + pill.gap
         val top = (y - pill.height * .5f).roundToInt()
-        val keyboard = IntArray(2).also(host::getLocationOnScreen)[1]
+        val keyboard = IntArray(2).also(host::getLocationOnScreen)[1] + host.paddingTop
         if (top < 0 || top + pill.height > keyboard) return hide()
         try {
             badge.invalidate()

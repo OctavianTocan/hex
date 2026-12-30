@@ -62,7 +62,7 @@
     <string name="templates">Templates</string>
     <string name="find_options">Find a setting</string>
     <string name="find_none">No matching settings</string>
-    <string name="group_keys">Typing and voice</string>
+    <string name="group_keys">Keyboard and voice</string>
     <string name="group_device">Personalization</string>
     <string name="group_data">Data and support</string>
     <string name="group_write">Writing tools</string>
@@ -73,7 +73,7 @@
     <string name="shortcut_sounds">Key clicks, dictation and volume</string>
     <string name="shortcut_appearance">Themes, key shapes, fonts and colors</string>
     <string name="shortcut_motion">Pop-ups, suggestions and voice</string>
-    <string name="shortcut_keyboard">Layout, languages, gestures and swiping</string>
+    <string name="shortcut_keyboard">Layout, languages, height and side keys</string>
     <string name="shortcut_voice">Languages, punctuation and transcription</string>
     <string name="confirm_named_action">%1$s “%2$s”?</string>
     <string name="current_transcript">Current transcript</string>
@@ -82,7 +82,7 @@
     <string name="notice_bar">Underline corrected words</string>
     <string name="notice_bar_note">Briefly underline fixes in compatible fields. Press Backspace to undo.</string>
     <string name="suggestions_home">Suggestions</string>
-    <string name="suggestions_note">Autocorrect, learned words and next phrases</string>
+    <string name="suggestions_note">Ghost text, emoji and swear words</string>
     <string name="rule_enabled">What to flag</string>
     <string name="rule_demo">Live example</string>
     <string name="preset_undo">Undo</string>
@@ -340,7 +340,7 @@
     <string name="top_edit_note">Shortcuts and editing row</string>
     <string name="clipboard_note">History, copied items and screenshots</string>
     <string name="gestures_title">Gestures and shortcuts</string>
-    <string name="gestures_detail">Spacebar, swipe to delete and physical keyboards</string>
+    <string name="gestures_detail">Swipe typing, held Space and Delete, physical keyboards</string>
     <string name="voice_behavior">Voice shortcuts and startup</string>
     <string name="voice_visuals">Choose the recording bar and animation</string>
     <string name="voice_preview_note">Where words appear, speed and fade</string>

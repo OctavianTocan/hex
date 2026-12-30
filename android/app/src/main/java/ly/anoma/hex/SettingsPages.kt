@@ -9,6 +9,7 @@ internal enum class Page(val title: Int) {
     SystemSettings(R.string.home_keyboard_settings), Setup(R.string.home_run_setup),
     Analytics(R.string.analytics_title), Updates(R.string.app_updates_title), Changelog(R.string.release_history),
     Tonette(R.string.tonette), Templates(R.string.templates), Grammar(R.string.grammar), Suggestions(R.string.suggestions_home),
+    Typing(R.string.typing_title), Accuracy(R.string.accuracy_group), Fit(R.string.fit_page), Learning(R.string.learning_title),
     Home(R.string.app_name),
     Appearance(R.string.own_appearance),
     Theme(R.string.own_theme),
@@ -43,7 +44,6 @@ internal enum class Page(val title: Int) {
         Diagnostics -> Labs
         KeyColors -> Theme
         Holds, HardwareShortcuts -> Gestures
-        Gestures -> Keyboard
         Phrases -> Suggestions
         Clipboard -> Privacy
         VoiceBehavior -> Dictation
@@ -55,8 +55,9 @@ internal enum class Page(val title: Int) {
         Live -> Scene
         Language, Styles, Replacements, WordsFile -> Dictation
         Model -> Writing
-        Layout, Height, HoldDelays -> Keyboard
-        Dictionary -> Suggestions
+        Layout, Height -> Keyboard
+        HoldDelays -> Gestures
+        Dictionary -> Learning
         Theme -> Appearance
         Paint -> Theme
         Policy, Licences -> Privacy

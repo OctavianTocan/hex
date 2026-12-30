@@ -29,6 +29,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     val paints = KeyPaints(context, ime.feedback.drawnKeyColor)
     private val hand = if (compact) null else HandColumn.of(context, paints)
     private var edges = Rect()
+    /** The clear band above the first row that holds the round corners, 0 without them. It belongs to the app: it takes no
+     * touch and no room from it ([HexKeyboard.onComputeInsets]). */
+    val rise = ly.anoma.hex.own.Shoulders.rise(context)
     private val feedback = LetterFeedback(this, paints)
     /** The rows' height these keys were built at (Settings › Keyboard › Height, or Labs › Keyboard › Custom height,
      * on this screen). */
@@ -58,6 +61,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     private val voiceChanged = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         edit?.join(phase != SpeechPhase.Idle)
+        background?.invalidateSelf()
         if (phase != SpeechPhase.Idle) {
             if (!moves.liveWords) {
                 live.suppressWords()
@@ -103,7 +107,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             insets
         }
         pad()
-        background = Backdrop.of(context)
+        background = Backdrop.of(context).let { ground ->
+            if (rise == 0) ground else ly.anoma.hex.own.Shoulders(ground, rise) { edit?.takeIf { it.visibility == VISIBLE }?.shade }
+        }
         if (hand != null) { clipToPadding = false; addView(hand, LayoutParams(0, 0)) }
         if (edit != null) addView(edit, LayoutParams(-1, edit.rowHeight))
         addView(strip, LayoutParams(LayoutParams.MATCH_PARENT, strip.stripHeight))
@@ -117,13 +123,13 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             else context.getString(R.string.keyboard_hint_hold))
     }
 
-    private fun pad() = setPadding(edges.left + (hand?.freeLeft ?: 0), 0, edges.right + (hand?.freeRight ?: 0), edges.bottom)
+    private fun pad() = setPadding(edges.left + (hand?.freeLeft ?: 0), rise, edges.right + (hand?.freeRight ?: 0), edges.bottom)
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         Loudness.hush(this)
         live.measure(MeasureSpec.makeMeasureSpec(keys.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(keys.height, MeasureSpec.EXACTLY))
         live.layout(keys.left, keys.top, keys.right, keys.bottom)
-        hand?.place(r - l, b - t - edges.bottom, edges.left, edges.right)
+        hand?.place(r - l, rise, b - t - edges.bottom, edges.left, edges.right)
     }
 
     /** Whether these keys are still the size Settings asks for: a new height needs a new view. */
