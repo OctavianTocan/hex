@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.repeatOnLifecycle
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -163,11 +164,33 @@ class MeetingActivity : ComponentActivity() {
         Entry(stringResource(when { now.stopping -> R.string.meeting_writing; now.held -> R.string.meeting_paused; else -> R.string.meeting_recording }),
             if (now.stopping) stringResource(R.string.meeting_writing_note) else if (now.silenced) stringResource(R.string.meeting_taken) else null,
             value = if (now.stopping) "" else MeetingRules.clock(time))
+        // Told again and again, so that a screen that is gone stops counting by itself.
+        var words by remember(now.id) { mutableStateOf<List<MeetingRules.Line>>(emptyList()) }
+        val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        LaunchedEffect(now.id, now.stopping, owner) {
+            owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                var round = 0
+                while (true) {
+                    if (!now.stopping && round++ % 5 == 0) MeetingService.send(this@MeetingActivity, MeetingService.WATCH)
+                    words = withContext(Dispatchers.IO) { store.transcript(now.id) }.filter { it.text.isNotBlank() }
+                    delay(1_000)
+                }
+            }
+        }
         if (!now.stopping) Row {
             Action(stringResource(if (now.held) R.string.meeting_resume else R.string.meeting_pause)) {
                 MeetingService.send(this@MeetingActivity, if (now.held) MeetingService.RESUME else MeetingService.PAUSE)
             }
             Action(stringResource(R.string.meeting_stop), ::stop)
+        }
+        Rule()
+        // The newest lines, so that what is said now is always in sight.
+        if (words.isEmpty()) Entry(stringResource(R.string.meeting_live), stringResource(R.string.meeting_live_note), value = "")
+        else Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (line in words.takeLast(12)) Column {
+                Label(MeetingRules.clock(line.from * 1000 / MeetingRules.RATE), size = 12, muted = true)
+                Label(line.text.trim())
+            }
         }
     }
 
@@ -175,7 +198,7 @@ class MeetingActivity : ComponentActivity() {
         val scope = rememberCoroutineScope()
         var words by remember(meeting.id) { mutableStateOf<List<MeetingRules.Line>>(emptyList()) }
         var title by remember(meeting.id) { mutableStateOf(store.title(meeting)) }
-        var sound by remember(meeting) { mutableStateOf(store.audio(meeting.id).exists()) }
+        var sound by remember(meeting) { mutableStateOf(store.sound(meeting.id) != null) }
         var sure by remember(meeting.id) { mutableStateOf(false) }
         LaunchedEffect(meeting) { words = withContext(Dispatchers.IO) { store.transcript(meeting.id) } }
         val name = stringResource(R.string.meeting_name)
@@ -205,7 +228,7 @@ class MeetingActivity : ComponentActivity() {
             if (sound) {
                 Rule(); Entry(stringResource(R.string.meeting_share_sound), action = { scope.launch { offer(meeting, words = false) } })
                 if (meeting.state == MeetingState.Complete) { Rule(); Entry(stringResource(R.string.meeting_drop_sound), stringResource(R.string.meeting_drop_sound_note), value = "",
-                    action = { store.deleteAudio(meeting.id); sound = store.audio(meeting.id).exists() }) }
+                    action = { store.deleteAudio(meeting.id); sound = store.sound(meeting.id) != null }) }
             }
             Rule()
             Entry(stringResource(if (sure) R.string.meeting_delete_sure else R.string.meeting_delete), value = "", action = {
@@ -220,10 +243,11 @@ class MeetingActivity : ComponentActivity() {
             val folder = File(cacheDir, "meetings-out").apply { deleteRecursively(); mkdirs() }
             val name = store.title(meeting).replace(Regex("[^\\p{L}\\p{N} ._-]"), "-").take(60)
             if (words) File(folder, "$name.md").apply { writeText(store.document(meeting)) }
-            else File(folder, "$name.wav").also { store.audio(meeting.id).copyTo(it) }
+            else store.sound(meeting.id)?.let { from -> File(folder, name + "." + from.extension).also { from.copyTo(it) } }
         }
+        if (file == null) return
         val uri = FileProvider.getUriForFile(this, "$packageName.words", file)
-        val send = Intent(Intent.ACTION_SEND).setType(if (words) "text/markdown" else "audio/wav").putExtra(Intent.EXTRA_STREAM, uri)
+        val send = Intent(Intent.ACTION_SEND).setType(if (words) "text/markdown" else if (file.extension == "m4a") "audio/mp4" else "audio/wav").putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri(null, uri)
         startActivity(Intent.createChooser(send, null))

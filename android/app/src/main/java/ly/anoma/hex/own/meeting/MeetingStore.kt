@@ -31,6 +31,10 @@ internal class MeetingStore(context: Context) {
     private val prefs = context.getSharedPreferences("meetings", Context.MODE_PRIVATE)
     fun folder(id: String) = File(root, id)
     fun audio(id: String) = File(folder(id), "microphone.wav")
+    /** The same sound, smaller, once the words are written. */
+    fun small(id: String) = File(folder(id), "microphone.m4a")
+    /** What there is to listen to, or null. */
+    fun sound(id: String) = listOf(small(id), audio(id)).firstOrNull { it.exists() }
     fun markdown(id: String) = File(folder(id), "transcript.md")
     private fun lines(id: String) = File(folder(id), "transcript.ndjson")
     private fun manifest(id: String) = AtomicFile(File(folder(id), "manifest.json"))
@@ -74,7 +78,7 @@ internal class MeetingStore(context: Context) {
         .put("status", meeting.state.name.lowercase()).put("created_at_ms", meeting.startedAt)
         .put("ended_at_ms", meeting.endedAt ?: JSONObject.NULL).put("duration_ms", meeting.durationMs)
         .put("error", meeting.error ?: JSONObject.NULL)
-        .put("microphone", JSONObject().put("file", "microphone.wav").put("sample_rate", MeetingRules.RATE).put("samples", meeting.samples)
+        .put("microphone", JSONObject().put("file", if (small(meeting.id).exists()) "microphone.m4a" else "microphone.wav").put("sample_rate", MeetingRules.RATE).put("samples", meeting.samples)
             .put("gaps", JSONArray(meeting.gaps.map { JSONObject().put("start_ms", it.startMs).put("duration_ms", it.durationMs).put("why", it.why) }))).toString(1))
     private fun write(file: AtomicFile, text: String) {
         val out = file.startWrite()
@@ -124,10 +128,12 @@ internal class MeetingStore(context: Context) {
 
     fun delete(id: String) = folder(id).deleteRecursively()
     /** Audio goes only once its words are safe. */
-    fun deleteAudio(id: String) = read(id)?.state == MeetingState.Complete && audio(id).delete()
+    fun deleteAudio(id: String) { if (read(id)?.state == MeetingState.Complete) { small(id).delete(); audio(id).delete() } }
     /** Finished meetings that were kept as long as the person chose. An unfinished one is never swept away. */
     fun sweep(now: Long) {
         val kept = days
+        // A crash can come between the small file being whole and the large one going.
+        for (one in all()) if (one.state == MeetingState.Complete && small(one.id).exists()) audio(one.id).delete()
         if (kept <= 0) return
         for (one in all()) if (one.state == MeetingState.Complete && now - (one.endedAt ?: one.startedAt) > kept * 86_400_000L) delete(one.id)
     }

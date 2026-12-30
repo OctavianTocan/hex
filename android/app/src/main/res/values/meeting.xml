@@ -14,6 +14,8 @@
     <string name="meeting_open">Tap to open. Everything stays on this phone.</string>
     <string name="meeting_taken">A call or another app has the microphone. Nothing is heard until it is free.</string>
     <string name="meeting_soon_over">Less than 10 minutes left. A meeting stops after 4 hours.</string>
+    <string name="meeting_live">Live transcript</string>
+    <string name="meeting_live_note">The words appear here a little after they are said, while this screen is open.</string>
     <string name="meeting_pause">Pause</string>
     <string name="meeting_resume">Resume</string>
     <string name="meeting_stop">Stop</string>

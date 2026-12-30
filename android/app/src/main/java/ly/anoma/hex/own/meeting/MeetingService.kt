@@ -49,6 +49,8 @@ class MeetingService : Service() {
     private var finished = false
     private var yielding = false
     private var silenced = false
+    /** Until when somebody reads along, on [SystemClock.elapsedRealtime]. */
+    private var watched = 0L
     private val gaps = ArrayList<MeetingGap>()
 
     private var meeting: Meeting? = null
@@ -68,6 +70,7 @@ class MeetingService : Service() {
             STOP -> change { it.stop() }
             DICTATING -> { change { it.hold(Hold.Dictation) }; main.removeCallbacks(dictationOver); main.postDelayed(dictationOver, MeetingRules.DICTATION_MS) }
             DICTATED -> { main.removeCallbacks(dictationOver); dictationOver.run() }
+            WATCH -> synchronized(monitor) { watched = SystemClock.elapsedRealtime() + MeetingRules.WATCH_MS; monitor.notifyAll() }
             SHOW -> if (meeting != null) notifyAgain()
         }
         if (meeting == null) stopSelf(startId)
@@ -245,7 +248,7 @@ class MeetingService : Service() {
         var error: String? = null
         while (true) {
             val (ending, ready) = synchronized(monitor) {
-                while (!finished && !yielding && committed - done < MeetingRules.BATCH) monitor.wait()
+                while (!finished && !yielding && committed - done <= if (reading()) MeetingRules.LIVE_PIECE.toLong() else MeetingRules.BATCH) monitor.wait()
                 if (yielding) return@synchronized null
                 finished to committed
             } ?: break
@@ -253,7 +256,7 @@ class MeetingService : Service() {
             try {
                 RandomAccessFile(store.audio(id), "r").use { file ->
                     while (synchronized(monitor) { !yielding }) {
-                        val to = MeetingRules.cut(done, ready, ending) { a, b -> quietest(file, a, b) }
+                        val to = MeetingRules.cut(done, ready, ending, if (!ending && synchronized(monitor) { reading() }) MeetingRules.LIVE_PIECE else MeetingRules.PIECE) { a, b -> quietest(file, a, b) }
                         if (to < 0) break
                         val pcm = read(file, done, to)
                         val track = VoiceTrack(quietInput = false)
@@ -271,8 +274,8 @@ class MeetingService : Service() {
             } catch (why: SpeechUnavailable) { error = why.reason
             } catch (_: Exception) { error = getString(R.string.meeting_no_words)
             } catch (_: LinkageError) { error = getString(R.string.meeting_no_words) }
-            // The model gives its memory back between two batches.
-            SpeechModel.releaseNow()
+            // The model gives its memory back between two batches, but not while somebody waits for every line.
+            if (ending || synchronized(monitor) { !reading() }) SpeechModel.releaseNow()
             if (ending) break
             // Not at once again: the next batch brings the pieces that are missing.
             if (error != null) synchronized(monitor) { if (!finished) monitor.wait(60_000) }
@@ -283,7 +286,17 @@ class MeetingService : Service() {
             if (!stays) save(if (error == null) MeetingState.Complete else MeetingState.Failed, samples, error = error ?: meeting?.error)
             meeting?.let(store::publish)
         }
+        if (!stays && error == null) shrink(id)
         main.post(::leave)
+    }
+    private fun reading() = SystemClock.elapsedRealtime() < watched
+
+    /** The words are safe by now, so a small file is enough. The large one goes only once the small one is whole. */
+    private fun shrink(id: String) {
+        val wav = store.audio(id)
+        if (!wav.exists()) return
+        val done = store.small(id).exists() || MeetingSound.shrink(wav, store.small(id)) { synchronized(monitor) { !yielding } }
+        if (done) { wav.delete(); runCatching { meeting?.let(store::save) } }
     }
     private fun read(file: RandomAccessFile, from: Long, to: Long): ShortArray {
         val bytes = ByteArray(((to - from) * 2).toInt())
@@ -366,6 +379,7 @@ class MeetingService : Service() {
         internal const val STOP = "ly.anoma.hex.meeting.STOP"
         internal const val DICTATING = "ly.anoma.hex.meeting.DICTATING"
         internal const val DICTATED = "ly.anoma.hex.meeting.DICTATED"
+        internal const val WATCH = "ly.anoma.hex.meeting.WATCH"
         private const val SHOW = "ly.anoma.hex.meeting.SHOW"
         internal const val ID = "id"
         private const val CHANNEL = "meeting"

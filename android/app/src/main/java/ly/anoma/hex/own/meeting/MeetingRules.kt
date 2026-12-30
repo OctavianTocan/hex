@@ -17,6 +17,10 @@ internal object MeetingRules {
     const val BATCH = RATE * 60L * 3
     /** One piece for the model, cut where it is quietest in its last third. */
     const val PIECE = RATE * 30
+    /** While somebody reads along: shorter pieces, and each at once. */
+    const val LIVE_PIECE = RATE * 12
+    /** A screen that is gone without a word no longer counts. */
+    const val WATCH_MS = 15_000L
     /** Dictation stops after 10 minutes; a keyboard that crashed meanwhile never says it is done. */
     const val DICTATION_MS = 11 * 60_000L
 
@@ -39,8 +43,8 @@ internal object MeetingRules {
     }
 
     /** Where the piece that starts at [from] ends, or -1 to wait for more. [quietest] finds the best cut between two places. */
-    fun cut(from: Long, committed: Long, ending: Boolean, quietest: (Long, Long) -> Long): Long = when {
-        committed - from > PIECE -> quietest(from + PIECE * 2L / 3, from + PIECE).coerceIn(from + PIECE * 2L / 3, from + PIECE)
+    fun cut(from: Long, committed: Long, ending: Boolean, piece: Int = PIECE, quietest: (Long, Long) -> Long): Long = when {
+        committed - from > piece -> quietest(from + piece * 2L / 3, from + piece).coerceIn(from + piece * 2L / 3, from + piece)
         ending && committed > from -> committed
         else -> -1
     }
