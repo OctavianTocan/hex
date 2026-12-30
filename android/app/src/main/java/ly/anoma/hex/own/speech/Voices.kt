@@ -2,7 +2,10 @@ package ly.anoma.hex.own
 
 import android.app.ActivityManager
 import android.content.Context
+import android.system.ErrnoException
+import android.system.Os
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import ly.anoma.hex.speech.ModelStore
@@ -18,14 +21,30 @@ internal class Speaker(val id: String, val name: String, private val language: S
 internal class VoiceModel(val id: String, val name: String, val family: String, val tongue: String, val languages: List<String>, val bytes: Long,
                           val store: ModelStore, val speakers: List<Speaker>) {
     fun speaks(language: String) = language in languages
+    /** Kokoro makes a sentence in one go: nothing sounds until all of it is there, and every second of it takes another 100 MB.
+     * So it gets a few words at a time. */
+    val inOneGo = family == "kokoro_tts"
+    /** What reading needs beside the file. */
+    val room = if (inOneGo) 600_000_000L else 350_000_000L
+    fun parts(text: String): List<String> {
+        val out = ArrayList<String>()
+        var rest = text
+        while (inOneGo && rest.length > BREATH) {
+            // Where a reader would breathe, if that isn't too soon.
+            val stop = rest.substring(0, BREATH).indexOfLast { it in ",;:.!?)…—–" }.takeIf { it >= BREATH / 3 && rest[it + 1].isWhitespace() }
+                ?: rest.lastIndexOf(' ', BREATH).takeIf { it > 0 } ?: (BREATH - 1)
+            out += rest.substring(0, stop + 1).trim(); rest = rest.substring(stop + 1).trim()
+        }
+        if (rest.isNotEmpty()) out += rest
+        return out
+    }
+    private companion object { const val BREATH = 80 }
 }
 
 /** Voices that are downloaded and run on the phone, through audio.cpp (cpp/voice.h) in a library of its own, which loads only
  * once one of them reads something. */
 internal object Voices {
     private const val FILE = "read"
-    /** What reading needs beside the file. */
-    private const val ROOM = 350_000_000L
     private const val IDLE = 45L
     /** The library is built with the same instructions as the one for language models. */
     val able get() = Language.able
@@ -86,6 +105,26 @@ internal object Voices {
     /** Runs [work] on the voice's thread, after whatever it is doing. [failed] hears of anything that went wrong in it. */
     fun run(failed: () -> Unit = {}, work: () -> Unit) { worker.execute { try { work() } catch (_: Throwable) { failed() } } }
 
+    /** Kokoro reads how words sound, which eSpeak tells it from files: the ones in the app are written out once for each version of it. */
+    private fun sounds(context: Context): Boolean = try {
+        val all = File(context.noBackupFilesDir, "espeak")
+        val mine = File(all, context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toString())
+        if (!mine.isDirectory) {
+            all.deleteRecursively()
+            val part = File(all, "part")
+            fun copy(path: String) {
+                val inside = context.assets.list(path).orEmpty()
+                if (inside.isNotEmpty()) inside.forEach { copy("$path/$it") }
+                else File(part, "espeak-ng-data" + path.removePrefix("espeak")).also { it.parentFile?.mkdirs() }.outputStream()
+                    .use { to -> context.assets.open(path).use { it.copyTo(to) } }
+            }
+            copy("espeak")
+            if (!part.renameTo(mine)) throw IOException()
+        }
+        Os.setenv("AUDIOCPP_ESPEAK_DATA", File(mine, "espeak-ng-data").path, true)
+        true
+    } catch (_: IOException) { false } catch (_: ErrnoException) { false }
+
     /** Only on the voice's thread. */
     fun open(context: Context, model: VoiceModel): Boolean {
         uses++
@@ -93,8 +132,9 @@ internal object Voices {
         drop()
         val file = model.store.verified(context) ?: return false
         fun room() = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
-            .let { !it.lowMemory && it.availMem > model.bytes + ROOM }
+            .let { !it.lowMemory && it.availMem > model.bytes + model.room }
         if (!room()) { SpeechModel.releaseNow(); if (!room()) return false }
+        if (model.family == "kokoro_tts" && !sounds(context)) return false
         handle = try { Native.open(file.path.encodeToByteArray(), model.family.encodeToByteArray(), model.tongue.encodeToByteArray(), SpeechModel.threads) }
             catch (_: LinkageError) { 0L }
         held = model.id.takeIf { handle != 0L }

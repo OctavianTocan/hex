@@ -1,0 +1,83 @@
+--- a/cmake/espeak_static.cmake	2026-12-30 21:41:28.720748542 +0100
++++ b/cmake/espeak_static.cmake	2026-12-30 21:41:28.757051493 +0100
+@@ -3,13 +3,24 @@
+ if(POLICY CMP0135)
+     cmake_policy(SET CMP0135 NEW)
+ endif()
+-if(CMAKE_CROSSCOMPILING AND NOT EMSCRIPTEN)
++if(CMAKE_CROSSCOMPILING AND NOT EMSCRIPTEN AND NOT ANDROID)
+     message(FATAL_ERROR "Static eSpeak data compilation currently requires a native build")
+ endif()
+ set(_espeak_config Release)
+ set(_espeak_target data)
+ set(_espeak_cross_args)
+ set(_espeak_parallel_args)
++if(ANDROID)
++    # Hex: only the library. The app brings the data, made on a computer (scripts/own/espeak.sh).
++    set(_espeak_target espeak-ng)
++    set(_espeak_parallel_args --parallel 4)
++    list(APPEND _espeak_cross_args
++        "-DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}" "-DANDROID_ABI=${ANDROID_ABI}" "-DANDROID_PLATFORM=${ANDROID_PLATFORM}"
++        "-DANDROID_STL=${ANDROID_STL}" "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}" -DCMAKE_POSITION_INDEPENDENT_CODE=ON
++        "-DCMAKE_C_FLAGS:STRING=${CMAKE_C_FLAGS}" "-DCMAKE_CXX_FLAGS:STRING=${CMAKE_CXX_FLAGS}"
++        # The library keeps this path, in 160 letters.
++        -DCMAKE_INSTALL_PREFIX=/espeak)
++endif()
+ if(EMSCRIPTEN)
+     # Data compilation runs native tools. Reuse their packaged output while
+     # compiling the same phonemizer library for the browser.
+@@ -27,6 +38,9 @@
+         "-DCMAKE_C_FLAGS_DEBUG:STRING=${CMAKE_C_FLAGS_DEBUG}"
+         "-DCMAKE_CXX_FLAGS_DEBUG:STRING=${CMAKE_CXX_FLAGS_DEBUG}")
+ endif()
++if(NOT ANDROID)
++    set(_espeak_compilers -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER} -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER})
++endif()
+ set(_espeak_root "${CMAKE_BINARY_DIR}/_deps/espeak-static")
+ set(_espeak_source "${_espeak_root}/source")
+ set(_espeak_build "${_espeak_root}/build")
+@@ -43,8 +57,7 @@
+         -P "${CMAKE_CURRENT_LIST_DIR}/espeak_patch.cmake"
+     CMAKE_ARGS
+         -DCMAKE_BUILD_TYPE=${_espeak_config}
+-        -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+-        -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
++        ${_espeak_compilers}
+         -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+         -DCMAKE_INSTALL_PREFIX=<BINARY_DIR>/install
+         -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=<BINARY_DIR>/lib
+@@ -70,6 +83,11 @@
+ if(UNIX)
+     target_link_libraries(engine_runtime PRIVATE m)
+ endif()
++if(ANDROID)
++    function(audiocpp_stage_espeak target)
++    endfunction()
++    return()
++endif()
+ # Data stays separate and relocatable. These are not executable model weights.
+ if(EMSCRIPTEN)
+     set(_espeak_package "${AUDIOCPP_ESPEAK_DATA_PACKAGE}")
+--- a/src/framework/text/espeak_phonemizer.cpp	2026-12-30 21:41:46.978733984 +0100
++++ b/src/framework/text/espeak_phonemizer.cpp	2026-12-30 21:41:47.035733939 +0100
+@@ -80,7 +80,10 @@
+             phonemes = espeak_TextToPhonemes;
+             terminate = [] { return static_cast<int>(espeak_Terminate()); };
+         } else {
+-#endif
++            // Hex: a keyboard's process never loads a library from a path.
++            throw std::runtime_error("eSpeak-ng is built in");
++        }
++#else
+         if (!path.empty()) {
+ #ifdef _WIN32
+             library = LoadLibraryW(path.c_str());
+@@ -110,8 +113,6 @@
+         terminate = reinterpret_cast<decltype(terminate)>(io::dynamic_library_symbol(library, "espeak_Terminate"));
+         if (!initialize || !voice || !phonemes || !terminate)
+             throw std::runtime_error("eSpeak-ng is missing required symbols");
+-#ifdef AUDIOCPP_STATIC_ESPEAK
+-        }
+ #endif
+         // eSpeak appends espeak-ng-data to this path. DONT_EXIT (0x8000)
+         // prevents a missing data installation from exiting the host process.

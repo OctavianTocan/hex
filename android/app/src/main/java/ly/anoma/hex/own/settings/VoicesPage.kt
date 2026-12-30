@@ -75,6 +75,7 @@ internal fun VoicesPage() {
             InstalledModel(model.name, R.string.voices_delete_effect, remove = {
                 quiet(); Voices.forget(); model.store.delete(context); model.speakers.forEach { it.store?.delete(context) }; revision++
             }, content = title) else title()
+        if (model.inOneGo) Label(stringResource(R.string.voices_slow), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
         Card(Modifier.selectableGroup()) {
             model.speakers.filter { it.speaks(at) }.forEachIndexed { i, speaker ->
                 if (i > 0) Rule()
