@@ -11,6 +11,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import java.util.Locale
+import kotlin.math.abs
 
 /** Something that can read [ReadAloud]'s pieces, from one of them to the last. Everything here is on the main thread. */
 internal interface Voicing {
@@ -127,14 +128,24 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
             val text = pieces[i].substring(from).replace(Regex("\\s+"), " ").trim()
             if (text.none { it.isLetterOrDigit() }) continue
             val mark = synchronized(lock) { Mark(i, from, written).also { marks += it } }
-            for (part in model.parts(text)) if (part.any { it.isLetterOrDigit() }
-                && Voices.say(app, part, language, speaker) { samples, rate -> play(samples, rate) } != Voices.Said.Done) return fail()
+            if (model.inOneGo) { if (!inParts(model.parts(text).filter { part -> part.any { it.isLetterOrDigit() } })) return fail() }
+            else if (Voices.say(app, text, language, speaker) { samples, rate -> play(samples, rate) } != Voices.Said.Done) return fail()
             synchronized(lock) { mark.frames = written - mark.from }
         }
         val out = synchronized(lock) { end = written; track } ?: return
         // A little silence, so that a short text is enough to begin with and the last word comes out whole. Android's stop()
         // would do that too, but after it nothing can be paused.
         play(ShortArray(out.sampleRate * 3 / 10), out.sampleRate)
+    }
+    /** A sentence in several parts. The voice is silent for almost half a second around each, which stays only around the sentence. */
+    private fun inParts(parts: List<String>) = parts.withIndex().all { (i, part) ->
+        var all = ShortArray(0); var rate = 0
+        if (Voices.say(app, part, language, speaker) { samples, its -> all += samples; rate = its; !closed } != Voices.Said.Done) return false
+        val from = if (i == 0) 0 else all.indexOfFirst { abs(it.toInt()) > QUIET } - rate / 50
+        val breath = if (part.last().isLetterOrDigit()) rate / 50 else rate / 6
+        val to = if (i == parts.lastIndex) all.size else all.indexOfLast { abs(it.toInt()) > QUIET } + breath
+        val start = from.coerceIn(0, all.size)
+        play(all.copyOfRange(start, to.coerceIn(start, all.size)), rate)
     }
     private fun fail() { main.post { if (!closed) hears.failed(false) } }
 
@@ -210,5 +221,7 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
         const val WATCH_MS = 40L
         /** Letters said in a second, about, until a sentence's length is known. */
         const val LETTERS = 15
+        /** Softer than this is silence. */
+        const val QUIET = 300
     }
 }
