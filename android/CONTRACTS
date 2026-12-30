@@ -101,6 +101,10 @@ TinyASR packs MUST be opt-in downloads pinned by revision, size and SHA-256, and
 When Automatic allows several languages a pack writes, the spoken one MUST be detected on the phone before recognition. The other engines MUST get the transcription thread back on its own cores.
 Source: Tavi, implement Telegram's TinyASR, 2026-12-29.
 
+@cc [owner:OctavianTocan,label:android] own-converted-models
+A speech model we converted ourselves MUST be an opt-in download from the update server, pinned by source revision, size and SHA-256, and MUST NOT change the selected or default model. Its server's address MUST stay out of the repository, its file MUST stay on the server while a published version lists it, and its credits MUST name its authors, licence and our changes. Error figures shown for it MUST name the test and come from that exact file.
+Source: Tavi, add Kirinki-110M to the dictation models, 2026-12-30.
+
 @cc [owner:OctavianTocan,label:android] spelling-suggestions-only
 Spelling and context checks MUST NOT replace a word without a tap. The exceptions are what autocorrect already does, including slips it learns from words retyped by hand, and a fix the person made automatic after being asked. h4x MUST ask only after the same spelling fix was accepted three times, and only for a spelling no active dictionary has.
 Marks for real words out of place while typing MUST stay off until turned on.

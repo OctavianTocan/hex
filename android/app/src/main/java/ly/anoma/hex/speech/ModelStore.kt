@@ -312,10 +312,12 @@ internal class ModelStore internal constructor(private val name: String, private
     /** Opens the model at [from] bytes; null when the server says nothing is left to send. */
     private fun open(from: Long): HttpsURLConnection? {
         var target = URL(url)
+        // The pinned file's own server, and where Hugging Face sends on to.
+        val source = target.host.lowercase(java.util.Locale.ROOT)
         repeat(6) {
             val host = target.host.lowercase(java.util.Locale.ROOT)
             if (target.protocol != "https" || target.userInfo != null || target.port !in listOf(-1, 443) ||
-                !(host == "huggingface.co" || host.endsWith(".cdn.hf.co") || host == "cas-bridge.xethub.hf.co")) throw Failure(Problem.Server)
+                !(host == source || host == "huggingface.co" || host.endsWith(".cdn.hf.co") || host == "cas-bridge.xethub.hf.co")) throw Failure(Problem.Server)
             val http = target.openConnection() as HttpsURLConnection
             try {
                 http.instanceFollowRedirects = false

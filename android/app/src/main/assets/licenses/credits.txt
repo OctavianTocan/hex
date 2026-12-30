@@ -6,6 +6,9 @@ transcribe.cpp by the transcribe.cpp authors, with ggml, miniz and Silero VAD co
 TinyASR's engine and models by Telegram (dkaraush/tinyasr), Apache License 2.0; the language packs are downloaded only
 when you ask. Trained primarily on YODAS v3 (ESPnet, CC BY 3.0). It includes Silero VAD, MIT, Copyright (c) 2020-present
 Silero Team. See apache-2.0.txt.
+Kirinki-110M by Feanor Labs, built on NVIDIA's Parakeet TDT-CTC 110M. CC BY 4.0, see cc-by-4.0.txt.
+https://huggingface.co/FeanorLabs/Kirinki-110M. Changes: converted to GGUF and quantized to 8 bits (Q8_0) for h4x from
+revision 8ac5740cafdc1a3b3dbb1d7af26cead32ed9e716; downloaded only when you ask.
 Kotlin and AndroidX: Apache License 2.0. LLVM libc++: Apache 2.0 with LLVM exceptions.
 The keyboard's emoji panel: the AndroidX emoji picker and Guava, by Google. Apache License 2.0.
 The keyboard's emoji suggestions: Unicode emoji-test.txt 18.0 and CLDR 49 names and

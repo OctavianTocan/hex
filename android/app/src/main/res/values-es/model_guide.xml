@@ -60,6 +60,7 @@
     <string name="use_nbwhispermedium">Dictado en noruego con indicación de idioma.</string>
     <string name="use_kbwhispermedium">Dictado en sueco con indicación de idioma.</string>
     <string name="use_granitespeech5">El archivo seleccionable más pequeño para inglés y español.</string>
+    <string name="use_kirinki110m">Reconocimiento exclusivo de inglés. Descarga pequeña; escribe las muletillas tal como se dicen.</string>
     <string name="example_fast" formatted="false">v2.0 original · LibriSpeech test-clean en inglés 2,4 %. Conversión exacta sin verificar.</string>
     <string name="example_parakeetunifiedenglish" formatted="false">LibriSpeech test-clean en inglés · sin conexión 1,63 % (NVIDIA)</string>
     <string name="example_parakeetv2" formatted="false">Evaluación anterior en inglés · ocho conjuntos, decodificación voraz sin modelo de lenguaje · 6,05 %</string>
@@ -68,6 +69,7 @@
     <string name="example_underdogbark3pro" formatted="false">Estudio de Bark · siete conjuntos en inglés · 4,29 %</string>
     <string name="example_underdogbark3clean" formatted="false">DisfluencySpeech · referencias depuradas en inglés, 250 clips · 4,08 %</string>
     <string name="example_kbwhispermedium" formatted="false">KBLab · sueco FLEURS 6,6 %, Common Voice 5,4 %, NST 5,8 %</string>
+    <string name="example_kirinki110m" formatted="false">Prueba de h4x con este archivo · DisfluencySpeech, palabra por palabra · 3,5 %, Parakeet 110M 5,5 %</string>
     <string name="guide_loading">Descargando · %1$d%%</string>
     <string name="guide_waiting">Esperando conexión wifi</string>
     <string name="guide_stopped">Descarga detenida</string>
