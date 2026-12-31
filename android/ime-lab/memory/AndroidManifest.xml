@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.h4x.memory">
  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
+ <!-- Samsung Android 13 checks the recognizer caller's permission even with EXTRA_AUDIO_SOURCE on every request.
+      Probe has no microphone path: only a read-only generated file, explicit service and PCM format. -->
+ <uses-permission android:name="android.permission.RECORD_AUDIO"/>
  <queries><package android:name="com.octaviantocan.hex"/></queries>
  <application android:allowBackup="false" android:label="H4X synthetic memory probe"><activity android:name=".Probe" android:exported="true"/></application>
 </manifest>

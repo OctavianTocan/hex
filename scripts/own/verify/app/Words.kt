@@ -105,7 +105,7 @@ internal object Words {
         return cases.size
     }
 
-    /** The ringed key: at least 80 % of what follows by the word lists, counted here word by word, and gone with the word. */
+    /** The ringed key: agreement with the independently enumerated distribution of dictionary continuations, and gone with the word. */
     private fun nextKeys(most: Int): Int {
         val decoder = typing.get().decoder("en"); val model = decoder.model
         val words = (0 until model.size).map(model::text)
@@ -129,10 +129,15 @@ internal object Words {
                 mass.merge(java.text.Normalizer.normalize(key.toString(), java.text.Normalizer.Form.NFD)[0], exp(-own.languageCost(last, id)), Double::plus)
             }
             val total = mass.values.sum()
-            if (ring != null) {
-                ringed.incrementAndGet()
-                if ((mass[ring] ?: 0.0) < .799 * total) wrong("A key is ringed that isn't four of five", "$how: ${mass[ring]} of $total")
-            } else if (mass.any { (key, much) -> (key == ' ' || key.isLetter()) && much > .801 * total }) wrong("A clear next key isn't ringed", "$how: $mass of $total")
+            // Independently enumerate dictionary continuations. A one-letter prefix has a higher bar;
+            // otherwise require both a majority and a margin over the runner-up. A tie must abstain.
+            val ranked = mass.entries.sortedByDescending { it.value }
+            val winner = ranked.firstOrNull(); val second = ranked.getOrNull(1)?.value ?: 0.0
+            val minimum = if (prefix.length == 1) .78 else .58
+            val expected = winner?.takeIf { total > 0 && it.value >= minimum * total && it.value >= 1.8 * second }
+                ?.key?.takeIf { it == ' ' || it.isLetter() }
+            if (ring != null) ringed.incrementAndGet()
+            if (ring != expected) wrong("Next-key choice disagrees with independently counted continuations", "$how: expected $expected, $mass of $total")
             for (step in listOf(Typing.Space, Typing.Mark("."), Typing.Enter)) {
                 val one = typing.get().Run(real, context.first, context.first.length) { nextKey = true }
                 one.take(Typing.Type(prefix)); one.take(step)

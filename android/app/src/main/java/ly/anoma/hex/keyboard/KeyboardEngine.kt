@@ -941,7 +941,7 @@ internal class KeyboardEngine(
      * continuation it can still help, including when that dictionary is the secondary language. */
     private fun showNextKey() {
         val w = word
-        if (!feedback.nextKey || w == null || secure || exactField || keyEventEditor) { forgetNextKey(); return }
+        if (!feedback.nextKey || w == null || secure || !learnsTyping || privately() || exactField || keyEventEditor) { forgetNextKey(); return }
         val typed = w.token; val at = edits
         if (hintWord === w && hintToken == typed && hintEdit == at) return
         hintWord = w; hintToken = typed; hintEdit = at
@@ -959,7 +959,7 @@ internal class KeyboardEngine(
                     b.confidence - a.confidence >= .22 -> b.letter
                     else -> null }
             }
-            val show = Runnable { if (hintRequest == ticket && feedback.nextKey && !secure && word === w && w.token == typed && edits == at) surface?.nextLetter(next) }
+            val show = Runnable { if (hintRequest == ticket && feedback.nextKey && !secure && learnsTyping && !privately() && word === w && w.token == typed && edits == at) surface?.nextLetter(next) }
             main?.post(show) ?: show.run()
         }
         background?.execute(work) ?: work.run()
@@ -2722,12 +2722,12 @@ internal class KeyboardEngine(
     }
     /** @cc A whole-field wipe is opt-in. The same readable, unselected editor, caret and full draft must still match at lift. */
     fun previewFieldWipe(): (() -> Boolean)? {
-        if (emojiQuery != null || secure || keyEventEditor || exactField || selStart < 0 || selStart != selEnd) return null
+        if (emojiQuery != null || secure || !learnsTyping || privately() || keyEventEditor || exactField || selStart < 0 || selStart != selEnd) return null
         val owner = target.connectionToken ?: return null
         val caret = selStart; val rev = edits
         val draft = target.whole(16_384)?.takeIf { it.isNotEmpty() && caret in 0..it.length } ?: return null
         return {
-            if (secure || emojiQuery != null || edits != rev || target.connectionToken !== owner || selStart != caret || selEnd != caret ||
+            if (secure || !learnsTyping || privately() || emojiQuery != null || edits != rev || target.connectionToken !== owner || selStart != caret || selEnd != caret ||
                 !target.selected().isNullOrEmpty() || target.whole(16_384) != draft) false
             else (target.exchangeAt(0, draft, "", caret, caret) == true).also { cleared ->
                 if (cleared) { tracker.keyboardRemoved(); edited(); adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList()); refreshCaps() }
