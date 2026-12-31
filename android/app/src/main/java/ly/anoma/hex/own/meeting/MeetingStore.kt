@@ -23,6 +23,12 @@ internal class Meeting(val id: String, val state: MeetingState, val startedAt: L
 /** What the recorder tells the keyboard and the screens while it runs. [began] is on [android.os.SystemClock.elapsedRealtime]. */
 internal class LiveMeeting(val id: String, val began: Long, val held: Boolean, val silenced: Boolean, val stopping: Boolean)
 
+/** All of [text] or what was there before. */
+internal fun AtomicFile.put(text: String) {
+    val out = startWrite()
+    try { out.write(text.toByteArray()); finishWrite(out) } catch (why: Exception) { failWrite(out); throw why }
+}
+
 /** Meetings on this phone, each in a folder of its own as upstream lays it out: manifest.json, microphone.wav, transcript.ndjson
  * and transcript.md. The recorder's process alone writes a meeting while it runs, which it shows by holding [lock]; the title is
  * the screens' own file, so neither overwrites the other. */
@@ -66,7 +72,7 @@ internal class MeetingStore(private val context: Context) {
     }
     fun tell(live: LiveMeeting?) {
         if (live == null) { File(root, LIVE).delete(); return }
-        write(AtomicFile(File(root, LIVE)), JSONObject().put("id", live.id).put("began", live.began).put("held", live.held)
+        AtomicFile(File(root, LIVE)).put(JSONObject().put("id", live.id).put("began", live.began).put("held", live.held)
             .put("silenced", live.silenced).put("stopping", live.stopping).toString())
     }
 
@@ -75,16 +81,12 @@ internal class MeetingStore(private val context: Context) {
         check(folder(id).mkdirs())
         return Meeting(id, MeetingState.Recording, now).also(::save)
     }
-    fun save(meeting: Meeting) = write(manifest(meeting.id), JSONObject().put("schema_version", 1).put("id", meeting.id)
+    fun save(meeting: Meeting) = manifest(meeting.id).put(JSONObject().put("schema_version", 1).put("id", meeting.id)
         .put("status", meeting.state.name.lowercase()).put("created_at_ms", meeting.startedAt)
         .put("ended_at_ms", meeting.endedAt ?: JSONObject.NULL).put("duration_ms", meeting.durationMs)
         .put("error", meeting.error ?: JSONObject.NULL)
         .put("microphone", JSONObject().put("file", if (small(meeting.id).exists()) "microphone.m4a" else "microphone.wav").put("sample_rate", MeetingRules.RATE).put("samples", meeting.samples)
             .put("gaps", JSONArray(meeting.gaps.map { JSONObject().put("start_ms", it.startMs).put("duration_ms", it.durationMs).put("why", it.why) }))).toString(1))
-    private fun write(file: AtomicFile, text: String) {
-        val out = file.startWrite()
-        try { out.write(text.toByteArray()); file.finishWrite(out) } catch (why: Exception) { file.failWrite(out); throw why }
-    }
     fun read(id: String): Meeting? = runCatching {
         val said = JSONObject(manifest(id).readFully().decodeToString())
         val track = said.getJSONObject("microphone")
@@ -106,7 +108,7 @@ internal class MeetingStore(private val context: Context) {
     fun notes(id: String) = runCatching {
         JSONObject(AtomicFile(File(folder(id), NOTES)).readFully().decodeToString()).let { MeetingNotes(it.getString("title"), it.getString("summary"), it.optBoolean("partly")) }
     }.getOrNull()
-    fun note(id: String, notes: MeetingNotes) = write(AtomicFile(File(folder(id), NOTES)),
+    fun note(id: String, notes: MeetingNotes) = AtomicFile(File(folder(id), NOTES)).put(
         JSONObject().put("title", notes.title).put("summary", notes.summary).put("partly", notes.partly).toString())
 
     /** Who said what, once somebody asked for it: the screens' own file too. The transcript stays as it was written. */
@@ -118,7 +120,7 @@ internal class MeetingStore(private val context: Context) {
         val names = JSONObject(AtomicFile(File(folder(id), SPEAKERS)).readFully().decodeToString()).getJSONObject("names")
         names.keys().asSequence().associate { it.toInt() to names.getString(it) }
     }.getOrDefault(emptyMap())
-    fun speakers(id: String, turns: List<MeetingRules.Turn>, names: Map<Int, String>) = write(AtomicFile(File(folder(id), SPEAKERS)), JSONObject()
+    fun speakers(id: String, turns: List<MeetingRules.Turn>, names: Map<Int, String>) = AtomicFile(File(folder(id), SPEAKERS)).put(JSONObject()
         .put("names", JSONObject().apply { names.filterValues { it.isNotBlank() }.forEach { (who, name) -> put(who.toString(), name.trim().take(60)) } })
         .put("turns", JSONArray(turns.map { JSONObject().put("start_ms", it.from).put("end_ms", it.to).put("speaker", it.who).put("text", it.text.orEmpty()) })).toString())
 
@@ -131,7 +133,7 @@ internal class MeetingStore(private val context: Context) {
     }
     /** What a crash broke off is taken away, so that the next line follows on. */
     fun mend(id: String): List<MeetingRules.Line> = transcript(id).also { kept ->
-        if (lines(id).exists()) write(AtomicFile(lines(id)), kept.joinToString("") { json(it) + "\n" })
+        if (lines(id).exists()) AtomicFile(lines(id)).put(kept.joinToString("") { json(it) + "\n" })
     }
     fun append(id: String, line: MeetingRules.Line) = FileOutputStream(lines(id), true).use {
         it.write((json(line) + "\n").toByteArray()); it.fd.sync()
@@ -155,7 +157,7 @@ internal class MeetingStore(private val context: Context) {
         for (line in transcript(meeting.id)) if (line.text.isNotBlank())
             append("\n**").append(MeetingRules.clock(line.from * 1000 / MeetingRules.RATE)).append("**\n").append(line.text.trim()).append('\n')
     }
-    fun publish(meeting: Meeting) = write(AtomicFile(markdown(meeting.id)), document(meeting))
+    fun publish(meeting: Meeting) = AtomicFile(markdown(meeting.id)).put(document(meeting))
 
     fun delete(id: String) = folder(id).deleteRecursively()
     /** Audio goes only once its words are safe. */

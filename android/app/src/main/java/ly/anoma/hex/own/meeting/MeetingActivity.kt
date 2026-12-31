@@ -144,14 +144,7 @@ class MeetingActivity : ComponentActivity() {
                     }), action = { shown = one.id })
                 }
             }
-            var days by remember { mutableIntStateOf(store.days) }
-            Label(stringResource(R.string.meeting_keep), weight = FontWeight.Medium)
-            Card {
-                listOf(1 to R.string.meeting_day, 7 to R.string.meeting_week, 30 to R.string.meeting_month, 0 to R.string.meeting_always).forEachIndexed { i, (n, name) ->
-                    if (i > 0) Rule()
-                    ChoiceRow(stringResource(name), selected = days == n, factory = n == 7) { days = n; store.days = n; scope.launch { again++ } }
-                }
-            }
+            KeptFor(R.string.meeting_keep, store.days) { store.days = it; scope.launch { again++ } }
             Voices()
             Label(stringResource(R.string.meeting_private), size = 14, muted = true)
         }
@@ -208,7 +201,7 @@ class MeetingActivity : ComponentActivity() {
             cursorBrush = SolidColor(colorResource(R.color.ink)))
         val busy = meeting.state == MeetingState.Recording || meeting.state == MeetingState.Transcribing
         Label(MeetingRules.clock(meeting.durationMs) + if (busy) " · " + stringResource(R.string.meeting_writing) else "", muted = true, size = 14)
-        meeting.error?.let { Card { Entry(it); if (sound && !busy) Action(stringResource(R.string.meeting_again)) { finishWords(meeting.id) } } }
+        meeting.error?.let { Card { Entry(it); if (sound && meeting.state == MeetingState.Failed) Action(stringResource(R.string.meeting_again)) { finishWords(meeting.id) } } }
         if (meeting.gaps.isNotEmpty()) Label(stringResource(R.string.meeting_gaps, meeting.gaps.joinToString { MeetingRules.clock(it.startMs) + " (" + MeetingRules.clock(it.durationMs) + ")" }),
             muted = true, size = 14)
         val said = words.filter { it.text.isNotBlank() }
@@ -409,5 +402,17 @@ class MeetingActivity : ComponentActivity() {
     companion object {
         internal const val RECORD = "ly.anoma.hex.meeting.RECORD"
         internal const val STOP = "ly.anoma.hex.meeting.STOP_AND_SHOW"
+    }
+}
+
+/** For how many days what was recorded stays; 0 is for good. */
+@Composable internal fun KeptFor(title: Int, now: Int, choose: (Int) -> Unit) {
+    var days by remember { mutableIntStateOf(now) }
+    Label(stringResource(title), weight = FontWeight.Medium)
+    Card {
+        listOf(1 to R.string.meeting_day, 7 to R.string.meeting_week, 30 to R.string.meeting_month, 0 to R.string.meeting_always).forEachIndexed { i, (n, name) ->
+            if (i > 0) Rule()
+            ChoiceRow(stringResource(name), selected = days == n, factory = n == 7) { days = n; choose(n) }
+        }
     }
 }

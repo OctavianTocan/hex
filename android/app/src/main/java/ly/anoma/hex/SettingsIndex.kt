@@ -197,7 +197,11 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                     addLabel(context.getString(id), part)
                 }
                 when (dest) {
-                    Page.Model -> ly.anoma.hex.own.Models.all(context).forEach { addLabel(it.name) }
+                    Page.Model -> {
+                        ly.anoma.hex.own.Models.all(context).forEach { addLabel(it.name) }
+                        if (ly.anoma.hex.own.Ears.offered) addLabel(context.getString(R.string.ears))
+                    }
+                    Page.Scene -> if (ly.anoma.hex.own.KeyLook(context).editing) addLabel(context.getString(R.string.top_join))
                     Page.Theme -> ly.anoma.hex.own.Themes.all(context).forEach { addLabel(it.name) }
                     Page.Appearance -> ly.anoma.hex.own.KeyFont.entries.mapNotNull { it.title }.forEach { addLabel(it, LookPart.Letters) }
                     Page.SmartFonts -> ly.anoma.hex.own.SmartFont.entries.forEach { addLabel(it.title) }

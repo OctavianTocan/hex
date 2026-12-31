@@ -71,6 +71,15 @@ class HexRecognitionService : RecognitionService() {
         val decoder = LocalSpeech(applicationContext)
         val job = -android.os.SystemClock.elapsedRealtimeNanos()
         @Volatile var cancelled = false
+        /** The app said that it is over, and may keep its pipe open: what is in there still counts, and nothing more is waited for. */
+        @Volatile var over = false
+
+        /** Whether there is something to read, or the end. */
+        private fun ready(): Boolean {
+            val asked = android.system.StructPollfd().apply { fd = pipe.fileDescriptor; events = android.system.OsConstants.POLLIN.toShort() }
+            return try { android.system.Os.poll(arrayOf(asked), if (over) 0 else 100) > 0 }
+                catch (why: android.system.ErrnoException) { if (why.errno == android.system.OsConstants.EINTR) !over else throw why }
+        }
 
         fun cancel() {
             cancelled = true
@@ -123,9 +132,13 @@ class HexRecognitionService : RecognitionService() {
                         voiced = 0
                         previewAt = 48000
                     }
-                    while (!cancelled) {
+                    // As much as a pipe holds.
+                    var rest = 65_536
+                    while (!cancelled && rest > 0) {
+                        if (!ready()) { if (over) break else continue }
                         val n = input.read(bytes)
                         if (n < 0) break
+                        if (over) rest -= n
                         for (i in 0 until n) {
                             if (cancelled) return
                             if (low < 0) low = bytes[i].toInt() and 255
@@ -146,7 +159,7 @@ class HexRecognitionService : RecognitionService() {
                         }
                     }
                     if (cancelled) return
-                    require(low < 0)
+                    require(low < 0 || over)
                     flush(true)
                 }
                 finish(words.toString(), SpeechRecognizer.ERROR_NO_MATCH)
@@ -222,7 +235,8 @@ class HexRecognitionService : RecognitionService() {
     }
 
     override fun onStopListening(callback: Callback) {
-        if (listener != null && recording == null) capture.finish()
+        if (listener == null) return
+        recording?.let { it.over = true } ?: capture.finish()
     }
 
     override fun onCancel(callback: Callback) {

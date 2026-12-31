@@ -209,12 +209,13 @@ class MeetingService : Service() {
         store.save(next)
     }
 
+    @Volatile private var words: MeetingWords? = null
     private fun write(id: String, from: Long) = Thread({ transcribe(id, from) }, "h4x meeting words").apply { priority = Thread.MIN_PRIORITY }.start()
 
     /** Writes the words of what the listener has put in the file, piece by piece. A piece that fails while the meeting goes on is
      * tried again with the next batch; at the end it is said, and the sound stays for another try. */
     private fun transcribe(id: String, start: Long) {
-        val words = MeetingWords(this)
+        val words = MeetingWords(this).also { this.words = it }
         var done = start
         var error: String? = null
         while (true) {
@@ -239,8 +240,11 @@ class MeetingService : Service() {
             // The model gives its memory back between two batches, but not while somebody waits for every line.
             if (ending || synchronized(monitor) { !reading() }) SpeechModel.releaseNow()
             if (ending) break
-            // Not at once again: the next batch brings the pieces that are missing.
-            if (error != null) synchronized(monitor) { if (!finished) monitor.wait(60_000) }
+            // Not at once again: the next batch brings the pieces that are missing. The recorder wakes everybody with each block.
+            if (error != null) synchronized(monitor) {
+                val until = SystemClock.elapsedRealtime() + 60_000
+                while (!finished && !yielding) monitor.wait((until - SystemClock.elapsedRealtime()).takeIf { it > 0 } ?: break)
+            }
         }
         val stays = synchronized(monitor) { yielding }
         runCatching {
@@ -262,7 +266,7 @@ class MeetingService : Service() {
     }
 
     /** Android gives a service without the microphone three minutes. What is left is written when the meetings are opened again. */
-    override fun onTimeout(startId: Int) { synchronized(monitor) { yielding = true; monitor.notifyAll() } }
+    override fun onTimeout(startId: Int) { synchronized(monitor) { yielding = true; monitor.notifyAll() }; words?.stop() }
 
     private fun leave() {
         runCatching { store.tell(null) }
@@ -334,9 +338,9 @@ class MeetingService : Service() {
         private const val SAVE_MS = 5_000L
 
         /** A recording nobody can see in the notifications is not made. */
-        internal fun visible(context: Context): Boolean {
+        internal fun visible(context: Context, channel: String = CHANNEL): Boolean {
             val manager = context.getSystemService(NotificationManager::class.java)
-            return manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+            return manager.areNotificationsEnabled() && manager.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
         }
         internal fun send(context: Context, action: String) = runCatching {
             context.startService(Intent(context, MeetingService::class.java).setAction(action))

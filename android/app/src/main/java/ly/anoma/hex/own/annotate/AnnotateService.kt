@@ -27,6 +27,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import ly.anoma.hex.R
 import ly.anoma.hex.own.MeetingRules.RATE
+import ly.anoma.hex.speech.SpeechModel
 import org.json.JSONObject
 
 /** Records an annotation: pictures of the screen, what is drawn on it, and the voice. It starts only from [AnnotateActivity], after
@@ -42,7 +43,8 @@ class AnnotateService : Service(), AnnotatePen.Told {
     private var heard = false
     private var seen = false
 
-    private var made: Annotating? = null
+    @Volatile private var made: Annotating? = null
+    @Volatile private var words: MeetingWords? = null
     private var began = 0L
     @Volatile private var stopping = false
     private var projection: MediaProjection? = null
@@ -101,6 +103,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
         val old = store.open(id) ?: return leave()
         made = old
         committed = MeetingRules.repair(old.sound); heard = true; seen = true
+        try { old.cutOff(committed * 1000 / RATE) } catch (_: IOException) {}
         AnnotateLink.tell(this, AnnotateLink.Live(id, began, writing = true))
         write(old)
     }
@@ -169,29 +172,43 @@ class AnnotateService : Service(), AnnotatePen.Told {
 
     private fun write(open: Annotating) = Thread({
         // The words may fail; the pictures and the drawing are worth having without them.
-        var why: String? = null
-        try { words(open) } catch (none: SpeechUnavailable) { why = none.reason
-        } catch (_: Exception) { why = getString(R.string.meeting_no_words)
-        } catch (_: LinkageError) { why = getString(R.string.meeting_no_words) }
-        synchronized(monitor) { while (!heard || !seen) monitor.wait() }
+        val why = try { words(open) } catch (_: IOException) { getString(R.string.meeting_no_words) }
+        synchronized(monitor) { while (made === open && (!heard || !seen)) monitor.wait() }
+        if (made !== open) return@Thread
         try { open.missing(why); open.finish() } catch (fault: Exception) { Crashes.note("annotate", fault) } catch (fault: LinkageError) { Crashes.note("annotate", fault) }
-        main.post(::leave)
+        main.post { if (made === open) leave() }
     }, "h4x annotate words").start()
 
-    private fun words(open: Annotating) {
-        val words = MeetingWords(this)
+    /** A piece that fails is tried again later, for the last time once nothing is recorded any more; then the others go on without
+     * it. Returns why something is missing. */
+    private fun words(open: Annotating): String? {
+        val words = MeetingWords(this).also { this.words = it }
         var done = open.heard
+        var why: String? = null
+        var again = true
         RandomAccessFile(open.sound, "r").use { file ->
             while (true) {
                 val (ending, ready) = synchronized(monitor) {
-                    while (!heard && committed - done <= MeetingRules.LIVE_PIECE) monitor.wait()
+                    while (made === open && !heard && committed - done <= MeetingRules.LIVE_PIECE) monitor.wait()
                     heard to committed
                 }
+                if (made !== open) return why
                 val to = MeetingRules.cut(done, ready, ending, MeetingRules.LIVE_PIECE) { a, b -> MeetingWords.quietest(file, a, b) }
-                if (to < 0) return
-                words.write(file, done, to)?.let { open.said(it.from * 1000 / RATE, it.to * 1000 / RATE, it.text) }
+                if (to < 0) return why
+                var said: MeetingWords.Said? = null
+                val fault = try { said = words.write(file, done, to); null } catch (none: SpeechUnavailable) { none.reason
+                    } catch (_: Exception) { getString(R.string.meeting_no_words) } catch (_: LinkageError) { getString(R.string.meeting_no_words) }
+                if (fault != null && (!ending || again)) {
+                    if (ending) again = false
+                    SpeechModel.releaseNow()
+                    val until = SystemClock.elapsedRealtime() + AGAIN_MS
+                    synchronized(monitor) { while (made === open && !heard) monitor.wait((until - SystemClock.elapsedRealtime()).takeIf { it > 0 } ?: break) }
+                    continue
+                }
+                if (fault != null) why = fault
+                again = true
                 done = to
-                open.heard(done)
+                open.heard(done, said)
             }
         }
     }
@@ -199,9 +216,16 @@ class AnnotateService : Service(), AnnotatePen.Told {
     /** Android's limit for one that is only finished. It stays as it is and can be finished again. */
     override fun onTimeout(startId: Int) = leave()
 
-    private fun leave() {
-        AnnotateLink.tell(this, null)
+    /** Whoever still writes words for it stops: only what [made] says is worked on. */
+    private fun drop() {
+        val id = made?.id
         made = null
+        words?.stop()
+        synchronized(monitor) { monitor.notifyAll() }
+        if (AnnotateLink.live?.id == id) AnnotateLink.tell(this, null)
+    }
+    private fun leave() {
+        drop()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -211,7 +235,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
         main.removeCallbacksAndMessages(null)
         stills?.close {}; stills = null
         release()
-        if (AnnotateLink.live != null) AnnotateLink.tell(this, null)
+        drop()
     }
 
     private fun notifyAgain() = getSystemService(NotificationManager::class.java).notify(NOTE, note())
@@ -247,13 +271,12 @@ class AnnotateService : Service(), AnnotatePen.Told {
         private const val NOTE = 42
         /** It stops by itself after this long. */
         private const val MOST_MS = 10 * 60_000L
+        /** So long after a piece failed it is tried again, sooner when the recording ends. */
+        private const val AGAIN_MS = 15_000L
 
         /** Nothing is recorded that can't be seen: not without the notification, and not without the pill. */
         internal fun allowed(context: Context) = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
             Settings.canDrawOverlays(context) && visible(context)
-        internal fun visible(context: Context): Boolean {
-            val manager = context.getSystemService(NotificationManager::class.java)
-            return manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
-        }
+        internal fun visible(context: Context) = MeetingService.visible(context, CHANNEL)
     }
 }

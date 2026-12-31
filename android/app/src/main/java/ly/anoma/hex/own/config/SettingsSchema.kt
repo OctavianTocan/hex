@@ -43,15 +43,16 @@ internal sealed class Takes {
             return whole.toInt()
         }
     }
-    /** Names and what is stored for each. null takes the preference out, for what is the usual by being absent. */
-    class Choice(val values: Map<String, Any?>) : Takes() {
+    /** Names and what is stored for each. null takes the preference out, for what is the usual by being absent. [byHand] names
+     * what may be stored too but a file can't choose. */
+    class Choice(val values: Map<String, Any?>, val byHand: Map<Any, String> = emptyMap()) : Takes() {
         override val says = "one of " + values.keys.joinToString(", ") { "\"$it\"" }
         override fun stored(value: Any): Any? {
             if (value !is String) throw Refused("needs $says")
             if (value !in values) throw Refused("\"$value\" isn’t ${if (values.size > 24) "a name h4x knows" + near(value, values.keys) else says}")
             return values[value]
         }
-        override fun shown(stored: Any?) = Toml.write(values.entries.firstOrNull { it.value == stored }?.key ?: stored ?: "automatic")
+        override fun shown(stored: Any?) = Toml.write(values.entries.firstOrNull { it.value == stored }?.key ?: byHand[stored] ?: stored ?: "automatic")
     }
     /** A bar's tools: those named are shown, in this order, and the others hidden. */
     class Order(val names: Map<String, String>) : Takes() {
@@ -252,7 +253,7 @@ internal object SettingsSchema {
         number("look.key_corners", LOOK, "corners", percent(KeyLook.SHARES), KeyLook.CORNERS, "For the classic shape")
         choice("look.key_finish", LOOK, "depth", numbered<Depth>(), Depth.Flat.ordinal)
         flag("look.space_shows_language", LOOK, "spaceName", true)
-        choice("look.background", LOOK, "ground", Takes.Choice(mapOf("plain" to Ground.Plain.ordinal, "gradient" to Ground.Gradient.ordinal)), Ground.Plain.ordinal)
+        choice("look.background", LOOK, "ground", Takes.Choice(mapOf("plain" to Ground.Plain.ordinal, "gradient" to Ground.Gradient.ordinal), mapOf(Ground.Photo.ordinal to "photo")), Ground.Plain.ordinal)
         number("look.gradient", LOOK, "gradient", percent(0..65), 32)
         number("look.photo_fade", LOOK, "veil", percent(KeyLook.VEILS), 45, "For a photo chosen by hand")
         flag("look.color_action_key", TYPING, TypingPreferences.KEY_COLORS, false)
@@ -310,7 +311,7 @@ internal object SettingsSchema {
             kept.joinToString("\n")
         }, "", "Needs custom_vocabulary"))
         flag("dictation.learn_from_fixes", SPEECH, "learnFixes", false)
-        flag("dictation.faster_english", SPEECH, "fastEnglish", false, "Used once its model is downloaded in Labs")
+        flag("dictation.faster_english", SPEECH, "fastEnglish", false, "Used once its model is downloaded in Labs, and only with listen_for_language = false or English as the language")
         flag("dictation.pick_english_model", SPEECH, "pickModel", false)
         flag("dictation.signature", SPEECH, "signature", false)
         add(Setting("dictation.signature_text", SPEECH, "signatureText", Takes.Own("one line of text", { Toml.write(it ?: "") }) { value ->

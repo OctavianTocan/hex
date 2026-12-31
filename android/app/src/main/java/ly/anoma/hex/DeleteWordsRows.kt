@@ -30,9 +30,9 @@ internal fun DeleteWordsRows(typing: TypingPreferences, revision: Int) {
     Toggle(stringResource(R.string.slide_delete), stringResource(R.string.slide_delete_detail), slides, noteLines = Int.MAX_VALUE) {
         typing.slideDelete = it
     }
-    if (slides) StepSlider(stringResource(R.string.slide_delete_step), stringResource(R.string.slide_delete_step_dp, step), step,
+    Needs(slides, R.string.slide_delete) { StepSlider(stringResource(R.string.slide_delete_step), stringResource(R.string.slide_delete_step_dp, step), step,
         TrackScale.MIN, TrackScale.MAX, 1, TrackScale.DEFAULT, change = { step = it }, done = { typing.slideDeleteStep = step },
-        detail = stringResource(R.string.slide_delete_step_detail), unit = R.string.slide_delete_step_dp)
+        detail = stringResource(R.string.slide_delete_step_detail), unit = R.string.slide_delete_step_dp) }
     Rule()
     // Holding Delete can do one of the two.
     Available(!slides, stringResource(R.string.slide_delete_instead)) {
@@ -56,9 +56,9 @@ internal fun CursorRulerRows(typing: TypingPreferences, revision: Int) {
     val on = remember(revision) { typing.cursorRuler }
     var step by remember(revision) { mutableIntStateOf(typing.cursorRulerStep) }
     Toggle(stringResource(R.string.cursor_ruler), stringResource(R.string.cursor_ruler_detail), on, noteLines = Int.MAX_VALUE) { typing.cursorRuler = it }
-    if (on) StepSlider(stringResource(R.string.cursor_ruler_step), stringResource(R.string.slide_delete_step_dp, step), step,
+    Needs(on, R.string.cursor_ruler) { StepSlider(stringResource(R.string.cursor_ruler_step), stringResource(R.string.slide_delete_step_dp, step), step,
         CursorRuler.MIN, CursorRuler.MAX, 1, CursorRuler.DEFAULT, change = { step = it }, done = { typing.cursorRulerStep = step },
-        detail = stringResource(R.string.cursor_ruler_step_detail), unit = R.string.slide_delete_step_dp)
+        detail = stringResource(R.string.cursor_ruler_step_detail), unit = R.string.slide_delete_step_dp) }
 }
 
 /** A titled slider from [min] to [max] in steps of [step], with its value shown at the end. */

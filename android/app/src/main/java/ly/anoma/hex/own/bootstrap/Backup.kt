@@ -34,7 +34,8 @@ import java.io.File
 internal object Backup {
     private const val KIND = "hex-own-backup"
     private const val LARGEST = 20_000_000
-    internal fun portable(file: String, key: String) = PortableSettings.portable(file, key)
+    /** What stays where a backup says nothing about it: templates that were made since, and the emoji picker's own. */
+    private val STAYS = setOf("own.templates", "androidx.emoji2.emojipicker.preferences")
     private val HABITS = Regex("habits-[a-z]{2,3}\\.tsv")
 
     private fun names(context: Context) = File(context.dataDir, "shared_prefs").list().orEmpty().filter { it.endsWith(".xml") }
@@ -45,7 +46,7 @@ internal object Backup {
         val templates = Templates(context)
         val settings = JSONObject()
         for (name in names(context)) settings.put(name, JSONObject().apply {
-            for ((key, value) in context.getSharedPreferences(name, Context.MODE_PRIVATE).all) if (portable(name, key)) when (value) {
+            for ((key, value) in context.getSharedPreferences(name, Context.MODE_PRIVATE).all) if (PortableSettings.portable(name, key)) when (value) {
                 is Boolean -> put(key, JSONArray(listOf("b", value)))
                 is Int -> put(key, JSONArray(listOf("i", value)))
                 is Long -> put(key, JSONArray(listOf("l", value.toString())))
@@ -70,7 +71,7 @@ internal object Backup {
         val read = runCatching {
             settings.keys().asSequence().filter { PortableSettings.includes(it) && Regex("[\\w.-]{1,80}").matches(it) }.associateWith { name ->
                 val one = settings.getJSONObject(name)
-                one.keys().asSequence().filter { portable(name, it) }.associateWith { key ->
+                one.keys().asSequence().filter { PortableSettings.portable(name, it) }.associateWith { key ->
                     val (kind, value) = one.getJSONArray(key).let { it.getString(0) to it }
                     when (kind) {
                         "b" -> value.getBoolean(1)
@@ -83,31 +84,16 @@ internal object Backup {
                 }
             }
         }.getOrNull() ?: return false
-        // These settings use an absent key to represent their default. Clear later
-        // overrides before restoring the saved entries, preserving device-local data.
+        // A setting nobody touched has no key. What was changed since the backup goes back to how it comes, and what belongs to
+        // this phone stays.
         val incoming = read.toMutableMap()
-        for (name in listOf("own.tonette", "own.look", "speech", "own.typing", "own.moves", "typing", "own")) incoming.putIfAbsent(name, emptyMap())
+        for (name in names(context)) if (name !in STAYS) incoming.putIfAbsent(name, emptyMap())
         for ((name, entries) in incoming) {
-            val edit = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
-            when (name) {
-                "own.tonette" -> edit.clear()
-                "own.look" -> edit.remove("sounds")
-                "speech" -> edit.remove("soundSet").remove("signature").remove("signatureText").remove("signatureSameLine")
-                    .remove("spoken").remove("picked").remove("translation").remove("listenForLanguage")
-                    .remove("customVocabulary").remove("vocabularyTerms").remove("wordReplacements")
-                    .remove("fastEnglish").remove("fastEnglishOffByHand").remove("pickModel")
-                "typing" -> {
-                    edit.remove("layout")
-                    // A legacy backup has one switch. Never let it re-enable a local opt-out.
-                    if ("improveFit" !in entries && entries["adaptiveTouch"] == false)
-                        edit.putBoolean("improveFit", false)
-                    else if ("improveFit" !in entries)
-                        edit.putBoolean("improveFit", ly.anoma.hex.typing.TypingPreferences(context).improveFit)
-                }
-                "own.moves" -> edit.remove("phraseModel")
-                "own.typing" -> edit.remove("grammarModel").remove("rewriteModel").remove("nano").remove("usePredictionModel").remove("second")
-                "own" -> edit.remove("model")
-            }
+            val saved = context.getSharedPreferences(name, Context.MODE_PRIVATE); val edit = saved.edit()
+            if (name !in STAYS) for (key in saved.all.keys) if (key !in entries && PortableSettings.portable(name, key)) edit.remove(key)
+            // A legacy backup has one switch. Never let it re-enable a local opt-out.
+            if (name == "typing" && "improveFit" !in entries)
+                edit.putBoolean("improveFit", entries["adaptiveTouch"] != false && ly.anoma.hex.typing.TypingPreferences(context).improveFit)
             for ((key, value) in entries) when (value) {
                 is Boolean -> edit.putBoolean(key, value)
                 is Int -> edit.putInt(key, value)
@@ -138,12 +124,18 @@ internal object Backup {
     }
 
     fun load(context: Context, from: android.net.Uri): Boolean {
-        val bytes = context.contentResolver.openInputStream(from)?.use { input ->
-            val all = java.io.ByteArrayOutputStream(); val some = ByteArray(65_536)
-            while (all.size() <= LARGEST) { val count = input.read(some); if (count < 0) break; all.write(some, 0, count) }
-            all.toByteArray()
-        } ?: return false
-        return bytes.size <= LARGEST && read(context, bytes)
+        return read(context, context.contentResolver.openInputStream(from)?.use { it.most(LARGEST) } ?: return false)
+    }
+}
+
+/** All it holds, or null when that is more than [size] bytes. */
+internal fun java.io.InputStream.most(size: Int): ByteArray? {
+    val all = java.io.ByteArrayOutputStream(); val part = ByteArray(16 * 1024)
+    while (true) {
+        val count = read(part)
+        if (count < 0) return all.toByteArray()
+        all.write(part, 0, count)
+        if (all.size() > size) return null
     }
 }
 

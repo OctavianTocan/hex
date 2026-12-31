@@ -4,6 +4,10 @@
 source "$(dirname "$0")/env.sh"
 [ -f "$key/keystore.properties" ] || stop "The signing key is missing: $key. Phones refuse a version signed with another one."
 [ -z "$(g status --porcelain --untracked-files=no)" ] || stop "Commit the changes first."
+new=$(g ls-files --others --exclude-standard android/app/src android/annotate crates resources/audio/sounds)
+[ -z "$new" ] || stop "These files are in no commit: $new"
+# Until this one is finished there is nothing to publish.
+rm -f "$out/version"
 code=$(( $(g log -1 --format=%ct) / 60 ))
 upstream=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' "$root/android/app/build.gradle.kts" | head -n1)
 name=$upstream-$(date -u -d "@$((code * 60))" +%Y.%m.%d-%H%M)
@@ -15,13 +19,12 @@ g diff --quiet || stop "The lists of themes or models changed: look at them and 
 apk=$out/app-own.apk
 tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
 # Only the previously published feed can tell us which earlier builds shipped.
-# A local rebuild can reuse the last manifest if the download host is offline.
+# A rebuild uses the last one that was fetched if the download host is offline.
 history=app/build/generated/own-changelog/h4x-changelog.json
 mkdir -p "$root/android/${history%/*}"
 previous="$root/android/app/build/previous-release.json"
-if ! curl --max-time 20 --max-filesize 100000 -fsS "${address}latest.json" -o "$previous"; then
-  cp "$out/latest.json" "$previous"
-fi
+if curl --max-time 20 --max-filesize 100000 -fsS "${address}latest.json" -o "$previous.part"; then mv "$previous.part" "$previous"
+else [ -f "$previous" ] || stop "The list of earlier versions can't be fetched."; fi
 python3 -I "$own/changelog.py" "$code" "$name" < "$previous" > "$root/android/$history"
 bash "$own/ears.sh"
 ears=app/build/generated/own-ears/arm64-v8a
@@ -52,5 +55,5 @@ python3 -I "$own/verify/native_names.py" "$apk" "$tools/dexdump" || stop "The ap
 # Play Protect refuses apps from outside Google Play that declare one of these.
 declares=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk")
 if grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|(READ|RECEIVE)_SMS' <<< "$declares"; then stop "Play Protect would refuse this app."; fi
-printf '%s\n%s\n' "$code" "$name" > "$out/version"
+printf '%s\n%s\n%s\n' "$code" "$name" "$(g rev-parse HEAD)" > "$out/version"
 say "Built $name ($code), $(du -h "$apk" | cut -f1)"

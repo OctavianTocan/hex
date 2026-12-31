@@ -335,7 +335,12 @@ internal class WordShow(context: Context) : LinearLayout(context) {
     }
     fun dress() = words.forEach { it.setTextColor(context.getColor(R.color.ink)) }
     private fun put(line: List<String>) { motion.before(); line.forEachIndexed { i, text -> words[i].text = text }; motion.after() }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); at = 0; postDelayed(step, 600) }
+    /** Only while its page is seen. A window that goes away hides first. */
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        removeCallbacks(step); removeCallbacks(late)
+        if (visibility == VISIBLE) { at = 0; postDelayed(step, 600) } else motion.stop()
+    }
     override fun onDetachedFromWindow() { removeCallbacks(step); removeCallbacks(late); motion.stop(); super.onDetachedFromWindow() }
 
     private companion object {

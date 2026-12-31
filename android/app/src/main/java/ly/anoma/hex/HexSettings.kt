@@ -394,7 +394,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Toggle(stringResource(R.string.volume_in_menu), stringResource(R.string.volume_in_menu_detail),
                                 volumeInMenu) { typing.volumeInMenu = it }
                         }
-                        BarPage(typing.keyboardTools) { open(Page.Editing) }
+                        BarPage(typing.keyboardTools, revision) { open(Page.Editing) }
                     }
                     Page.Clipboard -> ly.anoma.hex.own.ClipboardOptions(typing, revision)
                     Page.Gestures -> {
@@ -458,7 +458,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             }
                         }
                     }
-                    Page.Editing -> ly.anoma.hex.own.EditingPage()
+                    Page.Editing -> ly.anoma.hex.own.EditingPage(revision)
                     Page.Dictionary -> ly.anoma.hex.own.DictionaryPage()
                     Page.Writing -> ly.anoma.hex.own.WritingPage({ open(Page.Model) }, { open(Page.PredictionModel) },
                         { open(Page.GrammarModel) }, { open(Page.RewriteModel) }, { open(Page.Phrases) })

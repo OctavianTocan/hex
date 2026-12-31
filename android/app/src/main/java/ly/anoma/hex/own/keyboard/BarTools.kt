@@ -106,7 +106,7 @@ internal fun BarTool.run(ime: HexKeyboard) {
         BarTool.Meeting -> ime.startActivity(android.content.Intent(ime, MeetingActivity::class.java)
             .setAction(if (MeetingLink.live == null) MeetingActivity.RECORD else null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         BarTool.Annotate -> ime.startActivity(android.content.Intent(ime, AnnotateActivity::class.java).putExtra(AnnotateActivity.APP, ime.currentInputEditorInfo?.packageName)
-            .setAction(AnnotateLink.live.let { if (it == null) AnnotateActivity.START else if (it.writing) null else AnnotateActivity.STOP }).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            .setAction(AnnotateLink.next).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         BarTool.Private -> { PrivateTyping.turn(ime, !PrivateTyping.on(ime)); ime.engine.privacyChanged() }
         BarTool.Paste -> ime.pasteClipboard()
         BarTool.Undo -> ime.engine.undoAutocorrection()

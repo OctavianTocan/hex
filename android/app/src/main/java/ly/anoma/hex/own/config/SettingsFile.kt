@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import ly.anoma.hex.keyboard.KeyboardHeight
+import ly.anoma.hex.speech.SpeechPreferences
 import ly.anoma.hex.typing.TypingPreferences
 import ly.anoma.hex.words.WordsStore
 import org.json.JSONArray
@@ -22,23 +23,14 @@ internal object SettingsFile {
     class Problem(val line: Int?, val text: String)
     sealed interface Plan {
         class Refused(val problems: List<Problem>) : Plan
-        /** [same]: how many settings of the file already are as it says. */
-        class Ready(val changes: List<Change>, val same: Int) : Plan
+        /** [named]: every setting of the file with what it wants. Those not in [changes] already are as it says. */
+        class Ready(val changes: List<Change>, val named: Map<String, Any?>) : Plan { val same get() = named.size - changes.size }
     }
     /** What every touched preference held before, file by file; a null stands for one that was absent. */
     class Undo(val before: Map<String, Map<String, Any?>>)
 
     /** The text of [uri], or null when it can't be read or is far too large. */
-    fun text(context: Context, uri: Uri): String? = context.contentResolver.openInputStream(uri)?.use { input ->
-        val out = java.io.ByteArrayOutputStream(); val part = ByteArray(16 * 1024)
-        while (true) {
-            val count = input.read(part)
-            if (count < 0) break
-            out.write(part, 0, count)
-            if (out.size() > LARGEST) return null
-        }
-        out.toString(Charsets.UTF_8.name())
-    }
+    fun text(context: Context, uri: Uri): String? = context.contentResolver.openInputStream(uri)?.use { it.most(LARGEST) }?.decodeToString()
 
     private val BLOCK = Regex("```[A-Za-z]*[ \\t]*\\r?\\n([\\s\\S]*?)```")
 
@@ -79,7 +71,7 @@ internal object SettingsFile {
         if (problems.isEmpty() && wanted.isEmpty()) problems += Problem(null, "The file names no setting to change.")
         if (problems.isNotEmpty()) return Plan.Refused(problems.sortedBy { it.line ?: 0 })
         val changes = wanted.map { (setting, stored) -> Change(setting, setting.takes.shown(setting.current(context)), setting.takes.shown(stored), stored) }
-        return changes.filter { it.from != it.to }.let { Plan.Ready(it, changes.size - it.size) }
+        return Plan.Ready(changes.filter { it.from != it.to }, wanted.mapKeys { it.key.path })
     }
 
     private fun presses(preset: PressPreset) = mapOf<String, Any?>("press.popup" to preset.popup.name, "press.speed" to preset.speed,
@@ -87,19 +79,27 @@ internal object SettingsFile {
         "press.key_strength" to preset.force, "press.key_release" to preset.release)
 
     /** What the app's own switches write besides, so that a setting the file doesn't name stays as it is and one it names works. */
-    private fun besides(context: Context, named: Map<String, Any?>): List<Triple<String, String, Any?>> = buildList {
-        val typing = TypingPreferences(context)
-        // While nobody chose, this one follows Adaptive touch: it keeps what it says now.
-        if ("accuracy.adaptive_touch" in named && "accuracy.improve_fit" !in named) add(Triple("typing", TypingPreferences.IMPROVE_FIT, typing.improveFit))
+    private fun besides(context: Context, ready: Plan.Ready): List<Triple<String, String, Any?>> = buildList {
+        val typing = TypingPreferences(context); val speech = SpeechPreferences(context)
+        val named = ready.named
+        val changes = ready.changes.associate { it.setting.path to it.stored }
+        // While nobody chose, these two follow another setting: they keep what they say now.
+        if ("accuracy.adaptive_touch" in changes && "accuracy.improve_fit" !in named) add(Triple("typing", TypingPreferences.IMPROVE_FIT, typing.improveFit))
+        if ("dictation.faster_english" in changes && "dictation.listen_for_language" !in named) add(Triple("speech", "listenForLanguage", speech.listenForLanguage))
         // A step chosen while the slider rules moves the slider there.
         val height = named["keyboard.height"]
-        if (height != null && "keyboard.custom_height_percent" !in named && (named["keyboard.custom_height"] ?: typing.customHeight) == true)
+        if (height != null && ("keyboard.height" in changes || "keyboard.custom_height" in changes) && "keyboard.custom_height_percent" !in named &&
+            (named["keyboard.custom_height"] ?: typing.customHeight) == true)
             add(Triple("typing", TypingPreferences.CUSTOM_HEIGHT_PERCENT, KeyboardHeight.of(height as String).percent))
-        named["dictation.language"]?.let { add(Triple("speech", "picked", it)) }
-        // Off by somebody's own wish, which choosing by itself never turns on again.
-        if (named["dictation.faster_english"] == false) add(Triple("speech", "fastEnglishOffByHand", true))
+        changes["dictation.language"]?.let { add(Triple("speech", "picked", it)) }
+        // Off by somebody's own wish, which choosing by itself never turns on again, unless that choosing is what was turned on.
+        if (changes["dictation.pick_english_model"] == true) add(Triple("speech", "fastEnglishOffByHand", false))
+        if (changes["dictation.faster_english"] == false) add(Triple("speech", "fastEnglishOffByHand", true))
+        // A set of sounds takes the place of the single ones chosen before it.
+        for ((path, events) in listOf("sounds.keys" to Tonette.keys, "sounds.dictation_set" to Tonette.cues))
+            if (path in changes) for (event in events.keys) add(Triple("own.tonette", event, null))
         // As when the list is edited by hand: an older words file's Undo would bring back other words, and an open editor reads again.
-        if ("dictation.vocabulary" in named) {
+        if ("dictation.vocabulary" in changes) {
             add(Triple("speech", WordsStore.UNDO, null))
             add(Triple("speech", WordsStore.IMPORTS, WordsStore(context).imports + 1))
         }
@@ -111,7 +111,7 @@ internal object SettingsFile {
      */
     fun apply(context: Context, ready: Plan.Ready): Undo? {
         val writes = LinkedHashMap<String, LinkedHashMap<String, Any?>>()
-        for ((file, key, value) in besides(context, ready.changes.associate { it.setting.path to it.stored })) writes.getOrPut(file) { LinkedHashMap() }[key] = value
+        for ((file, key, value) in besides(context, ready)) writes.getOrPut(file) { LinkedHashMap() }[key] = value
         for (change in ready.changes) for ((key, value) in change.setting.change(change.stored)) writes.getOrPut(change.setting.file) { LinkedHashMap() }[key] = value
         return save(context, writes)?.let(::Undo)
     }

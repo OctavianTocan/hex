@@ -1,3 +1,18 @@
-after: 29978358
-- New: Annotate. Talk about any app and draw on it. You get pictures with your marks and your words, to share with a chat or a coding agent. It is in the keyboard's top bar and in Quick Settings.
-- New: An annotation from the phone is the same kind of folder that the desktop app writes.
+after: 29978386
+- Fixed: A long dictation with a silent part in it no longer fails.
+- Fixed: Meetings and annotations get their words with every speech model, not only with Blood STT.
+- Fixed: Soft words at the start of a dictation are no longer cut off.
+- Fixed: A dictation goes in where text is selected, also in apps that don't say where the cursor is, and in fields that write everything in capitals.
+- Fixed: In a meeting or an annotation, one piece that can't be written down no longer ends the words for the rest.
+- Fixed: No update installs itself while a meeting or an annotation is recording.
+- Fixed: "Strike that deal" is typed as you said it. "Strike that" with a pause after it still takes the sentence back.
+- Fixed: Tapping a suggestion works again for a word with a digit slipped in, or with a hyphen before it.
+- Fixed: Suggestions keep working after a full stop has corrected the sentence.
+- Fixed: Fast typing right after a correction no longer loses the word's suggestions or its space.
+- Fixed: Your own words are left alone by the grammar check too.
+- Fixed: Gemini Nano is not asked again in an app where Android refused it.
+- Fixed: Restoring a backup also puts back settings that were at their usual value then.
+- Fixed: Tools in the top bar can be dragged more than once, and changes made in the keyboard show in Settings.
+- Fixed: Loading a template no longer changes your vocabulary packs or imported words. Included templates say that they reset the rest.
+- Fixed: A settings file changes only what it names, and its Undo stays when you turn the phone.
+- Fixed: With Android's animations off, the recording animation is a still picture.

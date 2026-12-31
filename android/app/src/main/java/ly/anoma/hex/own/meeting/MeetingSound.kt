@@ -24,7 +24,8 @@ internal object MeetingSound {
         val samples = (wav.length() - MeetingRules.HEADER) / 2
         if (samples <= 0) return false
         val whole = try { encode(wav, part, samples, go) } catch (_: Exception) { false }
-        if (whole && part.renameTo(to)) return true
+        // On the disk before the large one may go.
+        if (whole && runCatching { RandomAccessFile(part, "rw").use { it.fd.sync() } }.isSuccess && part.renameTo(to)) return true
         part.delete()
         return false
     }

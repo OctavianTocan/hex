@@ -1,6 +1,5 @@
 package ly.anoma.hex.own
 
-import android.app.ActivityManager
 import android.content.Context
 import android.util.AtomicFile
 import android.util.Base64
@@ -34,11 +33,7 @@ internal object MeetingVoices {
     }.getOrDefault(emptyList())
     private fun keep(context: Context, all: List<Known>) {
         if (all.isEmpty()) { file(context).delete(); store.delete(context); return }
-        val out = file(context).startWrite()
-        try {
-            out.write(JSONObject().put("voices", JSONArray(all.map { JSONObject().put("name", it.name).put("times", it.times).put("print", pack(it.print)) })).toString().toByteArray())
-            file(context).finishWrite(out)
-        } catch (why: Exception) { file(context).failWrite(out); throw why }
+        file(context).put(JSONObject().put("voices", JSONArray(all.map { JSONObject().put("name", it.name).put("times", it.times).put("print", pack(it.print)) })).toString())
     }
     @Synchronized fun forget(context: Context, name: String) = keep(context, known(context).filterNot { same(it.name, name) })
     /** The voice of [who] in this meeting, by this name from now on; one that is known already gets better by it. */
@@ -72,8 +67,7 @@ internal object MeetingVoices {
     /** One for each person who said enough, from the longest things they said. */
     private fun prints(context: Context, file: RandomAccessFile, turns: List<MeetingRules.Turn>): Map<Int, FloatArray> {
         val model = store.verified(context) ?: return emptyMap()
-        val memory = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
-        if (memory.lowMemory || memory.availMem < ROOM) return emptyMap()
+        if (!OwnSpeech.roomFor(context, ROOM)) return emptyMap()
         val handle = try { Native.open(model.path.encodeToByteArray(), SpeechModel.threads) } catch (_: LinkageError) { 0L }
         if (handle == 0L) return emptyMap()
         try {

@@ -150,7 +150,7 @@ internal object EnglishForms {
         for (word in listOf("will", "found", "left", "saw", "set", "read", "work", "lost", "bore", "felt", "better")) remove(word)
     }
     val regularized = irregular.filter { it[0] !in setOf("be","get","bear","cost","shine","show","wake","awake","ring","hang","fly","rise","stick") }
-        .associate { past(it[0]) to it[1] } - setOf("payed", "lighted", "speeded", "shined", "lied", "flied", "leaded", "singed")
+        .associate { past(it[0]) to it[1] } - setOf("payed", "lighted", "speeded", "shined", "lied", "flied", "leaded", "singed", "seed", "wined", "teared")
     val plurals = mapOf("childs" to "children", "childrens" to "children", "peoples" to "people",
         "mens" to "men", "womens" to "women", "tooths" to "teeth", "foots" to "feet", "mouses" to "mice",
         "sheeps" to "sheep", "persons" to "people", "geeses" to "geese", "oxes" to "oxen", "mices" to "mice",

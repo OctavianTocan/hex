@@ -25,7 +25,7 @@ internal interface Recognizer {
      * Returns whether it read a model, false when the one it needs was already loaded. */
     fun prepare(options: SpeechOptions): Boolean = false
     /** [job] names this decode, so [abort] can stop it. */
-    fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long = 0): Heard
+    fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long = nextDecodeJob()): Heard
     /** Stops [job]'s decode, from any thread, if it is running: the person discarded it. */
     fun abort(job: Long) {}
     /** [job]'s decode times for Labs › Diagnostics, once it has run; null for another or none. */

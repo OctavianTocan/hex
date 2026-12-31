@@ -10,7 +10,7 @@ blood=${BLOOD:-$HOME/.blood/bin/blood}
 [ -x "$blood" ] || stop "Blood 0.0.25 is missing: $blood. It compiles Blood STT."
 export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$(sed -n 's/.*ndkVersion = "\([^"]*\)".*/\1/p' "$root/android/app/build.gradle.kts")
 tools=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin | head -n1)
-print=$( (cd "$from" && find . -type f \( -name '*.blood' -o -path './app/*' \) | LC_ALL=C sort | xargs sha256sum; sha256sum < "$own/ears.sh"; "$blood" --version; echo "$ANDROID_NDK_HOME") | sha256sum | cut -c1-64)
+print=$( (cd "$from" && find . -type f \( -name '*.blood' -o -path './app/*' \) | LC_ALL=C sort | xargs sha256sum; sha256sum < "$own/ears.sh"; sha256sum < "$from/../only-jni.map"; "$blood" --version; echo "$ANDROID_NDK_HOME") | sha256sum | cut -c1-64)
 [ "$(cat "$made/print" 2>/dev/null)" != "$print" ] || exit 0
 rm -rf "$made"; mkdir -p "$libs" "$made/src"
 cp -r "$from"/{app,ears,package.blood} "$made/src"

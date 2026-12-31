@@ -79,9 +79,10 @@ internal class PlaneTouch(private val plane: KeyPlaneView) {
             if (pressed && other != null && option == null && !slidTap) {
                 if (other.isAttachedToWindow && k.isAttachedToWindow && tapConnection != null &&
                     tapConnection === ime.currentInputConnection && session == ime.engine.honeySession &&
-                    downCaret == ime.engine.selectionStart &&
                     !ime.engine.secure && !plane.searching && !plane.emojiOpen) {
-                    if (value != null) {
+                    // Lent for what stood before the cursor. That changed, so the key itself types.
+                    if (downCaret != ime.engine.selectionStart) type(null)
+                    else if (value != null) {
                         val row = k.parent as View
                         val rowY = if (row === plane.bottomRow) plane.bottomRow.top-plane.rows.top else row.top
                         val point = KeyPoint((k.left+downX).toDouble(),(rowY+k.top+downY).toDouble())

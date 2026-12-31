@@ -266,19 +266,20 @@ internal class LiveWords(context: Context, private val keys: View, private val m
         var same = 0
         while (same < old.size && same < next.size && plain(old[same].text) == plain(next[same].first)) same++
         val a = old.drop(same); val b = next.drop(same)
+        val plainA = a.map { plain(it.text) }; val plainB = b.map { plain(it.first) }
         val best = Array(a.size + 1) { IntArray(b.size + 1) }
         for (i in a.indices.reversed()) for (j in b.indices.reversed())
-            best[i][j] = if (plain(a[i].text) == plain(b[j].first)) best[i + 1][j + 1] + 1 else maxOf(best[i + 1][j], best[i][j + 1])
+            best[i][j] = if (plainA[i] == plainB[j]) best[i + 1][j + 1] + 1 else maxOf(best[i + 1][j], best[i][j + 1])
         words.clear()
         for (i in 0 until same) words += old[i].also { it.text = next[i].first }
         var i = 0; var j = 0; var fresh = 0
         val step = if (settled || still || pending != null) 0L else (moves.liveStep / pace).toLong()
         while (i < a.size || j < b.size) {
-            if (i < a.size && j < b.size && plain(a[i].text) == plain(b[j].first)) { words += a[i].also { it.text = b[j].first }; i++; j++; continue }
+            if (i < a.size && j < b.size && plainA[i] == plainB[j]) { words += a[i].also { it.text = b[j].first }; i++; j++; continue }
             // The stretch until the next word that stays: as many as can turn into each other do.
             var toA = i; var toB = j
             while (toA < a.size || toB < b.size) {
-                if (toA < a.size && toB < b.size && plain(a[toA].text) == plain(b[toB].first)) break
+                if (toA < a.size && toB < b.size && plainA[toA] == plainB[toB]) break
                 if (toB >= b.size || toA < a.size && best[toA + 1][toB] >= best[toA][toB + 1]) toA++ else toB++
             }
             while (i < toA && j < toB) {

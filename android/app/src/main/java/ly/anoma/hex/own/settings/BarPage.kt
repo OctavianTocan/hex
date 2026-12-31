@@ -14,6 +14,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -43,7 +44,7 @@ private val ROW = 56.dp
 
 /** Settings › Keyboard › Top bar: which tools stand there and in which order. The others stay in the Hex menu. */
 @Composable
-internal fun BarPage(enabled: Boolean, editing: () -> Unit) {
+internal fun BarPage(enabled: Boolean, revision: Int, editing: () -> Unit) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
     var shoulders by remember { mutableStateOf(look.shoulders) }
@@ -54,7 +55,8 @@ internal fun BarPage(enabled: Boolean, editing: () -> Unit) {
         ly.anoma.hex.Rule()
         ly.anoma.hex.Entry(stringResource(R.string.own_editing_row), action = editing)
     }
-    var tools by remember { mutableStateOf(BarTool.arranged(context)) }
+    // They can be arranged in the keyboard too, also while it stands over this page.
+    var tools by remember(revision) { mutableStateOf(BarTool.arranged(context)) }
     val factory = BarTool.entries.map { it to it.standing }
     fun apply(list: List<Pair<BarTool, Boolean>>) {
         BarTool.arrange(context, list)
@@ -67,7 +69,7 @@ internal fun BarPage(enabled: Boolean, editing: () -> Unit) {
 }
 
 @Composable
-internal fun EditingPage() {
+internal fun EditingPage(revision: Int) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
     var enabled by remember { mutableStateOf(look.editing) }
@@ -85,7 +87,7 @@ internal fun EditingPage() {
         }
     }
     ly.anoma.hex.Needs(enabled,R.string.own_editing_row) {
-    var order by remember { mutableStateOf(look.editOrder) }
+    var order by remember(revision) { mutableStateOf(look.editOrder) }
     val tools = remember(order) { EditTool.order(look) }
     SettingTitle(R.string.own_edit_order, order, "") { order = it; look.editOrder = it }
     Row(Modifier.fillMaxWidth().height((44 * height / 100).dp).background(
@@ -111,7 +113,9 @@ private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> In
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
     val enabled = ly.anoma.hex.LocalAvailable.current
-    var tools by remember(initial) { mutableStateOf(initial) }
+    // One state for good: a drag holds on to it.
+    var tools by remember { mutableStateOf(initial) }
+    LaunchedEffect(initial) { tools = initial }
     var held by remember { mutableStateOf<T?>(null) }
     var pulled by remember { mutableFloatStateOf(0f) }
     val row = with(LocalDensity.current) { ROW.toPx() }

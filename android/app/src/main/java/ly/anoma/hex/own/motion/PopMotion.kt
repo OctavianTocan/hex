@@ -20,8 +20,9 @@ internal object PopMotion : Choreographer.FrameCallback {
     private const val SHUT = 53L
     private const val FOLDED = 0.86f
     private const val SMALLER = 0.94f
-    /** However short the tap, a letter shows this long. */
+    /** However short the tap, a letter shows this long, unless it stays for [HELD] after it anyway. */
     private const val READ = 110L
+    private const val HELD = 70L
 
     private class Run(val view: View, val motion: Motion, moves: Moves, val fromX: Float, val fromY: Float) {
         val began = SystemClock.uptimeMillis()
@@ -54,7 +55,8 @@ internal object PopMotion : Choreographer.FrameCallback {
         val run = runs.firstOrNull { it.view === popup }
         if (run == null || !ValueAnimator.areAnimatorsEnabled()) { halt(popup); gone(); return }
         run.gone = gone
-        run.goes = maxOf(SystemClock.uptimeMillis() + run.stay, run.began + READ)
+        val goes = SystemClock.uptimeMillis() + run.stay
+        run.goes = if (run.stay >= HELD) goes else maxOf(goes, run.began + READ)
         tick()
     }
 

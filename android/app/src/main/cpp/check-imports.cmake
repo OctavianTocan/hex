@@ -1,12 +1,7 @@
 # Fails the build if a native library imports a call that starts, replaces or traces a process, or loads a shared
 # object, or exports anything but JNI entry points.
 execute_process(COMMAND "${NM}" -D --undefined-only "${LIB}" OUTPUT_VARIABLE imports COMMAND_ERROR_IS_FATAL ANY)
-set(refused fork execlp execve prctl dlopen system)
-# Rust's standard library gives a new thread its name with prctl(PR_SET_NAME), and this one starts threads through it.
-if(LIB MATCHES "/libhexannotate\\.so$")
-    list(REMOVE_ITEM refused prctl)
-endif()
-foreach(name IN LISTS refused)
+foreach(name fork execlp execve prctl dlopen system)
     if(imports MATCHES " U ${name}(@|\n)")
         message(FATAL_ERROR "${LIB} imports ${name}")
     endif()
