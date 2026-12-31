@@ -259,6 +259,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         else grammar.cancel()
     }
     fun newGrammarField() {
+        if (audioAttachment != null) freeStrip()
         phrases.newField()
         // Search owns the letter keys until it is explicitly closed, even on a restart.
         closeEmoji(); dropAsk()
@@ -376,6 +377,16 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         bar.show(read)
         takeStrip(bar)
     }
+    private var audioAttachment: AudioAttachmentBar? = null
+    /** Record a voice attachment, never a dictation. It owns this strip until explicitly attached or discarded. */
+    fun recordAudioAttachment() {
+        if (compact || phase != SpeechPhase.Idle || asking || !AudioAttachmentBar.allowed(ime)) return
+        freeStrip(); closeEmoji(); clearPreviews(); grammar.cancel()
+        val audio = AudioAttachmentBar(ime, ::freeStrip)
+        audioAttachment = audio
+        takeStrip(audio)
+        audio.start()
+    }
     private var meeting: ly.anoma.hex.own.MeetingBar? = null
     /** The meeting that records, in the strip's place for a moment. False while something else has that place. */
     fun showMeeting(): Boolean {
@@ -390,9 +401,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     /** What stands in the strip's place goes, and a voice that reads stops. */
     fun freeStrip() {
-        val bar = reading?.second ?: meeting ?: return
+        val bar = reading?.second ?: meeting ?: audioAttachment ?: return
         reading?.first?.stop()
-        reading = null; meeting = null
+        audioAttachment?.close()
+        reading = null; meeting = null; audioAttachment = null
         removeView(bar)
         if (!asking && !keys.emojiOpen) { strip.appear(); strip.update() }
     }
