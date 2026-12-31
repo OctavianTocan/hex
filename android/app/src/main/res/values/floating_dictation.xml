@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="floating_dictation">Floating dictation</string>
-    <string name="floating_dictation_detail">Show one microphone above the keyboard instead of in its bar. Tap to dictate, or touch and hold the microphone, then drag it to move. Cancel or insert the words as usual. Choose Standard and enable Preview at the cursor in Live text settings for live words in supported editors. The control is only available while h4x is open.</string>
+    <string name="floating_dictation_detail">Tap to dictate, or hold and drag to move. The floating mic replaces the bar mic while h4x is open. For live words at the cursor, choose Standard and enable Preview at the cursor in Live text settings.</string>
     <string name="floating_size">Floating microphone size</string>
     <string name="floating_width">Recording width</string>
     <string name="floating_opacity">Floating opacity</string>

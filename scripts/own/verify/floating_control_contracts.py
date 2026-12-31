@@ -2,6 +2,7 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[3];src=root/'android/app/src/main/java/ly/anoma/hex'
 view=(src/'keyboard/FloatingDictation.kt').read_text();surface=(src/'keyboard/FloatingSurface.kt').read_text();preview=(src/'own/motion/MotionPage.kt').read_text();place=(src/'keyboard/FloatingPlacement.kt').read_text();moves=(src/'own/motion/Moves.kt').read_text();collapsed=(src/'keyboard/MovingPill.kt').read_text();pill=(src/'keyboard/VoicePill.kt').read_text();strip=(src/'keyboard/StripView.kt').read_text();keyboard=(src/'keyboard/KeyboardView.kt').read_text()
 assert 'isTouchable = true; isOutsideTouchable = false; isTouchModal = false' in view and 'PopupWindow(content' in view
+assert 'animationStyle = 0; enterTransition = null; exitTransition = null' in view and 'target.animate().alpha(1f).setDuration(150)' in surface
 assert 'ime.isInputViewShown && !ime.isFullscreenMode && ime.currentInputConnection != null && ime.engine.mayReadAloud' in view
 assert 'session == ime.editorSession' in view and 'connection === ime.currentInputConnection' in view
 assert 'currentWindowMetrics' in view and 'WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()' in view
@@ -26,4 +27,4 @@ assert 'report(popup.isShowing && owns())' in view and 'setOnDismissListener { r
 assert 'FloatingDictation(this, ime, strip::floatingMic)' in keyboard and 'if (!isVisible) floating?.dismiss()' in keyboard
 assert 'FloatingMic.replaces(idle, floatingVisible)' in strip and '!idle -> VISIBLE' in strip and 'idleMicReplaced() -> GONE' in strip
 assert 'val idleHex = if (idleMicReplaced()) 0' in strip and "Keep the system's chip capacity conservative" in strip and 'if (idleMicReplaced()) cancelGestures()' in strip
-print('Floating body bindings: actual owner IME and safe composer area, held-body move or one short tap, cancelled no-save, minimum 48dp, default 155%/100–200% range, single idle mic only after successful placement, active controls intact, surface-only opacity, no new capture or overlay.')
+print('Floating body bindings: actual owner IME and safe composer area, held-body move or one short tap, cancelled no-save, minimum 48dp, default 155%/100–200% range, single idle mic only after successful placement, no separate popup window transitions, active controls intact, surface-only opacity, no new capture or overlay.')

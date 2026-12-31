@@ -47,7 +47,9 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         isTouchable = true; isOutsideTouchable = false; isTouchModal = false
         inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
         setIsLaidOutInScreen(true); setIsClippedToScreen(true)
-        animationStyle = 0
+        // The themed enter/exit Transitions are separate from animationStyle. A dismissed window must be gone
+        // before a new owner or size is shown; otherwise two microphone faces cross-fade during an editor switch.
+        animationStyle = 0; enterTransition = null; exitTransition = null
         setOnDismissListener { report(false); cancelGesture() }
     }
     private val place = Runnable { position() }
