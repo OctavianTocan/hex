@@ -39,6 +39,7 @@ grep -h -A9 '^BROKEN\|^Exception' "$out"/typing-*.txt | head -60 || true
 cat "$out"/typing-*.txt | awk '/ runs, .* broken/ {r += $1; b += $3} END {print r " orders at the keys, " b " broken"}'
 check Slide "$assets" 5 || failed=1
 check Settings "$assets" || failed=1
+check VoiceRecovery "$out" || failed=1
 check Rules "$assets" "$out" || failed=1
 check Dictation $((depth > 3 ? 1 : 10)) || failed=1
 check Words "$assets" $((depth > 3 ? 1500 : 400)) || failed=1

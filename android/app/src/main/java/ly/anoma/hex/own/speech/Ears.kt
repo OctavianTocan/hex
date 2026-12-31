@@ -27,6 +27,7 @@ internal object Ears {
     private const val PLENTY = 500_000_000L
     /** Models it couldn't run, in this version of the app. */
     private const val REFUSED = "refused"
+    private const val LOST_VERSION = "lost-version"
     /** It wrote something since the app started, so it won't end the app at its first step. */
     private var proved = false
     private var shown by mutableStateOf<Boolean?>(null)
@@ -41,19 +42,23 @@ internal object Ears {
         shown = on
     }
     /** After two such ends in a row it is left alone until the next version, or until somebody switches it on again. */
-    fun broken(context: Context) = kept(context).getInt(LOST, 0) >= 2
+    fun broken(context: Context) = ends(kept(context)) >= 2
+    private fun ends(saved: android.content.SharedPreferences) =
+        ly.anoma.hex.speech.Recovery.ends(BuildConfig.VERSION_CODE, saved.getInt(LOST_VERSION, -1), saved.getInt(LOST, 0))
 
     /** [model]: its id, or the name of one of Hex's own files. */
     fun runs(context: Context, model: String) = offered && instead(context, model) == null
     /** Why the older engine has [model] now, null while this one does. */
     fun instead(context: Context, model: String) = when {
+        !BuildConfig.EARS -> Instead.NotIncluded
+        !Language.able -> Instead.Unsupported
         !on(context) -> Instead.Off
         broken(context) -> Instead.Ended
         mark(model) in refused(context) -> Instead.Failed
         else -> null
     }
     /** After the name of a model that an older engine has. */
-    fun older(context: Context, model: String) = if (!offered) "" else " · older engine: " + (instead(context, model) ?: Instead.Failed).why
+    fun older(context: Context, model: String) = " · older engine: " + (instead(context, model) ?: Instead.Failed).why
     private fun refused(context: Context) = kept(context).getStringSet(REFUSED, null).orEmpty()
     private fun mark(model: String) = "${BuildConfig.VERSION_CODE} $model"
     fun refuse(context: Context, model: String) = kept(context).edit { putStringSet(REFUSED, refused(context).filter { it.startsWith("${BuildConfig.VERSION_CODE} ") }.toSet() + mark(model)) }
@@ -61,14 +66,15 @@ internal object Ears {
     /** Marks it as being at work, so that an end of the app on the way is noticed the next time. */
     private inline fun <T> watched(context: Context, work: () -> T): T {
         val kept = kept(context)
-        val before = kept.getInt(LOST, 0)
-        // An end at its very first step would come before Android has written this on its own.
-        kept.edit(commit = !proved) { putInt(LOST, before + 1) }
-        val made = work()
-        // Loading proves little; only words do.
-        if (made is String) proved = true
-        kept.edit { if (made is String) remove(LOST) else putInt(LOST, before) }
-        return made
+        val before = ends(kept)
+        // A terminated process cannot finish this marker. A caught load/decode failure can.
+        kept.edit(commit = !proved) { putInt(LOST_VERSION, BuildConfig.VERSION_CODE); putInt(LOST, minOf(2, before + 1)) }
+        var decoded = false
+        try {
+            return work().also { if (it is String) { proved = true; decoded = true } }
+        } finally {
+            kept.edit { if (decoded || before == 0) remove(LOST) else putInt(LOST, before) }
+        }
     }
 
     /** A session, 0 when it can't run this file. */
@@ -108,6 +114,7 @@ internal object Ears {
 
 /** Why an older engine wrote a dictation, or would. */
 internal enum class Instead(val why: String) {
+    NotIncluded("Blood STT is not included in this build"), Unsupported("this processor cannot run Blood STT"),
     Off("Blood STT is off"), Ended("Blood STT ended the app twice"),
     Failed("Blood STT failed with this model")
 }

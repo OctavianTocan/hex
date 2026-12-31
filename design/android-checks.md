@@ -47,3 +47,9 @@ clock, the preference files that can fail, and a speech model whose words are kn
 
 `voice.cpp`, `voiceprint.cpp` and `freya.cpp` beside it check the native voices, voice prints and Freya on real recordings, and `native_names.py` checks at every
 build that each native function the app calls is in its library. Hex's own unit tests run on h4x too, all 636 of them.
+
+## Release follow-up: model recovery
+
+The 31 December release [interaction pass](../android/ime-lab/interaction-2026-12-31.md) and [physical memory pass](../android/ime-lab/memory/2026-12-31.md) add actual Android evidence to the historical table. The keyboard's native fallback is not the final goal of a single recognizer. Until every required architecture works through Blood, keep downloads after a native refusal, retry Blood after upgrading, and say which decoder actually ran.
+
+`scripts/own/verify/app/Recovery.kt` runs the production policy for the release crash gate and warm retry, plus three filesystem paths through the production model store: unreadable bytes must survive; restored access must verify; a complete checksum mismatch must fail and remove the known-bad bytes. `scripts/own/verify/recovery.smt2` checks the same decision formulas on arbitrary integer versions and paths. These do not prove language accuracy, availability of memory, or correctness of an inference engine.

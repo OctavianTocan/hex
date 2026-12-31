@@ -16,7 +16,8 @@ internal object OwnSpeech {
 
     /** For Diagnostics: the model, and which engine has it. */
     fun name(context: Context, model: Model) = model.name + when {
-        !holds(model) || model.engine == Engine.Freya -> ""
+        !holds(model) -> ""
+        model.engine == Engine.Freya -> " · Freya engine (Blood STT does not support Miskal)"
         engine == Engine.Blood -> " · Blood STT"
         else -> Ears.older(context, model.id)
     }
