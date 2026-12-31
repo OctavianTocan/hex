@@ -1,3 +1,3 @@
-after: 29979211
-- Better: The optional floating dictation microphone has a visible drag handle, remembers its position, and lets you change its size, recording width and surface opacity. A smaller collapsed bar still pinches only its width; floating opacity also applies to its surface without fading the controls.
-- Better: The settings-file guide now explains retired settings, choices that must be made by hand and which models are supported rather than downloaded.
+after: 29979251
+- Fixed: Read aloud prepares the selected voice and waits for actual playback before showing spoken words. If Android refuses audio or the voice stops producing sound, the bar explains what happened instead of silently showing a transcript.
+- Better: Pause releases playback access, Resume obtains it again, and leaving the editor or keyboard stops the reader. A trial still uses only the chosen voice.

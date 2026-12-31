@@ -463,6 +463,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         strip.visibility = GONE; bar.fadeIn()
     }
     /** What stands in the strip's place goes, and a voice that reads stops. */
+    /** A restarted editor is a new reader destination even when Android leaves the same keyboard view on screen. */
+    fun retireReader() { if (reading != null || conversation != null) freeStrip() }
     fun freeStrip() {
         if (conversation != null) { closeConversation(); return }
         val bar = reading?.second ?: meeting ?: audioAttachment ?: return

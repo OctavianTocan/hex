@@ -14,7 +14,7 @@ import java.util.Locale
 internal class ReadAloud(private val context: Context, private val text: String, language: String,
                          private val tell: (ReadAloud) -> Unit, /** A word begins at this place. */ private val word: () -> Unit,
                          /** Only with the voice that was picked: somebody is trying it. */ private val trial: Boolean = false) {
-    enum class State { Starting, Reading, Paused, Over, NoVoice, Failed }
+    enum class State { Starting, Reading, Paused, Over, NoVoice, Failed, Blocked, Stalled }
     var state = State.Starting
         private set
     /** Where in the text the voice is, and what it is saying. */
@@ -33,10 +33,17 @@ internal class ReadAloud(private val context: Context, private val text: String,
     private val spoken = Locale.forLanguageTag(language).language
     private var voice: Voicing = Voices.picked(context, spoken)?.let { (model, speaker) -> MadeVoicing(context, said, spoken, sound, model, speaker) }
         ?: PhoneVoicing(context, said, spoken, sound)
+    private val main = Handler(Looper.getMainLooper())
+    private var ticket = 0L
     private var begun = false
+    private var prepared = false
+    private var preparing = false
+    var fallback = false; private set
+    val canPause get() = state == State.Reading || state == State.Starting && begun
 
     private val hears = object : Voicing.Hears {
-        override fun ready() { if (state == State.Starting) go() }
+        override fun ready() { if (!over) { prepared = true; if (state == State.Starting && !begun) go() } }
+        override fun started() { if (state == State.Starting && begun) { state = State.Reading; tell(this@ReadAloud) } }
         override fun at(piece: Int, letter: Int, word: Boolean) {
             if (state != State.Reading) return
             this@ReadAloud.piece = piece
@@ -44,25 +51,40 @@ internal class ReadAloud(private val context: Context, private val text: String,
             if (word) this@ReadAloud.word()
             tell(this@ReadAloud)
         }
-        override fun over() { if (state == State.Reading) { at = text.length; end(State.Over) } }
+        override fun over() { if (state == State.Reading || state == State.Starting && begun) { at = text.length; end(State.Over) } }
         override fun failed(none: Boolean) { if (!replace()) end(if (none) State.NoVoice else State.Failed) }
+        override fun stalled() { end(State.Stalled) }
     }
-    init { voice.prepare(hears) }
+    // Give the caller ownership of its bar before any immediate failure or service callback can report a result.
+    init { main.post {
+        if (over) return@post
+        if (pieces.isEmpty()) { end(State.Over); return@post }
+        authorized { prepare() }
+    } }
+    private fun authorized(action: () -> Unit) {
+        if (trial) action()
+        else ticket = Playback.start(context, ready = { if (state == State.Starting) action() }, ended = { failed -> end(if (failed) State.Blocked else State.Over) })
+    }
+    private fun prepare() { preparing = true; runCatching { voice.prepare(hears) }.onFailure { end(State.Failed) } }
 
     /** The phone's own voice goes on where a downloaded one can't, as when memory runs short. */
     private fun replace(): Boolean {
         if (trial || over || voice is PhoneVoicing) return false
-        voice.close()
+        runCatching { voice.close() }
         voice = PhoneVoicing(context, said, spoken, sound)
-        begun = false
+        begun = false; prepared = false; fallback = true
         if (state == State.Reading) state = State.Starting
-        voice.prepare(hears)
+        tell(this)
+        prepare()
         return true
     }
 
     private fun go() {
-        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { state = State.Paused; return tell(this) }
-        state = State.Reading
+        if (!prepared) { state = State.Starting; tell(this); return }
+        if (!trial && !Playback.started(ticket)) return
+        if (runCatching { audio.requestAudioFocus(focus) }.getOrNull() != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return end(State.Blocked)
+        // Synthesis can take time. Do not impersonate spoken words until playback reports actual progress.
+        state = State.Starting
         // From the word it was at. A voice that never said where it was starts its sentence again.
         val whole = pieces[piece]
         val letter = if (at in whole) at - whole.first else 0
@@ -70,17 +92,26 @@ internal class ReadAloud(private val context: Context, private val text: String,
         tell(this)
     }
     fun pause() {
-        if (state != State.Reading) return
+        if (!canPause) return
         state = State.Paused
-        voice.pause(); audio.abandonAudioFocusRequest(focus)
+        voice.pause(); runCatching { audio.abandonAudioFocusRequest(focus) }
+        Playback.close(ticket); ticket = 0
         tell(this)
     }
-    fun resume() { if (state == State.Paused) go() }
+    fun resume() {
+        if (state != State.Paused) return
+        state = State.Starting; tell(this)
+        authorized { go() }
+    }
     /** Ends it for good, from any state. Nothing is told after it. */
     fun stop() { if (!over) { state = State.Over; close() } }
-    private val over get() = state in setOf(State.Over, State.NoVoice, State.Failed)
+    private val over get() = state in setOf(State.Over, State.NoVoice, State.Failed, State.Blocked, State.Stalled)
     private fun end(how: State) { if (over) return; state = how; close(); tell(this) }
-    private fun close() { voice.close(); audio.abandonAudioFocusRequest(focus) }
+    private fun close() {
+        if (preparing) runCatching { voice.close() }
+        runCatching { audio.abandonAudioFocusRequest(focus) }
+        Playback.close(ticket); ticket = 0
+    }
 
     companion object {
         const val MOST = 50_000

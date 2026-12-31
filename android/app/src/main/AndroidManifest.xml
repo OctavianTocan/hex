@@ -4,6 +4,7 @@
     <!-- Record meeting (own/meeting): the microphone stays on in the background only while its notification shows. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Annotate (own/annotate): pictures of the screen, each time only after Android's own question and while its notification
          shows, and a pen over the other apps, which the person allows on Android's own page. -->
@@ -107,6 +108,8 @@
         </service>
         <!-- The language models run in a process of their own, there only while one is loaded (own/writing/Thinker.kt). -->
         <service android:name=".own.Thinker" android:exported="false" android:process=":models" />
+        <!-- A visible editor reader uses a short-lived navigation-bound playback authorization, never recording. -->
+        <service android:name=".own.PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <!-- A meeting records in a process of its own, so that a keyboard that crashes doesn't end it. -->
         <service android:name=".own.MeetingService" android:exported="false" android:process=":meeting"
             android:foregroundServiceType="microphone|shortService" />

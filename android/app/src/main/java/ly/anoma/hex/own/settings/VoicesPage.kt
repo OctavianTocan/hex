@@ -19,6 +19,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.Locale
 import ly.anoma.hex.Action
 import ly.anoma.hex.Card
@@ -45,7 +48,12 @@ internal fun VoicesPage() {
     var trying by remember { mutableStateOf<ReadAloud?>(null) }
     var said by remember { mutableStateOf<ReadAloud.State?>(null) }
     fun quiet() { trying?.stop(); trying = null; said = null }
-    DisposableEffect(at) { onDispose { quiet() } }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(at, lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) quiet() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); quiet() }
+    }
     LaunchedEffect(Unit) { all.forEach { model -> model.everything.forEach { it.refresh(context) } } }
 
     Label(stringResource(R.string.voices_about), size = 14, muted = true, mod = Modifier.padding(horizontal = 8.dp))
@@ -56,9 +64,11 @@ internal fun VoicesPage() {
             ReadAloud.State.Starting -> R.string.read_starting
             ReadAloud.State.NoVoice -> R.string.read_no_voice
             ReadAloud.State.Failed -> R.string.read_failed
+            ReadAloud.State.Blocked -> R.string.read_blocked
+            ReadAloud.State.Stalled -> R.string.read_stalled
             else -> R.string.read_stop
         })) {
-            if (said == ReadAloud.State.Reading || said == ReadAloud.State.Starting) quiet()
+            if (said == ReadAloud.State.Reading || said == ReadAloud.State.Starting || said == ReadAloud.State.Paused) quiet()
             else {
                 quiet()
                 trying = ReadAloud(context, samples[at] ?: samples.getValue("en"), at, tell = { said = it.state }, word = {}, trial = true).also { said = it.state }
