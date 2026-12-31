@@ -14,10 +14,11 @@ from emulator_controller_pb2_grpc import EmulatorControllerStub
 
 def lab():
     serial = os.environ["ANDROID_SERIAL"]
-    directory = Path("/run/user", str(os.getuid()), "avd/running")
+    directory = (Path.home() / "Library/Caches/TemporaryItems/avd/running" if sys.platform == "darwin"
+                 else Path("/run/user", str(os.getuid()), "avd/running"))
     for path in directory.glob("pid_*.ini"):
         config = dict(line.split("=", 1) for line in path.read_text().splitlines() if "=" in line)
-        if config.get("avd.name") != "h4xLab29975082" or serial != "emulator-" + config.get("port.serial", ""):
+        if config.get("avd.id", config.get("avd.name")) != "h4xLab29975082" or serial != "emulator-" + config.get("port.serial", ""):
             continue
         endpoint = "127.0.0.1:" + str(int(config["grpc.port"]))
         client = EmulatorControllerStub(grpc.insecure_channel(endpoint))

@@ -502,10 +502,10 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
             finish()
         }
     }
-    /** The bar as the keyboard has it: Radiance shines behind the controls, every other scene stays between them. */
+    /** The bar as the keyboard has it: only Radiance and Tide run behind the controls. */
     @Composable fun strip(back: Modifier = Modifier, words: @Composable () -> Unit = {}) {
         Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-            val behind = scene == Scene.Radiance
+            val behind = scene.fills
             if (behind) signal(back.fillMaxSize(), alreadyClipped = true)
             Box(Modifier.padding(horizontal = 6.dp)) {
                 controls { mod ->

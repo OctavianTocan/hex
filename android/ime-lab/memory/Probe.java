@@ -10,7 +10,7 @@ import android.util.Log;
 import java.io.*;
 import java.util.ArrayList;
 
-/** Dedicated laboratory host. Feeds only the bundled synthetic PCM; never requests microphone access. */
+/** Dedicated laboratory host. Feeds only the bundled synthetic PCM; never opens a microphone or presents a permission prompt. */
 public final class Probe extends Activity implements RecognitionListener {
     final Handler handler = new Handler(Looper.getMainLooper());
     final String tag="H4xMemoryProbe"; SpeechRecognizer recognizer; ParcelFileDescriptor source;

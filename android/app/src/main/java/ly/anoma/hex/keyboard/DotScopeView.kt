@@ -19,8 +19,8 @@ internal class DotScopeView(context: Context, /** Uncovers what comes after it a
     private val heard = Heard()
     private val stage = Stage(resources.displayMetrics.density)
     private var scene = Scene.Dots
-    /** Radiance alone shines across the whole field, behind the controls too. */
-    val fillsWell get() = scene == Scene.Radiance
+    /** Only Radiance brightens and fades in its own way. Tide shares its bounds, not its choreography. */
+    val isRadiance get() = scene == Scene.Radiance
     private var bar: View? = null
     private var before: View? = null
     private var after: View? = null
@@ -36,9 +36,9 @@ internal class DotScopeView(context: Context, /** Uncovers what comes after it a
     private fun place() {
         from = 0f; to = width.toFloat()
         val bar = bar
-        if (bar == null || fillsWell) return
+        if (bar == null || scene.fills) return
         val left = across(this, bar, 0f)
-        before?.let { from = maxOf(from, across(it, bar, it.width.toFloat()) - left + GAP * stage.dp) }
+        before?.let { from = (across(it, bar, it.width.toFloat()) - left + GAP * stage.dp).coerceIn(0f, to) }
         after?.let { to = minOf(to, across(it, bar, 0f) - left - GAP * stage.dp) }
         to = maxOf(from, to)
     }
@@ -98,7 +98,7 @@ internal class DotScopeView(context: Context, /** Uncovers what comes after it a
         finish?.cancel()
         val bounds = android.graphics.Rect(0,0,width,height)
         host.offsetDescendantRectToMyCoords(this,bounds)
-        val radiance = fillsWell
+        val radiance = isRadiance
         // The controls change at once. The scene leaves where it stood.
         place()
         val start = from
@@ -127,7 +127,7 @@ internal class DotScopeView(context: Context, /** Uncovers what comes after it a
         overlay.add(frame)
         folding = !success
         val leaving = scene
-        if (radiance) veil?.across() else veil?.across(bounds.left + start, bounds.left + start + span)
+        if (leaving.fills) veil?.across() else veil?.across(bounds.left + start, bounds.left + start + span)
         veil?.follow(leaving, 0f, !success)
         val animation = ValueAnimator.ofFloat(0f,1f)
         finish = animation
