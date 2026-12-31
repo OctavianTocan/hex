@@ -184,10 +184,10 @@ fn Large.piece(m: Large, x: [f32], a: u64, b: u64, last: u64) -> Vec<ears.text.W
 /// With a model that says when. A word belongs where it starts.
 fn Large.timed(m: Large, f: ears.fast.Fast, x: [f32], a: u64, b: u64, last: u64) -> Vec<ears.text.Word> needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     let to = std.num.min(b + AFTER, x.len() / FRAME)
-    let hush = if x.len() / FRAME < BRIEF { 0 } else { HUSH }
+    let hush = if x.len() / FRAME < BRIEF || f.live() { 0 } else { HUSH }
     let sound = Vec.filled<f32>(hush * FRAME, 0.0)
     ears.num.append(mut sound, x[a * FRAME..to * FRAME])
-    let heard = f.hear(sound, m.own, m.shut)
+    let heard = f.hear(sound, m.own, m.shut, if m.language != "" { m.language.clone() } else if m.among.len() == 1 { m.among[0].clone() } else { "" })
     for i in 0..heard.len() { heard[i].frame = std.num.max(a + heard[i].frame * 2, hush) - hush }
     let out: Vec<ears.text.Word> = []
     for w in ears.text.words(f.pieces, heard, 0.0) {
