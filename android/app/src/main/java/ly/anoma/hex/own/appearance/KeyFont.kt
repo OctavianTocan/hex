@@ -8,13 +8,23 @@ import androidx.compose.ui.text.font.FontFamily
 import ly.anoma.hex.R
 
 /** The fonts the keys can have. [title] is the font's name, or null for the phone's own. A font with a [bold] file has just
- * the two weights; every other one has all of [weights], its own axis, in [file]. Letters a font lacks come from the phone's. */
-internal enum class KeyFont(val title: String?, private val file: Int, private val bold: Int = 0, private val weights: IntRange = 100..900) {
+ * the two weights; every other one has all of [weights], its own axis, in [file]. Letters a font lacks come from the phone's.
+ * [smart]: it also marks up text that h4x shows itself. On the keys such a font has only its plain letters. */
+internal enum class KeyFont(val title: String?, private val file: Int, private val bold: Int = 0, private val weights: IntRange = 100..900, val smart: SmartFont? = null) {
     Google("Google Sans", R.font.font_google, weights = 400..700),
     OpenCode("OpenCode", R.font.font_openmono, R.font.font_openmono_bold),
     Inter("Inter", R.font.inter_variable),
     Phone(null, 0),
     Geist("Geist", R.font.font_geist),
+    GeistMono("Geist Mono", R.font.font_geistmono),
+    GeistEverything("Geist Everything", R.font.font_geist, smart = SmartFont.GeistEverything),
+    GeistMarkdown("Geist Markdown", R.font.font_geist, smart = SmartFont.GeistMarkdown),
+    GeistSubtext("Geist Subtext", R.font.font_geist, smart = SmartFont.GeistSubtext),
+    GeistCharts("Geist Charts", R.font.font_geist, smart = SmartFont.GeistCharts),
+    GeistHex("Geist Hex", R.font.font_geist, smart = SmartFont.GeistHex),
+    GeistShortcuts("Geist Shortcuts", R.font.font_geist, smart = SmartFont.GeistShortcuts),
+    GeistMonoHighlight("Geist Mono Highlight", R.font.font_geistmono, smart = SmartFont.GeistMonoHighlight),
+    SlopSans("Slop Sans", 0, weights = 400..400, smart = SmartFont.SlopSans),
     Nunito("Nunito", R.font.font_nunito, weights = 200..900),
     Lexend("Lexend", R.font.font_lexend),
     Atkinson("Atkinson", R.font.font_atkinson, weights = 200..800),
@@ -49,16 +59,18 @@ internal enum class KeyFont(val title: String?, private val file: Int, private v
     /** For Compose, in [weight], from the very typeface the keys have. */
     fun family(resources: Resources, weight: Int) = FontFamily(typeface(resources, nearest(weight)))
 
-    fun typeface(resources: Resources, weight: Int): Typeface = made.getOrPut(this to weight) {
+    fun typeface(resources: Resources, weight: Int): Typeface = made.getOrPut(Triple(file, if (file == 0) smart else null, weight)) {
         if (this == Phone) return@getOrPut Typeface.create(Typeface.SANS_SERIF, weight, false)
-        val font = if (bold != 0) NativeFont.Builder(resources, if (weight >= 600) bold else file).build()
+        // Slop Sans has one file. Its rules are about phrases, which no key has.
+        val font = if (file == 0) NativeFont.Builder(resources.assets, "smart/${smart!!.id}.ttf").build()
+            else if (bold != 0) NativeFont.Builder(resources, if (weight >= 600) bold else file).build()
             else NativeFont.Builder(resources, file).setWeight(weight)
                 .setFontVariationSettings(if (this == Inter) "'wght' $weight, 'opsz' 14" else "'wght' $weight").build()
         Typeface.CustomFallbackBuilder(NativeFontFamily.Builder(font).build()).setSystemFallback("sans-serif").build()
     }
 
     private companion object {
-        /** One typeface per font and weight: a new one for every label would fill the keyboard's memory. */
-        val made = HashMap<Pair<KeyFont, Int>, Typeface>()
+        /** One typeface per file and weight: a new one for every label would fill the keyboard's memory. */
+        val made = HashMap<Triple<Int, SmartFont?, Int>, Typeface>()
     }
 }

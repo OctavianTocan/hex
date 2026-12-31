@@ -125,6 +125,9 @@ internal object SettingsSchema {
         "Thumb practice and profiles, your dictionary and imported words, rewriting samples, a background photo and single sounds" to "they are your data, not switches",
     )
 
+    /** Settings that became part of another one. */
+    val moved = mapOf("look.smart_font" to "look.font")
+
     /** "ExtraShort" is written "extra_short". */
     private fun plain(name: String) = name.replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").lowercase(java.util.Locale.ROOT)
     private inline fun <reified E : Enum<E>> named() = Takes.Choice(enumValues<E>().associate { plain(it.name) to it.name })
@@ -242,9 +245,8 @@ internal object SettingsSchema {
         // Looks
         choice("look.theme", "own.theme", "id", Takes.Choice(Themes.plain(c).associate { it.id to it.id }), GoogleThemes.PHONE)
         choice("look.shade", "own.theme", "shade", numbered<Shade>(), Shade.Automatic.ordinal)
-        choice("look.font", LOOK, "font", named<KeyFont>(), KeyFont.Google.name, now = { KeyLook(it).font.name })
+        choice("look.font", LOOK, "font", named<KeyFont>(), KeyFont.Google.name, "The smart ones, such as geist_everything, also mark up what is dictated on h4x’s home", now = { KeyLook(it).font.name })
         number("look.font_weight", LOOK, "weight", Takes.Number(KeyLook.WEIGHTS, ""), KeyLook.REGULAR, "400 is regular, 700 bold. A font without it uses its nearest")
-        choice("look.smart_font", LOOK, SmartFont.KEY, Takes.Choice(mapOf<String, Any?>("none" to null) + SmartFont.entries.associate { it.id to it.id }), null, "Only for dictations shown on h4x’s home, never the keys or other apps")
         number("look.letter_size", LOOK, "letters", percent(KeyLook.SIZES), 100)
         choice("look.icons", LOOK, "icons", named<Icons>(), Icons.Google.name, now = { KeyLook(it).icons.name })
         flag("look.key_borders", LOOK, "borders", true)

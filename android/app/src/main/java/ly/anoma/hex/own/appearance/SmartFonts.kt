@@ -7,14 +7,11 @@ import android.graphics.fonts.Font as NativeFont
 import android.graphics.fonts.FontFamily as NativeFontFamily
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -23,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,24 +45,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import ly.anoma.hex.Card
-import ly.anoma.hex.ChoiceRow
 import ly.anoma.hex.Label
 import ly.anoma.hex.R
-import ly.anoma.hex.Toggle
 import ly.anoma.hex.inter
 
-/** Fonts whose own rules mark up what is written in them, unlike [KeyFont]. They need words side by side, so they are for text
- * h4x shows itself, never for keycaps or other apps. Made by scripts/own/smart-fonts.py. [sample] is English, as the rules are. */
-internal enum class SmartFont(val id: String, val title: String, val note: Int, val sample: String) {
-    SlopSans("slop_sans", "Slop Sans", R.string.smart_slop, "Let that sink in. It is a testament to the power of teamwork."),
-    GeistEverything("geist_everything", "Geist Everything", R.string.smart_everything,
+/** What some of the fonts in [KeyFont] do besides: their own rules mark up what is written in them. They need words side by side, so that is
+ * for text h4x shows itself, never for keycaps or other apps. Made by scripts/own/smart-fonts.py. [sample] is English, as the rules are. */
+internal enum class SmartFont(val id: String, val note: Int, val sample: String) {
+    SlopSans("slop_sans", R.string.smart_slop, "Let that sink in. It is a testament to the power of teamwork."),
+    GeistEverything("geist_everything", R.string.smart_everything,
         "# Today\n- [x] #FF4F00 is up +38%: [2,4,3,6,8]\nPer my last email, press Ctrl+S after `return 7; // ok`"),
-    GeistSubtext("geist_subtext", "Geist Subtext", R.string.smart_subtext, "Sorry to bother you. Per my last email, it is due today."),
-    GeistMarkdown("geist_markdown", "Geist Markdown", R.string.smart_markdown, "# Shopping list\n- [x] milk\n- [ ] some **good** bread"),
-    GeistCharts("geist_charts", "Geist Charts", R.string.smart_charts, "Steps [2, 4, 3, 6, 8, 9] are +38%, so 85% done"),
-    GeistHex("geist_hex", "Geist Hex", R.string.smart_hex, "The button is #FF4F00, the link #2A6FDB."),
-    GeistShortcuts("geist_shortcuts", "Geist Shortcuts", R.string.smart_shortcuts, "Press Ctrl+Shift+P, then [Enter]"),
-    GeistMonoHighlight("geist_mono_highlight", "Geist Mono Highlight", R.string.smart_highlight, "const name = \"h4x\";\nreturn name.length;");
+    GeistSubtext("geist_subtext", R.string.smart_subtext, "Sorry to bother you. Per my last email, it is due today."),
+    GeistMarkdown("geist_markdown", R.string.smart_markdown, "# Shopping list\n- [x] milk\n- [ ] some **good** bread"),
+    GeistCharts("geist_charts", R.string.smart_charts, "Steps [2, 4, 3, 6, 8, 9] are +38%, so 85% done"),
+    GeistHex("geist_hex", R.string.smart_hex, "The button is #FF4F00, the link #2A6FDB."),
+    GeistShortcuts("geist_shortcuts", R.string.smart_shortcuts, "Press Ctrl+Shift+P, then [Enter]"),
+    GeistMonoHighlight("geist_mono_highlight", R.string.smart_highlight, "const name = \"h4x\";\nreturn name.length;");
 
     /** Null when the phone can't read the font: then the text is shown plainly. Not on the main thread; the largest is 6.6 MB. */
     fun typeface(context: Context): Typeface? = synchronized(made) {
@@ -81,9 +75,11 @@ internal enum class SmartFont(val id: String, val title: String, val note: Int, 
         /** Only while something shows them. */
         private val made = HashMap<SmartFont, WeakReference<Typeface>>()
         private fun saved(context: Context) = context.getSharedPreferences(KeyLook.FILE, Context.MODE_PRIVATE)
-        /** What dictations on the app's home are shown in, or null for the usual font. */
-        fun chosen(context: Context): SmartFont? = saved(context).getString(KEY, null).let { id -> entries.firstOrNull { it.id == id } }
-        fun choose(context: Context, font: SmartFont?) = saved(context).edit().apply { if (font == null) remove(KEY) else putString(KEY, font.id) }.apply()
+        /** What dictations on the app's home are shown in, or null for the usual font: the chosen font, when it marks up text. Before all fonts
+         * were in one list this was a choice of its own, which holds until somebody chooses a font. */
+        fun chosen(context: Context): SmartFont? = KeyLook(context).font.smart ?: earlier(context)
+        fun earlier(context: Context) = saved(context).getString(KEY, null).let { id -> entries.firstOrNull { it.id == id } }
+        fun forget(context: Context) = saved(context).edit().remove(KEY).apply()
     }
 }
 
@@ -153,38 +149,19 @@ internal fun SmartText(text: String, font: SmartFont, mod: Modifier = Modifier) 
     }
 }
 
-/** Settings › Smart fonts: what each does, a place to try them, and the one place h4x can use them for you. */
+/** Settings › Appearance: what the chosen font does to a text, and a place to try it. */
 @Composable
-internal fun SmartFontsPage(revision: Int) {
-    val context = LocalContext.current
-    val chosen = remember(revision) { SmartFont.chosen(context) }
-    var picked by rememberSaveable { mutableStateOf((chosen ?: SmartFont.SlopSans).name) }
-    val font = chosen ?: SmartFont.valueOf(picked)
+internal fun SmartTry(font: SmartFont) {
     // Kept nowhere: it goes when the page closes.
     var text by remember { mutableStateOf("") }
     val ink = colorResource(R.color.ink)
     val hint = stringResource(R.string.smart_try)
-    Label(stringResource(R.string.smart_intro), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
     Card {
+        Label(stringResource(font.note), size = 15, mod = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), lines = Int.MAX_VALUE)
         BasicTextField(text, { text = it.take(SMART_LONGEST) }, Modifier.fillMaxWidth().semantics { contentDescription = hint }.padding(16.dp), maxLines = 6,
             textStyle = TextStyle(color = ink, fontFamily = inter, fontSize = 16.sp), cursorBrush = SolidColor(ink),
             decorationBox = { field -> Box { if (text.isEmpty()) Label(hint, muted = true); field() } })
         SmartText(text.ifBlank { font.sample }, font, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp))
     }
-    Card {
-        Toggle(stringResource(R.string.smart_use), stringResource(R.string.smart_use_note), chosen != null, noteLines = Int.MAX_VALUE) {
-            picked = font.name
-            SmartFont.choose(context, if (it) font else null)
-        }
-    }
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        for (one in SmartFont.entries) Card {
-            ChoiceRow(one.title, stringResource(one.note), selected = one == font) {
-                picked = one.name
-                if (chosen != null) SmartFont.choose(context, one)
-            }
-            SmartText(one.sample, one, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp))
-        }
-    }
-    Label(stringResource(R.string.smart_where), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
+    Label(stringResource(R.string.smart_where), size = 14, muted = true, mod = Modifier.padding(horizontal = 8.dp), lines = Int.MAX_VALUE)
 }

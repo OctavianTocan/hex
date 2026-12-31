@@ -357,7 +357,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Appearance -> AppearancePage(typing, revision, part, { part = it }, { open(Page.Theme) }, { open(Page.Paint) }) {
                         PracticeCard(practice) { practice = it }
                     }
-                    Page.SmartFonts -> ly.anoma.hex.own.SmartFontsPage(revision)
                     Page.Theme -> {
                         Card {
                             Toggle(stringResource(R.string.key_colors), "Color the return key for actions like Send, Search and Go.", keyColors) { typing.keyColors = it }

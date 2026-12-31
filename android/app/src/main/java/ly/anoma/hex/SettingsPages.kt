@@ -12,7 +12,7 @@ internal enum class Page(val title: Int) {
     Typing(R.string.typing_title), Accuracy(R.string.accuracy_group), Fit(R.string.fit_page), Learning(R.string.learning_title),
     Vocabulary(R.string.vocabulary_title),
     Home(R.string.app_name),
-    Appearance(R.string.own_appearance), SmartFonts(R.string.smart_fonts),
+    Appearance(R.string.own_appearance),
     Theme(R.string.own_theme),
     Paint(R.string.own_paint),
     Motion(R.string.own_motion),

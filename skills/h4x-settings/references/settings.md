@@ -32,7 +32,7 @@ Made by `scripts/own/settings-reference.py` from `SettingsSchema.kt`. Don’t ed
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
 | `top_bar.tools` | `true` or `false` | `true` |  |
-| `top_bar.order` | a list, in order, of `"emoji"`, `"edit"`, `"clipboard"`, `"names"`, `"grammar"`, `"rewrite"`, `"read"`, `"theme"`, `"settings"`, `"one_handed"`, `"paste"`, `"private"`, `"meeting"`, `"annotate"`, `"undo"`. What is left out is hidden |  |  |
+| `top_bar.order` | a list, in order, of `"emoji"`, `"edit"`, `"clipboard"`, `"meeting"`, `"names"`, `"grammar"`, `"rewrite"`, `"read"`, `"theme"`, `"settings"`, `"one_handed"`, `"paste"`, `"private"`, `"annotate"`, `"undo"`. What is left out is hidden |  |  |
 | `top_bar.tools_between_words` | `true` or `false` | `false` |  |
 | `top_bar.clipboard_keys` | `true` or `false` | `false` |  |
 | `top_bar.microphone_left` | `true` or `false` | `false` |  |
@@ -151,9 +151,8 @@ Made by `scripts/own/settings-reference.py` from `SettingsSchema.kt`. Don’t ed
 |---|---|---|---|
 | `look.theme` | a theme’s id. The guide shared from the app lists them | `"phone"` |  |
 | `look.shade` | `"automatic"`, `"light"`, `"dark"` | `"automatic"` |  |
-| `look.font` | `"google"`, `"open_code"`, `"inter"`, `"phone"`, `"geist"`, `"nunito"`, `"lexend"`, `"atkinson"`, `"jet_brains"`, `"space_grotesk"`, `"oxanium"`, `"sora"`, `"manrope"`, `"pixelify_sans"`, `"orbitron"`, `"outfit"`, `"exo2"`, `"bricolage_grotesque"`, `"chivo_mono"`, `"comfortaa"`, `"rubik"`, `"roboto"`, `"dm_sans"`, `"figtree"`, `"plus_jakarta_sans"`, `"ibm_plex_sans"`, `"quicksand"`, `"fredoka"`, `"reddit_mono"`, `"lora"`, `"caveat"` | `"google"` |  |
+| `look.font` | `"google"`, `"open_code"`, `"inter"`, `"phone"`, `"geist"`, `"geist_mono"`, `"geist_everything"`, `"geist_markdown"`, `"geist_subtext"`, `"geist_charts"`, `"geist_hex"`, `"geist_shortcuts"`, `"geist_mono_highlight"`, `"slop_sans"`, `"nunito"`, `"lexend"`, `"atkinson"`, `"jet_brains"`, `"space_grotesk"`, `"oxanium"`, `"sora"`, `"manrope"`, `"pixelify_sans"`, `"orbitron"`, `"outfit"`, `"exo2"`, `"bricolage_grotesque"`, `"chivo_mono"`, `"comfortaa"`, `"rubik"`, `"roboto"`, `"dm_sans"`, `"figtree"`, `"plus_jakarta_sans"`, `"ibm_plex_sans"`, `"quicksand"`, `"fredoka"`, `"reddit_mono"`, `"lora"`, `"caveat"` | `"google"` | The smart ones, such as geist_everything, also mark up what is dictated on h4x’s home |
 | `look.font_weight` | 100 to 900 | `400` | 400 is regular, 700 bold. A font without it uses its nearest |
-| `look.smart_font` | `"none"`, `"slop_sans"`, `"geist_subtext"`, `"geist_markdown"`, `"geist_charts"`, `"geist_hex"`, `"geist_shortcuts"`, `"geist_mono_highlight"` | `"none"` | Only for dictations shown on h4x’s home, never the keys or other apps |
 | `look.letter_size` | 85 to 200 percent | `100` |  |
 | `look.icons` | `"google"`, `"hex"`, `"open_code"` | `"google"` |  |
 | `look.key_borders` | `true` or `false` | `true` |  |

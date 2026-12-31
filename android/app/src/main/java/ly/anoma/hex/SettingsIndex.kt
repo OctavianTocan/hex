@@ -139,7 +139,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
         R.string.group_keys to listOf(Page.Keyboard, Page.Bar, Page.Dictation),
         R.string.group_typing to listOf(Page.Typing, Page.Accuracy, Page.Fit, Page.Learning, Page.Suggestions, Page.Gestures),
         R.string.group_write to listOf(Page.Grammar, Page.Writing),
-        R.string.group_device to listOf(Page.Appearance, Page.SmartFonts, Page.Animations, Page.Audio, Page.Haptics, Page.Templates),
+        R.string.group_device to listOf(Page.Appearance, Page.Animations, Page.Audio, Page.Haptics, Page.Templates),
         R.string.group_data to listOf(Page.Privacy, Page.Analytics, Page.SettingsFile, Page.Backup, Page.Crashes),
         R.string.advanced_group to buildList {
             if (BuildConfig.BUILD_TYPE == "own") add(Page.Updates)
@@ -204,7 +204,6 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                     Page.Scene -> if (ly.anoma.hex.own.KeyLook(context).editing) addLabel(context.getString(R.string.top_join))
                     Page.Theme -> ly.anoma.hex.own.Themes.all(context).forEach { addLabel(it.name) }
                     Page.Appearance -> ly.anoma.hex.own.KeyFont.entries.mapNotNull { it.title }.forEach { addLabel(it, LookPart.Letters) }
-                    Page.SmartFonts -> ly.anoma.hex.own.SmartFont.entries.forEach { addLabel(it.title) }
                     Page.Keyboard -> addLabel(context.getString(R.string.own_caps_hint) + " · " + context.getString(R.string.letter_symbols))
                     Page.Fit -> addLabel("Thumb fitting · " + context.getString(R.string.fit_off))
                     Page.Language -> ly.anoma.hex.speech.DictationLanguage.entries.forEach { addLabel(it.label) }
@@ -250,7 +249,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
     }
 }
 
-private val notes = mapOf(Page.SmartFonts to R.string.smart_fonts_note, Page.Vocabulary to R.string.vocabulary_note, Page.SettingsFile to R.string.settings_file_note, Page.Changelog to R.string.release_history_summary, Page.Analytics to R.string.analytics_summary, Page.Updates to R.string.update_corner, Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note,
+private val notes = mapOf(Page.Vocabulary to R.string.vocabulary_note, Page.SettingsFile to R.string.settings_file_note, Page.Changelog to R.string.release_history_summary, Page.Analytics to R.string.analytics_summary, Page.Updates to R.string.update_corner, Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note,
     Page.Writing to R.string.shortcut_model, Page.Templates to R.string.shortcut_templates,
     Page.Appearance to R.string.shortcut_appearance, Page.Animations to R.string.shortcut_motion,
     Page.Audio to R.string.shortcut_sounds, Page.Haptics to R.string.shortcut_haptics,
@@ -270,7 +269,6 @@ private fun labels(dest: Page) = when (dest) {
         R.string.marks_take_fix_space, R.string.marks_keep_space, R.string.closing_quote_takes_space, R.string.smart_quotes)
     Page.Accuracy -> listOf(R.string.settings_spatial, R.string.adaptive_touch, R.string.fast_taps, R.string.letter_spaces, R.string.shifted_words)
     Page.Fit -> listOf(R.string.thumb_title, R.string.fit_adjust, R.string.fit_manage, R.string.fit_start, R.string.fit_check, R.string.fit_improve)
-    Page.SmartFonts -> listOf(R.string.smart_use)
     Page.Vocabulary -> listOf(R.string.dictation_vocabulary, R.string.learn_fixes, R.string.learn_words, R.string.own_habits, R.string.imported_words)
     Page.Learning -> listOf(R.string.own_habits_forget, R.string.fit_reset_centres, R.string.forget_gain, R.string.fit_reset_refinement,
         R.string.learn_fixes_delete)

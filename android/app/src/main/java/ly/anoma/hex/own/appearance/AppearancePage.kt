@@ -199,8 +199,14 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 Label(stringResource(R.string.own_icons), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
                 Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
                 ly.anoma.hex.Fold(R.string.own_font, font.title ?: stringResource(R.string.own_phone_font)) {
-                SettingTitle(R.string.own_font, font, KeyFont.Google) { look.font = it }
-                FontChoice(font) { look.font = it }
+                val pick = { it: KeyFont -> SmartFont.forget(activity); look.font = it }
+                SettingTitle(R.string.own_font, font, KeyFont.Google, pick)
+                Label(stringResource(R.string.smart_about), size = 14, muted = true, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 8.dp))
+                SmartFont.earlier(activity)?.takeIf { font.smart == null }?.let { one ->
+                    Label(stringResource(R.string.smart_earlier, KeyFont.entries.first { it.smart == one }.title!!), size = 14, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 8.dp))
+                }
+                FontChoice(font, pick)
+                font.smart?.let { SmartTry(it) }
                 }
                 SettingTitle(R.string.own_font_weight, weight, KeyLook.REGULAR) { look.weight = it }
                 WeightChoice(font, font.nearest(weight)) { look.weight = it }
@@ -317,7 +323,7 @@ private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
                     .background(if (on) colorResource(R.color.accent) else Color.Transparent)
                     .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { choose(font) }.padding(6.dp), contentAlignment = Alignment.Center) {
                     val name = font.title ?: stringResource(R.string.own_phone_font)
-                    Text(if (font == KeyFont.Google) stringResource(R.string.choice_usual, name) else name, modifier = Modifier.revealMatch(name), fontSize = 16.sp,
+                    Text(if (font == KeyFont.Google) stringResource(R.string.choice_usual, name) else if (font.smart != null) "$name ✦" else name, modifier = Modifier.revealMatch(name), fontSize = 16.sp,
                         fontFamily = remember(font) { font.family(resources, KeyLook.REGULAR) }, color = colorResource(if (on) R.color.accent_ink else R.color.ink))
                 }
             }
