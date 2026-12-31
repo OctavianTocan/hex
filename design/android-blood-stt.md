@@ -78,8 +78,10 @@ Qwen3-ASR was run; the 1.7B ones and QwenCleo have the same design and other siz
   3,800, also before it (Canary-Qwen now 1,980). h4x asks for 1.3 times the file and 250 MB before it opens one of them, else the older engine has it that time.
 
 **Models of 4 bits** keep two numbers for each 32 weights, a scale and a shift. The shift was worked out in a pass of its own, by one thread, and
-both were kept as whole floats. Now it is done with the rest and both are halves: a step of Canary-Qwen takes 44 ms instead of 54, the
-memory falls by an eighth, and the words stay the same.
+both were kept as whole floats. Now it is done with the rest and both are halves: a step of Canary-Qwen takes 44 ms instead of 54 and its
+memory falls by an eighth; Granite 4.1 and Voxtral take 2 to 7 of 100 less time. The halves round, so 8 of 126 recordings came out with
+another word or comma with Granite 4.1, Canary-Qwen, Voxtral, Whisper Small and turbo, most of them cuts of half a second or less. With
+Parakeet, Cohere, Nemotron, Canary 180M, SenseVoice and Qwen3-ASR none of 266 did.
 
 **A piece of words that went missing.** TinyASR ends a sentence with piece 12, and Blood STT left piece 12 out for every model: "at" inside words
 with English 110M and Parakeet 1.1B ("pient" for "patient"), "er" with v2, "ou" with Unified and Nemotron Streaming, "n" at the start of some
