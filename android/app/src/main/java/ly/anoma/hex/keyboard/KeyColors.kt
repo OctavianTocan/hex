@@ -85,12 +85,12 @@ internal class KeyPaints(context: Context, val color: KeyColor) {
     val intensity = look.intensity
     val google = look.icons == ly.anoma.hex.own.Icons.Google
     fun icon(drawable: Int) = look.icon(drawable)
-    val key = Backdrop.cap(look, set?.keyFill ?: context.getColor(R.color.key))
-    /** Shift, delete, ?123, enter and the other special keys: one colour with the letters under a theme, as on iPhone. */
-    val modifier = Backdrop.cap(look, set?.keyFill ?: context.getColor(R.color.modifier))
-    val pressed = set?.keyPressedFill ?: context.getColor(R.color.pressed)
     val ink = set?.ink ?: context.getColor(R.color.ink)
     val quiet = set?.quiet ?: context.getColor(R.color.quiet)
+    val key = Backdrop.cap(look, set?.keyFill ?: context.getColor(R.color.key), ink, quiet)
+    /** Shift, delete, ?123, enter and the other special keys: one colour with the letters under a theme, as on iPhone. */
+    val modifier = Backdrop.cap(look, set?.keyFill ?: context.getColor(R.color.modifier), ink, quiet)
+    val pressed = set?.keyPressedFill ?: context.getColor(R.color.pressed)
     /** What stands on a special key: Gboard draws it softer than its letters. */
     val modifierInk = if (gboard && modifier != key) quiet else ink
     private val base = context.getColor(R.color.keyboard)

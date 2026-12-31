@@ -81,7 +81,9 @@ internal enum class LookPart(val title: Int) {
 internal data class KeySample(
     val ground: Ground, val veil: Int, val borders: Boolean, val round: Boolean, val font: KeyFont,
     val letters: Int, val corners: Int, val depth: Depth, val icons: Icons, val silhouette: Silhouette,
-    val spaceName: Boolean, val detail: Int, val intensity: Int, val gradient: Int, val hints: Boolean, val honeycomb: Boolean, val weight: Int = KeyLook.REGULAR
+    val spaceName: Boolean, val detail: Int, val intensity: Int, val gradient: Int, val hints: Boolean, val honeycomb: Boolean, val weight: Int = KeyLook.REGULAR,
+    val scene: BackgroundScene = BackgroundScene.Off, val sceneSpeed: Int = 100, val sceneStrength: Int = 75,
+    val scenePaused: Boolean = false, val sceneThrough: Boolean = true
 )
 
 /** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
@@ -111,6 +113,11 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     var gradient by remember(revision) { mutableIntStateOf(look.gradient) }
 
     val ground = remember(revision) { look.ground }
+    val scene = remember(revision) { look.backgroundScene }
+    var sceneSpeed by remember(revision) { mutableIntStateOf(look.sceneSpeed) }
+    var sceneStrength by remember(revision) { mutableIntStateOf(look.sceneStrength) }
+    val scenePaused = remember(revision) { look.scenePaused }
+    val sceneThrough = remember(revision) { look.sceneThroughKeys }
     var veil by remember(revision) { mutableIntStateOf(look.veil) }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
@@ -119,7 +126,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     val now = KeySample(ground, veil, borders, round, font, letters, corners, depth, icons, silhouette,
-        spaceName, detail, intensity, gradient, hints, look.honeycomb, weight)
+        spaceName, detail, intensity, gradient, hints, look.honeycomb, weight, scene, sceneSpeed, sceneStrength, scenePaused, sceneThrough)
     val before = remember { now }
     var comparing by remember { mutableStateOf(false) }
     var replay by remember { mutableIntStateOf(0) }
@@ -178,7 +185,8 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                                         LookPart.Keys -> if (borders) stringResource(silhouette.title) else stringResource(R.string.own_bare)
                                         LookPart.Letters -> font.title ?: stringResource(R.string.own_phone_font)
                                         LookPart.Background -> stringResource(listOf(R.string.own_background_plain,
-                                            R.string.own_background_gradient, R.string.own_background_photo)[ground.ordinal])
+                                            R.string.own_background_gradient, R.string.own_background_photo)[ground.ordinal]) +
+                                            if (scene == BackgroundScene.Off) "" else " · " + stringResource(scene.title)
                                         else -> ""
                                     }
                                     Entry(stringResource(item.title), value = if (value.isEmpty()) "›" else "$value  ›", action = { edit(item) })
@@ -234,6 +242,14 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 ly.anoma.hex.Available(ground == Ground.Gradient,"Choose Gradient to adjust its strength.") { Card {
                     Percent(R.string.own_gradient_amount, gradient, 0..65, { gradient = it }, default = 32) { look.gradient = gradient }
                 } }
+                SceneGallery(scene) { look.backgroundScene = it }
+                if (scene != BackgroundScene.Off) Card {
+                    Percent(R.string.scene_strength, sceneStrength, 0..100, { sceneStrength = it }, default = 75) { look.sceneStrength = sceneStrength }
+                    Rule(); Percent(R.string.scene_speed, sceneSpeed, 25..200, { sceneSpeed = it }, default = 100) { look.sceneSpeed = sceneSpeed }
+                    Rule(); Toggle(stringResource(R.string.scene_paused), stringResource(R.string.scene_paused_help), scenePaused, default = false) { look.scenePaused = it }
+                    Rule(); Toggle(stringResource(R.string.scene_through_keys), stringResource(R.string.scene_through_help), sceneThrough, default = true) { look.sceneThroughKeys = it }
+                }
+
                         }
 
                     }
