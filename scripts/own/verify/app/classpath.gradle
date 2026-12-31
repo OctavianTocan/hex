@@ -1,0 +1,7 @@
+// Writes down what the app's own tests run with, for run.sh.
+allprojects { afterEvaluate { p ->
+  if (p.name == 'app') p.tasks.register('ownClasspath') {
+    dependsOn 'compileOwnUnitTestKotlin', 'bundleOwnClassesToRuntimeJar'
+    doLast { new File(p.property('classpathFile')).text = p.tasks.getByName('testOwnUnitTest').classpath.files.findAll { it.exists() }.join('\n') }
+  }
+} }

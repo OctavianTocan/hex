@@ -90,7 +90,9 @@ internal object VocabularyPacks {
         private fun rules(language: String) = synchronized(byLanguage) {
             byLanguage.getOrPut(language) {
                 val out = HashMap<String, HashMap<String, ArrayList<Need>>>()
-                for (pack in packs) if (pack.speaks(language)) for (rule in pack.rules)
+                // As a pack for just this language writes a word, one for all of them leaves it: "omeprazol" is right in Spanish.
+                val right = packs.filter { it.lang == language }.flatMapTo(HashSet()) { pack -> pack.terms.map(::key) + pack.rules.map { key(it.written) } }
+                for (pack in packs) if (pack.speaks(language)) for (rule in pack.rules) if (pack.lang == language || rule.key !in right)
                     out.getOrPut(rule.key) { HashMap() }.getOrPut(rule.written) { ArrayList() } += Need(pack.near, rule.asks)
                 out
             }

@@ -138,7 +138,7 @@ internal object Toml {
                         '"', '\\' -> out.append(code)
                         'u', 'U' -> {
                             val long = if (code == 'u') 4 else 8
-                            val point = text.substring(at, minOf(text.length, at + long)).takeIf { it.length == long }?.toIntOrNull(16)
+                            val point = text.substring(at, minOf(text.length, at + long)).takeIf { digits -> digits.length == long && digits.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' } }?.toIntOrNull(16)
                             if (point == null || !Character.isValidCodePoint(point) || point in 0xD800..0xDFFF) wrong("\\$code needs $long digits of a character’s code.")
                             out.appendCodePoint(point); at += long
                         }

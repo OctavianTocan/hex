@@ -385,7 +385,8 @@ class KeyboardAuditFixesTest {
         h.engine.type(" ")
         h.tap("teh")
         h.engine.type(",")
-        assertEquals("say teh. teh, ", h.editor.text.toString())
+        // h4x: the capital after a full stop doesn't wait for the app to tell where the cursor is.
+        assertEquals("say teh. Teh, ", h.editor.text.toString())
         assertTrue(h.prefs.blocked("en", "teh", "the"))
     }
 

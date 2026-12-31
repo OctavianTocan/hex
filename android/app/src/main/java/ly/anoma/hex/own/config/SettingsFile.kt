@@ -112,6 +112,9 @@ internal object SettingsFile {
     fun apply(context: Context, ready: Plan.Ready): Undo? {
         val writes = LinkedHashMap<String, LinkedHashMap<String, Any?>>()
         for ((file, key, value) in besides(context, ready)) writes.getOrPut(file) { LinkedHashMap() }[key] = value
+        // One that only follows another setting so far is written even if it already says so: the other one may change here too.
+        for (setting in SettingsSchema.all(context)) if (setting.now != null && setting.path in ready.named)
+            for ((key, value) in setting.change(ready.named[setting.path])) writes.getOrPut(setting.file) { LinkedHashMap() }[key] = value
         for (change in ready.changes) for ((key, value) in change.setting.change(change.stored)) writes.getOrPut(change.setting.file) { LinkedHashMap() }[key] = value
         return save(context, writes)?.let(::Undo)
     }
@@ -235,17 +238,17 @@ internal object SettingsFile {
         appendLine("format = ${SettingsSchema.FORMAT}")
         appendLine()
         appendLine("# press.preset: one of " + PressPreset.entries.joinToString(", ") { "\"${it.id}\"" } + ". Sets the other press values except popups; one you also name wins.")
-        var section = ""
-        for (setting in SettingsSchema.all(context)) {
-            val here = setting.path.substringBeforeLast('.')
-            if (here != section) { appendLine(); appendLine("# [$here]"); section = here }
-            append("# ").append(setting.path.substringAfterLast('.'))
-            // What somebody wrote stays theirs.
-            if (setting.takes !is Takes.Own) append(" = ").append(setting.takes.shown(setting.current(context)))
-            append("  # ").append(setting.takes.says)
-            if (setting.now == null && setting.takes !is Takes.Own) append("; usual ").append(setting.takes.shown(setting.usual))
-            if (setting.note.isNotEmpty()) append(". ").append(setting.note)
-            appendLine()
+        for ((section, settings) in SettingsSchema.all(context).groupBy { it.path.substringBeforeLast('.') }) {
+            appendLine(); appendLine("# [$section]")
+            for (setting in settings) {
+                append("# ").append(setting.path.substringAfterLast('.'))
+                // What somebody wrote stays theirs.
+                if (setting.takes !is Takes.Own) append(" = ").append(setting.takes.shown(setting.current(context)))
+                append("  # ").append(setting.takes.says)
+                if (setting.now == null && setting.takes !is Takes.Own) append("; usual ").append(setting.takes.shown(setting.usual))
+                if (setting.note.isNotEmpty()) append(". ").append(setting.note)
+                appendLine()
+            }
         }
     }
 }

@@ -1,0 +1,172 @@
+package ly.anoma.hex.verify
+
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import java.io.File
+import java.text.BreakIterator
+import ly.anoma.hex.keyboard.DeleteSlide
+import ly.anoma.hex.keyboard.InputConnectionTarget
+import ly.anoma.hex.keyboard.KeyboardEngine
+import ly.anoma.hex.keyboard.TrackScale
+import ly.anoma.hex.speech.Spoken
+import ly.anoma.hex.typing.SpatialDecoder
+import ly.anoma.hex.typing.TypingModel
+import ly.anoma.hex.typing.TypingPreferences
+
+/** Hold and slide to delete, on the app's own engine: every order of holding, sliding, lifting, late cursor reports, another field
+ * in front and changes by the app. The few lines of DeletePress that join them to the finger are written again in [Run]. */
+internal object Slide {
+    private lateinit var words: SpatialDecoder
+    private var broken = 0
+    private val said = HashSet<String>()
+    private fun wrong(what: String, how: String) { broken++; if (said.add(what)) println("BROKEN $what\n$how\n") }
+
+    private class Run(texts: List<String>) {
+        val fields = texts.map { Field(it) }
+        var front = 0
+        val field get() = fields[front]
+        private val ime = Ime(field)
+        private val target = InputConnectionTarget(ime)
+        private val engine = KeyboardEngine(target, TypingPreferences(Memory()).also { it.autocorrect = false }, { Spoken.English }, { "en" }, { words },
+            clock = { 0L }, main = Later(), predictionSettings = { error("Nothing is measured here") })
+        var track: DeleteSlide? = null
+        /** Where the cursor was when Delete was held, and whether anybody else has touched anything since. */
+        var held = -1; var heldIn = 0; var alone = true
+
+        init { start() }
+        private fun start() = engine.startInput(EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE; initialSelStart = field.from; initialSelEnd = field.to
+        })
+        fun hold(): Boolean {
+            if (track != null) return false
+            track = engine.deleteTrack() ?: return false
+            held = field.from; heldIn = front; alone = field.late.isEmpty()
+            return true
+        }
+        fun close(lift: Boolean) { val open = track!!; track = null; if (lift) { if (open.words > 0) engine.deleteMarked(open) } else open.select(0) }
+        fun hear(): Boolean {
+            val one = field.late.removeFirstOrNull() ?: return false
+            engine.hostComposition(one.composeFrom, one.composeTo)
+            engine.updateSelection(one.oldFrom, one.oldTo, one.from, one.to)
+            if (track?.owns(one.from, one.to) == false) track = null
+            return true
+        }
+        fun other() {
+            // Android no longer tells of the field that is gone.
+            field.late.clear()
+            engine.leave(); front = 1 - front; ime.field = field; field.late.clear(); start(); alone = false
+        }
+    }
+
+    private val steps = listOf<Pair<String, (Run) -> Boolean>>(
+        "hold Delete" to { it.hold() },
+        "slide to 0" to { it.slide(0) }, "slide to 1" to { it.slide(1) }, "slide to 2" to { it.slide(2) }, "slide to all" to { it.slide(99) },
+        "lift" to { if (it.track == null) false else { it.close(true); true } },
+        "cancel, or a second finger" to { if (it.track == null) false else { it.close(false); true } },
+        "a report" to { it.hear() },
+        "another field" to { it.other(); true },
+        "the app writes at the end" to { run -> run.alone = false; run.field.rewrite(run.field.text + "x"); true },
+        "the app writes in front" to { run -> val f = run.field; run.alone = false; val a = f.from; val b = f.to; f.rewrite("Z" + f.text); f.touch(a + 1, b + 1); true },
+        "the app changes a letter" to { run -> val f = run.field; if (f.text.isEmpty()) false else { run.alone = false; val a = f.from; val b = f.to; f.rewrite(f.text.dropLast(1) + "q"); f.touch(a, b); true } },
+        "the app empties the field" to { run -> run.alone = false; run.field.rewrite(""); true },
+        "a finger moves the cursor" to { run -> if (run.field.from == 0 && run.field.to == 0) false else { run.alone = false; run.field.touch(0); true } },
+    )
+    private fun Run.slide(mark: Int): Boolean = track?.select(mark) == true
+
+    private fun gestures(depth: Int, texts: List<String>): Int {
+        val path = IntArray(depth)
+        var count = 0
+        while (true) {
+            val run = Run(texts); var bad = depth; var trail = "    \"${texts[0]}\", and \"${texts[1]}\" behind it"
+            for (i in 0 until depth) {
+                val (name, take) = steps[path[i]]
+                val text = run.fields.map { it.text }; val marked = run.field.marked; val left = run.field.left; val right = run.field.right
+                val shows = run.track?.marked.orEmpty(); val open = run.track != null; val alone = run.alone
+                if (!take(run)) { bad = i; break }
+                trail += "\n    $name  ->  \"${run.field.left}[${run.field.marked}]${run.field.right}\"" + if (run.track == null) "" else ", marked \"${run.track!!.marked}\""
+                val now = run.fields.map { it.text }
+                var why: String? = null
+                if (name == "lift") {
+                    val went = now[run.front] != text[run.front]
+                    if (now[1 - run.front] != text[1 - run.front]) why = "Lifting changed a field that isn't in front"
+                    else if (went && (now[run.front] != left + right || marked != shows || marked.isEmpty())) why = "Lifting deleted something that wasn't marked"
+                    else if (!went && alone && shows.isNotEmpty()) why = "Lifting deleted nothing"
+                } else if (name != "another field" && !name.startsWith("the app") && now != text) why = "\"$name\" changed the text"
+                if (why == null && open && run.track == null && alone) {
+                    if (name == "a report") why = "Our own selection closed the track"
+                    else if (run.field.from != run.field.to) why = "Something is left selected"
+                    else if (name.startsWith("cancel") && run.field.from != run.held) why = "The cursor isn't back where it was"
+                }
+                if (why == null && run.track != null && alone && run.alone && run.field.marked != run.track!!.marked) why = "The field has something else selected than is shown"
+                if (why != null) { wrong(why, trail); bad = i; break }
+            }
+            count++
+            var i = minOf(bad, depth - 1)
+            for (j in i + 1 until depth) path[j] = 0
+            while (i >= 0 && ++path[i] == steps.size) path[i--] = 0
+            if (i < 0) return count
+        }
+    }
+
+    /** Each mark ends between two characters as people see them: the last ones one by one, then whole words, up to the beginning. */
+    private fun lengths(): Int {
+        val pieces = listOf("a", "B", " ", ".", "'", "e\u0301", "👍🏽", "👨‍👩‍👧", "🇪🇸", "\n", "한", "\u200d")
+        var count = 0
+        fun one(text: String) {
+            for (cut in listOf(false, true)) {
+                count++
+                val got = DeleteSlide.trackLengths(text, cut).toList()
+                val at = BreakIterator.getCharacterInstance().apply { setText(text) }
+                val ends = generateSequence(at.last()) { at.previous().takeIf { it != BreakIterator.DONE } }.drop(1).map { text.length - it }.toList()
+                val how = "    \"$text\"${if (cut) ", cut off" else ""}: $got"
+                if (got != got.sorted().distinct()) wrong("Marks don't go on", how)
+                if (!ends.containsAll(got)) wrong("A mark ends inside a character", how)
+                val letters = ends.take(DeleteSlide.LETTERS).filter { !cut || it != text.length }
+                if (got.take(letters.size) != letters) wrong("The first marks aren't one character each", how)
+                if (cut && text.length in got) wrong("A mark reaches text that isn't all there", how)
+                if (!cut && text.isNotEmpty() && got.lastOrNull() != text.length) wrong("The marks don't reach the beginning", how)
+                for ((a, b) in got.drop(letters.size).zipWithNext()) {
+                    val word = text.substring(text.length - b, text.length - a)
+                    if (word.trim().isEmpty() && b != text.length) wrong("A word's mark holds only spaces", how)
+                    if (text.length - b > 0 && text[text.length - b - 1].isLetter() && word.first().isLetter()) wrong("A mark cuts a word", how)
+                }
+            }
+        }
+        fun all(depth: Int, text: String, end: String) { one(text + end); if (depth > 0) for (piece in pieces) all(depth - 1, text + piece, end) }
+        all(5, "", ""); all(4, "", "one two three four five six"); all(4, "", "a".repeat(24)); all(4, "one two ", " " + "a".repeat(23))
+        return count
+    }
+
+    /** The mark under the finger for every place it can be, wherever it came from. */
+    private fun scale(): Int {
+        var count = 0
+        for (dp in TrackScale.MIN..TrackScale.MAX) for (density in listOf(1.5f, 2.625f, 3f, 4f)) {
+            val step = dp * density; val scale = TrackScale(step)
+            for (was in 0..40) {
+                var before = -1
+                for (tenth in 0..12_000) {
+                    count++
+                    val at = tenth / 10f
+                    val mark = scale.mark(at, was)
+                    if (mark < before) wrong("A finger further on marks less", "    $dp dp, $density, $at from $was")
+                    before = mark
+                    if (scale.distance(mark) > at + step * TrackScale.WORD * 0.26f || scale.distance(mark + 1) < at - 0.01f) wrong("The mark isn't under the finger", "    $dp dp, $density, $at from $was: $mark")
+                    if (scale.mark(at, mark) != mark) wrong("A finger that rests changes its mark", "    $dp dp, $density, $at from $was: $mark")
+                }
+            }
+            if (scale.mark(-5f, 3) != 0) wrong("Behind the key something is marked", "    $dp dp")
+            for (mark in 0..60) if (scale.mark(scale.distance(mark) + 0.01f, 0) != mark) wrong("A mark can't be reached", "    $dp dp, $density, $mark")
+        }
+        return count
+    }
+
+    @JvmStatic fun main(args: Array<String>) {
+        words = SpatialDecoder(TypingModel.file(File(args[0], "typing/en.hextm"), "en"))
+        println("${scale()} places of the finger")
+        println("${lengths()} texts")
+        println("${gestures(args[1].toInt(), listOf("a cat", "hi"))} gestures")
+        println("${gestures(args[1].toInt(), listOf("👍🏽 ok", ""))} gestures")
+        println("$broken broken")
+        kotlin.system.exitProcess(if (broken == 0) 0 else 1)
+    }
+}

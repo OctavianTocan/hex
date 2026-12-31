@@ -1,18 +1,10 @@
-after: 29978386
-- Fixed: A long dictation with a silent part in it no longer fails.
-- Fixed: Meetings and annotations get their words with every speech model, not only with Blood STT.
-- Fixed: Soft words at the start of a dictation are no longer cut off.
-- Fixed: A dictation goes in where text is selected, also in apps that don't say where the cursor is, and in fields that write everything in capitals.
-- Fixed: In a meeting or an annotation, one piece that can't be written down no longer ends the words for the rest.
-- Fixed: No update installs itself while a meeting or an annotation is recording.
-- Fixed: "Strike that deal" is typed as you said it. "Strike that" with a pause after it still takes the sentence back.
-- Fixed: Tapping a suggestion works again for a word with a digit slipped in, or with a hyphen before it.
-- Fixed: Suggestions keep working after a full stop has corrected the sentence.
-- Fixed: Fast typing right after a correction no longer loses the word's suggestions or its space.
-- Fixed: Your own words are left alone by the grammar check too.
-- Fixed: Gemini Nano is not asked again in an app where Android refused it.
-- Fixed: Restoring a backup also puts back settings that were at their usual value then.
-- Fixed: Tools in the top bar can be dragged more than once, and changes made in the keyboard show in Settings.
-- Fixed: Loading a template no longer changes your vocabulary packs or imported words. Included templates say that they reset the rest.
-- Fixed: A settings file changes only what it names, and its Undo stays when you turn the phone.
-- Fixed: With Android's animations off, the recording animation is a still picture.
+after: 29978436
+- Fixed: "well", "shell" and "were" offer "we'll", "she'll" and "we're" again, and "dont" offers "don't" with autocorrect off too.
+- Fixed: French and Italian words with an apostrophe are offered again while you type them.
+- Fixed: With a word selected right after a space, typing a full stop, a comma, ! or ? now replaces it. Before, nothing happened.
+- Fixed: After a corrected word and a full stop, a space typed by habit no longer doubles, and Undo dictation stays after a corrected word.
+- Fixed: In slow apps, the first letter of a sentence is a capital even when you type fast, and Delete right after a correction brings back what you typed.
+- Fixed: No capital after you delete back to " .", as in ".com".
+- Fixed: A settings file keeps every value it names, also one that otherwise follows another setting. The guide for agents lists each section once.
+- Fixed: With a Spanish and an international vocabulary pack on, "omeprazol" and "wifi" stay Spanish in Spanish.
+- Better: Inside a word the keyboard asks the app for its text less often, so typing stays quick in slow apps.
