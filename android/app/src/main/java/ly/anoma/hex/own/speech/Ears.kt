@@ -27,7 +27,6 @@ internal object Ears {
     private const val PLENTY = 500_000_000L
     /** Models it couldn't run, in this version of the app. */
     private const val REFUSED = "refused"
-    private const val LOST_VERSION = "lost-version"
     /** It wrote something since the app started, so it won't end the app at its first step. */
     private var proved = false
     private var shown by mutableStateOf<Boolean?>(null)
@@ -42,9 +41,7 @@ internal object Ears {
         shown = on
     }
     /** After two such ends in a row it is left alone until the next version, or until somebody switches it on again. */
-    fun broken(context: Context) = ends(kept(context)) >= 2
-    private fun ends(saved: android.content.SharedPreferences) =
-        ly.anoma.hex.speech.Recovery.ends(BuildConfig.VERSION_CODE, saved.getInt(LOST_VERSION, -1), saved.getInt(LOST, 0))
+    fun broken(context: Context) = kept(context).getInt(LOST, 0) >= 2
 
     /** [model]: its id, or the name of one of Hex's own files. */
     fun runs(context: Context, model: String) = offered && instead(context, model) == null
@@ -66,14 +63,15 @@ internal object Ears {
     /** Marks it as being at work, so that an end of the app on the way is noticed the next time. */
     private inline fun <T> watched(context: Context, work: () -> T): T {
         val kept = kept(context)
-        val before = ends(kept)
+        val before = kept.getInt(LOST, 0).coerceIn(0, 2)
         // A terminated process cannot finish this marker. A caught load/decode failure can.
-        kept.edit(commit = !proved) { putInt(LOST_VERSION, BuildConfig.VERSION_CODE); putInt(LOST, minOf(2, before + 1)) }
+        kept.edit(commit = !proved) { putInt(LOST, ly.anoma.hex.speech.Recovery.mark(before)) }
         var decoded = false
         try {
             return work().also { if (it is String) { proved = true; decoded = true } }
         } finally {
-            kept.edit { if (decoded || before == 0) remove(LOST) else putInt(LOST, before) }
+            val next = ly.anoma.hex.speech.Recovery.finish(before, decoded)
+            kept.edit { if (next == 0) remove(LOST) else putInt(LOST, next) }
         }
     }
 
