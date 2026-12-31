@@ -587,9 +587,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             panel = false
             cursor = false
         }
+        val returnedToIdle = this.phase != SpeechPhase.Idle && phase == SpeechPhase.Idle
         this.phase = phase
         if (!keys.emojiOpen) {
-            if (phase == SpeechPhase.Idle) edit?.reset() else edit?.update()
+            if (returnedToIdle) edit?.reset() else if (phase == SpeechPhase.Idle) edit?.sync() else edit?.update()
         }
         edit?.join(phase != SpeechPhase.Idle, emoji = keys.emojiOpen)
         val idle = phase == SpeechPhase.Idle

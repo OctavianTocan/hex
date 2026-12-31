@@ -42,6 +42,10 @@ register("own/appearance/BackgroundScenes.kt own/appearance/BackgroundTouch.kt o
          "compiled sample/cache/interaction transitions; source bindings and integer obligations",
          "app/Scenes.kt; scene_motion_contracts.py; background_scene.smt2")
 
+register("own/keyboard/SelectionMotion.kt own/keyboard/EditingRow.kt own/settings/EditPage.kt keyboard/KeyboardView.kt",
+         "compiled oriented-range transition oracle and source-bound ownership/mode obligations",
+         "app/SelectionCheck.kt; selection_toolbar_contracts.py; selection_toolbar.smt2")
+
 
 def evidence_for(path):
     if path in EVIDENCE:

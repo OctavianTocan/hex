@@ -119,6 +119,7 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard,
                         override fun run() {
                             if (!isPressed || !isShown || !isAttachedToWindow) return
                             actions.run(tool)
+                            update()
                             postDelayed(this, 75)
                         }
                     }
@@ -132,14 +133,15 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard,
         join(false)
     }
     fun moved(start: Int, end: Int) {
-        if (actions.selected && start == end) actions.selecting = false
-        actions.selected = start != end
+        actions.selected = start >= 0 && end >= 0 && start != end
         update()
     }
     fun reset() {
         actions.selecting = false
-        moved(ime.engine.selectionStart, ime.engine.selectionEnd)
+        sync()
     }
+    /** Status refreshes should update Copy without cancelling the person's explicit Select mode. */
+    fun sync() = moved(ime.engine.selectionStart, ime.engine.selectionEnd)
     private var dictating = false
     /** Its own colour, for the corners above it; null while it shows the keyboard's ground. */
     val shade get() = Moves.of(context).topJoin.fill(context.getColor(R.color.keyboard), context.getColor(R.color.ink))

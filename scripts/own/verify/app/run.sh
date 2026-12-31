@@ -38,6 +38,7 @@ for job in "${jobs[@]}"; do wait "$job" || failed=1; done
 grep -h -A9 '^BROKEN\|^Exception' "$out"/typing-*.txt | head -60 || true
 cat "$out"/typing-*.txt | awk '/ runs, .* broken/ {r += $1; b += $3} END {print r " orders at the keys, " b " broken"}'
 check Slide "$assets" 5 || failed=1
+check SelectionCheck || failed=1
 check Settings "$assets" || failed=1
 check VoiceRecovery "$out" || failed=1
 check Rules "$assets" "$out" || failed=1
