@@ -20,6 +20,8 @@ internal object OwnSpeech {
         engine == Engine.Blood -> " · Blood STT"
         else -> Ears.older(context, model.id)
     }
+    /** The caller holds SpeechModel's lock. */
+    val isLoaded get() = session != 0L
     fun holds(model: Model) = session != 0L && held == model.id
 
     fun needs(model: Model) = ROOM + when (model.engine) {

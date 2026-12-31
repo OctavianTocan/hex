@@ -1,6 +1,7 @@
 #include <android/asset_manager_jni.h>
 #include <dlfcn.h>
 #include <jni.h>
+#include <malloc.h>
 #ifndef NDEBUG
 #include <android/log.h>
 #endif
@@ -94,6 +95,12 @@ Java_ly_anoma_hex_speech_Whisper_free(JNIEnv *, jobject, jlong ctx) {
         __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", "model freed");
 #endif
     } catch (...) {}
+}
+
+// Bionic's M_PURGE_ALL (API 28+) only returns unused allocator pages. No live object or model is touched.
+extern "C" JNIEXPORT void JNICALL
+Java_ly_anoma_hex_speech_Whisper_purgeUnusedPages(JNIEnv *, jobject) {
+    mallopt(M_PURGE_ALL, 0);
 }
 
 // The dictation the person discarded (✕, or Home's Cancel), by MicCapture's job number. whisper.cpp asks after each

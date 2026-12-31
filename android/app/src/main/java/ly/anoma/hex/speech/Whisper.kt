@@ -330,7 +330,14 @@ internal object SpeechModel {
     /** The same, done when this returns: a language model needs the memory (own/writing/Rewriter.kt). */
     fun releaseNow() = release()
 
-    @Synchronized private fun release() { pending?.cancel(false); pending = null; unload(); freeEnglish() }
+    /** @cc: After the idle timer or an explicit handoff, drop the model first; return free native
+     * pages to Android once. No purge on individual decodes or no-op release notifications. */
+    @Synchronized private fun release() {
+        pending?.cancel(false); pending = null
+        val hadModel = handle != 0L || english != 0L || blood != 0L || OwnSpeech.isLoaded
+        unload(); freeEnglish()
+        if (hadModel) Whisper.purgeUnusedPages()
+    }
 
     /** Returns whether the downloaded model is the one loaded. */
     private fun load(app: Context): Boolean {
@@ -454,6 +461,7 @@ internal object Whisper {
     init { System.loadLibrary("hexspeech") }
     external fun load(assets: AssetManager, file: String?): Long
     external fun free(handle: Long)
+    external fun purgeUnusedPages()
     external fun decode(handle: Long, small: Boolean, pcm: ShortArray, count: Int, threads: Int,
                         language: String, translate: Boolean, prompt: String?, job: Long): ByteArray?
     external fun abort(job: Long)
