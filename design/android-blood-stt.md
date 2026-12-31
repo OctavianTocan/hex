@@ -3,7 +3,40 @@
 Plan, 30 December 2026. Asked for by Tavi: Blood STT becomes the only engine that turns speech into text, with no switch and no
 fallback. What was read, what was run and what is only intended is said each time.
 
-## Where it stands, 30 December, evening
+## Where it stands, 31 December
+
+Blood STT is the default, on by itself for everybody who never touched its switch. The older engines are still in the app and step in when
+it can't read a model yet, when it fails, when the phone is short of memory, and for Whisper Tiny, which comes with the app. TinyASR and
+Freya Miskal still have engines of their own. **Still never run on a phone by the one who built it.**
+
+**The models of h4x's list, the same files on both engines**, on a computer: words wrong of 100, the older engine then Blood STT, 16
+recordings of FLEURS a language (8 clear and 8 noisy; Norwegian, Swedish and Korean 8 clear). A point is one or two words here.
+
+| Model | |
+| --- | --- |
+| Kirinki 110M | English 10.4, 8.0 |
+| Cohere Transcribe 2 Nano, small | English 5.7, 5.7; Spanish 4.6, 4.6 |
+| KoASR Nano 450M | English 5.7, 5.7; Korean, by letters 9.7, 9.7 |
+| NB-Whisper Medium, KB-Whisper Medium | Norwegian 7.6, 7.6; Swedish 10.9, 10.4 |
+| Whisper large-v3-turbo, small | English 9.5, 8.9; Spanish 6.2, 8.2; Korean, by letters 11.2, 9.1 |
+| Parakeet v3, small | English 8.0, 7.4; Spanish 7.2, 8.5 |
+| Parakeet v2 | English 7.4, 8.3 |
+| Parakeet Unified English | English 5.4, 5.1 |
+| Canary 1B Flash, Canary 1B v2 | English 5.7, 5.1 and 6.8, 6.5; Spanish 22.4, 22.1 and 6.2, 8.5 |
+| Canary 180M Flash | the same sentences on six recordings; its loader is new |
+
+**On the older engine until it is taught them:** Qwen3-ASR and QwenCleo, the first Cohere Transcribe, Nemotron 3.5 and Streaming English,
+Parakeet 1.1B English (it hears 10 s to each side only), GigaAM, Granite, Moonshine, SenseVoice, Voxtral, Canary-Qwen.
+
+**What had to change before it could be the default:** quiet speech was taken for silence (4 of 12 recordings at -30 dB, now none), Parakeet
+v3 lost words said alone, and Whisper Small said such a word several times ("Vale Vale Vale": 33 words of 100 wrong in Spanish, now 14; the
+older engine 12).
+
+**Memory that Android can't take back, at most, MB, older engine then Blood STT:** Whisper Small 350, 517; English 110M 180, 208; Cohere Nano
+257, 603; Parakeet v3 515, 802. The older engine leaves the model in its file, Blood STT copies it. Before Whisper is opened h4x asks for
+2.2 times its file and 230 MB, else the older engine has it that time.
+
+## Where it stood, 30 December, evening
 
 - **Android library:** built, both kinds, 1.3 MB with all five engines. It imports none of the calls `check-imports.cmake` forbids. Never run on a phone.
 - **ARM:** both kinds wrote the same sentence as on a PC, letter for letter, with TinyASR in QEMU. Speed there means nothing.
@@ -22,7 +55,7 @@ Parakeet's Spanish with noise is without the second hearing (24.8 with it); the 
 clip makes up most of its difference in English. Times were taken on a busy computer and are not given. Long recordings were cut for
 today's engines at fixed places, not where h4x cuts them, so they are not compared here.
 
-Still missing: own words as hints, translation, choosing among a few languages, times of words, reasons for a failure, less memory for Whisper.
+Own words, translation, a few languages and times of words came later that day. Still missing: reasons for a failure, less memory for Whisper.
 
 Source: https://github.com/forktheseguys/blood-stt at `5c70afacc55d8e1ecfcc932de71646c5c40f0d4b`, Apache-2.0, made for Blood 0.0.23.
 Each copy has to carry its `LICENSE`, `NOTICE` and `THIRD-PARTY.md`, and say that the files were changed.

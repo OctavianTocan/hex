@@ -80,6 +80,8 @@ internal object SpeechModel {
     /** One of the two files above on the newer engine instead ([Ears]), with its name; the two handles are then 0. */
     private var blood = 0L
     private var bloodFor = ""
+    /** The file its older engine has because the memory was short: it keeps it until it is freed, so the two don't take turns. */
+    private var short = ""
     /** Whether that engine has been loaded: until then nothing touches it. */
     @Volatile private var bloodUsed = false
     /** Whether libhexenglish.so has been loaded in this process: until then nothing touches [Parakeet]. */
@@ -142,7 +144,7 @@ internal object SpeechModel {
      * Labs › Automatic listens for the language chose. Only [decode] writes it; the speed test's [measure] never does. */
     class Spent(val job: Long, val startedAt: Long, val endedAt: Long, val cpuMs: Long, val timings: LongArray?, val loaded: Boolean,
                 val ran: RanOn = RanOn.Standard, val threads: Int = 0, val choice: LanguageChoice? = null,
-                val modelUsed: String = "Unknown")
+                val modelUsed: String = "")
     @Volatile private var spent: Spent? = null
     fun spent(job: Long) = spent?.takeIf { it.job == job }
     private fun cpuMs() = runCatching { android.os.Process.getElapsedCpuTime() }.getOrDefault(-1L)
@@ -151,7 +153,9 @@ internal object SpeechModel {
     private var decodeAt = 0L
     private var decodeCpu = -1L
     private var whisperRan = false
-    private var modelUsed = "Unknown"
+    /** The model of the last dictation and the engine that ran it. */
+    @Volatile var modelUsed = ""
+        private set
     private fun decodeStarts() { if (decodeAt == 0L) { decodeAt = System.nanoTime(); decodeCpu = cpuMs() } }
 
     /** The last decode stopped by [abort]: its empty result says nothing about the model. */
@@ -159,7 +163,7 @@ internal object SpeechModel {
 
     @Synchronized fun decode(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Decoded {
         val before = opened
-        decodeAt = 0L; decodeCpu = -1L; whisperRan = false; modelUsed = "Unknown"
+        decodeAt = 0L; decodeCpu = -1L; whisperRan = false; modelUsed = ""
         // Only Automatic can retry through a different engine. A pin stays
         // fixed even if the user changes Settings while this take queues.
         val decoded = if (options.modelId.isNotEmpty()) decodeOwn(app,pcm,count,options,job)
@@ -213,9 +217,9 @@ internal object SpeechModel {
         if (abandoned == job) return Decoded(null)
         decodeStarts()
         fun heard() = OwnSpeech.decode(app,pcm,count,model.language(options),model.among(options),options.recognitionHints,job)
-        modelUsed = OwnSpeech.name(model)
+        modelUsed = OwnSpeech.name(app,model)
         var text = heard()
-        if (text == null && abandoned != job && OwnSpeech.otherwise(app,model)) { prepareOwn(app,options); modelUsed = OwnSpeech.name(model); text = heard() }
+        if (text == null && abandoned != job && OwnSpeech.otherwise(app,model)) { prepareOwn(app,options); modelUsed = OwnSpeech.name(app,model); text = heard() }
         if (text == null && abandoned != job) throw ly.anoma.hex.own.SpeechUnavailable(
             app.getString(ly.anoma.hex.R.string.voice_decode_error,model.name))
         return Decoded(text)
@@ -224,7 +228,7 @@ internal object SpeechModel {
     private fun decodeEnglish(app: Context, pcm: ShortArray, count: Int, vocabulary: List<String>, job: Long): EnglishResult {
         decodeStarts()
         val onBlood = blood != 0L
-        modelUsed = if (onBlood) "Parakeet English · Blood STT" else "Parakeet English"
+        modelUsed = "Parakeet English" + if (onBlood) " · Blood STT" else Ears.older(app, ENGLISH, short == ENGLISH)
         val written = if (onBlood) Ears.decode(app, blood, pcm, count, "en", emptyList(), vocabulary, job, times = true)
             else Parakeet.decode(english, pcm, count, vocabulary.takeIf { it.isNotEmpty() }?.toTypedArray(), job)?.decodeToString()
         if (written == null && onBlood && abandoned != job) {
@@ -262,12 +266,12 @@ internal object SpeechModel {
         decodeStarts()
         // whisper.cpp's timings belong to this decode only once one ran; with no model they are an earlier one's.
         if (handle != 0L) whisperRan = true
-        modelUsed = if (small) "Whisper Small" else "Whisper Tiny"
+        modelUsed = if (small) "Whisper Small" + Ears.older(app, SMALL, short == SMALL) else "Whisper Tiny · older engine"
         var bytes = if (handle != 0L) Whisper.decode(handle, small, pcm, count, threads, language, translate, prompt, job) else null
         // Unusable downloaded weights are removed and fall back to the bundled model.
         if (bytes == null && small && abandoned != job) {
             unload()
-            modelUsed = "Whisper Tiny"
+            modelUsed = "Whisper Tiny · older engine"
             ModelStore.small.delete(app)
             if (open(app, null)) { whisperRan = true; bytes = Whisper.decode(handle, false, pcm, count, threads, language, translate, prompt, job) }
         }
@@ -360,12 +364,15 @@ internal object SpeechModel {
         handle = 0L; loaded = null
     }
 
-    /** Whether [name], one of Hex's own files, is open on the newer engine: opens it there if that is switched on and can. */
+    /** Whether [name], one of Hex's own files, is open on Blood STT: opens it there if it can. */
     private fun onBlood(app: Context, store: ModelStore, name: String): Boolean {
         if (!Ears.runs(app, name)) { if (blood != 0L) unload(); return false }
         if (blood != 0L && bloodFor == name) return true
+        if (short == name && (handle != 0L || english != 0L)) return false
         val file = store.verified(app) ?: return false
         unload(); freeEnglish()
+        short = if (Ears.room(app, file)) "" else name
+        if (short == name) return false
         blood = try { Ears.open(app, file, threads) } catch (_: UnsatisfiedLinkError) { 0L }
         opened++
         if (blood == 0L) { Ears.refuse(app, name); return false }
@@ -373,7 +380,7 @@ internal object SpeechModel {
         return true
     }
 
-    /** The downloaded Whisper on the newer engine; null when it isn't there or failed, and today's is to do it. */
+    /** The downloaded Whisper on Blood STT; null when it isn't there, failed or has too little memory, and whisper.cpp is to do it. */
     private fun decodeOnBlood(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): String? {
         if (!onBlood(app, ModelStore.small, SMALL)) return null
         decodeStarts()

@@ -6,53 +6,80 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import ly.anoma.hex.BuildConfig
+import ly.anoma.hex.speech.SpeechModel
 import java.io.File
 import java.util.zip.GZIPInputStream
 
-/** Blood STT through libhexears.so, for Hex's own models and those that would run on transcribe.cpp, while its switch is on. A
- * file it can't read and a recording it fails at go to the engine they had before. [OwnSpeech] and SpeechModel call it, under
- * the speech model's lock, and only one of them has a session at a time. */
+/** Blood STT through libhexears.so: what turns speech into text, for Hex's own models and the downloaded ones. For now the engine
+ * a model had before, whisper.cpp or transcribe.cpp, steps in where this one can't ([Instead]); those go once nothing needs them.
+ * [OwnSpeech] and SpeechModel call it, under the speech model's lock, and only one of them has a session at a time. */
 internal object Ears {
     private const val ON = "on"
     /** Times it was at work when the app ended, one after another. */
-    private const val LOST = "lost"
+    private const val LOST = "lost ${BuildConfig.VERSION_CODE}"
     /** Models it couldn't run, in this version of the app. */
     private const val REFUSED = "refused"
+    /** Models of the list whose design it can't read yet, by the start of their id. */
+    private val UNREAD = listOf("Qwen", "Nemotron35", "NemotronStreaming", "Parakeet11B", "GigaAm", "Granite", "Moonshine", "SenseVoice", "Voxtral", "CanaryQwen")
+    /** It wrote something since the app started, so it won't end the app at its first step. */
+    private var proved = false
     private var shown by mutableStateOf<Boolean?>(null)
 
     private fun kept(context: Context) = context.getSharedPreferences("own-ears", Context.MODE_PRIVATE)
 
     /** The app has it (scripts/own/ears.sh) and the processor can run it. */
     val offered get() = BuildConfig.EARS && Language.able
-    fun on(context: Context) = shown ?: kept(context).getBoolean(ON, false).also { shown = it }
+    fun on(context: Context) = shown ?: kept(context).getBoolean(ON, true).also { shown = it }
     fun choose(context: Context, on: Boolean) {
         kept(context).edit { clear(); putBoolean(ON, on) }
         shown = on
     }
-    /** After two such ends in a row it is left alone until somebody switches it on again. */
+    /** After two such ends in a row it is left alone until the next version, or until somebody switches it on again. */
     fun broken(context: Context) = kept(context).getInt(LOST, 0) >= 2
 
     /** [model]: its id, or the name of one of Hex's own files. */
-    fun runs(context: Context, model: String) = offered && on(context) && !broken(context) && mark(model) !in refused(context)
+    fun runs(context: Context, model: String) = offered && instead(context, model) == null
+    /** Why the older engine has [model] now, null while this one does. Whether there is the memory only shows when it opens. */
+    fun instead(context: Context, model: String) = when {
+        !on(context) -> Instead.Off
+        !reads(model) -> Instead.Unread
+        broken(context) -> Instead.Ended
+        mark(model) in refused(context) -> Instead.Failed
+        else -> null
+    }
+    private fun reads(model: String) = model != "CohereTranscribe" && UNREAD.none(model::startsWith)
+    /** After the name of a model that an older engine has. */
+    fun older(context: Context, model: String, short: Boolean) = if (!offered) "" else " · older engine: " +
+        (instead(context, model) ?: if (short) Instead.Memory else Instead.Failed).why
     private fun refused(context: Context) = kept(context).getStringSet(REFUSED, null).orEmpty()
     private fun mark(model: String) = "${BuildConfig.VERSION_CODE} $model"
-    fun refuse(context: Context, model: String) = kept(context).edit { putStringSet(REFUSED, refused(context) + mark(model)) }
+    fun refuse(context: Context, model: String) = kept(context).edit { putStringSet(REFUSED, refused(context).filter { it.startsWith("${BuildConfig.VERSION_CODE} ") }.toSet() + mark(model)) }
 
     /** Marks it as being at work, so that an end of the app on the way is noticed the next time. */
     private inline fun <T> watched(context: Context, work: () -> T): T {
         val kept = kept(context)
         val before = kept.getInt(LOST, 0)
-        kept.edit { putInt(LOST, before + 1) }
+        // An end at its very first step would come before Android has written this on its own.
+        kept.edit(commit = !proved) { putInt(LOST, before + 1) }
         val made = work()
         // Loading proves little; only words do.
+        if (made is String) proved = true
         kept.edit { if (made is String) remove(LOST) else putInt(LOST, before) }
         return made
+    }
+
+    /** Whether there is the memory to open [file] now. For Whisper it takes more than whisper.cpp does, 649 MB for Whisper Small
+     * against 380; the others take about as much as before, and what they need is asked before this. */
+    fun room(context: Context, file: File): Boolean {
+        val start = ByteArray(4096).also { bytes -> file.inputStream().use { it.read(bytes) } }.toString(Charsets.ISO_8859_1)
+        if (!start.startsWith("lmgg") && "whisper" !in start) return true
+        return OwnSpeech.roomFor(context, file.length() * 11 / 5 + 230_000_000)
     }
 
     /** A session, 0 when it can't run this file. */
     fun open(context: Context, file: File, threads: Int): Long = watched(context) {
         val voice = context.assets.open("tinyasr/silero_vad.onnx.gz.bin").use { from -> GZIPInputStream(from.buffered()).use { it.readBytes() } }
-        Native.open(file.path.encodeToByteArray(), voice, threads)
+        Native.open(file.path.encodeToByteArray(), voice, threads, SpeechModel.poolMask)
     }
 
     /** [among]: the languages to choose among when [language] is not given, the likeliest first. [english]: the one to write in
@@ -68,9 +95,15 @@ internal object Ears {
 
     private object Native {
         init { System.loadLibrary("hexears") }
-        external fun open(path: ByteArray, vad: ByteArray, threads: Int): Long
+        external fun open(path: ByteArray, vad: ByteArray, threads: Int, cores: Long): Long
         external fun close(session: Long)
         external fun cancel(job: Long)
         external fun decode(session: Long, pcm: ShortArray, count: Int, told: ByteArray, job: Long): ByteArray?
     }
+}
+
+/** Why an older engine wrote a dictation, or would. */
+internal enum class Instead(val why: String) {
+    Off("Blood STT is off"), Unread("Blood STT can't read this model yet"), Ended("Blood STT ended the app twice"),
+    Failed("Blood STT failed with this model"), Memory("too little memory for Blood STT")
 }

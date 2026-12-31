@@ -136,12 +136,24 @@ internal fun ModelPage(languageSettings: () -> Unit) {
         Group(null, ranking.sorted(rest, by), chosen, route, null)
     }
     if (Ears.offered) Card {
-        ly.anoma.hex.Toggle(stringResource(R.string.ears), stringResource(when {
+        val used = ly.anoma.hex.speech.SpeechModel.modelUsed
+        ly.anoma.hex.Toggle(stringResource(R.string.ears), listOfNotNull(stringResource(when {
             !Ears.on(context) || !Ears.broken(context) -> R.string.ears_detail
             else -> R.string.ears_broken
-        }), Ears.on(context)) { on -> Ears.choose(context, on); ly.anoma.hex.speech.SpeechModel.releaseSoon() }
+        }), used.ifEmpty { null }?.let { stringResource(R.string.ears_last, it) }).joinToString("\n"), Ears.on(context), default = true) { on -> Ears.choose(context, on); ly.anoma.hex.speech.SpeechModel.releaseSoon() }
     }
     Comparisons(all)
+}
+
+/** Said of a model that Blood STT leaves to the engine before it. */
+@Composable
+private fun engine(context: android.content.Context, model: Model): String? {
+    if (!Ears.offered || model.engine != Engine.Transcribe) return null
+    return when (Ears.instead(context, model.id)) {
+        Instead.Unread -> stringResource(R.string.ears_unread)
+        Instead.Failed -> stringResource(R.string.ears_failed)
+        else -> null
+    }
 }
 
 /** One of a few, side by side. */
@@ -205,7 +217,7 @@ private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, route: Spe
             on && state == State.Available -> stringResource(R.string.voice_chosen_pending)
             else -> null
         }
-        val info = listOfNotNull(note + " · " + languages(model), memory(context, model), status).joinToString("\n")
+        val info = listOfNotNull(note + " · " + languages(model), memory(context, model), engine(context, model), status).joinToString("\n")
         if (state == State.Ready) InstalledModel(model.name, if (on) R.string.guide_remove_pin else R.string.guide_remove_file,
             { remove(context, model) }) {
             Line(model.name, info, on) { Models.choose(context, model.id) }

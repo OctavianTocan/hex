@@ -13,6 +13,9 @@ const LEAD: u64 = 12
 /// Silence put before every piece (half a second). Without it, a voice that starts at once loses its
 /// first word, and the model may slip from one language into another.
 const HUSH: u64 = 12
+/// A recording shorter than this (3 s) gets none: the bands are levelled over all that is heard, and so much of nothing in so little
+/// sound made Parakeet v3 miss every third piece of a second that it wrote down without.
+const BRIEF: u64 = 75
 /// When the voice detector says that a voice starts, and that it ends.
 const HIGH: f32 = 0.5
 const LOW: f32 = 0.35
@@ -123,7 +126,7 @@ pub struct Heard { pub words: str, pub language: str, pub parts: Vec<ears.text.W
 
 /// The same, and in which language.
 pub fn Large.heard(m: Large, x: [f32]) -> Heard needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
-    let ws = if m.kind is .Whisper(w) && w.together() && x.len() / FRAME > ONCE { m.all_written(x) } else { m.said(x, ears.whole.voiced(m.vad[0], HIGH, LOW, x)) }
+    let ws = if m.kind is .Whisper(w) && w.together() && x.len() / FRAME > ONCE { m.all_written(x) } else { m.said(x, ears.whole.voiced(m.vad[0], HIGH, LOW, ears.whole.louder(x))) }
     Heard { words: text(ws), language: tongue(ws), parts: ws }
 }
 
@@ -181,10 +184,11 @@ fn Large.piece(m: Large, x: [f32], a: u64, b: u64, last: u64) -> Vec<ears.text.W
 /// With a model that says when. A word belongs where it starts.
 fn Large.timed(m: Large, f: ears.fast.Fast, x: [f32], a: u64, b: u64, last: u64) -> Vec<ears.text.Word> needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     let to = std.num.min(b + AFTER, x.len() / FRAME)
-    let sound = Vec.filled<f32>(HUSH * FRAME, 0.0)
+    let hush = if x.len() / FRAME < BRIEF { 0 } else { HUSH }
+    let sound = Vec.filled<f32>(hush * FRAME, 0.0)
     ears.num.append(mut sound, x[a * FRAME..to * FRAME])
     let heard = f.hear(sound, m.own, m.shut)
-    for i in 0..heard.len() { heard[i].frame = std.num.max(a + heard[i].frame * 2, HUSH) - HUSH }
+    for i in 0..heard.len() { heard[i].frame = std.num.max(a + heard[i].frame * 2, hush) - hush }
     let out: Vec<ears.text.Word> = []
     for w in ears.text.words(f.pieces, heard, 0.0) {
         if w.t * 25.0 + 0.5 < b.to_f64() || b >= last { out.push(w.clone()) }

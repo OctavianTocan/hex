@@ -23,6 +23,27 @@ const TOGETHER: u64 = 16
 /// somebody in the background, whose words were typed after one's own (24.8 words wrong of 100 with noise, 10.0 without).
 const SKIPPED: u64 = 1 << 40
 
+/// How loud a voice is that the detector hears well, and the most it is helped by (40 dB).
+const LOUD: f32 = 0.1
+const HELP: f32 = 100.0
+
+/// A quiet recording made louder, for the voice detector only: it missed a third of those 30 dB below the usual, which the models
+/// write down well. Its loudest twentieth of frames counts, so that a click doesn't.
+pub fn louder(x: [f32]) -> Vec<f32> {
+    let much = Vec.new<f32>()
+    for i in 0..x.len() / FRAME {
+        let sum: f32 = 0.0
+        for v in x[i * FRAME..(i + 1) * FRAME] { sum += v * v }
+        much.push((sum / FRAME.to_f32()).sqrt())
+    }
+    if much.len() == 0 { return x.to_vec() }
+    much.sort_by({ a, b => if a > b { .Less } else if a < b { .Greater } else { .Equal } })
+    let by = std.num.min(LOUD / std.num.max(much[much.len() / 20], 0.000001), HELP)
+    let out = x.to_vec()
+    if by > 1.0 { for i in 0..out.len() { out[i] *= by } }
+    out
+}
+
 /// Which frames hold a voice.
 pub fn voiced(vad: ears.vad.Vad, high: f32, low: f32, x: [f32]) -> Vec<bool> needs { ears.stop.Stop, std.tasks.Tasks } {
     let f = Found.new()

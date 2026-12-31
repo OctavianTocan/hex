@@ -585,6 +585,7 @@ internal fun lastDictationLines(t: DictationTimes?): String = buildString {
     })
     append(String.format(Locale.ROOT, ", %.1f s recorded, %.1f s kept", t.recordedMs / 1000.0, t.keptMs / 1000.0))
     append("; ").append(ranOn(t.ran))
+    if (t.used.isNotEmpty()) append(" (").append(t.used).append(")")
     val timings = t.timings?.takeIf { it.size >= 7 }
     if (timings != null) append("; ${threadWords(timings)}, encoder window ${if (timings[5] == 0L) "full" else "${timings[5]}"}")
     else if (t.threads > 0) append("; ${t.threads} threads")
