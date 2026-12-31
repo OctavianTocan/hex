@@ -13,6 +13,8 @@ import androidx.core.view.children
 import androidx.core.view.doOnPreDraw
 import ly.anoma.hex.R
 import ly.anoma.hex.own.Backdrop
+import ly.anoma.hex.own.BackgroundFrames
+import ly.anoma.hex.own.KeyLook
 import ly.anoma.hex.own.HandColumn
 import ly.anoma.hex.own.LiveWords
 import ly.anoma.hex.own.Loudness
@@ -82,11 +84,18 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             }
         }
     }
+    private var backgroundFrames: BackgroundFrames? = null
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        backgroundFrames?.visibility(isVisible)
+    }
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        backgroundFrames?.attach()
         context.getSharedPreferences("own.moves",0).registerOnSharedPreferenceChangeListener(voiceChanged)
     }
     override fun onDetachedFromWindow() {
+        backgroundFrames?.detach()
         freeStrip()
         context.getSharedPreferences("own.moves",0).unregisterOnSharedPreferenceChangeListener(voiceChanged)
         grammar.reset()
@@ -119,6 +128,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         background = Backdrop.of(context).let { ground ->
             if (rise == 0) ground else ly.anoma.hex.own.Shoulders(ground, rise) { edit?.takeIf { it.visibility == VISIBLE }?.shade }
         }
+        val sceneLook = KeyLook(context)
+        if (sceneLook.backgroundScene != ly.anoma.hex.own.BackgroundScene.Off && sceneLook.sceneStrength > 0 && !sceneLook.scenePaused) backgroundFrames = BackgroundFrames(this, sceneLook.backgroundScene, sceneLook.scenePaused)
         if (hand != null) { clipToPadding = false; addView(hand, LayoutParams(0, 0)) }
         if (edit != null) addView(edit, LayoutParams(-1, edit.rowHeight))
         addView(strip, LayoutParams(LayoutParams.MATCH_PARENT, strip.stripHeight))

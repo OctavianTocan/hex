@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asComposePath
@@ -101,6 +103,10 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
     val digitFraction = if (page.digits == null) 0f else numbered.digits.pitch /
         (numbered.digits.pitch + 3*numbered.letters.pitch + bottom.pitch)
     val photo = if (ground == Ground.Photo) Backdrop.photo(context)?.asImageBitmap() else null
+    val backgroundPainter = remember(sample.scene, sample.sceneStrength, colours, borders, ink) {
+        BackgroundPainter(sample.scene, if (borders) colours.keyboard else colours.bare, ink.toArgb(), colours.accent, sample.sceneStrength, !borders)
+    }
+    val sceneTime = scenePreviewTime(sample.scene, sample.scenePaused || sample.sceneStrength == 0, sample.sceneSpeed)
     val contour = remember { android.graphics.Path() }
     val shape = remember { contour.asComposePath() }
     val description = context.getString(R.string.own_preview_keys)
@@ -129,7 +135,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 drawRect(base, alpha = if (photo == null) 1f else veil / 100f)
             }
         }
-        val through = if (ground == Ground.Photo) Backdrop.CAP / 255f else 1f
+        drawIntoCanvas { backgroundPainter.draw(it.nativeCanvas, 0f, 0f, size.width, size.height, sceneTime.floatValue) }
         val whole = size.width / 100f
         // One-handed, the keys leave the same share free as on the real keyboard.
         val share = if (hand == Hand.Both) 1f else 1f - FREE
@@ -147,6 +153,8 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
             if (framed || pill) {
                 val tall = if (pill) minOf(box.height, PILL * whole) else box.height
                 val corner = if (pill || round && special) tall / 2 else corners * ROUNDEST * whole
+                val through = SceneContrast.capFor(sample.scene,sample.sceneStrength,sample.sceneThrough,ground==Ground.Photo,
+                    colour,filledInk.toArgb(),filledSoft.toArgb())/255f
                 val shown = Color(colour).let { if (it.alpha == 1f && !(special && marked)) it.copy(alpha = through) else it }
                 val top = at.y + (box.height - tall) / 2; val low = if (depth == Depth.Edge && framed) 0.7f * whole * amount else 0f
                 val cut = if (honey) Silhouette.Hexagon else if (pill || round && special) Silhouette.Capsule else silhouette
