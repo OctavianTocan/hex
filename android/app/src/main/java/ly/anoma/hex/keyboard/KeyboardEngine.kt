@@ -364,18 +364,20 @@ internal class KeyboardEngine(
             if (typed != null && meant != null) Slip.of(typed, meant) else null, language,episode,origin,details)
     }
 
-    private fun opportunity(language:String, candidate:Boolean, late:Boolean):Long {
+    private fun opportunity(language:String, candidate:Boolean, source:String):Long {
         if(!CorrectionTrace.active||!measureField())return 0
         val id=ly.anoma.hex.own.KeyboardStats.id()
         val gap=word?.let{w->w.twin?.let{twin->kotlin.math.abs(w.fit(false,false)-twin.fit(false,false))}}
         val confidence=when{gap==null->3;!gap.isFinite()||gap>=4.0->3;gap>=2.0->2;gap>=.7->1;else->0}
+        val score=word?.let{w->(listOfNotNull(w,w.twin).firstOrNull{it.decoder.model.language==language}?:w).fit(false,false)}
+        val scoreBucket=when{score==null||!score.isFinite()->4;score<4.0->0;score<7.0->1;score<10.0->2;else->3}
         val habits=ly.anoma.hex.own.Habits.counts()
         val counts=mapOf("habitWords" to habits.words,"habitPairs" to habits.pairs,"habitPending" to habits.pending,"habitFixes" to habits.fixes,
             "visibleOptions" to lastShown.count{it!=null&&it.kind!=Suggestion.Kind.Typed&&it.kind!=Suggestion.Kind.Emoji},
-            "visiblePackOptions" to lastShown.count{it?.pack==true},"languageConfidence" to confidence,
+            "visiblePackOptions" to lastShown.count{it?.pack==true},"languageConfidence" to confidence,"wordScoreBucket" to scoreBucket,
             "providerEntries" to (word?.decoder?.personal?.providerCount?:-1))
-        trace(Reason.DECODER_OPPORTUNITY,language=language,episode=id,origin="decoder",details=counts)
-        if(candidate)trace(Reason.DECODER_CANDIDATE,language=language,episode=id,origin=if(late)"context" else "decoder",details=counts)
+        trace(Reason.DECODER_OPPORTUNITY,language=language,episode=id,origin=source,details=counts)
+        if(candidate)trace(Reason.DECODER_CANDIDATE,language=language,episode=id,origin=source,details=counts)
         return id
     }
 
@@ -2354,7 +2356,8 @@ internal class KeyboardEngine(
                 val tapped = guard("fix", null) { by.finish(' ', point, grid, ::smartWord) { orig, repl -> keeps(lang, orig, repl) } }
                 val late = if (tapped == null) lateFix(w, b) else null
                 val fix = tapped ?: late?.second
-                val episode=opportunity(late?.first?:lang,fix!=null,late!=null)
+                val source=if(late!=null)"late_context" else by.correctionSource
+                val episode=opportunity(late?.first?:lang,fix!=null,source)
                 if (fix != null && replace(fix.original, fix.replacement + " ")) {
                     cancelChip()
                     val tongue = late?.first ?: lang
@@ -2362,7 +2365,7 @@ internal class KeyboardEngine(
                     if (expectedCaret >= 0) recordExpectedCaret(expectedCaret + fix.replacement.length + 1 - fix.original.length)
                     if (late == null) teachEnd(b, fix) else adaptive?.forget()
                     w.reset()
-                    trace(Reason.CORRECTION_ON_SPACE, fix.original, fix.replacement, tongue,undo?.episode?:0,if(late==null)"decoder" else "context")
+                    trace(Reason.CORRECTION_ON_SPACE, fix.original, fix.replacement, tongue,undo?.episode?:0,source)
                     afterSpace(now, deliberate, advanceBefore(b, fix.original.length, fix.replacement + " "))
                     undo?.let(::underline)
                     if (feedback.marksTakeFixSpace) anchors.fixedAnchor = anchors.spaceAnchor
@@ -2525,7 +2528,8 @@ internal class KeyboardEngine(
                 // A full stop looks at the whole sentence a moment later anyway.
                 val late = if (tapped == null && value[0] !in ".!?") lateFix(w, text) else null
                 val fix = tapped ?: late?.second
-                val episode=opportunity(late?.first?:lang,fix!=null,late!=null)
+                val source=if(late!=null)"late_context" else by.correctionSource
+                val episode=opportunity(late?.first?:lang,fix!=null,source)
                 if (fix != null && replace(fix.original, fix.replacement + put)) {
                     cancelChip()
                     val caretBase = if (expectedCaret >= 0) expectedCaret else selStart
@@ -2535,7 +2539,7 @@ internal class KeyboardEngine(
                     undo = Undo(tongue, fix.original, fix.replacement, speed, trailing = put, caret = selStart,episode=episode).also { fixed(it, text.dropLast(fix.original.length)) }
                     if (caretBase >= 0) recordExpectedCaret(caretBase + fix.replacement.length + put.length - fix.original.length)
                     val after = advanceBefore(text, fix.original.length, fix.replacement + put)
-                    trace(Reason.CORRECTION_ON_MARK, fix.original, fix.replacement, tongue,undo?.episode?:0,if(late==null)"decoder" else "context")
+                    trace(Reason.CORRECTION_ON_MARK, fix.original, fix.replacement, tongue,undo?.episode?:0,source)
                     rememberMark(after)
                     wordEnded(after)
                     showPredictions(after)

@@ -754,7 +754,9 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             s.replaceFirstChar { it.uppercase(Locale.ROOT) }
         else s
     /** What space puts in place of the word alone, or null. */
+    var correctionSource="decoder";private set
     fun replacement(): String? {
+        correctionSource="decoder"
         val fix = (if (slipped) unslip() else withCapitals()) ?: return null
         if (addsCapitals || token.any { it.isUpperCase() } || decoder.personal?.owns(fix) == true) return fix
         return fix.lowercase(Locale.ROOT).takeIf { it != token }
@@ -764,30 +766,30 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         // for a layout or a language with a model. Your shortcuts go in through textReplacement before it.
         if (standIn || token.isEmpty()) return null
         val personal = decoder.personal
-        personal?.shortcut(lookup(read))?.let { return it }
+        personal?.shortcut(lookup(read))?.let { correctionSource="shortcut";return it }
         // Your own word: never corrected into another, and spelled your way ("github" -> "GitHub").
-        personal?.index(lookup(read))?.takeIf { it >= 0 }?.let { return yours(personal.text(it)).takeIf { s -> s != token } }
+        personal?.index(lookup(read))?.takeIf { it >= 0 }?.let { correctionSource="personal_word";return yours(personal.text(it)).takeIf { s -> s != token } }
         if (literalOnly || blocked(token)) return null
         val lower = lookup(read.lowercase(Locale.ROOT))
         val allCaps = token.length >= 2 && token.all { it.isUpperCase() }
         if (token.drop(1).any { it.isUpperCase() } && !allCaps) return null
         if (model.language == "en" && lower in shorthand) return null
         // What you changed this very spelling into before, more than once.
-        meant()?.takeIf { it.second && !allCaps }?.let { return it.first }
+        meant()?.takeIf { it.second && !allCaps }?.let { correctionSource="learned_fix";return it.first }
         // A Portuguese verb after a word that says a verb follows stays the verb ("ela pratica", not "prática").
         if (ContextWords.keepsVerb(model.language, lower, previousText)) return null
         // A word the same letters spell with an apostrophe or an accent, or one that sounds alike,
         // chosen by the word before when it says so clearly ("yes id" -> "yes I'd", "the id" stays).
         if (!allCaps && '\'' !in token && '\u2019' !in token) ContextWords.choice(model, token, previousText, null, sentenceStart)
-            ?.takeUnless(::blocked)?.let { return it }
+            ?.takeUnless(::blocked)?.let { correctionSource="context_rule";return it }
         if (model.language == "en") {
-            englishFixes[lower]?.takeUnless(::blocked)?.let { return if (allCaps) {
+            englishFixes[lower]?.takeUnless(::blocked)?.let { correctionSource="common_rule";return if (allCaps) {
                 if (token.length >= 3) it.uppercase(Locale.ROOT) else null
             } else cased(it) }
         }
         if (allCaps) return null
         // A name that stands in the field or on the screen, as it is spelled there.
-        if (!knows(lower)) ly.anoma.hex.own.Nearby.spelling(lower)?.let { return it.takeIf { s -> s != token } }
+        if (!knows(lower)) ly.anoma.hex.own.Nearby.spelling(lower)?.let { correctionSource="nearby";return it.takeIf { s -> s != token } }
         // A word typed on a physical keyboard has no taps to read: its spelling, the word before and the lists decide,
         // never the keys (Labs › Keyboard › Hardware keyboard).
         if (physical && taps.isEmpty()) return spellingFix() ?: capitalised(token)
@@ -870,6 +872,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     fun finish(ending: Char = ' ', space: KeyPoint? = null, grid: KeyGrid? = null,
                commit: (String) -> String = { it },
                blocked: (String, String) -> Boolean = { _, _ -> false }): Correction? {
+        correctionSource="decoder"
         val word = finished
         finished = null; pending = null
         if (standIn || token.isEmpty() || (ending == '.' && token.lowercase(Locale.ROOT) in abbreviations)) return null
@@ -881,7 +884,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             decoder.merge(word.typed.lowercase(Locale.ROOT), word.taps, word.space, word.reach, token.lowercase(Locale.ROOT), drawn,
                 model.context(prev.orEmpty()), knows(word.typed), knows(token), suggestSwearWords)?.let { merged ->
                 val joined = Correction(word.text + " " + token, matchCase(word.typed, merged))
-                if (!blocked(joined.original, commit(joined.replacement))) result = joined
+                if (!blocked(joined.original, commit(joined.replacement))) {result = joined;correctionSource="merge"}
             }
         }
         if (result == null) {
@@ -894,6 +897,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
                 !ContextWords.keepsTypedAccent(model.language, word.typed))
                 revision(word.text, now)?.takeUnless { blocked(word.text + " " + token, commit("$it $now")) }
             else null
+            if(revised!=null)correctionSource="context_revision"
             if (fix != null || revised != null)
                 result = Correction((if (revised != null) word!!.text + " " else "") + token, (revised?.let { "$it " } ?: "") + now)
         }
