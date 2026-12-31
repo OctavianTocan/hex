@@ -20,7 +20,8 @@ mkdir -p "$out/java" "$out/kotlin" "$out/json"
 (cd "$root/android" && ./gradlew --console=plain -q -I "$here/classpath.gradle" -PclasspathFile="$out/app.txt" ${GRADLE_ARGS:-} ownClasspath)
 paths=$(paste -sd: "$out/app.txt"); friend=$(grep -m1 "runtime_app_classes_jar.*jar$" "$out/app.txt")
 # Android's own JSON, as the tests' Android has it without its insides.
-json=$(ls -d "$sdk"/sources/android-*/org/json | sort -V | tail -1)
+json=${ANDROID_JSON_SOURCES:-}
+if [ -z "$json" ]; then json=$(ls -d "$sdk"/sources/android-*/org/json | sort -V | tail -1); fi
 for file in "$json"/*.java; do
     sed -E '/^import (static )?(android|libcore|dalvik)\./d; s/@(android\.annotation\.)?(UnsupportedAppUsage|SystemApi|NonNull|Nullable|RecentlyNonNull|RecentlyNullable)(\([^)]*\))? ?//g' "$file" > "$out/json/$(basename "$file")"
 done

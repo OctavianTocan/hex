@@ -25,7 +25,7 @@ import ly.anoma.hex.typing.TypingPreferences
 internal class Typing(private val assets: File) {
     /** [prompt]: an app reports the cursor after every edit; otherwise only when a step says so, and when a finger or the app moved it. [plain]: nothing is corrected
      * and no space comes by itself, so the text has to be exactly what was typed. */
-    class Way(val name: String, val prompt: Boolean, val plain: Boolean, val sdk: Int, val second: String?, val steps: List<Step>)
+    class Way(val name: String, val prompt: Boolean, val plain: Boolean, val sdk: Int, val second: String?, val steps: List<Step>, val primary: String = "en")
     sealed interface Step
     data class Type(val text: String) : Step
     data class Mark(val text: String) : Step
@@ -78,7 +78,7 @@ internal class Typing(private val assets: File) {
             if (way.plain) { it.autocorrect = false; it.marksTakeFixSpace = false; it.marksKeepSpace = false; it.closingQuoteTakesSpace = false }
         }
         private var composed = false
-        val engine = KeyboardEngine(InputConnectionTarget(ime), prefs, { Spoken.English }, { "en" }, ::decoder, clock = { later.now }, main = later,
+        val engine = KeyboardEngine(InputConnectionTarget(ime), prefs, { if (way.primary == "es") Spoken.Spanish else Spoken.English }, { way.primary }, ::decoder, clock = { later.now }, main = later,
             secondLanguage = { way.second }, wholeSentence = { !way.plain }, predictionSettings = { error("Nothing is measured here") })
         /** Every text the field had so far, split at the cursor: what an undo may bring back. */
         private val had = arrayListOf(field.left to field.right)

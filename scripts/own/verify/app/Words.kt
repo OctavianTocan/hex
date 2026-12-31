@@ -106,22 +106,26 @@ internal object Words {
     }
 
     /** The ringed key: agreement with the independently enumerated distribution of dictionary continuations, and gone with the word. */
-    private fun nextKeys(most: Int): Int {
-        val decoder = typing.get().decoder("en"); val model = decoder.model
+    private fun nextKeys(most: Int): Int = listOf("en", "es").sumOf { nextKeys(it, most) }
+
+    private fun nextKeys(language: String, most: Int): Int {
+        val keyboard = Typing.Way("$language key hints", true, false, 36, null, emptyList(), language)
+        val decoder = typing.get().decoder(language); val model = decoder.model
         val words = (0 until model.size).map(model::text)
         val starts = common(model, most, 1..12).flatMap { word -> (1..word.length).map(word::take) }.distinct()
-        val ringed = AtomicInteger()
-        val before = listOf("" to "", "and " to "and", "I would " to "would", "of the " to "the")
+        val ringed = AtomicInteger(); val previousPolicy = AtomicInteger()
+        val before = if (language == "en") listOf("" to "", "and " to "and", "I would " to "would", "of the " to "the")
+            else listOf("" to "", "y " to "y", "me gusta " to "gusta", "de la " to "la")
         val byStart = words.indices.groupBy { words[it].take(1) }
         val cases = before.flatMap { b -> starts.map { b to it } }
         each(cases) { (context, prefix) ->
-            val run = typing.get().Run(real, context.first, context.first.length) { nextKey = true }
-            val plain = typing.get().Run(real, context.first, context.first.length)
+            val run = typing.get().Run(keyboard, context.first, context.first.length) { nextKey = true }
+            val plain = typing.get().Run(keyboard, context.first, context.first.length)
             run.take(Typing.Type(prefix)); plain.take(Typing.Type(prefix))
             val ring = run.strip.next
             val how = "\"${run.field.text}\" rings $ring"
             if (run.field.text != plain.field.text) wrong("The likely key changed what is typed", how)
-            val own = typing.get().decoder("en").model; val last = own.context(context.second)
+            val own = typing.get().decoder(language).model; val last = own.context(context.second)
             val mass = HashMap<Char, Double>()
             for (id in byStart[prefix.take(1)].orEmpty()) if (words[id].startsWith(prefix)) {
                 val key = words[id].getOrElse(prefix.length) { ' ' }
@@ -137,14 +141,15 @@ internal object Words {
             val expected = winner?.takeIf { total > 0 && it.value >= minimum * total && it.value >= 1.8 * second }
                 ?.key?.takeIf { it == ' ' || it.isLetter() }
             if (ring != null) ringed.incrementAndGet()
+            if (winner != null && total > 0 && winner.value >= .8 * total && (winner.key == ' ' || winner.key.isLetter())) previousPolicy.incrementAndGet()
             if (ring != expected) wrong("Next-key choice disagrees with independently counted continuations", "$how: expected $expected, $mass of $total")
             for (step in listOf(Typing.Space, Typing.Mark("."), Typing.Enter)) {
-                val one = typing.get().Run(real, context.first, context.first.length) { nextKey = true }
+                val one = typing.get().Run(keyboard, context.first, context.first.length) { nextKey = true }
                 one.take(Typing.Type(prefix)); one.take(step)
                 if (one.strip.next != null) wrong("The ring stays after the word", "$how, then $step")
             }
         }
-        println("    ${ringed.get()} of ${cases.size} have a clear next key")
+        println("    $language: ${ringed.get()} of ${cases.size} prefixes have a clear next key (prior 80% threshold: ${previousPolicy.get()}); coverage, not typing accuracy")
         return cases.size
     }
 
