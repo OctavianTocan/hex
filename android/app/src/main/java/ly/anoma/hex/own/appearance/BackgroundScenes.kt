@@ -107,36 +107,68 @@ internal object SceneContrast {
 internal fun backgroundMoves(scene: BackgroundScene, paused: Boolean, visible: Boolean, animations: Boolean, saving: Boolean) =
     scene != BackgroundScene.Off && !paused && visible && animations && !saving
 
-/** Single inexpensive frame driver for the entire keyboard. Hidden views, disabled animation, and power saver post no frames.
- * Choosing a scene still shows its still image there. No worker, timer, camera or live wallpaper service. */
-internal class BackgroundFrames(private val view:View,private val scene:BackgroundScene,private val paused:Boolean) {
-    private var attached=false
-    private var visible=true
-    private var running=false
-    private val policy=SceneMotionSetting(view.context,::refresh)
-    private val tick=object:Runnable {
-        override fun run(){
-            if(!eligible()){running=false;view.invalidate();return}
-            // Invalidate the owning view's display list as well as a drawable: wrapped corners and hardware rendering
-            // must redraw even when the background drawable itself has no independent callback.
-            view.background?.invalidateSelf();view.invalidate();view.postDelayed(this,FRAME_MS)
+/** Decorative animation is sampled independently of key feedback. A redraw between scene frames cannot advance time.
+ * The touch burst is transient and deliberately never recorded. Idle scenes remain lively; typing gets priority. */
+internal class BackgroundFrameClock {
+    var moving = false; private set
+    var sampledAt = 0L; private set
+    var revision = 0L; private set
+    private var lastTouch = -1L
+    fun touched(at: Long) { lastTouch = at }
+    fun advance(now: Long) { moving = true; sampledAt = now; revision++ }
+    fun stop(): Boolean {
+        lastTouch = -1L
+        if (!moving) return false
+        moving = false; sampledAt = 0; revision++
+        return true
+    }
+    fun delay(now: Long) = if (lastTouch >= 0 && now - lastTouch in 0..BURST_MS) TYPING_MS else IDLE_MS
+    fun time(speed: Int) = if (moving) sceneTime(sampledAt,speed) else 4f
+    companion object {
+        const val IDLE_MS = 34L
+        const val TYPING_MS = 68L
+        const val BURST_MS = 220L
+        fun sceneTime(at: Long, speed: Int) = (at % 3_600_000L) / 1000f * speed.coerceIn(25,200)/100f
+    }
+}
+
+/** Vsync-aligned frame requests, not a second render loop for key feedback. Hidden or motion-disabled views stop posting. */
+internal class BackgroundFrames(private val view: View, private val scene: BackgroundScene, private val paused: Boolean,
+                                private val clock: BackgroundFrameClock) {
+    private var attached = false
+    private var visible = true
+    private var running = false
+    private val policy = SceneMotionSetting(view.context, ::refresh)
+    private fun redraw() { view.background?.invalidateSelf(); view.invalidate() }
+    private val tick = object: Runnable {
+        override fun run() {
+            if (!eligible()) { running = false; if (clock.stop()) redraw(); return }
+            val now = SystemClock.uptimeMillis()
+            clock.advance(now)
+            redraw()
+            view.postOnAnimationDelayed(this,clock.delay(now))
         }
     }
-    private fun eligible()=backgroundMoves(scene,paused,attached&&visible&&view.isShown&&view.windowVisibility==View.VISIBLE&&view.width>0&&view.height>0,
-        ValueAnimator.areAnimatorsEnabled(),view.context.getSystemService(PowerManager::class.java)?.isPowerSaveMode==true)
-    fun attach(){attached=true;visible=true;policy.start();view.post{refresh()}}
-    fun visibility(shown:Boolean){visible=shown;refresh();if(shown)view.post{refresh()}}
-    fun layout(){if(attached){visible=view.isShown&&view.windowVisibility==View.VISIBLE;refresh()}}
-    fun refresh(){
-        if(!eligible()){if(running){running=false;view.removeCallbacks(tick);view.invalidate()}}
-        else if(!running){running=true;view.post(tick)}
+    private fun eligible() = backgroundMoves(scene, paused,
+        attached && visible && view.isShown && view.windowVisibility == View.VISIBLE && view.width > 0 && view.height > 0,
+        ValueAnimator.areAnimatorsEnabled(), view.context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true)
+    fun attach() { attached = true; visible = true; policy.start(); view.post { refresh() } }
+    fun visibility(shown: Boolean) { visible = shown; refresh(); if (shown) view.post { refresh() } }
+    fun layout() { if (attached) { visible = view.isShown && view.windowVisibility == View.VISIBLE; refresh() } }
+    fun touched(at: Long) { clock.touched(at); if (!running) refresh() }
+    fun refresh() {
+        if (!eligible()) {
+            if (running) { running = false; view.removeCallbacks(tick) }
+            if (clock.stop()) redraw()
+        } else if (!running) { running = true; view.postOnAnimation(tick) }
     }
-    fun detach(){attached=false;visible=false;running=false;policy.stop();view.removeCallbacks(tick)}
+    fun detach() { attached = false; visible = false; running = false; policy.stop(); view.removeCallbacks(tick); clock.stop() }
     companion object {
-        const val FRAME_MS=34L
-        fun moving(context:Context,scene:BackgroundScene,paused:Boolean)=scene!=BackgroundScene.Off&&!paused&&SceneMotionSetting.enabled(context)
-        fun time(context:Context,scene:BackgroundScene,paused:Boolean,speed:Int):Float=if(moving(context,scene,paused))
-            (SystemClock.uptimeMillis()%3_600_000L/FRAME_MS*FRAME_MS)/1000f*speed.coerceIn(25,200)/100f else 4f
+        // Preview independently shares motion policy, but not the typing-specific frame cadence.
+        const val FRAME_MS = BackgroundFrameClock.IDLE_MS
+        fun moving(context: Context, scene: BackgroundScene, paused: Boolean) = scene != BackgroundScene.Off && !paused && SceneMotionSetting.enabled(context)
+        fun time(context: Context, scene: BackgroundScene, paused: Boolean, speed: Int): Float = if (moving(context,scene,paused))
+            BackgroundFrameClock.sceneTime(SystemClock.uptimeMillis()/FRAME_MS*FRAME_MS,speed) else 4f
     }
 }
 
@@ -161,13 +193,9 @@ internal class BackgroundPainter(private val scene: BackgroundScene, base: Int, 
     private fun dx(x:Float,y:Float)=(interaction?.driftX(x/w,y/h,now)?:0f)*w
     private fun dy(x:Float,y:Float)=(interaction?.driftY(x/w,y/h,now)?:0f)*h
     private inline fun pulses(draw:(Float,Float,Float)->Unit){val touches=interaction?:return;for(i in 0 until BackgroundTouch.SLOTS){val age=touches.age(i,now);if(age<1f)draw(touches.x(i)*w,touches.y(i)*h,age)}}
-    // Independent deterministic streams, not a linear diagonal of identical-looking particles.
-    private fun seed(i: Int, n: Int = 0): Float {
-        var hash = i * 0x45d9f3b + n * 0x119de1f3 + 0x2d0bff
-        hash = ((hash ushr 16) xor hash) * 0x45d9f3b
-        hash = ((hash ushr 16) xor hash) * 0x45d9f3b
-        return (((hash ushr 16) xor hash) ushr 8) / 16777216f
-    }
+    // Fixed deterministic particle streams. Shared once, not rehashed for every key-triggered draw.
+    private fun seed(i: Int, n: Int = 0): Float = if (i in 0 until SEED_ROWS && n in 0 until SEED_COLUMNS)
+        seeds[i * SEED_COLUMNS + n] else seedValue(i,n)
     private fun wrap(x: Float) = x - floor(x)
     private fun wave(x: Float) = sin(x * TAU)
     private fun colour(i: Int, alpha: Float) {
@@ -244,5 +272,16 @@ internal class BackgroundPainter(private val scene: BackgroundScene, base: Int, 
     private fun circuit(canvas:Canvas){for(i in 0 until 12){val x=w*seed(i,2);val y=h*seed(i,3);val end=x+w*(.10f+seed(i,5)*.2f);val bend=y+h*(if(i%2==0).17f else -.17f);val touch=energy(x,y);path.rewind();path.moveTo(x,y);path.lineTo((x+end)/2,y);path.lineTo((x+end)/2,bend);path.lineTo(end,bend);stroke(i,.52f+touch*.4f,unit*.004f+unit*touch*.005f);canvas.drawPath(path,paint);val p=wrap(t*.35f+seed(i)+touch*.4f);val xx=if(p<.4f)x+(end-x)*p/.8f else if(p<.65f)(x+end)/2 else (x+end)/2+(end-x)*(p-.65f)/.7f;val yy=when{p<.4f->y;p<.65f->y+(bend-y)*(p-.4f)/.25f;else->bend};colour(i,.98f);canvas.drawCircle(xx,yy,unit*.015f,paint);stroke(i,.65f,unit*.005f);canvas.drawCircle(end,bend,unit*.022f,paint)};pulses{x,y,a->val run=w*a*.24f;stroke(2,(1f-a)*.92f,unit*.008f);canvas.drawLine(x,y,x+run,y,paint);canvas.drawLine(x+run,y,x+run,y-unit*a*.17f,paint);colour(2,(1f-a)*.87f);canvas.drawCircle(x+run,y-unit*a*.17f,unit*.013f,paint)}}
     private fun snow(canvas:Canvas){for(i in 0 until 36){val f=wrap(seed(i,4)+t*(.052f+.04f*seed(i,2)));val px=w*wrap(seed(i,3)+.05f*wave(t*.11f+i*.11f));val py=h*f;val x=px+dx(px,py)*.5f;val y=py+dy(px,py)*.66f;val r=unit*(.006f+seed(i,5)*.012f);colour(i,.86f);canvas.drawCircle(x,y,r,paint);if(i%7==0){stroke(i,.64f,unit*.003f);for(j in 0..2){val q=j*TAU/6+t*.1f+energy(px,py);canvas.drawLine(x+r*2*cos(q),y+r*2*sin(q),x-r*2*cos(q),y-r*2*sin(q),paint)}}}}
     private fun clouds(canvas:Canvas){for(i in 0 until 7){val px=w*(wrap(seed(i,2)+t*.018f)*1.5f-.25f);val y=h*(.14f+seed(i,3)*.73f);val x=px+dx(px,y)*.30f;val touch=energy(px,y);val r=unit*(.07f+seed(i,5)*.09f+touch*.03f);colour(i,.28f+touch*.12f);for(j in 0..3)canvas.drawOval(x+r*(j*.62f-1.6f),y-r*(.55f+seed(i,j)*.4f),x+r*(j*.62f+.25f),y+r*.6f,paint)}}
-    private companion object { const val TAU = 6.2831855f }
+    private companion object {
+        private const val SEED_ROWS = 48
+        private const val SEED_COLUMNS = 10
+        private val seeds = FloatArray(SEED_ROWS * SEED_COLUMNS) { seedValue(it / SEED_COLUMNS,it % SEED_COLUMNS) }
+        private fun seedValue(i: Int, n: Int): Float {
+            var hash = i * 0x45d9f3b + n * 0x119de1f3 + 0x2d0bff
+            hash = ((hash ushr 16) xor hash) * 0x45d9f3b
+            hash = ((hash ushr 16) xor hash) * 0x45d9f3b
+            return (((hash ushr 16) xor hash) ushr 8) / 16777216f
+        }
+        const val TAU = 6.2831855f
+    }
 }

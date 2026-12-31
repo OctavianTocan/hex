@@ -5,6 +5,8 @@ import ly.anoma.hex.own.BackgroundPainter
 import ly.anoma.hex.own.BackgroundScene
 import ly.anoma.hex.own.SceneContrast
 import ly.anoma.hex.own.BackgroundTouch
+import ly.anoma.hex.own.BackgroundFrameClock
+import ly.anoma.hex.own.SceneRecordingCache
 import ly.anoma.hex.own.backgroundMoves
 import java.io.File
 
@@ -33,13 +35,51 @@ internal object Scenes {
                     check(ring.age(i,now+1600)==1f)
                 }
                 for(x in listOf(0f,.25f,.5f,1f))for(y in listOf(0f,.25f,.5f,1f)){
-                    check(ring.energy(x,y,now) in 0f..1f);check(ring.driftX(x,y,now) in -0.5f..0.5f);check(ring.driftY(x,y,now) in -0.5f..0.5f)
+                    var energy=0f;var dx=0f;var dy=0f
+                    for(pulse in slots){
+                        val age=if(pulse==null)1f else ((now-pulse.at).toFloat()/1600f).coerceIn(0f,1f)
+                        val fx=x-(pulse?.x?:0f);val fy=y-(pulse?.y?:0f)
+                        val influence=(1f-age)*(1f-age)*(1f-(fx*fx+fy*fy)/.20f).coerceIn(0f,1f)
+                        energy+=influence;dx+=fx*influence;dy+=fy*influence
+                    }
+                    check(ring.energy(x,y,now)==energy.coerceIn(0f,1f))
+                    check(ring.driftX(x,y,now)==dx.coerceIn(-.5f,.5f))
+                    check(ring.driftY(x,y,now)==dy.coerceIn(-.5f,.5f))
                     check(ring.energy(x,y,now+1600)==0f)
                 }
                 ringCases++;now+=100
             }
         }
         println("$ringCases bounded actual touch-ring transitions (normalization, off-plane rejection, overwrite, expiration and bounded energy); zero broken")
+        // A separate transition oracle: advance, key-only redraw/pulse, stop, resize, plane-change and invalidate.
+        // Every sampled revision/geometry is safe to reuse; a touch never advances the background or commits a key.
+        var cacheCases=0
+        for(trace in 0 until 65536){
+            val clock=BackgroundFrameClock();val cache=SceneRecordingCache()
+            var moving=false;var revision=0L;var time=0L;var touch=-1L;var valid=false
+            var cachedRevision=-1L;var cw=0f;var ch=0f;var cp=false
+            var width=100f;var height=90f;var plane=true;var now=1000L
+            for(step in 0 until 8){
+                when((trace ushr ((step%8)*2)) and 3){
+                    0->{clock.advance(now);moving=true;time=now;revision++}
+                    1->{clock.touched(now);touch=now}
+                    2->{check(clock.stop()==moving);if(moving){moving=false;time=0;revision++};touch=-1}
+                    3->{if(step%2==0)width+=20 else height+=10;plane=!plane;cache.invalidate();valid=false}
+                }
+                check(clock.moving==moving&&clock.sampledAt==time&&clock.revision==revision)
+                check(clock.delay(now)==if(touch>=0&&now-touch<=220)68L else 34L)
+                check(kotlin.math.abs(clock.time(100)-(if(moving)time/1000f else 4f))<.0001f)
+                val reuse=valid&&cachedRevision==revision&&cw==width&&ch==height&&cp==plane
+                check(cache.matches(clock.revision,width,height,plane)==reuse)
+                if(!reuse){cache.record(clock.revision,width,height,plane);valid=true;cachedRevision=revision;cw=width;ch=height;cp=plane}
+                check(cache.matches(clock.revision,width,height,plane))
+                check(!cache.matches(clock.revision,width+1,height,plane))
+                check(!cache.matches(clock.revision,width,height,!plane))
+                check(!cache.matches(clock.revision+1,width,height,plane))
+                now+=if(step%3==0)300 else 32;cacheCases++
+            }
+        }
+        println("$cacheCases actual clock/cache transition and geometry checks; same frame reused, changed sample/size/plane rejected, no advance from touches, correct still and active cadence; zero broken")
         val out=File(args[0]).apply { mkdirs() }
         val scenes=BackgroundScene.entries
         var gates=0

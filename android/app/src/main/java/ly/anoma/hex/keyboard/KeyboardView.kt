@@ -14,6 +14,7 @@ import androidx.core.view.doOnPreDraw
 import ly.anoma.hex.R
 import ly.anoma.hex.own.Backdrop
 import ly.anoma.hex.own.BackgroundFrames
+import ly.anoma.hex.own.BackgroundFrameClock
 import ly.anoma.hex.own.BackgroundTouch
 import ly.anoma.hex.own.KeyLook
 import ly.anoma.hex.own.HandColumn
@@ -87,6 +88,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     private var backgroundFrames:BackgroundFrames?=null
     private val sceneMotion=BackgroundTouch()
+    private val sceneClock=BackgroundFrameClock()
     private var lastSceneTouch=0L
     private var lastSceneX=0f;private var lastSceneY=0f
     private fun touchScene(event:MotionEvent) {
@@ -96,7 +98,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             val down=event.actionMasked==MotionEvent.ACTION_DOWN||event.actionMasked==MotionEvent.ACTION_POINTER_DOWN
             val moved=event.actionMasked==MotionEvent.ACTION_MOVE&&at-lastSceneTouch>=60&&
                 (kotlin.math.abs(x-lastSceneX)+kotlin.math.abs(y-lastSceneY)>resources.displayMetrics.density*24f)
-            if((down||moved)&&sceneMotion.touch(x,y,at)){lastSceneTouch=at;lastSceneX=x;lastSceneY=y;backgroundFrames?.refresh()}
+            if((down||moved)&&sceneMotion.touch(x,y,at)){lastSceneTouch=at;lastSceneX=x;lastSceneY=y;backgroundFrames?.touched(at)}
         }
     }
     override fun onWindowVisibilityChanged(visibility:Int){super.onWindowVisibilityChanged(visibility);backgroundFrames?.visibility(visibility==VISIBLE&&isShown)}
@@ -140,11 +142,11 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             insets
         }
         pad()
-        background = Backdrop.of(context,sceneMotion).let { ground ->
+        background = Backdrop.of(context,sceneMotion,sceneClock,ime.engine::measureField).let { ground ->
             if (rise == 0) ground else ly.anoma.hex.own.Shoulders(ground, rise) { edit?.takeIf { it.visibility == VISIBLE }?.shade }
         }
         val sceneLook = KeyLook(context)
-        if (sceneLook.backgroundScene != ly.anoma.hex.own.BackgroundScene.Off && sceneLook.sceneStrength > 0 && !sceneLook.scenePaused) backgroundFrames = BackgroundFrames(this, sceneLook.backgroundScene, sceneLook.scenePaused)
+        if (sceneLook.backgroundScene != ly.anoma.hex.own.BackgroundScene.Off && sceneLook.sceneStrength > 0 && !sceneLook.scenePaused) backgroundFrames = BackgroundFrames(this, sceneLook.backgroundScene, sceneLook.scenePaused,sceneClock)
         if (hand != null) { clipToPadding = false; addView(hand, LayoutParams(0, 0)) }
         if (edit != null) addView(edit, LayoutParams(-1, edit.rowHeight))
         addView(strip, LayoutParams(LayoutParams.MATCH_PARENT, strip.stripHeight))

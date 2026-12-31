@@ -38,6 +38,10 @@ register("keyboard/KeyboardEngine.kt", "bounded production kernel replay", "app/
 
 register("own/speech/Ears.kt speech/SpeechRouting.kt", "production metadata parser + bounded language routing", "app/Recovery.kt; blood_report.smt2")
 
+register("own/appearance/BackgroundScenes.kt own/appearance/BackgroundTouch.kt own/appearance/SceneRecordingCache.kt own/appearance/Backdrop.kt keyboard/KeyboardView.kt keyboard/VoiceBarView.kt",
+         "compiled sample/cache/interaction transitions; source bindings and integer obligations",
+         "app/Scenes.kt; scene_motion_contracts.py; background_scene.smt2")
+
 
 def evidence_for(path):
     if path in EVIDENCE:
