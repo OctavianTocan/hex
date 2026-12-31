@@ -2,7 +2,7 @@ package ly.anoma.hex.own
 
 /** Ephemeral normalized touch energy for living backgrounds. Only the keyboard's own touch surface can feed it;
  * no text, key identity, timings log or persistence. A fixed six-event ring expires after 1.6 seconds. */
-internal class SceneMotion {
+internal class BackgroundTouch {
     private val xs=FloatArray(SLOTS);private val ys=FloatArray(SLOTS);private val whenAt=LongArray(SLOTS){-1L}
     private var next=0
     var left=0f;private set

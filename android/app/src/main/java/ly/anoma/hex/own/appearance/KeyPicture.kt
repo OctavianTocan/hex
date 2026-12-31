@@ -108,7 +108,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
         BackgroundPainter(sample.scene,if(borders)colours.keyboard else colours.bare,ink.toArgb(),colours.accent,sample.sceneStrength,!borders,vivid=borders)
     }
     val sceneTime=scenePreviewTime(sample.scene,sample.scenePaused||sample.sceneStrength==0,sample.sceneSpeed)
-    val motion=remember(sample.scene){SceneMotion()}
+    val motion=remember(sample.scene){BackgroundTouch()}
     LaunchedEffect(pressed){if(pressed!=null&&!sample.scenePaused){
         val row=lines.indexOfFirst{it.contains(pressed,ignoreCase=true)}
         if(row>=0){val index=lines[row].indexOf(pressed,ignoreCase=true);motion.pulse((index+.5f)/lines[row].length,(row+.65f)/rows,android.os.SystemClock.uptimeMillis())}

@@ -31,7 +31,7 @@ internal object Backdrop {
     const val CAP = 0xD0
     private var held: Pair<Long, Bitmap>? = null
 
-    fun of(context: Context,motion:SceneMotion?=null): Drawable {
+    fun of(context: Context,motion:BackgroundTouch?=null): Drawable {
         val colour = context.getColor(R.color.keyboard)
         val look = KeyLook(context)
         if (look.ground != Ground.Photo) held = null
@@ -61,7 +61,7 @@ internal object Backdrop {
 
     private class Living(private val context: Context, private val still: Drawable, private val scene: BackgroundScene,
                          base: Int, ink: Int, accent: Int, strength: Int, bare: Boolean, private val speed: Int,
-                         private val paused:Boolean,private val motion:SceneMotion?) : Drawable() {
+                         private val paused:Boolean,private val motion:BackgroundTouch?) : Drawable() {
         private val painter=BackgroundPainter(scene,base,ink,accent,strength,bare,vivid=!bare)
         private val safe=BackgroundPainter(scene,base,ink,accent,strength,true)
         override fun onBoundsChange(bounds: Rect) { still.bounds = bounds }

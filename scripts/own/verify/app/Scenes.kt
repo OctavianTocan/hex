@@ -4,7 +4,7 @@ import android.graphics.Canvas
 import ly.anoma.hex.own.BackgroundPainter
 import ly.anoma.hex.own.BackgroundScene
 import ly.anoma.hex.own.SceneContrast
-import ly.anoma.hex.own.SceneMotion
+import ly.anoma.hex.own.BackgroundTouch
 import ly.anoma.hex.own.backgroundMoves
 import java.io.File
 
@@ -80,7 +80,7 @@ internal object Scenes {
                     if(name=="phone"&&t==4f) { png.invoke(canvas,File(out,"${scene.name}-${if(light)"light" else "dark"}.png").absolutePath);if(!light)check(distinct.add(hashes.last())) { "duplicate scene ${scene.name}" } }
                 }
                 check((hashes.toSet().size>1)==(scene!=BackgroundScene.Off)) { "$scene does not change $dims $light" }
-                val motion=SceneMotion();motion.plane(0f,0f,w.toFloat(),h.toFloat())
+                val motion=BackgroundTouch();motion.plane(0f,0f,w.toFloat(),h.toFloat())
                 check(!motion.touch(-1f,h/2f,1000));check(motion.touch(w*.45f,h*.43f,1000));check(motion.touch(w*.60f,h*.64f,1090))
                 val plain=ctor.newInstance(w,h,base);painter.draw(plain,0f,0f,w.toFloat(),h.toFloat(),5.25f)
                 val touched=ctor.newInstance(w,h,base);painter.draw(touched,0f,0f,w.toFloat(),h.toFloat(),5.25f,motion,1200)

@@ -156,11 +156,11 @@ internal class BackgroundPainter(private val scene: BackgroundScene, base: Int, 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private var w=1f;private var h=1f;private var unit=1f;private var t=0f
-    private var interaction:SceneMotion?=null;private var now=0L
+    private var interaction:BackgroundTouch?=null;private var now=0L
     private fun energy(x:Float,y:Float)=interaction?.energy(x/w,y/h,now)?:0f
     private fun dx(x:Float,y:Float)=(interaction?.driftX(x/w,y/h,now)?:0f)*w
     private fun dy(x:Float,y:Float)=(interaction?.driftY(x/w,y/h,now)?:0f)*h
-    private inline fun pulses(draw:(Float,Float,Float)->Unit){val touches=interaction?:return;for(i in 0 until SceneMotion.SLOTS){val age=touches.age(i,now);if(age<1f)draw(touches.x(i)*w,touches.y(i)*h,age)}}
+    private inline fun pulses(draw:(Float,Float,Float)->Unit){val touches=interaction?:return;for(i in 0 until BackgroundTouch.SLOTS){val age=touches.age(i,now);if(age<1f)draw(touches.x(i)*w,touches.y(i)*h,age)}}
     // Independent deterministic streams, not a linear diagonal of identical-looking particles.
     private fun seed(i: Int, n: Int = 0): Float {
         var hash = i * 0x45d9f3b + n * 0x119de1f3 + 0x2d0bff
@@ -174,7 +174,7 @@ internal class BackgroundPainter(private val scene: BackgroundScene, base: Int, 
         paint.style = Paint.Style.FILL; paint.color = ColorUtils.setAlphaComponent(colours[i % colours.size], (alpha.coerceIn(0f,1f) * amount * 255).toInt())
     }
     private fun stroke(i: Int, alpha: Float, width: Float) { colour(i, alpha); paint.style = Paint.Style.STROKE; paint.strokeWidth = maxOf(1f, width); paint.strokeCap = Paint.Cap.ROUND }
-    fun draw(canvas:Canvas,left:Float,top:Float,width:Float,height:Float,time:Float,touches:SceneMotion?=null,nowMs:Long=0L) {
+    fun draw(canvas:Canvas,left:Float,top:Float,width:Float,height:Float,time:Float,touches:BackgroundTouch?=null,nowMs:Long=0L) {
         if (scene == BackgroundScene.Off || width <= 0f || height <= 0f || amount <= 0f) return
         w=width;h=height;unit=min(w,h);t=time;interaction=touches;now=nowMs
         val save = canvas.save(); canvas.translate(left,top); canvas.clipRect(0f,0f,w,h)

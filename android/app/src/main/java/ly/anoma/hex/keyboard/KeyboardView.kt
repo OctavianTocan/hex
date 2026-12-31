@@ -14,7 +14,7 @@ import androidx.core.view.doOnPreDraw
 import ly.anoma.hex.R
 import ly.anoma.hex.own.Backdrop
 import ly.anoma.hex.own.BackgroundFrames
-import ly.anoma.hex.own.SceneMotion
+import ly.anoma.hex.own.BackgroundTouch
 import ly.anoma.hex.own.KeyLook
 import ly.anoma.hex.own.HandColumn
 import ly.anoma.hex.own.LiveWords
@@ -86,10 +86,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         }
     }
     private var backgroundFrames:BackgroundFrames?=null
-    private val sceneMotion=SceneMotion()
+    private val sceneMotion=BackgroundTouch()
     private var lastSceneTouch=0L
     private var lastSceneX=0f;private var lastSceneY=0f
-    override fun dispatchTouchEvent(event:MotionEvent):Boolean {
+    private fun touchScene(event:MotionEvent) {
         if(backgroundFrames!=null){
             val index=if(event.actionMasked==MotionEvent.ACTION_POINTER_DOWN)event.actionIndex else 0
             val x=event.getX(index);val y=event.getY(index);val at=event.eventTime
@@ -98,7 +98,6 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
                 (kotlin.math.abs(x-lastSceneX)+kotlin.math.abs(y-lastSceneY)>resources.displayMetrics.density*24f)
             if((down||moved)&&sceneMotion.touch(x,y,at)){lastSceneTouch=at;lastSceneX=x;lastSceneY=y;backgroundFrames?.refresh()}
         }
-        return super.dispatchTouchEvent(event)
     }
     override fun onWindowVisibilityChanged(visibility:Int){super.onWindowVisibilityChanged(visibility);backgroundFrames?.visibility(visibility==VISIBLE&&isShown)}
     override fun onVisibilityAggregated(isVisible: Boolean) {
@@ -190,6 +189,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             keys.exerciseTouch(event)
             return true
         }
+        touchScene(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (event.y < keys.top) phrases.clear()
