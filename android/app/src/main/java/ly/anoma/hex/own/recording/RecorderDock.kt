@@ -51,9 +51,9 @@ internal class RecorderDock(context: Context, private val title: Int, private va
         background=GradientDrawable().apply { setColor(context.getColor(R.color.keyboard));cornerRadius=dp(27).toFloat();setStroke(dp(1),context.getColor(R.color.rule)) }
         addView(dot,LayoutParams(dp(14),dp(14)))
         addView(LinearLayout(context).apply {orientation=VERTICAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(5),0,dp(5),0);addView(label);addView(time)},LayoutParams(0,dp(48),1f))
-        addView(pauseKey,LayoutParams(dp(44),dp(48)))
-        addView(barKey(context,ImageView(context).apply {setImageResource(R.drawable.ic_own_stop)},VoiceShape.Square,stop).apply{contentDescription=context.getString(R.string.recording_stop)},LayoutParams(dp(44),dp(48)))
-        addView(discardKey,LayoutParams(dp(44),dp(48)))
+        addView(pauseKey,LayoutParams(dp(48),dp(48)))
+        addView(barKey(context,ImageView(context).apply {setImageResource(R.drawable.ic_own_stop)},VoiceShape.Square,stop).apply{contentDescription=context.getString(R.string.recording_stop)},LayoutParams(dp(48),dp(48)))
+        addView(discardKey,LayoutParams(dp(48),dp(48)))
         refresh()
     }
     fun refresh() {

@@ -5,7 +5,8 @@
     <string name="audio_discard">Discard recording</string>
     <string name="audio_stop">Stop recording</string>
     <string name="audio_preview">Play recording</string>
-    <string name="audio_pause_preview">Pause recording</string>
+    <string name="audio_pause_preview">Pause playback</string>
+    <string name="audio_stop_preview">Stop playback</string>
     <string name="audio_record_again">Record again</string>
     <string name="audio_attach">Attach audio</string>
     <string name="audio_share">Share audio…</string>
@@ -13,4 +14,16 @@
     <string name="audio_record_failed">Couldn’t record audio. Try again.</string>
     <string name="audio_preview_failed">Couldn’t play the recording.</string>
     <string name="audio_share_failed">Couldn’t open sharing. Your recording is still here.</string>
+    <string name="audio_start">Start recording</string>
+    <string name="audio_starting">Starting recording…</string>
+    <string name="audio_start_note">Record a voice attachment, not dictation. Stop it yourself when finished.</string>
+    <string name="audio_background_note">Your recording can continue when the keyboard closes. Use the visible compact control or its Android notification to pause or stop. Only share a completed recording when you choose to.</string>
+    <string name="audio_ready">Recording ready</string>
+    <string name="audio_review">Review audio</string>
+    <string name="audio_review_note">Play, discard or share the completed local recording.</string>
+    <string name="audio_foreground_failed">Android could not start recording from here. Open Review audio and tap Start recording.</string>
+    <string name="audio_busy">Finish or discard the current audio recording before starting another.</string>
+    <string name="audio_finishing">Preparing your recording…</string>
+    <string name="audio_parts_kept">The audio parts could not be joined. Your recorded parts are still here and can be shared together.</string>
+    <string name="audio_part">Part %1$d</string>
 </resources>

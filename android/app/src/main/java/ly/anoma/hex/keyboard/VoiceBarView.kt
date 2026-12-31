@@ -38,6 +38,8 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val statusText = TextView(context)
     private val well = FrameLayout(context)
     private val row = LinearLayout(context)
+    private val dockSurface = FrameLayout(context)
+    private val dockLight = FrameLayout(context)
     private val check = ly.anoma.hex.own.FinishIcon(context)
     private val cancelIcon = icon(R.drawable.ic_cancel)
     private val small = if (collapsed) VoicePill(context, tap, expand, undo, switch, change, middle) else null
@@ -115,19 +117,24 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         }
         scope.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         scope.contentDescription = context.getString(R.string.keyboard_recording)
-        well.background = shape(R.color.sheet, pill / 2f)
-        well.clipToOutline = true
+        // A shared full-width rail below the actual controls, not a waveform limited to the centre well.
+        // DotScopeView confines ordinary scenes to the moving face bounds; Radiance and Tide may fill it.
+        dockLight.addView(View(context).apply { background = shape(R.color.sheet, pill / 2f) },
+            FrameLayout.LayoutParams(-1, -1).apply { marginStart = dp(56); marginEnd = dp(56) })
+        scope.corner = pill / 2f
+        dockLight.addView(scope, FrameLayout.LayoutParams(-1, -1))
+        dockSurface.addView(dockLight, FrameLayout.LayoutParams(-1, pill, Gravity.CENTER_VERTICAL))
         row.addView(statusText, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         well.addView(row, FrameLayout.LayoutParams(-1, -1))
-        addView(cancelKey, LayoutParams(dp(48), dp(48)))
-        addView(well, LayoutParams(0, pill, 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
-        addView(doneKey, LayoutParams(dp(48), dp(48)))
+        dockSurface.addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_LTR
+            addView(cancelKey, LayoutParams(dp(48), dp(48)))
+            addView(well, LayoutParams(0, pill, 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
+            addView(doneKey, LayoutParams(dp(48), dp(48)))
+        }, FrameLayout.LayoutParams(-1, -1))
+        scope.between(dockSurface, cancelKey.getChildAt(0), doneKey.getChildAt(0))
+        addView(dockSurface, LayoutParams(-1, dp(48)))
         status(SpeechPhase.Idle, context.getString(R.string.voice_only_hint))
-    }
-
-    private fun placeScope() {
-        // Every scene has the entire pill, behind the label.
-        if (scope.parent == null) well.addView(scope, 0, FrameLayout.LayoutParams(-1, -1))
     }
 
     /** [message] in the well, with the level only while recording.
@@ -189,13 +196,10 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         scope.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         statusText.contentDescription = message
         recording = phase == SpeechPhase.Opening || phase == SpeechPhase.Listening
-        if (phase == SpeechPhase.Idle) scope.dismiss(this)
+        if (phase == SpeechPhase.Idle) scope.dismiss(dockLight)
         scope.visibility = if (phase != SpeechPhase.Idle) VISIBLE else GONE
         if (phase == SpeechPhase.Idle || phase == SpeechPhase.Opening) scope.clear()
-        if (phase != SpeechPhase.Idle) {
-            placeScope()
-            scope.run(thinking = phase == SpeechPhase.Transcribing)
-        }
+        if (phase != SpeechPhase.Idle) scope.run(thinking = phase == SpeechPhase.Transcribing)
         check.processing(phase == SpeechPhase.Transcribing)
         doneKey.contentDescription = context.getString(when {
             recording -> R.string.keyboard_finish_dictation
@@ -204,7 +208,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         })
     }
 
-    fun completed() = small?.completed() ?: scope.completed(this)
+    fun completed() = small?.completed() ?: scope.completed(dockLight)
     fun setLevel(value: Float) = small?.setLevel(value) ?: scope.push(value)
 
     private fun glyph(res: Int) = px(look.voiceIcon(res)).let { FrameLayout.LayoutParams(it, it, Gravity.CENTER) }

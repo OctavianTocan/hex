@@ -23,7 +23,7 @@ def register(names, kind, evidence):
 
 register("keyboard/EditingKeyPress.kt keyboard/KeyboardEngine.kt keyboard/WholeFieldSwipe.kt keyboard/KeyboardTextTarget.kt keyboard/DeleteTrack.kt keyboard/DeleteSlide.kt keyboard/DeleteDrag.kt",
          "compiled direction/snapshot/selection and source guard obligations", "app/Slide.kt; gesture_contracts.py; delete_direction.smt2")
-register("keyboard/AudioAttachmentBar.kt keyboard/AudioDelivery.kt keyboard/FloatingDictation.kt keyboard/KeyboardView.kt keyboard/HexKeyboard.kt",
+register("keyboard/AudioAttachmentBar.kt keyboard/AudioDelivery.kt own/audio/AudioAttachmentLink.kt own/audio/AudioAttachmentService.kt own/audio/AudioAttachmentFiles.kt own/audio/AudioAttachmentActivity.kt keyboard/FloatingDictation.kt keyboard/KeyboardView.kt keyboard/HexKeyboard.kt",
          "source guards + bounded transition model", "attachment_lifecycle.py")
 register("keyboard/AudioDelivery.kt", "compiled exact-once attachment/fallback route", "app/AudioDelivery.kt; audio_delivery.smt2")
 register("keyboard/FloatingPlacement.kt keyboard/FloatingDictation.kt keyboard/FloatingSurface.kt keyboard/StripView.kt keyboard/KeyboardView.kt keyboard/DotScopeView.kt keyboard/VoicePill.kt keyboard/MovingPill.kt own/motion/Moves.kt own/motion/MotionPage.kt",

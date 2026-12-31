@@ -110,6 +110,9 @@
         <service android:name=".own.Thinker" android:exported="false" android:process=":models" />
         <!-- A visible editor reader uses a short-lived navigation-bound playback authorization, never recording. -->
         <service android:name=".own.PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".own.AudioAttachmentService" android:exported="false" android:foregroundServiceType="microphone" />
+        <activity android:name=".own.AudioAttachmentActivity" android:exported="false" android:label="@string/audio_attachment"
+            android:theme="@style/HexApp" android:launchMode="singleTask" android:taskAffinity="${applicationId}.audio" />
         <!-- A meeting records in a process of its own, so that a keyboard that crashes doesn't end it. -->
         <service android:name=".own.MeetingService" android:exported="false" android:process=":meeting"
             android:foregroundServiceType="microphone|shortService" />
