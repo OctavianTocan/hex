@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
 /** The annotation that is being made, for the keyboard, the tile and the screens. Only the main thread uses it. */
 internal object AnnotateLink {
     /** [began] is on [android.os.SystemClock.elapsedRealtime]; once [writing] nothing is recorded any more. */
-    class Live(val id: String, val began: Long, val writing: Boolean)
+    class Live(val id: String, val began: Long, val writing: Boolean, val paused:Boolean=false)
     var live by mutableStateOf<Live?>(null)
         private set
     /** There while the pen is out. */

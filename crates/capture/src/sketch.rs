@@ -1497,6 +1497,9 @@ mod tests {
             on: None,
             pin: None,
             laser: false,
+            ink_color: None,
+            ink_width: None,
+            ink_fades: false,
             pts: points
                 .iter()
                 .flat_map(|p| {

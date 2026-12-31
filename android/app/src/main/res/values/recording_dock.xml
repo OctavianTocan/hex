@@ -1,0 +1,11 @@
+<resources>
+    <string name="recording_pause">Pause recording</string>
+    <string name="recording_resume">Resume recording</string>
+    <string name="recording_stop">Stop and save recording</string>
+    <string name="recording_discard">Discard recording</string>
+    <string name="recording_discard_short">Discard?</string>
+    <string name="recording_discard_confirm">Tap discard again to delete this recording</string>
+    <string name="recording_paused">Paused</string>
+    <string name="recording_overlay_title">Floating recording controls</string>
+    <string name="recording_overlay_note">Show recording controls over apps (optional). Android’s recording notification stays available.</string>
+</resources>

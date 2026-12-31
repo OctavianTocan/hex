@@ -129,6 +129,9 @@ class MeetingActivity : ComponentActivity() {
                 Action(stringResource(R.string.meeting_told)) { store.told = true; explain = false; ask() }
             }
             Recorder()
+            if(!Settings.canDrawOverlays(this@MeetingActivity))Card {
+                Entry(stringResource(R.string.recording_overlay_title),stringResource(R.string.recording_overlay_note),action={startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))})
+            }
             if (refused != 0) Card {
                 Entry(stringResource(refused))
                 if (refused == R.string.meeting_no_microphone || refused == R.string.meeting_no_notification)

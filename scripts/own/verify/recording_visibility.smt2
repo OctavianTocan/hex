@@ -1,0 +1,12 @@
+; Shared capture control: the service was explicitly started, visible, permitted and owns the recorder.
+(set-logic QF_UF)
+(declare-const explicit Bool)(declare-const permission Bool)(declare-const notification Bool)(declare-const owner Bool)
+(declare-const paused Bool)(declare-const stopping Bool)(declare-const scope-confirmed Bool)(declare-const epoch-current Bool)
+(define-fun audio () Bool (and explicit permission notification owner (not paused) (not stopping) scope-confirmed))
+(define-fun pictures () Bool (and audio epoch-current))
+(push)(assert (and audio (or (not explicit) (not permission) (not notification) (not owner) paused stopping (not scope-confirmed))))(check-sat)(pop)
+(push)(assert (and pictures (not epoch-current)))(check-sat)(pop)
+(push)(assert (and pictures paused))(check-sat)(pop)
+(push)(assert (and pictures (not scope-confirmed)))(check-sat)(pop)
+(push)(assert (and explicit permission notification owner (not paused) (not stopping) scope-confirmed epoch-current pictures))(check-sat)(pop)
+(push)(assert (and owner paused (not audio) (not pictures)))(check-sat)(pop)
