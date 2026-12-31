@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <string>
@@ -21,6 +22,10 @@ public:
         // These hear the language from the text or know it from the speaker, and refuse to be told another name for it.
         voice->told = family != "gradium_phonon" && family != "kokoro_tts" && family.rfind("pocket_tts", 0) != 0;
         voice->byName = family == "lfm3_audio";
+        voice->seeds = family != "chotu_tts";
+        if (family == "zonos3") voice->keeps = "speaker_embedding_file";
+        // The others with eSpeak look for its data where AUDIOCPP_ESPEAK_DATA says.
+        if (family == "sanotts" || family == "kitten_tts") voice->sounds = family + ".espeak_data_path";
         if (audiocpp_registry_create(nullptr, &voice->registry) != AUDIOCPP_OK) return nullptr;
         Options load;
         if (!language.empty()) audiocpp_options_set(load.all, "language", language.c_str());
@@ -42,15 +47,15 @@ public:
         if (!ready()) return Failed;
         std::unique_ptr<audiocpp_request, decltype(&audiocpp_request_free)> ask(audiocpp_request_create(), audiocpp_request_free);
         if (!ask || audiocpp_request_set_text(ask.get(), text.c_str(), told && !language.empty() ? language.c_str() : nullptr) != AUDIOCPP_OK) return Failed;
-        if (!file.empty()) audiocpp_request_set_option(ask.get(), "voice_embedding_file", file.c_str());
+        if (!file.empty()) audiocpp_request_set_option(ask.get(), keeps, file.c_str());
         else if (!speaker.empty() && byName) audiocpp_request_set_voice_id(ask.get(), speaker.c_str());
         else if (!speaker.empty()) audiocpp_request_set_option(ask.get(), "voice_id", speaker.c_str());
         // The same start for every sentence, or a voice would sound a little different in each.
-        audiocpp_request_set_option(ask.get(), "seed", "7");
+        if (seeds) audiocpp_request_set_option(ask.get(), "seed", "7");
         if (speed > 0) audiocpp_request_set_option(ask.get(), "speed", std::to_string(speed).c_str());
 
         To to{&sound};
-        const Said said = pulls ? pull(ask.get(), to) : push(ask.get(), to);
+        const Said said = whole ? once(ask.get(), to) : pulls ? pull(ask.get(), to) : push(ask.get(), to);
         // What a stopped run leaves behind isn't used again; the model stays.
         if (said != Done) { audiocpp_session_free(session); session = nullptr; }
         return said;
@@ -68,15 +73,20 @@ private:
     bool ready() {
         if (session) return true;
         audiocpp_backend_config processor{"cpu", 0, threads};
-        if (audiocpp_session_create(model, "tts", "streaming", &processor, nullptr, &session) != AUDIOCPP_OK) return false;
+        whole = !audiocpp_model_supports(model, "tts", "streaming");
+        Options own;
+        const char *data = std::getenv("AUDIOCPP_ESPEAK_DATA");
+        if (!sounds.empty() && data) audiocpp_options_set(own.all, sounds.c_str(), data);
+        if (audiocpp_session_create(model, "tts", whole ? "offline" : "streaming", &processor, own.all, &session) != AUDIOCPP_OK) return false;
+        if (whole) return true;
         audiocpp_stream_output_kind gives = AUDIOCPP_STREAM_OUTPUT_FINAL_RESULT;
         audiocpp_stream_policy(session, nullptr, &gives, nullptr, nullptr);
         pulls = gives == AUDIOCPP_STREAM_OUTPUT_PULL_EVENTS;
         return true;
     }
 
-    static bool pass(const audiocpp_event *event, To &to) {
-        const audiocpp_result *part = audiocpp_event_as_result(event);
+    static bool pass(const audiocpp_event *event, To &to) { return pass(audiocpp_event_as_result(event), to); }
+    static bool pass(const audiocpp_result *part, To &to) {
         const float *samples = nullptr;
         size_t count = 0;
         int rate = 0, channels = 0;
@@ -86,6 +96,15 @@ private:
             if (audiocpp_result_named_audio(part, i, nullptr, &samples, &count, &rate, &channels) == AUDIOCPP_OK && count > 0
                 && channels == 1 && !(*to.sound)(samples, count, rate)) return !(to.stopped = true);
         return true;
+    }
+
+    /** Models that have nothing before all of it is made. They get short pieces (own/speech/Voices.kt). */
+    Said once(const audiocpp_request *ask, To &to) {
+        audiocpp_result *all = nullptr;
+        if (audiocpp_session_run(session, ask, &all) != AUDIOCPP_OK) return Failed;
+        pass(all, to);
+        audiocpp_result_free(all);
+        return to.stopped ? Stopped : Done;
     }
 
     /** Models that make sound step by step when asked: stopping is not asking again. */
@@ -120,8 +139,13 @@ private:
     audiocpp_model *model = nullptr;
     audiocpp_session *session = nullptr;
     int threads = 4;
-    bool pulls = false;
+    bool pulls = false, whole = false;
     bool told = false;
     /** It takes its speaker as a voice, not as an option. */
     bool byName = false;
+    /** It can be given the start of its chance. */
+    bool seeds = true;
+    std::string sounds;
+    /** What it calls a speaker that is kept in a file. */
+    const char *keeps = "voice_embedding_file";
 };

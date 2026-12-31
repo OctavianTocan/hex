@@ -14,7 +14,9 @@
     <string name="voices_phone">Your phone’s voice</string>
     <string name="voices_phone_note">The one from Android’s settings</string>
     <string name="voices_download">Tap to download</string>
-    <string name="voices_slow">Has the most speakers, but takes the longest to start and may pause between parts. Needs about 800 MB of free memory.</string>
-    <string name="voices_large">Speaks 18 languages. Meant for a very fast phone: on others it may pause between words. Needs about 1.7 GB of free memory.</string>
+    <string name="voices_slow">Takes longer to start and may pause between parts. Needs about 800 MB of free memory.</string>
+    <string name="voices_large">Meant for a very fast phone. On others it may pause between words. Needs about 1.7 GB of free memory.</string>
+    <string name="voices_tiny">Very small and quick, but sounds simpler than the larger ones.</string>
+    <plurals name="voices_count"><item quantity="one">%1$d voice</item><item quantity="other">%1$d voices</item></plurals>
     <string name="voices_delete_effect">This frees its space. Languages that used it go back to your phone’s voice.</string>
 </resources>
