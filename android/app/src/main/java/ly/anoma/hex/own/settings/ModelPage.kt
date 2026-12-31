@@ -150,7 +150,6 @@ internal fun ModelPage(languageSettings: () -> Unit) {
 private fun engine(context: android.content.Context, model: Model): String? {
     if (!Ears.offered || model.engine != Engine.Transcribe) return null
     return when (Ears.instead(context, model.id)) {
-        Instead.Unread -> stringResource(R.string.ears_unread)
         Instead.Failed -> stringResource(R.string.ears_failed)
         else -> null
     }

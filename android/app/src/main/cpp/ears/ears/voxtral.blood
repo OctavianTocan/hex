@@ -1,0 +1,73 @@
+//! Voxtral Mini (Mistral), written from its published architecture: Whisper's ear, whose rows, four at a time, are a part of what a
+//! language model is asked to write down.
+namespace ears.voxtral
+
+/// So many of the ear's rows make one for the writer.
+const BY: u64 = 4
+const TONGUES: [str; 8] = ["en", "es", "fr", "pt", "hi", "de", "nl", "it"]
+
+pub struct Voxtral {
+    bands: ears.whisper.Bands,
+    ear: ears.whisper.Ear,
+    up: ears.linear.Linear,
+    down: ears.linear.Linear,
+    writer: ears.teller.Scribe,
+    names: Vec<str>,
+    /// What stands before the sound, and after it: the last of these after the language, when that is known.
+    before: Vec<u64>,
+    after: Vec<u64>,
+    /// "lang:fr" in pieces, for each of `TONGUES`.
+    tongues: Vec<Vec<u64>>,
+}
+
+/// Does it know this language ("fr")?
+pub fn Voxtral.knows(_: Voxtral, language: str) -> bool {
+    for l in TONGUES { if l == language { return true } }
+    false
+}
+
+/// What is said in `x` (16 kHz, 30 s at most). `language`: a code ("fr"), or "" for the model to tell, which it doesn't say.
+pub fn Voxtral.hear(m: Voxtral, x: [f32], language: str) -> ears.whisper.Said needs { ears.stop.Stop, std.tasks.Tasks } {
+    // it learned on 30 s each time
+    let n = ears.whisper.FULL
+    let (y, t) = m.ear.hear(m.bands.hear(x, n), n)
+    if t == 0 { return ears.whisper.Said { text: "", language: "" } }
+    let z = m.up.apply(y, t / BY)
+    ears.num.gelu(mut z)
+    let after: Vec<u64> = [m.after[0]]
+    let known = ""
+    for i in 0..TONGUES.len() {
+        if TONGUES[i] != language { continue }
+        known = "$language"
+        for k in m.tongues[i] { after.push(k) }
+    }
+    after.push(m.after[1])
+    ears.whisper.Said { text: ears.writer.lettered(m.names, m.writer.answer(m.before, m.down.apply(z, t / BY), t / BY, after, x.len(), false)), language: known }
+}
+
+/// The model of the GGUF file whose bytes are `b`.
+pub fn Voxtral.load(g: ears.gguf.Gguf, b: [u8]) -> Voxtral needs { ears.stop.Stop, std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let s = "stt.voxtral.encoder"
+    let bins = g.setting("$s.num_mel_bins", 8, 512)?
+    let from = BY * g.setting("$s.d_model", 32, 4096)?
+    let _ = g.setting("stt.voxtral.projector.downsample_factor", BY, BY)?
+    let writer = ears.teller.Scribe.load(g, b, "stt.voxtral.decoder", [g.setting("tokenizer.ggml.eos_token_id", 1, 1 << 20)?])?
+    let d = writer.out.k()
+    if g.pieces.len() > writer.out.n() { fail ears.tensors.shape() }
+    let at = ears.hints.index(g.pieces)
+    let tongues: Vec<Vec<u64>> = []
+    for l in TONGUES { tongues.push(ears.teller.cut(at, "lang:$l")) }
+    let before: Vec<u64> = [g.setting("tokenizer.ggml.bos_token_id", 0, 1 << 20)?]
+    for k in ears.teller.pieces(at, ["[INST]", "[BEGIN_AUDIO]"])? { before.push(k) }
+    Voxtral {
+        bands: ears.whisper.Bands.new(bins),
+        ear: ears.whisper.Ear.load(g, b, s, "enc.ln_post", bins)?,
+        up: g.linear(b, "proj.linear_1", d, from)?,
+        down: g.linear(b, "proj.linear_2", d, d)?,
+        writer,
+        names: g.pieces.clone(),
+        before,
+        after: ears.teller.pieces(at, ["[/INST]", "[TRANSCRIBE]"])?,
+        tongues,
+    }
+}

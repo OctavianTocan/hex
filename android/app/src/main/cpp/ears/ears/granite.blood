@@ -1,6 +1,6 @@
 //! Granite Speech 5.0 (IBM), written from its published architecture: a Conformer whose first two layers each make one row of two,
 //! whose frames ask only those of their own group, and which is told halfway what it would write so far. Every row, 80 ms, says a piece
-//! of a word or nothing.
+//! of a word or nothing. Granite Speech 4.1 (`ears.asker`) hears with layers of the same kind.
 namespace ears.granite
 
 const HOP: u64 = 160
@@ -8,17 +8,24 @@ const WIN: u64 = 400
 const FFT: u64 = 512
 
 pub struct Granite {
+    ear: Ear,
+    names: Vec<str>,
+    lettered: bool,
+    blank: u64,
+}
+
+/// All that comes before the words.
+pub struct Ear {
     waves: ears.linear.Packed,
     take: ears.linear.Packed,
-    first: ears.linear.Linear,
+    /// It is also given how the bands change.
+    changes: bool,
+    pub first: ears.linear.Linear,
     layers: Vec<Layer>,
     /// After so many layers the likely pieces go back in, through `back`.
     halfway: u64,
     back: ears.linear.Linear,
     out: ears.linear.Linear,
-    names: Vec<str>,
-    lettered: bool,
-    blank: u64,
 }
 
 struct Layer { first: ears.fast.Forward, look: Look, conv: Conv, second: ears.fast.Forward, norm: ears.fast.Norm }
@@ -31,22 +38,29 @@ struct Conv { norm: ears.fast.Norm, up: ears.linear.Linear, w: Vec<f32>, b: Vec<
 
 /// What is said in `x` (16 kHz, 30 s at most).
 pub fn Granite.hear(m: Granite, x: [f32]) -> str needs { ears.stop.Stop, std.tasks.Tasks } {
-    if x.len() < 2 * WIN { return "" }
+    let (y, t) = m.ear.hear(x)
+    if t == 0 { return "" }
+    let said = ears.writer.one_each(m.ear.out, y, t, m.blank)
+    if m.lettered { ears.writer.lettered(m.names, said) } else { ears.writer.spell(m.names, said) }
+}
+
+/// The rows made of the sound, and how many: none when it was told to stop, or for less than 50 ms.
+pub fn Ear.hear(m: Ear, x: [f32]) -> (Vec<f32>, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    if x.len() < 2 * WIN { return (Vec.new(), 0) }
     let (f, t) = m.listen(x)
     let y = m.first.apply(f, t)
     let d = m.first.n()
     for l in 0..m.layers.len() {
-        if ears.stop.Stop.asked() { return "" }
+        if ears.stop.Stop.asked() { return (Vec.new(), 0) }
         t = m.layers[l].go_on(mut y, t, d)
-        if t == 0 { return "" }
+        if t == 0 { return (Vec.new(), 0) }
         if l + 1 == m.halfway { m.tell(mut y, t, d) }
     }
-    let said = ears.writer.one_each(m.out, y, t, m.blank)
-    if m.lettered { ears.writer.lettered(m.names, said) } else { ears.writer.spell(m.names, said) }
+    (y, t)
 }
 
 /// The likely pieces of each row, brought back into it.
-fn Granite.tell(m: Granite, mut x: [f32], t: u64, d: u64) needs { std.tasks.Tasks } {
+fn Ear.tell(m: Ear, mut x: [f32], t: u64, d: u64) needs { std.tasks.Tasks } {
     let n = m.out.n()
     let b = std.num.min(ears.par.block(t, 2 * t * d * n), 16)
     std.tasks.par_for_chunks_mut(mut x, b * d, { _: u64, mut o: [f32] => {
@@ -57,9 +71,9 @@ fn Granite.tell(m: Granite, mut x: [f32], t: u64, d: u64) needs { std.tasks.Task
     } })
 }
 
-/// Rows of two frames of 10 ms, each its bands and how they change, and how many rows.
-fn Granite.listen(m: Granite, x: [f32]) -> (Vec<f32>, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
-    let t = (x.len() / HOP + 1) / 2
+/// Rows of two frames of 10 ms, each its bands and maybe how they change, and how many rows.
+fn Ear.listen(m: Ear, x: [f32]) -> (Vec<f32>, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let t = if m.changes { (x.len() / HOP + 1) / 2 } else { x.len() / HOP / 2 }
     let n = 2 * t
     let bins = m.take.n
     // silence up to the middle of the last frame, and past either end the sound is mirrored
@@ -84,6 +98,7 @@ fn Granite.listen(m: Granite, x: [f32]) -> (Vec<f32>, u64) needs { ears.stop.Sto
     } })
     let least = ears.num.largest(all) - 8.0
     for i in 0..all.len() { all[i] = (all[i].max(least) + 4.0) / 4.0 }
+    if !m.changes { return (all, t) }
     let out = Vec.with_capacity<f32>(2 * n * bins)
     for i in 0..n {
         ears.num.append(mut out, all[i * bins..(i + 1) * bins])
@@ -189,17 +204,15 @@ fn Conv.go_on(s: Conv, mut x: Vec<f32>, t: u64, d: u64) -> u64 needs { ears.stop
 
 // ---- reading it from the file
 
-const S: str = "stt.granite5_ctc"
-
-fn Layer.load(g: ears.gguf.Gguf, b: [u8], l: u64, d: u64, by: u64) -> Layer fails { ears.tensors.Wrong } {
+fn Layer.load(g: ears.gguf.Gguf, b: [u8], s: str, l: u64, d: u64, by: u64) -> Layer fails { ears.tensors.Wrong } {
     let k = "enc.blocks.$l"
-    let heads = g.setting("$S.encoder.n_heads", 1, 64)?
-    let e = g.setting("$S.encoder.head_dim", 8, 1024)?
-    let group = g.setting("$S.encoder.context_size", 1, 4096)?
-    let most = g.setting("$S.encoder.max_pos_emb", group - 1, 8192)?
-    let wide = g.setting("$S.encoder.intermediate", 8, 16384)?
-    let sees = g.setting("$S.encoder.conv_kernel_size", 1, 63)?
-    let w = d * g.setting("$S.encoder.conv_expansion", 1, 8)?
+    let heads = g.setting("$s.n_heads", 1, 64)?
+    let e = g.setting("$s.head_dim", 8, 1024)?
+    let group = g.setting("$s.context_size", 1, 4096)?
+    let most = g.setting("$s.max_pos_emb", group - 1, 8192)?
+    let wide = g.setting("$s.intermediate", 8, 16384) catch { _ => d * g.setting("$s.feedforward_mult", 1, 16)? }
+    let sees = g.setting("$s.conv_kernel_size", 1, 63)?
+    let w = d * g.setting("$s.conv_expansion", 1, 8)?
     if e % 8 != 0 || sees % 2 == 0 { fail ears.tensors.shape() }
     let all = g.vec(b, "$k.attn.rel_pos_emb.weight", (2 * most + 1) * e)?
     let far = Vec.with_capacity<f32>((2 * group - 1) * e)
@@ -229,25 +242,26 @@ fn Layer.load(g: ears.gguf.Gguf, b: [u8], l: u64, d: u64, by: u64) -> Layer fail
             by,
         },
         second: ears.fast.Forward.load(g, b, k, "2", d, wide)?,
-        norm: ears.fast.Norm.load(g, b, "$k.norm_out", d)?,
+        norm: ears.fast.Norm.load(g, b, if g.has("$k.norm_out.weight") { "$k.norm_out" } else { "$k.norm_post" }, d)?,
     }
 }
 
 /// A layer read on one of the threads, or what is wrong with it.
 struct Found { layer: Vec<Layer>, wrong: str }
 
-fn found(g: ears.gguf.Gguf, b: [u8], l: u64, d: u64, by: u64) -> Found {
-    let x = Layer.load(g, b, l, d, by) catch { e => return Found { layer: Vec.new(), wrong: e.why } }
+fn found(g: ears.gguf.Gguf, b: [u8], s: str, l: u64, d: u64, by: u64) -> Found {
+    let x = Layer.load(g, b, s, l, d, by) catch { e => return Found { layer: Vec.new(), wrong: e.why } }
     Found { layer: [x], wrong: "" }
 }
 
-/// The model of the GGUF file whose bytes are `b`.
-pub fn Granite.load(g: ears.gguf.Gguf, b: [u8]) -> Granite needs { std.tasks.Tasks } fails { ears.tensors.Wrong } {
-    let d = g.setting("$S.encoder.hidden", 32, 4096)?
+/// The ear whose settings start with `s`; `halfway`: after so many layers it is told what it would write so far.
+pub fn Ear.load(g: ears.gguf.Gguf, b: [u8], s: str, halfway: u64) -> Ear needs { std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let d = g.setting("$s.hidden", 32, 4096)?
     let bins = g.setting("stt.frontend.num_mels", 8, 256)?
     let half = FFT / 2 + 1
+    let takes = g.setting("$s.input_dim", 1, 4096)?
     if g.setting("stt.frontend.n_fft", 16, 4096)? != FFT || g.setting("stt.frontend.win_length", 16, 4096)? != WIN || g.setting("stt.frontend.hop_length", 1, 4096)? != HOP
-        || g.setting("$S.encoder.input_dim", 1, 4096)? != 4 * bins || g.word("stt.frontend.normalize", "") != "per_utterance" { fail ears.tensors.shape() }
+        || takes != 4 * bins && takes != 2 * bins || g.word("stt.frontend.normalize", "") != "per_utterance" { fail ears.tensors.shape() }
     let under = g.vec(b, "frontend.window", WIN)?
     let waves = Vec.with_capacity<f32>(2 * half * WIN)
     for q in 0u64..2 { for k in 0..half { for i in 0..WIN {
@@ -255,29 +269,35 @@ pub fn Granite.load(g: ears.gguf.Gguf, b: [u8]) -> Granite needs { std.tasks.Tas
         let a = 2.0 * std.f64.PI * (k * i % FFT).to_f64() / FFT.to_f64()
         waves.push((if q == 0 { a.cos() } else { a.sin() }).to_f32() * under[i])
     } } }
-    let halved = g.numbers.get("$S.encoder.subsample_layers") ?? []
+    let halved = g.numbers.get("$s.subsample_layers") ?? []
     let which: Vec<u64> = []
-    for l in 0..g.setting("$S.encoder.n_layers", 1, 128)? { which.push(l) }
-    let read = std.tasks.par_map_dynamic(which, 1) { l => found(g, b, l, d, if holds(halved, l) { 2 } else { 1 }) }
+    for l in 0..g.setting("$s.n_layers", 1, 128)? { which.push(l) }
+    let read = std.tasks.par_map_dynamic(which, 1) { l => found(g, b, s, l, d, if holds(halved, l) { 2 } else { 1 }) }
     let layers: Vec<Layer> = []
     for i in 0..read.len() {
         if read[i].wrong != "" { fail ears.tensors.Wrong { why: read[i].wrong.clone() } }
         layers.append_move(std.mem.take(mut read[i].layer))
     }
-    let all = g.setting("$S.encoder.output_dim", 2, 1 << 20)?
-    if g.pieces.len() < all { fail ears.tensors.shape() }
-    Granite {
+    let all = g.setting("$s.output_dim", 2, 1 << 20)?
+    Ear {
         waves: ears.linear.Packed.from_rows(waves, 2 * half, WIN),
         take: ears.linear.Packed.from_rows(g.vec(b, "frontend.mel_filterbank", bins * half)?, bins, half),
-        first: g.linear(b, "enc.input_linear", d, 4 * bins)?,
+        changes: takes == 4 * bins,
+        first: g.linear(b, "enc.input_linear", d, takes)?,
         layers,
-        halfway: g.setting("$S.encoder.self_cond_layer", 0, 128)?,
+        halfway,
         back: g.linear(b, "enc.ctc_bypass", d, all)?,
         out: g.linear(b, "enc.ctc_proj", all, d)?,
-        names: g.pieces.clone(),
-        lettered: ears.writer.are_lettered(g.pieces),
-        blank: g.setting("$S.blank_id", 0, all - 1)?,
     }
+}
+
+/// The model of the GGUF file whose bytes are `b`.
+pub fn Granite.load(g: ears.gguf.Gguf, b: [u8]) -> Granite needs { std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let s = "stt.granite5_ctc"
+    let ear = Ear.load(g, b, "$s.encoder", g.setting("$s.encoder.self_cond_layer", 0, 128)?)?
+    if g.pieces.len() < ear.out.n() { fail ears.tensors.shape() }
+    let blank = g.setting("$s.blank_id", 0, ear.out.n() - 1)?
+    Granite { ear, names: g.pieces.clone(), lettered: ears.writer.are_lettered(g.pieces), blank }
 }
 
 fn holds(all: [f64], l: u64) -> bool {

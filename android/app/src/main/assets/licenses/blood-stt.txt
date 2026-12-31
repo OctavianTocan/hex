@@ -58,6 +58,9 @@ made public:
 - **SenseVoice** (`ears/sense.blood`), Alibaba's [SenseVoice](https://github.com/FunAudioLLM/SenseVoice), **Granite Speech 5.0**
   (`ears/granite.blood`), IBM's, and **Moonshine** (`ears/moonshine.blood`), Useful Sensors'
   [Moonshine](https://github.com/moonshine-ai/moonshine): the designs, read from transcribe.cpp (MIT), whose files they open.
+- **Qwen3-ASR** (`ears/qwen.blood`), Alibaba's [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR), **Canary-Qwen**
+  (`ears/salm.blood`), NVIDIA's, **Granite Speech 4.1** (`ears/asker.blood`), IBM's, and **Voxtral** (`ears/voxtral.blood`),
+  Mistral's: the designs and what each is asked, read from transcribe.cpp (MIT), whose files they open.
 - **The detector that tells a voice from music** (`ears/hark.blood`): Xiaohongshu's
   [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD) (Apache-2.0), read from [audio.cpp](https://github.com/0xShug0/audio.cpp)
   (MIT), whose file it opens.
