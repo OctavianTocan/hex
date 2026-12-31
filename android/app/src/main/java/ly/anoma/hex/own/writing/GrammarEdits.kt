@@ -26,7 +26,9 @@ internal object GrammarEdits {
                 else maxOf(scores[i + 1][j], scores[i][j + 1])
         }
         if (maxOf(a.size, b.size) > 5 && scores[0][0] * 2 < maxOf(a.size, b.size)) return null
-        val result = mutableListOf<Issue>()
+        /** Which pieces of [before] become which of [after]. */
+        class Change(val left: Int, var end: Int, val right: Int, var to: Int)
+        val changes = ArrayList<Change>()
         var i = 0
         var j = 0
         while (i < a.size || j < b.size) {
@@ -42,11 +44,18 @@ internal object GrammarEdits {
                     do { left--; right-- } while (left > 0 && right > 0 && a[left].value.isBlank())
                 } else if (i < a.size && j < b.size) { i++; j++ } else return null
             }
-            val from = a[left].range.first
-            val old = before.substring(from, a[i - 1].range.last + 1)
-            val fix = after.substring(b[right].range.first, b[j - 1].range.last + 1)
-            if (old.length > 64 || fix.length > 64 || from < (result.lastOrNull()?.end ?: 0) ||
-                old.isBlank() || fix.isBlank() || '\n' in old || '\n' in fix) continue
+            // Two changes that hold on to the same word are one.
+            val last = changes.lastOrNull()
+            if (last != null && left < last.end) { last.end = i; last.to = j } else changes += Change(left, i, right, j)
+        }
+        val result = mutableListOf<Issue>()
+        for (one in changes) {
+            val from = a[one.left].range.first
+            val old = before.substring(from, a[one.end - 1].range.last + 1)
+            val fix = after.substring(b[one.right].range.first, b[one.to - 1].range.last + 1)
+            // Each is offered by itself, so none of them alone may add, drop or change a number either.
+            if (protectedParts(old) != protectedParts(fix)) return null
+            if (old.length > 64 || fix.length > 64 || old.isBlank() || fix.isBlank() || '\n' in old || '\n' in fix) continue
             result += Issue(from, old, fix, R.string.grammar_model, R.string.grammar_model_why, Grammar.By.Model)
         }
         return result.takeIf { it.isNotEmpty() }

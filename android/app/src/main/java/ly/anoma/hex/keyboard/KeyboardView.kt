@@ -79,7 +79,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         context.getSharedPreferences("own.moves",0).registerOnSharedPreferenceChangeListener(voiceChanged)
     }
     override fun onDetachedFromWindow() {
-        stopReading()
+        freeStrip()
         context.getSharedPreferences("own.moves",0).unregisterOnSharedPreferenceChangeListener(voiceChanged)
         grammar.reset()
         clearPreviews()
@@ -207,6 +207,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     override fun shown(slots: List<Suggestion?>, typed: String) {
         if (ime.engine.exerciseField) return phrases.clear()
+        if (meeting != null && typed.isNotEmpty()) freeStrip() // Somebody types on.
         strip.suggestions(slots, typed)
         checkGrammar()
         if (strip.recording || strip.choosing || asking || keys.emojiOpen || ime.engine.revisiting || ime.engine.checkingWord || ime.engine.wordOffer != null) return phrases.clear()
@@ -311,7 +312,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** Emoji in place of the strip and the keys, the window's height unchanged (Gboard's panel
      * replaces its toolbar too); ABC brings both back. Never in the strip without keys, which has no page for it. */
     fun openEmoji() {
-        stopReading()
+        freeStrip()
         if (asking) return // The line takes words. Its own instruction can ask for emoji.
         if (compact || strip.recording) return
         grammar.cancel(); clearPreviews(); edit?.visibility = GONE
@@ -335,7 +336,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     // A hardware strip stays short during checks. Expand only on an explicit review tap.
     private fun showMenu(review: Boolean) {
         if ((compact && !review) || strip.recording) return
-        dropAsk(); stopReading()
+        dropAsk(); freeStrip()
         grammar.cancel(); clearPreviews(); closeEmoji()
         resizeMenu()
         keys.visibility = GONE; menu.appear()
@@ -355,7 +356,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** Reads the selection or the field aloud, in the strip's place. */
     fun readAloud() {
         if (compact || strip.recording || asking) return
-        stopReading()
+        freeStrip()
         val text = when (val found = ime.engine.readable()) {
             is ly.anoma.hex.own.Readable.Text -> found.text
             else -> return android.widget.Toast.makeText(context, if (found == ly.anoma.hex.own.Readable.Empty) R.string.read_nothing
@@ -363,23 +364,36 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         }
         closeEmoji(); clearPreviews()
         lateinit var read: ly.anoma.hex.own.ReadAloud
-        val bar = ReadBar(context, stop = ::stopReading) { if (read.state == ly.anoma.hex.own.ReadAloud.State.Paused) read.resume() else read.pause() }
+        val bar = ReadBar(context, stop = ::freeStrip) { if (read.state == ly.anoma.hex.own.ReadAloud.State.Paused) read.resume() else read.pause() }
         read = ly.anoma.hex.own.ReadAloud(context, text, ime.engine.writes ?: java.util.Locale.getDefault().language, tell = { now ->
             if (reading?.first === now) {
                 bar.show(now)
                 // Its end is seen, and what went wrong can be read, before the strip comes back.
-                if (now.state == ly.anoma.hex.own.ReadAloud.State.Over) postDelayed({ if (reading?.first === now) stopReading() }, 350)
+                if (now.state == ly.anoma.hex.own.ReadAloud.State.Over) postDelayed({ if (reading?.first === now) freeStrip() }, 350)
             }
         }, word = bar::beat)
         reading = read to bar
         bar.show(read)
+        takeStrip(bar)
+    }
+    private var meeting: ly.anoma.hex.own.MeetingBar? = null
+    /** The meeting that records, in the strip's place for a moment. False while something else has that place. */
+    fun showMeeting(): Boolean {
+        if (strip.recording || asking) return false
+        freeStrip(); closeEmoji(); clearPreviews()
+        meeting = ly.anoma.hex.own.MeetingBar(ime, ::freeStrip).also { takeStrip(it) }
+        return true
+    }
+    private fun takeStrip(bar: View) {
         addView(bar, indexOfChild(strip), LayoutParams(-1, strip.stripHeight))
         strip.visibility = GONE; bar.fadeIn()
     }
-    fun stopReading() {
-        val (read, bar) = reading ?: return
-        reading = null
-        read.stop(); removeView(bar)
+    /** What stands in the strip's place goes, and a voice that reads stops. */
+    fun freeStrip() {
+        val bar = reading?.second ?: meeting ?: return
+        reading?.first?.stop()
+        reading = null; meeting = null
+        removeView(bar)
         if (!asking && !keys.emojiOpen) { strip.appear(); strip.update() }
     }
     private var ask: AskBar? = null
@@ -389,7 +403,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** Type a change: its line takes the strip's place and the top bar's, so the keys stay where they are. */
     fun askForChange(kept: ly.anoma.hex.own.Written?, versions: List<String>) {
         if (compact || strip.recording || asking || ime.engine.secure) return
-        stopReading()
+        freeStrip()
         closeMenu(); closeEmoji()
         grammar.cancel(); clearPreviews()
         val top = edit?.takeIf { it.visibility == VISIBLE }?.rowHeight ?: 0
@@ -549,5 +563,5 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }
     /** The editor went away: the next one starts on the letters. */
     fun clearTranscript() { take++; input = null; cursor = false; panel = false; strip.panel(false); draft.clear(); live.clear(); strip.clearTranscript() }
-    fun reset() { stopReading(); phrases.newField(); clearTranscript(); clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); dropAsk(); grammar.reset() }
+    fun reset() { freeStrip(); phrases.newField(); clearTranscript(); clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); dropAsk(); grammar.reset() }
 }

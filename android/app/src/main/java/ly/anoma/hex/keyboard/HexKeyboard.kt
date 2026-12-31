@@ -355,6 +355,8 @@ class HexKeyboard : InputMethodService() {
 
     /** What the small bar is made of: the editing toolbar, the tools and the words. */
     private fun barParts() = Triple(feedback.voiceBarEditing, feedback.voiceBarTools, feedback.voiceBarWords)
+    /** False where there is no place for it: the small voice bar. */
+    internal fun showMeeting() = view?.takeIf { bar == null }?.showMeeting() == true
     private var shownParts: Triple<Boolean, Boolean, Boolean>? = null
     /** A tool that needs the keys brings them back for it. The small bar stays the choice for the next field. */
     private fun useFromBar(tool: ly.anoma.hex.own.BarTool) {
@@ -635,7 +637,7 @@ class HexKeyboard : InputMethodService() {
             return false
         }
         // The microphone would hear it.
-        view?.stopReading()
+        view?.freeStrip()
         // Hardware shortcuts can arrive while the picker hides the microphone strip.
         view?.closeEmoji()
         view?.clearPreviews()

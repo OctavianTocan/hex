@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.edit
 import ly.anoma.hex.MainActivity
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.HexKeyboard
@@ -28,6 +29,7 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
     Emoji(R.drawable.ic_emoji, R.string.keyboard_emoji),
     Edit(R.drawable.ic_own_edit, R.string.own_edit),
     Clipboard(R.drawable.ic_clipboard, R.string.keyboard_menu_clipboard),
+    Meeting(R.drawable.ic_own_meeting, R.string.meeting),
     Names(R.drawable.ic_own_names, R.string.own_screen, standing = false),
     Grammar(R.drawable.ic_own_grammar, R.string.grammar, standing = false),
     Rewrite(R.drawable.ic_own_rewrite, R.string.own_rewrite),
@@ -37,7 +39,6 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
     OneHanded(R.drawable.ic_own_hand, R.string.own_one_handed, standing = false),
     Paste(R.drawable.ic_paste, R.string.keyboard_tool_paste),
     Private(R.drawable.ic_own_private, R.string.own_private, standing = false),
-    Meeting(R.drawable.ic_own_meeting, R.string.meeting),
     Annotate(R.drawable.ic_own_annotate, R.string.annotate),
     Undo(R.drawable.ic_undo, R.string.own_tool_undo);
 
@@ -74,6 +75,20 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
         fun arrange(context: Context, tools: List<Pair<BarTool, Boolean>>) {
             KeyLook(context).tools = saved(tools)
         }
+        /** Meetings start from the keyboard, so their key stands among the first, once also where the tools were arranged before. */
+        fun bringMeeting(context: Context) {
+            val prefs = context.getSharedPreferences(KeyLook.FILE, Context.MODE_PRIVATE)
+            if (prefs.getBoolean(BROUGHT, false)) return
+            prefs.edit { putBoolean(BROUGHT, true) }
+            if (KeyLook(context).tools.isEmpty()) return
+            val tools = arranged(context); val on = tools.filter { it.second }.map { it.first }
+            if (on.indexOf(Meeting) in 0 until FIRST) return
+            val rest = tools.filter { it.first != Meeting }
+            val at = on.filter { it != Meeting }.getOrNull(FIRST - 1)?.let { next -> rest.indexOfFirst { it.first == next } } ?: rest.size
+            arrange(context, rest.take(at) + (Meeting to true) + rest.drop(at))
+        }
+        private const val BROUGHT = "meetingBrought"
+        private const val FIRST = 4
         fun saved(tools: List<Pair<BarTool, Boolean>>) = tools.joinToString(",") { (tool, on) -> if (on) tool.name else "-" + tool.name }
     }
 }
@@ -81,6 +96,7 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
 /** Does what [tool] says. Pages opened from the Hex menu go back to it, the others to the keys. */
 internal fun KeyboardView.use(tool: BarTool, ime: HexKeyboard) {
     val menu = choosing
+    if (tool == BarTool.Meeting) closeMenu() // Its bar takes the strip's place.
     if (!tool.needsKeys) { tool.run(ime); return closeMenu() }
     when (tool) {
         BarTool.Emoji -> openEmoji()
@@ -103,8 +119,7 @@ internal fun BarTool.run(ime: HexKeyboard) {
         BarTool.Names -> PictureNames.scan(ime)
         BarTool.Theme -> ime.openSettings(MainActivity.PAGE_THEME)
         BarTool.Settings -> ime.openSettings(null)
-        BarTool.Meeting -> ime.startActivity(android.content.Intent(ime, MeetingActivity::class.java)
-            .setAction(if (MeetingLink.live == null) MeetingActivity.RECORD else null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        BarTool.Meeting -> MeetingStart.tap(ime)
         BarTool.Annotate -> ime.startActivity(android.content.Intent(ime, AnnotateActivity::class.java).putExtra(AnnotateActivity.APP, ime.currentInputEditorInfo?.packageName)
             .setAction(AnnotateLink.next).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         BarTool.Private -> { PrivateTyping.turn(ime, !PrivateTyping.on(ime)); ime.engine.privacyChanged() }

@@ -44,10 +44,10 @@ internal class Typing(private val assets: File) {
 
     private val models = HashMap<String, TypingModel>()
     private val decoders = HashMap<String, SpatialDecoder>()
-    private fun decoder(language: String) = decoders.getOrPut(language) {
+    internal fun decoder(language: String) = decoders.getOrPut(language) {
         SpatialDecoder(models.getOrPut(language) { TypingModel.file(File(assets, "typing/$language.hextm"), language) })
     }
-    private val grid = run {
+    internal val grid = run {
         val rows = KeyboardLetters.rows("en")
         KeyGrid(buildMap {
             for ((row, letters) in rows.withIndex()) for ((i, c) in letters.withIndex())
@@ -58,6 +58,9 @@ internal class Typing(private val assets: File) {
     internal class Strip : KeyboardSurface {
         var bind: (String, Int) -> KeyboardEngine.SlotAction? = { _, _ -> null }
         var slots = arrayOfNulls<KeyboardEngine.SlotAction>(3)
+        /** The key that is ringed as the likely next one. */
+        var next: Char? = null
+        override fun nextLetter(letter: Char?) { next = letter }
         override fun showPage(page: KeyboardPage) {}
         override fun shown(slots: List<Suggestion?>, typed: String) {
             this.slots = Array(3) { i -> slots.getOrNull(i)?.let { bind(it.text, i + 1) } }
@@ -65,16 +68,17 @@ internal class Typing(private val assets: File) {
         override fun undoDictation(shown: Boolean) {}
     }
 
-    inner class Run(private val way: Way, start: String, caret: Int) {
+    inner class Run(private val way: Way, start: String, caret: Int, kind: Int = SENTENCES, set: TypingPreferences.() -> Unit = {}) {
         val field = Field(start, caret)
         private val ime = Ime(field)
         private val later = Later()
-        private val strip = Strip()
+        val strip = Strip()
         private val prefs = TypingPreferences(Memory()).also {
+            it.set()
             if (way.plain) { it.autocorrect = false; it.marksTakeFixSpace = false; it.marksKeepSpace = false; it.closingQuoteTakesSpace = false }
         }
         private var composed = false
-        private val engine = KeyboardEngine(InputConnectionTarget(ime), prefs, { Spoken.English }, { "en" }, ::decoder, clock = { later.now }, main = later,
+        val engine = KeyboardEngine(InputConnectionTarget(ime), prefs, { Spoken.English }, { "en" }, ::decoder, clock = { later.now }, main = later,
             secondLanguage = { way.second }, wholeSentence = { !way.plain }, predictionSettings = { error("Nothing is measured here") })
         /** Every text the field had so far, split at the cursor: what an undo may bring back. */
         private val had = arrayListOf(field.left to field.right)
@@ -86,7 +90,7 @@ internal class Typing(private val assets: File) {
             engine.surface = strip
             strip.bind = { text, at -> engine.bindSuggestion(text, at) }
             engine.startInput(EditorInfo().apply {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                inputType = kind
                 initialSelStart = caret; initialSelEnd = caret
             })
             engine.configureTyping()
@@ -311,6 +315,7 @@ internal class Typing(private val assets: File) {
     var broken = 0
 
     companion object {
+        const val SENTENCES = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         private val start = Go("cursor to the start") { 0 to 0 }
         private val end = Go("cursor to the end") { it.text.length to it.text.length }
         private val back = Go("cursor one back") { if (it.from > 0) it.from - 1 to it.from - 1 else null }
