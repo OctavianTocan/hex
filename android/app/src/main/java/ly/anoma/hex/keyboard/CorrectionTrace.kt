@@ -9,7 +9,7 @@ import org.json.JSONObject
  * of slip, the language and the settings. */
 internal object CorrectionTrace {
     enum class Reason {
-        PICK_ADVANCE, PICK_INSERT, PICK_HOLD, PICK_UNVERIFIED,
+        PICK_ADVANCE, PICK_INSERT, PICK_HOLD, PICK_UNVERIFIED, PICK_OPPORTUNITY, PICK_ACCEPTED,
         ACCEPTED_SPACE_CONSUMED, MANUAL_PERIOD, MARK_HOLD, MARK_PAD, MARK_UNCHANGED,
         DECODER_OPPORTUNITY, DECODER_CANDIDATE, PACK_PICK,
         CORRECTION_ON_SPACE, CORRECTION_ON_MARK,
@@ -61,6 +61,10 @@ internal object CorrectionTrace {
             listOf(it.optString("reason"), it.optString("slip"), it.optString("language")).filter(String::isNotEmpty)
                 .joinToString(" · ") { part -> part.lowercase().replace('_', ' ') }
         }.eachCount().entries.sortedByDescending { it.value }.joinToString("\n") { (what, count) -> "$count × $what" }
+        val manualCandidates=rows.filter{it.optString("reason")==Reason.PICK_OPPORTUNITY.name}.mapNotNull{it.optString("episode").takeIf(String::isNotEmpty)}.toSet()
+        val manualAccepted=rows.filter{it.optString("reason")==Reason.PICK_ACCEPTED.name&&it.optString("episode") in manualCandidates}.map{it.optString("episode")}.distinct().size
+        val manualFix=rows.filter{it.optString("reason")==Reason.FIXED_BY_HAND.name&&it.optString("episode") in manualCandidates}.map{it.optString("episode")}.distinct().size
+        val picks=if(manualCandidates.isNotEmpty())"Displayed picks attempted: ${manualCandidates.size} · accepted: $manualAccepted · linked spelling fixes: $manualFix" else ""
         val comparisons=rows.filter{it.optString("reason") in setOf(Reason.DECODER_OPPORTUNITY.name,Reason.DECODER_CANDIDATE.name,Reason.CORRECTION_ON_SPACE.name,Reason.CORRECTION_ON_MARK.name)}
             .groupBy{row->val selected=Regex("(?:^| )packs=(\\d+)").find(row.optString("settings"))?.groupValues?.get(1)?:"unknown"
                 row.optString("language").ifEmpty{"unknown"}+" · "+selected+" packs"}
@@ -72,7 +76,7 @@ internal object CorrectionTrace {
             .groupBy{it.optLong("time")/86_400_000L}.toSortedMap().entries.toList().takeLast(7).joinToString("\n"){(day,events)->
                 val n=events.count{it.optString("reason")==Reason.DECODER_OPPORTUNITY.name};val a=events.size-n
                 "${java.time.LocalDate.ofEpochDay(day)} UTC: $n opportunities, $a replacements"}
-        return funnel+listOf(comparisons,days,bySource,breakdown).filter(String::isNotBlank).joinToString("\n\n")
+        return funnel+listOf(picks,comparisons,days,bySource,breakdown).filter(String::isNotBlank).joinToString("\n\n")
     }
 }
 

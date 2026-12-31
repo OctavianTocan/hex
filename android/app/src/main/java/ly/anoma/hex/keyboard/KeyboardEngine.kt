@@ -2146,7 +2146,12 @@ internal class KeyboardEngine(
         }
         val w = word ?: return false
         if (pickSwiped(text)) return false
-        val packRank=lastShown.indexOfFirst{it?.pack==true&&sameSpelling(it.text,text)}
+        val rank=lastShown.indexOfFirst{it!=null&&sameSpelling(it.text,text)}
+        val displayed=lastShown.getOrNull(rank)
+        val pickEpisode=if(displayed!=null&&CorrectionTrace.active&&measureField())ly.anoma.hex.own.KeyboardStats.id()else 0L
+        val pickSource=when{displayed?.pack==true->"pack";displayed?.kind==Suggestion.Kind.Typed->"literal";displayed?.kind==Suggestion.Kind.Fix->"decoder_fix";else->"suggestion"}
+        val pickDetails=if(rank>=0)mapOf("rank" to rank+1,"visibleOptions" to lastShown.count{it!=null})else emptyMap()
+        if(pickEpisode>0)trace(Reason.PICK_OPPORTUNITY,language=w.decoder.model.language,episode=pickEpisode,origin=pickSource,details=pickDetails)
         edited()
         if (secure || (symbols && w.token.isEmpty())) return false
         val old = w.token
@@ -2182,7 +2187,10 @@ internal class KeyboardEngine(
             selEnd = selStart
             recordExpectedCaret(selStart)
         } else if (!replace(old, inserted)) return false
-        if(packRank>=0)trace(Reason.PACK_PICK,language=w.decoder.model.language,episode=ly.anoma.hex.own.KeyboardStats.id(),origin="pack",details=mapOf("rank" to packRank+1))
+        if(pickEpisode>0){
+            trace(Reason.PICK_ACCEPTED,language=w.decoder.model.language,episode=pickEpisode,origin=pickSource,details=pickDetails)
+            if(displayed?.pack==true)trace(Reason.PACK_PICK,language=w.decoder.model.language,episode=pickEpisode,origin="pack",details=pickDetails)
+        }
         // Adaptive touch: a pick of the same length teaches the letters it changed, and tapping what was typed over the
         // fix space would make teaches all of them.
         teacher?.let { t ->
@@ -2198,11 +2206,11 @@ internal class KeyboardEngine(
             if (keptBefore != null) { learn(w, old, keptBefore); leaveAlone(old) }
             over?.let { (language, fix) -> if (!sameSpelling(fix, old)) {
                 feedback.undo(language, old, fix)
-                trace(Reason.TYPED_KEPT, old, fix, language)
+                trace(Reason.TYPED_KEPT, old, fix, language,pickEpisode,pickSource)
             } }
             // A completion is no mistake; a spelling a letter or two away is one autocorrect left alone.
             if (keptBefore == null && old.isNotEmpty() && !plain(text).startsWith(plain(old)) &&
-                ly.anoma.hex.own.SentenceCheck.near(plain(old), plain(text))) trace(Reason.FIXED_BY_HAND, old, text, w.decoder.model.language)
+                ly.anoma.hex.own.SentenceCheck.near(plain(old), plain(text))) trace(Reason.FIXED_BY_HAND, old, text, w.decoder.model.language,pickEpisode,pickSource)
             if (old.isNotEmpty() && !exactField) guard("learning", Unit) { changed(old, text, b.dropLast(old.length)) }
             leaveAlone(text)
             // Looser fast taps: a correction picked for a fast word says its taps strayed further than they were read.
