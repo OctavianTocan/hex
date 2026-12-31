@@ -4,8 +4,9 @@ root=Path(__file__).resolve().parents[3]; src=root/'android/app/src/main/java/ly
 service=(src/'own/speech/PlaybackService.kt').read_text(); read=(src/'own/speech/ReadAloud.kt').read_text(); voice=(src/'own/speech/Voicing.kt').read_text(); bar=(src/'keyboard/ReadBar.kt').read_text(); keyboard=(src/'keyboard/KeyboardView.kt').read_text(); manifest=(root/'android/app/src/main/AndroidManifest.xml').read_text()
 assert 'FOREGROUND_SERVICE_MEDIA_PLAYBACK' in manifest and 'android:name=".own.PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback"' in manifest
 assert 'startForegroundService(PlaybackService.intent(context, next.ticket))' in service and 'startForeground(NOTE, note(wanted), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)' in service
-assert 'if (Playback.owns(wanted)) Playback.ready(wanted, this) else retire(wanted)' in service and 'rules.ready(ticket)' in service
+assert 'if (Playback.owns(wanted)) Playback.ready(wanted, this) else retire(wanted, startId)' in service and 'rules.ready(ticket)' in service
 assert 'if (wanted == ticket && Playback.owns(wanted)) Playback.finish(wanted, false)' in service and 'START_NOT_STICKY' in service
+assert 'if (startId == null) stopSelf() else stopSelf(startId)' in service
 assert 'if (!rules.close(ticket)) return' in service and 'if (ticket != owner) return' in service and 'current.service?.retire(ticket)' in service and 'stopForeground(STOP_FOREGROUND_REMOVE)' in service
 assert '.putExtra(TICKET, ticket)' in service and '.putExtra(TICKET, owner)' in service and service.count('putExtra(')==2
 assert 'Notification.VISIBILITY_SECRET' in service and 'FLAG_IMMUTABLE' in service and 'setContentText(getString(R.string.read_note))' in service

@@ -9,6 +9,7 @@
     <string name="read_fallback">The selected voice could not start. Getting the phone’s voice ready.</string>
     <string name="read_blocked">Audio playback is unavailable. Stop and try again.</string>
     <string name="read_stalled">No audio came through. Stop and try again or choose another voice.</string>
+    <string name="read_stopped">Reading stopped</string>
     <string name="read_paused">Reading paused</string>
     <string name="read_note">Reading aloud in the keyboard. Stop here or in the bar.</string>
     <string name="read_nothing">There is no text to read.</string>

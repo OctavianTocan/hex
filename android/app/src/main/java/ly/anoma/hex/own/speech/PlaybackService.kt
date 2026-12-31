@@ -75,19 +75,20 @@ class PlaybackService : Service() {
             if (ticket == 0L) stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (intent?.action != START || wanted == 0L) { stopSelf(startId); return START_NOT_STICKY }
+        if (intent?.action != START || wanted == 0L) { if (ticket == 0L) stopSelf(startId); return START_NOT_STICKY }
         // A canceled start still balances startForegroundService promptly, without granting playback. Do not retire a
         // newer active service for a stale command. Notifications contain only the generic action and opaque ticket.
         if (!Playback.owns(wanted) && ticket != 0L && Playback.owns(ticket)) return START_NOT_STICKY
         ticket = wanted
         try { startForeground(NOTE, note(wanted), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) }
-        catch (_: RuntimeException) { Playback.finish(wanted, true); retire(wanted); return START_NOT_STICKY }
-        if (Playback.owns(wanted)) Playback.ready(wanted, this) else retire(wanted)
+        catch (_: RuntimeException) { Playback.finish(wanted, true); retire(wanted, startId); return START_NOT_STICKY }
+        if (Playback.owns(wanted)) Playback.ready(wanted, this) else retire(wanted, startId)
         return START_NOT_STICKY
     }
-    internal fun retire(owner: Long) {
+    internal fun retire(owner: Long, startId: Int? = null) {
         if (ticket != owner) return
-        ticket = 0; runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }; stopSelf()
+        ticket = 0; runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        if (startId == null) stopSelf() else stopSelf(startId)
     }
     override fun onDestroy() {
         val old = ticket; ticket = 0
