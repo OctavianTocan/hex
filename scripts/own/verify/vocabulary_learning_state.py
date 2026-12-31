@@ -42,9 +42,19 @@ while todo:
         if s.retired:assert t.retired and t.disk==0
         if t not in seen:seen.add(t);todo.append(t)
 assert len(witness)==6
-# Negative controls matching historical and dangerous failures.
-assert State(0,False,(),4,3,False).disk<State(0,False,(),4,3,False).generation  # reset dirty before failed write loses accounting
-assert State(0,False,(),4,4,True).disk!=0  # late write after forget resurrects file
+# Negative controls execute the two old/unsafe transitions and demonstrate their concrete counterexamples.
+def lose_failed_write(s):
+    v,_=s.pending[0]
+    return State(0,False,s.pending[1:],s.generation,s.disk,s.retired)
+failed=lose_failed_write(State(0,False,((4,1),),4,3,False))
+assert failed.disk<failed.generation and not failed.dirty and not failed.pending
+print('negative witness: mutate -> snapshot -> failed write marked clean -> unsaved generation lost')
+def late_retired_write(s):
+    v,_=s.pending[0]
+    return State(s.dirty,s.scheduled,s.pending[1:],s.generation,v,s.retired)
+resurrected=late_retired_write(State(0,False,((4,1),),4,0,True))
+assert resurrected.retired and resurrected.disk!=0
+print('negative witness: mutate -> queued snapshot -> forget -> late obsolete write resurrects store')
 # Outcomes may link only with the same nonzero episode and observed acceptance; old/unlinked events don't increase undo count.
 for accepted in range(8):
  for undone in range(8):
