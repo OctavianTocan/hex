@@ -5,6 +5,10 @@ import ly.anoma.hex.keyboard.CursorRuler
 import ly.anoma.hex.keyboard.CustomHeight
 import ly.anoma.hex.keyboard.HardwareShortcut
 import ly.anoma.hex.keyboard.HeldDeleteWords
+import ly.anoma.hex.keyboard.HintShape
+import ly.anoma.hex.keyboard.HintColor
+import ly.anoma.hex.keyboard.HintMotion
+import ly.anoma.hex.keyboard.HintLook
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.HoldSpace
 import ly.anoma.hex.keyboard.KeyClick
@@ -213,6 +217,10 @@ internal object SettingsSchema {
         flag("suggestions.copied_text", TYPING, TypingPreferences.OFFER_COPIED, true, "Needs clipboard history")
         flag("suggestions.password_manager", TYPING, TypingPreferences.PASSWORD_MANAGER_SUGGESTIONS, true)
         flag("suggestions.next_key", TYPING, TypingPreferences.NEXT_KEY, false, "Marks the letter that nearly always comes next")
+        choice("suggestions.next_key_shape", TYPING, TypingPreferences.NEXT_KEY_SHAPE, named<HintShape>(), HintShape.Outline.name, "Visual cue only; needs next_key")
+        choice("suggestions.next_key_color", TYPING, TypingPreferences.NEXT_KEY_COLOR, named<HintColor>(), HintColor.Accent.name, "Adaptive contrast; needs next_key")
+        choice("suggestions.next_key_motion", TYPING, TypingPreferences.NEXT_KEY_MOTION, named<HintMotion>(), HintMotion.Expand.name, "One entrance; Android motion and power policy still applies")
+        number("suggestions.next_key_strength", TYPING, TypingPreferences.NEXT_KEY_STRENGTH, percent(HintLook.STRENGTH), HintLook.DEFAULT_STRENGTH, "Visual emphasis only")
         flag("suggestions.prediction_model", OWN, "usePredictionModel", true, "Uses the downloaded model when it is there")
         add(Setting("ghost_text.enabled", MOVES, "phrases", Takes.Flag, true, now = { Moves.of(it).phrases }, writes = { mapOf("phrases" to it, "phraseCursor" to null) }))
         choice("ghost_text.source", MOVES, "phraseModel", options("built_in", "lfm", "nano", "classic"), 0)

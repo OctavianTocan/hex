@@ -16,6 +16,10 @@ import ly.anoma.hex.keyboard.KeyVibration
 import ly.anoma.hex.keyboard.KeyboardHeight
 import ly.anoma.hex.keyboard.KeyColor
 import ly.anoma.hex.keyboard.HoldSpace
+import ly.anoma.hex.keyboard.HintShape
+import ly.anoma.hex.keyboard.HintColor
+import ly.anoma.hex.keyboard.HintMotion
+import ly.anoma.hex.keyboard.HintLook
 import ly.anoma.hex.speech.Spoken
 
 /** Our Hex starts with what Google's keyboard does by itself: many of the switches that are off in Hex are on here. */
@@ -129,6 +133,19 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var nextKey: Boolean
         get() = prefs.getBoolean(NEXT_KEY, false)
         set(value) { prefs.edit().putBoolean(NEXT_KEY, value).apply() }
+    var nextKeyShape: HintShape
+        get() = prefs.getString(NEXT_KEY_SHAPE, null).let { name -> HintShape.entries.firstOrNull { it.name == name } } ?: HintShape.Outline
+        set(value) { prefs.edit().putString(NEXT_KEY_SHAPE, value.name).apply() }
+    var nextKeyColor: HintColor
+        get() = prefs.getString(NEXT_KEY_COLOR, null).let { name -> HintColor.entries.firstOrNull { it.name == name } } ?: HintColor.Accent
+        set(value) { prefs.edit().putString(NEXT_KEY_COLOR, value.name).apply() }
+    var nextKeyMotion: HintMotion
+        get() = prefs.getString(NEXT_KEY_MOTION, null).let { name -> HintMotion.entries.firstOrNull { it.name == name } } ?: HintMotion.Expand
+        set(value) { prefs.edit().putString(NEXT_KEY_MOTION, value.name).apply() }
+    var nextKeyStrength: Int
+        get() = prefs.getInt(NEXT_KEY_STRENGTH, HintLook.DEFAULT_STRENGTH).coerceIn(HintLook.STRENGTH)
+        set(value) { prefs.edit().putInt(NEXT_KEY_STRENGTH, value.coerceIn(HintLook.STRENGTH)).apply() }
+    val nextKeyLook get() = HintLook(nextKeyShape, nextKeyColor, nextKeyMotion, nextKeyStrength)
     /** Labs › Keyboard › Delete words when held › Initial delay: the gap after the first word, in ms (#3032). Kept
      * while the lab is off. */
     var deleteWordsDelay: Int
@@ -458,6 +475,10 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val SLIDE_DELETE = "slideDelete"
         const val SLIDE_DELETE_STEP = "slideDeleteStep"
         const val NEXT_KEY = "nextKey"
+        const val NEXT_KEY_SHAPE = "nextKeyShape"
+        const val NEXT_KEY_COLOR = "nextKeyColor"
+        const val NEXT_KEY_MOTION = "nextKeyMotion"
+        const val NEXT_KEY_STRENGTH = "nextKeyStrength"
         const val DELETE_WORDS = "deleteWords"
         const val DELETE_WORDS_DELAY = "deleteWordsDelay"
         const val DELETE_WORDS_SPEEDUP = "deleteWordsSpeedup"

@@ -60,7 +60,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     internal val spaceKey: KeyCap
     // Labs › Keyboard › Split keyboard when unfolded ([SplitKeys]): the space bar's twin on the right half, the bottom
     // row's empty middle.
-    private val spaceTwin: KeyCap
+    internal val spaceTwin: KeyCap
     private val bottomMiddle = SplitKeys.middleView(context)
     // The cells across each split row, or null while the keys are joined; the letter rows' own cells; and how far
     // right each right-half key moved, in cells. Touches are read back in the joined rows' coordinates.
@@ -752,7 +752,9 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         deleteKey?.isPressed = false
         ime.engine.cancelShift()
     }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); next.attached() }
     override fun onDetachedFromWindow() {
+        next.detached()
         exerciseGesture.cancel()
         cancelGestures()
         super.onDetachedFromWindow()

@@ -155,6 +155,7 @@ internal class KeyboardEngine(
         privateEditors.add(location)
         protectedDraft = true
         learnsTyping = false
+        hintTally.reset(); hintConsent = null; forgetNextKey()
         word?.retainContext = false
         word?.twin?.retainContext = false
         tracker.discard()
@@ -389,6 +390,7 @@ internal class KeyboardEngine(
     })
 
     fun startInput(attribute: EditorInfo) {
+        retireHints()
         offers.current = null
         lastPick = null
         honeySession++
@@ -443,6 +445,7 @@ internal class KeyboardEngine(
         if (onlyUnderlined(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) return
         val relocated = newSelStart != selStart || newSelEnd != selEnd
         if (relocated) {
+            forgetNextKey()
             val hadSpelling = liveSpelling != null || middleUndo != null
             if (expectedCaret != newSelStart || newSelStart != newSelEnd) clearSpaces()
             afterRead = false
@@ -757,6 +760,7 @@ internal class KeyboardEngine(
     /** The symbol pad's !?#: back to the symbol page. */
     fun symbolsPage() { adaptive?.forget(); resetTyping(); pad = null; symbols = true; more = false; symbolTyped = false; showPlane() }
     private fun resetTyping() {
+        forgetNextKey()
         invalidateChoices()
         tapOwner = null
         endComposing()
@@ -963,8 +967,44 @@ internal class KeyboardEngine(
     private var hintToken = ""
     private var hintEdit = -1
     @Volatile private var hintRequest = 0L
+    private val hintTally = HintTally()
+    private var hintConsent: KeyboardStats.Session? = null
+    private var hintTime = 0L
+    private var hintCandidate: Char? = null
+
+    private fun hintSession(): KeyboardStats.Session? {
+        val session = KeyboardStats.consent?.takeIf { measureField() }
+        if (session !== hintConsent) { hintTally.reset(); hintConsent = session }
+        return session
+    }
+    private fun flushHints() {
+        val session = hintConsent
+        val counts = hintTally.drain()
+        if (session != null && session === KeyboardStats.consent && counts.isNotEmpty())
+            KeyboardStats.event(session, "Next key cue", "local dictionary", "window", details = counts)
+    }
+    private fun finishHint(input: Char? = null) {
+        if (hintConsent != null && hintSession() != null) {
+            hintTally.finish(input?.let { it.lowercaseChar() == hintCandidate?.lowercaseChar() })
+            if (hintTally.full) flushHints()
+        }
+        hintCandidate = null
+    }
+    private fun retireHints() {
+        // These are already collected aggregate outcomes from the previous eligible field, not reads from its successor.
+        if (hintConsent != null && hintConsent === KeyboardStats.consent) flushHints() else hintTally.reset()
+        hintConsent = null
+        forgetNextKey()
+    }
     private fun forgetNextKey() {
+        if (hintWord == null && hintCandidate == null && hintConsent == null) return
+        finishHint()
         hintRequest++; hintWord = null; hintEdit = -1; hintToken = ""; surface?.nextLetter(null)
+    }
+    /** Called only when the actual keyboard drew a cue on a visible key, never for a settings sample. */
+    fun nextKeyDrawn(letter: Char) {
+        if (hintCandidate == letter && hintEdit == edits && hintWord === word && hintSession() != null)
+            hintTally.seen(KeyboardStats.now() - hintTime)
     }
     /** Prefer agreement; abstain on a close bilingual disagreement. If only one dictionary recognizes a
      * continuation it can still help, including when that dictionary is the secondary language. */
@@ -973,12 +1013,21 @@ internal class KeyboardEngine(
         if (!feedback.nextKey || w == null || secure || !learnsTyping || privately() || exactField || keyEventEditor) { forgetNextKey(); return }
         val typed = w.token; val at = edits
         if (hintWord === w && hintToken == typed && hintEdit == at) return
+        finishHint()
         hintWord = w; hintToken = typed; hintEdit = at
         val ticket = ++hintRequest
         surface?.nextLetter(null)
-        val primary = w.nextKey()
-        val secondary = w.twin?.takeIf { it.token == typed }?.nextKey()
-        if (primary == null && secondary == null) return
+        hintTime = KeyboardStats.now()
+        val session = hintSession()
+        if (session != null) hintTally.request()
+        // A newly typed prefix must not wait behind a long traversal for an old prefix.
+        val primary = w.nextKey { hintRequest != ticket }
+        val secondary = w.twin?.takeIf { it.token == typed }?.nextKey { hintRequest != ticket }
+        if (primary == null && secondary == null) {
+            if (session != null) hintTally.result(false, 0)
+            return
+        }
+        val began = hintTime
         val work = Runnable {
             if (hintRequest != ticket) return@Runnable
             val next = guard("next key",null) {
@@ -988,7 +1037,13 @@ internal class KeyboardEngine(
                     b.confidence - a.confidence >= .22 -> b.letter
                     else -> null }
             }
-            val show = Runnable { if (hintRequest == ticket && feedback.nextKey && !secure && learnsTyping && !privately() && word === w && w.token == typed && edits == at) surface?.nextLetter(next) }
+            val show = Runnable {
+                if (hintRequest == ticket && feedback.nextKey && !secure && learnsTyping && !privately() && !exactField && !keyEventEditor && word === w && w.token == typed && edits == at) {
+                    hintCandidate = next
+                    if (session != null && session === hintSession()) hintTally.result(next != null, KeyboardStats.now() - began)
+                    surface?.nextLetter(next)
+                }
+            }
             main?.post(show) ?: show.run()
         }
         background?.execute(work) ?: work.run()
@@ -1853,7 +1908,10 @@ internal class KeyboardEngine(
         if (hangulKey(text) && composeHangul(text[0])) return
         endComposing()
         val speed = keyIn()
-        if (text.length == 1 && text[0].isLetter()) surface?.beforePredictionKey(text)
+        if (text.length == 1 && text[0].isLetter()) {
+            if (!explicit) finishHint(text[0])
+            surface?.beforePredictionKey(text)
+        }
         edited(); kept.drop()
         val w = word
         if (w == null || symbols || !text.single().isLetter()) { type(text); return }
@@ -2299,6 +2357,7 @@ internal class KeyboardEngine(
             return
         }
         if (deliberate && surface?.acceptPrediction() == true) return
+        if (deliberate) finishHint(' ')
         val batch = surface?.composingPreview == true
         if (batch) target.beginBatch()
         try {
@@ -2829,6 +2888,7 @@ internal class KeyboardEngine(
 
     /** The editor or the keyboard went away: forget the word, never carry it to the next field. */
     fun leave() {
+        retireHints()
         honeySession++
         honeyRemoved = null
         kanaEdits.clear()
@@ -3043,6 +3103,7 @@ internal class KeyboardEngine(
     /** Any edit through the keys ends the Undo dictation offer, a signed dictation's effect on the next, and the
      * last key press's read of the text after the cursor. */
     private fun edited() {
+        forgetNextKey()
         lastPick = null
         invalidateChoices()
         instead = null

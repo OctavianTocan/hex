@@ -70,11 +70,19 @@ internal object KeyboardStats {
                 }
                 "$title\n$breakdown$latency"
             }.joinToString("\n\n")
+        val hints = records.filter { it.optString("task") == "Next key cue" }
+        val hintSummary = if (hints.isEmpty()) "" else {
+            fun sum(key: String) = hints.sumOf { it.optLong(key) }
+            val compared = sum("compared"); val matches = sum("matched"); val candidates = sum("candidates"); val drawn = sum("drawn")
+            val hit = if (compared == 0L) "no compared cues" else "$matches of $compared compared cues matched"
+            val latency = if (drawn == 0L) "no drawn cues" else "${sum("drawWithin32ms")} ≤32ms · ${sum("drawWithin100ms")} 33–100ms · ${sum("drawOver100ms")} >100ms"
+            "Next-key cue · ${sum("requests")} opportunities · $candidates candidates · $drawn drawn · ${sum("abstained")} abstained · ${sum("superseded")} superseded · $hit\n$latency (request to actual draw; not typing accuracy)"
+        }
         val learning=records.filter{it.optString("task") in setOf("Typing habits","Typing dictionary","Typing learning eligibility","typing-learning")}
         val counts=learning.asReversed().distinctBy{it.optString("task")+":"+it.optString("language")}.mapNotNull{row->
             val fields=listOf("words","pairs","pending","fixes","providerEntries","packCandidates","javaHeapMiB").filter{row.has(it)}
             if(fields.isEmpty())null else row.optString("language")+" · "+row.optString("task")+" · "+fields.joinToString(" · "){"$it ${row.optLong(it)}"}
         }.joinToString("\n")
-        return listOf(counts,report,key).filter(String::isNotBlank).joinToString("\n\n")
+        return listOf(hintSummary,counts,report,key).filter(String::isNotBlank).joinToString("\n\n")
     }
 }

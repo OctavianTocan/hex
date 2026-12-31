@@ -1,4 +1,28 @@
 <resources>
     <string name="next_key">Show the likely next key</string>
-    <string name="next_key_detail">A ring marks a likely next letter or space as you type. Both active languages can contribute. It stays on your phone, types nothing by itself, and stays away when it isn’t sure.</string>
+    <string name="next_key_detail">A highlight marks a likely next letter or space as you type. Both active languages can contribute. It stays on your phone, types nothing by itself, and stays away when it isn’t sure.</string>
+    <string name="next_key_look">Next-key highlight</string>
+    <string name="next_key_look_note">Appearance, animation and emphasis</string>
+    <string name="next_key_preview">Preview · likely E</string>
+    <string name="next_key_sample">Sample keys. These choices apply when Show the likely next key is on.</string>
+    <string name="next_key_replay">Replay</string>
+    <string name="next_key_shape">Appearance</string>
+    <string name="next_key_pose_outline">Outline</string>
+    <string name="next_key_pose_tint">Tint</string>
+    <string name="next_key_pose_underline">Underline</string>
+    <string name="next_key_pose_corners">Corners</string>
+    <string name="next_key_color">Colour</string>
+    <string name="next_key_accent">Theme accent</string>
+    <string name="next_key_ink">Key ink</string>
+    <string name="next_key_warm">Warm</string>
+    <string name="next_key_cool">Cool</string>
+    <string name="next_key_color_note">The colour adapts when it needs contrast against the key.</string>
+    <string name="next_key_animation">Entrance animation</string>
+    <string name="next_key_expand">Expand</string>
+    <string name="next_key_fade">Fade</string>
+    <string name="next_key_pulse">Pulse once</string>
+    <string name="next_key_sweep">Sweep once</string>
+    <string name="next_key_still">Still</string>
+    <string name="next_key_motion_note">One short entrance, then a still highlight. Android’s reduced motion and power saving still apply.</string>
+    <string name="next_key_strength">Emphasis</string>
 </resources>

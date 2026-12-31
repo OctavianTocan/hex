@@ -345,7 +345,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Haptics -> ly.anoma.hex.own.HapticsPage(typing, revision)
                     Page.Animations -> Card {
-                        listOf(Page.Motion, Page.Words, Page.Scene).forEachIndexed { i, dest ->
+                        listOf(Page.Motion, Page.Words, Page.Scene, Page.NextKey).forEachIndexed { i, dest ->
                             if (i != 0) Rule()
                             Entry(stringResource(dest.title), value = own(dest), action = { open(dest) },
                                 defaultLabel = when (dest) {
@@ -487,7 +487,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                     }
                     Page.Grammar -> ly.anoma.hex.own.GrammarSettingsPage { open(Page.GrammarModel) }
-                    Page.Suggestions -> ly.anoma.hex.own.SuggestionsPage(typing, revision) { open(Page.Phrases) }
+                    Page.Suggestions -> ly.anoma.hex.own.SuggestionsPage(typing, revision, { open(Page.Phrases) }, { open(Page.NextKey) })
+                    Page.NextKey -> ly.anoma.hex.own.NextKeyPage(typing, revision)
                     Page.Typing -> ly.anoma.hex.own.CorrectionsPage(typing, revision)
                     Page.Accuracy -> ly.anoma.hex.own.AccuracyPage(typing, revision)
                     Page.Fit -> {
