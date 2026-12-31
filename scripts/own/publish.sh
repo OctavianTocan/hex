@@ -8,8 +8,8 @@ prepared="$root/android/app/build/own-verification.json"
 tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
 "$tools/apksigner" verify "$out/app-own.apk"
 badging=$("$tools/aapt2" dump badging "$out/app-own.apk")
-package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging" | head -n1)
-minimum=$(sed -n "s/^sdkVersion:'\([0-9]*\)'/\1/p" <<< "$badging" | head -n1)
+identity=$(python3 -I "$own/verify/apk_identity.py" <<< "$badging") || stop "Read the exact signed APK package and minimum SDK before release."
+read -r package minimum <<< "$identity"
 python3 -I "$own/verify/release_receipt.py" check-artifact --prepared "$prepared" --receipt "$out/release-verification.json" --apk "$out/app-own.apk" --version-file "$out/version" --package "$package" --min-sdk "$minimum" || stop "Rebuild the exact signed own APK with a current private QA receipt before publishing."
 
 python3 -I - "$root" "$out/app-own.apk" "$code" "$name" "$revision" "$minimum" > "$out/latest.json.part" <<'P'
