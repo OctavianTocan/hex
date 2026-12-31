@@ -334,6 +334,7 @@ internal object SettingsSchema {
         number("voice.size", MOVES, "sceneScale", percent(50..135), 100)
         number("voice.fall", MOVES, "sceneDecay", percent(35..200), 100)
         flag("voice.upside_down", MOVES, "sceneMirror", false)
+        flag("voice.floating_control", MOVES, "floatingVoice", false, "Show an optional floating microphone above the keyboard and preview local dictation")
         flag("live_text.enabled", MOVES, "liveWords", true)
         choice("live_text.style", MOVES, "liveStyle", options("rise", "fade", "float", "pop", "drift", "plain"), 0)
         choice("live_text.position", MOVES, "livePosition", options("top", "middle", "bottom"), 0)

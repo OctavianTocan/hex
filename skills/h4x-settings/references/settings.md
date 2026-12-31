@@ -250,6 +250,7 @@ Made by `scripts/own/settings-reference.py` from `SettingsSchema.kt`. Don’t ed
 | `voice.size` | 50 to 135 percent | `100` |  |
 | `voice.fall` | 35 to 200 percent | `100` |  |
 | `voice.upside_down` | `true` or `false` | `false` |  |
+| `voice.floating_control` | `true` or `false` | `false` | Show an optional floating microphone above the keyboard and preview local dictation |
 
 ## [live_text]
 
