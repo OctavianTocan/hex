@@ -18,6 +18,7 @@ checks = {
       "val start = from", "val span = to - from", "stage.wide = span", "canvas.translate(start, 0f)",
       "if (leaving.fills) veil?.across()", "if (!success && radiance)", "val radiance = isRadiance"],
     "keyboard/StripView.kt": ["scope.between(this, if (collapsing) collapseFace else cancelFace, hexFace)", "scope.isRadiance -> .65f; else -> .4f"],
+    "keyboard/VoiceBarView.kt": ["if (scope.isRadiance) .65f else .4f"],
     "keyboard/VoicePill.kt": ["scope.between("],
     "own/motion/MotionPage.kt": ["val behind = scene.fills", "if (behind) signal(back.fillMaxSize()", "if (!behind) signal(back.fillMaxSize()"],
 }

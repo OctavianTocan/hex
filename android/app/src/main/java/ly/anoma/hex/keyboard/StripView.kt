@@ -560,7 +560,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             marginStart = side + if (hexKeyLeft) idleHex else 0
             marginEnd = side + if (hexKeyLeft) 0 else idleHex
         }
-        // Radiance runs across the bar under the controls, with no separate sheet
+        // Tide and Radiance run across the bar under the controls, with no separate sheet
         // flashing behind any scene. Preserve the transcript layouts.
         glow = glows()
         scope.open = glow

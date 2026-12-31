@@ -131,7 +131,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         statusText.ellipsize = TextUtils.TruncateAt.START
         statusText.maxWidth = (width * .38f).toInt().coerceAtLeast(dp(48))
         statusText.text = transcript
-        scope.alpha = if (transcript.isEmpty()) 1f else if (scope.fillsWell) .65f else .4f
+        scope.alpha = if (transcript.isEmpty()) 1f else if (scope.isRadiance) .65f else .4f
     }
 
     private val settings = ly.anoma.hex.typing.TypingPreferences(context)
