@@ -53,7 +53,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private var floating: FloatingDictation? = null
     private fun floatStatus(next: SpeechPhase) {
         if (!moves.floatingVoice) { floating?.dismiss(); floating = null; return }
-        val control = floating ?: FloatingDictation(this, ime) { !choosing && !searchingEmoji && audioAttachment == null && reading == null && meeting == null && conversation == null }.also { floating = it }
+        val control = floating ?: FloatingDictation(this, ime, strip::floatingMic) { !choosing && !searchingEmoji && audioAttachment == null && reading == null && meeting == null && conversation == null }.also { floating = it }
         control.status(next)
     }
     /** What is said, over the keys while it is said. */
@@ -101,10 +101,14 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             if((down||moved)&&sceneMotion.touch(x,y,at)){lastSceneTouch=at;lastSceneX=x;lastSceneY=y;backgroundFrames?.touched(at)}
         }
     }
-    override fun onWindowVisibilityChanged(visibility:Int){super.onWindowVisibilityChanged(visibility);backgroundFrames?.visibility(visibility==VISIBLE&&isShown)}
+    override fun onWindowVisibilityChanged(visibility:Int){
+        super.onWindowVisibilityChanged(visibility);backgroundFrames?.visibility(visibility==VISIBLE&&isShown)
+        if (visibility != VISIBLE) floating?.dismiss() else floating?.arrange()
+    }
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         backgroundFrames?.visibility(isVisible)
+        if (!isVisible) floating?.dismiss() else floating?.arrange()
     }
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()

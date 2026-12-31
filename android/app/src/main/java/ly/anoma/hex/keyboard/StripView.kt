@@ -296,6 +296,17 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val check = ly.anoma.hex.own.FinishIcon(context)
 
     private var idle = true
+    private var floatingVisible = false
+    private fun idleMicReplaced() = FloatingMic.replaces(idle, floatingVisible)
+    /** Only an actually placed popup replaces this idle mic; when it leaves, the original control immediately returns. */
+    fun floatingMic(showing: Boolean) {
+        if (showing == floatingVisible) return
+        val before = idleMicReplaced()
+        floatingVisible = showing
+        if (before == idleMicReplaced()) return
+        if (idleMicReplaced()) cancelGestures()
+        placeVoiceControls(); update()
+    }
     /** Labs › Keyboard › Hex key on the left, as [placeHexKey] last laid the strip out. */
     private var hexKeyLeft = false
     private var reveal: ValueAnimator? = null
@@ -554,7 +565,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
 
     private fun placeVoiceControls() {
         val left = idle && hexKeyLeft
-        val idleHex = if (pixel) cancelWidth else hexWidth
+        val idleHex = if (idleMicReplaced()) 0 else if (pixel) cancelWidth else hexWidth
         val hex = if (idle) idleHex else cancelWidth
         idleRow.layoutParams = (idleRow.layoutParams as LayoutParams).apply {
             marginStart = side + if (hexKeyLeft) idleHex else 0
@@ -588,6 +599,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         hexKey.layoutParams = LayoutParams(hex, -1, if (left) Gravity.START else Gravity.END).apply {
             if (left) marginStart = side else marginEnd = side
         }
+        micVisibility()
     }
 
     /** Recording gives the faces their shapes and places in every layout. The touch targets keep their outer edges, so a
@@ -620,7 +632,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         if (event.actionMasked == MotionEvent.ACTION_DOWN && event.eventTime < cancelUntil &&
             event.x >= lastCancelX && event.x < lastCancelX + cancelWidth) return true
         // What the light still hides can't be pressed.
-        if (event.actionMasked == MotionEvent.ACTION_DOWN && idleRow.veil.active && idle && event.x < hexKey.left) return true
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && idleRow.veil.active && idle && (idleMicReplaced() || event.x < hexKey.left)) return true
         return super.dispatchTouchEvent(event)
     }
 
@@ -795,6 +807,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val lead = if (ime.feedback.keyboardTools && !compact) (if (pixel) cancelWidth else dp(44)) else 0
         // Without the tools button the menu's ⋯ stands beside the chips.
         val menu = if (lead == 0 && !compact) dp(44) else 0
+        // Keep the system's chip capacity conservative even while the actual strip gains room: a rejected or hidden
+        // popup can restore its mic immediately, and existing pinned logins must still fit without a new OS request.
         return whole - 2 * side - lead - menu - if (pixel) cancelWidth else hexWidth
     }
     fun update() {
@@ -940,7 +954,15 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             roundBack = choosing
             if (!pixel) toolsKey.getChildAt(0).background = pressable(if (choosing) key else android.graphics.Color.TRANSPARENT)
         }
-        hexKey.visibility = if (choosing && statusText.text == context.getString(R.string.own_edit)) INVISIBLE else VISIBLE
+        micVisibility()
+    }
+    private fun micVisibility() {
+        hexKey.visibility = when {
+            !idle -> VISIBLE
+            idleMicReplaced() -> GONE
+            choosing && statusText.text == context.getString(R.string.own_edit) -> INVISIBLE
+            else -> VISIBLE
+        }
     }
     private var roundBack = false
     /** What the tools key shows: the menu, the mask of private typing, or the line it changes to. */

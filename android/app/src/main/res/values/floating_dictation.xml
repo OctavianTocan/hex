@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="floating_dictation">Floating dictation</string>
-    <string name="floating_dictation_detail">Keep a small microphone above the keyboard. Drag its handle to move it. Tap the microphone to dictate, then cancel or insert the words. Choose Standard and enable Preview at the cursor in Live text settings for live words in supported editors. The control is only available while h4x is open.</string>
-    <string name="floating_size">Control size</string>
+    <string name="floating_dictation_detail">Show one microphone above the keyboard instead of in its bar. Tap to dictate, or touch and hold the microphone, then drag it to move. Cancel or insert the words as usual. Choose Standard and enable Preview at the cursor in Live text settings for live words in supported editors. The control is only available while h4x is open.</string>
+    <string name="floating_size">Floating microphone size</string>
     <string name="floating_width">Recording width</string>
     <string name="floating_opacity">Floating opacity</string>
     <string name="floating_opacity_detail">Changes the surface behind controls in the floating microphone and undocked collapsed bar. Icons and text stay opaque. Pinch the collapsed bar to change its width.</string>
@@ -12,7 +12,8 @@
     <string name="floating_preview_recording">Preview recording</string>
     <string name="floating_preview_words">Example live words</string>
     <string name="floating_preview_note">This preview is only a layout sample. It does not record audio. The real control fits the available space above the keyboard.</string>
-    <string name="floating_grip">Drag to move floating microphone. Tap to reset its position.</string>
+    <string name="floating_mic_action">Floating microphone. Tap to dictate, or hold and drag to move.</string>
+    <string name="floating_move_action">Hold and drag the recording control to move it.</string>
     <string name="pill_move">Move collapsed keyboard. Hold the middle and drag, or pinch to change its width.</string>
     <string name="pill_up">Move up</string>
     <string name="pill_down">Move down</string>

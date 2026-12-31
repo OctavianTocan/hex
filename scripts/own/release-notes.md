@@ -1,3 +1,4 @@
-after: 29979251
-- Fixed: Read aloud prepares the selected voice and waits for actual playback before showing spoken words. If Android refuses audio or the voice stops producing sound, the bar explains what happened instead of silently showing a transcript.
-- Better: Pause releases playback access, Resume obtains it again, and leaving the editor or keyboard stops the reader. A trial still uses only the chosen voice.
+after: 29979272
+- Better: The floating microphone is one larger button now. Tap to dictate, or hold the button itself and drag it to a new position. No separate handle.
+- Better: While the floating microphone is visible, the keyboard's idle microphone makes room for your tools and suggestions. It returns when the floating button is hidden; recording controls remain available.
+- Better: Adjust the floating microphone from 100% to 200% in Appearance, with a larger 155% default, move or reset its position, and adjust its opacity.

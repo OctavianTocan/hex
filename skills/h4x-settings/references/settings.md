@@ -279,8 +279,8 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `voice.size` | 50 to 135 percent | `100` |  |
 | `voice.fall` | 35 to 200 percent | `100` |  |
 | `voice.upside_down` | `true` or `false` | `false` |  |
-| `voice.floating_control` | `true` or `false` | `false` | Show an optional floating microphone above the keyboard and preview local dictation |
-| `voice.floating_size` | 100 to 140 percent | `100` | Explicit control size; touch targets stay at least 48dp |
+| `voice.floating_control` | `true` or `false` | `false` | Show one optional floating microphone instead of the idle bar mic; hold and drag to move |
+| `voice.floating_size` | 100 to 200 percent | `155` | Explicit floating body size; touch targets stay at least 48dp |
 | `voice.floating_width` | 80 to 140 percent | `100` | Active floating dictation width; collapsed-bar pinch stays independent |
 | `voice.floating_opacity` | 65 to 100 percent | `100` | Floating microphone and undocked collapsed bar surface opacity; labels and icons stay opaque |
 

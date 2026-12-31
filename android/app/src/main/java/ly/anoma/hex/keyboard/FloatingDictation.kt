@@ -6,6 +6,8 @@ import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.view.View
+import android.os.SystemClock
 import android.view.WindowManager
 import android.view.WindowInsets
 import android.widget.PopupWindow
@@ -16,7 +18,7 @@ import kotlin.math.roundToInt
 /** An optional, IME-token-attached dictation control, above the composer while h4x is visible.
  * It uses the same capture and editor transaction as the Hex key: never another recorder, a global overlay,
  * an accessibility service, another app's window token, or a send action. A rejected popup leaves the strip usable. */
-internal class FloatingDictation(private val host: KeyboardView, private val ime: HexKeyboard, private val available: () -> Boolean) {
+internal class FloatingDictation(private val host: KeyboardView, private val ime: HexKeyboard, private val visibilityChanged: (Boolean) -> Unit, private val available: () -> Boolean) {
     private val context = host.context
     private val moves = Moves.of(context)
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
@@ -26,6 +28,11 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
     private var actualBox: PillPlacement.Box? = null
     private val drag = FloatingDrag()
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val wait = ViewConfiguration.getLongPressTimeout().toLong()
+    private var pressed: View? = null
+    private val hold = Runnable { if (owns() && drag.hold(SystemClock.uptimeMillis(), wait)) acknowledgeHold() }
+    private var visible = false
+    private fun report(showing: Boolean) { if (showing != visible) { visible = showing; visibilityChanged(showing) } }
     private var phase = SpeechPhase.Idle
     private var session = -1
     private var connection: android.view.inputmethod.InputConnection? = null
@@ -33,7 +40,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         mic = { if (owns() && phase == SpeechPhase.Idle) ime.beginSpeech() },
         cancel = { if (owns() && phase != SpeechPhase.Idle) ime.cancelSpeech() },
         finish = { if (owns() && phase in setOf(SpeechPhase.Opening, SpeechPhase.Listening)) ime.finishSpeech() },
-        touch = ::moveHandle, canMove = ::owns, reset = ::resetPosition, nudge = ::nudge,
+        touch = ::moveBody, canMove = ::owns, reset = ::resetPosition, nudge = ::nudge,
     ))
     private val popup = PopupWindow(content, dp(48), dp(52), false).apply {
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -41,6 +48,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
         setIsLaidOutInScreen(true); setIsClippedToScreen(true)
         animationStyle = 0
+        setOnDismissListener { report(false); cancelGesture() }
     }
     private val place = Runnable { position() }
     private var rejected = -1
@@ -53,7 +61,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         if (!allowed()) { dismiss(); return }
         val switched = (phase == SpeechPhase.Idle) != (next == SpeechPhase.Idle)
         phase = next
-        if (switched) drag.cancel()
+        if (switched) cancelGesture()
         content.status(next)
         arrange()
     }
@@ -68,34 +76,52 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
     /** A layout, rotation or field change may shift the composer. The popup uses only its own tiny rectangle; everything
      * else remains touchable by the app. No full-size transparent input catcher is ever created. */
     fun arrange() { host.removeCallbacks(place); if (allowed()) host.post(place) else dismiss() }
-    /** Only the actual handle owns a drag. A microphone tap still belongs to the existing speech action. */
-    private fun moveHandle(event: MotionEvent): Boolean {
-        if (!owns()) { drag.cancel(); return false }
+    /** One body: a short deliberate tap dictates, a hold explicitly arms movement, and pre-hold motion cancels the tap.
+     * During a recording only the centre is movable; the two existing controls cannot become a drag. */
+    private fun moveBody(view: View, event: MotionEvent, micBody: Boolean): Boolean {
+        if (!owns()) { cancelGesture(); return false }
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> drag.down(actualBox, event.rawX, event.rawY)
-            MotionEvent.ACTION_POINTER_DOWN -> { drag.interrupt(); position() }
-            MotionEvent.ACTION_MOVE -> {
-                if (drag.move(area, event.rawX, event.rawY, slop, moves.floatingAnchor)) ButtonFeel.hold(context)
+            MotionEvent.ACTION_DOWN -> {
+                cancelGesture()
+                drag.down(actualBox, event.rawX, event.rawY, event.eventTime, micBody && phase == SpeechPhase.Idle)
+                pressed = view
+                view.drawableHotspotChanged(event.x, event.y); view.isPressed = drag.pressing
+                host.postDelayed(hold, wait)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> { cancelGesture(); position() }
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
+                if (drag.move(area, event.rawX, event.rawY, event.eventTime, wait, slop, moves.floatingAnchor)) acknowledgeHold()
+                if (!drag.pressing) { view.isPressed = false; host.removeCallbacks(hold) }
                 if (drag.draft != null) position()
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    val release = drag.up(event.eventTime, wait)
+                    cancelGesture()
+                    when (release) {
+                        is FloatingDrag.Release.Save -> if (owns()) { moves.floatingAnchor = release.anchor; position() }
+                        FloatingDrag.Release.Tap -> if (micBody && owns() && phase == SpeechPhase.Idle) view.performClick()
+                        FloatingDrag.Release.None -> Unit
+                    }
+                }
             }
-            MotionEvent.ACTION_UP -> when (val release = drag.up()) {
-                is FloatingDrag.Release.Save -> if (owns()) { moves.floatingAnchor = release.anchor; position() }
-                FloatingDrag.Release.Reset -> content.resetHandle()
-                FloatingDrag.Release.None -> Unit
-            }
-            MotionEvent.ACTION_CANCEL -> { drag.cancel(); position() }
+            MotionEvent.ACTION_CANCEL -> { cancelGesture(); position() }
         }
         return true
     }
-    private fun resetPosition() { drag.cancel(); moves.floatingAnchor = FloatingAnchor.DEFAULT; position() }
+    private fun acknowledgeHold() { pressed?.isPressed = false; ButtonFeel.hold(context) }
+    private fun cancelGesture() { host.removeCallbacks(hold); pressed?.isPressed = false; pressed = null; drag.cancel() }
+    private fun resetPosition() { cancelGesture(); moves.floatingAnchor = FloatingAnchor.DEFAULT; position() }
     private fun nudge(x: Int, y: Int) {
         val a = area ?: return; val b = actualBox ?: return
+        cancelGesture()
         moves.floatingAnchor = FloatingAnchor.from(a, b, b.x + dp(x).toFloat(), b.y + dp(y).toFloat(), moves.floatingAnchor)
         position()
     }
     private fun position() {
         if (!allowed() || rejected == ime.editorSession) return dismiss()
-        if (!owns() && popup.isShowing) dismiss()
+        if (!owns() && popup.isShowing) {
+            val next = phase
+            dismiss(); phase = next; content.status(next, animate = false)
+        }
         val metrics = ime.getSystemService(WindowManager::class.java)?.currentWindowMetrics ?: return dismiss()
         val bounds = metrics.bounds
         host.getLocationOnScreen(where)
@@ -110,11 +136,10 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         val available = PillPlacement.Area(left, top, right - left, bottom - top)
         val size = moves.floatingSize
         content.setLook(size, moves.floatingOpacity)
-        val side = FloatingLook.scale(48, size)
         val height = dp(FloatingLook.scale(52, size))
-        val idle = phase == SpeechPhase.Idle
-        val wanted = dp(side + if (idle) side else FloatingLook.width(moves.floatingWidth, side))
-        val minimum = dp(if (idle) side * 2 else side * 3 + 48)
+        val active = phase != SpeechPhase.Idle
+        val wanted = dp(FloatingLook.wanted(size, moves.floatingWidth, active))
+        val minimum = dp(FloatingLook.minimum(size, active))
         val placedBox = (drag.draft ?: moves.floatingAnchor).fit(available, wanted, height, minimum) ?: return dismiss()
         session = ime.editorSession; connection = ime.currentInputConnection
         val placed = runCatching {
@@ -127,14 +152,17 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
             }
         }.isSuccess
         if (!placed) { rejected = session; dismiss() }
-        else { area = available; actualBox = placedBox; lastBox.set(placedBox.x, placedBox.y, placedBox.x + placedBox.w, placedBox.y + placedBox.h) }
+        else {
+            area = available; actualBox = placedBox; lastBox.set(placedBox.x, placedBox.y, placedBox.x + placedBox.w, placedBox.y + placedBox.h)
+            report(popup.isShowing && owns())
+        }
     }
 
     /** @cc: no content or interactive window survives a field/window exit. Pending positioning is cancelled too. */
     fun dismiss() {
-        host.removeCallbacks(place)
-        runCatching { popup.dismiss() }
-        content.clear(); phase = SpeechPhase.Idle; lastBox.setEmpty(); area = null; actualBox = null; drag.cancel()
+        host.removeCallbacks(place); cancelGesture()
+        runCatching { popup.dismiss() }; report(false)
+        content.clear(); phase = SpeechPhase.Idle; lastBox.setEmpty(); area = null; actualBox = null
         session = -1; connection = null
     }
 }
