@@ -25,7 +25,7 @@ internal object Scenes {
             for(ink in listOf(0xff000000.toInt(),0xffffffff.toInt(),0xff999999.toInt())) for(quiet in listOf(ink,0xff777777.toInt())) {
                 val cap=SceneContrast.cap(fill,ink,quiet)
                 check(cap in 224..255)
-                for(back in listOf(0xff000000.toInt(),0xffffffff.toInt())) { val shown=SceneContrast.composite(fill,back,cap)
+                for(back in listOf(0xff000000.toInt(),0xffffffff.toInt(),0xffee4400.toInt(),0xff22bb77.toInt(),0xff3366ee.toInt(),0xff777777.toInt())) { val shown=SceneContrast.composite(fill,back,cap)
                     check(SceneContrast.contrast(ink,shown)+.00002>=minOf(4.5,SceneContrast.contrast(ink,fill)))
                     check(SceneContrast.contrast(quiet,shown)+.00002>=minOf(4.5,SceneContrast.contrast(quiet,fill)))
                     contrasts++
@@ -35,6 +35,14 @@ internal object Scenes {
                     check(SceneContrast.contrast(ink,tinted)+.00002>=minOf(4.5,SceneContrast.contrast(ink,fill)))
                     if(strength==0)check(tinted==fill)
                     contrasts++
+                }
+                for(scene in scenes.drop(1)) {
+                    val palette=SceneContrast.palette(fill,ink,intArrayOf(scene.first,scene.second,0xff758bd9.toInt()),88)
+                    for(a in palette)for(b in palette)for(alpha in listOf(32,128,224)) {
+                        val overlap=SceneContrast.composite(a,b,alpha)
+                        check(SceneContrast.contrast(ink,overlap)+.00002>=minOf(4.5,SceneContrast.contrast(ink,fill)))
+                        contrasts++
+                    }
                 }
             }
         }

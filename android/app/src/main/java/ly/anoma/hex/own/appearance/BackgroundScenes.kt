@@ -55,25 +55,35 @@ internal object SceneContrast {
         (channel(fill,8)*alpha+channel(under,8)*(255-alpha))/255,
         (channel(fill,0)*alpha+channel(under,0)*(255-alpha))/255)
     private fun floor(ink: Int, base: Int) = min(4.5, contrast(ink,base))
+    /** Contrast is monotone on either side of the ink luminance. Do not accept endpoint colours straddling that luminance. */
+    private fun safeRange(ink: Int, dark: Int, light: Int, needed: Double): Boolean {
+        val mark=luminance(ink)
+        return (mark<=luminance(dark)||mark>=luminance(light)||needed<=1.00001)&&
+            contrast(ink,dark)+.00001>=needed&&contrast(ink,light)+.00001>=needed
+    }
     fun cap(fill: Int, ink: Int, quiet: Int, minimum: Int = 224): Int {
         val normal=floor(ink,fill);val soft=floor(quiet,fill)
         for(a in minimum.coerceIn(224,255)..255) {
             val black=composite(fill,0,a); val white=composite(fill,-1,a)
-            if(contrast(ink,black)+.00001>=normal && contrast(ink,white)+.00001>=normal &&
-                contrast(quiet,black)+.00001>=soft && contrast(quiet,white)+.00001>=soft) return a
+            if(safeRange(ink,black,white,normal)&&safeRange(quiet,black,white,soft)) return a
         }
         return 255
     }
-    fun tint(base: Int, ink: Int, wanted: Int, strength: Int): Int {
-        val needed=floor(ink,base)
-        var high=strength.coerceIn(0,100)
-        while(high>0) {
-            val made=composite(wanted,base,high*255/100)
-            if(contrast(ink,made)>=needed) return made
-            high-=1
+    /** All scene pigments share one safe per-channel interval with the plain theme background, including overlapping fills.
+     * It is stricter than checking each colour separately. A photo/gradient already has its own contrast limitations. */
+    fun palette(base: Int, ink: Int, wanted: IntArray, strength: Int): IntArray {
+        val needed=floor(ink,base);val colours=IntArray(wanted.size)
+        for(high in strength.coerceIn(0,100) downTo 0) {
+            var loR=channel(base,16);var loG=channel(base,8);var loB=channel(base,0)
+            var hiR=loR;var hiG=loG;var hiB=loB
+            for(i in wanted.indices){val c=composite(wanted[i],base,high*255/100);colours[i]=c
+                loR=minOf(loR,channel(c,16));loG=minOf(loG,channel(c,8));loB=minOf(loB,channel(c,0))
+                hiR=maxOf(hiR,channel(c,16));hiG=maxOf(hiG,channel(c,8));hiB=maxOf(hiB,channel(c,0))}
+            if(safeRange(ink,rgb(loR,loG,loB),rgb(hiR,hiG,hiB),needed))return colours
         }
-        return base or 0xff000000.toInt()
+        return IntArray(wanted.size){base or 0xff000000.toInt()}
     }
+    fun tint(base: Int, ink: Int, wanted: Int, strength: Int) = palette(base,ink,intArrayOf(wanted),strength)[0]
 }
 
 /** A pure decision shared by the real keyboard and the settings preview. */
@@ -119,14 +129,11 @@ internal class BackgroundPainter(private val scene: BackgroundScene, base: Int, 
     private val tint = if (bare) 54 else 88
     private val light = SceneContrast.contrast(base, Color.BLACK) > SceneContrast.contrast(base, Color.WHITE)
     // Pale pigments on a pale keyboard disappear. Give them a deeper pigment first, then enforce the same ink floor.
-    private fun pigment(wanted: Int) = SceneContrast.tint(base, ink, if (light) SceneContrast.composite(Color.BLACK, wanted, 75) else wanted, tint)
-    private val a = pigment(scene.first)
-    private val b = pigment(scene.second)
-    private val c = pigment(accent)
+    private fun pigment(wanted: Int) = if (light) SceneContrast.composite(Color.BLACK, wanted, 75) else wanted
+    private val colours = SceneContrast.palette(base,ink,intArrayOf(pigment(scene.first),pigment(scene.second),pigment(accent)),tint)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private var w = 1f; private var h = 1f; private var unit = 1f; private var t = 0f
-    private val colours = intArrayOf(a,b,c)
     // Independent deterministic streams, not a linear diagonal of identical-looking particles.
     private fun seed(i: Int, n: Int = 0): Float {
         var hash = i * 0x45d9f3b + n * 0x119de1f3 + 0x2d0bff
