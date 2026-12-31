@@ -266,7 +266,7 @@ internal class MicCapture(
                 val measured = next.measure != null && next.measure === ly.anoma.hex.own.KeyboardStats.consent && mayLogHistory()
                 if (place != DictationPlace.Keyboard || measured) lastDictation.value = times
                 if (measured && !next.left) {
-                    val model = it.modelUsed + " · " + times.ran.name
+                    val model = it.modelUsed.ifEmpty { "Unknown" } + " · " + times.ran.name
                     // Callback timing is not display latency. Missing stamps (including
                     // automatic stops) are distinct from a genuinely fast 0 µs result.
                     fun us(at: Long) = if (next.tickAt > 0 && at >= next.tickAt) (at - next.tickAt) / 1000 else -1L

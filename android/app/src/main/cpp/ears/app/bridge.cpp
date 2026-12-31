@@ -2,6 +2,7 @@
 // Blood keeps the model on it, and asks here for the next recording. One session and one decode at a time; cancel may come from
 // any thread, whether there is a session or not.
 #include <jni.h>
+#include <sched.h>
 
 #include <algorithm>
 #include <atomic>
@@ -85,15 +86,28 @@ void answer(Session &s, bool failed, std::string words) {
 void said(void *app, const uint8_t *words, size_t n) { answer(*static_cast<Session *>(app), false, {reinterpret_cast<const char *>(words), n}); }
 void failed(void *app) { answer(*static_cast<Session *>(app), true, {}); }
 uint32_t stopped(void *) { return stop.load(std::memory_order_relaxed); }
+
+// Bits of `fast` are the phone's fast cores, 0 when it can't tell. A step waits for its slowest part, so this thread keeps to
+// them, and with it the ones Blood starts from it. Nobody else uses it.
+void keep(jlong fast) {
+    cpu_set_t cores;
+    if (sched_getaffinity(0, sizeof cores, &cores) != 0) return;
+    int left = 0;
+    for (int i = 0; i < CPU_SETSIZE; ++i) if (CPU_ISSET(i, &cores)) {
+        if (i < 63 && (fast >> i & 1)) ++left; else CPU_CLR(i, &cores);
+    }
+    if (left) sched_setaffinity(0, sizeof cores, &cores);
+}
 }
 
 // 0 when the model can't be used.
 extern "C" JNIEXPORT jlong JNICALL
-Java_ly_anoma_hex_own_Ears_00024Native_open(JNIEnv *env, jobject, jbyteArray path, jbyteArray vad, jint threads) {
+Java_ly_anoma_hex_own_Ears_00024Native_open(JNIEnv *env, jobject, jbyteArray path, jbyteArray vad, jint threads, jlong fast) {
     auto s = std::make_unique<Session>();
     const auto file = bytes(env, path), voice = bytes(env, vad);
     Session *raw = s.get();
-    s->thread = std::thread([raw, file, voice, threads] {
+    s->thread = std::thread([raw, file, voice, threads, fast] {
+        if (fast) keep(fast);
         const ears_app app{raw, next, take, told, said, failed, stopped};
         ears_open(&app, file.data(), file.size(), voice.data(), voice.size(), static_cast<uint32_t>(std::clamp<int>(threads, 1, 4)));
         std::lock_guard<std::mutex> hold(raw->lock);

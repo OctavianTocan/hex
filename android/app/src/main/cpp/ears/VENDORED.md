@@ -8,11 +8,15 @@ Changed by h4x on 30 December 2026:
 
 - `ears/stop.blood` is new, and every engine asks it between layers and between pieces of words: a decode can be left halfway.
 - `ears/door.blood`, `app/`: new. One call holds an open model and asks the app for each recording. `app/bridge.cpp` is Android's side.
-- `ears/whole.blood`: a voice without words is not heard a second time (`SKIPPED`). Meetings may want that back.
+- `ears/whole.blood`: a voice without words is not heard a second time (`SKIPPED`). Meetings may want that back. The voice detector gets a
+  quiet recording made louder (`louder`), the models don't: at -30 dB it missed 4 of 12 recordings, and now none.
+- `ears/large.blood`: no silence is put before a recording under 3 s (`BRIEF`): Parakeet v3 lost short words behind it.
+- `ears/canary.blood`: Canary 180M Flash, whose writer is wider than its encoder.
 - `ears/hints.blood`: new. The user's own words, for Parakeet by their pieces and for Whisper as words said before. After transcribe.cpp's rules.
 - `ears/langs.blood` and the engines: without a language they can choose among a few instead of all.
   Whisper stays with the first of them unless another is likely enough (`sure` in `ears/whisper.blood`, which says how that was counted).
 - `ears/whisper.blood`: translation into English, and a second hearing without the user's words when they led it astray (`misled`).
+  A word or two get more silence after them (`rest_of`): without, Whisper Small said them several times.
 - `ears/any.blood`: `Model.timed`, when each word was said, for Parakeet. Same words, same starts as transcribe.cpp for 95 of 100 words.
 - `bench/h4x.blood`, `app/try.cpp`: new, for comparing and for trying the door on a computer.
 

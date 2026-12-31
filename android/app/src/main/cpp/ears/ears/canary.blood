@@ -7,6 +7,10 @@ const MOST: u64 = 448
 
 pub struct Canary {
     ear: ears.fast.Ear,
+    /// From the encoder's rows to those of the writer, where these are wider (180M Flash).
+    over: Vec<ears.linear.Linear>,
+    /// How wide the writer's are.
+    d: u64,
     embed: ears.gguf.Rows,
     places: Vec<f32>,
     norm: ears.fast.Norm,
@@ -17,7 +21,7 @@ pub struct Canary {
 }
 
 fn Canary.step(m: Canary, id: u64, at: u64, mut desk: ears.writer.Desk) -> Vec<f32> needs { ears.stop.Stop, std.tasks.Tasks } {
-    let d = m.ear.d
+    let d = m.d
     let x = m.embed.row(id)
     ears.num.add(mut x, m.places[at * d..(at + 1) * d])
     m.norm.run(mut x)
@@ -39,6 +43,7 @@ pub fn Canary.hear(m: Canary, x: [f32], language: str) -> str needs { ears.stop.
     if x.len() < 1280 { return "" }
     let (rows, t) = m.ear.hear(x)
     if t == 0 { return "" }
+    if m.over.len() > 0 { rows = m.over[0].apply(rows, t) }
     let desk = m.writer.sit(rows, t)
     let l = if m.knows(language) { language.clone() } else { "en" }
     let y: Vec<f32> = []
@@ -51,7 +56,7 @@ pub fn Canary.hear(m: Canary, x: [f32], language: str) -> str needs { ears.stop.
         }
     }
     let said: Vec<u64> = []
-    let most = std.num.min(MOST, m.places.len() / m.ear.d - at)
+    let most = std.num.min(MOST, m.places.len() / m.d - at)
     while said.len() < most && !ears.stop.Stop.asked() && !ears.writer.looping(said) {
         let id = ears.fast.best_of(m.out.apply_one(y))
         if id == m.end { break }
@@ -68,15 +73,19 @@ pub fn Canary.hear(m: Canary, x: [f32], language: str) -> str needs { ears.stop.
 pub fn Canary.load(g: ears.gguf.Gguf, b: [u8]) -> Canary needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } fails { ears.tensors.Wrong } {
     let ear = ears.fast.Ear.load(g, b, "stt.canary.encoder")?
     let d = g.setting("stt.canary.decoder.d_model", 32, 4096)?
-    if d != ear.d || g.word("stt.canary.tokenizer.prompt_format", "") != "canary2" || g.word("stt.canary.decoder.activation", "relu") != "relu" {
+    if g.word("stt.canary.tokenizer.prompt_format", "") != "canary2" || g.word("stt.canary.decoder.activation", "relu") != "relu" {
         fail ears.tensors.Wrong { why: "model file: not a Canary known here" }
     }
     let all = g.setting("stt.canary.decoder.vocab_size", 100, 1 << 20)?
     if g.pieces.len() < all { fail ears.tensors.shape() }
     let places = g.setting("stt.canary.decoder.max_position", 16, 4096)?
     let names = ears.writer.Names { own_norm: "norm1", own: "self_attn", cross_norm: "norm2", cross: "cross_attn", out: "o", norm: "norm3", up: "ffn.up", down: "ffn.down" }
+    let over: Vec<ears.linear.Linear> = []
+    if d != ear.d { over.push(g.linear(b, "enc.proj", d, ear.d)?) }
     Canary {
         ear,
+        over,
+        d,
         embed: g.rows(b, "dec.embed.token.weight", all, d)?,
         places: g.vec(b, "dec.embed.pos_enc", places * d)?,
         norm: ears.fast.Norm.load(g, b, "dec.embed.norm", d)?,

@@ -14,8 +14,15 @@ internal object OwnSpeech {
     /** The engines whose library is loaded, so that stopping a dictation loads none. */
     private val used = java.util.concurrent.ConcurrentHashMap.newKeySet<Engine>()
 
-    /** For Diagnostics: the model, and the engine when it is the newer one. */
-    fun name(model: Model) = if (engine == Engine.Blood && holds(model)) model.name + " · Blood STT" else model.name
+    /** It is on transcribe.cpp because the memory was short, until it is freed. */
+    private var short = false
+
+    /** For Diagnostics: the model, and which engine has it. */
+    fun name(context: Context, model: Model) = model.name + when {
+        !holds(model) || model.engine != Engine.Transcribe -> ""
+        engine == Engine.Blood -> " · Blood STT"
+        else -> Ears.older(context, model.id, short)
+    }
     fun holds(model: Model) = session != 0L && held == model.id
 
     fun needs(model: Model) = ROOM + when (model.engine) {
@@ -33,6 +40,7 @@ internal object OwnSpeech {
         !info.lowMemory && info.availMem > needs(model)
 
     fun fits(context: Context, model: Model) = admits(memory(context), model)
+    fun roomFor(context: Context, bytes: Long) = memory(context).let { !it.lowMemory && it.availMem > bytes }
 
     fun requireRoom(context: Context, model: Model) {
         val info = memory(context)
@@ -48,7 +56,9 @@ internal object OwnSpeech {
         free()
         val file = model.store.verified(context) ?: return false
         if (model.engine != Engine.Transcribe) return openSmall(context, model, file)
-        if (Ears.runs(context, model.id)) {
+        val runs = Ears.runs(context, model.id)
+        short = runs && !Ears.room(context, file)
+        if (runs && !short) {
             val opened = try { Ears.open(context, file, threads) } catch (_: UnsatisfiedLinkError) { 0L }
             if (keep(model, opened, Engine.Blood)) return true
             Ears.refuse(context, model.id)

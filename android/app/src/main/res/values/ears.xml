@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ears">Blood STT</string>
-    <string name="ears_detail">Runs the downloaded models with a newer engine: Whisper, Parakeet, Canary and Cohere 2, and Automatic’s too. On a computer it made about as many mistakes as today’s. It hasn’t been tried on a phone yet. A model it can’t run keeps today’s engine.</string>
-    <string name="ears_broken">h4x ended twice while this was at work, so today’s engine does it again. Switch this off and on to give it another try.</string>
+    <string name="ears_detail">The engine that turns your speech into text. For now an older one steps in when a model can’t run on it yet, when it fails, or when the phone is short of memory. Switch this off to use the older one for everything.</string>
+    <string name="ears_broken">h4x ended twice while this was at work, so the older engine does it until the next version. Switch this off and on to try again now.</string>
+    <string name="ears_last">Last dictation: %1$s</string>
+    <string name="ears_unread">On the older engine for now: Blood STT can’t read it yet</string>
+    <string name="ears_failed">On the older engine: Blood STT failed with it in this version</string>
 </resources>
