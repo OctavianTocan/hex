@@ -146,16 +146,18 @@ internal class DeletePress(private val plane: KeyPlaneView) {
     private val deleteGesture = DeleteGesture(KeyboardMetrics.DELETE_START * plane.metrics.density, KeyboardMetrics.DELETE_STEP * plane.metrics.density,
         KeyboardMetrics.DELETE_CANCEL * plane.metrics.density, plane.slop.toFloat())
     private var deleteSlide: DeleteSlide? = null
-    /** Hold and slide to delete, from the hold until the finger lifts. */
-    var track: DeleteTrack? = null
-        private set
+    private var heldTrack: DeleteTrack? = null
+    private var heldWipe: WholeFieldSwipe? = null
+    private var drag = DeleteDrag()
+    private var preparedWipe = false
+    /** The gesture has one visible ruler. Keep the underlying selection lease while the finger crosses axes,
+     * so its late cursor reports cannot accidentally end or re-arm the other ruler. */
+    val track get() = heldTrack?.takeIf { !drag.engaged || drag.axis == DeleteDrag.Axis.Side }
+    val wipe get() = heldWipe?.takeIf { drag.axis == DeleteDrag.Axis.Up }
     private var held: KeyCap? = null
     private var trackDirection = -1
     private var startX = 0f
     private var startY = 0f
-    private var lastX = 0f
-    var wipe: WholeFieldSwipe? = null
-        private set
     // Labs › Keyboard › Delete words when held: the gap before the next word, or 0 while the held key repeats letters
     // (the lab off, or a field whose words can't be read, from the first repeat to the lift).
     private var wordGap = 0L
@@ -180,30 +182,90 @@ internal class DeletePress(private val plane: KeyPlaneView) {
     }
 
     /** False where it is off or the text can't be read, as in a password: then Delete repeats as ever. */
-    private fun openTrack(origin: Float = lastX): Boolean {
+    private fun openTrack(): Boolean {
+        if (heldTrack != null) return true
         val key = held?.takeIf { plane.ime.feedback.slideDelete } ?: return false
         val slide = plane.ime.engine.deleteTrack() ?: return false
-        track = DeleteTrack(plane, key, slide, origin)
+        heldTrack = DeleteTrack(plane, key, slide, startX)
         tap(plane.context, plane.ime.feedback.haptics, Tap.Press, plane.ime.feedback.vibrationPercent, plane)
         plane.invalidate()
         return true
     }
-    /** The track closes. Without [keep] the text is as it was before. */
     private fun closeTrack(keep: Boolean) {
-        val open = track ?: return
-        track = null
+        val open = heldTrack ?: return
+        heldTrack = null
         if (keep) open.lift() else open.restore()
         plane.invalidate()
     }
-    /** The field's selection is now [start] to [end]. One the track didn't ask for means that the text or the cursor changed
-     * under it: it closes and touches nothing. */
+    private fun restoreSide() {
+        val trackRestored = heldTrack?.restore() != false
+        val slideRestored = deleteSlide?.let { it.words == 0 || it.select(0) } != false
+        if (!trackRestored || !slideRestored) heldWipe?.unavailable()
+    }
+    /** A report not asked for by either live ruler cancels the gesture without touching the new selection. */
     fun selectionMoved(start: Int, end: Int) {
-        if (track?.owns(start, end) != false) return
-        track = null; deleting = false
-        plane.invalidate()
+        val ours = heldTrack?.owns(start, end) ?: deleteSlide?.owns(start, end) ?: heldWipe?.owns(start, end) ?: true
+        if (ours) return
+        heldTrack = null; deleteSlide = null; heldWipe = null; deleting = false
+        plane.removeCallbacks(repeatDelete); plane.invalidate()
     }
 
-    /** Delete: a lifted press deletes once; held still it repeats, slid left it selects words to delete. */
+    /** Follow each axis continuously, including on the final position after a recognized gesture. */
+    private fun move(key: KeyCap, x: Float, y: Float, ending: Boolean = false) {
+        if (!deleting || repeated) return
+        val feedback = plane.ime.feedback
+        val dx = x - startX; val rise = startY - y
+        if (feedback.slideDelete || feedback.swipeClear) {
+            val before = drag.axis
+            val density = plane.metrics.density
+            val minSide = maxOf(plane.slop.toFloat(), (if (feedback.slideDelete) feedback.slideDeleteStep.toFloat() else KeyboardMetrics.DELETE_START) * density)
+            val minUp = maxOf(plane.slop.toFloat(), 14 * density)
+            // No unseen gesture commits at lift. A deliberate final displacement with no earlier report is not a tap.
+            if (ending && !drag.engaged) {
+                if (dx * trackDirection >= minSide && dx * trackDirection > kotlin.math.abs(rise) * 1.12f ||
+                    feedback.swipeClear && rise >= minUp && rise > kotlin.math.abs(dx) * 1.12f) deleting = false
+                return
+            }
+            val next = drag.move(dx, rise, trackDirection, minSide, minUp, side = true, up = feedback.swipeClear)
+            if (drag.engaged) {
+                plane.removeCallbacks(repeatDelete)
+                // Before marking any text, capture the optional whole-field release at the original anchor. Do not
+                // inspect the entire draft for a normal Delete tap or if its upward feature is off.
+                if (!preparedWipe && feedback.swipeClear) {
+                    preparedWipe = true
+                    heldWipe = WholeFieldSwipe(plane, key, plane.ime.engine.previewFieldWipe())
+                }
+                if (before == DeleteDrag.Axis.Side && next != before) restoreSide()
+                if (before == DeleteDrag.Axis.Up && next != before) heldWipe?.move(0f)
+                when (next) {
+                    DeleteDrag.Axis.Side -> {
+                        if (feedback.slideDelete) {
+                            if (openTrack() && heldTrack?.move(x) == true) plane.slideTick()
+                        } else {
+                            if (deleteSlide == null) deleteSlide = plane.ime.engine.deleteSlide()
+                            val words = deleteGesture.move(startX - dx * trackDirection)
+                            if (deleteSlide?.select(words) == true) plane.slideTick()
+                        }
+                    }
+                    DeleteDrag.Axis.Up -> heldWipe?.move(rise)
+                    DeleteDrag.Axis.Neutral -> Unit
+                }
+                plane.invalidate()
+                return
+            }
+            if (heldTrack != null) return
+        }
+        // The original, invisible legacy slide is kept only when the ruler is disabled. Neither route
+        // starts repeated deletes after a deliberate drift.
+        val words = deleteGesture.move(x)
+        if (words > 0 && !feedback.slideDelete && !feedback.swipeClear && deleteSlide == null) {
+            plane.removeCallbacks(repeatDelete); deleteSlide = plane.ime.engine.deleteSlide()
+        }
+        if (!deleteGesture.still || kotlin.math.abs(rise) >= plane.slop) plane.removeCallbacks(repeatDelete)
+        if (deleteSlide?.select(words) == true) plane.slideTick()
+    }
+
+    /** Delete: a lifted press deletes once; held still it repeats, slid left/up it previews the corresponding deletion. */
     fun newDeleteKey(): KeyCap = plane.caps.icon(R.drawable.ic_delete, plane.context.getString(R.string.keyboard_delete), plane.modifier, plane.ime.engine::delete, size = 28).also { k ->
         k.sound = AudioManager.FX_KEYPRESS_DELETE
         var deletePointer = MotionEvent.INVALID_POINTER_ID
@@ -211,79 +273,56 @@ internal class DeletePress(private val plane: KeyPlaneView) {
             plane.removeCallbacks(repeatDelete); val pressed = k.isPressed; k.isPressed = false
             val slide = deleteSlide
             when {
-                wipe != null -> { if (typing) wipe?.lift(); wipe = null; plane.invalidate() }
-                track != null -> closeTrack(keep = typing)
-                slide != null -> if (typing) plane.ime.engine.deleteMarked(slide) else slide.select(0)
-                typing && deleting && !repeated && deleteGesture.tap -> k.performClick()
+                deleting && drag.engaged && drag.axis == DeleteDrag.Axis.Up -> {
+                    restoreSide(); if (typing && plane.ime.feedback.swipeClear) heldWipe?.lift(); closeTrack(keep = false)
+                }
+                heldTrack != null -> closeTrack(keep = typing && deleting && plane.ime.feedback.slideDelete && drag.axis == DeleteDrag.Axis.Side)
+                slide != null -> if (typing && deleting && (!drag.engaged || drag.axis == DeleteDrag.Axis.Side)) plane.ime.engine.deleteMarked(slide) else slide.select(0)
+                typing && deleting && !repeated && !drag.engaged && deleteGesture.tap -> k.performClick()
             }
             if (typing && pressed && slide == null) k.typedOnLift()
-            deleting = false; deleteSlide = null
+            deleting = false; deleteSlide = null; heldWipe = null; plane.invalidate()
         }
         k.setOnTouchListener { v, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                    // A second finger types a tapped or slid Delete first, but gives back what a track had marked.
-                    if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && plane.roll.up(v)) lift(typing = track == null && wipe == null)
+                    // A second finger can type a tapped Delete, but never commit either ruler.
+                    if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && plane.roll.up(v)) {
+                        val marking = heldTrack != null || drag.engaged || deleteSlide != null
+                        lift(typing = !marking)
+                        if (marking) { deletePointer = MotionEvent.INVALID_POINTER_ID; return@setOnTouchListener true }
+                    }
                     val idx = e.actionIndex
                     deletePointer = e.getPointerId(idx)
-                    plane.roll.down(v) { lift(typing = track == null && wipe == null) }
-                    held = k; startX = e.getX(idx); startY = e.getY(idx); lastX = startX
+                    plane.roll.down(v) { lift(typing = heldTrack == null && !drag.engaged && deleteSlide == null) }
+                    held = k; startX = e.getX(idx); startY = e.getY(idx)
                     trackDirection = DeleteTrack.direction(plane,k)
                     repeated = false; deleting = true; v.isPressed = true; deleteSlide = null
-                    deleteGesture.down(e.getX(idx))
+                    heldTrack = null; heldWipe = null; drag = DeleteDrag(); preparedWipe = false
+                    deleteGesture.down(startX)
                     plane.postDelayed(repeatDelete, KeyboardMetrics.DELETE_REPEAT_DELAY)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val idx = e.findPointerIndex(deletePointer)
-                    if (idx >= 0) lastX = e.getX(idx)
-                    if (idx >= 0 && deleting && !repeated && deleteSlide == null) {
-                        val dx = lastX - startX; val rise = startY - e.getY(idx)
-                        val horizontal = dx * trackDirection
-                        if (wipe == null && (track?.marks ?: 0) == 0 && plane.ime.feedback.swipeClear && rise >= maxOf(plane.slop.toFloat(),14*plane.metrics.density) && rise > kotlin.math.abs(dx)*1.5f) {
-                            plane.removeCallbacks(repeatDelete); closeTrack(keep = false)
-                            wipe = WholeFieldSwipe(plane,k,plane.ime.engine.previewFieldWipe())
-                        }
-                        if (wipe != null) { wipe?.move(if (rise >= kotlin.math.abs(dx)) rise else 0f); return@setOnTouchListener true }
-                        if (track == null && plane.ime.feedback.slideDelete && horizontal >= maxOf(plane.slop.toFloat(),plane.ime.feedback.slideDeleteStep*plane.metrics.density) && horizontal > kotlin.math.abs(rise)) {
-                            if (openTrack(startX)) plane.removeCallbacks(repeatDelete)
-                        }
-                    }
-                    val open = track
-                    if (open != null) {
-                        if (idx >= 0 && open.move(lastX)) plane.slideTick()
-                    } else if (deleting && idx >= 0) {
-                        val words = deleteGesture.move(e.getX(idx))
-                        if (words > 0 && !plane.ime.feedback.slideDelete && deleteSlide == null && !repeated) {
-                            plane.removeCallbacks(repeatDelete)
-                            deleteSlide = plane.ime.engine.deleteSlide()
-                        }
-                        // A thumb that drifted off the key stops the repeat before it starts; once it repeats, only the
-                        // lift or the cancel does (a finger held on a key moves a little).
-                        if (!repeated && !deleteGesture.still) plane.removeCallbacks(repeatDelete)
-                        if (deleteSlide?.select(words) == true) plane.slideTick()
-                    }
+                    if (idx >= 0) move(k, e.getX(idx), e.getY(idx))
                 }
                 MotionEvent.ACTION_POINTER_UP -> {
                     if (e.getPointerId(e.actionIndex) == deletePointer) {
-                        val rise = startY - e.getY(e.actionIndex)
-                        wipe?.move(if (rise >= kotlin.math.abs(e.getX(e.actionIndex)-startX)) rise else 0f)
+                        if (drag.engaged || plane.ime.feedback.slideDelete || plane.ime.feedback.swipeClear) move(k, e.getX(e.actionIndex), e.getY(e.actionIndex), ending = true)
                         deletePointer = MotionEvent.INVALID_POINTER_ID
                         if (plane.roll.up(v)) lift(typing = true)
                     }
                 }
                 MotionEvent.ACTION_UP -> {
                     if (deletePointer != MotionEvent.INVALID_POINTER_ID) {
-                        val rise = startY - e.y
-                        wipe?.move(if (rise >= kotlin.math.abs(e.x-startX)) rise else 0f)
+                        if (drag.engaged || plane.ime.feedback.slideDelete || plane.ime.feedback.swipeClear) move(k, e.x, e.y, ending = true)
                         deletePointer = MotionEvent.INVALID_POINTER_ID
                         if (plane.roll.up(v)) lift(typing = true)
                     }
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     deletePointer = MotionEvent.INVALID_POINTER_ID
-                    plane.roll.up(v); plane.removeCallbacks(repeatDelete); deleting = false; v.isPressed = false
-                    closeTrack(keep = false); wipe = null; plane.invalidate()
-                    deleteSlide?.select(0); deleteSlide = null
+                    plane.roll.up(v); reset(); v.isPressed = false
                 }
             }
             true
@@ -292,9 +331,7 @@ internal class DeletePress(private val plane: KeyPlaneView) {
 
     fun reset() {
         plane.removeCallbacks(repeatDelete)
-        closeTrack(keep = false); wipe = null; plane.invalidate()
-        deleteSlide?.select(0)
-        deleteSlide = null
-        deleting = false
+        closeTrack(keep = false); heldWipe = null; plane.invalidate()
+        deleteSlide?.select(0); deleteSlide = null; deleting = false
     }
 }

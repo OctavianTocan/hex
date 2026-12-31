@@ -20,12 +20,18 @@ internal interface KeyboardTextTarget {
     fun before(length: Int): String?
     fun after(length: Int): String?
     fun selected(): String?
+    /** Whether the live selection lies at these absolute bounds; null means the editor cannot say. */
+    fun selectionAt(token: Any, start: Int, end: Int): Boolean? = null
 
     /** Read one consistent draft, only at the end of an unselected field. */
     fun draftAtEnd(length: Int): String? =
         if (after(1) == "" && selected().isNullOrEmpty()) before(length) else null
     /** The whole text, or null when the app gives none or only a part. */
     fun whole(most: Int): String? = null
+    /** A complete field at a known live caret, for a deliberate destructive gesture. */
+    fun wholeAt(token: Any, caret: Int, most: Int): String? = null
+    /** Only the same verified draft can be cleared; one attempt, never replay on an unknown result. */
+    fun clearAt(token: Any, caret: Int, draft: String, most: Int): Boolean = false
     fun capsMode(mask: Int): Int
     fun commit(text: String): Boolean
     fun exchangeAt(at: Int, from: String, to: String, cursor: Int, anchor: Int): Boolean? = null
@@ -104,6 +110,18 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
     override fun before(length: Int) = ic?.getTextBeforeCursor(length, 0)?.toString()
     override fun after(length: Int) = ic?.getTextAfterCursor(length, 0)?.toString()
     override fun selected() = ic?.getSelectedText(0)?.toString()
+    override fun selectionAt(token: Any, start: Int, end: Int): Boolean? {
+        val input = ic?.takeIf { it === token } ?: return false
+        val around = if (android.os.Build.VERSION.SDK_INT >= 31) input.getSurroundingText(0, 0, 0) else null
+        if (input !== ic) return false
+        if (around != null && around.offset >= 0) return around.offset.toLong() + minOf(around.selectionStart, around.selectionEnd) == start.toLong() &&
+            around.offset.toLong() + maxOf(around.selectionStart, around.selectionEnd) == end.toLong()
+        val full = input.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        if (input !== ic) return false
+        return full?.takeIf { it.startOffset == 0 && it.partialStartOffset < 0 }?.let {
+            minOf(it.selectionStart, it.selectionEnd) == start && maxOf(it.selectionStart, it.selectionEnd) == end
+        }
+    }
     override fun draftAtEnd(length: Int): String? {
         val input = ic ?: return null
         // Android 12+ can answer all three questions in one round trip. Some
@@ -125,6 +143,33 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
         if (said.length > most || end !in 0..said.length) return null
         val after = input.getTextAfterCursor(said.length - end + 1, 0) ?: return null
         return said.takeIf { after.toString() == said.substring(end) }
+    }
+    override fun wholeAt(token: Any, caret: Int, most: Int): String? {
+        val input = ic?.takeIf { it === token } ?: return null
+        return wholeAt(input, caret, most)
+    }
+    private fun wholeAt(input: InputConnection, caret: Int, most: Int): String? {
+        if (caret !in 0..most || input !== ic) return null
+        // Many editors do not implement ExtractedText. A complete, absolutely located surrounding window is equally useful.
+        val around = if (android.os.Build.VERSION.SDK_INT >= 31) input.getSurroundingText(caret + 1, most - caret + 1, 0) else null
+        if (around != null && around.offset >= 0 && (around.selectionStart != around.selectionEnd ||
+            around.selectionStart !in 0..around.text.length || around.offset.toLong() + around.selectionStart != caret.toLong())) return null
+        val value = around?.takeIf { it.offset == 0 && it.selectionStart == caret && it.selectionEnd == caret }?.text?.toString()
+            ?: input.getExtractedText(android.view.inputmethod.ExtractedTextRequest().apply { hintMaxChars = most + 1 }, 0)
+                ?.takeIf { it.startOffset == 0 && it.partialStartOffset < 0 && it.selectionStart == caret && it.selectionEnd == caret }
+                ?.text?.toString() ?: return null
+        if (input !== ic || value.length > most || caret > value.length) return null
+        // A window can be shorter than requested. Independently confirm both boundaries and the collapsed selection.
+        if (!input.getSelectedText(0).isNullOrEmpty() || input.getTextBeforeCursor(caret + 1, 0)?.toString() != value.substring(0, caret) ||
+            input.getTextAfterCursor(value.length - caret + 1, 0)?.toString() != value.substring(caret)) return null
+        return value.takeIf { input === ic }
+    }
+    override fun clearAt(token: Any, caret: Int, draft: String, most: Int): Boolean {
+        val input = ic?.takeIf { it === token } ?: return false
+        // Finish a composing region before removing both sides of the caret; finishing must not change the draft.
+        if (draft.isEmpty() || wholeAt(input, caret, most) != draft || !input.finishComposingText() || wholeAt(input, caret, most) != draft) return false
+        if (input !== ic || !input.deleteSurroundingText(caret, draft.length - caret)) return false
+        return wholeAt(input, 0, most) == ""
     }
     override fun capsMode(mask: Int) = ic?.getCursorCapsMode(mask) ?: 0
     override fun commit(text: String) = ic?.commitText(text, 1) ?: false

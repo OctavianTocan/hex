@@ -27,6 +27,9 @@ class Field(var text: String, var from: Int = text.length, var to: Int = from) :
     private var told = listOf(from, to, -1, -1)
     /** How many edits of the text the keyboard asked for. */
     var writes = 0
+    var extractAvailable = true
+    var surroundOffsetKnown = true
+    var snapshotsRead = 0
     /** What the app lets in of a text put from here to there, as its own filters decide. */
     var filter: (String, Int, Int) -> String = { new, _, _ -> new }
     val left get() = text.substring(0, minOf(from, to))
@@ -93,12 +96,16 @@ class Field(var text: String, var from: Int = text.length, var to: Int = from) :
     override fun getTextAfterCursor(count: Int, flags: Int): CharSequence = right.take(count)
     override fun getSelectedText(flags: Int): CharSequence? = marked.ifEmpty { null }
     override fun getSurroundingText(before: Int, after: Int, flags: Int): SurroundingText {
+        snapshotsRead++
         val a = minOf(from, to); val b = maxOf(from, to)
         val start = maxOf(0, a - before)
-        return SurroundingText(text.substring(start, minOf(text.length, b + after)), a - start, b - start, start)
+        return SurroundingText(text.substring(start, minOf(text.length, b + after)), a - start, b - start, if (surroundOffsetKnown) start else -1)
     }
-    override fun getExtractedText(request: ExtractedTextRequest?, flags: Int) = ExtractedText().also {
-        it.text = text; it.startOffset = 0; it.partialStartOffset = -1; it.partialEndOffset = -1; it.selectionStart = from; it.selectionEnd = to
+    override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? {
+        snapshotsRead++
+        return if (!extractAvailable) null else ExtractedText().also {
+            it.text = text; it.startOffset = 0; it.partialStartOffset = -1; it.partialEndOffset = -1; it.selectionStart = from; it.selectionEnd = to
+        }
     }
     override fun getCursorCapsMode(modes: Int) = android.text.TextUtils.getCapsMode(text, minOf(from, to), modes)
 

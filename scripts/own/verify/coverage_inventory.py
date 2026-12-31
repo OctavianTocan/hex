@@ -21,8 +21,8 @@ def register(names, kind, evidence):
         EVIDENCE.setdefault(JAVA + name, []).append((kind, CHECK + evidence))
 
 
-register("keyboard/EditingKeyPress.kt keyboard/KeyboardEngine.kt keyboard/WholeFieldSwipe.kt",
-         "source guards + bounded transition model", "gesture_contracts.py")
+register("keyboard/EditingKeyPress.kt keyboard/KeyboardEngine.kt keyboard/WholeFieldSwipe.kt keyboard/KeyboardTextTarget.kt keyboard/DeleteTrack.kt keyboard/DeleteSlide.kt keyboard/DeleteDrag.kt",
+         "compiled direction/snapshot/selection and source guard obligations", "app/Slide.kt; gesture_contracts.py; delete_direction.smt2")
 register("keyboard/AudioAttachmentBar.kt keyboard/AudioDelivery.kt keyboard/FloatingDictation.kt keyboard/KeyboardView.kt keyboard/HexKeyboard.kt",
          "source guards + bounded transition model", "attachment_lifecycle.py")
 register("keyboard/AudioDelivery.kt", "compiled exact-once attachment/fallback route", "app/AudioDelivery.kt; audio_delivery.smt2")

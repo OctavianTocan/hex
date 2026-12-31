@@ -42,16 +42,24 @@ internal class DeleteSlide(private val target: KeyboardTextTarget, cursor: Int, 
     fun select(count: Int): Boolean {
         val next = count.coerceIn(0, lengths.size)
         if (next == words || target.connectionToken !== token) return false
-        words = next
         val from = if (next == 0) anchor else (anchor - lengths[next - 1]).coerceIn(0, anchor)
-        asked += from
-        target.setSelection(from, anchor)
+        val new = asked.add(from)
+        if (!target.setSelection(from, anchor)) { if (new) asked.remove(from); return false }
+        words = next
         return true
     }
     /** The editor selected [start] to [end]: whether that is this slide's doing. */
     fun owns(start: Int, end: Int) = target.connectionToken === token && end == anchor && start in asked
     /** Whether the same field still has exactly the marked text selected. Deleting without this could take something else. */
-    fun intact() = words > 0 && target.connectionToken === token && target.selected() == marked
+    fun intact(): Boolean {
+        val owner = token ?: return false
+        if (words == 0 || target.connectionToken !== owner || target.selected() != marked) return false
+        val at = target.selectionAt(owner, anchor - length, anchor)
+        // If absolute selection reporting is missing, accept only the complete known prefix at this anchor,
+        // not an indistinguishable marked word somewhere else in a long field.
+        val matches = at ?: (before.length == anchor && target.before(anchor - length + 1) == before.dropLast(length))
+        return matches && target.connectionToken === owner
+    }
 
     companion object {
         /** How many letters a [DeleteTrack] marks one by one before it goes on by words. */

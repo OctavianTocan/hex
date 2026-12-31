@@ -1,0 +1,15 @@
+; Abstract final-axis release obligations, source-bound by gesture_contracts.py and compiled Slide checks.
+(set-logic QF_LIA)
+(declare-const axis Int)(assert (and (>= axis 0) (<= axis 2))) ; neutral, side, up
+(declare-const release Bool)(declare-const engaged Bool)(declare-const second Bool)(declare-const sameOwner Bool)
+(declare-const armed Bool)(declare-const complete Bool)(declare-const stable Bool)(declare-const secure Bool)(declare-const marked Bool)(declare-const restored Bool)
+(define-fun wipe () Bool (and release engaged (= axis 2) (not second) sameOwner armed complete stable (not secure) restored))
+(define-fun side () Bool (and release engaged (= axis 1) (not second) sameOwner marked stable (not secure)))
+(define-fun tap () Bool (and release (not engaged) (not second)))
+(push)(assert (and wipe side))(check-sat)(pop)
+(push)(assert (and engaged tap))(check-sat)(pop)
+(push)(assert (and (or wipe side) (or (not release) second (= axis 0) (not sameOwner) secure)))(check-sat)(pop)
+(push)(assert (and wipe (or (not restored) (not complete) (not stable) (not armed))))(check-sat)(pop)
+(push)(assert (and release engaged (= axis 2) (not second) sameOwner armed complete stable (not secure) restored wipe (not side)))(check-sat)(pop)
+(push)(assert (and release engaged (= axis 1) (not second) sameOwner marked stable (not secure) side (not wipe)))(check-sat)(pop)
+(push)(assert (and release engaged (= axis 0) (not wipe) (not side) (not tap)))(check-sat)(pop)

@@ -75,7 +75,11 @@ internal class DeleteTrack(private val plane: KeyPlaneView, private val key: Key
         }
         return changed
     }
-    fun restore() { slide.select(0) }
+    fun restore(): Boolean {
+        val changed = slide.select(0)
+        if (changed) { fromMark = 0f; toMark = 0f; finger = 0f; plane.invalidate() }
+        return slide.words == 0
+    }
     /** The field changed its selection. False: somebody else did, and nothing here holds any more. */
     fun owns(start: Int, end: Int) = slide.owns(start, end)
     /** Lifted: what is marked goes. */

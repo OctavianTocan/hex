@@ -1,3 +1,3 @@
-after: 29979124
-- Fixed: The Select button in the text editing toolbar now extends the actual editor selection with the arrows instead of relying only on Shift key events. You can reverse direction through the anchor and keep selecting, including after routine keyboard status updates.
-- Better: Selection moves by whole characters, with hard-line column movement, existing ranges, start/end and appropriate native fallback. Password fields do not read text for selection mode.
+after: 29979144
+- Fixed: Swipe up on Delete can now clear a complete draft in editors that provide the surrounding text but omit the older extracted-text API. The same field and original caret must still match at release.
+- Better: The horizontal delete ruler and upward clear handle follow your finger as you change direction, including back to the original point. Nothing is deleted until lifting on the active ruler; reversing, cancelling or another finger restores the original anchor. An unavailable clear no longer looks armed.

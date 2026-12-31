@@ -5,6 +5,8 @@ import android.view.inputmethod.EditorInfo
 import java.io.File
 import java.text.BreakIterator
 import ly.anoma.hex.keyboard.DeleteSlide
+import ly.anoma.hex.keyboard.DeleteDrag
+import ly.anoma.hex.keyboard.FieldWipe
 import ly.anoma.hex.keyboard.InputConnectionTarget
 import ly.anoma.hex.keyboard.KeyboardEngine
 import ly.anoma.hex.keyboard.PillPlacement
@@ -29,7 +31,7 @@ internal object Slide {
         val field get() = fields[front]
         private val ime = Ime(field)
         private val target = InputConnectionTarget(ime)
-        private val engine = KeyboardEngine(target, TypingPreferences(Memory()).also { it.autocorrect = false }, { Spoken.English }, { "en" }, { words },
+        private val engine = KeyboardEngine(target, TypingPreferences(Memory()).also { it.autocorrect = false; it.swipeClear = true }, { Spoken.English }, { "en" }, { words },
             clock = { 0L }, main = Later(), privately = { privateNow }, predictionSettings = { error("Nothing is measured here") })
         var track: DeleteSlide? = null
         /** Where the cursor was when Delete was held, and whether anybody else has touched anything since. */
@@ -40,6 +42,7 @@ internal object Slide {
             inputType = kind; imeOptions = options; initialSelStart = field.from; initialSelEnd = field.to
         })
         fun wipe() = engine.previewFieldWipe()
+        fun marked() = track?.let(engine::deleteMarked) == true
         fun hold(): Boolean {
             if (track != null) return false
             track = engine.deleteTrack() ?: return false
@@ -198,10 +201,60 @@ internal object Slide {
                     Run(listOf("word"), kind = uri), Run(listOf("word"), kind = InputType.TYPE_NULL),
                     Run(listOf("word"), options = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING),
                     Run(listOf("word"), privateNow = true), Run(listOf("x".repeat(16385))))
-                for (r in denied) { if (r.wipe() != null) wrong("A protected, blank or incomplete field offered a wipe", "sdk=$sdk"); count++ }
+                for (r in denied) {
+                    if (r.wipe() != null) wrong("A protected, blank or incomplete field offered a wipe", "sdk=$sdk"); count++
+                }
+                for (extract in listOf(true,false)) for (offset in listOf(true,false)) for (at in listOf(0,3,7)) {
+                    val r=Run(listOf("one two", "other"));r.field.touch(at);r.hear()
+                    r.field.extractAvailable=extract;r.field.surroundOffsetKnown=offset
+                    val wipe=r.wipe();val eligible=extract||offset
+                    if ((wipe != null)!=eligible || r.field.writes!=0) wrong("A complete located alternative was refused or preview edited", "sdk=$sdk extract=$extract offset=$offset at=$at")
+                    if(wipe!=null && (!wipe() || r.field.text.isNotEmpty() || r.field.writes!=1 || wipe())) wrong("A located draft was not cleared exactly once", "sdk=$sdk at=$at")
+                    if(wipe==null && r.field.text!="one two") wrong("Unknown location touched the draft", "sdk=$sdk")
+                    count++
+                }
+                // The side mark may have reported its selection while the restored anchor has not reported yet.
+                // The actual live caret/draft, not delayed IME bookkeeping, decides an armed vertical release.
+                val cross=Run(listOf("one two", "other"));cross.field.extractAvailable=false
+                val armed=cross.wipe()!!;check(cross.hold());check(cross.track!!.select(1));cross.hear();check(cross.track!!.select(0))
+                if(cross.field.writes!=0 || cross.field.from!=7 || cross.field.to!=7 || !armed() || cross.field.text.isNotEmpty() || cross.fields[1].text!="other") wrong("Restored horizontal anchor refused a valid upward lift", "sdk=$sdk")
+                count++
+                val duplicate=Run(listOf("cat cat"));check(duplicate.hold());check(duplicate.track!!.select(1));duplicate.field.touch(2,3)
+                if(duplicate.marked() || duplicate.field.text!="cat cat") wrong("Same marked letters at a different absolute selection were deleted", "sdk=$sdk")
+                count++
+                for (privateNow in listOf(true,false)) {
+                    val r=Run(listOf("private sample"), options=if(privateNow)0 else EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING, privateNow=privateNow)
+                    val reads=r.field.snapshotsRead
+                    if(r.wipe()!=null || r.field.snapshotsRead!=reads || r.field.writes!=0) wrong("Protected wipe inspected the draft", "sdk=$sdk private=$privateNow")
+                    count++
+                }
             }
         } finally { android.os.Build.VERSION.SDK_INT = oldSdk }
         return count
+    }
+
+    /** The exact direction kernel can be steered across either axis, restored through neutral, and never becomes a tap again. */
+    private fun axes(): Int {
+        val directions=listOf(0f to 0f,120f to 0f,0f to 120f,100f to 95f,-120f to 0f,0f to -120f)
+        var cases=0
+        for(way in listOf(-1,1)) for(side in listOf(false,true)) for(up in listOf(false,true)) for(trace in 0 until 46656) {
+            var code=trace;val drag=DeleteDrag();var ever=false
+            repeat(6) {
+                val (sideDistance,rise)=directions[code%6];code/=6
+                val axis=drag.move(sideDistance*way,rise,way,15f,20f,side,up)
+                when {
+                    sideDistance==120f && rise==0f -> check(axis==(if(side)DeleteDrag.Axis.Side else DeleteDrag.Axis.Neutral))
+                    sideDistance==0f && rise==120f -> check(axis==(if(up)DeleteDrag.Axis.Up else DeleteDrag.Axis.Neutral))
+                    sideDistance==0f && rise==0f || sideDistance<0 || rise<0 -> check(axis==DeleteDrag.Axis.Neutral)
+                }
+                ever=ever||axis!=DeleteDrag.Axis.Neutral
+                check(drag.engaged==ever)
+                check(axis!=DeleteDrag.Axis.Side||side);check(axis!=DeleteDrag.Axis.Up||up)
+                cases++
+            }
+        }
+        var writes=0;val attempt=FieldWipe(4){writes++;true};check(attempt.owns(4,4)&&!attempt.owns(3,4));check(writes==0);check(attempt()&&!attempt()&&writes==1)
+        return cases
     }
 
     /** Execute the shipped geometry and tokenizer, not copies of them. Repeat across fold, display, width and drag
@@ -241,7 +294,8 @@ internal object Slide {
     @JvmStatic fun main(args: Array<String>) {
         words = SpatialDecoder(TypingModel.file(File(args[0], "typing/en.hextm"), "en"))
         println("${placementAndWords()} floating geometry and mixed-language word-snap cases")
-        println("${wipes()} whole-field release and stale-owner cases on API 33 and 36")
+        println("${wipes()} whole-field release, complete alternate snapshots, restored anchor and stale-owner cases on API 33 and 36")
+        println("${axes()} actual direction/neutral lifecycle transitions")
         println("${scale()} places of the finger")
         println("${lengths()} texts")
         println("${gestures(args[1].toInt(), listOf("a cat", "hi"))} gestures")
