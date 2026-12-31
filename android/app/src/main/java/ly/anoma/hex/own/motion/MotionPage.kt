@@ -323,8 +323,7 @@ private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, s
 /** Render the actual native surface without editor ownership, grant, recorder or any action callbacks. */
 @Composable
 private fun FloatingSample(size: Int, width: Int, opacity: Int, recording: Boolean, scene: Scene) {
-    val side = ly.anoma.hex.keyboard.FloatingLook.scale(48, size)
-    val wanted = side + if (recording) ly.anoma.hex.keyboard.FloatingLook.width(width, side) else side
+    val wanted = ly.anoma.hex.keyboard.FloatingLook.wanted(size, width, recording)
     val height = ly.anoma.hex.keyboard.FloatingLook.scale(52, size)
     val sample = stringResource(R.string.floating_preview_words)
     // The Settings card is its own small safe viewport; the real popup clamps to the actual editor viewport.
@@ -373,7 +372,7 @@ internal fun ScenePage(customize: () -> Unit) {
     Card {
         Toggle(stringResource(R.string.floating_dictation), stringResource(R.string.floating_dictation_detail), floating, noteLines = Int.MAX_VALUE) { floating = it; moves.floatingVoice = it }
         ly.anoma.hex.Needs(floating, R.string.floating_dictation) {
-            Rule(); Percent(R.string.floating_size, floatingSize, ly.anoma.hex.keyboard.FloatingLook.SIZE, { floatingSize = it }) { moves.floatingSize = floatingSize }
+            Rule(); Percent(R.string.floating_size, floatingSize, ly.anoma.hex.keyboard.FloatingLook.SIZE, { floatingSize = it }, default = ly.anoma.hex.keyboard.FloatingLook.DEFAULT_SIZE) { moves.floatingSize = floatingSize }
             Rule(); Percent(R.string.floating_width, floatingWidth, ly.anoma.hex.keyboard.FloatingLook.WIDTH, { floatingWidth = it }) { moves.floatingWidth = floatingWidth }
             Rule(); Entry(stringResource(R.string.floating_reset_position), action = { moves.floatingAnchor = ly.anoma.hex.keyboard.FloatingAnchor.DEFAULT })
         }

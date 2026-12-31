@@ -21,14 +21,14 @@ import kotlin.math.roundToInt
 /** Same native surface for the actual IME-owned popup and a synthetic non-recording Settings preview.
  * It cannot read an editor, open a microphone or choose a destination. Only the real popup supplies actions. */
 internal class FloatingSurface(context: Context, private val actions: Actions? = null) : FrameLayout(context) {
-    data class Actions(val mic: () -> Unit, val cancel: () -> Unit, val finish: () -> Unit, val touch: (MotionEvent) -> Boolean,
+    data class Actions(val mic: () -> Unit, val cancel: () -> Unit, val finish: () -> Unit, val touch: (View, MotionEvent, Boolean) -> Boolean,
                        val canMove: () -> Boolean, val reset: () -> Unit, val nudge: (Int, Int) -> Unit)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private val scope = DotScopeView(context)
     private var size = -1; private var opacity = -1; private var phase = SpeechPhase.Idle
     private val mic = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_own_dictate) }, VoiceShape.Scallop) {
         actions?.mic?.invoke()
-    }.apply { contentDescription = context.getString(R.string.floating_dictation) }
+    }.apply { contentDescription = context.getString(R.string.floating_mic_action); tooltipText = contentDescription }
     private val cancel = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_cancel) }, VoiceShape.Round) {
         actions?.cancel?.invoke()
     }.apply { contentDescription = context.getString(R.string.voice_only_back) }
@@ -58,38 +58,29 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         addView(active, LayoutParams(-1, -1))
         scope.between(this, (cancel as ViewGroup).getChildAt(0), (done as ViewGroup).getChildAt(0))
     }
-    private val handleFace = FrameLayout(context).apply {
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        background = GradientDrawable().apply { setColor(context.getColor(R.color.modifier)); cornerRadius = dp(14).toFloat() }
-        addView(View(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            background = GradientDrawable().apply { setColor(context.getColor(R.color.ink)); cornerRadius = dp(2).toFloat() }
-        }, FrameLayout.LayoutParams(dp(4), dp(18), Gravity.CENTER))
-    }
-    private val handle = FrameLayout(context).apply {
-        isFocusable = actions != null; isClickable = actions != null
-        contentDescription = context.getString(R.string.floating_grip); tooltipText = contentDescription
-        addView(handleFace, FrameLayout.LayoutParams(dp(30), dp(38), Gravity.CENTER))
-        if (actions != null) {
-            setOnClickListener { if (actions.canMove()) actions.reset() }
-            setOnTouchListener { _, event -> actions.touch(event) }
-        }
-        fun action(id: Int, run: () -> Unit) { ViewCompat.addAccessibilityAction(this, context.getString(id)) { _, _ -> if (actions?.canMove?.invoke() != true) false else { run(); true } } }
-        action(R.string.pill_up) { actions?.nudge?.invoke(0, -32) }; action(R.string.pill_down) { actions?.nudge?.invoke(0, 32) }
-        action(R.string.pill_left) { actions?.nudge?.invoke(-32, 0) }; action(R.string.pill_right) { actions?.nudge?.invoke(32, 0) }
-        action(R.string.floating_reset_position) { actions?.reset?.invoke() }
+    /** The idle mic is the whole drag body. While recording, its centre is movable without borrowing Cancel or Finish. */
+    private fun movable(body: View, micBody: Boolean) {
+        val act = actions ?: return
+        body.isFocusable = true; body.isClickable = micBody
+        body.setOnTouchListener { view, event -> act.touch(view, event, micBody) }
+        fun action(id: Int, run: () -> Unit) { ViewCompat.addAccessibilityAction(body, context.getString(id)) { _, _ -> if (!act.canMove()) false else { run(); true } } }
+        action(R.string.pill_up) { act.nudge(0, -32) }; action(R.string.pill_down) { act.nudge(0, 32) }
+        action(R.string.pill_left) { act.nudge(-32, 0) }; action(R.string.pill_right) { act.nudge(32, 0) }
+        action(R.string.floating_reset_position) { act.reset() }
     }
     init {
         layoutDirection = View.LAYOUT_DIRECTION_LTR
-        addView(activeSurface, LayoutParams(-1, -1).apply { leftMargin = dp(48) })
-        addView(mic, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.RIGHT or Gravity.CENTER_VERTICAL))
-        addView(handle, LayoutParams(dp(48), dp(48), Gravity.LEFT or Gravity.CENTER_VERTICAL))
-        if (actions == null) {
+        addView(activeSurface, LayoutParams(-1, -1))
+        addView(mic, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
+        movable(mic, true)
+        movable(well, false)
+        if (actions != null) { well.contentDescription = context.getString(R.string.floating_move_action); well.tooltipText = well.contentDescription }
+        else {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            for (key in listOf(mic, cancel, done)) { key.isClickable = false; key.isFocusable = false }
+            for (key in listOf(mic, cancel, done)) { key.setOnTouchListener(null); key.setOnClickListener(null); key.isClickable = false; key.isFocusable = false }
         }
         status(SpeechPhase.Idle, animate = false)
     }
-    fun resetHandle() = handle.performClick()
 
     fun status(next: SpeechPhase, animate: Boolean = true) {
         val switched = (phase == SpeechPhase.Idle) != (next == SpeechPhase.Idle)
@@ -130,8 +121,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
             size = selected
             fun scale(n: Int) = dp(FloatingLook.scale(n, selected))
             val side = scale(48)
-            mic.layoutParams = FrameLayout.LayoutParams(side, side, Gravity.RIGHT or Gravity.CENTER_VERTICAL)
-            activeSurface.layoutParams = LayoutParams(-1, -1).apply { leftMargin = side }
+            mic.layoutParams = FrameLayout.LayoutParams(side, side, Gravity.CENTER)
             cancel.layoutParams = LinearLayout.LayoutParams(side, -1)
             done.layoutParams = LinearLayout.LayoutParams(side, -1)
             well.layoutParams = LinearLayout.LayoutParams(0, scale(44), 1f)
@@ -141,17 +131,13 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
                 face.getChildAt(0).layoutParams = FrameLayout.LayoutParams(scale(38), scale(38), Gravity.CENTER)
                 face.getChildAt(1).layoutParams = FrameLayout.LayoutParams(scale(20), scale(20), Gravity.CENTER)
             }
-            handle.layoutParams = FrameLayout.LayoutParams(side, side, Gravity.LEFT or Gravity.CENTER_VERTICAL)
-            handleFace.layoutParams = FrameLayout.LayoutParams(scale(30), scale(38), Gravity.CENTER)
-            handleFace.getChildAt(0).layoutParams = FrameLayout.LayoutParams(scale(4), scale(18), Gravity.CENTER)
         }
         if (chosenOpacity != opacity) {
             opacity = chosenOpacity
             val alpha = opacity / 100f
-            // Fade only the colored surfaces. The microphone, cancel/check glyphs, transcript and grip remain opaque.
+            // Fade only the colored surfaces. The microphone, cancel/check glyphs and transcript remain opaque.
             for (key in listOf(mic, cancel, done)) (key as ViewGroup).getChildAt(0).alpha = alpha
             activeSurface.background.alpha = (255 * alpha).roundToInt()
-            handleFace.background.alpha = (255 * alpha).roundToInt()
         }
     }
 }

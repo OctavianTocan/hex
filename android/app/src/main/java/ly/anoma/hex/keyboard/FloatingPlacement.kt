@@ -24,44 +24,61 @@ internal data class FloatingAnchor(val x: Int = 1000, val y: Int = 1000) {
 
 /** Actual controls stay at least 48dp. A size change is explicit, never a side-effect of a drag or collapsed-bar pinch. */
 internal object FloatingLook {
-    val SIZE = 100..140
+    val SIZE = 100..200
     val WIDTH = 80..140
     val OPACITY = 65..100
-    const val DEFAULT_SIZE = 100
+    const val DEFAULT_SIZE = 155
     const val DEFAULT_WIDTH = 100
     const val DEFAULT_OPACITY = 100
     fun scale(dp: Int, size: Int) = (dp * size.coerceIn(SIZE) / 100f).roundToInt()
-    fun width(width: Int, side: Int) = (240 * width.coerceIn(WIDTH) / 100f).roundToInt().coerceAtLeast(2 * side + 48)
+    private fun recordingWidth(width: Int, side: Int) = (240 * width.coerceIn(WIDTH) / 100f).roundToInt().coerceAtLeast(2 * side + 48)
+    fun wanted(size: Int, width: Int, active: Boolean): Int = scale(48, size).let { if (active) recordingWidth(width, it) else it }
+    fun minimum(size: Int, active: Boolean): Int = scale(48, size).let { if (active) 2 * it + 48 else it }
 }
 
-/** A handle drag previews an anchor only. It persists on a single deliberate lift, never on cancellation or another pointer. */
+/** The single body distinguishes an ordinary short tap from holding and moving. A slide before the hold threshold,
+ * another pointer, cancellation or loss of the owner cannot click; only a deliberate lift after moving saves. */
 internal class FloatingDrag {
-    sealed interface Release { data class Save(val anchor: FloatingAnchor): Release; data object Reset : Release; data object None : Release }
+    sealed interface Release { data class Save(val anchor: FloatingAnchor): Release; data object Tap : Release; data object None : Release }
     private var start: PillPlacement.Box? = null
-    private var rawX = 0f; private var rawY = 0f
-    private var dragging = false; private var ignored = false
+    private var rawX = 0f; private var rawY = 0f; private var downAt = 0L
+    private var held = false; private var dragging = false; private var tap = false
     var draft: FloatingAnchor? = null
         private set
-    fun down(box: PillPlacement.Box?, x: Float, y: Float) {
+    val pressing get() = start != null && !held
+    fun down(box: PillPlacement.Box?, x: Float, y: Float, at: Long, canTap: Boolean) {
         cancel()
         if (box == null || !x.isFinite() || !y.isFinite()) return
-        start = box; rawX = x; rawY = y
+        start = box; rawX = x; rawY = y; downAt = at; tap = canTap
     }
-    /** Returns true only on the first frame that crosses touch slop, for a single haptic. */
-    fun move(area: PillPlacement.Area?, x: Float, y: Float, slop: Int, previous: FloatingAnchor): Boolean {
+    /** The hold is acknowledged exactly once, whether the UI timer or a later motion event sees it first. */
+    fun hold(at: Long, wait: Long): Boolean {
+        if (start == null || held || at < downAt || at - downAt < wait) return false
+        held = true; return true
+    }
+    fun move(area: PillPlacement.Area?, x: Float, y: Float, at: Long, wait: Long, slop: Int, previous: FloatingAnchor): Boolean {
         val first = start ?: return false
-        if (ignored || area == null || !x.isFinite() || !y.isFinite()) return false
+        if (area == null || at < downAt || !x.isFinite() || !y.isFinite()) { cancel(); return false }
         val dx = x - rawX; val dy = y - rawY
-        val began = !dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)
-        if (began) dragging = true
+        val crossed = kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop
+        val began = hold(at, wait)
+        if (!held && crossed) { cancel(); return false }
+        if (held && crossed) dragging = true
         if (dragging) draft = FloatingAnchor.from(area, first, first.x + dx, first.y + dy, previous)
         return began
     }
-    fun interrupt() { cancel(); ignored = true }
-    fun up(): Release {
-        val result = if (ignored) Release.None else draft?.takeIf { dragging }?.let { Release.Save(it) }
-            ?: if (start != null && !dragging) Release.Reset else Release.None
+    fun interrupt() = cancel()
+    fun up(at: Long, wait: Long): Release {
+        if (at < downAt) { cancel(); return Release.None }
+        hold(at, wait)
+        val result = draft?.takeIf { dragging }?.let { Release.Save(it) }
+            ?: if (start != null && !held && tap) Release.Tap else Release.None
         cancel(); return result
     }
-    fun cancel() { start = null; draft = null; dragging = false; ignored = false }
+    fun cancel() { start = null; draft = null; held = false; dragging = false; tap = false }
+}
+
+/** Only a successfully present, eligible popup replaces the idle strip mic. The recording controls never do. */
+internal object FloatingMic {
+    fun replaces(idle: Boolean, visible: Boolean) = idle && visible
 }

@@ -26,8 +26,8 @@ register("keyboard/EditingKeyPress.kt keyboard/KeyboardEngine.kt keyboard/WholeF
 register("keyboard/AudioAttachmentBar.kt keyboard/AudioDelivery.kt keyboard/FloatingDictation.kt keyboard/KeyboardView.kt keyboard/HexKeyboard.kt",
          "source guards + bounded transition model", "attachment_lifecycle.py")
 register("keyboard/AudioDelivery.kt", "compiled exact-once attachment/fallback route", "app/AudioDelivery.kt; audio_delivery.smt2")
-register("keyboard/FloatingPlacement.kt keyboard/FloatingDictation.kt keyboard/FloatingSurface.kt keyboard/VoicePill.kt keyboard/MovingPill.kt own/motion/Moves.kt own/motion/MotionPage.kt",
-         "compiled normalized geometry and handle release/cancellation model; source-bound IME, touch and opacity obligations",
+register("keyboard/FloatingPlacement.kt keyboard/FloatingDictation.kt keyboard/FloatingSurface.kt keyboard/StripView.kt keyboard/VoicePill.kt keyboard/MovingPill.kt own/motion/Moves.kt own/motion/MotionPage.kt",
+         "compiled normalized geometry, held-body tap/move/cancellation and single idle mic; source-bound IME/visibility and opacity obligations",
          "app/FloatingCheck.kt; floating_control_contracts.py; floating_control.smt2")
 register("keyboard/HintLook.kt keyboard/NextKeyRenderer.kt keyboard/NextKey.kt keyboard/KeyboardEngine.kt typing/TypingWord.kt typing/TypingPreferences.kt own/settings/NextKeyPage.kt own/diagnostics/KeyboardStats.kt",
          "compiled visual/tally constraints, independent prediction enumeration, current field and shared renderer source binding", "app/HintCheck.kt; app/Words.kt; next_key_contracts.py; next_key_visual.smt2")
