@@ -85,6 +85,7 @@ internal object SpeechModel {
     private var bloodFor = ""
     /** Whether that engine has been loaded: until then nothing touches it. */
     @Volatile private var bloodUsed = false
+    @Volatile private var whisperUsed = false
     /** Whether libhexenglish.so has been loaded in this process: until then nothing touches [Parakeet]. */
     @Volatile private var englishUsed = false
     /** Android's available memory below which an English dictation keeps today's model, when that is the one loaded,
@@ -270,6 +271,7 @@ internal object SpeechModel {
         ensurePool()
         decodeStarts()
         // whisper.cpp's timings belong to this decode only once one ran; with no model they are an earlier one's.
+        if (job in abandoned) return null
         if (handle != 0L) whisperRan = true
         modelUsed = standardName(app, small)
         var bytes = if (handle != 0L) Whisper.decode(handle, small, pcm, count, threads, language, translate, prompt, job) else null
@@ -292,10 +294,13 @@ internal object SpeechModel {
         unload(); freeEnglish()
         val file = ModelStore.small.verified(app)
         if (!Ears.runs(app, if (file == null) TINY else SMALL)) return null
+        if (!OwnSpeech.roomFor(app, (file?.length() ?: 32_000_000L) * 11 / 10 + 250_000_000L)) return null
+        val loadingAt = System.nanoTime()
         val session = try { if (file == null) Ears.openBundled(app, workers, mask) else Ears.open(app, file, workers, mask) }
             catch (_: LinkageError) { return null } catch (_: OutOfMemoryError) { return null }
         if (session == 0L) return null
         bloodUsed = true
+        val loadedMs = (System.nanoTime() - loadingAt) / 1_000_000
         try {
             val cpu = cpuMs()
             val started = System.nanoTime()
@@ -303,8 +308,8 @@ internal object SpeechModel {
             val wall = (System.nanoTime() - started) / 1_000_000
             val endCpu = cpuMs()
             return Measured(file != null, wall, if (cpu < 0 || endCpu < 0) -1 else endCpu - cpu, LongArray(0), heard.text,
-                "Blood STT", workers.coerceIn(1, 4))
-        } finally { Ears.free(session); keep() }
+                "Blood STT", workers.coerceIn(1, 4), loadedMs)
+        } finally { Ears.free(session); purgeUnusedPages(); keep() }
     }
 
     /** Labs › Diagnostics' speed test: decodes [pcm] as English on [threads] threads, as a dictation does, the model
@@ -327,7 +332,7 @@ internal object SpeechModel {
             val timings = Whisper.timings()
             keep()
             return if (bytes == null || timings == null) null
-                else Measured(small, wall, processor, timings, bytes.decodeToString().trim())
+                else Measured(small, wall, processor, timings, bytes.decodeToString().trim(), "whisper.cpp")
         } finally {
             // This run's pool goes, whatever the decode did: its workers exit (they were pinned on a fast-cores run), and the
             // thread that measured had its own affinity put back by decode. Dictation's next start makes its pool again.
@@ -348,11 +353,11 @@ internal object SpeechModel {
         return (result as? EnglishResult.Text)?.let { Measured(true, wall, processor, LongArray(0), it.text, if (blood != 0L) "Blood STT" else "transcribe.cpp", threads) }
     }
     /** [wallMs] and [cpuMs] (the whole process's processor time) cover the decode alone. */
-    class Measured(val downloaded: Boolean, val wallMs: Long, val cpuMs: Long, val timings: LongArray, val text: String, val engine: String = "", val workers: Int = 0)
+    class Measured(val downloaded: Boolean, val wallMs: Long, val cpuMs: Long, val timings: LongArray, val text: String, val engine: String = "", val workers: Int = 0, val loadMs: Long? = null)
 
     /** Ends [job]'s decode at whisper.cpp's next check (after an encoder pass or a token). Not under the lock,
      * which that decode holds. */
-    fun abort(job: Long) { abandoned.add(job); if (abandoned.size > 16) abandoned.poll(); Whisper.abort(job); OwnSpeech.abort(job); if (bloodUsed) Ears.abort(job); if (englishUsed) Parakeet.abort(job) }
+    fun abort(job: Long) { abandoned.add(job); if (abandoned.size > 16) abandoned.poll(); if (whisperUsed) Whisper.abort(job); OwnSpeech.abort(job); if (bloodUsed) Ears.abort(job); if (englishUsed) Parakeet.abort(job) }
 
     /** Frees the model off the caller's thread (it may wait for a dictation in progress). */
     fun releaseSoon() { timer.execute(::release) }
@@ -365,7 +370,12 @@ internal object SpeechModel {
         pending?.cancel(false); pending = null
         val hadModel = handle != 0L || english != 0L || blood != 0L || OwnSpeech.isLoaded
         unload(); freeEnglish()
-        if (hadModel) Whisper.purgeUnusedPages()
+        if (hadModel) purgeUnusedPages()
+    }
+
+    private fun purgeUnusedPages() {
+        if (Ears.offered && runCatching { Ears.purgeUnusedPages() }.isSuccess) return
+        Whisper.purgeUnusedPages()
     }
 
     /** Returns whether the downloaded model is the one loaded. */
@@ -389,6 +399,7 @@ internal object SpeechModel {
     }
 
     private fun open(app: Context, path: String?): Boolean {
+        whisperUsed = true
         handle = Whisper.load(app.assets, path)
         opened++
         loaded = if (handle != 0L) path ?: "" else null

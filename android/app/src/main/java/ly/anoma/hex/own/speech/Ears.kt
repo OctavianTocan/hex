@@ -109,11 +109,13 @@ internal object Ears {
 
     fun abort(job: Long) = Native.cancel(job)
     fun free(session: Long) = Native.close(session)
+    fun purgeUnusedPages() = Native.purgeUnusedPages()
 
     private object Native {
         init { System.loadLibrary(ArmFeatures.speechLibrary(Language.able)) }
         external fun open(path: ByteArray, assets: AssetManager?, vad: ByteArray, more: ByteArray, threads: Int, cores: Long): Long
         external fun close(session: Long)
+        external fun purgeUnusedPages()
         external fun cancel(job: Long)
         external fun decode(session: Long, pcm: ShortArray, count: Int, told: ByteArray, job: Long): ByteArray?
     }

@@ -198,7 +198,7 @@ internal object Diagnostics {
             val (cores, clocks) = sampler.stop()
             if (measured == null) { into.value = Speed.Failed; return }
             runs += Run(mode.label, number, measured.downloaded, measured.wallMs, measured.cpuMs, measured.timings, measured.text,
-                before, sched(), cores, clocks, measured.workers, measured.engine)
+                before, sched(), cores, clocks, measured.workers, measured.engine, measured.loadMs)
         }
         into.value = Speed.Done(runs, pcm.size / 16_000.0)
     }
@@ -268,7 +268,7 @@ internal fun read(path: String) = runCatching { File(path).readText().trim() }.g
 /** One speed test run: wall and processor time in ms, and whisper.cpp's timings (Whisper.timings). */
 internal class Run(val mode: String, val number: Int, val downloaded: Boolean, val wallMs: Long, val cpuMs: Long,
                    val timings: LongArray, val text: String, val before: Sched, val after: Sched, val cores: String?,
-                   val clocks: String? = null, val threads: Int = 0, val engine: String = "")
+                   val clocks: String? = null, val threads: Int = 0, val engine: String = "", val loadMs: Long? = null)
 
 /** Where the test's thread was scheduled: its cpuset, the process's cgroups, the cores it may use and its nice value. */
 internal data class Sched(val cpuset: String?, val cgroup: String?, val allowed: String?, val nice: Int?)
@@ -548,6 +548,7 @@ internal fun frequency(khz: Long): String? = when {
 internal fun runLines(run: Run, shared: Set<String> = emptySet()): String = buildString {
     append("${run.mode}, run ${run.number}: ${run.wallMs} ms, processor ${run.cpuMs} ms")
     if (run.engine.isNotEmpty()) append("; ${run.engine}")
+    run.loadMs?.let { append("; fresh model loaded in $it ms (not counted in decode)") }
     val t = run.timings
     if (t.size >= 7) {
         val encoder = t[1] / 1000

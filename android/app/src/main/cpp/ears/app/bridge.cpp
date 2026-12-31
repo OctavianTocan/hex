@@ -4,6 +4,7 @@
 #include <android/asset_manager_jni.h>
 #include <jni.h>
 #include <sched.h>
+#include <malloc.h>
 
 #include <algorithm>
 #include <atomic>
@@ -178,3 +179,7 @@ Java_ly_anoma_hex_own_Ears_00024Native_decode(JNIEnv *env, jobject, jlong handle
     if (out) env->SetByteArrayRegion(out, 0, static_cast<jsize>(words.size()), reinterpret_cast<const jbyte *>(words.data()));
     return out;
 }
+
+// Bionic's allocator discards only free pages. The caller has already closed the session and never does this per decode.
+extern "C" JNIEXPORT void JNICALL
+Java_ly_anoma_hex_own_Ears_00024Native_purgeUnusedPages(JNIEnv *, jobject) { mallopt(M_PURGE, 0); }
