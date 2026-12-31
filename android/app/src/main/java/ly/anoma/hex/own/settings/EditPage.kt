@@ -6,12 +6,14 @@ import android.graphics.Matrix
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.media.AudioManager
+import android.os.Build
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.ExtractedTextRequest
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -42,7 +44,7 @@ internal class EditPage(private val context: Context, private val body: LinearLa
     fun open() {
         selecting = false
         input?.finishComposingText()
-        selected = !input?.getSelectedText(0).isNullOrEmpty()
+        selected = !ime.engine.secure && !input?.getSelectedText(0).isNullOrEmpty()
     }
 
     fun fill() {
@@ -85,17 +87,17 @@ internal class EditPage(private val context: Context, private val body: LinearLa
 
     /** The field's selection changed, from here or by touch. */
     fun moved(start: Int, end: Int) {
-        val now = start != end
-        if (selected && !now) selecting = false
-        selected = now
+        selected = start >= 0 && end >= 0 && start != end
         show()
     }
 
     private fun show() {
         val secure = ime.engine.secure
         // A field that doesn't tell counts as one with text.
-        val empty = !selected && input?.getTextBeforeCursor(1, 0)?.isEmpty() == true && input?.getTextAfterCursor(1, 0)?.isEmpty() == true
+        val empty = !secure && !selected && input?.getTextBeforeCursor(1, 0)?.isEmpty() == true && input?.getTextAfterCursor(1, 0)?.isEmpty() == true
         moving.forEach { enable(it, !empty) }
+        if (secure) selecting = false
+        enable(select, !empty && !secure)
         select?.isActivated = selecting
         all?.setText(if (selected) R.string.own_edit_cut else R.string.own_edit_all)
         enable(all, !empty && (!selected || !secure))
@@ -195,33 +197,114 @@ internal class EditPage(private val context: Context, private val body: LinearLa
 }
 
 internal open class EditActions(protected val ime: HexKeyboard) {
-    var selecting = false
+    private val selectionMotion = SelectionMotion()
+    private val selectionMode = SelectionMode()
+    var selecting: Boolean
+        get() {
+            val owner=ime.editorSession
+            val active=selectionMode.read(owner,ime.acceptsPaste(owner) && !ime.engine.secure)
+            if(!active)selectionMotion.reset()
+            return active
+        }
+        set(value) {
+            val owner=ime.editorSession
+            if(selectionMode.choose(value,owner,ime.acceptsPaste(owner) && !ime.engine.secure))selectionMotion.reset()
+        }
     var selected = false
     protected val input: InputConnection? get() = ime.currentInputConnection.also { ime.engine.unmark() }
-    /** An arrow at the text's end would move the focus out of the field, so it isn't sent there. */
+
+    /** Ordinary navigation is still the editor's visual navigation. Active Select instead uses the editor's actual range:
+     * some editors accept soft-keyboard DPAD events but discard their SHIFT modifier, collapsing the selection. */
     protected fun arrow(code: Int) {
         val input = input ?: return
-        if (!selecting && !selected) {
+        if (ime.engine.secure) { selecting = false; sendOn(input,code,0); return }
+        if (selecting) {
+            val direction=when(code){
+                KeyEvent.KEYCODE_DPAD_LEFT -> SelectionDirection.Left
+                KeyEvent.KEYCODE_DPAD_RIGHT -> SelectionDirection.Right
+                KeyEvent.KEYCODE_DPAD_UP -> SelectionDirection.Up
+                KeyEvent.KEYCODE_DPAD_DOWN -> SelectionDirection.Down
+                else -> return
+            }
+            extend(input,direction,code,SHIFT)
+            return
+        }
+        if (!selected) {
             val back = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_UP
             val rest = if (back) input.getTextBeforeCursor(1, 0) else input.getTextAfterCursor(1, 0)
-            if (rest != null && rest.isEmpty()) return
+            if (rest != null && rest.isEmpty()) return // Do not move focus out of the field.
         }
-        send(code, if (selecting) SHIFT else 0)
+        sendOn(input,code,0)
     }
 
-    /** To the start or the end of the text. Fields that don't tell their text get the keys for it. */
+    /** To the start or end of the actual field; a truncated snapshot cannot claim either hidden endpoint. */
     protected fun edge(code: Int) {
         val input = input ?: return
-        val field = input.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
-        val words = field?.text ?: return send(code, EDGE or if (selecting) SHIFT else 0)
-        val to = if (code == KeyEvent.KEYCODE_MOVE_HOME) 0 else field.startOffset + words.length
-        input.setSelection(if (selecting) field.startOffset + field.selectionStart else to, to)
+        if (ime.engine.secure) { selecting = false; sendOn(input,code,EDGE); return }
+        val direction=if(code==KeyEvent.KEYCODE_MOVE_HOME)SelectionDirection.Start else SelectionDirection.End
+        if(selecting){extend(input,direction,code,EDGE or SHIFT);return}
+        val owner=ime.editorSession
+        val window=window(input,direction)
+        if (!owns(owner,input)) return
+        val to=when {
+            window==null -> null
+            direction==SelectionDirection.Start && window.completeStart -> window.offset
+            direction==SelectionDirection.End && window.completeEnd -> window.offset+window.text.length
+            else -> null
+        }
+        if((to==null || !runCatching{input.setSelection(to,to)}.getOrDefault(false))&&owns(owner,input))sendOn(input,code,EDGE)
+    }
+
+    private fun owns(owner: Int, connection: InputConnection) = ime.acceptsPaste(owner) && ime.currentInputConnection === connection
+
+    /** Bounded, ephemeral editor read only after an explicit selection/navigation action. Ordinary small editors expose
+     * the extracted field; larger/partial ones can offer a local surrounding window on API 31+. Legacy or complex visual
+     * movement that cannot be derived from a safe snapshot stays with the editor's native DPAD behavior. */
+    private fun window(input: InputConnection,direction: SelectionDirection): SelectionWindow? {
+        val requested=ExtractedTextRequest().apply{hintMaxChars=MAX_TEXT;hintMaxLines=32}
+        val field=runCatching{input.getExtractedText(requested,0)}.getOrNull()
+        val text=field?.text
+        if(field!=null&&text!=null&&text.length<=MAX_TEXT){
+            val completeStart=field.startOffset==0&&field.partialStartOffset<0
+            val completeEnd=completeStart&&field.partialEndOffset<0&&text.length<MAX_TEXT
+            val snapshot=SelectionWindow(text.toString(),field.startOffset,field.selectionStart,field.selectionEnd,completeStart,completeEnd)
+            if(snapshot.valid)return snapshot
+        }
+        if(direction==SelectionDirection.Start||direction==SelectionDirection.End||Build.VERSION.SDK_INT<31)return null
+        val local=runCatching{input.getSurroundingText(WINDOW_SIDE,WINDOW_SIDE,0)}.getOrNull()?:return null
+        val around=local.text
+        if(around.length>MAX_TEXT)return null
+        // The returned view may be truncated before the actual end; never invent an endpoint.
+        return SelectionWindow(around.toString(),local.offset,local.selectionStart,local.selectionEnd,local.offset==0,false).takeIf{it.valid}
+    }
+
+    private fun extend(input: InputConnection,direction: SelectionDirection,code: Int,meta: Int) {
+        val owner=ime.editorSession
+        val snapshot=window(input,direction)
+        if (!owns(owner,input)) { selecting=false;return }
+        val step=snapshot?.let { selected=it.start!=it.end;selectionMotion.plan(owner,it,direction) }?:SelectionStep.Native
+        when(step){
+            SelectionStep.Boundary -> return // Keep Select active, including on crossing its anchor.
+            is SelectionStep.Move -> {
+                val range=step.span
+                if(owns(owner,input)&&runCatching{input.setSelection(range.anchor,range.focus)}.getOrDefault(false)){
+                    if(owns(owner,input)){selectionMotion.accepted(owner,step);selected=range.anchor!=range.focus}
+                    else selecting=false
+                    return
+                }
+            }
+            SelectionStep.Native -> Unit
+        }
+        // If a host rejects direct selection or doesn't report usable positions, make one native attempt in the same
+        // editor. Its next reported range establishes the anchor; never replay a move into a different editor.
+        selectionMotion.reset()
+        if(owns(owner,input))sendOn(input,code,meta) else selecting=false
     }
 
     protected fun menu(id: Int) { input?.performContextMenuAction(id) }
 
-    protected fun send(code: Int, meta: Int) {
-        val input = input ?: return
+    protected fun send(code: Int, meta: Int) { input?.let { sendOn(it,code,meta) } }
+    private fun sendOn(input: InputConnection,code: Int,meta: Int) {
         val time = android.os.SystemClock.uptimeMillis()
         for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP))
             input.sendKeyEvent(KeyEvent(time, time, action, code, 0, meta, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
@@ -231,5 +314,7 @@ internal open class EditActions(protected val ime: HexKeyboard) {
     companion object {
         const val SHIFT = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
         const val EDGE = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        private const val MAX_TEXT=8192
+        private const val WINDOW_SIDE=512
     }
 }
