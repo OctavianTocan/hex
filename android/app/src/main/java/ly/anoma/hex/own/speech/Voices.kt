@@ -22,6 +22,7 @@ internal class VoiceModel(val id: String, val name: String, val family: String, 
                           val store: ModelStore, private val second: ModelStore?, val speakers: List<Speaker>) {
     /** What it needs whoever speaks. */
     val files = listOfNotNull(store, second)
+    val everything get() = files + speakers.mapNotNull { it.store }
     fun speaks(language: String) = language in languages
     /** What to know before choosing it. */
     val note = when (family) { "kokoro_tts" -> R.string.voices_slow; "lfm3_audio" -> R.string.voices_large; else -> null }
@@ -86,8 +87,7 @@ internal object Voices {
     private fun kept(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     /** "model/speaker" for a language, or null for the phone's own voice. */
     fun choice(context: Context, language: String): String? = kept(context).getString(language, null)
-    fun choose(context: Context, language: String, model: VoiceModel?, speaker: Speaker?) =
-        kept(context).edit().apply { if (model == null || speaker == null) remove(language) else putString(language, "${model.id}/${speaker.id}") }.apply()
+    fun choose(context: Context, language: String, id: String?) = kept(context).edit().putString(language, id).apply()
 
     /** The voice picked for a language, once it is on the phone. */
     fun picked(context: Context, language: String): Pair<VoiceModel, Speaker>? {

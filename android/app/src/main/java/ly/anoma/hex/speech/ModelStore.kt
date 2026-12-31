@@ -41,7 +41,7 @@ internal interface OfflineScreen
  * SHA-256 ([small] from setup or Dictation settings, [english] from Labs or, with Labs › Pick the English model for this
  * phone, when Hex is opened). The keyboard never calls it. A wifiFirst download (both models, whoever asked) waits for
  * an unmetered network ([State.WaitingForWifi]) unless the person chooses mobile data. */
-internal class ModelStore internal constructor(private val name: String, private val size: Long, private val hash: String,
+internal class ModelStore internal constructor(private val name: String, internal val size: Long, private val hash: String,
                                               private val url: String, private val extension: String,
                                               internal val wifiFirst: Boolean = false) {
     /** Metadata comparison only. File verification remains in verified(). */
@@ -88,6 +88,8 @@ internal class ModelStore internal constructor(private val name: String, private
     private fun partIn(dir: File) = File(dir, "$name-$hash.part")
     fun installed(context: Context) = installedIn(context.noBackupFilesDir)
     internal fun installedIn(dir: File) = File(dir, fileName).takeIf { it.isFile && it.length() == size }
+    /** Whether any of it is on the phone or on its way. */
+    @Synchronized internal fun there(context: Context) = running || waiting || installed(context) != null || part(context).exists()
     /** The download's size, said before it starts. */
     val megabytes get() = ((size + 500_000) / 1_000_000).toInt()
     /** The file checked against its SHA-256 in this process, so it is hashed once, not at every load. */
@@ -108,17 +110,6 @@ internal class ModelStore internal constructor(private val name: String, private
     }
 
     /** Removes the file and any partial download, stopping a transfer in progress; [state] is Available again. */
-    @Synchronized fun discardPartial(context: Context) {
-        if (progress.value !is State.Retry || running) return
-        val app = context.applicationContext
-        val data = part(app)
-        if (data.exists() && !data.delete()) return
-        generation++
-        waiting = false
-        forgetMobileData(app)
-        progress.value = State.Available
-    }
-
     @Synchronized fun delete(context: Context) {
         val app = context.applicationContext
         deleteIn(app.noBackupFilesDir)
@@ -251,7 +242,10 @@ internal class ModelStore internal constructor(private val name: String, private
                         !startsNow(mobileDataChosen(app), unmeteredNetwork(app)))) {
                     waiting = true
                     if (started > 0) download(app)
-                } else progress.value = result
+                } else {
+                    progress.value = result
+                    if (result == State.Ready) ly.anoma.hex.own.OneModel.arrived(app)
+                }
             }
         }, "Hex $name download").start()
     }

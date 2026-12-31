@@ -10,6 +10,7 @@
 #   Rules     replacing text, meetings, voice edits, vocabulary packs, the strip, where speech starts
 #   Dictation a dictation from the microphone's blocks to the text, with models that are slow or fail
 #   Words     digits inside a word, the likely next key, corrections, spelling, grammar, spacing, names for voices, the order of the models
+#   Models    one downloaded model for each task: every order of choosing, downloading, giving up, deleting and meetings
 #   toml.py   the settings file's reader against Python's
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../../.." && pwd)
@@ -40,5 +41,6 @@ check Settings "$assets" || failed=1
 check Rules "$assets" "$out" || failed=1
 check Dictation $((depth > 3 ? 1 : 10)) || failed=1
 check Words "$assets" $((depth > 3 ? 1500 : 400)) || failed=1
+check Models "$assets" "$out" $((depth > 3 ? 40 : 6)) || failed=1
 nice python3 -I "$here/toml.py" "$out/classpath" "$java" 4 || failed=1
 exit $failed

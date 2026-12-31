@@ -171,6 +171,8 @@ internal object PhoneWriter {
         return listOf(first, Writer.Lfm, Writer.Gemma, Writer.Liquid, Writer.QwenChat, Writer.Qwen,
             Writer.QwenSmall, Writer.Loqira).distinct().filter { (grammar || !it.grammarOnly) && it.model.here(context) }
     }
+    /** The one Automatic has, where Gemini Nano doesn't answer. */
+    fun automatic(context: Context, grammar: Boolean) = installed(context, grammar).firstOrNull()
     /** The writer a tap uses: [local], or the one that needs least, which may fit once h4x let go of its other models. */
     fun candidate(context: Context, grammar: Boolean = false): Writer? {
         choice(context, grammar)?.let { return it.takeIf { it.model.here(context) } }

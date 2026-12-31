@@ -36,12 +36,15 @@ internal fun VoicesPage() {
     val languages = remember { all.flatMap { it.languages }.distinct().sortedWith(compareByDescending<String> { it in own }.thenBy { called(it) }) }
     var at by rememberSaveable { mutableStateOf(Locale.getDefault().language.takeIf { it in languages } ?: "en") }
     var revision by remember { mutableIntStateOf(0) }
-    val picked = remember(at, revision) { Voices.choice(context, at) }
+    val task = remember(at) { Task.Reading(at) }
+    val picked = remember(at, revision, OneModel.changes) { Voices.choice(context, at) }
+    val next = remember(at, OneModel.changes) { OneModel.next(context, task) }
+    val take = { id: String -> OneModel.take(context, task, id) }
     var trying by remember { mutableStateOf<ReadAloud?>(null) }
     var said by remember { mutableStateOf<ReadAloud.State?>(null) }
     fun quiet() { trying?.stop(); trying = null; said = null }
     DisposableEffect(at) { onDispose { quiet() } }
-    LaunchedEffect(Unit) { all.forEach { model -> model.files.forEach { it.refresh(context) }; model.speakers.forEach { it.store?.refresh(context) } } }
+    LaunchedEffect(Unit) { all.forEach { model -> model.everything.forEach { it.refresh(context) } } }
 
     Label(stringResource(R.string.voices_about), size = 14, muted = true, mod = Modifier.padding(horizontal = 8.dp))
     Tabs(languages.map(::called), languages.indexOf(at)) { at = languages[it] }
@@ -62,9 +65,11 @@ internal fun VoicesPage() {
     }
     Card(Modifier.selectableGroup()) {
         ChoiceRow(stringResource(R.string.voices_phone), stringResource(R.string.voices_phone_note), picked == null, factory = true) {
-            quiet(); Voices.choose(context, at, null, null); revision++
+            quiet(); take("")
         }
     }
+    Label(stringResource(R.string.one_reading), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
+    Spares(task)
     if (!Voices.able) { Label(stringResource(R.string.guide_cpu), size = 14); return }
     for (model in all.filter { it.speaks(at) }) key(model.id, at) {
         val title: @Composable () -> Unit = {
@@ -73,16 +78,15 @@ internal fun VoicesPage() {
         val state by model.store.state.collectAsState()
         if (state == State.Ready || model.store.installed(context) != null)
             InstalledModel(model.name, R.string.voices_delete_effect, remove = {
-                quiet(); Voices.forget(); model.files.forEach { it.delete(context) }; model.speakers.forEach { it.store?.delete(context) }; revision++
+                quiet(); Voices.forget(); model.everything.forEach { it.delete(context) }; revision++
             }, content = title) else title()
         model.note?.let { Label(stringResource(it), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp)) }
         Card(Modifier.selectableGroup()) {
             model.speakers.filter { it.speaks(at) }.forEachIndexed { i, speaker ->
                 if (i > 0) Rule()
                 key(speaker.id) {
-                    SpeakerRow(model, speaker, picked == "${model.id}/${speaker.id}") {
-                        quiet(); Voices.choose(context, at, model, speaker); revision++
-                    }
+                    val id = "${model.id}/${speaker.id}"
+                    SpeakerRow(model, speaker, picked == id, next == id, { OneModel.leave(context, task) }) { quiet(); take(id) }
                 }
             }
         }
@@ -91,13 +95,12 @@ internal fun VoicesPage() {
 
 /** Choosing a voice downloads what it needs, and it reads as soon as that is there. */
 @Composable
-private fun SpeakerRow(model: VoiceModel, speaker: Speaker, on: Boolean, choose: () -> Unit) {
+private fun SpeakerRow(model: VoiceModel, speaker: Speaker, on: Boolean, next: Boolean, stop: () -> Unit, choose: () -> Unit) {
     val context = LocalContext.current
     val files = model.files + listOfNotNull(speaker.store)
     val states = files.map { it.state.collectAsState().value }
     val here = remember(states) { Voices.here(context, model, speaker) }
-    fun fetch() { files.filter { it.installed(context) == null }.forEach { it.download(context) } }
-    val busy = files.zip(states).firstOrNull { (_, state) -> state != State.Ready && state != State.Available }
+    val busy = files.zip(states).firstOrNull { (_, state) -> state != State.Ready && state != State.Available }?.takeIf { on || next }
     val note = when (val now = busy?.second) {
         is State.Loading -> stringResource(R.string.own_model_loading, now.percent, size(model.bytes))
         State.WaitingForWifi -> stringResource(R.string.own_model_wifi, size(model.bytes))
@@ -108,8 +111,10 @@ private fun SpeakerRow(model: VoiceModel, speaker: Speaker, on: Boolean, choose:
         }, size(model.bytes))
         else -> if (here) null else stringResource(R.string.voices_download)
     }
-    ChoiceRow(speaker.name, note, on) { choose(); if (!here) fetch() }
-    if (on && busy?.second == State.WaitingForWifi) Action(stringResource(R.string.voices_mobile)) { busy.first.useMobileData(context) }
+    ChoiceRow(speaker.name, note, on, action = choose)
+    if (busy != null) Downloading(busy.first, busy.second, speaker.name) {
+        if (next) stop() else files.filter { it.installed(context) == null }.forEach { it.delete(context) }
+    }
 }
 
 private val own = setOf("en", "es", "ro")

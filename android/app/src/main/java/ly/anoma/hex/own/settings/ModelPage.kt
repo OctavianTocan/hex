@@ -70,15 +70,18 @@ internal fun speechRoute(preferences: SpeechPreferences): SpeechRoute {
 internal fun ModelPage(languageSettings: () -> Unit) {
     val context = LocalContext.current
     val chosen = Models.chosen(context)
+    val next = remember(OneModel.changes) { OneModel.next(context, Task.Dictation) }
+    val take = { id: String -> OneModel.take(context, Task.Dictation, id) }
     val all = Models.all(context)
     val speech = remember { SpeechPreferences(context) }
     val options = remember(chosen, speech.language, speech.spoken, speech.candidates, speech.translation) { speech.options(null) }
     val among = Models.pinned(context,options)?.forSpeech(options)?.languages ?: options.languages
     val route = speechRoute(speech)
     val selected = all.firstOrNull { it.id == chosen }
+    val now = selected?.name ?: chosen.ifEmpty { stringResource(R.string.models_auto) }
     Card {
         ly.anoma.hex.Entry(stringResource(R.string.voice_now, among.joinToString { it.label }),
-            listOfNotNull(stringResource(R.string.selected_model, selected?.name ?: chosen.ifEmpty { context.getString(R.string.models_auto) }),
+            listOfNotNull(stringResource(R.string.selected_model, now),
                 if (route.reason == null) stringResource(R.string.using_model, route.active) else route.reason,
                 stringResource(R.string.guide_default, stringResource(R.string.models_auto))).joinToString("\n"), noteLines = Int.MAX_VALUE)
         if (selected != null && !selected.writes(options)) {
@@ -93,8 +96,17 @@ internal fun ModelPage(languageSettings: () -> Unit) {
         ModelStore.english.refresh(context)
         all.forEach { it.store.refresh(context) }
     }
+    Label(stringResource(R.string.one_dictation), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
+    Spares(Task.Dictation)
     Card(Modifier.selectableGroup()) {
-        ly.anoma.hex.ChoiceRow(stringResource(R.string.models_auto), stringResource(R.string.own_model_hex), chosen == "", factory = true) { Models.choose(context, "") }
+        val standard by ModelStore.small.state.collectAsState()
+        val coming = when {
+            next == "" -> stringResource(R.string.one_next, now)
+            chosen != "" && standard == State.Available -> stringResource(R.string.one_first, stringResource(R.string.own_model_mb, ModelStore.small.megabytes))
+            else -> null
+        }
+        ly.anoma.hex.ChoiceRow(stringResource(R.string.models_auto), listOfNotNull(stringResource(R.string.own_model_hex), coming).joinToString("\n"), chosen == "", factory = true) { take("") }
+        if (next == "") Downloading(ModelStore.small, standard, stringResource(R.string.models_auto)) { OneModel.leave(context, Task.Dictation) }
         AutomaticFiles()
     }
     val (writes, others) = all.partition(::covers)
@@ -109,7 +121,7 @@ internal fun ModelPage(languageSettings: () -> Unit) {
         Card(Modifier.selectableGroup()) {
             ranking.picks.groupBy({ it.second }, { it.first }).entries.forEachIndexed { i, (model, best) ->
                 if (i != 0) Rule()
-                ly.anoma.hex.ChoiceRow(best.map { stringResource(it) }.joinToString(" · "), model.name + " · " + size(model.bytes), model.id == chosen) { Models.choose(context, model.id) }
+                ly.anoma.hex.ChoiceRow(best.map { stringResource(it) }.joinToString(" · "), model.name + " · " + size(model.bytes), model.id == chosen) { take(model.id) }
             }
         }
     }
@@ -127,13 +139,13 @@ internal fun ModelPage(languageSettings: () -> Unit) {
     val sorted = ranking.sorted(writes, by)
     // Said once above them instead of on each.
     val (tested, untested) = if (by == ModelOrder.Accuracy && ranking.measured) sorted.partition { ranking.errors(it) != null } else sorted to emptyList()
-    Group(stringResource(R.string.guide_group, name), tested, chosen, route, ranking)
-    Group(stringResource(R.string.model_untested, ranking.name), untested, chosen, route, ranking)
+    Group(stringResource(R.string.guide_group, name), tested, chosen, now, next, route, ranking)
+    Group(stringResource(R.string.model_untested, ranking.name), untested, chosen, now, next, route, ranking)
     // They write this language and not the others in use, so choosing one gives those up.
     val (some, rest) = if (options.translate) emptyList<Model>() to others else others.partition { it.writes(language) }
-    Group(stringResource(R.string.model_only, ranking.name), ranking.sorted(some, by), chosen, route, ranking)
+    Group(stringResource(R.string.model_only, ranking.name), ranking.sorted(some, by), chosen, now, next, route, ranking)
     if (rest.isNotEmpty()) ly.anoma.hex.Fold(R.string.own_model_not, rest.size.toString(), initial = rest.any { it.id == chosen }) {
-        Group(null, ranking.sorted(rest, by), chosen, route, null)
+        Group(null, ranking.sorted(rest, by), chosen, now, next, route, null)
     }
     if (Ears.offered) Card {
         val used = ly.anoma.hex.speech.SpeechModel.modelUsed
@@ -175,20 +187,21 @@ internal fun Tabs(names: List<String>, at: Int, choose: (Int) -> Unit) {
 }
 
 @Composable
-private fun Group(title: String?, models: List<Model>, chosen: String, route: SpeechRoute, ranking: ModelRanking?) {
+private fun Group(title: String?, models: List<Model>, chosen: String, now: String, next: String?, route: SpeechRoute, ranking: ModelRanking?) {
     if (models.isEmpty()) return
     if (title != null) Label(title, size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
     Card(Modifier.selectableGroup()) {
         models.forEachIndexed { i, model ->
             if (i != 0) Rule()
-            key(model.id) { Choice(model, ranking, model.id == chosen, route) }
+            key(model.id) { Choice(model, ranking, model.id == chosen, now.takeIf { model.id == next }, route) }
         }
     }
 }
 
 @Composable
-private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, route: SpeechRoute) {
+private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, /** What it takes over from, when it is next. */ after: String?, route: SpeechRoute) {
     val context = LocalContext.current
+    val take = { OneModel.take(context, Task.Dictation, model.id) }
     val observed by model.store.state.collectAsState()
     val state = remember(model,observed) {
         when (val current = observed) {
@@ -212,30 +225,20 @@ private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, route: Spe
     Column {
         // The facts to choose by, then only what is unusual about its state.
         val status = when {
+            after != null -> stringResource(R.string.one_next, after)
             on && state == State.Ready -> route.reason
             on && state == State.Available -> stringResource(R.string.voice_chosen_pending)
             else -> null
         }
         val info = listOfNotNull(note + " · " + languages(model), memory(context, model), engine(context, model), status).joinToString("\n")
         if (state == State.Ready) InstalledModel(model.name, if (on) R.string.guide_remove_pin else R.string.guide_remove_file,
-            { remove(context, model) }) {
-            Line(model.name, info, on) { Models.choose(context, model.id) }
-        } else Line(model.name, info, on) { Models.choose(context, model.id) }
+            { remove(context, model) }) { Line(model.name, info, on, take) }
+        else Line(model.name, info, on, take)
         if (ranking != null) ModelMeasures(ranking, model)
         SpeechDetails(model, record)
-        if (state is State.Loading) ProgressMeter(state.received, model.bytes)
-        when (state) {
-            State.Ready -> Unit
-            is State.Loading -> ConfirmAction(stringResource(R.string.discard_model_download), model.name) { remove(context, model) }
-            State.WaitingForWifi -> {
-                Extra(R.string.own_model_mobile) { model.store.useMobileData(context) }
-                ConfirmAction(stringResource(R.string.discard_model_download), model.name) { remove(context, model) }
-            }
-            is State.Retry -> {
-                Extra(R.string.own_model_again) { model.store.download(context) }
-                ConfirmAction(stringResource(R.string.discard_model_download), model.name) { model.store.discardPartial(context) }
-            }
-            State.Available -> Action(stringResource(R.string.models_download, size)) { model.store.download(context) }
+        if (state == State.Available) Action(stringResource(R.string.one_download, size), take)
+        Downloading(model.store, state, model.name) {
+            if (after != null) OneModel.leave(context, Task.Dictation) else remove(context, model)
         }
     }
 }
@@ -258,9 +261,6 @@ private fun remove(context: Context, model: Model) {
     // Removing the file must not silently opt into Automatic.
     model.store.delete(context)
 }
-
-@Composable
-private fun Extra(text: Int, act: () -> Unit) = Row(Modifier.padding(start = 36.dp, bottom = 4.dp)) { Action(stringResource(text), act) }
 
 /** The one language by name, else how many of the languages Hex offers. */
 @Composable

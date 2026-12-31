@@ -1,6 +1,6 @@
 # What is checked about h4x's rules, and what isn't
 
-[android/CONTRACTS](../android/CONTRACTS) holds the 49 rules h4x adds to Hex. This page says for each how far it is checked.
+[android/CONTRACTS](../android/CONTRACTS) holds the 50 rules h4x adds to Hex. This page says for each how far it is checked.
 
 - **Tried**: the classes that go into the app ran through every case up to a limit, and each outcome was compared with the rule, written down a
   second time by hand. Within the limit nothing is left out. Beyond it nothing is proven.
@@ -37,6 +37,7 @@ clock, the preference files that can fail, and a speech model whose words are kn
 | compact-dictation-status, dictation-finish-handoff | a dictation's words: 135,000 recordings with models that are fast, slow or fail: every word once, in order, never cut. A text goes only into the field it was spoken in (87,000 orders of fields) | the handover of the two pictures | the look |
 | tinyasr-packs, speech-load-errors | | all of it; the order of loading, cancelling and freeing in a hand-written model (`speech_lifecycle.py`), which proves the plan and not the code | real memory pressure |
 | own-converted-models | the server's files at each publish (`publish.sh`) | credits and figures | |
+| one-model | 218,000 changes: choosing, a download that comes in, giving up, deleting by hand, a settings file, meetings, from phones with none, one or all of them. That is every state there is for three dictation models, the three writing ones and three voices in two languages | what the pages say | a download that breaks off |
 | installed-model-removal, writing-memory, nano-behind-apps | | all of it | Gemini Nano, memory |
 | private-correction-trace, prediction-settings | | all of it. Reasons, kinds of slip and settings are fixed names in the code, so no text can get in that way | that the history outlives an update |
 | password-row, tools-toggle, arrange-in-keyboard | | all of it | password managers, TalkBack |
