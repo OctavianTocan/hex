@@ -45,9 +45,11 @@ internal object PlaybackCheck {
                 check(watch.stalled(first + interval + 100_000 + limit, 20, true))
                 check(!watch.stalled(first, 20, true)); frames++
             }
+        var speech = 0
+        for (first in -1L..128L) for (head in 0L..256L) { check(PlaybackWatch.spoken(head, first) == (first >= 0 && head > first)); speech++ }
         val progress = PlaybackWatch()
         for (i in 0L..100_000L step 40L) check(!progress.stalled(i, i * 24L, true))
         progress.reset(); check(!progress.stalled(5_000_000L, 721, true)); check(progress.stalled(5_004_000L, 721, true))
-        println("$traces production foreground-ticket orders, $frames bounded PCM progress/pause/time cases, continuous 24kHz progress and explicit reset; 0 broken")
+        println("$traces production foreground-ticket orders, $frames bounded PCM progress/pause/time cases, actual $speech first nonzero frame positions, continuous 24kHz progress and explicit reset; 0 broken")
     }
 }

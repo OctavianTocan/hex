@@ -108,7 +108,8 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
     /** Where the last word ends, once everything is made. */
     private var end = -1L
     private var place = -1
-    private var audibleSamples = false
+    /** Actual first nonzero PCM sample offset, guarded by [lock]; silence alone never starts the reading UI. */
+    private var firstVoiceFrame = -1L
     private var reportedHead = 0L
     private val progress = PlaybackWatch()
 
@@ -139,7 +140,7 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
             else if (Voices.say(app, text, language, speaker) { samples, rate -> play(samples, rate) } != Voices.Said.Done) return fail()
             synchronized(lock) { mark.frames = written - mark.from }
         }
-        if (!audibleSamples || synchronized(lock) { written <= 0L }) return fail()
+        if (synchronized(lock) { !PlaybackWatch.spoken(written, firstVoiceFrame) }) return stall()
         val out = synchronized(lock) { end = written; track } ?: return fail()
         // A little silence, so that a short text is enough to begin with and the last word comes out whole. Android's stop()
         // would do that too, but after it nothing can be paused.
@@ -159,7 +160,10 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
 
     private fun play(samples: ShortArray, rate: Int): Boolean {
         if (samples.isEmpty()) return !closed
-        if (!audibleSamples && samples.any { it != 0.toShort() }) audibleSamples = true
+        if (synchronized(lock) { firstVoiceFrame < 0L }) {
+            val first = samples.indexOfFirst { it != 0.toShort() }
+            if (first >= 0) synchronized(lock) { firstVoiceFrame = written + first }
+        }
         val out = synchronized(lock) { if (closed) return false; track ?: (runCatching { open(rate) }.getOrNull() ?: return false).also { track = it } }
         if (out.sampleRate != rate) return false
         var at = 0
@@ -208,7 +212,10 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
                     if (head == null) { stalled = true }
                     else {
                         val moved = head > reportedHead
-                        if (moved) { reportedHead = head; hears.started(); marks.lastOrNull { it.from <= head }?.let { tell(it, head) } }
+                        if (moved) {
+                            reportedHead = head
+                            if (PlaybackWatch.spoken(head, firstVoiceFrame)) { hears.started(); marks.lastOrNull { it.from <= head }?.let { tell(it, head) } }
+                        }
                         over = end in 0..head
                         val waiting = written > head && (head > 0L || written >= runCatching { out.startThresholdInFrames }.getOrDefault(1) || end >= 0)
                         stalled = !over && progress.stalled(SystemClock.elapsedRealtime(), head, waiting)

@@ -21,6 +21,7 @@ internal class PlaybackRules(seed: Long = 0L) {
 
 /** A bounded no-progress clock for actual queued PCM or repeated zero writes. Synthesis gaps and explicit pauses are not stalls. */
 internal class PlaybackWatch(private val limit: Long = 4_000L) {
+    companion object { fun spoken(head: Long, firstVoiceFrame: Long) = firstVoiceFrame >= 0L && head > firstVoiceFrame }
     private var last = -1L
     private var since = -1L
     fun reset() { last = -1; since = -1 }

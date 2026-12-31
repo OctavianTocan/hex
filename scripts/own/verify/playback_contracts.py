@@ -15,9 +15,9 @@ assert 'state = State.Starting' in read and 'override fun started() { if (state 
 assert 'voice.pause(); runCatching { audio.abandonAudioFocusRequest(focus) }' in read and read.count('Playback.close(ticket); ticket = 0')==2
 assert 'if (trial || over || voice is PhoneVoicing) return false' in read and 'override fun stalled() { end(State.Stalled) }' in read
 assert 'while (paused && !closed) { writes.reset(); lock.wait() }' in voice and 'writes.stalled(SystemClock.elapsedRealtime(), at.toLong(), took == 0)' in voice
-assert 'val moved = head > reportedHead' in voice and 'if (moved) { reportedHead = head; hears.started();' in voice
+assert 'val moved = head > reportedHead' in voice and 'if (PlaybackWatch.spoken(head, firstVoiceFrame)) { hears.started();' in voice
 assert 'progress.stalled(SystemClock.elapsedRealtime(), head, waiting)' in voice and 'if (stalled) hears.stalled()' in voice
-assert 'if (!audibleSamples || synchronized(lock) { written <= 0L }) return fail()' in voice and 'if (out.sampleRate != rate) return false' in voice
+assert 'firstVoiceFrame = written + first' in voice and 'if (synchronized(lock) { !PlaybackWatch.spoken(written, firstVoiceFrame) }) return stall()' in voice and 'if (out.sampleRate != rate) return false' in voice
 assert 'ReadAloud.State.Blocked -> context.getString(R.string.read_blocked)' in bar and 'ReadAloud.State.Stalled -> context.getString(R.string.read_stalled)' in bar
 assert 'val text = when (val found = ime.engine.readable())' in keyboard and 'reading?.first?.stop()' in keyboard
 assert 'fun retireReader() { if (reading != null || conversation != null) freeStrip() }' in keyboard and ime.count('view?.retireReader()')==2
