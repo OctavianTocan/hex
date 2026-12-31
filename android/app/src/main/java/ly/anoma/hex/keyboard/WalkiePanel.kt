@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -56,7 +57,7 @@ internal class WalkiePanel(private val ime: HexKeyboard, private val leave: () -
         setOnClickListener { action() }
     }
     private val header = text(R.string.walkie_mode, 17f)
-    private val status = text(R.string.walkie_ready,14f).apply { setPadding(dp(8),dp(6),dp(8),dp(6));accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE }
+    private val status = text(R.string.walkie_ready,14f).apply { setPadding(dp(8),dp(6),dp(8),dp(6));accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE;maxLines=1;ellipsize=TextUtils.TruncateAt.END }
     private val transcript = text(R.string.walkie_instruction,15f).apply { setPadding(dp(12),dp(9),dp(12),dp(9));isVerticalScrollBarEnabled=true }
     private val paper = ScrollView(context).apply { background=shape(context.getColor(R.color.key),18);addView(transcript,android.widget.FrameLayout.LayoutParams(-1,-2)) }
     private val signal = object : View(context) {
@@ -123,6 +124,13 @@ internal class WalkiePanel(private val ime: HexKeyboard, private val leave: () -
         show()
     }
 
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int) {
+        super.onSizeChanged(w,h,oldw,oldh)
+        // A short landscape keyboard still reserves its editor and gives touch targets priority over decoration.
+        val signalHeight=dp(if(h < dp(220))16 else 26)
+        if(signal.layoutParams.height!=signalHeight)signal.layoutParams=signal.layoutParams.apply {height=signalHeight}
+    }
+
     private fun valid() = turn.state!=WalkieTurn.State.Closed && connection!=null && connection===ime.currentInputConnection &&
         original?.packageName==ime.currentInputEditorInfo?.packageName && original?.fieldId==ime.currentInputEditorInfo?.fieldId &&
         ime.editorSession==session && ime.acceptsPaste(session) && ime.isInputViewShown && allowed(ime)
@@ -130,7 +138,7 @@ internal class WalkiePanel(private val ime: HexKeyboard, private val leave: () -
     private fun row(vararg buttons: View) {
         actions.removeAllViews()
         actions.layoutParams=actions.layoutParams.apply { height=if(turn.state==WalkieTurn.State.Reading)dp(52) else -2 }
-        buttons.forEachIndexed { index,view -> actions.addView(view,LayoutParams(0,-2,1f).apply { if(index>0)marginStart=dp(5) }) }
+        buttons.forEachIndexed { index,view -> actions.addView(view,LayoutParams(0,if(view is ReadBar)-1 else -2,1f).apply { if(index>0)marginStart=dp(5) }) }
     }
     private fun show() {
         if(turn.state==WalkieTurn.State.Closed)return
@@ -139,6 +147,7 @@ internal class WalkiePanel(private val ime: HexKeyboard, private val leave: () -
         transcript.text=turn.draft ?: strings(if(mode==WalkieTurn.State.Idle)R.string.walkie_instruction else if(mode==WalkieTurn.State.Recording)R.string.walkie_release else if(mode==WalkieTurn.State.Decoding)R.string.walkie_thinking else R.string.walkie_reply)
         primary.text=strings(when(mode){WalkieTurn.State.Idle->R.string.walkie_talk;WalkieTurn.State.Recording->R.string.walkie_stop;WalkieTurn.State.Decoding->R.string.walkie_thinking;WalkieTurn.State.Review->R.string.walkie_insert;WalkieTurn.State.Reading->R.string.walkie_reading;else->R.string.walkie_talk})
         primary.isEnabled=mode in setOf(WalkieTurn.State.Idle,WalkieTurn.State.Recording,WalkieTurn.State.Review)
+        primary.visibility=if(mode==WalkieTurn.State.Reading)GONE else VISIBLE
         primary.alpha=if(primary.isEnabled)1f else .55f
         when(mode){WalkieTurn.State.Idle->row(listenCopy,listenField);WalkieTurn.State.Review->row(copy,discard);WalkieTurn.State.Recording,WalkieTurn.State.Decoding->row(discard);WalkieTurn.State.Reading->readingBar?.let{ if(it.parent==null)row(it) };else->Unit}
     }
