@@ -48,18 +48,14 @@ internal object Backdrop {
 
     /** Beneath Android's own buttons. From Android 15 the keyboard itself reaches there; before, the bar is a strip of one colour. */
     fun bar(context: Context): Int = when {
-        KeyLook(context).ground == Ground.Plain && KeyLook(context).backgroundScene == BackgroundScene.Off -> context.getColor(R.color.keyboard)
+        KeyLook(context).ground == Ground.Plain && (KeyLook(context).backgroundScene == BackgroundScene.Off || KeyLook(context).sceneStrength == 0) -> context.getColor(R.color.keyboard)
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM -> Color.TRANSPARENT
         else -> context.getColor(R.color.keyboard)
     }
 
     /** The keycaps let a little of a photo through. */
     fun cap(look: KeyLook, colour: Int, ink: Int, quiet: Int): Int {
-        val alpha = when {
-            look.backgroundScene != BackgroundScene.Off && look.sceneStrength > 0 && look.sceneThroughKeys -> SceneContrast.cap(colour, ink, quiet)
-            look.ground == Ground.Photo -> CAP
-            else -> 255
-        }
+        val alpha = SceneContrast.capFor(look.backgroundScene,look.sceneStrength,look.sceneThroughKeys,look.ground==Ground.Photo,colour,ink,quiet)
         return ColorUtils.setAlphaComponent(colour, minOf(Color.alpha(colour), alpha))
     }
 

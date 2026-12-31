@@ -69,6 +69,11 @@ internal object SceneContrast {
         }
         return 255
     }
+    fun capFor(scene: BackgroundScene, strength: Int, through: Boolean, photo: Boolean, fill: Int, ink: Int, quiet: Int): Int = when {
+        scene != BackgroundScene.Off && strength > 0 -> if(through)cap(fill,ink,quiet)else 255
+        photo -> 0xd0 // The original photo setting is unchanged when no scene is visible.
+        else -> 255
+    }
     /** All scene pigments share one safe per-channel interval with the plain theme background, including overlapping fills.
      * It is stricter than checking each colour separately. A photo/gradient already has its own contrast limitations. */
     fun palette(base: Int, ink: Int, wanted: IntArray, strength: Int): IntArray {

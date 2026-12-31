@@ -19,6 +19,13 @@ internal object Scenes {
             check(BackgroundScene.stored(scene.name)==scene)
         }
         check(BackgroundScene.stored("future scene") == BackgroundScene.Off)
+        var caps=0
+        for(scene in scenes)for(strength in listOf(0,75,100))for(through in listOf(false,true))for(photo in listOf(false,true)) {
+            val alpha=SceneContrast.capFor(scene,strength,through,photo,0xffeeeeee.toInt(),0xff111111.toInt(),0xff222222.toInt())
+            if(scene==BackgroundScene.Off||strength==0)check(alpha==if(photo)208 else 255)
+            else if(!through)check(alpha==255)else check(alpha in 224..255)
+            caps++
+        }
         val channels=listOf(0,32,64,128,192,255); var contrasts=0
         for(r in channels)for(g in channels)for(b in channels) {
             val fill=0xff000000.toInt() or (r shl 16) or (g shl 8) or b
@@ -66,6 +73,6 @@ internal object Scenes {
                 check((hashes.toSet().size>1)==(scene!=BackgroundScene.Off)) { "$scene does not change $dims $light" }
             }
         }
-        println("$gates motion gate cases, $contrasts contrast cases, $frames geometry/raster frames, ${distinct.size} unique dark scenes, max $maxCalls draw calls/frame, host raster ${(System.nanoTime()-start)/1_000_000} ms total; 0 broken")
+        println("$gates motion gate cases, $caps ground/scene-cap choices, $contrasts contrast cases, $frames geometry/raster frames, ${distinct.size} unique dark scenes, max $maxCalls draw calls/frame, host raster ${(System.nanoTime()-start)/1_000_000} ms total; 0 broken")
     }
 }

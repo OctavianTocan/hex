@@ -153,11 +153,8 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
             if (framed || pill) {
                 val tall = if (pill) minOf(box.height, PILL * whole) else box.height
                 val corner = if (pill || round && special) tall / 2 else corners * ROUNDEST * whole
-                val through = when {
-                    sample.scene != BackgroundScene.Off && sample.sceneStrength > 0 && sample.sceneThrough -> SceneContrast.cap(colour, filledInk.toArgb(), filledSoft.toArgb()) / 255f
-                    ground == Ground.Photo -> Backdrop.CAP / 255f
-                    else -> 1f
-                }
+                val through = SceneContrast.capFor(sample.scene,sample.sceneStrength,sample.sceneThrough,ground==Ground.Photo,
+                    colour,filledInk.toArgb(),filledSoft.toArgb())/255f
                 val shown = Color(colour).let { if (it.alpha == 1f && !(special && marked)) it.copy(alpha = through) else it }
                 val top = at.y + (box.height - tall) / 2; val low = if (depth == Depth.Edge && framed) 0.7f * whole * amount else 0f
                 val cut = if (honey) Silhouette.Hexagon else if (pill || round && special) Silhouette.Capsule else silhouette
