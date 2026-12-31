@@ -20,7 +20,7 @@ internal object Ears {
     /** Models it couldn't run, in this version of the app. */
     private const val REFUSED = "refused"
     /** Models of the list whose design it can't read yet, by the start of their id. */
-    private val UNREAD = listOf("Qwen", "Nemotron35", "NemotronStreaming", "GigaAm", "Granite", "Moonshine", "SenseVoice", "Voxtral", "CanaryQwen")
+    private val UNREAD = listOf("Qwen", "Nemotron35", "NemotronStreaming", "Parakeet11B", "GigaAm", "Granite", "Moonshine", "SenseVoice", "Voxtral", "CanaryQwen")
     /** It wrote something since the app started, so it won't end the app at its first step. */
     private var proved = false
     private var shown by mutableStateOf<Boolean?>(null)
