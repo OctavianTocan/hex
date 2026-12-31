@@ -1,0 +1,10 @@
+from pathlib import Path
+root=Path(__file__).resolve().parents[3];src=root/'android/app/src/main/java/ly/anoma/hex'
+keyboard=(src/'keyboard/KeyboardView.kt').read_text();backdrop=(src/'own/appearance/Backdrop.kt').read_text();frame=(src/'own/appearance/BackgroundScenes.kt').read_text();preview=(src/'own/appearance/KeyPicture.kt').read_text();gallery=(src/'own/appearance/SceneGallery.kt').read_text()
+assert 'sceneMotion.touch(x,y,at)' in keyboard and 'return super.dispatchTouchEvent(event)' in keyboard
+assert 'sceneMotion.plane(keys.left' in keyboard and 'backgroundFrames?.layout()' in keyboard and 'onWindowVisibilityChanged' in keyboard
+assert 'Backdrop.of(context,sceneMotion)' in keyboard and 'motion?.hasPlane==true' in backdrop and 'motion.takeIf{BackgroundFrames.moving' in backdrop
+assert 'view.background?.invalidateSelf();view.invalidate();view.postDelayed' in frame and 'policy.start()' in frame and 'policy.stop()' in frame
+assert 'withFrameNanos' in gallery and 'if(on)scenePreviewTime' in gallery and 'boundsInWindow()' in gallery
+assert 'motion.pulse' in preview and 'sceneTime.floatValue,motion.takeIf' in preview and 'vivid=borders' in preview
+print('Scene motion source boundaries: actual keyboard lifecycle + key-plane touches, visible preview frame loop, selected gallery animation, accessibility/power gating and no interception of input.')

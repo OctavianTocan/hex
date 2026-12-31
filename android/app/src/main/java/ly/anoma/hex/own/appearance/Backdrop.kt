@@ -31,7 +31,7 @@ internal object Backdrop {
     const val CAP = 0xD0
     private var held: Pair<Long, Bitmap>? = null
 
-    fun of(context: Context): Drawable {
+    fun of(context: Context,motion:SceneMotion?=null): Drawable {
         val colour = context.getColor(R.color.keyboard)
         val look = KeyLook(context)
         if (look.ground != Ground.Photo) held = null
@@ -43,7 +43,7 @@ internal object Backdrop {
         }
         if (look.backgroundScene == BackgroundScene.Off || look.sceneStrength == 0) return still
         val ink = ly.anoma.hex.keyboard.legibleOnKeyboard(colour, context.getColor(R.color.ink))
-        return Living(context, still, look.backgroundScene, colour, ink, context.getColor(R.color.accent), look.sceneStrength, !look.borders, look.sceneSpeed, look.scenePaused)
+        return Living(context, still, look.backgroundScene, colour, ink, context.getColor(R.color.accent), look.sceneStrength,!look.borders,look.sceneSpeed,look.scenePaused,motion)
     }
 
     /** Beneath Android's own buttons. From Android 15 the keyboard itself reaches there; before, the bar is a strip of one colour. */
@@ -61,13 +61,16 @@ internal object Backdrop {
 
     private class Living(private val context: Context, private val still: Drawable, private val scene: BackgroundScene,
                          base: Int, ink: Int, accent: Int, strength: Int, bare: Boolean, private val speed: Int,
-                         private val paused: Boolean) : Drawable() {
-        private val painter = BackgroundPainter(scene, base, ink, accent, strength, bare)
+                         private val paused:Boolean,private val motion:SceneMotion?) : Drawable() {
+        private val painter=BackgroundPainter(scene,base,ink,accent,strength,bare,vivid=!bare)
+        private val safe=BackgroundPainter(scene,base,ink,accent,strength,true)
         override fun onBoundsChange(bounds: Rect) { still.bounds = bounds }
         override fun draw(canvas: Canvas) {
             still.draw(canvas)
-            painter.draw(canvas, bounds.left.toFloat(), bounds.top.toFloat(), bounds.width().toFloat(), bounds.height().toFloat(),
-                BackgroundFrames.time(context, scene, paused, speed))
+            val time=BackgroundFrames.time(context,scene,paused,speed)
+            if(motion?.hasPlane==true)painter.draw(canvas,bounds.left+motion.left,bounds.top+motion.top,motion.wide,motion.high,time,
+                motion.takeIf{BackgroundFrames.moving(context,scene,paused)},android.os.SystemClock.uptimeMillis())
+            else safe.draw(canvas,bounds.left.toFloat(),bounds.top.toFloat(),bounds.width().toFloat(),bounds.height().toFloat(),time)
         }
         override fun setAlpha(alpha: Int) = Unit
         override fun setColorFilter(filter: ColorFilter?) = Unit

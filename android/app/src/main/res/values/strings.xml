@@ -548,4 +548,7 @@
     <string name="scene_paused_help">Show a still image without animation.</string>
     <string name="scene_through_keys">Let the scene show through keys</string>
     <string name="scene_through_help">Use translucent caps only when their text remains readable.</string>
+    <string name="scene_motion_system">Still because Android animations are disabled.</string>
+    <string name="scene_motion_saver">Still while battery saver is on.</string>
+    <string name="scene_motion_live">Live preview · tap or type to stir the scene.</string>
 </resources>

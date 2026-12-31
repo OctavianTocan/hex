@@ -113,11 +113,11 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     var gradient by remember(revision) { mutableIntStateOf(look.gradient) }
 
     val ground = remember(revision) { look.ground }
-    val scene = remember(revision) { look.backgroundScene }
+    var scene by remember(revision){mutableStateOf(look.backgroundScene)}
     var sceneSpeed by remember(revision) { mutableIntStateOf(look.sceneSpeed) }
     var sceneStrength by remember(revision) { mutableIntStateOf(look.sceneStrength) }
-    val scenePaused = remember(revision) { look.scenePaused }
-    val sceneThrough = remember(revision) { look.sceneThroughKeys }
+    var scenePaused by remember(revision){mutableStateOf(look.scenePaused)}
+    var sceneThrough by remember(revision){mutableStateOf(look.sceneThroughKeys)}
     var veil by remember(revision) { mutableIntStateOf(look.veil) }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
@@ -242,12 +242,12 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 ly.anoma.hex.Available(ground == Ground.Gradient,"Choose Gradient to adjust its strength.") { Card {
                     Percent(R.string.own_gradient_amount, gradient, 0..65, { gradient = it }, default = 32) { look.gradient = gradient }
                 } }
-                SceneGallery(scene) { look.backgroundScene = it }
+                SceneGallery(scene,scenePaused,sceneSpeed,sceneStrength){scene=it;look.backgroundScene=it}
                 if (scene != BackgroundScene.Off) Card {
                     Percent(R.string.scene_strength, sceneStrength, 0..100, { sceneStrength = it }, default = 75) { look.sceneStrength = sceneStrength }
                     Rule(); Percent(R.string.scene_speed, sceneSpeed, 25..200, { sceneSpeed = it }, default = 100) { look.sceneSpeed = sceneSpeed }
-                    Rule(); Toggle(stringResource(R.string.scene_paused), stringResource(R.string.scene_paused_help), scenePaused, default = false) { look.scenePaused = it }
-                    Rule(); Toggle(stringResource(R.string.scene_through_keys), stringResource(R.string.scene_through_help), sceneThrough, default = true) { look.sceneThroughKeys = it }
+                    Rule(); Toggle(stringResource(R.string.scene_paused), stringResource(R.string.scene_paused_help), scenePaused, default = false) {scenePaused=it;look.scenePaused=it}
+                    Rule(); Toggle(stringResource(R.string.scene_through_keys), stringResource(R.string.scene_through_help), sceneThrough, default = true) {sceneThrough=it;look.sceneThroughKeys=it}
                 }
 
                         }

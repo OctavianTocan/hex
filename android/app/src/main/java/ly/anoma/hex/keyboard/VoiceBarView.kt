@@ -62,6 +62,13 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     }
 
     private var moving: MovingPill? = null
+    private val backgroundFrames=if(small==null&&look.backgroundScene!=ly.anoma.hex.own.BackgroundScene.Off&&look.sceneStrength>0&&!look.scenePaused)
+        ly.anoma.hex.own.BackgroundFrames(this,look.backgroundScene,look.scenePaused)else null
+    override fun onAttachedToWindow(){super.onAttachedToWindow();backgroundFrames?.attach()}
+    override fun onDetachedFromWindow(){backgroundFrames?.detach();super.onDetachedFromWindow()}
+    override fun onVisibilityAggregated(isVisible:Boolean){super.onVisibilityAggregated(isVisible);backgroundFrames?.visibility(isVisible)}
+    override fun onWindowVisibilityChanged(visibility:Int){super.onWindowVisibilityChanged(visibility);backgroundFrames?.visibility(visibility==VISIBLE&&isShown)}
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);backgroundFrames?.layout()}
     val undocked get() = moving?.floating == true
 
     init {

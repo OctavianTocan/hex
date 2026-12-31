@@ -14,6 +14,7 @@ import androidx.core.view.doOnPreDraw
 import ly.anoma.hex.R
 import ly.anoma.hex.own.Backdrop
 import ly.anoma.hex.own.BackgroundFrames
+import ly.anoma.hex.own.SceneMotion
 import ly.anoma.hex.own.KeyLook
 import ly.anoma.hex.own.HandColumn
 import ly.anoma.hex.own.LiveWords
@@ -84,7 +85,22 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             }
         }
     }
-    private var backgroundFrames: BackgroundFrames? = null
+    private var backgroundFrames:BackgroundFrames?=null
+    private val sceneMotion=SceneMotion()
+    private var lastSceneTouch=0L
+    private var lastSceneX=0f;private var lastSceneY=0f
+    override fun dispatchTouchEvent(event:MotionEvent):Boolean {
+        if(backgroundFrames!=null){
+            val index=if(event.actionMasked==MotionEvent.ACTION_POINTER_DOWN)event.actionIndex else 0
+            val x=event.getX(index);val y=event.getY(index);val at=event.eventTime
+            val down=event.actionMasked==MotionEvent.ACTION_DOWN||event.actionMasked==MotionEvent.ACTION_POINTER_DOWN
+            val moved=event.actionMasked==MotionEvent.ACTION_MOVE&&at-lastSceneTouch>=60&&
+                (kotlin.math.abs(x-lastSceneX)+kotlin.math.abs(y-lastSceneY)>resources.displayMetrics.density*24f)
+            if((down||moved)&&sceneMotion.touch(x,y,at)){lastSceneTouch=at;lastSceneX=x;lastSceneY=y;backgroundFrames?.refresh()}
+        }
+        return super.dispatchTouchEvent(event)
+    }
+    override fun onWindowVisibilityChanged(visibility:Int){super.onWindowVisibilityChanged(visibility);backgroundFrames?.visibility(visibility==VISIBLE&&isShown)}
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         backgroundFrames?.visibility(isVisible)
@@ -125,7 +141,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             insets
         }
         pad()
-        background = Backdrop.of(context).let { ground ->
+        background = Backdrop.of(context,sceneMotion).let { ground ->
             if (rise == 0) ground else ly.anoma.hex.own.Shoulders(ground, rise) { edit?.takeIf { it.visibility == VISIBLE }?.shade }
         }
         val sceneLook = KeyLook(context)
@@ -145,7 +161,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
 
     private fun pad() = setPadding(edges.left + (hand?.freeLeft ?: 0), rise, edges.right + (hand?.freeRight ?: 0), edges.bottom)
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        super.onLayout(changed, l, t, r, b)
+        super.onLayout(changed,l,t,r,b)
+        if(keys.visibility==VISIBLE&&keys.width>0&&keys.height>0)sceneMotion.plane(keys.left.toFloat(),keys.top.toFloat(),keys.width.toFloat(),keys.height.toFloat())
+        else sceneMotion.plane(0f,0f,0f,0f)
+        backgroundFrames?.layout()
         floatStatus(phase)
         Loudness.hush(this)
         live.measure(MeasureSpec.makeMeasureSpec(keys.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(keys.height, MeasureSpec.EXACTLY))

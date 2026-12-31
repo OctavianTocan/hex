@@ -8,6 +8,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -104,17 +105,22 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
         (numbered.digits.pitch + 3*numbered.letters.pitch + bottom.pitch)
     val photo = if (ground == Ground.Photo) Backdrop.photo(context)?.asImageBitmap() else null
     val backgroundPainter = remember(sample.scene, sample.sceneStrength, colours, borders, ink) {
-        BackgroundPainter(sample.scene, if (borders) colours.keyboard else colours.bare, ink.toArgb(), colours.accent, sample.sceneStrength, !borders)
+        BackgroundPainter(sample.scene,if(borders)colours.keyboard else colours.bare,ink.toArgb(),colours.accent,sample.sceneStrength,!borders,vivid=borders)
     }
-    val sceneTime = scenePreviewTime(sample.scene, sample.scenePaused || sample.sceneStrength == 0, sample.sceneSpeed)
+    val sceneTime=scenePreviewTime(sample.scene,sample.scenePaused||sample.sceneStrength==0,sample.sceneSpeed)
+    val motion=remember(sample.scene){SceneMotion()}
+    LaunchedEffect(pressed){if(pressed!=null&&!sample.scenePaused){
+        val row=lines.indexOfFirst{it.contains(pressed,ignoreCase=true)}
+        if(row>=0){val index=lines[row].indexOf(pressed,ignoreCase=true);motion.pulse((index+.5f)/lines[row].length,(row+.65f)/rows,android.os.SystemClock.uptimeMillis())}
+    }}
     val contour = remember { android.graphics.Path() }
     val shape = remember { contour.asComposePath() }
     val description = context.getString(R.string.own_preview_keys)
     Canvas(Modifier.fillMaxWidth().semantics {
         contentDescription = description
         onClick { edit(LookPart.Keys); true }
-    }.pointerInput(rows, hand) {
-        detectTapGestures { point ->
+    }.pointerInput(rows,hand,motion) {
+        detectTapGestures(onPress={point->motion.pulse(point.x/size.width.coerceAtLeast(1),point.y/size.height.coerceAtLeast(1),android.os.SystemClock.uptimeMillis());tryAwaitRelease()},onTap={point->
             val share = if (hand == Hand.Both) 1f else 1f - FREE
             val start = .02f + if (hand == Hand.Right) .96f * FREE else 0f
             val x = (point.x / size.width - start) / (.96f * share)
@@ -124,7 +130,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 row == rows - 1 || row == rows - 2 && (x < .15f || x > .85f) -> LookPart.Letters
                 else -> LookPart.Keys
             })
-        }
+        })
     }.aspectRatio(100f / (rows * ROW + 5f)).clip(RoundedCornerShape(14.dp))) {
         val base = Color(if (borders) colours.keyboard else colours.bare)
         when (ground) {
@@ -135,7 +141,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 drawRect(base, alpha = if (photo == null) 1f else veil / 100f)
             }
         }
-        drawIntoCanvas { backgroundPainter.draw(it.nativeCanvas, 0f, 0f, size.width, size.height, sceneTime.floatValue) }
+        drawIntoCanvas { backgroundPainter.draw(it.nativeCanvas,0f,0f,size.width,size.height,sceneTime.floatValue,motion.takeIf{BackgroundFrames.moving(context,sample.scene,sample.scenePaused)},android.os.SystemClock.uptimeMillis()) }
         val whole = size.width / 100f
         // One-handed, the keys leave the same share free as on the real keyboard.
         val share = if (hand == Hand.Both) 1f else 1f - FREE
@@ -154,7 +160,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 val tall = if (pill) minOf(box.height, PILL * whole) else box.height
                 val corner = if (pill || round && special) tall / 2 else corners * ROUNDEST * whole
                 val through = SceneContrast.capFor(sample.scene,sample.sceneStrength,sample.sceneThrough,ground==Ground.Photo,
-                    colour,filledInk.toArgb(),filledSoft.toArgb())/255f
+                    colour,filledInk.toArgb(),(overrideKeys?.quiet ?: colours.quiet))/255f
                 val shown = Color(colour).let { if (it.alpha == 1f && !(special && marked)) it.copy(alpha = through) else it }
                 val top = at.y + (box.height - tall) / 2; val low = if (depth == Depth.Edge && framed) 0.7f * whole * amount else 0f
                 val cut = if (honey) Silhouette.Hexagon else if (pill || round && special) Silhouette.Capsule else silhouette
