@@ -33,7 +33,7 @@ int main(int c, char **v) {
         [](void *, const uint8_t *w, size_t n) { std::lock_guard<std::mutex> l(m); words.assign((const char *)w, n); asked = false; answered = true; cv.notify_all(); },
         [](void *) { std::lock_guard<std::mutex> l(m); words = "(failed)"; asked = false; answered = true; cv.notify_all(); },
         [](void *) -> uint32_t { ++asks; return stop; }};
-    int code = -1; std::thread t([&] { code = ears_open(&app, (const uint8_t *)v[1], strlen(v[1]), (const uint8_t *)vad.data(), vad.size(), 4); std::lock_guard<std::mutex> l(m); ready = answered = true; cv.notify_all(); });
+    int code = -1; std::thread t([&] { code = ears_open(&app, (const uint8_t *)v[1], strlen(v[1]), (const uint8_t *)vad.data(), vad.size(), nullptr, 0, 4); std::lock_guard<std::mutex> l(m); ready = answered = true; cv.notify_all(); });
     { std::unique_lock<std::mutex> l(m); cv.wait(l, [] { return ready; }); }
     if (code >= 0) { printf("could not open: %d\n", code); t.join(); return 1; }
     const double whole = run(-1); const std::string first = words; printf("whole: %.0f ms, asked %ld times\n  %s\n", whole, asks.load(), first.c_str());

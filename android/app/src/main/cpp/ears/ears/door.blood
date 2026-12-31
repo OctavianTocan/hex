@@ -22,13 +22,13 @@ const TOLD: u64 = 16384
 /// The app is asked, from whichever thread is at work.
 layer ByApp: ears.stop.Stop needs { App } { fn asked() -> bool { App.stopped() != 0 } }
 
-/// `app`: a `struct ears_app` (app/ears_app.h). 0: closed as asked. 1: the model can't be used.
+/// `app`: a `struct ears_app` (app/ears_app.h). `hark`: FireRed's voice detector, or nothing. 0: closed as asked. 1: the model can't be used.
 @export("ears_open")
-pub fn open(app: std.ffi.Ptr<u8>, path: [u8], vad: [u8], threads: u32) -> i32 {
+pub fn open(app: std.ffi.Ptr<u8>, path: [u8], vad: [u8], hark: [u8], threads: u32) -> i32 {
     provide { App, std.sys.SystemFs, std.tasks.PoolTasks, ears.par.Few(threads.to_u64()), ears.card.Cards.No, ByApp } {
         App.hold(app)
         let name = std.text.from_utf8_lossy(path)
-        let m = ears.any.open(name, vad) catch { _ => return 1 }
+        let m = ears.any.open(name, vad, hark) catch { _ => return 1 }
         loop {
             let n = App.next()
             if n == 0 { return 0 }

@@ -444,7 +444,7 @@ fn LayerState.none() -> LayerState {
 
 /// A 3x3 convolution of an image of t x f x cin, `pf` empty bands on each side; returns it with
 /// `pad` empty rows before and after, its rows and its bands.
-fn conv3(swash: bool, x: [f32], t: u64, f: u64, cin: u64, lin: ears.linear.Linear, st: u64, sf: u64, pf: u64, pad: u64) -> (Vec<f32>, u64, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+pub fn conv3(curve: ears.num.Curve, x: [f32], t: u64, f: u64, cin: u64, lin: ears.linear.Linear, st: u64, sf: u64, pf: u64, pad: u64) -> (Vec<f32>, u64, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
     let to = (t - 3) / st + 1
     let fo = (f + 2 * pf - 3) / sf + 1
     let n = lin.n()
@@ -467,16 +467,17 @@ fn conv3(swash: bool, x: [f32], t: u64, f: u64, cin: u64, lin: ears.linear.Linea
             }
         }
         lin.run(col, nb * fo, mut o)
-        if swash { ears.num.swash(mut o) } else { ears.num.swoosh_r(mut o) }
+        ears.num.bend(mut o, curve)
     } })
     (y, to, fo)
 }
 
 /// Features (t x 80) to (t' x 19 x 128) with `pad` empty rows on each side; t' = (t - 7) / 2 + 1.
 pub fn Embed.convs(e: Embed, feats: [f32], t: u64, pad: u64) -> (Vec<f32>, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
-    let (x0, t, f) = conv3(e.swash, feats, t, 80, e.c0.k() / 9, e.c0, 1, 1, 1, 0)
-    let (x1, t, f) = conv3(e.swash, x0, t, f, e.c1.k() / 9, e.c1, 2, 2, 0, 0)
-    let (x2, t, _) = conv3(e.swash, x1, t, f, e.c2.k() / 9, e.c2, 1, 2, 0, pad)
+    let curve: ears.num.Curve = if e.swash { .Swash } else { .Swoosh }
+    let (x0, t, f) = conv3(curve, feats, t, 80, e.c0.k() / 9, e.c0, 1, 1, 1, 0)
+    let (x1, t, f) = conv3(curve, x0, t, f, e.c1.k() / 9, e.c1, 2, 2, 0, 0)
+    let (x2, t, _) = conv3(curve, x1, t, f, e.c2.k() / 9, e.c2, 1, 2, 0, pad)
     (x2, t)
 }
 

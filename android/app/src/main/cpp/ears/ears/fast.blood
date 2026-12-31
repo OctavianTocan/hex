@@ -9,8 +9,6 @@ const ALL: u64 = 1 << 40
 const HOP: u64 = 160
 const DOWN: u64 = 8
 const FFT: u64 = 512
-/// The most pieces of words one frame may say.
-const MOST: u64 = 5
 
 /// All that comes before the words: Parakeet has it, and Canary.
 pub struct Ear {
@@ -32,12 +30,17 @@ pub struct Ear {
 }
 
 pub struct Fast {
-    ear: Ear,
+    /// One of the two.
+    pub ear: Vec<Ear>,
+    giga: Vec<ears.giga.Giga>,
     /// One when it is told the language, none otherwise.
     tongue: Vec<Tongue>,
     to_joint: ears.linear.Linear,
     voice: Decoder,
     pub pieces: Vec<str>,
+    /// The most pieces of words one frame may say, and how many times 40 ms it lasts.
+    most: u64,
+    pub long: u64,
 }
 
 pub struct Band { pub first: u64, pub w: Vec<f32> }
@@ -61,7 +64,7 @@ struct Deep { w: Vec<f32>, b: Vec<f32>, mix: ears.linear.Linear }
 pub struct Norm { w: Vec<f32>, b: Vec<f32> }
 
 /// `up` may give twice what `down` takes: half of it then says how much of the other half goes on.
-struct Forward { norm: Norm, up: ears.linear.Linear, down: ears.linear.Linear }
+pub struct Forward { norm: Norm, up: ears.linear.Linear, down: ears.linear.Linear }
 
 struct Attention {
     norm: Norm,
@@ -87,7 +90,7 @@ fn Attention.reach(s: Attention, i: u64, t: u64) -> (u64, u64) {
 /// Frames told apart by turning each one by its place (Cohere's), rather than by how far they are.
 struct Turned { norm: Norm, qkv: ears.linear.Linear, q: Norm, k: Norm, out: ears.linear.Linear, heads: u64 }
 
-struct Conv {
+pub struct Conv {
     norm: Norm,
     up: ears.linear.Linear,
     /// One row of a weight a channel for each frame it sees.
@@ -125,22 +128,23 @@ pub fn Norm.run(s: Norm, mut y: [f32]) {
     let d = s.w.len()
     let r: u64 = 0
     while r < y.len() {
-        if s.b.len() == 0 { sized(mut y[r..r + d], s.w) } else { one_norm(mut y[r..r + d], s.w, s.b) }
+        if s.b.len() == 0 { sized(mut y[r..r + d], s.w, 0.000000000244140625) } else { one_norm(mut y[r..r + d], s.w, s.b) }
         r += d
     }
 }
 
-fn sized(mut y: [f32], w: [f32]) {
+/// `y` brought to size 1, `less` keeping a silent one from being blown up, then each value times its `w`.
+pub fn sized(mut y: [f32], w: [f32], less: f32) {
     let size = ears.num.dot(y, y) / y.len().to_f32()
-    ears.num.scale(mut y, 1.0 / (size + 0.000000000244140625).sqrt())
+    ears.num.scale(mut y, 1.0 / (size + less).sqrt())
     ears.num.times(mut y, w)
 }
 
-/// The sine and cosine of each of the e / 2 turns of places `from` to `from + t`: rows of e, cosines first.
-pub fn turns(from: u64, t: u64, e: u64) -> Vec<f32> {
+/// The sine and cosine of each of the e / 2 turns of places `from` to `from + t`: rows of e, cosines first. `base`: how slow the last is.
+pub fn turns(from: u64, t: u64, e: u64, base: f64) -> Vec<f32> {
     let out = Vec.filled<f32>(t * e, 0.0)
     for j in 0..e / 2 {
-        let step = (-(2 * j).to_f64() * (10000.0f64).ln() / e.to_f64()).exp()
+        let step = (-(2 * j).to_f64() * base.ln() / e.to_f64()).exp()
         for i in 0..t {
             let a = (from + i).to_f64() * step
             out[i * e + j] = a.cos().to_f32()
@@ -181,7 +185,7 @@ fn one_norm(mut y: [f32], w: [f32], b: [f32]) {
 }
 
 /// x += half of what this step makes of it.
-fn Forward.add_to(s: Forward, mut x: [f32], t: u64, d: u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+pub fn Forward.add_to(s: Forward, mut x: [f32], t: u64, d: u64) needs { ears.stop.Stop, std.tasks.Tasks } {
     let b = ears.par.block(t, 2 * t * d * s.up.n())
     std.tasks.par_for_chunks_mut(mut x, b * d, { _: u64, mut o: [f32] => {
         let r = o.len() / d
@@ -223,16 +227,23 @@ fn Turned.add_to(s: Turned, mut x: [f32], t: u64, d: u64, by: [f32]) needs { ear
             for k in 0..2 * h { turn(mut o[3 * i * d + k * e..3 * i * d + (k + 1) * e], at) }
         }
     } })
+    ears.num.add(mut x, s.out.apply(looks(y, 3 * d, t, h, e), t))
+}
+
+/// What each of the t frames sees with `h` heads of e, one after the other: rows of h e. A row of `y` (`step` long) starts with what
+/// the frame asks, what it answers to and what it gives.
+pub fn looks(y: [f32], step: u64, t: u64, h: u64, e: u64) -> Vec<f32> needs { ears.stop.Stop, std.tasks.Tasks } {
+    let d = h * e
     let seen = Vec.filled<f32>(h * t * e, 0.0)
     let less = 1.0 / e.to_f32().sqrt()
     std.tasks.par_for_chunks_mut(mut seen, t * e, { k: u64, mut o: [f32] => {
-        let keys = ears.linear.Packed.from_rows_at(y, 3 * d, d + k * e, t, e)
-        let vals = ears.linear.Packed.from_cols_at(y, 3 * d, 2 * d + k * e, t, e)
+        let keys = ears.linear.Packed.from_rows_at(y, step, d + k * e, t, e)
+        let vals = ears.linear.Packed.from_cols_at(y, step, 2 * d + k * e, t, e)
         let i: u64 = 0
         while i < t {
             let r = std.num.min(t - i, 32)
             let q = Vec.with_capacity<f32>(r * e)
-            for j in i..i + r { ears.num.append(mut q, y[j * 3 * d + k * e..j * 3 * d + (k + 1) * e]) }
+            for j in i..i + r { ears.num.append(mut q, y[j * step + k * e..j * step + (k + 1) * e]) }
             ears.num.scale(mut q, less)
             let a = keys.times(q, r, [])
             for j in 0..r { ears.num.softmax(mut a[j * t..(j + 1) * t]) }
@@ -240,13 +251,9 @@ fn Turned.add_to(s: Turned, mut x: [f32], t: u64, d: u64, by: [f32]) needs { ear
             i += r
         }
     } })
-    let b = ears.par.block(t, t * d * d)
-    std.tasks.par_for_chunks_mut(mut x, b * d, { c: u64, mut o: [f32] => {
-        let r = o.len() / d
-        let a = Vec.with_capacity<f32>(r * d)
-        for i in c * b..c * b + r { for k in 0..h { ears.num.append(mut a, seen[(k * t + i) * e..(k * t + i + 1) * e]) } }
-        ears.num.add(mut o, s.out.here(a, r))
-    } })
+    let out = Vec.with_capacity<f32>(t * d)
+    for i in 0..t { for k in 0..h { ears.num.append(mut out, seen[(k * t + i) * e..(k * t + i + 1) * e]) } }
+    out
 }
 
 /// `far`: the waves that stand for how far apart two frames are, from t - 1 to 1 - t.
@@ -322,7 +329,7 @@ fn turned(p: [f32], d: u64, from: u64, n: u64, e: u64) -> Vec<f32> {
     out
 }
 
-fn Conv.add_to(s: Conv, mut x: [f32], t: u64, d: u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+pub fn Conv.add_to(s: Conv, mut x: [f32], t: u64, d: u64) needs { ears.stop.Stop, std.tasks.Tasks } {
     // silence before and after
     let g = Vec.filled<f32>((t + s.sees - 1) * d, 0.0)
     let b = ears.par.block(t, 2 * t * d * d)
@@ -484,7 +491,7 @@ pub fn Ear.hear(m: Ear, sound: [f32]) -> (Vec<f32>, u64) needs { ears.stop.Stop,
     // how frames are told apart, one way or the other
     let far: Vec<f32> = []
     let by: Vec<f32> = []
-    if m.layers[0].turned.len() > 0 { by = turns(0, t, d / m.layers[0].turned[0].heads) } else { far = ears.card.waves(t, d) }
+    if m.layers[0].turned.len() > 0 { by = turns(0, t, d / m.layers[0].turned[0].heads, 10000.0) } else { far = ears.card.waves(t, d) }
     for l in m.layers {
         if ears.stop.Stop.asked() { return (Vec.new(), 0) }
         l.first.add_to(mut x, t, d)
@@ -519,7 +526,7 @@ pub fn best_of(x: [f32]) -> u64 {
 /// nearly as likely; `shut`: pieces that are never written.
 pub fn Fast.hear(m: Fast, sound: [f32], own: [ears.hints.Own], shut: [u64], language: str) -> Vec<ears.model.Token> needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     if sound.len() < HOP * DOWN { return Vec.new() }
-    let (rows, t) = m.ear.hear(sound)
+    let (rows, t) = if m.giga.len() > 0 { m.giga[0].hear(sound, language) } else { m.ear[0].hear(sound) }
     if m.tongue.len() > 0 && t > 0 { rows = m.tongue[0].tell(rows, t, language) }
     m.written(rows, t, own, shut)
 }
@@ -556,7 +563,7 @@ fn Tongue.load(g: ears.gguf.Gguf, b: [u8], d: u64) -> Vec<Tongue> fails { ears.t
 }
 
 /// Was it made to hear a voice as it comes? Silence before one makes it miss words.
-pub fn Fast.live(m: Fast) -> bool { m.ear.plain }
+pub fn Fast.live(m: Fast) -> bool { m.giga.len() > 0 || m.ear[0].plain }
 
 /// The decoder before one piece: its part of the joint, and what it remembers.
 struct Before { said: Vec<f32>, h: Vec<Vec<f32>>, c: Vec<Vec<f32>> }
@@ -591,7 +598,7 @@ fn Fast.written(m: Fast, rows: [f32], t: u64, own: [ears.hints.Own], shut: [u64]
             said = s.after(id, mut h, mut c)
         } else if long == 0 { long = 1 }
         still = if long == 0 { still + 1 } else { 0 }
-        if still >= MOST {
+        if still >= m.most {
             long = 1
             still = 0
         }
@@ -668,7 +675,7 @@ pub fn Norm.load(g: ears.gguf.Gguf, b: [u8], k: str, d: u64) -> Norm fails { ear
     Norm { w: g.vec(b, "$k.weight", d)?, b: if g.has("$k.bias") { g.vec(b, "$k.bias", d)? } else { Vec.new() } }
 }
 
-fn Forward.load(g: ears.gguf.Gguf, b: [u8], k: str, n: str, d: u64, wide: u64) -> Forward fails { ears.tensors.Wrong } {
+pub fn Forward.load(g: ears.gguf.Gguf, b: [u8], k: str, n: str, d: u64, wide: u64) -> Forward fails { ears.tensors.Wrong } {
     Forward {
         norm: Norm.load(g, b, "$k.norm_ff$n", d)?,
         up: if g.has("$k.ff$n.gate_proj.weight") { g.linears(b, ["$k.ff$n.gate_proj", "$k.ff$n.up_proj"], wide, d)? } else { g.linear(b, "$k.ff$n.linear1", wide, d)? },
@@ -699,11 +706,13 @@ pub fn along(g: ears.gguf.Gguf, b: [u8], k: str, d: u64, sees: u64) -> (Vec<f32>
     (w, shift)
 }
 
-fn Conv.load(g: ears.gguf.Gguf, b: [u8], s: str, k: str, d: u64, sees: u64) -> Conv fails { ears.tensors.Wrong } {
+pub fn Conv.load(g: ears.gguf.Gguf, b: [u8], s: str, k: str, d: u64, sees: u64) -> Conv fails { ears.tensors.Wrong } {
     let late = g.word("$s.conv_norm_type", "batch_norm") == "layer_norm"
+    // one that hears a whole piece at once (GigaAM) looks both ways all the same
+    let both = g.has("$k.conv.ln.weight")
     let even: Vec<Norm> = []
     let (w, shift) = if late {
-        even.push(Norm.load(g, b, "$k.conv.bn", d)?)
+        even.push(Norm.load(g, b, if both { "$k.conv.ln" } else { "$k.conv.bn" }, d)?)
         let w = ears.num.transpose(g.vec(b, "$k.conv.depthwise.weight", d * sees)?, d, sees)
         (w, if g.has("$k.conv.depthwise.bias") { g.vec(b, "$k.conv.depthwise.bias", d)? } else { Vec.filled<f32>(d, 0.0) })
     } else { along(g, b, k, d, sees)? }
@@ -712,7 +721,7 @@ fn Conv.load(g: ears.gguf.Gguf, b: [u8], s: str, k: str, d: u64, sees: u64) -> C
         up: g.linear(b, "$k.conv.pointwise1", 2 * d, d)?,
         w,
         sees,
-        before: if late { sees - 1 } else { sees / 2 },
+        before: if late && !both { sees - 1 } else { sees / 2 },
         shift,
         even,
         down: g.linear(b, "$k.conv.pointwise2", d, d)?,
@@ -851,17 +860,21 @@ fn window() -> Vec<f32> {
 
 /// The model of the GGUF file whose bytes are `b`.
 pub fn Fast.load(g: ears.gguf.Gguf, b: [u8]) -> Fast needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } fails { ears.tensors.Wrong } {
-    let head = g.word("stt.parakeet.head_kind", "")
+    let giga = g.word("general.architecture", "") == "gigaam"
+    let s = if giga { "stt.gigaam" } else { "stt.parakeet" }
+    let head = g.word("$s.head_kind", "")
     if head != "tdt" && head != "rnnt" { fail ears.tensors.Wrong { why: "model file: not a transducer known here" } }
-    let ear = Ear.load(g, b, "stt.parakeet.encoder")?
-    let d = ear.d
-    let dim = g.setting("stt.parakeet.predictor.hidden", 8, 4096)?
-    let j = g.setting("stt.parakeet.joint.hidden", 8, 4096)?
+    let ear: Vec<Ear> = []
+    let other: Vec<ears.giga.Giga> = []
+    if giga { other.push(ears.giga.Giga.load(g, b)?) } else { ear.push(Ear.load(g, b, "$s.encoder")?) }
+    let d = if giga { other[0].d } else { ear[0].d }
+    let dim = g.setting("$s.predictor.hidden", 8, 4096)?
+    let j = g.setting("$s.joint.hidden", 8, 4096)?
     let blank = g.setting("tokenizer.ggml.blank_token_id", 1, 1 << 20)?
-    let long = if head == "tdt" { g.setting("stt.parakeet.joint.num_extra_outputs", 1, 64)? } else { 0 }
+    let long = if head == "tdt" { g.setting("$s.joint.num_extra_outputs", 1, 64)? } else { 0 }
     let ih: Vec<ears.linear.Linear> = []
     let hh: Vec<ears.linear.Linear> = []
-    for l in 0..g.setting("stt.parakeet.predictor.n_layers", 1, 8)? {
+    for l in 0..g.setting("$s.predictor.n_layers", 1, 8)? {
         let x = g.linear(b, "pred.lstm.$l.Wx", 4 * dim, dim)?
         if g.has("pred.lstm.$l.bias") { x.b = g.vec(b, "pred.lstm.$l.bias", 4 * dim)? } else {
             x.b = g.vec(b, "pred.lstm.$l.b_ih", 4 * dim)?
@@ -876,6 +889,7 @@ pub fn Fast.load(g: ears.gguf.Gguf, b: [u8]) -> Fast needs { ears.stop.Stop, ear
     while pieces.len() < blank { pieces.push("") }
     Fast {
         ear,
+        giga: other,
         tongue: Tongue.load(g, b, d)?,
         to_joint: g.linear(b, "joint.enc", j, d)?,
         voice: Decoder {
@@ -889,5 +903,7 @@ pub fn Fast.load(g: ears.gguf.Gguf, b: [u8]) -> Fast needs { ears.stop.Stop, ear
             long,
         },
         pieces,
+        most: if giga { g.setting("$s.rnnt.max_symbols", 1, 100) catch { _ => 10 } } else { 5 },
+        long: if giga { 1 } else { 2 },
     }
 }

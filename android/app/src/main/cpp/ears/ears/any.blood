@@ -7,9 +7,9 @@ pub struct Model {
     large: Vec<ears.large.Large>,
 }
 
-/// The model in the file `path`, and the voice detector.
-pub fn open(path: str, vad: [u8]) -> Model needs { ears.stop.Stop, ears.card.Cards, std.sys.Fs, std.tasks.Tasks } fails { ears.tensors.Wrong } {
-    if is_large(path) { return Model { tiny: Vec.new(), large: [ears.large.open(path, vad)?] } }
+/// The model in the file `path`, the voice detector, and the one that tells music from a voice (`ears.hark`), or nothing.
+pub fn open(path: str, vad: [u8], hark: [u8]) -> Model needs { ears.stop.Stop, ears.card.Cards, std.sys.Fs, std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    if is_large(path) { return Model { tiny: Vec.new(), large: [ears.large.open(path, vad, hark)?] } }
     Model { tiny: [ears.voice.models(path, vad)?], large: Vec.new() }
 }
 

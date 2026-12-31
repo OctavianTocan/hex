@@ -21,6 +21,11 @@ Changed by h4x on 30 December 2026:
 - `ears/whisper.blood`: translation into English, and a second hearing without the user's words when they led it astray (`misled`).
   A word or two get more silence after them (`rest_of`): without, Whisper Small said them several times.
   The large ones get all of their 30 s: with less they made up sentences behind a noisy voice.
+- `ears/giga.blood`: new. GigaAM's two encoders, the Russian one and the one of many languages, before the writer Parakeet has.
+- `ears/hark.blood`: new. FireRedVAD, asked before a Whisper writes: Silero takes music for a voice, and a Whisper then makes words up ("Thank
+  you."). The others write nothing for music and don't ask. It wants a tenth of a second of voice (`LASTS`).
+- `ears/canary.blood`: the first Cohere Transcribe too, which is a Canary with other marks before the text.
+- `ears/text.blood`: `words` leaves out the piece that ends a sentence for TinyASR only (`end`). In the others number 12 is a part of words.
 - `ears/any.blood`: `Model.timed`, when each word was said, for Parakeet. Same words, same starts as transcribe.cpp for 95 of 100 words.
 - `bench/h4x.blood`, `app/try.cpp`: new, for comparing and for trying the door on a computer.
 

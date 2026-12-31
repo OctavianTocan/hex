@@ -191,7 +191,7 @@ fn Session.said(s: Session, m: Models, ws: [ears.text.Word], from: f64) -> Vec<S
 
 /// What the first pass wrote.
 fn Session.live_words(s: Session, m: Models) -> Vec<ears.text.Word> {
-    ears.text.words(m.asr.pieces, s.tokens, secs(s.live0))
+    ears.text.words(m.asr.pieces, s.tokens, secs(s.live0), .Some(ears.text.END))
 }
 
 /// The kept sound between two samples.
@@ -338,7 +338,7 @@ fn Session.hear_again(mut s: Session, m: Models) needs { ears.stop.Stop, std.tas
     }
     let was = std.mem.take(mut s.open)
     let new = Vec.new<ears.text.Word>()
-    for w in ears.text.words(m.asr.pieces, tokens, 0.0) { if w.t >= secs(s.open0) - 0.02 { new.push(w.clone()) } }
+    for w in ears.text.words(m.asr.pieces, tokens, 0.0, .Some(ears.text.END)) { if w.t >= secs(s.open0) - 0.02 { new.push(w.clone()) } }
     // fewer words than last time: the first ones were not heard, they stay
     if new.len() < was.len() {
         for w in was { if new.len() == 0 || w.te < new[0].t - 0.1 { s.open.push(w.clone()) } }

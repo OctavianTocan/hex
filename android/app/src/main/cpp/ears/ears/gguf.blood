@@ -10,6 +10,8 @@ pub struct Gguf {
     pub lists: Map<str, Vec<u64>>,
     /// Lists of words, but for the pieces and other long ones.
     pub names: Map<str, Vec<str>>,
+    /// Lists of numbers, but for long ones; one with a fraction is a list of its own.
+    pub numbers: Map<str, Vec<f64>>,
     pub pieces: Vec<str>,
     /// Where the weights start in the file.
     data: u64,
@@ -119,6 +121,16 @@ fn number(b: [u8], at: u64, kind: u64) -> Option<f64> {
     .None
 }
 
+/// `n` numbers of one kind; those of 8 bytes are left out.
+fn few(b: [u8], at: u64, kind: u64, n: u64) -> Vec<f64> fails { ears.tensors.Wrong } {
+    let out = Vec.new<f64>()
+    for i in 0..n {
+        let p = at + i * size(kind)?
+        if kind == 6 { out.push(std.f32.from_bits(ears.tensors.u32_at(b, p)).to_f64()) } else if number(b, p, kind) is .Some(v) { out.push(v) }
+    }
+    out
+}
+
 pub fn Gguf.parse(b: [u8]) -> Gguf fails { ears.tensors.Wrong } {
     let r = ears.tensors.Reader { at: 0 }
     let at = r.take(b, 8)?
@@ -131,6 +143,7 @@ pub fn Gguf.parse(b: [u8]) -> Gguf fails { ears.tensors.Wrong } {
     let texts = Map.new<str, str>()
     let lists = Map.new<str, Vec<u64>>()
     let names = Map.new<str, Vec<str>>()
+    let numbers = Map.new<str, Vec<f64>>()
     let pieces = Vec.new<str>()
     for _ in 0..settings {
         let k = usual(text(b, mut r)?)
@@ -149,6 +162,7 @@ pub fn Gguf.parse(b: [u8]) -> Gguf fails { ears.tensors.Wrong } {
                 if few.len() > 0 { names.insert(k, few) }
             } else {
                 let at = r.take(b, n * size(of)?)?
+                if n < 1000 { numbers.insert(k.clone(), few(b, at, of, n)?) }
                 if of == 4 || of == 5 {
                     let l = Vec.new<u64>()
                     for i in 0..n { l.push(ears.tensors.u32_at(b, at + i * 4).to_u64()) }
@@ -157,7 +171,7 @@ pub fn Gguf.parse(b: [u8]) -> Gguf fails { ears.tensors.Wrong } {
             }
         } else {
             let at = r.take(b, size(kind)?)?
-            if number(b, at, kind) is .Some(v) { num.insert(k, v) }
+            if number(b, at, kind) is .Some(v) { num.insert(k, v) } else { numbers.insert(k, few(b, at, kind, 1)?) }
         }
     }
     let t = Map.new<str, Tensor>()
@@ -175,13 +189,22 @@ pub fn Gguf.parse(b: [u8]) -> Gguf fails { ears.tensors.Wrong } {
         let kind = r.word(b)?
         t.insert(k, Tensor { n, cols, kind, at: long(b, mut r)? })
     }
-    Gguf { t, num, text: texts, lists, names, pieces, data: (r.at + 31) / 32 * 32, path: "" }
+    Gguf { t, num, text: texts, lists, names, numbers, pieces, data: (r.at + 31) / 32 * 32, path: "" }
 }
 
 pub fn Gguf.has(g: Gguf, k: str) -> bool { g.t.contains(k) }
 
+/// How many weights it has; 0: there is no such thing.
+pub fn Gguf.size(g: Gguf, k: str) -> u64 { (g.t.get(k) catch { _ => return 0 }).n }
+
 /// A number of the settings (true is 1), or `other` without it.
 pub fn Gguf.number(g: Gguf, k: str, other: f64) -> f64 { g.num.get(k) ?? other }
+
+/// The same for one that may have a fraction.
+pub fn Gguf.real(g: Gguf, k: str, other: f64) -> f64 {
+    let l = g.numbers.get(k) ?? []
+    if l.len() == 1 { l[0] } else { other }
+}
 
 /// A text of the settings, or `other` without it.
 pub fn Gguf.word(g: Gguf, k: str, other: str) -> str { g.text.get(k) ?? other.clone() }

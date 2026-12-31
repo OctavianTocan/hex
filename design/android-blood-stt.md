@@ -36,13 +36,26 @@ recordings of FLEURS a language (8 clear and 8 noisy; Norwegian, Swedish and Kor
 | ivrit.ai Whisper large-v3-turbo | Hebrew 22.3, 24.1 |
 | Whisper large-v3 | English 6.8, 5.7; Spanish 6.7, 7.5 |
 | Whisper large-v3-turbo | English 8.3, 7.7; Spanish 6.4, 6.9 |
+| GigaAM Multilingual v2 | English 6.0, 6.0; Spanish 4.9, 5.1; Romanian 11.5, 11.5 |
+| GigaAM v3 | Russian 7.9, 7.6 |
+| Cohere Transcribe, the first | English 6.5, 6.5; Spanish 4.6, 4.9 |
 
 The Whispers above Small were first run with only a second of silence after the voice, as Blood STT does, which made large-v3-turbo make up
 sentences behind a noisy voice (Spanish 17.5). They get all of their 30 s now, as on the older engine, and take as long as there; the numbers
 of the other large ones are from before that.
 
-**On the older engine until it is taught them:** Qwen3-ASR and QwenCleo, the first Cohere Transcribe,
-GigaAM, Granite, Moonshine, SenseVoice, Voxtral, Canary-Qwen.
+**On the older engine until it is taught them:** Qwen3-ASR and QwenCleo, Granite, Moonshine, SenseVoice, Voxtral, Canary-Qwen.
+
+**A piece of words that went missing.** TinyASR ends a sentence with piece 12, and Blood STT left piece 12 out for every model: "at" inside words
+with English 110M and Parakeet 1.1B ("pient" for "patient"), "er" with v2, "ou" with Unified and Nemotron Streaming, "n" at the start of some
+with Nemotron Labs Unified, the letter "т" with GigaAM v3. In Parakeet v3 and those made from it the number is no part of a word. Only TinyASR
+leaves it out now. The rows of these models above are from before that; English 110M went from 10.7 to 10.3, Nemotron Labs Unified in
+Romanian from 18.4 to 17.7 (34 recordings each).
+
+**Music.** For 5 of 7 pieces of music without a voice both Whispers wrote words nobody said ("Oh", "so", "Thank you."), because Silero, the
+voice detector, lets music through. FireRedVAD (2.3 MB, in the app) is asked as well before a Whisper writes, about 20 ms: one of the
+seven still passes. All 117 recordings of speech pass, and of cuts of 0.3 s 71 of 72 clear and 27 of 30 noisy ones. The other models
+wrote nothing for music and don't ask.
 
 **What had to change before it could be the default:** quiet speech was taken for silence (4 of 12 recordings at -30 dB, now none), Parakeet
 v3 lost words said alone, and Whisper Small said such a word several times ("Vale Vale Vale": 33 words of 100 wrong in Spanish, now 14; the

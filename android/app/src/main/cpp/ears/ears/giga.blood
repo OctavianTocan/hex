@@ -1,0 +1,558 @@
+//! GigaAM's two encoders, written from the published architecture: a Conformer whose frames are turned by their place before they are
+//! asked (v3), and a Zapformer that hears a whole piece at once and may be told the language (Multilingual v2). Both make a row every
+//! 40 ms, and `ears.fast` writes the words.
+namespace ears.giga
+
+const HOP: u64 = 160
+
+/// The sound every 10 ms: the waves of each frequency under the window, and how much of each frequency a band takes.
+struct Bands { waves: ears.linear.Packed, take: ears.linear.Packed, win: u64 }
+
+pub struct Giga {
+    bands: Bands,
+    /// One of the two.
+    near: Vec<Near>,
+    zap: Vec<Zap>,
+    pub d: u64,
+}
+
+/// The rows (of d) of the encoder for the sound, and how many. `language`: what is spoken, or "".
+pub fn Giga.hear(m: Giga, sound: [f32], language: str) -> (Vec<f32>, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let (x, t) = m.bands.hear(sound)
+    if t < 3 { return (Vec.new(), 0) }
+    for n in m.near { return n.hear(x, t, m.d) }
+    m.zap[0].hear(x, t, language)
+}
+
+fn Bands.hear(s: Bands, x: [f32]) -> (Vec<f32>, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    if x.len() < s.win { return (Vec.new(), 0) }
+    let t = (x.len() - s.win) / HOP + 1
+    let f = s.win / 2 + 1
+    let bins = s.take.n
+    let out = Vec.filled<f32>(t * bins, 0.0)
+    let b = ears.par.block(t, t * s.win * 2 * f)
+    std.tasks.par_for_chunks_mut(mut out, b * bins, { c: u64, mut o: [f32] => {
+        let r = o.len() / bins
+        let a = Vec.with_capacity<f32>(r * s.win)
+        for i in c * b..c * b + r { ears.num.append(mut a, x[i * HOP..i * HOP + s.win]) }
+        let z = s.waves.times(a, r, [])
+        let e = Vec.with_capacity<f32>(r * f)
+        for i in 0..r { for k in 0..f { e.push(z[2 * i * f + k] * z[2 * i * f + k] + z[(2 * i + 1) * f + k] * z[(2 * i + 1) * f + k]) } }
+        s.take.run(e, r, [], mut o)
+        for i in 0..o.len() { o[i] = ears.num.log(o[i].clamp(0.000000001, 1000000000.0)) }
+    } })
+    (out, t)
+}
+
+// ---- the Conformer
+
+/// `front`: two steps, each making one frame of two.
+struct Near { front: Vec<ears.linear.Linear>, layers: Vec<Layer> }
+
+struct Layer { first: ears.fast.Forward, look: Look, conv: ears.fast.Conv, second: ears.fast.Forward, norm: ears.fast.Norm }
+
+struct Look { norm: ears.fast.Norm, qk: ears.linear.Linear, v: ears.linear.Linear, out: ears.linear.Linear, heads: u64 }
+
+/// Frames that one step sees.
+const SEES: u64 = 5
+
+fn Near.hear(m: Near, x: [f32], t: u64, d: u64) -> (Vec<f32>, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let (x, t) = (x.to_vec(), t)
+    for s in m.front {
+        let k = s.k() / SEES
+        let all = Vec.filled<f32>((t + SEES - 1) * k, 0.0)
+        ears.num.put(mut all[SEES / 2 * k..(SEES / 2 + t) * k], x)
+        t = (t - 1) / 2 + 1
+        x = Vec.filled<f32>(t * d, 0.0)
+        let b = ears.par.block(t, t * d * s.k())
+        std.tasks.par_for_chunks_mut(mut x, b * d, { c: u64, mut o: [f32] => {
+            let r = o.len() / d
+            let a = Vec.with_capacity<f32>(r * s.k())
+            for i in c * b..c * b + r { ears.num.append(mut a, all[2 * i * k..(2 * i + SEES) * k]) }
+            s.run(a, r, mut o)
+            ears.fast.relu(mut o)
+        } })
+    }
+    let by = ears.fast.turns(0, t, d / m.layers[0].look.heads, 5000.0)
+    for l in m.layers {
+        if ears.stop.Stop.asked() { return (Vec.new(), 0) }
+        l.first.add_to(mut x, t, d)
+        l.look.add_to(mut x, t, d, by)
+        l.conv.add_to(mut x, t, d)
+        l.second.add_to(mut x, t, d)
+        l.norm.run(mut x)
+    }
+    (x, t)
+}
+
+/// What asks and what answers is turned first; what is given is not.
+fn Look.add_to(s: Look, mut x: [f32], t: u64, d: u64, by: [f32]) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let e = d / s.heads
+    let y = Vec.filled<f32>(t * 3 * d, 0.0)
+    let b = ears.par.block(t, 3 * t * d * d)
+    let was = x[..]
+    std.tasks.par_for_chunks_mut(mut y, b * 3 * d, { c: u64, mut o: [f32] => {
+        let r = o.len() / (3 * d)
+        let a = was[c * b * d..(c * b + r) * d].to_vec()
+        s.norm.run(mut a)
+        let v = s.v.here(a, r)
+        for i in 0..r { for k in 0..s.heads { ears.fast.turn(mut a[i * d + k * e..i * d + (k + 1) * e], by[(c * b + i) * e..(c * b + i + 1) * e]) } }
+        let q = s.qk.here(a, r)
+        for i in 0..r {
+            ears.num.put(mut o[3 * i * d..(3 * i + 2) * d], q[2 * i * d..(2 * i + 2) * d])
+            ears.num.put(mut o[(3 * i + 2) * d..(3 * i + 3) * d], v[i * d..(i + 1) * d])
+        }
+    } })
+    ears.num.add(mut x, s.out.apply(ears.fast.looks(y, 3 * d, t, s.heads, e), t))
+}
+
+// ---- the Zapformer
+
+struct Zap {
+    front: Vec<Step>,
+    next: Next,
+    out: ears.linear.Linear,
+    stages: Vec<Stage>,
+    /// The last rows are brought to this size.
+    size: f32,
+    less: f32,
+    base: f32,
+    /// One when it can be told the language, none otherwise.
+    tongue: Vec<Tongue>,
+}
+
+/// 3 x 3 frames and bands at a time, one of every `by` of them.
+struct Step { w: ears.linear.Linear, from: u64, by: u64, before: u64, after: u64, side: u64 }
+
+/// Each channel by itself over `sees` x `sees`, then all of them together, twice.
+struct Next { w: Vec<f32>, b: Vec<f32>, sees: u64, before: u64, up: ears.linear.Linear, down: ears.linear.Linear }
+
+struct Stage {
+    /// So many frames are one here.
+    ds: u64,
+    into: ears.linear.Linear,
+    back: ears.linear.Linear,
+    grow: f32,
+    keep: Vec<f32>,
+    layers: Vec<Part>,
+}
+
+/// `conv` and `second`: one of each or none; `tell`: one where the language is told.
+struct Part { first: Forward, ask: Ask, conv: Vec<Conv>, second: Vec<Forward>, norm: Vec<f32>, tell: Vec<ears.linear.Linear> }
+
+struct Forward { up: ears.linear.Linear, down: ears.linear.Linear, bend: ears.num.Curve }
+
+struct Ask { norm: Vec<f32>, qk: ears.linear.Linear, vg: ears.linear.Linear, out: ears.linear.Linear, heads: u64 }
+
+/// `mean`: how much each channel takes of its mean over all the frames.
+struct Conv { up: ears.linear.Linear, w: Vec<f32>, b: Vec<f32>, sees: u64, mean: Vec<f32>, down: ears.linear.Linear, bend: ears.num.Curve }
+
+/// `marks`: a row for no language in particular, then one for each of `names`.
+struct Tongue { names: Vec<str>, marks: Vec<f32>, up: ears.linear.Linear, by: ears.linear.Linear, down: ears.linear.Linear }
+
+/// Each row brought to size 1, then scaled.
+fn sized(mut x: [f32], w: [f32]) {
+    let d = w.len()
+    for r in 0..x.len() / d { ears.fast.sized(mut x[r * d..(r + 1) * d], w, 0.000001) }
+}
+
+fn Zap.hear(m: Zap, x: [f32], t: u64, language: str) -> (Vec<f32>, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let bins = x.len() / t
+    let (x, t) = (x.to_vec(), t)
+    for s in m.front {
+        let row = bins * s.from
+        let all = Vec.filled<f32>((s.before + t + s.after) * row, 0.0)
+        ears.num.put(mut all[s.before * row..(s.before + t) * row], x)
+        let (y, rows, left) = ears.zip.conv3(m.next.bend(), all, s.before + t + s.after, bins, s.from, s.w, s.by, s.by, s.side, 0)
+        x = y
+        t = rows
+        bins = left
+    }
+    m.next.add_to(mut x, t, bins)
+    // bands then channels here, channels then bands in the file
+    let c = m.next.b.len()
+    let y = Vec.with_capacity<f32>(x.len())
+    for i in 0..t { ears.num.append(mut y, ears.num.transpose(x[i * bins * c..(i + 1) * bins * c], bins, c)) }
+    x = m.out.apply(y, t)
+    let mark: Vec<f32> = []
+    for s in m.tongue {
+        let k: u64 = 0
+        for i in 0..s.names.len() { if language != "" && s.names[i] == language { k = i + 1 } }
+        let n = s.by.k()
+        mark = s.marks[k * n..(k + 1) * n].to_vec()
+    }
+    for s in m.stages {
+        if !s.go_on(mut x, t, mark, m.base) { return (Vec.new(), 0) }
+    }
+    let d = x.len() / t
+    for i in 0..t {
+        let mean = ears.num.dot(x[i * d..(i + 1) * d], x[i * d..(i + 1) * d]) / d.to_f32()
+        ears.num.scale(mut x[i * d..(i + 1) * d], m.size / (mean + m.less * m.less).sqrt())
+    }
+    for s in m.tongue {
+        let more = s.by.here(mark, 1)
+        let y = s.up.apply(x, t)
+        for i in 0..t { ears.num.add(mut y[i * more.len()..(i + 1) * more.len()], more) }
+        ears.fast.relu(mut y)
+        ears.num.add(mut x, s.down.apply(y, t))
+    }
+    (x, t)
+}
+
+fn Next.bend(s: Next) -> ears.num.Curve { if s.before == s.sees - 1 { .SwishR } else { .Silu } }
+
+/// `x`: t frames of f bands.
+fn Next.add_to(s: Next, mut x: [f32], t: u64, f: u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let d = s.b.len()
+    let row = f * d
+    let n = s.sees
+    let side = n / 2
+    let all = Vec.filled<f32>((t + n - 1) * row, 0.0)
+    ears.num.put(mut all[s.before * row..(s.before + t) * row], x)
+    let b = ears.par.block(t, t * f * d * (2 * s.up.n() + n * n))
+    std.tasks.par_for_chunks_mut(mut x, b * row, { c: u64, mut o: [f32] => {
+        let r = o.len() / row
+        let y = Vec.with_capacity<f32>(r * row)
+        for _ in 0..r * f { ears.num.append(mut y, s.b) }
+        for i in 0..r { for j in 0..f {
+            // there is nothing past the last band on either side
+            let lo = std.num.max(side, j) - j
+            let hi = std.num.min(n, f + side - j)
+            for a in 0..n {
+                let from = ((c * b + i + a) * f + j + lo - side) * d
+                ears.zip.taps(mut y[(i * f + j) * d..(i * f + j + 1) * d], s.w[(a * n + lo) * d..(a * n + hi) * d], all[from..from + (hi - lo) * d], hi - lo)
+            }
+        } }
+        let z = s.up.here(y, r * f)
+        ears.num.bend(mut z, if s.before == n - 1 { .SwishL } else { .Silu })
+        ears.num.add(mut o, s.down.here(z, r * f))
+    } })
+}
+
+/// False: it was asked to stop.
+fn Stage.go_on(s: Stage, mut x: Vec<f32>, t: u64, mark: [f32], base: f32) -> bool needs { ears.stop.Stop, std.tasks.Tasks } {
+    let whole = x.len()
+    let n = (t + s.ds - 1) / s.ds
+    // the last frames may be missing here
+    x.append_move(Vec.filled<f32>(n * s.into.k() - whole, 0.0))
+    let y = s.into.apply(x, n)
+    let d = s.into.n()
+    let sum = y.clone()
+    ears.num.scale(mut sum, s.keep[0])
+    ears.num.scale(mut y, s.grow)
+    let by = turns(n, s.layers[0].ask.qk.n() / (2 * s.layers[0].ask.heads), base)
+    for l in 0..s.layers.len() {
+        if ears.stop.Stop.asked() { return false }
+        s.layers[l].go_on(mut y, n, d, by)
+        for w in s.layers[l].tell {
+            let z = w.here(mark, 1)
+            for j in 0..d { z[j] += 1.0 }
+            for i in 0..n {
+                ears.num.times(mut y[i * d..(i + 1) * d], z[0..d])
+                ears.num.add(mut y[i * d..(i + 1) * d], z[d..2 * d])
+            }
+        }
+        ears.num.axpy1(mut sum, s.keep[l + 1], y)
+    }
+    ears.num.add(mut x, s.back.apply(sum, n))
+    x.truncate(whole)
+    true
+}
+
+/// The cosine and sine of each of the e / 2 turns of t places: rows of e, each cosine before its sine.
+fn turns(t: u64, e: u64, base: f32) -> Vec<f32> {
+    let out = Vec.with_capacity<f32>(t * e)
+    for i in 0..t { for j in 0..e / 2 {
+        let a = i.to_f64() * (-(2 * j).to_f64() * base.to_f64().ln() / e.to_f64()).exp()
+        out.push(a.cos().to_f32())
+        out.push(a.sin().to_f32())
+    } }
+    out
+}
+
+/// `x`, a row of one head, turned by its place: two neighbours at a time.
+fn turn(mut x: [f32], by: [f32]) {
+    let j: u64 = 0
+    while j < x.len() {
+        let (a, b) = (x[j], x[j + 1])
+        x[j] = a * by[j] - b * by[j + 1]
+        x[j + 1] = a * by[j + 1] + b * by[j]
+        j += 2
+    }
+}
+
+fn Part.go_on(s: Part, mut x: [f32], t: u64, d: u64, by: [f32]) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let was = x.to_vec()
+    s.first.add_to(mut x, t, d)
+    s.ask.add_to(was, mut x, t, d, by)
+    for c in s.conv { c.add_to(mut x, t, d) }
+    for f in s.second { f.add_to(mut x, t, d) }
+    ears.num.scale(mut x, 0.25)
+    ears.num.axpy1(mut x, 0.75, was)
+    sized(mut x, s.norm)
+}
+
+fn Forward.add_to(s: Forward, mut x: [f32], t: u64, d: u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let b = ears.par.block(t, 2 * t * d * s.up.n())
+    std.tasks.par_for_chunks_mut(mut x, b * d, { _: u64, mut o: [f32] => {
+        let r = o.len() / d
+        let z = s.up.here(o, r)
+        ears.num.bend(mut z, s.bend)
+        ears.num.add(mut o, s.down.here(z, r))
+    } })
+}
+
+/// The rows as they were before the layer ask and answer; `x` gives.
+fn Ask.add_to(s: Ask, was: [f32], mut x: [f32], t: u64, d: u64, by: [f32]) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let w = s.out.k()
+    let e = w / s.heads
+    let y = Vec.filled<f32>(t * 4 * w, 0.0)
+    let b = ears.par.block(t, 5 * t * d * w)
+    let now = x[..]
+    std.tasks.par_for_chunks_mut(mut y, b * 4 * w, { c: u64, mut o: [f32] => {
+        let r = o.len() / (4 * w)
+        let a = was[c * b * d..(c * b + r) * d].to_vec()
+        sized(mut a, s.norm)
+        let q = s.qk.here(a, r)
+        let v = s.vg.here(now[c * b * d..(c * b + r) * d], r)
+        for i in 0..r {
+            let to = 4 * i * w
+            ears.num.put(mut o[to..to + 2 * w], q[2 * i * w..(2 * i + 2) * w])
+            for k in 0..2 * s.heads { turn(mut o[to + k * e..to + (k + 1) * e], by[(c * b + i) * e..(c * b + i + 1) * e]) }
+            // the values and how much of them goes in, then how much of what is seen goes out
+            ears.num.put(mut o[to + 2 * w..to + 3 * w], v[(3 * i + 1) * w..(3 * i + 2) * w])
+            ears.num.sigmoids(mut o[to + 2 * w..to + 3 * w])
+            ears.num.times(mut o[to + 2 * w..to + 3 * w], v[3 * i * w..(3 * i + 1) * w])
+            ears.num.put(mut o[to + 3 * w..to + 4 * w], v[(3 * i + 2) * w..(3 * i + 3) * w])
+            ears.num.sigmoids(mut o[to + 3 * w..to + 4 * w])
+        }
+    } })
+    let z = ears.fast.looks(y, 4 * w, t, s.heads, e)
+    for i in 0..t { ears.num.times(mut z[i * w..(i + 1) * w], y[(4 * i + 3) * w..(4 * i + 4) * w]) }
+    ears.num.add(mut x, s.out.apply(z, t))
+}
+
+fn Conv.add_to(s: Conv, mut x: [f32], t: u64, d: u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let z = s.up.apply(x, t)
+    let side = s.sees / 2
+    // silence before and after
+    let g = Vec.filled<f32>((t + s.sees - 1) * d, 0.0)
+    let mean = Vec.filled<f32>(d, 0.0)
+    for i in 0..t {
+        ears.num.put(mut g[(side + i) * d..(side + i + 1) * d], z[2 * i * d..(2 * i + 1) * d])
+        ears.num.add(mut mean, z[2 * i * d..(2 * i + 1) * d])
+    }
+    ears.num.scale(mut mean, 1.0 / t.to_f32())
+    ears.num.times(mut mean, s.mean)
+    ears.num.add(mut mean, s.b)
+    let b = ears.par.block(t, t * d * d)
+    std.tasks.par_for_chunks_mut(mut x, b * d, { c: u64, mut o: [f32] => {
+        let r = o.len() / d
+        let y = Vec.with_capacity<f32>(r * d)
+        for i in c * b..c * b + r {
+            let row = mean.clone()
+            ears.zip.taps(mut row, s.w, g[i * d..(i + s.sees) * d], s.sees)
+            let gate = z[(2 * i + 1) * d..(2 * i + 2) * d].to_vec()
+            ears.num.sigmoids(mut gate)
+            ears.num.times(mut row, gate)
+            ears.num.append(mut y, row)
+        }
+        ears.num.bend(mut y, s.bend)
+        ears.num.add(mut o, s.down.here(y, r))
+    } })
+}
+
+// ---- reading it from the file
+
+const S: str = "stt.gigaam.encoder"
+
+fn Bands.load(g: ears.gguf.Gguf, b: [u8]) -> Bands fails { ears.tensors.Wrong } {
+    let win = g.setting("stt.frontend.win_length", 16, 512)?
+    if g.setting("stt.frontend.n_fft", 16, 512)? != win || g.setting("stt.frontend.hop_length", 1, 512)? != HOP { fail ears.tensors.shape() }
+    let bins = g.setting("stt.frontend.num_mels", 8, 256)?
+    let f = win / 2 + 1
+    let under = g.vec(b, "frontend.window", win)?
+    let waves = Vec.with_capacity<f32>(2 * f * win)
+    for q in 0u64..2 { for k in 0..f { for i in 0..win {
+        // whole turns are taken off first, which keeps it exact
+        let a = 2.0 * std.f64.PI * (k * i % win).to_f64() / win.to_f64()
+        waves.push((if q == 0 { a.cos() } else { a.sin() }).to_f32() * under[i])
+    } } }
+    Bands { waves: ears.linear.Packed.from_rows(waves, 2 * f, win), take: ears.linear.Packed.from_rows(g.vec(b, "frontend.mel_filterbank", bins * f)?, bins, f), win }
+}
+
+pub fn Giga.load(g: ears.gguf.Gguf, b: [u8]) -> Giga needs { std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let d = g.setting("$S.d_model", 32, 4096)?
+    if d % 32 != 0 { fail ears.tensors.shape() }
+    let bands = Bands.load(g, b)?
+    if g.word("$S.type", "conformer") == "zapformer" { return Giga { bands, near: Vec.new(), zap: [Zap.load(g, b, d)?], d } }
+    Giga { bands, near: [Near.load(g, b, d)?], zap: Vec.new(), d }
+}
+
+fn Near.load(g: ears.gguf.Gguf, b: [u8], d: u64) -> Near needs { std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    if g.word("$S.self_attention_model", "") != "rotary" || g.setting("$S.subs_kernel_size", 1, 63)? != SEES { fail ears.tensors.shape() }
+    let front: Vec<ears.linear.Linear> = []
+    for i in [0u64, 2] {
+        let k = "enc.pre_encode.conv.$i"
+        let from = if i == 0 { g.setting("stt.frontend.num_mels", 8, 256)? } else { d }
+        front.push(turned(g, b, k, d, from, SEES)?)
+    }
+    let which: Vec<u64> = []
+    for l in 0..g.setting("$S.n_layers", 1, 128)? { which.push(l) }
+    let read = std.tasks.par_map_dynamic(which, 1) { l => found(g, b, l, d) }
+    let layers: Vec<Layer> = []
+    for i in 0..read.len() {
+        if read[i].wrong != "" { fail ears.tensors.Wrong { why: read[i].wrong.clone() } }
+        layers.append_move(std.mem.take(mut read[i].layer))
+    }
+    Near { front, layers }
+}
+
+/// A step over `sees` places of `from` channels, which the file has channel by channel, to go over them place by place.
+fn turned(g: ears.gguf.Gguf, b: [u8], k: str, n: u64, from: u64, sees: u64) -> ears.linear.Linear fails { ears.tensors.Wrong } {
+    let all = from * sees
+    let w = g.vec(b, "$k.weight", n * all)?
+    let rows = Vec.with_capacity<f32>(n * all)
+    for i in 0..n { rows.append_move(ears.num.transpose(w[i * all..(i + 1) * all], from, sees)) }
+    ears.linear.Linear { w: .F32(ears.linear.Packed.from_rows(rows, n, all)), b: g.vec(b, "$k.bias", n)? }
+}
+
+/// A layer read on one of the threads, or what is wrong with it.
+struct Found { layer: Vec<Layer>, wrong: str }
+
+fn found(g: ears.gguf.Gguf, b: [u8], l: u64, d: u64) -> Found {
+    let x = Layer.load(g, b, l, d) catch { e => return Found { layer: Vec.new(), wrong: e.why } }
+    Found { layer: [x], wrong: "" }
+}
+
+fn Layer.load(g: ears.gguf.Gguf, b: [u8], l: u64, d: u64) -> Layer fails { ears.tensors.Wrong } {
+    let k = "enc.blocks.$l"
+    let wide = g.setting("$S.d_ff", 8, 16384)?
+    let heads = g.setting("$S.n_heads", 1, 64)?
+    if d % heads != 0 || d / heads % 8 != 0 { fail ears.tensors.shape() }
+    Layer {
+        first: ears.fast.Forward.load(g, b, k, "1", d, wide)?,
+        look: Look {
+            norm: ears.fast.Norm.load(g, b, "$k.norm_attn", d)?,
+            qk: g.linears(b, ["$k.attn.linear_q", "$k.attn.linear_k"], d, d)?,
+            v: g.linear(b, "$k.attn.linear_v", d, d)?,
+            out: g.linear(b, "$k.attn.linear_out", d, d)?,
+            heads,
+        },
+        conv: ears.fast.Conv.load(g, b, S, k, d, g.setting("$S.conv_kernel", 1, 63)?)?,
+        second: ears.fast.Forward.load(g, b, k, "2", d, wide)?,
+        norm: ears.fast.Norm.load(g, b, "$k.norm_out", d)?,
+    }
+}
+
+/// Number `i` of the list `k` of the settings.
+fn one_of(g: ears.gguf.Gguf, k: str, i: u64) -> f64 fails { ears.tensors.Wrong } {
+    let all = g.numbers.get("$S.$k") catch { _ => fail ears.tensors.Wrong { why: "model file: $S.$k is missing" } }
+    if i >= all.len() { fail ears.tensors.shape() }
+    all[i]
+}
+
+fn Zap.load(g: ears.gguf.Gguf, b: [u8], d: u64) -> Zap needs { std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let swish = g.word("$S.activation", "silu") == "swish"
+    let causal = g.number("$S.causal_frontend", 0.0) > 0.0
+    // the two come together in every model there is, and tell the curves apart here
+    if swish != causal { fail ears.tensors.shape() }
+    let bend: ears.num.Curve = if swish { .SwishR } else { .Silu }
+    let e = "enc.frontend"
+    let from: u64 = 1
+    let front: Vec<Step> = []
+    let bins = g.setting("stt.frontend.num_mels", 8, 256)?
+    for i in 0u64..3 {
+        let n = one_of(g, "frontend_channels", i)?.to_u64()
+        let w = turned(g, b, "$e.conv.$i", n, from, 9)?
+        front.push(if i == 0 { Step { w, from, by: 1, before: if causal { 2 } else { 1 }, after: if causal { 0 } else { 1 }, side: 1 } } else { Step { w, from, by: 2, before: 1, after: 1, side: 0 } })
+        if i > 0 { bins = (bins - 3) / 2 + 1 }
+        from = n
+    }
+    let sees: u64 = if causal { 3 } else { 7 }
+    let next = Next {
+        w: ears.num.transpose(g.vec(b, "$e.convnext.conv.dw.weight", from * sees * sees)?, from, sees * sees),
+        b: g.vec(b, "$e.convnext.conv.dw.bias", from)?,
+        sees,
+        before: if causal { 2 } else { 3 },
+        up: g.linear(b, "$e.convnext.conv.pw1", 3 * from, from)?,
+        down: g.linear(b, "$e.convnext.conv.pw2", from, 3 * from)?,
+    }
+    let stages: Vec<Stage> = []
+    let at: u64 = 0
+    let marks = g.setting("stt.gigaam.language.embedding_dim", 8, 4096) catch { _ => 0 }
+    for s in 0..(g.numbers.get("$S.stage_dims") ?? []).len() {
+        let n = one_of(g, "stage_layers", s)?.to_u64()
+        stages.push(Stage.load(g, b, s, n, at, d, marks, bend)?)
+        at += n
+    }
+    let tongue: Vec<Tongue> = []
+    if marks > 0 {
+        let names = g.names.get("stt.gigaam.language.codes") ?? []
+        let wide = g.size("lang.fusion.0.bias")
+        // more marks than languages: the last ones are not used
+        let all = g.vec(b, "lang.embed.weight", g.size("lang.embed.weight"))?
+        if all.len() < (names.len() + 1) * marks { fail ears.tensors.shape() }
+        tongue.push(Tongue { names, marks: all, up: g.linear(b, "lang.fusion.0", wide, d)?, by: g.floats(b, "lang.fusion.0.emb", wide, marks)?, down: g.linear(b, "lang.fusion.1", d, wide)? })
+    }
+    Zap { front, next, out: g.linear(b, "$e.out", d, from * bins)?, stages, size: g.real("$S.out_norm.scale", 1.0).to_f32(), less: g.real("$S.out_norm.eps", 0.0).to_f32(), base: g.real("$S.rope_base", 10000.0).to_f32(), tongue }
+}
+
+/// Stage `s`, of `n` layers, the first of which is number `at` of the model.
+fn Stage.load(g: ears.gguf.Gguf, b: [u8], s: u64, n: u64, at: u64, d: u64, marks: u64, bend: ears.num.Curve) -> Stage needs { std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let ds = one_of(g, "stage_downsampling", s)?.to_u64()
+    let wide = one_of(g, "stage_dims", s)?.to_u64()
+    let which: Vec<u64> = []
+    for l in 0..n { which.push(l) }
+    let read = std.tasks.par_map_dynamic(which, 1) { l => part(g, b, s, l, at + l, wide, marks, bend) }
+    let layers: Vec<Part> = []
+    for i in 0..read.len() {
+        if read[i].wrong != "" { fail ears.tensors.Wrong { why: read[i].wrong.clone() } }
+        layers.append_move(std.mem.take(mut read[i].part))
+    }
+    let keep: Vec<f32> = []
+    for l in 0..n + 1 { keep.push(one_of(g, "stage_$s.residual_scales", l)?.to_f32()) }
+    if ds == 0 || layers.len() == 0 { fail ears.tensors.shape() }
+    Stage { ds, into: g.linear(b, "enc.stages.$s.proj", wide, ds * d)?, back: g.linear(b, "enc.stages.$s.proj_out", ds * d, wide)?, grow: one_of(g, "stage_input_scales", s)?.to_f32(), keep, layers }
+}
+
+struct FoundPart { part: Vec<Part>, wrong: str }
+
+fn part(g: ears.gguf.Gguf, b: [u8], s: u64, l: u64, at: u64, d: u64, marks: u64, bend: ears.num.Curve) -> FoundPart {
+    let x = Part.load(g, b, s, l, at, d, marks, bend) catch { e => return FoundPart { part: Vec.new(), wrong: e.why } }
+    FoundPart { part: [x], wrong: "" }
+}
+
+fn Part.load(g: ears.gguf.Gguf, b: [u8], s: u64, l: u64, at: u64, d: u64, marks: u64, bend: ears.num.Curve) -> Part fails { ears.tensors.Wrong } {
+    let k = "enc.stages.$s.layers.$l"
+    let wide = d * one_of(g, "stage_ff_mult", s)?.to_u64()
+    let heads = one_of(g, "stage_heads", s)?.to_u64()
+    let e = one_of(g, "stage_qdim", s)?.to_u64()
+    let sees = one_of(g, "stage_conv_kernel", s)?.to_u64()
+    let w = heads * e
+    if heads == 0 || e == 0 || e % 8 != 0 || one_of(g, "stage_vdim", s)?.to_u64() != e || sees > 63 { fail ears.tensors.shape() }
+    let conv: Vec<Conv> = []
+    let second: Vec<Forward> = []
+    if sees > 0 {
+        conv.push(Conv {
+            up: g.linear(b, "$k.conv_in", 2 * d, d)?,
+            w: ears.num.transpose(g.vec(b, "$k.conv.dw.weight", d * sees)?, d, sees),
+            b: g.vec(b, "$k.conv.dw.bias", d)?,
+            sees,
+            mean: g.vec(b, "$k.conv.weighted_mean.weight", d)?,
+            down: g.linear(b, "$k.conv_out", d, d)?,
+            bend: bend.clone(),
+        })
+        second.push(Forward { up: g.linear(b, "$k.ff2.in", wide, d)?, down: g.linear(b, "$k.ff2.out", d, wide)?, bend: bend.clone() })
+    }
+    let tell: Vec<ears.linear.Linear> = []
+    if g.has("lang.film.$at.weight") { tell.push(g.floats(b, "lang.film.$at", 2 * d, marks)?) }
+    Part {
+        first: Forward { up: g.linear(b, "$k.ff1.in", wide, d)?, down: g.linear(b, "$k.ff1.out", d, wide)?, bend: bend.clone() },
+        ask: Ask { norm: g.vec(b, "$k.attn.in_norm.weight", d)?, qk: g.linear(b, "$k.attn.qk_in", 2 * w, d)?, vg: g.linear(b, "$k.attn.vg_in", 3 * w, d)?, out: g.linear(b, "$k.attn.out", d, w)?, heads },
+        conv,
+        second,
+        norm: g.vec(b, "$k.out_norm.weight", d)?,
+        tell,
+    }
+}

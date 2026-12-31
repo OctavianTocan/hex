@@ -1,4 +1,4 @@
-after: 29977942
-- Fixed: Nemotron Labs Unified wrote nothing since Blood STT became the default. It writes again, with fewer mistakes than before.
-- Fixed: Whisper large-v3-turbo made up sentences after noisy dictations on Blood STT. It no longer does, and like the other Whispers above Small it takes as long as on the older engine again.
-- Better: Nemotron 3.5, Nemotron Streaming English and Parakeet 1.1B English run on Blood STT too.
+after: 29978013
+- Fixed: with only music playing, Whisper wrote words nobody said, like "Thank you." A second voice detector now tells music from a voice first. A few pieces of music can still get through.
+- Fixed: the English Parakeets (110M, v2, Unified, 1.1B) and the Nemotrons dropped a few letters from words, like "pient" for "patient".
+- Better: GigaAM Multilingual, GigaAM v3 and the first Cohere Transcribe run on Blood STT too.
