@@ -1,7 +1,7 @@
 <resources>
     <string name="packs">Vocabulary packs</string>
     <string name="packs_note">Ready-made words for your work, hobbies and languages. Switch on as many as you like.</string>
-    <string name="packs_about">Packs help dictation spell special words and fix common mix-ups, and the keyboard learns their words too. Words you add yourself always come first. An ordinary word that is also a name, such as “swift”, only changes when you talk about that subject.</string>
+    <string name="packs_about">Packs help dictation spell special words and fix common mix-ups, and the keyboard can suggest their relevant technical terms without treating them as your own learned words. Words you add yourself always come first. An ordinary word that is also a name, such as “swift”, only changes when you talk about that subject.</string>
     <string name="packs_search">Search packs and words</string>
     <string name="packs_none">No pack has this word.</string>
     <plurals name="packs_count"><item quantity="one">%1$d pack</item><item quantity="other">%1$d packs</item></plurals>

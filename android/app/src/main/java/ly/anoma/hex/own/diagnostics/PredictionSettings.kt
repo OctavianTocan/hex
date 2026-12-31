@@ -16,6 +16,8 @@ internal class PredictionSettings private constructor(val summary: String) {
                 Sentence.CLASSIC -> "classic"
                 else -> "built-in"
             }
+            val chosen=ly.anoma.hex.speech.VocabularyPacks.chosen(context)
+            val packs=if(chosen.isEmpty())emptyList()else ly.anoma.hex.speech.VocabularyPacks.all(context).filter { it.id in chosen }
             return PredictionSettings(buildString {
                 append("layout=${primary ?: "none"} second=${second ?: "off"} wordPreference=$requested")
                 append(" ghost=${moves.phrases} phrasePreference=$phrases preview=${moves.phraseCompose} idle=${moves.idlePredictions}")
@@ -26,6 +28,10 @@ internal class PredictionSettings private constructor(val summary: String) {
                 append(" thumbFitEnabled=$fit refineSetting=${keys.improveFit}")
                 append(" spatial=${keys.spatial} fastTaps=${keys.fastTaps} letterSpaces=${keys.letterSpaces} shiftedWords=${keys.shiftedWords}")
                 append(" sentenceCheck=${SentenceCheck.on(context)}")
+                // Counts/categories only: never pack terms, personal words, or a subject from typed context.
+                append(" packs=${packs.size} packGroups=${packs.map{it.group}.distinct().size} packGlobal=${packs.count{it.lang=="*"}}")
+                append(" packPrimary=${packs.count{it.speaks(primary.orEmpty())}} packSecond=${if(second==null)0 else packs.count{it.speaks(second)}}")
+                append(" habits=${Habits.wanted(context)}")
             })
         }
     }

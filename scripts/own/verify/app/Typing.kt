@@ -68,7 +68,8 @@ internal class Typing(private val assets: File) {
         override fun undoDictation(shown: Boolean) {}
     }
 
-    inner class Run(private val way: Way, start: String, caret: Int, kind: Int = SENTENCES, set: TypingPreferences.() -> Unit = {}) {
+    inner class Run(private val way: Way, start: String, caret: Int, kind: Int = SENTENCES,
+                    private val options:Int=0,private val learning:(String,String)->Unit={_,_->},private val measured:()->Unit={},set: TypingPreferences.() -> Unit = {}) {
         val field = Field(start, caret)
         private val ime = Ime(field)
         private val later = Later()
@@ -79,7 +80,8 @@ internal class Typing(private val assets: File) {
         }
         private var composed = false
         val engine = KeyboardEngine(InputConnectionTarget(ime), prefs, { if (way.primary == "es") Spoken.Spanish else Spoken.English }, { way.primary }, ::decoder, clock = { later.now }, main = later,
-            secondLanguage = { way.second }, wholeSentence = { !way.plain }, predictionSettings = { error("Nothing is measured here") })
+            secondLanguage = { way.second }, wholeSentence = { !way.plain }, learnWord=learning,
+            predictionSettings = { measured();error("Nothing is measured here") })
         /** Every text the field had so far, split at the cursor: what an undo may bring back. */
         private val had = arrayListOf(field.left to field.right)
         /** What the last key changed of a word that was there, as the text before that key. */
@@ -91,6 +93,7 @@ internal class Typing(private val assets: File) {
             strip.bind = { text, at -> engine.bindSuggestion(text, at) }
             engine.startInput(EditorInfo().apply {
                 inputType = kind
+                imeOptions=options
                 initialSelStart = caret; initialSelEnd = caret
             })
             engine.configureTyping()
