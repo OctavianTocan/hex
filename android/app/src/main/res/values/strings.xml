@@ -317,6 +317,8 @@
     <string name="password_manager_suggestions_detail">Show logins, codes and cards from your autofill service in the suggestion strip</string>
     <string name="voice_only_mode">Voice-only mode</string>
     <string name="voice_only_detail">Pick Voice only in Android’s keyboard switcher to dictate, then return to your keyboard. If missing, enable it under Hex in On-screen keyboard settings.</string>
+    <string name="voice_bar_on_switch">Voice bar from the keyboard switcher</string>
+    <string name="voice_bar_on_switch_detail">With Voice-only mode on, switching to Hex from another keyboard with Android’s keyboard button opens the dictation bar, already listening, then switches back. If you keep using Hex, it opens as the bar each time and stays. Show keyboard brings the keys back until the keyboard closes. Password fields always get their keys.</string>
     <string name="speech_requests">Answer apps’ speech requests</string>
     <string name="speech_requests_detail">Let Hex return dictated text to apps that request Android voice input. Choose Hex and Always when prompted. For Gboard, use Voice only.</string>
     <string name="voice_bar_from_menu">Voice bar from the Hex menu</string>

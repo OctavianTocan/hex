@@ -96,11 +96,25 @@ class HexKeyboard : InputMethodService() {
      * The voice subtype's bar wins, and a password field always gets its keys. */
     private fun barKind(subtype: InputMethodSubtype? = null): Boolean? = when {
         voiceOnly(subtype) -> false
-        VoiceOnly.collapses(feedback.voiceBarFromMenu || feedback.voiceBarStays, collapsed, engine.secure) -> true
+        VoiceOnly.collapses(feedback.voiceBarFromMenu || feedback.voiceBarStays || onSwitch(), collapsed, engine.secure) -> true
         else -> null
     }
-    /** Whether a new showing starts as the collapsed bar: left that way, or Labs › Keyboard › Open as the voice bar. */
-    private fun opensCollapsed() = feedback.voiceBarStays || VoiceOnly.opensCollapsed(feedback.voiceBarFromMenu, feedback.voiceBarFirst)
+    /** Whether a new showing starts as the collapsed bar: left that way, or Labs › Keyboard › Open as the voice bar, or Voice bar from
+     * the keyboard switcher. */
+    private fun opensCollapsed() = feedback.voiceBarStays || onSwitch() || VoiceOnly.opensCollapsed(feedback.voiceBarFromMenu, feedback.voiceBarFirst)
+    /** Labs › Keyboard › Voice bar from the keyboard switcher: when the collapsed bar listens by itself and goes back. */
+    private val switcher by lazy { SwitcherBar(feedback.staysOnHex) }
+    private fun onSwitch() = SwitcherBar.applies(feedback.voiceOnly, feedback.voiceBarOnSwitch)
+    /** That lab, or Voice-only mode under it, was switched with Hex already in use: nothing records by itself, and Hex stays. */
+    private fun switcherChanged() {
+        switcher.waitForTap()
+        feedback.staysOnHex = onSwitch()
+        collapsed = opensCollapsed()
+    }
+    /** The collapsed bar starts listening as it opens, with that lab on. */
+    private fun listenOnOpen() {
+        if (onSwitch() && bar?.collapsed == true && switcher.startsListening() && capture.canStart) beginVoice()
+    }
     private lateinit var capture: MicCapture
     /** The field dictations are spoken in, so a text only ever goes back into its own. */
     private val field = DictationField()
@@ -152,7 +166,8 @@ class HexKeyboard : InputMethodService() {
         if (key == TypingPreferences.EMOJI_SUGGESTIONS) engine.emojiSuggestionsChanged()
         if (key == TypingPreferences.KEYBOARD_TOOLS) { engine.keyboardToolsChanged(); watchClipboard() }
         if (key == TypingPreferences.TOOLS_BETWEEN_WORDS) engine.keyboardToolsChanged()
-        if (key == TypingPreferences.VOICE_ONLY) modeChanged()
+        if (key == TypingPreferences.VOICE_ONLY) { if (feedback.voiceBarOnSwitch) switcherChanged(); modeChanged() }
+        if (key == TypingPreferences.VOICE_BAR_ON_SWITCH) { switcherChanged(); modeChanged(keepDictation = true) }
         if (key == TypingPreferences.VOICE_BAR_FROM_MENU || key == TypingPreferences.VOICE_BAR_FIRST) {
             collapsed = opensCollapsed(); modeChanged(keepDictation = true)
         }
@@ -366,8 +381,9 @@ class HexKeyboard : InputMethodService() {
     /** The voice subtype, or its lab, changed under a shown or remembered view: swap it and start dictation.
      * [keepDictation]: collapsing or expanding the keys in the same field, so a dictation going on carries over. */
     private fun modeChanged(subtype: InputMethodSubtype? = null, keepDictation: Boolean = false) {
-        // The voice subtype's bar takes over: coming back to Hex's keyboard subtype shows the keys, not the collapsed bar.
-        if (voiceOnly(subtype)) collapsed = false
+        // The voice subtype's bar takes over: coming back to Hex's keyboard subtype shows the keys, not the collapsed bar
+        // (unless Labs › Keyboard › Voice bar from the keyboard switcher opens that one as the bar too).
+        if (voiceOnly(subtype)) collapsed = onSwitch()
         if (barKind(subtype) == bar?.collapsed) return
         if (view == null && bar == null) return // Nothing shown yet: onCreateInputView picks the mode.
         // Neither mode inherits a dictation started in the other, except the keys and their collapsed bar.
@@ -377,7 +393,11 @@ class HexKeyboard : InputMethodService() {
         if (!isInputViewShown) return
         val voice = bar
         if (voice != null) {
-            if (voice.collapsed) { if (engine.surface != null) engine.configureTyping(keepWord = keepDictation); voice.status(capture.phase, barText(capture.phase)); viewing = true; watchClipboard() }
+            if (voice.collapsed) {
+                if (engine.surface != null) engine.configureTyping(keepWord = keepDictation)
+                voice.status(capture.phase, barText(capture.phase)); viewing = true; watchClipboard()
+                listenOnOpen()
+            }
             else beginVoice()
         } else {
             // The swapped-in keyboard is shown for the first time: give it what onStartInputView would. Back from the
@@ -460,17 +480,19 @@ class HexKeyboard : InputMethodService() {
         matchNavigationBar()
         clips.expireClips()
         // A subtype or lab change may have arrived while no view existed: it shows the right one.
-        if (voiceOnly()) collapsed = false
+        if (voiceOnly()) collapsed = onSwitch()
         val kind = barKind()
         val small = bar?.takeIf { it.collapsed }
         if (kind != bar?.collapsed || (kind == null && view == null) || small != null && shownParts != barParts()) setInputView(inputView())
         bar?.tools?.reset()
         bar?.takeIf { it.collapsed }?.let {
-            // The collapsed bar stays idle in a new field until its microphone is tapped.
+            // The collapsed bar stays idle in a new field until its microphone is tapped, except as it opens with Labs ›
+            // Keyboard › Voice bar from the keyboard switcher on.
             if (engine.surface != null) { engine.resumeCaps(); engine.configureTyping(); dictionary.refresh() }
             it.middle?.arrange()
             it.status(capture.phase, barText(capture.phase))
             viewing = true; watchClipboard()
+            listenOnOpen()
             return
         }
         if (bar != null) {
@@ -723,6 +745,7 @@ class HexKeyboard : InputMethodService() {
     private fun expandKeys() { feedback.voiceBarStays = false; showKeys() }
     private fun showKeys(then: () -> Unit = {}) {
         collapsed = false
+        switcher.stay()
         val swap = { if (bar != null) { modeChanged(keepDictation = true)
             view?.let { keys -> clearWindow(true); keys.slideIn { if (view === keys) clearWindow(false) } }
             then()
@@ -740,12 +763,24 @@ class HexKeyboard : InputMethodService() {
     /** The bar is done: back to the keyboard that opened it, or Android's picker when there is none. A picker
      * is not a leave (Hex is still up), so only ✕ asks again; its note never does. */
     private fun leaveVoiceOnly() {
-        // The collapsed bar is the full keyboard's own: it stays, idle, for the next dictation.
-        if (left || bar == null || bar?.collapsed == true || !isInputViewShown) return
+        val voice = bar ?: return
+        // The collapsed bar is the full keyboard's own: it stays, idle, for the next dictation, unless Hex was switched to
+        // just for this one.
+        if (left || (voice.collapsed && !collapsedLeaves()) || !isInputViewShown) return
         left = true
-        bar?.removeCallbacks(pendingLeave)
+        voice.removeCallbacks(pendingLeave)
+        if (voice.collapsed) {
+            // With no keyboard to go back to, the bar stays instead of opening Android's picker.
+            if (!switchToPreviousInputMethod()) switcher.stay()
+            return
+        }
+        // Voice only may go back to Hex's own keyboard, whose bar must not record the same field again.
+        switcher.waitForTap()
         if (!switchToPreviousInputMethod()) getSystemService(InputMethodManager::class.java).showInputMethodPicker()
     }
+    /** Whether the collapsed bar goes back after a dictation. A text still waiting for its field keeps it: leaving would
+     * drop the text. */
+    private fun collapsedLeaves() = onSwitch() && switcher.returns && recovery.current == null
     /** iPhone Hex's light tap as dictation starts; as the microphone closes (done, cancelled or failed), a
      * lighter tick that iPhone Hex doesn't have, so someone using TalkBack, which is quiet while Hex records,
      * feels both ends: a click and a tick, as Android's own pair for a gesture's start and end. */
@@ -776,7 +811,7 @@ class HexKeyboard : InputMethodService() {
         val voice = bar
         if (voice != null) {
             voice.status(phase, spoken ?: barText(phase))
-            if (voice.collapsed) return
+            if (voice.collapsed && !collapsedLeaves()) return
             // A failed dictation says so for a moment before the keyboard comes back, unless its text
             // already went back: the 1-minute stop inserts and then adds that note.
             if (spoken != null && phase == SpeechPhase.Idle && !left) {
@@ -943,7 +978,7 @@ class HexKeyboard : InputMethodService() {
     }
     // The keyboard dismissed: the next showing has its keys again (Labs › Keyboard › Voice bar from the Hex menu), or
     // the bar with Labs › Keyboard › Open as the voice bar on.
-    override fun onWindowHidden() { leaveEditor(fieldGone = false); borrowed = false; collapsed = opensCollapsed(); ly.anoma.hex.own.Language.leaveAll(); ly.anoma.hex.own.KeySounds.leave(); annotated?.leave(); super.onWindowHidden() }
+    override fun onWindowHidden() { leaveEditor(fieldGone = false); borrowed = false; collapsed = opensCollapsed(); if (onSwitch()) { switcher.closed(); feedback.staysOnHex = true }; ly.anoma.hex.own.Language.leaveAll(); ly.anoma.hex.own.KeySounds.leave(); annotated?.leave(); super.onWindowHidden() }
     // The speech model is a few hundred MB while loaded; give it back on memory pressure or background/hidden trim
     // (Android 14+ delivers TRIM_MEMORY_UI_HIDDEN and TRIM_MEMORY_BACKGROUND rather than RUNNING_*).
     override fun onTrimMemory(level: Int) {
@@ -958,6 +993,8 @@ class HexKeyboard : InputMethodService() {
         ly.anoma.hex.own.Language.freeAll(); ly.anoma.hex.own.KeySounds.leave()
         Themes.unwatch(themeChanged)
         dropKept()
+        // Another keyboard was picked: the next switch to Hex goes back to it (Voice bar from the keyboard switcher).
+        if (feedback.staysOnHex && !VoiceOnly.isPicked(this)) feedback.staysOnHex = false
         getSharedPreferences("typing", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(typingChanged)
         for (file in listOf("thumb.profiles", "own.typing", AdaptiveTouchStore.FILE))
             getSharedPreferences(file, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(touchChanged)
