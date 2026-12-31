@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -14,7 +15,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ly.anoma.hex.Action
 import ly.anoma.hex.Card
+import ly.anoma.hex.Entry
 import ly.anoma.hex.Label
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
@@ -53,11 +54,16 @@ internal fun PacksPage() {
     val words = search.trim()
     val shown = packs.filter { pack -> words.isEmpty() || pack.name.contains(words, true) || pack.group.contains(words, true) || pack.terms.any { it.contains(words, true) } }
     if (shown.isEmpty() && packs.isNotEmpty()) Label(stringResource(R.string.packs_none), muted = true, mod = Modifier.padding(horizontal = 8.dp))
-    for ((group, some) in shown.groupBy { it.group }) {
-        Label(group, weight = FontWeight.Medium, mod = Modifier.padding(horizontal = 8.dp))
+    for ((group, some) in shown.groupBy { it.group }) key(group) {
+        var open by rememberSaveable { mutableStateOf(false) }
+        val all = words.isNotEmpty() || open
         Card {
-            some.forEachIndexed { i, pack ->
-                if (i > 0) Rule()
+            val here = some.count { it.id in chosen }
+            Entry(group, pluralStringResource(R.plurals.packs_count, some.size, some.size) + if (here > 0) " · " + stringResource(R.string.packs_on, here) else "",
+                if (words.isNotEmpty()) "" else if (open) "⌃" else "⌄", action = { open = !open })
+            // Of a closed group those that are on.
+            for (pack in some) if (all || pack.id in chosen) key(pack.id) {
+                Rule()
                 // What was searched for first, so that it is clear why this pack is here.
                 val sample = (pack.terms.filter { words.isNotEmpty() && it.contains(words, true) } + pack.terms).distinct().take(6).joinToString()
                 val language = if (pack.lang == "*") stringResource(R.string.packs_any) else Locale.forLanguageTag(pack.lang).let { it.getDisplayLanguage(it) }
@@ -65,11 +71,11 @@ internal fun PacksPage() {
                     choose(if (now) chosen + pack.id else chosen - pack.id)
                 }
             }
-            if (some.size > 1 && words.isEmpty()) {
+            if (open && some.size > 1 && words.isEmpty()) {
                 Rule()
                 val ids = some.map { it.id }.toSet()
-                val all = chosen.containsAll(ids)
-                Action(stringResource(if (all) R.string.packs_group_off else R.string.packs_group_on, group)) { choose(if (all) chosen - ids else chosen + ids) }
+                val every = chosen.containsAll(ids)
+                Action(stringResource(if (every) R.string.packs_group_off else R.string.packs_group_on, group)) { choose(if (every) chosen - ids else chosen + ids) }
             }
         }
     }
