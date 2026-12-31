@@ -16,7 +16,7 @@ import ly.anoma.hex.*
 import ly.anoma.hex.R
 import ly.anoma.hex.updates.Updates.Phase
 
-/** A separate, dismissible window. Never route a keyboard tap through the app's mandatory update screen. */
+/** A separate, dismissible window. Never route a keyboard tap through the full-screen update offer. */
 class KeyboardUpdate : ComponentActivity() {
     private var requested = false
     override fun onCreate(savedInstanceState: Bundle?) {

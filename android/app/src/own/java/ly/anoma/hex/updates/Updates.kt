@@ -29,15 +29,16 @@ import ly.anoma.hex.own.AnnotateLink
 import ly.anoma.hex.own.MeetingStore
 
 /** New versions of our own Hex, from our own server. Android only takes one that carries this version's signature.
- * The app asks to be updated before anything else; the keyboard goes on working, and says so once. Left alone, the
+ * The app offers the update, which can be skipped; the keyboard goes on working. Left alone, the
  * phone updates it at night: replacing the app closes an open keyboard, so never while someone may be typing. */
 internal object Updates {
     val keywords get() = listOf(R.string.own_update_auto, R.string.own_update_check)
     enum class Phase { Ready, Asking, Loading, Installing, Offline, Failed }
     /** What is known about our version: [Unknown] is a check that didn't reach the server. */
-    enum class Check { None, Running, Current, Unknown }
+    enum class Check { None, Running, Current, Available, Unknown }
 
     val offer = MutableStateFlow<Release?>(null)
+    val choice = MutableStateFlow(UpdateChoice())
     val phase = MutableStateFlow(Phase.Ready)
     val check = MutableStateFlow(Check.None)
     val percent = MutableStateFlow(0)
@@ -75,6 +76,7 @@ internal object Updates {
     @Synchronized private fun load(c: Context) {
         if (loaded) return
         loaded = true
+        choice.value = UpdateChoice(skipped = kept(c).getString("skipped", null))
         val said = runCatching { Release(org.json.JSONObject(kept(c).getString("release", null)!!)) }.getOrNull()
         offer.value = said?.let { fits(c, it) }
         if (offer.value == null) Server(c).clear()
@@ -89,6 +91,15 @@ internal object Updates {
         }
         if (brought.value.isEmpty()) seen(c)
         plan(c)
+    }
+
+    fun skip(context: Context, release: Release) {
+        val c = context.applicationContext
+        if (offer.value?.key != release.key) return
+        choice.value = choice.value.skip(release.key)
+        kept(c).edit().putString("skipped", release.key).apply()
+        if (phase.value == Phase.Asking) ready()
+        keyboard?.invoke(notice(c))
     }
 
     fun seen(c: Context) {
@@ -139,21 +150,23 @@ internal object Updates {
 
     private fun notice(c: Context): StripNotice? {
         val r = offer.value ?: return null
-        if (kept(c).getInt("corner", 0) == 2) return null
+        if (!choice.value.automatic(r.key) || kept(c).getInt("corner", 0) == 2) return null
         return StripNotice(c.getString(R.string.own_update_strip) + " · " + r.name, "", tap = {
             c.startActivity(Intent(c, KeyboardUpdate::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }, dismiss = {})
     }
 
-    fun look(context: Context) {
+    fun look(context: Context, manual: Boolean = false) {
         val c = context.applicationContext
+        load(c)
+        if (manual) choice.value = choice.value.reopen()
         looked = android.os.SystemClock.elapsedRealtime()
         check.value = Check.Running
         worker.execute {
             val new = try { ask(c) } catch (_: Exception) { check.value = Check.Unknown; null }
             c.mainExecutor.execute { keyboard?.invoke(notice(c)) }
             // Already here when the person taps Update. On mobile data only that tap downloads it.
-            if (new != null && !c.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
+            if (new != null && choice.value.automatic(new.key) && !c.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
                 try { Server(c).download(new) { percent.value = it } } catch (_: Exception) {}
         }
     }
@@ -161,8 +174,10 @@ internal object Updates {
     private fun ask(c: Context): Release? {
         val said = Server(c).latest()
         kept(c).edit().putString("release", said.toString()).putLong("checked", System.currentTimeMillis()).apply()
-        check.value = Check.Current
-        return fits(c, said).also { offer.value = it }
+        return fits(c, said).also {
+            offer.value = it
+            check.value = if (it == null) Check.Current else Check.Available
+        }
     }
 
     /** Replacing the app ends everything it does, and a meeting or an annotation can't go on where it was. */
@@ -253,15 +268,17 @@ internal object Updates {
      * should it want to ask after all, the question waits until Hex is open. */
     fun quietly(context: Context, active: () -> Boolean, done: () -> Unit) {
         val c = context.applicationContext
+        load(c)
         worker.execute {
             try {
                 fun idle() = active() && automatic(c) && !c.getSystemService(android.os.PowerManager::class.java).isInteractive && !recording(c)
                 fun available() = phase.value in listOf(Phase.Ready, Phase.Offline, Phase.Failed)
                 if (!idle() || !available()) return@execute
                 val new = ask(c)
-                if (new != null && allowed(c) && idle() && available()) {
+                fun notSkipped() = offer.value?.let { choice.value.automatic(it.key) } == true
+                if (new != null && notSkipped() && allowed(c) && idle() && available()) {
                     open = false
-                    put(c, permitted = { idle() && allowed(c) })
+                    put(c, permitted = { idle() && allowed(c) && notSkipped() })
                 }
             } catch (_: Exception) {} finally { done() }
         }

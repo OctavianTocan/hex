@@ -19,6 +19,7 @@ internal class Release(private val said: JSONObject) {
     val minSdk = said.optInt("minSdk", 31)
     val size = said.getLong("size")
     val hash: String = said.getString("sha256")
+    val key: String get() = "$code:$hash"
     val file: String = said.getString("file").also { if (!it.matches(Regex("[a-z0-9.-]+\\.apk"))) throw JSONException("file") }
 
     /** What came after one version, up to this one or an [upTo] before it, newest first. */
