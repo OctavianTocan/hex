@@ -24,6 +24,8 @@ Changed by h4x on 30 December 2026:
 - `ears/giga.blood`: new. GigaAM's two encoders, the Russian one and the one of many languages, before the writer Parakeet has.
 - `ears/hark.blood`: new. FireRedVAD, asked before a Whisper writes: Silero takes music for a voice, and a Whisper then makes words up ("Thank
   you."). The others write nothing for music and don't ask. It wants a tenth of a second of voice (`LASTS`).
+- `ears/sense.blood`, `ears/granite.blood`, `ears/moonshine.blood`: new. SenseVoice, Granite Speech 5.0 and the four Moonshines.
+- `ears/teller.blood`: new. The layers with which Moonshine writes what comes next, made to serve language models too.
 - `ears/canary.blood`: the first Cohere Transcribe too, which is a Canary with other marks before the text.
 - `ears/text.blood`: `words` leaves out the piece that ends a sentence for TinyASR only (`end`). In the others number 12 is a part of words.
 - `ears/any.blood`: `Model.timed`, when each word was said, for Parakeet. Same words, same starts as transcribe.cpp for 95 of 100 words.

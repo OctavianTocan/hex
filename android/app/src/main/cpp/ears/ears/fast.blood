@@ -170,18 +170,21 @@ fn one_norm(mut y: [f32], w: [f32], b: [f32]) {
     let mean = std.simd.f32x8.splat(ears.num.total(y) / d.to_f32())
     let sum = std.simd.f32x8.splat(0.0)
     let i: u64 = 0
-    while i < d {
+    while i + 8 <= d {
         let v = std.simd.f32x8.load_slice(y, i) - mean
         sum = ears.num.mad8(sum, v, v)
         i += 8
     }
-    let s = std.simd.f32x8.splat(1.0 / (sum.reduce_add() / d.to_f32() + 0.00001).sqrt())
+    let all = sum.reduce_add()
+    while i < d { all += (y[i] - mean.lane(0)) * (y[i] - mean.lane(0)); i += 1 }
+    let s = std.simd.f32x8.splat(1.0 / (all / d.to_f32() + 0.00001).sqrt())
     i = 0
-    while i < d {
+    while i + 8 <= d {
         let v = (std.simd.f32x8.load_slice(y, i) - mean) * s
         ears.num.mad8(std.simd.f32x8.load_slice(b, i), v, std.simd.f32x8.load_slice(w, i)).store_slice(mut y, i)
         i += 8
     }
+    while i < d { y[i] = b[i] + (y[i] - mean.lane(0)) * s.lane(0) * w[i]; i += 1 }
 }
 
 /// x += half of what this step makes of it.
@@ -673,6 +676,22 @@ fn Fast.likely(m: Fast, rows: [f32], p: ears.hints.Place, before: Before, ids: [
 
 pub fn Norm.load(g: ears.gguf.Gguf, b: [u8], k: str, d: u64) -> Norm fails { ears.tensors.Wrong } {
     Norm { w: g.vec(b, "$k.weight", d)?, b: if g.has("$k.bias") { g.vec(b, "$k.bias", d)? } else { Vec.new() } }
+}
+
+/// One that takes the mean off as well, though its file says nothing of what to add.
+pub fn Norm.centred(mut s: Norm) { if s.b.len() == 0 { s.b = Vec.filled<f32>(s.w.len(), 0.0) } }
+
+/// All the rows together brought to mean 0 and size 1, then each value times its `w`, plus its `b`.
+pub fn Norm.over_all(s: Norm, mut y: [f32]) {
+    let n = y.len().to_f64()
+    let mean: f64 = 0.0
+    for v in y { mean += v.to_f64() }
+    mean = mean / n
+    let size: f64 = 0.0
+    for v in y { size += (v.to_f64() - mean) * (v.to_f64() - mean) }
+    let by = 1.0 / (size / n + 0.00001).sqrt()
+    let d = s.w.len()
+    for i in 0..y.len() { y[i] = ((y[i].to_f64() - mean) * by).to_f32() * s.w[i % d] + s.b[i % d] }
 }
 
 pub fn Forward.load(g: ears.gguf.Gguf, b: [u8], k: str, n: str, d: u64, wide: u64) -> Forward fails { ears.tensors.Wrong } {

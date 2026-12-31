@@ -1,0 +1,157 @@
+//! Layers that write what comes next, as language models have them (Qwen, Mistral, Granite) and Moonshine to write what it heard:
+//! every row looks at itself and those before it, turned by its place, and with some models at the sound.
+namespace ears.teller
+
+/// `heads` of `e` values ask, `few` answer and give, each for some of the others. The first `turned` values of a head are turned by their
+/// place, neighbours together (`pairs`) or each with the one half a head further on. `base`: how slow the last turn is. `less`: what
+/// the likenesses are multiplied with, `adds`: what a layer adds. `late`: the second half of what goes up is bent, not the first.
+pub struct Shape { pub heads: u64, pub few: u64, pub e: u64, pub turned: u64, pub pairs: bool, pub base: f64, pub less: f32, pub adds: f32, pub late: bool }
+
+/// `q_norm`, `k_norm`: one each or none.
+pub struct Look { norm: ears.fast.Norm, q: ears.linear.Linear, k: ears.linear.Linear, v: ears.linear.Linear, out: ears.linear.Linear, q_norm: Vec<ears.fast.Norm>, k_norm: Vec<ears.fast.Norm> }
+
+/// `cross`: how it looks at the sound, one or none.
+pub struct Block { pub own: Look, pub cross: Vec<Look>, pub norm: ears.fast.Norm, pub up: ears.linear.Linear, pub down: ears.linear.Linear }
+
+pub struct Teller { pub shape: Shape, pub blocks: Vec<Block>, pub last: ears.fast.Norm }
+
+/// What a layer has before it: the sound, head by head, and the rows so far.
+pub struct Seen { sound: Vec<(ears.linear.Packed, ears.linear.Packed)>, k: Vec<f32>, v: Vec<f32> }
+
+/// A new hearing, of the sound's `t` rows for the models that look at them.
+pub fn Teller.sit(m: Teller, rows: [f32], t: u64) -> Vec<Seen> needs { ears.stop.Stop, std.tasks.Tasks } {
+    let desk: Vec<Seen> = []
+    let (h, e) = (m.shape.heads, m.shape.e)
+    for b in m.blocks {
+        let sound: Vec<(ears.linear.Packed, ears.linear.Packed)> = []
+        for s in b.cross {
+            let (k, v) = (s.k.apply(rows, t), s.v.apply(rows, t))
+            for i in 0..h { sound.push((ears.linear.Packed.from_rows_at(k, h * e, i * e, t, e), ears.linear.Packed.from_cols_at(v, h * e, i * e, t, e))) }
+        }
+        desk.push(Seen { sound, k: Vec.new(), v: Vec.new() })
+    }
+    desk
+}
+
+/// `x`, a row of one head, turned by its place: neighbours together.
+fn turn_pairs(mut x: [f32], by: [f32]) {
+    let n = by.len() / 2
+    for j in 0..n {
+        let (a, b) = (x[2 * j], x[2 * j + 1])
+        x[2 * j] = a * by[j] - b * by[n + j]
+        x[2 * j + 1] = b * by[j] + a * by[n + j]
+    }
+}
+
+/// `x`: rows of heads, `n` of them, the first at place `at`.
+pub fn Shape.turn(s: Shape, mut x: [f32], at: u64, n: u64) {
+    let by = ears.fast.turns(at, n, s.turned, s.base)
+    let row = x.len() / n
+    for i in 0..n {
+        let one = by[i * s.turned..(i + 1) * s.turned]
+        for h in 0..row / s.e {
+            let from = i * row + h * s.e
+            if s.pairs { turn_pairs(mut x[from..from + s.turned], one) } else { ears.fast.turn(mut x[from..from + s.turned], one) }
+        }
+    }
+}
+
+/// The `n` rows of `x` look at those before them and at themselves.
+fn Look.own(s: Look, mut x: [f32], n: u64, mut seen: Seen, z: Shape) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let y = x.to_vec()
+    s.norm.run(mut y)
+    let (q, k) = (s.q.apply(y, n), s.k.apply(y, n))
+    for l in s.q_norm { l.run(mut q) }
+    for l in s.k_norm { l.run(mut k) }
+    let (e, row, wide) = (z.e, z.few * z.e, z.heads * z.e)
+    let was = seen.k.len() / row
+    z.turn(mut q, was, n)
+    z.turn(mut k, was, n)
+    ears.num.append(mut seen.k, k)
+    ears.num.append(mut seen.v, s.v.apply(y, n))
+    let out = Vec.filled<f32>(n * wide, 0.0)
+    let b = ears.par.block(n * z.heads, n * z.heads * (was + n) * e)
+    std.tasks.par_for_chunks_mut(mut out, b * e, { c: u64, mut o: [f32] => {
+        for r in 0..o.len() / e {
+            // head by head, row by row
+            let at = c * b + r
+            let n = was + at / z.heads + 1
+            let of = at % z.heads * z.few / z.heads * e
+            let ask = q[at * e..(at + 1) * e]
+            let a = Vec.filled<f32>(n, 0.0)
+            for j in 0..n { a[j] = z.less * ears.num.dot(ask, seen.k[j * row + of..j * row + of + e]) }
+            ears.num.softmax(mut a)
+            for j in 0..n { ears.num.axpy1(mut o[r * e..(r + 1) * e], a[j], seen.v[j * row + of..j * row + of + e]) }
+        }
+    } })
+    ears.num.axpy1(mut x, z.adds, s.out.apply(out, n))
+}
+
+/// The same over the whole of the sound.
+fn Look.over(s: Look, mut x: [f32], n: u64, seen: Seen, z: Shape) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let y = x.to_vec()
+    s.norm.run(mut y)
+    let q = s.q.apply(y, n)
+    ears.num.scale(mut q, z.less)
+    let out = Vec.with_capacity<f32>(q.len())
+    for i in 0..n { for h in 0..z.heads {
+        let at = i * z.heads * z.e + h * z.e
+        let a = seen.sound[h].0.times(q[at..at + z.e], 1, [])
+        ears.num.softmax(mut a)
+        ears.num.append(mut out, seen.sound[h].1.times(a, 1, []))
+    } }
+    ears.num.axpy1(mut x, z.adds, s.out.apply(out, n))
+}
+
+/// Its thoughts after `n` more rows: after the last of them.
+pub fn Teller.go_on(m: Teller, move x: Vec<f32>, n: u64, mut desk: Vec<Seen>) -> Vec<f32> needs { ears.stop.Stop, std.tasks.Tasks } {
+    let d = x.len() / n
+    for l in 0..m.blocks.len() {
+        if ears.stop.Stop.asked() { break }
+        let s = m.blocks[l]
+        s.own.own(mut x, n, mut desk[l], m.shape)
+        for c in s.cross { c.over(mut x, n, desk[l], m.shape) }
+        let y = x.clone()
+        s.norm.run(mut y)
+        let u = s.up.apply(y, n)
+        let w = s.down.k()
+        let g = if m.shape.late { late(u, w) } else { ears.fast.gated(u, w) }
+        ears.num.axpy1(mut x, m.shape.adds, s.down.apply(g, n))
+    }
+    let y = x[(n - 1) * d..].to_vec()
+    m.last.run(mut y)
+    y
+}
+
+/// Rows of 2 n values: the first half times the second, bent.
+fn late(z: [f32], n: u64) -> Vec<f32> {
+    let out = Vec.with_capacity<f32>(z.len() / 2)
+    for i in 0..z.len() / (2 * n) {
+        ears.num.append(mut out, z[(2 * i + 1) * n..(2 * i + 2) * n])
+        ears.num.silu(mut out[i * n..(i + 1) * n])
+        ears.num.times(mut out[i * n..(i + 1) * n], z[2 * i * n..(2 * i + 1) * n])
+    }
+    out
+}
+
+/// `norm`, `k`: the names of the two in the file; `from`: how wide the rows are that answer.
+pub fn Look.load(g: ears.gguf.Gguf, b: [u8], norm: str, k: str, end: str, d: u64, from: u64, few: u64, z: Shape) -> Look fails { ears.tensors.Wrong } {
+    let q_norm: Vec<ears.fast.Norm> = []
+    let k_norm: Vec<ears.fast.Norm> = []
+    if g.has("$k.q_norm.weight") {
+        q_norm.push(ears.fast.Norm.load(g, b, "$k.q_norm", z.e)?)
+        k_norm.push(ears.fast.Norm.load(g, b, "$k.k_norm", z.e)?)
+    }
+    Look {
+        norm: ears.fast.Norm.load(g, b, norm, d)?,
+        q: g.linear(b, "$k.q", z.heads * z.e, d)?,
+        k: g.linear(b, "$k.k", few * z.e, from)?,
+        v: g.linear(b, "$k.v", few * z.e, from)?,
+        out: g.linear(b, "$k.$end", d, z.heads * z.e)?,
+        q_norm,
+        k_norm,
+    }
+}
+
+/// The mean is taken off as well, though the file says nothing of what to add.
+pub fn Look.centred(mut s: Look) { s.norm.centred() }

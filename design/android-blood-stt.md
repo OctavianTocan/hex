@@ -39,12 +39,20 @@ recordings of FLEURS a language (8 clear and 8 noisy; Norwegian, Swedish and Kor
 | GigaAM Multilingual v2 | English 6.0, 6.0; Spanish 4.9, 5.1; Romanian 11.5, 11.5 |
 | GigaAM v3 | Russian 7.9, 7.6 |
 | Cohere Transcribe, the first | English 6.5, 6.5; Spanish 4.6, 4.9 |
+| SenseVoice Small | English 13.4, 13.7; Chinese 5.0, 4.5; Japanese 7.5, 6.3; Korean 14.3, 14.5 (all but English by letters) |
+| Granite Speech 5.0 | English 8.3, 8.6; French 6.6, 7.0; German 0.5, 0.9 |
+| Granite Speech 5.0, English | English 11.6, 11.6 |
+| Moonshine Small, Medium | English 17.3, 17.3 and 17.0, 17.0, the same words |
+| Moonshine Base, Tiny | English 9.6, 10.0 and 12.0, 12.2 on 24 clear recordings; 37.1, 40.1 and 54.0, 52.5 on 10 noisy ones |
+
+Moonshine Base and Tiny lose a little by rounding what goes into a layer to 8 bits: without that they did as well as on the older engine,
+or better, but would take four times the memory.
 
 The Whispers above Small were first run with only a second of silence after the voice, as Blood STT does, which made large-v3-turbo make up
 sentences behind a noisy voice (Spanish 17.5). They get all of their 30 s now, as on the older engine, and take as long as there; the numbers
 of the other large ones are from before that.
 
-**On the older engine until it is taught them:** Qwen3-ASR and QwenCleo, Granite, Moonshine, SenseVoice, Voxtral, Canary-Qwen.
+**On the older engine until it is taught them:** Qwen3-ASR and QwenCleo, Granite Speech 4.1, Voxtral, Canary-Qwen.
 
 **A piece of words that went missing.** TinyASR ends a sentence with piece 12, and Blood STT left piece 12 out for every model: "at" inside words
 with English 110M and Parakeet 1.1B ("pient" for "patient"), "er" with v2, "ou" with Unified and Nemotron Streaming, "n" at the start of some

@@ -409,12 +409,12 @@ fn Near.load(g: ears.gguf.Gguf, b: [u8], d: u64) -> Near needs { std.tasks.Tasks
 }
 
 /// A step over `sees` places of `from` channels, which the file has channel by channel, to go over them place by place.
-fn turned(g: ears.gguf.Gguf, b: [u8], k: str, n: u64, from: u64, sees: u64) -> ears.linear.Linear fails { ears.tensors.Wrong } {
+pub fn turned(g: ears.gguf.Gguf, b: [u8], k: str, n: u64, from: u64, sees: u64) -> ears.linear.Linear fails { ears.tensors.Wrong } {
     let all = from * sees
     let w = g.vec(b, "$k.weight", n * all)?
     let rows = Vec.with_capacity<f32>(n * all)
     for i in 0..n { rows.append_move(ears.num.transpose(w[i * all..(i + 1) * all], from, sees)) }
-    ears.linear.Linear { w: .F32(ears.linear.Packed.from_rows(rows, n, all)), b: g.vec(b, "$k.bias", n)? }
+    ears.linear.Linear { w: .F32(ears.linear.Packed.from_rows(rows, n, all)), b: if g.has("$k.bias") { g.vec(b, "$k.bias", n)? } else { Vec.new() } }
 }
 
 /// A layer read on one of the threads, or what is wrong with it.
