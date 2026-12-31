@@ -12,6 +12,34 @@ import java.io.File
  * the exact painter, not Android touch/layout/visual performance. Run with the isolated scene-stubs ahead of the Android jar. */
 internal object Scenes {
     @JvmStatic fun main(args: Array<String>) {
+        // A bounded exhaustive transition check on the actual, non-persisted six-event ring. Every point remains
+        // normalized; off-plane touches do not mutate it; overwrite and expiration match a separate sequence model.
+        var ringCases=0
+        data class Pulse(val x:Float,val y:Float,val at:Long)
+        for (trace in 0 until 4096) {
+            val ring=BackgroundTouch();ring.plane(10f,20f,100f,80f)
+            val slots=Array<Pulse?>(BackgroundTouch.SLOTS){null};var next=0;var now=1000L
+            for(step in 0 until 12){
+                when((trace ushr ((step%6)*2)) and 3){
+                    0->{ check(!ring.touch(9f,40f,now)) }
+                    1->{check(ring.touch(35f,40f,now));slots[next]=Pulse(.25f,.25f,now);next=(next+1)%slots.size}
+                    2->{check(ring.touch(110f,100f,now));slots[next]=Pulse(1f,1f,now);next=(next+1)%slots.size}
+                    3->{now+=800;check(!ring.touch(111f,100f,now))}
+                }
+                for(i in slots.indices){val pulse=slots[i]
+                    if(pulse!=null){check(ring.x(i)==pulse.x&&ring.y(i)==pulse.y)}
+                    val expected=if(pulse==null)1f else ((now-pulse.at).toFloat()/1600f).coerceIn(0f,1f)
+                    check(ring.age(i,now)==expected);check(ring.age(i,0L)==1f);check(ring.weight(i,now)==(1f-expected)*(1f-expected))
+                    check(ring.age(i,now+1600)==1f)
+                }
+                for(x in listOf(0f,.25f,.5f,1f))for(y in listOf(0f,.25f,.5f,1f)){
+                    check(ring.energy(x,y,now) in 0f..1f);check(ring.driftX(x,y,now) in -0.5f..0.5f);check(ring.driftY(x,y,now) in -0.5f..0.5f)
+                    check(ring.energy(x,y,now+1600)==0f)
+                }
+                ringCases++;now+=100
+            }
+        }
+        println("$ringCases bounded actual touch-ring transitions (normalization, off-plane rejection, overwrite, expiration and bounded energy); zero broken")
         val out=File(args[0]).apply { mkdirs() }
         val scenes=BackgroundScene.entries
         var gates=0
