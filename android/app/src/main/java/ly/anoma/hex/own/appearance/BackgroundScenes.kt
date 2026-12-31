@@ -117,14 +117,23 @@ internal class BackgroundFrames(private val view: View, private val scene: Backg
 internal class BackgroundPainter(private val scene: BackgroundScene, base: Int, ink: Int, accent: Int, strength: Int, bare: Boolean) {
     private val amount = strength.coerceIn(0, 100) / 100f
     private val tint = if (bare) 54 else 88
-    private val a = SceneContrast.tint(base, ink, scene.first, tint)
-    private val b = SceneContrast.tint(base, ink, scene.second, tint)
-    private val c = SceneContrast.tint(base, ink, accent, tint)
+    private val light = SceneContrast.contrast(base, Color.BLACK) > SceneContrast.contrast(base, Color.WHITE)
+    // Pale pigments on a pale keyboard disappear. Give them a deeper pigment first, then enforce the same ink floor.
+    private fun pigment(wanted: Int) = SceneContrast.tint(base, ink, if (light) SceneContrast.composite(Color.BLACK, wanted, 75) else wanted, tint)
+    private val a = pigment(scene.first)
+    private val b = pigment(scene.second)
+    private val c = pigment(accent)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private var w = 1f; private var h = 1f; private var unit = 1f; private var t = 0f
     private val colours = intArrayOf(a,b,c)
-    private fun seed(i: Int, n: Int = 0): Float = ((i * 197 + n * 131 + 267) % 997 / 997f)
+    // Independent deterministic streams, not a linear diagonal of identical-looking particles.
+    private fun seed(i: Int, n: Int = 0): Float {
+        var hash = i * 0x45d9f3b + n * 0x119de1f3 + 0x2d0bff
+        hash = ((hash ushr 16) xor hash) * 0x45d9f3b
+        hash = ((hash ushr 16) xor hash) * 0x45d9f3b
+        return (((hash ushr 16) xor hash) ushr 8) / 16777216f
+    }
     private fun wrap(x: Float) = x - floor(x)
     private fun wave(x: Float) = sin(x * TAU)
     private fun colour(i: Int, alpha: Float) {
@@ -163,8 +172,9 @@ internal class BackgroundPainter(private val scene: BackgroundScene, base: Int, 
         }
         for (i in 0 until 7) {
             val u = wrap(seed(i,1)+t*(.022f+seed(i,4)*.014f))*TAU
-            val x = w*(.5f+.41f*cos(u)); val y = h*(.5f+.35f*sin(u*2f+seed(i,6)*TAU))
-            val angle = kotlin.math.atan2((.70f*h*cos(u*2f+seed(i,6)*TAU)),(-.41f*w*sin(u))) * 180f/PI.toFloat()
+            val radius = .22f+.19f*seed(i,8)
+            val x = w*(.5f+radius*cos(u)); val y = h*(.5f+.35f*sin(u*1.65f+seed(i,6)*TAU))
+            val angle = kotlin.math.atan2((.5775f*h*cos(u*1.65f+seed(i,6)*TAU)),(-radius*w*sin(u))) * 180f/PI.toFloat()
             val s = unit*(.072f+seed(i,3)*.035f); val flutter = wave(t*.9f+seed(i,7)) * .33f*s
             val saved=canvas.save(); canvas.translate(x,y); canvas.rotate(angle)
             colour(i%2,.87f); path.rewind(); path.moveTo(s*1.45f,0f); path.cubicTo(s*.8f,-s*.75f,-s*.85f,-s*.58f,-s*1.3f,0f); path.cubicTo(-s*.85f,s*.58f,s*.8f,s*.75f,s*1.45f,0f); path.close(); canvas.drawPath(path,paint)
@@ -180,21 +190,21 @@ internal class BackgroundPainter(private val scene: BackgroundScene, base: Int, 
             path.rewind(); val head=h*(.12f+i*(if (aurora) .23f else .15f)); val amplitude=h*(if(aurora) .17f else .09f)
             for (p in 0..28) { val x=w*p/28f; val y=head+amplitude*wave(p/28f*(if(aurora) 1.15f else 2f)+t*drift+i*.13f); if(p==0)path.moveTo(x,y) else path.lineTo(x,y) }
             if (aurora) { for (p in 28 downTo 0) path.lineTo(w*p/28f,head+amplitude*wave(p/28f*1.15f+t*drift+i*.13f)+h*.20f); path.close(); colour(i,.20f); canvas.drawPath(path,paint) }
-            else { stroke(i,.40f,unit*(.009f+i*.001f)); canvas.drawPath(path,paint) }
+            else { stroke(i,.65f,unit*(.009f+i*.001f)); canvas.drawPath(path,paint) }
         }
     }
     private fun dunes(canvas: Canvas) {
         for(i in 0..4) { path.rewind(); path.moveTo(0f,h); for(p in 0..24) path.lineTo(w*p/24f,h*(.18f+i*.15f+.07f*wave(p/24f+t*.035f+i*.19f)+.04f*wave(p/12f-t*.04f))); path.lineTo(w,h); path.close(); colour(i,.25f);canvas.drawPath(path,paint) }
     }
-    private fun rain(canvas: Canvas) { for(i in 0 until 48) { val f=wrap(seed(i)+t*(.32f+seed(i,4)*.45f)); val x=w*wrap(seed(i,2)+f*.065f);val y=h*f;stroke(i,.43f,unit*(.003f+seed(i,3)*.003f));canvas.drawLine(x,y,x+unit*.035f,y+unit*(.06f+seed(i,5)*.11f),paint) } }
-    private fun fireflies(canvas: Canvas) { for(i in 0 until 30) { val x=w*wrap(seed(i,2)+.04f*wave(t*.06f+seed(i)));val y=h*wrap(seed(i,3)+.09f*wave(t*.09f+seed(i,4)));val f=.25f+.75f*abs(wave(t*.16f+seed(i,7)));val r=unit*(.008f+seed(i)*.016f);colour(i,.12f*f);canvas.drawCircle(x,y,r*3.1f,paint);colour(i,.38f*f);canvas.drawCircle(x,y,r*1.65f,paint);colour(i,.95f*f);canvas.drawCircle(x,y,r*.58f,paint) } }
+    private fun rain(canvas: Canvas) { for(i in 0 until 48) { val f=wrap(seed(i)+t*(.32f+seed(i,4)*.45f)); val x=w*wrap(seed(i,2)+f*.065f);val y=h*f;stroke(i,.72f,unit*(.003f+seed(i,3)*.004f));canvas.drawLine(x,y,x+unit*.035f,y+unit*(.06f+seed(i,5)*.11f),paint) } }
+    private fun fireflies(canvas: Canvas) { for(i in 0 until 30) { val x=w*wrap(seed(i,2)+.04f*wave(t*.06f+seed(i)));val y=h*wrap(seed(i,3)+.09f*wave(t*.09f+seed(i,4)));val f=.25f+.75f*abs(wave(t*.16f+seed(i,7)));val r=unit*(.008f+seed(i)*.016f);colour(i,.18f*f);canvas.drawCircle(x,y,r*3.1f,paint);colour(i,.50f*f);canvas.drawCircle(x,y,r*1.65f,paint);colour(i,.95f*f);canvas.drawCircle(x,y,r*.58f,paint) } }
     private fun ink(canvas: Canvas) { for(i in 0 until 8) { val x=w*(.5f+.45f*wave(t*.023f+seed(i,1)));val y=h*(.5f+.39f*wave(t*.032f+seed(i,5)));val r=unit*(.2f+.17f*abs(wave(t*.05f+seed(i,2))));for(j in 4 downTo 1){colour(i,.085f);canvas.drawCircle(x,y,r*j/3f,paint)} } }
     private fun orbit(canvas: Canvas) { for(i in 0 until 5) { val x=w*(.18f+i*.165f);val y=h*(.45f+.16f*wave(t*.05f+i*.22f));val r=unit*(.11f+i*.016f);val ry=r*.54f;val q=t*(.10f+i*.01f)+i*.27f;stroke(i,.33f,unit*.007f);canvas.drawOval(x-r,y-ry,x+r,y+ry,paint);colour(i,.85f);canvas.drawCircle(x+r*wave(q),y+ry*cos(q*TAU),unit*.017f,paint);colour(i,.20f);canvas.drawCircle(x,y,r*.32f,paint) } }
-    private fun petals(canvas: Canvas) { for(i in 0 until 27) { val f=wrap(seed(i,6)+t*(.042f+seed(i)*.04f));val x=w*wrap(seed(i,2)+.11f*f+.03f*wave(t*.2f+seed(i,4)));val y=h*f;val r=unit*(.020f+seed(i,3)*.018f);val s=canvas.save();canvas.translate(x,y);canvas.rotate((t*28f+seed(i,7)*360f)%360f);colour(i,.65f);path.rewind();path.moveTo(0f,-r*1.8f);path.cubicTo(r*1.8f,-r*.6f,r*.9f,r*.9f,0f,r*1.4f);path.cubicTo(-r*.8f,r*.9f,-r*1.55f,-r*.45f,0f,-r*1.8f);canvas.drawPath(path,paint);canvas.restoreToCount(s) } }
-    private fun stars(canvas: Canvas) { for(i in 0 until 42) { val x=w*wrap(seed(i,3)+t*(.002f+seed(i)*.004f));val y=h*seed(i,4);val f=.3f+.7f*abs(wave(t*.085f+seed(i,2)));val r=unit*(.003f+seed(i,5)*.011f);colour(i,.77f*f);canvas.drawCircle(x,y,r,paint);if(i%8==0){stroke(i,.47f*f,unit*.003f);canvas.drawLine(x-r*2.5f,y,x+r*2.5f,y,paint);canvas.drawLine(x,y-r*2.5f,x,y+r*2.5f,paint)} } }
-    private fun bubbles(canvas: Canvas) { for(i in 0 until 22) { val f=wrap(seed(i)+t*(.035f+.042f*seed(i,4)));val x=w*wrap(seed(i,2)+.025f*wave(t*.13f+i*.19f));val y=h*(1-f);val r=unit*(.016f+seed(i,3)*.055f);stroke(i,.37f,unit*.006f);canvas.drawCircle(x,y,r,paint);colour(i,.42f);canvas.drawCircle(x-r*.43f,y-r*.43f,r*.18f,paint) } }
+    private fun petals(canvas: Canvas) { for(i in 0 until 27) { val f=wrap(seed(i,6)+t*(.042f+seed(i)*.04f));val x=w*wrap(seed(i,2)+.11f*f+.03f*wave(t*.2f+seed(i,4)));val y=h*f;val r=unit*(.020f+seed(i,3)*.018f);val s=canvas.save();canvas.translate(x,y);canvas.rotate((t*28f+seed(i,7)*360f)%360f);colour(i,.78f);path.rewind();path.moveTo(0f,-r*1.8f);path.cubicTo(r*1.8f,-r*.6f,r*.9f,r*.9f,0f,r*1.4f);path.cubicTo(-r*.8f,r*.9f,-r*1.55f,-r*.45f,0f,-r*1.8f);canvas.drawPath(path,paint);canvas.restoreToCount(s) } }
+    private fun stars(canvas: Canvas) { for(i in 0 until 42) { val x=w*wrap(seed(i,3)+t*(.002f+seed(i)*.004f));val y=h*seed(i,4);val f=.3f+.7f*abs(wave(t*.085f+seed(i,2)));val r=unit*(.003f+seed(i,5)*.011f);colour(i,.95f*f);canvas.drawCircle(x,y,r,paint);if(i%8==0){stroke(i,.47f*f,unit*.003f);canvas.drawLine(x-r*2.5f,y,x+r*2.5f,y,paint);canvas.drawLine(x,y-r*2.5f,x,y+r*2.5f,paint)} } }
+    private fun bubbles(canvas: Canvas) { for(i in 0 until 22) { val f=wrap(seed(i)+t*(.035f+.042f*seed(i,4)));val x=w*wrap(seed(i,2)+.025f*wave(t*.13f+i*.19f));val y=h*(1-f);val r=unit*(.016f+seed(i,3)*.055f);stroke(i,.65f,unit*.006f);canvas.drawCircle(x,y,r,paint);colour(i,.42f);canvas.drawCircle(x-r*.43f,y-r*.43f,r*.18f,paint) } }
     private fun embers(canvas: Canvas) { for(i in 0 until 28) { val f=wrap(seed(i,3)+t*(.09f+seed(i,4)*.13f));val x=w*wrap(seed(i,2)+f*.08f+.024f*wave(t*.16f+i*.17f));val y=h*(1f-f);val r=unit*(.006f+.018f*seed(i));colour(i,.14f*(1-f));canvas.drawCircle(x,y,r*3f,paint);stroke(i,.42f*(1-f),r);canvas.drawLine(x,y,x-unit*.014f,y+unit*.035f,paint);colour(i,.85f*(1-f));canvas.drawCircle(x,y,r*.5f,paint) } }
-    private fun circuit(canvas: Canvas) { for(i in 0 until 12) { val x=w*seed(i,2);val y=h*seed(i,3);val end=x+w*(.10f+seed(i,5)*.2f);val bend=y+h*(if(i%2==0) .17f else -.17f);path.rewind();path.moveTo(x,y);path.lineTo((x+end)/2,y);path.lineTo((x+end)/2,bend);path.lineTo(end,bend);stroke(i,.22f,unit*.004f);canvas.drawPath(path,paint);val p=wrap(t*.27f+seed(i));val xx=if(p<.4f)x+(end-x)*p/.8f else if(p<.65f)(x+end)/2 else (x+end)/2+(end-x)*(p-.65f)/.7f;val yy=when{p<.4f->y;p<.65f->y+(bend-y)*(p-.4f)/.25f;else->bend};colour(i,.9f);canvas.drawCircle(xx,yy,unit*.012f,paint);stroke(i,.48f,unit*.005f);canvas.drawCircle(end,bend,unit*.022f,paint) } }
+    private fun circuit(canvas: Canvas) { for(i in 0 until 12) { val x=w*seed(i,2);val y=h*seed(i,3);val end=x+w*(.10f+seed(i,5)*.2f);val bend=y+h*(if(i%2==0) .17f else -.17f);path.rewind();path.moveTo(x,y);path.lineTo((x+end)/2,y);path.lineTo((x+end)/2,bend);path.lineTo(end,bend);stroke(i,.40f,unit*.004f);canvas.drawPath(path,paint);val p=wrap(t*.27f+seed(i));val xx=if(p<.4f)x+(end-x)*p/.8f else if(p<.65f)(x+end)/2 else (x+end)/2+(end-x)*(p-.65f)/.7f;val yy=when{p<.4f->y;p<.65f->y+(bend-y)*(p-.4f)/.25f;else->bend};colour(i,.9f);canvas.drawCircle(xx,yy,unit*.012f,paint);stroke(i,.48f,unit*.005f);canvas.drawCircle(end,bend,unit*.022f,paint) } }
     private fun snow(canvas: Canvas) { for(i in 0 until 36) { val f=wrap(seed(i,4)+t*(.035f+.035f*seed(i,2)));val x=w*wrap(seed(i,3)+.05f*wave(t*.11f+i*.11f));val y=h*f;val r=unit*(.004f+seed(i,5)*.011f);colour(i,.72f);canvas.drawCircle(x,y,r,paint);if(i%7==0){stroke(i,.46f,unit*.003f);for(j in 0..2){val q=j*TAU/6+t*.1f;canvas.drawLine(x+r*2*cos(q),y+r*2*sin(q),x-r*2*cos(q),y-r*2*sin(q),paint)}} } }
     private fun clouds(canvas: Canvas) { for(i in 0 until 7) { val x=w*(wrap(seed(i,2)+t*.008f)*1.5f-.25f);val y=h*(.14f+seed(i,3)*.73f);val r=unit*(.07f+seed(i,5)*.09f);colour(i,.24f);for(j in 0..3)canvas.drawOval(x+r*(j*.62f-1.6f),y-r*(.55f+seed(i,j)*.4f),x+r*(j*.62f+.25f),y+r*.6f,paint) } }
     private companion object { const val TAU = 6.2831855f }
