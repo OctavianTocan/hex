@@ -4,6 +4,7 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.content.res.AssetManager
 import ly.anoma.hex.BuildConfig
+import ly.anoma.hex.own.ArmFeatures
 import ly.anoma.hex.own.Ears
 import java.io.File
 import java.nio.file.Files
@@ -14,6 +15,18 @@ import ly.anoma.hex.speech.Recovery
 /** The real version gate, retry decision and pin verifier, not a second Android implementation. */
 internal object VoiceRecovery {
     @JvmStatic fun main(args: Array<String>) {
+        val rows = listOf("Features : fp asimd", "Features : asimddp", "Features : asimdhp",
+            "  Features : fp\tasimdhp  asimddp", "Features : asimddp2 asimdhp", "Features : asimddp asimdhp2", "Features without separator")
+        var cpuCases = 0
+        fun cores(lines: List<String>, allFast: Boolean, depth: Int) {
+            val fast = lines.isNotEmpty() && allFast
+            val parsed = ArmFeatures.fast(listOf("processor : 0") + lines)
+            check(parsed == fast && ArmFeatures.speechLibrary(parsed) == if (fast) "hexears" else "hexearsbase")
+            cpuCases++
+            if (depth < 4) rows.forEachIndexed { index, row -> cores(lines + row, allFast && index == 3, depth + 1) }
+        }
+        cores(emptyList(), true, 0)
+        println("$cpuCases CPU-flag routes, including mixed, missing, lookalike and malformed reports")
         var cases = 0
         for (count in listOf(Int.MIN_VALUE, -1, 0, 1, 2, 3, 200, Int.MAX_VALUE)) for (wrote in listOf(false, true)) {
             val marked = Recovery.mark(count)

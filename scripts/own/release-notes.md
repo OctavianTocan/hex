@@ -1,3 +1,2 @@
-after: 29978908
-- Fixed: A temporary speech error no longer removes your downloaded Whisper model. If the smaller built-in model steps in, the keyboard keeps the download for retry.
-- Fixed: A temporary load exception no longer counts as a Blood STT process crash. Diagnostics now identifies unsupported hardware and the Freya decoder explicitly.
+after: 29978921
+- Added: Blood dictation can use the same downloaded models on older ARM64 processors without dot-product instructions. Newer phones keep their fast path.

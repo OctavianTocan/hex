@@ -11,7 +11,7 @@ string(REGEX REPLACE "\n$" "" exports "${exports}")
 string(REPLACE "\n" ";" exports "${exports}")
 set(doors "Java_[A-Za-z0-9_]+|JNI_OnLoad|JNI_OnUnload")
 # Blood STT's engine is a library of its own (scripts/own/ears.sh): libhexears.so calls its door, and Blood adds five names.
-if(LIB MATCHES "/libears\\.so$")
+if(LIB MATCHES "/libears(base)?\\.so$")
     set(doors "ears_open|blood_cdylib_last_trap|blood_last_trap_code|blood_last_trap_msg|blood_thread_enter|blood_thread_leave")
 endif()
 foreach(line IN LISTS exports)

@@ -160,10 +160,9 @@ internal class Language internal constructor(val name: String, val bytes: Long, 
         /** What apps can have now, and whether Android itself calls the phone short of it. */
         fun available(context: Context) = memory(context).availMem
         fun pressed(context: Context) = memory(context).lowMemory
-        /** The processor has the instructions the library is built with. */
+        /** This processor can use the accelerated writing library and the fast speech kernel. */
         val able: Boolean by lazy {
-            runCatching { File("/proc/cpuinfo").readLines().filter { it.startsWith("Features") } }.getOrDefault(emptyList())
-                .let { cores -> cores.isNotEmpty() && cores.all { " asimddp" in it && " asimdhp" in it } }
+            runCatching { ArmFeatures.fast(File("/proc/cpuinfo").readLines()) }.getOrDefault(false)
         }
 
         /** What comes next while typing. */
