@@ -37,6 +37,7 @@ class MeetingService : Service() {
     private val monitor = Object()
     // Guarded by [monitor].
     private var control = Control()
+    private val boundary = MeetingBoundary()
     private var committed = 0L
     private var finished = false
     private var yielding = false
@@ -94,9 +95,12 @@ class MeetingService : Service() {
         tell()
         if(android.provider.Settings.canDrawOverlays(this)){
             overlay=runCatching{RecordingOverlay(this){ctx->RecorderDock(ctx,R.string.meeting_recording,{SystemClock.elapsedRealtime()-began},
-                {synchronized(monitor){Hold.Person in control.holds}},
-                {change{if(Hold.Person in it.holds)it.release(Hold.Person)else it.hold(Hold.Person)}},
-                {change{it.stop()}},::discard)}}.getOrNull()
+                {synchronized(monitor){control.holds.isNotEmpty()}},
+                {change{if(Hold.Unknown in it.holds)it else if(Hold.Person in it.holds)it.release(Hold.Person)else it.hold(Hold.Person)}},
+                {change{it.stop()}},::discard,
+                manualPaused={synchronized(monitor){Hold.Person in control.holds}},
+                statusTitle={synchronized(monitor){meetingTitle(control.holds)}},
+                canPause={synchronized(monitor){Hold.Unknown !in control.holds}})}}.getOrNull()
             overlayWasShown=overlay?.open()==true
         }
         main.post(guard)
@@ -108,16 +112,20 @@ class MeetingService : Service() {
     private fun complete(id: String) {
         began = SystemClock.elapsedRealtime()
         control = Control(stopping = true)
+        boundary.end()
         try {
             startForeground(NOTE, note(), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE)
         } catch (_: RuntimeException) { return }
         held = store.lock()
         val old = store.read(id) ?: return leave()
         val samples = MeetingRules.repair(store.audio(id))
-        val open = old.with(MeetingState.Transcribing, old.endedAt ?: (old.startedAt + samples * 1000 / RATE), samples)
+        val pending = old.pendingReasons - GapCause.Start
+        val recovered = old.gaps + if (pending.isEmpty()) emptyList() else listOf(MeetingGap(samples * 1000 / RATE, 0, pending))
+        val open = old.with(MeetingState.Transcribing, old.endedAt ?: (old.startedAt + samples * 1000 / RATE), samples,
+            gaps = recovered, pendingReasons = emptySet())
         store.save(open)
         meeting = open
-        gaps += old.gaps
+        gaps += recovered
         committed = samples; finished = true
         tell()
         write(id, store.mend(id).lastOrNull()?.to ?: 0)
@@ -127,15 +135,18 @@ class MeetingService : Service() {
         synchronized(monitor) {
             val next = by(control)
             if (next == control) return
+            boundary.changed(control, next)
             control = next
             monitor.notifyAll()
+            // Persist an explicit pause even if the process dies before the next audio block reopens the file.
+            if (meeting?.state == MeetingState.Recording && !control.stopping) runCatching { save(MeetingState.Recording, committed) }
         }
         if(meeting!=null){if(synchronized(monitor){control.stopping})hideOverlay();tell();notifyAgain()}
     }
     private fun hideOverlay(){main.removeCallbacks(guard);overlay?.close();overlay=null}
     private fun discard(){
         if(meeting==null)return
-        synchronized(monitor){if(control.stopping)return;discarding=true;control=control.stop();yielding=true;monitor.notifyAll()}
+        synchronized(monitor){if(control.stopping)return;discarding=true;val stopped=control.stop();boundary.changed(control,stopped);control=stopped;yielding=true;monitor.notifyAll()}
         words?.stop();hideOverlay();tell();notifyAgain()
     }
 
@@ -152,35 +163,46 @@ class MeetingService : Service() {
                 var record: AudioRecord? = null
                 var reopened = false
                 var wait = RETRY
-                var why = "start"
                 try {
                     while (true) {
-                        val now = synchronized(monitor) { control }
+                        val (now, ticket) = synchronized(monitor) { control to boundary.epoch }
                         if (now.stopping) break
                         if (!now.open) {
                             // Closed, not only ignored: Android's microphone sign goes out and dictation can have it.
                             record?.let(MeetingWords::close); record = null
-                            why = if (Hold.Person in now.holds) "paused" else "dictation"
                             synchronized(monitor) { if (!control.open && !control.stopping) monitor.wait(1_000) }
                             if (limits(id)) break
                             continue
                         }
+                        if (!synchronized(monitor) { control.open && boundary.epoch == ticket }) continue
                         val mic = record ?: MeetingWords.listen()?.also { record = it; reopened = true }
+                        if (!synchronized(monitor) { control.open && boundary.epoch == ticket }) {
+                            record?.let(MeetingWords::close); record = null
+                            continue
+                        }
                         val n = mic?.read(block, 0, block.size) ?: -1
                         if (n <= 0) {
                             // Taken away or not there yet: again and again, more slowly, for as long as the meeting lasts.
                             record?.let(MeetingWords::close); record = null
-                            why = "microphone"
-                            synchronized(monitor) { if (control.open) monitor.wait(wait) }
+                            synchronized(monitor) {
+                                boundary.microphoneFailed(ticket, control)
+                                if (control.open) monitor.wait(wait)
+                            }
                             wait = (wait * 2).coerceAtMost(RETRY_MOST)
                             if (limits(id)) break
                             continue
                         }
                         wait = RETRY
                         val quiet = MeetingRules.gap(written, n, (SystemClock.elapsedRealtime() - began) * RATE / 1000, reopened)
-                        if (quiet > 0) {
-                            // Skipped, not written: the file system keeps no zeros.
-                            synchronized(monitor) { gaps += MeetingGap(written * 1000 / RATE, quiet * 1000 / RATE, why) }
+                        val causes = synchronized(monitor) { boundary.accept(ticket, control, quiet) }
+                        if (causes == null) {
+                            // A pause/resume/stop crossed the in-flight read. None of that block belongs to the file.
+                            record?.let(MeetingWords::close); record = null
+                            continue
+                        }
+                        if (quiet > 0 || causes.isNotEmpty()) {
+                            // Skipped, not written: the file system keeps no zeros. A short hold may just leave a boundary marker.
+                            synchronized(monitor) { gaps += MeetingGap(written * 1000 / RATE, quiet * 1000 / RATE, causes) }
                             written += quiet
                         }
                         reopened = false
@@ -201,13 +223,18 @@ class MeetingService : Service() {
                 } finally {
                     record?.let(MeetingWords::close)
                     hush(false, written)
+                    synchronized(monitor) { val causes = boundary.end(); if (causes.isNotEmpty()) gaps += MeetingGap(written * 1000 / RATE, 0, causes) }
                     file.setLength(MeetingRules.HEADER + written * 2)
                     file.seek(0); file.write(MeetingRules.header(written * 2)); file.fd.sync()
                 }
             }
         } catch (_: SecurityException) { error = getString(R.string.meeting_no_microphone)
         } catch (_: Exception) { error = getString(R.string.meeting_no_file) }
-        synchronized(monitor){control=control.stop()}
+        synchronized(monitor) {
+            val causes = boundary.end()
+            if (causes.isNotEmpty()) gaps += MeetingGap(committed * 1000 / RATE, 0, causes)
+            val stopped=control.stop(); boundary.changed(control,stopped); control=stopped
+        }
         // A discard is not deleted until both the audio writer and the transcript worker have finished.
         if(!synchronized(monitor){discarding})runCatching{save(MeetingState.Transcribing,synchronized(monitor){committed},System.currentTimeMillis(),error)}
         synchronized(monitor){finished=true;monitor.notifyAll()}
@@ -219,7 +246,7 @@ class MeetingService : Service() {
     private fun hush(now: Boolean, written: Long) {
         if (now == (hushedAt >= 0)) return
         if (now) hushedAt = written else {
-            synchronized(monitor) { gaps += MeetingGap(hushedAt * 1000 / RATE, (written - hushedAt) * 1000 / RATE, "taken") }
+            synchronized(monitor) { gaps += MeetingGap(hushedAt * 1000 / RATE, (written - hushedAt) * 1000 / RATE, setOf(GapCause.Taken)) }
             hushedAt = -1
         }
         synchronized(monitor) { silenced = now }
@@ -233,7 +260,7 @@ class MeetingService : Service() {
     }
 
     private fun save(state: MeetingState, samples: Long, endedAt: Long? = null, error: String? = null) = synchronized(monitor) {
-        val next = (meeting ?: return@synchronized).with(state, endedAt ?: meeting?.endedAt, samples, gaps.toList(), error)
+        val next = (meeting ?: return@synchronized).with(state, endedAt ?: meeting?.endedAt, samples, gaps.toList(), error, pendingReasons = boundary.pending)
         meeting = next
         store.save(next)
     }
@@ -315,7 +342,7 @@ class MeetingService : Service() {
 
     private fun tell() {
         val id = meeting?.id ?: return
-        val live = synchronized(monitor) { LiveMeeting(id, began, control.holds.isNotEmpty(), silenced, control.stopping) }
+        val live = synchronized(monitor) { LiveMeeting(id, began, control.holds, silenced, control.stopping) }
         runCatching { store.tell(live) }
     }
     private fun notifyAgain() = getSystemService(NotificationManager::class.java).notify(NOTE, note())
@@ -329,9 +356,7 @@ class MeetingService : Service() {
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentTitle(getString(when {
                 now.stopping -> R.string.meeting_writing
-                Hold.Person in now.holds -> R.string.meeting_paused
-                now.holds.isNotEmpty() -> R.string.meeting_dictating
-                else -> R.string.meeting_recording
+                else -> meetingTitle(now.holds)
             }))
             .setContentText(getString(when {
                 now.stopping -> R.string.meeting_writing_note
@@ -345,7 +370,9 @@ class MeetingService : Service() {
             .apply {
                 if (now.stopping) return@apply
                 setUsesChronometer(true).setShowWhen(true).setWhen(System.currentTimeMillis() - (SystemClock.elapsedRealtime() - began))
-                if (Hold.Person in now.holds) addAction(act(R.string.meeting_resume, ask(RESUME))) else addAction(act(R.string.meeting_pause, ask(PAUSE)))
+                if (Hold.Unknown !in now.holds) {
+                    if (Hold.Person in now.holds) addAction(act(R.string.meeting_resume, ask(RESUME))) else addAction(act(R.string.meeting_pause, ask(PAUSE)))
+                }
                 addAction(act(R.string.meeting_stop, PendingIntent.getActivity(this@MeetingService, 2,
                     Intent(this@MeetingService, MeetingActivity::class.java).setAction(MeetingActivity.STOP), PendingIntent.FLAG_IMMUTABLE)))
             }.build()

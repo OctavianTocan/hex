@@ -25,11 +25,11 @@ internal object MeetingRules {
     const val DICTATION_MS = 11 * 60_000L
 
     /** Why the microphone is closed for now. Each one ends only its own pause. */
-    enum class Hold { Person, Dictation }
+    enum class Hold { Person, Dictation, Unknown }
     data class Control(val holds: Set<Hold> = emptySet(), val stopping: Boolean = false) {
         val open get() = holds.isEmpty() && !stopping
         fun hold(why: Hold) = if (stopping) this else copy(holds = holds + why)
-        fun release(why: Hold) = copy(holds = holds - why)
+        fun release(why: Hold) = if (why == Hold.Unknown) this else copy(holds = holds - why)
         /** Nothing starts it again. */
         fun stop() = Control(stopping = true)
     }

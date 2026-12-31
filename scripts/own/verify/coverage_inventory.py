@@ -36,6 +36,8 @@ register("own/speech/PlaybackRules.kt own/speech/PlaybackService.kt own/speech/R
          "compiled foreground-ticket and bounded real PCM progress clocks; source-bound focus, privacy and actual progress obligations", "app/PlaybackCheck.kt; playback_contracts.py; read_playback.smt2")
 register("own/recording/CaptureClock.kt own/recording/RecordingLease.kt own/annotate/AnnotateLook.kt",
          "compiled production recording clock, ink fade and exclusive lease cases", "app/Recording.kt")
+register("own/meeting/MeetingReasons.kt own/meeting/MeetingRules.kt own/meeting/MeetingStore.kt own/meeting/MeetingService.kt own/meeting/MeetingActivity.kt own/meeting/MeetingBar.kt own/recording/RecorderDock.kt",
+         "compiled source-bound independent pause-reason/epoch/file codec cases plus explicit status and manual control obligations", "app/Recording.kt; recording_contracts.py; meeting_boundaries.smt2")
 register("own/annotate/AnnotateService.kt own/annotate/AnnotateStills.kt own/annotate/AnnotatePen.kt own/annotate/AnnotateInk.kt own/recording/RecordingOverlay.kt own/recording/RecorderDock.kt own/meeting/MeetingService.kt",
          "recording lifecycle source bindings and finite visibility model", "recording_contracts.py; recording_visibility.smt2")
 register("keyboard/PillPlacement.kt keyboard/MovingPill.kt keyboard/HexKeyboard.kt keyboard/VoiceSubtype.kt",

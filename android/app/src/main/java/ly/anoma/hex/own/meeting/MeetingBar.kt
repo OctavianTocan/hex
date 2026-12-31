@@ -57,7 +57,7 @@ internal class MeetingBar(private val ime: HexKeyboard, private val leave: () ->
     private val stopKey = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_own_stop) }, VoiceShape.Scallop) { MeetingService.send(ime, MeetingService.STOP) }
     private val pauseIcon = ImageView(context)
     private val pauseKey = barKey(context, pauseIcon, VoiceShape.Square) {
-        MeetingLink.live?.let { MeetingService.send(ime, if (it.held) MeetingService.RESUME else MeetingService.PAUSE); stay() }
+        MeetingLink.live?.takeUnless { it.unknown }?.let { MeetingService.send(ime, if (it.manual) MeetingService.RESUME else MeetingService.PAUSE); stay() }
     }
     private val fresh = MeetingLink.live == null
     private val heard: () -> Unit = ::draw
@@ -99,16 +99,17 @@ internal class MeetingBar(private val ime: HexKeyboard, private val leave: () ->
         val now = when {
             stopping -> R.string.meeting_bar_saved
             live == null -> R.string.meeting_bar_starting
-            live.held -> R.string.meeting_paused
+            live.held -> meetingTitle(live.holds)
             live.silenced -> R.string.meeting_bar_taken
             fresh -> R.string.meeting_bar_tell
             else -> R.string.meeting_recording
         }
         // Said once by TalkBack, and read from the moment it records.
         if (now != said) { said = now; line.setText(now); if (now == R.string.meeting_bar_tell) stay() }
-        pauseIcon.setImageResource(if (live?.held == true) R.drawable.ic_own_play else R.drawable.ic_own_pause)
-        pauseKey.contentDescription = context.getString(if (live?.held == true) R.string.meeting_resume else R.string.meeting_pause)
-        for (key in listOf(stopKey, pauseKey)) { key.isEnabled = live != null && !stopping; key.alpha = if (key.isEnabled) 1f else .4f }
+        pauseIcon.setImageResource(if (live?.manual == true) R.drawable.ic_own_play else R.drawable.ic_own_pause)
+        pauseKey.contentDescription = context.getString(if (live?.manual == true) R.string.meeting_resume else R.string.meeting_pause)
+        stopKey.isEnabled = live != null && !stopping; stopKey.alpha = if (stopKey.isEnabled) 1f else .4f
+        pauseKey.isEnabled = live != null && !stopping && !live.unknown; pauseKey.alpha = if (pauseKey.isEnabled) 1f else .4f
     }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); MeetingLink.heard += heard; tick.run(); stay() }
     override fun onDetachedFromWindow() { MeetingLink.heard -= heard; removeCallbacks(tick); removeCallbacks(gone); super.onDetachedFromWindow() }

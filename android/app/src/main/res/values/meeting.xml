@@ -9,6 +9,14 @@
     <string name="meeting_recording">Recording meeting</string>
     <string name="meeting_paused">Meeting paused</string>
     <string name="meeting_dictating">Paused while you dictate</string>
+    <string name="meeting_paused_both">Paused by you and dictation</string>
+    <string name="meeting_paused_unknown">Meeting paused · reason unavailable</string>
+    <string name="meeting_gap_start">starting</string>
+    <string name="meeting_gap_manual">manual pause</string>
+    <string name="meeting_gap_dictation">dictation</string>
+    <string name="meeting_gap_microphone">microphone unavailable</string>
+    <string name="meeting_gap_taken">microphone used by another app</string>
+    <string name="meeting_gap_unknown">reason unavailable</string>
     <string name="meeting_writing">Writing the transcript</string>
     <string name="meeting_writing_note">The microphone is off.</string>
     <string name="meeting_open">Tap to open. Everything stays on this phone.</string>

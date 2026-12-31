@@ -19,7 +19,9 @@ import kotlin.math.roundToInt
  * service's real state and sends only the person's taps back to that service. */
 internal class RecorderDock(context: Context, private val title: Int, private val elapsed: () -> Long,
                            private val paused: () -> Boolean, private val pause: () -> Unit,
-                           stop: () -> Unit, private val discard: () -> Unit) : LinearLayout(context) {
+                           stop: () -> Unit, private val discard: () -> Unit,
+                           private val manualPaused: () -> Boolean = paused, private val statusTitle: () -> Int = { title },
+                           private val canPause: () -> Boolean = { true }) : LinearLayout(context) {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private var confirmingUntil = 0L
     private val dot = object : View(context) {
@@ -56,10 +58,12 @@ internal class RecorderDock(context: Context, private val title: Int, private va
     }
     fun refresh() {
         val held=paused();val confirm=confirmingUntil>SystemClock.elapsedRealtime()
-        label.text=context.getString(if(confirm)R.string.recording_discard_short else title)
+        label.text=context.getString(if(confirm)R.string.recording_discard_short else statusTitle())
         time.text=if(held)context.getString(R.string.recording_paused)+" · "+MeetingRules.clock(elapsed()) else MeetingRules.clock(elapsed())
-        pauseIcon.setImageResource(if(held)R.drawable.ic_own_play else R.drawable.ic_own_pause)
-        pauseKey.contentDescription=context.getString(if(held)R.string.recording_resume else R.string.recording_pause)
+        val manual=manualPaused()
+        pauseIcon.setImageResource(if(manual)R.drawable.ic_own_play else R.drawable.ic_own_pause)
+        pauseKey.contentDescription=context.getString(if(manual)R.string.recording_resume else R.string.recording_pause)
+        pauseKey.isEnabled=canPause();pauseKey.alpha=if(pauseKey.isEnabled)1f else .4f
         discardKey.contentDescription=context.getString(if(confirm)R.string.recording_discard_confirm else R.string.recording_discard)
         discardKey.isSelected=confirm;dot.invalidate()
     }

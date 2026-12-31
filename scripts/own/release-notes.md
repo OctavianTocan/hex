@@ -1,4 +1,4 @@
-after: 29979308
-- Better: Hold the floating microphone itself and drag it anywhere in the safe screen, including over the keyboard. Existing positions stay where you left them until you move it.
-- Fixed: The active floating dictation bar stays thin and has its own width regardless of your idle microphone size. While it is visible, the duplicate recording waveform and controls disappear from the keyboard. The normal bar comes back if the floating control is unavailable.
-- Better: Grabbing the floating control is quicker, and the active bar's entire middle is draggable. Cancel and Finish keep their full touch targets.
+after: 29979346
+- New: Annotate has persistent or fading ink, a laser pointer, numbered pins, adjustable colors and thickness, and optional live subtitles. Exported annotation marks retain their selected ink style.
+- Better: Annotation and meeting recordings have compact draggable recording controls, with pause, stop and confirmed discard; Android notifications remain available when overlays are hidden. Annotation pauses stop audio and screen acquisition, and an interrupted or changed capture scope never silently expands.
+- Fixed: Meeting pause and resume distinguish your manual pause from dictation. The saved recording marks all known reasons for each gap, instead of guessing the last reason or resuming while another hold remains.
