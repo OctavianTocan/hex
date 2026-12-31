@@ -1,0 +1,286 @@
+//! Granite Speech 5.0 (IBM), written from its published architecture: a Conformer whose first two layers each make one row of two,
+//! whose frames ask only those of their own group, and which is told halfway what it would write so far. Every row, 80 ms, says a piece
+//! of a word or nothing.
+namespace ears.granite
+
+const HOP: u64 = 160
+const WIN: u64 = 400
+const FFT: u64 = 512
+
+pub struct Granite {
+    waves: ears.linear.Packed,
+    take: ears.linear.Packed,
+    first: ears.linear.Linear,
+    layers: Vec<Layer>,
+    /// After so many layers the likely pieces go back in, through `back`.
+    halfway: u64,
+    back: ears.linear.Linear,
+    out: ears.linear.Linear,
+    names: Vec<str>,
+    lettered: bool,
+    blank: u64,
+}
+
+struct Layer { first: ears.fast.Forward, look: Look, conv: Conv, second: ears.fast.Forward, norm: ears.fast.Norm }
+
+/// `far`: a row for each distance from the frame that asks to the one that answers, `group` - 1 down to 1 - `group`.
+struct Look { norm: ears.fast.Norm, q: ears.linear.Linear, kv: ears.linear.Linear, out: ears.linear.Linear, far: ears.linear.Packed, heads: u64, group: u64 }
+
+/// `by`: one row is made of so many. `w`: a row of a weight a channel for each frame it sees.
+struct Conv { norm: ears.fast.Norm, up: ears.linear.Linear, w: Vec<f32>, b: Vec<f32>, sees: u64, down: ears.linear.Linear, by: u64 }
+
+/// What is said in `x` (16 kHz, 30 s at most).
+pub fn Granite.hear(m: Granite, x: [f32]) -> str needs { ears.stop.Stop, std.tasks.Tasks } {
+    if x.len() < 2 * WIN { return "" }
+    let (f, t) = m.listen(x)
+    let y = m.first.apply(f, t)
+    let d = m.first.n()
+    for l in 0..m.layers.len() {
+        if ears.stop.Stop.asked() { return "" }
+        t = m.layers[l].go_on(mut y, t, d)
+        if t == 0 { return "" }
+        if l + 1 == m.halfway { m.tell(mut y, t, d) }
+    }
+    let said = ears.writer.one_each(m.out, y, t, m.blank)
+    if m.lettered { ears.writer.lettered(m.names, said) } else { ears.writer.spell(m.names, said) }
+}
+
+/// The likely pieces of each row, brought back into it.
+fn Granite.tell(m: Granite, mut x: [f32], t: u64, d: u64) needs { std.tasks.Tasks } {
+    let n = m.out.n()
+    let b = std.num.min(ears.par.block(t, 2 * t * d * n), 16)
+    std.tasks.par_for_chunks_mut(mut x, b * d, { _: u64, mut o: [f32] => {
+        let r = o.len() / d
+        let z = m.out.here(o, r)
+        for i in 0..r { ears.num.softmax(mut z[i * n..(i + 1) * n]) }
+        ears.num.add(mut o, m.back.here(z, r))
+    } })
+}
+
+/// Rows of two frames of 10 ms, each its bands and how they change, and how many rows.
+fn Granite.listen(m: Granite, x: [f32]) -> (Vec<f32>, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let t = (x.len() / HOP + 1) / 2
+    let n = 2 * t
+    let bins = m.take.n
+    // silence up to the middle of the last frame, and past either end the sound is mirrored
+    let end = std.num.max(x.len(), (n - 1) * HOP + 1)
+    let all = Vec.filled<f32>(n * bins, 0.0)
+    let half = FFT / 2 + 1
+    let b = ears.par.block(n, n * WIN * 2 * half)
+    std.tasks.par_for_chunks_mut(mut all, b * bins, { c: u64, mut o: [f32] => {
+        let r = o.len() / bins
+        let see = Vec.filled<f32>(r * WIN, 0.0)
+        for i in 0..r { for j in 0..WIN {
+            let at = (c * b + i) * HOP + j
+            let p = if at >= WIN / 2 { at - WIN / 2 } else { WIN / 2 - at }
+            if p >= end { p = 2 * (end - 1) - p }
+            if p < x.len() { see[i * WIN + j] = x[p] }
+        } }
+        let z = m.waves.times(see, r, [])
+        let e = Vec.with_capacity<f32>(r * half)
+        for i in 0..r { for k in 0..half { e.push(z[2 * i * half + k] * z[2 * i * half + k] + z[(2 * i + 1) * half + k] * z[(2 * i + 1) * half + k]) } }
+        m.take.run(e, r, [], mut o)
+        for i in 0..o.len() { o[i] = ears.num.log(o[i].max(0.0000000001)) / 2.3025851 }
+    } })
+    let least = ears.num.largest(all) - 8.0
+    for i in 0..all.len() { all[i] = (all[i].max(least) + 4.0) / 4.0 }
+    let out = Vec.with_capacity<f32>(2 * n * bins)
+    for i in 0..n {
+        ears.num.append(mut out, all[i * bins..(i + 1) * bins])
+        let (next, last) = (std.num.min(i + 1, n - 1), std.num.max(i, 1) - 1)
+        for k in 0..bins { out.push(0.5 * (all[next * bins + k] - all[last * bins + k])) }
+    }
+    (out, t)
+}
+
+/// How many rows there are after it.
+fn Layer.go_on(s: Layer, mut x: Vec<f32>, t: u64, d: u64) -> u64 needs { ears.stop.Stop, std.tasks.Tasks } {
+    s.first.add_to(mut x, t, d)
+    s.look.add_to(mut x, t, d)
+    let t = s.conv.go_on(mut x, t, d)
+    s.second.add_to(mut x, t, d)
+    s.norm.run(mut x)
+    t
+}
+
+fn Look.add_to(s: Look, mut x: [f32], t: u64, d: u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let w = s.q.n()
+    let e = w / s.heads
+    let y = Vec.filled<f32>(t * 3 * w, 0.0)
+    let b = ears.par.block(t, 3 * t * d * w)
+    let was = x[..]
+    std.tasks.par_for_chunks_mut(mut y, b * 3 * w, { c: u64, mut o: [f32] => {
+        let r = o.len() / (3 * w)
+        let a = was[c * b * d..(c * b + r) * d].to_vec()
+        s.norm.run(mut a)
+        let q = s.q.here(a, r)
+        let kv = s.kv.here(a, r)
+        for i in 0..r {
+            ears.num.put(mut o[3 * i * w..(3 * i + 1) * w], q[i * w..(i + 1) * w])
+            ears.num.put(mut o[(3 * i + 1) * w..(3 * i + 3) * w], kv[2 * i * w..2 * (i + 1) * w])
+        }
+    } })
+    // each group by itself: rows of w
+    let seen = Vec.filled<f32>(t * w, 0.0)
+    std.tasks.par_for_chunks_mut(mut seen, s.group * w, { c: u64, mut o: [f32] => {
+        let n = o.len() / w
+        let part = y[c * s.group * 3 * w..(c * s.group + n) * 3 * w]
+        for k in 0..s.heads { s.head(part, k, n, w, e, mut o) }
+    } })
+    ears.num.add(mut x, s.out.apply(seen, t))
+}
+
+/// Head `k` of a group of n frames.
+fn Look.head(s: Look, y: [f32], k: u64, n: u64, w: u64, e: u64, mut out: [f32]) {
+    let q = Vec.with_capacity<f32>(n * e)
+    for i in 0..n { ears.num.append(mut q, y[3 * i * w + k * e..3 * i * w + (k + 1) * e]) }
+    let a = ears.linear.Packed.from_rows_at(y, 3 * w, w + k * e, n, e).times(q, n, [])
+    let far = s.far.times(q, n, [])
+    let all = 2 * s.group - 1
+    let less = 1.0 / e.to_f32().sqrt()
+    for i in 0..n {
+        let from = i * all + s.group - 1 - i
+        ears.num.add(mut a[i * n..(i + 1) * n], far[from..from + n])
+        ears.num.scale(mut a[i * n..(i + 1) * n], less)
+        ears.num.softmax(mut a[i * n..(i + 1) * n])
+    }
+    let z = ears.linear.Packed.from_cols_at(y, 3 * w, 2 * w + k * e, n, e).times(a, n, [])
+    for i in 0..n { ears.num.put(mut out[i * w + k * e..i * w + (k + 1) * e], z[i * e..(i + 1) * e]) }
+}
+
+/// How many rows there are after it.
+fn Conv.go_on(s: Conv, mut x: Vec<f32>, t: u64, d: u64) -> u64 needs { ears.stop.Stop, std.tasks.Tasks } {
+    let w = s.b.len()
+    // nothing before and after
+    let g = Vec.filled<f32>((t + s.sees - 1) * w, 0.0)
+    let b = ears.par.block(t, t * d * 2 * w)
+    let was = x[..]
+    std.tasks.par_for_chunks_mut(mut g[s.sees / 2 * w..(s.sees / 2 + t) * w], b * w, { c: u64, mut o: [f32] => {
+        let r = o.len() / w
+        let a = was[c * b * d..(c * b + r) * d].to_vec()
+        s.norm.run(mut a)
+        let z = s.up.here(a, r)
+        for i in 0..r {
+            ears.num.put(mut o[i * w..(i + 1) * w], z[(2 * i + 1) * w..(2 * i + 2) * w])
+            ears.num.sigmoids(mut o[i * w..(i + 1) * w])
+            ears.num.times(mut o[i * w..(i + 1) * w], z[2 * i * w..(2 * i + 1) * w])
+        }
+    } })
+    let n = t / s.by
+    let y = Vec.filled<f32>(n * d, 0.0)
+    if n == 0 { return 0 }
+    let b = ears.par.block(n, n * d * w)
+    std.tasks.par_for_chunks_mut(mut y, b * d, { c: u64, mut o: [f32] => {
+        let r = o.len() / d
+        let a = Vec.with_capacity<f32>(r * w)
+        for i in c * b..c * b + r {
+            let row = s.b.clone()
+            ears.zip.taps(mut row, s.w, g[i * s.by * w..(i * s.by + s.sees) * w], s.sees)
+            ears.num.append(mut a, row)
+        }
+        ears.num.silu(mut a)
+        ears.num.put(mut o, s.down.here(a, r))
+        // and the mean of the rows it is made of
+        for i in 0..r { for j in 0..s.by { ears.num.axpy1(mut o[i * d..(i + 1) * d], 1.0 / s.by.to_f32(), was[((c * b + i) * s.by + j) * d..((c * b + i) * s.by + j + 1) * d]) } }
+    } })
+    x = y
+    n
+}
+
+// ---- reading it from the file
+
+const S: str = "stt.granite5_ctc"
+
+fn Layer.load(g: ears.gguf.Gguf, b: [u8], l: u64, d: u64, by: u64) -> Layer fails { ears.tensors.Wrong } {
+    let k = "enc.blocks.$l"
+    let heads = g.setting("$S.encoder.n_heads", 1, 64)?
+    let e = g.setting("$S.encoder.head_dim", 8, 1024)?
+    let group = g.setting("$S.encoder.context_size", 1, 4096)?
+    let most = g.setting("$S.encoder.max_pos_emb", group - 1, 8192)?
+    let wide = g.setting("$S.encoder.intermediate", 8, 16384)?
+    let sees = g.setting("$S.encoder.conv_kernel_size", 1, 63)?
+    let w = d * g.setting("$S.encoder.conv_expansion", 1, 8)?
+    if e % 8 != 0 || sees % 2 == 0 { fail ears.tensors.shape() }
+    let all = g.vec(b, "$k.attn.rel_pos_emb.weight", (2 * most + 1) * e)?
+    let far = Vec.with_capacity<f32>((2 * group - 1) * e)
+    for i in 0..2 * group - 1 {
+        let at = most + group - 1 - i
+        ears.num.append(mut far, all[at * e..(at + 1) * e])
+    }
+    let (w0, b0) = ears.fast.along(g, b, k, w, sees)?
+    Layer {
+        first: ears.fast.Forward.load(g, b, k, "1", d, wide)?,
+        look: Look {
+            norm: ears.fast.Norm.load(g, b, "$k.norm_attn", d)?,
+            q: g.linear(b, "$k.attn.q", heads * e, d)?,
+            kv: g.linear(b, "$k.attn.kv", 2 * heads * e, d)?,
+            out: g.linear(b, "$k.attn.out", d, heads * e)?,
+            far: ears.linear.Packed.from_rows(far, 2 * group - 1, e),
+            heads,
+            group,
+        },
+        conv: Conv {
+            norm: ears.fast.Norm.load(g, b, "$k.norm_conv", d)?,
+            up: g.linear(b, "$k.conv.pointwise1", 2 * w, d)?,
+            w: w0,
+            b: b0,
+            sees,
+            down: g.linear(b, "$k.conv.pointwise2", d, w)?,
+            by,
+        },
+        second: ears.fast.Forward.load(g, b, k, "2", d, wide)?,
+        norm: ears.fast.Norm.load(g, b, "$k.norm_out", d)?,
+    }
+}
+
+/// A layer read on one of the threads, or what is wrong with it.
+struct Found { layer: Vec<Layer>, wrong: str }
+
+fn found(g: ears.gguf.Gguf, b: [u8], l: u64, d: u64, by: u64) -> Found {
+    let x = Layer.load(g, b, l, d, by) catch { e => return Found { layer: Vec.new(), wrong: e.why } }
+    Found { layer: [x], wrong: "" }
+}
+
+/// The model of the GGUF file whose bytes are `b`.
+pub fn Granite.load(g: ears.gguf.Gguf, b: [u8]) -> Granite needs { std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let d = g.setting("$S.encoder.hidden", 32, 4096)?
+    let bins = g.setting("stt.frontend.num_mels", 8, 256)?
+    let half = FFT / 2 + 1
+    if g.setting("stt.frontend.n_fft", 16, 4096)? != FFT || g.setting("stt.frontend.win_length", 16, 4096)? != WIN || g.setting("stt.frontend.hop_length", 1, 4096)? != HOP
+        || g.setting("$S.encoder.input_dim", 1, 4096)? != 4 * bins || g.word("stt.frontend.normalize", "") != "per_utterance" { fail ears.tensors.shape() }
+    let under = g.vec(b, "frontend.window", WIN)?
+    let waves = Vec.with_capacity<f32>(2 * half * WIN)
+    for q in 0u64..2 { for k in 0..half { for i in 0..WIN {
+        // whole turns are taken off first, which keeps it exact
+        let a = 2.0 * std.f64.PI * (k * i % FFT).to_f64() / FFT.to_f64()
+        waves.push((if q == 0 { a.cos() } else { a.sin() }).to_f32() * under[i])
+    } } }
+    let halved = g.numbers.get("$S.encoder.subsample_layers") ?? []
+    let which: Vec<u64> = []
+    for l in 0..g.setting("$S.encoder.n_layers", 1, 128)? { which.push(l) }
+    let read = std.tasks.par_map_dynamic(which, 1) { l => found(g, b, l, d, if holds(halved, l) { 2 } else { 1 }) }
+    let layers: Vec<Layer> = []
+    for i in 0..read.len() {
+        if read[i].wrong != "" { fail ears.tensors.Wrong { why: read[i].wrong.clone() } }
+        layers.append_move(std.mem.take(mut read[i].layer))
+    }
+    let all = g.setting("$S.encoder.output_dim", 2, 1 << 20)?
+    if g.pieces.len() < all { fail ears.tensors.shape() }
+    Granite {
+        waves: ears.linear.Packed.from_rows(waves, 2 * half, WIN),
+        take: ears.linear.Packed.from_rows(g.vec(b, "frontend.mel_filterbank", bins * half)?, bins, half),
+        first: g.linear(b, "enc.input_linear", d, 4 * bins)?,
+        layers,
+        halfway: g.setting("$S.encoder.self_cond_layer", 0, 128)?,
+        back: g.linear(b, "enc.ctc_bypass", d, all)?,
+        out: g.linear(b, "enc.ctc_proj", all, d)?,
+        names: g.pieces.clone(),
+        lettered: ears.writer.are_lettered(g.pieces),
+        blank: g.setting("$S.blank_id", 0, all - 1)?,
+    }
+}
+
+fn holds(all: [f64], l: u64) -> bool {
+    for x in all { if x.to_u64() == l { return true } }
+    false
+}

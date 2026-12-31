@@ -152,7 +152,7 @@ pub fn Whisper.hear(m: Whisper, x: [f32], known: Known) -> Said needs { ears.sto
     }
     let (said, again) = m.write(x, known, known.told, rest_of(x.len(), m.d))
     let told: [u64] = known.told
-    if told.len() > 0 && (again || ears.hints.misled(said.text, m.spell(told), x.len())) {
+    if told.len() > 0 && (again || ears.hints.misled(said.text, ears.writer.lettered(m.names, told), x.len())) {
         // the user's own words did that, as they do before a short or an unclear recording: it hears it without them
         told = []
         let second = m.write(x, known, told, rest_of(x.len(), m.d))
@@ -230,7 +230,7 @@ fn Whisper.speech(m: Whisper, code: str) -> Option<u64> {
 
 fn Whisper.said(m: Whisper, w: ears.card.Wrote) -> Said {
     let name = if m.tongues > 0 && w.tongue > 0 { m.names[w.tongue].replace("<|", "").replace("|>", "") } else { "en" }
-    Said { text: if w.again { "" } else { m.spell(ears.writer.unlooped(w.said)) }, language: name }
+    Said { text: if w.again { "" } else { ears.writer.lettered(m.names, ears.writer.unlooped(w.said)) }, language: name }
 }
 
 /// `rest`: how many frames of silence it is given after the voice. True: it said something twice, and
@@ -279,18 +279,7 @@ fn Whisper.write(m: Whisper, x: [f32], known: Known, told: [u64], rest: u64) -> 
         at += 1
         y = m.step(id, at, mut desk)
     }
-    (Said { text: m.spell(ears.writer.unlooped(said)), language: name }, false)
-}
-
-/// The text of these pieces, whose letters stand for bytes.
-fn Whisper.spell(m: Whisper, said: [u64]) -> str {
-    let out: Vec<u8> = []
-    for id in said { for v in ears.text.scalars(m.names[id]) {
-        // the bytes that are no letter by themselves come after U+0100, in their order
-        let byte = if v < 256 { v } else if v < 256 + 33 { v - 256 } else if v < 256 + 67 { v - 256 - 33 + 127 } else { 173 }
-        out.push(byte.to_u8())
-    } }
-    std.text.show(std.text.from_utf8_lossy(out).trim())
+    (Said { text: ears.writer.lettered(m.names, ears.writer.unlooped(said)), language: name }, false)
 }
 
 /// How many languages there are from piece `first` on: two or three letters between bars.

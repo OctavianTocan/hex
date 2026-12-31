@@ -45,6 +45,9 @@ made public:
   [transformers](https://github.com/huggingface/transformers) (Apache-2.0).
 - **GigaAM** (`ears/giga.blood`): the design is Sber's [GigaAM](https://github.com/salute-developers/GigaAM) (MIT), read from
   [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (MIT), whose files it opens.
+- **SenseVoice** (`ears/sense.blood`), Alibaba's [SenseVoice](https://github.com/FunAudioLLM/SenseVoice), **Granite Speech 5.0**
+  (`ears/granite.blood`), IBM's, and **Moonshine** (`ears/moonshine.blood`), Useful Sensors'
+  [Moonshine](https://github.com/moonshine-ai/moonshine): the designs, read from transcribe.cpp (MIT), whose files they open.
 - **The detector that tells a voice from music** (`ears/hark.blood`): Xiaohongshu's
   [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD) (Apache-2.0), read from [audio.cpp](https://github.com/0xShug0/audio.cpp)
   (MIT), whose file it opens.

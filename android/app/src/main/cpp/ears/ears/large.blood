@@ -26,6 +26,9 @@ enum Kind {
     Whisper(ears.whisper.Whisper)
     Canary(ears.canary.Canary)
     Cohere(ears.cohere.Cohere)
+    Sense(ears.sense.Sense)
+    Granite(ears.granite.Granite)
+    Moonshine(ears.moonshine.Moonshine)
 }
 
 pub struct Large {
@@ -108,6 +111,9 @@ fn load(b: [u8], path: str) -> Kind needs { ears.stop.Stop, ears.card.Cards, std
     if name == "whisper" { return .Whisper(ears.whisper.Whisper.load(g, b)?) }
     if name == "canary" || name == "cohere_asr" { return .Canary(ears.canary.Canary.load(g, b, name != "canary")?) }
     if name == "cohere_v2" { return .Cohere(ears.cohere.Cohere.load(g, b)?) }
+    if name == "granite_speech5_ctc" { return .Granite(ears.granite.Granite.load(g, b)?) }
+    if name == "moonshine" || name == "moonshine_streaming" { return .Moonshine(ears.moonshine.Moonshine.load(g, b, name != "moonshine")?) }
+    if name == "sensevoice" { return .Sense(ears.sense.Sense.load(g, b)?) }
     fail ears.tensors.Wrong { why: "model file: $name is not a model known here" }
 }
 
@@ -215,6 +221,14 @@ fn Large.all_written(m: Large, x: [f32]) -> Vec<ears.text.Word> needs { ears.sto
     out
 }
 
+/// What is spoken: `language`, or the only one of `among` that a model `knows`, or "".
+fn spoken(language: str, among: [str], knows: str -> bool) -> str {
+    if language != "" { return language.clone() }
+    let only = ""
+    for l in among { if knows(l) { if only != "" { return "" }; only = l.clone() } }
+    only
+}
+
 /// Is nobody speaking in `x`? False when nothing here can tell.
 fn Large.silent(m: Large, x: [f32]) -> bool needs { ears.stop.Stop, std.tasks.Tasks } {
     for h in m.hark { return !h.speaks(x) }
@@ -228,7 +242,7 @@ fn Large.written(m: Large, x: [f32], a: u64, b: u64) -> Vec<ears.text.Word> need
     if m.silent(sound) { return out }
     let said = if m.kind is .Whisper(w) { w.hear(sound, ears.whisper.Known { language: m.language.clone(), among: m.among.clone(), told: m.told.clone(), english: m.english.clone() }) } else if m.kind is .Canary(c) {
         ears.whisper.Said { text: c.hear(sound, m.language), language: "" }
-    } else if m.kind is .Cohere(c) { ears.whisper.Said { text: c.hear(sound, m.language, m.among), language: "" } } else { return out }
+    } else if m.kind is .Cohere(c) { ears.whisper.Said { text: c.hear(sound, m.language, m.among), language: "" } } else if m.kind is .Sense(s) { s.hear(sound, spoken(m.language, m.among, { l => s.knows(l) })) } else if m.kind is .Granite(s) { ears.whisper.Said { text: s.hear(sound), language: "" } } else if m.kind is .Moonshine(s) { ears.whisper.Said { text: s.hear(sound), language: "" } } else { return out }
     if said.text == "" { return out }
     out.push(ears.text.Word { w: said.text, t: a.to_f64() / 25.0, te: b.to_f64() / 25.0, tw: b.to_f64() / 25.0, ts: Vec.new(), join: false, language: said.language })
     out

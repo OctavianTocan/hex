@@ -259,6 +259,25 @@ pub fn unlooped(said: [u64]) -> Vec<u64> {
     said[..said.len() - 3 * run].to_vec()
 }
 
+/// For a model of which every row says one piece or nothing (`blank`): its likeliest pieces; one that goes on over several rows is said once.
+pub fn one_each(out: ears.linear.Linear, rows: [f32], t: u64, blank: u64) -> Vec<u64> needs { std.tasks.Tasks } {
+    let d = rows.len() / t
+    let which = Vec.filled<u32>(t, 0)
+    let n = out.n()
+    // a few rows in one go, which is quicker, and not all, which would take a lot of memory
+    let b = std.num.min(ears.par.block(t, t * d * n), 16)
+    std.tasks.par_for_chunks_mut(mut which, b, { c: u64, mut o: [u32] => {
+        let y = out.here(rows[c * b * d..(c * b + o.len()) * d], o.len())
+        for i in 0..o.len() { o[i] = ears.fast.best_of(y[i * n..(i + 1) * n]).to_u32() }
+    } })
+    let said: Vec<u64> = []
+    for i in 0..t {
+        let id = which[i].to_u64()
+        if id != blank && (i == 0 || id != which[i - 1].to_u64()) { said.push(id) }
+    }
+    said
+}
+
 /// The text of these pieces; what has no piece is written byte after byte, as `<0xE2>`; the others in angle brackets are not words.
 pub fn spell(names: [str], said: [u64]) -> str {
     let out: Vec<u8> = []
@@ -269,6 +288,26 @@ pub fn spell(names: [str], said: [u64]) -> str {
         } else if !(s.starts_with("<") && s.ends_with(">")) { out.append_move(std.bytes.of_str(s.replace("▁", " "))) }
     }
     std.text.show(std.text.from_utf8_lossy(out).trim())
+}
+
+/// The same where the letters of the pieces stand for bytes ("Ġ" for a space), as in GPT-2's.
+pub fn lettered(names: [str], said: [u64]) -> str {
+    let out: Vec<u8> = []
+    for id in said {
+        if names[id].starts_with("<|") && names[id].ends_with("|>") { continue }
+        for v in ears.text.scalars(names[id]) {
+            // the bytes that are no letter by themselves come after U+0100, in their order
+            let byte = if v < 256 { v } else if v < 256 + 33 { v - 256 } else if v < 256 + 67 { v - 256 - 33 + 127 } else { 173 }
+            out.push(byte.to_u8())
+        }
+    }
+    std.text.show(std.text.from_utf8_lossy(out).trim())
+}
+
+/// Are they of that kind?
+pub fn are_lettered(names: [str]) -> bool {
+    for s in names { if s.starts_with("Ġ") { return true } }
+    false
 }
 
 fn half(c: u8) -> u8 { if c >= 'a' { c - 'a' + 10 } else if c >= 'A' { c - 'A' + 10 } else { c - '0' } }
