@@ -26,6 +26,13 @@ fn mel_scale(f: f64) -> f64 { 1127.0 * (1.0 + f / 700.0).ln() }
 
 pub fn Fbank.new() -> Fbank { Fbank.up_to(7600.0) }
 
+/// The same with bands up to 8000 Hz, and a Hamming window.
+pub fn Fbank.hamming() -> Fbank {
+    let b = Fbank.up_to(8000.0)
+    for i in 0..LEN { b.window[i] = (0.54 - 0.46 * (2.0 * PI * i.to_f64() / (LEN - 1).to_f64()).cos()).to_f32() }
+    b
+}
+
 /// The same with bands up to `high`.
 pub fn Fbank.up_to(high: f64) -> Fbank {
     let window = Vec.new<f32>()
