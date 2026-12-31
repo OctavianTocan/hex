@@ -47,6 +47,12 @@ register("own/keyboard/SelectionMotion.kt own/keyboard/EditingRow.kt own/setting
          "app/SelectionCheck.kt; selection_toolbar_contracts.py; selection_toolbar.smt2")
 
 
+for filename in ("UpdateChoice.kt", "Updates.kt", "UpdatePage.kt", "Server.kt"):
+    EVIDENCE["android/app/src/own/java/ly/anoma/hex/updates/" + filename] = [(
+        "compiled offer-choice transitions + source-bound visibility and existing install guards",
+        CHECK + "app/UpdateCheck.kt; update_choice_contracts.py; update_choice.smt2")]
+
+
 def evidence_for(path):
     if path in EVIDENCE:
         rows = EVIDENCE[path]

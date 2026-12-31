@@ -1,8 +1,5 @@
 package ly.anoma.hex.updates
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
@@ -42,6 +39,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import ly.anoma.hex.Action
 import ly.anoma.hex.Card
 import ly.anoma.hex.Entry
 import ly.anoma.hex.Label
@@ -53,7 +51,7 @@ import ly.anoma.hex.own.NoteKind
 import ly.anoma.hex.updates.Updates.Check
 import ly.anoma.hex.updates.Updates.Phase
 
-/** Lies over every page of the app: the newer version that waits, or once what this version brought. */
+/** Offers the new version without blocking Settings after a person skips that exact release. */
 @Composable
 internal fun UpdateOver(activity: ComponentActivity) {
     LaunchedEffect(Unit) {
@@ -63,19 +61,18 @@ internal fun UpdateOver(activity: ComponentActivity) {
     }
     val release = Updates.offer.collectAsState().value
     val brought = Updates.brought.collectAsState().value
-    // When it can't go in now, Back leads into the app until the next look at it.
-    var later by remember(release) { mutableStateOf(false) }
-    if (release != null && !later) UpdatePage(release) { later = true }
+    val choice = Updates.choice.collectAsState().value
+    if (release != null && choice.show(release.key)) UpdatePage(release) { Updates.skip(activity, release) }
     else if (release != null) Unit
     else if (brought.isNotEmpty()) Page(stringResource(R.string.own_update_brought), null, brought, stringResource(R.string.own_update_go_on), 1f,
         { Updates.seen(activity) }, Updates.earlier.collectAsState().value) { Updates.seen(activity) }
 }
 
 /** What is shown over the whole screen: Hex's sign, a title, the news, and one button, as in our other apps. [says] stands
- * over the button; while [act] is null the button is the wave that shows how far the phone [got]. */
+ * over the button; while [act] is null the button is the wave that shows how far the phone [got]. A second action can leave it. */
 @Composable
 private fun Page(title: String, says: String?, news: List<News>, act: String?, got: Float, back: () -> Unit,
-                 earlier: List<News> = emptyList(), tap: () -> Unit) {
+                 earlier: List<News> = emptyList(), leave: String? = null, tap: () -> Unit) {
     val page = colorResource(R.color.page); val accent = colorResource(R.color.accent)
     val ink = Ink(accent.toArgb(), colorResource(R.color.accent_ink).toArgb(), blend(accent.toArgb(), page.toArgb(), 0.22f),
         blend(page.toArgb(), accent.toArgb(), 0.2f))
@@ -119,6 +116,7 @@ private fun Page(title: String, says: String?, news: List<News>, act: String?, g
                 if (says != null) BasicText(says, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     TextStyle(colorResource(R.color.quiet), 16.sp, lineHeight = 24.sp, fontFamily = inter, textAlign = TextAlign.Center))
                 AndroidView({ c -> WaveButton(c).apply { setOnClickListener { now() } } }, Modifier.fillMaxWidth().height(56.dp)) { it.show(act, got, ink) }
+                if (leave != null) Action(leave, back)
             }
         }
     }
@@ -136,7 +134,7 @@ private fun Modifier.fadesOut() = graphicsLayer { compositingStrategy = Composit
 @Composable private fun day(minute: Long) = DateUtils.getRelativeTimeSpanString(minute * 60_000, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString() +
     " · " + DateUtils.formatDateTime(LocalContext.current, minute * 60_000, DateUtils.FORMAT_SHOW_TIME)
 
-/** Fills the app while a newer version waits. Back leaves the app, or only the page ([away]) when it can't be had now. */
+/** Fills the app until the person installs or leaves the offer; leaving an already-started install does not cancel it. */
 @Composable
 private fun UpdatePage(release: Release, away: () -> Unit) {
     val c = LocalContext.current
@@ -163,17 +161,18 @@ private fun UpdatePage(release: Release, away: () -> Unit) {
         else -> null
     }
     Page(stringResource(R.string.own_update_title), says, remember(release) { runCatching { release.news(Updates.installed(c)) }.getOrDefault(emptyList()) }, act,
-        if (phase == Phase.Loading) percent / 100f else 1f, {
-            if (phase == Phase.Offline || phase == Phase.Failed || phase == Phase.Asking || slow) away() else activity(c)?.moveTaskToBack(true)
-        }) { slow = false; Updates.install(c) }
+        if (phase == Phase.Loading) percent / 100f else 1f, away,
+        leave = stringResource(if (phase == Phase.Loading || phase == Phase.Installing) R.string.own_update_go_on else R.string.own_update_later)) {
+        slow = false; Updates.install(c)
+    }
 }
 
-private tailrec fun activity(c: Context): Activity? = when (c) { is Activity -> c; is ContextWrapper -> activity(c.baseContext); else -> null }
 
 @Composable
 internal fun UpdateSettings() {
     val c = LocalContext.current
     val check = Updates.check.collectAsState().value
+    val offer = Updates.offer.collectAsState().value
     var auto by remember { mutableStateOf(Updates.automatic(c)) }
     val name = remember { c.packageManager.getPackageInfo(c.packageName, 0).versionName.orEmpty() }
     val prefs = remember { c.getSharedPreferences("own-updates", 0) }
@@ -192,10 +191,11 @@ internal fun UpdateSettings() {
         Toggle(stringResource(R.string.own_update_auto), stringResource(R.string.own_update_auto_note), auto, default = true) { auto = it; Updates.setAutomatic(c, it) }
         Rule()
         Entry(stringResource(R.string.own_update_check), stringResource(R.string.own_update_version, name), when (check) {
-            Check.None -> ""
+            Check.None -> if (offer == null) "" else stringResource(R.string.own_update_available)
             Check.Running -> stringResource(R.string.own_update_checking)
             Check.Current -> stringResource(R.string.own_update_current)
+            Check.Available -> stringResource(R.string.own_update_available)
             Check.Unknown -> stringResource(R.string.own_update_unknown)
-        }, { Updates.look(c) })
+        }, { Updates.look(c, manual = true) })
     }
 }
