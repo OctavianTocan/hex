@@ -1,4 +1,3 @@
-after: 29978956
-- Better: The speech speed test now measures Blood STT itself, showing actual model load time, decode time and processor time separately.
-- Better: Last dictation reports the language Blood heard without adding diagnostic text to the transcript or inventing confidence percentages.
-- Fixed: Releasing or cancelling a Blood dictation no longer needs to load the previous recognition engine just to discard unused memory or stop a job.
+after: 29978963
+- New: Walkie-talkie mode for conversations in any normal text composer. Tap or hold to talk, review your transcription, and explicitly insert or copy the draft. Nothing is sent for you.
+- New: Listen to a copied, non-sensitive text reply or the current selection/field using the existing local read-aloud voices, with pause and stop. The microphone stops when the turn ends or the keyboard leaves its editor.

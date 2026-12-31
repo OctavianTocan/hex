@@ -1,0 +1,20 @@
+; One visible, owner-bound conversational turn. Actual Kotlin and integration checks are separate.
+(set-logic QF_LIA)
+(declare-const owner Int)
+(declare-const editor Int)
+(declare-const generation Int)
+(declare-const take Int)
+(declare-const state Int) ; idle 0, recording 1, decoding 2, review 3, reading 4, closed 5
+(declare-const explicit Bool)
+(assert (and (>= state 0) (<= state 5) (>= generation 0)))
+(define-fun begin () Bool (and (= owner editor) (= state 0) explicit))
+(define-fun accept () Bool (and (= owner editor) (= generation take) (or (= state 1) (= state 2))))
+(define-fun insert () Bool (and (= owner editor) (= state 3) explicit))
+(push) (assert (and begin (not explicit))) (check-sat) (pop)
+(push) (assert (and begin (= state 4))) (check-sat) (pop)
+(push) (assert (and accept (not (= take generation)))) (check-sat) (pop)
+(push) (assert (and accept (not (= owner editor)))) (check-sat) (pop)
+(push) (assert (and insert (or (not explicit) (not (= owner editor))))) (check-sat) (pop)
+(push) (assert (and (= state 5) (or begin accept insert))) (check-sat) (pop)
+; Negative witness: an unsafe callback that only checks state can target another field.
+(push) (assert (and (= state 2) (not (= owner editor)) (not accept))) (check-sat) (pop)
