@@ -7,6 +7,7 @@ import java.text.BreakIterator
 import ly.anoma.hex.keyboard.DeleteSlide
 import ly.anoma.hex.keyboard.InputConnectionTarget
 import ly.anoma.hex.keyboard.KeyboardEngine
+import ly.anoma.hex.keyboard.PillPlacement
 import ly.anoma.hex.keyboard.TrackScale
 import ly.anoma.hex.speech.Spoken
 import ly.anoma.hex.typing.SpatialDecoder
@@ -203,8 +204,43 @@ internal object Slide {
         return count
     }
 
+    /** Execute the shipped geometry and tokenizer, not copies of them. Repeat across fold, display, width and drag
+     * extremes; every endpoint must stay on-screen and no resize may change the pill's height. */
+    private fun placementAndWords(): Int {
+        var count=0
+        for (width in listOf(108,150,188,270,500,1080)) for (height in listOf(54,118,900,1440))
+            for (bar in listOf(54,104).filter { it<=height }) for (x in -200..1400 step 41) for(y in -150..1600 step 97)
+                for(w in -80..1400 step 59) {
+                    val a=PillPlacement.Area(9,24,width,height)
+                    val b=PillPlacement.place(a,bar,188,x.toFloat(),y.toFloat(),w.toFloat()).fit(a,bar,188)
+                    if(b.x<a.x || b.y<a.y || b.w !in minOf(188,width)..width || b.x+b.w>a.x+width ||
+                        b.y+b.h>a.y+height || b.h!=bar) wrong("Floating pill escaped its available area","    $a, $b")
+                    count++
+                }
+        val choices = listOf("we", "don't", "acción", "can’t", "cafe\u0301", "OK", "中国", "🔥", "😎", ".", " ", "\n")
+        for (first in choices) for (middle in choices) for (last in choices) for (cut in listOf(false,true)) {
+            val text=first+middle+last
+            val stops=DeleteSlide.wordTrack(text,cut)
+            if(stops.toList()!=stops.distinct().sorted() || stops.any { it !in 1..text.length || cut && it==text.length }) wrong("Skipped or out-of-range word snap","    $text $cut")
+            if(!cut && stops.lastOrNull()!=text.length) wrong("Whole beginning unreachable","    $text")
+            for(n in stops) {
+                val at=text.length-n
+                if(at>0 && text[at-1].isLetter() && text[at].isLetter() &&
+                    Character.UnicodeScript.of(text[at-1].code)==Character.UnicodeScript.LATIN && Character.UnicodeScript.of(text[at].code)==Character.UnicodeScript.LATIN)
+                    wrong("Snapped inside Latin word","    $text at $at")
+            }
+            count++
+        }
+        for ((text, expected) in mapOf("中国don't" to listOf(5,6,7), "abc def" to listOf(3,4,7),
+            "don't" to listOf(5), "d’été" to listOf(5), "I’m" to listOf(3), "mi🇪🇸" to null)) {
+            if(expected!=null && DeleteSlide.wordTrack(text,false).toList()!=expected) wrong("Unexpected word snap", text)
+        }
+        return count
+    }
+
     @JvmStatic fun main(args: Array<String>) {
         words = SpatialDecoder(TypingModel.file(File(args[0], "typing/en.hextm"), "en"))
+        println("${placementAndWords()} floating geometry and mixed-language word-snap cases")
         println("${wipes()} whole-field release and stale-owner cases on API 33 and 36")
         println("${scale()} places of the finger")
         println("${lengths()} texts")

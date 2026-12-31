@@ -1,9 +1,11 @@
 <resources>
     <string name="slide_delete">Slide to delete</string>
     <string name="slide_delete_detail">Slide away from Delete to mark text and back to restore it. Marked text goes only when you lift. Doesn’t work in password fields.</string>
+    <string name="slide_word_snap">Snap to whole words</string>
+    <string name="slide_word_snap_detail">Slide across an English or Spanish word to mark it as one piece. Turn off to mark individual characters. The space-bar cursor stays precise either way.</string>
     <string name="slide_delete_step">Slide distance</string>
     <string name="slide_delete_step_dp">%1$d dp</string>
-    <string name="slide_delete_step_detail">How far to slide for each letter. After 24 letters it marks whole words.</string>
+    <string name="slide_delete_step_detail">The spacing of the ruler. Word marks are farther apart; in precise mode the first 24 marks are individual characters.</string>
     <string name="slide_delete_instead">Not used while Slide to delete is on.</string>
     <string name="cursor_ruler">Cursor ruler</string>
     <string name="cursor_ruler_detail">Slide on the space bar to move the cursor. A ruler shows each character, and sliding back brings the cursor back.</string>

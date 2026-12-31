@@ -42,7 +42,16 @@ internal class DeleteTrack(private val plane: KeyPlaneView, private val key: Key
     private val light = plane.resources.getBoolean(R.bool.light_bars)
     private val red = if (light) 0xFFB3261E.toInt() else 0xFFF2B8B5.toInt()
     private val onRed = if (light) 0xFFFFFFFF.toInt() else 0xFF601410.toInt()
-    private val scale = TrackScale(plane.ime.feedback.slideDeleteStep * density)
+    private val snap = plane.ime.feedback.slideWordSnap
+    private val scale = TrackScale(plane.ime.feedback.slideDeleteStep * density, if (snap) 0 else DeleteSlide.LETTERS)
+    private var fromMark = 0f
+    private var toMark = 0f
+    private var changedAt = 0L
+    private fun displayed(now: Long): Float {
+        if (!moves || !snap) return toMark
+        val t = ((now-changedAt)/76f).coerceIn(0f,1f)
+        return fromMark+(toMark-fromMark)*(1-(1-t)*(1-t))
+    }
     private val began = SystemClock.uptimeMillis()
     private val moves = ValueAnimator.areAnimatorsEnabled()
     private var finger = 0f
@@ -58,7 +67,12 @@ internal class DeleteTrack(private val plane: KeyPlaneView, private val key: Key
     fun move(x: Float): Boolean {
         finger = maxOf(0f, (x - origin) * way)
         plane.invalidate()
-        return slide.select(scale.mark(finger, slide.words))
+        val changed = slide.select(scale.mark(finger, slide.words))
+        if (changed) {
+            val now = SystemClock.uptimeMillis()
+            fromMark = displayed(now); toMark = scale.distance(slide.words); changedAt = now
+        }
+        return changed
     }
     fun restore() { slide.select(0) }
     /** The field changed its selection. False: somebody else did, and nothing here holds any more. */
@@ -91,13 +105,13 @@ internal class DeleteTrack(private val plane: KeyPlaneView, private val key: Key
         val middle = (top + bottom) / 2
         val room = (far - near) * way
         fun place(distance: Float) = near + way * (START * density + distance)
-        val handle = place(minOf(finger, scale.distance(slide.most))).let { if (way < 0) maxOf(it, far + gap) else minOf(it, far - gap) }
+        val handle = place(if (snap) displayed(SystemClock.uptimeMillis()) else minOf(finger, scale.distance(slide.most))).let { if (way < 0) maxOf(it, far + gap) else minOf(it, far - gap) }
         // A line for each mark: long ones every five letters and for words, faint past the beginning of the text.
         paint.strokeWidth = 1.5f * density; paint.strokeCap = Paint.Cap.ROUND; paint.color = paints.quiet
         var mark = 1
         while (START * density + scale.distance(mark) < room) {
             val x = place(scale.distance(mark))
-            val half = (if (mark % 5 == 0 || mark > DeleteSlide.LETTERS) 9 else 5) * density
+            val half = (if (snap || mark % 5 == 0 || mark > DeleteSlide.LETTERS) 9 else 5) * density
             paint.alpha = if (mark <= slide.most) 255 else 60
             canvas.drawLine(x, middle - half, x, middle + half, paint)
             mark++
@@ -122,7 +136,7 @@ internal class DeleteTrack(private val plane: KeyPlaneView, private val key: Key
         paint.color = if (slide.words > 0) red else paints.quiet
         val half = 2 * density
         canvas.drawRoundRect(handle - half, top - half, handle + half, bottom + half, half, half, paint)
-        if (open < 1f) plane.postInvalidateOnAnimation()
+        if (open < 1f || moves && snap && SystemClock.uptimeMillis()-changedAt < 76L) plane.postInvalidateOnAnimation()
     }
 
     companion object {

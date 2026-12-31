@@ -83,6 +83,34 @@ internal class DeleteSlide(private val target: KeyboardTextTarget, cursor: Int, 
             return out.toIntArray()
         }
 
+        /** Whole Latin words for the optional swipe selector. Single CJK/emoji/punctuation graphemes stay
+         * precise; an apostrophe joins only two letters. Never select an unseen prefix across a truncated read. */
+        fun wordTrack(before: String, cut: Boolean): IntArray {
+            if (before.isEmpty()) return IntArray(0)
+            val bounds = java.text.BreakIterator.getCharacterInstance().apply { setText(before) }
+            val ends = ArrayList<Int>()
+            var end = before.length
+            fun latin(i: Int) = i >= 0 && Character.isLetter(before.codePointAt(i)) &&
+                Character.UnicodeScript.of(before.codePointAt(i)) == Character.UnicodeScript.LATIN
+            while (end > 0) {
+                var start = bounds.preceding(end)
+                if (latin(start)) {
+                    while (start > 0) {
+                        val left = bounds.preceding(start)
+                        if (latin(left)) { start = left; continue }
+                        if ((before[left] == '\'' || before[left] == '’') && left > 0) {
+                            val prior = bounds.preceding(left)
+                            if (latin(prior)) { start = prior; continue }
+                        }
+                        break
+                    }
+                }
+                if (!cut || start != 0) ends += before.length-start
+                end = start
+            }
+            return ends.toIntArray()
+        }
+
         /** The UTF-16 length of the last character of [before] as people see it (a grapheme cluster). */
         fun lastCharacter(before: String): Int {
             if (before.isEmpty()) return 0

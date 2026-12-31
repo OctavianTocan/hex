@@ -107,7 +107,10 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var slideDelete: Boolean
         get() = prefs.getBoolean(SLIDE_DELETE, false)
         set(value) { prefs.edit().putBoolean(SLIDE_DELETE, value).apply() }
-    /** How far the finger goes for one letter there, in dp. */
+    /** A word snaps as one selection; the separate detailed letter ruler remains available. */
+    var slideWordSnap: Boolean
+        get() = prefs.getBoolean(SLIDE_WORD_SNAP, true)
+        set(value) { prefs.edit().putBoolean(SLIDE_WORD_SNAP, value).apply() }
     var swipeClear: Boolean
         get() = prefs.getBoolean(SWIPE_CLEAR, false)
         set(value) { prefs.edit().putBoolean(SWIPE_CLEAR, value).apply() }
@@ -450,6 +453,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val SWIPE_DELETE_LETTERS = "swipeDeleteLetters"
         const val CURSOR_RULER = "cursorRuler"
         const val CURSOR_RULER_STEP = "cursorRulerStep"
+        const val SLIDE_WORD_SNAP = "slideWordSnap"
         const val SWIPE_CLEAR = "swipeClear"
         const val SLIDE_DELETE = "slideDelete"
         const val SLIDE_DELETE_STEP = "slideDeleteStep"

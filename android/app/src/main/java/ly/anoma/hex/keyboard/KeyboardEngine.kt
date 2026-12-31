@@ -2715,7 +2715,8 @@ internal class KeyboardEngine(
         if (emojiQuery != null || secure || keyEventEditor || selStart < 0 || selStart != selEnd || !target.connected) return null
         if (!target.selected().isNullOrEmpty()) return null
         val before = target.before(DeleteSlide.READS)?.takeIf { it.isNotEmpty() } ?: return null
-        val lengths = DeleteSlide.trackLengths(before, cut = before.length >= DeleteSlide.READS)
+        val cut = before.length >= DeleteSlide.READS
+        val lengths = if (feedback.slideWordSnap) DeleteSlide.wordTrack(before,cut) else DeleteSlide.trackLengths(before,cut)
         if (lengths.isEmpty()) return null
         adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList())
         return DeleteSlide(target, selStart, before, lengths)

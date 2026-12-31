@@ -232,6 +232,7 @@ internal object SettingsSchema {
         number("gestures.hold_delete_speedup", TYPING, TypingPreferences.DELETE_WORDS_SPEEDUP, percent(HeldDeleteWords.SPEEDUP_MIN..HeldDeleteWords.SPEEDUP_MAX), HeldDeleteWords.SPEEDUP)
         flag("gestures.swipe_clear", TYPING, TypingPreferences.SWIPE_CLEAR, false, "Swipe up on Delete to preview clearing an entire field; release to confirm")
         flag("gestures.slide_delete", TYPING, TypingPreferences.SLIDE_DELETE, false, "Slide away from Delete to mark text, lift to delete it")
+        flag("gestures.word_snap", TYPING, TypingPreferences.SLIDE_WORD_SNAP, true, "Select a whole Latin word per mark; turn off for the precise character ruler")
         number("gestures.slide_delete_step", TYPING, TypingPreferences.SLIDE_DELETE_STEP, Takes.Number(TrackScale.MIN..TrackScale.MAX, "dp"), TrackScale.DEFAULT, "How far the finger goes for one letter")
         flag("gestures.cursor_ruler", TYPING, TypingPreferences.CURSOR_RULER, false, "Shows a ruler while the cursor follows the space bar")
         number("gestures.cursor_ruler_step", TYPING, TypingPreferences.CURSOR_RULER_STEP, Takes.Number(CursorRuler.MIN..CursorRuler.MAX, "dp"), CursorRuler.DEFAULT, "How far the finger goes for one character")
