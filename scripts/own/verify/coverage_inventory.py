@@ -33,7 +33,7 @@ register("keyboard/HintLook.kt keyboard/NextKeyRenderer.kt keyboard/NextKey.kt k
          "compiled visual/tally constraints, independent prediction enumeration, current field and shared renderer source binding", "app/HintCheck.kt; app/Words.kt; next_key_contracts.py; next_key_visual.smt2")
 register("own/config/SettingsSchema.kt own/config/SettingsFile.kt", "compiled concrete settings inventory versus independent generated guide, exact APK catalogs, typed import and failure transitions", "app/SchemaInventory.kt; settings_inventory_contracts.py; app/Settings.kt")
 register("own/speech/PlaybackRules.kt own/speech/PlaybackService.kt own/speech/ReadAloud.kt own/speech/Voicing.kt keyboard/ReadBar.kt keyboard/WalkiePanel.kt own/settings/VoicesPage.kt",
-         "compiled foreground-ticket and bounded real PCM progress clocks; source-bound focus, privacy and actual progress obligations", "app/PlaybackCheck.kt; playback_contracts.py")
+         "compiled foreground-ticket and bounded real PCM progress clocks; source-bound focus, privacy and actual progress obligations", "app/PlaybackCheck.kt; playback_contracts.py; read_playback.smt2")
 register("keyboard/PillPlacement.kt keyboard/MovingPill.kt keyboard/HexKeyboard.kt keyboard/VoiceSubtype.kt",
          "source bindings + integer geometry obligations", "floating_geometry.py")
 register("own/motion/Scene.kt keyboard/DotScopeView.kt keyboard/StripView.kt keyboard/VoiceBarView.kt keyboard/VoicePill.kt own/motion/MotionPage.kt",
