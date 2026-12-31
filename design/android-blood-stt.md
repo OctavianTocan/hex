@@ -6,8 +6,8 @@ fallback. What was read, what was run and what is only intended is said each tim
 ## Where it stands, 31 December
 
 Blood STT is the default, on by itself for everybody who never touched its switch, and reads every model of the list but Freya Miskal, and the
-Whisper Tiny inside the app. whisper.cpp and transcribe.cpp are still there and step in when it fails, when the phone is short of memory or
-when it is switched off. TinyASR's own engine, in Rust, is gone: its packs have no other. **Still never run on a phone by the one who built it.**
+Whisper Tiny inside the app. whisper.cpp and transcribe.cpp are still there and step in when it fails or
+is switched off. TinyASR's own engine, in Rust, is gone: its packs have no other. **Still never run on a phone by the one who built it.**
 
 **The models of h4x's list, the same files on both engines**, on a computer: words wrong of 100, the older engine then Blood STT, 16
 recordings of FLEURS a language (8 clear and 8 noisy; Norwegian, Swedish and Korean 8 clear). A point is one or two words here.
@@ -75,7 +75,7 @@ Qwen3-ASR was run; the 1.7B ones and QwenCleo have the same design and other siz
   Granite 4.1 85, 107; Canary-Qwen 81, 89; Qwen3-ASR 0.6B 25, 27, all before the change to 4 bits below. Voxtral takes about a third
   longer (12 to 13 s a recording, 15 to 18). Phones have an instruction for it (SDOT); nobody timed one.
 - Memory Android can't take back, MB, older engine then Blood STT: Qwen3-ASR 0.6B 471, 923; Granite 4.1 122, 1,995; Canary-Qwen 758, 2,221; Voxtral 600,
-  3,800, also before it (Canary-Qwen now 1,980). h4x asks for 1.3 times the file and 250 MB before it opens one of them, else the older engine has it that time.
+  3,800, also before it (Canary-Qwen now 1,980).
 
 **Models of 4 bits** keep two numbers for each 32 weights, a scale and a shift. The shift was worked out in a pass of its own, by one thread, and
 both were kept as whole floats. Now it is done with the rest and both are halves: a step of Canary-Qwen takes 44 ms instead of 54 and its
@@ -98,10 +98,24 @@ wrote nothing for music and don't ask.
 v3 lost words said alone, and Whisper Small said such a word several times ("Vale Vale Vale": 33 words of 100 wrong in Spanish, now 14; the
 older engine 12).
 
-**Memory that Android can't take back, at most, MB, older engine then Blood STT:** Whisper Small 350, 336 for 7 s, 467 for 41 s and 697 for 7
-minutes, of which it hears four pieces at once; English 110M 180, 208; Cohere Nano
-257, 603; Parakeet v3 515, 802. The older engine leaves the model in its file, Blood STT copies it. Before Whisper is opened h4x asks for
-2.2 times its file and 230 MB, else the older engine has it that time.
+**Memory that Android can't take back, at most, MB, older engine then Blood STT:** Whisper Small 350, 336; English 110M 180, 208; Cohere Nano
+257, 515; Parakeet v3 515, 714, for 7 s of speech. The older engine leaves the model in its file, Blood STT copies it.
+
+**A long recording** is heard four pieces at a time, which takes more. With less than 500 MB free h4x tells it to spare memory, and then it
+hears one piece after another: as many mistakes, up to half as long again. At most, MB, as usual and sparing:
+
+| Model | Recording | As usual | Sparing |
+| --- | --- | --: | --: |
+| Whisper Small | 7 min | 714 | 446 |
+| Parakeet v3, small | 7 min | 1,099 | 847 |
+| Qwen3-ASR 0.6B | 7 min | 1,433 | 1,025 |
+| Cohere Nano, small | 2 min | 769 | 592 |
+| Granite Speech 4.1 | 41 s | 1,778 | 1,791 |
+| Canary-Qwen | 41 s | 2,043 | 1,949 |
+| Voxtral | 41 s | 3,728 | 3,321 |
+
+So every downloaded model fits into 1.1 times its file and 250 MB, which h4x asks for before it opens one. Until 31 December the older engine
+stepped in when a model needed more than that; now memory is no reason for it any more.
 
 ## Where it stood, 30 December, evening
 

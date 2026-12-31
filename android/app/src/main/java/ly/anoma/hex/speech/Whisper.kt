@@ -81,8 +81,6 @@ internal object SpeechModel {
     /** One of Hex's own files on Blood STT ([Ears]), with its name; the two handles are then 0. */
     private var blood = 0L
     private var bloodFor = ""
-    /** The file its older engine has because the memory was short: it keeps it until it is freed, so the two don't take turns. */
-    private var short = ""
     /** Whether that engine has been loaded: until then nothing touches it. */
     @Volatile private var bloodUsed = false
     /** Whether libhexenglish.so has been loaded in this process: until then nothing touches [Parakeet]. */
@@ -230,7 +228,7 @@ internal object SpeechModel {
     private fun decodeEnglish(app: Context, pcm: ShortArray, count: Int, vocabulary: List<String>, job: Long): EnglishResult {
         decodeStarts()
         val onBlood = blood != 0L
-        modelUsed = "Parakeet English" + if (onBlood) " · Blood STT" else Ears.older(app, ENGLISH, short == ENGLISH)
+        modelUsed = "Parakeet English" + if (onBlood) " · Blood STT" else Ears.older(app, ENGLISH)
         val written = if (onBlood) Ears.decode(app, blood, pcm, count, "en", emptyList(), vocabulary, job, times = true)
             else Parakeet.decode(english, pcm, count, vocabulary.takeIf { it.isNotEmpty() }?.toTypedArray(), job)?.decodeToString()
         if (written == null && onBlood && job !in abandoned) {
@@ -268,12 +266,12 @@ internal object SpeechModel {
         decodeStarts()
         // whisper.cpp's timings belong to this decode only once one ran; with no model they are an earlier one's.
         if (handle != 0L) whisperRan = true
-        modelUsed = if (small) "Whisper Small" + Ears.older(app, SMALL, short == SMALL) else "Whisper Tiny" + Ears.older(app, TINY, false)
+        modelUsed = if (small) "Whisper Small" + Ears.older(app, SMALL) else "Whisper Tiny" + Ears.older(app, TINY)
         var bytes = if (handle != 0L) Whisper.decode(handle, small, pcm, count, threads, language, translate, prompt, job) else null
         // Unusable downloaded weights are removed and fall back to the bundled model.
         if (bytes == null && small && job !in abandoned) {
             unload()
-            modelUsed = "Whisper Tiny" + Ears.older(app, TINY, false)
+            modelUsed = "Whisper Tiny" + Ears.older(app, TINY)
             ModelStore.small.delete(app)
             if (open(app, null)) { whisperRan = true; bytes = Whisper.decode(handle, false, pcm, count, threads, language, translate, prompt, job) }
         }
@@ -370,11 +368,8 @@ internal object SpeechModel {
     private fun onBlood(app: Context, store: ModelStore?, name: String): Boolean {
         if (!Ears.runs(app, name)) { if (blood != 0L) unload(); return false }
         if (blood != 0L && bloodFor == name) return true
-        if (short == name && (handle != 0L || english != 0L)) return false
         val file = store?.let { it.verified(app) ?: return false }
         unload(); freeEnglish()
-        short = if (file == null || Ears.room(app, file)) "" else name
-        if (short == name) return false
         blood = try { if (file == null) Ears.openBundled(app, threads) else Ears.open(app, file, threads) } catch (_: UnsatisfiedLinkError) { 0L }
         opened++
         if (blood == 0L) { Ears.refuse(app, name); return false }

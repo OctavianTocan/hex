@@ -14,21 +14,19 @@ internal object OwnSpeech {
     /** The engines whose library is loaded, so that stopping a dictation loads none. */
     private val used = java.util.concurrent.ConcurrentHashMap.newKeySet<Engine>()
 
-    /** It is on transcribe.cpp because the memory was short, until it is freed. */
-    private var short = false
-
     /** For Diagnostics: the model, and which engine has it. */
     fun name(context: Context, model: Model) = model.name + when {
         !holds(model) || model.engine == Engine.Freya -> ""
         engine == Engine.Blood -> " · Blood STT"
-        else -> Ears.older(context, model.id, short)
+        else -> Ears.older(context, model.id)
     }
     fun holds(model: Model) = session != 0L && held == model.id
 
     fun needs(model: Model) = ROOM + when (model.engine) {
         Engine.Blood -> Ears.TINY_MEMORY
         Engine.Freya -> Freya.MEMORY
-        else -> model.bytes
+        // A tenth more than its file: the largest are laid out anew for the processor.
+        else -> model.bytes * 11 / 10
     }
     private fun memory(context: Context) = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
     /** The memory apps can have now, and what this phone has in all. */
@@ -58,9 +56,7 @@ internal object OwnSpeech {
         fun blood() = keep(model, opened(context, model) { Ears.open(context, file, threads) }, Engine.Blood)
         if (model.engine == Engine.Freya) return keep(model, opened(context, model) { Freya.open(context, file) })
         if (model.engine == Engine.Blood) return blood()
-        val runs = Ears.runs(context, model.id)
-        short = runs && !Ears.room(context, file)
-        if (runs && !short) {
+        if (Ears.runs(context, model.id)) {
             if (blood()) return true
             Ears.refuse(context, model.id)
         }
