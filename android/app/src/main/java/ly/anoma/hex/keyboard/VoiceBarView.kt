@@ -82,6 +82,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
                 // Insets can arrive inside the layout pass that sized the window without them (KeyboardView).
                 post { requestLayout() }
             }
+            moving?.schedule()
             insets
         }
         setPadding(dp(8), dp(6), dp(8), dp(REST))

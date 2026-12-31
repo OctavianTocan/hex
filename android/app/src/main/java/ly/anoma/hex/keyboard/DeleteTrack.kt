@@ -66,8 +66,9 @@ internal class DeleteTrack(private val plane: KeyPlaneView, private val key: Key
     /** The finger is at [x] on the key. True when it marks more or less than before. */
     fun move(x: Float): Boolean {
         finger = maxOf(0f, (x - origin) * way)
-        plane.invalidate()
         val changed = slide.select(scale.mark(finger, slide.words))
+        // In word mode the handle belongs to the selected mark; finger jitter inside it changed nothing to draw.
+        if (changed || !snap) plane.invalidate()
         if (changed) {
             val now = SystemClock.uptimeMillis()
             fromMark = displayed(now); toMark = scale.distance(slide.words); changedAt = now

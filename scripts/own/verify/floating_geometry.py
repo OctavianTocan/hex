@@ -6,7 +6,7 @@ here = Path(__file__).resolve()
 source = here.parents[3] / "android/app/src/main/java/ly/anoma/hex/keyboard"
 facts = {
     "PillPlacement.kt": ["min.coerceAtMost(a.w), a.w", "a.w-w", "a.h-h", "w,h", "n/travel).coerceIn(0f,1f)"],
-    "MovingPill.kt": ["bottom-t>=height", "placement?.fit(a,height,min)", "popup.update(b.x,b.y,b.w,height)",
+    "MovingPill.kt": ["bottom-top<height", "placement?.fit(a,height,min)", "popup.update(b.x,b.y,b.w,height)",
                       "body.cancelChildren()", "body.width-dp(54)",
                       "popup.showAtLocation(host", "isTouchModal = false", "ignoreUntilUp=true"],
     "HexKeyboard.kt": ["bar?.undocked == true", "Insets.TOUCHABLE_INSETS_REGION", "outInsets.touchableRegion.setEmpty()"],

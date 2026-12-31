@@ -19,11 +19,11 @@ import kotlin.math.roundToInt
 /** Put the *existing* collapsed bar in a window owned by the IME. Docking restores the original footprint;
  * while floating only the little bar can receive input. No overlay permission, second recorder or duplicate keys.
  * A failed window attachment falls back to the original dock. */
-internal class MovingPill(private val host: VoiceBarView, private val pill: VoicePill, tools: View?,
+internal class MovingPill(private val host: VoiceBarView, private val pill: VoicePill, tools: ly.anoma.hex.own.EditingRow?,
                           private val feel: (ViewGroup, MotionEvent) -> Unit) {
     private val context = host.context
     private fun dp(n: Int) = (n*context.resources.displayMetrics.density).roundToInt()
-    private val height = dp(VoicePill.HEIGHT) + (tools?.let { (it as ly.anoma.hex.own.EditingRow).rowHeight + dp(6) } ?: 0)
+    private val height = dp(VoicePill.HEIGHT) + (tools?.let { it.rowHeight + dp(6) } ?: 0)
     private val min = dp(188)
     private val prefs = context.getSharedPreferences("collapsed_bar_geometry",0)
     private var placement: PillPlacement? = if (prefs.getBoolean("floating",false))
@@ -46,7 +46,7 @@ internal class MovingPill(private val host: VoiceBarView, private val pill: Voic
         }
     }.apply {
         orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false
-        if (tools != null) addView(tools,LinearLayout.LayoutParams(-1,(tools as ly.anoma.hex.own.EditingRow).rowHeight).apply { bottomMargin = dp(6) })
+        if (tools != null) addView(tools,LinearLayout.LayoutParams(-1,tools.rowHeight).apply { bottomMargin = dp(6) })
         addView(pill,LinearLayout.LayoutParams(-1,dp(VoicePill.HEIGHT)))
     }
     private val dock = View(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
@@ -57,6 +57,7 @@ internal class MovingPill(private val host: VoiceBarView, private val pill: Voic
     }
     private val update = Runnable { position() }
     private var failed = false
+    private var cachedArea: PillPlacement.Area? = null
     private var box: PillPlacement.Box? = null
     private var armed = false
     private var moving = false
@@ -93,13 +94,27 @@ internal class MovingPill(private val host: VoiceBarView, private val pill: Voic
         host.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ -> schedule() }
     }
     val floating get() = placement != null && popup.isShowing
-    fun schedule() { host.removeCallbacks(update); if (host.isAttachedToWindow && host.isShown && !failed) host.post(update) }
+    fun schedule() {
+        cachedArea = null
+        host.removeCallbacks(update)
+        if (host.isAttachedToWindow && host.isShown && !failed) host.post(update)
+    }
     private fun area(): PillPlacement.Area? {
-        val bounds = context.getSystemService(WindowManager::class.java)?.currentWindowMetrics?.bounds ?: return null
-        val bars = host.rootWindowInsets?.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        val l = bounds.left+(bars?.left ?: 0)+dp(6); val r=bounds.right-(bars?.right ?: 0)-dp(6)
-        val t = bounds.top+(bars?.top ?: 0)+dp(4); val bottom=bounds.bottom-(bars?.bottom ?: 0)-dp(4)
-        return if (r-l>=dp(108) && bottom-t>=height) PillPlacement.Area(l,t,r-l,bottom-t) else null
+        cachedArea?.let { return it }
+        val wm = context.getSystemService(WindowManager::class.java) ?: return null
+        val metrics = wm.currentWindowMetrics
+        val bounds = metrics.bounds
+        val mask = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+        val bars = metrics.windowInsets.getInsetsIgnoringVisibility(mask)
+        val root = host.rootWindowInsets?.getInsetsIgnoringVisibility(mask)
+        // The IME's own root can report zero status insets because it normally lives below the status bar.
+        // Reserve a small safety margin on fullscreen/edge-to-edge hosts that report neither bar.
+        val left = bounds.left + maxOf(bars.left, root?.left ?: 0) + dp(6)
+        val right = bounds.right - maxOf(bars.right, root?.right ?: 0) - dp(6)
+        val top = bounds.top + maxOf(bars.top, root?.top ?: 0, dp(24)) + dp(4)
+        val bottom = bounds.bottom - maxOf(bars.bottom, root?.bottom ?: 0, dp(24)) - dp(4)
+        if (right-left<dp(108) || bottom-top<height) return null
+        return PillPlacement.Area(left,top,right-left,bottom-top).also { cachedArea = it }
     }
     private fun position() {
         if (!host.isShown || failed || host.width<=0 || host.height<=0) return
@@ -148,8 +163,11 @@ internal class MovingPill(private val host: VoiceBarView, private val pill: Voic
             }
             MotionEvent.ACTION_MOVE -> {
                 if(sizing && e.pointerCount==2) {
-                    val b=firstBox ?: return true; val w=b.w + abs(e.getX(1)-e.getX(0)) - span
-                    move(b.x+(b.w-w)/2f,b.y.toFloat(),w);return true
+                    val b = firstBox ?: return true
+                    val a = area() ?: return true
+                    val w = (b.w + abs(e.getX(1)-e.getX(0)) - span)
+                        .coerceIn(min.coerceAtMost(a.w).toFloat(), a.w.toFloat())
+                    move(b.x+(b.w-w)/2f,b.y.toFloat(),w); return true
                 }
                 if(moving){move(e.rawX-dx,e.rawY-dy,box?.w?.toFloat() ?: return true);return true}
                 if(armed && (abs(e.rawX-rawX)>slop || abs(e.rawY-rawY)>slop)) { armed=false;body.removeCallbacks(hold) }
@@ -165,6 +183,7 @@ internal class MovingPill(private val host: VoiceBarView, private val pill: Voic
     }
     private fun clear(){body.removeCallbacks(hold);armed=false;moving=false;sizing=false;ignoreUntilUp=false;firstBox=null}
     fun stop(){
+        cachedArea = null
         clear();host.removeCallbacks(update);popup.dismiss();popup.contentView=null;box=null
         if (dock.parent===host) host.removeView(dock)
         (body.parent as? ViewGroup)?.takeIf { it!==host }?.removeView(body)
