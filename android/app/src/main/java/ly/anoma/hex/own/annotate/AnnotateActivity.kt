@@ -163,14 +163,7 @@ class AnnotateActivity : ComponentActivity() {
                     else Unfinished(one) { again++ }
                 }
             }
-            var days by remember { mutableIntStateOf(store.days) }
-            Label(stringResource(R.string.annotate_keep), weight = FontWeight.Medium)
-            Card {
-                listOf(1 to R.string.meeting_day, 7 to R.string.meeting_week, 30 to R.string.meeting_month, 0 to R.string.meeting_always).forEachIndexed { i, (n, name) ->
-                    if (i > 0) Rule()
-                    ChoiceRow(stringResource(name), selected = days == n, factory = n == 7) { days = n; store.days = n; again++ }
-                }
-            }
+            KeptFor(R.string.annotate_keep, store.days) { store.days = it; again++ }
             Label(stringResource(R.string.annotate_private), size = 14, muted = true)
         }
     }

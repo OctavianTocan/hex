@@ -64,8 +64,9 @@ internal object SpokenEdit {
     /** A dictation with its own changes made. [late] are the ones for the text in the field or for a model. */
     class Said(val words: String, val late: List<String>, val changed: Boolean)
 
-    /** Takes a sentence back. "Forget that" and "never mind" are as likely meant for the reader. */
-    private val SCRATCH = Regex("^(?:(?:no|oh|wait|actually)[, ]+)*(?:scratch|strike) that\\b[,.!…]*\\s*|^(?:no[, ]+)?(?:borra|tacha) eso(?![\\p{L}])[,.!…]*\\s*", I)
+    /** Takes a sentence back, said by itself or with a pause after it: "Strike that deal" does not. "Forget that" and "never mind"
+     * are as likely meant for the reader. */
+    private val SCRATCH = Regex("^(?:(?:(?:no|oh|wait|actually)[, ]+)*(?:scratch|strike) that|(?:no[, ]+)?(?:borra|tacha) eso)(?:\\s*[,.!…:;–—]+\\s*|\\s*$)", I)
     /** "I meant Sunday, not Saturday." The first is the new word. */
     private val MEANT = listOf(
         Regex("^(?:(?:no|oh|wait|sorry|actually)[, ]+)*(?:i mean|i meant|make that|make it)\\s+(.+?),?\\s+(?:not|instead of)\\s+(.+)$", I),
@@ -77,7 +78,7 @@ internal object SpokenEdit {
     private fun asks(part: String, before: String): Boolean {
         val one = bare(part)
         return before.isNotEmpty() && !part.trimEnd().endsWith("?") && !TOLD.matches(one) && (STYLE.any { it.matches(one) } || SOME.matches(one) ||
-            emojiName(one)?.let { it.count(' '::equals) < 3 } == true || meant(one)?.let { word(it.first).containsMatchIn(before) } == true ||
+            emojiName(one)?.let { it.count(' '::equals) < 3 } == true || meant(one)?.let { !THING.matches(it.first) && word(it.first).containsMatchIn(before) } == true ||
             CHANGE.firstNotNullOfOrNull { it.matchEntire(one) }?.let { unquoted(it.groupValues[1]) }?.let { it.lowercase() !in ALL && !THING.matches(it) && word(it).containsMatchIn(before) } == true ||
             NAMED.matches(one) && dropped(before, one) != null)
     }

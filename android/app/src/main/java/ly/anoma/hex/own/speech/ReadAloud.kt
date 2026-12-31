@@ -28,7 +28,7 @@ internal class ReadAloud(private val context: Context, private val text: String,
     private val audio = context.getSystemService(AudioManager::class.java)
     private val sound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(sound)
-        .setOnAudioFocusChangeListener({ if (it <= AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause() }, Handler(Looper.getMainLooper())).build()
+        .setOnAudioFocusChangeListener({ if (it < 0) pause() }, Handler(Looper.getMainLooper())).build()
     private val said = pieces.map { text.substring(it.first, it.last + 1) }
     private val spoken = Locale.forLanguageTag(language).language
     private var voice: Voicing = Voices.picked(context, spoken)?.let { (model, speaker) -> MadeVoicing(context, said, spoken, sound, model, speaker) }

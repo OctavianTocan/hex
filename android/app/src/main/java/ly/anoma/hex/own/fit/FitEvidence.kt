@@ -18,7 +18,8 @@ internal class FitEvidence private constructor(
     private val key = "evidence:$profileId"
     private val revision = prefs.getLong("revision",0)
     private val record = read(context,profileId)
-    private val plane = record.optJSONObject(geometry) ?: JSONObject().also {
+    // Taken out and put back last, so that the first is the one not used for longest.
+    private val plane = (record.remove(geometry) as? JSONObject ?: JSONObject()).also {
         // Rotation, number row, keyboard height and one-handed widths have
         // independent evidence. Bound storage even with custom resize steps.
         if (record.length() >= 12) record.keys().asSequence().firstOrNull()?.let(record::remove)

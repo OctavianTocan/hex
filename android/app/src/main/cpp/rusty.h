@@ -1,28 +1,13 @@
 #pragma once
 
-#include <pthread.h>
 #include <sched.h>
-#include <sys/prctl.h>
 
 #include <algorithm>
-#include <cerrno>
-#include <cstdarg>
 #include <cstdio>
 #include <string>
 #include <vector>
 
 // What our library around an engine in Rust needs (freya.cpp).
-
-// Rust's standard library names its threads through prctl, which could also let another process trace this one, so
-// check-imports.cmake refuses it. This library's own prctl, which hides Android's from it, can only name a thread.
-extern "C" __attribute__((visibility("hidden"))) int prctl(int option, ...) {
-    if (option != PR_SET_NAME) { errno = EINVAL; return -1; }
-    va_list rest;
-    va_start(rest, option);
-    const char *name = va_arg(rest, const char *);
-    va_end(rest);
-    return pthread_setname_np(pthread_self(), name) == 0 ? 0 : -1;
-}
 
 namespace {
 /** The cores close to the strongest (cpu_capacity), as TinyASR's authors advise: a step waits for its slowest part. */

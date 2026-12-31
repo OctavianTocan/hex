@@ -25,6 +25,8 @@ import ly.anoma.hex.HexTheme
 import ly.anoma.hex.MainActivity
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.StripNotice
+import ly.anoma.hex.own.AnnotateLink
+import ly.anoma.hex.own.MeetingStore
 
 /** New versions of our own Hex, from our own server. Android only takes one that carries this version's signature.
  * The app asks to be updated before anything else; the keyboard goes on working, and says so once. Left alone, the
@@ -47,6 +49,7 @@ internal object Updates {
     val earlier = MutableStateFlow(emptyList<News>())
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "h4x updates") }
     private const val MINUTE = 60_000L
+    private const val TEN_MINUTES = 10 * MINUTE
     private const val JOB = 7101
     private var loaded = false
     /** The keyboard's field now, unless it is a password field. */
@@ -119,7 +122,11 @@ internal object Updates {
         private set
 
     /** At most every ten minutes, also while the app stays on the screen. */
-    fun lookIfDue(c: Context) { if (due(c, 10)) look(c) }
+    fun lookIfDue(c: Context) { if (due(c, 10) && !lately()) look(c) }
+
+    /** When it last looked, whatever came of it: a server that doesn't answer isn't asked again with every field. */
+    private var looked = -TEN_MINUTES
+    private fun lately() = android.os.SystemClock.elapsedRealtime() - looked < TEN_MINUTES
 
     fun keyboardShown(context: Context, secure: Boolean, show: (StripNotice?) -> Unit) {
         if (secure) { keyboard = null; show(null); return }
@@ -127,7 +134,7 @@ internal object Updates {
         load(c)
         keyboard = show
         show(notice(c))
-        if (due(c, 6 * 60)) look(c)
+        if (due(c, 6 * 60) && !lately()) look(c)
     }
 
     private fun notice(c: Context): StripNotice? {
@@ -140,6 +147,7 @@ internal object Updates {
 
     fun look(context: Context) {
         val c = context.applicationContext
+        looked = android.os.SystemClock.elapsedRealtime()
         check.value = Check.Running
         worker.execute {
             val new = try { ask(c) } catch (_: Exception) { check.value = Check.Unknown; null }
@@ -157,10 +165,14 @@ internal object Updates {
         return fits(c, said).also { offer.value = it }
     }
 
+    /** Replacing the app ends everything it does, and a meeting or an annotation can't go on where it was. */
+    private fun recording(c: Context) = MeetingStore(c).running() || AnnotateLink.live != null
+
     /** The person tapped Update. Android wants this app allowed to install once. */
     fun install(context: Context) {
         if (phase.value == Phase.Loading) return
         val c = context.applicationContext
+        if (recording(c)) { why.value = c.getString(R.string.own_update_recording); phase.value = Phase.Failed; return }
         if (!allowed(c)) {
             phase.value = Phase.Asking
             try {
@@ -188,6 +200,8 @@ internal object Updates {
                 proceed()
                 server.download(new) { proceed(); percent.value = it }
             } catch (_: IOException) {
+                // Nobody asked for the nightly one.
+                if (permitted != null) return ready()
                 if ((offer.value?.size ?: 0) > c.cacheDir.usableSpace) { full = true; why.value = c.getString(R.string.own_update_full); phase.value = Phase.Failed }
                 else phase.value = Phase.Offline
                 return
@@ -241,7 +255,7 @@ internal object Updates {
         val c = context.applicationContext
         worker.execute {
             try {
-                fun idle() = active() && automatic(c) && !c.getSystemService(android.os.PowerManager::class.java).isInteractive
+                fun idle() = active() && automatic(c) && !c.getSystemService(android.os.PowerManager::class.java).isInteractive && !recording(c)
                 fun available() = phase.value in listOf(Phase.Ready, Phase.Offline, Phase.Failed)
                 if (!idle() || !available()) return@execute
                 val new = ask(c)

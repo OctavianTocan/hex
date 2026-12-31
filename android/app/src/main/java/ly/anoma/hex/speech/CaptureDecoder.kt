@@ -196,9 +196,6 @@ internal class CaptureDecoder(
             val heard = recognizer.decode(part, part.size, ticket.options, ticket.job)
             // Do not publish a prefix as a complete recording on a failed part.
             val text = heard.text ?: return heard
-            if (ticket.options.modelId.isNotEmpty() && text.isBlank())
-                throw ly.anoma.hex.own.SpeechUnavailable(context.getString(ly.anoma.hex.R.string.voice_decode_error,
-                    ly.anoma.hex.own.Models.pinned(context,ticket.options)?.name ?: ticket.options.modelId))
             if (first == null) first = heard
             text.trim().takeIf { it.isNotEmpty() }?.let(texts::add)
             from = to
@@ -216,6 +213,10 @@ internal class CaptureDecoder(
                 }
             }
         }
+        // A long pause gives no words and costs only itself; a chosen model without a single one has failed.
+        if (ticket.options.modelId.isNotEmpty() && texts.isEmpty() && !ticket.cancelled)
+            throw ly.anoma.hex.own.SpeechUnavailable(context.getString(ly.anoma.hex.R.string.voice_decode_error,
+                ly.anoma.hex.own.Models.pinned(context,ticket.options)?.name ?: ticket.options.modelId))
         return Heard(texts.joinToString(" "), first?.note, first?.spoken)
     }
 }

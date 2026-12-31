@@ -1,6 +1,5 @@
 package ly.anoma.hex.own
 
-import android.app.ActivityManager
 import android.content.Context
 import android.system.ErrnoException
 import android.system.Os
@@ -139,8 +138,7 @@ internal object Voices {
         drop()
         if (model.files.any { it.verified(context) == null }) return false
         val file = model.store.verified(context) ?: return false
-        fun room() = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
-            .let { !it.lowMemory && it.availMem > model.bytes + model.room }
+        fun room() = OwnSpeech.roomFor(context, model.bytes + model.room)
         if (!room()) { SpeechModel.releaseNow(); if (!room()) return false }
         if (model.family == "kokoro_tts" && !sounds(context)) return false
         handle = try { Native.open(file.path.encodeToByteArray(), model.family.encodeToByteArray(), model.tongue.encodeToByteArray(), SpeechModel.threads) }

@@ -14,9 +14,7 @@ internal interface KeyboardTextTarget {
     fun wordAt(token: Any,caret: Int): EditorWord? = null
     fun inspectWord(token: Any,caret: Int,known: (String) -> Boolean): EditorWord? = wordAt(token,caret)
     fun liveWordAt(token: Any,caret: Int): EditorWord? = wordAt(token,caret)
-    fun replaceWord(token: Any,word: EditorWord,text: String,owns: () -> Boolean): Boolean = false
-    fun replaceWord(token: Any,word: EditorWord,text: EditorWord.Pick,owns: () -> Boolean): Boolean =
-        replaceWord(token,word,text.written,owns)
+    fun replaceWord(token: Any,word: EditorWord,text: EditorWord.Pick,owns: () -> Boolean): Boolean = false
     fun honeyContext(token: Any, caret: Int): Pair<String,String>? = null
     fun replaceOwned(token: Any, caret: Int, suffix: String, replacement: String): Boolean = false
     fun before(length: Int): String?

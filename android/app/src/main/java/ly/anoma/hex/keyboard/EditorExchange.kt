@@ -53,7 +53,8 @@ internal fun exchange(input: InputConnection, at: Int, from: String, to: String,
         return false
     }
     val actual = received(maxOf(to.length, to.uppercase().length)) ?: return false
-    if (actual == to) {
+    // A field that writes everything in capitals dropped nothing.
+    if (actual == to || actual.length == to.length && actual == to.uppercase()) {
         if (nextStart != at + to.length || nextEnd != nextStart) input.setSelection(nextStart, nextEnd)
         return true
     }

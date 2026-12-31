@@ -20,8 +20,6 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
             if (past == 0 && right.startsWith(' ')) 1 else past, insert)
     }
 
-    fun nextCaret(replacement: String) = start+replacement.length+(caret-start-spelling.length).coerceAtLeast(0)
-
     companion object {
         const val WINDOW = 96
         private fun part(c: Char) = c.isLetter() || c == '\'' || c == '’'
@@ -103,9 +101,6 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
 
     /** One exact replacement. Never delete first or retry an uncertain edit.
      * Older editors queue the composing region and commit in the same batch. */
-    fun replace(input: InputConnection,replacement: String,owns: () -> Boolean) =
-        replace(input,Pick(replacement,nextCaret(replacement)-start-replacement.length,false),owns)
-
     fun replace(input: InputConnection,plan: Pick,owns: () -> Boolean): Boolean {
         val replacement = plan.written
         fun matches() = (if (spelling.isEmpty()) inspect(input,caret) else read(input,caret,1)) == this

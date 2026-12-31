@@ -19,6 +19,8 @@ internal object Grammar {
                      val by: By = By.Rules, val fixes: List<String> = emptyList(), val sure: Boolean = false,
                      val language: String? = null) {
         val end get() = start + original.length
+        /** The rules call this one word misspelled, and nothing about the words around it. */
+        val spells get() = by == By.Rules && (kind == R.string.grammar_spelling || why == R.string.grammar_apostrophe_why)
     }
 
     private val token = Regex("""`[^`\n]*`|(?<!\S)\S*[@/#_\\]\S*|(?<!\S)\S*://\S*|\b[\p{L}\d]+(?:['’.-][\p{L}\d]+)*\b""")
@@ -98,26 +100,16 @@ internal object Grammar {
             previous = a
             last = match
             if (raw.length > 35 || !english.matches(raw)) { skipped.add(match.range); continue }
-            fun replace(fix: String, kind: Int, why: Int) {
-                val wanted = when {
-                    raw.length > 1 && raw.all { it.isUpperCase() } -> fix.uppercase()
-                    raw[0].isUpperCase() -> fix.replaceFirstChar { it.uppercase() }
-                    else -> fix
-                }
-                add(match.range, wanted, kind, why)
-            }
+            fun put(word: MatchResult, fix: String, kind: Int, why: Int) = add(word.range, when {
+                word.value.length > 1 && word.value.all(Char::isUpperCase) -> fix.uppercase()
+                word.value[0].isUpperCase() -> fix.replaceFirstChar { it.uppercase() }
+                else -> fix
+            }, kind, why)
+            fun replace(fix: String, kind: Int, why: Int) = put(match, fix, kind, why)
             fun pair(fix: String, kind: Int, why: Int) {
                 if (left != null) add(left.range.first..match.range.last, fix, kind, why)
             }
-            fun replaceFirst(fix: String, kind: Int, why: Int) {
-                val word = left ?: return
-                val wanted = when {
-                    word.value.length > 1 && word.value.all(Char::isUpperCase) -> fix.uppercase()
-                    word.value.first().isUpperCase() -> fix.replaceFirstChar { it.uppercase() }
-                    else -> fix
-                }
-                add(word.range, wanted, kind, why)
-            }
+            fun replaceFirst(fix: String, kind: Int, why: Int) { if (left != null) put(left, fix, kind, why) }
             fun startsSentence(): Boolean {
                 var i = (left ?: return false).range.first - 1
                 while (i >= 0 && text[i].isWhitespace()) i--

@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # Publish the exact same versioned notes that the installed app can read offline.
 source "$(dirname "$0")/env.sh"
-{ read -r code; read -r name; } < "$out/version"
-[ "$code" = "$(( $(g log -1 --format=%ct) / 60 ))" ] || stop "Build the last commit first."
-python3 -I - "$root" "$out/app-own.apk" "$code" "$name" > "$out/latest.json.part" <<'P'
-import hashlib, json, pathlib, subprocess, sys, zipfile
-root, apk, code, name = sys.argv[1], pathlib.Path(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+{ read -r code; read -r name; read -r revision; } < "$out/version"
+[ "$revision" = "$(g rev-parse HEAD)" ] || stop "Build the last commit first."
+python3 -I - "$root" "$out/app-own.apk" "$code" "$name" "$revision" > "$out/latest.json.part" <<'P'
+import hashlib, json, pathlib, sys, zipfile
+root, apk, code, name, revision = sys.argv[1], pathlib.Path(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5]
 with zipfile.ZipFile(apk) as package:
     releases = json.loads(package.read('assets/h4x-changelog.json'))['releases']
 if (releases[0]['versionCode'], releases[0]['versionName']) != (code, name):
     raise ValueError('The changelog belongs to a different build')
-revision = subprocess.check_output(['git', '-C', root, 'rev-parse', 'HEAD'], text=True).strip()
 news = [{'code': r['versionCode'], 'name': r['versionName'], 'notes': r['notes']} for r in releases]
 # Older phones count unseen notes by commit time. Keep their unversioned
 # entries until the normal 20-entry window has moved past them.
@@ -28,10 +27,11 @@ tailscale ssh "$server" "mkdir -p $folder"
 tailscale ssh "$server" "cat > $folder/hex-$code.apk.part && mv $folder/hex-$code.apk.part $folder/hex-$code.apk" < "$out/app-own.apk"
 # Android compiles the code this names while it installs (Updates.kt).
 tailscale ssh "$server" "cat > $folder/hex-$code.dm" < "$out/baselineProfiles/0/app-own.dm"
+# Checked before any phone is offered it.
+want=$(sed -n 's/.*"sha256": "\([0-9a-f]*\)".*/\1/p' "$out/latest.json.part")
+got=$(curl -fsS "${address}hex-$code.apk" | sha256sum | cut -d' ' -f1)
+[ "$want" = "$got" ] || stop "What the server gives out isn't what was built."
 # The link for a first installation always leads to the newest one.
 tailscale ssh "$server" "cd $folder && cat > latest.json.part && ln -sf hex-$code.apk hex.apk && mv latest.json.part latest.json && ls -t hex-*.apk | tail -n +4 | xargs -r rm -- && ls -t hex-*.dm | tail -n +4 | xargs -r rm --" < "$out/latest.json.part"
-want=$(sed -n 's/.*"sha256": "\([0-9a-f]*\)".*/\1/p' "$out/latest.json.part")
-got=$(curl -fsS "${address}hex.apk" | sha256sum | cut -d' ' -f1)
-[ "$want" = "$got" ] || stop "What the server gives out isn't what was built."
 mv "$out/latest.json.part" "$out/latest.json"
 say "Published $name: ${address}hex.apk"

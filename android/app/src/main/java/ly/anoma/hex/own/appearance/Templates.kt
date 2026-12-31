@@ -23,7 +23,7 @@ internal class Templates(val c: Context) {
     private val skip = setOf("fieldWords", "fieldGrant", "liveCursor", "liveCompose", "liveCursorConsent", "liveComposeConsent",
         "gboardFirst", "fastTapsGain", "pinnedEmoji", "recentLanguages",
         "vocabularyTerms", "wordReplacements", "clipboardHistory", "dictationFixes", "dictationFixesOff",
-        "wordsUndo", "wordsImports", "importedWordsCount", "importedWordsRevision",
+        "wordsUndo", "wordsImports", "importedWordsCount", "importedWordsRevision", "importedWords", "packs",
         "private", "unwanted", "signatureText", "voiceOnly", "learnWords", "learnFixes", "habits", "adaptiveTouch", "improveFit")
     private fun prefs(file: String) = c.getSharedPreferences(file, Context.MODE_PRIVATE)
     // Pair rejection counters are stored under a base64-encoded digest in typing.
@@ -38,7 +38,7 @@ internal class Templates(val c: Context) {
             if (file !in files) { root.remove(file); continue }
             val values = root.getJSONObject(file)
             for (name in values.keys().asSequence().toList()) {
-                if (!include(file, name) || portable && !Backup.portable(file, name)) values.remove(name)
+                if (!include(file, name) || portable && !PortableSettings.portable(file, name)) values.remove(name)
             }
             if (portable && file == "own.look" && values.optInt("ground") == Ground.Photo.ordinal) values.remove("ground")
         }
@@ -175,7 +175,8 @@ internal fun TemplatePage() {
             val count = values.keys().asSequence().sumOf { values.optJSONObject(it)?.length() ?: 0 }
             val look = values.optJSONObject("own.look")
             listOfNotNull(look?.optString("font")?.ifEmpty { null }, look?.optString("silhouette")?.ifEmpty { null },
-                stringResource(R.string.template_count, count)).joinToString(" · ")
+                stringResource(R.string.template_count, count),
+                stringResource(R.string.template_rest).takeIf { !custom }).joinToString(" · ")
         }
         Card {
             Entry(key.removePrefix("item."), if (active) stringResource(R.string.template_active) + " · " + note else note,

@@ -11,7 +11,6 @@
     <string name="own_update_full">The phone is full.</string>
     <string name="own_update_failed">Android didn’t install it.</string>
     <string name="own_update_strip">h4x has a new version</string>
-    <string name="own_update_hide">Hide</string>
     <string name="own_update_auto">Update by itself</string>
     <string name="own_update_auto_note">On Wi-Fi, while you aren’t using the phone</string>
     <string name="own_update_check">Check for updates</string>
@@ -27,4 +26,5 @@
     <string name="own_broken_note">It closed twice while starting. The keyboard may still work. If a new version helps, it will show up here.</string>
     <string name="own_broken_open">Open h4x again</string>
     <item name="own_update" type="id" />
+    <string name="own_update_recording">h4x is recording right now. Finish that first, then update.</string>
 </resources>

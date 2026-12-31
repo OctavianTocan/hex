@@ -23,7 +23,7 @@ internal class SceneMotion {
     var cancelled = false; private set
     /** 0 to 1 while it leaves. */
     var sweep = 0f; private set
-    /** Seconds, for whatever turns or waves by itself. It never stands still. */
+    /** Seconds, for whatever turns or waves by itself. It only stands still where Android's animations are off. */
     var time = 0f; private set
     var crest = .5f; private set
 
@@ -38,10 +38,10 @@ internal class SceneMotion {
         opened = if (moves) out(heard.time / .5f) else 1f
         settled = if (moves) smooth((heard.time - .18f) / .55f) else 1f
         release = if (!heard.thinking) 0f else if (moves) smooth(ms / 300f) else 1f
-        time = heard.time + (ms * heard.speed + (if (heard.thinking) 0f else more)) / 1000f
+        time = if (moves) heard.time + (ms * heard.speed + (if (heard.thinking) 0f else more)) / 1000f else 1f
         // One bump of light runs along the bar again and again while words are written down. It starts and ends outside.
         pulse = if (moves) -.2f + 1.4f * ((ms * heard.speed / 1250f) % 1f) else .5f
-        crest = RadianceScene.crest(heard.time)
+        crest = RadianceScene.crest(if (moves) heard.time else 1f)
         front = if (leaving && !cancelled) front(sweep) else -1f
         fold = if (leaving && cancelled) smooth(sweep) else 0f
     }
@@ -70,8 +70,9 @@ internal class SceneMotion {
 
     /** Loudness at [x], older to the left, [back] samples later. Writing down, one calm bump takes its place. */
     fun level(x: Float, back: Float = 0f): Float {
+        // Without animations one still picture listens and one writes down.
+        if (!moves) return if (heard.thinking) .3f else .45f
         val said = heard.ago(32f * (1f - x) + back)
-        if (!moves) return if (heard.thinking) .3f else said
         val swell = 1f / (1f + 24f * (x - crest) * (x - crest))
         var now = said * (.76f + .42f * swell) + .07f * swell
         // It opens with a ripple that runs outwards ahead of the first word.

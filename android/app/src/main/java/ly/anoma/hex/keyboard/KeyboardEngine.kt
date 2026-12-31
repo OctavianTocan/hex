@@ -387,7 +387,7 @@ internal class KeyboardEngine(
         pad = Pad.of(attribute.inputType)
         symbols = pad != null
         more = false; shift.reset()
-        hostComposition(-1,-1)
+        hostComposition(-1,-1); unmarkedAt = -1
         selStart = attribute.initialSelStart; selEnd = attribute.initialSelEnd
         resumeIfEmpty()
         forgetFieldWords()
@@ -404,6 +404,7 @@ internal class KeyboardEngine(
             repeat(earlier+1) { pendingCarets.removeFirst() }
             return
         }
+        if (onlyUnderlined(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) return
         val relocated = newSelStart != selStart || newSelEnd != selEnd
         if (relocated) {
             val hadSpelling = liveSpelling != null || middleUndo != null
@@ -1203,6 +1204,13 @@ internal class KeyboardEngine(
     }
     private val marks = ArrayDeque<IntRange>()
     private var marked = false
+    /** Where the cursor stood when the underline last went, until the field reports another place. */
+    private var unmarkedAt = -1
+    /** The field reports, after more was typed, that the underline came or went. The cursor did not move back. */
+    private fun onlyUnderlined(oldStart: Int, oldEnd: Int, start: Int, end: Int): Boolean {
+        if (start != unmarkedAt || end != unmarkedAt) { unmarkedAt = -1; return false }
+        return oldStart == start && oldEnd == end && selStart != start && selStart == expectedCaret
+    }
     private val nextMark = object : Runnable {
         override fun run() {
             val one = marks.removeFirstOrNull() ?: return unmark()
@@ -1213,7 +1221,7 @@ internal class KeyboardEngine(
     /** The underline goes. Text put in while it is there would take the place of what it is under, so every edit calls this first. */
     fun unmark() {
         main?.removeCallbacks(nextMark); marks.clear()
-        if (marked) { marked = false; target.finishComposing() }
+        if (marked) { marked = false; unmarkedAt = selStart; target.finishComposing() }
     }
 
     private fun underline(fix: Undo) {
@@ -1297,6 +1305,8 @@ internal class KeyboardEngine(
         } else old
         swept = Sweep(selStart, original, new, undos)
         if (feedback.keyboardTools) surface?.toolsChanged()
+        // The offers were for the text before this.
+        showPredictions(before())
         if (base >= 0 && underlineCorrections()) { places.forEach { marks.addLast(base + it.first..base + it.last) }; nextMark.run() }
     }
     /** What [typed] after [rest] should have been, with the language that says so, or null to leave it. */
@@ -2057,7 +2067,8 @@ internal class KeyboardEngine(
         val anchored = old.isNotEmpty() && canLookAgain() && !surfaceHasDraft()
         val owner = if (anchored) ownerOfWord() ?: return false else null
         val range = owner?.let { target.liveWordAt(it.connection,it.caret) }
-        if (owner != null && (range == null || range.spelling != old || range.start + old.length != owner.caret)) {
+        // Part of a longer word. None at all is a word with a digit slipped in or a hyphen before it: [replace] checks it.
+        if (owner != null && range != null && (range.spelling != old || range.start + old.length != owner.caret)) {
             showStrip(emptyList())
             return false
         }
@@ -2695,8 +2706,8 @@ internal class KeyboardEngine(
         val at = if (hasSelection()) minOf(selStart, selEnd) else selStart - previous.length
         val seq = selectionSeq
         val result = target.exchangeAt(at, previous, text, selStart, selEnd)
-            // A fallback commit only acknowledges dispatch. Never offer an unverified undo.
-            ?: return previous.isEmpty() && !hasSelection() && commitToTarget(text)
+            // The field doesn't say where its text starts. A fallback only acknowledges dispatch: never offer an unverified undo.
+            ?: return if (previous.isEmpty() || hasSelection()) commitToTarget(text) else replace(previous, text)
         if (result) {
             typedTail = ""
             if (seq == selectionSeq) { selStart = at + text.length; selEnd = selStart }

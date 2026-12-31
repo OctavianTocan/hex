@@ -21,6 +21,9 @@ internal object AnnotateLink {
         private set
     val heard = LinkedHashSet<() -> Unit>()
 
+    /** What a tap on the tile or the keyboard's button asks [AnnotateActivity] for. */
+    val next get() = live.let { if (it == null) AnnotateActivity.START else if (it.writing) null else AnnotateActivity.STOP }
+
     fun tell(context: Context, now: Live?) {
         live = now
         call()

@@ -63,7 +63,6 @@ internal class Moves private constructor(context: Context) {
     var wordPause by percent("wordPause", PAUSES, PAUSE)
     var wordDeparture by percent("wordDeparture", 0..2, 0)
     var wordCurve by percent("wordCurve", 0..2, 0)
-    fun resetWords() = saved.edit { for (name in saved.all.keys) if (name.startsWith("word")) remove(name) }
     /** A suggestion that stays goes over to its new place. */
     var wordsGlide by switch("wordsGlide", true)
     /** While one key follows another faster than [wordPause] the suggestions stand still, and settle once the typing stops. */
@@ -116,7 +115,6 @@ internal class Moves private constructor(context: Context) {
     var phrasePause by percent("phrasePause", 20..600, 50)
     var cursorOpacity by percent("cursorOpacity", 35..85, 60)
     var liveOpacity by percent("liveOpacity", 35..85, 60)
-    fun resetLive() = saved.edit { for (name in saved.all.keys) if (name.startsWith("live") && name != "liveWords") remove(name) }
 
     /** All of [preset]'s values, and nothing else. */
     fun put(preset: PressPreset) = saved.edit {
@@ -124,10 +122,6 @@ internal class Moves private constructor(context: Context) {
         putInt("size", preset.size); putInt("stay", preset.stay)
         putInt("press", preset.press.ordinal); putInt("pressStrength", preset.force); putInt("pressRelease", preset.release)
     }
-
-    /** The pop-ups as they come. */
-    fun usual() = saved.edit { for (one in listOf("popup", "speed", "strength", "size", "stay")) remove(one) }
-    val isUsual get() = popup == Motion.Rise && speed == 100 && strength == 100 && size == 100 && stay == STAY
 
     private fun percent(name: String, range: IntRange, initial: Int = 100) = object : kotlin.properties.ReadWriteProperty<Moves, Int> {
         override fun getValue(thisRef: Moves, property: kotlin.reflect.KProperty<*>) = saved.getInt(name, initial).coerceIn(range)

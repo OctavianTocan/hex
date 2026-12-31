@@ -1,15 +1,9 @@
-#include <jni.h>
-
 #include "freya.h"
+#include "jnitext.h"
 #include "rusty.h"
+#include "threadname.h"
 
 // The keyboard's side of freya.h (own/speech/Freya.kt), a library of its own that loads only once that model is chosen.
-
-static std::string text(JNIEnv *env, jbyteArray from) {
-    std::string out(from ? env->GetArrayLength(from) : 0, '\0');
-    if (!out.empty()) env->GetByteArrayRegion(from, 0, static_cast<jsize>(out.size()), reinterpret_cast<jbyte *>(&out[0]));
-    return out;
-}
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_ly_anoma_hex_own_Freya_00024Native_load(JNIEnv *env, jobject, jbyteArray file, jbyteArray pieces, jbyteArray language) {

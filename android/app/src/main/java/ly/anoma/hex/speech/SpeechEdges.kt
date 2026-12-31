@@ -61,6 +61,8 @@ internal class SpeechEdges(private val rate: Int = 16_000) {
         voice += n; end = at + n
         if (voice >= rate * SPEECH_MIN_MS / 1000) { if (first < 0) first = start; last = end }
     }
+    /** What began [at] belongs to it too. */
+    fun since(at: Int) { if (at in 0 until first) first = at }
 }
 
 /**
@@ -90,8 +92,8 @@ internal class VoiceTrack(private val quietInput: Boolean) {
         val signal = rms > (if (quietInput && regular.first < 0) QUIET else .004) && !steadyTone(pcm, at, n)
         voiced = rms > .004 && signal
         regular.block(at, n, voiced)
-        // The original detector always takes precedence once it has speech.
-        if (!quietInput || regular.first >= 0) return rms
+        // The original detector always takes precedence once it has speech, and what was heard softly before it stays.
+        if (!quietInput || regular.first >= 0) { if (low) regular.since(soft.first); return rms }
         if (!low && (evidenceAt < 0 || at - evidenceAt >= 16_000 * 3)) {
             soft = SpeechEdges()
             pitched = 0

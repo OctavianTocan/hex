@@ -6,13 +6,12 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import java.io.RandomAccessFile
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import ly.anoma.hex.own.MeetingRules.RATE
 import ly.anoma.hex.speech.LocalSpeech
 import ly.anoma.hex.speech.SpeechPreferences
 import ly.anoma.hex.speech.SpokenText
 import ly.anoma.hex.speech.VoiceTrack
+import ly.anoma.hex.speech.nextDecodeJob
 import ly.anoma.hex.speech.speechSpan
 
 /** The words of a recording that is a file, piece by piece, for a meeting and for an annotation. All places are in samples. */
@@ -20,23 +19,27 @@ internal class MeetingWords(context: Context) {
     class Said(val from: Long, val to: Long, val text: String)
     private val speech = LocalSpeech(context.applicationContext)
     private val options = SpeechPreferences(context).options(false)
+    @Volatile private var job = 0L
+    /** Ends the piece that is being written, from any thread. [write] fails then. */
+    fun stop() = speech.abort(job)
 
     /** What was said between two places, and from where to where; null where nobody spoke. */
     fun write(file: RandomAccessFile, from: Long, to: Long): Said? {
-        val pcm = read(file, from, to)
+        val pcm = MeetingSound.read(file, from, to)
         val track = VoiceTrack(quietInput = false)
         for (at in 0 until pcm.size - 639 step 640) track.observe(pcm, at, 640)
         if (track.edges.first < 0) return null
         val span = speechSpan(track.edges.first, track.edges.last, pcm.size)
         val part = pcm.copyOfRange(span.first, span.last + 1).let { if (it.size < RATE) it.copyOf(RATE) else it }
-        val heard = speech.decode(part, part.size, options)
+        job = nextDecodeJob()
+        val heard = speech.decode(part, part.size, options, job)
         return Said(from + span.first, from + span.last + 1, SpokenText.format(checkNotNull(heard.text), heard.spoken?.let(options::writtenIn) ?: options))
     }
 
     companion object {
         /** The middle of the quietest 200 ms. */
         fun quietest(file: RandomAccessFile, from: Long, to: Long): Long {
-            val pcm = read(file, from, to)
+            val pcm = MeetingSound.read(file, from, to)
             val wide = RATE / 5
             var best = Long.MAX_VALUE; var at = 0
             for (i in 0..pcm.size - wide step RATE / 50) {
@@ -45,11 +48,6 @@ internal class MeetingWords(context: Context) {
                 if (sum < best) { best = sum; at = i }
             }
             return from + at + wide / 2
-        }
-        private fun read(file: RandomAccessFile, from: Long, to: Long): ShortArray {
-            val bytes = ByteArray(((to - from) * 2).toInt())
-            file.seek(MeetingRules.HEADER + from * 2); file.readFully(bytes)
-            return ShortArray(bytes.size / 2).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
         }
 
         /** The microphone, already listening, or null while something else keeps it. */

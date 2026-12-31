@@ -9,6 +9,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -199,9 +200,11 @@ internal fun LivePage() {
             update = { it.update("", words, opacity, false) })
         else AndroidView({ sample }, Modifier.fillMaxSize())
     }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(revision) {
         if (atCursor || !moves.liveWords || !android.animation.ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
-        while (true) {
+        // Only while the page is seen.
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { while (true) {
             sample.begin()
             for (line in listOf(R.string.own_live_sample_one, R.string.own_live_sample_two, R.string.own_live_sample_three)) {
                 sample.heard(context.getString(line)); delay(750)
@@ -209,7 +212,7 @@ internal fun LivePage() {
             sample.think(); delay(480)
             sample.settle(context.getString(R.string.own_live_sample_final))
             delay(moves.liveStay + 550L)
-        }
+        } }
     }
     ly.anoma.hex.Needs(moves.liveWords, R.string.own_live) {
     Controls(if (moves.slimVoice) "cursor" else "live",refresh) {

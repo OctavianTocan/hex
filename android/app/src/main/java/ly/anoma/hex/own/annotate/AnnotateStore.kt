@@ -34,18 +34,21 @@ internal class Annotating(val folder: File, private val all: JSONObject) {
         while (stills.length() > 0 && stills.getJSONObject(stills.length() - 1).getLong("t") >= since)
             still(folder, (stills.remove(stills.length() - 1) as JSONObject).getLong("t")).delete()
     }
-    fun said(from: Long, to: Long, text: String) = change {
-        if (text.isNotBlank()) list("pieces").put(JSONObject().put("t0", from).put("t1", to).put("text", text.trim()))
+    /** The sound up to [samples] is written down, with what was [said] there. */
+    fun heard(samples: Long, said: MeetingWords.Said?) = change {
+        if (!said?.text.isNullOrBlank()) list("pieces").put(JSONObject().put("t0", said!!.from * 1000 / MeetingRules.RATE).put("t1", said.to * 1000 / MeetingRules.RATE).put("text", said.text.trim()))
+        all.put("heard", samples)
     }
-    fun heard(samples: Long) = change { all.put("heard", samples) }
     /** [missing] is why there are no words, or fewer than were said. */
     fun missing(why: String?) = change { all.put("missing", why ?: JSONObject.NULL) }
     fun lasted(ms: Long) = change { all.put("durationMs", ms) }
-
-    fun save() {
-        val file = AtomicFile(File(folder, AnnotateStore.KEPT)); val out = file.startWrite()
-        try { out.write(all.toString().toByteArray()); file.finishWrite(out) } catch (why: IOException) { file.failWrite(out); throw why }
+    /** The same for one that was cut off: until the last thing there is of it, with [sound] milliseconds of sound. */
+    fun cutOff(sound: Long) = change {
+        fun last(name: String, end: String) = list(name).let { if (it.length() == 0) 0L else it.getJSONObject(it.length() - 1).getLong(end) }
+        if (all.optLong("durationMs") == 0L) all.put("durationMs", maxOf(sound, last("stills", "t"), last("strokes", "t1")))
     }
+
+    fun save() = AtomicFile(File(folder, AnnotateStore.KEPT)).put(all.toString())
 
     /** Makes the package. The stills are in its pictures then, so they go. */
     fun finish() {

@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "jnitext.h"
 #include "llama.h"
 
 // Language models on the phone's processor, through llama.cpp: what is likely after a text (own/prediction/Sentence.kt), and
@@ -28,14 +29,6 @@ struct Language {
         if (model) llama_model_free(model);
     }
 };
-
-std::string text(JNIEnv *env, jbyteArray from) {
-    std::string out;
-    if (!from) return out;
-    out.resize(env->GetArrayLength(from));
-    if (!out.empty()) env->GetByteArrayRegion(from, 0, static_cast<jsize>(out.size()), reinterpret_cast<jbyte *>(&out[0]));
-    return out;
-}
 
 /** [special]: names such as <|im_start|> are the model's own marks, not letters. */
 void tokens(const Language &with, const std::string &from, bool special, std::vector<llama_token> &into) {

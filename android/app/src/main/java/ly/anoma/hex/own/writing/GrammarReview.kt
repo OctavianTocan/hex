@@ -92,6 +92,21 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     private fun enabled() = Grammar.live(ime) || GrammarSettings.automatic(ime) || Spelling.on(ime)
     private fun skipped(one: Issue) = ignored.any { it.start == one.start && it.original == one.original && it.kind == one.kind }
     private fun spellingWords() = if (Spelling.on(ime)) ime.engine.spellingWords() else null
+    /** Reads which words are the person's own, on the main thread. */
+    private fun personal(): (String) -> Boolean {
+        val left = kept.toSet(); val own = ime.engine.spellingWords()?.mine
+        return { word -> PersonalFixes.plain(word).let { it in left || own?.invoke(it) == true } }
+    }
+    /** What the rules find. A spelling the person keeps is left alone by them too. */
+    private fun ruled(text: String, mine: (String) -> Boolean): List<Issue> = GrammarSettings.check(ime, text).filterNot { it.spells && mine(it.original) }
+    /** Adds what another checker found and returns what was new. */
+    private fun adds(extra: List<Issue>?): List<Issue> {
+        val updated = combine(issues, extra.orEmpty())
+        val accepted = updated - issues.toSet()
+        issues = updated
+        if (accepted.isNotEmpty()) index = issues.indexOf(accepted.first())
+        return accepted
+    }
     /** Runs on the word worker. Null when [current] stopped holding before the end. */
     private fun spell(text: String, words: ly.anoma.hex.keyboard.KeyboardEngine.SpellingWords, left: Set<String>,
                       typingAt: Int, current: () -> Boolean): List<Issue>? {
@@ -197,12 +212,13 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         val quick = ime.engine.quickGrammarAllowed && Grammar.live(ime)
         val words = spellingWords()
         val left = kept.toSet()
+        val mine = personal()
         val mixups = Spelling.mixups(ime)
         worker.execute {
             if (at != generation) return@execute
             val source = runCatching { Draft.read(input, start, end, ime.editorPreview) }.getOrNull()
             val rules = if (!quick || source == null || source.text.length > Draft.LIMIT) emptyList()
-                else runCatching { GrammarSettings.check(ime, source.text) }.getOrDefault(emptyList())
+                else runCatching { ruled(source.text, mine) }.getOrDefault(emptyList())
             // Null when nothing was checked, which is not the same as nothing found.
             val own = if (words == null || source == null || source.text.length > Draft.LIMIT) null
                 else runCatching {
@@ -299,11 +315,8 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
                 checking = false
                 Language.leaveWriters()
                 if (read() != before) { leave(); state = State.Changed; redraw(); return@post }
-                val updated = combine(issues, extra.orEmpty())
                 reviewProvider = provider.takeIf { extra != null && it.isNotBlank() }
-                val accepted = updated - issues.toSet()
-                issues = updated
-                if (accepted.isNotEmpty()) index = issues.indexOf(accepted.first())
+                val accepted = adds(extra)
                 feedback = if (end == Rewriter.End.NoRoom) PhoneWriter.shortage(ime, true) else ime.getString(when {
                     end == Rewriter.End.TooLong -> R.string.grammar_shorter
                     extra == null -> R.string.grammar_model_failed
@@ -357,7 +370,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
             draft = now
             // Manually reopening the panel lets you reconsider an ignored suggestion.
             ignored = emptySet()
-            val rules = if (quick) GrammarSettings.check(ime, now.text) else emptyList()
+            val rules = if (quick) ruled(now.text, personal()) else emptyList()
             val own = spelled?.takeIf { it.whole && it.source.text == now.text }?.issues
             unspelled = own == null
             issues = combine(rules, own.orEmpty().filterNot { PersonalFixes.plain(it.original) in kept })
@@ -370,7 +383,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         val one = current ?: return
         ignored = ignored + one
         issues = issues - one
-        if (one.by == By.Words || one.by == By.Context) {
+        if (one.by == By.Words || one.by == By.Context || one.spells) {
             keep(one.original)
             issues = issues.filterNot { it.by == one.by && PersonalFixes.plain(it.original) == PersonalFixes.plain(one.original) }
         }
@@ -436,10 +449,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
             if (id != reviewId) return@ask
             checking = false; asked = null
             if (read() != before) { leave(); state = State.Changed; redraw(); return@ask }
-            val updated = combine(issues, found.orEmpty())
-            val accepted = updated - issues.toSet()
-            issues = updated
-            if (accepted.isNotEmpty()) index = issues.indexOf(accepted.first())
+            val accepted = adds(found)
             reviewProvider = name.takeIf { found != null }
             feedback = ime.getString(when {
                 found == null -> R.string.spelling_system_silent
@@ -532,7 +542,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     /** The rules again, for the text as it now is. */
     private fun recheck(near: Int) {
         val text = draft?.text ?: return
-        val basic = if (quick) GrammarSettings.check(ime, text).filterNot(::skipped) else emptyList()
+        val basic = if (quick) ruled(text, personal()).filterNot(::skipped) else emptyList()
         issues = combine(basic, issues.filter { it.by != By.Rules })
         index = issues.indexOfFirst { it.start >= near }.coerceAtLeast(0)
     }

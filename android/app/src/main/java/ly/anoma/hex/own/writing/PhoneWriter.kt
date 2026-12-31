@@ -30,15 +30,29 @@ internal object PhoneWriter {
     @Volatile private var test: Job? = null
     private fun now() = android.os.SystemClock.elapsedRealtime()
     fun foreground() { if (now() >= retryAt && now()-checkedAt >= 15_000L) check() }
+    private fun named(state: Int) = when (state) {
+        FeatureStatus.AVAILABLE -> Status.Ready
+        FeatureStatus.DOWNLOADABLE -> Status.Missing
+        FeatureStatus.DOWNLOADING -> Status.Getting
+        else -> Status.Unsupported
+    }
     private fun installed(state: Int): Boolean {
         if (state == FeatureStatus.AVAILABLE) return true
-        status.value = when (state) {
-            FeatureStatus.DOWNLOADABLE -> Status.Missing
-            FeatureStatus.DOWNLOADING -> Status.Getting
-            else -> Status.Unsupported
-        }
+        status.value = named(state)
         return false
     }
+    /** Nano's whole answer, or null without one: a partial response is never usable. */
+    private suspend fun generate(prompt: String, current: () -> Boolean): String? {
+        val client = Generation.getClient()
+        try {
+            if (!current() || !installed(client.checkStatus()) || !current()) return null
+            val said = client.generateContent(prompt).candidates.firstOrNull() ?: return null
+            return said.text?.trim()?.takeIf { it.isNotBlank() && said.finishReason == Candidate.FinishReason.STOP }
+        } finally { client.close() }
+    }
+    /** The app that is typed in, and those in front of which Android refused Nano. Ghost text doesn't wait for it there again. */
+    @Volatile var front = ""
+    private val refusing = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** Typing in h4x itself, where Android lets Nano answer after refusing it behind another app. */
     @Synchronized fun inside() {
         if (trouble.value?.message != R.string.nano_foreground) return
@@ -57,10 +71,11 @@ internal object PhoneWriter {
         }
         else -> "error"
     }
-    fun canPredict() = status.value == Status.Ready && now() >= retryAt && running == null && test == null
+    fun canPredict() = status.value == Status.Ready && front !in refusing && now() >= retryAt && running == null && test == null
     @Synchronized private fun outcome(ok: Boolean, error: Throwable? = null) {
         if (ok) {
             retryAt = 0; busyDelay = 2_000L; trouble.value = null
+            refusing -= front
             return
         }
         if (error is CancellationException && error !is TimeoutCancellationException) return
@@ -80,6 +95,7 @@ internal object PhoneWriter {
             GenAiException.ErrorCode.BACKGROUND_USE_BLOCKED -> {
                 // Asking again in the same app gets the same answer. [inside] lifts this in h4x itself.
                 wait = 600_000L
+                refusing += front
                 R.string.nano_foreground
             }
             GenAiException.ErrorCode.NOT_ENOUGH_DISK_SPACE -> R.string.nano_storage
@@ -105,14 +121,7 @@ internal object PhoneWriter {
         val job = scope.launch(start = CoroutineStart.LAZY) {
             var failure: Throwable? = null
             val ok = try {
-                withTimeout(20_000L) {
-                    val client = Generation.getClient()
-                    try {
-                        if (!installed(client.checkStatus())) return@withTimeout false
-                        val reply = client.generateContent("Name one color in a single word.").candidates.firstOrNull()
-                        reply?.finishReason == Candidate.FinishReason.STOP && !reply.text.isNullOrBlank()
-                    } finally { client.close() }
-                } == true
+                withTimeout(20_000L) { generate("Name one color in a single word.") { true } } != null
             } catch (e: Exception) { failure = e; false } catch (e: LinkageError) { failure = e; false }
             if (isActive) {
                 outcome(ok,failure)
@@ -202,12 +211,7 @@ internal object PhoneWriter {
                                 }
                             }
                         }
-                        when (model.checkStatus()) {
-                            FeatureStatus.AVAILABLE -> Status.Ready
-                            FeatureStatus.DOWNLOADABLE -> Status.Missing
-                            FeatureStatus.DOWNLOADING -> Status.Getting
-                            else -> Status.Unsupported
-                        }
+                        named(model.checkStatus())
                     } finally { model.close() }
                 }
             } catch (e: Exception) {
@@ -218,18 +222,11 @@ internal object PhoneWriter {
         }
     }
 
-    /** Called only on the writer worker, for an explicit edit or review. A partial response is never usable. */
+    /** Called only on the writer worker, for an explicit edit or review. */
     fun answer(prompt: String, current: () -> Boolean): String? {
         if (now() < retryAt || !current()) return null
         val work = scope.async(start = CoroutineStart.LAZY) {
-            withTimeout(45_000L) {
-                val model = Generation.getClient()
-                try {
-                    if (!current() || !installed(model.checkStatus()) || !current()) return@withTimeout null
-                    val candidate = model.generateContent(prompt).candidates.firstOrNull() ?: return@withTimeout null
-                    candidate.text?.trim()?.takeIf { it.isNotBlank() && candidate.finishReason == Candidate.FinishReason.STOP }
-                } finally { model.close() }
-            }
+            withTimeout(45_000L) { generate(prompt, current) }
         }
         synchronized(this) {
             if (!current()) { work.cancel(); return null }
@@ -260,12 +257,7 @@ internal object PhoneWriter {
             val text = try {
                 withTimeout(1800L) {
                     if (!current() || running != null || status.value != Status.Ready) throw CancellationException()
-                    val client = Generation.getClient()
-                    try {
-                        if (!installed(client.checkStatus()) || !current()) return@withTimeout null
-                        val candidate = client.generateContent(prompt).candidates.firstOrNull()
-                        candidate?.text?.trim()?.takeIf { it.isNotBlank() && candidate.finishReason == Candidate.FinishReason.STOP }
-                    } finally { client.close() }
+                    generate(prompt, current)
                 }
             } catch (e: Exception) { failure = e; null } catch (e: LinkageError) { failure = e; null }
             val answered = failure is GenAiException || current() && (failure !is CancellationException || failure is TimeoutCancellationException)

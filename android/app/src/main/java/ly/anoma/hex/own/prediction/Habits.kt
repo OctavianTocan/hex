@@ -219,11 +219,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
             for ((typed, all) in slips) for ((meant, times) in all) append("!\t").append(typed).append('\t').append(meant).append('\t').append(times).append('\n')
         }
         writer.execute {
-            val target = AtomicFile(file)
-            runCatching {
-                val out = target.startWrite()
-                try { out.write(text.toByteArray()); target.finishWrite(out) } catch (failed: Throwable) { target.failWrite(out); throw failed }
-            }
+            runCatching { AtomicFile(file).put(text) }
         }
     }
 
@@ -328,7 +324,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
         @Synchronized fun replace(context: Context, files: Map<String, String>) {
             for (model in models.values) model.habits = null
             // On the writer's thread, so that nothing still being saved lands on top.
-            writer.submit { for ((name, text) in files) File(context.noBackupFilesDir, name).writeText(text) }.get()
+            writer.submit { for ((name, text) in files) AtomicFile(File(context.noBackupFilesDir, name)).put(text) }.get()
             if (wanted(context)) for (model in models.values) join(context, model)
         }
 

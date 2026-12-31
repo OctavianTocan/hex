@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -110,12 +111,25 @@ internal class SettingsImport(private val context: Context, private val scope: C
     }
 }
 
+/** Kept while the screen turns, so that a file is read once and what was done can still be undone. */
+internal class HeldImport : ViewModel() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var incoming: SettingsImport? = null
+    /** The one there is, or a new one that [first] gets. */
+    fun of(context: Context, first: (SettingsImport) -> Unit = {}) =
+        incoming ?: SettingsImport(context.applicationContext, scope).also { incoming = it; first(it) }
+    override fun onCleared() = scope.cancel()
+}
+
 /** Settings › Settings file. */
 @Composable
 internal fun SettingsFilePage() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val incoming = remember { SettingsImport(context.applicationContext, scope) }
+    val activity = context as ComponentActivity
+    val incoming = remember { ViewModelProvider(activity)[HeldImport::class.java].of(context) }
+    // Another page ends it. A turned screen doesn't.
+    DisposableEffect(incoming) { onDispose { if (!activity.isChangingConfigurations) incoming.forget() } }
     var failed by remember { mutableIntStateOf(0) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) incoming.open(it) }
     Label(stringResource(R.string.settings_file_intro), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
@@ -201,18 +215,10 @@ private const val MOST = 20
 /** Where a settings file comes from another app: opened there, or shared as a file or as text. It shows what would change and
  * changes nothing by itself. Only a content address is read, never a path, which could name one of the app's own files. */
 class SettingsFileActivity : ComponentActivity() {
-    internal class Held : ViewModel() {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        var incoming: SettingsImport? = null
-        override fun onCleared() = scope.cancel()
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val held = ViewModelProvider(this)[Held::class.java]
-        // Kept while the screen turns, so that a file is read once and what was done can still be undone.
-        val incoming = held.incoming ?: SettingsImport(applicationContext, held.scope).also { held.incoming = it; take(it) }
+        val incoming = ViewModelProvider(this)[HeldImport::class.java].of(this, ::take)
         setContent {
             HexTheme {
                 DressWindow(this)

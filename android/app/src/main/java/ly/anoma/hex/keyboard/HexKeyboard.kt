@@ -453,7 +453,7 @@ class HexKeyboard : InputMethodService() {
         annotated?.look()
         main.removeCallbacks(resumeTyping)
         if (ly.anoma.hex.own.PhoneWriter.preferred(this) || ly.anoma.hex.own.Moves.of(this).phraseModel == 2)
-            ly.anoma.hex.own.PhoneWriter.run { if (info.packageName == packageName) inside(); foreground() }
+            ly.anoma.hex.own.PhoneWriter.run { front = info.packageName.orEmpty(); if (front == packageName) inside(); foreground() }
         if (!restarting && !engine.exerciseField) main.post { if (isInputViewShown && !engine.exerciseField) hints.lookAround() }
         matchNavigationBar()
         clips.expireClips()

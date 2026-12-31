@@ -4,18 +4,11 @@
 #include <cmath>
 #include <vector>
 
+#include "jnitext.h"
 #include "voice.h"
 #include "voiceprint.h"
 
 // The keyboard's side of voice.h (own/speech/Voices.kt) and voiceprint.h (own/meeting/MeetingVoices.kt).
-
-static std::string text(JNIEnv *env, jbyteArray from) {
-    std::string out;
-    if (!from) return out;
-    out.resize(env->GetArrayLength(from));
-    if (!out.empty()) env->GetByteArrayRegion(from, 0, static_cast<jsize>(out.size()), reinterpret_cast<jbyte *>(&out[0]));
-    return out;
-}
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_ly_anoma_hex_own_Voices_00024Native_open(JNIEnv *env, jobject, jbyteArray file, jbyteArray family, jbyteArray language, jint threads) {
