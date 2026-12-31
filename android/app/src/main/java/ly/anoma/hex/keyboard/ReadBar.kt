@@ -67,11 +67,11 @@ internal class ReadBar(context: Context, stop: () -> Unit, private val toggle: (
         }
     }
     private val pauseIcon = ImageView(context)
-    private val pauseKey = key(pauseIcon, VoiceShape.Square, toggle)
+    private val pauseKey = barKey(context, pauseIcon, VoiceShape.Square, toggle)
 
     init {
         gravity = Gravity.CENTER_VERTICAL
-        addView(key(ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_cancel)) }, VoiceShape.Scallop, stop)
+        addView(barKey(context, ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_cancel)) }, VoiceShape.Scallop, stop)
             .apply { contentDescription = context.getString(R.string.read_stop) }, LayoutParams(dp(50), -1))
         line.apply {
             useInter(450); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); includeFontPadding = false; setTextColor(context.getColor(R.color.ink))
@@ -98,13 +98,16 @@ internal class ReadBar(context: Context, stop: () -> Unit, private val toggle: (
     }
     fun beat() { beatAt = SystemClock.uptimeMillis(); line.invalidate() }
 
-    private fun key(icon: ImageView, shape: VoiceShape, act: () -> Unit) = FrameLayout(context).apply {
-        isFocusable = true
-        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, shape, context.getColor(R.color.modifier)) },
-            FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
-        icon.imageTintList = ColorStateList.valueOf(context.getColor(R.color.ink))
-        addView(icon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-        voiceClick(action = act)
-    }
     private companion object { const val BEAT_MS = 520f }
+}
+
+/** A round key at the end of a bar that stands in the strip's place. */
+internal fun barKey(context: Context, icon: ImageView, shape: VoiceShape, act: () -> Unit): View = FrameLayout(context).apply {
+    fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
+    isFocusable = true
+    addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, shape, context.getColor(R.color.modifier)) },
+        FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
+    icon.imageTintList = ColorStateList.valueOf(context.getColor(R.color.ink))
+    addView(icon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+    voiceClick(action = act)
 }

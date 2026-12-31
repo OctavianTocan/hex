@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.FileObserver
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.service.quicksettings.TileService
 import android.content.ComponentName
 import java.util.concurrent.Executors
@@ -12,6 +13,9 @@ import java.util.concurrent.Executors
  * bound to it, and whether it is still true is asked of the lock. */
 internal object MeetingLink {
     @Volatile var live: LiveMeeting? = null
+        private set
+    /** When a recorder last said that it is there, on [SystemClock.elapsedRealtime]. */
+    @Volatile var seen = 0L
         private set
     /** Told on the main thread. */
     val heard = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
@@ -38,6 +42,7 @@ internal object MeetingLink {
             val now = runCatching { MeetingStore(app).live() }.getOrNull()
             if (now == null && live == null) return@execute
             live = now
+            if (now != null) seen = SystemClock.elapsedRealtime()
             main.post { heard.forEach { it() } }
             runCatching { TileService.requestListeningState(app, ComponentName(app, MeetingTile::class.java)) }
         }

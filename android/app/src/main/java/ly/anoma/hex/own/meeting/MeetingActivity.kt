@@ -43,8 +43,8 @@ import ly.anoma.hex.*
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.hexClip
 
-/** Starts, stops and shows meetings. A microphone may only stay on in the background when a screen in sight started it, so every
- * way to record comes through here, and only after a tap. */
+/** Starts, stops and shows meetings. A microphone may only stay on in the background when h4x was in sight as it started, so every way
+ * to record comes through here or [MeetingStart], and only after a tap. */
 class MeetingActivity : ComponentActivity() {
     private val store by lazy { MeetingStore(this) }
     private var shown by mutableStateOf<String?>(null)

@@ -29,7 +29,7 @@ import ly.anoma.hex.own.MeetingRules.RATE
 import ly.anoma.hex.speech.SpeechModel
 
 /** Records a meeting from the phone's microphone and writes its words, in a process of its own, so that nothing the keyboard does
- * ends it. It starts only from [MeetingActivity], after a tap; it never starts itself again. One thread listens and one writes:
+ * ends it. It starts only from [MeetingStart] or [MeetingActivity], after a tap; it never starts itself again. One thread listens and one writes:
  * the listener never waits for the writer. */
 class MeetingService : Service() {
     private val main = Handler(Looper.getMainLooper())

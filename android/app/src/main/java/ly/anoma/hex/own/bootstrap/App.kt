@@ -13,6 +13,7 @@ class App : Application() {
         Crashes.guard("settings-file", Unit) { SettingsFile.recover(this) }
         KeyboardStats.attach(noBackupFilesDir)
         MeetingLink.start(this)
+        BarTool.bringMeeting(this)
         // Older versions could enable the recognizer solely for Android's assistant role.
         val old = getSharedPreferences("own-assistant", MODE_PRIVATE)
         if (old.getBoolean("enabledRecognizer", false)) Crashes.guard("recognizer", Unit) {
