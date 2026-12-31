@@ -1,7 +1,7 @@
 """Bind named playback rules to the actual editor/service/AudioTrack code, not to an arbitrary app."""
 from pathlib import Path
 root=Path(__file__).resolve().parents[3]; src=root/'android/app/src/main/java/ly/anoma/hex'
-service=(src/'own/speech/PlaybackService.kt').read_text(); read=(src/'own/speech/ReadAloud.kt').read_text(); voice=(src/'own/speech/Voicing.kt').read_text(); bar=(src/'keyboard/ReadBar.kt').read_text(); keyboard=(src/'keyboard/KeyboardView.kt').read_text(); manifest=(root/'android/app/src/main/AndroidManifest.xml').read_text()
+service=(src/'own/speech/PlaybackService.kt').read_text(); read=(src/'own/speech/ReadAloud.kt').read_text(); voice=(src/'own/speech/Voicing.kt').read_text(); bar=(src/'keyboard/ReadBar.kt').read_text(); keyboard=(src/'keyboard/KeyboardView.kt').read_text(); ime=(src/'keyboard/HexKeyboard.kt').read_text(); settings=(src/'own/settings/VoicesPage.kt').read_text(); manifest=(root/'android/app/src/main/AndroidManifest.xml').read_text()
 assert 'FOREGROUND_SERVICE_MEDIA_PLAYBACK' in manifest and 'android:name=".own.PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback"' in manifest
 assert 'startForegroundService(PlaybackService.intent(context, next.ticket))' in service and 'startForeground(NOTE, note(wanted), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)' in service
 assert 'if (Playback.owns(wanted)) Playback.ready(wanted, this) else retire(wanted, startId)' in service and 'rules.ready(ticket)' in service
@@ -20,4 +20,6 @@ assert 'progress.stalled(SystemClock.elapsedRealtime(), head, waiting)' in voice
 assert 'if (!audibleSamples || synchronized(lock) { written <= 0L }) return fail()' in voice and 'if (out.sampleRate != rate) return false' in voice
 assert 'ReadAloud.State.Blocked -> context.getString(R.string.read_blocked)' in bar and 'ReadAloud.State.Stalled -> context.getString(R.string.read_stalled)' in bar
 assert 'val text = when (val found = ime.engine.readable())' in keyboard and 'reading?.first?.stop()' in keyboard
+assert 'fun retireReader() { if (reading != null || conversation != null) freeStrip() }' in keyboard and ime.count('view?.retireReader()')==2
+assert 'view?.reset()' in ime and 'Lifecycle.Event.ON_STOP) quiet()' in settings
 print('Playback bindings: explicit visible reader launches nonexported playback-only service, exact ticket/stop, focus-before-audio and actual progress before words, paused/terminal close, bounded PCM stall, generic notification, trial/fallback and error display.')

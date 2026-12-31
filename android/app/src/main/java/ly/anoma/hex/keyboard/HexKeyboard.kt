@@ -453,6 +453,7 @@ class HexKeyboard : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        view?.retireReader()
         view?.clearPreviews()
         editorPreview.newField()
         view?.newGrammarField()
@@ -1014,6 +1015,7 @@ class HexKeyboard : InputMethodService() {
         if (level >= TRIM_MEMORY_BACKGROUND || level in TRIM_MEMORY_RUNNING_LOW until TRIM_MEMORY_UI_HIDDEN) ly.anoma.hex.own.Language.freeAll()
     }
     override fun onDestroy() {
+        view?.retireReader()
         ly.anoma.hex.own.Crashes.recover = null
         annotated?.close()
         ly.anoma.hex.own.Language.freeAll(); ly.anoma.hex.own.KeySounds.leave()
