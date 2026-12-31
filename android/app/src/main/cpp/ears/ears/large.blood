@@ -53,6 +53,8 @@ pub struct Large {
     told: Vec<u64>,
     /// The language that Whisper writes in English, "*" for any, "" for none.
     pub english: str,
+    /// A long recording is heard piece after piece, not as many at a time as there are threads: slower, in less memory.
+    pub single: bool,
 }
 
 /// From now on: the languages to choose among when none is given, and the user's own words.
@@ -107,7 +109,7 @@ fn read(b: [u8], path: str, vad: [u8]) -> Large needs { ears.stop.Stop, ears.car
     // taken out rather than matched, which would copy it all
     let vad = parts[0].vad.pop() catch { _ => fail ears.tensors.Wrong { why: parts[0].wrong.clone() } }
     let kind = parts[1].kind.pop() catch { _ => fail ears.tensors.Wrong { why: parts[1].wrong.clone() } }
-    Large { kind, vad: [vad], hark: Vec.new(), language: "", among: Vec.new(), shut: Vec.new(), said: Vec.new(), own: Vec.new(), told: Vec.new(), english: "" }
+    Large { kind, vad: [vad], hark: Vec.new(), language: "", among: Vec.new(), shut: Vec.new(), said: Vec.new(), own: Vec.new(), told: Vec.new(), english: "", single: false }
 }
 
 struct Read { kind: Vec<Kind>, vad: Vec<ears.vad.Vad>, wrong: str }
@@ -201,13 +203,22 @@ fn Large.said(m: Large, x: [f32], speech: [bool]) -> Vec<ears.text.Word> needs {
     let first: Vec<ears.text.Word> = []
     if last == 0 { return first }
     if speech.len() <= ONCE { first = m.piece(x, 0, speech.len(), last) } else {
-        let cuts = ears.whole.pieces(speech, std.tasks.Tasks.width())
-        let heard = std.tasks.par_map_dynamic(cuts, 1) { c => m.piece(x, early(speech, c.0), c.1, last) }
-        for ws in heard { for w in ws { first.push(w.clone()) } }
+        let cuts: Vec<(u64, u64)> = []
+        for c in ears.whole.pieces(speech, if m.single { 1 } else { std.tasks.Tasks.width() }) { cuts.push((early(speech, c.0), c.1)) }
+        for ws in m.pieces(x, cuts, last) { for w in ws { first.push(w.clone()) } }
     }
     let holes = ears.whole.skipped(first, speech)
-    let found = std.tasks.par_map_dynamic(holes, 1) { h => m.piece(x, h.1, h.2, last) }
-    ears.whole.filled(first, holes, found)
+    let again: Vec<(u64, u64)> = []
+    for h in holes { again.push((h.1, h.2)) }
+    ears.whole.filled(first, holes, m.pieces(x, again, last))
+}
+
+/// The words of each piece, from one frame to another.
+fn Large.pieces(m: Large, x: [f32], ps: [(u64, u64)], last: u64) -> Vec<Vec<ears.text.Word>> needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
+    if !m.single { return std.tasks.par_map_dynamic(ps, 1) { p => m.piece(x, p.0, p.1, last) } }
+    let out: Vec<Vec<ears.text.Word>> = []
+    for p in ps { out.push(m.piece(x, p.0, p.1, last)) }
+    out
 }
 
 /// The words from frame `a` to `b`.

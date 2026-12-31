@@ -38,6 +38,9 @@ pub fn Model.tell(mut m: Model, among: [str], own: [str], english: str) {
     }
 }
 
+/// `on`: a larger model is to take less memory for a long recording, and more time.
+pub fn Model.spare(mut m: Model, on: bool) { if m.large.len() > 0 { m.large[0].single = on } }
+
 /// What is said in `x` (16 kHz), all at once. `code`: its language ("fr"), or "" when a larger model may find it.
 pub fn Model.words(mut m: Model, x: [f32], code: str) -> str needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } fails { ears.tensors.Wrong } {
     if m.large.len() > 0 {

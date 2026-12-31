@@ -23,8 +23,8 @@ internal object Ears {
     const val TINY_MEMORY = 170_000_000L
     /** Times it was at work when the app ended, one after another. */
     private const val LOST = "lost ${BuildConfig.VERSION_CODE}"
-    /** What the files of the models with a language model in them call their design. */
-    private val LARGE = listOf("qwen3_asr", "canary_qwen", "granite_speech", "voxtral")
+    /** Free memory below which a long recording is heard piece after piece, not four at a time, which takes up to 450 MB more. */
+    private const val PLENTY = 500_000_000L
     /** Models it couldn't run, in this version of the app. */
     private const val REFUSED = "refused"
     /** It wrote something since the app started, so it won't end the app at its first step. */
@@ -45,7 +45,7 @@ internal object Ears {
 
     /** [model]: its id, or the name of one of Hex's own files. */
     fun runs(context: Context, model: String) = offered && instead(context, model) == null
-    /** Why the older engine has [model] now, null while this one does. Whether there is the memory only shows when it opens. */
+    /** Why the older engine has [model] now, null while this one does. */
     fun instead(context: Context, model: String) = when {
         !on(context) -> Instead.Off
         broken(context) -> Instead.Ended
@@ -53,8 +53,7 @@ internal object Ears {
         else -> null
     }
     /** After the name of a model that an older engine has. */
-    fun older(context: Context, model: String, short: Boolean) = if (!offered) "" else " · older engine: " +
-        (instead(context, model) ?: if (short) Instead.Memory else Instead.Failed).why
+    fun older(context: Context, model: String) = if (!offered) "" else " · older engine: " + (instead(context, model) ?: Instead.Failed).why
     private fun refused(context: Context) = kept(context).getStringSet(REFUSED, null).orEmpty()
     private fun mark(model: String) = "${BuildConfig.VERSION_CODE} $model"
     fun refuse(context: Context, model: String) = kept(context).edit { putStringSet(REFUSED, refused(context).filter { it.startsWith("${BuildConfig.VERSION_CODE} ") }.toSet() + mark(model)) }
@@ -70,18 +69,6 @@ internal object Ears {
         if (made is String) proved = true
         kept.edit { if (made is String) remove(LOST) else putInt(LOST, before) }
         return made
-    }
-
-    /** Whether there is the memory to open [file] now. For Whisper it takes more than whisper.cpp does, 649 MB for Whisper Small
-     * against 380, and for the models with a language model in them, which transcribe.cpp leaves in their file, up to 1.3 times the file;
-     * the others take about as much as before, and what they need is asked before this. */
-    fun room(context: Context, file: File): Boolean {
-        val start = ByteArray(4096).also { bytes -> file.inputStream().use { it.read(bytes) } }.toString(Charsets.ISO_8859_1)
-        return when {
-            start.startsWith("lmgg") || "whisper" in start -> OwnSpeech.roomFor(context, file.length() * 11 / 5 + 230_000_000)
-            LARGE.any { it in start } -> OwnSpeech.roomFor(context, file.length() * 13 / 10 + 250_000_000)
-            else -> true
-        }
     }
 
     /** A session, 0 when it can't run this file. */
@@ -102,7 +89,8 @@ internal object Ears {
      * English, "*" for any. [times]: when each word was said comes after the text, as from Parakeet.decode. */
     fun decode(context: Context, session: Long, pcm: ShortArray, count: Int, language: String?, among: List<String>, words: List<String>, job: Long,
                english: String = "", times: Boolean = false): String? {
-        val told = listOf(language.orEmpty(), among.joinToString(","), english, if (times) "times" else "") + words.map { it.replace('\n', ' ') }
+        val how = listOfNotNull("times".takeIf { times }, "spare".takeIf { !OwnSpeech.roomFor(context, PLENTY) }).joinToString(" ")
+        val told = listOf(language.orEmpty(), among.joinToString(","), english, how) + words.map { it.replace('\n', ' ') }
         return watched(context) { Native.decode(session, pcm, count, told.joinToString("\n").encodeToByteArray(), job)?.decodeToString()?.trim() }
     }
 
@@ -121,5 +109,5 @@ internal object Ears {
 /** Why an older engine wrote a dictation, or would. */
 internal enum class Instead(val why: String) {
     Off("Blood STT is off"), Ended("Blood STT ended the app twice"),
-    Failed("Blood STT failed with this model"), Memory("too little memory for Blood STT")
+    Failed("Blood STT failed with this model")
 }
