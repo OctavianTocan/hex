@@ -46,6 +46,12 @@ internal object VocabularyLearning {
             println("$lang packs=${selected.size}, old protected unknown tokens=${known.size}, new contextual single terms=${corrected.packTerms!!.size}, all/subset/no actual correction parity; ${(System.nanoTime()-begin)/1000000}ms")
         }
         val a=VocabularyPacks.Pack("lab","en","test","fixture",setOf("matrix","engine"),listOf("Qubexor","red Xerop","Hyphen-Fragment"),emptyList())
+        val ra=VocabularyPacks.Pack("ra","en","fixture","one",setOf("matrix","engine"),emptyList(),listOf(VocabularyPacks.Rule("labexample","LabExample",2)))
+        val rb=VocabularyPacks.Pack("rb","en","fixture","two",setOf("ocean","reef"),emptyList(),listOf(VocabularyPacks.Rule("labexample","LabExample",2)))
+        val joined=VocabularyPacks.Index(listOf(ra,rb))
+        check(joined.apply("matrix ocean labexample","en")=="matrix ocean labexample")
+        check(joined.apply("matrix engine labexample","en")=="matrix engine LabExample")
+        check(joined.apply("ocean reef labexample","en")=="ocean reef LabExample")
         val terms=VocabularyPacks.TypingTerms(listOf(a))
         check(terms.completions("qube","matrix engine ")==listOf("Qubexor"))
         check(terms.completions("qube","ordinary text ").isEmpty());check(terms.completions("qubexo","")==listOf("Qubexor"))

@@ -141,8 +141,10 @@ internal object VocabularyPacks {
             var best = 0; var close: String? = null; var tied = false
             var sure: String? = null; var several = false
             for ((written, needs) in found) {
-                val score = around.count { word -> needs.any { word in it.near } }
-                if (score > 0 && score >= needs.minOf { it.least }) {
+                // Never combine unrelated topic words from several packs to satisfy one pack's requirement.
+                // Every rule must independently see its own minimum contextual evidence.
+                val score=needs.maxOfOrNull { need -> around.count { it in need.near }.let{if(it>=need.least)it else 0} }?:0
+                if (score > 0) {
                     if (score > best) { best = score; close = written; tied = false } else if (score == best) tied = true
                 } else if (needs.any { it.least == 0 }) { several = sure != null; if (sure == null) sure = written }
             }
