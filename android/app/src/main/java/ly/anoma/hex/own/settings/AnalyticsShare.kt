@@ -47,6 +47,8 @@ internal object AnalyticsCopy {
             appendLine("\"settings\" lists fixed switches and keyboard language codes plus counts of enabled pack categories.")
             appendLine("Decoder opportunities and candidates describe eligible word boundaries, not measured accuracy. The episode value links related outcomes within a run using a random namespace, not a user or device ID.")
             appendLine("Learning records include bounded status categories and aggregate dictionary/habit counts, never entries. Dictionary timing and Java heap are recorded only with local analytics enabled.")
+            appendLine("wordScoreBucket describes the decoder's literal-word cost (0 below 4, 1 below 7, 2 below 10, 3 higher, 4 unavailable). languageConfidence describes separation between two model costs (0 near tie, 1 weak, 2 moderate, 3 strong or one language). Neither is a calibrated probability.")
+            appendLine("visibleOptions and visiblePackOptions count displayed strip slots, not the entire dictionary search. rank is one-based display order. Java heap MiB is not total device RAM.")
             appendLine("Not included: typed or spoken words, audio, tap positions, app names, profile names.")
         }
     }
