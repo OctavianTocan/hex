@@ -27,4 +27,5 @@ for path, gate in [('build.sh','attest'),('publish.sh','check-artifact')]:
     assert 'verify/apk_identity.py' in text and 'read -r package minimum <<< "$identity"' in text
     assert text.index('verify/apk_identity.py') < text.index('release_receipt.py" '+gate)
     assert '--min-sdk "$minimum"' in text and '--package "$package"' in text
+    if gate=='attest': assert text.index('verify/apk_identity.py') < text.index('> "$out/version"')
 print(f'{len(cases)} actual APK identity parser controls, old/new spellings and missing/duplicate/target-only/refused SDK, both signer and publisher bound; 0 broken.')

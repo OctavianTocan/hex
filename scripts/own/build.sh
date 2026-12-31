@@ -77,10 +77,10 @@ python3 -I "$own/verify/native_names.py" "$apk" "$tools/dexdump" || stop "The ap
 # Play Protect refuses apps from outside Google Play that declare one of these.
 declares=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk")
 if grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|(READ|RECEIVE)_SMS' <<< "$declares"; then stop "Play Protect would refuse this app."; fi
-printf '%s\n%s\n%s\n' "$code" "$name" "$(g rev-parse HEAD)" > "$out/version"
 badging=$("$tools/aapt2" dump badging "$apk")
 identity=$(python3 -I "$own/verify/apk_identity.py" <<< "$badging") || stop "Read the exact signed APK package and minimum SDK before release."
 read -r package minimum <<< "$identity"
+printf '%s\n%s\n%s\n' "$code" "$name" "$(g rev-parse HEAD)" > "$out/version"
 python3 -I "$own/verify/release_receipt.py" attest --prepared "$prepared" --receipt "$out/release-verification.json" --apk "$apk" --version-file "$out/version" --package "$package" --min-sdk "$minimum" --changelog true --ears true || { rm -f "$out/version"; stop "The exact signed own APK did not match its QA evidence. Rebuild only after repairing the named mismatch."; }
 
 say "Built $name ($code), $(du -h "$apk" | cut -f1)"
