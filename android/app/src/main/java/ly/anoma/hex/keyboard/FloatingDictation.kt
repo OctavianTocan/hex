@@ -3,21 +3,14 @@ package ly.anoma.hex.keyboard
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
-import android.text.TextUtils
 import android.view.Gravity
-import android.view.View
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.view.WindowManager
 import android.view.WindowInsets
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.PopupWindow
-import android.widget.TextView
-import ly.anoma.hex.R
 import ly.anoma.hex.own.Moves
-import ly.anoma.hex.own.VoiceShape
 import ly.anoma.hex.speech.SpeechPhase
-import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
 /** An optional, IME-token-attached dictation control, above the composer while h4x is visible.
@@ -27,43 +20,21 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
     private val context = host.context
     private val moves = Moves.of(context)
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
-    private val scope = DotScopeView(context)
     private val where = IntArray(2)
     private val lastBox = Rect()
+    private var area: PillPlacement.Area? = null
+    private var actualBox: PillPlacement.Box? = null
+    private val drag = FloatingDrag()
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var phase = SpeechPhase.Idle
     private var session = -1
     private var connection: android.view.inputmethod.InputConnection? = null
-    private val mic = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_own_dictate) }, VoiceShape.Scallop) {
-        if (owns() && phase == SpeechPhase.Idle) ime.beginSpeech()
-    }.apply { contentDescription = context.getString(R.string.floating_dictation) }
-    private val cancel = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_cancel) }, VoiceShape.Round) {
-        if (owns() && phase != SpeechPhase.Idle) ime.cancelSpeech()
-    }.apply { contentDescription = context.getString(R.string.voice_only_back) }
-    private val done = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_check) }, VoiceShape.Square) {
-        if (owns() && phase in setOf(SpeechPhase.Opening, SpeechPhase.Listening)) ime.finishSpeech()
-    }.apply { contentDescription = context.getString(R.string.keyboard_finish_dictation) }
-    private val label = TextView(context).apply {
-        useInter(500); textSize = 12f; includeFontPadding = false; gravity = Gravity.CENTER
-        setTextColor(context.getColor(R.color.ink)); isSingleLine = true; ellipsize = TextUtils.TruncateAt.START
-        setPadding(dp(6), 0, dp(6), 0)
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-    }
-    private val well = FrameLayout(context).apply {
-        background = GradientDrawable().apply { setColor(context.getColor(R.color.key)); cornerRadius = dp(24).toFloat() }
-        clipToOutline = true
-        addView(scope, FrameLayout.LayoutParams(-1, -1))
-        addView(label, FrameLayout.LayoutParams(-1, dp(18), Gravity.BOTTOM))
-    }
-    private val active = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(cancel, LinearLayout.LayoutParams(dp(48), -1))
-        addView(well, LinearLayout.LayoutParams(0, dp(44), 1f))
-        addView(done, LinearLayout.LayoutParams(dp(48), -1))
-    }
-    private val content = FrameLayout(context).apply {
-        addView(active, FrameLayout.LayoutParams(-1, -1))
-        addView(mic, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
-    }
+    private val content = FloatingSurface(context, FloatingSurface.Actions(
+        mic = { if (owns() && phase == SpeechPhase.Idle) ime.beginSpeech() },
+        cancel = { if (owns() && phase != SpeechPhase.Idle) ime.cancelSpeech() },
+        finish = { if (owns() && phase in setOf(SpeechPhase.Opening, SpeechPhase.Listening)) ime.finishSpeech() },
+        touch = ::moveHandle, canMove = ::owns, reset = ::resetPosition, nudge = ::nudge,
+    ))
     private val popup = PopupWindow(content, dp(48), dp(52), false).apply {
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         isTouchable = true; isOutsideTouchable = false; isTouchModal = false
@@ -81,70 +52,89 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
     fun status(next: SpeechPhase) {
         if (!allowed()) { dismiss(); return }
         val switched = (phase == SpeechPhase.Idle) != (next == SpeechPhase.Idle)
-        val opening = phase == SpeechPhase.Idle && next != SpeechPhase.Idle || next == SpeechPhase.Opening
-        if (opening || next == SpeechPhase.Idle) { scope.clear(); label.text = "" }
         phase = next
-        val idle = next == SpeechPhase.Idle
-        mic.visibility = if (idle) View.VISIBLE else View.GONE
-        active.visibility = if (idle) View.GONE else View.VISIBLE
-        if (switched && android.animation.ValueAnimator.areAnimatorsEnabled()) {
-            val target = if (idle) mic else active
-            target.animate().cancel(); target.alpha = .45f; target.animate().alpha(1f).setDuration(150).start()
-        }
-        done.isEnabled = next != SpeechPhase.Transcribing
-        done.alpha = if (done.isEnabled) 1f else .4f
-        done.contentDescription = context.getString(if (done.isEnabled) R.string.keyboard_finish_dictation else R.string.h4x_finishing)
-        if (!idle) {
-            scope.run(thinking = next == SpeechPhase.Transcribing)
-            if (next == SpeechPhase.Transcribing) label.setText(R.string.h4x_finishing)
-        }
+        if (switched) drag.cancel()
+        content.status(next)
         arrange()
     }
 
     fun heard(words: String) {
         if (!owns() || phase != SpeechPhase.Listening || !popup.isShowing || !moves.liveWords) return
-        label.text = words.takeLast(120).dropWhile { it.isLowSurrogate() }.replace('\n', ' ')
+        content.heard(words)
     }
-    fun suppressWords() { label.text = "" }
-    fun level(value: Float) { if (popup.isShowing && owns()) scope.push(value) }
+    fun suppressWords() = content.heard("")
+    fun level(value: Float) { if (popup.isShowing && owns()) content.level(value) }
 
     /** A layout, rotation or field change may shift the composer. The popup uses only its own tiny rectangle; everything
      * else remains touchable by the app. No full-size transparent input catcher is ever created. */
     fun arrange() { host.removeCallbacks(place); if (allowed()) host.post(place) else dismiss() }
+    /** Only the actual handle owns a drag. A microphone tap still belongs to the existing speech action. */
+    private fun moveHandle(event: MotionEvent): Boolean {
+        if (!owns()) { drag.cancel(); return false }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> drag.down(actualBox, event.rawX, event.rawY)
+            MotionEvent.ACTION_POINTER_DOWN -> { drag.interrupt(); position() }
+            MotionEvent.ACTION_MOVE -> {
+                if (drag.move(area, event.rawX, event.rawY, slop, moves.floatingAnchor)) ButtonFeel.hold(context)
+                if (drag.draft != null) position()
+            }
+            MotionEvent.ACTION_UP -> when (val release = drag.up()) {
+                is FloatingDrag.Release.Save -> if (owns()) { moves.floatingAnchor = release.anchor; position() }
+                FloatingDrag.Release.Reset -> content.resetHandle()
+                FloatingDrag.Release.None -> Unit
+            }
+            MotionEvent.ACTION_CANCEL -> { drag.cancel(); position() }
+        }
+        return true
+    }
+    private fun resetPosition() { drag.cancel(); moves.floatingAnchor = FloatingAnchor.DEFAULT; position() }
+    private fun nudge(x: Int, y: Int) {
+        val a = area ?: return; val b = actualBox ?: return
+        moves.floatingAnchor = FloatingAnchor.from(a, b, b.x + dp(x).toFloat(), b.y + dp(y).toFloat(), moves.floatingAnchor)
+        position()
+    }
     private fun position() {
         if (!allowed() || rejected == ime.editorSession) return dismiss()
         if (!owns() && popup.isShowing) dismiss()
-        val bounds = ime.getSystemService(android.view.WindowManager::class.java)?.maximumWindowMetrics?.bounds ?: return
+        val metrics = ime.getSystemService(WindowManager::class.java)?.currentWindowMetrics ?: return dismiss()
+        val bounds = metrics.bounds
         host.getLocationOnScreen(where)
-        val topInset = host.rootWindowInsets?.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())?.top ?: 0
-        val left = maxOf(bounds.left, where[0]) + dp(8)
-        val right = minOf(bounds.right, where[0] + host.width) - dp(8)
-        val width = minOf(dp(if (phase == SpeechPhase.Idle) 48 else 240), right - left)
-        val height = dp(52)
-        // Above the keyboard and usual one-line composer; don't block a compact/split keyboard or place over status bars.
-        val top = bounds.top + topInset + dp(4)
-        val y = where[1] - height - dp(52)
-        if (width < dp(if (phase == SpeechPhase.Idle) 48 else 144) || y < top) return dismiss()
-        val x = right - width
+        val mask = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+        val bars = metrics.windowInsets.getInsetsIgnoringVisibility(mask)
+        val root = host.rootWindowInsets?.getInsetsIgnoringVisibility(mask)
+        val left = maxOf(bounds.left + maxOf(bars.left, root?.left ?: 0), where[0]) + dp(8)
+        val right = minOf(bounds.right - maxOf(bars.right, root?.right ?: 0), where[0] + host.width) - dp(8)
+        val top = bounds.top + maxOf(bars.top, root?.top ?: 0, dp(24)) + dp(4)
+        // Stop above the actual keyboard and a usual one-line composer. Never cover keys or gesture/navigation controls.
+        val bottom = where[1] - dp(52)
+        val available = PillPlacement.Area(left, top, right - left, bottom - top)
+        val size = moves.floatingSize
+        content.setLook(size, moves.floatingOpacity)
+        val side = FloatingLook.scale(48, size)
+        val height = dp(FloatingLook.scale(52, size))
+        val idle = phase == SpeechPhase.Idle
+        val wanted = dp(side + if (idle) side else FloatingLook.width(moves.floatingWidth, side))
+        val minimum = dp(if (idle) side * 2 else side * 3 + 48)
+        val placedBox = (drag.draft ?: moves.floatingAnchor).fit(available, wanted, height, minimum) ?: return dismiss()
         session = ime.editorSession; connection = ime.currentInputConnection
         val placed = runCatching {
             if (popup.isShowing) {
-                if (lastBox.left != x || lastBox.top != y || lastBox.width() != width || lastBox.height() != height) popup.update(x, y, width, height)
-            }
-            else {
-                popup.width = width; popup.height = height
-                popup.showAtLocation(host, Gravity.TOP or Gravity.LEFT, x, y)
+                if (lastBox.left != placedBox.x || lastBox.top != placedBox.y || lastBox.width() != placedBox.w || lastBox.height() != placedBox.h)
+                    popup.update(placedBox.x, placedBox.y, placedBox.w, placedBox.h)
+            } else {
+                popup.width = placedBox.w; popup.height = placedBox.h
+                popup.showAtLocation(host, Gravity.TOP or Gravity.LEFT, placedBox.x, placedBox.y)
             }
         }.isSuccess
         if (!placed) { rejected = session; dismiss() }
-        else lastBox.set(x, y, x + width, y + height)
+        else { area = available; actualBox = placedBox; lastBox.set(placedBox.x, placedBox.y, placedBox.x + placedBox.w, placedBox.y + placedBox.h) }
     }
 
     /** @cc: no content or interactive window survives a field/window exit. Pending positioning is cancelled too. */
     fun dismiss() {
         host.removeCallbacks(place)
         runCatching { popup.dismiss() }
-        scope.clear(); label.text = ""; phase = SpeechPhase.Idle; lastBox.setEmpty()
+        content.clear(); phase = SpeechPhase.Idle; lastBox.setEmpty(); area = null; actualBox = null; drag.cancel()
         session = -1; connection = null
     }
 }

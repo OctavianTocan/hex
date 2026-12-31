@@ -320,6 +320,23 @@ private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, s
     }
 }
 
+/** Render the actual native surface without editor ownership, grant, recorder or any action callbacks. */
+@Composable
+private fun FloatingSample(size: Int, width: Int, opacity: Int, recording: Boolean, scene: Scene) {
+    val side = ly.anoma.hex.keyboard.FloatingLook.scale(48, size)
+    val wanted = side + if (recording) ly.anoma.hex.keyboard.FloatingLook.width(width, side) else side
+    val height = ly.anoma.hex.keyboard.FloatingLook.scale(52, size)
+    val sample = stringResource(R.string.floating_preview_words)
+    // The Settings card is its own small safe viewport; the real popup clamps to the actual editor viewport.
+    Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        androidx.compose.runtime.key(scene) {
+            AndroidView(factory = { ly.anoma.hex.keyboard.FloatingSurface(it) }, modifier = Modifier.width(wanted.dp).height(height.dp),
+                update = { view -> view.setLook(size, opacity); view.preview(recording, sample) })
+        }
+    }
+    Label(stringResource(R.string.floating_preview_note), size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+}
+
 /** Settings › Dictation › While you speak: the picture in the bar, and the words that come while they are said. */
 @Composable
 internal fun ScenePage(customize: () -> Unit) {
@@ -338,6 +355,10 @@ internal fun ScenePage(customize: () -> Unit) {
     }) }
     var live by remember { mutableStateOf(moves.liveWords) }
     var floating by remember { mutableStateOf(moves.floatingVoice) }
+    var floatingSize by remember { mutableIntStateOf(moves.floatingSize) }
+    var floatingWidth by remember { mutableIntStateOf(moves.floatingWidth) }
+    var floatingOpacity by remember { mutableIntStateOf(moves.floatingOpacity) }
+    var previewRecording by remember { mutableStateOf(false) }
     Heading(R.string.voice_layout)
     Choice(listOf(R.string.voice_standard, R.string.voice_compact, R.string.voice_expanded), layout) {
         layout = it
@@ -351,6 +372,21 @@ internal fun ScenePage(customize: () -> Unit) {
     }), size = 14, muted = true, mod = Modifier.padding(horizontal = 10.dp))
     Card {
         Toggle(stringResource(R.string.floating_dictation), stringResource(R.string.floating_dictation_detail), floating, noteLines = Int.MAX_VALUE) { floating = it; moves.floatingVoice = it }
+        ly.anoma.hex.Needs(floating, R.string.floating_dictation) {
+            Rule(); Percent(R.string.floating_size, floatingSize, ly.anoma.hex.keyboard.FloatingLook.SIZE, { floatingSize = it }) { moves.floatingSize = floatingSize }
+            Rule(); Percent(R.string.floating_width, floatingWidth, ly.anoma.hex.keyboard.FloatingLook.WIDTH, { floatingWidth = it }) { moves.floatingWidth = floatingWidth }
+            Rule(); Entry(stringResource(R.string.floating_reset_position), action = { moves.floatingAnchor = ly.anoma.hex.keyboard.FloatingAnchor.DEFAULT })
+        }
+        Rule(); Percent(R.string.floating_opacity, floatingOpacity, ly.anoma.hex.keyboard.FloatingLook.OPACITY, { floatingOpacity = it }) { moves.floatingOpacity = floatingOpacity }
+        Label(stringResource(R.string.floating_opacity_detail), size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        if (floating) {
+            Rule()
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(stringResource(R.string.floating_preview), mod = Modifier.weight(1f))
+                ly.anoma.hex.Action(stringResource(if (previewRecording) R.string.floating_preview_idle else R.string.floating_preview_recording)) { previewRecording = !previewRecording }
+            }
+            FloatingSample(floatingSize, floatingWidth, floatingOpacity, previewRecording, chosen)
+        }
         Rule()
         Toggle(stringResource(R.string.own_live), stringResource(R.string.own_live_detail), live, default = true, noteLines = Int.MAX_VALUE) { live = it; moves.liveWords = it }
         ly.anoma.hex.Needs(live, R.string.own_live) { Rule(); Entry(stringResource(R.string.own_live_style), value = "›", action = customize) }

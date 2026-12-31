@@ -3,6 +3,8 @@ package ly.anoma.hex.own
 import android.content.Context
 import androidx.core.content.edit
 import ly.anoma.hex.R
+import ly.anoma.hex.keyboard.FloatingAnchor
+import ly.anoma.hex.keyboard.FloatingLook
 
 /** What a key itself does under the finger, besides changing its colour. */
 internal enum class Press(val title: Int) {
@@ -25,6 +27,7 @@ internal enum class WordMove(val title: Int) {
 /** Everything about how the keyboard moves. Nothing here needs the keys to be made again: each is looked at when it is used. */
 internal class Moves private constructor(context: Context) {
     private val saved = context.getSharedPreferences("own.moves", Context.MODE_PRIVATE)
+    private val floatingLayout = context.getSharedPreferences("floating_voice_geometry", Context.MODE_PRIVATE)
 
     var popup: Motion
         get() = saved.getString("popup", null).let { name -> Motion.entries.firstOrNull { it.name == name } } ?: Motion.Rise
@@ -81,6 +84,12 @@ internal class Moves private constructor(context: Context) {
     var fullKeys by switch("fullKeys", false)
     var slimVoice by switch("slimVoice", false)
     var floatingVoice by switch("floatingVoice", false)
+    var floatingSize by percent("floatingSize", FloatingLook.SIZE, FloatingLook.DEFAULT_SIZE)
+    var floatingWidth by percent("floatingWidth", FloatingLook.WIDTH, FloatingLook.DEFAULT_WIDTH)
+    var floatingOpacity by percent("floatingOpacity", FloatingLook.OPACITY, FloatingLook.DEFAULT_OPACITY)
+    var floatingAnchor: FloatingAnchor
+        get() = FloatingAnchor(floatingLayout.getInt("x", 1000).coerceIn(0, 1000), floatingLayout.getInt("y", 1000).coerceIn(0, 1000))
+        set(value) = floatingLayout.edit { putInt("x", value.x.coerceIn(0, 1000)); putInt("y", value.y.coerceIn(0, 1000)) }
     var topJoin: TopJoin
         get() = TopJoin.entries[saved.getInt("topJoin", 0).coerceIn(TopJoin.entries.indices)]
         set(value) = saved.edit { putInt("topJoin", value.ordinal) }

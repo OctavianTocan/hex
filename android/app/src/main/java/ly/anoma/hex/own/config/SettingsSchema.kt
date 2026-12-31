@@ -9,6 +9,7 @@ import ly.anoma.hex.keyboard.HintShape
 import ly.anoma.hex.keyboard.HintColor
 import ly.anoma.hex.keyboard.HintMotion
 import ly.anoma.hex.keyboard.HintLook
+import ly.anoma.hex.keyboard.FloatingLook
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.HoldSpace
 import ly.anoma.hex.keyboard.KeyClick
@@ -349,6 +350,9 @@ internal object SettingsSchema {
         number("voice.fall", MOVES, "sceneDecay", percent(35..200), 100)
         flag("voice.upside_down", MOVES, "sceneMirror", false)
         flag("voice.floating_control", MOVES, "floatingVoice", false, "Show an optional floating microphone above the keyboard and preview local dictation")
+        number("voice.floating_size", MOVES, "floatingSize", percent(FloatingLook.SIZE), FloatingLook.DEFAULT_SIZE, "Explicit control size; touch targets stay at least 48dp")
+        number("voice.floating_width", MOVES, "floatingWidth", percent(FloatingLook.WIDTH), FloatingLook.DEFAULT_WIDTH, "Active floating dictation width; collapsed-bar pinch stays independent")
+        number("voice.floating_opacity", MOVES, "floatingOpacity", percent(FloatingLook.OPACITY), FloatingLook.DEFAULT_OPACITY, "Floating microphone and undocked collapsed bar surface opacity; labels and icons stay opaque")
         flag("live_text.enabled", MOVES, "liveWords", true)
         choice("live_text.style", MOVES, "liveStyle", options("rise", "fade", "float", "pop", "drift", "plain"), 0)
         choice("live_text.position", MOVES, "livePosition", options("top", "middle", "bottom"), 0)

@@ -103,6 +103,7 @@ internal class DotScopeView(context: Context, /** Uncovers what comes after it a
         place()
         val start = from
         val span = to - from
+        if (span <= 0f) return // no room between moving controls; never render a zero-width scene
         val frame = object : View(context) {
             private val motif = scene
             private val last = heard.still()
@@ -159,9 +160,11 @@ internal class DotScopeView(context: Context, /** Uncovers what comes after it a
         if (!running) return
         heard.step(SystemClock.uptimeMillis())
         place()
-        stage.wide = to - from; stage.high = height.toFloat()
-        canvas.translate(from, 0f)
-        scene.render(canvas, stage, heard)
+        if (to > from) {
+            stage.wide = to - from; stage.high = height.toFloat()
+            canvas.translate(from, 0f)
+            scene.render(canvas, stage, heard)
+        }
         if (running && isShown && ValueAnimator.areAnimatorsEnabled()) postInvalidateOnAnimation()
     }
     override fun onVisibilityAggregated(visible: Boolean) { super.onVisibilityAggregated(visible); if (visible) invalidate() }
