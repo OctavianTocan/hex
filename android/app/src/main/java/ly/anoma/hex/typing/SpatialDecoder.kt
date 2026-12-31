@@ -28,6 +28,7 @@ internal class KeyGrid @JvmOverloads constructor(val centres: Map<Char, KeyPoint
 internal class SpatialDecoder(val model: TypingModel) {
     /** Your own words (`PersonalWords`), read beside the model's; null or empty without any. */
     @Volatile var personal: PersonalWords? = null
+    @Volatile var packTerms: ly.anoma.hex.speech.VocabularyPacks.TypingTerms? = null
     /** Keyboard › Swipe typing's reader for this language, made at the first swipe. */
     val swipe by lazy { SwipeReader(this) }
     /** `spaceCost`: what reading this tap as a space the finger missed costs when it landed on

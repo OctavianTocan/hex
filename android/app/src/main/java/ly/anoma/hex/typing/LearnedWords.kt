@@ -1,6 +1,7 @@
 package ly.anoma.hex.typing
 
 import android.content.ContentResolver
+import android.content.ContentValues
 import android.content.Context
 import android.provider.UserDictionary
 import java.util.Locale
@@ -20,15 +21,19 @@ internal object LearnedWords {
      * has no accents, and German's, Spanish's, Bokmål's and Portuguese's no apostrophe. It starts and ends with a letter
      * ("users'" is a possessive, not a word), and a spelling on the never-suggest list ([blocked], given the lowercase
      * spelling) is never learned: the personal dictionary would make Hex offer it. */
-    fun candidate(typed: String, before: String, spells: (Char) -> Boolean, knows: (String) -> Boolean,
-                  blocked: (String) -> Boolean = { false }): String? {
-        val word = typed.replace('\u2019', '\'')
-        if (word.length !in 2..TypingWord.MAX_LENGTH || word.any { !it.isLetter() && it != '\'' }) return null
-        if (word.lowercase().any { !spells(it) }) return null
-        if (!word.first().isLetter() || !word.last().isLetter() || blocked(word.lowercase()) || knows(word)) return null
-        val onlyStart = word.first().isUpperCase() && word.drop(1).none { it.isUpperCase() } && TypingWord.startsSentence(before)
-        return if (onlyStart) word.replaceFirstChar { it.lowercaseChar() } else word
+    enum class Reason { ELIGIBLE, SHAPE, ALPHABET, BLOCKED, KNOWN }
+    data class Decision(val spelling:String?,val reason:Reason)
+    fun inspect(typed:String,before:String,spells:(Char)->Boolean,knows:(String)->Boolean,blocked:(String)->Boolean={false}):Decision {
+        val word=typed.replace('\u2019','\'')
+        if(word.length !in 2..TypingWord.MAX_LENGTH||word.any{!it.isLetter()&&it!='\''}||!word.first().isLetter()||!word.last().isLetter())return Decision(null,Reason.SHAPE)
+        if(word.lowercase().any{!spells(it)})return Decision(null,Reason.ALPHABET)
+        if(blocked(word.lowercase()))return Decision(null,Reason.BLOCKED)
+        if(knows(word))return Decision(null,Reason.KNOWN)
+        val onlyStart=word.first().isUpperCase()&&word.drop(1).none{it.isUpperCase()}&&TypingWord.startsSentence(before)
+        return Decision(if(onlyStart)word.replaceFirstChar{it.lowercaseChar()}else word,Reason.ELIGIBLE)
     }
+    fun candidate(typed: String,before:String,spells:(Char)->Boolean,knows:(String)->Boolean,blocked:(String)->Boolean={false}):String? =
+        inspect(typed,before,spells,knows,blocked).spelling
 }
 
 /** Labs › Keyboard › Learn new words: the spelling an undone autocorrection put back, waiting to be kept. It counts as
@@ -63,11 +68,29 @@ internal class PendingKeep {
 internal object PersonalDictionary {
     private const val FREQUENCY = 250
 
-    /** Adds [word] for [language]'s locale; whether Android took it. */
-    fun add(context: Context, word: String, language: String): Boolean = try {
-        UserDictionary.Words.addWord(context, word, FREQUENCY, null, Locale.forLanguageTag(language))
-        true
-    } catch (_: RuntimeException) { false }
+    enum class Write { SAVED, ALREADY_PRESENT, UNAVAILABLE }
+
+    /** The platform convenience addWord() returns Unit even if nothing was written. Verify the provider's actual
+     * result before saying a word was learned; a denied or unreadable dictionary is not an empty dictionary. */
+    fun write(context:Context,word:String,language:String):Write {
+        val resolver=context.contentResolver
+        val locale=Locale.forLanguageTag(language).toString()
+        fun present():Boolean?=resolver.query(UserDictionary.Words.CONTENT_URI,arrayOf(UserDictionary.Words.WORD),
+            "${UserDictionary.Words.WORD}=? AND ${UserDictionary.Words.LOCALE}=? AND ${UserDictionary.Words.SHORTCUT} IS NULL",
+            arrayOf(word,locale),null)?.use{it.moveToFirst()}
+        return try {
+            when(present()){
+                true->Write.ALREADY_PRESENT
+                null->Write.UNAVAILABLE
+                false->{
+                    val entry=ContentValues().apply{put(UserDictionary.Words.WORD,word);put(UserDictionary.Words.LOCALE,locale)
+                        put(UserDictionary.Words.FREQUENCY,FREQUENCY);putNull(UserDictionary.Words.SHORTCUT)}
+                    if(resolver.insert(UserDictionary.Words.CONTENT_URI,entry)!=null&&present()==true)Write.SAVED else Write.UNAVAILABLE
+                }
+            }
+        }catch(_:RuntimeException){Write.UNAVAILABLE}
+    }
+    fun add(context: Context, word: String, language: String): Boolean = write(context,word,language)!=Write.UNAVAILABLE
 
     /** Removes the entry [add] made for [word] and [language]. */
     fun remove(resolver: ContentResolver, word: String, language: String) {

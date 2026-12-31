@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,17 @@ internal class Habits private constructor(private val model: TypingModel, privat
     /** One bit for each word of the model that was ever used, as this is asked thousands of times for one tap. */
     private val used = LongArray((model.words + 63) / 64)
     private var unsaved = 0
+    private var scheduled=false
+    @Volatile private var retired=false
+    /** All mutations, including unknown words, undo and manual fixes, participate in the save threshold. */
+    private fun dirty(){
+        if(retired)return
+        unsaved=(unsaved+1).coerceAtMost(SAVE_EVERY)
+        if(unsaved>=SAVE_EVERY&&!scheduled){scheduled=true;writer.execute(this::save)}
+    }
+    @Synchronized private fun retire(){retired=true;unsaved=0}
+    data class Counts(val words:Int,val pairs:Int,val pending:Int,val fixes:Int)
+    @Synchronized fun counts()=Counts(words.size,pairs.size,strange.size,slips.size)
 
     /** What [word] costs after [previous] when the model alone says [cost], in nats. Never more. */
     fun cost(previous: Int, word: Int, cost: Double): Double {
@@ -114,8 +126,10 @@ internal class Habits private constructor(private val model: TypingModel, privat
         val id = model.index(word)
         if (id < 0) {
             if (strange.size > MOST_STRANGE) strange.clear()
-            unsaved++
-            return strange.merge(word, 1, Int::plus) == OFTEN
+            val seen=strange.merge(word,1){a,b->(a+b).coerceAtMost(OFTEN)}?:0
+            dirty()
+            // Retry an eligible unknown word if Android denied or failed its previous dictionary write.
+            return seen>=OFTEN
         }
         val before = previous?.let(model::index) ?: -1
         val first = if (before >= 0) earlier?.let(model::index) ?: -1 else -1
@@ -124,7 +138,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
         lately.addLast(id); fresh.merge(id, 1, Int::plus)
         if (lately.size > LATELY) lessRecent(lately.removeFirst())
         if (total > MOST) fade()
-        if (++unsaved == SAVE_EVERY) writer.execute(this::save)
+        dirty()
         return false
     }
 
@@ -135,7 +149,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
     /** A word that was counted was deleted or changed after all. */
     @Synchronized fun unwrote(earlier: String?, previous: String?, word: String) {
         val id = model.index(word)
-        unsaved++
+        dirty()
         if (id < 0) { strange.computeIfPresent(word) { _, times -> (times - 1).takeIf { it > 0 } }; return }
         fun less(now: Float) = (now - 1f).takeIf { it >= FAINT }
         val recent = lately.lastIndexOf(id)
@@ -161,17 +175,17 @@ internal class Habits private constructor(private val model: TypingModel, privat
         if (slips.size > MOST_STRANGE) slips.entries.removeIf { slip -> slip.value.values.none { it >= ALWAYS } }
         slips.getOrPut(typed) { ConcurrentHashMap() }.merge(meant, 1f, Float::plus)
         strange.remove(typed)
-        unsaved++
+        dirty()
     }
     /** [typed] was what was meant after all. */
     @Synchronized fun unslipped(typed: String, meant: String) {
-        if (slips[typed]?.remove(meant) != null) unsaved++
+        if (slips[typed]?.remove(meant) != null) dirty()
     }
     /** From now on [typed] becomes [meant] by itself: the person said so. */
     @Synchronized fun always(typed: String, meant: String) {
         slips[typed] = ConcurrentHashMap<String, Float>().also { it[meant] = ALWAYS }
         strange.remove(typed)
-        unsaved++
+        dirty()
     }
     private fun settled() = slips.mapNotNull { (typed, all) ->
         all.entries.firstOrNull { it.value >= ALWAYS }?.let { typed to it.key }
@@ -207,7 +221,9 @@ internal class Habits private constructor(private val model: TypingModel, privat
     }
 
     @Synchronized fun save() {
-        if (unsaved == 0) return
+        scheduled=false
+        if (retired||unsaved == 0) return
+        val changes=unsaved
         unsaved = 0
         val text = buildString {
             for ((id, times) in words) append(model.text(id)).append('\t').append(times).append('\n')
@@ -218,21 +234,32 @@ internal class Habits private constructor(private val model: TypingModel, privat
             for ((word, times) in strange) append("?\t").append(word).append('\t').append(times).append('\n')
             for ((typed, all) in slips) for ((meant, times) in all) append("!\t").append(typed).append('\t').append(meant).append('\t').append(times).append('\n')
         }
+        val count=counts()
+        val measurement=KeyboardStats.consent
         writer.execute {
-            runCatching { AtomicFile(file).put(text) }
+            if(retired)return@execute
+            val began=KeyboardStats.now()
+            val written=runCatching { AtomicFile(file).put(text) }.isSuccess
+            if(!written)synchronized(this){
+                // The next event or field close retries. A failed disk write must not become a clean state.
+                if(!retired)unsaved=(unsaved+changes).coerceAtMost(SAVE_EVERY)
+            }
+            KeyboardStats.event(measurement,"Typing habits","local store",if(written)"persisted" else "write_failed",KeyboardStats.now()-began,model.language,
+                details=mapOf("words" to count.words.toLong(),"pairs" to count.pairs.toLong(),"pending" to count.pending.toLong(),"fixes" to count.fixes.toLong()))
         }
     }
 
     @Synchronized private fun load() {
         if (!file.exists()) return
-        runCatching {
+        val measurement=KeyboardStats.consent;val began=KeyboardStats.now()
+        val loaded=runCatching {
             AtomicFile(file).openRead().bufferedReader().useLines { lines ->
                 for (line in lines) {
                     val parts = line.split('\t')
                     val times = parts.last().toFloatOrNull() ?: continue
                     if (parts.size < 2) continue
-                    if (parts[0] == "?") { strange[parts[1]] = times.toInt(); continue }
-                    if (parts[0] == "!" && parts.size == 4) { slips.getOrPut(parts[1]) { ConcurrentHashMap() }[parts[2]] = times; continue }
+                    if (parts[0] == "?") { strange.merge(parts[1],times.toInt()){a,b->(a+b).coerceAtMost(OFTEN)}; continue }
+                    if (parts[0] == "!" && parts.size == 4) { slips.getOrPut(parts[1]) { ConcurrentHashMap() }.merge(parts[2],times,Float::plus); continue }
                     val id = model.index(parts[parts.size - 2])
                     if (id < 0) continue
                     when (parts.size) {
@@ -242,7 +269,10 @@ internal class Habits private constructor(private val model: TypingModel, privat
                     }
                 }
             }
-        }
+        }.isSuccess
+        val count=counts()
+        KeyboardStats.event(measurement,"Typing habits","local store",if(loaded)"reloaded" else "read_failed",KeyboardStats.now()-began,model.language,
+            details=mapOf("words" to count.words.toLong(),"pairs" to count.pairs.toLong(),"pending" to count.pending.toLong(),"fixes" to count.fixes.toLong()))
     }
 
     companion object {
@@ -275,6 +305,9 @@ internal class Habits private constructor(private val model: TypingModel, privat
         private fun file(context: Context, language: String) = File(context.noBackupFilesDir, "habits-$language.tsv")
         private fun saved(context: Context) = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         fun wanted(context: Context) = saved(context).getBoolean("habits", true)
+        fun counts():Counts = models.values.mapNotNull{it.habits?.counts()}.fold(Counts(0,0,0,0)){a,b->
+            Counts(a.words+b.words,a.pairs+b.pairs,a.pending+b.pending,a.fixes+b.fixes)
+        }
 
         /** [model] from now on knows the habits in its language, if they are wanted. */
         @Synchronized fun join(context: Context, model: TypingModel): TypingModel {
@@ -322,7 +355,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
 
         /** What was learned becomes what the [files] of a backup hold. */
         @Synchronized fun replace(context: Context, files: Map<String, String>) {
-            for (model in models.values) model.habits = null
+            for (model in models.values){model.habits?.retire();model.habits=null}
             // On the writer's thread, so that nothing still being saved lands on top.
             writer.submit { for ((name, text) in files) AtomicFile(File(context.noBackupFilesDir, name)).put(text) }.get()
             if (wanted(context)) for (model in models.values) join(context, model)
@@ -331,8 +364,13 @@ internal class Habits private constructor(private val model: TypingModel, privat
         /** Everything that was learned goes, from memory and from the phone. */
         @Synchronized fun forget(context: Context) {
             PersonalFixes.forget(context)
-            for (model in models.values) model.habits = null
-            writer.execute { context.noBackupFilesDir.listFiles { one -> one.name.startsWith("habits-") }?.forEach { it.delete() } }
+            for (model in models.values){model.habits?.retire();model.habits=null}
+            val measurement=KeyboardStats.consent
+            writer.execute {
+                val files=context.noBackupFilesDir.listFiles { one -> one.name.startsWith("habits-") }.orEmpty()
+                val clean=files.map{it.delete()||!it.exists()}.all{it}
+                KeyboardStats.event(measurement,"Typing habits","local store",if(clean)"forgotten" else "forget_failed")
+            }
             if (wanted(context)) for (model in models.values) model.habits = Habits(model, file(context, model.language))
         }
     }
@@ -404,7 +442,10 @@ internal class HabitWatch {
 internal fun HabitRow() {
     val context = LocalContext.current
     var on by remember { mutableStateOf(Habits.wanted(context)) }
+    var counts by remember { mutableStateOf(Habits.counts()) }
+    LaunchedEffect(on){if(on)while(true){counts=Habits.counts();kotlinx.coroutines.delay(2000)}}
     Toggle(stringResource(R.string.own_habits), stringResource(R.string.own_habits_detail), on, default = true, noteLines = Int.MAX_VALUE) { on = it; Habits.want(context, it) }
+    if(on)Entry(stringResource(R.string.typing_habits_counts),stringResource(R.string.typing_habits_counts_detail,counts.words,counts.pairs,counts.pending,counts.fixes),value="",titleLines=2)
 }
 
 @Composable

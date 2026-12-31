@@ -32,12 +32,20 @@ internal class KeyboardDictionary(
      * observer then reads it back), and the strip says so until typing starts; a tap on the line takes it out again. */
     fun learnWord(word: String, language: String) {
         val owner = ime.editorSession
+        val session=ly.anoma.hex.own.KeyboardStats.consent.takeIf{ime.engine.measureField()}
+        val episode=ly.anoma.hex.own.KeyboardStats.id()
         words.execute {
-            if (!ime.feedback.learnWords || PrivateTyping.on(ime)) return@execute
+            fun report(outcome:String)=ly.anoma.hex.own.KeyboardStats.event(session,"typing-learning","Personal dictionary",outcome,language=language,id=episode)
+            if (!ime.feedback.learnWords || PrivateTyping.on(ime) || !ime.acceptsPaste(owner) || !ime.engine.learnsTyping) {report("field_changed");return@execute}
             // The same word kept twice before the dictionary is read back (its chip tapped again) is added once.
             val key = "$language:${word.lowercase()}"
-            if (!added.add(key)) return@execute
-            if (!PersonalDictionary.add(ime, word, language)) { added.remove(key); return@execute }
+            if (!added.add(key)) {report("duplicate");return@execute}
+            report("attempt")
+            when(PersonalDictionary.write(ime,word,language)){
+                PersonalDictionary.Write.SAVED->report("persisted")
+                PersonalDictionary.Write.ALREADY_PRESENT->{report("already_present");return@execute}
+                PersonalDictionary.Write.UNAVAILABLE->{added.remove(key);report("unavailable");return@execute}
+            }
             main.post {
                 // Another notice (Hex Preview's update line) keeps the line, and this one gives the strip back to its
                 // suggestions after a few seconds if no key took it away first.

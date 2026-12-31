@@ -11,6 +11,7 @@ internal object CorrectionTrace {
     enum class Reason {
         PICK_ADVANCE, PICK_INSERT, PICK_HOLD, PICK_UNVERIFIED,
         ACCEPTED_SPACE_CONSUMED, MANUAL_PERIOD, MARK_HOLD, MARK_PAD, MARK_UNCHANGED,
+        DECODER_OPPORTUNITY, DECODER_CANDIDATE, PACK_PICK,
         CORRECTION_ON_SPACE, CORRECTION_ON_MARK,
         /** A correction taken back, and what was typed chosen over one: it was wrong. */
         CORRECTION_UNDONE, TYPED_KEPT,
@@ -31,7 +32,7 @@ internal object CorrectionTrace {
     /** [LocalHistory.configure] calls this and remembers the choice. */
     @Synchronized fun configure(enabled: Boolean) { configured = true; active = enabled }
 
-    fun record(reason: Reason, settings: PredictionSettings, slip: Slip? = null, language: String? = null) {
+    fun record(reason: Reason, settings: PredictionSettings, slip: Slip? = null, language: String? = null, episode:Long=0, origin:String?=null, details:Map<String,Int> = emptyMap()) {
         if (!active) return
         // To the minute: enough to see when it happened, too coarse to show how somebody types.
         val time = System.currentTimeMillis() / 60_000 * 60_000
@@ -39,15 +40,29 @@ internal object CorrectionTrace {
             JSONObject().put("v", 2).put("time", time).put("reason", reason.name).apply {
                 if (slip != null) put("slip", slip.name)
                 if (!language.isNullOrEmpty()) put("language", language)
+                ly.anoma.hex.own.KeyboardStats.episode(episode)?.let{put("episode",it)}
+                if(origin!=null)put("source",origin)
+                details.forEach{(key,value)->if(value>=0)put(key,value)}
             }.put("settings", settings.summary)
         }
     }
 
     /** What happened most often in [rows], the commonest first. */
-    fun report(rows: List<JSONObject>): String = rows.groupingBy {
-        listOf(it.optString("reason"), it.optString("slip"), it.optString("language")).filter(String::isNotEmpty)
-            .joinToString(" · ") { part -> part.lowercase().replace('_', ' ') }
-    }.eachCount().entries.sortedByDescending { it.value }.joinToString("\n") { (what, count) -> "$count × $what" }
+    fun report(rows: List<JSONObject>): String {
+        fun count(reason:Reason)=rows.count{it.optString("reason")==reason.name}
+        val eligible=count(Reason.DECODER_OPPORTUNITY);val candidates=count(Reason.DECODER_CANDIDATE)
+        val accepted=rows.filter{it.optString("reason") in setOf(Reason.CORRECTION_ON_SPACE.name,Reason.CORRECTION_ON_MARK.name)}
+        val ids=accepted.mapNotNull{it.optString("episode").takeIf(String::isNotEmpty)}.toSet()
+        val undone=rows.filter{it.optString("reason")==Reason.CORRECTION_UNDONE.name&&it.optString("episode") in ids}.map{it.optString("episode")}.distinct().size
+        val funnel=if(eligible>0)"Decoder opportunities: $eligible · candidates: $candidates · confirmed replacements: ${ids.size} · linked immediate undos: $undone. These are observed events, not ground-truth accuracy.\nPack selections: ${count(Reason.PACK_PICK)}.\n\n" else ""
+        val bySource=rows.mapNotNull{row->row.optString("source").takeIf(String::isNotEmpty)?.let{it+" · "+row.optString("reason").lowercase().replace('_',' ')}}.groupingBy{it}.eachCount().entries.sortedByDescending{it.value}
+            .joinToString("\n"){(source,n)->"$n × $source"}
+        val breakdown=rows.groupingBy {
+            listOf(it.optString("reason"), it.optString("slip"), it.optString("language")).filter(String::isNotEmpty)
+                .joinToString(" · ") { part -> part.lowercase().replace('_', ' ') }
+        }.eachCount().entries.sortedByDescending { it.value }.joinToString("\n") { (what, count) -> "$count × $what" }
+        return funnel+listOf(bySource,breakdown).filter(String::isNotBlank).joinToString("\n\n")
+    }
 }
 
 /** The kind of difference between what was typed and what was meant: worked out in memory, and all that is kept of the two. */

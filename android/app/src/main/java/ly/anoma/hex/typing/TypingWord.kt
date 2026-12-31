@@ -11,7 +11,7 @@ internal data class Correction(val original: String, val replacement: String)
  * space will put in its place (shown highlighted); [Kind.Word] a completion or another reading;
  * [Kind.Next] a word that may follow, offered after a space; [Kind.Emoji] the word's own emoji
  * (Labs › Keyboard › Emoji suggestions), kept in the last slot. */
-internal data class Suggestion(val text: String, val kind: Kind) {
+internal data class Suggestion(val text: String, val kind: Kind, val pack:Boolean=false) {
     enum class Kind { Typed, Fix, Word, Next, Emoji }
 
     companion object {
@@ -401,6 +401,10 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         // of a small dictionary shortlist. Never bring a removed word back.
         if (!standIn && carried != null && completesToken(carried) && knows(carried) && !blocked(carried)) add(carried)
         if (fix == null) short.firstOrNull { s -> pool.none { it.equals(s, ignoreCase = true) } }?.let(::add)
+        val packOffers=HashSet<String>()
+        if(!standIn&&!literalOnly&&token.length>=4)decoder.packTerms?.completions(lower,before)?.forEach{term->
+            val count=pool.size;add(term);if(pool.size>count)packOffers.add(pool.last().lowercase(Locale.ROOT))
+        }
         val readings = nearWords && !standIn && spatial && token.length >= 2 && !protected()
         fun reading(text: String) = if (decoder.personal?.owns(text) == true) yours(text) else shown(text)
         // Keep the literal token available beside a neighboring reading even
@@ -425,8 +429,8 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         if (pool.isEmpty()) return listOf(typed)
         val words = pool.map { text ->
             val kind = if (text == fix && allowFix(text)) Suggestion.Kind.Fix else Suggestion.Kind.Word
-            val slot = Suggestion(text,kind)
             val key = text.lowercase(Locale.ROOT)
+            val slot = Suggestion(text,kind,pack=key in packOffers)
             Ranked(slot,rank(slot,carried),text == near || key in alternatives)
         }.sortedBy { it.cost }
         // Reserve a literal only for a neighboring reading that actually made

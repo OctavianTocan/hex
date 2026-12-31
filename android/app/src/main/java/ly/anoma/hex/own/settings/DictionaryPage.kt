@@ -163,6 +163,7 @@ internal fun DictionaryPage() {
             })
         }
     }
+    if(read&&words!=null)Card{Entry(stringResource(R.string.typing_dictionary_counts),stringResource(R.string.typing_dictionary_counts_detail,all.count{it.shortcut.isEmpty()},all.count{it.shortcut.isNotEmpty()}),value="",titleLines=2)}
     if (all.size > 8) Card { Field(looked, stringResource(R.string.own_dictionary_search)) { looked = it } }
     val found = remember(all, looked) {
         val sought = looked.trim()

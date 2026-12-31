@@ -59,12 +59,47 @@ internal object VocabularyPacks {
         typing.edit().putInt(TypingPreferences.IMPORTED_WORDS, typing.getInt(TypingPreferences.IMPORTED_WORDS, 0) + 1).apply()
     }
 
-    /** Single words of the chosen packs, for the keyboard to know: they are offered, and never corrected away. */
-    fun words(context: Context, language: String): List<String> {
-        val chosen = chosen(context)
-        if (chosen.isEmpty()) return emptyList()
-        return all(context).filter { it.id in chosen && it.speaks(language) }.flatMap { it.terms }
-            .flatMap { it.split(' ', '-') }.filter { word -> word.length >= 3 && word.all { it.isLetter() || it == '\'' } }.distinct()
+    /** A separate, language-specific suggestion index, never the trusted personal dictionary. A multi-word technical
+     * term does not make every one of its fragments a protected spelling. Build on the dictionary worker. */
+    fun typing(context: Context, language: String, known: (String)->Boolean): TypingTerms {
+        val selected=chosen(context)
+        return TypingTerms(if(selected.isEmpty())emptyList()else all(context).filter { it.id in selected && it.speaks(language) }, known)
+    }
+
+    /** Ordinary corrections do not compete with thousands of effectively user-owned pack entries. A specific prefix
+     * can offer a technical term, more strongly when the preceding text names that subject. No pack term is made
+     * an automatic typing replacement; an explicitly saved personal word still takes precedence. */
+    class TypingTerms(packs: List<Pack>, known: (String)->Boolean = { false }) {
+        private class Term(val text:String,val near:Set<String>)
+        private val entries = java.util.TreeMap<String,MutableList<Term>>()
+        init {
+            for(pack in packs.sortedBy { it.id }) for(term in pack.terms){
+                // Do not split technical phrases, identifiers with punctuation, or hyphenated words into unrelated words.
+                if(term.length !in 3..32 || !term.first().isLetter() || !term.last().isLetter() ||
+                    term.any { !it.isLetter() && it!='\'' }) continue
+                val lower=key(term)
+                if(known(lower))continue
+                entries.getOrPut(lower){ArrayList()}.add(Term(term,pack.near))
+            }
+        }
+        val size get()=entries.size
+        private fun around(context:String)=key(context.takeLast(250)).split(' ').toSet()
+        fun completions(prefix:String,context:String):List<String>{
+            val p=key(prefix);if(p.length<4||p.contains(' '))return emptyList()
+            val near=around(context)
+            val found=ArrayList<Pair<String,Int>>()
+            for((lower,terms) in entries.tailMap(p,true)){
+                if(!lower.startsWith(p))break
+                if(lower==p)continue
+                val best=terms.maxWithOrNull(compareBy<Term>{one->near.count{it in one.near}}.thenByDescending{it.text})?:continue
+                val score=near.count{it in best.near}
+                // Short ambiguous prefixes need a relevant subject; a long literal prefix is useful on its own.
+                if(score>0||p.length>=6)found.add(best.text to score)
+                if(found.size>=96)break
+            }
+            return found.sortedWith(compareByDescending<Pair<String,Int>>{it.second}.thenBy{it.first.length}.thenBy{it.first.lowercase(Locale.ROOT)})
+                .take(2).map{it.first}
+        }
     }
 
     private var made: Index? = null

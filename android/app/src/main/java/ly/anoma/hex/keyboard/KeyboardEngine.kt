@@ -74,6 +74,7 @@ internal class KeyboardEngine(
     private val wholeSentence: () -> Boolean = { false },
     private val predictionSettings: () -> PredictionSettings,
     private val underlineCorrections: () -> Boolean = { true },
+    private val readPacks: ((TypingModel) -> ly.anoma.hex.speech.VocabularyPacks.TypingTerms)? = null
 ) {
     private companion object {
         /** The fix and the decoder's readings wait for this pause in typing: working them out costs a
@@ -188,6 +189,7 @@ internal class KeyboardEngine(
         val speed: Double = 0.0,
         val trailing: String = " ",
         val caret: Int = -1,
+        val episode:Long=ly.anoma.hex.own.KeyboardStats.id(),
     ) {
         val committed get() = replacement + trailing
     }
@@ -357,9 +359,24 @@ internal class KeyboardEngine(
     }
 
     /** [typed] and [meant] only say what kind of slip it was ([Slip]); neither is kept. */
-    private fun trace(reason: Reason, typed: String? = null, meant: String? = null, language: String? = null) {
+    private fun trace(reason: Reason, typed: String? = null, meant: String? = null, language: String? = null, episode:Long=0, origin:String?=null, details:Map<String,Int> = emptyMap()) {
         if (CorrectionTrace.active && measureField()) CorrectionTrace.record(reason, predictionSettings(),
-            if (typed != null && meant != null) Slip.of(typed, meant) else null, language)
+            if (typed != null && meant != null) Slip.of(typed, meant) else null, language,episode,origin,details)
+    }
+
+    private fun opportunity(language:String, candidate:Boolean, late:Boolean):Long {
+        if(!CorrectionTrace.active||!measureField())return 0
+        val id=ly.anoma.hex.own.KeyboardStats.id()
+        val gap=word?.let{w->w.twin?.let{twin->kotlin.math.abs(w.fit(false,false)-twin.fit(false,false))}}
+        val confidence=when{gap==null->3;!gap.isFinite()||gap>=4.0->3;gap>=2.0->2;gap>=.7->1;else->0}
+        val habits=ly.anoma.hex.own.Habits.counts()
+        val counts=mapOf("habitWords" to habits.words,"habitPairs" to habits.pairs,"habitPending" to habits.pending,"habitFixes" to habits.fixes,
+            "visibleOptions" to lastShown.count{it!=null&&it.kind!=Suggestion.Kind.Typed&&it.kind!=Suggestion.Kind.Emoji},
+            "visiblePackOptions" to lastShown.count{it?.pack==true},"languageConfidence" to confidence,
+            "providerEntries" to (word?.decoder?.personal?.providerCount?:-1))
+        trace(Reason.DECODER_OPPORTUNITY,language=language,episode=id,origin="decoder",details=counts)
+        if(candidate)trace(Reason.DECODER_CANDIDATE,language=language,episode=id,origin=if(late)"context" else "decoder",details=counts)
+        return id
     }
 
     private fun tracePick(plan: EditorWord.Pick, success: Boolean) = trace(when {
@@ -550,8 +567,16 @@ internal class KeyboardEngine(
     /** Android's personal dictionary changed: every loaded language reads it again, off the main thread. */
     fun personalWordsChanged() { for (decoder in models.values) loadPersonal(decoder) }
     private fun loadPersonal(decoder: SpatialDecoder) {
-        val read = readPersonal ?: return
-        background.execute { guard("dictionary", Unit) { decoder.personal = read(decoder.model) } }
+        if(readPersonal==null&&readPacks==null)return
+        val session=ly.anoma.hex.own.KeyboardStats.consent.takeIf{!secure&&!privately()}
+        val began=ly.anoma.hex.own.KeyboardStats.now()
+        background.execute { guard("dictionary", Unit) {
+            decoder.personal = readPersonal?.invoke(decoder.model)
+            decoder.packTerms = readPacks?.invoke(decoder.model)
+            val heap=Runtime.getRuntime().let{(it.totalMemory()-it.freeMemory())/1048576}
+            ly.anoma.hex.own.KeyboardStats.event(session,"Typing dictionary","lexicon",if((decoder.personal?.providerCount?:-1)>=0)"loaded" else "provider_unavailable",
+                ly.anoma.hex.own.KeyboardStats.now()-began,decoder.model.language,details=mapOf("providerEntries" to (decoder.personal?.providerCount?.toLong()?:-1),"packCandidates" to (decoder.packTerms?.size?.toLong()?:0),"javaHeapMiB" to heap))
+        } }
     }
 
     // The caps mode the field last answered, for this cursor, this mask and this edit: a space asks for the next words it
@@ -922,12 +947,14 @@ internal class KeyboardEngine(
     private fun phrase(w: TypingWord, before: String) = w.textReplacement(before) ?: w.twin?.textReplacement(before)
 
     /** The word being typed's strip, its words kept in their slots ([SteadyStrip]). */
+    private var lastShown:List<Suggestion?> = emptyList()
     private fun showWord(token: String, slots: List<Suggestion>, typed: Suggestion?, early: Boolean = false) {
         instead = null
         if (!correctingField || secure || keyEventEditor || exactField) { showStrip(emptyList()); return }
         offers.current = null
         showNextKey()
-        surface?.shown(steady.arrange(token,slots,typed,early),token)
+        lastShown=steady.arrange(token,slots,typed,early)
+        surface?.shown(lastShown,token)
     }
     // A word often publishes several suggestion passes. Those passes are not new keystrokes.
     private var hintWord: TypingWord? = null
@@ -966,6 +993,7 @@ internal class KeyboardEngine(
     }
     /** Any other strip (next words, a swipe's, nothing): the next word's strip is laid out afresh. */
     private fun showStrip(slots: List<Suggestion>, measurement: StripMeasurement? = null) {
+        lastShown=emptyList()
         forgetNextKey()
         liveSpelling = null
         offers.current = measurement
@@ -1067,7 +1095,10 @@ internal class KeyboardEngine(
         if (secure || exactField || keyEventEditor || w.standIn) return
         val model = w.decoder.model
         settleChange(text)
-        if (learnsTyping && model.habits != null) habitWatch.ended(text, ::habitsOf, all) { typed, before -> learn(w, typed, before) }
+        if (learnsTyping && model.habits != null) habitWatch.ended(text, ::habitsOf, all) { typed, before ->
+            val by=w.twin?.takeIf{ly.anoma.hex.own.TwoLanguages.nearer(typed,model,it.decoder.model)}?:w
+            learn(by,typed,before)
+        }
         if (w.token.isEmpty()) follow(text)
     }
     /** Each word is a habit of its own language. */
@@ -1333,7 +1364,7 @@ internal class KeyboardEngine(
             append(text, at, text.length)
         }
         if (!swap(old, new)) return
-        for (fix in undos) trace(Reason.SENTENCE_CORRECTED, fix.original, fix.replacement, fix.language)
+        for (fix in undos) trace(Reason.SENTENCE_CORRECTED, fix.original, fix.replacement, fix.language,fix.episode,"sentence")
         val base = if (selStart >= 0 && selStart == selEnd) selStart - new.length else -1
         if (learnsTyping) for ((i, fix) in undos.withIndex()) {
             fixed(fix, text.substring(0, start) + new.substring(0, places[i].first))
@@ -1395,7 +1426,7 @@ internal class KeyboardEngine(
         for (fix in last.fixes) {
             // Once, as after any correction: the full stop may have been the mistake.
             if (learnsTyping) feedback.undo(fix.language, fix.original, fix.replacement)
-            trace(Reason.SENTENCE_UNDONE, fix.original, fix.replacement, fix.language)
+            trace(Reason.SENTENCE_UNDONE, fix.original, fix.replacement, fix.language,fix.episode)
             leaveAlone(fix.original); corrected.removeAll { it.first == fix }
             habitsOf(fix.replacement)?.unslipped(plain(fix.original), plain(fix.replacement))
         }
@@ -1421,7 +1452,7 @@ internal class KeyboardEngine(
      * will insert ("I'm" shows "I’m"). A pick runs [smartWord] over this text again, which leaves a
      * curly apostrophe unchanged. */
     private fun shown(slot: Suggestion) =
-        if (smartQuotesHere()) Suggestion(SmartQuotes.word(slot.text), slot.kind) else slot
+        if (smartQuotesHere()) slot.copy(text=SmartQuotes.word(slot.text)) else slot
     private fun before() = if (secure) "" else target.before(96).orEmpty()
     private fun endsWith(suffix: String) = !secure && target.before(suffix.length) == suffix
     /** Whether text is selected, from the selection the field last reported ([updateSelection], or its own when the
@@ -2113,6 +2144,7 @@ internal class KeyboardEngine(
         }
         val w = word ?: return false
         if (pickSwiped(text)) return false
+        val packRank=lastShown.indexOfFirst{it?.pack==true&&sameSpelling(it.text,text)}
         edited()
         if (secure || (symbols && w.token.isEmpty())) return false
         val old = w.token
@@ -2148,6 +2180,7 @@ internal class KeyboardEngine(
             selEnd = selStart
             recordExpectedCaret(selStart)
         } else if (!replace(old, inserted)) return false
+        if(packRank>=0)trace(Reason.PACK_PICK,language=w.decoder.model.language,episode=ly.anoma.hex.own.KeyboardStats.id(),origin="pack",details=mapOf("rank" to packRank+1))
         // Adaptive touch: a pick of the same length teaches the letters it changed, and tapping what was typed over the
         // fix space would make teaches all of them.
         teacher?.let { t ->
@@ -2196,7 +2229,8 @@ internal class KeyboardEngine(
             feedback.undo(not.language, not.original, not.replacement)
             habitsOf(not.replacement)?.unslipped(plain(not.original), plain(not.replacement))
         }
-        learn(w ?: return, k.word, k.before)
+        val selected=listOfNotNull(w,w?.twin).firstOrNull{it.decoder.model.language==k.language}?:return
+        learn(selected,k.word,k.before)
     }
 
     /** Labs › Keyboard › Learn new words: [typed], kept as typed after [before], joins the personal dictionary when no
@@ -2206,9 +2240,11 @@ internal class KeyboardEngine(
         val wanted = feedback.learnWords
         val add = learnWord ?: return
         if (!LearnedWords.allowed(wanted, secure, exactField, keyEventEditor, learnsTyping, w.standIn)) return
-        val spelling = LearnedWords.candidate(typed, before, { w.decoder.model.code(it) != 0 }, { w.knows(it) || w.twin?.knows(it) == true },
-            blocked = { w.decoder.model.neverSuggest.blocks(it, false, -1) }) ?: return
-        add(spelling, w.decoder.model.language)
+        val decision=LearnedWords.inspect(typed,before,{w.decoder.model.code(it)!=0},{w.knows(it)||w.twin?.knows(it)==true},
+            blocked={w.decoder.model.neverSuggest.blocks(it,false,-1)})
+        if(measureField())ly.anoma.hex.own.KeyboardStats.event(ly.anoma.hex.own.KeyboardStats.consent,"Typing learning eligibility","kept word",decision.reason.name.lowercase(),language=w.decoder.model.language)
+        val spelling=decision.spelling?:return
+        add(spelling,w.decoder.model.language)
     }
 
     /** A word a pick, autocorrection or swipe commits: with Labs › Keyboard › Smart quotes on, its
@@ -2318,14 +2354,15 @@ internal class KeyboardEngine(
                 val tapped = guard("fix", null) { by.finish(' ', point, grid, ::smartWord) { orig, repl -> keeps(lang, orig, repl) } }
                 val late = if (tapped == null) lateFix(w, b) else null
                 val fix = tapped ?: late?.second
+                val episode=opportunity(late?.first?:lang,fix!=null,late!=null)
                 if (fix != null && replace(fix.original, fix.replacement + " ")) {
                     cancelChip()
                     val tongue = late?.first ?: lang
-                    undo = Undo(tongue, fix.original, fix.replacement, speed, caret = selStart).also { fixed(it, b.dropLast(fix.original.length)) }
+                    undo = Undo(tongue, fix.original, fix.replacement, speed, caret = selStart,episode=episode).also { fixed(it, b.dropLast(fix.original.length)) }
                     if (expectedCaret >= 0) recordExpectedCaret(expectedCaret + fix.replacement.length + 1 - fix.original.length)
                     if (late == null) teachEnd(b, fix) else adaptive?.forget()
                     w.reset()
-                    trace(Reason.CORRECTION_ON_SPACE, fix.original, fix.replacement, tongue)
+                    trace(Reason.CORRECTION_ON_SPACE, fix.original, fix.replacement, tongue,undo?.episode?:0,if(late==null)"decoder" else "context")
                     afterSpace(now, deliberate, advanceBefore(b, fix.original.length, fix.replacement + " "))
                     undo?.let(::underline)
                     if (feedback.marksTakeFixSpace) anchors.fixedAnchor = anchors.spaceAnchor
@@ -2488,16 +2525,17 @@ internal class KeyboardEngine(
                 // A full stop looks at the whole sentence a moment later anyway.
                 val late = if (tapped == null && value[0] !in ".!?") lateFix(w, text) else null
                 val fix = tapped ?: late?.second
+                val episode=opportunity(late?.first?:lang,fix!=null,late!=null)
                 if (fix != null && replace(fix.original, fix.replacement + put)) {
                     cancelChip()
                     val caretBase = if (expectedCaret >= 0) expectedCaret else selStart
                     if (late == null) teachEnd(text, fix) else adaptive?.forget()
                     w.reset()
                     val tongue = late?.first ?: lang
-                    undo = Undo(tongue, fix.original, fix.replacement, speed, trailing = put, caret = selStart).also { fixed(it, text.dropLast(fix.original.length)) }
+                    undo = Undo(tongue, fix.original, fix.replacement, speed, trailing = put, caret = selStart,episode=episode).also { fixed(it, text.dropLast(fix.original.length)) }
                     if (caretBase >= 0) recordExpectedCaret(caretBase + fix.replacement.length + put.length - fix.original.length)
                     val after = advanceBefore(text, fix.original.length, fix.replacement + put)
-                    trace(Reason.CORRECTION_ON_MARK, fix.original, fix.replacement, tongue)
+                    trace(Reason.CORRECTION_ON_MARK, fix.original, fix.replacement, tongue,undo?.episode?:0,if(late==null)"decoder" else "context")
                     rememberMark(after)
                     wordEnded(after)
                     showPredictions(after)
@@ -2944,7 +2982,7 @@ internal class KeyboardEngine(
     private fun revert(last: Undo): Boolean {
         val b = before()
         if (last.caret < 0 || last.caret != selStart || !endsWith(last.committed) || !replace(last.committed, last.original)) return false
-        trace(Reason.CORRECTION_UNDONE, last.original, last.replacement, last.language)
+        trace(Reason.CORRECTION_UNDONE, last.original, last.replacement, last.language,last.episode)
         // A no-learning field still takes the undo; only the rejection is not remembered for next time.
         if (learnsTyping) {
             feedback.undo(last.language, last.original, last.replacement)

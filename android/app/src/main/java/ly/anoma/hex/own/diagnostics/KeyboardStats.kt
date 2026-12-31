@@ -6,6 +6,7 @@ import org.json.JSONObject
 
 internal object KeyboardStats {
     private val ids = AtomicLong()
+    private val nonce = java.util.UUID.randomUUID().toString()
     class Session
     @Volatile var consent: Session? = null
         private set
@@ -30,7 +31,8 @@ internal object KeyboardStats {
         if (consent != null) consent = Session()
     }
 
-    // Offer identity lives only in the running process.
+    // Random per-process namespace, no account, editor, device or text identifier. Only links events of one episode.
+    fun episode(id:Long) = if(id>0) "$nonce:$id" else null
     fun id() = ids.incrementAndGet()
     fun now() = System.nanoTime() / 1_000_000L
     @Synchronized fun event(session: Session?, type: String, model: String, result: String, ms: Long = -1,
@@ -42,6 +44,7 @@ internal object KeyboardStats {
             val row = JSONObject().put("v", 1).put("time", time).put("task", type)
                 .put("model", model).put("result", result)
             if (settings != null) row.put("settings", settings.summary).put("v", 2)
+            episode(id)?.let { row.put("episode",it) }
             if (ms >= 0) row.put("ms", ms)
             if (language.isNotEmpty()) row.put("language", language)
             for ((key, value) in details) if (value >= 0) row.put(key, value)
