@@ -337,6 +337,7 @@ internal fun ScenePage(customize: () -> Unit) {
         else -> 0
     }) }
     var live by remember { mutableStateOf(moves.liveWords) }
+    var floating by remember { mutableStateOf(moves.floatingVoice) }
     Heading(R.string.voice_layout)
     Choice(listOf(R.string.voice_standard, R.string.voice_compact, R.string.voice_expanded), layout) {
         layout = it
@@ -349,6 +350,8 @@ internal fun ScenePage(customize: () -> Unit) {
         else -> R.string.voice_standard_detail
     }), size = 14, muted = true, mod = Modifier.padding(horizontal = 10.dp))
     Card {
+        Toggle(stringResource(R.string.floating_dictation), stringResource(R.string.floating_dictation_detail), floating, noteLines = Int.MAX_VALUE) { floating = it; moves.floatingVoice = it }
+        Rule()
         Toggle(stringResource(R.string.own_live), stringResource(R.string.own_live_detail), live, default = true, noteLines = Int.MAX_VALUE) { live = it; moves.liveWords = it }
         ly.anoma.hex.Needs(live, R.string.own_live) { Rule(); Entry(stringResource(R.string.own_live_style), value = "›", action = customize) }
     }
@@ -499,10 +502,10 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
             finish()
         }
     }
-    /** The bar as the keyboard has it: Radiance shines behind the controls, every other scene stays between them. */
+    /** The bar as the keyboard has it: only Radiance and Tide run behind the controls. */
     @Composable fun strip(back: Modifier = Modifier, words: @Composable () -> Unit = {}) {
         Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-            val behind = scene == Scene.Radiance
+            val behind = scene.fills
             if (behind) signal(back.fillMaxSize(), alreadyClipped = true)
             Box(Modifier.padding(horizontal = 6.dp)) {
                 controls { mod ->

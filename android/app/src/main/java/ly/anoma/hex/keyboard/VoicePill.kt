@@ -46,6 +46,15 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     private val rightKey = key(rightFace, rightIcon, R.string.keyboard_hex, tap, change) { phase == SpeechPhase.Opening || phase == SpeechPhase.Listening }
     private val undoChip = TextView(context)
     private val note = TextView(context)
+    /** The grip exposes docking and one-handed, screen-reader-accessible movement and width controls. */
+    val grip = FrameLayout(context).apply {
+        isFocusable = true; contentDescription = context.getString(R.string.pill_move)
+        tooltipText = contentDescription
+        addView(View(context).apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            background = GradientDrawable().apply { setColor(context.getColor(R.color.quiet)); cornerRadius = dp(2).toFloat() }
+            alpha = .5f
+        },LayoutParams(dp(26),dp(3),Gravity.CENTER))
+    }
     private var phase = SpeechPhase.Idle
     var leaving = false
         private set
@@ -92,6 +101,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         }
         addView(keyboardKey, LayoutParams(dp(SIDE), -1, Gravity.START))
         addView(rightKey, LayoutParams(dp(SIDE), -1, Gravity.END))
+        addView(grip,LayoutParams(dp(44),dp(12),Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         scope.between(this, keyboardKey.getChildAt(0), rightKey.getChildAt(0))
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         status(SpeechPhase.Idle, "")

@@ -62,10 +62,10 @@ Source: Tavi, meeting recording like desktop Hex, 2026-12-30; one press in the k
 
 @cc [owner:OctavianTocan,label:android] radiance-dictation
 Radiance MUST remain an optional recording scene. Its preview and keyboard MUST share the renderer, and its exit MUST NOT delay delivery or a new take.
-Radiance alone MUST run across the whole bar behind the controls in Standard, Compact and the small bar. Every other recording scene MUST stay between the faces of the controls beside it, with a small gap, measured from where they really are, in the keyboard, the previews and while it leaves. The Radiance glow MUST fill the rounded recording field to both ends without rectangular insets, including in the preview and exit overlay.
+Only Radiance and Tide MUST run across the whole bar behind the controls in Standard, Compact and the small bar. Every other recording scene MUST stay between the faces of the controls beside it, with a small gap, measured from where they really are, in the keyboard, the previews and while it leaves. Tide MUST keep its layered-water appearance and its own exit; the exception changes its bounds, not the controls, text contrast, hit targets, or timing. The Radiance glow MUST fill the rounded recording field to both ends without rectangular insets, including in the preview and exit overlay.
 In Standard, the Radiance field MUST be taller than its controls and keep both lower corners visible outside them. Its light MUST follow the lower outline and fade up both sides. Changing the control faces MUST NOT move their touch targets.
 Radiance MUST bloom from the center, respond to speech with traveling color and dots, contract on cancellation and ripple to the right only on success. Reduced motion MUST skip the transitions.
-Source: Tavi, Radiance dictation animation, phone screenshot and Cap ky58d1n398fq27p, 2026-12-29; "the rest of the dictation animation shouldn't go all the way behind the buttons", 2026-12-31.
+Source: Tavi, Radiance dictation animation, phone screenshot and Cap ky58d1n398fq27p, 2026-12-29; "the rest of the dictation animation shouldn't go all the way behind the buttons", 2026-12-31; Tide also allowed beneath controls, Slack 2026-12-31.
 
 @cc [owner:OctavianTocan,label:android] dictation-finish-handoff
 Recording MUST keep Cancel on the left and Finish on the right. During transcription the Finish checkmark MUST become the only progress glyph in place, with cancellation still available. Undo MUST wait for verified insertion and removal of the outgoing recording overlay without delaying delivery or a new take.
@@ -87,6 +87,7 @@ Source: Tavi, approved overnight research follow-up, 2026-12-29.
 Hide keys beside Cancel MUST collapse the keyboard into the small voice bar without stopping, restarting or discarding the dictation. Show keyboard MUST NOT finish or cancel it either. The editing toolbar MUST stand over the small bar only when chosen in settings. The keyboard MUST stay small after each dictation and in later fields until Show keyboard. Password fields MUST keep their keys.
 While nobody dictates, the small bar MUST show the top bar's tools and word suggestions between its buttons only as chosen in settings, each on its own. A tool that needs the keys MUST bring them back for it without changing that choice.
 Undo in the small bar MUST use the keyboard's own undo offer and its checks.
+A long press in the middle of the collapsed bar MUST let it move inside the IME window. Pinching MUST change only its width. Its controls and their existing holds MUST keep working. Outside the floating bar, touches MUST go to the host app. A tap on the grip or its accessibility action MUST dock it again. Its size and position persist without recording text or requiring an overlay permission.
 Source: Tavi, Rambler recording and small keyboard request, 2026-12-29.
 
 @cc [owner:OctavianTocan,label:android] dictation-controls
@@ -178,7 +179,8 @@ Source: Tavi, a number in the middle of a word breaks suggestions, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] slide-to-delete
 Hold and slide to delete MUST be off until chosen and MUST leave a tapped Delete as it is. Nothing MUST be deleted before the finger lifts. Lifting MUST delete exactly the marked characters, and only while the same field has exactly them selected. Sliding back, a second finger, a cancelled touch or the keyboard closing MUST restore the cursor. A change by the app or another field MUST end it without touching any text. It MUST NOT run in password fields or keep, log or send the marked text.
-Source: Tavi, slide-to-delete Delete key, 2026-12-30.
+The ruler MUST appear as soon as the drag is recognized, without a long hold. With word snap on, a whole Latin word, including its internal apostrophes and combining marks, MUST be a step; letters that extend outside the captured context MUST NOT be claimed as a whole word. With word snap off the precise grapheme ruler MUST remain. A separately enabled upward gesture MAY clear the whole field only when that complete text is available, the selection still matches and the finger lifts. The spacebar cursor gesture MUST stay separate.
+Source: Tavi, delete gestures, 2026-12-30 and 2026-12-31.
 
 @cc [owner:OctavianTocan,label:android] cursor-ruler
 The cursor ruler MUST be off until chosen, MUST only show what a slide on the space bar does, MUST NOT change text or show any, and MUST look unlike the red delete ruler. A tapped or held space bar MUST do what it did. Sliding back to the start MUST bring the cursor back to where it was.
@@ -189,8 +191,8 @@ Read aloud MUST start only from a tap, read the selection or else the whole fiel
 Source: Tavi, text to speech in the bar, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] next-key
-The likely next key MUST be off until chosen, MUST come only from the word lists, sentence model and habits already on the phone, and MUST show at most one key, only when it is at least 80 % of what follows. It MUST NOT type, move a touch area, or record anything, and MUST be gone with the word.
-Source: Tavi, highlight the next key, 2026-12-30.
+The likely next key MUST be off until chosen, MUST come only from the word lists, sentence model and habits already on the phone, and MUST show at most one key, only when the measured lead is clear. With one letter, its share MUST be at least 78 %; with two or more, at least 58 %. In either case it MUST carry at least 1.8 times the score of the runner-up. It MUST NOT type, move a touch area, or record anything, and MUST be gone with the word.
+Source: Tavi, highlight the next key, 2026-12-30; improve how often the highlighter gives a useful signal, 2026-12-31.
 
 @cc [owner:OctavianTocan,label:android] vocabulary-first
 Vocabulary and replacements MUST stand on the settings home itself, above the groups that fold. It holds the words somebody gives h4x or lets it learn, for dictation and for typing: Custom vocabulary, Word replacements, the words file, learned fixes, the dictionary with its shortcuts, new and frequent words, and imported words. No other page repeats them or links to them. Moving them there MUST NOT change what is stored.
@@ -223,3 +225,7 @@ Source: Tavi, Smart Fonts, 2026-12-30; "is there any Geist font that contains al
 A settings file MUST change only the settings it names. It MUST be read and checked whole, with every name, type and range, before anything is written, and one mistake MUST leave everything as it was. Every change MUST be shown and confirmed first, wherever the file comes from, and can be undone from the same screen. If a preference can't be saved, those already written MUST be put back. If the app is closed midway, its next start MUST put them all back before a setting is read; the same holds for Undo.
 SettingsSchema is the only list of settings; the reference in skills/h4x-settings is made from it. A file MUST NOT grant access to text fields, the screen or other apps, turn on recording or history, or run anything. The shared guide MUST leave out somebody's own words.
 Source: Tavi, settings an agent can write, 2026-12-30.
+
+@cc [owner:OctavianTocan,label:android] audio-attachment
+Recording a voice message MUST be explicit and separate from dictation. Stop MUST offer local preview, discard or attach, never transcription or automatic send. An editor that accepts the advertised audio type gets one read-only grant. Rejection or missing support MUST offer an explicit share action, never automatically open another app. Private fields MUST NOT offer recording. Nothing may guess or press the host's Send button.
+Source: Tavi, record audio from the keyboard and attach it to the current chat, 2026-12-31.

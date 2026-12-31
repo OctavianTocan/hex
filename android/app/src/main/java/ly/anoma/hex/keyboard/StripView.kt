@@ -232,7 +232,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val language = TextView(context)
     private val speech = TextView(context)
     private var slim = false
-    /** Standard and Compact: the field is the whole strip. Radiance fills it, every other scene stays between the controls. */
+    /** Standard and Compact: the field is the whole strip. Radiance and Tide fill it; other scenes stay between the control faces. */
     private var glow = false
     private fun glows() = !idle && !panel && (!slim || singleLine)
     private val singleLine get() = slim && !compact
@@ -243,7 +243,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private fun showWords() {
         speech.gravity = Gravity.CENTER_VERTICAL or Gravity.START
         speech.text = transcriptTail
-        val back = when { transcriptTail.isEmpty() -> 1f; scope.fillsWell -> .65f; else -> .4f }
+        val back = when { transcriptTail.isEmpty() -> 1f; scope.isRadiance -> .65f; else -> .4f }
         if (scope.alpha != back) scope.animate().alpha(back).setDuration(220).start()
     }
 
@@ -560,7 +560,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             marginStart = side + if (hexKeyLeft) idleHex else 0
             marginEnd = side + if (hexKeyLeft) 0 else idleHex
         }
-        // Radiance runs across the bar under the controls, with no separate sheet
+        // Tide and Radiance run across the bar under the controls, with no separate sheet
         // flashing behind any scene. Preserve the transcript layouts.
         glow = glows()
         scope.open = glow

@@ -30,6 +30,11 @@ internal fun DeleteWordsRows(typing: TypingPreferences, revision: Int) {
     Toggle(stringResource(R.string.slide_delete), stringResource(R.string.slide_delete_detail), slides, noteLines = Int.MAX_VALUE) {
         typing.slideDelete = it
     }
+    Needs(slides, R.string.slide_delete) {
+        Toggle(stringResource(R.string.slide_word_snap), stringResource(R.string.slide_word_snap_detail),
+            remember(revision) { typing.slideWordSnap }, noteLines = Int.MAX_VALUE) { typing.slideWordSnap = it }
+    }
+    Toggle(stringResource(R.string.swipe_clear), stringResource(R.string.swipe_clear_detail), remember(revision) { typing.swipeClear }, noteLines = Int.MAX_VALUE) { typing.swipeClear = it }
     Needs(slides, R.string.slide_delete) { StepSlider(stringResource(R.string.slide_delete_step), stringResource(R.string.slide_delete_step_dp, step), step,
         TrackScale.MIN, TrackScale.MAX, 1, TrackScale.DEFAULT, change = { step = it }, done = { typing.slideDeleteStep = step },
         detail = stringResource(R.string.slide_delete_step_detail), unit = R.string.slide_delete_step_dp) }

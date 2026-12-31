@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_attachment">Record audio</string>
+    <string name="audio_recording">Recording</string>
+    <string name="audio_discard">Discard recording</string>
+    <string name="audio_stop">Stop recording</string>
+    <string name="audio_preview">Play recording</string>
+    <string name="audio_pause_preview">Pause recording</string>
+    <string name="audio_record_again">Record again</string>
+    <string name="audio_attach">Attach audio</string>
+    <string name="audio_share">Share audio…</string>
+    <string name="audio_permission">Allow microphone access for h4x in Android app permissions.</string>
+    <string name="audio_record_failed">Couldn’t record audio. Try again.</string>
+    <string name="audio_preview_failed">Couldn’t play the recording.</string>
+    <string name="audio_not_supported">This app doesn’t accept audio from the keyboard. Use Share audio to choose an app.</string>
+    <string name="audio_share_failed">Couldn’t open sharing. Your recording is still here.</string>
+</resources>

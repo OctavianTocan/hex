@@ -322,7 +322,7 @@
     <string name="speech_requests">Answer apps’ speech requests</string>
     <string name="speech_requests_detail">Let Hex return dictated text to apps that request Android voice input. Choose Hex and Always when prompted. For Gboard, use Voice only.</string>
     <string name="voice_bar_from_menu">Voice bar from the Hex menu</string>
-    <string name="voice_bar_from_menu_detail">Add Voice only to the Hex menu to collapse the keys into a dictation bar.</string>
+    <string name="voice_bar_from_menu_detail">Add Voice only to the Hex menu. Hold the collapsed bar’s middle and drag to float it, pinch to resize its width, or tap its grip to dock again.</string>
     <string name="voice_bar_editing">Editing toolbar with the small bar</string>
     <string name="voice_bar_editing_detail">Keep the arrows, copy, paste and your other editing buttons above the small voice bar.</string>
     <string name="voice_bar_tools">Tools in the small bar</string>

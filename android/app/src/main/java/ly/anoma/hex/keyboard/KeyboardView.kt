@@ -46,6 +46,12 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private val grammar = ly.anoma.hex.own.GrammarReview(ime, this, ime.grammarWorker, strip::issueCount, cursorUpdates)
     private val menu: SpeechMenu
     private var phase = SpeechPhase.Idle
+    private var floating: FloatingDictation? = null
+    private fun floatStatus(next: SpeechPhase) {
+        if (!moves.floatingVoice) { floating?.dismiss(); floating = null; return }
+        val control = floating ?: FloatingDictation(this, ime) { !choosing && !searchingEmoji && audioAttachment == null && reading == null && meeting == null }.also { floating = it }
+        control.status(next)
+    }
     /** What is said, over the keys while it is said. */
     private val live = LiveWords(context, keys) { strip.panel(true, minimized = true) }
     private var panel = false
@@ -62,9 +68,11 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private val voiceChanged = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         edit?.join(phase != SpeechPhase.Idle)
         background?.invalidateSelf()
+        floatStatus(phase)
         if (phase != SpeechPhase.Idle) {
             if (!moves.liveWords) {
                 live.suppressWords()
+                floating?.suppressWords()
                 strip.clearTranscript()
             }
             if (!moves.liveWords || !moves.liveCursor || moves.expandedVoice || moves.slimVoice ||
@@ -127,6 +135,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private fun pad() = setPadding(edges.left + (hand?.freeLeft ?: 0), rise, edges.right + (hand?.freeRight ?: 0), edges.bottom)
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        floatStatus(phase)
         Loudness.hush(this)
         live.measure(MeasureSpec.makeMeasureSpec(keys.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(keys.height, MeasureSpec.EXACTLY))
         live.layout(keys.left, keys.top, keys.right, keys.bottom)
@@ -259,6 +268,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         else grammar.cancel()
     }
     fun newGrammarField() {
+        if (audioAttachment != null) freeStrip()
         phrases.newField()
         // Search owns the letter keys until it is explicitly closed, even on a restart.
         closeEmoji(); dropAsk()
@@ -294,7 +304,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         sliding = false
         animate().cancel(); translationY = 0f; strip.light(true)
     }
-    override fun toolsChanged() = strip.update()
+    override fun toolsChanged() { strip.update(); floatStatus(phase) }
     fun updateOffer(offer: StripNotice?) {
         if (ly.anoma.hex.BuildConfig.BUILD_TYPE == "own") strip.updateOffer(offer) else strip.notice(offer)
     }
@@ -376,6 +386,16 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         bar.show(read)
         takeStrip(bar)
     }
+    private var audioAttachment: AudioAttachmentBar? = null
+    /** Record a voice attachment, never a dictation. It owns this strip until explicitly attached or discarded. */
+    fun recordAudioAttachment() {
+        if (compact || phase != SpeechPhase.Idle || asking || !AudioAttachmentBar.allowed(ime)) return
+        freeStrip(); closeEmoji(); clearPreviews(); grammar.cancel()
+        val audio = AudioAttachmentBar(ime, ::freeStrip)
+        audioAttachment = audio
+        takeStrip(audio)
+        audio.start()
+    }
     private var meeting: ly.anoma.hex.own.MeetingBar? = null
     /** The meeting that records, in the strip's place for a moment. False while something else has that place. */
     fun showMeeting(): Boolean {
@@ -390,9 +410,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     /** What stands in the strip's place goes, and a voice that reads stops. */
     fun freeStrip() {
-        val bar = reading?.second ?: meeting ?: return
+        val bar = reading?.second ?: meeting ?: audioAttachment ?: return
         reading?.first?.stop()
-        reading = null; meeting = null
+        audioAttachment?.close()
+        reading = null; meeting = null; audioAttachment = null
         removeView(bar)
         if (!asking && !keys.emojiOpen) { strip.appear(); strip.update() }
     }
@@ -481,6 +502,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     /** [note]: [hint] is a dictation's note, not the idle hint. */
     fun status(phase: SpeechPhase, hint: String, note: Boolean = false) {
+        floatStatus(phase)
         // Keep the verified partial in place until the final text replaces it.
         // Idle, a new take, any edit and cancellation still clear it.
         if (this.phase == SpeechPhase.Listening && phase == SpeechPhase.Transcribing) {
@@ -534,6 +556,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** What was understood so far, and the finished text. */
     fun heard(text: String) {
         if (!moves.liveWords || session != ime.editorSession || input == null || input !== ime.currentInputConnection) return
+        floating?.heard(text)
         if (phase == SpeechPhase.Transcribing) {
             if (panel) live.heard(text) else strip.transcript(text)
             return
@@ -558,10 +581,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         live.settle(text)
     }
     fun completed() = strip.completed()
-    fun setLevel(value: Float) { strip.setLevel(value); live.level(value) }
+    fun setLevel(value: Float) { strip.setLevel(value); live.level(value); floating?.level(value) }
     fun flushRollover() = keys.flushRollover()
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }
     /** The editor went away: the next one starts on the letters. */
-    fun clearTranscript() { take++; input = null; cursor = false; panel = false; strip.panel(false); draft.clear(); live.clear(); strip.clearTranscript() }
+    fun clearTranscript() { floating?.dismiss(); take++; input = null; cursor = false; panel = false; strip.panel(false); draft.clear(); live.clear(); strip.clearTranscript() }
     fun reset() { freeStrip(); phrases.newField(); clearTranscript(); clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); dropAsk(); grammar.reset() }
 }

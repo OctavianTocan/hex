@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.h4x.editor">
   <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="36"/>
   <application android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <activity android:name=".AudioEditor" android:exported="true" android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
     <activity android:name=".Editor" android:exported="true" android:windowSoftInputMode="adjustResize|stateAlwaysVisible">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>

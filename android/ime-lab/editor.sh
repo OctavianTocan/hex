@@ -6,7 +6,7 @@ mkdir -p "$out"
 export TMPDIR="$out" JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=$out"
 sdk="$ANDROID_HOME/platforms/android-36/android.jar"
 export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
-javac --release 17 -cp "$sdk" -d "$out" Editor.java
+javac --release 17 -cp "$sdk" -d "$out" Editor.java AudioEditor.java
 d8 --lib "$sdk" --min-api 30 --output "$out" "$out"/local/h4x/editor/*.class
 aapt2 link -I "$sdk" --manifest AndroidManifest.xml -o "$out/base.apk"
 cd "$out"

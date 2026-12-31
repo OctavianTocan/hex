@@ -7,6 +7,7 @@ import java.text.BreakIterator
 import ly.anoma.hex.keyboard.DeleteSlide
 import ly.anoma.hex.keyboard.InputConnectionTarget
 import ly.anoma.hex.keyboard.KeyboardEngine
+import ly.anoma.hex.keyboard.PillPlacement
 import ly.anoma.hex.keyboard.TrackScale
 import ly.anoma.hex.speech.Spoken
 import ly.anoma.hex.typing.SpatialDecoder
@@ -21,22 +22,24 @@ internal object Slide {
     private val said = HashSet<String>()
     private fun wrong(what: String, how: String) { broken++; if (said.add(what)) println("BROKEN $what\n$how\n") }
 
-    private class Run(texts: List<String>) {
+    private class Run(texts: List<String>, private val kind: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+                      private val options: Int = 0, var privateNow: Boolean = false) {
         val fields = texts.map { Field(it) }
         var front = 0
         val field get() = fields[front]
         private val ime = Ime(field)
         private val target = InputConnectionTarget(ime)
         private val engine = KeyboardEngine(target, TypingPreferences(Memory()).also { it.autocorrect = false }, { Spoken.English }, { "en" }, { words },
-            clock = { 0L }, main = Later(), predictionSettings = { error("Nothing is measured here") })
+            clock = { 0L }, main = Later(), privately = { privateNow }, predictionSettings = { error("Nothing is measured here") })
         var track: DeleteSlide? = null
         /** Where the cursor was when Delete was held, and whether anybody else has touched anything since. */
         var held = -1; var heldIn = 0; var alone = true
 
         init { start() }
         private fun start() = engine.startInput(EditorInfo().apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE; initialSelStart = field.from; initialSelEnd = field.to
+            inputType = kind; imeOptions = options; initialSelStart = field.from; initialSelEnd = field.to
         })
+        fun wipe() = engine.previewFieldWipe()
         fun hold(): Boolean {
             if (track != null) return false
             track = engine.deleteTrack() ?: return false
@@ -160,8 +163,85 @@ internal object Slide {
         return count
     }
 
+    /** Exercise the compiled production preview/commit closure, including a real InputConnectionTarget.
+     * Each release/cancel/owner change is checked on both Android write paths. The fake editor models the
+     * platform contract, not arbitrary OEM callbacks. No stale change is allowed to overwrite a host edit. */
+    private fun wipes(): Int {
+        var count = 0
+        val oldSdk = android.os.Build.VERSION.SDK_INT
+        try {
+            for (sdk in listOf(33, 36)) {
+                android.os.Build.VERSION.SDK_INT = sdk
+                for (text in listOf("two words", "a\nb", "niño 👩🏽‍🚀", "x".repeat(16384))) for (action in 0..7) {
+                    val r = Run(listOf(text, "different field")); val wipe = r.wipe()
+                    val label = "sdk=$sdk length=${text.length} action=$action"
+                    if (wipe == null) { wrong("Could not preview an eligible field", label); continue }
+                    var expected = text
+                    when (action) {
+                        1 -> r.field.touch(0) // cursor moved; newer report has not reached the engine
+                        2 -> r.field.touch(0, 1)
+                        3 -> { expected = text + "!"; r.field.rewrite(expected) }
+                        4 -> r.other()
+                        5 -> r.privateNow = true // opt-out between arm and lift
+                        6 -> { /* cancelled: never invoke the closure */ }
+                    }
+                    val result = action != 6 && wipe()
+                    val allowed = action == 0 || action == 7
+                    if (result != allowed || r.fields[0].text != (if (allowed) "" else expected) || r.fields[1].text != "different field")
+                        wrong("A whole-field wipe was accepted or refused incorrectly", label)
+                    if (action == 7 && wipe()) wrong("One arm cleared the field twice", label)
+                    count++
+                }
+                val pw = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                val uri = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                val denied = listOf(Run(listOf(""), kind = InputType.TYPE_CLASS_TEXT), Run(listOf("word"), kind = pw),
+                    Run(listOf("word"), kind = uri), Run(listOf("word"), kind = InputType.TYPE_NULL),
+                    Run(listOf("word"), options = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING),
+                    Run(listOf("word"), privateNow = true), Run(listOf("x".repeat(16385))))
+                for (r in denied) { if (r.wipe() != null) wrong("A protected, blank or incomplete field offered a wipe", "sdk=$sdk"); count++ }
+            }
+        } finally { android.os.Build.VERSION.SDK_INT = oldSdk }
+        return count
+    }
+
+    /** Execute the shipped geometry and tokenizer, not copies of them. Repeat across fold, display, width and drag
+     * extremes; every endpoint must stay on-screen and no resize may change the pill's height. */
+    private fun placementAndWords(): Int {
+        var count=0
+        for (width in listOf(108,150,188,270,500,1080)) for (height in listOf(54,118,900,1440))
+            for (bar in listOf(54,104).filter { it<=height }) for (x in -200..1400 step 41) for(y in -150..1600 step 97)
+                for(w in -80..1400 step 59) {
+                    val a=PillPlacement.Area(9,24,width,height)
+                    val b=PillPlacement.place(a,bar,188,x.toFloat(),y.toFloat(),w.toFloat()).fit(a,bar,188)
+                    if(b.x<a.x || b.y<a.y || b.w !in minOf(188,width)..width || b.x+b.w>a.x+width ||
+                        b.y+b.h>a.y+height || b.h!=bar) wrong("Floating pill escaped its available area","    $a, $b")
+                    count++
+                }
+        val choices = listOf("we", "don't", "acción", "can’t", "cafe\u0301", "OK", "中国", "🔥", "😎", ".", " ", "\n")
+        for (first in choices) for (middle in choices) for (last in choices) for (cut in listOf(false,true)) {
+            val text=first+middle+last
+            val stops=DeleteSlide.wordTrack(text,cut)
+            if(stops.toList()!=stops.distinct().sorted() || stops.any { it !in 1..text.length || cut && it==text.length }) wrong("Skipped or out-of-range word snap","    $text $cut")
+            if(!cut && stops.lastOrNull()!=text.length) wrong("Whole beginning unreachable","    $text")
+            for(n in stops) {
+                val at=text.length-n
+                if(at>0 && text[at-1].isLetter() && text[at].isLetter() &&
+                    Character.UnicodeScript.of(text[at-1].code)==Character.UnicodeScript.LATIN && Character.UnicodeScript.of(text[at].code)==Character.UnicodeScript.LATIN)
+                    wrong("Snapped inside Latin word","    $text at $at")
+            }
+            count++
+        }
+        for ((text, expected) in mapOf("中国don't" to listOf(5,6,7), "abc def" to listOf(3,4,7),
+            "don't" to listOf(5), "d’été" to listOf(5), "I’m" to listOf(3), "mi🇪🇸" to null)) {
+            if(expected!=null && DeleteSlide.wordTrack(text,false).toList()!=expected) wrong("Unexpected word snap", text)
+        }
+        return count
+    }
+
     @JvmStatic fun main(args: Array<String>) {
         words = SpatialDecoder(TypingModel.file(File(args[0], "typing/en.hextm"), "en"))
+        println("${placementAndWords()} floating geometry and mixed-language word-snap cases")
+        println("${wipes()} whole-field release and stale-owner cases on API 33 and 36")
         println("${scale()} places of the finger")
         println("${lengths()} texts")
         println("${gestures(args[1].toInt(), listOf("a cat", "hi"))} gestures")

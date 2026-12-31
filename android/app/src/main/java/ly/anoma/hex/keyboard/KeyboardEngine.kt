@@ -929,24 +929,44 @@ internal class KeyboardEngine(
         showNextKey()
         surface?.shown(steady.arrange(token,slots,typed,early),token)
     }
-    /** Off the main thread, and only while the word is still the same. Two languages at once are only clear where they agree. */
+    // A word often publishes several suggestion passes. Those passes are not new keystrokes.
+    private var hintWord: TypingWord? = null
+    private var hintToken = ""
+    private var hintEdit = -1
+    @Volatile private var hintRequest = 0L
+    private fun forgetNextKey() {
+        hintRequest++; hintWord = null; hintEdit = -1; hintToken = ""; surface?.nextLetter(null)
+    }
+    /** Prefer agreement; abstain on a close bilingual disagreement. If only one dictionary recognizes a
+     * continuation it can still help, including when that dictionary is the secondary language. */
     private fun showNextKey() {
         val w = word
-        surface?.nextLetter(null)
-        if (!feedback.nextKey || w == null) return
-        val one = w.nextKey() ?: return
-        val other = w.twin?.takeIf { it.token == w.token }?.nextKey()
+        if (!feedback.nextKey || w == null || secure || !learnsTyping || privately() || exactField || keyEventEditor) { forgetNextKey(); return }
         val typed = w.token; val at = edits
+        if (hintWord === w && hintToken == typed && hintEdit == at) return
+        hintWord = w; hintToken = typed; hintEdit = at
+        val ticket = ++hintRequest
+        surface?.nextLetter(null)
+        val primary = w.nextKey()
+        val secondary = w.twin?.takeIf { it.token == typed }?.nextKey()
+        if (primary == null && secondary == null) return
         val work = Runnable {
-            val next = guard("next key", null) { one()?.takeIf { key -> other == null || other().let { it == null || it == key } } }
-            val show = Runnable { if (word === w && w.token == typed && edits == at) surface?.nextLetter(next) }
+            if (hintRequest != ticket) return@Runnable
+            val next = guard("next key",null) {
+                val a = primary?.invoke(); val b = secondary?.invoke()
+                when { a == null -> b?.letter; b == null || a.letter == b.letter -> a.letter
+                    a.confidence - b.confidence >= .22 -> a.letter
+                    b.confidence - a.confidence >= .22 -> b.letter
+                    else -> null }
+            }
+            val show = Runnable { if (hintRequest == ticket && feedback.nextKey && !secure && learnsTyping && !privately() && word === w && w.token == typed && edits == at) surface?.nextLetter(next) }
             main?.post(show) ?: show.run()
         }
         background?.execute(work) ?: work.run()
     }
     /** Any other strip (next words, a swipe's, nothing): the next word's strip is laid out afresh. */
     private fun showStrip(slots: List<Suggestion>, measurement: StripMeasurement? = null) {
-        surface?.nextLetter(null)
+        forgetNextKey()
         liveSpelling = null
         offers.current = measurement
         steady.forget(); offered = false; instead = null
@@ -2695,10 +2715,25 @@ internal class KeyboardEngine(
         if (emojiQuery != null || secure || keyEventEditor || selStart < 0 || selStart != selEnd || !target.connected) return null
         if (!target.selected().isNullOrEmpty()) return null
         val before = target.before(DeleteSlide.READS)?.takeIf { it.isNotEmpty() } ?: return null
-        val lengths = DeleteSlide.trackLengths(before, cut = before.length >= DeleteSlide.READS)
+        val cut = before.length >= DeleteSlide.READS
+        val lengths = if (feedback.slideWordSnap) DeleteSlide.wordTrack(before,cut) else DeleteSlide.trackLengths(before,cut)
         if (lengths.isEmpty()) return null
         adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList())
         return DeleteSlide(target, selStart, before, lengths)
+    }
+    /** @cc A whole-field wipe is opt-in. The same readable, unselected editor, caret and full draft must still match at lift. */
+    fun previewFieldWipe(): (() -> Boolean)? {
+        if (emojiQuery != null || secure || !learnsTyping || privately() || keyEventEditor || exactField || selStart < 0 || selStart != selEnd) return null
+        val owner = target.connectionToken ?: return null
+        val caret = selStart; val rev = edits
+        val draft = target.whole(16_384)?.takeIf { it.isNotEmpty() && caret in 0..it.length } ?: return null
+        return {
+            if (secure || !learnsTyping || privately() || emojiQuery != null || edits != rev || target.connectionToken !== owner || selStart != caret || selEnd != caret ||
+                !target.selected().isNullOrEmpty() || target.whole(16_384) != draft) false
+            else (target.exchangeAt(0, draft, "", caret, caret) == true).also { cleared ->
+                if (cleared) { tracker.keyboardRemoved(); edited(); adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList()); refreshCaps() }
+            }
+        }
     }
     /** The track lifted: its text goes if the field still has exactly that selected. */
     fun deleteMarked(slide: DeleteSlide): Boolean {

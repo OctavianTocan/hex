@@ -305,6 +305,14 @@ class HexKeyboard : InputMethodService() {
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
         annotated?.covers(outInsets.visibleTopInsets)
+        if (bar?.undocked == true) {
+            // The popup is the only touchable surface. The empty former dock must neither lift the editor
+            // nor eat app taps below the floating bar.
+            val bottom = window?.window?.decorView?.height ?: return
+            outInsets.contentTopInsets = bottom; outInsets.visibleTopInsets = bottom
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION; outInsets.touchableRegion.setEmpty()
+            return
+        }
         val rise = view?.takeIf { bar == null && it.isShown }?.rise ?: return
         val whole = window?.window?.decorView?.height ?: return
         if (rise == 0 || outInsets.contentTopInsets + rise > whole) return
