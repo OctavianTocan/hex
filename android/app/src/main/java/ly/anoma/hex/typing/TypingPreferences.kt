@@ -108,6 +108,9 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(SLIDE_DELETE, false)
         set(value) { prefs.edit().putBoolean(SLIDE_DELETE, value).apply() }
     /** How far the finger goes for one letter there, in dp. */
+    var swipeClear: Boolean
+        get() = prefs.getBoolean(SWIPE_CLEAR, false)
+        set(value) { prefs.edit().putBoolean(SWIPE_CLEAR, value).apply() }
     var slideDeleteStep: Int
         get() = TrackScale.clamp(prefs.getInt(SLIDE_DELETE_STEP, TrackScale.DEFAULT))
         set(value) { prefs.edit().putInt(SLIDE_DELETE_STEP, TrackScale.clamp(value)).apply() }
@@ -447,6 +450,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val SWIPE_DELETE_LETTERS = "swipeDeleteLetters"
         const val CURSOR_RULER = "cursorRuler"
         const val CURSOR_RULER_STEP = "cursorRulerStep"
+        const val SWIPE_CLEAR = "swipeClear"
         const val SLIDE_DELETE = "slideDelete"
         const val SLIDE_DELETE_STEP = "slideDeleteStep"
         const val NEXT_KEY = "nextKey"

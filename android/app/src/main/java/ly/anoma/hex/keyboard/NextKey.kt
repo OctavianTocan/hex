@@ -8,7 +8,7 @@ import android.os.SystemClock
 import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.R
 
-/** Suggestions › Show the likely next key: a soft ring around the key that nearly always comes next: a letter, or
+/** Suggestions › Show the likely next key: a visible but quiet ring around a confident next key: a letter, or
  * space when the word is whole. It is only drawn: no touch lands differently and nothing is typed ([TypingWord.nextKey]). */
 internal class NextKey(private val plane: KeyPlaneView) {
     private var letter: Char? = null
@@ -33,15 +33,16 @@ internal class NextKey(private val plane: KeyPlaneView) {
         key.getDrawingRect(at); plane.offsetDescendantRectToMyCoords(key, at)
         val density = plane.metrics.density
         // From a little outside the keycap onto its edge.
-        val out = (1 - open) * 4 * density
+        val out = (1 - open) * 2 * density
         val left = at.left + key.paddingLeft - out; val top = at.top + key.paddingTop - out
         val right = at.right - key.paddingRight + out; val bottom = at.bottom - key.paddingBottom + out
         val round = 10 * density
-        fill.color = ColorUtils.setAlphaComponent(accent, (26 * open).toInt())
+        fill.color = ColorUtils.setAlphaComponent(accent, (24 + 14 * open).toInt())
         canvas.drawRoundRect(left, top, right, bottom, round, round, fill)
-        ring.color = ColorUtils.setAlphaComponent(accent, (150 * open).toInt())
+        val edge = if (ColorUtils.calculateContrast(accent,ColorUtils.setAlphaComponent(plane.caps.paints.key,255)) >= 2.5) accent else plane.ink
+        ring.color = ColorUtils.setAlphaComponent(edge, (145 + 50 * open).toInt())
         canvas.drawRoundRect(left, top, right, bottom, round, round, ring)
         if (open < 1f) plane.postInvalidateOnAnimation()
     }
-    private companion object { const val OPEN_MS = 140f }
+    private companion object { const val OPEN_MS = 95f }
 }

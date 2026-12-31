@@ -79,7 +79,7 @@ internal class DeleteTrack(private val plane: KeyPlaneView, private val key: Key
         val far = if (way < 0) plane.metrics.side + gap else plane.width - plane.metrics.side - gap
         if (bottom <= top || (far - near) * way <= 0) return
         val open = if (moves) ((SystemClock.uptimeMillis() - began) / OPEN_MS).coerceIn(0f, 1f).let { 1 - (1 - it) * (1 - it) * (1 - it) } else 1f
-        val edge = near + (far - near) * open
+        val edge = near + (far - near) * (.5f + .5f * open)
         fun span(from: Float, to: Float) = box.set(minOf(from, to), top, maxOf(from, to), bottom)
         canvas.save()
         span(near, edge)
@@ -125,8 +125,12 @@ internal class DeleteTrack(private val plane: KeyPlaneView, private val key: Key
         if (open < 1f) plane.postInvalidateOnAnimation()
     }
 
-    private companion object {
-        const val OPEN_MS = 180f
+    companion object {
+        fun direction(plane: KeyPlaneView,key: KeyCap): Int {
+            val pos = Rect(); key.getDrawingRect(pos); plane.offsetDescendantRectToMyCoords(key,pos)
+            return if (pos.centerX() < plane.width/2) 1 else -1
+        }
+        private const val OPEN_MS = 100f
         /** From Delete's edge to the first mark. */
         const val START = 14f
         const val SHOWN = 60

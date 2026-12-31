@@ -668,23 +668,28 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         if (typed == null && before.lastOrNull()?.let { it.isLetterOrDigit() || it == '\'' || it == '\u2019' } == true) return hit
         return likelierKey(typed, before, hit, near, keys)
     }
-    /** Works out the key that nearly always comes next, a space where the word is whole, or null when it isn't clear. It weighs
-     * every word that goes on from here as the strip does: by the word before, the sentence and how the person writes. That is
-     * thousands of words after one letter, so the answer is for a thread of its own; what it needs is taken now.
-     * By the word before alone, on chats and sentences in English and Spanish, it was right 93 to 94 times of 100. */
-    fun nextKey(): (() -> Char?)? {
+    /** Probability mass across actual continuations. A short common prefix may have no useful hint.
+     * Capture every mutable input before the worker starts; no text is saved or sent. */
+    data class KeyHint(val letter: Char, val confidence: Double)
+    fun nextKey(): (() -> KeyHint?)? {
         if (standIn || token.length !in 1 until MAX_LENGTH || !token.all { it.isLetter() }) return null
-        val prefix = lookup(token.lowercase(Locale.ROOT)); val before = previous
+        val prefix = lookup(token.lowercase(Locale.ROOT)); val context = previous
+        val minimum = if (token.length == 1) .78 else .58
         return {
             val mass = DoubleArray(model.alphabet + 1)
-            for (word in model.prefixIds(prefix)) {
-                val code = model.byte(word, prefix.length)
-                // An accent is typed on its letter's key.
-                mass[if (code < 0) 0 else model.bases[code]] += kotlin.math.exp(-model.languageCost(before, word))
+            for (id in model.prefixIds(prefix)) {
+                val code = model.byte(id, prefix.length)
+                mass[if (code < 0) 0 else model.bases[code]] += kotlin.math.exp(-model.languageCost(context,id))
             }
-            val best = mass.indices.maxByOrNull { mass[it] } ?: 0
-            val total = mass.sum()
-            if (total <= 0 || mass[best] < CLEAR * total) null else if (best == 0) ' ' else model.character(best).takeIf { it.isLetter() }
+            var first = 0; var second = 0.0; var total = 0.0
+            for (i in mass.indices) {
+                total += mass[i]
+                if (i != first && mass[i] > mass[first]) { second = mass[first]; first = i }
+                else if (i != first) second = maxOf(second,mass[i])
+            }
+            val confidence = if (total > 0) mass[first] / total else 0.0
+            if (confidence < minimum || mass[first] < second * 1.8) null
+            else (if (first == 0) ' ' else model.character(first).takeIf { it.isLetter() })?.let { KeyHint(it,confidence) }
         }
     }
     // [token] is the word right before the cursor, or null; [rest] is the text before it.
@@ -948,7 +953,6 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         private const val CAUGHT = 4.0
         // Written so on purpose.
         private val digitWords = setOf("gr8t", "gr8est", "h8er", "h8ers", "h8ing", "w8ing", "sk8er", "sk8ers", "sk8ing", "l8er", "m8ey", "b4hand")
-        private const val CLEAR = .8
         /** What it costs a word, in nats, that it is only begun. */
         private const val UNFINISHED = 1.0
         /** How far past its own touch area a likelier letter may reach, in dp, and the nats of odds

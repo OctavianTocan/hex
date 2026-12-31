@@ -612,6 +612,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         next.draw(canvas)
         touches.drawTrail(canvas)
         deletePress.track?.draw(canvas)
+        deletePress.wipe?.draw(canvas)
         (primarySpace.ruler ?: secondSpace.ruler)?.draw(canvas)
     }
 
