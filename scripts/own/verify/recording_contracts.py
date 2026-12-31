@@ -12,7 +12,7 @@ annotate=has('annotate/AnnotateService.kt','FOREGROUND_SERVICE_TYPE_MEDIA_PROJEC
 has('annotate/AnnotateActivity.kt','manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())','answer.resultCode != RESULT_OK || consent == null')
 has('annotate/AnnotateStills.kt','collecting=false;generation++','display?.surface=null','if(!collecting||attachedGeneration!=epoch)return','generation==epoch','there.resize(w,h,density);there.surface=next.surface','fun close(save:Boolean=true')
 has('annotate/AnnotatePen.kt','RecorderDock(context','RecordingHandle(context','out(sheet.ink==null)','if(told.paused())out(false)','if(show)View.VISIBLE else View.GONE')
-has('annotate/AnnotateInk.kt','InkMotion.opacity','put("laser",true)','put("pin",it)','put("inkColor"','put("inkWidth"','postInvalidateDelayed(200)','clear visible' if False else 'Clear the visible canvas')
+has('annotate/AnnotateInk.kt','InkMotion.opacity','put("laser",true)','put("pin",it)','put("inkColor"','put("inkWidth"','postInvalidateDelayed(200)','Clear the visible canvas')
 has('meeting/MeetingService.kt','lease=RecordingLease.take(this)?:return leave()','RecordingOverlay(this)','Hold.Person','while(discarding&&!finished)monitor.wait()','if(discard){runCatching{store.delete(id)}','!visible(this@MeetingService)')
 has('recording/RecorderDock.kt','confirmingUntil>now','discard()','removeCallbacks(tick)')
 has('recording/RecordingOverlay.kt','TYPE_APPLICATION_OVERLAY','FLAG_NOT_FOCUSABLE','Settings.canDrawOverlays','getInsetsIgnoringVisibility')

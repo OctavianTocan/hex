@@ -63,7 +63,7 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
     }
     private val mode=label {val current=look.style;look.style=current.copy(mode=InkMode.entries[(current.mode.ordinal+1)%InkMode.entries.size]);choices()}
     private val color=label {val current=look.style;val at=InkStyle.COLORS.indexOf(current.color);look.style=current.copy(color=InkStyle.COLORS[(at+1)%InkStyle.COLORS.size]);choices()}
-    private val width=label {val current=look.style;val at=InkStyle.WIDTHS.indexOf(current.thickness);look.style=current.copy(thickness=InkStyle.WIDTHS[(at+1)%InkStyle.WIDTHS.size]);choices()}
+    private val widthPick=label {val current=look.style;val at=InkStyle.WIDTHS.indexOf(current.thickness);look.style=current.copy(thickness=InkStyle.WIDTHS[(at+1)%InkStyle.WIDTHS.size]);choices()}
     private val undo=barKey(context,ImageView(context).apply{setImageResource(R.drawable.ic_undo)},VoiceShape.Square) {sheet.ink?.undo()}.apply{contentDescription=context.getString(R.string.own_tool_undo)}
     private val clear=barKey(context,ImageView(context).apply{setImageResource(R.drawable.ic_delete)},VoiceShape.Square){sheet.ink?.clear()}.apply{contentDescription=context.getString(R.string.annotate_clear_canvas)}
     private val subtitles=label { look.subtitles=!look.subtitles;told.subtitles(look.subtitles);caption("");choices() }
@@ -75,7 +75,7 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
     private val options=LinearLayout(context).apply {
         gravity=Gravity.CENTER_VERTICAL;setPadding(dp(4),dp(2),dp(4),dp(2))
         addView(mode,LinearLayout.LayoutParams(0,dp(44),1f))
-        for(v in listOf(color,width,undo,clear))addView(v,LinearLayout.LayoutParams(dp(44),dp(44)).apply{marginStart=dp(3)})
+        for(v in listOf(color,widthPick,undo,clear))addView(v,LinearLayout.LayoutParams(dp(44),dp(44)).apply{marginStart=dp(3)})
         visibility=View.GONE
     }
     private val tools=LinearLayout(context).apply {
@@ -124,7 +124,7 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
         mode.setText(when(style.mode){InkMode.Permanent->R.string.annotate_ink_permanent;InkMode.Fade->R.string.annotate_ink_fade;InkMode.Laser->R.string.annotate_ink_laser;InkMode.Pin->R.string.annotate_ink_pin})
         mode.maxLines=2;mode.contentDescription=mode.text
         color.text="●";color.setTextColor(style.color);color.textSize=23f;color.contentDescription=context.getString(R.string.annotate_color)+" #"+String.format(java.util.Locale.ROOT,"%06X",style.color and 0xffffff)
-        width.text="${style.thickness}dp";width.contentDescription=context.getString(R.string.annotate_thickness)+": "+width.text
+        widthPick.text="${style.thickness}dp";widthPick.contentDescription=context.getString(R.string.annotate_thickness)+": "+widthPick.text
         subtitles.setText(if(look.subtitles)R.string.annotate_subtitles_on else R.string.annotate_subtitles_off)
         pen.contentDescription=context.getString(if(sheet.ink!=null)R.string.annotate_pen_away else R.string.annotate_pen)
         pen.isEnabled=!told.paused();pen.alpha=if(pen.isEnabled)1f else .45f;penIcon.imageTintList=ColorStateList.valueOf(if(sheet.ink!=null)context.getColor(R.color.recording)else context.getColor(R.color.ink))
