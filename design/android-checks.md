@@ -27,7 +27,7 @@ clock, the preference files that can fail, and a speech model whose words are kn
 | spelling-one-engine | 56,000 sentences: marks are in the right place, never on a word a list has, on one's own words, an address, code or the word being typed; every fix is a word | that all three ask `Spelling.check` | |
 | spelling-reversible | 279,000 sentences: finds don't overlap, going in and out again gives the same text, and fixing comes to an end. 7.3 million answers of a writing model as single changes. Replacing text that isn't there is refused | the review page itself | |
 | spelling-private | passwords and addresses stay as typed (digit-slip) | what is stored and sent | the other spell checker |
-| vocabulary-packs | every rule of every pack: alone, in its subject, with every other pack, twice, with one's own word | switching off leaves nothing | |
+| vocabulary-packs | every rule of every pack: alone, in its subject, with every other pack, twice, with one's own word (236,000 texts from 106 packs). In Python the same rules over 590,000 ordinary sentences, whose changes were read one by one | switching off leaves nothing | |
 | rewrite-one-path | 310,000 dictations of sentences that ask for a change and ones that don't: exact changes, and what counts as only leaving words out | the Rewrite page, Undo, models | the voice |
 | spanish-dictation-boundary | 8 million places for a dictation: marks, letters, Chinese, Spanish on and off | | |
 | settings-file | every setting with every value and in pairs, 2,900 wrong files, each save failing or the app dying at it, then again while putting back, and undo. TOML against Python's reader: 347,000 texts | the confirmation screen | |

@@ -2,7 +2,8 @@
 
 Usage: python3 -I scripts/own/packs.py [--try SENTENCES.txt LANG]
 
-A source has `name:`, `group:`, `lang:` (* when left out) and `near:` lines, then entries split by semicolons:
+A source has `name:`, `group:`, `lang:` (* when left out) and `near:` lines, and `asks: 1` when all of it needs a `near` word, as names that
+are words too do. Then come entries split by semicolons:
     written                  its own spelling: "github" becomes "GitHub"
     written<heard|heard      and what a speech model writes for it
     keep: a, b               a line of its own: phrases that stay, although a shorter entry fits into them
@@ -20,7 +21,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / 'android/app/src/main/assets'
 TOKEN = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
+# Web and mail addresses stay as they are.
+ADDRESS = re.compile(r'\S*(?:://|@)\S*|www\.\S+', re.I)
 MOST = 6
+READ = {'common', 'comun_es'}
 REACH = 25
 
 
@@ -63,7 +67,7 @@ def key(text):
 def parse(path):
     pack = {'id': path.stem, 'lang': '*', 'near': [], 'rows': [], 'terms': []}
     for line in path.read_text().splitlines():
-        head = re.match(r'(name|group|lang|near|keep): (.*)', line)
+        head = re.match(r'(name|group|lang|near|keep|asks): (.*)', line)
         if head and head[1] == 'keep':
             # Right as it is, although a shorter entry would fit into it.
             pack['keep'] = [k.strip() for k in head[2].split(',')]
@@ -97,7 +101,7 @@ def build():
             tokens = key(written if own else heard)
             if own:
                 # A small word is right as it is, and a sign that the key loses ("C++") can't be told from the word without it.
-                if written == written.lower() and not re.search(r"[-'’]|[^\x00-\x7f]", written) or re.search(r'^\W|[+#@&()/]', written):
+                if written == written.lower() and not re.search(r"[-'’]|[^\x00-\x7f]", written) or re.search(r'^\W|\W$|[+#@&()/]', written):
                     continue
             if not tokens or len(tokens) > MOST:
                 wrong.append((pack['id'], written, heard, 'nothing to hear' if not tokens else 'too long')); continue
@@ -108,11 +112,14 @@ def build():
                 wrong.append((pack['id'], written, heard, 'the start of its own result')); continue
             asks = [models[pack['lang']]] if pack['lang'] in models else list(models.values())
             # 0 anywhere, 1 with a related word nearby, 2 with two: a name that is an ordinary word in small letters.
-            near = int(forced)
+            near = max(int(forced), int(pack.get('asks', 0)))
             for m in asks:
                 if len(tokens) == 1:
                     # A name that is nearly always one may get its capital anywhere.
                     if own:
+                        # "Sem", "Poe" and "Apu" are names as well as initials.
+                        if len(tokens[0]) <= 4 and written.upper() == written and re.search('[aeiou]', tokens[0]):
+                            near = max(near, 1)
                         near = max(near, 2 if m.cost(tokens[0]) < 99 and m.caps.get(tokens[0], 0) < 80 else 0)
                     else:
                         near = max(near, int(m.cost(tokens[0]) < 13.5))
@@ -123,6 +130,10 @@ def build():
                         near = max(near, 2 if own else 1)
             # Mix-ups are wrong in every sentence and were read one by one: they have no field of their own to ask for.
             if not pack['near']:
+                if near and pack['id'] not in READ:
+                    if own:
+                        continue
+                    wrong.append((pack['id'], written, heard, 'ordinary words, and no subject to ask for')); continue
                 near = 0
             k = ' '.join(tokens)
             if k in rows and rows[k][0] != written:
@@ -139,10 +150,14 @@ class Index:
     """The same as VocabularyPacks.Index in Kotlin."""
     def __init__(self, packs, lang):
         self.rules = {}
+        # As a pack for just this language writes a word, one for all of them leaves it.
+        right = {' '.join(key(w)) for p in packs if p['lang'] == lang for w in [*p['terms'], *(w for w, _ in p['rules'].values())]}
         for p in packs:
             if p['lang'] not in ('*', lang):
                 continue
             for k, (written, near) in p['rules'].items():
+                if p['lang'] != lang and k in right:
+                    continue
                 self.rules.setdefault(k, {}).setdefault(written, []).append((set(p['near']), near))
 
     def pick(self, k, around):
@@ -163,12 +178,23 @@ class Index:
         return sure[0] if len(sure) == 1 else None
 
     def apply(self, text):
+        for _ in range(MOST):
+            new = self.once(text)
+            if new == text:
+                break
+            text = new
+        return text
+
+    def once(self, text):
         toks = [(m.start(), m.end(), unicodedata.normalize('NFC', m[0].lower()).replace('’', "'")) for m in TOKEN.finditer(text)]
+        addresses = [m.span() for m in ADDRESS.finditer(text)]
         out, copied, i = [], 0, 0
         while i < len(toks):
             hit = None
             for n in range(min(MOST, len(toks) - i), 0, -1):
                 if any(text[toks[k][1]:toks[k + 1][0]].strip(' \t') not in ('', '-') and text[toks[k][1]:toks[k + 1][0]] != '.' for k in range(i, i + n - 1)):
+                    continue
+                if any(toks[i][0] < b and toks[i + n - 1][1] > a for a, b in addresses):
                     continue
                 words = [t[2] for t in toks[i:i + n]]
                 around = {t[2] for t in toks[max(0, i - REACH):i] + toks[i + n:i + n + REACH]}
@@ -209,6 +235,7 @@ if __name__ == '__main__':
         sys.exit()
     if wrong:
         sys.exit(1)
+    unsettled = 0
     for lang in ('en', 'es'):
         index = Index(packs, lang)
         for p in packs:
@@ -217,7 +244,12 @@ if __name__ == '__main__':
                 if p['lang'] == lang or p['lang'] == '*' and (lang == 'en' or written != written.lower()):
                     settled = index.apply(written + ' ' + ' '.join(p['near'][:3]))
                     if not settled.startswith(written):
-                        print('WRONG', p['id'], written, 'becomes', settled); sys.exit(1)
+                        print('WRONG', p['id'], written, 'becomes', settled); unsettled += 1
+                    once = index.apply(k + ' ' + ' '.join(p['near'][:3]))
+                    if index.apply(once) != once:
+                        print('WRONG', p['id'], once, 'becomes', index.apply(once)); unsettled += 1
+    if unsettled:
+        sys.exit(1)
     lines = ['# Made by scripts/own/packs.py. P id lang group name; N near words; T terms to know while typing; heard, written, needs near.']
     total = near = 0
     for p in packs:

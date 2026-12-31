@@ -15,6 +15,9 @@ internal object VocabularyPacks {
     private const val KEY = "packs"
     private val TOKEN = Regex("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}]*(?:['’][\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}]*)*")
 
+    /** Web and mail addresses, which stay as they are. */
+    private val ADDRESS = Regex("\\S*(?:://|@)\\S*|www\\.\\S+", RegexOption.IGNORE_CASE)
+
     /** [asks]: how many of the pack's [near] words have to be around, 0 for none. */
     class Rule(val key: String, val written: String, val asks: Int)
     class Pack(val id: String, val lang: String, val group: String, val name: String, val near: Set<String>, val terms: List<String>, val rules: List<Rule>) {
@@ -41,7 +44,7 @@ internal object VocabularyPacks {
     }
 
     @Volatile private var read: List<Pack>? = null
-    /** Under 100 KB of text, read the first time somebody needs it. */
+    /** Half a megabyte of text, read the first time somebody needs it. */
     fun all(context: Context): List<Pack> = read ?: synchronized(this) {
         read ?: context.applicationContext.assets.open("packs/packs.tsv").bufferedReader().useLines(::parse).also { read = it }
     }
@@ -111,11 +114,18 @@ internal object VocabularyPacks {
             return if (close != null) close.takeUnless { tied } else sure.takeUnless { several }
         }
 
-        /** [own]: keys ([key]) of what the person listed or wrote as a replacement. Nothing in a pack touches those. */
+        /** [own]: keys ([key]) of what the person listed or wrote as a replacement. Nothing in a pack touches those. A word that was put right
+         * can be the subject another one asks for, so it goes on until nothing changes. */
         fun apply(text: String, language: String, own: Set<String> = emptySet()): String {
+            var now = text
+            repeat(MOST) { val next = once(now, language, own); if (next == now) return now; now = next }
+            return now
+        }
+        private fun once(text: String, language: String, own: Set<String>): String {
             val rules = rules(language)
             if (rules.isEmpty() || text.isBlank()) return text
             val tokens = tokens(text)
+            val addresses = ADDRESS.findAll(text).map { it.range }.toList()
             val out = StringBuilder(text.length)
             var copied = 0
             var i = 0
@@ -123,6 +133,7 @@ internal object VocabularyPacks {
                 var taken = 1
                 for (n in minOf(MOST, tokens.size - i) downTo 1) {
                     if ((i until i + n - 1).any { !joined(text, tokens[it].end, tokens[it + 1].start) }) continue
+                    if (addresses.any { tokens[i].start <= it.last && tokens[i + n - 1].end > it.first }) continue
                     val said = (i until i + n).joinToString(" ") { tokens[it].key }
                     if (own.isNotEmpty() && said in own) { taken = n; break }
                     val stem = said.removeSuffix("'s").takeIf { it.length < said.length }

@@ -4,6 +4,8 @@
     <string name="packs_about">Packs help dictation spell special words and fix common mix-ups, and the keyboard learns their words too. Words you add yourself always come first. An ordinary word that is also a name, such as “swift”, only changes when you talk about that subject.</string>
     <string name="packs_search">Search packs and words</string>
     <string name="packs_none">No pack has this word.</string>
+    <plurals name="packs_count"><item quantity="one">%1$d pack</item><item quantity="other">%1$d packs</item></plurals>
+    <string name="packs_on">%1$d on</string>
     <string name="packs_any">any language</string>
     <string name="packs_detail">%1$d words · %2$s · %3$s</string>
     <string name="packs_group_on">Switch on all in %1$s</string>
