@@ -73,6 +73,8 @@ internal class DotScopeView(context: Context, /** Uncovers what comes after it a
         stage.accent = if (moves.sceneAccent) context.getColor(R.color.accent) else stage.ink
         invalidate()
     }
+    /** A different visible recording surface is authoritative. Retire our pixels AND the exit animation. */
+    fun suspendDrawing() { finish?.cancel(); animate().cancel(); alpha = 1f; clear() }
     /** A dictation runs. With [thinking] it is being written down. */
     fun run(thinking: Boolean) { finish?.cancel(); running = true; heard.thinking = thinking; invalidate() }
     fun push(rms: Float) { if (!running || heard.thinking) return; heard.push(Heard.loudness(rms) * gain, SystemClock.uptimeMillis()); invalidate() }

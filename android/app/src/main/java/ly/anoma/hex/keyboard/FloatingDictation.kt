@@ -15,10 +15,10 @@ import ly.anoma.hex.own.Moves
 import ly.anoma.hex.speech.SpeechPhase
 import kotlin.math.roundToInt
 
-/** An optional, IME-token-attached dictation control, above the composer while h4x is visible.
+/** An optional, IME-token-attached dictation control, movable across the safe display while h4x is visible.
  * It uses the same capture and editor transaction as the Hex key: never another recorder, a global overlay,
  * an accessibility service, another app's window token, or a send action. A rejected popup leaves the strip usable. */
-internal class FloatingDictation(private val host: KeyboardView, private val ime: HexKeyboard, private val visibilityChanged: (Boolean) -> Unit, private val available: () -> Boolean) {
+internal class FloatingDictation(private val host: KeyboardView, private val ime: HexKeyboard, private val presentationChanged: (FloatingPresentation) -> Unit, private val available: () -> Boolean) {
     private val context = host.context
     private val moves = Moves.of(context)
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
@@ -27,20 +27,32 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
     private var area: PillPlacement.Area? = null
     private var actualBox: PillPlacement.Box? = null
     private val drag = FloatingDrag()
+    private var dragOrigin = FloatingAnchor.DEFAULT
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
-    private val wait = ViewConfiguration.getLongPressTimeout().toLong()
+    private val wait = FloatingLook.holdWait(ViewConfiguration.getLongPressTimeout().toLong())
     private var pressed: View? = null
     private val hold = Runnable { if (owns() && drag.hold(SystemClock.uptimeMillis(), wait)) acknowledgeHold() }
-    private var visible = false
-    private fun report(showing: Boolean) { if (showing != visible) { visible = showing; visibilityChanged(showing) } }
+    private var presentation = FloatingPresentation.Hidden
+    private fun report(next: FloatingPresentation) {
+        if (next != presentation) { presentation = next; presentationChanged(next) }
+    }
+    private fun reportPlaced() {
+        report(when {
+            !popup.isShowing || !content.isAttachedToWindow || !owns() -> FloatingPresentation.Hidden
+            phase == SpeechPhase.Idle -> FloatingPresentation.Idle
+            else -> FloatingPresentation.Recording
+        })
+    }
     private var phase = SpeechPhase.Idle
     private var session = -1
     private var connection: android.view.inputmethod.InputConnection? = null
     private val content = FloatingSurface(context, FloatingSurface.Actions(
         mic = { if (owns() && phase == SpeechPhase.Idle) ime.beginSpeech() },
         cancel = { if (owns() && phase != SpeechPhase.Idle) ime.cancelSpeech() },
-        finish = { if (owns() && phase in setOf(SpeechPhase.Opening, SpeechPhase.Listening)) ime.finishSpeech() },
+        finish = { if (canFinish()) ime.finishSpeech() },
         touch = ::moveBody, canMove = ::owns, reset = ::resetPosition, nudge = ::nudge,
+        canFinish = ::canFinish, finishChange = { if (canFinish()) ime.finishAsChange() },
+        canCollapse = ::canCollapse, collapse = { if (canCollapse()) ime.collapseKeys(stays = true) },
     ))
     private val popup = PopupWindow(content, dp(48), dp(52), false).apply {
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -50,22 +62,33 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         // The themed enter/exit Transitions are separate from animationStyle. A dismissed window must be gone
         // before a new owner or size is shown; otherwise two microphone faces cross-fade during an editor switch.
         animationStyle = 0; enterTransition = null; exitTransition = null
-        setOnDismissListener { report(false); cancelGesture() }
+        setOnDismissListener { report(FloatingPresentation.Hidden); cancelGesture() }
+    }
+    init {
+        content.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { reportPlaced() }
+            override fun onViewDetachedFromWindow(v: View) { report(FloatingPresentation.Hidden) }
+        })
     }
     private val place = Runnable { position() }
     private var rejected = -1
     private fun allowed() = moves.floatingVoice && available() && host.isAttachedToWindow && host.isShown &&
         ime.isInputViewShown && !ime.isFullscreenMode && ime.currentInputConnection != null && ime.engine.mayReadAloud && !ime.engine.exerciseField
     private fun owns() = allowed() && session == ime.editorSession && connection != null && connection === ime.currentInputConnection
+    private fun canFinish() = owns() && phase in setOf(SpeechPhase.Opening, SpeechPhase.Listening)
+    private fun canCollapse() = owns() && phase != SpeechPhase.Idle && !host.compact && !ime.instructing
 
     /** The normal strip remains authoritative. Its recording phase drives this control, not the other way round. */
     fun status(next: SpeechPhase) {
         if (!allowed()) { dismiss(); return }
         val switched = (phase == SpeechPhase.Idle) != (next == SpeechPhase.Idle)
+        val changed = next != phase
         phase = next
         if (switched) cancelGesture()
-        content.status(next)
-        arrange()
+        if (changed) content.status(next)
+        // Change an already owned face and its actual geometry on this event.
+        // On first placement keep the keyboard fallback until the popup is attached.
+        if (popup.isShowing && owns()) position() else arrange()
     }
 
     fun heard(words: String) {
@@ -85,6 +108,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 cancelGesture()
+                dragOrigin = screenAnchor()
                 drag.down(actualBox, event.rawX, event.rawY, event.eventTime, micBody && phase == SpeechPhase.Idle)
                 pressed = view
                 view.drawableHotspotChanged(event.x, event.y); view.isPressed = drag.pressing
@@ -92,14 +116,14 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
             }
             MotionEvent.ACTION_POINTER_DOWN -> { cancelGesture(); position() }
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
-                if (drag.move(area, event.rawX, event.rawY, event.eventTime, wait, slop, moves.floatingAnchor)) acknowledgeHold()
+                if (drag.move(area, event.rawX, event.rawY, event.eventTime, wait, slop, dragOrigin)) acknowledgeHold()
                 if (!drag.pressing) { view.isPressed = false; host.removeCallbacks(hold) }
                 if (drag.draft != null) position()
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
                     val release = drag.up(event.eventTime, wait)
                     cancelGesture()
                     when (release) {
-                        is FloatingDrag.Release.Save -> if (owns()) { moves.floatingAnchor = release.anchor; position() }
+                        is FloatingDrag.Release.Save -> if (owns()) { moves.floatingPosition = FloatingPosition(release.anchor, fullScreen = true); position() }
                         FloatingDrag.Release.Tap -> if (micBody && owns() && phase == SpeechPhase.Idle) view.performClick()
                         FloatingDrag.Release.None -> Unit
                     }
@@ -111,11 +135,16 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
     }
     private fun acknowledgeHold() { pressed?.isPressed = false; ButtonFeel.hold(context) }
     private fun cancelGesture() { host.removeCallbacks(hold); pressed?.isPressed = false; pressed = null; drag.cancel() }
-    private fun resetPosition() { cancelGesture(); moves.floatingAnchor = FloatingAnchor.DEFAULT; position() }
+    private fun resetPosition() { cancelGesture(); moves.floatingPosition = FloatingPosition.DEFAULT; position() }
+    private fun screenAnchor(): FloatingAnchor {
+        val a = area ?: return moves.floatingPosition.anchor
+        val b = actualBox ?: return moves.floatingPosition.anchor
+        return FloatingAnchor.from(a, b, b.x.toFloat(), b.y.toFloat(), moves.floatingPosition.anchor)
+    }
     private fun nudge(x: Int, y: Int) {
         val a = area ?: return; val b = actualBox ?: return
         cancelGesture()
-        moves.floatingAnchor = FloatingAnchor.from(a, b, b.x + dp(x).toFloat(), b.y + dp(y).toFloat(), moves.floatingAnchor)
+        moves.floatingPosition = FloatingPosition(FloatingAnchor.from(a, b, b.x + dp(x).toFloat(), b.y + dp(y).toFloat(), screenAnchor()), fullScreen = true)
         position()
     }
     private fun position() {
@@ -127,22 +156,23 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         val metrics = ime.getSystemService(WindowManager::class.java)?.currentWindowMetrics ?: return dismiss()
         val bounds = metrics.bounds
         host.getLocationOnScreen(where)
-        val mask = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+        val mask = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.mandatorySystemGestures()
         val bars = metrics.windowInsets.getInsetsIgnoringVisibility(mask)
         val root = host.rootWindowInsets?.getInsetsIgnoringVisibility(mask)
-        val left = maxOf(bounds.left + maxOf(bars.left, root?.left ?: 0), where[0]) + dp(8)
-        val right = minOf(bounds.right - maxOf(bars.right, root?.right ?: 0), where[0] + host.width) - dp(8)
-        val top = bounds.top + maxOf(bars.top, root?.top ?: 0, dp(24)) + dp(4)
-        // Stop above the actual keyboard and a usual one-line composer. Never cover keys or gesture/navigation controls.
-        val bottom = where[1] - dp(52)
-        val available = PillPlacement.Area(left, top, right - left, bottom - top)
+        val viewport = FloatingViewport.of(PillPlacement.Area(bounds.left, bounds.top, bounds.width(), bounds.height()),
+            FloatingInsets(maxOf(bars.left, root?.left ?: 0), maxOf(bars.top, root?.top ?: 0),
+                maxOf(bars.right, root?.right ?: 0), maxOf(bars.bottom, root?.bottom ?: 0)),
+            PillPlacement.Area(where[0], where[1], host.width, host.height), dp(8), dp(4), dp(24), dp(52))
+        // A geometry change retires an unfinished pointer sequence rather than saving a coordinate in a different viewport.
+        if (area != null && area != viewport.screen && pressed != null) cancelGesture()
         val size = moves.floatingSize
         content.setLook(size, moves.floatingOpacity)
-        val height = dp(FloatingLook.scale(52, size))
         val active = phase != SpeechPhase.Idle
+        val height = dp(FloatingLook.height(size, active))
         val wanted = dp(FloatingLook.wanted(size, moves.floatingWidth, active))
         val minimum = dp(FloatingLook.minimum(size, active))
-        val placedBox = (drag.draft ?: moves.floatingAnchor).fit(available, wanted, height, minimum) ?: return dismiss()
+        val chosen = drag.draft?.let { FloatingPosition(it, fullScreen = true) } ?: moves.floatingPosition
+        val placedBox = viewport.fit(chosen, wanted, height, minimum) ?: return dismiss()
         session = ime.editorSession; connection = ime.currentInputConnection
         val placed = runCatching {
             if (popup.isShowing) {
@@ -155,15 +185,15 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         }.isSuccess
         if (!placed) { rejected = session; dismiss() }
         else {
-            area = available; actualBox = placedBox; lastBox.set(placedBox.x, placedBox.y, placedBox.x + placedBox.w, placedBox.y + placedBox.h)
-            report(popup.isShowing && owns())
+            area = viewport.screen; actualBox = placedBox; lastBox.set(placedBox.x, placedBox.y, placedBox.x + placedBox.w, placedBox.y + placedBox.h)
+            reportPlaced()
         }
     }
 
     /** @cc: no content or interactive window survives a field/window exit. Pending positioning is cancelled too. */
     fun dismiss() {
         host.removeCallbacks(place); cancelGesture()
-        runCatching { popup.dismiss() }; report(false)
+        runCatching { popup.dismiss() }; report(FloatingPresentation.Hidden)
         content.clear(); phase = SpeechPhase.Idle; lastBox.setEmpty(); area = null; actualBox = null
         session = -1; connection = null
     }

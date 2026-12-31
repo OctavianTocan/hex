@@ -44,7 +44,7 @@ ANCHORS = {
     "FloatingSurface.kt": ('scope.clear(); label.text = ""', 'check(actions == null)', 'actions?.mic?.invoke()'),
     "KeyboardView.kt": (
         'if (audioAttachment != null || conversation != null) freeStrip()', 'audioAttachment?.close()',
-        'floating?.dismiss(); take++', 'floating?.heard(text)', 'input !== ime.currentInputConnection',
+        'take++; input = null; lastSpeechWords = ""; floating?.dismiss()', 'floating?.heard(text)', 'input !== ime.currentInputConnection',
         'draft.show(text, true', 'composeSpeech = cursor && moves.liveCompose',
     ),
     "HexKeyboard.kt": ('view?.reset(); view?.cancelGestures(); engine.leave()', 'view?.clearTranscript()', 'capture.cancelLatest()'),

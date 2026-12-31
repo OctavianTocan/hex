@@ -218,7 +218,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
 }
 
 /** Dispatch release before a queued decoder callback. Keep slide-off, TalkBack and keyboard clicks. */
-internal fun View.voiceClick(hold: (() -> Unit)? = null, holds: () -> Boolean = { true }, action: () -> Unit) {
+internal fun View.voiceClick(hold: (() -> Unit)? = null, holds: () -> Boolean = { true }, action: () -> Unit): () -> Unit {
     setOnClickListener { action() }
     val held = Runnable {
         if (!isPressed) return@Runnable
@@ -247,4 +247,6 @@ internal fun View.voiceClick(hold: (() -> Unit)? = null, holds: () -> Boolean = 
         }
         true
     }
+    // A caller whose button survives an editor/popup change can explicitly retire a pending hold.
+    return { removeCallbacks(held); isPressed = false }
 }
