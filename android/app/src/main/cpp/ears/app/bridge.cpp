@@ -1,6 +1,7 @@
 // The app's side of ears/door.blood. A session is one thread that stays inside ears_open for as long as the model is open:
 // Blood keeps the model on it, and asks here for the next recording. One session and one decode at a time; cancel may come from
 // any thread, whether there is a session or not.
+#include <android/asset_manager_jni.h>
 #include <jni.h>
 #include <sched.h>
 
@@ -100,16 +101,21 @@ void keep(jlong fast) {
 }
 }
 
-// 0 when the model can't be used.
+// 0 when the model can't be used. With [assets] the path is that of a file in the app.
 extern "C" JNIEXPORT jlong JNICALL
-Java_ly_anoma_hex_own_Ears_00024Native_open(JNIEnv *env, jobject, jbyteArray path, jbyteArray vad, jbyteArray hark, jint threads, jlong fast) {
+Java_ly_anoma_hex_own_Ears_00024Native_open(JNIEnv *env, jobject, jbyteArray path, jobject assets, jbyteArray vad, jbyteArray more, jint threads, jlong fast) {
     auto s = std::make_unique<Session>();
-    const auto file = bytes(env, path), voice = bytes(env, vad), music = bytes(env, hark);
+    const auto file = bytes(env, path), voice = bytes(env, vad), other = bytes(env, more);
+    // Looked at where it is, and only until the model is read.
+    std::unique_ptr<AAsset, decltype(&AAsset_close)> own(assets ? AAssetManager_open(AAssetManager_fromJava(env, assets), std::string(file.begin(), file.end()).c_str(), AASSET_MODE_BUFFER) : nullptr, AAsset_close);
+    const auto held = own ? static_cast<const uint8_t *>(AAsset_getBuffer(own.get())) : nullptr;
+    if (assets && !held) return 0;
+    const size_t size = held ? AAsset_getLength(own.get()) : 0;
     Session *raw = s.get();
-    s->thread = std::thread([raw, file, voice, music, threads, fast] {
+    s->thread = std::thread([raw, file, held, size, voice, other, threads, fast] {
         if (fast) keep(fast);
         const ears_app app{raw, next, take, told, said, failed, stopped};
-        ears_open(&app, file.data(), file.size(), voice.data(), voice.size(), music.data(), music.size(), static_cast<uint32_t>(std::clamp<int>(threads, 1, 4)));
+        ears_open(&app, file.data(), file.size(), held, size, voice.data(), voice.size(), other.data(), other.size(), static_cast<uint32_t>(std::clamp<int>(threads, 1, 4)));
         std::lock_guard<std::mutex> hold(raw->lock);
         raw->over = true;
         raw->changed.notify_all();

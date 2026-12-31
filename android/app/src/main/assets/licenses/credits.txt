@@ -3,8 +3,8 @@ whisper.cpp and ggml by Georgi Gerganov and contributors. MIT.
 Faster English dictation (Labs): Parakeet TDT-CTC 110M model weights by NVIDIA, CC BY 4.0, converted to GGUF and
 quantized to 8 bits by the transcribe.cpp authors; downloaded only when you ask. See parakeet-model.txt.
 transcribe.cpp by the transcribe.cpp authors, with ggml, miniz and Silero VAD code. MIT. See transcribe.cpp.txt.
-TinyASR's engine and models by Telegram (dkaraush/tinyasr), Apache License 2.0; the language packs are downloaded only
-when you ask. Trained primarily on YODAS v3 (ESPnet, CC BY 3.0). It includes Silero VAD, MIT, Copyright (c) 2020-present
+TinyASR's models by Telegram (dkaraush/tinyasr), Apache License 2.0; the language packs are downloaded only when you ask,
+and run on Blood STT. Trained primarily on YODAS v3 (ESPnet, CC BY 3.0). The app includes Silero VAD, MIT, Copyright (c) 2020-present
 Silero Team. See apache-2.0.txt.
 Kirinki-110M by Feanor Labs, built on NVIDIA's Parakeet TDT-CTC 110M. CC BY 4.0, see cc-by-4.0.txt.
 https://huggingface.co/FeanorLabs/Kirinki-110M. Changes: converted to GGUF and quantized to 8 bits (Q8_0) for h4x from

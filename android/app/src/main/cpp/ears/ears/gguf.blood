@@ -391,10 +391,7 @@ pub fn Gguf.linears(g: Gguf, b: [u8], names: [str], n: u64, k: u64) -> ears.line
         if small { rows.append_move(Vec.filled<u8>(n * k / 2, 0)) }
         if kind == Q4 { fours(b, at, n * k, mut rows[first..], mut scale) } else if kind == Q4K { fours_k(b, at, n * k, mut rows[first..], mut scale, mut less) } else if of == Q8 { eights(b, at, n * k, mut rows, mut scale) } else { rounded(g.vec(b, "$name.weight", n * k)?, mut rows, mut scale) }
     }
-    let all = n * names.len()
-    let q = ears.linear.Quant.from_rows(all, k, 32, small, rows, scale)
-    let w: ears.linear.Weight = if kind == Q4K { .Tilted(q, ears.linear.Packed.from_rows(less, all, k / 32)) } else { .Int(q) }
-    ears.linear.Linear { w, b: add }
+    ears.linear.Linear { w: .Int(ears.linear.Quant.from_rows(names.len() * n, k, 32, small, rows, scale, less)), b: add }
 }
 
 pub fn Gguf.linear(g: Gguf, b: [u8], name: str, n: u64, k: u64) -> ears.linear.Linear fails { ears.tensors.Wrong } { g.linears(b, [name.clone()], n, k)? }
@@ -430,7 +427,7 @@ fn eights_of(b: [u8], at: u64, kind: u64, n: u64, k: u64) -> ears.linear.Quant {
         let rows: Vec<u8> = []
         let scale = Vec.with_capacity<f32>(k / 32)
         rounded(floats(b, at + i * k / run * bytes, kind, k), mut rows, mut scale)
-        q.fill(i, 1, rows, scale)
+        q.fill(i, 1, rows, scale, [])
     }
     q
 }
@@ -471,13 +468,13 @@ fn fours(b: [u8], at: u64, n: u64, mut rows: [u8], mut scale: Vec<f32>) {
     }
 }
 
-/// `less`: what each run of 32 weights adds once their sum of 0..16 is taken as one of -8..8.
+/// `less`: what is taken away from the weights of each run of 32.
 fn fours_k(b: [u8], at: u64, n: u64, mut rows: [u8], mut scale: Vec<f32>, mut less: Vec<f32>) {
     for i in 0..n / 32 {
         let p = at + i / 8 * 144
         let (s, m) = scales_of(b, p, i % 8)
         scale.push(s)
-        less.push(8.0 * s - m)
+        less.push(m)
         // the low halves of 32 bytes are one run, the high ones the next
         let from = p + 16 + i % 8 / 2 * 32
         pairs(b, from, i % 2 == 1, mut rows, i * 16)
@@ -510,7 +507,7 @@ pub fn eight(w: [f32], n: u64, k: u64) -> ears.linear.Quant {
     let rows = Vec.with_capacity<u8>(n * k)
     let scale = Vec.with_capacity<f32>(n * k / 32)
     rounded(w, mut rows, mut scale)
-    ears.linear.Quant.from_rows(n, k, 32, false, rows, scale)
+    ears.linear.Quant.from_rows(n, k, 32, false, rows, scale, [])
 }
 
 /// Rows of weights looked up one at a time: bytes with one scale for 32.

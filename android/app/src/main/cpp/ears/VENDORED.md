@@ -2,7 +2,7 @@
 
 From https://github.com/forktheseguys/blood-stt at `5c70afacc55d8e1ecfcc932de71646c5c40f0d4b`, Apache License 2.0 (`LICENSE`, `NOTICE`, `THIRD-PARTY.md`).
 Left out: its command's tests, tools, examples and pictures. `scripts/own/ears.sh` compiles it and `scripts/own/build.sh` packs it; a
-build with Gradle alone comes without it (`BuildConfig.EARS`). In the app it is `own/speech/Ears.kt`, behind a switch on the model page.
+build with Gradle alone comes without it (`BuildConfig.EARS`). In the app it is `own/speech/Ears.kt`, behind a switch on the model page; TinyASR's models always run on it.
 
 Changed by h4x on 30 December 2026:
 
@@ -15,6 +15,10 @@ Changed by h4x on 30 December 2026:
 - `ears/fast.blood`: Parakeet 1.1B, which hears about 10 s to each side (`left`, `right`), and Nemotron Labs Unified, which is told the
   language by a mark beside each of the encoder's rows (`Tongue`), and the streaming Nemotrons, whose steps only look back (`late`). They
   get no silence before a voice (`live`), which made them miss words.
+- `ears/graph.blood`: new. The user's own words for TinyASR, in its search, as in the older engine (`context.rs`). `Guesser.among` in
+  `ears/lid.blood` says which of the languages of a pack is spoken.
+- `ears/linear.blood`: tables of 4 bits hold what is taken away from a weight beside its scale, both in 16 bits, and use it in the same
+  sum: before it was a table of its own that one thread went through at every step.
 - `ears/hints.blood`: new. The user's own words, for Parakeet by their pieces and for Whisper as words said before. After transcribe.cpp's rules.
 - `ears/langs.blood` and the engines: without a language they can choose among a few instead of all.
   Whisper stays with the first of them unless another is likely enough (`sure` in `ears/whisper.blood`, which says how that was counted).

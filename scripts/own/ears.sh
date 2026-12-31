@@ -21,7 +21,7 @@ grep -q 'SDOT: bool = true' ears/cpu.blood || stop "ears/cpu.blood changed: SDOT
 BLOOD_CPU=cortex-a76 "$blood" build ears.door --emit cdylib --target android-arm64 -o "$libs/libears.so" > ../log 2>&1 || { cat ../log >&2; stop "Blood STT doesn't compile."; }
 "$tools/aarch64-linux-android31-clang++" -std=c++17 -O2 -fPIC -shared -fvisibility=hidden -Wall -Werror -static-libstdc++ \
   -Wl,-z,max-page-size=16384 -Wl,--no-undefined -Wl,--version-script="$from/../only-jni.map" -Wl,-soname,libhexears.so \
-  app/bridge.cpp -L"$libs" -lears -o "$libs/libhexears.so"
+  app/bridge.cpp -L"$libs" -lears -landroid -o "$libs/libhexears.so"
 "$tools/llvm-strip" "$libs"/*.so
 # Phones with memory pages of 16 KB refuse one that isn't laid out for them. What it imports and exports, Gradle checks (check-imports.cmake).
 for library in "$libs"/*.so; do

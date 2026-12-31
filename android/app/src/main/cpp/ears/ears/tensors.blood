@@ -248,7 +248,7 @@ pub fn Tensors.linear_named(w: Tensors, name: str, bias: str, n: u64, kk: u64) -
     let f = w.file[0..]
     let g = t.group
     if t.bits > 0 && t.row == kk && g % 32 == 0 {
-        let q = ears.linear.Quant.from_rows(t.rows, kk, g, t.bits == 4, f[t.at..t.at + t.rows * kk * t.bits / 8], t.scale)
+        let q = ears.linear.Quant.from_rows(t.rows, kk, g, t.bits == 4, f[t.at..t.at + t.rows * kk * t.bits / 8], t.scale, [])
         return ears.linear.Linear { w: .Int(q), b }
     }
     if t.bits > 0 && t.row == kk && g % 16 == 0 {

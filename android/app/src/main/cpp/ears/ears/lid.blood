@@ -30,6 +30,8 @@ pub struct Guesser {
     d: u64,
     heads: u64,
     pub langs: Vec<str>,
+    /// Those close to each: what is taken for one of them may be the other.
+    close: Vec<Vec<str>>,
     /// Power spectrum to mel bands; sound to spectrum (Hann window, cosines and sines).
     filters: ears.linear.Linear,
     dft: ears.linear.Linear,
@@ -87,6 +89,9 @@ fn plain(w: [f32], rows: u64, cols: u64, move bias: Vec<f32>) -> ears.linear.Lin
     ears.linear.Linear { w: .F32(ears.linear.Packed.from_rows(w, rows, cols)), b: move bias }
 }
 
+/// Kurdish's two are variants of one elsewhere.
+fn named(code: str) -> str { if code == "ckb" { "ku-Sorani" } else if code == "kmr" { "ku-Kurmanji" } else { code.clone() } }
+
 /// Reads a "TLID" file; `vad` finds the speech in what it is given.
 pub fn Guesser.parse(b: [u8], move vad: ears.vad.Vad) -> Guesser fails { ears.tensors.Wrong } {
     let r = ears.tensors.Reader { at: 0 }
@@ -105,14 +110,18 @@ pub fn Guesser.parse(b: [u8], move vad: ears.vad.Vad) -> Guesser fails { ears.te
         ffn.push(f)
     }
     let langs = Vec.new<str>()
+    let close = Vec.new<Vec<str>>()
     for _ in 0..n {
         let len = b[r.take(b, 1)?].to_u64()
         let at = r.take(b, len)?
-        // a code may carry close languages after a zero: not used here
+        // a code may carry close languages after a zero
         let k: u64 = 0
         while k < len && b[at + k] != 0 { k += 1 }
         let code = std.text.from_utf8_slice(b[at..at + k]) catch { _ => fail wrong("bad language code") }
-        langs.push(if code == "ckb" { "ku-Sorani" } else if code == "kmr" { "ku-Kurmanji" } else { code })
+        langs.push(named(code))
+        let its: Vec<str> = []
+        if k < len { for c in std.text.from_utf8_lossy(b[at + k + 1..at + len]).split(",") { its.push(named(c)) } }
+        close.push(its)
     }
     let at = r.take(b, mels * BINS * 4)?
     let bands = Vec.with_capacity<f32>(mels * BINS)
@@ -137,7 +146,7 @@ pub fn Guesser.parse(b: [u8], move vad: ears.vad.Vad) -> Guesser fails { ears.te
     let norm = norm_of(b, mut r, d)?
     let head = linear(b, mut r, n, d, true)?
     if r.at != b.len() { fail wrong("trailing bytes in model file") }
-    Guesser { mels, d, heads, langs, filters: plain(bands, mels, BINS, Vec.new()), dft: plain(waves(), 2 * BINS, FFT, Vec.new()), pos: places(MOST / HOP / 2, d), conv1, conv2, layers: ls, out, pool, pool_b, norm, head, vad: move vad }
+    Guesser { mels, d, heads, langs, close, filters: plain(bands, mels, BINS, Vec.new()), dft: plain(waves(), 2 * BINS, FFT, Vec.new()), pos: places(MOST / HOP / 2, d), conv1, conv2, layers: ls, out, pool, pool_b, norm, head, vad: move vad }
 }
 
 const TURN: f64 = 6.283185307179586
@@ -339,4 +348,30 @@ pub fn Guesser.language(g: Guesser, x: [f32]) -> Option<(str, f32)> needs { ears
     for i in 0..p.len() { if p[i] > p[best] { best = i } }
     if p[best] < (if heard.len() >= 64000 { 0.8 } else { 0.9 }) { return .None }
     .Some((g.langs[best].clone(), p[best]))
+}
+
+/// Which of `codes` means the language `lang`: the same, a variant of it ("pt-BR" for "pt"), or what it is a variant of.
+fn meant(codes: [str], lang: str) -> Option<str> {
+    for c in codes { if std.text.eq_ignore_ascii_case(c, lang) || ears.voice.base(c) == std.text.lower(lang) || c == ears.voice.base(lang) { return .Some(c.clone()) } }
+    .None
+}
+
+/// The likeliest of `codes` in `x` (16 kHz); None: nobody speaks. A language that is not one of them counts for the likeliest of those
+/// close to it that is: Ukrainian for Russian.
+pub fn Guesser.among(g: Guesser, x: [f32], codes: [str]) -> Option<str> needs { ears.stop.Stop, std.tasks.Tasks } {
+    let heard = g.speech(x)
+    if heard.len() == 0 { return .None }
+    let p = g.guess(heard)
+    let all = Vec.filled<f32>(p.len(), 0.0)
+    for i in 0..p.len() {
+        let to = i
+        if meant(codes, g.langs[i]) is .None {
+            for j in 0..p.len() { if g.close[i].contains(g.langs[j]) && meant(codes, g.langs[j]) is .Some(_) && (to == i || p[j] > p[to]) { to = j } }
+        }
+        all[to] += p[i]
+    }
+    let best: Option<str> = .None
+    let most: f32 = -1.0
+    for i in 0..p.len() { if all[i] > most && meant(codes, g.langs[i]) is .Some(c) { most = all[i]; best = .Some(c) } }
+    best
 }

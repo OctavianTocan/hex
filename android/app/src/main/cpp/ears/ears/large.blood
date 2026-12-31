@@ -70,8 +70,16 @@ pub fn Large.tell(mut m: Large, among: [str], own: [str]) {
 
 /// The model in the file `path` (GGUF, or a `ggml-<model>.bin` of whisper.cpp), whichever it is, and the voice detector. The file is looked at
 /// where it is rather than copied.
-pub fn open(path: str, vad: [u8], hark: [u8]) -> Large needs { ears.stop.Stop, ears.card.Cards, std.sys.Fs, std.tasks.Tasks } fails { ears.tensors.Wrong } {
-    let m = open_on(path, vad, true)?
+pub fn open(path: str, vad: [u8], hark: [u8]) -> Large needs { ears.stop.Stop, ears.card.Cards, std.sys.Fs, std.tasks.Tasks } fails { ears.tensors.Wrong } { open_on(path, vad, true)?.harking(hark)? }
+
+/// The same for a file that is in memory already.
+pub fn open_held(b: [u8], vad: [u8], hark: [u8]) -> Large needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let m = read(b, "", vad)?
+    let _ = std.mem.trim_heap()
+    m.harking(hark)?
+}
+
+fn Large.harking(move m: Large, hark: [u8]) -> Large fails { ears.tensors.Wrong } {
     // the others write nothing for music
     let dreams = m.kind is .Whisper(_) || m.kind is .Asker(_) || m.kind is .Qwen(_) || m.kind is .Salm(_) || m.kind is .Voxtral(_)
     if hark.len() > 0 && dreams { m.hark.push(ears.hark.Hark.load(hark)?) }
@@ -88,11 +96,17 @@ pub fn open_on(path: str, vad: [u8], card: bool) -> Large needs { ears.stop.Stop
 
 fn opened(path: str, vad: [u8], card: bool) -> Large needs { ears.stop.Stop, ears.card.Cards, std.sys.Fs, std.tasks.Tasks } fails { ears.tensors.Wrong } {
     let file = std.sys.Fs.mmap_ro_os(std.path.OsPath.from_str(path)) catch { _ => fail ears.tensors.Wrong { why: "$path: cannot be read" } }
-    let parts = std.tasks.par_map_dynamic([true, false], 1) { listens => if listens { detector(vad) } else { one(file.view_of(), if card { path } else { "" }) } }
+    let m = read(file.view_of(), if card { path } else { "" }, vad) catch { e => { file.close() catch { _ => {} }; fail ears.tensors.Wrong { why: "$path: ${e.why}" } } }
     file.close() catch { _ => {} }
+    m
+}
+
+/// `path`: of the file `b`, for the graphics card, or nothing.
+fn read(b: [u8], path: str, vad: [u8]) -> Large needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let parts = std.tasks.par_map_dynamic([true, false], 1) { listens => if listens { detector(vad) } else { one(b, path) } }
     // taken out rather than matched, which would copy it all
     let vad = parts[0].vad.pop() catch { _ => fail ears.tensors.Wrong { why: parts[0].wrong.clone() } }
-    let kind = parts[1].kind.pop() catch { _ => fail ears.tensors.Wrong { why: "$path: ${parts[1].wrong}" } }
+    let kind = parts[1].kind.pop() catch { _ => fail ears.tensors.Wrong { why: parts[1].wrong.clone() } }
     Large { kind, vad: [vad], hark: Vec.new(), language: "", among: Vec.new(), shut: Vec.new(), said: Vec.new(), own: Vec.new(), told: Vec.new(), english: "" }
 }
 

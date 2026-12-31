@@ -13,7 +13,7 @@ internal object SpeechCatalog {
             val part = it.split('\t')
             Model(part[0], part[1], part[2].toLong(), part[3], address(context, part[4]), part[5].split(' '), part[6].toDoubleOrNull(), part[7] == "hint", part[8].toIntOrNull(),
                 part[9].takeIf(String::isNotEmpty)?.let { language -> ErrorTest(language, part[10].ifEmpty { null }, part[11] == "letters") })
-        }.toList()
+        }.filter { it.engine != Engine.Blood || Ears.offered }.toList()
     }.also { read = it }
 
     /** "own:" is a file we converted and keep on our update server; every other path is on Hugging Face. */

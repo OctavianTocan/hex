@@ -55,7 +55,7 @@ for (const [, body] of definitions.matchAll(/\n    ModelDefinition \{([\s\S]*?)\
   rows.push([id, name, file.bytes, file.sha256, `${file.repository}/resolve/${file.revision}/${file.file}`, languages.join(" "), errors, hint, speed, ...test].join("\t"))
 }
 if (rows.length < 5) throw new Error("The Mac's list has changed its shape: only " + rows.length + " models read")
-// Telegram's TinyASR isn't on the Mac: one small pack per group of languages Android dictates, on its own engine (TinyAsr.kt).
+// Telegram's TinyASR isn't on the Mac: one small pack per group of languages Android dictates, on Blood STT alone (Ears.kt).
 const TINY = "TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models"
 for (const [id, name, bytes, sha256, file, languages] of [
   ["EnEsItPt", "English, Spanish, Italian, Portuguese", 32201841, "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20", "en-es-it-pt", "en es it pt"],

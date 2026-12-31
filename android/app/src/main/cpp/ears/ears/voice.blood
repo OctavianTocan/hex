@@ -19,7 +19,8 @@ pub fn models(asr: str, vad: [u8]) -> ears.session.Models needs { ears.stop.Stop
     ears.session.Models { asr: m, vad: ears.vad.Vad.from_onnx(vad)? }
 }
 
-fn base(code: str) -> str {
+/// "pt" of "pt-BR".
+pub fn base(code: str) -> str {
     let end: u64 = 0
     while end < code.len() && code.byte(end) != 45 && code.byte(end) != 95 { end += 1 }
     std.text.lower(code[..end])
