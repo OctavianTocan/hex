@@ -40,6 +40,8 @@ assert 'if (phase == SpeechPhase.Transcribing) live.think()' in keyboard and 'la
 assert 'if (active) 48 else scale(48, size)' in place and 'if (active) 52 else scale(52, size)' in place
 assert 'FloatingLook.height(size, active)' in view and 'FloatingLook.height(size, recording)' in preview
 assert 'addView(well, LinearLayout.LayoutParams(0, -1, 1f))' in surface and 'addView(cancel, LinearLayout.LayoutParams(dp(48), -1))' in surface
-assert 'done.voiceClick(hold = actions.finishChange, holds = actions.canFinish, action = actions.finish)' in surface
+assert 'retireFinishHold = done.voiceClick(hold = actions.finishChange, holds = actions.canFinish, action = actions.finish)' in surface
+assert 'retireFinishHold?.invoke(); cancel.isPressed = false' in surface
+assert 'return { removeCallbacks(held); isPressed = false }' in (src/'keyboard/VoiceBarView.kt').read_text()
 assert 'if (canFinish()) ime.finishAsChange()' in view and 'if (canCollapse()) ime.collapseKeys(stays = true)' in view
 print('Floating body bindings: actual attached IME owner, full safe-display movement with legacy default, deliberate grab/drag or one short tap, cancelled no-save, fixed compact active rail and independent idle size, matching one live phase controls/animation with native fallback, held native gestures and alternate Finish action preserved, opacity, no new capture or overlay.')

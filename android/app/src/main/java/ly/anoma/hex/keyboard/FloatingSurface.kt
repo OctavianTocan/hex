@@ -28,6 +28,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private val scope = DotScopeView(context)
     private var size = -1; private var opacity = -1; private var phase = SpeechPhase.Idle
+    private var retireFinishHold: (() -> Unit)? = null
     private val mic = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_own_dictate) }, VoiceShape.Scallop) {
         actions?.mic?.invoke()
     }.apply { contentDescription = context.getString(R.string.floating_mic_action); tooltipText = contentDescription }
@@ -79,7 +80,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         if (actions != null) {
             well.contentDescription = context.getString(R.string.floating_move_action); well.tooltipText = well.contentDescription
             // Retain the native finish-as-change hold and accessible collapse action without another recording strip.
-            done.voiceClick(hold = actions.finishChange, holds = actions.canFinish, action = actions.finish)
+            retireFinishHold = done.voiceClick(hold = actions.finishChange, holds = actions.canFinish, action = actions.finish)
             ViewCompat.addAccessibilityAction(well, context.getString(R.string.own_hide_keys)) { _, _ ->
                 if (!actions.canCollapse()) false else { actions.collapse(); true }
             }
@@ -92,6 +93,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
 
     fun status(next: SpeechPhase, animate: Boolean = true) {
         val switched = (phase == SpeechPhase.Idle) != (next == SpeechPhase.Idle)
+        if (switched || next == SpeechPhase.Transcribing) retireFinishHold?.invoke()
         val opening = phase == SpeechPhase.Idle && next != SpeechPhase.Idle || next == SpeechPhase.Opening
         if (opening || next == SpeechPhase.Idle) { scope.clear(); label.text = ""; scope.alpha = 1f }
         phase = next
@@ -122,7 +124,11 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         clear()
         if (recording) { status(SpeechPhase.Listening, animate = false); heard(sample); scope.push(.48f) }
     }
-    fun clear() { status(SpeechPhase.Idle, animate = false); mic.animate().cancel(); activeSurface.animate().cancel(); mic.alpha = 1f; activeSurface.alpha = 1f }
+    fun clear() {
+        retireFinishHold?.invoke(); cancel.isPressed = false
+        status(SpeechPhase.Idle, animate = false); mic.animate().cancel(); activeSurface.animate().cancel()
+        mic.alpha = 1f; activeSurface.alpha = 1f
+    }
     override fun onDetachedFromWindow() { clear(); super.onDetachedFromWindow() }
     fun setLook(selected: Int, chosenOpacity: Int) {
         if (selected != size) {
