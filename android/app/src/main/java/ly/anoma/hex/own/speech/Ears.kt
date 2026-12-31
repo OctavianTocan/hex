@@ -67,7 +67,7 @@ internal object Ears {
         kept.edit(commit = !proved) { putInt(LOST, ly.anoma.hex.speech.Recovery.mark(before)) }
         var decoded = false
         try {
-            return work().also { if (it is String) { proved = true; decoded = true } }
+            return work().also { if (it is Hearing) { proved = true; decoded = true } }
         } finally {
             val next = ly.anoma.hex.speech.Recovery.finish(before, decoded)
             kept.edit { if (next == 0) remove(LOST) else putInt(LOST, next) }
@@ -75,35 +75,47 @@ internal object Ears {
     }
 
     /** A session, 0 when it can't run this file. */
-    fun open(context: Context, file: File, threads: Int) = open(context, file.path, null, threads)
+    fun open(context: Context, file: File, threads: Int, mask: Long = SpeechModel.poolMask) = open(context, file.path, null, threads, mask)
     /** Whisper Tiny, which comes with the app. */
-    fun openBundled(context: Context, threads: Int) = open(context, "whisper-tiny.bin", context.assets, threads)
+    fun openBundled(context: Context, threads: Int, mask: Long = SpeechModel.poolMask) = open(context, "whisper-tiny.bin", context.assets, threads, mask)
 
     /** [assets]: where the file [path] is, or null for one that isn't in the app. */
-    private fun open(context: Context, path: String, assets: AssetManager?, threads: Int): Long = watched(context) {
+    private fun open(context: Context, path: String, assets: AssetManager?, threads: Int, mask: Long): Long = watched(context) {
         fun unpacked(name: String) = context.assets.open("tinyasr/$name.gz.bin").use { from -> GZIPInputStream(from.buffered()).use { it.readBytes() } }
         // TinyASR hears one language at a time, so it asks which one is spoken. The larger models ask whether it is a voice or music, for
         // which a Whisper makes words up.
         val more = if (path.endsWith(TINY)) unpacked("tinylid.bin") else context.assets.open("ears/firered-vad.gguf").use { it.readBytes() }
-        Native.open(path.encodeToByteArray(), assets, unpacked("silero_vad.onnx"), more, threads, SpeechModel.poolMask)
+        Native.open(path.encodeToByteArray(), assets, unpacked("silero_vad.onnx"), more, threads, mask)
     }
 
     /** [among]: the languages to choose among when [language] is not given, the likeliest first. [english]: the one to write in
      * English, "*" for any. [times]: when each word was said comes after the text, as from Parakeet.decode. */
     fun decode(context: Context, session: Long, pcm: ShortArray, count: Int, language: String?, among: List<String>, words: List<String>, job: Long,
-               english: String = "", times: Boolean = false): String? {
-        val how = listOfNotNull("times".takeIf { times }, "spare".takeIf { !OwnSpeech.roomFor(context, PLENTY) }).joinToString(" ")
+               english: String = "", times: Boolean = false): Hearing? {
+        val how = listOfNotNull("report", "times".takeIf { times }, "spare".takeIf { !OwnSpeech.roomFor(context, PLENTY) }).joinToString(" ")
         val told = listOf(language.orEmpty(), among.joinToString(","), english, how) + words.map { it.replace('\n', ' ') }
-        return watched(context) { Native.decode(session, pcm, count, told.joinToString("\n").encodeToByteArray(), job)?.decodeToString()?.trim() }
+        return watched(context) { Native.decode(session, pcm, count, told.joinToString("\n").encodeToByteArray(), job)?.decodeToString()?.let(::report) }
+    }
+
+    data class Hearing(val text: String, val language: String? = null)
+    // The language is metadata, never inserted into the editor; keep timestamp lines in the text.
+    fun report(payload: String): Hearing? {
+        val boundary = payload.indexOf('\n')
+        if (boundary < 0) return null
+        val code = payload.substring(0, boundary)
+        val language = code.takeIf { it.length in 2..3 && it.all { c -> c in 'a'..'z' } }
+        return Hearing(payload.substring(boundary + 1).trim(), language)
     }
 
     fun abort(job: Long) = Native.cancel(job)
     fun free(session: Long) = Native.close(session)
+    fun purgeUnusedPages() = Native.purgeUnusedPages()
 
     private object Native {
         init { System.loadLibrary(ArmFeatures.speechLibrary(Language.able)) }
         external fun open(path: ByteArray, assets: AssetManager?, vad: ByteArray, more: ByteArray, threads: Int, cores: Long): Long
         external fun close(session: Long)
+        external fun purgeUnusedPages()
         external fun cancel(job: Long)
         external fun decode(session: Long, pcm: ShortArray, count: Int, told: ByteArray, job: Long): ByteArray?
     }

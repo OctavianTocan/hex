@@ -35,6 +35,8 @@ register("speech/Recovery.kt", "decision formulas only", "recovery.smt2")
 register("typing/TypingWord.kt", "compiled prediction rules over EN/ES prefixes", "app/Words.kt")
 register("keyboard/KeyboardEngine.kt", "bounded production kernel replay", "app/Slide.kt")
 
+register("own/speech/Ears.kt speech/SpeechRouting.kt", "production metadata parser + bounded language routing", "app/Recovery.kt; blood_report.smt2")
+
 
 def evidence_for(path):
     if path in EVIDENCE:

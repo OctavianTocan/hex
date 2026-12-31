@@ -92,11 +92,11 @@ internal object OwnSpeech {
         return true
     }
 
-    fun decode(context: Context, pcm: ShortArray, count: Int, language: String?, among: List<String>, words: List<String>, job: Long): String? =
+    fun decode(context: Context, pcm: ShortArray, count: Int, language: String?, among: List<String>, words: List<String>, job: Long): Ears.Hearing? =
         when (engine) {
-            Engine.Freya -> Freya.decode(session, pcm, count, words, job)
+            Engine.Freya -> Freya.decode(session, pcm, count, words, job)?.let { Ears.Hearing(it) }
             Engine.Blood -> Ears.decode(context, session, pcm, count, language, among, words, job)
-            Engine.Transcribe -> Native.decode(session, pcm, count, language, among.toTypedArray(), words.toTypedArray(), job)?.decodeToString()?.trim()
+            Engine.Transcribe -> Native.decode(session, pcm, count, language, among.toTypedArray(), words.toTypedArray(), job)?.decodeToString()?.trim()?.let { Ears.Hearing(it) }
         }
 
     fun abort(job: Long) = used.forEach {

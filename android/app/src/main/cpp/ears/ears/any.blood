@@ -74,6 +74,24 @@ pub fn Model.timed(mut m: Model, x: [f32], code: str) -> str needs { ears.stop.S
     out
 }
 
+/// Android diagnostics gets the language that actually produced the returned words (not an estimate from the text).
+/// The first line is a code, empty if the model reported none; the remaining bytes keep the existing output format.
+pub fn Model.reported(mut m: Model, x: [f32], code: str, times: bool) -> str needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    if m.large.len() > 0 {
+        if code == "" && m.large[0].must_be_told() { fail ears.tensors.Wrong { why: "this model must be told the language" } }
+        m.large[0].language = code.clone()
+        let heard = m.large[0].heard(x)
+        let out = heard.language.clone()
+        out.push("\n")
+        out.push(if times { heard.words.replace("\n", " ") } else { heard.words.clone() })
+        if times { for w in heard.parts { out.push("\n${ms(w.t)}\t${ms(w.te)}\t${w.w}") } }
+        return out
+    }
+    let its = m.tiny[0].tongue(x, code)
+    let words = m.words(x, its)?
+    "$its\n$words"
+}
+
 fn ms(s: f64) -> u64 { (std.num.max(s, 0.0) * 1000.0).round().to_u64() }
 
 /// A voice being heard, by either.

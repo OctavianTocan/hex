@@ -29,10 +29,17 @@ internal enum class RanOn { Standard, Faster, NoFile, LowMemory, LoadFailed, Fas
 
 /** What Labs › Automatic listens for the language chose for a dictation among [candidates] (the keyboard's language first):
  * the one it was written in ([chosen], an index), each candidate's probability among them and the choice's microseconds.
- * [probabilities] is null when there was one candidate, so nothing was chosen. */
+ * [probabilities] is null for a single candidate or an engine that reports the chosen language but not probabilities. */
 internal class LanguageChoice(val candidates: List<DictationLanguage>, val chosen: Int, val probabilities: List<Double>?,
                               val micros: Long = 0) {
     val language get() = candidates[chosen]
+}
+
+/** An engine can report a real language without exposing its confidence or selection time. Never invent them. */
+internal fun bloodChoice(candidates: List<DictationLanguage>, code: String?): LanguageChoice? {
+    val language = DictationLanguage.matching(code) ?: return null
+    val chosen = candidates.indexOf(language)
+    return if (chosen < 0) null else LanguageChoice(candidates, chosen, null)
 }
 
 /** A dictation's text (null when it failed), the model that wrote it and, with Labs › Automatic listens for the language,

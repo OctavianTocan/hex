@@ -5,7 +5,7 @@ namespace ears.door
 /// The app's side. `next`: samples of the next recording, 0 when there is none any more, once there is one. `take`: copies it.
 /// `told`: what is known about it, in lines: its language ("fr") or nothing; the languages it may be in with commas, the likeliest
 /// first, or nothing; the language that is wanted in English, "*" for any, or nothing; "times" when each word's are wanted
-/// (Model.timed), "spare" when memory is short (Model.spare), with a space between; then the user's own words, one a line. It gives the length, never more than fits. `said` or `failed` ends a recording.
+/// (Model.timed), "report" to prefix the actual language on its own line, "spare" when memory is short (Model.spare), with a space between; then the user's own words, one a line. It gives the length, never more than fits. `said` or `failed` ends a recording.
 shareable extern service App {
     fn hold(app: std.ffi.Ptr<u8>) = "ears_app_hold"
     fn next() -> u32 = "ears_app_next"
@@ -48,7 +48,7 @@ pub fn open(app: std.ffi.Ptr<u8>, path: [u8], held: [u8], vad: [u8], more: [u8],
             let how = if lines.len() > 3 { lines[3].clone() } else { "" }
             let timed = how.contains("times")
             m.spare(how.contains("spare"))
-            let words = try { if timed { m.timed(x, lines[0])? } else { m.words(x, lines[0])? } } catch { _ => { App.failed(); continue } }
+            let words = try { if how.contains("report") { m.reported(x, lines[0], timed)? } else if timed { m.timed(x, lines[0])? } else { m.words(x, lines[0])? } } catch { _ => { App.failed(); continue } }
             App.said(std.bytes.of_str(words))
         }
     }
