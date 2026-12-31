@@ -308,6 +308,25 @@ internal class Habits private constructor(private val model: TypingModel, privat
         fun counts():Counts = models.values.mapNotNull{it.habits?.counts()}.fold(Counts(0,0,0,0)){a,b->
             Counts(a.words+b.words,a.pairs+b.pairs,a.pending+b.pending,a.fixes+b.fixes)
         }
+        /** Only counts from saved, unloaded language files. Do not present an unloaded language as zero learning.
+         * Reads structural row shapes off the main thread; never returns any spelling. */
+        fun savedUnloaded(context:Context):Counts {
+            var result=Counts(0,0,0,0)
+            for(language in Spelling.JUDGED){
+                if(models[language]?.habits!=null)continue
+                val saved=file(context,language);if(!saved.exists())continue
+                val count=runCatching {
+                    var words=0;var pairs=0;var pending=0;var fixes=0
+                    AtomicFile(saved).openRead().bufferedReader().useLines{lines->lines.forEach{line->
+                        when{line.startsWith("?\t")->pending++;line.startsWith("!\t")->fixes++;
+                            line.count{it=='\t'}==1->words++;line.count{it=='\t'}==2->pairs++}
+                    }}
+                    Counts(words,pairs,pending,fixes)
+                }.getOrNull()?:continue
+                result=Counts(result.words+count.words,result.pairs+count.pairs,result.pending+count.pending,result.fixes+count.fixes)
+            }
+            return result
+        }
 
         /** [model] from now on knows the habits in its language, if they are wanted. */
         @Synchronized fun join(context: Context, model: TypingModel): TypingModel {
@@ -443,9 +462,13 @@ internal fun HabitRow() {
     val context = LocalContext.current
     var on by remember { mutableStateOf(Habits.wanted(context)) }
     var counts by remember { mutableStateOf(Habits.counts()) }
-    LaunchedEffect(on){if(on)while(true){counts=Habits.counts();kotlinx.coroutines.delay(2000)}}
+    var stored by remember { mutableStateOf(Habits.Counts(0,0,0,0)) }
+    LaunchedEffect(on){if(on){stored=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Habits.savedUnloaded(context)};while(true){counts=Habits.counts();kotlinx.coroutines.delay(2000)}}}
     Toggle(stringResource(R.string.own_habits), stringResource(R.string.own_habits_detail), on, default = true, noteLines = Int.MAX_VALUE) { on = it; Habits.want(context, it) }
-    if(on)Entry(stringResource(R.string.typing_habits_counts),stringResource(R.string.typing_habits_counts_detail,counts.words,counts.pairs,counts.pending,counts.fixes),value="",titleLines=2)
+    if(on){
+        Entry(stringResource(R.string.typing_habits_counts),stringResource(R.string.typing_habits_counts_detail,counts.words,counts.pairs,counts.pending,counts.fixes),value="",titleLines=2)
+        if(stored!=Habits.Counts(0,0,0,0))Entry(stringResource(R.string.typing_habits_saved),stringResource(R.string.typing_habits_counts_detail,stored.words,stored.pairs,stored.pending,stored.fixes),value="",titleLines=2)
+    }
 }
 
 @Composable

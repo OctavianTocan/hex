@@ -295,6 +295,7 @@
     <string name="learn_words">Learn new words</string>
     <string name="learn_words_detail">Adds an unknown word to your personal dictionary when you keep it as typed, or use it three times with Learn how you write on</string>
     <string name="typing_habits_counts">Typing habits in use</string>
+    <string name="typing_habits_saved">Saved habits (snapshot at opening)</string>
     <string name="typing_habits_counts_detail">%1$d words · %2$d word pairs · %3$d spellings being learned · %4$d correction patterns</string>
     <string name="typing_dictionary_counts">Android personal dictionary</string>
     <string name="typing_dictionary_counts_detail">%1$d words · %2$d shortcuts · shared with other keyboards</string>

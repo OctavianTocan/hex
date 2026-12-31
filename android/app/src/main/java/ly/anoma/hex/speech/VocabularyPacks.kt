@@ -61,9 +61,14 @@ internal object VocabularyPacks {
 
     /** A separate, language-specific suggestion index, never the trusted personal dictionary. A multi-word technical
      * term does not make every one of its fragments a protected spelling. Build on the dictionary worker. */
-    fun typing(context: Context, language: String, known: (String)->Boolean): TypingTerms {
+    private var typingChoice:Set<String> = emptySet()
+    private val typingIndexes=HashMap<String,TypingTerms>()
+    @Synchronized fun typing(context: Context, language: String, known: (String)->Boolean): TypingTerms {
         val selected=chosen(context)
-        return TypingTerms(if(selected.isEmpty())emptyList()else all(context).filter { it.id in selected && it.speaks(language) }, known)
+        if(selected!=typingChoice){typingIndexes.clear();typingChoice=selected}
+        // Reloading after one personally learned word must not rebuild thousands of unrelated pack entries.
+        // The known predicate is the bundled (immutable) language model, never the personal dictionary.
+        return typingIndexes.getOrPut(language){TypingTerms(if(selected.isEmpty())emptyList()else all(context).filter { it.id in selected && it.speaks(language) }, known)}
     }
 
     /** Ordinary corrections do not compete with thousands of effectively user-owned pack entries. A specific prefix
