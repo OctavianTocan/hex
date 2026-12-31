@@ -265,7 +265,7 @@ internal object Diagnostics {
 
 internal fun read(path: String) = runCatching { File(path).readText().trim() }.getOrNull()
 
-/** One speed test run: wall and processor time in ms, and whisper.cpp's timings (Whisper.timings). */
+/** One speed test run: real wall/processor time, optional legacy phase timings, and actual engine/load attribution. */
 internal class Run(val mode: String, val number: Int, val downloaded: Boolean, val wallMs: Long, val cpuMs: Long,
                    val timings: LongArray, val text: String, val before: Sched, val after: Sched, val cores: String?,
                    val clocks: String? = null, val threads: Int = 0, val engine: String = "", val loadMs: Long? = null)
@@ -555,7 +555,7 @@ internal fun runLines(run: Run, shared: Set<String> = emptySet()): String = buil
         val decoder = (t[0] + t[2] + t[3] + t[4]) / 1000
         append("; encoder $encoder ms, decoder $decoder ms, other ${maxOf(0, run.wallMs - encoder - decoder)} ms")
         append("; ${threadWords(t)}, encoder window ${if (t[5] == 0L) "full" else "${t[5]}"}")
-    } else if (run.threads > 0) append("; ${run.threads} threads")
+    } else if (run.threads > 0) append("; ${run.threads} threads${if (run.engine == "Blood STT") " requested" else ""}")
     val before = schedParts(run.before).filterKeys { it !in shared }
     val after = schedParts(run.after).filterKeys { it !in shared }
     if (before.isNotEmpty()) {

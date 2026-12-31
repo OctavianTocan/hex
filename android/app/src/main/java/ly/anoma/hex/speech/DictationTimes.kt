@@ -22,8 +22,8 @@ internal fun modelAtTick(tick: Long, prepared: Long, prepareLoaded: Boolean, dec
 
 /** The last dictation that reached a speech model, for Labs › Diagnostics: durations only, never what was said or typed.
  * Times are ms after ✓ (after recording stopped when it stopped at 10 minutes, [tick] false); [insertedMs] is null
- * when no text went in. [timings] are whisper.cpp's (Whisper.timings; null when today's model didn't run, since the
- * faster model gives no split), [cpuMs] the process's processor time during the decode (-1: unreadable), [ran] the
+ * when no text went in. [timings] is the legacy engine's phase split when available, never fabricated for Blood or Freya;
+ * [cpuMs] the process's processor time during the decode (-1: unreadable), [ran] the
  * model that wrote the text, [threads] the threads it ran on (0: not known) and [choice] the language Labs › Automatic
  * listens for the language chose (null with the lab off). */
 internal class DictationTimes(val place: DictationPlace, val recordedMs: Long, val keptMs: Long, val model: ModelAtTick,
