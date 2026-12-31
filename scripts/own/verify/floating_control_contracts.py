@@ -6,25 +6,40 @@ assert 'animationStyle = 0; enterTransition = null; exitTransition = null' in vi
 assert 'ime.isInputViewShown && !ime.isFullscreenMode && ime.currentInputConnection != null && ime.engine.mayReadAloud' in view
 assert 'session == ime.editorSession' in view and 'connection === ime.currentInputConnection' in view
 assert 'currentWindowMetrics' in view and 'WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()' in view
-assert 'bottom = where[1] - dp(52)' in view and 'PillPlacement.Area(left, top, right - left, bottom - top)' in view
-assert '(drag.draft ?: moves.floatingAnchor).fit(available, wanted, height, minimum) ?: return dismiss()' in view
-assert 'FloatingLook.minimum(size, active)' in view and 'FloatingLook.wanted(size, moves.floatingWidth, active)' in view and 'if (active) 2 * it + 48 else it' in place
-assert 'FrameLayout.LayoutParams(side, side, Gravity.CENTER)' in surface and 'val SIZE = 100..200' in place and 'DEFAULT_SIZE = 155' in place and 'default = ly.anoma.hex.keyboard.FloatingLook.DEFAULT_SIZE' in preview
+assert 'WindowInsets.Type.mandatorySystemGestures()' in view and 'FloatingViewport.of(' in view
+assert 'val screen = PillPlacement.Area(left, top, right - left, bottom - top)' in place
+assert 'if (position.fullScreen) position.anchor.fit(screen' in place and 'host.y - composerGap' in place
+assert 'area = viewport.screen' in view and 'viewport.fit(chosen, wanted, height, minimum) ?: return dismiss()' in view
+assert 'dragOrigin = screenAnchor()' in view and 'area != viewport.screen && pressed != null' in view
+assert 'FloatingLook.minimum(size, active)' in view and 'FloatingLook.wanted(size, moves.floatingWidth, active)' in view and 'if (active) 2 * side(size, true) + 48 else side(size, false)' in place
+assert 'addView(mic, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))' in surface and 'val SIZE = 100..200' in place and 'DEFAULT_SIZE = 155' in place and 'default = ly.anoma.hex.keyboard.FloatingLook.DEFAULT_SIZE' in preview
 assert 'movable(mic, true)' in surface and 'movable(well, false)' in surface and 'handleFace' not in surface and 'resetHandle' not in surface
 assert 'setOnTouchListener { view, event -> act.touch(view, event, micBody) }' in surface and 'touch = ::moveBody' in view and 'if (!owns()) { cancelGesture(); return false }' in view
-assert 'ViewConfiguration.getLongPressTimeout()' in view and 'host.postDelayed(hold, wait)' in view and 'if (!held && crossed) { cancel(); return false }' in place
+assert 'FloatingLook.holdWait(ViewConfiguration.getLongPressTimeout().toLong())' in view and 'host.postDelayed(hold, wait)' in view and 'if (!held && crossed) { cancel(); return false }' in place
 assert 'ACTION_POINTER_DOWN -> { cancelGesture(); position() }' in view and 'ACTION_CANCEL -> { cancelGesture(); position() }' in view
-assert 'is FloatingDrag.Release.Save -> if (owns()) { moves.floatingAnchor = release.anchor' in view and 'if (switched) cancelGesture()' in view
+assert 'is FloatingDrag.Release.Save -> if (owns()) { moves.floatingPosition = FloatingPosition(release.anchor, fullScreen = true)' in view and 'if (switched) cancelGesture()' in view
 assert 'FloatingDrag.Release.Tap -> if (micBody && owns() && phase == SpeechPhase.Idle) view.performClick()' in view and 'if (start != null && !held && tap) Release.Tap' in place
 assert 'area = null; actualBox = null' in view and 'host.removeCallbacks(hold)' in view and 'ViewCompat.addAccessibilityAction' in surface and 'act.reset()' in surface
-assert 'floatingLayout.edit { putInt("x", value.x.coerceIn(0, 1000)); putInt("y", value.y.coerceIn(0, 1000)) }' in moves
+assert 'putInt("x", value.anchor.x.coerceIn(0, 1000))' in moves and 'putInt("y", value.anchor.y.coerceIn(0, 1000))' in moves
+assert 'floatingLayout.getBoolean("screenAnchor", false)' in moves and 'putBoolean("screenAnchor", value.fullScreen)' in moves
+assert 'moves.floatingPosition = FloatingPosition.DEFAULT' in view and 'FloatingPosition.DEFAULT' in preview
 assert 'if (owns() && phase == SpeechPhase.Idle) ime.beginSpeech()' in view and view.count('ime.beginSpeech()') == 1
 assert 'getChildAt(0).alpha = alpha' in surface and 'activeSurface.background.alpha' in surface
 assert 'pill.floatingOpacity(if (placement != null) moves.floatingOpacity else 100)' in collapsed and 'background?.alpha' in pill
 assert 'FloatingSurface(context, FloatingSurface.Actions(' in view and 'FloatingSurface(it)' in preview and 'check(actions == null)' in surface and 'scope.between(this, (cancel as ViewGroup).getChildAt(0), (done as ViewGroup).getChildAt(0))' in surface
 assert 'sizing' in collapsed and 'PillPlacement.place(a,height,min,x,y,width)' in collapsed
-assert 'report(popup.isShowing && owns())' in view and 'setOnDismissListener { report(false); cancelGesture() }' in view and 'popup.dismiss() }; report(false)' in view
-assert 'FloatingDictation(this, ime, strip::floatingMic)' in keyboard and 'if (!isVisible) floating?.dismiss()' in keyboard
-assert 'FloatingMic.replaces(idle, floatingVisible)' in strip and '!idle -> VISIBLE' in strip and 'idleMicReplaced() -> GONE' in strip
-assert 'val idleHex = if (idleMicReplaced()) 0' in strip and "Keep the system's chip capacity conservative" in strip and 'if (idleMicReplaced()) cancelGestures()' in strip
-print('Floating body bindings: actual owner IME and safe composer area, held-body move or one short tap, cancelled no-save, minimum 48dp, default 155%/100–200% range, single idle mic only after successful placement, no separate popup window transitions, active controls intact, surface-only opacity, no new capture or overlay.')
+assert '!popup.isShowing || !content.isAttachedToWindow || !owns() -> FloatingPresentation.Hidden' in view
+assert 'setOnDismissListener { report(FloatingPresentation.Hidden); cancelGesture() }' in view and 'popup.dismiss() }; report(FloatingPresentation.Hidden)' in view
+assert 'FloatingDictation(this, ime, ::floatingChanged)' in keyboard and 'if (!isVisible) floating?.dismiss()' in keyboard
+assert 'floating.replaces(idle)' in strip and 'floatingRecording() || idleMicReplaced() -> GONE' in strip
+assert 'val idleHex = if (idleMicReplaced()) 0' in strip and "Keep the system's chip capacity conservative" in strip
+assert '!strip.interactingMic' in keyboard and 'host.refreshFloating()' in strip
+assert 'scope.suspendDrawing()' in strip and 'if (floatingRecording()) return' in strip
+assert 'strip.visibility = if (compact) INVISIBLE else GONE' in keyboard and 'live.clear()' in keyboard and 'if (floatingRecording) floating?.level(value) else' in keyboard
+assert 'if (phase == SpeechPhase.Transcribing) live.think()' in keyboard and 'lastSpeechWords' in keyboard
+assert 'if (active) 48 else scale(48, size)' in place and 'if (active) 52 else scale(52, size)' in place
+assert 'FloatingLook.height(size, active)' in view and 'FloatingLook.height(size, recording)' in preview
+assert 'addView(well, LinearLayout.LayoutParams(0, -1, 1f))' in surface and 'addView(cancel, LinearLayout.LayoutParams(dp(48), -1))' in surface
+assert 'done.voiceClick(hold = actions.finishChange, holds = actions.canFinish, action = actions.finish)' in surface
+assert 'if (canFinish()) ime.finishAsChange()' in view and 'if (canCollapse()) ime.collapseKeys(stays = true)' in view
+print('Floating body bindings: actual attached IME owner, full safe-display movement with legacy default, deliberate grab/drag or one short tap, cancelled no-save, fixed compact active rail and independent idle size, matching one live phase controls/animation with native fallback, held native gestures and alternate Finish action preserved, opacity, no new capture or overlay.')

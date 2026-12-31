@@ -51,11 +51,46 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private val menu: SpeechMenu
     private var phase = SpeechPhase.Idle
     private var floating: FloatingDictation? = null
+    private var floatingPresentation = FloatingPresentation.Hidden
+    private val floatingRecording get() = phase != SpeechPhase.Idle && floatingPresentation == FloatingPresentation.Recording
+    private var lastSpeechWords = ""
+    private var floatingStripHidden = false
+    private fun floatingChanged(next: FloatingPresentation) {
+        floatingPresentation = next
+        strip.floatingPresentation(next)
+        if (floatingStripHidden == floatingRecording) return
+        floatingStripHidden = floatingRecording
+        if (floatingRecording) {
+            // The placed recorder owns the waveform and controls. Reclaim the redundant strip, not the keys.
+            live.clear()
+            strip.panel(false)
+            // The hardware-keyboard layout has no keys below its strip; retain its window height and IME token.
+            strip.visibility = if (compact) INVISIBLE else GONE
+            if (moves.liveWords && lastSpeechWords.isNotBlank()) floating?.heard(lastSpeechWords)
+        } else {
+            // Only restore the strip we suppressed; never take over another tool's independently owned surface.
+            if (!searchingEmoji && !asking && audioAttachment == null && reading == null && meeting == null && conversation == null) strip.visibility = VISIBLE
+            if (isShown && isAttachedToWindow && phase != SpeechPhase.Idle &&
+                session == ime.editorSession && input != null && input === ime.currentInputConnection) {
+                // Recreate only the view, not the capture, when the popup is no longer available.
+                strip.panel(panel)
+                live.begin(full = !compact)
+                if (moves.liveWords && lastSpeechWords.isNotBlank()) {
+                    if (!strip.transcript(lastSpeechWords) && !cursor && !compact) live.heard(lastSpeechWords)
+                }
+                if (phase == SpeechPhase.Transcribing) live.think()
+            }
+        }
+    }
     private fun floatStatus(next: SpeechPhase) {
         if (!moves.floatingVoice) { floating?.dismiss(); floating = null; return }
-        val control = floating ?: FloatingDictation(this, ime, strip::floatingMic) { !choosing && !searchingEmoji && audioAttachment == null && reading == null && meeting == null && conversation == null }.also { floating = it }
+        val control = floating ?: FloatingDictation(this, ime, ::floatingChanged) {
+            !choosing && !searchingEmoji && !asking && !strip.interactingMic && audioAttachment == null &&
+                reading == null && meeting == null && conversation == null
+        }.also { floating = it }
         control.status(next)
     }
+    fun refreshFloating() = floatStatus(phase)
     /** What is said, over the keys while it is said. */
     private val live = LiveWords(context, keys) { strip.panel(true, minimized = true) }
     private var panel = false
@@ -65,7 +100,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private var session = -1
     private var input: android.view.inputmethod.InputConnection? = null
     fun restoreTranscript() {
-        if (!panel || session != ime.editorSession || phase == SpeechPhase.Idle || phase == SpeechPhase.Transcribing) return
+        if (floatingRecording || !panel || session != ime.editorSession || phase == SpeechPhase.Idle || phase == SpeechPhase.Transcribing) return
         strip.panel(true)
         live.restore()
     }
@@ -75,6 +110,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         floatStatus(phase)
         if (phase != SpeechPhase.Idle) {
             if (!moves.liveWords) {
+                lastSpeechWords = ""
                 live.suppressWords()
                 floating?.suppressWords()
                 strip.clearTranscript()
@@ -103,12 +139,12 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     override fun onWindowVisibilityChanged(visibility:Int){
         super.onWindowVisibilityChanged(visibility);backgroundFrames?.visibility(visibility==VISIBLE&&isShown)
-        if (visibility != VISIBLE) floating?.dismiss() else floating?.arrange()
+        if (visibility != VISIBLE) floating?.dismiss() else floating?.status(phase)
     }
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         backgroundFrames?.visibility(isVisible)
-        if (!isVisible) floating?.dismiss() else floating?.arrange()
+        if (!isVisible) floating?.dismiss() else floating?.status(phase)
     }
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -563,7 +599,6 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     /** [note]: [hint] is a dictation's note, not the idle hint. */
     fun status(phase: SpeechPhase, hint: String, note: Boolean = false) {
-        floatStatus(phase)
         // Keep the verified partial in place until the final text replaces it.
         // Idle, a new take, any edit and cancellation still clear it.
         if (this.phase == SpeechPhase.Listening && phase == SpeechPhase.Transcribing) {
@@ -572,13 +607,15 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             this.phase = phase
             strip.prepare(phase, hint)
             strip.status(phase, hint, menu.visibility == VISIBLE, note)
-            live.think()
+            if (!floatingRecording) live.think()
+            floatStatus(phase)
             return
         }
         if (this.phase != phase || phase == SpeechPhase.Opening) clearPreviews()
         // Also when the keys come back from the small voice bar in the middle of a dictation.
         val starting = phase == SpeechPhase.Opening || this.phase == SpeechPhase.Idle && phase == SpeechPhase.Listening
         if (starting) {
+            lastSpeechWords = ""
             take++
             session = ime.editorSession
             input = ime.currentInputConnection
@@ -588,6 +625,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             composeSpeech = cursor && moves.liveCompose
             strip.panel(panel)
         } else if (phase == SpeechPhase.Idle) {
+            lastSpeechWords = ""
             take++
             input = null
             panel = false
@@ -605,32 +643,34 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         strip.status(phase, hint, menu.visibility == VISIBLE, note)
         checkGrammar()
         when (phase) {
-            SpeechPhase.Opening, SpeechPhase.Listening -> if (starting) live.begin(full = !compact)
-            SpeechPhase.Transcribing -> live.think()
+            SpeechPhase.Opening, SpeechPhase.Listening -> if (starting && !floatingRecording) live.begin(full = !compact)
+            SpeechPhase.Transcribing -> if (!floatingRecording) live.think()
             SpeechPhase.Idle -> live.rest()
         }
         // Keep the snapshotted paste language visible until this dictation has finished.
         if (idle) keys.refreshSpace()
         strip.update()
+        floatStatus(phase)
     }
     /** Labs › Keyboard › Hex key on the left changed: the strip moves its Hex key to that end. */
     fun hexKeySideChanged() = strip.placeHexKey()
     /** What was understood so far, and the finished text. */
     fun heard(text: String) {
         if (!moves.liveWords || session != ime.editorSession || input == null || input !== ime.currentInputConnection) return
+        lastSpeechWords = text.takeLast(4000).dropWhile { it.isLowSurrogate() }
         floating?.heard(text)
         if (phase == SpeechPhase.Transcribing) {
-            if (panel) live.heard(text) else strip.transcript(text)
+            if (!floatingRecording) { if (panel) live.heard(text) else strip.transcript(text) }
             return
         }
         if (!strip.recording || phase != SpeechPhase.Listening) return
-        if (strip.transcript(text)) return
+        if (!floatingRecording && strip.transcript(text)) return
         val owner = take
         fun overKeys() {
             if (owner != take || session != ime.editorSession || input !== ime.currentInputConnection ||
                 !moves.liveWords || phase != SpeechPhase.Listening) return
             cursor = false
-            if (!compact && isShown) live.heard(text)
+            if (!floatingRecording && !compact && isShown) live.heard(text)
         }
         if (cursor && moves.liveCursor && !moves.expandedVoice && !moves.slimVoice &&
             ime.engine.previewsAllowed && ime.engine.selectionStart >= 0)
@@ -640,13 +680,13 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun settle(text: String) {
         draft.clear()
         strip.clearTranscript()
-        live.settle(text)
+        if (!floatingRecording) live.settle(text)
     }
     fun completed() = strip.completed()
-    fun setLevel(value: Float) { strip.setLevel(value); live.level(value); floating?.level(value) }
+    fun setLevel(value: Float) { if (floatingRecording) floating?.level(value) else { strip.setLevel(value); live.level(value) } }
     fun flushRollover() = keys.flushRollover()
     fun cancelGestures() { strip.cancelGestures(); keys.cancelGestures() }
     /** The editor went away: the next one starts on the letters. */
-    fun clearTranscript() { floating?.dismiss(); take++; input = null; cursor = false; panel = false; strip.panel(false); draft.clear(); live.clear(); strip.clearTranscript() }
+    fun clearTranscript() { take++; input = null; lastSpeechWords = ""; floating?.dismiss(); cursor = false; panel = false; strip.panel(false); draft.clear(); live.clear(); strip.clearTranscript() }
     fun reset() { freeStrip(); phrases.newField(); clearTranscript(); clearPreviews(); edit?.reset(); heldAt = null; closeMenu(); closeEmoji(); dropAsk(); grammar.reset() }
 }

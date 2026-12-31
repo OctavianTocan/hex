@@ -6,13 +6,13 @@ import kotlin.math.abs
 /** Actual normalized layout and held-body tap/drag model, not an Android WindowManager simulation. */
 internal object FloatingCheck {
     @JvmStatic fun main(args: Array<String>) {
-        var boxes = 0; var gestures = 0
+        var boxes = 0; var gestures = 0; var viewports = 0
         for (w in listOf(0, 100, 144, 188, 240, 320, 480, 720, 1080, 1800)) for (h in listOf(0, 48, 76, 100, 160, 320, 720, 2200))
             for (x in listOf(-200, 0, 175)) for (y in listOf(0, 31)) for (size in FloatingLook.SIZE step 5)
             for (width in FloatingLook.WIDTH step 10) for (idle in listOf(true, false)) for (ax in listOf(0, 250, 500, 750, 1000))
             for (ay in listOf(0, 250, 500, 750, 1000)) {
                 val area = PillPlacement.Area(x, y, w, h); val anchor = FloatingAnchor(ax, ay)
-                val side = FloatingLook.scale(48, size); val height = FloatingLook.scale(52, size)
+                val side = FloatingLook.side(size, !idle); val height = FloatingLook.height(size, !idle)
                 val minimum = FloatingLook.minimum(size, !idle); val wanted = FloatingLook.wanted(size, width, !idle)
                 val box = anchor.fit(area, wanted, height, minimum); boxes++
                 check(side >= 48 && height >= 52 && wanted >= minimum)
@@ -67,10 +67,56 @@ internal object FloatingCheck {
         t.down(initial, 280f, 630f, 0, false); check(t.up(120, threshold) == FloatingDrag.Release.None)
         t.down(initial, 280f, 630f, 0, false); t.move(a, -50f, -100f, 320, threshold, slop, old); t.cancel(); check(t.up(500, threshold) == FloatingDrag.Release.None && t.draft == null)
         t.down(initial, 280f, 630f, 300, true); check(t.up(200, threshold) == FloatingDrag.Release.None)
-        for (idle in listOf(false, true)) for (visible in listOf(false, true)) {
-            val replace = FloatingMic.replaces(idle, visible)
-            if (idle) check((idle && visible) xor (idle && !replace)) else check(!replace)
+        for (idle in listOf(false, true)) for (surface in FloatingPresentation.entries) {
+            val actual = surface == if (idle) FloatingPresentation.Idle else FloatingPresentation.Recording
+            val replace = surface.replaces(idle)
+            check(replace == actual && actual.xor(!replace))
         }
-        println("$boxes actual one-body/two-control viewport and size cases, $gestures independent-oracle tap/hold/move/cancel orders, four idle/visible states; exact 48dp minimum, one short tap and no cancelled saves; 0 broken")
+        check(FloatingLook.holdWait(200) == 200L && FloatingLook.holdWait(500) == 300L && FloatingLook.holdWait(1200) == 1200L)
+        for (size in FloatingLook.SIZE) for (width in FloatingLook.WIDTH) {
+            check(FloatingLook.height(size, true) == 52 && FloatingLook.side(size, true) == 48)
+            check(FloatingLook.minimum(size, true) == 144)
+            check(FloatingLook.wanted(size, width, true) == FloatingLook.wanted(100, width, true))
+        }
+        for (w in listOf(300, 480, 1080)) for (h in listOf(300, 720, 2400)) for (x in listOf(-200, 0, 100))
+            for (top in listOf(0, 60)) for (bottom in listOf(0, 90)) for (hostY in listOf(50, h / 2, h - 300))
+            for (hostWidth in listOf(w / 2, w)) for (size in listOf(100, 155, 200)) for (active in listOf(true, false)) {
+                val display = PillPlacement.Area(x, 0, w, h)
+                val viewport = FloatingViewport.of(display, FloatingInsets(12, top, 18, bottom),
+                    PillPlacement.Area(x, hostY, hostWidth, h-hostY), 8, 4, 24, 52)
+                val screen = PillPlacement.Area(x+20, maxOf(top,24)+4, w-46, h-bottom-8-maxOf(top,24)-4)
+                check(viewport.screen == screen)
+                val wanted = FloatingLook.wanted(size, 140, active)
+                val height = FloatingLook.height(size, active)
+                val minimum = FloatingLook.minimum(size, active)
+                val legacy = viewport.fit(FloatingPosition.DEFAULT, wanted, height, minimum)
+                check(legacy == (FloatingAnchor.DEFAULT.fit(viewport.composer,wanted,height,minimum) ?: FloatingAnchor.DEFAULT.fit(screen,wanted,height,minimum)))
+                for (ax in listOf(0, 500, 1000)) for (ay in listOf(0, 500, 1000)) {
+                    val anchor = FloatingAnchor(ax, ay)
+                    val b = viewport.fit(FloatingPosition(anchor,true), wanted, height, minimum)
+                    check(b == anchor.fit(screen, wanted, height, minimum))
+                    if (b != null) {
+                        check(b.x>=screen.x && b.y>=screen.y && b.x+b.w<=screen.x+screen.w && b.y+b.h<=screen.y+screen.h)
+                        if (ay==1000) check(b.y+b.h==h-bottom-8)
+                    }
+                    viewports++
+                }
+            }
+        // Positive witness: default above the keyboard, then a single held move reaches its lower rows and can return.
+        val vp=FloatingViewport.of(PillPlacement.Area(0,0,1080,2400), FloatingInsets(0,72,0,144),
+            PillPlacement.Area(0,1300,1080,956),24,12,72,156)
+        val start=vp.fit(FloatingPosition.DEFAULT,177,192,177)!!
+        check(start.y+start.h<=1144)
+        val held=FloatingDrag()
+        val previous=FloatingAnchor.from(vp.screen,start,start.x.toFloat(),start.y.toFloat(),old)
+        held.down(start, 800f, 900f, 0, true)
+        held.move(vp.screen, 500f, 2100f, 320, threshold, slop, previous)
+        val low=checkNotNull(held.draft).fit(vp.screen,177,192,177)!!
+        check(low.y>1300 && low.y+low.h<=2240)
+        held.move(vp.screen, 800f, 900f, 420, threshold, slop, previous)
+        val restored=checkNotNull(held.draft).fit(vp.screen,177,192,177)!!
+        check(abs(restored.y-start.y)<=3)
+        check(held.up(500,threshold) is FloatingDrag.Release.Save)
+        println("$boxes actual size/anchor boxes, $viewports safe-display/legacy viewport placements, $gestures independent-oracle tap/hold/move/cancel orders, six phase/actual-surface states; fixed active 52dp/48dp, accessibility hold and cross-keyboard witness; 0 broken")
     }
 }

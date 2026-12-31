@@ -2,8 +2,7 @@ package ly.anoma.hex.keyboard
 
 import kotlin.math.roundToInt
 
-/** A floating microphone belongs to the available space above the current IME, not to an absolute display coordinate.
- * Position is a fraction of available travel, independent of idle/recording width and rotation. */
+/** Position is a fraction of available travel, not an absolute display coordinate. It survives rotation or size changes. */
 internal data class FloatingAnchor(val x: Int = 1000, val y: Int = 1000) {
     fun fit(area: PillPlacement.Area, width: Int, height: Int, minimumWidth: Int): PillPlacement.Box? {
         if (area.w <= 0 || area.h < height || height <= 0 || area.w < minimumWidth || minimumWidth <= 0) return null
@@ -22,6 +21,33 @@ internal data class FloatingAnchor(val x: Int = 1000, val y: Int = 1000) {
     }
 }
 
+/** Older saved positions and Reset stay above the composer. The first deliberate body move begins using the whole safe screen,
+ * so a person's existing preferred or factory position never jumps onto the keys merely because the app was updated. */
+internal data class FloatingPosition(val anchor: FloatingAnchor = FloatingAnchor.DEFAULT, val fullScreen: Boolean = false) {
+    companion object { val DEFAULT = FloatingPosition() }
+}
+internal data class FloatingInsets(val left: Int, val top: Int, val right: Int, val bottom: Int)
+internal data class FloatingViewport(val screen: PillPlacement.Area, val composer: PillPlacement.Area) {
+    fun fit(position: FloatingPosition, wanted: Int, height: Int, minimum: Int): PillPlacement.Box? =
+        if (position.fullScreen) position.anchor.fit(screen, wanted, height, minimum)
+        else position.anchor.fit(composer, wanted, height, minimum) ?: position.anchor.fit(screen, wanted, height, minimum)
+
+    companion object {
+        fun of(display: PillPlacement.Area, insets: FloatingInsets, host: PillPlacement.Area, side: Int, topPad: Int,
+               minTop: Int, composerGap: Int): FloatingViewport {
+            val left = display.x + insets.left.coerceAtLeast(0) + side
+            val right = display.x + display.w - insets.right.coerceAtLeast(0) - side
+            val top = display.y + maxOf(insets.top, minTop) + topPad
+            val bottom = display.y + display.h - insets.bottom.coerceAtLeast(0) - side
+            val screen = PillPlacement.Area(left, top, right - left, bottom - top)
+            val composerLeft = maxOf(left, host.x + side)
+            val composerRight = minOf(right, host.x + host.w - side)
+            val composerBottom = minOf(bottom, host.y - composerGap)
+            return FloatingViewport(screen, PillPlacement.Area(composerLeft, top, composerRight - composerLeft, composerBottom - top))
+        }
+    }
+}
+
 /** Actual controls stay at least 48dp. A size change is explicit, never a side-effect of a drag or collapsed-bar pinch. */
 internal object FloatingLook {
     val SIZE = 100..200
@@ -31,9 +57,14 @@ internal object FloatingLook {
     const val DEFAULT_WIDTH = 100
     const val DEFAULT_OPACITY = 100
     fun scale(dp: Int, size: Int) = (dp * size.coerceIn(SIZE) / 100f).roundToInt()
-    private fun recordingWidth(width: Int, side: Int) = (240 * width.coerceIn(WIDTH) / 100f).roundToInt().coerceAtLeast(2 * side + 48)
-    fun wanted(size: Int, width: Int, active: Boolean): Int = scale(48, size).let { if (active) recordingWidth(width, it) else it }
-    fun minimum(size: Int, active: Boolean): Int = scale(48, size).let { if (active) 2 * it + 48 else it }
+    /** Idle magnification never enlarges recording controls. Keep the compact active rail 52dp high. */
+    fun side(size: Int, active: Boolean) = if (active) 48 else scale(48, size)
+    fun height(size: Int, active: Boolean) = if (active) 52 else scale(52, size)
+    fun wanted(size: Int, width: Int, active: Boolean): Int =
+        if (active) (240 * width.coerceIn(WIDTH) / 100f).roundToInt().coerceAtLeast(minimum(size, true)) else side(size, false)
+    fun minimum(size: Int, active: Boolean): Int = if (active) 2 * side(size, true) + 48 else side(size, false)
+    /** A normal 500ms press may grab at 300ms; respect explicitly lengthened accessibility timeouts. */
+    fun holdWait(system: Long) = if (system > 500L) system else system.coerceIn(1L, 300L)
 }
 
 /** The single body distinguishes an ordinary short tap from holding and moving. A slide before the hold threshold,
@@ -78,7 +109,7 @@ internal class FloatingDrag {
     fun cancel() { start = null; draft = null; held = false; dragging = false; tap = false }
 }
 
-/** Only a successfully present, eligible popup replaces the idle strip mic. The recording controls never do. */
-internal object FloatingMic {
-    fun replaces(idle: Boolean, visible: Boolean) = idle && visible
+/** Presentation replaces only its corresponding authoritative phase. A stale idle face cannot hide recording Stop. */
+internal enum class FloatingPresentation { Hidden, Idle, Recording;
+    fun replaces(idle: Boolean) = this == (if (idle) Idle else Recording)
 }

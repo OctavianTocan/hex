@@ -234,7 +234,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private var slim = false
     /** Standard and Compact: the field is the whole strip. Radiance and Tide fill it; other scenes stay between the control faces. */
     private var glow = false
-    private fun glows() = !idle && !panel && (!slim || singleLine)
+    private fun glows() = !idle && !floatingRecording() && !panel && (!slim || singleLine)
     private val singleLine get() = slim && !compact
     private var transcriptTail = ""
     private var fallback = R.string.keyboard_recording
@@ -244,7 +244,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         speech.gravity = Gravity.CENTER_VERTICAL or Gravity.START
         speech.text = transcriptTail
         val back = when { transcriptTail.isEmpty() -> 1f; scope.isRadiance -> .65f; else -> .4f }
-        if (scope.alpha != back) scope.animate().alpha(back).setDuration(220).start()
+        if (!floatingRecording() && scope.alpha != back) scope.animate().alpha(back).setDuration(220).start()
     }
 
     // The retiring scene lives in the host overlay, above the idle row, and uncovers it. A new take can interrupt the exit.
@@ -262,23 +262,23 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private var minimized = false
     /** Hide keys sits beside Cancel. A minimized transcript has Restore there, and a password needs its keys. */
     private var collapsing = false
-    private fun collapses() = !idle && !compact && !(panel && minimized) && !ime.engine.secure && !ime.instructing
+    private fun collapses() = !idle && !floatingRecording() && !compact && !(panel && minimized) && !ime.engine.secure && !ime.instructing
     /** The light goes out as the keyboard slides away, and is back if it stays after all. */
-    internal fun light(on: Boolean) { scope.animate().alpha(if (on) 1f else 0f).setDuration(80).start() }
+    internal fun light(on: Boolean) { if (floatingRecording()) return; scope.animate().alpha(if (on) 1f else 0f).setDuration(80).start() }
     fun panel(show: Boolean, minimized: Boolean = false) {
-        panel = show
+        panel = show && !floatingRecording()
         this.minimized = minimized
         if (glow != glows() || collapsing != collapses()) placeVoiceControls()
-        well.background?.alpha = if (show || glow) 0 else 255
-        panelState.processing(show && finishing)
-        panelState.visibility = if (show) VISIBLE else GONE
+        well.background?.alpha = if (panel || glow) 0 else 255
+        panelState.processing(panel && finishing)
+        panelState.visibility = if (panel) VISIBLE else GONE
         panelState.layoutParams = LayoutParams(-1,-1).apply {
             if (minimized) {
                 marginStart = dp(108)
             }
         }
-        scope.visibility = if (show) INVISIBLE else VISIBLE
-        restore.visibility = if (show && minimized && !finishing) VISIBLE else GONE
+        scope.visibility = if (panel || floatingRecording()) INVISIBLE else VISIBLE
+        restore.visibility = if (panel && minimized && !finishing) VISIBLE else GONE
         if (restore.visibility == VISIBLE) {
             restore.requestFocus()
             restore.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
@@ -296,16 +296,37 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val check = ly.anoma.hex.own.FinishIcon(context)
 
     private var idle = true
-    private var floatingVisible = false
-    private fun idleMicReplaced() = FloatingMic.replaces(idle, floatingVisible)
-    /** Only an actually placed popup replaces this idle mic; when it leaves, the original control immediately returns. */
-    fun floatingMic(showing: Boolean) {
-        if (showing == floatingVisible) return
-        val before = idleMicReplaced()
-        floatingVisible = showing
-        if (before == idleMicReplaced()) return
-        if (idleMicReplaced()) cancelGestures()
-        placeVoiceControls(); update()
+    private var floating = FloatingPresentation.Hidden
+    private fun idleMicReplaced() = idle && floating.replaces(idle)
+    private fun floatingRecording() = !idle && floating.replaces(idle)
+    // Keep an existing native push-to-talk gesture attached to its own button through its release.
+    val interactingMic get() = tracking || held
+
+    /** Only the matching, attached popup replaces native controls; disappearance restores the original route immediately. */
+    fun floatingPresentation(next: FloatingPresentation) {
+        if (next == floating) return
+        val before = floating.replaces(idle)
+        floating = next
+        if (before == floating.replaces(idle)) return
+        placeVoiceControls()
+        if (idle) { update(); return }
+        showIdle(false)
+        recordingSurface()
+    }
+    private fun recordingSurface() {
+        val own = floatingRecording()
+        sceneExit.visibility = if (own) GONE else VISIBLE
+        if (own) {
+            reveal?.cancel(); reveal = null
+            scope.suspendDrawing()
+            panelState.processing(false); panelState.visibility = GONE
+            restore.visibility = GONE
+            check.processing(false); check.visibility = GONE
+        } else {
+            check.visibility = if (idle) GONE else VISIBLE
+            check.processing(finishing)
+            if (!idle && !panel) scope.run(finishing)
+        }
     }
     /** Labs › Keyboard › Hex key on the left, as [placeHexKey] last laid the strip out. */
     private var hexKeyLeft = false
@@ -666,12 +687,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 if (held) ime.finishSpeech()
                 else if (tracking && startedAsCheck == recording && !finishing) v.performClick()
                 held = false; tracking = false
+                host.refreshFloating()
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(hold); removeCallbacks(change)
                 // A cancelled hold that discards plays Labs › Dictation sounds' cancel sound, as ✕ does: it is a discard.
                 if (held) { if (DictationField.cancelledHoldFinishes(ime.isInputViewShown && isShown)) ime.finishSpeech() else ime.cancelSpeech() }
                 held = false; tracking = false; v.isPressed = false
+                host.refreshFloating()
             }
         }
         return true
@@ -958,8 +981,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
     private fun micVisibility() {
         hexKey.visibility = when {
+            floatingRecording() || idleMicReplaced() -> GONE
             !idle -> VISIBLE
-            idleMicReplaced() -> GONE
             choosing && statusText.text == context.getString(R.string.own_edit) -> INVISIBLE
             else -> VISIBLE
         }
@@ -1032,11 +1055,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             if (!wasIdle) slim = false
             speech.text = ""
         }
-        if (idle && !wasIdle) scope.dismiss(this)
+        if (idle && !wasIdle && floating != FloatingPresentation.Recording) scope.dismiss(this)
         if (idle != wasIdle) { placeVoiceControls(); showIdle(idle) }
         // Keep the transcript mounted. Only the disabled Finish button shows progress.
-        check.visibility = if (idle) GONE else VISIBLE
-        check.processing(processing)
+        check.visibility = if (idle || floatingRecording()) GONE else VISIBLE
+        check.processing(processing && !floatingRecording())
         hexKey.contentDescription = context.getString(when {
             idle -> R.string.keyboard_hex
             processing && (panel || singleLine) -> R.string.keyboard_transcribing
@@ -1056,8 +1079,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         if (panel && processing) panel(true) else panelState.processing(false)
         if (idle) scope.clear()
         if (idle) panel(false)
-        scope.visibility = if (panel) INVISIBLE else VISIBLE
-        if (!idle && !panel) scope.run(processing)
+        scope.visibility = if (panel || floatingRecording()) INVISIBLE else VISIBLE
+        recordingSurface()
     }
     /** Before [status]: this phase's hint and whether it is idle, so the caller can close the menu first. */
     fun prepare(phase: SpeechPhase, hint: String) { this.hint = hint; idle = phase == SpeechPhase.Idle }
@@ -1078,8 +1101,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         }
         return slim
     }
-    fun completed() = scope.completed(this)
+    fun completed() { if (!floatingRecording()) scope.completed(this) }
     fun setLevel(value: Float) {
+        if (floatingRecording()) return
         if (panel) panelState.level(value) else scope.push(value)
     }
 
@@ -1096,14 +1120,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             mark.alpha = 0f; mark.scaleX = .7f; mark.scaleY = .7f
             mark.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start()
         }
-        well.visibility = if (idle) GONE else VISIBLE
-        cancelKey.visibility = if (idle) GONE else VISIBLE
+        well.visibility = if (idle || floatingRecording()) GONE else VISIBLE
+        cancelKey.visibility = if (idle || floatingRecording()) GONE else VISIBLE
         mark.visibility = if (idle) VISIBLE else GONE
         dressControls()
         well.clipBounds = null
         cancelKey.alpha = 1f
         // Scenes open from the middle by themselves. A second reveal would cut them in half.
-        if (idle || slim || !panel || !ValueAnimator.areAnimatorsEnabled()) return
+        if (idle || floatingRecording() || slim || !panel || !ValueAnimator.areAnimatorsEnabled()) return
         cancelKey.alpha = 0f
         reveal = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 240; interpolator = DecelerateInterpolator()

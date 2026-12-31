@@ -22,7 +22,9 @@ import kotlin.math.roundToInt
  * It cannot read an editor, open a microphone or choose a destination. Only the real popup supplies actions. */
 internal class FloatingSurface(context: Context, private val actions: Actions? = null) : FrameLayout(context) {
     data class Actions(val mic: () -> Unit, val cancel: () -> Unit, val finish: () -> Unit, val touch: (View, MotionEvent, Boolean) -> Boolean,
-                       val canMove: () -> Boolean, val reset: () -> Unit, val nudge: (Int, Int) -> Unit)
+                       val canMove: () -> Boolean, val reset: () -> Unit, val nudge: (Int, Int) -> Unit,
+                       val canFinish: () -> Boolean, val finishChange: () -> Unit,
+                       val canCollapse: () -> Boolean, val collapse: () -> Unit)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private val scope = DotScopeView(context)
     private var size = -1; private var opacity = -1; private var phase = SpeechPhase.Idle
@@ -47,7 +49,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     private val active = LinearLayout(context).apply {
         layoutDirection = View.LAYOUT_DIRECTION_LTR; gravity = Gravity.CENTER_VERTICAL
         addView(cancel, LinearLayout.LayoutParams(dp(48), -1))
-        addView(well, LinearLayout.LayoutParams(0, dp(44), 1f))
+        addView(well, LinearLayout.LayoutParams(0, -1, 1f))
         addView(done, LinearLayout.LayoutParams(dp(48), -1))
     }
     private val activeSurface = FrameLayout(context).apply {
@@ -71,11 +73,17 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     init {
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         addView(activeSurface, LayoutParams(-1, -1))
-        addView(mic, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
+        addView(mic, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         movable(mic, true)
         movable(well, false)
-        if (actions != null) { well.contentDescription = context.getString(R.string.floating_move_action); well.tooltipText = well.contentDescription }
-        else {
+        if (actions != null) {
+            well.contentDescription = context.getString(R.string.floating_move_action); well.tooltipText = well.contentDescription
+            // Retain the native finish-as-change hold and accessible collapse action without another recording strip.
+            done.voiceClick(hold = actions.finishChange, holds = actions.canFinish, action = actions.finish)
+            ViewCompat.addAccessibilityAction(well, context.getString(R.string.own_hide_keys)) { _, _ ->
+                if (!actions.canCollapse()) false else { actions.collapse(); true }
+            }
+        } else {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             for (key in listOf(mic, cancel, done)) { key.setOnTouchListener(null); key.setOnClickListener(null); key.isClickable = false; key.isFocusable = false }
         }
@@ -120,17 +128,11 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         if (selected != size) {
             size = selected
             fun scale(n: Int) = dp(FloatingLook.scale(n, selected))
-            val side = scale(48)
-            mic.layoutParams = FrameLayout.LayoutParams(side, side, Gravity.CENTER)
-            cancel.layoutParams = LinearLayout.LayoutParams(side, -1)
-            done.layoutParams = LinearLayout.LayoutParams(side, -1)
-            well.layoutParams = LinearLayout.LayoutParams(0, scale(44), 1f)
-            (activeSurface.background as GradientDrawable).cornerRadius = scale(26).toFloat(); scope.corner = scale(26).toFloat()
-            for (key in listOf(mic, cancel, done)) {
-                val face = key as ViewGroup
-                face.getChildAt(0).layoutParams = FrameLayout.LayoutParams(scale(38), scale(38), Gravity.CENTER)
-                face.getChildAt(1).layoutParams = FrameLayout.LayoutParams(scale(20), scale(20), Gravity.CENTER)
-            }
+            // The body covers the entire idle face. Recording's fixed 48dp touch targets and
+            // full-height middle rail are deliberately independent of idle mic size.
+            val face = mic as ViewGroup
+            face.getChildAt(0).layoutParams = FrameLayout.LayoutParams(scale(38), scale(38), Gravity.CENTER)
+            face.getChildAt(1).layoutParams = FrameLayout.LayoutParams(scale(20), scale(20), Gravity.CENTER)
         }
         if (chosenOpacity != opacity) {
             opacity = chosenOpacity

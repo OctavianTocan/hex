@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.FloatingAnchor
+import ly.anoma.hex.keyboard.FloatingPosition
 import ly.anoma.hex.keyboard.FloatingLook
 
 /** What a key itself does under the finger, besides changing its colour. */
@@ -87,9 +88,13 @@ internal class Moves private constructor(context: Context) {
     var floatingSize by percent("floatingSize", FloatingLook.SIZE, FloatingLook.DEFAULT_SIZE)
     var floatingWidth by percent("floatingWidth", FloatingLook.WIDTH, FloatingLook.DEFAULT_WIDTH)
     var floatingOpacity by percent("floatingOpacity", FloatingLook.OPACITY, FloatingLook.DEFAULT_OPACITY)
-    var floatingAnchor: FloatingAnchor
-        get() = FloatingAnchor(floatingLayout.getInt("x", 1000).coerceIn(0, 1000), floatingLayout.getInt("y", 1000).coerceIn(0, 1000))
-        set(value) = floatingLayout.edit { putInt("x", value.x.coerceIn(0, 1000)); putInt("y", value.y.coerceIn(0, 1000)) }
+    var floatingPosition: FloatingPosition
+        get() = FloatingPosition(FloatingAnchor(floatingLayout.getInt("x", 1000).coerceIn(0, 1000), floatingLayout.getInt("y", 1000).coerceIn(0, 1000)),
+            floatingLayout.getBoolean("screenAnchor", false))
+        set(value) = floatingLayout.edit {
+            putInt("x", value.anchor.x.coerceIn(0, 1000)); putInt("y", value.anchor.y.coerceIn(0, 1000))
+            putBoolean("screenAnchor", value.fullScreen)
+        }
     var topJoin: TopJoin
         get() = TopJoin.entries[saved.getInt("topJoin", 0).coerceIn(TopJoin.entries.indices)]
         set(value) = saved.edit { putInt("topJoin", value.ordinal) }
