@@ -62,7 +62,7 @@ internal object Diagnostics {
 
     /** A way to run the clip: [threads] threads, [pool] of them kept ready with the model (0: new ones per graph) on
      * the cores [mask] names (0: any core), or with Faster English dictation's model ([english]). */
-    private class Mode(val label: String, val threads: Int, val pool: Int, val mask: Long = 0, val english: Boolean = false)
+    private class Mode(val label: String, val threads: Int, val pool: Int, val mask: Long = 0, val english: Boolean = false, val blood: Boolean = false)
 
     /** Each way to keep the threads, named by what it does so reports from different builds read the same: ggml's
      * default of new threads for every graph, a kept pool on any core, the same pool on the fast cores (only where Hex
@@ -70,6 +70,14 @@ internal object Diagnostics {
      * kernel rates six or more cores fast. The row a dictation uses in this build says so ([DICTATION_ROW]). */
     private fun modes(c: Context): List<Mode> {
         val threads = SpeechModel.threads
+        if (SpeechModel.bloodDiagnostics(c)) {
+            val fast = SpeechModel.poolMask
+            val standard = listOfNotNull(
+                Mode("Blood STT, automatic core placement" + if (fast == 0L) " $DICTATION_ROW" else "", threads, threads, blood = true),
+                Mode("Blood STT, requested fast cores $DICTATION_ROW", threads, threads, fast, blood = true).takeIf { fast != 0L },
+                Mode("Blood STT, one worker", 1, 1, fast, blood = true).takeIf { threads > 1 })
+            return standard + listOfNotNull(Mode(FASTER_MODE, threads, 0, english = true).takeIf { ModelStore.english.installed(c) != null })
+        }
         val capacities = (0 until Runtime.getRuntime().availableProcessors())
             .map { read("/sys/devices/system/cpu/cpu$it/cpu_capacity")?.toIntOrNull() }
         val dictation = SpeechModel.dictationCores()
@@ -185,11 +193,12 @@ internal object Diagnostics {
             val sampler = CoreSampler(THREAD, cores(), parseCpuList(before.allowed)).also { it.start() }
             // Negative jobs: no dictation's ✕ (MicCapture counts up from 1) can stop this decode.
             val measured = if (mode.english) SpeechModel.measureEnglish(c, pcm, -(++jobs))
+                else if (mode.blood) SpeechModel.measureBlood(c, pcm, mode.threads, mode.mask, -(++jobs))
                 else SpeechModel.measure(c, pcm, mode.threads, mode.pool, mode.mask, -(++jobs))
             val (cores, clocks) = sampler.stop()
             if (measured == null) { into.value = Speed.Failed; return }
             runs += Run(mode.label, number, measured.downloaded, measured.wallMs, measured.cpuMs, measured.timings, measured.text,
-                before, sched(), cores, clocks, if (mode.english) SpeechModel.threads else 0)
+                before, sched(), cores, clocks, measured.workers, measured.engine)
         }
         into.value = Speed.Done(runs, pcm.size / 16_000.0)
     }
@@ -198,7 +207,9 @@ internal object Diagnostics {
         val memory = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
         val cores = cores()
         val channel = when (BuildConfig.BUILD_TYPE) { "preview" -> "preview"; "release" -> "play"; else -> BuildConfig.BUILD_TYPE }
-        val library = runCatching { libraryLabel(Whisper.library()) }.getOrDefault("speech library didn't load")
+        val blood = SpeechModel.bloodDiagnostics(c)
+        val library = if (blood) "Blood STT (${if (ly.anoma.hex.own.Language.able) "accelerated" else "baseline ARM64"})"
+            else runCatching { libraryLabel(Whisper.library()) }.getOrDefault("speech library didn't load")
         return listOf(
             "Build: ${BuildConfig.APP_TITLE} ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}), $channel",
             // Build.ID is the public build number every phone on that release shares; Build.DISPLAY can carry a self-built
@@ -209,7 +220,7 @@ internal object Diagnostics {
             "Memory: ${gb(memory.totalMem)} total, ${gb(memory.availMem)} available" + if (memory.lowMemory) ", low" else "",
             "Speech: ${SpeechModel.threads} threads, $library, downloaded model " +
                 (if (ModelStore.small.installed(c) != null) "installed" else "not installed") +
-                "; dictation threads: ${SpeechModel.threads} ${runCatching { poolWords(SpeechModel.dictationCores()) }.getOrDefault("not known")}",
+                "; dictation threads: ${SpeechModel.threads} ${if (blood) "requested ${if (SpeechModel.poolMask == 0L) "automatic core placement" else "fast cores"}; speed test samples actual cores" else runCatching { poolWords(SpeechModel.dictationCores()) }.getOrDefault("not known")}",
             fasterEnglishLine(SpeechPreferences(c).fastEnglish, ModelStore.english.installed(c) != null,
                 engineFor(SpeechPreferences(c).options(null))),
         ) + SpeechPreferences(c).let { s ->
@@ -257,7 +268,7 @@ internal fun read(path: String) = runCatching { File(path).readText().trim() }.g
 /** One speed test run: wall and processor time in ms, and whisper.cpp's timings (Whisper.timings). */
 internal class Run(val mode: String, val number: Int, val downloaded: Boolean, val wallMs: Long, val cpuMs: Long,
                    val timings: LongArray, val text: String, val before: Sched, val after: Sched, val cores: String?,
-                   val clocks: String? = null, val threads: Int = 0)
+                   val clocks: String? = null, val threads: Int = 0, val engine: String = "")
 
 /** Where the test's thread was scheduled: its cpuset, the process's cgroups, the cores it may use and its nice value. */
 internal data class Sched(val cpuset: String?, val cgroup: String?, val allowed: String?, val nice: Int?)
@@ -536,6 +547,7 @@ internal fun frequency(khz: Long): String? = when {
 /** One run on one line, then where it was scheduled and the cores it ran on. */
 internal fun runLines(run: Run, shared: Set<String> = emptySet()): String = buildString {
     append("${run.mode}, run ${run.number}: ${run.wallMs} ms, processor ${run.cpuMs} ms")
+    if (run.engine.isNotEmpty()) append("; ${run.engine}")
     val t = run.timings
     if (t.size >= 7) {
         val encoder = t[1] / 1000
@@ -625,7 +637,7 @@ internal fun lastDictationLines(t: DictationTimes?): String = buildString {
 internal fun languageWords(c: LanguageChoice, keptMs: Long): String = buildString {
     append("language ").append(c.language.label)
     val probabilities = c.probabilities
-    if (probabilities == null) { append(", the only one listened for"); return@buildString }
+    if (probabilities == null) { append(if (c.candidates.size == 1) ", the only one listened for" else ", reported by the speech engine (confidence and selection time unavailable)"); return@buildString }
     append(if (c.chosen == 0) ", kept the keyboard's" else ", switched from ${c.candidates[0].label}")
     append("; ").append(c.candidates.indices.joinToString(", ") {
         String.format(Locale.ROOT, "%s %.1f%%", c.candidates[it].label, 100 * probabilities[it])

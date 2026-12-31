@@ -11,10 +11,26 @@ import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
 import ly.anoma.hex.speech.ModelStore
 import ly.anoma.hex.speech.Recovery
+import ly.anoma.hex.speech.DictationLanguage
+import ly.anoma.hex.speech.bloodChoice
 
 /** The real version gate, retry decision and pin verifier, not a second Android implementation. */
 internal object VoiceRecovery {
     @JvmStatic fun main(args: Array<String>) {
+        // A language report is out-of-band. It can never become dictation text or replace real text on an unknown code.
+        var reports = 0
+        val candidates = listOf(DictationLanguage.English, DictationLanguage.Spanish, DictationLanguage.Norwegian)
+        for (code in listOf("", "en", "es", "ro", "nn", "invalid", "EN", "es-419")) for (words in listOf(
+            "", "Say en out loud.", "ésta es una prueba", "Word\n0\t25\tWord", "en\nAnother sentence")) {
+            val heard = Ears.report("$code\n$words") ?: error("lost a valid envelope")
+            check(heard.text == words.trim())
+            val choice = bloodChoice(candidates, heard.language)
+            if (DictationLanguage.matching(code) in candidates) check(choice != null && choice.language == DictationLanguage.matching(code) && choice.probabilities == null)
+            else check(choice == null)
+            reports++
+        }
+        check(Ears.report("truncated header") == null)
+        println("$reports actual language-report routes; no metadata inserted, uncertain language never invented")
         val rows = listOf("Features : fp asimd", "Features : asimddp", "Features : asimdhp",
             "  Features : fp\tasimdhp  asimddp", "Features : asimddp2 asimdhp", "Features : asimddp asimdhp2", "Features without separator")
         var cpuCases = 0
