@@ -69,7 +69,7 @@ internal object VocabularyLearning {
         check(again.counts().pending==25);check(!again.wrote(null,null,"zzsynthetica"));check(again.wrote(null,null,"zzsynthetica"));check(again.wrote(null,null,"zzsynthetica"))
         again.slipped("zzsynthetica","hello");again.wrote(null,null,"hello");again.save();Habits.saveNow()
         val final=new();Habits::class.java.getDeclaredMethod("load").apply{isAccessible=true}.invoke(final)
-        check(final.meaned("zzsynthetica")?.first=="hello");check(final.counts().words>=1);check(final.counts().fixes==1)
+        check(final.meant("zzsynthetica")?.first=="hello");check(final.counts().words>=1);check(final.counts().fixes==1)
         // Invalid, alphabet, blocked, known and eligible remain separate without logging the word.
         for((typed,reason) in listOf("2" to LearnedWords.Reason.SHAPE,"ñana" to LearnedWords.Reason.ALPHABET,"nope" to LearnedWords.Reason.BLOCKED,"hello" to LearnedWords.Reason.KNOWN,"Qubexor" to LearnedWords.Reason.ELIGIBLE)){
             check(LearnedWords.inspect(typed,"", {model.code(it)!=0},{it.equals("hello",true)},{it=="nope"}).reason==reason)
