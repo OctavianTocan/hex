@@ -138,6 +138,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val arabicLayout = remember(revision) { typing.arabicLayout }
     val koreanLayout = remember(revision) { typing.koreanLayout }
     val voiceOnly = remember(revision) { typing.voiceOnly }
+    val voiceBarOnSwitch = remember(revision) { typing.voiceBarOnSwitch }
     val voiceBarFromMenu = remember(revision) { typing.voiceBarFromMenu }
     val voiceBarFirst = remember(revision) { typing.voiceBarFirst }
     val hexKeyLeft = remember(revision) { typing.hexKeyLeft }
@@ -428,6 +429,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 voiceOnly, noteLines = Int.MAX_VALUE) {
                                 typing.voiceOnly = it; VoiceOnly.setEnabledFromSettings(context, it)
                             }
+                            }
+                            Rule()
+                            // Labs › Keyboard › Voice bar from the keyboard switcher: needs Voice-only mode; off, the keyboard opens as before.
+                            Needs(voiceOnly, R.string.voice_only_mode) {
+                            Toggle(stringResource(R.string.voice_bar_on_switch), stringResource(R.string.voice_bar_on_switch_detail),
+                                voiceBarOnSwitch, noteLines = Int.MAX_VALUE) { typing.voiceBarOnSwitch = it }
                             }
                             Rule()
                             Toggle(stringResource(R.string.speech_requests), stringResource(R.string.speech_requests_detail),
