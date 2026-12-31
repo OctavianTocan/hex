@@ -5,6 +5,7 @@ import ly.anoma.hex.own.SelectionDirection
 import ly.anoma.hex.own.SelectionSpan
 import ly.anoma.hex.own.SelectionStep
 import ly.anoma.hex.own.SelectionMotion
+import ly.anoma.hex.own.SelectionMode
 
 /** Actual pure transition kernel, independent of input-method transport. */
 internal object SelectionCheck {
@@ -50,6 +51,22 @@ internal object SelectionCheck {
         check(SelectionMotion().plan(1,window("abc",0,0,100,false),SelectionDirection.Left)==SelectionStep.Native)
         check(SelectionMotion().plan(1,window("abc",2,2,100,false),SelectionDirection.End)==SelectionStep.Native)
         check(SelectionMotion().plan(1,SelectionWindow("abc",Int.MAX_VALUE,2,2,true,true),SelectionDirection.Right)==SelectionStep.Native)
+        var modes=0
+        for(trace in 0 until 65536){
+            val mode=SelectionMode();var owner=1;var eligible=true;var active=false
+            for(step in 0 until 8){
+                when((trace ushr (step*2))and 3){
+                    0->{mode.choose(true,owner,eligible);active=eligible}
+                    1->{mode.choose(false,owner,eligible);active=false}
+                    2->{owner++;active=false}
+                    3->{eligible=!eligible;if(!eligible)active=false}
+                }
+                check(mode.read(owner,eligible)==active)
+                // Repeated idle/selection updates without owner, eligibility or explicit choice must leave the mode alone.
+                check(mode.read(owner,eligible)==active);modes++
+            }
+        }
+        println("$modes actual owner-bound Select lifecycle transitions; no reactivation after loss, idle updates preserve the toggle; zero broken")
         println("$cases oriented anchor, crossing, bounded left/right and edge transitions; multiline column, Unicode grapheme, partial, relocated, editor and overflow cases; zero broken")
     }
 }

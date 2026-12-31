@@ -5,7 +5,8 @@ assert 'span.anchor,window.offset+target' in model and 'it.agrees(reportedStart,
 assert 'clusters.isBoundary(window.start)' in model and 'clusters.preceding(focus)' in model and 'clusters.following(focus)' in model
 assert 'Bidi.requiresBidi' in model and 'if(bidi.isMixed)return null' in model
 assert 'offset <= Int.MAX_VALUE - text.length' in model and 'SelectionStep.Boundary' in model
-assert 'val next = value && !ime.engine.secure' in actions and 'ime.acceptsPaste(owner) && ime.currentInputConnection === connection' in actions
+assert 'selectionMode.read(owner,ime.acceptsPaste(owner) && !ime.engine.secure)' in actions and 'selectionMode.choose(value,owner,ime.acceptsPaste(owner) && !ime.engine.secure)' in actions
+assert 'if(owner!=editor||!eligible){owner=editor;active=false}' in model and 'ime.acceptsPaste(owner) && ime.currentInputConnection === connection' in actions
 assert 'if(owns(owner,input)&&runCatching{input.setSelection(range.anchor,range.focus)}.getOrDefault(false))' in actions
 assert 'if(owns(owner,input))sendOn(input,code,meta) else selecting=false' in actions
 assert 'SelectionStep.Boundary -> return' in actions and 'hintMaxChars=MAX_TEXT' in actions and 'around.length>MAX_TEXT' in actions

@@ -22,6 +22,21 @@ internal sealed interface SelectionStep {
     data object Native : SelectionStep
 }
 
+/** Bind the explicit Select toggle to the current editor lease, even when a host restarts input without rebuilding views. */
+internal class SelectionMode {
+    private var owner = -1
+    private var active = false
+    fun read(editor: Int, eligible: Boolean): Boolean {
+        if(owner!=editor||!eligible){owner=editor;active=false}
+        return active
+    }
+    fun choose(on: Boolean, editor: Int, eligible: Boolean): Boolean {
+        val oldOwner=owner;val oldActive=active
+        read(editor,eligible);active=on&&eligible
+        return oldOwner!=owner||oldActive!=active
+    }
+}
+
 /** Selecting is deliberate and reversible: the first endpoint stays the anchor even after crossing/collapsing onto it.
  * An external editor move or new editor invalidates the remembered oriented range. No write other than setSelection. */
 internal class SelectionMotion {

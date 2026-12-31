@@ -198,10 +198,17 @@ internal class EditPage(private val context: Context, private val body: LinearLa
 
 internal open class EditActions(protected val ime: HexKeyboard) {
     private val selectionMotion = SelectionMotion()
-    var selecting = false
+    private val selectionMode = SelectionMode()
+    var selecting: Boolean
+        get() {
+            val owner=ime.editorSession
+            val active=selectionMode.read(owner,ime.acceptsPaste(owner) && !ime.engine.secure)
+            if(!active)selectionMotion.reset()
+            return active
+        }
         set(value) {
-            val next = value && !ime.engine.secure
-            if (field != next) { field = next; selectionMotion.reset() }
+            val owner=ime.editorSession
+            if(selectionMode.choose(value,owner,ime.acceptsPaste(owner) && !ime.engine.secure))selectionMotion.reset()
         }
     var selected = false
     protected val input: InputConnection? get() = ime.currentInputConnection.also { ime.engine.unmark() }
