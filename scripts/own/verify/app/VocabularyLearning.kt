@@ -18,11 +18,15 @@ internal object VocabularyLearning {
             val model=TypingModel.file(File(assets,"typing/$lang.hextm"),lang)
             val selected=packs.filter{it.speaks(lang)}
             val baseline=SpatialDecoder(model)
+            val oldBegan=System.nanoTime()
             val old=SpatialDecoder(model).also{decoder->
                 val former=selected.flatMap{it.terms}.flatMap{it.split(' ','-')}.filter{w->w.length>=3&&w.all{it.isLetter()||it=='\''}}.distinct()
                 decoder.personal=PersonalWords(model,PersonalWords.newTo(model,former),emptyMap())
             }
+            val oldBuild=(System.nanoTime()-oldBegan)/1000000
+            val newBegan=System.nanoTime()
             val corrected=SpatialDecoder(model).apply{packTerms=VocabularyPacks.TypingTerms(selected){model.index(it)>=0||model.known(it)}}
+            val newBuild=(System.nanoTime()-newBegan)/1000000
             val subset=SpatialDecoder(model).apply{packTerms=VocabularyPacks.TypingTerms(selected.take(5)){model.index(it)>=0||model.known(it)}}
             val grid=Typing(assets).grid
             fun correction(decoder:SpatialDecoder,word:String,context:String):String?{
@@ -43,7 +47,7 @@ internal object VocabularyLearning {
                 if(expected!=null&&expected!=w&&previous!=expected)priorMisses++
                 cases++
             }
-            println("$lang packs=${selected.size}, old protected unknown tokens=${known.size}, new contextual single terms=${corrected.packTerms!!.size}, all/subset/no actual correction parity; ${(System.nanoTime()-begin)/1000000}ms")
+            println("$lang packs=${selected.size}, old protected unknown tokens=${known.size}, new contextual single terms=${corrected.packTerms!!.size}, legacy/new cold index ${oldBuild}ms/${newBuild}ms (host, not device), all/subset/no actual correction parity; ${(System.nanoTime()-begin)/1000000}ms")
         }
         val a=VocabularyPacks.Pack("lab","en","test","fixture",setOf("matrix","engine"),listOf("Qubexor","red Xerop","Hyphen-Fragment"),emptyList())
         val ra=VocabularyPacks.Pack("ra","en","fixture","one",setOf("matrix","engine"),emptyList(),listOf(VocabularyPacks.Rule("labexample","LabExample",2)))
