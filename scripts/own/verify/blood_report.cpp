@@ -43,8 +43,9 @@ int main(int argc,char** argv) {
     if(c||v.failed||v.replies.size()!=v.asks.size())return 5;
     auto strip=[](const std::string& r){auto n=r.find('\n');if(n==std::string::npos)throw 1;return r.substr(n+1);};
     if(v.replies[0]!=strip(v.replies[1])||v.replies[2]!=strip(v.replies[3])||v.replies[0]!=v.replies[5]||v.replies[5]!=strip(v.replies[6]))return 6;
-    if(v.replies[1].substr(0,v.replies[1].find('\n'))!=lang||v.replies[3].substr(0,v.replies[3].find('\n'))!=lang)return 7;
+    for (size_t j : {1u,3u}) { const auto code=v.replies[j].substr(0,v.replies[j].find('\n')); if(code!=lang && !(v.replies[0].empty()&&code.empty()))return 7; }
     const std::string autoCode=v.replies[4].substr(0,v.replies[4].find('\n'));
     if(autoCode!="en"&&autoCode!="es"&&autoCode!="ro"&&autoCode!="")return 8;
-    std::printf("%s frames=%zu plain=%s; selected language=%s; exact plain/report and timed/report parity; automatic=%s; micros plain1=%lld reported1=%lld plain2=%lld reported2=%lld\n",lang.c_str(),v.samples.size(),v.replies[0].c_str(),lang.c_str(),autoCode.c_str(),v.elapsed[0],v.elapsed[1],v.elapsed[5],v.elapsed[6]);
+    const auto selected=v.replies[1].substr(0,v.replies[1].find('\n'));
+    std::printf("%s frames=%zu plain=%s; selected language=%s; exact plain/report and timed/report parity; automatic=%s; micros plain1=%lld reported1=%lld plain2=%lld reported2=%lld\n",lang.c_str(),v.samples.size(),v.replies[0].c_str(),selected.c_str(),autoCode.c_str(),v.elapsed[0],v.elapsed[1],v.elapsed[5],v.elapsed[6]);
 }

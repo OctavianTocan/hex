@@ -12,6 +12,8 @@ The native CPU replay used the bundled Whisper Tiny model and the same three gen
 | Abre la ventana verde. | ¡A ver la ventana verde! | es | es | 1632 / 1660 | 1799 / 1636 |
 | Aici este masa verde. | Aici este mas verde | ro | **en (wrong)** | 1681 / 1721 | 1658 / 1671 |
 
+A half-second, 8,000-frame all-zero sample also returned empty text in every path, and an empty language field for both explicitly requested English and automatic recognition. The replay driver accepts that legitimate absence of a language, and prints the returned language rather than the requested one. On the host, each repeat took about 17 ms including detector work. No words or language confidence are invented for silence.
+
 The Romanian automatic result is deliberately not corrected by a text guess. At this release the app's ordinary keyboard-language picker does not include Romanian; the engine's benchmark can use it explicitly. These times are from an isolated host CPU replay (not Android handset latency); they show that reading the metadata did not add another decoder pass, not a directional performance claim.
 
 ## Retirement remains conditional
