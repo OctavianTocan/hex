@@ -101,7 +101,7 @@ internal object Ears {
     fun free(session: Long) = Native.close(session)
 
     private object Native {
-        init { System.loadLibrary(if (Language.able) "hexears" else "hexearsbase") }
+        init { System.loadLibrary(ArmFeatures.speechLibrary(Language.able)) }
         external fun open(path: ByteArray, assets: AssetManager?, vad: ByteArray, more: ByteArray, threads: Int, cores: Long): Long
         external fun close(session: Long)
         external fun cancel(job: Long)
