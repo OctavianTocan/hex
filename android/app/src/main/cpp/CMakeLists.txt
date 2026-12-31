@@ -118,7 +118,7 @@ add_custom_command(TARGET hexwords POST_BUILD VERBATIM
 
 # Our own: audio.cpp for the voices that read aloud (own/speech/Voices.kt) and for knowing somebody's voice again in another
 # meeting (own/meeting/MeetingVoices.kt), in a library of its own that is loaded only once a model for one of them was downloaded.
-# It has more than a hundred models; AUDIOCPP_MODELS names the ones the app offers. Kokoro needs eSpeak-ng to know how words sound:
+# It has more than a hundred models; AUDIOCPP_MODELS names the ones the app offers. Kokoro, Kitten, Chotu and sanoTTS need eSpeak-ng to know how words sound:
 # audio-espeak.patch builds that for Android too, and its data is in assets/espeak. Its ggml.c mixes both kinds of line endings,
 # which the patch doesn't fit, so those go first. Like llama.cpp, it needs a processor with the dot product instructions.
 find_program(SED_EXECUTABLE sed REQUIRED)
@@ -138,7 +138,7 @@ ExternalProject_Add(audio_cpp
         -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM} -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON
         "-DCMAKE_C_FLAGS=${HEXENGLISH_FLAGS}" "-DCMAKE_CXX_FLAGS=${HEXENGLISH_FLAGS} -fvisibility-inlines-hidden"
         -DAUDIOCPP_DEPLOYMENT_BUILD=ON -DAUDIOCPP_MODEL_SET=custom
-        -DAUDIOCPP_MODELS=pocket_tts|pocket_tts_small|supertonic|neutts_mini|kokoro_tts|lfm3_audio|speaker_encoders -DAUDIOCPP_STATIC_ESPEAK=ON
+        -DAUDIOCPP_MODELS=pocket_tts|pocket_tts_small|supertonic|neutts_mini|kokoro_tts|lfm3_audio|tiny_voca|chotu_tts|pokka_tts|sanotts|kitten_tts|zonos3|speaker_encoders -DAUDIOCPP_STATIC_ESPEAK=ON
         -DAUDIOCPP_BUILD_C_API=ON -DAUDIOCPP_BUILD_C_API_STATIC=ON -DENGINE_ENABLE_OPENMP=OFF -DGGML_OPENMP=OFF
         -DENGINE_ENABLE_LLAMAFILE=OFF -DENGINE_ENABLE_NATIVE_CPU=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target audiocpp_static --parallel 4

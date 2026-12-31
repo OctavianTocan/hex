@@ -12,23 +12,25 @@ import ly.anoma.hex.speech.ModelStore
 import ly.anoma.hex.speech.SpeechModel
 
 /** Somebody a [VoiceModel] can speak as: one of its own by [id], or one kept in a file beside it. */
-internal class Speaker(val id: String, val name: String, private val language: String, val store: ModelStore?) {
-    fun speaks(language: String) = this.language == "*" || this.language == language
+internal class Speaker(val id: String, val name: String, languages: String, val store: ModelStore?) {
+    private val languages = languages.split(' ')
+    fun speaks(language: String) = "*" in languages || language in languages
 }
 
 /** A voice from assets/models/voices.txt for reading aloud. [tongue] is what the model itself calls its language, for a family
- * that has to be told when it is opened. [second]: LFM3 comes in two files, and looks for one called "mmproj-" next to the first. */
+ * that has to be told when it is opened. [files] are what it needs whoever speaks, the one to open first, and [names] what their makers call them. */
 internal class VoiceModel(val id: String, val name: String, val family: String, val tongue: String, val languages: List<String>, val bytes: Long,
-                          val store: ModelStore, private val second: ModelStore?, val speakers: List<Speaker>) {
-    /** What it needs whoever speaks. */
-    val files = listOfNotNull(store, second)
+                          val files: List<ModelStore>, val names: List<String>, val speakers: List<Speaker>) {
     val everything get() = files + speakers.mapNotNull { it.store }
     fun speaks(language: String) = language in languages
     /** What to know before choosing it. */
-    val note = when (family) { "kokoro_tts" -> R.string.voices_slow; "lfm3_audio" -> R.string.voices_large; else -> null }
-    /** Kokoro makes a sentence in one go: nothing sounds until all of it is there, and every second of it takes another 100 MB.
-     * So it gets a few words at a time. */
-    val inOneGo = family == "kokoro_tts"
+    val note = when (family) { "kokoro_tts", "kitten_tts" -> R.string.voices_slow; "lfm3_audio", "zonos3" -> R.string.voices_large
+        "sanotts", "chotu_tts", "tiny_voca" -> R.string.voices_tiny; else -> null }
+    /** These make a sentence in one go: nothing sounds until all of it is there, and every second of it takes another 100 MB.
+     * So they get a few words at a time. */
+    val inOneGo = family == "kokoro_tts" || family == "kitten_tts"
+    /** eSpeak tells these how words sound. */
+    val spelled = family in setOf("kokoro_tts", "kitten_tts", "chotu_tts", "sanotts")
     /** What reading needs beside the file. */
     val room = if (inOneGo) 600_000_000L else 350_000_000L
     fun parts(text: String): List<String> {
@@ -66,19 +68,21 @@ internal object Voices {
             val part = line.split('\t')
             if (line.startsWith(">")) {
                 val id = part[1]
-                val store = if (part.size > 4) ModelStore("voice-${out.last().id}-$id", part[4].toLong(), part[5], url(part[6]), "safetensors", wifiFirst = true) else null
+                val store = if (part.size > 4) ModelStore("voice-${out.last().id}-$id", part[4].toLong(), part[5], url(part[6]), kind(part[6]), wifiFirst = true) else null
                 speakers += Speaker(id, part[2], part[3], store)
             } else if (line.isNotBlank()) {
                 speakers = ArrayList()
-                fun file(name: String, at: Int) = ModelStore(name, part[at].toLong(), part[at + 1], url(part[at + 2]), "gguf", wifiFirst = true)
-                val second = if (part.size > 8) file("mmproj-${part[0]}", 8) else null
-                out += VoiceModel(part[0], part[1], part[2], part[3], part[4].split(' '), part[5].toLong() + if (second != null) part[8].toLong() else 0,
-                    file("voice-${part[0]}", 5), second, speakers)
+                val places = 5 until part.size step 3
+                // LFM3 looks for a file called "mmproj-" next to its first.
+                val files = places.mapIndexed { i, at -> ModelStore(listOf("voice", "mmproj", "more").getOrElse(i) { "more$i" } + "-" + part[0], part[at].toLong(), part[at + 1], url(part[at + 2]), kind(part[at + 2]), wifiFirst = true) }
+                out += VoiceModel(part[0], part[1], part[2], part[3], part[4].split(' '), files.sumOf { it.size }, files,
+                    places.map { part[it + 2].substringAfterLast('/') }, speakers)
             }
         }
         return out
     }
     private fun url(from: String) = "https://huggingface.co/$from"
+    private fun kind(path: String) = path.substringAfterLast('.')
 
     /** Whether all it needs is on the phone. */
     fun here(context: Context, model: VoiceModel, speaker: Speaker) =
@@ -111,7 +115,18 @@ internal object Voices {
     /** Runs [work] on the voice's thread, after whatever it is doing. [failed] hears of anything that went wrong in it. */
     fun run(failed: () -> Unit = {}, work: () -> Unit) { worker.execute { try { work() } catch (_: Throwable) { failed() } } }
 
-    /** Kokoro reads how words sound, which eSpeak tells it from files: the ones in the app are written out once for each version of it. */
+    /** The file to open. sanoTTS and ZONOS3 look for their others next to it, under their makers' names. */
+    private fun placed(context: Context, model: VoiceModel): File? {
+        val files = model.files.map { it.verified(context) ?: return null }
+        if (model.family != "sanotts" && model.family != "zonos3") return files[0]
+        val folder = File(context.noBackupFilesDir, "voices")
+        folder.deleteRecursively(); folder.mkdirs()
+        val links = model.names.map { File(folder, it) }
+        files.zip(links).forEach { (file, link) -> Os.symlink(file.path, link.path) }
+        return links[0]
+    }
+
+    /** eSpeak reads how words sound from files: the ones in the app are written out once for each version of it. */
     private fun sounds(context: Context): Boolean = try {
         val all = File(context.noBackupFilesDir, "espeak")
         val mine = File(all, context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toString())
@@ -136,11 +151,10 @@ internal object Voices {
         uses++
         if (handle != 0L && held == model.id) return true
         drop()
-        if (model.files.any { it.verified(context) == null }) return false
-        val file = model.store.verified(context) ?: return false
+        val file = try { placed(context, model) } catch (_: ErrnoException) { null } ?: return false
         fun room() = OwnSpeech.roomFor(context, model.bytes + model.room)
         if (!room()) { SpeechModel.releaseNow(); if (!room()) return false }
-        if (model.family == "kokoro_tts" && !sounds(context)) return false
+        if (model.spelled && !sounds(context)) return false
         handle = try { Native.open(file.path.encodeToByteArray(), model.family.encodeToByteArray(), model.tongue.encodeToByteArray(), SpeechModel.threads) }
             catch (_: LinkageError) { 0L }
         held = model.id.takeIf { handle != 0L }

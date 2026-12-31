@@ -125,6 +125,149 @@ kokoro	Kokoro	kokoro_tts		en es fr it pt	189550976	9a4ca6176460cdc8c7845b804c0bb
 >	pf_dora	Dora	pt
 >	pm_alex	Alex	pt
 >	pm_santa	Santa	pt
+tiny-voca	tiny-voca	tiny_voca		en	23568000	6940a20162d7e6a31141ad42aaa552b4fdb5182edeff9402e5ffaf66adfd72a0	n4ze3m/tiny-voca/resolve/5fe06641d0afecb3c04bc9faca2cf64d9b2b1600/gguf/tiny-voca-orig.gguf
+>	F2	Woman	*
+>	M2	Man	*
+chotu	Chotu	chotu_tts		en	3691648	0d99610252c3f4a46e4ca758e3d87ed17ff2f0ae69a767a7d52b11e7c10ca317	estebanstifli/Chotu-TTS-v0.3-GGUF/resolve/9035a54287c01b7d5108011863af6703ae484d6c/chotu-tts-v0.3-f32.gguf
+>	af_heart	Heart	*
+>	af_bella	Bella	*
+>	af_nicole	Nicole	*
+>	am_adam	Adam	*
+>	am_fenrir	Fenrir	*
+>	am_michael	Michael	*
+>	bf_emma	Emma, British	*
+>	bm_lewis	Lewis, British	*
+pokka	Pokka Mini	pokka_tts		en	174794336	b8df3e33f950b6c018de9ecfe7f27bcb86bbc15cb33c41548ce40c5a91943af8	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Pokka-TTS-GGUF/pokka-mini-q8_0.gguf
+>	en-us-f	Woman 1, American	*
+>	en-us-f2	Woman 2, American	*
+>	en-us-m	Man 1, American	*
+>	en-us-m2	Man 2, American	*
+>	en-gb-f	Woman, British	*
+>	en-gb-m	Man 1, British	*
+>	en-gb-m2	Man 2, British	*
+>	en-gb-m3	Man 3, British	*
+>	en-au-m	Man, Australian	*
+>	en-intl-f	Woman, international	*
+>	en-intl-m	Man, international	*
+sano-heart	sanoTTS Heart	sanotts		en	9109600	b2096b1931f7a3ee238e1fc7794502ec6e10a33f0848fd05bb2c1ee90cb9398c	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/heart/heart-f32.gguf	489	0b3ffed9db2975352d662b4648006e1e6dfde9892bd30dcac6fea3d013607dd6	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/heart/config.json
+>	voice	Heart	*
+sano-hfc	sanoTTS HFC	sanotts		en	7358208	0cfdf86140c83822bf5d5c1aecffa1081bb98c6b0b6c15ab3493426d50315629	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/hfc/hfc-f32.gguf	2722	efe89a538552742252b1a94e404d30bcebe907829669298b5783ca3b874a745f	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/hfc/config.json
+>	voice	HFC	*
+sano-ro	sanoTTS	sanotts		ro	6284832	d15a3b02b57a0f5d2ed4bd0cd530e5284f99b3f2a9808847a593c46764fa28ee	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/ro/ro-f32.gguf	2664	43513008d42f78f3e9a2666ff3d89d9f7ba43b1c0ec79c31b6932aa6cefe8a08	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/ro/config.json
+>	voice	Mihai	*
+sano-es	sanoTTS	sanotts		es	6275872	2d7815e340ad0d95c8f27acbf4ca2bbe8e872e5fe1f7db2b65b6dfe5b0a25ce6	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/es/es-f32.gguf	2638	09b7a90a284e36ffaf0e066bbd87f80cfe284bbb7f53cb5b47bdaae121223206	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/es/config.json
+>	voice	Davefx	*
+sano-de	sanoTTS	sanotts		de	6285472	267c56420162d949994912eef5e1c3b4543fcf915b94258ca4bc1066a2f8d39b	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/de/de-f32.gguf	2638	6847f38cb3028d1d5854123a879660efba959a2e24b980cb37b2ae1fe0eabb17	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/de/config.json
+>	voice	Thorsten	*
+sano-fr	sanoTTS	sanotts		fr	6285472	00270dfec1b04c38119e18cd601a18f54344d192b4cdbda750f42ae70e39a161	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/fr/fr-f32.gguf	2664	925a7bb3337f0d0d86076d53601e8de5273dad11d6736446e423453066dcb157	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/fr/config.json
+>	voice	Siwis	*
+sano-it	sanoTTS	sanotts		it	6286112	e462520e040405b6b0b69bb5f5d31a1edb422c608f8883182685a6573570b331	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/it/it-f32.gguf	2702	020842d2b0e35184413d5c9eddc081b8f6220d938adab5483246d5de2c220133	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/it/config.json
+>	voice	Serena	*
+sano-pt	sanoTTS	sanotts		pt	6285472	aa80b204bc6ebaad799e03e3db013b141974aad2d1088cd614bb44203aeac55e	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/pt/pt-f32.gguf	2757	afeae6f79747d31f0110c40f629e06457301bb7f3e43ce17b60a2e5d1c85e376	ampixa/sanoTTS/resolve/08d1d5f9a9ed03a1c0c26fccf2ca6b75d62026d8/gguf/pt/config.json
+>	voice	Cadu, Brazilian	*
+kitten	Kitten 2 Mini	kitten_tts		en es de fr it pt fi nl sv	388796544	25d3209988f19f74a9236902270ff9bc06720eb4f484f994974a712cfcf2cb54	audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/KittenTTS-GGUF/kitten-tts-2-mini-f32.gguf
+>	Eleanor	Eleanor	en
+>	Martha	Martha	en
+>	Serena	Serena	en
+>	Iris	Iris	en
+>	Grace	Grace	en
+>	Edith	Edith	en
+>	Diana	Diana	en
+>	Otis	Otis	en
+>	Vincent	Vincent	en
+>	Max	Max	en
+>	Danny	Danny	en
+>	Lucia	Lucia	es
+>	Carmen	Carmen	es
+>	Javier	Javier	es
+>	Diego	Diego	es
+>	Eleanor	Eleanor	es
+>	Martha	Martha	es
+>	Serena	Serena	es
+>	Iris	Iris	es
+>	Grace	Grace	es
+>	Edith	Edith	es
+>	Diana	Diana	es
+>	Otis	Otis	es
+>	Vincent	Vincent	es
+>	Lena	Lena	de
+>	Greta	Greta	de
+>	Jonas	Jonas	de
+>	Felix	Felix	de
+>	Eleanor	Eleanor	de
+>	Martha	Martha	de
+>	Serena	Serena	de
+>	Iris	Iris	de
+>	Grace	Grace	de
+>	Edith	Edith	de
+>	Diana	Diana	de
+>	Otis	Otis	de
+>	Vincent	Vincent	de
+>	Camille	Camille	fr
+>	Chloe	Chloe	fr
+>	Manon	Manon	fr
+>	Louis	Louis	fr
+>	Antoine	Antoine	fr
+>	Julien	Julien	fr
+>	Mathis	Mathis	fr
+>	Etienne	Etienne	fr
+>	Giulia	Giulia	it
+>	Chiara	Chiara	it
+>	Marco	Marco	it
+>	Luca	Luca	it
+>	Eleanor	Eleanor	it
+>	Martha	Martha	it
+>	Serena	Serena	it
+>	Iris	Iris	it
+>	Grace	Grace	it
+>	Edith	Edith	it
+>	Diana	Diana	it
+>	Otis	Otis	it
+>	Vincent	Vincent	it
+>	Beatriz	Beatriz	pt
+>	Camila	Camila	pt
+>	Rafael	Rafael	pt
+>	Thiago	Thiago	pt
+>	Eleanor	Eleanor	pt
+>	Martha	Martha	pt
+>	Serena	Serena	pt
+>	Iris	Iris	pt
+>	Grace	Grace	pt
+>	Edith	Edith	pt
+>	Diana	Diana	pt
+>	Otis	Otis	pt
+>	Vincent	Vincent	pt
+>	Aino	Aino	fi
+>	Helmi	Helmi	fi
+>	Eero	Eero	fi
+>	Juho	Juho	fi
+>	Ville	Ville	fi
+>	Sanne	Sanne	nl
+>	Fenna	Fenna	nl
+>	Daan	Daan	nl
+>	Bram	Bram	nl
+>	Joris	Joris	nl
+>	Astrid	Astrid	sv
+>	Elsa	Elsa	sv
+>	Oskar	Oskar	sv
+zonos3	ZONOS3 Mini	zonos3		en es ro de fr it pt	663150624	66fceb6d73a8c30bde80249e4112bb308380ab7f3384fa11c8e4048115e4ceec	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/backbone-ptq.gguf	452325440	834e5b70b88294afc3c702a478487e0664dcc6b574c16fc6167d72444aabeafd	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/zac-keep2.gguf	45385728	9539f340b70be246005403b9c254732e180e85e0b3c57fb1973f0d6bc6c59bdc	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/spk-encoder.gguf
+>	savannah	Savannah, American	en	896	dd81587e66f96fb62da47ef13d5d867de464ca386a83f01b4403cdd19629ca6c	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/English/Savannah_en-American_F_1.embedding.npy
+>	wyatt	Wyatt, American	en	896	b39d377b653ebaca6bbd4ecd13c382fe16d81f0cfae27217d9b626e5589a0511	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/English/Wyatt_en-American_M_1.embedding.npy
+>	imogen	Imogen, British	en	896	683424b91faeade48c8a92e05e1c3679366abbba443ef62eccba8dc40de48e9e	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/English/Imogen_en-British_F_1.embedding.npy
+>	rupert	Rupert, British	en	896	0c68e699376dbafdc1ab0fadc133f48e7df9cb33b3a7b80b05f42c5c0aad8fa7	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/English/Rupert_en-British_M_1.embedding.npy
+>	cillian	Cillian, Irish	en	896	f3125fae2f679fb5c8128d308ddd02986fd7d914975d17cc6dadf9eb130b1061	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/English/Cillian_en-Irish_M_1.embedding.npy
+>	jett	Jett, lively	en	896	624b749d220dac7fdcda479b1964cb8f7de58c838c1357f2f0161dac06e34f48	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/English/Jett_en-energetic_M_1.embedding.npy
+>	willow	Willow, whispering	en	896	6ebb84309f21f1dcbe6371e2355dc98f8ee3d0aee5850c305d06a73fe0a7c222	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/English/Willow_en-asrm_F_1.embedding.npy
+>	thaddeus	Thaddeus, announcer	en	896	fc8e21356730988aa20da70123991404345e0bdbfe3afe31e6371d8d93095461	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/English/Thaddeus_en-announcervoice_M_1.embedding.npy
+>	ximena	Ximena	es ro	896	b9cc1284c52003705619b37f2c25c59e170d2c70650af39e5692b2fe91782bd6	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/Spanish/Ximena_es_F_1.embedding.npy
+>	rodrigo	Rodrigo	es ro	896	0305b7ab40d5d4a1df07ed7aa1c164f64ede1ac4b6250fa56383b4c3ae03e1e1	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/Spanish/Rodrigo_es_M_1.embedding.npy
+>	liesel	Liesel	de	896	2d44e40f8c1f43fcabaabf301e14bfc48325bf4596cb04e076d662d8b2724c5d	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/German/Liesel_de_F_1.embedding.npy
+>	wolfgang	Wolfgang	de	896	3a0e305b2789f79b843d96628b275b5d8f3f877f89c80e87fe57bf6078901467	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/German/Wolfgang_de_M_1.embedding.npy
+>	gaspard	Gaspard	fr	896	6e19a9a545af6a263c00b997368d8396ff8abc761b53dce2a6d4df735f0766e9	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/French/Gaspard_fr_M_1.embedding.npy
+>	ginevra	Ginevra	it ro	896	950ecf44f57fd053effd83c65f7f35059df0dcd1bb99dbc197b6649507171621	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/Italian/Ginevra_it_F_1.embedding.npy
+>	lorenzo	Lorenzo	it ro	896	a355bb33b907130985b74eae3fa05e4aa19d7fe7233f26c0416afad0726c2367	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/Italian/Lorenzo_it_M_1.embedding.npy
+>	leonor	Leonor	pt	896	c4074805d713ac20444253f1b98f814b7f27c43b6ab29bb2f0feeaaae8f7e4b2	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/Portuguese/Leonor_pt_F_1.embedding.npy
+>	thiago	Thiago	pt	896	fd1eee487091ef60636fe08cbafc15133c34a3f697629e1057e749c5b9893dc0	Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/voices/Portuguese/Thiago_pt_M_1.embedding.npy
 lfm3	LFM3-Audio	lfm3_audio		ar da de el en es fi fr he it ja ko nl pl pt sv tr zh	1049613856	112e4acb79be79dcd8df5749495614817e51c064cd9ca576aead02b64b2b7584	LiquidAI/LFM3-Audio-2B-GGUF/resolve/fcfae9027c00a6f3f872c48a841cfeb77e2b5a1c/LFM3-Audio-2B-Q4_0.gguf	337862080	26601e904245a85bd8f3cf320a629e897cfc01c1d09369e8b4fd951f13024d3e	LiquidAI/LFM3-Audio-2B-GGUF/resolve/fcfae9027c00a6f3f872c48a841cfeb77e2b5a1c/mmproj-LFM3-Audio-2B-Q8_0.gguf
 >	american_english_female	Woman, American	en
 >	american_english_male	Man, American	en

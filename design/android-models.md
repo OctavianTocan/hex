@@ -105,15 +105,52 @@ beside the phone's own voices. Measured on a computer with four threads, after t
 | NeuTTS Mini | 191 MB | en es de fr it pt | 1.0 s | 0.49 s | 297 MB |
 | LFM3-Audio 2B | 1.4 GB in two files | 18, not ro | 0.6 s | 0.72 s | 1,344 MB |
 | Kokoro 82M | 190 MB | en es fr it pt | 80 letters at a time | 0.73 s | 705 MB |
+| ZONOS3 Mini | 1.2 GB in three files | en es ro de fr it pt | 0.9 s | about 0.5 s | 1,520 MB |
+| Kitten 2 Mini | 389 MB | en es de fr it pt fi nl sv | 80 letters at a time | about 0.7 s | 802 MB |
+| Pokka Mini | 175 MB | en | a sentence at a time | 0.12 s | 325 MB |
+| sanoTTS | 6 to 9 MB a language | en es ro de fr it pt | a sentence at a time | 0.07 s | 132 MB |
+| Chotu | 4 MB | en | under 0.1 s | 0.02 s | 30 MB |
+| tiny-voca | 24 MB | en | a sentence at a time | 0.02 s | 48 MB |
+
+"About": the computer had other work then, so these compare the processor's time on one thread with Kokoro's.
 
 All of them stop within 70 ms, LFM3 within 170. A dictation model wrote down every sentence they were tested with, in English, Spanish and Romanian,
 without a mistake. Kokoro makes a whole sentence before any of it sounds, and 14 seconds in one go take 1.7 GB, so it gets 80 letters at a
-time. It has the most speakers for the languages it knows, 37. It needs eSpeak-ng, whose library is built for Android (`cpp/audio-espeak.patch`)
-and whose data is made on a computer (`scripts/own/espeak.sh`). **Piper** left out: its converted file holds one English voice.
+time, and Kitten too. Kokoro, Kitten, Chotu and sanoTTS need eSpeak-ng, whose library is built for Android (`cpp/audio-espeak.patch`)
+and whose data is made on a computer (`scripts/own/espeak.sh`). ZONOS3 as its makers set it goes on with nonsense after a very short text
+(nine seconds after "Da."), so it gets less chance and an end (`cpp/voice.h`). **Piper** left out: its converted file holds one English voice.
 
-Heavy on a phone but the same engine: Qwen3-TTS 0.6B (2 GB), OmniVoice (1.4 GB), Kitten TTS 2 (2.2 GB), VoxCPM2 (3 GB).
+The same check for the six new ones: ZONOS3 and Kitten without a mistake in English, Spanish and German, Kitten also in French, Italian, Dutch, Swedish and Finnish
+(not in Danish or Turkish, so those are left out), ZONOS3 with two harmless ones in 28
+Romanian words from a Spanish voice (an American one got 14 wrong, so each language offers only voices that can speak it). Pokka, Chotu and tiny-voca without one in English. sanoTTS is right in English and German, and drops or slurs a sound now and
+then in the others: 6 of 38 Romanian words and 6 of 31 French ones were written down differently.
 
-**High:** ZONOS3 Mini, Drama 3 and MiniMax Music 3 (30 to 57 GB), and sanoTTS, which has files but no engine we know works.
+### The fastest growing ones, 31 October to 30 December 2026
+
+By the likes that voices on Hugging Face gained in those two months (its daily lists in `cfahlgren1/hub-stats`), with one place for all sizes of a model:
+
+| | Likes gained | Here |
+|---|---|---|
+| NeuTTS Mini | 847 | in the app |
+| Phonon | about 700 | in the app |
+| Caramel 2 | 661 | no engine but Apple's, 2.4 GB |
+| Chotu | 576 | in the app |
+| ZONOS3 Mini | 554 | in the app |
+| IndicF5, Indic Parler-TTS | 447, 438 | Indian languages, and only with a Hugging Face account |
+| Audio8 Realistic Air | 440 | has no voice of its own, 1.4 GB |
+| Libra-TTS | 432 | tried: right, but takes several times as long as it speaks |
+| Drama 3 | 383 | 16 GB at the least |
+| Irodori v5 | 361 | Japanese only, 1.9 GB |
+| Kokoro | 348 | in the app |
+| tiny-voca | 326 | in the app |
+| MaskGCT | 309 | no engine, 6.6 GB |
+| sanoTTS | 271 | in the app, Pokka too (253) |
+| OmniVoice, Reverb | 234, 167 | Reverb tried: right, but takes several times as long as it speaks. OmniVoice is the larger one it was made from |
+| Underdog Woof | 221 | no engine we know works |
+| Kitten 2 Mini | 77 | in the app |
+
+Heavy on a phone but the same engine: Qwen3-TTS 0.6B (2 GB), Kitten TTS 2 (2.2 GB), VoxCPM2 (3 GB). Chatterbox Turbo (0.7 GB, English) didn't
+finish four words in 100 seconds on one thread.
 
 ## Meetings and sound
 

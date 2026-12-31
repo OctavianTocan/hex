@@ -1,5 +1,6 @@
 package ly.anoma.hex.own
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
@@ -15,13 +16,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import ly.anoma.hex.Action
 import ly.anoma.hex.Card
 import ly.anoma.hex.ChoiceRow
+import ly.anoma.hex.Entry
 import ly.anoma.hex.Label
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
@@ -72,21 +74,27 @@ internal fun VoicesPage() {
     Spares(task)
     if (!Voices.able) { Label(stringResource(R.string.guide_cpu), size = 14); return }
     for (model in all.filter { it.speaks(at) }) key(model.id, at) {
+        val states = model.files.map { it.state.collectAsState().value }
+        val whole = remember(states, revision) { model.files.all { it.installed(context) != null } }
+        val speakers = model.speakers.filter { it.speaks(at) }
+        val mine = listOfNotNull(picked, next).any { it.substringBefore('/') == model.id }
+        var open by rememberSaveable { mutableStateOf(false) }
         val title: @Composable () -> Unit = {
-            Label(model.name + " · " + size(model.bytes), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
+            Entry(model.name, listOfNotNull(pluralStringResource(R.plurals.voices_count, speakers.size, speakers.size) + " · " + size(model.bytes),
+                model.note?.let { stringResource(it) }).joinToString("\n"), if (open) "⌃" else "⌄", noteLines = Int.MAX_VALUE, action = { open = !open })
         }
-        val state by model.store.state.collectAsState()
-        if (state == State.Ready || model.store.installed(context) != null)
-            InstalledModel(model.name, R.string.voices_delete_effect, remove = {
+        Card {
+            if (whole) InstalledModel(model.name, R.string.voices_delete_effect, remove = {
                 quiet(); Voices.forget(); model.everything.forEach { it.delete(context) }; revision++
             }, content = title) else title()
-        model.note?.let { Label(stringResource(it), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp)) }
-        Card(Modifier.selectableGroup()) {
-            model.speakers.filter { it.speaks(at) }.forEachIndexed { i, speaker ->
-                if (i > 0) Rule()
-                key(speaker.id) {
+            if (open || mine) Column(Modifier.selectableGroup()) {
+                for (speaker in speakers) key(speaker.id) {
                     val id = "${model.id}/${speaker.id}"
-                    SpeakerRow(model, speaker, picked == id, next == id, { OneModel.leave(context, task) }) { quiet(); take(id) }
+                    // Of a closed one only the voice that reads, or will.
+                    if (open || id == picked || id == next) {
+                        Rule()
+                        SpeakerRow(model, speaker, picked == id, next == id, { OneModel.leave(context, task) }) { quiet(); take(id) }
+                    }
                 }
             }
         }
