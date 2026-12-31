@@ -2,12 +2,14 @@
 # Checks h4x's own rules on the code that goes into the app, for every case up to a limit.
 #   scripts/own/verify/app/run.sh [DEPTH] [OUT]
 # builds the app's classes, compiles the checks into OUT (android/build/h4x-verify) and runs them all, with every order of up to DEPTH (3) steps
-# at the keys: 3 takes a minute, 4 five. DEPTH 0 only compiles; OUT/classpath is then what to run one with (java -cp). Needs
+# at the keys: 3 takes three minutes, 4 and more of everything else fifteen. DEPTH 0 only compiles; OUT/classpath is then what to run one with (java -cp). Needs
 # ANDROID_HOME, JAVA_HOME (21) and kotlinc.
 #   Typing    the keyboard's engine: letters, spaces, marks, corrections, undo, picks, dictation, taps, late reports, the app itself
 #   Slide     hold and slide to delete
 #   Settings  settings files: every value, every pair, every way that saving can fail or be cut short
 #   Rules     replacing text, meetings, voice edits, vocabulary packs, the strip, where speech starts
+#   Dictation a dictation from the microphone's blocks to the text, with models that are slow or fail
+#   Words     digits inside a word, the likely next key, corrections, spelling, grammar, spacing, names for voices, the order of the models
 #   toml.py   the settings file's reader against Python's
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../../.." && pwd)
@@ -36,5 +38,7 @@ cat "$out"/typing-*.txt | awk '/ runs, .* broken/ {r += $1; b += $3} END {print 
 check Slide "$assets" 5 || failed=1
 check Settings "$assets" || failed=1
 check Rules "$assets" "$out" || failed=1
+check Dictation $((depth > 3 ? 1 : 10)) || failed=1
+check Words "$assets" $((depth > 3 ? 1500 : 400)) || failed=1
 nice python3 -I "$here/toml.py" "$out/classpath" "$java" 4 || failed=1
 exit $failed
