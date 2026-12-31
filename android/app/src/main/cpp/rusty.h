@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-// What our libraries around an engine in Rust share (tiny.cpp, freya.cpp). Each includes it once.
+// What our library around an engine in Rust needs (freya.cpp).
 
 // Rust's standard library names its threads through prctl, which could also let another process trace this one, so
 // check-imports.cmake refuses it. This library's own prctl, which hides Android's from it, can only name a thread.
@@ -25,7 +25,7 @@ extern "C" __attribute__((visibility("hidden"))) int prctl(int option, ...) {
 }
 
 namespace {
-/** The cores close to the strongest (cpu_capacity), as tinyasr.h advises: a step waits for its slowest part. */
+/** The cores close to the strongest (cpu_capacity), as TinyASR's authors advise: a step waits for its slowest part. */
 struct Cores { cpu_set_t set; int count = 0; };
 const Cores &bigCores() {
     static const Cores big = [] {

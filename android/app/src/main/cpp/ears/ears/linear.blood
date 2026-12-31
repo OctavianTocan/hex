@@ -164,13 +164,35 @@ pub fn Packed.times(b: Packed, a: [f32], m: u64, bias: [f32]) -> Vec<f32> {
 /// Integer weights with one scale per `group` weights of a row, in panels of 16 outputs. A 64 byte
 /// step holds 16 outputs x 4 weights (bytes, plus 128), or 16 outputs x 8 weights (4 bits each,
 /// plus 8: the first four in the low halves, the others in the high ones).
+///
+/// `s` has 64 bytes for each group of a panel: 16 floats, the scales. With 4 bits a weight it is 16 scales
+/// and then what each output takes away from its weights, only the upper halves of the floats: a weight is
+/// code * scale - that, 5 bits in all.
 pub struct Quant {
     pub n: u64
     pub k: u64
     group: u64
     small: bool
     w: Vec<u8>
-    s: Vec<f32>
+    s: Vec<u8>
+}
+
+/// The upper half of a float, rounded.
+@inline(always)
+@overflow(wrap)
+fn upper(x: f32) -> u16 { ((std.f32.to_bits(x) + 0x8000) >> 16).to_u16() }
+
+/// Sets the scale of group `g` of output `j`. `less`: what its weights are less than code * scale, for 4 bits.
+@inline(always)
+fn Quant.scale(mut q: Quant, j: u64, g: u64, scale: f32, less: f32) {
+    let at = (j / NR * (q.k / q.group) + g) * 64
+    let l = j % NR
+    if q.small {
+        std.bytes.store_u16_le_slice(mut q.s, at + l * 2, upper(scale))
+        std.bytes.store_u16_le_slice(mut q.s, at + 32 + l * 2, upper(less))
+    } else {
+        std.bytes.store_u32_le_slice(mut q.s, at + l * 4, std.f32.to_bits(scale))
+    }
 }
 
 /// Which weight of a group is byte `c` of its word `w`. Activations are packed eight floats at a
@@ -184,58 +206,55 @@ fn place_of(w: u64, c: u64, group: u64) -> u64 {
 /// `code(j, p)`: the weight of input p for output j, in -8..8 or -128..128; `scale(j, g)`: of its
 /// group g.
 pub fn Quant.new(n: u64, k: u64, group: u64, small: bool, code: (u64, u64) -> i32, scale: (u64, u64) -> f32) -> Quant {
-    let np = (n + NR - 1) / NR
-    let ng = k / group
-    let step: u64 = if small { 8 } else { 4 }
-    let w = Vec.filled<u8>(np * (k / step) * 64, if small { 0x88 } else { 0x80 })
-    let s = Vec.filled<f32>(np * ng * NR, 0.0)
+    let q = Quant.hollow(n, k, group, small)
     for j in 0..n {
         let jp = j / NR
         let l = j % NR
-        for g in 0..ng {
-            s[(jp * ng + g) * NR + l] = scale(j, g)
+        for g in 0..k / group {
+            q.scale(j, g, scale(j, g), 8.0 * scale(j, g))
             for word in 0..group / 4 {
                 for c in 0..4 {
                     let v = code(j, g * group + place_of(word, c, group))
                     let ww = g * group / 4 + word
                     if small {
                         let at = (jp * (k / 8) + ww / 2) * 64 + l * 4 + c
-                        let old = w[at]
+                        let old = q.w[at]
                         let u = (v + 8).to_u8()
-                        w[at] = if ww % 2 == 0 { (old & 0xf0) | u } else { (old & 0x0f) | (u << 4) }
+                        q.w[at] = if ww % 2 == 0 { (old & 0xf0) | u } else { (old & 0x0f) | (u << 4) }
                     } else {
-                        w[(jp * (k / 4) + ww) * 64 + l * 4 + c] = (v + 128).to_u8()
+                        q.w[(jp * (k / 4) + ww) * 64 + l * 4 + c] = (v + 128).to_u8()
                     }
                 }
             }
         }
     }
-    Quant { n, k, group, small, w, s }
+    q
 }
 
 /// The same from the bytes of a file, row after row, when every group is whole runs of 32: there the
 /// four weights of a word are 4 bytes apart (4 bits) or 8 (bytes), and only change places.
-pub fn Quant.from_rows(n: u64, k: u64, group: u64, small: bool, rows: [u8], scale: [f32]) -> Quant {
+/// `less`: what each group's weights are less than code * scale; empty: 8 times the scale.
+pub fn Quant.from_rows(n: u64, k: u64, group: u64, small: bool, rows: [u8], scale: [f32], less: [f32]) -> Quant {
     let q = Quant.hollow(n, k, group, small)
-    q.fill(0, n, rows, scale)
+    q.fill(0, n, rows, scale, less)
     q
 }
 
 /// One whose rows are still to come.
 pub fn Quant.hollow(n: u64, k: u64, group: u64, small: bool) -> Quant {
     let np = (n + NR - 1) / NR
-    Quant { n, k, group, small, w: Vec.filled<u8>(np * (if small { k / 2 } else { k }) * NR, if small { 0x88 } else { 0x80 }), s: Vec.filled<f32>(np * (k / group) * NR, 0.0) }
+    Quant { n, k, group, small, w: Vec.filled<u8>(np * (if small { k / 2 } else { k }) * NR, if small { 0x88 } else { 0x80 }), s: Vec.filled<u8>(np * (k / group) * 64, 0) }
 }
 
 /// Its rows from `first` on, `m` of them.
-pub fn Quant.fill(mut q: Quant, first: u64, m: u64, rows: [u8], scale: [f32]) {
+pub fn Quant.fill(mut q: Quant, first: u64, m: u64, rows: [u8], scale: [f32], less: [f32]) {
     let ng = q.k / q.group
     // bytes of a row, and of a run
     let long = if q.small { q.k / 2 } else { q.k }
     let run = if q.small { 16u64 } else { 32 }
     for i in 0..m {
         let j = first + i
-        for g in 0..ng { q.s[(j / NR * ng + g) * NR + j % NR] = scale[i * ng + g] }
+        for g in 0..ng { q.scale(j, g, scale[i * ng + g], if less.len() > 0 { less[i * ng + g] } else { 8.0 * scale[i * ng + g] }) }
         let row = rows[i * long..(i + 1) * long]
         let from = j / NR * long * NR + j % NR * 4
         for at in 0..q.k / 32 {
@@ -249,7 +268,7 @@ pub fn Quant.fill(mut q: Quant, first: u64, m: u64, rows: [u8], scale: [f32]) {
 pub fn Quant.room(mut q: Quant, n: u64) {
     let all = (n + NR - 1) / NR * NR * q.k
     q.w.reserve(if q.small { all / 2 } else { all })
-    q.s.reserve(all / q.group)
+    q.s.reserve(all / q.group * 4)
 }
 
 /// The rows of `other` after its own, which end with a whole panel.
@@ -263,19 +282,17 @@ pub fn Quant.more(mut q: Quant, mut other: Quant) {
 /// bytes: several tables of `n` rows, one after the other, from the places `at` on.
 pub fn Quant.from_runs(n: u64, k: u64, b: [u8], at: [u64]) -> Quant {
     let all = n * at.len()
-    let np = (all + NR - 1) / NR
+    let q = Quant.hollow(all, k, 32, false)
     let ng = k / 32
-    let w = Vec.filled<u8>(np * k * NR, 0x80)
-    let s = Vec.filled<f32>(np * ng * NR, 0.0)
     for j in 0..all {
         let row = at[j / n] + j % n * ng * 34
         let first = j / NR * k * NR + j % NR * 4
         for g in 0..ng {
-            s[(j / NR * ng + g) * NR + j % NR] = ears.tensors.half(std.bytes.load_u16_le(b, row + g * 34).to_u32())
-            turn32(b, row + g * 34 + 2, mut w, first + g * 32 * NR)
+            q.scale(j, g, ears.tensors.half(std.bytes.load_u16_le(b, row + g * 34).to_u32()), 0.0)
+            turn32(b, row + g * 34 + 2, mut q.w, first + g * 32 * NR)
         }
     }
-    Quant { n: all, k, group: 32, small: false, w, s }
+    q
 }
 
 /// The weights of output `j`, for bytes.
@@ -284,7 +301,7 @@ pub fn Quant.row(b: Quant, j: u64) -> Vec<f32> {
     let ng = b.k / b.group
     let first = j / NR * b.k * NR + j % NR * 4
     for g in 0..ng {
-        let s = b.s[(j / NR * ng + g) * NR + j % NR]
+        let s = std.f32.from_bits(std.bytes.load_u32_le(b.s, (j / NR * ng + g) * 64 + j % NR * 4))
         for word in 0..b.group / 4 { for c in 0..4 {
             let v = b.w[first + (g * b.group / 4 + word) * 64 + c].to_i32() - 128
             out[g * b.group + place_of(word, c, b.group)] = v.to_f32() * s
@@ -436,21 +453,33 @@ fn half(v: simd<i32, 16>, h: u64) -> simd<i32, 8> {
     std.simd.i32x8.load(tmp, h * 32)
 }
 
-/// `f` plus the sums `d` of one group as floats, for 8 outputs.
+/// The scales of group `c` for outputs 0..8 (`h` 0) or 8..16 (1) of a panel, and what they take away from each weight.
+@inline(always)
+fn scales8(s: [u8], c: u64, h: u64, small: bool) -> (simd<f32, 8>, simd<f32, 8>) {
+    if small { (up8(s, c * 64 + h * 16), up8(s, c * 64 + 32 + h * 16)) } else { (std.simd.f32x8.load(s, c * 64 + h * 32), all8(0.0)) }
+}
+
+/// `f` plus the sums `d` of a group whose scales are `s`. Its inputs add up to `sum` and have the scale `sa`.
 @inline(always)
 @overflow(wrap)
-fn plus(f: simd<f32, 8>, d: simd<i32, 8>, off: i32, sa: f32, sw: simd<f32, 8>) -> simd<f32, 8> {
-    ears.num.mad8(f, (d - std.simd.i32x8.splat(off)).to_f32(), all8(sa) * sw)
+fn plus(f: simd<f32, 8>, d: simd<i32, 8>, sum: i32, sa: f32, s: (simd<f32, 8>, simd<f32, 8>), small: bool) -> simd<f32, 8> {
+    if small { return ears.num.mad8(f, ears.num.mad8(all8(-sum.to_f32()) * s.1, d.to_f32(), s.0), all8(sa)) }
+    // SDOT takes the bytes with their signs, the others plus 128
+    let off = if ears.cpu.SDOT { d } else { d - std.simd.i32x8.splat(128 * sum) }
+    ears.num.mad8(f, off.to_f32(), all8(sa) * s.0)
 }
+
+/// Eight floats of which only the upper halves are there.
+@inline(always)
+fn up8(x: [u8], at: u64) -> simd<f32, 8> { ears.num.floats8(std.simd.i32x8.widen_i16(std.simd.i16x8.load(x, at)) << std.simd.i32x8.splat(16)) }
 
 /// Four rows x one panel into `t`, with VNNI.
 @inline(always)
 @overflow(wrap)
-fn tile_vnni(panel: [u8], scales: [f32], act: Act, r: [u64; 4], k: u64, g: u64, mut t: [f32], small: bool) {
+fn tile_vnni(panel: [u8], scales: [u8], act: Act, r: [u64; 4], k: u64, g: u64, mut t: [f32], small: bool) {
     let ng = k / g
     let gw = g / 4
     let n = if small { g / 8 } else { g / 4 }
-    let offs: i32 = if small { 8 } else { 128 }
     let zero = std.simd.i32x16.splat(0)
     let mask = std.simd.u8x64.splat(15)
     let f0 = all8(0.0)
@@ -508,20 +537,18 @@ fn tile_vnni(panel: [u8], scales: [f32], act: Act, r: [u64; 4], k: u64, g: u64, 
                 a3 = std.simd.u8x64.usdot(a3, v, four(p3[b]))
             }
         }
-        let sw0 = at8(scales, c * NR)
-        let sw1 = at8(scales, c * NR + 8)
         let d0 = a0 + b0
-        f0 = plus(f0, half(d0, 0), offs * sum0[c], s0[c], sw0)
-        h0 = plus(h0, half(d0, 1), offs * sum0[c], s0[c], sw1)
+        f0 = plus(f0, half(d0, 0), sum0[c], s0[c], scales8(scales, c, 0, small), small)
+        h0 = plus(h0, half(d0, 1), sum0[c], s0[c], scales8(scales, c, 1, small), small)
         let d1 = a1 + b1
-        f1 = plus(f1, half(d1, 0), offs * sum1[c], s1[c], sw0)
-        h1 = plus(h1, half(d1, 1), offs * sum1[c], s1[c], sw1)
+        f1 = plus(f1, half(d1, 0), sum1[c], s1[c], scales8(scales, c, 0, small), small)
+        h1 = plus(h1, half(d1, 1), sum1[c], s1[c], scales8(scales, c, 1, small), small)
         let d2 = a2 + b2
-        f2 = plus(f2, half(d2, 0), offs * sum2[c], s2[c], sw0)
-        h2 = plus(h2, half(d2, 1), offs * sum2[c], s2[c], sw1)
+        f2 = plus(f2, half(d2, 0), sum2[c], s2[c], scales8(scales, c, 0, small), small)
+        h2 = plus(h2, half(d2, 1), sum2[c], s2[c], scales8(scales, c, 1, small), small)
         let d3 = a3 + b3
-        f3 = plus(f3, half(d3, 0), offs * sum3[c], s3[c], sw0)
-        h3 = plus(h3, half(d3, 1), offs * sum3[c], s3[c], sw1)
+        f3 = plus(f3, half(d3, 0), sum3[c], s3[c], scales8(scales, c, 0, small), small)
+        h3 = plus(h3, half(d3, 1), sum3[c], s3[c], scales8(scales, c, 1, small), small)
     }
     f0.store_slice(mut t, 0)
     h0.store_slice(mut t, 8)
@@ -536,30 +563,29 @@ fn tile_vnni(panel: [u8], scales: [f32], act: Act, r: [u64; 4], k: u64, g: u64, 
 /// One row x four panels into `t`, with VNNI: what `tile_vnni` does, turned over.
 @inline(always)
 @overflow(wrap)
-fn across_vnni(panels: [u8], scales: [f32], act: Act, r: u64, k: u64, g: u64, mut t: [f32], small: bool) {
+fn across_vnni(panels: [u8], scales: [u8], act: Act, r: u64, k: u64, g: u64, mut t: [f32], small: bool) {
     let ng = k / g
     let gw = g / 4
     let n = if small { g / 8 } else { g / 4 }
     let pb = panels.len() / 4
-    let offs: i32 = if small { 8 } else { 128 }
     let zero = std.simd.i32x16.splat(0)
     let mask = std.simd.u8x64.splat(15)
     let q = act.q[r * k / 4..(r + 1) * k / 4]
     let f0 = all8(0.0)
     let h0 = all8(0.0)
-    let sc0 = scales[0 * ng * NR..1 * ng * NR]
+    let sc0 = scales[0 * ng * 64..1 * ng * 64]
     let f1 = all8(0.0)
     let h1 = all8(0.0)
-    let sc1 = scales[1 * ng * NR..2 * ng * NR]
+    let sc1 = scales[1 * ng * 64..2 * ng * 64]
     let f2 = all8(0.0)
     let h2 = all8(0.0)
-    let sc2 = scales[2 * ng * NR..3 * ng * NR]
+    let sc2 = scales[2 * ng * 64..3 * ng * 64]
     let f3 = all8(0.0)
     let h3 = all8(0.0)
-    let sc3 = scales[3 * ng * NR..4 * ng * NR]
+    let sc3 = scales[3 * ng * 64..4 * ng * 64]
     for c in 0..ng {
         let p = q[c * gw..(c + 1) * gw]
-        let off = offs * act.sum[r * ng + c]
+        let sum = act.sum[r * ng + c]
         let s = act.s[r * ng + c]
         let w0 = panels[0 * pb + c * n * 64..0 * pb + (c + 1) * n * 64]
         let a0 = zero
@@ -598,17 +624,17 @@ fn across_vnni(panels: [u8], scales: [f32], act: Act, r: u64, k: u64, g: u64, mu
             }
         }
         let d0 = a0 + b0
-        f0 = plus(f0, half(d0, 0), off, s, at8(sc0, c * NR))
-        h0 = plus(h0, half(d0, 1), off, s, at8(sc0, c * NR + 8))
+        f0 = plus(f0, half(d0, 0), sum, s, scales8(sc0, c, 0, small), small)
+        h0 = plus(h0, half(d0, 1), sum, s, scales8(sc0, c, 1, small), small)
         let d1 = a1 + b1
-        f1 = plus(f1, half(d1, 0), off, s, at8(sc1, c * NR))
-        h1 = plus(h1, half(d1, 1), off, s, at8(sc1, c * NR + 8))
+        f1 = plus(f1, half(d1, 0), sum, s, scales8(sc1, c, 0, small), small)
+        h1 = plus(h1, half(d1, 1), sum, s, scales8(sc1, c, 1, small), small)
         let d2 = a2 + b2
-        f2 = plus(f2, half(d2, 0), off, s, at8(sc2, c * NR))
-        h2 = plus(h2, half(d2, 1), off, s, at8(sc2, c * NR + 8))
+        f2 = plus(f2, half(d2, 0), sum, s, scales8(sc2, c, 0, small), small)
+        h2 = plus(h2, half(d2, 1), sum, s, scales8(sc2, c, 1, small), small)
         let d3 = a3 + b3
-        f3 = plus(f3, half(d3, 0), off, s, at8(sc3, c * NR))
-        h3 = plus(h3, half(d3, 1), off, s, at8(sc3, c * NR + 8))
+        f3 = plus(f3, half(d3, 0), sum, s, scales8(sc3, c, 0, small), small)
+        h3 = plus(h3, half(d3, 1), sum, s, scales8(sc3, c, 1, small), small)
     }
     f0.store_slice(mut t, 0)
     h0.store_slice(mut t, 8)
@@ -860,13 +886,9 @@ fn four_sdot(w: [u8], step: u64, q: [i32], small: bool) -> [simd<i32, 8>; 8] {
     [both(a0, b0), both(c0, d0), both(a1, b1), both(c1, d1), both(a2, b2), both(c2, d2), both(a3, b3), both(c3, d3)]
 }
 
-/// f += (d - off) as floats * sa * sw, for 8 outputs.
+/// `plus` for the eight of `f` from `at` on.
 @inline(always)
-@overflow(wrap)
-fn step8(mut f: [f32], at: u64, d: simd<i32, 8>, off: i32, sa: f32, sw: simd<f32, 8>) {
-    let v = (d - std.simd.i32x8.splat(off)).to_f32()
-    ears.num.mad8(at8(f, at), v, all8(sa) * sw).store_slice(mut f, at)
-}
+fn step8(mut f: [f32], at: u64, d: simd<i32, 8>, sum: i32, sa: f32, s: (simd<f32, 8>, simd<f32, 8>), small: bool) { plus(at8(f, at), d, sum, sa, s, small).store_slice(mut f, at) }
 
 /// Four rows x one panel into `t` (4 x 16 values, no bias yet). `r`: the four rows' places in `act`.
 @inline(never)
@@ -876,10 +898,9 @@ fn Quant.tile(b: Quant, act: Act, r: [u64; 4], jp: u64, mut t: [f32]) {
     let g = b.group
     let ng = k / g
     let step: u64 = if b.small { 8 } else { 4 }
-    let offs: i32 = if b.small { 8 } else if ears.cpu.SDOT { 0 } else { 128 }
     let gb = g / step * 64
     let panel = b.w[jp * (k / step) * 64..(jp + 1) * (k / step) * 64]
-    let scales = b.s[jp * ng * NR..(jp + 1) * ng * NR]
+    let scales = b.s[jp * ng * 64..(jp + 1) * ng * 64]
     if ears.cpu.VNNI {
         // the usual groups have their own copy, which the compiler unrolls
         if b.small && g == 32 {
@@ -900,7 +921,7 @@ fn Quant.tile(b: Quant, act: Act, r: [u64; 4], jp: u64, mut t: [f32]) {
         for c in 0..ng {
             let q = act.pairs[(r[0] * ng + c) * gw..(r[0] * ng + c + 1) * gw]
             let d = if b.small && g == 32 { one_avx2(panel[c * 256..c * 256 + 256], q, true) } else if b.small { one_avx2(panel[c * gb..(c + 1) * gb], q, true) } else { one_avx2(panel[c * gb..(c + 1) * gb], q, false) }
-            for h in 0..2 { step8(mut t, h * 8, d[h], offs * act.sum[r[0] * ng + c], act.s[r[0] * ng + c], at8(scales, c * NR + h * 8)) }
+            for h in 0..2 { step8(mut t, h * 8, d[h], act.sum[r[0] * ng + c], act.s[r[0] * ng + c], scales8(scales, c, h, b.small), b.small) }
         }
         return
     }
@@ -916,17 +937,17 @@ fn Quant.tile(b: Quant, act: Act, r: [u64; 4], jp: u64, mut t: [f32]) {
         let q2 = all[r[2] * row + at..r[2] * row + at + gw]
         let q3 = all[r[3] * row + at..r[3] * row + at + gw]
         for h in 0..2 {
-            let sw = at8(scales, c * NR + h * 8)
+            let its = scales8(scales, c, h, b.small)
             let d = if ears.cpu.SDOT {
                 if b.small && g == 64 { dots_sdot(panel[c * 512..c * 512 + 512], h, q0, q1, q2, q3, true) } else if b.small && g == 32 { dots_sdot(panel[c * 256..c * 256 + 256], h, q0, q1, q2, q3, true) } else if b.small { dots_sdot(w, h, q0, q1, q2, q3, true) } else { dots_sdot(w, h, q0, q1, q2, q3, false) }
             } else {
                 // the usual groups of 32 have their own copy here too
                 if b.small && g == 32 { dots_avx2(panel[c * 256..c * 256 + 256], h, q0, q1, q2, q3, true) } else if b.small { dots_avx2(w, h, q0, q1, q2, q3, true) } else { dots_avx2(w, h, q0, q1, q2, q3, false) }
             }
-            step8(mut t, 0 + h * 8, d[0], offs * act.sum[r[0] * ng + c], act.s[r[0] * ng + c], sw)
-            step8(mut t, 16 + h * 8, d[1], offs * act.sum[r[1] * ng + c], act.s[r[1] * ng + c], sw)
-            step8(mut t, 32 + h * 8, d[2], offs * act.sum[r[2] * ng + c], act.s[r[2] * ng + c], sw)
-            step8(mut t, 48 + h * 8, d[3], offs * act.sum[r[3] * ng + c], act.s[r[3] * ng + c], sw)
+            step8(mut t, 0 + h * 8, d[0], act.sum[r[0] * ng + c], act.s[r[0] * ng + c], its, b.small)
+            step8(mut t, 16 + h * 8, d[1], act.sum[r[1] * ng + c], act.s[r[1] * ng + c], its, b.small)
+            step8(mut t, 32 + h * 8, d[2], act.sum[r[2] * ng + c], act.s[r[2] * ng + c], its, b.small)
+            step8(mut t, 48 + h * 8, d[3], act.sum[r[3] * ng + c], act.s[r[3] * ng + c], its, b.small)
         }
     }
 }
@@ -938,7 +959,7 @@ const ALONE: bool = ears.cpu.VNNI || ears.cpu.SDOT
 @inline(never)
 fn Quant.across(b: Quant, act: Act, r: u64, jp: u64, mut t: [f32]) {
     let pb = b.k / (if b.small { 8 } else { 4 }) * 64
-    let ps = b.k / b.group * NR
+    let ps = b.k / b.group * 64
     let panels = b.w[jp * pb..(jp + 4) * pb]
     let scales = b.s[jp * ps..(jp + 4) * ps]
     if ears.cpu.SDOT {
@@ -950,9 +971,8 @@ fn Quant.across(b: Quant, act: Act, r: u64, jp: u64, mut t: [f32]) {
             let w = panels[c * gb..3 * pb + (c + 1) * gb]
             let q = act.q[r * b.k / 4 + c * gw..r * b.k / 4 + (c + 1) * gw]
             let d = if b.small { four_sdot(w, pb, q, true) } else { four_sdot(w, pb, q, false) }
-            let off = if b.small { 8 * act.sum[r * ng + c] } else { 0 }
             for p in 0..4 { for h in 0..2 {
-                step8(mut t, p * 16 + h * 8, d[p * 2 + h], off, act.s[r * ng + c], at8(scales, p * ps + c * NR + h * 8))
+                step8(mut t, p * 16 + h * 8, d[p * 2 + h], act.sum[r * ng + c], act.s[r * ng + c], scales8(scales[p * ps..], c, h, b.small), b.small)
             } }
         }
         return
@@ -1257,8 +1277,6 @@ fn QuantF.run_few(b: QuantF, a: [f32], m: u64, bias: [f32], mut out: [f32]) {
 pub enum Weight {
     F32(Packed)
     Int(Quant)
-    /// The same, plus so much of the sum of each group of inputs (weights that are not around zero).
-    Tilted(Quant, Packed)
     Byte(QuantF)
 }
 
@@ -1272,7 +1290,6 @@ pub fn Linear.n(l: Linear) -> u64 {
     match l.w {
         .F32(p) => p.n
         .Int(q) => q.n
-        .Tilted(q, _) => q.n
         .Byte(q) => q.n
     }
 }
@@ -1281,7 +1298,6 @@ pub fn Linear.k(l: Linear) -> u64 {
     match l.w {
         .F32(p) => p.k
         .Int(q) => q.k
-        .Tilted(q, _) => q.k
         .Byte(q) => q.k
     }
 }
@@ -1291,12 +1307,6 @@ pub fn Linear.run(l: Linear, x: [f32], m: u64, mut out: [f32]) {
     match l.w {
         .F32(p) => p.run(x, m, l.b, mut out)
         .Int(q) => q.run(x, m, l.b, mut out)
-        .Tilted(q, by) => {
-            q.run(x, m, l.b, mut out)
-            let sums = Vec.with_capacity<f32>(m * by.k)
-            for i in 0..m * by.k { sums.push(ears.num.total(x[i * q.group..(i + 1) * q.group])) }
-            ears.num.add(mut out, by.times(sums, m, []))
-        }
         .Byte(q) => q.run(x, m, m > 8, l.b, mut out)
     }
 }
@@ -1329,19 +1339,7 @@ pub fn Linear.over(l: Linear, x: [f32], m: u64) -> Vec<f32> needs { std.tasks.Ta
 pub fn Linear.apply_one(l: Linear, x: [f32]) -> Vec<f32> needs { std.tasks.Tasks } {
     let (n, k) = (l.n(), l.k())
     let b = ears.par.block(n, n * k)
-    match l.w {
-        .Int(q) => { if b < n { return q.shared(x, l.b) } }
-        .Tilted(q, by) => {
-            if b < n {
-                let out = q.shared(x, l.b)
-                let sums = Vec.with_capacity<f32>(by.k)
-                for i in 0..by.k { sums.push(ears.num.total(x[i * q.group..(i + 1) * q.group])) }
-                ears.num.add(mut out, by.times(sums, 1, []))
-                return out
-            }
-        }
-        _ => {}
-    }
+    if b < n { if l.w is .Int(q) { return q.shared(x, l.b) } }
     l.here(x, 1)
 }
 

@@ -85,9 +85,9 @@ val prepareSpeechModel by tasks.registering {
     }
 }
 
-// What the small speech engines need beside the model downloaded on the phone (Settings › Dictation model): for every
-// TinyASR pack its voice detector and the model that hears which language is spoken, and for Freya's Miskal its word pieces
-// and its language model; for Blood STT the detector that tells a voice from music. Android's packager unpacks *.gz, hence ".bin".
+// What the small speech engines need beside the model downloaded on the phone (Settings › Dictation model): for Blood
+// STT its voice detector, the model that hears which language is spoken (for TinyASR) and the one that tells a voice from music, and
+// for Freya's Miskal its word pieces and its language model. Android's packager unpacks *.gz, hence ".bin".
 val smallAssets = layout.buildDirectory.dir("generated/small-speech/assets")
 val prepareSmallSpeech by tasks.registering {
     val tiny = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models"
@@ -190,7 +190,7 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild.cmake {
             arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
-            targets += listOf("hexspeech", "hexenglish", "hexwords", "hextiny", "hexvoice", "hexfreya")
+            targets += listOf("hexspeech", "hexenglish", "hexwords", "hexvoice", "hexfreya")
         }
     }
     externalNativeBuild.cmake {

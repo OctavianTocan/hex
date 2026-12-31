@@ -5,9 +5,9 @@ fallback. What was read, what was run and what is only intended is said each tim
 
 ## Where it stands, 31 December
 
-Blood STT is the default, on by itself for everybody who never touched its switch, and reads every model of the list but TinyASR and Freya
-Miskal, which still have engines of their own. The older engines are still in the app and step in when it fails, when the phone is short of
-memory, and for Whisper Tiny, which comes with the app. **Still never run on a phone by the one who built it.**
+Blood STT is the default, on by itself for everybody who never touched its switch, and reads every model of the list but Freya Miskal, and the
+Whisper Tiny inside the app. whisper.cpp and transcribe.cpp are still there and step in when it fails, when the phone is short of memory or
+when it is switched off. TinyASR's own engine, in Rust, is gone: its packs have no other. **Still never run on a phone by the one who built it.**
 
 **The models of h4x's list, the same files on both engines**, on a computer: words wrong of 100, the older engine then Blood STT, 16
 recordings of FLEURS a language (8 clear and 8 noisy; Norwegian, Swedish and Korean 8 clear). A point is one or two words here.
@@ -49,6 +49,15 @@ recordings of FLEURS a language (8 clear and 8 noisy; Norwegian, Swedish and Kor
 | Moonshine Small, Medium | English 17.3, 17.3 and 17.0, 17.0, the same words |
 | Moonshine Base, Tiny | English 9.6, 10.0 and 12.0, 12.2 on 24 clear recordings; 37.1, 40.1 and 54.0, 52.5 on 10 noisy ones |
 
+**TinyASR**, 12 packs, the engine in Rust and then Blood STT, clear recordings: English 10.8, 10.0 (noisy 23.8, 19.8); Spanish 9.2, 8.1 (noisy
+17.4, 17.4); French 5.9, 5.9; German 6.3, 6.3; Swedish 14.0, 16.1; Norwegian 7.6, 6.9; Russian 7.9, 5.8; Chinese, by letters 4.2, 3.6; Hebrew
+27.7, 27.7; Polish 4.1, 4.1; Hungarian 14.4, 13.4; Turkish 8.3, 9.8; Indonesian 2.7, 2.7; Arabic 16.6, 16.0; Greek 5.6, 5.0. Most are faster. Own
+words are found as its authors do it (`graph.blood`, after their `context.rs`), and the language among several with their listener.
+
+**Whisper Tiny**, whisper.cpp then Blood STT, clear and noisy: English 24.6, 14.9 and 159.9, 56.9; Spanish 26.1, 26.7 and 123.5, 70.4; Romanian
+92.3, 82.8 and 222.5, 104.1. More than 100 means words made up behind a noise. Two to three times faster, 84 MB against 100. It is read from
+where it lies in the app, without a copy.
+
 Moonshine Base and Tiny lose a little by rounding what goes into a layer to 8 bits: without that they did as well as on the older engine,
 or better, but would take four times the memory.
 
@@ -63,10 +72,16 @@ Qwen3-ASR was run; the 1.7B ones and QwenCleo have the same design and other siz
   piece now before it may end. Where nobody speaks the voice detector stops it before that. One Spanish recording comes out in English, on both.
 - All four wrote words for music ("Thank you."), so the second voice detector is asked for them too, as for Whisper.
 - Time for the same recordings on a computer whose processor multiplies bytes no faster than floats, older engine then Blood STT, seconds:
-  Granite 4.1 85, 107; Canary-Qwen 81, 89; Qwen3-ASR 0.6B 25, 27. Voxtral takes about a third
+  Granite 4.1 85, 107; Canary-Qwen 81, 89; Qwen3-ASR 0.6B 25, 27, all before the change to 4 bits below. Voxtral takes about a third
   longer (12 to 13 s a recording, 15 to 18). Phones have an instruction for it (SDOT); nobody timed one.
 - Memory Android can't take back, MB, older engine then Blood STT: Qwen3-ASR 0.6B 471, 923; Granite 4.1 122, 1,995; Canary-Qwen 758, 2,221; Voxtral 600,
-  3,800. h4x asks for 1.3 times the file and 250 MB before it opens one of them, else the older engine has it that time.
+  3,800, also before it (Canary-Qwen now 1,980). h4x asks for 1.3 times the file and 250 MB before it opens one of them, else the older engine has it that time.
+
+**Models of 4 bits** keep two numbers for each 32 weights, a scale and a shift. The shift was worked out in a pass of its own, by one thread, and
+both were kept as whole floats. Now it is done with the rest and both are halves: a step of Canary-Qwen takes 44 ms instead of 54 and its
+memory falls by an eighth; Granite 4.1 and Voxtral take 2 to 7 of 100 less time. The halves round, so 8 of 126 recordings came out with
+another word or comma with Granite 4.1, Canary-Qwen, Voxtral, Whisper Small and turbo, most of them cuts of half a second or less. With
+Parakeet, Cohere, Nemotron, Canary 180M, SenseVoice and Qwen3-ASR none of 266 did.
 
 **A piece of words that went missing.** TinyASR ends a sentence with piece 12, and Blood STT left piece 12 out for every model: "at" inside words
 with English 110M and Parakeet 1.1B ("pient" for "patient"), "er" with v2, "ou" with Unified and Nemotron Streaming, "n" at the start of some
@@ -83,7 +98,8 @@ wrote nothing for music and don't ask.
 v3 lost words said alone, and Whisper Small said such a word several times ("Vale Vale Vale": 33 words of 100 wrong in Spanish, now 14; the
 older engine 12).
 
-**Memory that Android can't take back, at most, MB, older engine then Blood STT:** Whisper Small 350, 517; English 110M 180, 208; Cohere Nano
+**Memory that Android can't take back, at most, MB, older engine then Blood STT:** Whisper Small 350, 336 for 7 s, 467 for 41 s and 697 for 7
+minutes, of which it hears four pieces at once; English 110M 180, 208; Cohere Nano
 257, 603; Parakeet v3 515, 802. The older engine leaves the model in its file, Blood STT copies it. Before Whisper is opened h4x asks for
 2.2 times its file and 230 MB, else the older engine has it that time.
 
@@ -124,7 +140,7 @@ without those instructions would crash on it, so h4x needs two builds of the lib
 
 | h4x's model | Design in the file | Blood STT | Instead |
 | --- | --- | --- | --- |
-| TinyASR, 12 files | TinyASR | reads the format | |
+| TinyASR, 12 files | TinyASR | reads the format; in the app since 31 December | |
 | Whisper Small, the default, and Tiny in the app | whisper.cpp | reads the format | |
 | Whisper large-v3-turbo, ivrit.ai, NB and KB Medium | Whisper | reads the format | |
 | Parakeet v2, v3, Ultra, Orukeet, Fluid Speech Pro, Underdog Bark ×2, English 110M | Parakeet TDT | reads the format | |

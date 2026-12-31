@@ -14,7 +14,10 @@ fn some(mut seed: u32, n: u64, by: f32) -> Vec<f32> {
     v
 }
 
-fn plain_int(x: [f32], m: u64, k: u64, group: u64, codes: [i32], scales: [f32], n: u64, bias: [f32]) -> Vec<f32> {
+/// Of a float, what 4 bits a weight keep of a scale.
+fn upper(x: f32) -> f32 { std.f32.from_bits((std.f32.to_bits(x) + 0x8000) >> 16 << 16) }
+
+fn plain_int(x: [f32], m: u64, k: u64, group: u64, small: bool, codes: [i32], scales: [f32], n: u64, bias: [f32]) -> Vec<f32> {
     let out = Vec.filled<f32>(m * n, 0.0)
     for r in 0..m {
         for j in 0..n {
@@ -24,12 +27,15 @@ fn plain_int(x: [f32], m: u64, k: u64, group: u64, codes: [i32], scales: [f32], 
                 for p in 0..group { most = most.max(x[r * k + c * group + p].abs()) }
                 let inv = if most > 0.0 { 127.0 / most } else { 0.0 }
                 let d: i32 = 0
+                let sum: i32 = 0
                 for p in 0..group {
                     let v = x[r * k + c * group + p] * inv
                     let q = if v < 0.0 { (v - 0.5).trunc() } else { (v + 0.5).trunc() }
-                    d += q.to_i32() * codes[j * k + c * group + p]
+                    d += q.to_i32() * (codes[j * k + c * group + p] + if small { 8 } else { 0 })
+                    sum += q.to_i32()
                 }
-                f = std.f32.fma(d.to_f32(), most / 127.0 * scales[j * (k / group) + c], f)
+                let s = scales[j * (k / group) + c]
+                f = if small { std.f32.fma(std.f32.fma(d.to_f32(), upper(s), -sum.to_f32() * upper(8.0 * s)), most / 127.0, f) } else { std.f32.fma(d.to_f32(), most / 127.0 * s, f) }
             }
             out[r * n + j] = f + if bias.len() > 0 { bias[j] } else { 0.0 }
         }
@@ -58,7 +64,7 @@ test "integer weights give what the plain loops give" {
                 let x = some(mut seed, m * k, 3.0)
                 let w = ears.linear.Quant.new(n, k, g, small, { j: u64, p: u64 => codes[j * k + p] }, { j: u64, c: u64 => scales[j * 2 + c] })
                 let l = ears.linear.Linear { w: .Int(w), b: bias.clone() }
-                assert same(l.here(x, m), plain_int(x, m, k, g, codes, scales, n, bias))
+                assert same(l.here(x, m), plain_int(x, m, k, g, small, codes, scales, n, bias))
             }
         }
     }

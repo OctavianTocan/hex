@@ -30,6 +30,7 @@ below was changed from the original: it is in another language.
 | `ears/zap.blood` | `zapformer.rs` |
 | `ears/session.blood`, `ears/text.blood`, `ears/langs.blood` | the live session and its text |
 | `ears/lid.blood` | the language detector |
+| `ears/graph.blood` | `context.rs`, the user's own words (added for h4x) |
 
 `ears/voice.blood`, `ears/main.blood`, `bench/`, `examples/` and `tests/` come from the first version of this program, written in Rust.
 

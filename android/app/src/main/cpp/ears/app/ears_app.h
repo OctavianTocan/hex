@@ -18,7 +18,7 @@ struct ears_app {
     /* Not 0: nobody wants the words of this recording any more. */
     uint32_t (*stopped)(void *app);
 };
-__attribute__((visibility("default"))) int32_t ears_open(const struct ears_app *app, const uint8_t *path, size_t path_len, const uint8_t *vad, size_t vad_len, const uint8_t *hark, size_t hark_len, uint32_t threads);
+__attribute__((visibility("default"))) int32_t ears_open(const struct ears_app *app, const uint8_t *path, size_t path_len, const uint8_t *held, size_t held_len, const uint8_t *vad, size_t vad_len, const uint8_t *more, size_t more_len, uint32_t threads);
 #ifdef __cplusplus
 }
 #endif

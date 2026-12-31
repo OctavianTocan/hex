@@ -78,6 +78,9 @@ pub struct Model {
     /// Speech starts above `vad_on` and ends at or below `vad_off`.
     pub vad_on: f32,
     pub vad_off: f32,
+    /// The user's own words, in one language.
+    own: ears.graph.Graph,
+    told: (u64, Vec<str>),
 }
 
 /// Most tokens on one frame.
@@ -259,6 +262,13 @@ fn Seen.row(mut s: Seen, m: Model, l: Lstm, id: u32) -> Vec<f32> {
 
 // ---- the searches
 
+/// The user's own words, for what is heard in `lang` from now on.
+pub fn Model.tell(mut m: Model, lang: u64, own: [str]) {
+    if m.told.0 == lang && m.told.1[..] == own { return }
+    m.own = ears.graph.Graph.of(m.pieces, m.outs[lang].ids, own)
+    m.told = (lang, own.to_vec())
+}
+
 /// One way to read the sound.
 struct Hyp {
     mem: Memory,
@@ -266,6 +276,8 @@ struct Hyp {
     toks: Vec<Token>,
     /// The last token is not in `mem` yet.
     waits: bool,
+    /// Its place in the user's own words.
+    at: u64,
 }
 
 /// What the joiner sees: tanh(sound + text), a row for each hypothesis.
@@ -358,8 +370,8 @@ fn same(a: [Token], b: [Token]) -> bool {
     true
 }
 
-fn Hyp.with(h: Hyp, c: Choice, id: u32, frame: u64) -> Hyp {
-    let n = Hyp { mem: h.mem.clone(), logp: c.score, toks: h.toks.clone(), waits: h.waits }
+fn Hyp.with(h: Hyp, c: Choice, id: u32, frame: u64, at: u64) -> Hyp {
+    let n = Hyp { mem: h.mem.clone(), logp: c.score, toks: h.toks.clone(), waits: h.waits, at }
     if id != 0 {
         n.toks.push(Token { id, frame, logp: c.lp })
         n.waits = true
@@ -407,7 +419,7 @@ fn Model.beam_frames(m: Model, enc: [f32], t: u64, lang: u64, beam: u64) -> Vec<
     let ep = m.j_enc.apply(enc, t)
     let jd = m.j_enc.n()
     let hyps = Vec.new<Hyp>()
-    hyps.push(Hyp { mem: m.memory(lang), logp: 0.0, toks: Vec.new(), waits: false })
+    hyps.push(Hyp { mem: m.memory(lang), logp: 0.0, toks: Vec.new(), waits: false, at: 0 })
     let seen = Seen { ids: Vec.new(), rows: Vec.new() }
     let blank = best_blank(m.outs[lang].ids)
     for i in 0..t {
@@ -429,17 +441,21 @@ fn Model.beam_frames(m: Model, enc: [f32], t: u64, lang: u64, beam: u64) -> Vec<
             continue
         }
         let best = Vec.new<Choice>()
-        for hi in 0..nh { choose(mut best, lg[hi * vn..(hi + 1) * vn], sums[hi], hyps[hi].logp, hi, beam) }
+        for hi in 0..nh {
+            m.own.lean(hyps[hi].at, mut lg[hi * vn..(hi + 1) * vn])
+            choose(mut best, lg[hi * vn..(hi + 1) * vn], sums[hi], hyps[hi].logp, hi, beam)
+        }
         let next = Vec.new<Hyp>()
-        for c in best { if c.score >= best[0].score - FAR { put(mut next, hyps[c.hyp].with(c, m.outs[lang].ids[c.k], i)) } }
+        for c in best { if c.score >= best[0].score - FAR { put(mut next, hyps[c.hyp].with(c, m.outs[lang].ids[c.k], i, m.own.go(hyps[c.hyp].at, c.k))) } }
         m.advance_all(mut next, mut seen)
         hyps = next
     }
-    best_text(hyps)
+    m.best_text(mut hyps)
 }
 
-fn best_text(hyps: [Hyp]) -> Vec<Token> {
+fn Model.best_text(m: Model, mut hyps: [Hyp]) -> Vec<Token> {
     if hyps.len() == 0 { return Vec.new() }
+    for i in 0..hyps.len() { hyps[i].logp -= m.own.open(hyps[i].at) }
     let b: u64 = 0
     for i in 1..hyps.len() { if hyps[i].logp >= hyps[b].logp { b = i } }
     hyps[b].toks.clone()
@@ -465,7 +481,7 @@ fn Model.beam_spans(m: Model, dur: ears.linear.Linear, enc: [f32], t: u64, lang:
     let done = Vec.new<Hyp>()
     // the best text that waits at each frame
     let tops = Vec.filled<f32>(t, -std.f32.MAX)
-    at[0].push(Hyp { mem: m.memory(lang), logp: 0.0, toks: Vec.new(), waits: false })
+    at[0].push(Hyp { mem: m.memory(lang), logp: 0.0, toks: Vec.new(), waits: false, at: 0 })
     for i in 0..t {
         if ears.stop.Stop.asked() { break }
         let cur = std.mem.take(mut at[i])
@@ -487,10 +503,11 @@ fn Model.beam_spans(m: Model, dur: ears.linear.Linear, enc: [f32], t: u64, lang:
             let vn = lg.len() / nh
             let dn = ld.len() / nh
             for hi in 0..nh {
-                let logit = lg[hi * vn..(hi + 1) * vn]
+                let sum = ears.num.log_sum_exp(lg[hi * vn..(hi + 1) * vn], ears.num.largest(lg[hi * vn..(hi + 1) * vn]))
+                m.own.lean(cur[hi].at, mut lg[hi * vn..(hi + 1) * vn])
                 let ls = log_shares(ld[hi * dn..(hi + 1) * dn])
                 let top = Vec.new<Choice>()
-                choose(mut top, logit, ears.num.log_sum_exp(logit, ears.num.largest(logit)), 0.0, hi, beam)
+                choose(mut top, lg[hi * vn..(hi + 1) * vn], sum, 0.0, hi, beam)
                 // every length for each of the best tokens; `hyp` holds the length here
                 let best = Vec.new<Choice>()
                 for c in top {
@@ -500,7 +517,7 @@ fn Model.beam_spans(m: Model, dur: ears.linear.Linear, enc: [f32], t: u64, lang:
                     }
                 }
                 for c in best {
-                    let h = cur[hi].with(c, m.outs[lang].ids[c.k], i)
+                    let h = cur[hi].with(c, m.outs[lang].ids[c.k], i, m.own.go(cur[hi].at, c.k))
                     if c.hyp == 0 {
                         put(mut stay, h)
                     } else if i + c.hyp >= t {
@@ -517,7 +534,7 @@ fn Model.beam_spans(m: Model, dur: ears.linear.Linear, enc: [f32], t: u64, lang:
         m.advance_all(mut cur, mut seen)
         for h in cur { if i + 1 >= t { put(mut done, h.clone()) } else { put(mut at[i + 1], h.clone()) } }
     }
-    best_text(done)
+    m.best_text(mut done)
 }
 
 // ---- whole pieces of sound
@@ -811,6 +828,8 @@ pub fn Model.load(move file: Vec<u8>) -> Model needs { ears.stop.Stop, std.tasks
         langs,
         vad_on,
         vad_off,
+        own: ears.graph.Graph.none(),
+        told: (0, Vec.new()),
     }
 }
 

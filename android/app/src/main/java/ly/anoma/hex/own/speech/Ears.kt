@@ -1,6 +1,7 @@
 package ly.anoma.hex.own
 
 import android.content.Context
+import android.content.res.AssetManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,9 +13,14 @@ import java.util.zip.GZIPInputStream
 
 /** Blood STT through libhexears.so: what turns speech into text, for Hex's own models and the downloaded ones. For now the engine
  * a model had before, whisper.cpp or transcribe.cpp, steps in where this one can't ([Instead]); those go once nothing needs them.
+ * TinyASR's have no other.
  * [OwnSpeech] and SpeechModel call it, under the speech model's lock, and only one of them has a session at a time. */
 internal object Ears {
     private const val ON = "on"
+    /** What the files of TinyASR's packs end with. */
+    const val TINY = "tzf.gz"
+    /** What one of them needs beside [OwnSpeech]'s own room: its weights, the listener for languages and a decode. */
+    const val TINY_MEMORY = 170_000_000L
     /** Times it was at work when the app ended, one after another. */
     private const val LOST = "lost ${BuildConfig.VERSION_CODE}"
     /** What the files of the models with a language model in them call their design. */
@@ -79,11 +85,17 @@ internal object Ears {
     }
 
     /** A session, 0 when it can't run this file. */
-    fun open(context: Context, file: File, threads: Int): Long = watched(context) {
-        val voice = context.assets.open("tinyasr/silero_vad.onnx.gz.bin").use { from -> GZIPInputStream(from.buffered()).use { it.readBytes() } }
-        // Tells a voice from music, for which a Whisper makes words up; the others don't ask.
-        val hark = context.assets.open("ears/firered-vad.gguf").use { it.readBytes() }
-        Native.open(file.path.encodeToByteArray(), voice, hark, threads, SpeechModel.poolMask)
+    fun open(context: Context, file: File, threads: Int) = open(context, file.path, null, threads)
+    /** Whisper Tiny, which comes with the app. */
+    fun openBundled(context: Context, threads: Int) = open(context, "whisper-tiny.bin", context.assets, threads)
+
+    /** [assets]: where the file [path] is, or null for one that isn't in the app. */
+    private fun open(context: Context, path: String, assets: AssetManager?, threads: Int): Long = watched(context) {
+        fun unpacked(name: String) = context.assets.open("tinyasr/$name.gz.bin").use { from -> GZIPInputStream(from.buffered()).use { it.readBytes() } }
+        // TinyASR hears one language at a time, so it asks which one is spoken. The larger models ask whether it is a voice or music, for
+        // which a Whisper makes words up.
+        val more = if (path.endsWith(TINY)) unpacked("tinylid.bin") else context.assets.open("ears/firered-vad.gguf").use { it.readBytes() }
+        Native.open(path.encodeToByteArray(), assets, unpacked("silero_vad.onnx"), more, threads, SpeechModel.poolMask)
     }
 
     /** [among]: the languages to choose among when [language] is not given, the likeliest first. [english]: the one to write in
@@ -99,7 +111,7 @@ internal object Ears {
 
     private object Native {
         init { System.loadLibrary("hexears") }
-        external fun open(path: ByteArray, vad: ByteArray, hark: ByteArray, threads: Int, cores: Long): Long
+        external fun open(path: ByteArray, assets: AssetManager?, vad: ByteArray, more: ByteArray, threads: Int, cores: Long): Long
         external fun close(session: Long)
         external fun cancel(job: Long)
         external fun decode(session: Long, pcm: ShortArray, count: Int, told: ByteArray, job: Long): ByteArray?

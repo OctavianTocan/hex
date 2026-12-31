@@ -1,3 +1,5 @@
-after: 29978153
-- Better: Qwen3-ASR, QwenCleo, Granite Speech 4.1, Canary-Qwen and Voxtral run on Blood STT too. That was the last of the big list: only TinyASR and Freya Miskal still have engines of their own.
-- Fixed: Granite Speech 4.1 wrote nothing for some noisy recordings. It writes the words now.
+after: 29978257
+- Better: TinyASR runs on Blood STT too, all twelve packs. Most are faster, and own words and choosing the language still work. Its older engine is out of the app.
+- Better: The small Whisper inside the app, used until another model is downloaded, runs on Blood STT: two to three times faster, and with noise it makes up far fewer words.
+- Better: The largest models need less memory and write a little faster.
+- Fixed: Two dictations cancelled right after each other, in two different apps, could make Hex take a good model for a broken one.
