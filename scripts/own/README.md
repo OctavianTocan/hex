@@ -24,6 +24,8 @@ word file extension and upstream attribution unchanged across renames.
 
 ## Release history
 
+Before a normal signed `own` build, the authorized signer prepares the private exact-source receipt described in [Android AGENTS](../../android/AGENTS.md). Use the actual tested revision and tracked scoped QA report, not a plan. `build.sh` checks the current source, binds the receipt to the signed APK and its actual package/SDK/version; `publish.sh` checks the same receipt and signed artifact before writing the feed. A stale or missing receipt identifies the repair. Ordinary Gradle development builds are unaffected. The private receipt remains on the signer and is not included in the APK or published manifest.
+
 The release build includes `assets/h4x-changelog.json`. Its first entry uses the same version
 name and epoch-minute code as the APK. Each new release collects Android notes since the
 last published revision. The builder reads the previous update manifest, falling back to

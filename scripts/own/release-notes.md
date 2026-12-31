@@ -1,3 +1,3 @@
-after: 29979180
-- New: Customize the predicted next-key cue with four shapes, four adaptive colors, intensity and five entrance-motion choices, with a live keyboard-style preview. Motion follows Android's motion and battery settings.
-- Better: Superseded predictions stop early instead of delaying new keystrokes. Optional local analytics count actual visible cues, abstentions and literal key agreement without saving typed characters.
+after: 29979211
+- Better: The optional floating dictation microphone has a visible drag handle, remembers its position, and lets you change its size, recording width and surface opacity. A smaller collapsed bar still pinches only its width; floating opacity also applies to its surface without fading the controls.
+- Better: The settings-file guide now explains retired settings, choices that must be made by hand and which models are supported rather than downloaded.
