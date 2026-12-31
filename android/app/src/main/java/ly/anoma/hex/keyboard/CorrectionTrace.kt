@@ -61,7 +61,18 @@ internal object CorrectionTrace {
             listOf(it.optString("reason"), it.optString("slip"), it.optString("language")).filter(String::isNotEmpty)
                 .joinToString(" · ") { part -> part.lowercase().replace('_', ' ') }
         }.eachCount().entries.sortedByDescending { it.value }.joinToString("\n") { (what, count) -> "$count × $what" }
-        return funnel+listOf(bySource,breakdown).filter(String::isNotBlank).joinToString("\n\n")
+        val comparisons=rows.filter{it.optString("reason") in setOf(Reason.DECODER_OPPORTUNITY.name,Reason.DECODER_CANDIDATE.name,Reason.CORRECTION_ON_SPACE.name,Reason.CORRECTION_ON_MARK.name)}
+            .groupBy{row->val selected=Regex("(?:^| )packs=(\\d+)").find(row.optString("settings"))?.groupValues?.get(1)?:"unknown"
+                row.optString("language").ifEmpty{"unknown"}+" · "+selected+" packs"}
+            .map{(setup,events)->val n=events.count{it.optString("reason")==Reason.DECODER_OPPORTUNITY.name}
+                val c=events.count{it.optString("reason")==Reason.DECODER_CANDIDATE.name}
+                val a=events.count{it.optString("reason") in setOf(Reason.CORRECTION_ON_SPACE.name,Reason.CORRECTION_ON_MARK.name)}
+                "$setup: $n opportunities, $c candidates, $a replacements"}.joinToString("\n")
+        val days=rows.filter{it.optLong("time")>0&&it.optString("reason") in setOf(Reason.DECODER_OPPORTUNITY.name,Reason.CORRECTION_ON_SPACE.name,Reason.CORRECTION_ON_MARK.name)}
+            .groupBy{it.optLong("time")/86_400_000L}.toSortedMap().entries.toList().takeLast(7).joinToString("\n"){(day,events)->
+                val n=events.count{it.optString("reason")==Reason.DECODER_OPPORTUNITY.name};val a=events.size-n
+                "${java.time.LocalDate.ofEpochDay(day)} UTC: $n opportunities, $a replacements"}
+        return funnel+listOf(comparisons,days,bySource,breakdown).filter(String::isNotBlank).joinToString("\n\n")
     }
 }
 

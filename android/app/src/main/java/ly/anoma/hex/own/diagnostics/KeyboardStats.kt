@@ -70,6 +70,11 @@ internal object KeyboardStats {
                 }
                 "$title\n$breakdown$latency"
             }.joinToString("\n\n")
-        return listOf(report, key).filter(String::isNotBlank).joinToString("\n\n")
+        val learning=records.filter{it.optString("task") in setOf("Typing habits","Typing dictionary","Typing learning eligibility","typing-learning")}
+        val counts=learning.asReversed().distinctBy{it.optString("task")+":"+it.optString("language")}.mapNotNull{row->
+            val fields=listOf("words","pairs","pending","fixes","providerEntries","packCandidates","javaHeapMiB").filter{row.has(it)}
+            if(fields.isEmpty())null else row.optString("language")+" · "+row.optString("task")+" · "+fields.joinToString(" · "){"$it ${row.optLong(it)}"}
+        }.joinToString("\n")
+        return listOf(counts,report,key).filter(String::isNotBlank).joinToString("\n\n")
     }
 }

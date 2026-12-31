@@ -44,7 +44,9 @@ internal object AnalyticsCopy {
             appendLine("corrections.jsonl: what autocorrect, picks and spacing did. \"slip\" is the kind of difference, never the letters.")
             appendLine("Times in it are rounded down to the minute.")
             appendLine("performance.jsonl: speed, source and outcome of predictions, dictation, grammar and rewriting, in milliseconds.")
-            appendLine("\"settings\" lists fixed switches and keyboard language codes.")
+            appendLine("\"settings\" lists fixed switches and keyboard language codes plus counts of enabled pack categories.")
+            appendLine("Decoder opportunities and candidates describe eligible word boundaries, not measured accuracy. The episode value links related outcomes within a run using a random namespace, not a user or device ID.")
+            appendLine("Learning records include bounded status categories and aggregate dictionary/habit counts, never entries. Dictionary timing and Java heap are recorded only with local analytics enabled.")
             appendLine("Not included: typed or spoken words, audio, tap positions, app names, profile names.")
         }
     }
