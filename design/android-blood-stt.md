@@ -23,10 +23,26 @@ recordings of FLEURS a language (8 clear and 8 noisy; Norwegian, Swedish and Kor
 | Parakeet v2 | English 7.4, 8.3 |
 | Parakeet Unified English | English 5.4, 5.1 |
 | Canary 1B Flash, Canary 1B v2 | English 5.7, 5.1 and 6.8, 6.5; Spanish 22.4, 22.1 and 6.2, 8.5 |
-| Canary 180M Flash | the same sentences on six recordings; its loader is new |
+| Canary 180M Flash | English 6.8, 7.7; Spanish 20.3, 15.2 |
+| Orukeet | English 5.1, 4.8; Spanish 5.9, 5.9 |
+| Fluid Speech Pro | English 6.0, 5.4; Spanish 5.4, 5.1 |
+| Parakeet Ultra | English 7.4, 7.1; Spanish 3.9, 3.9 |
+| Underdog Bark 3.0 Pro, Clean | English 6.8, 5.4 and 7.7, 8.9 |
+| Parakeet 1.1B English | English 9.8, 8.0 |
+| Nemotron Labs Unified | English 6.2, 5.7; Spanish 11.1, 9.0 |
+| Nemotron 3.5 | English 20.2, 20.5; Spanish 10.3, 9.8; Korean, by letters 15.6, 15.6 |
+| Nemotron Streaming English | English 21.4, 19.6 |
+| Cohere Transcribe 2 | English 4.8, 4.8; Spanish 2.6, 2.8 |
+| ivrit.ai Whisper large-v3-turbo | Hebrew 22.3, 24.1 |
+| Whisper large-v3 | English 6.8, 5.7; Spanish 6.7, 7.5 |
+| Whisper large-v3-turbo | English 8.3, 7.7; Spanish 6.4, 6.9 |
 
-**On the older engine until it is taught them:** Qwen3-ASR and QwenCleo, the first Cohere Transcribe, Nemotron 3.5 and Streaming English,
-Parakeet 1.1B English (it hears 10 s to each side only), GigaAM, Granite, Moonshine, SenseVoice, Voxtral, Canary-Qwen.
+The Whispers above Small were first run with only a second of silence after the voice, as Blood STT does, which made large-v3-turbo make up
+sentences behind a noisy voice (Spanish 17.5). They get all of their 30 s now, as on the older engine, and take as long as there; the numbers
+of the other large ones are from before that.
+
+**On the older engine until it is taught them:** Qwen3-ASR and QwenCleo, the first Cohere Transcribe,
+GigaAM, Granite, Moonshine, SenseVoice, Voxtral, Canary-Qwen.
 
 **What had to change before it could be the default:** quiet speech was taken for silence (4 of 12 recordings at -30 dB, now none), Parakeet
 v3 lost words said alone, and Whisper Small said such a word several times ("Vale Vale Vale": 33 words of 100 wrong in Spanish, now 14; the

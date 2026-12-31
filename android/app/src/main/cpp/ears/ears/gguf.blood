@@ -8,6 +8,8 @@ pub struct Gguf {
     num: Map<str, f64>,
     text: Map<str, str>,
     pub lists: Map<str, Vec<u64>>,
+    /// Lists of words, but for the pieces and other long ones.
+    pub names: Map<str, Vec<str>>,
     pub pieces: Vec<str>,
     /// Where the weights start in the file.
     data: u64,
@@ -128,6 +130,7 @@ pub fn Gguf.parse(b: [u8]) -> Gguf fails { ears.tensors.Wrong } {
     let num = Map.new<str, f64>()
     let texts = Map.new<str, str>()
     let lists = Map.new<str, Vec<u64>>()
+    let names = Map.new<str, Vec<str>>()
     let pieces = Vec.new<str>()
     for _ in 0..settings {
         let k = usual(text(b, mut r)?)
@@ -138,10 +141,12 @@ pub fn Gguf.parse(b: [u8]) -> Gguf fails { ears.tensors.Wrong } {
             let of = r.word(b)?
             let n = long(b, mut r)?
             if of == TEXT {
+                let few = Vec.new<str>()
                 for _ in 0..n {
                     let s = text(b, mut r)?
-                    if k == "tokenizer.ggml.tokens" { pieces.push(s) }
+                    if k == "tokenizer.ggml.tokens" { pieces.push(s) } else if n < 1000 { few.push(s) }
                 }
+                if few.len() > 0 { names.insert(k, few) }
             } else {
                 let at = r.take(b, n * size(of)?)?
                 if of == 4 || of == 5 {
@@ -170,7 +175,7 @@ pub fn Gguf.parse(b: [u8]) -> Gguf fails { ears.tensors.Wrong } {
         let kind = r.word(b)?
         t.insert(k, Tensor { n, cols, kind, at: long(b, mut r)? })
     }
-    Gguf { t, num, text: texts, lists, pieces, data: (r.at + 31) / 32 * 32, path: "" }
+    Gguf { t, num, text: texts, lists, names, pieces, data: (r.at + 31) / 32 * 32, path: "" }
 }
 
 pub fn Gguf.has(g: Gguf, k: str) -> bool { g.t.contains(k) }

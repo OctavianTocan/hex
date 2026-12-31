@@ -150,12 +150,12 @@ pub fn Whisper.hear(m: Whisper, x: [f32], known: Known) -> Said needs { ears.sto
         let all = m.hear_all(x, mut line, [], known.language)
         return std.mem.take(mut all[0])
     }
-    let (said, again) = m.write(x, known, known.told, rest_of(x.len()))
+    let (said, again) = m.write(x, known, known.told, rest_of(x.len(), m.d))
     let told: [u64] = known.told
     if told.len() > 0 && (again || ears.hints.misled(said.text, m.spell(told), x.len())) {
         // the user's own words did that, as they do before a short or an unclear recording: it hears it without them
         told = []
-        let second = m.write(x, known, told, rest_of(x.len()))
+        let second = m.write(x, known, told, rest_of(x.len(), m.d))
         said = second.0
         again = second.1
     }
@@ -164,9 +164,11 @@ pub fn Whisper.hear(m: Whisper, x: [f32], known: Known) -> Said needs { ears.sto
     m.write(x, known, told, FULL).0
 }
 
-/// How much silence a voice is given after it. After a long one, one second is enough. A word or two with so little made Whisper Small
+/// How much silence a voice is given after it. The large ones get all of their 30 s: with less they made up sentences behind a noisy
+/// voice (large-v3-turbo in Spanish, 17 words wrong of 100 instead of 6). Whisper Small doesn't. After a long one, one second is enough. A word or two with so little made Whisper Small
 /// say it several times ("Vale Vale Vale"): of 28 such recordings in Spanish 33 words of 100 were wrong, and 12 with this.
-fn rest_of(samples: u64) -> u64 {
+fn rest_of(samples: u64, d: u64) -> u64 {
+    if d > 768 { return FULL }
     let n = samples / HOP
     std.num.max(std.num.max(std.num.min(n + 384, 900), 640), n + REST) - n
 }
