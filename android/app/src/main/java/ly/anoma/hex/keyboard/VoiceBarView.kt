@@ -62,8 +62,9 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     }
 
     private var moving: MovingPill? = null
+    private val sceneClock=ly.anoma.hex.own.BackgroundFrameClock()
     private val backgroundFrames=if(small==null&&look.backgroundScene!=ly.anoma.hex.own.BackgroundScene.Off&&look.sceneStrength>0&&!look.scenePaused)
-        ly.anoma.hex.own.BackgroundFrames(this,look.backgroundScene,look.scenePaused)else null
+        ly.anoma.hex.own.BackgroundFrames(this,look.backgroundScene,look.scenePaused,sceneClock)else null
     override fun onVisibilityAggregated(isVisible:Boolean){super.onVisibilityAggregated(isVisible);backgroundFrames?.visibility(isVisible)}
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);backgroundFrames?.layout()}
     val undocked get() = moving?.floating == true
@@ -98,7 +99,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         orientation = HORIZONTAL
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         gravity = Gravity.CENTER_VERTICAL
-        background = Backdrop.of(context)
+        background = Backdrop.of(context,clock=sceneClock)
         setPadding(dp(8), dp(5), dp(8), dp(5))
         // The system's back and switcher buttons and gesture handle sit at the bottom of the IME window.
         setOnApplyWindowInsetsListener { _, insets ->

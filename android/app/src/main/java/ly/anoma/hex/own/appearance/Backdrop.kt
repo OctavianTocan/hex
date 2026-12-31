@@ -10,6 +10,7 @@ import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RenderNode
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -31,7 +32,8 @@ internal object Backdrop {
     const val CAP = 0xD0
     private var held: Pair<Long, Bitmap>? = null
 
-    fun of(context: Context,motion:BackgroundTouch?=null): Drawable {
+    fun of(context: Context, motion: BackgroundTouch? = null, clock: BackgroundFrameClock = BackgroundFrameClock(),
+           measure: () -> Boolean = { false }): Drawable {
         val colour = context.getColor(R.color.keyboard)
         val look = KeyLook(context)
         if (look.ground != Ground.Photo) held = null
@@ -43,7 +45,7 @@ internal object Backdrop {
         }
         if (look.backgroundScene == BackgroundScene.Off || look.sceneStrength == 0) return still
         val ink = ly.anoma.hex.keyboard.legibleOnKeyboard(colour, context.getColor(R.color.ink))
-        return Living(context, still, look.backgroundScene, colour, ink, context.getColor(R.color.accent), look.sceneStrength,!look.borders,look.sceneSpeed,look.scenePaused,motion)
+        return Living(still, look.backgroundScene, colour, ink, context.getColor(R.color.accent), look.sceneStrength,!look.borders,look.sceneSpeed,motion,clock,measure)
     }
 
     /** Beneath Android's own buttons. From Android 15 the keyboard itself reaches there; before, the bar is a strip of one colour. */
@@ -59,22 +61,64 @@ internal object Backdrop {
         return ColorUtils.setAlphaComponent(colour, minOf(Color.alpha(colour), alpha))
     }
 
-    private class Living(private val context: Context, private val still: Drawable, private val scene: BackgroundScene,
-                         base: Int, ink: Int, accent: Int, strength: Int, bare: Boolean, private val speed: Int,
-                         private val paused:Boolean,private val motion:BackgroundTouch?) : Drawable() {
-        private val painter=BackgroundPainter(scene,base,ink,accent,strength,bare,vivid=!bare)
-        private val safe=BackgroundPainter(scene,base,ink,accent,strength,true)
-        override fun onBoundsChange(bounds: Rect) { still.bounds = bounds }
+    private class Living(private val still: Drawable, scene: BackgroundScene, base: Int, ink: Int, accent: Int,
+                         strength: Int, bare: Boolean, private val speed: Int, private val motion: BackgroundTouch?,
+                         private val clock: BackgroundFrameClock, measure: () -> Boolean) : Drawable() {
+        private val painter = BackgroundPainter(scene,base,ink,accent,strength,bare,vivid=!bare)
+        private val safe = BackgroundPainter(scene,base,ink,accent,strength,true)
+        private val cache = SceneRecordingCache()
+        private val clip = Rect()
+        private var node: RenderNode? = null
+        private var hardwareFailed = false
+        private val stats = SceneDrawStats(scene,measure)
+        override fun onBoundsChange(bounds: Rect) { still.bounds = bounds; cache.invalidate() }
         override fun draw(canvas: Canvas) {
             still.draw(canvas)
-            val time=BackgroundFrames.time(context,scene,paused,speed)
-            if(motion?.hasPlane==true)painter.draw(canvas,bounds.left+motion.left,bounds.top+motion.top,motion.wide,motion.high,time,
-                motion.takeIf{BackgroundFrames.moving(context,scene,paused)},android.os.SystemClock.uptimeMillis())
-            else safe.draw(canvas,bounds.left.toFloat(),bounds.top.toFloat(),bounds.width().toFloat(),bounds.height().toFloat(),time)
+            val plane = motion?.hasPlane == true
+            val left = bounds.left + if (plane) motion!!.left else 0f
+            val top = bounds.top + if (plane) motion!!.top else 0f
+            val width = if (plane) motion!!.wide else bounds.width().toFloat()
+            val height = if (plane) motion!!.high else bounds.height().toFloat()
+            if (width <= 0f || height <= 0f || !canvas.getClipBounds(clip) ||
+                clip.left >= left + width || clip.right <= left || clip.top >= top + height || clip.bottom <= top) return
+            val art = if (plane) painter else safe
+            val touches = motion.takeIf { plane && clock.moving }
+            val time = clock.time(speed)
+            val began = stats.begin()
+            // A recording contains only the bounded scene, not keycaps, input or the system navigation band.
+            // The outer IME may redraw at the screen's full rate, but the art is built once per scene sample/geometry.
+            if (canvas.isHardwareAccelerated && !hardwareFailed) {
+                try {
+                    val layer = node ?: RenderNode("h4x background scene").also { node = it }
+                    val recorded = !layer.hasDisplayList() || !cache.matches(clock.revision,width,height,plane)
+                    if (recorded) {
+                        val w = kotlin.math.ceil(width).toInt(); val h = kotlin.math.ceil(height).toInt()
+                        layer.setPosition(0,0,w,h)
+                        // Within the plane budget, cache the actual rasterized scene as a compositing layer too.
+                        // Key feedback at full display rate then blends one unchanged scene instead of all its translucent paths.
+                        layer.setUseCompositingLayer(w.toLong()*h <= MAX_SCENE_LAYER_PIXELS,null)
+                        val recording = layer.beginRecording(w,h)
+                        try { art.draw(recording,0f,0f,width,height,time,touches,clock.sampledAt) }
+                        finally { layer.endRecording() }
+                        cache.record(clock.revision,width,height,plane)
+                    }
+                    val saved = canvas.save()
+                    try { canvas.translate(left,top); canvas.drawRenderNode(layer) }
+                    finally { canvas.restoreToCount(saved) }
+                    stats.end(began,recorded,false)
+                    return
+                } catch (_: RuntimeException) {
+                    // A software canvas or rejected hardware recording must retain the scene, not fail the keyboard.
+                    hardwareFailed = true; cache.invalidate(); node = null
+                }
+            }
+            art.draw(canvas,left,top,width,height,time,touches,clock.sampledAt)
+            stats.end(began,true,true)
         }
         override fun setAlpha(alpha: Int) = Unit
         override fun setColorFilter(filter: ColorFilter?) = Unit
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.OPAQUE
+        private companion object { const val MAX_SCENE_LAYER_PIXELS = 2_500_000L }
     }
 
     fun photo(context: Context): Bitmap? {
