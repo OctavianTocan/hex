@@ -7,6 +7,7 @@ import java.text.BreakIterator
 import ly.anoma.hex.keyboard.DeleteSlide
 import ly.anoma.hex.keyboard.DeleteDrag
 import ly.anoma.hex.keyboard.FieldWipe
+import ly.anoma.hex.keyboard.WipeTravel
 import ly.anoma.hex.keyboard.InputConnectionTarget
 import ly.anoma.hex.keyboard.KeyboardEngine
 import ly.anoma.hex.keyboard.PillPlacement
@@ -254,6 +255,12 @@ internal object Slide {
             }
         }
         var writes=0;val attempt=FieldWipe(4){writes++;true};check(attempt.owns(4,4)&&!attempt.owns(3,4));check(writes==0);check(attempt()&&!attempt()&&writes==1)
+        for (d in listOf(1f,1.5f,2f,3f,4f)) for (top in 0..1000 step 5) for (height in 20..200 step 10) for(y in 0..height step 5) {
+            val travel=WipeTravel.at(top.toFloat(),height.toFloat(),d,y.toFloat())
+            check(travel.top<=top+height/2f && travel.top>=0 && travel.distance>=1)
+            check(kotlin.math.abs(travel.distance-maxOf(1f,top+y-travel.top))<.001f)
+            cases++
+        }
         return cases
     }
 

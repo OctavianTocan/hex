@@ -6,15 +6,15 @@ import android.graphics.Rect
 import ly.anoma.hex.R
 
 /** An upward pull from Delete previews an entire, bounded, unchanged field. Nothing is selected during preview. */
-internal class WholeFieldSwipe(private val plane: KeyPlaneView, private val key: KeyCap, private var commit: FieldWipe?) {
+internal class WholeFieldSwipe(private val plane: KeyPlaneView, private val key: KeyCap, private var commit: FieldWipe?, contactY: Float) {
     private val d = plane.metrics.density
-    private val travel = maxOf(72f * d, key.height * 1.4f)
     private var amount = 0f
     private var armed = false
-    private val at = Rect()
+    private val at = Rect().also { key.getDrawingRect(it); plane.offsetDescendantRectToMyCoords(key,it) }
+    private val travel = WipeTravel.at(at.top.toFloat(),key.height.toFloat(),d,contactY)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     fun move(rise: Float) {
-        amount = (rise / travel).coerceIn(0f,1f)
+        amount = (rise / travel.distance).coerceIn(0f,1f)
         val next = commit != null && if (armed) amount > .82f else amount == 1f
         if (next != armed) { armed = next; plane.slideTick(); if (next) plane.announceForAccessibility(plane.context.getString(R.string.swipe_clear_lift)) }
         plane.invalidate()
@@ -29,7 +29,7 @@ internal class WholeFieldSwipe(private val plane: KeyPlaneView, private val key:
     fun draw(canvas: Canvas) {
         key.getDrawingRect(at); plane.offsetDescendantRectToMyCoords(key,at)
         val red = if (plane.resources.getBoolean(R.bool.light_bars)) 0xffb3261e.toInt() else 0xfff2b8b5.toInt()
-        val x = at.exactCenterX(); val y = at.exactCenterY(); val top = maxOf(4*d,y-travel)
+        val x = at.exactCenterX(); val y = at.exactCenterY(); val top = travel.top
         paint.style = Paint.Style.STROKE; paint.strokeCap = Paint.Cap.ROUND; paint.strokeWidth = 9*d
         paint.color = plane.caps.paints.popup; canvas.drawLine(x,top,x,y,paint)
         val handle = y - (y-top)*amount

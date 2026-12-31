@@ -34,3 +34,15 @@ internal class FieldWipe(val anchor: Int, private var commit: (() -> Boolean)?) 
         return now()
     }
 }
+
+/** The visible top is also the arming target. Start at the actual contact point, not at an assumed key center;
+ * on a short or folded keyboard the rail never asks the finger to go farther than its visible end. */
+internal data class WipeTravel(val top: Float, val distance: Float) {
+    companion object {
+        fun at(keyTop: Float, keyHeight: Float, density: Float, contactY: Float): WipeTravel {
+            val center = keyTop + keyHeight / 2f
+            val top = maxOf(4f * density, center - maxOf(72f * density, keyHeight * 1.4f)).coerceAtMost(center)
+            return WipeTravel(top, maxOf(1f, keyTop + contactY - top))
+        }
+    }
+}

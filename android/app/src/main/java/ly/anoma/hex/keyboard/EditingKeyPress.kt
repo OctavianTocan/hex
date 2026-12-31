@@ -233,7 +233,7 @@ internal class DeletePress(private val plane: KeyPlaneView) {
                 // inspect the entire draft for a normal Delete tap or if its upward feature is off.
                 if (!preparedWipe && feedback.swipeClear) {
                     preparedWipe = true
-                    heldWipe = WholeFieldSwipe(plane, key, plane.ime.engine.previewFieldWipe())
+                    heldWipe = WholeFieldSwipe(plane, key, plane.ime.engine.previewFieldWipe(), startY)
                 }
                 if (before == DeleteDrag.Axis.Side && next != before) restoreSide()
                 if (before == DeleteDrag.Axis.Up && next != before) heldWipe?.move(0f)
