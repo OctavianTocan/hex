@@ -12,22 +12,22 @@ class SteadyStripTest {
     private fun texts(slots: List<Suggestion?>) = slots.map { it?.text }
 
     @Test fun anUnknownWordIsLaidOutAsAfterThePause() {
-        // Before the pause: typed on the left, the likeliest completion on the right, where the fix won't take it.
+        // Before the pause: typed on the left and the likeliest completion in the middle, bold, as on Gboard.
         val strip = SteadyStrip()
         val early = strip.arrange("gon", listOf(word("gonna"), word("gone"), word("going")), typed("gon"), early = true)
-        assertEquals(listOf("gon", "gone", "gonna"), texts(early))
-        // The pause brings the fix to the middle; "gonna" stays where it was.
+        assertEquals(listOf("gon", "gonna", "gone"), texts(early))
+        // The pause brings the fix to the middle, and "gonna" makes room for it.
         val late = strip.arrange("gon", listOf(typed("gon"), fix("going"), word("gonna")))
         assertEquals(listOf("gon", "going", "gonna"), texts(late))
         assertEquals(Kind.Fix, late[1]?.kind)
     }
 
-    @Test fun aShownWordKeepsItsSlotWhileTheSameWordIsTyped() {
+    @Test fun theLikeliestWordTakesTheMiddleWhileTheSameWordIsTyped() {
         val strip = SteadyStrip()
         strip.arrange("gon", listOf(typed("gon"), fix("gone"), word("gonna")))
-        // "gonn": the model now ranks "gonna" first, which on its own would take the middle.
+        // "gonn": the model now ranks "gonna" first. The likeliest word is the bold one in the middle.
         val next = strip.arrange("gonn", listOf(typed("gonn"), word("gonna"), word("gonne")))
-        assertEquals(listOf("gonn", "gonne", "gonna"), texts(next))
+        assertEquals(listOf("gonn", "gonna", "gonne"), texts(next))
     }
 
     @Test fun anotherWordStartsAfresh() {
@@ -57,13 +57,13 @@ class SteadyStripTest {
         // what was typed on the left, where the strip before the pause showed it, and the next letter agrees.
         val strip = SteadyStrip()
         val early = strip.arrange("hel", listOf(word("hello"), word("help"), word("held")), typed("hel"), early = true)
-        assertEquals(listOf("hel", "help", "hello"), texts(early))
+        assertEquals(listOf("hel", "hello", "help"), texts(early))
         val late = strip.arrange("hel", listOf(word("hello"), word("help"), word("held")), typed("hel"))
-        assertEquals(listOf("hel", "help", "hello"), texts(late))
+        assertEquals(listOf("hel", "hello", "help"), texts(late))
         assertEquals(Kind.Typed, late[0]?.kind)
         val next = strip.arrange("help", listOf(word("helpful"), word("helped"), word("helping")), typed("help"), early = true)
         assertEquals(Kind.Typed, next[0]?.kind)
-        assertEquals(listOf("help", "helped", "helpful"), texts(next))
+        assertEquals(listOf("help", "helpful", "helped"), texts(next))
     }
 
     @Test fun withoutAnEarlyTypedSlotThePauseIsLaidOutAsTheModelPlacesIt() {

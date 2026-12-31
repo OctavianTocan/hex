@@ -213,7 +213,8 @@ class ElisionSuggestionTest {
         w.type(keys, "diagnostucs")
         val off = w.strip(autocorrect = false, nearWords = true)
         assertTrue(off.toString(), off.none { it.kind == Suggestion.Kind.Fix })
-        assertEquals(listOf("diagnostucs", "diagnostics"), off.map { it.text })
+        // h4x fills the third slot with the next near word.
+        assertEquals(listOf("diagnostucs", "diagnostics", "diagnostic"), off.map { it.text })
         assertEquals(listOf("diagnostucs"), w.strip(autocorrect = false).map { it.text })
         w.type(keys, "dont")
         assertTrue("don't" in w.strip(autocorrect = false, nearWords = true).map { it.text })

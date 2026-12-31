@@ -140,7 +140,7 @@ class KeyboardAuditFixesTest {
         var lastPage: KeyboardPage? = null
         var lastShown: List<Suggestion?> = emptyList()
         override fun showPage(page: KeyboardPage) { lastPage = page }
-        override fun shown(slots: List<Suggestion?>) { lastShown = slots }
+        override fun shown(slots: List<Suggestion?>, typed: String) { lastShown = slots }
         override fun undoDictation(shown: Boolean) {}
     }
 
@@ -196,6 +196,7 @@ class KeyboardAuditFixesTest {
             clock = { now },
             main = null,
             adaptiveTouch = { adaptive },
+            predictionSettings = { error("Nothing is measured here") },
         ).also {
             it.surface = surface
             val info = EditorInfo().apply {
@@ -270,7 +271,7 @@ class KeyboardAuditFixesTest {
         pick.engine.pickSuggestion("Hello")
         pick.editor.flushHostBefore()
         pick.engine.type(",")
-        assertEquals("Hello,", pick.editor.text.toString())
+        assertEquals("Hello, ", pick.editor.text.toString()) // with the space h4x puts after a mark
 
         // Swiped word + Backspace whole-word delete when before() lags right after endSwipe's commit.
         val sw = Harness("Hello")
@@ -370,7 +371,7 @@ class KeyboardAuditFixesTest {
         val h = Harness("say ")
         h.tap("teh")
         h.engine.type(".")
-        assertEquals("say the.", h.editor.text.toString())
+        assertEquals("say the. ", h.editor.text.toString()) // with the space h4x puts after a mark
         assertTrue(h.engine.canUndoAutocorrection)
 
         // Backspace immediately reverts "the." back to "teh".
@@ -378,19 +379,15 @@ class KeyboardAuditFixesTest {
         assertEquals("say teh", h.editor.text.toString())
         // Typing "." again keeps the restored word as "teh.".
         h.engine.type(".")
-        assertEquals("say teh.", h.editor.text.toString())
+        assertEquals("say teh. ", h.editor.text.toString())
 
-        // Rejecting the same correction a second time blocks it permanently.
+        // h4x: a correction taken back and kept once is not made again. Upstream asks for it twice.
         h.engine.type(" ")
         h.tap("teh")
         h.engine.type(",")
-        assertEquals("say teh. the,", h.editor.text.toString())
-        h.engine.delete()
-        assertEquals("say teh. teh", h.editor.text.toString())
+        // h4x: the capital after a full stop doesn't wait for the app to tell where the cursor is.
+        assertEquals("say teh. Teh, ", h.editor.text.toString())
         assertTrue(h.prefs.blocked("en", "teh", "the"))
-
-        h.engine.type("!")
-        assertEquals("say teh. teh!", h.editor.text.toString())
     }
 
     @Test fun explicitApostropheKeepsContractionTrackingWhilePreservingFrenchElisions() {
@@ -464,14 +461,13 @@ class KeyboardAuditFixesTest {
         assertEquals(0.75, stroke.travelledPitches(40.0, 60.0), 1e-6)
         assertTrue(stroke.withinPitches(1.0, 40.0, 60.0))
 
-        // DictationField: in-place restart on the same editor keeps current; normal start increments current.
+        // Hex keeps the dictation when the same editor starts again. h4x doesn't: a web view can do that for another field, so
+        // what was said is offered there instead (HexKeyboard.onStartInput).
         val field = DictationField()
         field.started("app.chat")
         val id = field.current
-        field.started("app.chat", sameField = true)
-        assertEquals(id, field.current)
         assertTrue(field.takes(id, connected = true, secure = false))
-        field.started("app.chat", sameField = false)
+        field.started("app.chat")
         assertFalse(field.takes(id, connected = true, secure = false))
     }
 }

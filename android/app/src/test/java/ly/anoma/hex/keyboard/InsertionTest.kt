@@ -777,10 +777,11 @@ class InsertionTest {
         assertEquals(CustomHeight.MIN, CustomHeight.clamp(10))
         assertEquals(CustomHeight.MAX, CustomHeight.clamp(400))
         assertEquals(105, CustomHeight.clamp(105))
-        // Gboard 18.6 on a 384 dp phone: 53 dp rows over Normal's 50.3, the 10 dp gap kept.
+        // A 384 dp phone: h4x starts from Gboard 18's 53 dp rows there, makes them KeyRows.TALLER
+        // (1.08) taller, and the gap is kept at every height.
         val rows = KeyRows.of(384f, landscape = false)
         val gboard = KeyboardHeight.scaled(rows, 1.05f)
-        assertEquals(52.8f, gboard.pitch, 0.1f)
+        assertEquals(53f * 1.08f * 1.05f, gboard.pitch, 0.1f)
         assertEquals(rows.gap, gboard.gap, 0.001f)
         for (step in KeyboardHeight.entries) assertEquals(step.of(rows), KeyboardHeight.scaled(rows, step.share))
     }
@@ -860,7 +861,7 @@ class InsertionTest {
     @Test fun feedbackWithAnEmailSendsItAndTheInstallId() {
         val draft = FeedbackDraft(" It \"froze\"\n", subject = "[test] Hi", kind = FeedbackKind.Problem, email = " a@b.co ")
         assertEquals("""{"subject":"[test] Hi","message":"It \"froze\"","category":"bug","email":"a@b.co","install_id":"id-1",""" +
-            """"app":{"name":"Hex","version":"0.2.2","build":"5"},"device":{"platform":"android","os":"Android 16",""" +
+            """"app":{"name":"h4x","version":"0.2.2","build":"5"},"device":{"platform":"android","os":"Android 16",""" +
             """"model":"Google Pixel 9","locale":"en-US"},"metadata":{"screen":"Home","channel":"play"}}""",
             FeedbackRequest(draft, feedbackContext, installId = { "id-1" }).payload)
     }
@@ -888,8 +889,8 @@ class InsertionTest {
             installId = { "" }, idempotencyKey = "k", boundary = "b")
         val body = String(request.body, Charsets.ISO_8859_1)
         assertEquals("--b\r\nContent-Disposition: form-data; name=\"payload\"\r\nContent-Type: application/json\r\n\r\n${request.payload}\r\n" +
-            "--b\r\nContent-Disposition: form-data; name=\"screenshot\"; filename=\"hex-1.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n\u0001\u0002\r\n" +
-            "--b\r\nContent-Disposition: form-data; name=\"screenshot\"; filename=\"hex-2.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n\u0003\r\n--b--\r\n", body)
+            "--b\r\nContent-Disposition: form-data; name=\"screenshot\"; filename=\"h4x-1.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n\u0001\u0002\r\n" +
+            "--b\r\nContent-Disposition: form-data; name=\"screenshot\"; filename=\"h4x-2.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n\u0003\r\n--b--\r\n", body)
         assertEquals(mapOf("Content-Type" to "multipart/form-data; boundary=b", "Idempotency-Key" to "k", "Accept" to "application/json"), request.headers)
     }
     @Test fun feedbackRetriesOnlyWhatBellhopSaysToRetry() {
