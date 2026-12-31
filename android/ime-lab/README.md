@@ -91,3 +91,19 @@ the frames from Finish until the idle row returns. Confirm the right check
 changes in place, the left cancel target stays fixed, and the glow clears before
 Undo appears. Repeat with Compact, Expanded, the voice bar and animations off.
 Accessibility snapshots alone cannot rule out a one-frame overlap.
+
+## Rich audio attachment and floating dictation
+
+`AudioEditor` is an additional disposable activity in the same **lab-only** APK. It has no network permission, no upload, no persistent audio or message sending; it reads the attachment through a temporary grant, validates the container and duration, and leaves its synthetic draft untouched. Its on-screen status reports actual commit calls, accepted attachments, whether a grant was requested successfully, bytes read, playback-capable audio metadata, unchanged draft, and attempted editor actions or Enter presses. Launch only on the reserved **isolated Android emulator**:
+
+```sh
+# Build the existing disposable APK with editor.sh (LAB must be an SSD-backed private directory).
+adb -s "$ANDROID_SERIAL" install -r "$LAB/editor/editor.apk"
+adb -s "$ANDROID_SERIAL" shell am start -n local.h4x.editor/.AudioEditor --es mode accept
+# The existing virtual-microphone helper validates the specific disposable AVD and refuses host mic access.
+"$H4X_PYTHON" speech-input.py
+```
+
+Only after the helper succeeds (host microphone disabled), tap Hex menu → **Record audio**. Inject synthetic silence (`"$H4X_PYTHON" speech-input.py --silence`), then tap Stop recording. Play/pause, Record again and Stop may be exercised; no real microphone is needed. Tap **Attach audio**. The report should show `calls=1 accepted=1 grant=true` with nonzero bytes/duration, `hasAudio=true draftUnchanged=true editorActions=0 enterKeys=0`. Recheck with the other modes using their buttons: `unsupported` advertises no MIME, offers **Share audio…**, with `calls=0`; `refuse` advertises `audio/mp4` but rejects it, reports `calls=1 accepted=0 grant=false`, and offers **Share audio…** only as a separate user action. The chooser can be opened and cancelled without picking any recipient. `secure` hides recording tools. A cancel, field change, or hide must not deliver audio. Use only a short synthetic sample; the host refuses samples larger than 1 MiB. Never run this microphone path on a personal or physical phone.
+
+For floating dictation, enable Floating dictation in Dictation animation settings, choose Standard and enable Preview at the cursor (and explicitly enable Let the message box grow for editor-native composing). Use the disposable multiline text editor and a **public** existing lab speech fixture; verify the mic becomes Cancel/waveform/Confirm while recording, partials appear, cancellation leaves the fixture unchanged, and confirmation inserts text without Editor action/Enter. On secure field, keyboard hide and restart, verify the floating control disappears. If an OEM rejects the token-attached popup, the ordinary keyboard strip is the fallback; report that separately rather than accepting a missing floating control as a pass.

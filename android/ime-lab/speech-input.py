@@ -1,5 +1,6 @@
 """Feed a public 16 kHz PCM sample to the disposable emulator's virtual microphone."""
 import os
+from contextlib import nullcontext
 from pathlib import Path
 import sys
 import time
@@ -30,12 +31,12 @@ def lab():
 def packets(path):
     fmt = emulator.AudioFormat(samplingRate=16000, channels=emulator.AudioFormat.Mono,
                                format=emulator.AudioFormat.AUD_FMT_S16, mode=emulator.AudioFormat.MODE_REAL_TIME)
-    with wave.open(path) as sample:
-        if (sample.getnchannels(), sample.getsampwidth(), sample.getframerate()) != (1, 2, 16000):
+    with (nullcontext(None) if path == "--silence" else wave.open(path)) as sample:
+        if sample is not None and (sample.getnchannels(), sample.getsampwidth(), sample.getframerate()) != (1, 2, 16000):
             raise ValueError("Expected 16 kHz mono PCM16")
         start = time.monotonic()
         for index in range(160):
-            block = sample.readframes(320)
+            block = bytes(640) if sample is None else sample.readframes(320)
             if len(block) != 640:
                 raise ValueError("Provide at least 3.2 seconds of speech")
             yield emulator.AudioPacket(format=fmt, audio=block)
