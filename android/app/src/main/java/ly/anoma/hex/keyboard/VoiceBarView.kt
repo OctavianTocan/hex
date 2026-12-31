@@ -61,6 +61,9 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         voiceClick { tap() }
     }
 
+    private var moving: MovingPill? = null
+    val undocked get() = moving?.floating == true
+
     init {
         if (small != null) float(small) else dock()
     }
@@ -83,8 +86,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         }
         setPadding(dp(8), dp(6), dp(8), dp(REST))
         orientation = VERTICAL
-        if (tools != null) addView(tools, LayoutParams(-1, tools.rowHeight).apply { bottomMargin = dp(6) })
-        addView(small, LayoutParams(-1, dp(VoicePill.HEIGHT)))
+        moving = MovingPill(this, small, tools, ::feel)
     }
 
     private fun dock() {
@@ -139,16 +141,25 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     /** Every button here is felt and heard as the strip's and the pages' are ([KeyboardView]). Where Dictation sounds has
      * its own sound for what the button does, that one plays instead of the click. */
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (small == null) feel(this,event)
+        return super.dispatchTouchEvent(event)
+    }
+    private fun feel(surface: android.view.ViewGroup, event: android.view.MotionEvent) {
         val action = event.actionMasked
         if (small?.leaving != true && (action == android.view.MotionEvent.ACTION_DOWN || action == android.view.MotionEvent.ACTION_POINTER_DOWN)) {
             val at = event.actionIndex
-            ButtonFeel.under(this, event.getX(at), event.getY(at))?.let { on ->
+            ButtonFeel.under(surface, event.getX(at), event.getY(at))?.let { on ->
                 val dictates = small?.dictates(on) ?: (on === doneKey || on === cancelKey && recording)
                 ButtonFeel.press(on, settings, sound = !(dictates && ly.anoma.hex.speech.SpeechPreferences(context).dictationSounds))
             }
         }
-        return super.dispatchTouchEvent(event)
     }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) moving?.schedule() else moving?.stop()
+    }
+    override fun onDetachedFromWindow() { moving?.stop(); super.onDetachedFromWindow() }
 
     // Swapped in under a shown keyboard, the bar has to ask where the system's bars are.
     override fun onAttachedToWindow() { super.onAttachedToWindow(); if (small != null) requestApplyInsets() }

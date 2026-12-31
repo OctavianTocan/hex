@@ -2,4 +2,12 @@
 <resources>
     <string name="floating_dictation">Floating dictation</string>
     <string name="floating_dictation_detail">Keep a small microphone above the keyboard. Tap to dictate, then cancel or insert the words. Choose Standard and enable Preview at the cursor in Live text settings for live words in supported editors. The control is only available while h4x is open.</string>
+    <string name="pill_move">Move collapsed keyboard. Hold the middle and drag, or pinch to change its width.</string>
+    <string name="pill_up">Move up</string>
+    <string name="pill_down">Move down</string>
+    <string name="pill_left">Move left</string>
+    <string name="pill_right">Move right</string>
+    <string name="pill_narrow">Make narrower</string>
+    <string name="pill_wide">Make wider</string>
+    <string name="pill_dock">Dock at the bottom</string>
 </resources>
