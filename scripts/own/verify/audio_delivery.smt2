@@ -1,0 +1,21 @@
+; One explicit delivery action with a captured editor. The Android app checks the editor again after synchronous commit.
+(set-logic QF_UF)
+(declare-const explicit Bool)(declare-const fresh Bool)(declare-const ready Bool)
+(declare-const supported Bool)(declare-const accepted Bool)(declare-const remains-active Bool)(declare-const chooser-accepted Bool)
+(define-fun allowed () Bool (and explicit fresh ready))
+(define-fun attempt () Bool (and allowed supported))
+(define-fun inserted () Bool (and attempt accepted))
+(define-fun chooser () Bool (and allowed (not inserted) remains-active))
+(define-fun shared () Bool (and chooser chooser-accepted))
+; Never insert without advertised MIME or an explicit ready action; never open a chooser after acceptance or editor loss.
+(push)(assert (and attempt (or (not allowed) (not supported))))(check-sat)(pop)
+(push)(assert (and inserted chooser))(check-sat)(pop)
+(push)(assert (and chooser (not remains-active)))(check-sat)(pop)
+(push)(assert (and (not explicit) (or attempt chooser)))(check-sat)(pop)
+(push)(assert (and allowed supported (not accepted) remains-active (not chooser)))(check-sat)(pop)
+(push)(assert (and allowed (not supported) remains-active (or attempt (not chooser))))(check-sat)(pop)
+(push)(assert (and inserted shared))(check-sat)(pop)
+; Intentional witnesses: supported editor success, fallback from rejection and fallback from unsupported MIME all reachable.
+(push)(assert inserted)(check-sat)(pop)
+(push)(assert (and attempt (not accepted) chooser shared))(check-sat)(pop)
+(push)(assert (and (not supported) chooser shared))(check-sat)(pop)

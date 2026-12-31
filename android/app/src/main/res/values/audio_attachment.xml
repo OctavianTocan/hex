@@ -12,6 +12,5 @@
     <string name="audio_permission">Allow microphone access for h4x in Android app permissions.</string>
     <string name="audio_record_failed">Couldn’t record audio. Try again.</string>
     <string name="audio_preview_failed">Couldn’t play the recording.</string>
-    <string name="audio_not_supported">This app doesn’t accept audio from the keyboard. Use Share audio to choose an app.</string>
     <string name="audio_share_failed">Couldn’t open sharing. Your recording is still here.</string>
 </resources>

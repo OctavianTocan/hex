@@ -22,11 +22,15 @@ ANCHORS = {
         'connection === ime.currentInputConnection', 'ime.acceptsPaste(session)', 'allowed(ime)',
         'Manifest.permission.RECORD_AUDIO', 'private val drafts = File(ime.cacheDir, "voice-attachment-drafts")',
         'if (recorder != null) return', 'if (!saved || file?.length()',
-        'ClipDescription.compareMimeTypes(MIME, it)', 'if (!shareOnly)',
+        'ClipDescription.compareMimeTypes(MIME, it)', 'delivery.route(acceptsAudio(), ::canDeliver', 'if (!unmarked || !canDeliver()) false else', 'if (!canDeliver()) return@runCatching false',
         'connection?.commitContent', 'InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION',
-        'if (accepted) return leave()', 'shareOnly = true; buttons(); tell(R.string.audio_not_supported)',
+        'if (!accepted) retained = false', 'AudioDelivery.Result.Inserted, AudioDelivery.Result.Shared -> leave()', 'if (!delivery.available) return',
         'Intent.createChooser(share', 'Intent.FLAG_GRANT_READ_URI_PERMISSION',
         'if (!retained) file?.delete()', 'removeCallbacks(tick)', 'MeetingLink.live == null', 'AnnotateLink.live == null',
+    ),
+    "AudioDelivery.kt": (
+        "if (!available) return Result.Ignored", "!active() -> retire(Result.Stale)",
+        "supported && commit() -> retire(Result.Inserted)", "share() -> retire(Result.Shared)", "finally { delivering = false }",
     ),
     "FloatingDictation.kt": (
         'PopupWindow(content', 'isTouchable = true', 'isOutsideTouchable = false', 'isTouchModal = false',
@@ -53,6 +57,10 @@ def linked_sources():
         if missing:
             raise AssertionError(f"Review model against changed {name}: {missing}")
         print(f"source {name}: {len(anchors)} anchors sha256={hashlib.sha256(data).hexdigest()}")
+    audio = (JAVA / 'AudioAttachmentBar.kt').read_text()
+    assert audio.count('connection?.commitContent') == 1 and audio.count('Intent.createChooser(share') == 1
+    assert 'InputContentInfo(uri,' in audio and 'putExtra(Intent.EXTRA_STREAM, uri)' in audio
+    assert 'performEditorAction' not in audio and 'sendKeyEvent' not in audio
     provider = (ROOT / 'android/app/src/main/res/xml/words_files.xml').read_text()
     assert 'path="voice-attachments/"' in provider and 'voice-attachment-drafts' not in provider
 
@@ -129,12 +137,17 @@ def transitions(s, broken=""):
             elif s.mime == 1:
                 yield "attach tap accepted", replace(s, audio="delivered", file="granted", transfer="editor")
             elif s.mime == 2:
-                refused = replace(s, audio="ready", share_only=True, file="pending")
-                if broken == "implicit_share":
-                    refused = replace(refused, audio="delivered", file="granted", transfer="chooser")
-                yield "attach tap refused", refused
+                refused = replace(s, audio="ready", file="pending")
+                yield "attach tap refused: chooser accepted", replace(refused, audio="delivered", file="granted", transfer="chooser")
+                yield "attach tap refused: chooser failed", refused
+                # The original editor may disappear during synchronous commitContent; never follow its replacement.
+                yield "attach tap refused: editor gone", replace(retire(s), editor=1-s.editor)
+                if broken == "stale_fallback":
+                    yield "attach tap refused: editor gone", replace(refused, audio="delivered", file="granted", transfer="chooser", editor=1-s.editor)
             elif broken == "no_mime":
                 yield "attach tap accepted", replace(s, audio="delivered", file="granted", transfer="editor")
+    if broken == "implicit_share" and s.audio == "ready":
+        yield "automatic chooser", replace(s, audio="delivered", file="granted", transfer="chooser")
     if s.audio in ("recording", "ready", "preview", "delivered"):
         discarded = close_audio(s)
         if broken == "cancel_leaks" and s.transfer == "none":
@@ -167,7 +180,8 @@ def invariant(previous, event, s, broken):
         if s.transfer == "editor":
             assert event == "attach tap accepted" and previous.mime == 1 and not previous.share_only, "unadvertised/non-explicit attachment"
         else:
-            assert event == "share tap chooser accepted" and previous.share_only, "refusal implicitly opened the chooser"
+            assert ((event == "share tap chooser accepted" and previous.share_only and previous.mime == 0) or
+                    (event == "attach tap refused: chooser accepted" and not previous.share_only and previous.mime == 2 and s.editor == previous.editor)), "chooser outside an explicit unsupported/rejected attachment in the same editor"
     if s.float_phase != "idle":
         assert can_capture(s) and s.float_owner == s.editor, "floating take kept beyond its editor or window"
         assert s.audio == "idle", "two microphone/preview owners"
@@ -177,7 +191,7 @@ def invariant(previous, event, s, broken):
         assert event == "final arrives" and previous.float_phase == "transcribing" and can_capture(previous), "unconfirmed floating text insertion"
     if event == "capture partial":
         assert s.transfer == previous.transfer and s.inserted == previous.inserted
-    # An unadvertised destination always routes to a separately tapped Share button.
+    # An unadvertised destination routes straight to the chooser on its explicit attachment tap.
     if s.audio in ("recording", "ready", "preview") and s.mime == 0:
         assert s.share_only, "unadvertised MIME entered direct-attach path"
 
@@ -196,11 +210,11 @@ def explore(broken=""):
                 invariant(before, event, after, broken)
             except AssertionError as fault:
                 return (len(seen), edges, trace + (event,), str(fault))
-            if event in ("attach tap accepted", "attach tap refused", "share tap chooser accepted", "discard/close", "capture partial", "final arrives", "popup rejects token"):
+            if event in ("attach tap accepted", "attach tap refused: chooser accepted", "attach tap refused: chooser failed", "attach tap refused: editor gone", "share tap chooser accepted", "discard/close", "capture partial", "final arrives", "popup rejects token"):
                 witnesses.add(event)
             if after not in seen:
                 seen.add(after); queue.append((after, trace + (event,)))
-    assert len(witnesses) == 7, f"Unreachable outcomes: {witnesses}"
+    assert len(witnesses) == 9, f"Unreachable outcomes: {witnesses}"
     return len(seen), edges, (), ""
 
 
@@ -208,8 +222,8 @@ if __name__ == "__main__":
     linked_sources()
     states, edges, path, reason = explore()
     assert not reason, f"reference violation: {path}: {reason}"
-    print(f"bounded finite-state reference: {states} states, {edges} edges, seven reachability witnesses, no invariant violations")
-    for negative in ("stale_owner", "implicit_share", "cancel_leaks", "auto_send", "no_mime"):
+    print(f"bounded finite-state reference: {states} states, {edges} edges, nine reachability witnesses, no invariant violations")
+    for negative in ("stale_owner", "implicit_share", "stale_fallback", "cancel_leaks", "auto_send", "no_mime"):
         _, _, path, reason = explore(negative)
         assert reason, f"negative control was not detected: {negative}"
         print(f"negative control {negative}: {reason}; {' -> '.join(path)}")
