@@ -100,13 +100,19 @@ internal class ModelStore internal constructor(private val name: String, interna
     fun verified(context: Context) = verifiedIn(context.noBackupFilesDir)
     internal fun verifiedIn(dir: File): File? {
         val file = installedIn(dir) ?: return null
-        if (checked == file) return file
+        val mine = synchronized(this) { if (checked == file) return file; generation }
         val digest = MessageDigest.getInstance("SHA-256")
-        val ok = runCatching { file.inputStream().use { input -> pump(input) { buffer, count -> digest.update(buffer, 0, count) } } }.isSuccess &&
-            digest.digest().joinToString("") { "%02x".format(it) } == hash
-        if (ok) { checked = file; return file }
-        synchronized(this) { file.delete(); if (!running) progress.value = State.Available }
-        return null
+        // Inability to finish reading is not evidence that the file is corrupt.
+        try { file.inputStream().use { input -> pump(input) { buffer, count -> digest.update(buffer, 0, count) } } }
+        catch (_: IOException) { return null }
+        catch (_: SecurityException) { return null }
+        val matches = digest.digest().joinToString("") { "%02x".format(it) } == hash
+        return synchronized(this) {
+            // A newer transfer may now own this path; the bytes just read do not describe it.
+            if (generation != mine) null
+            else if (matches) { checked = file; file }
+            else { if (file.delete() && !running) progress.value = State.Available; null }
+        }
     }
 
     /** Removes the file and any partial download, stopping a transfer in progress; [state] is Available again. */

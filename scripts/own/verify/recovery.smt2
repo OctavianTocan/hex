@@ -1,0 +1,20 @@
+; Z3, unbounded integer versions/counts and uninterpreted installation paths.
+; 0 identifies a bundled warm handle, -1 no handle or no file. Paths are positive.
+(set-logic QF_LIA)
+(declare-const count Int) (declare-const wrote Bool)
+(define-fun marked () Int (+ 1 (ite (< count 0) 0 (ite (> count 1) 1 count))))
+(define-fun finish () Int (ite wrote 0 (ite (< count 0) 0 (ite (> count 2) 2 count))))
+(push) (assert (or (< marked 1) (> marked 2))) (check-sat) (pop)
+(push) (assert (xor (= marked 2) (>= count 1))) (check-sat) (pop)
+(push) (assert (and (>= count 0) (<= count 2) (not wrote) (not (= finish count)))) (check-sat) (pop)
+(push) (assert (and wrote (not (= finish 0)))) (check-sat) (pop)
+(declare-const warm Int) (declare-const installed Int) (declare-const failed Int)
+(assert (and (>= warm -1) (or (= installed -1) (> installed 0)) (or (= failed -1) (> failed 0))))
+(define-fun reuse () Bool (or (= warm (ite (= installed -1) 0 installed))
+                               (and (= warm 0) (> installed 0) (= installed failed))))
+(push) (assert (and (= warm -1) reuse)) (check-sat) (pop)
+(push) (assert (and (= warm 0) (> installed 0) (not (= failed installed)) reuse)) (check-sat) (pop)
+(push) (assert (and (= warm 0) (> installed 0) (= failed installed) (not reuse))) (check-sat) (pop)
+; Witnesses: leaving the mark after a caught exception can disable the default; ignoring a warm fallback reloads every time.
+(push) (assert (and (= count 1) (not wrote) (= marked 2) (= finish 1))) (check-sat) (pop)
+(push) (assert (and (= warm 0) (> installed 0) (= failed installed) reuse)) (check-sat) (pop)

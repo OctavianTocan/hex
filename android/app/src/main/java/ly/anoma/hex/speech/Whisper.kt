@@ -76,6 +76,8 @@ internal object SpeechModel {
     private var handle = 0L
     /** The loaded model: the downloaded file's path, "" for the bundled one, null for none. */
     private var loaded: String? = null
+    /** Verified download that failed in this warm session. Keep its file; retry after release. */
+    private var bundledFor: String? = null
     /** Faster English dictation's session, while it is the model loaded. */
     private var english = 0L
     /** One of Hex's own files on Blood STT ([Ears]), with its name; the two handles are then 0. */
@@ -266,14 +268,14 @@ internal object SpeechModel {
         decodeStarts()
         // whisper.cpp's timings belong to this decode only once one ran; with no model they are an earlier one's.
         if (handle != 0L) whisperRan = true
-        modelUsed = if (small) "Whisper Small" + Ears.older(app, SMALL) else "Whisper Tiny" + Ears.older(app, TINY)
+        modelUsed = standardName(app, small)
         var bytes = if (handle != 0L) Whisper.decode(handle, small, pcm, count, threads, language, translate, prompt, job) else null
-        // Unusable downloaded weights are removed and fall back to the bundled model.
+        // A failed native decode is not a failed checksum. Retry this utterance with Tiny; keep the download.
         if (bytes == null && small && job !in abandoned) {
+            val tried = loaded
             unload()
-            modelUsed = "Whisper Tiny" + Ears.older(app, TINY)
-            ModelStore.small.delete(app)
-            if (open(app, null)) { whisperRan = true; bytes = Whisper.decode(handle, false, pcm, count, threads, language, translate, prompt, job) }
+            if (bundled(app, tried)) { whisperRan = true; bytes = Whisper.decode(handle, false, pcm, count, threads, language, translate, prompt, job) }
+            modelUsed = standardName(app, false)
         }
         return bytes?.decodeToString()?.trim()
     }
@@ -342,15 +344,21 @@ internal object SpeechModel {
     /** Returns whether the downloaded model is the one loaded. */
     private fun load(app: Context): Boolean {
         val installed = ModelStore.small.installed(app)?.absolutePath
-        if (handle != 0L && loaded == (installed ?: "")) return installed != null
+        if (handle != 0L && Recovery.reuse(loaded, installed, bundledFor)) return loaded != ""
         unload(); freeEnglish()
         val path = ModelStore.small.verified(app)?.absolutePath
-        if (path != null) {
-            if (open(app, path)) return true
-            ModelStore.small.delete(app)
-        }
-        open(app, null)
+        if (path != null && open(app, path)) return true
+        bundled(app, path)
         return false
+    }
+
+    private fun bundled(app: Context, tried: String?): Boolean =
+        open(app, null).also { ready -> bundledFor = tried.takeIf { ready } }
+
+    private fun standardName(app: Context, small: Boolean): String {
+        if (small) return "Whisper Small" + Ears.older(app, SMALL)
+        val kept = if (bundledFor != null) " · downloaded Whisper Small kept for retry" else ""
+        return "Whisper Tiny" + Ears.older(app, TINY) + kept
     }
 
     private fun open(app: Context, path: String?): Boolean {
@@ -368,7 +376,7 @@ internal object SpeechModel {
         if (blood != 0L) Ears.free(blood)
         blood = 0L; bloodFor = ""
         if (handle != 0L) Whisper.free(handle)
-        handle = 0L; loaded = null
+        handle = 0L; loaded = null; bundledFor = null
     }
 
     /** Whether [name], one of Hex's own files, is open on Blood STT: opens it there if it can. [store]: null for the one in the app. */
