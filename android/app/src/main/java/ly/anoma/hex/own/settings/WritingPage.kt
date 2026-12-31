@@ -79,7 +79,7 @@ internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: (
         else -> phraseStatus(preference, nano, words, layout?.layoutCode)
     }, ghost)
     var revision by remember { mutableIntStateOf(0) }
-    key(nano, files, revision) {
+    key(nano, files, revision, OneModel.changes) {
         for (review in listOf(true, false)) {
             val name = writingName(context, review)
             val chosen = PhoneWriter.choice(context, review)
@@ -179,15 +179,16 @@ internal fun WriterPage(grammar: Boolean) {
     val changed = { revision++; Unit }
     val nano by PhoneWriter.status.collectAsState()
     val files = Writer.entries.map { it.model.store.state.collectAsState().value }
-    val choice = remember(grammar, revision, files) { PhoneWriter.choice(context, grammar) }
+    val task = if (grammar) Task.grammar else Task.rewrite
+    val choice = remember(grammar, revision, files, OneModel.changes) { PhoneWriter.choice(context, grammar) }
     val role = stringResource(if (grammar) R.string.grammar else R.string.own_rewrite)
-    key(nano, files, revision) {
+    key(nano, files, revision, OneModel.changes) {
         Card {
             Entry(stringResource(if (grammar) R.string.grammar_model_task else R.string.rewrite_model_task),
                 stringResource(if (grammar) R.string.grammar_model_detail else R.string.rewrite_model_detail), noteLines = Int.MAX_VALUE)
             Rule()
             ly.anoma.hex.ChoiceRow(stringResource(R.string.models_auto), if (choice == null) writingName(context, grammar) else null, choice == null, factory = true) {
-                PhoneWriter.choose(context, grammar, null); changed()
+                OneModel.take(context, task, "")
             }
             if (choice != null) {
                 val reason = when {
@@ -213,7 +214,9 @@ internal fun WriterPage(grammar: Boolean) {
         }
     }
     Heading(R.string.local_for_role)
-    Label(stringResource(R.string.local_explained, role) + "\n" + stringResource(R.string.writer_order), size = 14, muted = true, mod = Modifier.padding(horizontal = 12.dp))
+    Label(stringResource(R.string.one_writing, role, stringResource(if (grammar) R.string.own_rewrite else R.string.grammar)) + "\n" + stringResource(R.string.writer_order),
+        size = 14, muted = true, mod = Modifier.padding(horizontal = 12.dp))
+    Spares(task)
     if (!Language.able) Card { Entry(stringResource(R.string.models_device)) }
     // Nobody has scored these on one test, so they stand by size: the downloaded ones, those the phone has room for, the rest.
     val offered = remember(files) { Writer.entries.filter { grammar || !it.grammarOnly }.sortedByDescending { it.model.bytes } }
@@ -234,6 +237,9 @@ private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = nu
     val state by model.store.state.collectAsState()
     var broken by remember { mutableStateOf(model.broken(context)) }
     val size = stringResource(R.string.own_model_mb, model.store.megabytes)
+    val task = if (grammar) Task.grammar else Task.rewrite
+    val chosen = if (writer == null) null else remember(revision, state, grammar, OneModel.changes) { PhoneWriter.choice(context, grammar) }
+    val next = writer != null && remember(grammar, OneModel.changes) { OneModel.next(context, task) } == writer.name
     val note = when (val now = state) {
         State.Available -> FileStatus(state) + " · " +
             if (!model.roomy(context)) stringResource(R.string.own_writing_small, size) else size
@@ -257,7 +263,8 @@ private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = nu
                 writer.grammarOnly -> stringResource(R.string.guide_grammar_lang)
                 else -> stringResource(R.string.guide_writer_short)
             }
-            Entry(stringResource(title), listOfNotNull(stringResource(detail), language, note).joinToString("\n"),
+            val after = if (next) stringResource(R.string.one_next, stringResource(chosen?.title ?: R.string.models_auto)) else null
+            Entry(stringResource(title), listOfNotNull(stringResource(detail), language, note, after).joinToString("\n"),
                 noteLines = Int.MAX_VALUE)
         }
         if (state == State.Ready) {
@@ -279,33 +286,22 @@ private fun Fetch(model: Language, title: Int, detail: Int, writer: Writer? = nu
             else -> Purpose.Rewrite
         })
         if (!Language.able) return@Column
-        if (state is State.Loading) ProgressMeter((state as State.Loading).received, model.bytes)
         Column(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
-            when (state) {
-                State.Available -> Action(stringResource(R.string.models_download, size)) { model.store.download(context) }
-                State.Ready -> {
-                    if (broken) Action(stringResource(R.string.own_model_again)) { model.forgive(context); broken = false; changed() }
-                    if (!broken && writer != null) {
-                        val role = stringResource(if (grammar) R.string.grammar else R.string.own_rewrite)
-                        val chosen = remember(revision, state, grammar) { PhoneWriter.choice(context, grammar) == writer }
-                        Pick(stringResource(if (chosen) R.string.models_now else R.string.models_action, role), chosen) {
-                            PhoneWriter.choose(context, grammar, writer); changed()
-                        }
-                        if (!writer.grammarOnly && PhoneWriter.choice(context, !grammar) == writer)
-                            Label(stringResource(R.string.used_by_other, stringResource(if (grammar) R.string.own_rewrite else R.string.grammar)), size = 14, muted = true)
-                    }
-
-                }
-                State.WaitingForWifi -> {
-                    Action(stringResource(R.string.own_model_mobile)) { model.store.useMobileData(context) }
-                    ConfirmAction(stringResource(R.string.discard_model_download), stringResource(title)) { model.delete(context) }
-                }
-                is State.Loading -> ConfirmAction(stringResource(R.string.discard_model_download), stringResource(title)) { model.delete(context) }
-                is State.Retry -> {
-                Action(stringResource(R.string.own_model_again)) { model.store.download(context) }
-                ConfirmAction(stringResource(R.string.discard_model_download), stringResource(title)) { model.store.discardPartial(context) }
+            if (state == State.Available) {
+                if (writer == null) Action(stringResource(R.string.models_download, size)) { model.store.download(context) }
+                else Action(stringResource(R.string.one_download, size)) { OneModel.take(context, task, writer.name) }
             }
+            if (state == State.Ready) {
+                if (broken) Action(stringResource(R.string.own_model_again)) { model.forgive(context); broken = false; changed() }
+                else if (writer != null) {
+                    val role = stringResource(if (grammar) R.string.grammar else R.string.own_rewrite)
+                    val on = chosen == writer
+                    Pick(stringResource(if (on) R.string.models_now else R.string.models_action, role), on) { OneModel.take(context, task, writer.name) }
+                    if (!writer.grammarOnly && PhoneWriter.choice(context, !grammar) == writer)
+                        Label(stringResource(R.string.used_by_other, stringResource(if (grammar) R.string.own_rewrite else R.string.grammar)), size = 14, muted = true)
+                }
             }
+            Downloading(model.store, state, stringResource(title)) { if (next) OneModel.leave(context, task) else model.delete(context) }
         }
     }
 }

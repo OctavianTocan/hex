@@ -280,7 +280,6 @@
     <string name="selected_model">Selected · %1$s</string>
     <string name="auto_options">Automatic for Grammar and Rewrite</string>
     <string name="local_for_role">Choose a specific model</string>
-    <string name="local_explained">Download once, then tap Use for %1$s. Both writing tools can share the same file. Selecting it here changes only %1$s.</string>
     <string name="used_by_other">Also selected for %1$s</string>
     <string name="voice_now">Dictating in %1$s</string>
     <string name="voice_chosen_pending">Selected · download to use</string>

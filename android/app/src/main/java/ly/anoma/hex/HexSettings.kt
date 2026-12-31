@@ -548,7 +548,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Entry(stringResource(R.string.own_model), value = own(Page.Model), action = { open(Page.Model) },
                                 defaultLabel = stringResource(R.string.models_auto))
                             // Hex's own model, only while there is something to say about its download.
-                            if (model != ModelStore.State.Ready) {
+                            if (model != ModelStore.State.Ready && Models.chosen(context).isEmpty()) {
                                 val action = modelAction(model)
                                 Rule(); Entry(stringResource(R.string.model_title), modelStatus(model), action?.let { stringResource(it) } ?: "",
                                     if (action != null) download else null)
@@ -674,7 +674,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 }
                                 if (discard) ly.anoma.hex.own.ConfirmDialog(stringResource(R.string.discard_model_download),
                                     { discard = false }) { discard = false; toggleEnglish(false) }
-                                if (fastEnglish) {
+                                // With a model of one's own there is only that one.
+                                if (fastEnglish && (english != ModelStore.State.Available || Models.chosen(context).isEmpty())) {
                                     Rule()
                                     // The download starts on this tap, with its size on the row, or by itself when Labs › Pick the
                                     // English model for this phone chose it. Like the first model's, it waits for Wi-Fi on a

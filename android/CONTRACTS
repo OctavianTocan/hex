@@ -11,8 +11,12 @@ Vocabulary packs MUST be off until chosen, MUST be choosable together in any num
 Source: Tavi, vocabulary packs and several at once, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] installed-model-removal
-Installed model deletion MUST require independent, named confirmation explaining shared effects. Removing a speech pin MUST preserve the selection. Removing a writer MUST clear matching choices for both tasks. Removing Faster English MUST preserve manual opt-out.
+Installed model deletion by hand MUST require independent, named confirmation explaining shared effects. Removing a speech pin MUST preserve the selection. Removing a writer MUST clear matching choices for both tasks. Removing Faster English MUST preserve manual opt-out.
 Source: Tavi, approved compact picker proposal, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] one-model
+Dictation, Grammar, Rewrite and each language that is read aloud MUST each keep one downloaded model (Automatic dictation: Hex's own two). The model before MUST go on working until the new one is whole, and MUST then be deleted without a question, unless another of them uses it or a meeting or an annotation that runs began with it. The page MUST say so before anyone changes. Models from before this rule MUST be named and go with the next change or a tap, never by themselves.
+Source: Tavi, "only allow one model for each feature downloaded", 2026-12-31.
 
 @cc [owner:OctavianTocan,label:android] punctuation-boundary
 With automatic punctuation spacing enabled, typing a word before a separated suffix MUST preserve the suffix separator and provide one gap after the punctuation cluster. Consuming a picked or borrowed space MUST NOT arm double-space period.
