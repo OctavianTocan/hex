@@ -62,7 +62,7 @@ internal object SettingsFile {
             if (path == "format" || path == SettingsSchema.PRESET) continue
             val setting = known[path]
             if (setting == null) {
-                problems += Problem(one.line, "There is no setting \"$path\"" + near(path, known.keys + SettingsSchema.PRESET).ifEmpty { "." })
+                problems += Problem(one.line, SettingsSchema.moved[path]?.let { "\"$path\" is part of \"$it\" now." } ?: "There is no setting \"$path\"" + near(path, known.keys + SettingsSchema.PRESET).ifEmpty { "." })
                 continue
             }
             try { wanted[setting] = setting.takes.stored(one.value) }

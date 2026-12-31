@@ -64,8 +64,8 @@ the block. Send one block, because h4x reads only the first.
   have now unless they send the guide.
 - **Models aren't downloaded by a file.** Choosing one that isn't on the phone
   leaves dictation without it until they download it in the app.
-- **`look.smart_font`** isn't for the keys. It only shows dictations on h4x's home
-  in a font that marks them up, such as `"slop_sans"`. For the keys use `look.font`.
+- **`look.font`** has smart fonts too, such as `"geist_everything"` or `"slop_sans"`.
+  They also mark up what is dictated on h4x's home. On the keys they are plain.
 - **`look.font_weight`** takes 100 to 900, but fonts differ. Google Sans has 400
   to 700; a weight it lacks falls back to its nearest.
 
