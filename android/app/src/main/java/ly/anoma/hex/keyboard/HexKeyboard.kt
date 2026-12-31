@@ -648,7 +648,7 @@ class HexKeyboard : InputMethodService() {
     private var borrowed = false
     /** A page over the keys closed. */
     internal fun pageClosed() {
-        if (borrowed) main.post { if (view?.choosing == false && view?.searchingEmoji == false && view?.shownNotice == null && capture.phase == SpeechPhase.Idle) giveBack() }
+        if (borrowed) main.post { if (view?.choosing == false && view?.searchingEmoji == false && view?.conversationOpen != true && view?.shownNotice == null && capture.phase == SpeechPhase.Idle) giveBack() }
     }
     private fun giveBack() { if (borrowed) { borrowed = false; collapseKeys(stays = true) } }
     /** The new text is in the field, and [undo] brings the old one back; null when the field changed meanwhile. */
@@ -660,7 +660,23 @@ class HexKeyboard : InputMethodService() {
         // Typing or another notice since then means the keys are wanted.
         main.postDelayed({ if (view?.shownNotice === note) { view?.notice(null); giveBack() } else borrowed = false }, REWRITTEN_NOTICE_MS)
     }
+    /** One explicit walkie turn uses the existing serialized recorder/decoder, never a competing microphone. */
+    internal fun walkieIdle() = capture.phase == SpeechPhase.Idle && !capture.hasNewerRecording
+    internal fun beginWalkieTurn(panel: WalkiePanel,take: Long): Boolean {
+        if(view?.ownsConversation(panel)!=true || !walkieIdle() || !WalkiePanel.allowed(this) ||
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)return false
+        engine.clearForDictation();voiceEdit.stop();view?.clearPreviews()
+        instructing=true;liveEdits=false
+        val options=hints.dictationOptions(true).copy(mayLearn=false,learnFixes=false,nearby={ emptyList() })
+        capture.start(options,editorSession,command={words,owner->if(view?.ownsConversation(panel)==true)panel.heard(take,owner,words)},live=false)
+        nextEnglish=null
+        return capture.phase==SpeechPhase.Opening||capture.phase==SpeechPhase.Listening
+    }
+    internal fun finishWalkieTurn(panel: WalkiePanel) { if(view?.ownsConversation(panel)==true)finishSpeech() }
+    internal fun cancelWalkieTurn(panel: WalkiePanel) { if(view?.ownsConversation(panel)==true && capture.phase!=SpeechPhase.Idle)capture.cancelLatest() }
+
     internal fun beginSpeech(command: ((String, Int) -> Unit)? = null): Boolean {
+        if (view?.conversationOpen == true) return false
         if (engine.exerciseField || engine.emojiQuery != null || engine.secure || currentInputConnection == null || !capture.canStart ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             view?.status(capture.phase, idleHint())
@@ -812,6 +828,7 @@ class HexKeyboard : InputMethodService() {
         // Hands-free dictation can outlast the display timeout; a hidden IME would cancel it.
         window?.window.keepAwake(phase)
         val spoken = speechNote(note)
+        if (view?.walkieStatus(phase,spoken)==true) return
         // A preflight error can arrive while a different accepted take is
         // finishing. Keep its progress visible and surface the new error.
         if (spoken != null && phase != SpeechPhase.Idle)
@@ -843,6 +860,7 @@ class HexKeyboard : InputMethodService() {
         })
     }
     private fun showLevel(level: Float) {
+        if(view?.walkieLevel(level)==true)return
         bar?.setLevel(level); view?.setLevel(level)
     }
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
