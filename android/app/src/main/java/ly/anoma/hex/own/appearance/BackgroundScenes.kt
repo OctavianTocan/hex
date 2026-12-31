@@ -61,13 +61,14 @@ internal object SceneContrast {
         return (mark<=luminance(dark)||mark>=luminance(light)||needed<=1.00001)&&
             contrast(ink,dark)+.00001>=needed&&contrast(ink,light)+.00001>=needed
     }
-    fun cap(fill: Int, ink: Int, quiet: Int, minimum: Int = 224): Int {
+    fun cap(fill: Int, ink: Int, quiet: Int, minimum: Int = 112): Int {
         val normal=floor(ink,fill);val soft=floor(quiet,fill)
-        for(a in minimum.coerceIn(224,255)..255) {
-            val black=composite(fill,0,a); val white=composite(fill,-1,a)
-            if(safeRange(ink,black,white,normal)&&safeRange(quiet,black,white,soft)) return a
-        }
-        return 255
+        fun safe(a:Int):Boolean {val black=composite(fill,0,a);val white=composite(fill,-1,a)
+            return safeRange(ink,black,white,normal)&&safeRange(quiet,black,white,soft)}
+        // Both extreme backing colors move towards the same opaque fill; safe contrast is monotonic in alpha.
+        var low=minimum.coerceIn(112,255);var high=255
+        while(low<high){val middle=(low+high)/2;if(safe(middle))high=middle else low=middle+1}
+        return low
     }
     fun capFor(scene: BackgroundScene, strength: Int, through: Boolean, photo: Boolean, fill: Int, ink: Int, quiet: Int): Int = when {
         scene != BackgroundScene.Off && strength > 0 -> if(through)cap(fill,ink,quiet)else 255
@@ -77,16 +78,27 @@ internal object SceneContrast {
     /** All scene pigments share one safe per-channel interval with the plain theme background, including overlapping fills.
      * It is stricter than checking each colour separately. A photo/gradient already has its own contrast limitations. */
     fun palette(base: Int, ink: Int, wanted: IntArray, strength: Int): IntArray {
-        val needed=floor(ink,base);val colours=IntArray(wanted.size)
-        for(high in strength.coerceIn(0,100) downTo 0) {
-            var loR=channel(base,16);var loG=channel(base,8);var loB=channel(base,0)
-            var hiR=loR;var hiG=loG;var hiB=loB
-            for(i in wanted.indices){val c=composite(wanted[i],base,high*255/100);colours[i]=c
-                loR=minOf(loR,channel(c,16));loG=minOf(loG,channel(c,8));loB=minOf(loB,channel(c,0))
-                hiR=maxOf(hiR,channel(c,16));hiG=maxOf(hiG,channel(c,8));hiB=maxOf(hiB,channel(c,0))}
-            if(safeRange(ink,rgb(loR,loG,loB),rgb(hiR,hiG,hiB),needed))return colours
+        val needed=floor(ink,base)
+        fun fit(pigments:IntArray):IntArray {
+            val colours=IntArray(pigments.size)
+            for(high in strength.coerceIn(0,100) downTo 0) {
+                var loR=channel(base,16);var loG=channel(base,8);var loB=channel(base,0)
+                var hiR=loR;var hiG=loG;var hiB=loB
+                for(i in pigments.indices){val c=composite(pigments[i],base,high*255/100);colours[i]=c
+                    loR=minOf(loR,channel(c,16));loG=minOf(loG,channel(c,8));loB=minOf(loB,channel(c,0))
+                    hiR=maxOf(hiR,channel(c,16));hiG=maxOf(hiG,channel(c,8));hiB=maxOf(hiB,channel(c,0))}
+                if(safeRange(ink,rgb(loR,loG,loB),rgb(hiR,hiG,hiB),needed))return colours
+            }
+            return IntArray(pigments.size){base or 0xff000000.toInt()}
         }
-        return IntArray(wanted.size){base or 0xff000000.toInt()}
+        fun distance(values:IntArray)=values.sumOf { c -> abs(channel(c,16)-channel(base,16))+abs(channel(c,8)-channel(base,8))+abs(channel(c,0)-channel(base,0)) }
+        val direct=fit(wanted)
+        if(strength==0||distance(direct)>=wanted.size*40)return direct
+        // A custom background already near its contrast floor cannot tolerate inkward pigments: nudge the chromatic
+        // palette towards the other end of luminance rather than collapsing every animation to the base color.
+        val away=if(luminance(base)>=luminance(ink))-1 else 0xff000000.toInt()
+        val fallback=fit(IntArray(wanted.size){composite(away,wanted[it],128)})
+        return if(distance(fallback)>distance(direct))fallback else direct
     }
     fun tint(base: Int, ink: Int, wanted: Int, strength: Int) = palette(base,ink,intArrayOf(wanted),strength)[0]
 }
@@ -97,48 +109,58 @@ internal fun backgroundMoves(scene: BackgroundScene, paused: Boolean, visible: B
 
 /** Single inexpensive frame driver for the entire keyboard. Hidden views, disabled animation, and power saver post no frames.
  * Choosing a scene still shows its still image there. No worker, timer, camera or live wallpaper service. */
-internal class BackgroundFrames(private val view: View, private val scene: BackgroundScene, private val paused: Boolean) {
-    private val power = view.context.getSystemService(PowerManager::class.java)
-    private var attached = false
-    private var visible = false
-    private var running = false
-    private val tick = object : Runnable {
-        override fun run() {
-            if (!eligible()) { running = false; view.background?.invalidateSelf(); return }
-            view.background?.invalidateSelf()
-            view.postDelayed(this, FRAME_MS)
+internal class BackgroundFrames(private val view:View,private val scene:BackgroundScene,private val paused:Boolean) {
+    private var attached=false
+    private var visible=true
+    private var running=false
+    private val policy=SceneMotionSetting(view.context,::refresh)
+    private val tick=object:Runnable {
+        override fun run(){
+            if(!eligible()){running=false;view.invalidate();return}
+            // Invalidate the owning view's display list as well as a drawable: wrapped corners and hardware rendering
+            // must redraw even when the background drawable itself has no independent callback.
+            view.background?.invalidateSelf();view.invalidate();view.postDelayed(this,FRAME_MS)
         }
     }
-    private fun eligible() = backgroundMoves(scene, paused, attached && visible && view.isShown && view.windowVisibility == View.VISIBLE,
-        ValueAnimator.areAnimatorsEnabled(), power?.isPowerSaveMode == true)
-    fun attach() { attached = true; visibility(view.isShown) }
-    fun visibility(shown: Boolean) {
-        visible = shown
-        if (!eligible()) { running = false; view.removeCallbacks(tick); view.background?.invalidateSelf() }
-        else if (!running) { running = true; view.post(tick) }
+    private fun eligible()=backgroundMoves(scene,paused,attached&&visible&&view.isShown&&view.windowVisibility==View.VISIBLE&&view.width>0&&view.height>0,
+        ValueAnimator.areAnimatorsEnabled(),view.context.getSystemService(PowerManager::class.java)?.isPowerSaveMode==true)
+    fun attach(){attached=true;visible=true;policy.start();view.post{refresh()}}
+    fun visibility(shown:Boolean){visible=shown;refresh();if(shown)view.post{refresh()}}
+    fun layout(){if(attached){visible=view.isShown&&view.windowVisibility==View.VISIBLE;refresh()}}
+    fun refresh(){
+        if(!eligible()){if(running){running=false;view.removeCallbacks(tick);view.invalidate()}}
+        else if(!running){running=true;view.post(tick)}
     }
-    fun detach() { attached = false; visible = false; running = false; view.removeCallbacks(tick) }
+    fun detach(){attached=false;visible=false;running=false;policy.stop();view.removeCallbacks(tick)}
     companion object {
-        const val FRAME_MS = 34L
-        fun moving(context: Context, scene: BackgroundScene, paused: Boolean) = backgroundMoves(scene, paused, true,
-            ValueAnimator.areAnimatorsEnabled(), context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true)
-        fun time(context: Context, scene: BackgroundScene, paused: Boolean, speed: Int): Float =
-            if (moving(context, scene, paused)) (SystemClock.uptimeMillis() % 3_600_000L / FRAME_MS * FRAME_MS) / 1000f * speed.coerceIn(25, 200) / 100f else 4f
+        const val FRAME_MS=34L
+        fun moving(context:Context,scene:BackgroundScene,paused:Boolean)=scene!=BackgroundScene.Off&&!paused&&SceneMotionSetting.enabled(context)
+        fun time(context:Context,scene:BackgroundScene,paused:Boolean,speed:Int):Float=if(moving(context,scene,paused))
+            (SystemClock.uptimeMillis()%3_600_000L/FRAME_MS*FRAME_MS)/1000f*speed.coerceIn(25,200)/100f else 4f
     }
 }
 
 /** Procedural, original scenes. Geometry works in dp-independent local units; there is one paint/path, no frame bitmaps,
  * random allocations, shaders or textures. Particle counts are fixed. Every scene has its own motion and silhouette. */
-internal class BackgroundPainter(private val scene: BackgroundScene, base: Int, ink: Int, accent: Int, strength: Int, bare: Boolean) {
+internal class BackgroundPainter(private val scene: BackgroundScene, base: Int, ink: Int, accent: Int, strength: Int, bare: Boolean,
+                                 vivid: Boolean = false) {
     private val amount = strength.coerceIn(0, 100) / 100f
     private val tint = if (bare) 54 else 88
     private val light = SceneContrast.contrast(base, Color.BLACK) > SceneContrast.contrast(base, Color.WHITE)
     // Pale pigments on a pale keyboard disappear. Give them a deeper pigment first, then enforce the same ink floor.
     private fun pigment(wanted: Int) = if (light) SceneContrast.composite(Color.BLACK, wanted, 75) else wanted
-    private val colours = SceneContrast.palette(base,ink,intArrayOf(pigment(scene.first),pigment(scene.second),pigment(accent)),tint)
+    private val wanted=if(scene==BackgroundScene.Koi)intArrayOf(0xfffaf0df.toInt(),0xffef6a32.toInt(),0xff202a36.toInt(),0xffe6be65.toInt(),0xff8fcdd2.toInt(),accent) else intArrayOf(scene.first,scene.second,accent)
+    // Vivid art is confined to the actual bordered key plane; its keycaps enforce the worst-case foreground contrast.
+    private val colours=if(vivid&&!bare)IntArray(wanted.size){SceneContrast.composite(wanted[it],base,238)}
+        else SceneContrast.palette(base,ink,IntArray(wanted.size){pigment(wanted[it])},tint)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
-    private var w = 1f; private var h = 1f; private var unit = 1f; private var t = 0f
+    private var w=1f;private var h=1f;private var unit=1f;private var t=0f
+    private var interaction:BackgroundTouch?=null;private var now=0L
+    private fun energy(x:Float,y:Float)=interaction?.energy(x/w,y/h,now)?:0f
+    private fun dx(x:Float,y:Float)=(interaction?.driftX(x/w,y/h,now)?:0f)*w
+    private fun dy(x:Float,y:Float)=(interaction?.driftY(x/w,y/h,now)?:0f)*h
+    private inline fun pulses(draw:(Float,Float,Float)->Unit){val touches=interaction?:return;for(i in 0 until BackgroundTouch.SLOTS){val age=touches.age(i,now);if(age<1f)draw(touches.x(i)*w,touches.y(i)*h,age)}}
     // Independent deterministic streams, not a linear diagonal of identical-looking particles.
     private fun seed(i: Int, n: Int = 0): Float {
         var hash = i * 0x45d9f3b + n * 0x119de1f3 + 0x2d0bff
@@ -152,9 +174,9 @@ internal class BackgroundPainter(private val scene: BackgroundScene, base: Int, 
         paint.style = Paint.Style.FILL; paint.color = ColorUtils.setAlphaComponent(colours[i % colours.size], (alpha.coerceIn(0f,1f) * amount * 255).toInt())
     }
     private fun stroke(i: Int, alpha: Float, width: Float) { colour(i, alpha); paint.style = Paint.Style.STROKE; paint.strokeWidth = maxOf(1f, width); paint.strokeCap = Paint.Cap.ROUND }
-    fun draw(canvas: Canvas, left: Float, top: Float, width: Float, height: Float, time: Float) {
+    fun draw(canvas:Canvas,left:Float,top:Float,width:Float,height:Float,time:Float,touches:BackgroundTouch?=null,nowMs:Long=0L) {
         if (scene == BackgroundScene.Off || width <= 0f || height <= 0f || amount <= 0f) return
-        w = width; h = height; unit = min(w,h); t = time
+        w=width;h=height;unit=min(w,h);t=time;interaction=touches;now=nowMs
         val save = canvas.save(); canvas.translate(left,top); canvas.clipRect(0f,0f,w,h)
         when (scene) {
             BackgroundScene.Koi -> koi(canvas)
@@ -176,48 +198,51 @@ internal class BackgroundPainter(private val scene: BackgroundScene, base: Int, 
         }
         canvas.restoreToCount(save)
     }
-    private fun koi(canvas: Canvas) {
-        // A pond with ripples and seven little fish. The tail and curved spine move with each independent trajectory.
-        for (i in 0 until 6) {
-            val f = wrap(seed(i,2) + t*.035f); val x = seed(i,3)*w; val y = seed(i,4)*h
-            stroke(1,(1f-f)*.32f,unit*.006f); canvas.drawCircle(x,y,unit*(.06f+f*.42f),paint)
-        }
-        for (i in 0 until 7) {
-            val u = wrap(seed(i,1)+t*(.022f+seed(i,4)*.014f))*TAU
-            val radius = .22f+.19f*seed(i,8)
-            val x = w*(.5f+radius*cos(u)); val y = h*(.5f+.35f*sin(u*1.65f+seed(i,6)*TAU))
-            val angle = kotlin.math.atan2((.5775f*h*cos(u*1.65f+seed(i,6)*TAU)),(-radius*w*sin(u))) * 180f/PI.toFloat()
-            val s = unit*(.072f+seed(i,3)*.035f); val flutter = wave(t*.9f+seed(i,7)) * .33f*s
-            val saved=canvas.save(); canvas.translate(x,y); canvas.rotate(angle)
-            colour(i%2,.87f); path.rewind(); path.moveTo(s*1.45f,0f); path.cubicTo(s*.8f,-s*.75f,-s*.85f,-s*.58f,-s*1.3f,0f); path.cubicTo(-s*.85f,s*.58f,s*.8f,s*.75f,s*1.45f,0f); path.close(); canvas.drawPath(path,paint)
-            colour(1-i%2,.77f); path.rewind(); path.moveTo(-s*1.05f,0f); path.quadTo(-s*1.78f,-s*.95f+flutter,-s*2.08f,-s*.75f+flutter); path.lineTo(-s*1.7f,flutter); path.lineTo(-s*2.08f,s*.75f+flutter); path.quadTo(-s*1.7f,s*.87f+flutter,-s*1.05f,0f); path.close(); canvas.drawPath(path,paint)
-            colour(1-i%2,.9f); canvas.drawOval(-s*.8f,-s*.38f,-s*.12f,s*.25f,paint); canvas.drawOval(s*.25f,-s*.25f,s*.7f,s*.35f,paint)
-            colour(2,.52f); canvas.drawOval(-s*.3f,-s*.8f,s*.28f,-s*.16f,paint); canvas.drawOval(-s*.3f,s*.16f,s*.28f,s*.8f,paint)
-            colour(2,.95f); canvas.drawCircle(s*.9f,-s*.32f,s*.063f,paint); canvas.drawCircle(s*.9f,s*.32f,s*.063f,paint); canvas.restoreToCount(saved)
-        }
-    }
-    private fun ribbons(canvas: Canvas, drift: Float, aurora: Boolean) {
-        val count = if (aurora) 4 else 6
-        for (i in 0 until count) {
-            path.rewind(); val head=h*(.12f+i*(if (aurora) .23f else .15f)); val amplitude=h*(if(aurora) .17f else .09f)
-            for (p in 0..28) { val x=w*p/28f; val y=head+amplitude*wave(p/28f*(if(aurora) 1.15f else 2f)+t*drift+i*.13f); if(p==0)path.moveTo(x,y) else path.lineTo(x,y) }
-            if (aurora) { for (p in 28 downTo 0) path.lineTo(w*p/28f,head+amplitude*wave(p/28f*1.15f+t*drift+i*.13f)+h*.20f); path.close(); colour(i,.20f); canvas.drawPath(path,paint) }
-            else { stroke(i,.65f,unit*(.009f+i*.001f)); canvas.drawPath(path,paint) }
+    private fun koi(canvas:Canvas) {
+        for(i in 0 until 6){val f=wrap(seed(i,2)+t*.045f);val x=seed(i,3)*w;val y=seed(i,4)*h
+            stroke(4,(1f-f)*.20f,unit*.006f);canvas.drawOval(x-unit*f*.36f,y-unit*f*.28f,x+unit*f*.36f,y+unit*f*.28f,paint)}
+        pulses {x,y,a->stroke(4,(1f-a)*.64f,unit*.009f);val r=unit*(.035f+a*.40f);canvas.drawOval(x-r,y-r*.72f,x+r,y+r*.72f,paint)
+            stroke(4,(1f-a)*.32f,unit*.004f);canvas.drawOval(x-r*.74f,y-r*.52f,x+r*.74f,y+r*.52f,paint)}
+        for(i in 0 until 7){
+            val u=wrap(seed(i,1)+t*(.035f+seed(i,4)*.016f))*TAU
+            val radius=.22f+.19f*seed(i,8);val px=w*(.5f+radius*cos(u));val py=h*(.5f+.35f*sin(u*1.65f+seed(i,6)*TAU))
+            val x=(px+dx(px,py)*.34f).coerceIn(0f,w);val y=(py+dy(px,py)*.50f).coerceIn(0f,h)
+            val angle=kotlin.math.atan2((.5775f*h*cos(u*1.65f+seed(i,6)*TAU)),(-radius*w*sin(u)))*180f/PI.toFloat()+25f*energy(px,py)*wave(t*.5f+i)
+            val s=unit*(.063f+seed(i,3)*.045f);val flutter=wave(t*1.35f+seed(i,7))*.40f*s
+            val saved=canvas.save();canvas.translate(x,y);canvas.rotate(angle)
+            // Rounded head, curved dorsal body, tapering peduncle, translucent bilateral fins, forked swimming tail.
+            colour(2,.20f);canvas.drawOval(-s*1.3f,-s*.55f,s*1.4f,s*.70f,paint)
+            colour(if(i%4==0)3 else 0,.66f);path.rewind();path.moveTo(-s*.95f,0f);path.cubicTo(-s*1.55f,-s*.65f+flutter,-s*2.15f,-s*.91f+flutter,-s*2.0f,-s*.20f+flutter);path.lineTo(-s*1.5f,flutter);path.cubicTo(-s*2.0f,s*.20f+flutter,-s*2.15f,s*.91f+flutter,-s*.95f,0f);path.close();canvas.drawPath(path,paint)
+            colour(0,.60f);canvas.drawOval(-s*.43f,-s*.93f,s*.47f,-s*.12f,paint);canvas.drawOval(-s*.43f,s*.12f,s*.47f,s*.93f,paint)
+            colour(if(i%4==0)3 else 0,.99f);path.rewind();path.moveTo(s*1.42f,0f);path.cubicTo(s*1.24f,-s*.58f,s*.55f,-s*.70f,-s*.35f,-s*.45f);path.quadTo(-s*1.01f,-s*.20f,-s*1.35f,flutter*.12f);path.quadTo(-s*.96f,s*.18f,-s*.35f,s*.43f);path.cubicTo(s*.55f,s*.70f,s*1.27f,s*.57f,s*1.42f,0f);path.close();canvas.drawPath(path,paint)
+            if(i%4!=0){colour(1,.98f);canvas.drawOval(s*.60f,-s*.38f,s*1.27f,s*.30f,paint);canvas.drawOval(-s*.68f,-s*.27f,-s*.12f,s*.31f,paint)}
+            colour(2,.90f);canvas.drawOval(s*.03f,-s*.39f,s*.47f,s*.10f,paint);if(i%3==0)canvas.drawOval(-s*.84f,-s*.15f,-s*.40f,s*.19f,paint)
+            colour(0,.55f);canvas.drawOval(-s*.52f,-s*.09f,s*.72f,s*.09f,paint)
+            colour(2,.93f);canvas.drawCircle(s*1.08f,-s*.27f,s*.067f,paint);canvas.drawCircle(s*1.08f,s*.27f,s*.067f,paint);canvas.restoreToCount(saved)
         }
     }
-    private fun dunes(canvas: Canvas) {
-        for(i in 0..4) { path.rewind(); path.moveTo(0f,h); for(p in 0..24) path.lineTo(w*p/24f,h*(.18f+i*.15f+.07f*wave(p/24f+t*.035f+i*.19f)+.04f*wave(p/12f-t*.04f))); path.lineTo(w,h); path.close(); colour(i,.25f);canvas.drawPath(path,paint) }
+    private fun ribbons(canvas:Canvas,drift:Float,aurora:Boolean){
+        val count=if(aurora)4 else 6
+        for(i in 0 until count){path.rewind();val head=h*(.12f+i*(if(aurora).23f else .15f));val amplitude=h*(if(aurora).17f else .09f)
+            fun at(p:Int):Float{val x=w*p/28f;val y=head+amplitude*wave(p/28f*(if(aurora)1.15f else 2f)+t*drift+i*.13f)
+                return y+energy(x,y)*h*(if(aurora).15f else .20f)*wave(t*.75f+p*.08f+i*.17f)}
+            for(p in 0..28){val x=w*p/28f;val y=at(p);if(p==0)path.moveTo(x,y)else path.lineTo(x,y)}
+            if(aurora){for(p in 28 downTo 0)path.lineTo(w*p/28f,at(p)+h*.18f);path.close();colour(i,.33f);canvas.drawPath(path,paint)}
+            else{stroke(i,.82f,unit*(.009f+i*.001f));canvas.drawPath(path,paint)}
+        }
     }
-    private fun rain(canvas: Canvas) { for(i in 0 until 48) { val f=wrap(seed(i)+t*(.32f+seed(i,4)*.45f)); val x=w*wrap(seed(i,2)+f*.065f);val y=h*f;stroke(i,.72f,unit*(.003f+seed(i,3)*.004f));canvas.drawLine(x,y,x+unit*.035f,y+unit*(.06f+seed(i,5)*.11f),paint) } }
-    private fun fireflies(canvas: Canvas) { for(i in 0 until 30) { val x=w*wrap(seed(i,2)+.04f*wave(t*.06f+seed(i)));val y=h*wrap(seed(i,3)+.09f*wave(t*.09f+seed(i,4)));val f=.25f+.75f*abs(wave(t*.16f+seed(i,7)));val r=unit*(.008f+seed(i)*.016f);colour(i,.18f*f);canvas.drawCircle(x,y,r*3.1f,paint);colour(i,.50f*f);canvas.drawCircle(x,y,r*1.65f,paint);colour(i,.95f*f);canvas.drawCircle(x,y,r*.58f,paint) } }
-    private fun ink(canvas: Canvas) { for(i in 0 until 8) { val x=w*(.5f+.45f*wave(t*.023f+seed(i,1)));val y=h*(.5f+.39f*wave(t*.032f+seed(i,5)));val r=unit*(.2f+.17f*abs(wave(t*.05f+seed(i,2))));for(j in 4 downTo 1){colour(i,.085f);canvas.drawCircle(x,y,r*j/3f,paint)} } }
-    private fun orbit(canvas: Canvas) { for(i in 0 until 5) { val x=w*(.18f+i*.165f);val y=h*(.45f+.16f*wave(t*.05f+i*.22f));val r=unit*(.11f+i*.016f);val ry=r*.54f;val q=t*(.10f+i*.01f)+i*.27f;stroke(i,.33f,unit*.007f);canvas.drawOval(x-r,y-ry,x+r,y+ry,paint);colour(i,.85f);canvas.drawCircle(x+r*wave(q),y+ry*cos(q*TAU),unit*.017f,paint);colour(i,.20f);canvas.drawCircle(x,y,r*.32f,paint) } }
-    private fun petals(canvas: Canvas) { for(i in 0 until 27) { val f=wrap(seed(i,6)+t*(.042f+seed(i)*.04f));val x=w*wrap(seed(i,2)+.11f*f+.03f*wave(t*.2f+seed(i,4)));val y=h*f;val r=unit*(.020f+seed(i,3)*.018f);val s=canvas.save();canvas.translate(x,y);canvas.rotate((t*28f+seed(i,7)*360f)%360f);colour(i,.78f);path.rewind();path.moveTo(0f,-r*1.8f);path.cubicTo(r*1.8f,-r*.6f,r*.9f,r*.9f,0f,r*1.4f);path.cubicTo(-r*.8f,r*.9f,-r*1.55f,-r*.45f,0f,-r*1.8f);canvas.drawPath(path,paint);canvas.restoreToCount(s) } }
-    private fun stars(canvas: Canvas) { for(i in 0 until 42) { val x=w*wrap(seed(i,3)+t*(.002f+seed(i)*.004f));val y=h*seed(i,4);val f=.3f+.7f*abs(wave(t*.085f+seed(i,2)));val r=unit*(.003f+seed(i,5)*.011f);colour(i,.95f*f);canvas.drawCircle(x,y,r,paint);if(i%8==0){stroke(i,.47f*f,unit*.003f);canvas.drawLine(x-r*2.5f,y,x+r*2.5f,y,paint);canvas.drawLine(x,y-r*2.5f,x,y+r*2.5f,paint)} } }
-    private fun bubbles(canvas: Canvas) { for(i in 0 until 22) { val f=wrap(seed(i)+t*(.035f+.042f*seed(i,4)));val x=w*wrap(seed(i,2)+.025f*wave(t*.13f+i*.19f));val y=h*(1-f);val r=unit*(.016f+seed(i,3)*.055f);stroke(i,.65f,unit*.006f);canvas.drawCircle(x,y,r,paint);colour(i,.42f);canvas.drawCircle(x-r*.43f,y-r*.43f,r*.18f,paint) } }
-    private fun embers(canvas: Canvas) { for(i in 0 until 28) { val f=wrap(seed(i,3)+t*(.09f+seed(i,4)*.13f));val x=w*wrap(seed(i,2)+f*.08f+.024f*wave(t*.16f+i*.17f));val y=h*(1f-f);val r=unit*(.006f+.018f*seed(i));colour(i,.14f*(1-f));canvas.drawCircle(x,y,r*3f,paint);stroke(i,.42f*(1-f),r);canvas.drawLine(x,y,x-unit*.014f,y+unit*.035f,paint);colour(i,.85f*(1-f));canvas.drawCircle(x,y,r*.5f,paint) } }
-    private fun circuit(canvas: Canvas) { for(i in 0 until 12) { val x=w*seed(i,2);val y=h*seed(i,3);val end=x+w*(.10f+seed(i,5)*.2f);val bend=y+h*(if(i%2==0) .17f else -.17f);path.rewind();path.moveTo(x,y);path.lineTo((x+end)/2,y);path.lineTo((x+end)/2,bend);path.lineTo(end,bend);stroke(i,.40f,unit*.004f);canvas.drawPath(path,paint);val p=wrap(t*.27f+seed(i));val xx=if(p<.4f)x+(end-x)*p/.8f else if(p<.65f)(x+end)/2 else (x+end)/2+(end-x)*(p-.65f)/.7f;val yy=when{p<.4f->y;p<.65f->y+(bend-y)*(p-.4f)/.25f;else->bend};colour(i,.9f);canvas.drawCircle(xx,yy,unit*.012f,paint);stroke(i,.48f,unit*.005f);canvas.drawCircle(end,bend,unit*.022f,paint) } }
-    private fun snow(canvas: Canvas) { for(i in 0 until 36) { val f=wrap(seed(i,4)+t*(.035f+.035f*seed(i,2)));val x=w*wrap(seed(i,3)+.05f*wave(t*.11f+i*.11f));val y=h*f;val r=unit*(.004f+seed(i,5)*.011f);colour(i,.72f);canvas.drawCircle(x,y,r,paint);if(i%7==0){stroke(i,.46f,unit*.003f);for(j in 0..2){val q=j*TAU/6+t*.1f;canvas.drawLine(x+r*2*cos(q),y+r*2*sin(q),x-r*2*cos(q),y-r*2*sin(q),paint)}} } }
-    private fun clouds(canvas: Canvas) { for(i in 0 until 7) { val x=w*(wrap(seed(i,2)+t*.008f)*1.5f-.25f);val y=h*(.14f+seed(i,3)*.73f);val r=unit*(.07f+seed(i,5)*.09f);colour(i,.24f);for(j in 0..3)canvas.drawOval(x+r*(j*.62f-1.6f),y-r*(.55f+seed(i,j)*.4f),x+r*(j*.62f+.25f),y+r*.6f,paint) } }
+    private fun dunes(canvas:Canvas){for(i in 0..4){path.rewind();path.moveTo(0f,h);for(p in 0..24){val x=w*p/24f;val y=h*(.18f+i*.15f+.07f*wave(p/24f+t*.05f+i*.19f)+.04f*wave(p/12f-t*.05f));path.lineTo(x,y-energy(x,y)*h*.11f)};path.lineTo(w,h);path.close();colour(i,.35f);canvas.drawPath(path,paint)}}
+    private fun rain(canvas:Canvas){for(i in 0 until 48){val f=wrap(seed(i)+t*(.32f+seed(i,4)*.45f));val px=w*wrap(seed(i,2)+f*.065f);val y=h*f;val x=px+dx(px,y)*.3f;stroke(i,.82f,unit*(.003f+seed(i,3)*.004f));canvas.drawLine(x,y,x+unit*.035f,y+unit*(.06f+seed(i,5)*.11f),paint)}
+        pulses{x,y,a->for(j in 0..4){val q=j*TAU/5f;stroke(j,(1-a)*.8f,unit*.005f);val r=unit*(.02f+.13f*a);canvas.drawLine(x+r*cos(q),y+r*sin(q),x+(r+unit*.035f)*cos(q),y+(r+unit*.035f)*sin(q),paint)}}}
+    private fun fireflies(canvas:Canvas){for(i in 0 until 30){val px=w*wrap(seed(i,2)+.04f*wave(t*.13f+seed(i)));val py=h*wrap(seed(i,3)+.09f*wave(t*.16f+seed(i,4)));val x=px-dx(px,py)*.4f;val y=py-dy(px,py)*.68f;val f=(.35f+.65f*abs(wave(t*.22f+seed(i,7)))+energy(px,py)*.5f).coerceAtMost(1f);val r=unit*(.008f+seed(i)*.016f);colour(i,.24f*f);canvas.drawCircle(x,y,r*3.1f,paint);colour(i,.55f*f);canvas.drawCircle(x,y,r*1.65f,paint);colour(i,.99f*f);canvas.drawCircle(x,y,r*.58f,paint)}}
+    private fun ink(canvas:Canvas){for(i in 0 until 8){val x=w*(.5f+.45f*wave(t*.035f+seed(i,1)));val y=h*(.5f+.39f*wave(t*.043f+seed(i,5)));val r=unit*(.2f+.17f*abs(wave(t*.06f+seed(i,2))));for(j in 4 downTo 1){colour(i,.12f);canvas.drawCircle(x,y,r*j/3f,paint)}};pulses{x,y,a->for(j in 3 downTo 1){colour(j,(1f-a)*.27f);canvas.drawCircle(x,y,unit*(.025f+a*.33f)*j/3f,paint)}}}
+    private fun orbit(canvas:Canvas){for(i in 0 until 5){val px=w*(.18f+i*.165f);val py=h*(.45f+.16f*wave(t*.065f+i*.22f));val x=px-dx(px,py)*.25f;val y=py-dy(px,py)*.4f;val r=unit*(.11f+i*.016f);val ry=r*.54f;val q=t*(.16f+i*.01f)+i*.27f+energy(px,py)*.34f;stroke(i,.48f,unit*.007f);canvas.drawOval(x-r,y-ry,x+r,y+ry,paint);colour(i,.96f);canvas.drawCircle(x+r*wave(q),y+ry*cos(q*TAU),unit*.017f,paint);colour(i,.30f);canvas.drawCircle(x,y,r*.32f,paint)}}
+    private fun petals(canvas:Canvas){for(i in 0 until 27){val f=wrap(seed(i,6)+t*(.065f+seed(i)*.045f));val px=w*wrap(seed(i,2)+.11f*f+.03f*wave(t*.26f+seed(i,4)));val py=h*f;val x=px+dx(px,py)*.45f;val y=py+dy(px,py)*.60f;val r=unit*(.020f+seed(i,3)*.018f);val s=canvas.save();canvas.translate(x,y);canvas.rotate((t*32f+seed(i,7)*360f+energy(px,py)*90f)%360f);colour(i,.88f);path.rewind();path.moveTo(0f,-r*1.8f);path.cubicTo(r*1.8f,-r*.6f,r*.9f,r*.9f,0f,r*1.4f);path.cubicTo(-r*.8f,r*.9f,-r*1.55f,-r*.45f,0f,-r*1.8f);canvas.drawPath(path,paint);canvas.restoreToCount(s)}}
+    private fun stars(canvas:Canvas){for(i in 0 until 42){val x=w*wrap(seed(i,3)+t*(.006f+seed(i)*.006f));val y=h*seed(i,4);val touch=energy(x,y);val f=(.35f+.65f*abs(wave(t*.14f+seed(i,2)))+touch*.5f).coerceAtMost(1f);val r=unit*(.004f+seed(i,5)*.014f+touch*.008f);colour(i,.99f*f);canvas.drawCircle(x,y,r,paint);if(i%8==0||touch>.45f){stroke(i,.65f*f,unit*.004f);canvas.drawLine(x-r*2.5f,y,x+r*2.5f,y,paint);canvas.drawLine(x,y-r*2.5f,x,y+r*2.5f,paint)}}}
+    private fun bubbles(canvas:Canvas){for(i in 0 until 22){val f=wrap(seed(i)+t*(.05f+.055f*seed(i,4)));val x=w*wrap(seed(i,2)+.025f*wave(t*.16f+i*.19f));val y=h*(1-f);val touch=energy(x,y);val r=unit*(.016f+seed(i,3)*.055f)*(1f-.4f*touch);stroke(i,.82f*(1f-.5f*touch),unit*.006f);canvas.drawCircle(x,y,r,paint);colour(i,.55f);canvas.drawCircle(x-r*.43f,y-r*.43f,r*.18f,paint)};pulses{x,y,a->stroke(1,(1f-a)*.82f,unit*.009f);canvas.drawCircle(x,y,unit*(.03f+a*.28f),paint)}}
+    private fun embers(canvas:Canvas){for(i in 0 until 28){val f=wrap(seed(i,3)+t*(.13f+seed(i,4)*.14f));val x=w*wrap(seed(i,2)+f*.08f+.024f*wave(t*.16f+i*.17f));val y=h*(1f-f);val touch=energy(x,y);val r=unit*(.006f+.018f*seed(i)+touch*.009f);colour(i,.22f*(1-f));canvas.drawCircle(x,y,r*3f,paint);stroke(i,.55f*(1-f),r);canvas.drawLine(x,y,x-unit*.014f,y+unit*.035f,paint);colour(i,.99f*(1-f));canvas.drawCircle(x,y,r*.5f,paint)};pulses{x,y,a->for(j in 0..3){colour(j,(1f-a)*.96f);canvas.drawCircle(x+unit*wave(j*.25f+a)*a*.18f,y-unit*a*.48f*(.65f+j*.14f),unit*.012f,paint)}}}
+    private fun circuit(canvas:Canvas){for(i in 0 until 12){val x=w*seed(i,2);val y=h*seed(i,3);val end=x+w*(.10f+seed(i,5)*.2f);val bend=y+h*(if(i%2==0).17f else -.17f);val touch=energy(x,y);path.rewind();path.moveTo(x,y);path.lineTo((x+end)/2,y);path.lineTo((x+end)/2,bend);path.lineTo(end,bend);stroke(i,.52f+touch*.4f,unit*.004f+unit*touch*.005f);canvas.drawPath(path,paint);val p=wrap(t*.35f+seed(i)+touch*.4f);val xx=if(p<.4f)x+(end-x)*p/.8f else if(p<.65f)(x+end)/2 else (x+end)/2+(end-x)*(p-.65f)/.7f;val yy=when{p<.4f->y;p<.65f->y+(bend-y)*(p-.4f)/.25f;else->bend};colour(i,.98f);canvas.drawCircle(xx,yy,unit*.015f,paint);stroke(i,.65f,unit*.005f);canvas.drawCircle(end,bend,unit*.022f,paint)};pulses{x,y,a->val run=w*a*.24f;stroke(2,(1f-a)*.92f,unit*.008f);canvas.drawLine(x,y,x+run,y,paint);canvas.drawLine(x+run,y,x+run,y-unit*a*.17f,paint);colour(2,(1f-a)*.87f);canvas.drawCircle(x+run,y-unit*a*.17f,unit*.013f,paint)}}
+    private fun snow(canvas:Canvas){for(i in 0 until 36){val f=wrap(seed(i,4)+t*(.052f+.04f*seed(i,2)));val px=w*wrap(seed(i,3)+.05f*wave(t*.11f+i*.11f));val py=h*f;val x=px+dx(px,py)*.5f;val y=py+dy(px,py)*.66f;val r=unit*(.006f+seed(i,5)*.012f);colour(i,.86f);canvas.drawCircle(x,y,r,paint);if(i%7==0){stroke(i,.64f,unit*.003f);for(j in 0..2){val q=j*TAU/6+t*.1f+energy(px,py);canvas.drawLine(x+r*2*cos(q),y+r*2*sin(q),x-r*2*cos(q),y-r*2*sin(q),paint)}}}}
+    private fun clouds(canvas:Canvas){for(i in 0 until 7){val px=w*(wrap(seed(i,2)+t*.018f)*1.5f-.25f);val y=h*(.14f+seed(i,3)*.73f);val x=px+dx(px,y)*.30f;val touch=energy(px,y);val r=unit*(.07f+seed(i,5)*.09f+touch*.03f);colour(i,.28f+touch*.12f);for(j in 0..3)canvas.drawOval(x+r*(j*.62f-1.6f),y-r*(.55f+seed(i,j)*.4f),x+r*(j*.62f+.25f),y+r*.6f,paint)}}
     private companion object { const val TAU = 6.2831855f }
 }

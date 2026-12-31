@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -42,35 +44,42 @@ import kotlinx.coroutines.delay
 import ly.anoma.hex.Label
 import ly.anoma.hex.R
 
-/** Only the chosen keyboard preview is alive; every gallery preview is a still rendering from the same renderer. */
+/** Lifecycle-bound clock for the visible settings preview and the selected gallery tile. Changes to battery saver or
+ * animation scale resume or stop it immediately; the draw phase alone reads the time, not the whole settings UI. */
 @Composable
-internal fun scenePreviewTime(scene: BackgroundScene, paused: Boolean, speed: Int): FloatState {
-    val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var visible by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, _ -> visible = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
-        lifecycle.addObserver(observer); onDispose { lifecycle.removeObserver(observer) }
+internal fun scenePreviewTime(scene:BackgroundScene,paused:Boolean,speed:Int,onScreen:Boolean=true):FloatState {
+    val context=LocalContext.current;val lifecycle=LocalLifecycleOwner.current.lifecycle
+    var visible by remember(lifecycle){mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))}
+    var enabled by remember(context){mutableStateOf(SceneMotionSetting.enabled(context))}
+    DisposableEffect(lifecycle,context){
+        val policy=SceneMotionSetting(context){enabled=SceneMotionSetting.enabled(context)}
+        val observer=LifecycleEventObserver{_,_->visible=lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED);if(visible)policy.start()else policy.stop()}
+        lifecycle.addObserver(observer);if(visible)policy.start()
+        onDispose{lifecycle.removeObserver(observer);policy.stop()}
     }
-    val time = remember(scene) { mutableFloatStateOf(4f) }
-    LaunchedEffect(scene, paused, speed, visible) {
-        if (!visible || !BackgroundFrames.moving(context, scene, paused)) { time.floatValue = 4f; return@LaunchedEffect }
-        while (visible && BackgroundFrames.moving(context, scene, paused)) {
-            time.floatValue = BackgroundFrames.time(context, scene, paused, speed)
+    val time=remember(scene){mutableFloatStateOf(4f)}
+    LaunchedEffect(scene,paused,speed,visible,onScreen,enabled){
+        val moving=scene!=BackgroundScene.Off&&!paused&&visible&&onScreen&&enabled
+        if(!moving){time.floatValue=4f;return@LaunchedEffect}
+        while(true){
+            // Recompose only drawing, on a real frame, not from an unaligned timer.
+            androidx.compose.runtime.withFrameNanos{time.floatValue=BackgroundFrames.time(context,scene,paused,speed)}
             delay(BackgroundFrames.FRAME_MS)
         }
-        time.floatValue = 4f
     }
     return time
 }
 
 @Composable
-internal fun SceneGallery(selected: BackgroundScene, choose: (BackgroundScene) -> Unit) {
+internal fun SceneGallery(selected:BackgroundScene,paused:Boolean,speed:Int,strength:Int,choose:(BackgroundScene)->Unit) {
     val base = colorResource(R.color.keyboard); val accent = colorResource(R.color.accent)
     val context = LocalContext.current
     val baseInt = context.getColor(R.color.keyboard); val inkInt = context.getColor(R.color.ink); val accentInt = context.getColor(R.color.accent)
     Label(stringResource(R.string.scene_gallery), size = 17, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
-    Label(stringResource(R.string.scene_description), size = 14, muted = true, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 8.dp))
+    Label(stringResource(R.string.scene_description),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
+    val reason=SceneMotionSetting.reason(context)
+    if(selected!=BackgroundScene.Off&&reason!=0)Label(stringResource(reason),size=13,muted=true,mod=Modifier.padding(horizontal=8.dp))
+    else if(selected!=BackgroundScene.Off&&!paused&&strength>0)Label(stringResource(R.string.scene_motion_live),size=13,muted=true,mod=Modifier.padding(horizontal=8.dp))
     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
         val cols = if (maxWidth < 320.dp || LocalDensity.current.fontScale > 1.25f) 2 else 3
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -78,13 +87,15 @@ internal fun SceneGallery(selected: BackgroundScene, choose: (BackgroundScene) -
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (scene in row) {
                         val on = scene == selected; val shape = RoundedCornerShape(18.dp)
-                        val painter = remember(scene, baseInt, inkInt, accentInt) { BackgroundPainter(scene, baseInt, inkInt, accentInt, 90, false) }
+                        val painter=remember(scene,baseInt,inkInt,accentInt,on,strength){BackgroundPainter(scene,baseInt,inkInt,accentInt,if(on)strength else 90,false,vivid=true)}
+                        var shown by remember(scene){mutableStateOf(false)}
+                        val time=if(on)scenePreviewTime(scene,paused||strength==0,speed,shown)else null
                         Column(Modifier.weight(1f).clip(shape).background(colorResource(if(on) R.color.sheet else R.color.page))
                             .border(if(on) 2.dp else 1.dp, if(on) accent else colorResource(R.color.rule), shape)
                             .selectable(selected = on, role = Role.RadioButton, onClick = { choose(scene) }).padding(6.dp)) {
-                            Canvas(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp))) {
+                            Canvas(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp)).onGloballyPositioned { pos->val rect=pos.boundsInWindow();shown=rect.width>1f&&rect.height>1f }) {
                                 drawRect(base)
-                                drawIntoCanvas { painter.draw(it.nativeCanvas,0f,0f,size.width,size.height,4.0f) }
+                                drawIntoCanvas { painter.draw(it.nativeCanvas,0f,0f,size.width,size.height,time?.floatValue?:4f) }
                             }
                             Label(stringResource(scene.title), size = 14, lines = 2, weight = if(on) FontWeight.Bold else FontWeight.Medium, mod = Modifier.padding(horizontal = 4.dp, vertical = 7.dp))
                         }

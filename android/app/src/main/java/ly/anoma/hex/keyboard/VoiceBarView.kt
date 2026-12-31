@@ -62,6 +62,10 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     }
 
     private var moving: MovingPill? = null
+    private val backgroundFrames=if(small==null&&look.backgroundScene!=ly.anoma.hex.own.BackgroundScene.Off&&look.sceneStrength>0&&!look.scenePaused)
+        ly.anoma.hex.own.BackgroundFrames(this,look.backgroundScene,look.scenePaused)else null
+    override fun onVisibilityAggregated(isVisible:Boolean){super.onVisibilityAggregated(isVisible);backgroundFrames?.visibility(isVisible)}
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);backgroundFrames?.layout()}
     val undocked get() = moving?.floating == true
 
     init {
@@ -158,12 +162,13 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
+        backgroundFrames?.visibility(visibility==VISIBLE&&isShown)
         if (visibility == VISIBLE) moving?.schedule() else moving?.stop()
     }
-    override fun onDetachedFromWindow() { moving?.stop(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { backgroundFrames?.detach();moving?.stop();super.onDetachedFromWindow() }
 
     // Swapped in under a shown keyboard, the bar has to ask where the system's bars are.
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (small != null) requestApplyInsets() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow();backgroundFrames?.attach();if(small!=null)requestApplyInsets() }
     fun enter() { small?.enter() }
     fun leave(then: () -> Unit) { small?.leave(then) ?: then() }
     fun undo(offered: Boolean) { small?.undo(offered) }

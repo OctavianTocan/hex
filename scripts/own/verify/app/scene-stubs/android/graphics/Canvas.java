@@ -15,5 +15,7 @@ public final class Canvas {
     public void drawLine(float a,float b,float c,float d,Paint p){Path.finite(a,b,c,d);draw(new Line2D.Float(a,b,c,d),p);} public void drawPath(Path p,Paint paint){draw(p.path,paint);}
     public int drawCalls(){if(stack.size()!=1)throw new AssertionError("unbalanced canvas");return calls;}
     public long fingerprint(){long hash=0xcbf29ce484222325L;for(int y=0;y<img.getHeight();y++)for(int x=0;x<img.getWidth();x++)hash=(hash^img.getRGB(x,y))*0x100000001b3L;return hash;}
+    public int pixelDifference(Canvas other){if(img.getWidth()!=other.img.getWidth()||img.getHeight()!=other.img.getHeight())throw new AssertionError("dimension mismatch");int n=0;for(int y=0;y<img.getHeight();y++)for(int x=0;x<img.getWidth();x++)if(img.getRGB(x,y)!=other.img.getRGB(x,y))n++;return n;}
+    public void keyCaps(int fill,int alpha){Graphics2D g=g();g.setColor(new java.awt.Color((fill&0xffffff)|(alpha<<24),true));float w=img.getWidth()/10f,h=img.getHeight()/4f;for(int r=0;r<4;r++)for(int c=0;c<10;c++)g.fill(new RoundRectangle2D.Float(c*w+2,r*h+2,w-4,h-4,9,9));}
     public void png(String file)throws IOException{ImageIO.write(img,"PNG",new File(file));}
 }
