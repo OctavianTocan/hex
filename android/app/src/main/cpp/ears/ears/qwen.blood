@@ -1,0 +1,235 @@
+//! Qwen3-ASR (Alibaba), written from its published architecture: it hears a second at a time, lets all of its rows look at one another,
+//! and hands them to a language model as a part of what that one is asked. The answer is the language and what was said.
+namespace ears.qwen
+
+/// Frames of sound heard at once, before the rows look at one another.
+const CHUNK: u64 = 100
+/// The most pieces of the user's own words it is told.
+const BEFORE: u64 = 223
+
+pub struct Qwen {
+    bands: ears.whisper.Bands,
+    /// Three steps over 3 x 3 frames and bands, each making one of two either way.
+    front: Vec<ears.linear.Linear>,
+    into: ears.linear.Linear,
+    places: Vec<f32>,
+    layers: Vec<ears.writer.Block>,
+    heads: u64,
+    heard: ears.fast.Norm,
+    up: ears.linear.Linear,
+    down: ears.linear.Linear,
+    writer: ears.teller.Scribe,
+    names: Vec<str>,
+    /// What stands around the user's words and the sound.
+    open: Vec<u64>,
+    between: Vec<u64>,
+    after: Vec<u64>,
+    /// "language", and what comes after the name of one.
+    language: Vec<u64>,
+    text: u64,
+    /// Those it writes, the last one for when nobody speaks.
+    tongues: Vec<Tongue>,
+}
+
+/// `code`: "fr". `ids`: " French" in pieces.
+struct Tongue { code: str, name: str, ids: Vec<u64> }
+
+const NAMES: [(str, str); 31] = [
+    ("zh", "Chinese"), ("en", "English"), ("yue", "Cantonese"), ("ar", "Arabic"), ("de", "German"), ("fr", "French"), ("es", "Spanish"),
+    ("pt", "Portuguese"), ("id", "Indonesian"), ("it", "Italian"), ("ko", "Korean"), ("ru", "Russian"), ("th", "Thai"), ("vi", "Vietnamese"),
+    ("ja", "Japanese"), ("tr", "Turkish"), ("hi", "Hindi"), ("ms", "Malay"), ("nl", "Dutch"), ("sv", "Swedish"), ("da", "Danish"),
+    ("fi", "Finnish"), ("pl", "Polish"), ("cs", "Czech"), ("fil", "Filipino"), ("fa", "Persian"), ("el", "Greek"), ("ro", "Romanian"),
+    ("hu", "Hungarian"), ("mk", "Macedonian"), ("", "None"),
+]
+
+/// The rows of the sound for the writer, and how many.
+fn Qwen.rows(m: Qwen, x: [f32]) -> (Vec<f32>, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let n = x.len() / ears.whisper.HOP
+    let bins = m.bands.count()
+    let all = m.bands.hear(x, n)
+    let y: Vec<f32> = []
+    let d = m.into.n()
+    let t: u64 = 0
+    for c in 0..(n + CHUNK - 1) / CHUNK {
+        if ears.stop.Stop.asked() { return (Vec.new(), 0) }
+        // a row of nothing before and after; nothing after the end of the sound
+        let part = Vec.filled<f32>((CHUNK + 2) * bins, 0.0)
+        let to = std.num.min(n, (c + 1) * CHUNK)
+        ears.num.put(mut part[bins..bins + (to - c * CHUNK) * bins], all[c * CHUNK * bins..to * bins])
+        let (rows, f, left) = (CHUNK + 2, bins, to - c * CHUNK)
+        for i in 0..m.front.len() {
+            let s = m.front[i]
+            let (next, many, g) = ears.zip.conv3(.Gelu, part, rows, f, s.k() / 9, s, 2, 2, 1, if i + 1 < m.front.len() { 1 } else { 0 })
+            part = next
+            rows = if i + 1 < m.front.len() { many + 2 } else { many }
+            f = g
+            left = (left + 1) / 2
+        }
+        // bands then channels here, channels then bands in the file
+        let k = m.into.k()
+        let flat = Vec.with_capacity<f32>(left * k)
+        for i in 0..left { ears.num.append(mut flat, ears.num.transpose(part[i * k..(i + 1) * k], f, k / f)) }
+        let z = m.into.apply(flat, left)
+        ears.num.add(mut z, m.places[..left * d])
+        y.append_move(z)
+        t += left
+    }
+    for l in m.layers {
+        if ears.stop.Stop.asked() { return (Vec.new(), 0) }
+        l.hear(mut y, t, d, m.heads)
+    }
+    m.heard.run(mut y)
+    let z = m.up.apply(y, t)
+    ears.num.gelu(mut z)
+    (m.down.apply(z, t), t)
+}
+
+/// The user's words in pieces, as many as there is room for.
+pub fn Qwen.told(m: Qwen, own: [str]) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if own.len() == 0 { return out }
+    let at = ears.hints.index(m.names)
+    for w in own {
+        let ids = ears.teller.cut(at, if out.len() == 0 { "${w.trim()}" } else { " ${w.trim()}" })
+        if out.len() + ids.len() > BEFORE { break }
+        for k in ids { out.push(k) }
+    }
+    out
+}
+
+/// What is said in `x` (16 kHz). `language`: a code ("fr"), or "" for the model to tell, among `among`, or among all when it knows none of
+/// those. `told`: what `Qwen.told` made of the user's words.
+pub fn Qwen.hear(m: Qwen, x: [f32], language: str, among: [str], told: [u64]) -> ears.whisper.Said needs { ears.stop.Stop, std.tasks.Tasks } {
+    let (rows, t) = m.rows(x)
+    if t == 0 { return ears.whisper.Said { text: "", language: "" } }
+    let said = m.answer(rows, t, x.len(), language, among, told)
+    if told.len() > 0 && ears.hints.misled(said.text, ears.writer.lettered(m.names, told), x.len()) { return m.answer(rows, t, x.len(), language, among, []) }
+    said
+}
+
+/// `rows`: the sound, `t` rows made of so many `samples`.
+fn Qwen.answer(m: Qwen, rows: [f32], t: u64, samples: u64, language: str, among: [str], told: [u64]) -> ears.whisper.Said needs { ears.stop.Stop, std.tasks.Tasks } {
+    let ask = m.open.clone()
+    for k in told { ask.push(k) }
+    for k in m.between { ask.push(k) }
+    let after = m.after.clone()
+    let tongue: Option<u64> = .None
+    let may: Vec<u64> = []
+    for i in 0..m.tongues.len() - 1 {
+        if m.tongues[i].code == language { tongue = .Some(i) }
+        for l in among { if l == m.tongues[i].code { may.push(i) } }
+    }
+    let choose = tongue is .None && may.len() > 0
+    if choose || tongue is .Some(_) { for k in m.language { after.push(k) } }
+    if tongue is .Some(i) { for k in m.named(i) { after.push(k) } }
+    let desk = m.writer.teller.sit([], 0)
+    let y = m.writer.asked(ask, rows, t, after, mut desk)
+    if choose {
+        // told apart by the first piece of their names; that nobody speaks is always allowed
+        let z = m.writer.likely(y)
+        let best = may[0]
+        for i in may { if z[m.tongues[i].ids[0]] > z[m.tongues[best].ids[0]] { best = i } }
+        let top = best
+        for i in 0..m.tongues.len() { if z[m.tongues[i].ids[0]] > z[m.tongues[top].ids[0]] { top = i } }
+        if top + 1 == m.tongues.len() { return ears.whisper.Said { text: "", language: "" } }
+        let more = m.named(best)
+        y = m.writer.teller.go_on(m.writer.rows(more), more.len(), mut desk)
+        tongue = .Some(best)
+    }
+    let said = m.writer.write(y, ears.teller.room(samples), false, mut desk)
+    if tongue is .Some(i) { return ears.whisper.Said { text: ears.writer.lettered(m.names, said), language: m.tongues[i].code.clone() } }
+    for i in 0..said.len() {
+        if said[i] != m.text { continue }
+        let name = ears.writer.lettered(m.names, said[..i])
+        let code = ""
+        for l in m.tongues { if name.ends_with(l.name) { code = l.code.clone() } }
+        return ears.whisper.Said { text: ears.writer.lettered(m.names, said[i + 1..]), language: code }
+    }
+    ears.whisper.Said { text: ears.writer.lettered(m.names, said), language: "" }
+}
+
+/// The pieces after "language" for this one.
+fn Qwen.named(m: Qwen, i: u64) -> Vec<u64> {
+    let out = m.tongues[i].ids.clone()
+    out.push(m.text)
+    out
+}
+
+// ---- reading it from the file
+
+/// The model of the GGUF file whose bytes are `b`.
+pub fn Qwen.load(g: ears.gguf.Gguf, b: [u8]) -> Qwen needs { ears.stop.Stop, std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let s = "stt.qwen3_asr.encoder"
+    let d = g.setting("$s.d_model", 32, 4096)?
+    let to = g.setting("$s.output_dim", 32, 16384)?
+    let c = g.setting("$s.downsample_hidden", 8, 4096)?
+    let bins = g.setting("$s.num_mel_bins", 8, 512)?
+    let _ = g.setting("$s.n_window", CHUNK / 2, CHUNK / 2)?
+    let front: Vec<ears.linear.Linear> = []
+    for i in 0u64..3 { front.push(square(g, b, "enc.conv.$i", c, if i == 0 { 1 } else { c })?) }
+    let f = less(less(less(bins)))
+    let end = g.setting("tokenizer.ggml.eos_token_id", 1, 1 << 20)?
+    let hears = ears.writer.Names { own_norm: "norm_attn", own: "attn", cross_norm: "", cross: "", out: "out", norm: "norm_ffn", up: "ffn.fc1", down: "ffn.fc2" }
+    let writer = ears.teller.Scribe.load(g, b, "stt.qwen3_asr.decoder", [end])?
+    if writer.out.k() != to || g.pieces.len() > writer.out.n() { fail ears.tensors.shape() }
+    let at = ears.hints.index(g.pieces)
+    let between = ears.teller.pieces(at, ["<|im_end|>", "Ċ", "<|im_start|>", "user", "Ċ"])?
+    between.push(g.setting("stt.qwen3_asr.audio_start_token_id", 1, 1 << 20)?)
+    let after: Vec<u64> = [g.setting("stt.qwen3_asr.audio_end_token_id", 1, 1 << 20)?]
+    for k in ears.teller.pieces(at, ["<|im_end|>", "Ċ", "<|im_start|>", "assistant", "Ċ"])? { after.push(k) }
+    let tongues: Vec<Tongue> = []
+    for (code, name) in NAMES {
+        let ids = ears.teller.cut(at, " $name")
+        if ids.len() == 0 { fail ears.tensors.shape() }
+        for l in tongues { if l.ids[0] == ids[0] { fail ears.tensors.shape() } }
+        tongues.push(Tongue { code: "$code", name: "$name", ids })
+    }
+    Qwen {
+        bands: ears.whisper.Bands.new(bins),
+        front,
+        into: g.linear(b, "enc.conv_out", d, c * f)?,
+        places: waves(less(less(less(CHUNK))), d),
+        layers: ears.writer.blocks(g, b, "enc.blocks", s, hears, d, g.setting("$s.ffn_dim", 32, 16384)?, false)?,
+        heads: g.setting("$s.n_heads", 1, 64)?,
+        heard: ears.fast.Norm.load(g, b, "enc.ln_post", d)?,
+        up: g.linear(b, "enc.proj1", d, d)?,
+        down: g.linear(b, "enc.proj2", to, d)?,
+        writer,
+        names: g.pieces.clone(),
+        open: ears.teller.pieces(at, ["<|im_start|>", "system", "Ċ"])?,
+        between,
+        after,
+        language: ears.teller.cut(at, "language"),
+        text: ears.teller.pieces(at, ["<asr_text>"])?[0],
+        tongues,
+    }
+}
+
+fn less(n: u64) -> u64 { (n + 1) / 2 }
+
+/// A step over 3 x 3 of `from` channels: the file has the channels first, and of each the bands, 3 frames a band. Here all channels of a
+/// band are together, and all bands of a frame.
+fn square(g: ears.gguf.Gguf, b: [u8], name: str, n: u64, from: u64) -> ears.linear.Linear fails { ears.tensors.Wrong } {
+    let w = g.vec(b, "$name.weight", n * from * 9)?
+    let rows = Vec.with_capacity<f32>(w.len())
+    for i in 0..n { for frame in 0u64..3 { for band in 0u64..3 { for c in 0..from { rows.push(w[((i * from + c) * 3 + band) * 3 + frame]) } } } }
+    let k = 9 * from
+    let add = g.vec(b, "$name.bias", n)?
+    if k % 32 != 0 { return ears.linear.Linear { w: .F32(ears.linear.Packed.from_rows(rows, n, k)), b: add } }
+    ears.linear.Linear { w: .Int(ears.gguf.eight(rows, n, k)), b: add }
+}
+
+/// Where each of t rows is: d / 2 waves, slower and slower, then the same a quarter of a turn on.
+fn waves(t: u64, d: u64) -> Vec<f32> {
+    let half = d / 2
+    let out = Vec.filled<f32>(t * d, 0.0)
+    for k in 0..half {
+        let step = (-(10000.0f64).ln() / (half - 1).to_f64() * k.to_f64()).exp()
+        for i in 0..t {
+            let a = i.to_f64() * step
+            out[i * d + k] = a.sin().to_f32()
+            out[i * d + half + k] = a.cos().to_f32()
+        }
+    }
+    out
+}

@@ -5,9 +5,9 @@ fallback. What was read, what was run and what is only intended is said each tim
 
 ## Where it stands, 31 December
 
-Blood STT is the default, on by itself for everybody who never touched its switch. The older engines are still in the app and step in when
-it can't read a model yet, when it fails, when the phone is short of memory, and for Whisper Tiny, which comes with the app. TinyASR and
-Freya Miskal still have engines of their own. **Still never run on a phone by the one who built it.**
+Blood STT is the default, on by itself for everybody who never touched its switch, and reads every model of the list but TinyASR and Freya
+Miskal, which still have engines of their own. The older engines are still in the app and step in when it fails, when the phone is short of
+memory, and for Whisper Tiny, which comes with the app. **Still never run on a phone by the one who built it.**
 
 **The models of h4x's list, the same files on both engines**, on a computer: words wrong of 100, the older engine then Blood STT, 16
 recordings of FLEURS a language (8 clear and 8 noisy; Norwegian, Swedish and Korean 8 clear). A point is one or two words here.
@@ -42,6 +42,10 @@ recordings of FLEURS a language (8 clear and 8 noisy; Norwegian, Swedish and Kor
 | SenseVoice Small | English 13.4, 13.7; Chinese 5.0, 4.5; Japanese 7.5, 6.3; Korean 14.3, 14.5 (all but English by letters) |
 | Granite Speech 5.0 | English 8.3, 8.6; French 6.6, 7.0; German 0.5, 0.9 |
 | Granite Speech 5.0, English | English 11.6, 11.6 |
+| Qwen3-ASR 0.6B | English 8.3, 8.0; Spanish 8.7, 8.5; Romanian 44.5, 42.6; French 6.6, 8.1; Russian 9.3, 7.9; Chinese 2.5, 2.5; Japanese 9.6, 9.8; Korean 11.8, 10.8 (the last three by letters) |
+| Granite Speech 4.1 | English 25.3, 5.4 |
+| Canary-Qwen | English 7.1, 6.2 |
+| Voxtral | English 5.1, 4.8 |
 | Moonshine Small, Medium | English 17.3, 17.3 and 17.0, 17.0, the same words |
 | Moonshine Base, Tiny | English 9.6, 10.0 and 12.0, 12.2 on 24 clear recordings; 37.1, 40.1 and 54.0, 52.5 on 10 noisy ones |
 
@@ -52,7 +56,17 @@ The Whispers above Small were first run with only a second of silence after the 
 sentences behind a noisy voice (Spanish 17.5). They get all of their 30 s now, as on the older engine, and take as long as there; the numbers
 of the other large ones are from before that.
 
-**On the older engine until it is taught them:** Qwen3-ASR and QwenCleo, Granite Speech 4.1, Voxtral, Canary-Qwen.
+**The four with a language model inside** (Qwen3-ASR and QwenCleo, Granite Speech 4.1, Canary-Qwen, Voxtral) came last. Only the smallest
+Qwen3-ASR was run; the 1.7B ones and QwenCleo have the same design and other sizes. What to know about them:
+
+- Granite 4.1 said nothing for some noisy recordings, on both engines: the first thing it wanted to write was the end. It has to say one
+  piece now before it may end. Where nobody speaks the voice detector stops it before that. One Spanish recording comes out in English, on both.
+- All four wrote words for music ("Thank you."), so the second voice detector is asked for them too, as for Whisper.
+- Time for the same recordings on a computer whose processor multiplies bytes no faster than floats, older engine then Blood STT, seconds:
+  Granite 4.1 85, 107; Canary-Qwen 81, 89; Qwen3-ASR 0.6B 25, 27. Voxtral takes about a third
+  longer (12 to 13 s a recording, 15 to 18). Phones have an instruction for it (SDOT); nobody timed one.
+- Memory Android can't take back, MB, older engine then Blood STT: Qwen3-ASR 0.6B 471, 923; Granite 4.1 122, 1,995; Canary-Qwen 758, 2,221; Voxtral 600,
+  3,800. h4x asks for 1.3 times the file and 250 MB before it opens one of them, else the older engine has it that time.
 
 **A piece of words that went missing.** TinyASR ends a sentence with piece 12, and Blood STT left piece 12 out for every model: "at" inside words
 with English 110M and Parakeet 1.1B ("pient" for "patient"), "er" with v2, "ou" with Unified and Nemotron Streaming, "n" at the start of some

@@ -1,0 +1,164 @@
+//! Granite Speech 4.1 (IBM), written from its published architecture: the Conformer of `ears.granite`, then for every 15 of its rows
+//! three that ask them what was said, which are a part of what a language model is asked. It tells the language by itself.
+namespace ears.asker
+
+/// The most pieces of the user's own words it is told.
+const BEFORE: u64 = 223
+
+pub struct Asker {
+    ear: ears.granite.Ear,
+    /// The rows that ask, for each `span` rows of the ear.
+    asks: Vec<f32>,
+    span: u64,
+    layers: Vec<Layer>,
+    heads: u64,
+    over: ears.linear.Linear,
+    writer: ears.teller.Scribe,
+    names: Vec<str>,
+    before: Vec<u64>,
+    /// What it is to do, and what comes after that.
+    task: Vec<u64>,
+    after: Vec<u64>,
+}
+
+/// The rows that ask look at one another, then at the sound.
+struct Layer { own: Look, cross: Look, up: ears.linear.Linear, down: ears.linear.Linear, norm: ears.fast.Norm }
+
+/// `norm`: of what it saw and what it asked.
+struct Look { q: ears.linear.Linear, k: ears.linear.Linear, v: ears.linear.Linear, out: ears.linear.Linear, norm: ears.fast.Norm }
+
+/// `x`, `n` groups of rows, each looks at the group of `y` at the same place.
+fn Look.run(s: Look, mut x: [f32], y: [f32], n: u64, heads: u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let d = s.out.n()
+    let (few, many) = (x.len() / d / n, y.len() / s.k.k() / n)
+    let (q, k, v) = (s.q.apply(x, n * few), s.k.apply(y, n * many), s.v.apply(y, n * many))
+    let e = d / heads
+    let less = 1.0 / e.to_f32().sqrt()
+    let seen = Vec.filled<f32>(n * few * d, 0.0)
+    for i in 0..n * few { for h in 0..heads {
+        let from = i / few * many
+        let ask = q[i * d + h * e..i * d + (h + 1) * e]
+        let a = Vec.filled<f32>(many, 0.0)
+        for j in 0..many { a[j] = less * ears.num.dot(ask, k[(from + j) * d + h * e..(from + j) * d + (h + 1) * e]) }
+        ears.num.softmax(mut a)
+        for j in 0..many { ears.num.axpy1(mut seen[i * d + h * e..i * d + (h + 1) * e], a[j], v[(from + j) * d + h * e..(from + j) * d + (h + 1) * e]) }
+    } }
+    ears.num.add(mut x, s.out.apply(seen, n * few))
+    s.norm.run(mut x)
+}
+
+/// The rows of the sound for the writer, and how many.
+fn Asker.rows(m: Asker, x: [f32]) -> (Vec<f32>, u64) needs { ears.stop.Stop, std.tasks.Tasks } {
+    let (y, t) = m.ear.hear(x)
+    if t == 0 { return (Vec.new(), 0) }
+    let d = y.len() / t
+    let n = (t + m.span - 1) / m.span
+    // nothing after the end of the sound
+    for _ in t..n * m.span { for _ in 0..d { y.push(0.0) } }
+    let z = Vec.with_capacity<f32>(n * m.asks.len())
+    for _ in 0..n { ears.num.append(mut z, m.asks) }
+    let all = z.len() / m.over.k()
+    for l in m.layers {
+        if ears.stop.Stop.asked() { return (Vec.new(), 0) }
+        let was = z.clone()
+        l.own.run(mut z, was, n, m.heads)
+        l.cross.run(mut z, y, n, m.heads)
+        let u = l.up.apply(z, all)
+        ears.num.gelu(mut u)
+        ears.num.add(mut z, l.down.apply(u, all))
+        l.norm.run(mut z)
+    }
+    (m.over.apply(z, all), all)
+}
+
+/// The user's words in pieces, as many as there is room for.
+pub fn Asker.told(m: Asker, own: [str]) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if own.len() == 0 { return out }
+    let at = ears.hints.index(m.names)
+    for w in own {
+        let ids = ears.teller.cut(at, if out.len() == 0 { " Keywords: ${w.trim()}" } else { ", ${w.trim()}" })
+        if out.len() + ids.len() > BEFORE { break }
+        for k in ids { out.push(k) }
+    }
+    out
+}
+
+/// What is said in `x` (16 kHz). `told`: what `Asker.told` made of the user's words.
+pub fn Asker.hear(m: Asker, x: [f32], told: [u64]) -> str needs { ears.stop.Stop, std.tasks.Tasks } {
+    let (rows, t) = m.rows(x)
+    if t == 0 { return "" }
+    let said = m.answer(rows, t, x.len(), told)
+    if told.len() > 0 && ears.hints.misled(said, ears.writer.lettered(m.names, told), x.len()) { return m.answer(rows, t, x.len(), []) }
+    said
+}
+
+fn Asker.answer(m: Asker, rows: [f32], t: u64, samples: u64, told: [u64]) -> str needs { ears.stop.Stop, std.tasks.Tasks } {
+    let after = m.task.clone()
+    for k in told { after.push(k) }
+    for k in m.after { after.push(k) }
+    // before a noisy voice it likes to end at once, and does well when it can't
+    ears.writer.lettered(m.names, m.writer.answer(m.before, rows, t, after, samples, true))
+}
+
+// ---- reading it from the file
+
+fn Look.load(g: ears.gguf.Gguf, b: [u8], k: str, norm: str, d: u64, from: u64) -> Look fails { ears.tensors.Wrong } {
+    Look { q: g.linear(b, "$k.q", d, d)?, k: g.linear(b, "$k.k", d, from)?, v: g.linear(b, "$k.v", d, from)?, out: g.linear(b, "$k.out", d, d)?, norm: ears.fast.Norm.load(g, b, norm, d)? }
+}
+
+/// The model of the GGUF file whose bytes are `b`.
+pub fn Asker.load(g: ears.gguf.Gguf, b: [u8]) -> Asker needs { ears.stop.Stop, std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let s = "stt.granite"
+    if g.text.contains("$s.encoder.cat_hidden_layers") || g.numbers.contains("$s.encoder.cat_hidden_layers") { fail ears.tensors.Wrong { why: "model file: a Granite Speech of a kind not known here" } }
+    let ear = ears.granite.Ear.load(g, b, "$s.encoder", g.setting("$s.encoder.n_layers", 1, 128)? / 2)?
+    let from = ear.first.n()
+    let d = g.setting("$s.projector.hidden", 32, 4096)?
+    let wide = g.setting("$s.projector.intermediate", 32, 16384)?
+    let span = g.setting("$s.window_size", 1, 256)?
+    let few = span / g.setting("$s.downsample_rate", 1, span)?
+    let heads = g.setting("$s.projector.n_heads", 1, 128)?
+    if d % heads != 0 { fail ears.tensors.shape() }
+    let layers: Vec<Layer> = []
+    for i in 0..g.setting("$s.projector.n_layers", 1, 32)? {
+        let k = "proj.qformer.blocks.$i"
+        layers.push(Layer {
+            own: Look.load(g, b, "$k.self_attn", "$k.norm_self_attn", d, d)?,
+            cross: Look.load(g, b, "$k.cross_attn", "$k.norm_cross_attn", d, from)?,
+            up: g.linear(b, "$k.ffn.up", wide, d)?,
+            down: g.linear(b, "$k.ffn.down", d, wide)?,
+            norm: ears.fast.Norm.load(g, b, "$k.norm_ffn", d)?,
+        })
+    }
+    let asks = g.vec(b, "proj.query", few * d)?
+    // so small that what keeps a silent row from being blown up would count
+    ears.num.scale(mut asks, 1000.0)
+    ears.fast.Norm.load(g, b, "proj.qformer.final_norm", d)?.run(mut asks)
+    let writer = ears.teller.Scribe.load(g, b, "$s.decoder", [g.setting("tokenizer.ggml.eos_token_id", 1, 1 << 20)?])?
+    if g.pieces.len() > writer.out.n() { fail ears.tensors.shape() }
+    let at = ears.hints.index(g.pieces)
+    let before: Vec<u64> = []
+    let after: Vec<u64> = []
+    if g.word("tokenizer.chat_template", "").contains("<|start_of_role|>") {
+        before = ears.teller.pieces(at, ["<|start_of_role|>", "system", "<|end_of_role|>"])?
+        for k in ears.teller.cut(at, "You are a helpful assistant. Please ensure responses are professional, accurate, and safe.") { before.push(k) }
+        for k in ears.teller.pieces(at, ["<|end_of_text|>", "Ċ", "<|start_of_role|>", "user", "<|end_of_role|>"])? { before.push(k) }
+        after = ears.teller.pieces(at, ["<|end_of_text|>", "Ċ", "<|start_of_role|>", "assistant", "<|end_of_role|>"])?
+    } else {
+        before = ears.teller.cut(at, "USER: ")
+        after = ears.teller.cut(at, "\n ASSISTANT:")
+    }
+    Asker {
+        ear,
+        asks,
+        span,
+        layers,
+        heads,
+        over: g.linear(b, "proj.linear", writer.out.k(), d)?,
+        writer,
+        names: g.pieces.clone(),
+        before,
+        task: ears.teller.cut(at, "transcribe the speech with proper punctuation and capitalization."),
+        after,
+    }
+}

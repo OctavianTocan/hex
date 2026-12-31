@@ -695,8 +695,10 @@ pub fn Norm.over_all(s: Norm, mut y: [f32]) {
 }
 
 pub fn Forward.load(g: ears.gguf.Gguf, b: [u8], k: str, n: str, d: u64, wide: u64) -> Forward fails { ears.tensors.Wrong } {
+    let norm = Norm.load(g, b, "$k.norm_ff$n", d)?
+    if g.has("$k.ff$n.up.weight") { return Forward { norm, up: g.linear(b, "$k.ff$n.up", wide, d)?, down: g.linear(b, "$k.ff$n.down", d, wide)? } }
     Forward {
-        norm: Norm.load(g, b, "$k.norm_ff$n", d)?,
+        norm,
         up: if g.has("$k.ff$n.gate_proj.weight") { g.linears(b, ["$k.ff$n.gate_proj", "$k.ff$n.up_proj"], wide, d)? } else { g.linear(b, "$k.ff$n.linear1", wide, d)? },
         down: g.linear(b, if g.has("$k.ff$n.down_proj.weight") { "$k.ff$n.down_proj" } else { "$k.ff$n.linear2" }, d, wide)?,
     }

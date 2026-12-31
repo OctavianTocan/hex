@@ -15,12 +15,9 @@ pub struct Moonshine {
     places: Vec<f32>,
     bridge: Vec<ears.linear.Linear>,
     shape: ears.teller.Shape,
-    writer: ears.teller.Teller,
-    pieces: ears.gguf.Rows,
-    out: ears.linear.Linear,
+    writer: ears.teller.Scribe,
     names: Vec<str>,
     start: u64,
-    end: u64,
     most: u64,
 }
 
@@ -157,18 +154,11 @@ pub fn Moonshine.hear(m: Moonshine, x: [f32]) -> str needs { ears.stop.Stop, std
     if x.len() < 1600 { return "" }
     let (rows, t) = m.rows(x)
     if t == 0 { return "" }
-    let desk = m.writer.sit(rows, t)
-    let y = m.writer.go_on(m.pieces.row(m.start), 1, mut desk)
+    let desk = m.writer.teller.sit(rows, t)
+    let y = m.writer.teller.go_on(m.writer.rows([m.start]), 1, mut desk)
     // it does not always find an end: as its authors say, nobody says more than 6.5 pieces a second
     let most = std.num.min(m.most, x.len() * 13 / 32000 + 24)
-    let said: Vec<u64> = []
-    while said.len() < most && !ears.stop.Stop.asked() && !ears.writer.looping(said) {
-        let id = ears.fast.best_of(m.out.apply_one(y))
-        if id == m.end { break }
-        said.push(id)
-        y = m.writer.go_on(m.pieces.row(id), 1, mut desk)
-    }
-    ears.writer.spell(m.names, ears.writer.unlooped(said))
+    ears.writer.spell(m.names, m.writer.write(y, most, false, mut desk))
 }
 
 // ---- reading it from the file
@@ -250,6 +240,7 @@ pub fn Moonshine.load(g: ears.gguf.Gguf, b: [u8], live: bool) -> Moonshine needs
     }
     let all = g.setting("$s.decoder.vocab_size", 100, 1 << 20)?
     if g.pieces.len() < all { fail ears.tensors.shape() }
+    let (pieces, out) = ears.teller.choice(g, b, "dec.token_embd", "dec.lm_head", all, to)?
     Moonshine {
         front,
         level,
@@ -260,12 +251,15 @@ pub fn Moonshine.load(g: ears.gguf.Gguf, b: [u8], live: bool) -> Moonshine needs
         places,
         bridge,
         shape,
-        writer: ears.teller.Teller { shape: z, blocks, last: centred(g, b, "dec.final_norm", to)? },
-        pieces: g.rows(b, "dec.token_embd.weight", all, to)?,
-        out: g.linear(b, if g.has("dec.lm_head.weight") { "dec.lm_head" } else { "dec.token_embd" }, all, to)?,
+        writer: ears.teller.Scribe {
+            teller: ears.teller.Teller { shape: z, blocks, last: centred(g, b, "dec.final_norm", to)? },
+            pieces,
+            out,
+            grow: 1.0,
+            end: [g.setting("$s.eos_token_id", 0, all - 1)?],
+        },
         names: g.pieces.clone(),
         start: g.setting("$s.decoder_start_token_id", 0, all - 1)?,
-        end: g.setting("$s.eos_token_id", 0, all - 1)?,
         most: g.setting("$s.decoder.max_position_embeddings", 2, 1 << 20)? - 1,
     }
 }

@@ -278,7 +278,12 @@ fn scales_of(b: [u8], at: u64, j: u64) -> (f32, f32) {
 /// The `n` weights of `k` as floats.
 pub fn Gguf.vec(g: Gguf, b: [u8], k: str, n: u64) -> Vec<f32> fails { ears.tensors.Wrong } {
     let (at, kind) = g.find(b, k, n)?
-    let out = Vec.with_capacity<f32>(n)
+    floats(b, at, kind, n)
+}
+
+/// `n` weights of this kind, from `at` on.
+fn floats(b: [u8], at: u64, kind: u64, n: u64) -> Vec<f32> {
+    let out = if kind == Q6K { Vec.filled<f32>(n, 0.0) } else { Vec.with_capacity<f32>(n) }
     if kind == F32 { for i in 0..n { out.push(ears.tensors.f32_at(b, at + i * 4)) } }
     if kind == F16 { return halves(b, at, n) }
     if kind == Q8 {
@@ -335,13 +340,19 @@ pub fn Gguf.vec(g: Gguf, b: [u8], k: str, n: u64) -> Vec<f32> fails { ears.tenso
         for i in 0..n / 256 {
             let p = at + i * 210
             let s = half_at(b, p + 208)
-            for j in 0..256 {
-                let c = j % 32
-                let quarter = j % 128 / 32
-                let low = b[p + j / 128 * 64 + quarter % 2 * 32 + c] >> (quarter / 2 * 4).to_u8()
-                let high = b[p + 128 + j / 128 * 32 + c] >> (quarter * 2).to_u8()
-                let v = ((low & 15) | ((high & 3) << 4)).to_i32() - 32
-                out.push(v.to_f32() * s * ((b[p + 192 + j / 16].to_i32() ^ 128) - 128).to_f32())
+            // 16 at a time, which share a scale: four bits of each in one place, two in another
+            for j in 0u64..16 {
+                let quarter = j % 8 / 2
+                let low = std.simd.u8x16.load(b, p + j / 8 * 64 + quarter % 2 * 32 + j % 2 * 16) >> std.simd.u8x16.splat((quarter / 2 * 4).to_u8())
+                let high = std.simd.u8x16.load(b, p + 128 + j / 8 * 32 + j % 2 * 16) >> std.simd.u8x16.splat((quarter * 2).to_u8())
+                let v = (low & std.simd.u8x16.splat(15)) | ((high & std.simd.u8x16.splat(3)) << std.simd.u8x16.splat(4))
+                let t: [u8; 16] = [0u8; 16]
+                v.store(mut t, 0)
+                let zero = std.simd.f32x8.splat(32.0)
+                let by = std.simd.f32x8.splat(s * ((b[p + 192 + j].to_i32() ^ 128) - 128).to_f32())
+                let (x, y) = ears.linear.floats16(t, 0)
+                ((x - zero) * by).store_slice(mut out, i * 256 + j * 16)
+                ((y - zero) * by).store_slice(mut out, i * 256 + j * 16 + 8)
             }
         }
     }
@@ -376,7 +387,9 @@ pub fn Gguf.linears(g: Gguf, b: [u8], names: [str], n: u64, k: u64) -> ears.line
     for name in names {
         let (at, of) = g.find(b, "$name.weight", n * k)?
         if small && of != kind { fail bad() }
-        if kind == Q4 { fours(b, at, n * k, mut rows, mut scale) } else if kind == Q4K { fours_k(b, at, n * k, mut rows, mut scale, mut less) } else if of == Q8 { eights(b, at, n * k, mut rows, mut scale) } else { rounded(g.vec(b, "$name.weight", n * k)?, mut rows, mut scale) }
+        let first = rows.len()
+        if small { rows.append_move(Vec.filled<u8>(n * k / 2, 0)) }
+        if kind == Q4 { fours(b, at, n * k, mut rows[first..], mut scale) } else if kind == Q4K { fours_k(b, at, n * k, mut rows[first..], mut scale, mut less) } else if of == Q8 { eights(b, at, n * k, mut rows, mut scale) } else { rounded(g.vec(b, "$name.weight", n * k)?, mut rows, mut scale) }
     }
     let all = n * names.len()
     let q = ears.linear.Quant.from_rows(all, k, 32, small, rows, scale)
@@ -392,42 +405,74 @@ pub fn Gguf.floats(g: Gguf, b: [u8], name: str, n: u64, k: u64) -> ears.linear.L
 }
 
 /// The same, as bytes whatever the file has, so that `Quant.row` can look them up.
-pub fn Gguf.bytes(g: Gguf, b: [u8], name: str, n: u64, k: u64) -> ears.linear.Linear fails { ears.tensors.Wrong } {
+pub fn Gguf.bytes(g: Gguf, b: [u8], name: str, n: u64, k: u64) -> ears.linear.Linear needs { std.tasks.Tasks } fails { ears.tensors.Wrong } {
     if k % 32 != 0 { fail bad() }
-    let rows = Vec.with_capacity<u8>(n * k)
-    let scale = Vec.with_capacity<f32>(n * k / 32)
-    rounded(g.vec(b, "$name.weight", n * k)?, mut rows, mut scale)
-    ears.linear.Linear { w: .Int(ears.linear.Quant.from_rows(n, k, 32, false, rows, scale)), b: Vec.new<f32>() }
+    let (at, kind) = g.find(b, "$name.weight", n * k)?
+    if kind == Q8 { return ears.linear.Linear { w: .Int(ears.linear.Quant.from_runs(n, k, b, [at])), b: Vec.new<f32>() } }
+    // some rows at a time: a table of all the words of a language model is large
+    let (run, bytes) = runs(kind)
+    let q = ears.linear.Quant.hollow(0, k, 32, false)
+    q.room(n)
+    while q.n < n {
+        let which: Vec<u64> = []
+        for i in 0..2 * std.tasks.Tasks.width() { if q.n + i * 512 < n { which.push(q.n + i * 512) } }
+        let parts = std.tasks.par_map_dynamic(which, 1) { j => eights_of(b, at + j * k / run * bytes, kind, std.num.min(n - j, 512), k) }
+        for i in 0..parts.len() { q.more(mut parts[i]) }
+    }
+    ears.linear.Linear { w: .Int(q), b: Vec.new<f32>() }
 }
 
-/// 16 weights of 4 bits, one in the low (`high`: the high) half of each of the 16 bytes at `from`, as pairs.
+/// `n` rows of this kind, from `at` on, as bytes: one by one, for the cache's sake.
+fn eights_of(b: [u8], at: u64, kind: u64, n: u64, k: u64) -> ears.linear.Quant {
+    let (run, bytes) = runs(kind)
+    let q = ears.linear.Quant.hollow(n, k, 32, false)
+    for i in 0..n {
+        let rows: Vec<u8> = []
+        let scale = Vec.with_capacity<f32>(k / 32)
+        rounded(floats(b, at + i * k / run * bytes, kind, k), mut rows, mut scale)
+        q.fill(i, 1, rows, scale)
+    }
+    q
+}
+
+/// A table as the file has it, for looking up a row now and then.
+pub struct Raw { b: Vec<u8>, kind: u64, pub k: u64 }
+
+pub fn Gguf.raw(g: Gguf, b: [u8], name: str, n: u64, k: u64) -> Raw fails { ears.tensors.Wrong } {
+    let (at, kind) = g.find(b, "$name.weight", n * k)?
+    let (run, bytes) = runs(kind)
+    Raw { b: b[at..at + n * k / run * bytes].to_vec(), kind, k }
+}
+
+pub fn Raw.row(r: Raw, i: u64) -> Vec<f32> {
+    let (run, bytes) = runs(r.kind)
+    floats(r.b, i * r.k / run * bytes, r.kind, r.k)
+}
+
+/// 16 weights of 4 bits, one in the low (`high`: the high) half of each of the 16 bytes at `from`, as pairs: the 8 bytes of `rows` at `to`.
 @inline(always)
-fn pairs(b: [u8], from: u64, high: bool, mut rows: Vec<u8>) {
-    let x = std.simd.u8x16.load(b, from)
-    let v = if high { x >> std.simd.u8x16.splat(4) } else { x & std.simd.u8x16.splat(15) }
-    let t: [u8; 16] = [0u8; 16]
-    v.store(mut t, 0)
-    let two = std.bytes.load_u64_le(t, 0)
-    let more = std.bytes.load_u64_le(t, 8)
-    // each byte takes its neighbour's four bits, then the pairs come together
-    for v in [two, more] {
+fn pairs(b: [u8], from: u64, high: bool, mut rows: [u8], to: u64) {
+    for i in 0u64..2 {
+        let x = std.bytes.load_u64_le(b, from + i * 8)
+        let v = (if high { x >> 4 } else { x }) & 0x0f0f0f0f0f0f0f0f
+        // each byte takes its neighbour's four bits, then the pairs come together
         let y = (v | (v >> 4)) & 0x00ff00ff00ff00ff
         let z = (y | (y >> 8)) & 0x0000ffff0000ffff
-        let four = (z | (z >> 16)) & 0xffffffff
-        for k in 0u64..4 { rows.push(((four >> (k * 8)) & 255).to_u8()) }
+        std.bytes.store_u32_le_slice(mut rows, to + i * 4, ((z | (z >> 16)) & 0xffffffff).to_u32())
     }
 }
 
-fn fours(b: [u8], at: u64, n: u64, mut rows: Vec<u8>, mut scale: Vec<f32>) {
+/// `rows`: two weights a byte.
+fn fours(b: [u8], at: u64, n: u64, mut rows: [u8], mut scale: Vec<f32>) {
     for i in 0..n / 32 {
         scale.push(half_at(b, at + i * 18))
-        pairs(b, at + i * 18 + 2, false, mut rows)
-        pairs(b, at + i * 18 + 2, true, mut rows)
+        pairs(b, at + i * 18 + 2, false, mut rows, i * 16)
+        pairs(b, at + i * 18 + 2, true, mut rows, i * 16 + 8)
     }
 }
 
 /// `less`: what each run of 32 weights adds once their sum of 0..16 is taken as one of -8..8.
-fn fours_k(b: [u8], at: u64, n: u64, mut rows: Vec<u8>, mut scale: Vec<f32>, mut less: Vec<f32>) {
+fn fours_k(b: [u8], at: u64, n: u64, mut rows: [u8], mut scale: Vec<f32>, mut less: Vec<f32>) {
     for i in 0..n / 32 {
         let p = at + i / 8 * 144
         let (s, m) = scales_of(b, p, i % 8)
@@ -435,8 +480,8 @@ fn fours_k(b: [u8], at: u64, n: u64, mut rows: Vec<u8>, mut scale: Vec<f32>, mut
         less.push(8.0 * s - m)
         // the low halves of 32 bytes are one run, the high ones the next
         let from = p + 16 + i % 8 / 2 * 32
-        pairs(b, from, i % 2 == 1, mut rows)
-        pairs(b, from + 16, i % 2 == 1, mut rows)
+        pairs(b, from, i % 2 == 1, mut rows, i * 16)
+        pairs(b, from + 16, i % 2 == 1, mut rows, i * 16 + 8)
     }
 }
 
@@ -458,6 +503,14 @@ fn rounded(w: [f32], mut rows: Vec<u8>, mut scale: Vec<f32>) {
         scale.push(s)
         if s > 0.0 { ears.linear.bytes32(part, 1.0 / s, mut rows[first + i * 32..first + i * 32 + 32]) }
     }
+}
+
+/// The floats of `n` rows of `k` as bytes.
+pub fn eight(w: [f32], n: u64, k: u64) -> ears.linear.Quant {
+    let rows = Vec.with_capacity<u8>(n * k)
+    let scale = Vec.with_capacity<f32>(n * k / 32)
+    rounded(w, mut rows, mut scale)
+    ears.linear.Quant.from_rows(n, k, 32, false, rows, scale)
 }
 
 /// Rows of weights looked up one at a time: bytes with one scale for 32.

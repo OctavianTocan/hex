@@ -60,7 +60,7 @@ pub fn Shape.turn(s: Shape, mut x: [f32], at: u64, n: u64) {
 fn Look.own(s: Look, mut x: [f32], n: u64, mut seen: Seen, z: Shape) needs { ears.stop.Stop, std.tasks.Tasks } {
     let y = x.to_vec()
     s.norm.run(mut y)
-    let (q, k) = (s.q.apply(y, n), s.k.apply(y, n))
+    let (q, k) = (s.q.over(y, n), s.k.over(y, n))
     for l in s.q_norm { l.run(mut q) }
     for l in s.k_norm { l.run(mut k) }
     let (e, row, wide) = (z.e, z.few * z.e, z.heads * z.e)
@@ -68,7 +68,7 @@ fn Look.own(s: Look, mut x: [f32], n: u64, mut seen: Seen, z: Shape) needs { ear
     z.turn(mut q, was, n)
     z.turn(mut k, was, n)
     ears.num.append(mut seen.k, k)
-    ears.num.append(mut seen.v, s.v.apply(y, n))
+    ears.num.append(mut seen.v, s.v.over(y, n))
     let out = Vec.filled<f32>(n * wide, 0.0)
     let b = ears.par.block(n * z.heads, n * z.heads * (was + n) * e)
     std.tasks.par_for_chunks_mut(mut out, b * e, { c: u64, mut o: [f32] => {
@@ -84,14 +84,14 @@ fn Look.own(s: Look, mut x: [f32], n: u64, mut seen: Seen, z: Shape) needs { ear
             for j in 0..n { ears.num.axpy1(mut o[r * e..(r + 1) * e], a[j], seen.v[j * row + of..j * row + of + e]) }
         }
     } })
-    ears.num.axpy1(mut x, z.adds, s.out.apply(out, n))
+    ears.num.axpy1(mut x, z.adds, s.out.over(out, n))
 }
 
 /// The same over the whole of the sound.
 fn Look.over(s: Look, mut x: [f32], n: u64, seen: Seen, z: Shape) needs { ears.stop.Stop, std.tasks.Tasks } {
     let y = x.to_vec()
     s.norm.run(mut y)
-    let q = s.q.apply(y, n)
+    let q = s.q.over(y, n)
     ears.num.scale(mut q, z.less)
     let out = Vec.with_capacity<f32>(q.len())
     for i in 0..n { for h in 0..z.heads {
@@ -100,7 +100,7 @@ fn Look.over(s: Look, mut x: [f32], n: u64, seen: Seen, z: Shape) needs { ears.s
         ears.num.softmax(mut a)
         ears.num.append(mut out, seen.sound[h].1.times(a, 1, []))
     } }
-    ears.num.axpy1(mut x, z.adds, s.out.apply(out, n))
+    ears.num.axpy1(mut x, z.adds, s.out.over(out, n))
 }
 
 /// Its thoughts after `n` more rows: after the last of them.
@@ -113,10 +113,10 @@ pub fn Teller.go_on(m: Teller, move x: Vec<f32>, n: u64, mut desk: Vec<Seen>) ->
         for c in s.cross { c.over(mut x, n, desk[l], m.shape) }
         let y = x.clone()
         s.norm.run(mut y)
-        let u = s.up.apply(y, n)
+        let u = s.up.over(y, n)
         let w = s.down.k()
         let g = if m.shape.late { late(u, w) } else { ears.fast.gated(u, w) }
-        ears.num.axpy1(mut x, m.shape.adds, s.down.apply(g, n))
+        ears.num.axpy1(mut x, m.shape.adds, s.down.over(g, n))
     }
     let y = x[(n - 1) * d..].to_vec()
     m.last.run(mut y)
@@ -155,3 +155,111 @@ pub fn Look.load(g: ears.gguf.Gguf, b: [u8], norm: str, k: str, end: str, d: u64
 
 /// The mean is taken off as well, though the file says nothing of what to add.
 pub fn Look.centred(mut s: Look) { s.norm.centred() }
+
+/// The layers and the pieces they write: a language model. `out`: how it chooses among the pieces. `pieces`: how they are looked up,
+/// one, or none when that is `out` the other way round. `grow`: what the rows of the pieces are multiplied with.
+pub struct Scribe { pub teller: Teller, pub pieces: Vec<ears.gguf.Raw>, pub out: ears.linear.Linear, pub grow: f32, pub end: Vec<u64> }
+
+/// The rows of these pieces.
+pub fn Scribe.rows(m: Scribe, ids: [u64]) -> Vec<f32> {
+    let out = Vec.with_capacity<f32>(ids.len() * m.out.k())
+    for id in ids { if m.pieces.len() > 0 { out.append_move(m.pieces[0].row(id)) } else if m.out.w is .Int(q) { out.append_move(q.row(id)) } }
+    if m.grow != 1.0 { ears.num.scale(mut out, m.grow) }
+    out
+}
+
+/// How likely each piece is after the thought `y`.
+pub fn Scribe.likely(m: Scribe, y: [f32]) -> Vec<f32> needs { std.tasks.Tasks } { m.out.apply_one(y) }
+
+/// The likeliest pieces after the thought `y`, one by one up to the end, at most `most`. `some`: at least one.
+pub fn Scribe.write(m: Scribe, move y: Vec<f32>, most: u64, some: bool, mut desk: Vec<Seen>) -> Vec<u64> needs { ears.stop.Stop, std.tasks.Tasks } {
+    let said: Vec<u64> = []
+    while said.len() < most && !ears.stop.Stop.asked() && !ears.writer.looping(said) {
+        let z = m.likely(y)
+        if some && said.len() == 0 { for k in m.end { z[k] = -1000000.0 } }
+        let id = ears.fast.best_of(z)
+        if m.end.contains(id) { break }
+        said.push(id)
+        y = m.teller.go_on(m.rows([id]), 1, mut desk)
+    }
+    ears.writer.unlooped(said)
+}
+
+/// What it writes when asked `before`, then the `t` rows of a sound of so many `samples`, then `after`. `some`: at least one piece.
+pub fn Scribe.answer(m: Scribe, before: [u64], sound: [f32], t: u64, after: [u64], samples: u64, some: bool) -> Vec<u64> needs { ears.stop.Stop, std.tasks.Tasks } {
+    let desk = m.teller.sit([], 0)
+    let y = m.asked(before, sound, t, after, mut desk)
+    m.write(y, room(samples), some, mut desk)
+}
+
+/// Its thought after the question.
+pub fn Scribe.asked(m: Scribe, before: [u64], sound: [f32], t: u64, after: [u64], mut desk: Vec<Seen>) -> Vec<f32> needs { ears.stop.Stop, std.tasks.Tasks } {
+    let all = m.rows(before)
+    ears.num.append(mut all, sound)
+    if m.grow != 1.0 { ears.num.scale(mut all[before.len() * m.out.k()..], m.grow) }
+    all.append_move(m.rows(after))
+    m.teller.go_on(all, before.len() + t + after.len(), mut desk)
+}
+
+/// As many pieces as anybody says in so many samples: 12 a second.
+pub fn room(samples: u64) -> u64 { std.num.max(samples * 12 / 16000, 256) }
+
+/// `s` in pieces, none when it can't be.
+pub fn cut(at: Map<str, u64>, s: str) -> Vec<u64> { ears.hints.cut(at, ears.ggml.letters(std.bytes.of_str(s))) ?? Vec.new() }
+
+/// The pieces of these names.
+pub fn pieces(at: Map<str, u64>, names: [str]) -> Vec<u64> fails { ears.tensors.Wrong } {
+    let out: Vec<u64> = []
+    for s in names { out.push(at.get(s) catch { _ => fail ears.tensors.Wrong { why: "model file: the piece $s is missing" } }) }
+    out
+}
+
+/// How the pieces are looked up and chosen among: the tables of these names, `out` maybe missing.
+pub fn choice(g: ears.gguf.Gguf, b: [u8], pieces: str, out: str, all: u64, d: u64) -> (Vec<ears.gguf.Raw>, ears.linear.Linear) needs { std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    if g.has("$out.weight") { ([g.raw(b, pieces, all, d)?], g.linear(b, out, all, d)?) } else { (Vec.new(), g.bytes(b, pieces, all, d)?) }
+}
+
+struct Found { block: Vec<Block>, wrong: str }
+
+/// The one whose settings start with `s`.
+pub fn Scribe.load(g: ears.gguf.Gguf, b: [u8], s: str, end: [u64]) -> Scribe needs { std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let d = g.setting("$s.hidden_size", 32, 16384)?
+    let wide = g.setting("$s.intermediate_size", 32, 65536)?
+    let heads = g.setting("$s.n_heads", 1, 128)?
+    let few = g.setting("$s.n_kv_heads", 1, heads)?
+    let e = g.setting("$s.head_dim", 8, 1024) catch { _ => d / heads }
+    if heads % few != 0 || e % 2 != 0 { fail ears.tensors.shape() }
+    let all = g.setting("$s.vocab_size", 100, 1 << 20)?
+    let z = Shape { heads, few, e, turned: e, pairs: false, base: g.real("$s.rope_theta", 10000.0), less: g.real("$s.attention_multiplier", 1.0 / e.to_f64().sqrt()).to_f32(), adds: g.real("$s.residual_multiplier", 1.0).to_f32(), late: false }
+    let which: Vec<u64> = []
+    for l in 0..g.setting("$s.n_layers", 1, 128)? { which.push(l) }
+    let read = std.tasks.par_map_dynamic(which, 1) { l => found(g, b, l, d, wide, z) }
+    let blocks: Vec<Block> = []
+    for i in 0..read.len() {
+        if read[i].wrong != "" { fail ears.tensors.Wrong { why: read[i].wrong.clone() } }
+        blocks.append_move(std.mem.take(mut read[i].block))
+    }
+    let (pieces, out) = choice(g, b, "dec.token_embd", "dec.output", all, d)?
+    Scribe {
+        teller: Teller { shape: z, blocks, last: ears.fast.Norm.load(g, b, "dec.output_norm", d)? },
+        pieces,
+        out,
+        grow: g.real("$s.embedding_multiplier", 1.0).to_f32(),
+        end: end.to_vec(),
+    }
+}
+
+fn found(g: ears.gguf.Gguf, b: [u8], l: u64, d: u64, wide: u64, z: Shape) -> Found {
+    let one = Block.load(g, b, "dec.blocks.$l", d, wide, z) catch { e => return Found { block: Vec.new(), wrong: e.why } }
+    Found { block: [one], wrong: "" }
+}
+
+fn Block.load(g: ears.gguf.Gguf, b: [u8], k: str, d: u64, wide: u64, z: Shape) -> Block fails { ears.tensors.Wrong } {
+    Block {
+        own: Look.load(g, b, "$k.norm_attn", "$k.attn", "o", d, d, z.few, z)?,
+        cross: Vec.new(),
+        norm: ears.fast.Norm.load(g, b, "$k.norm_ffn", d)?,
+        up: g.linears(b, ["$k.ffn.gate", "$k.ffn.up"], wide, d)?,
+        down: g.linear(b, "$k.ffn.down", d, wide)?,
+    }
+}

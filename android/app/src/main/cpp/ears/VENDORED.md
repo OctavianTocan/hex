@@ -22,10 +22,13 @@ Changed by h4x on 30 December 2026:
   A word or two get more silence after them (`rest_of`): without, Whisper Small said them several times.
   The large ones get all of their 30 s: with less they made up sentences behind a noisy voice.
 - `ears/giga.blood`: new. GigaAM's two encoders, the Russian one and the one of many languages, before the writer Parakeet has.
-- `ears/hark.blood`: new. FireRedVAD, asked before a Whisper writes: Silero takes music for a voice, and a Whisper then makes words up ("Thank
-  you."). The others write nothing for music and don't ask. It wants a tenth of a second of voice (`LASTS`).
+- `ears/hark.blood`: new. FireRedVAD, asked before a Whisper or one of the language models writes: Silero takes music for a voice, and they then
+  make words up ("Thank you."). The others write nothing for music and don't ask. It wants a tenth of a second of voice (`LASTS`).
 - `ears/sense.blood`, `ears/granite.blood`, `ears/moonshine.blood`: new. SenseVoice, Granite Speech 5.0 and the four Moonshines.
-- `ears/teller.blood`: new. The layers with which Moonshine writes what comes next, made to serve language models too.
+- `ears/teller.blood`: new. The layers that write what comes next, for Moonshine and for the language models in those that follow.
+- `ears/qwen.blood`, `ears/salm.blood`, `ears/asker.blood`, `ears/voxtral.blood`: new. Qwen3-ASR, Canary-Qwen, Granite Speech 4.1 and Voxtral:
+  an ear, and a language model that is asked what it heard. Canary-Qwen has Canary's ear, Voxtral Whisper's, Granite Speech 4.1 that of 5.0.
+- `ears/gguf.blood`: tables of words are read over all threads, and one that is only looked up stays as the file has it (`Raw`).
 - `ears/canary.blood`: the first Cohere Transcribe too, which is a Canary with other marks before the text.
 - `ears/text.blood`: `words` leaves out the piece that ends a sentence for TinyASR only (`end`). In the others number 12 is a part of words.
 - `ears/any.blood`: `Model.timed`, when each word was said, for Parakeet. Same words, same starts as transcribe.cpp for 95 of 100 words.

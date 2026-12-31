@@ -29,6 +29,10 @@ enum Kind {
     Sense(ears.sense.Sense)
     Granite(ears.granite.Granite)
     Moonshine(ears.moonshine.Moonshine)
+    Qwen(ears.qwen.Qwen)
+    Salm(ears.salm.Salm)
+    Asker(ears.asker.Asker)
+    Voxtral(ears.voxtral.Voxtral)
 }
 
 pub struct Large {
@@ -60,7 +64,7 @@ pub fn Large.tell(mut m: Large, among: [str], own: [str]) {
     if m.said[..] != own {
         m.said = own.to_vec()
         m.own = if m.kind is .Fast(f) { ears.hints.known(f.pieces, own) } else { Vec.new() }
-        m.told = if m.kind is .Whisper(w) { w.told(own) } else { Vec.new() }
+        m.told = if m.kind is .Whisper(w) { w.told(own) } else if m.kind is .Qwen(q) { q.told(own) } else if m.kind is .Asker(a) { a.told(own) } else { Vec.new() }
     }
 }
 
@@ -69,7 +73,8 @@ pub fn Large.tell(mut m: Large, among: [str], own: [str]) {
 pub fn open(path: str, vad: [u8], hark: [u8]) -> Large needs { ears.stop.Stop, ears.card.Cards, std.sys.Fs, std.tasks.Tasks } fails { ears.tensors.Wrong } {
     let m = open_on(path, vad, true)?
     // the others write nothing for music
-    if hark.len() > 0 && m.kind is .Whisper(_) { m.hark.push(ears.hark.Hark.load(hark)?) }
+    let dreams = m.kind is .Whisper(_) || m.kind is .Asker(_) || m.kind is .Qwen(_) || m.kind is .Salm(_) || m.kind is .Voxtral(_)
+    if hark.len() > 0 && dreams { m.hark.push(ears.hark.Hark.load(hark)?) }
     m
 }
 
@@ -113,6 +118,10 @@ fn load(b: [u8], path: str) -> Kind needs { ears.stop.Stop, ears.card.Cards, std
     if name == "cohere_v2" { return .Cohere(ears.cohere.Cohere.load(g, b)?) }
     if name == "granite_speech5_ctc" { return .Granite(ears.granite.Granite.load(g, b)?) }
     if name == "moonshine" || name == "moonshine_streaming" { return .Moonshine(ears.moonshine.Moonshine.load(g, b, name != "moonshine")?) }
+    if name == "qwen3_asr" { return .Qwen(ears.qwen.Qwen.load(g, b)?) }
+    if name == "canary_qwen" { return .Salm(ears.salm.Salm.load(g, b)?) }
+    if name == "granite_speech" { return .Asker(ears.asker.Asker.load(g, b)?) }
+    if name == "voxtral" { return .Voxtral(ears.voxtral.Voxtral.load(g, b)?) }
     if name == "sensevoice" { return .Sense(ears.sense.Sense.load(g, b)?) }
     fail ears.tensors.Wrong { why: "model file: $name is not a model known here" }
 }
@@ -123,6 +132,7 @@ pub fn Large.away(m: Large) -> str {
     if m.kind is .Whisper(w) { return w.away.clone() }
     if m.kind is .Canary(c) { return c.ear.away.clone() }
     if m.kind is .Cohere(c) { return c.ear.away.clone() }
+    if m.kind is .Salm(s) { return s.ear.away.clone() }
     ""
 }
 
@@ -235,14 +245,24 @@ fn Large.silent(m: Large, x: [f32]) -> bool needs { ears.stop.Stop, std.tasks.Ta
     false
 }
 
+/// What a model that does not say when makes of `x`. Used where it is: a `let` of it would copy it all.
+fn Large.heard_by(m: Large, x: [f32]) -> ears.whisper.Said needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
+    // these say which language it was, or are told
+    if m.kind is .Whisper(w) { return w.hear(x, ears.whisper.Known { language: m.language.clone(), among: m.among.clone(), told: m.told.clone(), english: m.english.clone() }) }
+    if m.kind is .Qwen(q) { return q.hear(x, m.language, m.among, m.told) }
+    if m.kind is .Sense(s) { return s.hear(x, spoken(m.language, m.among, { l => s.knows(l) })) }
+    if m.kind is .Voxtral(v) { return v.hear(x, spoken(m.language, m.among, { l => v.knows(l) })) }
+    let text = if m.kind is .Canary(c) { c.hear(x, m.language) } else if m.kind is .Cohere(c) { c.hear(x, m.language, m.among) } else if m.kind is .Granite(g) { g.hear(x) }
+        else if m.kind is .Moonshine(s) { s.hear(x) } else if m.kind is .Salm(s) { s.hear(x) } else if m.kind is .Asker(a) { a.hear(x, m.told) } else { "" }
+    ears.whisper.Said { text, language: "" }
+}
+
 /// The same for a model that does not say when: all its words, over the piece from end to end.
 fn Large.written(m: Large, x: [f32], a: u64, b: u64) -> Vec<ears.text.Word> needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     let out: Vec<ears.text.Word> = []
     let sound = x[a * FRAME..std.num.min(b, x.len() / FRAME) * FRAME]
     if m.silent(sound) { return out }
-    let said = if m.kind is .Whisper(w) { w.hear(sound, ears.whisper.Known { language: m.language.clone(), among: m.among.clone(), told: m.told.clone(), english: m.english.clone() }) } else if m.kind is .Canary(c) {
-        ears.whisper.Said { text: c.hear(sound, m.language), language: "" }
-    } else if m.kind is .Cohere(c) { ears.whisper.Said { text: c.hear(sound, m.language, m.among), language: "" } } else if m.kind is .Sense(s) { s.hear(sound, spoken(m.language, m.among, { l => s.knows(l) })) } else if m.kind is .Granite(s) { ears.whisper.Said { text: s.hear(sound), language: "" } } else if m.kind is .Moonshine(s) { ears.whisper.Said { text: s.hear(sound), language: "" } } else { return out }
+    let said = m.heard_by(sound)
     if said.text == "" { return out }
     out.push(ears.text.Word { w: said.text, t: a.to_f64() / 25.0, te: b.to_f64() / 25.0, tw: b.to_f64() / 25.0, ts: Vec.new(), join: false, language: said.language })
     out

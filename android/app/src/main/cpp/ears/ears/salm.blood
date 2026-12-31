@@ -1,0 +1,34 @@
+//! Canary-Qwen (NVIDIA), written from its published architecture: Canary's ear, whose rows are a part of what a language model is asked
+//! to write down. English only.
+namespace ears.salm
+
+pub struct Salm {
+    pub ear: ears.fast.Ear,
+    /// From the ear's rows to those of the writer.
+    over: ears.linear.Linear,
+    writer: ears.teller.Scribe,
+    names: Vec<str>,
+    /// What it is asked, before the sound and after it.
+    before: Vec<u64>,
+    after: Vec<u64>,
+}
+
+/// What is said in `x` (16 kHz, 40 s at most).
+pub fn Salm.hear(m: Salm, x: [f32]) -> str needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
+    if x.len() < 1280 { return "" }
+    let (rows, t) = m.ear.hear(x)
+    if t == 0 { return "" }
+    ears.writer.lettered(m.names, m.writer.answer(m.before, m.over.apply(rows, t), t, m.after, x.len(), false))
+}
+
+/// The model of the GGUF file whose bytes are `b`.
+pub fn Salm.load(g: ears.gguf.Gguf, b: [u8]) -> Salm needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let ear = ears.fast.Ear.load(g, b, "stt.canary_qwen.encoder")?
+    let writer = ears.teller.Scribe.load(g, b, "stt.canary_qwen.decoder", [g.setting("tokenizer.ggml.eos_token_id", 1, 1 << 20)?])?
+    let over = g.linear(b, "enc.proj", writer.out.k(), ear.d)?
+    if g.pieces.len() > writer.out.n() { fail ears.tensors.shape() }
+    let at = ears.hints.index(g.pieces)
+    let before = ears.teller.pieces(at, ["<|im_start|>", "user", "Ċ"])?
+    for k in ears.teller.cut(at, "Transcribe the following: ") { before.push(k) }
+    Salm { ear, over, writer, names: g.pieces.clone(), before, after: ears.teller.pieces(at, ["<|im_end|>", "Ċ", "<|im_start|>", "assistant", "Ċ"])? }
+}

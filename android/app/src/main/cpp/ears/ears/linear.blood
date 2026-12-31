@@ -216,23 +216,47 @@ pub fn Quant.new(n: u64, k: u64, group: u64, small: bool, code: (u64, u64) -> i3
 /// The same from the bytes of a file, row after row, when every group is whole runs of 32: there the
 /// four weights of a word are 4 bytes apart (4 bits) or 8 (bytes), and only change places.
 pub fn Quant.from_rows(n: u64, k: u64, group: u64, small: bool, rows: [u8], scale: [f32]) -> Quant {
+    let q = Quant.hollow(n, k, group, small)
+    q.fill(0, n, rows, scale)
+    q
+}
+
+/// One whose rows are still to come.
+pub fn Quant.hollow(n: u64, k: u64, group: u64, small: bool) -> Quant {
     let np = (n + NR - 1) / NR
-    let ng = k / group
+    Quant { n, k, group, small, w: Vec.filled<u8>(np * (if small { k / 2 } else { k }) * NR, if small { 0x88 } else { 0x80 }), s: Vec.filled<f32>(np * (k / group) * NR, 0.0) }
+}
+
+/// Its rows from `first` on, `m` of them.
+pub fn Quant.fill(mut q: Quant, first: u64, m: u64, rows: [u8], scale: [f32]) {
+    let ng = q.k / q.group
     // bytes of a row, and of a run
-    let long = if small { k / 2 } else { k }
-    let run = if small { 16u64 } else { 32 }
-    let w = Vec.filled<u8>(np * long * NR, if small { 0x88 } else { 0x80 })
-    let s = Vec.filled<f32>(np * ng * NR, 0.0)
-    for j in 0..n { for g in 0..ng { s[(j / NR * ng + g) * NR + j % NR] = scale[j * ng + g] } }
-    for j in 0..n {
-        let row = rows[j * long..(j + 1) * long]
-        let first = j / NR * long * NR + j % NR * 4
-        for at in 0..k / 32 {
-            let to = first + at * run * NR
-            if small { turn16(row, at * 16, mut w, to) } else { turn32(row, at * 32, mut w, to) }
+    let long = if q.small { q.k / 2 } else { q.k }
+    let run = if q.small { 16u64 } else { 32 }
+    for i in 0..m {
+        let j = first + i
+        for g in 0..ng { q.s[(j / NR * ng + g) * NR + j % NR] = scale[i * ng + g] }
+        let row = rows[i * long..(i + 1) * long]
+        let from = j / NR * long * NR + j % NR * 4
+        for at in 0..q.k / 32 {
+            let to = from + at * run * NR
+            if q.small { turn16(row, at * 16, mut q.w, to) } else { turn32(row, at * 32, mut q.w, to) }
         }
     }
-    Quant { n, k, group, small, w, s }
+}
+
+/// Room for the rows of others, `n` in all.
+pub fn Quant.room(mut q: Quant, n: u64) {
+    let all = (n + NR - 1) / NR * NR * q.k
+    q.w.reserve(if q.small { all / 2 } else { all })
+    q.s.reserve(all / q.group)
+}
+
+/// The rows of `other` after its own, which end with a whole panel.
+pub fn Quant.more(mut q: Quant, mut other: Quant) {
+    q.w.append_move(std.mem.take(mut other.w))
+    q.s.append_move(std.mem.take(mut other.s))
+    q.n += other.n
 }
 
 /// The same for bytes straight from a file, which has each scale (a half precision float) before its 32
@@ -292,10 +316,19 @@ fn turn32(x: [u8], at: u64, mut w: [u8], to: u64) {
 
 /// 32 floats times `inv` as signed bytes.
 @inline(always)
+@overflow(wrap)
 pub fn bytes32(x: [f32], inv: f32, mut out: [u8]) {
-    for i in 0u64..4 {
-        let q = round8(at8(x, i * 8), all8(inv)).to_array()
-        for j in 0u64..8 { out[i * 8 + j] = (q[j] & 255).to_u8() }
+    let v = all8(inv)
+    let low = std.simd.i32x8.splat(255)
+    let words = (round8(at8(x, 0), v) & low) | ((round8(at8(x, 8), v) & low) << std.simd.i32x8.splat(8)) | ((round8(at8(x, 16), v) & low) << std.simd.i32x8.splat(16)) | (round8(at8(x, 24), v) << std.simd.i32x8.splat(24))
+    // those of one eighth are 4 bytes apart now
+    let by4 = std.simd.u8x16.from_array([0u8, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15])
+    let t: [u8; 32] = [0u8; 32]
+    words.store(mut t, 0)
+    for h in 0u64..2 {
+        let a: [u8; 16] = [0u8; 16]
+        std.simd.u8x16.swizzle(std.simd.u8x16.load(t, h * 16), by4).store(mut a, 0)
+        for i in 0u64..4 { std.bytes.store_u32_le_slice(mut out, i * 8 + h * 4, std.bytes.load_u32_le(a, i * 4)) }
     }
 }
 
@@ -636,6 +669,31 @@ fn dots_avx2(w: [u8], h: u64, q0: [i32], q1: [i32], q2: [i32], q3: [i32], small:
     [a0, a1, a2, a3]
 }
 
+/// One row x 16 outputs over one group, with AVX2.
+@inline(always)
+@overflow(wrap)
+fn one_avx2(w: [u8], q: [i32], small: bool) -> [simd<i32, 8>; 2] {
+    let a = std.simd.i32x8.splat(0)
+    let b = a
+    let n = w.len() / 64
+    let q = q[0..n * if small { 4 } else { 2 }]
+    let low = std.simd.i16x16.splat(if small { 15 } else { 255 })
+    for i in 0..n {
+        let x = std.simd.i16x16.load(w, i * 64)
+        let y = std.simd.i16x16.load(w, i * 64 + 32)
+        if small {
+            let (q0, q1, q2, q3) = (halves(q[i * 4]), halves(q[i * 4 + 1]), halves(q[i * 4 + 2]), halves(q[i * 4 + 3]))
+            a = a + std.simd.i16x16.madd(x & low, q0) + std.simd.i16x16.madd((x >> std.simd.i16x16.splat(8)) & low, q1) + std.simd.i16x16.madd((x >> std.simd.i16x16.splat(4)) & low, q2) + std.simd.i16x16.madd((x >> std.simd.i16x16.splat(12)) & low, q3)
+            b = b + std.simd.i16x16.madd(y & low, q0) + std.simd.i16x16.madd((y >> std.simd.i16x16.splat(8)) & low, q1) + std.simd.i16x16.madd((y >> std.simd.i16x16.splat(4)) & low, q2) + std.simd.i16x16.madd((y >> std.simd.i16x16.splat(12)) & low, q3)
+        } else {
+            let (q0, q1) = (halves(q[i * 2]), halves(q[i * 2 + 1]))
+            a = a + std.simd.i16x16.madd(x & low, q0) + std.simd.i16x16.madd((x >> std.simd.i16x16.splat(8)) & low, q1)
+            b = b + std.simd.i16x16.madd(y & low, q0) + std.simd.i16x16.madd((y >> std.simd.i16x16.splat(8)) & low, q1)
+        }
+    }
+    [a, b]
+}
+
 /// The four bytes of a word, in each of 4 lanes.
 @inline(always)
 fn four4(w: i32) -> simd<i8, 16> {
@@ -836,6 +894,16 @@ fn Quant.tile(b: Quant, act: Act, r: [u64; 4], jp: u64, mut t: [f32]) {
         return
     }
     t.fill(0.0)
+    if !ears.cpu.SDOT && r[0] == r[1] {
+        // a row by itself
+        let gw = g / 2
+        for c in 0..ng {
+            let q = act.pairs[(r[0] * ng + c) * gw..(r[0] * ng + c + 1) * gw]
+            let d = if b.small && g == 32 { one_avx2(panel[c * 256..c * 256 + 256], q, true) } else if b.small { one_avx2(panel[c * gb..(c + 1) * gb], q, true) } else { one_avx2(panel[c * gb..(c + 1) * gb], q, false) }
+            for h in 0..2 { step8(mut t, h * 8, d[h], offs * act.sum[r[0] * ng + c], act.s[r[0] * ng + c], at8(scales, c * NR + h * 8)) }
+        }
+        return
+    }
     // the words of `act.q`, or their two halves
     let gw = if ears.cpu.SDOT { g / 4 } else { g / 2 }
     let all = if ears.cpu.SDOT { act.q[0..] } else { act.pairs[0..] }
@@ -1023,7 +1091,7 @@ pub fn QuantF.from_rows(file: [u8], rows: [u32], cols: [u64], scale: u64 -> f32)
 
 /// The 16 weights from `at` on, as floats.
 @inline(always)
-fn floats16(w: [u8], at: u64) -> (simd<f32, 8>, simd<f32, 8>) {
+pub fn floats16(w: [u8], at: u64) -> (simd<f32, 8>, simd<f32, 8>) {
     let tmp: [u8; 32] = [0u8; 32]
     std.simd.i16x16.widen_i8(std.simd.i8x16.load(w, at)).store(mut tmp, 0)
     (std.simd.i32x8.widen_i16(std.simd.i16x8.load(tmp, 0)).to_f32(), std.simd.i32x8.widen_i16(std.simd.i16x8.load(tmp, 16)).to_f32())
@@ -1253,6 +1321,9 @@ pub fn Linear.apply(l: Linear, x: [f32], m: u64) -> Vec<f32> needs { std.tasks.T
     } })
     out
 }
+
+/// The same, one row too.
+pub fn Linear.over(l: Linear, x: [f32], m: u64) -> Vec<f32> needs { std.tasks.Tasks } { if m == 1 { l.apply_one(x) } else { l.apply(x, m) } }
 
 /// `here` for a single row and many outputs, shared by the threads.
 pub fn Linear.apply_one(l: Linear, x: [f32]) -> Vec<f32> needs { std.tasks.Tasks } {

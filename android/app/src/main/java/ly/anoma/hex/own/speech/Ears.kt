@@ -17,10 +17,10 @@ internal object Ears {
     private const val ON = "on"
     /** Times it was at work when the app ended, one after another. */
     private const val LOST = "lost ${BuildConfig.VERSION_CODE}"
+    /** What the files of the models with a language model in them call their design. */
+    private val LARGE = listOf("qwen3_asr", "canary_qwen", "granite_speech", "voxtral")
     /** Models it couldn't run, in this version of the app. */
     private const val REFUSED = "refused"
-    /** Models of the list whose design it can't read yet, by the start of their id. */
-    private val UNREAD = listOf("Qwen", "GraniteSpeech4", "Voxtral", "CanaryQwen")
     /** It wrote something since the app started, so it won't end the app at its first step. */
     private var proved = false
     private var shown by mutableStateOf<Boolean?>(null)
@@ -42,12 +42,10 @@ internal object Ears {
     /** Why the older engine has [model] now, null while this one does. Whether there is the memory only shows when it opens. */
     fun instead(context: Context, model: String) = when {
         !on(context) -> Instead.Off
-        !reads(model) -> Instead.Unread
         broken(context) -> Instead.Ended
         mark(model) in refused(context) -> Instead.Failed
         else -> null
     }
-    private fun reads(model: String) = UNREAD.none(model::startsWith)
     /** After the name of a model that an older engine has. */
     fun older(context: Context, model: String, short: Boolean) = if (!offered) "" else " · older engine: " +
         (instead(context, model) ?: if (short) Instead.Memory else Instead.Failed).why
@@ -69,11 +67,15 @@ internal object Ears {
     }
 
     /** Whether there is the memory to open [file] now. For Whisper it takes more than whisper.cpp does, 649 MB for Whisper Small
-     * against 380; the others take about as much as before, and what they need is asked before this. */
+     * against 380, and for the models with a language model in them, which transcribe.cpp leaves in their file, up to 1.3 times the file;
+     * the others take about as much as before, and what they need is asked before this. */
     fun room(context: Context, file: File): Boolean {
         val start = ByteArray(4096).also { bytes -> file.inputStream().use { it.read(bytes) } }.toString(Charsets.ISO_8859_1)
-        if (!start.startsWith("lmgg") && "whisper" !in start) return true
-        return OwnSpeech.roomFor(context, file.length() * 11 / 5 + 230_000_000)
+        return when {
+            start.startsWith("lmgg") || "whisper" in start -> OwnSpeech.roomFor(context, file.length() * 11 / 5 + 230_000_000)
+            LARGE.any { it in start } -> OwnSpeech.roomFor(context, file.length() * 13 / 10 + 250_000_000)
+            else -> true
+        }
     }
 
     /** A session, 0 when it can't run this file. */
@@ -106,6 +108,6 @@ internal object Ears {
 
 /** Why an older engine wrote a dictation, or would. */
 internal enum class Instead(val why: String) {
-    Off("Blood STT is off"), Unread("Blood STT can't read this model yet"), Ended("Blood STT ended the app twice"),
+    Off("Blood STT is off"), Ended("Blood STT ended the app twice"),
     Failed("Blood STT failed with this model"), Memory("too little memory for Blood STT")
 }

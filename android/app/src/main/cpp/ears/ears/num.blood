@@ -144,10 +144,11 @@ fn swish(mut x: [f32], a: f32, b: f32, c: f32, d: f32) {
 }
 
 /// What bends the values between two steps.
-pub enum Curve { Swash, Swoosh, Silu, SwishL, SwishR }
+pub enum Curve { Gelu, Swash, Swoosh, Silu, SwishL, SwishR }
 
 pub fn bend(mut x: [f32], c: Curve) {
     match c {
+        .Gelu => gelu(mut x)
         .Swash => swash(mut x)
         .Swoosh => swoosh_r(mut x)
         .Silu => silu(mut x)
