@@ -229,3 +229,7 @@ Source: Tavi, settings an agent can write, 2026-12-30.
 @cc [owner:OctavianTocan,label:android] audio-attachment
 Recording a voice message MUST be explicit and separate from dictation. Stop MUST offer local preview, discard or attach, never transcription or automatic send. An editor that accepts the advertised audio type gets one read-only grant. Rejection or missing support MUST offer an explicit share action, never automatically open another app. Private fields MUST NOT offer recording. Nothing may guess or press the host's Send button.
 Source: Tavi, record audio from the keyboard and attach it to the current chat, 2026-12-31.
+
+@cc [owner:OctavianTocan,label:android] editing-selection
+Select MUST extend the real editor range from its anchor without editing text, and MUST stay active while that same eligible editor reports a collapsed or reversed range or routine idle status. Turning Select off, losing that editor or entering a password field MUST retire the mode. Movement in a field that does not expose a usable range MAY use the editor's native navigation, but MUST NOT replay into another field or read a password for selecting.
+Source: Tavi, the center text-selection toolbar button appears to do nothing, 2026-12-31.
