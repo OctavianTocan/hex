@@ -250,7 +250,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
     }
 }
 
-private val notes = mapOf(Page.Vocabulary to R.string.vocabulary_note, Page.SettingsFile to R.string.settings_file_note, Page.Changelog to R.string.release_history_summary, Page.Analytics to R.string.analytics_summary, Page.Updates to R.string.update_corner, Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note,
+private val notes = mapOf(Page.Vocabulary to R.string.vocabulary_note, Page.SettingsFile to R.string.settings_file_note, Page.Changelog to R.string.release_history_summary, Page.Analytics to R.string.analytics_summary, Page.Updates to R.string.update_corner, Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note, Page.NextKey to R.string.next_key_look_note,
     Page.Writing to R.string.shortcut_model, Page.Templates to R.string.shortcut_templates,
     Page.Appearance to R.string.shortcut_appearance, Page.Animations to R.string.shortcut_motion,
     Page.Audio to R.string.shortcut_sounds, Page.Haptics to R.string.shortcut_haptics,
@@ -304,7 +304,8 @@ private fun labels(dest: Page) = when (dest) {
         R.string.spelling_automatic, R.string.grammar_mark, R.string.grammar_hints, R.string.grammar_auto, R.string.grammar_pace,
         R.string.rule_demo, R.string.grammar_deeper) + ly.anoma.hex.own.GrammarSettings.groups.keys +
         ly.anoma.hex.own.GrammarSettings.groups.values.flatten()
-    Page.Suggestions -> listOf(R.string.settings_swear_words, R.string.next_key, R.string.emoji_suggestions, R.string.emoji_search, R.string.emoji_favourites)
+    Page.Suggestions -> listOf(R.string.settings_swear_words, R.string.next_key, R.string.next_key_look, R.string.emoji_suggestions, R.string.emoji_search, R.string.emoji_favourites)
+    Page.NextKey -> listOf(R.string.next_key_look, R.string.next_key_shape, R.string.next_key_color, R.string.next_key_animation, R.string.next_key_strength, R.string.next_key_pose_outline, R.string.next_key_pose_tint, R.string.next_key_pose_underline, R.string.next_key_pose_corners)
     Page.Scene -> ly.anoma.hex.own.Scene.entries.map { it.title } + listOf(R.string.voice_scenes, R.string.voice_scene_controls,
         R.string.own_motion_speed, R.string.own_scene_accent, R.string.own_scene_gain,
         R.string.own_scene_scale, R.string.own_scene_decay, R.string.own_scene_mirror, R.string.own_live, R.string.voice_standard,

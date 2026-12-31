@@ -136,6 +136,14 @@ for path, said, value, note in rows:
     if here != section: out += ['', f'## [{here}]', '', '| Setting | Takes | Usual | Notes |', '|---|---|---|---|']; section = here
     out.append(f'| `{path}` | {said} | {f"`{value}`" if value and "(" not in value else value} | {note} |')
 target = root / 'skills/h4x-settings/references/settings.md'
-target.parent.mkdir(parents=True, exist_ok=True)
-target.write_text('\n'.join(out) + '\n')
-print(len(rows), 'settings written')
+rendered = '\n'.join(out) + '\n'
+if sys.argv[1:] == ['--check']:
+    if not target.is_file() or target.read_text() != rendered:
+        sys.exit('Settings reference is stale. Run scripts/own/settings-reference.py and commit the regenerated guide.')
+    print(len(rows), 'settings match the generated reference')
+elif sys.argv[1:]:
+    sys.exit('Usage: scripts/own/settings-reference.py [--check]')
+else:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(rendered)
+    print(len(rows), 'settings written')

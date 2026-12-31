@@ -32,7 +32,7 @@ Made by `scripts/own/settings-reference.py` from `SettingsSchema.kt`. Don’t ed
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
 | `top_bar.tools` | `true` or `false` | `true` |  |
-| `top_bar.order` | a list, in order, of `"emoji"`, `"edit"`, `"clipboard"`, `"meeting"`, `"names"`, `"grammar"`, `"rewrite"`, `"read"`, `"theme"`, `"settings"`, `"one_handed"`, `"paste"`, `"private"`, `"annotate"`, `"undo"`, `"audio_attachment"`. What is left out is hidden |  |  |
+| `top_bar.order` | a list, in order, of `"emoji"`, `"edit"`, `"clipboard"`, `"meeting"`, `"names"`, `"grammar"`, `"rewrite"`, `"read"`, `"theme"`, `"settings"`, `"one_handed"`, `"paste"`, `"private"`, `"annotate"`, `"undo"`, `"audio_attachment"`, `"walkie"`. What is left out is hidden |  |  |
 | `top_bar.tools_between_words` | `true` or `false` | `false` |  |
 | `top_bar.clipboard_keys` | `true` or `false` | `false` |  |
 | `top_bar.microphone_left` | `true` or `false` | `false` |  |
@@ -101,6 +101,10 @@ Made by `scripts/own/settings-reference.py` from `SettingsSchema.kt`. Don’t ed
 | `suggestions.copied_text` | `true` or `false` | `true` | Needs clipboard history |
 | `suggestions.password_manager` | `true` or `false` | `true` |  |
 | `suggestions.next_key` | `true` or `false` | `false` | Marks the letter that nearly always comes next |
+| `suggestions.next_key_shape` | `"outline"`, `"tint"`, `"underline"`, `"corners"` | `"outline"` | Visual cue only; needs next_key |
+| `suggestions.next_key_color` | `"accent"`, `"ink"`, `"warm"`, `"cool"` | `"accent"` | Adaptive contrast; needs next_key |
+| `suggestions.next_key_motion` | `"expand"`, `"fade"`, `"pulse"`, `"sweep"`, `"still"` | `"expand"` | One entrance; Android motion and power policy still applies |
+| `suggestions.next_key_strength` | 25 to 100 percent | `75` | Visual emphasis only |
 | `suggestions.prediction_model` | `true` or `false` | `true` | Uses the downloaded model when it is there |
 
 ## [ghost_text]
@@ -164,6 +168,11 @@ Made by `scripts/own/settings-reference.py` from `SettingsSchema.kt`. Don’t ed
 | `look.key_finish` | `"flat"`, `"edge"`, `"shadow"`, `"outline"`, `"neon"`, `"double_line"`, `"glass"`, `"arcade"` | `"flat"` |  |
 | `look.space_shows_language` | `true` or `false` | `true` |  |
 | `look.background` | `"plain"`, `"gradient"` | `"plain"` |  |
+| `look.background_scene` | `"off"`, `"koi"`, `"aurora"`, `"rain"`, `"fireflies"`, `"ink"`, `"ocean"`, `"orbit"`, `"petals"`, `"dunes"`, `"stars"`, `"bubbles"`, `"embers"`, `"circuit"`, `"snow"`, `"clouds"` | `"off"` |  |
+| `look.scene_speed` | 25 to 200 percent | `100` |  |
+| `look.scene_strength` | 0 to 100 percent | `75` |  |
+| `look.scene_paused` | `true` or `false` | `false` |  |
+| `look.scene_through_keys` | `true` or `false` | `true` |  |
 | `look.gradient` | 0 to 65 percent | `32` |  |
 | `look.photo_fade` | 20 to 90 percent | `45` | For a photo chosen by hand |
 | `look.color_action_key` | `true` or `false` | `false` |  |

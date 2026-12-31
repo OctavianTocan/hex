@@ -675,13 +675,15 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     /** Probability mass across actual continuations. A short common prefix may have no useful hint.
      * Capture every mutable input before the worker starts; no text is saved or sent. */
     data class KeyHint(val letter: Char, val confidence: Double)
-    fun nextKey(): (() -> KeyHint?)? {
+    fun nextKey(cancelled: () -> Boolean = { false }): (() -> KeyHint?)? {
         if (standIn || token.length !in 1 until MAX_LENGTH || !token.all { it.isLetter() }) return null
         val prefix = lookup(token.lowercase(Locale.ROOT)); val context = previous
         val minimum = if (token.length == 1) .78 else .58
-        return {
+        return predict@{
             val mass = DoubleArray(model.alphabet + 1)
+            var visited = 0
             for (id in model.prefixIds(prefix)) {
+                if ((visited++ and 63) == 0 && cancelled()) return@predict null
                 val code = model.byte(id, prefix.length)
                 mass[if (code < 0) 0 else model.bases[code]] += kotlin.math.exp(-model.languageCost(context,id))
             }

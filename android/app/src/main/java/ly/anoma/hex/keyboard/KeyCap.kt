@@ -47,6 +47,11 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     private var liftAt = 0L
     private var colour = fill
     private var colourPressed = paints.pressed
+    val hintFill get() = when {
+        paints.borders || shape == KeyShape.Round || shape == KeyShape.Honey -> colour
+        shape == KeyShape.Space -> paints.bareFill[1]
+        else -> android.graphics.Color.TRANSPARENT
+    }
     var shape = KeyShape.Plain
         set(value) {
             if (field == value) return

@@ -137,13 +137,14 @@ private fun RefinementForget() {
 
 /** Settings › Suggestions: what is offered while typing. */
 @Composable
-internal fun SuggestionsPage(typing: TypingPreferences, revision: Int, phrases: () -> Unit) {
+internal fun SuggestionsPage(typing: TypingPreferences, revision: Int, phrases: () -> Unit, hintLook: () -> Unit) {
     Card {
         Entry(stringResource(R.string.own_phrase_title), stringResource(R.string.own_phrase_summary), action = phrases)
         Rule(); Switch(R.string.settings_swear_words, R.string.settings_swear_words_detail,
             remember(revision) { typing.suggestSwearWords }) { typing.suggestSwearWords = it }
         Rule(); Toggle(stringResource(R.string.next_key), stringResource(R.string.next_key_detail),
             remember(revision) { typing.nextKey }, noteLines = Int.MAX_VALUE) { typing.nextKey = it }
+        Rule(); Entry(stringResource(R.string.next_key_look), stringResource(R.string.next_key_look_note), action = hintLook)
     }
     Heading(R.string.suggestions_emoji)
     Card {
