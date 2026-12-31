@@ -191,7 +191,8 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                     val part = if (dest != Page.Appearance) LookPart.Start else when (id) {
                         R.string.own_font, R.string.own_font_weight, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons, R.string.own_space_name -> LookPart.Letters
                         R.string.own_background, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_background_plain,
-                        R.string.own_background_gradient, R.string.own_background_photo -> LookPart.Background
+                        R.string.own_background_gradient, R.string.own_background_photo, R.string.scene_gallery, R.string.scene_speed,
+                        R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys -> LookPart.Background
                         else -> LookPart.Keys
                     }
                     addLabel(context.getString(id), part)
@@ -261,7 +262,8 @@ private fun labels(dest: Page) = when (dest) {
     Page.Appearance -> ly.anoma.hex.own.Silhouette.entries.map { it.title } + ly.anoma.hex.own.Depth.entries.map { it.title } +
         listOf(R.string.own_corners, R.string.own_round, R.string.own_space_name, R.string.own_background_plain,
         R.string.own_background_gradient, R.string.own_background_photo, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
-        R.string.own_font, R.string.own_font_weight, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.key_strength, R.string.own_background)
+        R.string.own_font, R.string.own_font_weight, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.key_strength, R.string.own_background,
+            R.string.scene_gallery, R.string.scene_speed, R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys)
     Page.Keyboard -> ly.anoma.hex.own.VoiceKey.entries.map { it.title } +
         listOf(R.string.split_unfolded, R.string.local_currency, R.string.own_side_key, R.string.honey_grid, R.string.own_voice_key,
         R.string.number_row, R.string.custom_height, R.string.own_one_handed, R.string.own_second)

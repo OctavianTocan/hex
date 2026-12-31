@@ -1,0 +1,63 @@
+package ly.anoma.hex.verify
+
+import android.graphics.Canvas
+import ly.anoma.hex.own.BackgroundPainter
+import ly.anoma.hex.own.BackgroundScene
+import ly.anoma.hex.own.SceneContrast
+import ly.anoma.hex.own.backgroundMoves
+import java.io.File
+
+/** Actual production geometry, contrast and motion gate. The optional host Java2D Canvas captures draw calls and rasterizes
+ * the exact painter, not Android touch/layout/visual performance. Run with the isolated scene-stubs ahead of the Android jar. */
+internal object Scenes {
+    @JvmStatic fun main(args: Array<String>) {
+        val out=File(args[0]).apply { mkdirs() }
+        val scenes=BackgroundScene.entries
+        var gates=0
+        for(scene in scenes) for(paused in listOf(false,true)) for(visible in listOf(false,true)) for(anim in listOf(false,true)) for(saving in listOf(false,true)) {
+            check(backgroundMoves(scene,paused,visible,anim,saving)==(scene!=BackgroundScene.Off&&!paused&&visible&&anim&&!saving));gates++
+            check(BackgroundScene.stored(scene.name)==scene)
+        }
+        check(BackgroundScene.stored("future scene") == BackgroundScene.Off)
+        val channels=listOf(0,32,64,128,192,255); var contrasts=0
+        for(r in channels)for(g in channels)for(b in channels) {
+            val fill=0xff000000.toInt() or (r shl 16) or (g shl 8) or b
+            for(ink in listOf(0xff000000.toInt(),0xffffffff.toInt(),0xff999999.toInt())) for(quiet in listOf(ink,0xff777777.toInt())) {
+                val cap=SceneContrast.cap(fill,ink,quiet)
+                check(cap in 224..255)
+                for(back in listOf(0xff000000.toInt(),0xffffffff.toInt())) { val shown=SceneContrast.composite(fill,back,cap)
+                    check(SceneContrast.contrast(ink,shown)+.00002>=minOf(4.5,SceneContrast.contrast(ink,fill)))
+                    check(SceneContrast.contrast(quiet,shown)+.00002>=minOf(4.5,SceneContrast.contrast(quiet,fill)))
+                    contrasts++
+                }
+                for(scene in scenes.drop(1)) for(strength in listOf(0,54,88,100)) {
+                    val tinted=SceneContrast.tint(fill,ink,scene.first,strength)
+                    check(SceneContrast.contrast(ink,tinted)+.00002>=minOf(4.5,SceneContrast.contrast(ink,fill)))
+                    if(strength==0)check(tinted==fill)
+                    contrasts++
+                }
+            }
+        }
+        val ctor=Canvas::class.java.getConstructor(Int::class.javaPrimitiveType,Int::class.javaPrimitiveType,Int::class.javaPrimitiveType)
+        val calls=Canvas::class.java.getMethod("drawCalls");val fingerprint=Canvas::class.java.getMethod("fingerprint");val png=Canvas::class.java.getMethod("png",String::class.java)
+        var frames=0;var maxCalls=0;val distinct=HashSet<Long>()
+        val start=System.nanoTime()
+        for(scene in scenes) for((name,dims) in listOf("phone" to (420 to 232), "fold" to (700 to 220), "compact" to (420 to 64))) {
+            val (w,h)=dims
+            for(light in listOf(false,true)) {
+                val base=if(light)0xffece9f0.toInt() else 0xff171b25.toInt();val ink=if(light)0xff202129.toInt() else 0xfff5f4f8.toInt()
+                val painter=BackgroundPainter(scene,base,ink,0xff758bd9.toInt(),75,false)
+                val hashes=mutableListOf<Long>()
+                for(t in listOf(4f,5.25f,88.25f)) {
+                    val canvas=ctor.newInstance(w,h,base);painter.draw(canvas,0f,0f,w.toFloat(),h.toFloat(),t)
+                    val count=calls.invoke(canvas) as Int;maxCalls=maxOf(count,maxCalls);check(count<=150)
+                    check((count==0)==(scene==BackgroundScene.Off))
+                    hashes+=fingerprint.invoke(canvas) as Long;frames++
+                    if(name=="phone"&&t==4f) { png.invoke(canvas,File(out,"${scene.name}-${if(light)"light" else "dark"}.png").absolutePath);if(!light)check(distinct.add(hashes.last())) { "duplicate scene ${scene.name}" } }
+                }
+                check((hashes.toSet().size>1)==(scene!=BackgroundScene.Off)) { "$scene does not change $dims $light" }
+            }
+        }
+        println("$gates motion gate cases, $contrasts contrast cases, $frames geometry/raster frames, ${distinct.size} unique dark scenes, max $maxCalls draw calls/frame, host raster ${(System.nanoTime()-start)/1_000_000} ms total; 0 broken")
+    }
+}

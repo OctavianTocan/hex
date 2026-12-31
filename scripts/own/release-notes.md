@@ -1,4 +1,3 @@
-after: 29978956
-- Better: The speech speed test now measures Blood STT itself, showing actual model load time, decode time and processor time separately.
-- Better: Last dictation reports the language Blood heard without adding diagnostic text to the transcript or inventing confidence percentages.
-- Fixed: Releasing or cancelling a Blood dictation no longer needs to load the previous recognition engine just to discard unused memory or stop a job.
+after: 29978963
+- New: Fifteen independent animated keyboard backgrounds, including a swimming koi pond, aurora, ink diffusion, rain, orbit trails and fireflies, with a live keyboard preview and a gallery of still previews.
+- New: Adjust animation speed and intensity, pause motion, and optionally let the scene show through the keys while retaining their contrast. Scenes stay still in reduced-motion or battery-saver mode.

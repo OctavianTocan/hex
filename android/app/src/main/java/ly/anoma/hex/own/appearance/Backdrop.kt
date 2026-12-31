@@ -35,23 +35,48 @@ internal object Backdrop {
         val colour = context.getColor(R.color.keyboard)
         val look = KeyLook(context)
         if (look.ground != Ground.Photo) held = null
-        return when (look.ground) {
+        val still = when (look.ground) {
             Ground.Plain -> ColorDrawable(colour)
             Ground.Gradient -> GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(colour, ColorUtils.blendARGB(colour, context.getColor(R.color.accent), look.gradient / 100f)))
             Ground.Photo -> photo(context)?.let { Picture(it, ColorUtils.setAlphaComponent(colour, look.veil * 255 / 100)) } ?: ColorDrawable(colour)
         }
+        if (look.backgroundScene == BackgroundScene.Off || look.sceneStrength == 0) return still
+        val ink = ly.anoma.hex.keyboard.legibleOnKeyboard(colour, context.getColor(R.color.ink))
+        return Living(context, still, look.backgroundScene, colour, ink, context.getColor(R.color.accent), look.sceneStrength, !look.borders, look.sceneSpeed, look.scenePaused)
     }
 
     /** Beneath Android's own buttons. From Android 15 the keyboard itself reaches there; before, the bar is a strip of one colour. */
     fun bar(context: Context): Int = when {
-        KeyLook(context).ground == Ground.Plain -> context.getColor(R.color.keyboard)
+        KeyLook(context).ground == Ground.Plain && KeyLook(context).backgroundScene == BackgroundScene.Off -> context.getColor(R.color.keyboard)
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM -> Color.TRANSPARENT
         else -> context.getColor(R.color.keyboard)
     }
 
     /** The keycaps let a little of a photo through. */
-    fun cap(look: KeyLook, colour: Int) = if (look.ground == Ground.Photo) ColorUtils.setAlphaComponent(colour, CAP) else colour
+    fun cap(look: KeyLook, colour: Int, ink: Int, quiet: Int): Int {
+        val alpha = when {
+            look.backgroundScene != BackgroundScene.Off && look.sceneStrength > 0 && look.sceneThroughKeys -> SceneContrast.cap(colour, ink, quiet)
+            look.ground == Ground.Photo -> CAP
+            else -> 255
+        }
+        return ColorUtils.setAlphaComponent(colour, minOf(Color.alpha(colour), alpha))
+    }
+
+    private class Living(private val context: Context, private val still: Drawable, private val scene: BackgroundScene,
+                         base: Int, ink: Int, accent: Int, strength: Int, bare: Boolean, private val speed: Int,
+                         private val paused: Boolean) : Drawable() {
+        private val painter = BackgroundPainter(scene, base, ink, accent, strength, bare)
+        override fun onBoundsChange(bounds: Rect) { still.bounds = bounds }
+        override fun draw(canvas: Canvas) {
+            still.draw(canvas)
+            painter.draw(canvas, bounds.left.toFloat(), bounds.top.toFloat(), bounds.width().toFloat(), bounds.height().toFloat(),
+                BackgroundFrames.time(context, scene, paused, speed))
+        }
+        override fun setAlpha(alpha: Int) = Unit
+        override fun setColorFilter(filter: ColorFilter?) = Unit
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.OPAQUE
+    }
 
     fun photo(context: Context): Bitmap? {
         val file = file(context)

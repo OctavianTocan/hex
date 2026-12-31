@@ -96,6 +96,17 @@ internal class KeyLook(private val context: Context) {
     var ground: Ground
         get() = Ground.entries[saved.getInt("ground", 0).coerceIn(Ground.entries.indices)]
         set(value) = change { putInt("ground", value.ordinal) }
+    var backgroundScene: BackgroundScene
+        get() = BackgroundScene.stored(saved.getString("backgroundScene", null))
+        set(value) = change { putString("backgroundScene", value.name) }
+    var sceneSpeed: Int
+        get() = saved.getInt("sceneSpeed", 100).coerceIn(25..200)
+        set(value) = change { putInt("sceneSpeed", value.coerceIn(25..200)) }
+    var sceneStrength: Int
+        get() = saved.getInt("sceneStrength", 75).coerceIn(0..100)
+        set(value) = change { putInt("sceneStrength", value.coerceIn(0..100)) }
+    var scenePaused by setting("scenePaused", false)
+    var sceneThroughKeys by setting("sceneThroughKeys", true)
     /** A newly picked photo lies behind the keys, also when one did before. */
     fun photo() = change { putInt("ground", Ground.Photo.ordinal); putLong("photo", System.currentTimeMillis()) }
     /** How much of the theme's colour lies over the photo, in percent. */
