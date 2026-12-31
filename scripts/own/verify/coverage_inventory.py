@@ -23,8 +23,9 @@ def register(names, kind, evidence):
 
 register("keyboard/EditingKeyPress.kt keyboard/KeyboardEngine.kt keyboard/WholeFieldSwipe.kt",
          "source guards + bounded transition model", "gesture_contracts.py")
-register("keyboard/AudioAttachmentBar.kt keyboard/FloatingDictation.kt keyboard/KeyboardView.kt keyboard/HexKeyboard.kt",
+register("keyboard/AudioAttachmentBar.kt keyboard/AudioDelivery.kt keyboard/FloatingDictation.kt keyboard/KeyboardView.kt keyboard/HexKeyboard.kt",
          "source guards + bounded transition model", "attachment_lifecycle.py")
+register("keyboard/AudioDelivery.kt", "compiled exact-once attachment/fallback route", "app/AudioDelivery.kt; audio_delivery.smt2")
 register("keyboard/PillPlacement.kt keyboard/MovingPill.kt keyboard/HexKeyboard.kt keyboard/VoiceSubtype.kt",
          "source bindings + integer geometry obligations", "floating_geometry.py")
 register("own/motion/Scene.kt keyboard/DotScopeView.kt keyboard/StripView.kt keyboard/VoiceBarView.kt keyboard/VoicePill.kt own/motion/MotionPage.kt",

@@ -47,7 +47,7 @@ internal class AudioAttachmentBar(private val ime: HexKeyboard, private val leav
     private var duration = 0L
     private var closed = false
     private var retained = false
-    private var shareOnly = !acceptsAudio()
+    private val delivery = AudioDelivery()
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private val samples = FloatArray(24)
     private val waveform = object : View(context) {
@@ -115,7 +115,8 @@ internal class AudioAttachmentBar(private val ime: HexKeyboard, private val leav
         field?.packageName == ime.currentInputEditorInfo?.packageName && field?.fieldId == ime.currentInputEditorInfo?.fieldId &&
         ime.acceptsPaste(session) && ime.isInputViewShown && allowed(ime)
 
-    private fun acceptsAudio() = field?.contentMimeTypes.orEmpty().any { ClipDescription.compareMimeTypes(MIME, it) }
+    private fun acceptsAudio() = ime.currentInputEditorInfo?.contentMimeTypes.orEmpty().any { ClipDescription.compareMimeTypes(MIME, it) }
+    private fun canDeliver() = valid() && ime.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     private fun clock(ms: Long) { val sec = ms / 1000; time.text = String.format(Locale.ROOT, "%02d:%02d", sec / 60, sec % 60) }
     private fun tell(name: Int) = Toast.makeText(context, name, Toast.LENGTH_LONG).show()
     private fun buttons() {
@@ -125,6 +126,7 @@ internal class AudioAttachmentBar(private val ime: HexKeyboard, private val leav
         playKey.visibility = if (ready) VISIBLE else GONE
         againKey.visibility = if (ready) VISIBLE else GONE
         attachKey.visibility = if (ready) VISIBLE else GONE
+        val shareOnly = !acceptsAudio()
         attachIcon.setImageResource(if (shareOnly) R.drawable.ic_own_audio_share else R.drawable.ic_check)
         attachKey.contentDescription = context.getString(if (shareOnly) R.string.audio_share else R.string.audio_attach)
         val playing = runCatching { player?.isPlaying == true }.getOrDefault(false)
@@ -201,10 +203,11 @@ internal class AudioAttachmentBar(private val ime: HexKeyboard, private val leav
         buttons()
     }
 
-    /** @cc: only a stopped recording is delivered, in response to a separate explicit tap. A failed commit never
-     * implicitly shares or sends: it changes the action to the share sheet, leaving the audio available for preview. */
+    /** @cc: one explicit tap delivers a stopped recording. Prefer the advertised rich-content route; only a rejection
+     * or unsupported editor opens the system chooser, never a send action or a background transfer. */
     private fun deliver() {
-        if (!valid()) return leave()
+        if (!delivery.available) return
+        if (!canDeliver()) return leave()
         if (recorder != null) return
         val draft = file ?: return
         stopPlayer()
@@ -218,28 +221,41 @@ internal class AudioAttachmentBar(private val ime: HexKeyboard, private val leav
         }
         val uri = runCatching { FileProvider.getUriForFile(ime, "${ime.packageName}.words", take) }.getOrNull()
             ?: return tell(R.string.audio_share_failed)
-        if (!shareOnly) {
-            ime.engine.unmark()
-            if (!valid()) return leave()
-            retained = true
-            val accepted = runCatching {
-                connection?.commitContent(InputContentInfo(uri, ClipDescription(context.getString(R.string.audio_attachment), arrayOf(MIME))),
-                    InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null) == true
+        val result = delivery.route(acceptsAudio(), ::canDeliver, commit = {
+            // unmark may synchronously restart an editor: validate again immediately before granting.
+            val unmarked = runCatching { ime.engine.unmark() }.isSuccess
+            if (!unmarked || !canDeliver()) false else {
+                retained = true
+                val accepted = runCatching {
+                    connection?.commitContent(InputContentInfo(uri, ClipDescription(context.getString(R.string.audio_attachment), arrayOf(MIME))),
+                        InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null) == true
+                }.getOrDefault(false)
+                if (!accepted) retained = false
+                accepted
+            }
+        }, share = {
+            // Construct and launch the chooser only on the explicit fallback route, never after editor acceptance.
+            val shown = runCatching {
+                val share = Intent(Intent.ACTION_SEND).setType(MIME).putExtra(Intent.EXTRA_STREAM, uri).apply {
+                    clipData = ClipData.newUri(ime.contentResolver, context.getString(R.string.audio_attachment), uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                if (!canDeliver()) return@runCatching false
+                // Launching can end input. Keep the granted file until its cache expiry, never a global grant.
+                retained = true
+                ime.startActivity(Intent.createChooser(share, context.getString(R.string.audio_share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
             }.getOrDefault(false)
-            if (accepted) return leave()
-            retained = false
-            if (closed) { take.delete(); return }
-            shareOnly = true; buttons(); tell(R.string.audio_not_supported)
-            return
+            if (!shown) retained = false
+            shown
+        })
+        when (result) {
+            AudioDelivery.Result.Inserted, AudioDelivery.Result.Shared -> leave()
+            AudioDelivery.Result.Stale -> if (closed) take.delete() else leave()
+            AudioDelivery.Result.Failed -> if (closed) take.delete() else if (!canDeliver()) leave()
+                else { buttons(); tell(R.string.audio_share_failed) }
+            AudioDelivery.Result.Ignored -> Unit
         }
-        val share = Intent(Intent.ACTION_SEND).setType(MIME).putExtra(Intent.EXTRA_STREAM, uri).apply {
-            clipData = ClipData.newUri(ime.contentResolver, context.getString(R.string.audio_attachment), uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        // Launching the chooser can end input. Keep the granted file until its cache expiry, never a global grant.
-        retained = true
-        val shown = runCatching { ime.startActivity(Intent.createChooser(share, context.getString(R.string.audio_share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-        if (shown) leave() else { retained = false; buttons(); tell(R.string.audio_share_failed) }
     }
 
     private fun stopPlayer() { val active = player; player = null; runCatching { active?.release() } }
