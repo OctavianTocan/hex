@@ -61,6 +61,26 @@ internal object VocabularyLearning {
         check(terms.completions("qube","ordinary text ").isEmpty());check(terms.completions("qubexo","")==listOf("Qubexor"))
         check(terms.completions("xero","matrix ").isEmpty());check(terms.completions("frag","matrix ").isEmpty())
         val model=TypingModel.file(File(assets,"typing/en.hextm"),"en")
+        val esModel=TypingModel.file(File(assets,"typing/es.hextm"),"es")
+        val esPack=VocabularyPacks.Pack("eslab","es","fixture","es",setOf("motor","matriz"),listOf("Zivqores"),emptyList())
+        val grid=Typing(assets).grid
+        fun strip(word:TypingWord,prefix:String,before:String):List<Suggestion>{word.reset(before);for(c in prefix){val at=grid.centres.getValue(c);word.letter(c.toString(),at.x,at.y,grid)};return word.strip(false,true)}
+        fun newWord(m:TypingModel,items:List<VocabularyPacks.Pack>)=TypingWord(SpatialDecoder(m).apply{packTerms=VocabularyPacks.TypingTerms(items.filter{it.speaks(m.language)})},true)
+        check(strip(newWord(model,listOf(a,esPack)),"qube","matrix engine ").any{it.text.equals("Qubexor",true)&&it.pack})
+        check(strip(newWord(esModel,listOf(a,esPack)),"zivq","motor matriz ").any{it.text.equals("Zivqores",true)&&it.pack})
+        check(strip(newWord(model,listOf(a,esPack)),"zivqor","motor matriz ").none{it.pack&&it.text.equals("Zivqores",true)})
+        // Actual engine binds NO_PERSONALIZED_LEARNING to both learning and measurement gates, even when the user opted in.
+        ly.anoma.hex.own.KeyboardStats.configure(true);CorrectionTrace.configure(true)
+        var learned=0;var measured=0
+        repeat(2){
+            val way=Typing.Way("protected synthetic restart",true,false,33,"es",emptyList())
+            val run=Typing(assets).Run(way,"",0,options=android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING,
+                learning={_,_->learned++},measured={measured++}){learnWords=true}
+            check(!run.engine.learnsTyping&&!run.engine.measureField())
+            run.take(Typing.Type("zivqorlex"));run.engine.pickSuggestion("zivqorlex");run.take(Typing.Space)
+            check(learned==0&&measured==0)
+        }
+        ly.anoma.hex.own.KeyboardStats.configure(false);CorrectionTrace.configure(false)
         val habitFile=File(out,"habits-vocabulary-test.tsv");habitFile.delete()
         val ctor=Habits::class.java.getDeclaredConstructor(TypingModel::class.java,File::class.java).apply{isAccessible=true}
         fun new()=ctor.newInstance(model,habitFile)

@@ -570,7 +570,7 @@ internal class KeyboardEngine(
     fun personalWordsChanged() { for (decoder in models.values) loadPersonal(decoder) }
     private fun loadPersonal(decoder: SpatialDecoder) {
         if(readPersonal==null&&readPacks==null)return
-        val session=ly.anoma.hex.own.KeyboardStats.consent.takeIf{!secure&&!privately()}
+        val session=ly.anoma.hex.own.KeyboardStats.consent.takeIf{measureField()}
         val began=ly.anoma.hex.own.KeyboardStats.now()
         background.execute { guard("dictionary", Unit) {
             decoder.personal = readPersonal?.invoke(decoder.model)
