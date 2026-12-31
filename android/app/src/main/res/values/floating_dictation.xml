@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floating_dictation">Floating dictation</string>
+    <string name="floating_dictation_detail">Keep a small microphone above the keyboard. Tap to dictate, then cancel or insert the words. Choose Standard and enable Preview at the cursor in Live text settings for live words in supported editors. The control is only available while h4x is open.</string>
+</resources>
