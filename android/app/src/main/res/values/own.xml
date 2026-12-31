@@ -220,6 +220,7 @@
     <string name="smart_use_note">Shows what you dictate with Home’s Dictate button in this font. Copy still gives the plain text, but you can’t select part of it.</string>
     <string name="smart_where">Not on the keys, where each letter stands alone, and not in other apps, which choose their own fonts. The rules are made for English, and a phrase split over two lines isn’t noticed. Text over 2,000 characters is shown plainly.</string>
     <string name="smart_slop">Underlines phrases that AI writing overuses. It’s a hint about style. It can’t tell who wrote something.</string>
+    <string name="smart_everything">All of the Geist fonts below in one. It colors code only between two `.</string>
     <string name="smart_subtext">Shrinks apologies and hedging, and makes passive aggression hard to miss.</string>
     <string name="smart_markdown">Shows headings, bold, code and ticked items as you’d expect, with the marks still there.</string>
     <string name="smart_charts">Turns [2, 4, 3] into bars, percentages into small pies and changes into green or red labels.</string>

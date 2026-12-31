@@ -12,8 +12,9 @@ import ly.anoma.hex.speech.ModelStore
 import ly.anoma.hex.speech.SpeechModel
 
 /** Somebody a [VoiceModel] can speak as: one of its own by [id], or one kept in a file beside it. */
-internal class Speaker(val id: String, val name: String, private val language: String, val store: ModelStore?) {
-    fun speaks(language: String) = this.language == "*" || this.language == language
+internal class Speaker(val id: String, val name: String, languages: String, val store: ModelStore?) {
+    private val languages = languages.split(' ')
+    fun speaks(language: String) = "*" in languages || language in languages
 }
 
 /** A voice from assets/models/voices.txt for reading aloud. [tongue] is what the model itself calls its language, for a family
@@ -71,7 +72,7 @@ internal object Voices {
                 speakers += Speaker(id, part[2], part[3], store)
             } else if (line.isNotBlank()) {
                 speakers = ArrayList()
-                val places = part.indices.drop(5).step(3)
+                val places = 5 until part.size step 3
                 // LFM3 looks for a file called "mmproj-" next to its first.
                 val files = places.mapIndexed { i, at -> ModelStore(listOf("voice", "mmproj", "more").getOrElse(i) { "more$i" } + "-" + part[0], part[at].toLong(), part[at + 1], url(part[at + 2]), kind(part[at + 2]), wifiFirst = true) }
                 out += VoiceModel(part[0], part[1], part[2], part[3], part[4].split(' '), files.sumOf { it.size }, files,

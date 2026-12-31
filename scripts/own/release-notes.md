@@ -1,3 +1,4 @@
-after: 29978561
-- New: Your phone keeps one downloaded model for each thing: dictation, Grammar, Rewrite and each language that is read aloud. Pick another and it downloads while the old one goes on working, then it takes over and the old one is deleted.
-- New: If you still have models that nothing uses, their page names them and deletes them with one tap.
+after: 29978593
+- New: Six more voices for Read aloud, from those that grew fastest in the last two months: ZONOS3 Mini, Kitten 2 Mini, Pokka Mini, sanoTTS, Chotu and tiny-voca. Romanian has three to choose from now, with ZONOS3 Mini as the best one for a fast phone.
+- New: Geist Everything, a smart font that does what all the Geist ones do, in one. It also colors code between two backticks.
+- Better: On the Read aloud page each voice model is one row. Tap it to see its voices.

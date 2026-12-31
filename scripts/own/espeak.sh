@@ -11,7 +11,7 @@ cmake -S "$work/source" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLI
   -DUSE_ASYNC=OFF -DUSE_LIBPCAUDIO=OFF -DUSE_MBROLA=OFF -DUSE_SPEECHPLAYER=OFF -DESPEAK_BUILD_MANPAGES=OFF > /dev/null
 cmake --build "$work/build" --target data --parallel 4 > /dev/null
 rm -rf "$out"
-for file in phontab phondata phonindex intonations {da,de,en,es,fi,fr,it,nl,pt,ro,sv,tr}_dict lang/gmw/{de,en,en-US,en-GB-x-rp,nl} lang/gmq/{da,sv} lang/trk/tr lang/urj/fi lang/roa/{es,es-419,fr,it,pt,pt-BR,ro}; do
+for file in phontab phondata phonindex intonations {de,en,es,fi,fr,it,nl,pt,ro,sv}_dict lang/gmw/{de,en,en-US,en-GB-x-rp,nl} lang/gmq/sv lang/urj/fi lang/roa/{es,es-419,fr,it,pt,pt-BR,ro}; do
   install -Dm644 "$work/build/espeak-ng-data/$file" "$out/$file"
 done
 du -sh "$out"

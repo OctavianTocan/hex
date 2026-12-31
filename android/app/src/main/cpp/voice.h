@@ -23,7 +23,8 @@ public:
         voice->told = family != "gradium_phonon" && family != "kokoro_tts" && family.rfind("pocket_tts", 0) != 0;
         voice->byName = family == "lfm3_audio";
         voice->seeds = family != "chotu_tts";
-        if (family == "zonos3") voice->keeps = "speaker_embedding_file";
+        voice->wanders = family == "zonos3";
+        if (voice->wanders) voice->keeps = "speaker_embedding_file";
         // The others with eSpeak look for its data where AUDIOCPP_ESPEAK_DATA says.
         if (family == "sanotts" || family == "kitten_tts") voice->sounds = family + ".espeak_data_path";
         if (audiocpp_registry_create(nullptr, &voice->registry) != AUDIOCPP_OK) return nullptr;
@@ -52,6 +53,12 @@ public:
         else if (!speaker.empty()) audiocpp_request_set_option(ask.get(), "voice_id", speaker.c_str());
         // The same start for every sentence, or a voice would sound a little different in each.
         if (seeds) audiocpp_request_set_option(ask.get(), "seed", "7");
+        // Left to chance as its makers do it, ZONOS3 goes on with nonsense after a very short text: nine seconds after "Da.". So it gets little
+        // chance, and an end: 15 of its steps make a second, and nobody takes longer than an eighth of one for a letter.
+        if (wanders) {
+            audiocpp_request_set_option(ask.get(), "temperature", "0.4");
+            audiocpp_request_set_option(ask.get(), "max_tokens", std::to_string(22 + 2 * text.size()).c_str());
+        }
         if (speed > 0) audiocpp_request_set_option(ask.get(), "speed", std::to_string(speed).c_str());
 
         To to{&sound};
@@ -145,6 +152,7 @@ private:
     bool byName = false;
     /** It can be given the start of its chance. */
     bool seeds = true;
+    bool wanders = false;
     std::string sounds;
     /** What it calls a speaker that is kept in a file. */
     const char *keeps = "voice_embedding_file";

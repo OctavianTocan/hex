@@ -4,7 +4,7 @@
 Usage: python3 -I scripts/own/voices.py
 A model's line: id, name, audio.cpp's family, what the model calls its language, languages, bytes, SHA-256, address, and the last three
 again for each further file it comes in.
-Its speakers follow, each starting with ">": id, name, the one language it is for or "*", and for a voice in a file of its own bytes, SHA-256, address."""
+Its speakers follow, each starting with ">": id, name, the languages it is for or "*", and for a voice in a file of its own bytes, SHA-256, address."""
 import hashlib, json, pathlib, urllib.request
 
 REPO, REVISION = 'audio-cpp/audio.cpp-gguf', '0dc9c9307387635eb7731ae879671026c6994824'
@@ -31,19 +31,19 @@ def sano(code, name, language, speaker):
     at = f'gguf/{code}'
     return (f'sano-{code}', name, 'sanotts', '', language, (*SANO, f'{at}/{code}-f32.gguf'), [('voice', speaker, '*', None)], (*SANO, f'{at}/config.json'))
 
-# Its English voices speak some of the others too, under the same names.
+# Its English voices speak some of the others too, under the same names. Danish and Turkish came out as something else.
 KITTEN_ENGLISH = 'Eleanor Martha Serena Iris Grace Edith Diana Otis Vincent'
 KITTEN = {'en': KITTEN_ENGLISH + ' Max Danny', 'es': 'Lucia Carmen Javier Diego ' + KITTEN_ENGLISH, 'de': 'Lena Greta Jonas Felix ' + KITTEN_ENGLISH,
           'fr': 'Camille Chloe Manon Louis Antoine Julien Mathis Etienne', 'it': 'Giulia Chiara Marco Luca ' + KITTEN_ENGLISH,
-          'pt': 'Beatriz Camila Rafael Thiago ' + KITTEN_ENGLISH, 'da': 'Freja Mads Rasmus', 'fi': 'Aino Helmi Eero Juho Ville', 'nl': 'Sanne Fenna Daan Bram Joris',
-          'sv': 'Astrid Elsa Oskar', 'tr': 'Elif Zeynep'}
+          'pt': 'Beatriz Camila Rafael Thiago ' + KITTEN_ENGLISH, 'fi': 'Aino Helmi Eero Juho Ville', 'nl': 'Sanne Fenna Daan Bram Joris', 'sv': 'Astrid Elsa Oskar'}
 
-# Each speaks every language, with a little of the accent of their own.
-ZONOS_SPEAKERS = [('American', 'English/Savannah_en-American_F_1'), ('American', 'English/Wyatt_en-American_M_1'), ('British', 'English/Imogen_en-British_F_1'),
-                  ('British', 'English/Rupert_en-British_M_1'), ('Irish', 'English/Cillian_en-Irish_M_1'), ('lively', 'English/Jett_en-energetic_M_1'),
-                  ('whispering', 'English/Willow_en-asrm_F_1'), ('announcer', 'English/Thaddeus_en-announcervoice_M_1'), ('Spanish', 'Spanish/Ximena_es_F_1'),
-                  ('Spanish', 'Spanish/Rodrigo_es_M_1'), ('German', 'German/Liesel_de_F_1'), ('German', 'German/Wolfgang_de_M_1'), ('French', 'French/Gaspard_fr_M_1'),
-                  ('Italian', 'Italian/Ginevra_it_F_1'), ('Italian', 'Italian/Lorenzo_it_M_1'), ('Portuguese', 'Portuguese/Leonor_pt_F_1'), ('Portuguese', 'Portuguese/Thiago_pt_M_1')]
+# Each speaks other languages too, but an English one makes a mess of Romanian. So a language has its own, and Romanian those who can.
+ZONOS_SPEAKERS = [('en', 'American', 'English/Savannah_en-American_F_1'), ('en', 'American', 'English/Wyatt_en-American_M_1'),
+                  ('en', 'British', 'English/Imogen_en-British_F_1'), ('en', 'British', 'English/Rupert_en-British_M_1'), ('en', 'Irish', 'English/Cillian_en-Irish_M_1'),
+                  ('en', 'lively', 'English/Jett_en-energetic_M_1'), ('en', 'whispering', 'English/Willow_en-asrm_F_1'), ('en', 'announcer', 'English/Thaddeus_en-announcervoice_M_1'),
+                  ('es ro', '', 'Spanish/Ximena_es_F_1'), ('es ro', '', 'Spanish/Rodrigo_es_M_1'), ('de', '', 'German/Liesel_de_F_1'), ('de', '', 'German/Wolfgang_de_M_1'),
+                  ('fr', '', 'French/Gaspard_fr_M_1'), ('it ro', '', 'Italian/Ginevra_it_F_1'), ('it ro', '', 'Italian/Lorenzo_it_M_1'),
+                  ('pt', '', 'Portuguese/Leonor_pt_F_1'), ('pt', '', 'Portuguese/Thiago_pt_M_1')]
 
 # What LFM3 calls its languages, but for English, of which it has two kinds.
 LFM3_SPEAKS = {'ar': 'arabic', 'da': 'danish', 'de': 'german', 'el': 'greek', 'en': 'american_english', 'es': 'spanish', 'fi': 'finnish', 'fr': 'french',
@@ -82,9 +82,9 @@ MODELS = [
     *(sano(code, 'sanoTTS', code, name) for code, name in [('ro', 'Mihai'), ('es', 'Davefx'), ('de', 'Thorsten'), ('fr', 'Siwis'), ('it', 'Serena'), ('pt', 'Cadu, Brazilian')]),
     ('kitten', 'Kitten 2 Mini', 'kitten_tts', '', ' '.join(KITTEN), 'KittenTTS-GGUF/kitten-tts-2-mini-f32.gguf',
      [(n, n, l, None) for l, names in KITTEN.items() for n in names.split()]),
-    ('zonos3', 'ZONOS3 Mini', 'zonos3', '', 'en es ro de fr it pt ar da el fi he ja ko nl pl sv tr zh', (*ZONOS, 'gguf/backbone-ptq.gguf'),
-     [(name.lower(), f'{name}, {kind}', '*', (*ZONOS, f'gguf/voices/{at}.embedding.npy')) for name, kind, at in
-      [(at.split('/')[1].split('_')[0], kind, at) for kind, at in ZONOS_SPEAKERS]], (*ZONOS, 'gguf/zac-keep2.gguf'), (*ZONOS, 'gguf/spk-encoder.gguf')),
+    ('zonos3', 'ZONOS3 Mini', 'zonos3', '', 'en es ro de fr it pt', (*ZONOS, 'gguf/backbone-ptq.gguf'),
+     [(name.lower(), name + (kind and ', ' + kind), l, (*ZONOS, f'gguf/voices/{at}.embedding.npy')) for l, name, kind, at in
+      [(l, at.split('/')[1].split('_')[0], kind, at) for l, kind, at in ZONOS_SPEAKERS]], (*ZONOS, 'gguf/zac-keep2.gguf'), (*ZONOS, 'gguf/spk-encoder.gguf')),
     ('lfm3', 'LFM3-Audio', 'lfm3_audio', '', ' '.join(LFM3_SPEAKS), (*LFM3, 'LFM3-Audio-2B-Q4_0.gguf'),
      [(f'{t}_{k}', {'female': 'Woman', 'male': 'Man'}[k] + also, l, None) for l, t, also in
       [('en', 'american_english', ', American'), ('en', 'british_english', ', British')] + [(l, t, '') for l, t in LFM3_SPEAKS.items() if l != 'en']

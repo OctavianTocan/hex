@@ -216,8 +216,8 @@ Source: Tavi, font and weight options, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] smart-fonts
 Smart fonts MUST only be used on text h4x shows itself, and only when chosen; never on keycaps, in other apps or for surrounding text. They MUST change what is drawn, never the text, its copy or what a screen reader says. Lines MUST be shaped whole, with no-break spaces, because Android otherwise shapes word by word. What a font can't show MUST be shown plainly.
-Every font MUST come from its maker's file with a pinned SHA-256 through scripts/own/smart-fonts.py, hold only ordinary OpenType tables and be free to redistribute. Slop Sans MUST NOT be presented as finding out who wrote a text.
-Source: Tavi, Smart Fonts, 2026-12-30.
+Every font MUST come from its maker's file with a pinned SHA-256 through scripts/own/smart-fonts.py, or, for the one that does what the Geist ones do together, from that maker's own mixer at a pinned commit with scripts/own/geist_code.py. Each MUST hold only ordinary OpenType tables and be free to redistribute. Slop Sans MUST NOT be presented as finding out who wrote a text.
+Source: Tavi, Smart Fonts, 2026-12-30; "is there any Geist font that contains all the things", 2026-12-31.
 
 @cc [owner:OctavianTocan,label:android] settings-file
 A settings file MUST change only the settings it names. It MUST be read and checked whole, with every name, type and range, before anything is written, and one mistake MUST leave everything as it was. Every change MUST be shown and confirmed first, wherever the file comes from, and can be undone from the same screen. If a preference can't be saved, those already written MUST be put back. If the app is closed midway, its next start MUST put them all back before a setting is read; the same holds for Undo.

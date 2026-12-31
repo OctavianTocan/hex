@@ -59,6 +59,8 @@ import ly.anoma.hex.inter
  * h4x shows itself, never for keycaps or other apps. Made by scripts/own/smart-fonts.py. [sample] is English, as the rules are. */
 internal enum class SmartFont(val id: String, val title: String, val note: Int, val sample: String) {
     SlopSans("slop_sans", "Slop Sans", R.string.smart_slop, "Let that sink in. It is a testament to the power of teamwork."),
+    GeistEverything("geist_everything", "Geist Everything", R.string.smart_everything,
+        "# Today\n- [x] #FF4F00 is up +38%: [2,4,3,6,8]\nPer my last email, press Ctrl+S after `return 7; // ok`"),
     GeistSubtext("geist_subtext", "Geist Subtext", R.string.smart_subtext, "Sorry to bother you. Per my last email, it is due today."),
     GeistMarkdown("geist_markdown", "Geist Markdown", R.string.smart_markdown, "# Shopping list\n- [x] milk\n- [ ] some **good** bread"),
     GeistCharts("geist_charts", "Geist Charts", R.string.smart_charts, "Steps [2, 4, 3, 6, 8, 9] are +38%, so 85% done"),
