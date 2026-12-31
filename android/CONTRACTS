@@ -233,3 +233,7 @@ Source: Tavi, record audio from the keyboard and attach it to the current chat, 
 @cc [owner:OctavianTocan,label:android] editing-selection
 Select MUST extend the real editor range from its anchor without editing text, and MUST stay active while that same eligible editor reports a collapsed or reversed range or routine idle status. Turning Select off, losing that editor or entering a password field MUST retire the mode. Movement in a field that does not expose a usable range MAY use the editor's native navigation, but MUST NOT replay into another field or read a password for selecting.
 Source: Tavi, the center text-selection toolbar button appears to do nothing, 2026-12-31.
+
+@cc [owner:OctavianTocan,label:android] optional-updates
+An ordinary newer release MUST leave Settings accessible through a visible Skip for now action and Back. The skipped version code and APK SHA-256 MUST survive refresh and process restart, and MUST NOT prompt or quietly install that exact APK again; a different compatible newer APK is offered normally. A manual check MUST be able to reopen the skipped offer and its explicit Update action. Skipping MUST NOT change the automatic update preference, weaken version/SDK, download checksum or Android package-signature checks, or claim to cancel an already-started installation.
+Source: Tavi, Esther must be able to use Settings without immediately installing every release, 2026-12-31.
