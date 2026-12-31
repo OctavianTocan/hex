@@ -66,7 +66,10 @@ internal class SceneMotion {
         val come = come(x)
         return come * (1f + .5f * sin(come * 3.14159f) * (1f - settled)) * (1f - gone(x)) * rim(x)
     }
-    fun rim(x: Float) = smooth(minOf(x, 1f - x) / .055f)
+    fun rim(x: Float) = smooth(minOf(x, 1f - x) / edge)
+    private var edge = .055f
+    /** Things shrink over the same length at the ends of a short bar as of a long one, or its few large ones would be cut. */
+    fun fit(wide: Float, dp: Float) { edge = (21f * dp / wide).coerceIn(.055f, .35f) }
 
     /** Loudness at [x], older to the left, [back] samples later. Writing down, one calm bump takes its place. */
     fun level(x: Float, back: Float = 0f): Float {

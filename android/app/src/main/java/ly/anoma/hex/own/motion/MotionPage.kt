@@ -499,22 +499,30 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
             finish()
         }
     }
-    val bar = Modifier.fillMaxWidth()
+    /** The bar as the keyboard has it: Radiance shines behind the controls, every other scene stays between them. */
+    @Composable fun strip(back: Modifier = Modifier, words: @Composable () -> Unit = {}) {
+        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+            val behind = scene == Scene.Radiance
+            if (behind) signal(back.fillMaxSize(), alreadyClipped = true)
+            Box(Modifier.padding(horizontal = 6.dp)) {
+                controls { mod ->
+                    // With the row's own 6 dp this is the keyboard's gap.
+                    Box(mod.height(48.dp).padding(horizontal = (ly.anoma.hex.keyboard.DotScopeView.GAP - 6).dp), contentAlignment = Alignment.CenterStart) {
+                        if (!behind) signal(back.fillMaxSize(), alreadyClipped = true)
+                        words()
+                    }
+                }
+            }
+        }
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.keyboard))) {
     if (join != null) TopBarPicture(join, dictating = true)
     Column(Modifier.fillMaxWidth().padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (layout) {
-            1 -> {
-                @Composable fun said(mod: Modifier) = Box(mod, contentAlignment = Alignment.CenterStart) {
-                    if (live) BasicText(words, maxLines = 1, overflow = TextOverflow.StartEllipsis,
-                        style = TextStyle(fontFamily = inter, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Color(ink)))
-                }
-                val back = Modifier.graphicsLayer { alpha = if (!live) 1f else if (scene == Scene.Radiance) .65f else .4f }
-                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-                    signal(back.then(bar).height(48.dp), alreadyClipped = true)
-                    Box(Modifier.padding(horizontal = 6.dp)) { controls { mod -> said(mod.padding(horizontal = 4.dp)) } }
-                }
+            1 -> strip(Modifier.graphicsLayer { alpha = if (!live) 1f else if (scene == Scene.Radiance) .65f else .4f }) {
+                if (live) BasicText(words, maxLines = 1, overflow = TextOverflow.StartEllipsis,
+                    style = TextStyle(fontFamily = inter, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Color(ink)))
             }
             2 -> {
                 controls { mod ->
@@ -536,10 +544,7 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
                 }
             }
             else -> {
-                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-                    signal(bar.height(48.dp), alreadyClipped = true)
-                    Box(Modifier.padding(horizontal = 6.dp)) { controls { mod -> androidx.compose.foundation.layout.Spacer(mod) } }
-                }
+                strip()
                 if (live) Label(words, size = 17, mod = Modifier.padding(vertical = 8.dp))
             }
         }
