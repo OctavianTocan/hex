@@ -32,13 +32,31 @@ ask=(-PhexFeedbackKey= -PownBuild="$code" -PownName="$name" -PownServer="$addres
 if [ -z "${builder:-}" ]; then
   (cd "$root/android" && ./gradlew --console=plain -q -Dorg.gradle.java.home="$JAVA_HOME" "${ask[@]}")
 else
+  # The connection may break off, so every step can be asked for again, and Gradle runs there by itself.
+  again() { for _ in 1 2 3 4 5; do if "$@"; then return; fi; echo "Once more: $1" >&2; sleep 10; done; stop "The builder can't be reached."; }
+  there() { timeout "${wait:-120}" tailscale ssh "$builder" "$1"; }
   # What is no longer in the repository goes there too; what Gradle keeps for the next time stays.
-  g archive HEAD android resources/audio/sounds crates/capture/src crates/router/src | tailscale ssh "$builder" "mkdir -p hex-own-build && cd hex-own-build && rm -rf android/app/src android/annotate crates resources && tar x"
-  tailscale ssh "$builder" "cd hex-own-build/android && mkdir -p ${history%/*} && cat > $history" < "$root/android/$history"
-  tar c -C "$root/android" "$ears" | tailscale ssh "$builder" "cd hex-own-build/android && rm -rf $ears && tar x"
-  tailscale ssh "$builder" "cd hex-own-build/android && rm -rf app/build/outputs/apk && export ANDROID_HOME=\$HOME/Android/Sdk JAVA_HOME=\$HOME/opt/jdk-21 && ./gradlew --no-daemon --console=plain -q $(printf '%q ' "${ask[@]}")" < /dev/null
+  sources() { g archive HEAD android resources/audio/sounds crates/capture/src crates/router/src | wait=900 there "mkdir -p hex-own-build && cd hex-own-build && rm -rf android/app/src android/annotate crates resources && tar x"; }
+  changes() { there "cd hex-own-build/android && mkdir -p ${history%/*} && cat > $history" < "$root/android/$history"; }
+  engine() { tar c -C "$root/android" "$ears" | wait=900 there "cd hex-own-build/android && rm -rf $ears && tar x"; }
+  orders() { printf '%s\n' 'cd ~/hex-own-build/android && rm -rf app/build/outputs/apk' 'export ANDROID_HOME=$HOME/Android/Sdk JAVA_HOME=$HOME/opt/jdk-21' \
+    "./gradlew --no-daemon --console=plain -q $(printf '%q ' "${ask[@]}") > ../build.txt 2>&1; echo \$? > ../done-$run" | there "cat > hex-own-build/run.sh"; }
+  # Only the first time it is asked for: a second Gradle would work on the same files.
+  begin() { there "cd hex-own-build && mkdir run-$run 2> /dev/null && rm -f build.txt && setsid nohup bash run.sh > /dev/null 2>&1 & sleep 2" < /dev/null; }
+  packed() { sum=$(there "cd hex-own-build && tar c -C android/app/build/outputs/apk/own . > own.tar && sha256sum < own.tar" < /dev/null) && [ -n "$sum" ]; }
+  fetched() { wait=1800 there "cat hex-own-build/own.tar" < /dev/null > "$root/android/app/build/own.tar" && [ "$(sha256sum < "$root/android/app/build/own.tar")" = "$sum" ]; }
+  run=$code-$$
+  again sources; again changes; again engine; again orders; again begin
+  for _ in $(seq 360); do
+    ended=$(there "cat hex-own-build/done-$run 2> /dev/null" < /dev/null || true)
+    [ -z "$ended" ] || break
+    sleep 10
+  done
+  there "cat hex-own-build/build.txt; rm -rf hex-own-build/run-* hex-own-build/done-*" < /dev/null || true
+  [ "${ended:-}" = 0 ] || stop "Gradle on the builder: ${ended:-not done after an hour}"
+  again packed; again fetched
   rm -rf "$out"; mkdir -p "$out"
-  tailscale ssh "$builder" "cd hex-own-build/android/app/build/outputs/apk/own && tar c ." < /dev/null | tar x -C "$out"
+  tar x -C "$out" < "$root/android/app/build/own.tar"; rm "$root/android/app/build/own.tar"
   for one in "$out"/baselineProfiles/*/app-own-unsigned.dm; do [ ! -f "$one" ] || mv "$one" "${one%-unsigned.dm}.dm"; done
   secret() { sed -n "s/^$1=//p" "$key/keystore.properties"; }
   OWN_PASS=$(secret storePassword) "$tools/apksigner" sign --ks "$key/$(secret storeFile)" --ks-key-alias "$(secret keyAlias)" \

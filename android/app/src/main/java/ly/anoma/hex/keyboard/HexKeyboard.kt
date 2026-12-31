@@ -780,7 +780,7 @@ class HexKeyboard : InputMethodService() {
     }
     /** Whether the collapsed bar goes back after a dictation. A text still waiting for its field keeps it: leaving would
      * drop the text. */
-    private fun collapsedLeaves() = onSwitch() && switcher.returns && kept == null
+    private fun collapsedLeaves() = onSwitch() && switcher.returns && recovery.current == null
     /** iPhone Hex's light tap as dictation starts; as the microphone closes (done, cancelled or failed), a
      * lighter tick that iPhone Hex doesn't have, so someone using TalkBack, which is quiet while Hex records,
      * feels both ends: a click and a tick, as Android's own pair for a gesture's start and end. */
