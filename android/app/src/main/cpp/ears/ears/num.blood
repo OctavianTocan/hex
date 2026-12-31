@@ -133,6 +133,29 @@ pub fn swash(mut x: [f32]) {
     map8(mut x, { v => all8(0.25) * softplus8(all8(4.0) * v - all8(1.0)) - all8(0.08) * v - all8(0.07831542) })
 }
 
+/// (a v + b) sigmoid(a v + b) + c v + d, in place.
+@inline(never)
+fn swish(mut x: [f32], a: f32, b: f32, c: f32, d: f32) {
+    let (a, b, c, d) = (all8(a), all8(b), all8(c), all8(d))
+    map8(mut x, { v => {
+        let z = v * a + b
+        z * sigmoid8(z) + c * v + d
+    } })
+}
+
+/// What bends the values between two steps.
+pub enum Curve { Swash, Swoosh, Silu, SwishL, SwishR }
+
+pub fn bend(mut x: [f32], c: Curve) {
+    match c {
+        .Swash => swash(mut x)
+        .Swoosh => swoosh_r(mut x)
+        .Silu => silu(mut x)
+        .SwishL => swish(mut x, 0.6395216, -2.0870407, -0.021007253, 0.23033164)
+        .SwishR => swish(mut x, 0.68320286, -0.31602, -0.012898006, 0.13324858)
+    }
+}
+
 /// The largest value without its sign, of a multiple of 8 of them.
 @inline(always)
 pub fn widest(x: [f32]) -> f32 {

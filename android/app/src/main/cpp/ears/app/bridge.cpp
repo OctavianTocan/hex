@@ -102,14 +102,14 @@ void keep(jlong fast) {
 
 // 0 when the model can't be used.
 extern "C" JNIEXPORT jlong JNICALL
-Java_ly_anoma_hex_own_Ears_00024Native_open(JNIEnv *env, jobject, jbyteArray path, jbyteArray vad, jint threads, jlong fast) {
+Java_ly_anoma_hex_own_Ears_00024Native_open(JNIEnv *env, jobject, jbyteArray path, jbyteArray vad, jbyteArray hark, jint threads, jlong fast) {
     auto s = std::make_unique<Session>();
-    const auto file = bytes(env, path), voice = bytes(env, vad);
+    const auto file = bytes(env, path), voice = bytes(env, vad), music = bytes(env, hark);
     Session *raw = s.get();
-    s->thread = std::thread([raw, file, voice, threads, fast] {
+    s->thread = std::thread([raw, file, voice, music, threads, fast] {
         if (fast) keep(fast);
         const ears_app app{raw, next, take, told, said, failed, stopped};
-        ears_open(&app, file.data(), file.size(), voice.data(), voice.size(), static_cast<uint32_t>(std::clamp<int>(threads, 1, 4)));
+        ears_open(&app, file.data(), file.size(), voice.data(), voice.size(), music.data(), music.size(), static_cast<uint32_t>(std::clamp<int>(threads, 1, 4)));
         std::lock_guard<std::mutex> hold(raw->lock);
         raw->over = true;
         raw->changed.notify_all();

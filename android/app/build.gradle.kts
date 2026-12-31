@@ -87,14 +87,16 @@ val prepareSpeechModel by tasks.registering {
 
 // What the small speech engines need beside the model downloaded on the phone (Settings › Dictation model): for every
 // TinyASR pack its voice detector and the model that hears which language is spoken, and for Freya's Miskal its word pieces
-// and its language model. Android's packager unpacks *.gz, hence ".bin".
+// and its language model; for Blood STT the detector that tells a voice from music. Android's packager unpacks *.gz, hence ".bin".
 val smallAssets = layout.buildDirectory.dir("generated/small-speech/assets")
 val prepareSmallSpeech by tasks.registering {
     val tiny = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models"
+    val sounds = "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824"
     val freya = "https://huggingface.co/freyavoice/miskal-en/resolve/498b3147c4750e775a09d7de59778cbc600a9b82"
     val files = mapOf(
         "tinyasr/silero_vad.onnx.gz.bin" to listOf("$tiny/silero_vad.onnx.gz", "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"),
         "tinyasr/tinylid.bin.gz.bin" to listOf("$tiny/tinylid.bin.gz", "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876"),
+        "ears/firered-vad.gguf" to listOf("$sounds/FireRedVAD-GGUF/firered-vad-f32.gguf", "f3019a3b9f8343aa998110bf31d04f086ee75da00f60768c396d1583e3993968"),
         "freya/pieces.model" to listOf("$freya/spm-en-1024-v1.model", "277660be595c3c99abecbcc7b5375507920cf76a6a6d7f765389cd3331f74d4f"),
         "freya/language.tlm" to listOf("$freya/miskal-en-lm.tlm", "f1fb40d83faffa30197b8da262674967e274bce09cd88d2cea32729e2ae0053f"))
     inputs.property("files", files)

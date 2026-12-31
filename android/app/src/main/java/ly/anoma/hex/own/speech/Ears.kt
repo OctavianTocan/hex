@@ -20,7 +20,7 @@ internal object Ears {
     /** Models it couldn't run, in this version of the app. */
     private const val REFUSED = "refused"
     /** Models of the list whose design it can't read yet, by the start of their id. */
-    private val UNREAD = listOf("Qwen", "GigaAm", "Granite", "Moonshine", "SenseVoice", "Voxtral", "CanaryQwen")
+    private val UNREAD = listOf("Qwen", "Granite", "Moonshine", "SenseVoice", "Voxtral", "CanaryQwen")
     /** It wrote something since the app started, so it won't end the app at its first step. */
     private var proved = false
     private var shown by mutableStateOf<Boolean?>(null)
@@ -47,7 +47,7 @@ internal object Ears {
         mark(model) in refused(context) -> Instead.Failed
         else -> null
     }
-    private fun reads(model: String) = model != "CohereTranscribe" && UNREAD.none(model::startsWith)
+    private fun reads(model: String) = UNREAD.none(model::startsWith)
     /** After the name of a model that an older engine has. */
     fun older(context: Context, model: String, short: Boolean) = if (!offered) "" else " · older engine: " +
         (instead(context, model) ?: if (short) Instead.Memory else Instead.Failed).why
@@ -79,7 +79,9 @@ internal object Ears {
     /** A session, 0 when it can't run this file. */
     fun open(context: Context, file: File, threads: Int): Long = watched(context) {
         val voice = context.assets.open("tinyasr/silero_vad.onnx.gz.bin").use { from -> GZIPInputStream(from.buffered()).use { it.readBytes() } }
-        Native.open(file.path.encodeToByteArray(), voice, threads, SpeechModel.poolMask)
+        // Tells a voice from music, for which a Whisper makes words up; the others don't ask.
+        val hark = context.assets.open("ears/firered-vad.gguf").use { it.readBytes() }
+        Native.open(file.path.encodeToByteArray(), voice, hark, threads, SpeechModel.poolMask)
     }
 
     /** [among]: the languages to choose among when [language] is not given, the likeliest first. [english]: the one to write in
@@ -95,7 +97,7 @@ internal object Ears {
 
     private object Native {
         init { System.loadLibrary("hexears") }
-        external fun open(path: ByteArray, vad: ByteArray, threads: Int, cores: Long): Long
+        external fun open(path: ByteArray, vad: ByteArray, hark: ByteArray, threads: Int, cores: Long): Long
         external fun close(session: Long)
         external fun cancel(job: Long)
         external fun decode(session: Long, pcm: ShortArray, count: Int, told: ByteArray, job: Long): ByteArray?

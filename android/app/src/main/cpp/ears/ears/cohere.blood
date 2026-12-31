@@ -92,7 +92,7 @@ fn Look.sound(s: Look, rows: [f32], t: u64, heads: u64) -> Seen needs { ears.sto
 /// Its thoughts after piece `id`, the `at`th.
 fn Cohere.step(m: Cohere, id: u64, at: u64, mut desk: Vec<Seen>) -> Vec<f32> needs { ears.stop.Stop, std.tasks.Tasks } {
     let x = if m.pieces.w is .Int(q) { q.row(id) } else { Vec.new() }
-    let by = ears.fast.turns(at, 1, m.blocks[0].own.q.n() / m.heads)
+    let by = ears.fast.turns(at, 1, m.blocks[0].own.q.n() / m.heads, 10000.0)
     for l in 0..m.blocks.len() {
         let s = m.blocks[l]
         s.own.own(mut x, mut desk[l], by, m.heads)
@@ -143,23 +143,8 @@ pub fn Cohere.hear(m: Cohere, x: [f32], language: str, among: [str]) -> str need
         y = m.step(id, at, mut desk)
         at += 1
     }
-    m.spell(ears.writer.unlooped(said))
+    ears.writer.spell(m.names, ears.writer.unlooped(said))
 }
-
-/// The text of these pieces; what has no piece is written byte after byte, as `<0xE2>`.
-fn Cohere.spell(m: Cohere, said: [u64]) -> str {
-    let out: Vec<u8> = []
-    for id in said {
-        let s = m.names[id]
-        if s.starts_with("<|") { continue }
-        if s.starts_with("<0x") && s.len() == 6 {
-            out.push(half(s.byte(3)) * 16 + half(s.byte(4)))
-        } else { out.append_move(std.bytes.of_str(s.replace("▁", " "))) }
-    }
-    std.text.show(std.text.from_utf8_lossy(out).trim())
-}
-
-fn half(c: u8) -> u8 { if c >= 'a' { c - 'a' + 10 } else if c >= 'A' { c - 'A' + 10 } else { c - '0' } }
 
 fn Look.load(g: ears.gguf.Gguf, b: [u8], norm: str, k: str, d: u64, few: u64, heads: u64, e: u64) -> Look fails { ears.tensors.Wrong } {
     Look {

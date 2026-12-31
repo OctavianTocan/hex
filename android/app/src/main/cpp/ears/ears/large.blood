@@ -32,6 +32,8 @@ pub struct Large {
     kind: Kind,
     /// The voice detector, by itself.
     vad: Vec<ears.vad.Vad>,
+    /// Asked before a piece is written, when there is one.
+    hark: Vec<ears.hark.Hark>,
     /// The language to write ("fr"), or "" for the model to tell. Parakeet always tells by itself; Canary
     /// never does, and must be given it.
     pub language: str,
@@ -61,11 +63,14 @@ pub fn Large.tell(mut m: Large, among: [str], own: [str]) {
 
 /// The model in the file `path` (GGUF, or a `ggml-<model>.bin` of whisper.cpp), whichever it is, and the voice detector. The file is looked at
 /// where it is rather than copied.
-pub fn open(path: str, vad: [u8]) -> Large needs { ears.stop.Stop, ears.card.Cards, std.sys.Fs, std.tasks.Tasks } fails { ears.tensors.Wrong } {
-    open_on(path, vad, true)?
+pub fn open(path: str, vad: [u8], hark: [u8]) -> Large needs { ears.stop.Stop, ears.card.Cards, std.sys.Fs, std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let m = open_on(path, vad, true)?
+    // the others write nothing for music
+    if hark.len() > 0 && m.kind is .Whisper(_) { m.hark.push(ears.hark.Hark.load(hark)?) }
+    m
 }
 
-/// The same; `card`: on the graphics card when there is one and the model can use it.
+/// The same, without `hark`; `card`: on the graphics card when there is one and the model can use it.
 pub fn open_on(path: str, vad: [u8], card: bool) -> Large needs { ears.stop.Stop, ears.card.Cards, std.sys.Fs, std.tasks.Tasks } fails { ears.tensors.Wrong } {
     let m = opened(path, vad, card)?
     // only now is all that reading took given up
@@ -80,7 +85,7 @@ fn opened(path: str, vad: [u8], card: bool) -> Large needs { ears.stop.Stop, ear
     // taken out rather than matched, which would copy it all
     let vad = parts[0].vad.pop() catch { _ => fail ears.tensors.Wrong { why: parts[0].wrong.clone() } }
     let kind = parts[1].kind.pop() catch { _ => fail ears.tensors.Wrong { why: "$path: ${parts[1].wrong}" } }
-    Large { kind, vad: [vad], language: "", among: Vec.new(), shut: Vec.new(), said: Vec.new(), own: Vec.new(), told: Vec.new(), english: "" }
+    Large { kind, vad: [vad], hark: Vec.new(), language: "", among: Vec.new(), shut: Vec.new(), said: Vec.new(), own: Vec.new(), told: Vec.new(), english: "" }
 }
 
 struct Read { kind: Vec<Kind>, vad: Vec<ears.vad.Vad>, wrong: str }
@@ -99,16 +104,16 @@ fn load(b: [u8], path: str) -> Kind needs { ears.stop.Stop, ears.card.Cards, std
     let g = if ears.ggml.known(b) { ears.ggml.parse(b)? } else { ears.gguf.Gguf.parse(b)? }
     g.path = path.clone()
     let name = g.word("general.architecture", "")
-    if name.starts_with("parakeet") { return .Fast(ears.fast.Fast.load(g, b)?) }
+    if name.starts_with("parakeet") || name == "gigaam" { return .Fast(ears.fast.Fast.load(g, b)?) }
     if name == "whisper" { return .Whisper(ears.whisper.Whisper.load(g, b)?) }
-    if name == "canary" { return .Canary(ears.canary.Canary.load(g, b)?) }
+    if name == "canary" || name == "cohere_asr" { return .Canary(ears.canary.Canary.load(g, b, name != "canary")?) }
     if name == "cohere_v2" { return .Cohere(ears.cohere.Cohere.load(g, b)?) }
     fail ears.tensors.Wrong { why: "model file: $name is not a model known here" }
 }
 
 /// Why its encoder is not on the graphics card, "" when it is.
 pub fn Large.away(m: Large) -> str {
-    if m.kind is .Fast(f) { return f.ear.away.clone() }
+    if m.kind is .Fast(f) { return if f.ear.len() > 0 { f.ear[0].away.clone() } else { "" } }
     if m.kind is .Whisper(w) { return w.away.clone() }
     if m.kind is .Canary(c) { return c.ear.away.clone() }
     if m.kind is .Cohere(c) { return c.ear.away.clone() }
@@ -188,9 +193,9 @@ fn Large.timed(m: Large, f: ears.fast.Fast, x: [f32], a: u64, b: u64, last: u64)
     let sound = Vec.filled<f32>(hush * FRAME, 0.0)
     ears.num.append(mut sound, x[a * FRAME..to * FRAME])
     let heard = f.hear(sound, m.own, m.shut, if m.language != "" { m.language.clone() } else if m.among.len() == 1 { m.among[0].clone() } else { "" })
-    for i in 0..heard.len() { heard[i].frame = std.num.max(a + heard[i].frame * 2, hush) - hush }
+    for i in 0..heard.len() { heard[i].frame = std.num.max(a + heard[i].frame * f.long, hush) - hush }
     let out: Vec<ears.text.Word> = []
-    for w in ears.text.words(f.pieces, heard, 0.0) {
+    for w in ears.text.words(f.pieces, heard, 0.0, .None) {
         if w.t * 25.0 + 0.5 < b.to_f64() || b >= last { out.push(w.clone()) }
     }
     out
@@ -204,15 +209,23 @@ fn Large.all_written(m: Large, x: [f32]) -> Vec<ears.text.Word> needs { ears.sto
     for i in 0..said.len() {
         if said[i].text == "" { continue }
         let (a, b) = line.cuts[i]
+        if m.silent(x[a * FRAME..std.num.min(b, x.len() / FRAME) * FRAME]) { continue }
         out.push(ears.text.Word { w: said[i].text.clone(), t: a.to_f64() / 25.0, te: b.to_f64() / 25.0, tw: b.to_f64() / 25.0, ts: Vec.new(), join: false, language: said[i].language.clone() })
     }
     out
+}
+
+/// Is nobody speaking in `x`? False when nothing here can tell.
+fn Large.silent(m: Large, x: [f32]) -> bool needs { ears.stop.Stop, std.tasks.Tasks } {
+    for h in m.hark { return !h.speaks(x) }
+    false
 }
 
 /// The same for a model that does not say when: all its words, over the piece from end to end.
 fn Large.written(m: Large, x: [f32], a: u64, b: u64) -> Vec<ears.text.Word> needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } {
     let out: Vec<ears.text.Word> = []
     let sound = x[a * FRAME..std.num.min(b, x.len() / FRAME) * FRAME]
+    if m.silent(sound) { return out }
     let said = if m.kind is .Whisper(w) { w.hear(sound, ears.whisper.Known { language: m.language.clone(), among: m.among.clone(), told: m.told.clone(), english: m.english.clone() }) } else if m.kind is .Canary(c) {
         ears.whisper.Said { text: c.hear(sound, m.language), language: "" }
     } else if m.kind is .Cohere(c) { ears.whisper.Said { text: c.hear(sound, m.language, m.among), language: "" } } else { return out }

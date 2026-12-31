@@ -248,7 +248,7 @@ pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std
 
 fn load(a: [str]) -> (ears.any.Model, ears.lid.Guesser) needs { ears.card.Cards, std.sys.Fs, std.tasks.Tasks } fails { ears.tensors.Wrong } {
     let vad = ears.voice.read(a[1])?
-    let m = ears.any.open(a[0], vad)?
+    let m = ears.any.open(a[0], vad, [])?
     let b = ears.voice.read(a[2])?
     let v = ears.vad.Vad.from_onnx(vad)?
     let g = ears.lid.Guesser.parse(b, v) catch { e => fail ears.tensors.Wrong { why: "${a[2]}: ${e.why}" } }
@@ -268,7 +268,7 @@ fn answer(move e: Ear) needs { std.tasks.Tasks } {
 
 /// Whole files, one after the other: their words, a line each.
 fn files(a: [str]) needs { ears.card.Cards, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { ears.tensors.Wrong } {
-    let m = ears.any.open(a[0], ears.voice.read(a[1])?)?
+    let m = ears.any.open(a[0], ears.voice.read(a[1])?, [])?
     let code = ""
     for f in a[2..] {
         if f.starts_with("language=") {

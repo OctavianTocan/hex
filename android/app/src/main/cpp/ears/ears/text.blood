@@ -36,10 +36,10 @@ pub fn any(s: str, f: u32 -> bool) -> bool {
 fn among(s: str, c: u32) -> bool { any(s, { x => x == c }) }
 
 /// Words out of pieces: "▁" starts one. `t0`: when frame 0 was (seconds).
-pub fn words(pieces: [str], tokens: [ears.model.Token], t0: f64) -> Vec<Word> {
+pub fn words(pieces: [str], tokens: [ears.model.Token], t0: f64, end: Option<u32>) -> Vec<Word> {
     let out = Vec.new<Word>()
     for k in tokens {
-        if k.id == END { continue }
+        if end is .Some(e) { if k.id == e { continue } }
         let p = if k.id.to_u64() < pieces.len() { pieces[k.id].clone() } else { "" }
         let t = t0 + k.frame.to_f64() * 0.04
         let n = out.len()

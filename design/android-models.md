@@ -63,7 +63,22 @@ three seconds for each second of speech even on the computer, so expect to wait 
 
 ### Medium
 
-- **LFM3-Omni 2B, Qwen3-ForcedAligner, OWSM, FireRed and others** through `audio.cpp`, below.
+- **LFM3-Audio 2B** (1.4 GB in two files, `audio.cpp`): 8.7 / 11.6 % in English, 1.9 / 14.0 % in Spanish, no Romanian, 1.5 GB of memory.
+  It also speaks, 38 voices in 19 languages, in about real time on a computer. Cohere Nano, small, does as well in 335 MB.
+- **Qwen3-ForcedAligner** (1.1 GB): says when each word of a given text was said. Not tried: Parakeet gives that with its text.
+
+### Tried and left out
+
+Five clear and five noisy clips a language, on a computer with four threads.
+
+| Model | Size | English | Spanish | Romanian | |
+|---|---|---|---|---|---|
+| Voxtral 4B Realtime | 3.1 GB | 30.8 / 60.0 % | 3.8 / 19.6 % | | 2 s for a second of speech, 3.5 GB of memory |
+| OWSM base | 118 MB | 16.3 / 32.3 % | 9.0 / 33.7 % | 54.7 / 111 % | |
+| OWSM small | 432 MB | 9.9 / 12.8 % | 6.2 / 18.5 % | 30.5 / 104 % | 1.7 GB of memory |
+| OWSM medium | 720 MB | 11.6 / 13.4 % | 4.3 / 21.9 % | 24.7 / 52.7 % | 2.5 GB of memory |
+
+**FireRedAudio** is 14 GB.
 
 ### High
 
@@ -107,5 +122,7 @@ Heavy on a phone but the same engine: Qwen3-TTS 0.6B (2 GB), OmniVoice (1.4 GB),
 - **Tried and left out:** Smart Turn (32 MB), which should hear when somebody has finished. It finds every real end, but it also says
   "finished" at 27 of 42 pauses in the middle of a sentence, so it would cut people off. DeFormer takes music apart into instruments, not noise
   away from speech, and needs over a minute for a few seconds.
-- **Medium, not tried yet:** FireRed VAD, and taking noise away with MossFormer2 (about 100 MB).
+- **In the app:** FireRedVAD, 2.3 MB, tells a voice from music before a Whisper writes (`android-blood-stt.md`).
+- **Tried and left out:** taking noise away before dictation. With MossFormer2 Whisper Small got 33.2 instead of 21.8 words of 100 wrong in noise
+  and Cohere Nano 14.4 instead of 3.5, with GigaEdge Whisper Small 54.0. The models know noise better than what is left of a cleaned voice.
 - **High:** Dialog-DCN and Qwen-Audio (4 to 70 GB).

@@ -259,6 +259,20 @@ pub fn unlooped(said: [u64]) -> Vec<u64> {
     said[..said.len() - 3 * run].to_vec()
 }
 
+/// The text of these pieces; what has no piece is written byte after byte, as `<0xE2>`; the others in angle brackets are not words.
+pub fn spell(names: [str], said: [u64]) -> str {
+    let out: Vec<u8> = []
+    for id in said {
+        let s = names[id]
+        if s.starts_with("<0x") && s.len() == 6 {
+            out.push(half(s.byte(3)) * 16 + half(s.byte(4)))
+        } else if !(s.starts_with("<") && s.ends_with(">")) { out.append_move(std.bytes.of_str(s.replace("▁", " "))) }
+    }
+    std.text.show(std.text.from_utf8_lossy(out).trim())
+}
+
+fn half(c: u8) -> u8 { if c >= 'a' { c - 'a' + 10 } else if c >= 'A' { c - 'A' + 10 } else { c - '0' } }
+
 fn Attention.load(g: ears.gguf.Gguf, b: [u8], norm: str, k: str, end: str, d: u64) -> Attention fails { ears.tensors.Wrong } {
     Attention {
         norm: ears.fast.Norm.load(g, b, norm, d)?,

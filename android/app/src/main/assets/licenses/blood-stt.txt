@@ -53,6 +53,11 @@ made public:
   [whisper.blood](https://github.com/Heman10x-NGU/whisper.blood) (MIT). None of its code is here.
 - **Cohere's design**, in the code Cohere and Hugging Face published in
   [transformers](https://github.com/huggingface/transformers) (Apache-2.0).
+- **GigaAM** (`ears/giga.blood`): the design is Sber's [GigaAM](https://github.com/salute-developers/GigaAM) (MIT), read from
+  [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (MIT), whose files it opens.
+- **The detector that tells a voice from music** (`ears/hark.blood`): Xiaohongshu's
+  [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD) (Apache-2.0), read from [audio.cpp](https://github.com/0xShug0/audio.cpp)
+  (MIT), whose file it opens.
 
 ggml and whisper.cpp are Copyright (c) 2023-2026 The ggml authors, Whisper is Copyright (c) 2022 OpenAI, Vein is
 Copyright (c) 2026 Aiden Kim, all under the MIT License, whose text is the one below.
@@ -96,6 +101,7 @@ They are **not** in this repository, nor in the program. They are read from wher
 | The voice detector (`silero_vad.onnx.gz`) | [Silero VAD](https://github.com/snakers4/silero-vad), Silero Team, in the same place | MIT |
 | Parakeet TDT 0.6B v2 and v3, Canary 1B v2 | NVIDIA, GGUF files by [handy-computer](https://huggingface.co/handy-computer) | CC BY 4.0 |
 | Cohere Transcribe 2 Nano | Cohere, GGUF file by handy-computer | Apache-2.0 |
+| FireRedVAD, in h4x itself | FireRedTeam, GGUF file by [audio-cpp](https://huggingface.co/audio-cpp/audio.cpp-gguf) | Apache-2.0 |
 | Parakeet Ultra | Moondream, GGUF file by handy-computer | CC BY 4.0 |
 | Whisper | OpenAI, GGUF files by handy-computer | MIT for large-v3-turbo, Apache-2.0 for the others, as their pages say |
 

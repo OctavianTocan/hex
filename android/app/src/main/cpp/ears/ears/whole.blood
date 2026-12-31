@@ -182,7 +182,7 @@ fn piece(m: ears.session.Models, x: [f32], speech: [bool], a: u64, b: u64, befor
     if map.len() == 0 { return out }
     let tokens = m.asr.full(sound, lang, beam)
     for i in 0..tokens.len() { tokens[i].frame = map[std.num.min(tokens[i].frame, map.len() - 1)] }
-    for w in ears.text.words(m.asr.pieces, tokens, 0.0) {
+    for w in ears.text.words(m.asr.pieces, tokens, 0.0, .Some(ears.text.END)) {
         let middle = (w.t + w.te) / 2.0 * 25.0
         if middle >= a.to_f64() && (middle < b.to_f64() || b == speech.len()) { out.push(w.clone()) }
     }

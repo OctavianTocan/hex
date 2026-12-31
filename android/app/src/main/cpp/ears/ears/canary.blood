@@ -1,4 +1,4 @@
-//! Canary (NVIDIA), written from its published architecture: Parakeet's encoder, then a writer that
+//! Canary (NVIDIA) and the first Cohere Transcribe, written from their published architecture: Parakeet's encoder, then a writer that
 //! is told the language and writes the words one piece after the other.
 namespace ears.canary
 
@@ -18,6 +18,8 @@ pub struct Canary {
     out: ears.linear.Linear,
     names: Vec<str>,
     end: u64,
+    /// Cohere's, whose form starts with "▁". Canary has that piece as well, and writes nonsense after it.
+    cohere: bool,
 }
 
 fn Canary.step(m: Canary, id: u64, at: u64, mut desk: ears.writer.Desk) -> Vec<f32> needs { ears.stop.Stop, std.tasks.Tasks } {
@@ -49,7 +51,8 @@ pub fn Canary.hear(m: Canary, x: [f32], language: str) -> str needs { ears.stop.
     let y: Vec<f32> = []
     let at: u64 = 0
     // its form: the language spoken, the one to write, marks and capitals, numbers in letters, no times, one voice
-    for k in ["<|startofcontext|>", "<|startoftranscript|>", "<|emo:undefined|>", "<|$l|>", "<|$l|>", "<|pnc|>", "<|noitn|>", "<|notimestamp|>", "<|nodiarize|>"] {
+    for k in ["▁", "<|startofcontext|>", "<|startoftranscript|>", "<|emo:undefined|>", "<|$l|>", "<|$l|>", "<|pnc|>", "<|noitn|>", "<|notimestamp|>", "<|nodiarize|>"] {
+        if k == "▁" && !m.cohere { continue }
         if m.find(k) is .Some(id) {
             y = m.step(id, at, mut desk)
             at += 1
@@ -64,24 +67,37 @@ pub fn Canary.hear(m: Canary, x: [f32], language: str) -> str needs { ears.stop.
         y = m.step(id, at, mut desk)
         at += 1
     }
-    let out = ""
-    for id in ears.writer.unlooped(said) { if !m.names[id].starts_with("<") { out.push(m.names[id]) } }
-    std.text.show(out.replace("▁", " ").trim())
+    ears.writer.spell(m.names, ears.writer.unlooped(said))
 }
 
-/// The model of the GGUF file whose bytes are `b`.
-pub fn Canary.load(g: ears.gguf.Gguf, b: [u8]) -> Canary needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } fails { ears.tensors.Wrong } {
-    let ear = ears.fast.Ear.load(g, b, "stt.canary.encoder")?
-    let d = g.setting("stt.canary.decoder.d_model", 32, 4096)?
-    if g.word("stt.canary.tokenizer.prompt_format", "") != "canary2" || g.word("stt.canary.decoder.activation", "relu") != "relu" {
+/// How a file names the parts that the two have in common.
+struct Parts { s: str, d: str, wide: str, places: str, over: str, layers: str, last: str, out: str, names: ears.writer.Names }
+
+fn parts(cohere: bool) -> Parts {
+    if cohere {
+        let names = ears.writer.Names { own_norm: "norm_self", own: "self_attn", cross_norm: "norm_cross", cross: "cross_attn", out: "out", norm: "norm_ff", up: "ff.dense_in", down: "ff.dense_out" }
+        return Parts { s: "stt.cohere", d: "hidden_size", wide: "inner_size", places: "max_seq_len", over: "enc_dec_proj", layers: "dec.blocks", last: "dec.final_norm", out: "dec.embed.token", names }
+    }
+    let names = ears.writer.Names { own_norm: "norm1", own: "self_attn", cross_norm: "norm2", cross: "cross_attn", out: "o", norm: "norm3", up: "ffn.up", down: "ffn.down" }
+    Parts { s: "stt.canary", d: "d_model", wide: "d_ff", places: "max_position", over: "enc.proj", layers: "dec.layer", last: "dec.norm", out: "dec.head", names }
+}
+
+/// The model of the GGUF file whose bytes are `b`; `cohere`: Cohere's.
+pub fn Canary.load(g: ears.gguf.Gguf, b: [u8], cohere: bool) -> Canary needs { ears.stop.Stop, ears.card.Cards, std.tasks.Tasks } fails { ears.tensors.Wrong } {
+    let p = parts(cohere)
+    let s = "${p.s}.decoder"
+    let ear = ears.fast.Ear.load(g, b, "${p.s}.encoder")?
+    let d = g.setting("$s.${p.d}", 32, 4096)?
+    if !cohere && g.word("${p.s}.tokenizer.prompt_format", "") != "canary2" || g.word("$s.activation", "relu") != "relu" {
         fail ears.tensors.Wrong { why: "model file: not a Canary known here" }
     }
-    let all = g.setting("stt.canary.decoder.vocab_size", 100, 1 << 20)?
-    if g.pieces.len() < all { fail ears.tensors.shape() }
-    let places = g.setting("stt.canary.decoder.max_position", 16, 4096)?
-    let names = ears.writer.Names { own_norm: "norm1", own: "self_attn", cross_norm: "norm2", cross: "cross_attn", out: "o", norm: "norm3", up: "ffn.up", down: "ffn.down" }
+    let all = if cohere { g.pieces.len() } else { g.setting("$s.vocab_size", 100, 1 << 20)? }
+    if g.pieces.len() < all || all < 100 { fail ears.tensors.shape() }
+    let places = g.setting("$s.${p.places}", 16, 4096)?
     let over: Vec<ears.linear.Linear> = []
-    if d != ear.d { over.push(g.linear(b, "enc.proj", d, ear.d)?) }
+    if d != ear.d { over.push(g.linear(b, p.over, d, ear.d)?) }
+    let out = g.linear(b, p.out, all, d)?
+    if g.has("head.bias") { out.b = g.vec(b, "head.bias", all)? }
     Canary {
         ear,
         over,
@@ -89,9 +105,10 @@ pub fn Canary.load(g: ears.gguf.Gguf, b: [u8]) -> Canary needs { ears.stop.Stop,
         embed: g.rows(b, "dec.embed.token.weight", all, d)?,
         places: g.vec(b, "dec.embed.pos_enc", places * d)?,
         norm: ears.fast.Norm.load(g, b, "dec.embed.norm", d)?,
-        writer: ears.writer.Writer.load(g, b, "dec.layer", "stt.canary.decoder", "dec.norm", names, d, g.setting("stt.canary.decoder.d_ff", 32, 16384)?, true)?,
-        out: g.linear(b, "dec.head", all, d)?,
+        writer: ears.writer.Writer.load(g, b, p.layers, s, p.last, p.names, d, g.setting("$s.${p.wide}", 32, 16384)?, true)?,
+        out,
         names: g.pieces.clone(),
         end: g.setting("tokenizer.ggml.eos_token_id", 1, all - 1)?,
+        cohere,
     }
 }

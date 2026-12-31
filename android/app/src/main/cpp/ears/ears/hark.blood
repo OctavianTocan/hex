@@ -1,0 +1,114 @@
+//! Is anybody speaking? FireRed's voice detector, written from its published architecture: a few layers that each see 0.2 s back and
+//! ahead. Unlike the small detector of `ears.vad` it does not take music for a voice, and a Whisper writes words for music.
+namespace ears.hark
+
+const BINS: u64 = 80
+const HOP: u64 = 160
+const D: u64 = 128
+const WIDE: u64 = 256
+/// Frames of 10 ms that a layer sees on either side.
+const SEES: u64 = 20
+const LAYERS: u64 = 8
+/// Frames looked at in one go.
+const TOGETHER: u64 = 300
+/// The mean of this many has to be likely enough, for so long.
+const SMOOTH: u64 = 5
+const LIKELY: f32 = 0.4
+const LASTS: u64 = 10
+
+pub struct Hark {
+    bank: ears.fbank.Fbank,
+    shift: Vec<f32>,
+    scale: Vec<f32>,
+    front: Vec<ears.linear.Linear>,
+    layers: Vec<Layer>,
+    back: Vec<ears.linear.Linear>,
+}
+
+/// The first layer has none of the two steps. `past`, `ahead`: a row of a weight a channel for each frame seen.
+struct Layer { up: Vec<ears.linear.Linear>, down: Vec<ears.linear.Linear>, past: Vec<f32>, ahead: Vec<f32> }
+
+/// Is there a voice anywhere in `x` (16 kHz)?
+pub fn Hark.speaks(h: Hark, x: [f32]) -> bool needs { ears.stop.Stop, std.tasks.Tasks } { h.lasts(x, LASTS) }
+
+/// One that goes on for so many frames?
+pub fn Hark.lasts(h: Hark, x: [f32], least: u64) -> bool needs { ears.stop.Stop, std.tasks.Tasks } {
+    if x.len() < 400 { return false }
+    // Kaldi starts its first frame at the first sample, `ears.fbank` 40 samples after it
+    let all = Vec.filled<f32>(40, 0.0)
+    for v in ears.whole.louder(x) { all.push(v * 32768.0) }
+    let n = (x.len() - 400) / HOP + 1
+    let far = SEES * LAYERS
+    let last: Vec<f32> = []
+    let long: u64 = 0
+    let a: u64 = 0
+    while a < n {
+        let b = std.num.min(a + TOGETHER, n)
+        let lo = std.num.max(a, far) - far
+        let chances = h.chances(h.bank.frames(all, 0, lo + 1, std.num.min(b + far, n) + 1))
+        for i in a..b {
+            last.push(chances[i - lo])
+            let few = std.num.min(last.len(), SMOOTH)
+            long = if ears.num.total(last[last.len() - few..]) >= LIKELY * few.to_f32() { long + 1 } else { 0 }
+            if long >= least { return true }
+        }
+        a = b
+    }
+    false
+}
+
+/// How likely each frame is to hold a voice.
+fn Hark.chances(h: Hark, move x: Vec<f32>) -> Vec<f32> needs { std.tasks.Tasks } {
+    let t = x.len() / BINS
+    for i in 0..t {
+        ears.num.add(mut x[i * BINS..(i + 1) * BINS], h.shift)
+        ears.num.times(mut x[i * BINS..(i + 1) * BINS], h.scale)
+    }
+    for l in h.front { x = l.apply(x, t); ears.fast.relu(mut x) }
+    for l in h.layers {
+        let was = if l.up.len() > 0 { x.clone() } else { Vec.new() }
+        for u in l.up { x = u.apply(x, t); ears.fast.relu(mut x) }
+        for u in l.down { x = u.apply(x, t) }
+        // nothing before and after
+        let all = Vec.filled<f32>((t + 2 * SEES) * D, 0.0)
+        ears.num.put(mut all[SEES * D..(SEES + t) * D], x)
+        let b = ears.par.block(t, t * D * 2 * SEES)
+        std.tasks.par_for_chunks_mut(mut x, b * D, { c: u64, mut o: [f32] => {
+            for r in 0..o.len() / D {
+                let i = c * b + r
+                ears.zip.taps(mut o[r * D..(r + 1) * D], l.past, all[(i + 1) * D..(i + 1 + SEES) * D], SEES)
+                ears.zip.taps(mut o[r * D..(r + 1) * D], l.ahead, all[(i + 1 + SEES) * D..(i + 1 + 2 * SEES) * D], SEES)
+            }
+        } })
+        ears.num.add(mut x, was)
+    }
+    let y = h.back[0].apply(x, t)
+    ears.fast.relu(mut y)
+    let z = h.back[1].apply(y, t)
+    ears.num.sigmoids(mut z)
+    z
+}
+
+/// The model of the GGUF file whose bytes are `b`.
+pub fn Hark.load(b: [u8]) -> Hark fails { ears.tensors.Wrong } {
+    let g = ears.gguf.Gguf.parse(b)?
+    let w = "weights/dfsmn"
+    let layers: Vec<Layer> = []
+    for l in 0..LAYERS {
+        let k = if l == 0 { "$w.fsmn1" } else { "$w.fsmns.${l - 1}.fsmn" }
+        layers.push(Layer {
+            up: if l == 0 { Vec.new() } else { [g.floats(b, "$w.fsmns.${l - 1}.fc1.0", WIDE, D)?] },
+            down: if l == 0 { Vec.new() } else { [g.floats(b, "$w.fsmns.${l - 1}.fc2", D, WIDE)?] },
+            past: ears.num.transpose(g.vec(b, "$k.lookback_filter.weight", D * SEES)?, D, SEES),
+            ahead: ears.num.transpose(g.vec(b, "$k.lookahead_filter.weight", D * SEES)?, D, SEES),
+        })
+    }
+    Hark {
+        bank: ears.fbank.Fbank.up_to(8000.0),
+        shift: g.vec(b, "weights/frontend.cmvn_shift", BINS)?,
+        scale: g.vec(b, "weights/frontend.cmvn_scale", BINS)?,
+        front: [g.floats(b, "$w.fc1.0", WIDE, BINS)?, g.floats(b, "$w.fc2.0", D, WIDE)?],
+        layers,
+        back: [g.floats(b, "$w.dnns.0", WIDE, D)?, g.floats(b, "weights/out", 1, WIDE)?],
+    }
+}
