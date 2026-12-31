@@ -38,7 +38,7 @@ ANCHORS = {
         'host.removeCallbacks(place)', 'popup.dismiss()', 'scope.clear(); label.text = ""',
     ),
     "KeyboardView.kt": (
-        'if (audioAttachment != null) freeStrip()', 'audioAttachment?.close()',
+        'if (audioAttachment != null || conversation != null) freeStrip()', 'audioAttachment?.close()',
         'floating?.dismiss(); take++', 'floating?.heard(text)', 'input !== ime.currentInputConnection',
         'draft.show(text, true', 'composeSpeech = cursor && moves.liveCompose',
     ),
