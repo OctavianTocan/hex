@@ -2772,15 +2772,17 @@ internal class KeyboardEngine(
         return DeleteSlide(target, selStart, before, lengths)
     }
     /** @cc A whole-field wipe is opt-in. The same readable, unselected editor, caret and full draft must still match at lift. */
-    fun previewFieldWipe(): (() -> Boolean)? {
-        if (emojiQuery != null || secure || !learnsTyping || privately() || keyEventEditor || exactField || selStart < 0 || selStart != selEnd) return null
+    fun previewFieldWipe(): FieldWipe? {
+        fun eligible() = feedback.swipeClear && emojiQuery == null && !secure && learnsTyping && !privately() && !keyEventEditor && !exactField
+        if (!eligible() || selStart < 0 || selStart != selEnd) return null
         val owner = target.connectionToken ?: return null
         val caret = selStart; val rev = edits
-        val draft = target.whole(16_384)?.takeIf { it.isNotEmpty() && caret in 0..it.length } ?: return null
-        return {
-            if (secure || !learnsTyping || privately() || emojiQuery != null || edits != rev || target.connectionToken !== owner || selStart != caret || selEnd != caret ||
-                !target.selected().isNullOrEmpty() || target.whole(16_384) != draft) false
-            else (target.exchangeAt(0, draft, "", caret, caret) == true).also { cleared ->
+        val draft = target.wholeAt(owner, caret, 16_384)?.takeIf { it.isNotEmpty() } ?: return null
+        return FieldWipe(caret) {
+            // The live read in clearAt checks the actual caret; the IME may not yet have received the track's
+            // own restore-to-anchor selection report. A stale report alone neither grants nor denies a wipe.
+            if (!eligible() || edits != rev || target.connectionToken !== owner) false
+            else target.clearAt(owner, caret, draft, 16_384).also { cleared ->
                 if (cleared) { tracker.keyboardRemoved(); edited(); adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList()); refreshCaps() }
             }
         }
@@ -2788,8 +2790,7 @@ internal class KeyboardEngine(
     /** The track lifted: its text goes if the field still has exactly that selected. */
     fun deleteMarked(slide: DeleteSlide): Boolean {
         if (emojiQuery != null || secure || !slide.intact()) return false
-        deleteSelection()
-        return true
+        return deleteSelection()
     }
     /** Labs › Keyboard › Delete words when held: a held Delete takes the word before the cursor (what a delete slide
      * would select first). Returns the UTF-16 length removed, 0 with nothing before the cursor, or -1 where words
@@ -2806,11 +2807,12 @@ internal class KeyboardEngine(
         return length
     }
     /** The delete slide lifted with words selected: they go. */
-    fun deleteSelection() {
-        if (emojiQuery != null || !target.connected) return
+    private fun deleteSelection(): Boolean {
+        if (emojiQuery != null || !target.connected) return false
         tracker.keyboardRemoved()
         edited(); adaptive?.forget()
-        commitToTarget(""); resetTyping(); showStrip(emptyList())
+        val deleted = commitToTarget(""); resetTyping(); showStrip(emptyList())
+        return deleted
     }
 
     /** The word lists that are loaded. */

@@ -1,2 +1,3 @@
-after: 29979144
-- Fixed: The update screen now has Skip for now. Settings opens immediately without installing the update, and the same release stays skipped when you reopen h4x. A different release can still be offered and Check for updates lets you install the skipped version manually.
+after: 29979165
+- Fixed: Swipe up on Delete can now clear a complete draft in editors that provide the surrounding text but omit the older extracted-text API. The same field and original caret must still match at release.
+- Better: The horizontal delete ruler and upward clear handle follow your finger as you change direction, including back to the original point. Nothing is deleted until lifting on the active ruler; reversing, cancelling or another finger restores the original anchor. An unavailable clear no longer looks armed.
