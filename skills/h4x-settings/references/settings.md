@@ -4,6 +4,25 @@ Made by `scripts/own/settings-reference.py` from `SettingsSchema.kt`. Don’t ed
 
 “Usual” is what a fresh install has. It says nothing about what somebody has now.
 
+## Import rules
+
+`format = 1` is required. Only explicitly named settings change; one unknown path or invalid value rejects the entire file. A press preset supplies its eight values, except the independent `press.popups` switch; explicit settings override the preset irrespective of file order.
+
+Theme and dictation model ids depend on the exact build. The in-app shared guide lists available choices; a supported model is not necessarily installed or downloaded. Changing the selector never grants Android permissions or installs a model by itself.
+
+## Only by hand
+
+- Private typing, clipboard history and local analytics: they decide what is kept.
+- Dictation’s words in the field, live words at the cursor and names from screenshots: they read what is on your screen.
+- Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard: they connect h4x to other apps or to Android.
+- Word replacements: they come in a words file (.hexwords), opened in Vocabulary and replacements.
+- Vocabulary packs: they are picked in Vocabulary and replacements.
+- Thumb practice and profiles, your dictionary and imported words, rewriting samples, a background photo and single sounds: they are your data, not switches.
+
+## Retired paths
+
+- `look.smart_font` is now part of `look.font`; use the replacement instead.
+
 ## [keyboard]
 
 | Setting | Takes | Usual | Notes |
@@ -261,6 +280,9 @@ Made by `scripts/own/settings-reference.py` from `SettingsSchema.kt`. Don’t ed
 | `voice.fall` | 35 to 200 percent | `100` |  |
 | `voice.upside_down` | `true` or `false` | `false` |  |
 | `voice.floating_control` | `true` or `false` | `false` | Show an optional floating microphone above the keyboard and preview local dictation |
+| `voice.floating_size` | 100 to 140 percent | `100` | Explicit control size; touch targets stay at least 48dp |
+| `voice.floating_width` | 80 to 140 percent | `100` | Active floating dictation width; collapsed-bar pinch stays independent |
+| `voice.floating_opacity` | 65 to 100 percent | `100` | Floating microphone and undocked collapsed bar surface opacity; labels and icons stay opaque |
 
 ## [live_text]
 

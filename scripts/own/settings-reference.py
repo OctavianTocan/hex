@@ -4,7 +4,7 @@ import pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parents[2]
 code = root / 'android/app/src/main/java/ly/anoma/hex'
-files = {p: p.read_text() for p in code.rglob('*.kt')}
+files = {p: p.read_text() for p in sorted(code.rglob('*.kt'))}
 schema = files[code / 'own/config/SettingsSchema.kt']
 body = schema[schema.index('private fun build('):]
 
@@ -130,6 +130,17 @@ if len({r[0] for r in rows}) != len(rows): sys.exit('A path is here twice')
 
 out = ['# Every h4x setting a file can change', '', 'Made by `scripts/own/settings-reference.py` from `SettingsSchema.kt`. Don’t edit it by hand.', '',
        '“Usual” is what a fresh install has. It says nothing about what somebody has now.']
+manual = re.search(r'val byHand = listOf\((.*?)\n    \)', schema, re.S)[1]
+retired = re.search(r'val moved = mapOf\(([^\n]*?)\)', schema)[1]
+notes = re.findall(r'"([^"\n]+)" to "([^"\n]+)"', manual)
+replacements = re.findall(r'"([^"\n]+)" to "([^"\n]+)"', retired)
+out += ['', '## Import rules', '',
+        '`format = 1` is required. Only explicitly named settings change; one unknown path or invalid value rejects the entire file. A press preset supplies its eight values, except the independent `press.popups` switch; explicit settings override the preset irrespective of file order.',
+        '', 'Theme and dictation model ids depend on the exact build. The in-app shared guide lists available choices; a supported model is not necessarily installed or downloaded. Changing the selector never grants Android permissions or installs a model by itself.',
+        '', '## Only by hand', '']
+out += [f'- {what}: {why}.' for what, why in notes]
+out += ['', '## Retired paths', '']
+out += [f'- `{old}` is now part of `{new}`; use the replacement instead.' for old, new in replacements]
 section = None
 for path, said, value, note in rows:
     here = path.split('.')[0]
