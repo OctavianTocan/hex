@@ -879,6 +879,9 @@ pub(crate) mod tests {
             on: None,
             pin: None,
             laser,
+            ink_color: None,
+            ink_width: None,
+            ink_fades: false,
             pts,
         }
     }

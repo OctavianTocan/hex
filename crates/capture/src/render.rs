@@ -469,19 +469,28 @@ pub fn annotate_keyframe_marks_in_place(
             .filter(|&(_, _, t)| belongs || t <= keyframe.t)
             .map(|(x, y, _)| [x * w, y * h])
             .collect();
+        let color = stroke
+            .ink_color
+            .map(|[r, g, b]| [r, g, b, 255])
+            .unwrap_or(RED);
+        let ink_size = stroke
+            .ink_width
+            .filter(|v| v.is_finite() && *v >= 1.0 && *v <= 16.0)
+            .map(|v| (v * w / stroke.fw.max(1) as f32).clamp(1.0, 40.0))
+            .unwrap_or(size);
         if let Some(number) = stroke.pin {
             if let Some(&point) = points.first() {
-                draw_pin(frame, point, number, pin_scale);
+                draw_pin(frame, point, number, pin_scale, color);
             }
         } else if !points.is_empty() {
             let outline = freehand_outline(
                 &points,
                 &FreehandOptions {
-                    size,
+                    size: ink_size,
                     ..Default::default()
                 },
             );
-            polygon(frame, &outline, RED);
+            polygon(frame, &outline, color);
         }
     }
     for stroke in strokes.iter().filter(|s| s.laser) {
@@ -647,11 +656,17 @@ const CHIP_RING: Color = [16, 17, 20, 230];
 const CHIP_FILL: Color = [250, 250, 252, 255];
 const CHIP_INK: Color = [16, 17, 20, 255];
 
-fn draw_pin(frame: &mut RgbaFrame, point: [f32; 2], number: u32, scale: f32) {
+fn draw_pin(frame: &mut RgbaFrame, point: [f32; 2], number: u32, scale: f32, color: Color) {
     let label = number.to_string();
     let radius = 13.0 * scale;
     circle(frame, point, radius + 2.5 * scale, WHITE);
-    circle(frame, point, radius, RED);
+    circle(frame, point, radius, color);
+    let text_color =
+        if (color[0] as f32 * 0.299 + color[1] as f32 * 0.587 + color[2] as f32 * 0.114) > 160.0 {
+            CHIP_INK
+        } else {
+            WHITE
+        };
     let mut size = 16.0 * scale;
     let width = text_width(&label, size, true);
     if width > radius * 1.65 {
@@ -664,7 +679,7 @@ fn draw_pin(frame: &mut RgbaFrame, point: [f32; 2], number: u32, scale: f32) {
         point[0] - width * 0.5,
         point[1] - size * 0.58,
         size,
-        WHITE,
+        text_color,
         true,
     );
 }
@@ -679,6 +694,13 @@ fn draw_laser(frame: &mut RgbaFrame, stroke: &Stroke, time: u64) {
         return;
     }
     let points = smooth_laser_points(&raw_points);
+    // A missing style retains the original desktop laser exactly.
+    let beam = stroke.ink_color.map(|[r, g, b]| [r, g, b, 255]);
+    let scale = stroke
+        .ink_width
+        .filter(|v| v.is_finite() && *v >= 1.0 && *v <= 16.0)
+        .map(|v| (v / 4.0 * fw / stroke.fw.max(1) as f32).clamp(0.3, 4.0))
+        .unwrap_or(1.0);
     // Subtle, realistic optical laser trail: soft atmospheric scatter + delicate ruby beam + incandescent core.
     for (radius, alpha, power, color) in [
         (7.5, 0.08, 1.1, [255, 22, 38, 255]),
@@ -686,6 +708,12 @@ fn draw_laser(frame: &mut RgbaFrame, stroke: &Stroke, time: u64) {
         (2.1, 0.78, 1.3, RED),
         (0.95, 0.92, 1.5, [255, 245, 245, 255]),
     ] {
+        let radius = radius * scale;
+        let color = if radius / scale > 1.0 {
+            beam.unwrap_or(color)
+        } else {
+            color
+        };
         if points.len() == 1 {
             circle(
                 frame,
@@ -713,7 +741,12 @@ fn draw_laser(frame: &mut RgbaFrame, stroke: &Stroke, time: u64) {
             (3.0, 0.88 * tip_age, RED),
             (1.5, tip_age, WHITE),
         ] {
-            circle(frame, tip, r, opacity(col, a));
+            circle(
+                frame,
+                tip,
+                r * scale,
+                opacity(if r > 1.5 { beam.unwrap_or(col) } else { col }, a),
+            );
         }
     }
 }
@@ -1389,11 +1422,7 @@ fn draw_text(
     if text.is_empty() || size <= 0.0 {
         return;
     }
-    #[cfg(any(
-        target_os = "macos",
-        target_os = "windows",
-        target_os = "android"
-    ))]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "android"))]
     if let Some((width, height, pixels)) = native_text::mask(text, size, bold) {
         for py in 0..height {
             for px in 0..width {
@@ -1660,6 +1689,9 @@ mod tests {
             on: None,
             pin: None,
             laser: false,
+            ink_color: None,
+            ink_width: None,
+            ink_fades: false,
             pts: vec![1500, 6000, 0, 5000, 6000, 200, 8500, 6000, 400],
         };
         let result =
@@ -1693,6 +1725,64 @@ mod tests {
     }
 
     #[test]
+    fn styled_android_ink_roundtrips_and_uses_its_color_and_width() {
+        let base = solid(320, 200, [20, 20, 20, 255]);
+        let mut stroke = Stroke {
+            t0: 3500,
+            t1: 3900,
+            fw: 320,
+            fh: 200,
+            on: None,
+            pin: None,
+            laser: false,
+            ink_color: Some([48, 210, 80]),
+            ink_width: Some(3.0),
+            ink_fades: true,
+            pts: vec![1500, 6000, 0, 5000, 6000, 200, 8500, 6000, 400],
+        };
+        let parsed: Stroke = serde_json::from_slice(&serde_json::to_vec(&stroke).unwrap()).unwrap();
+        assert_eq!(parsed, stroke);
+        let green = |frame: &RgbaFrame| {
+            frame
+                .rgba
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .enumerate()
+                .filter(|(i, p)| i / 320 > 100 && p[1] > 180 && p[0] < 100)
+                .count()
+        };
+        let thin = green(&render_annotated_keyframe(
+            &base,
+            &key(1),
+            std::slice::from_ref(&stroke),
+            &[],
+            &[],
+        ));
+        stroke.ink_width = Some(12.0);
+        let thick = green(&render_annotated_keyframe(
+            &base,
+            &key(1),
+            std::slice::from_ref(&stroke),
+            &[],
+            &[],
+        ));
+        assert!(
+            thin > 30 && thick > thin * 2,
+            "styled pixels {thin} -> {thick}"
+        );
+        stroke.ink_width = None;
+        stroke.ink_color = None;
+        stroke.ink_fades = false;
+        let old = serde_json::to_value(&stroke).unwrap();
+        assert!(
+            old.get("inkColor").is_none()
+                && old.get("inkWidth").is_none()
+                && old.get("inkFades").is_none()
+        );
+    }
+
+    #[test]
     fn a_grouped_keyframe_shows_every_mark_drawn_on_its_screen() {
         let base = solid(320, 200, [20, 20, 20, 255]);
         // Three strokes across the lower half, drawn long before the keyframe.
@@ -1704,6 +1794,9 @@ mod tests {
             on: None,
             pin: None,
             laser: false,
+            ink_color: None,
+            ink_width: None,
+            ink_fades: false,
             pts: vec![1500, y, 0, 5000, y, 100, 8500, y, 200],
         };
         let strokes = [stroke(6000), stroke(7500), stroke(9000)];

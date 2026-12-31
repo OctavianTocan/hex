@@ -34,4 +34,17 @@
         <item quantity="one">%d picture</item>
         <item quantity="other">%d pictures</item>
     </plurals>
+    <string name="annotate_ink_fade">Fading ink</string>
+    <string name="annotate_ink_permanent">Keep ink visible</string>
+    <string name="annotate_ink_laser">Laser pointer</string>
+    <string name="annotate_ink_pin">Numbered pin</string>
+    <string name="annotate_color">Change ink color</string>
+    <string name="annotate_thickness">Change line thickness</string>
+    <string name="annotate_clear_canvas">Clear visible ink (keep recorded marks)</string>
+    <string name="annotate_subtitles">Live subtitles</string>
+    <string name="annotate_subtitles_off">Subtitles off</string>
+    <string name="annotate_subtitles_on">Subtitles on</string>
+    <string name="annotate_subtitles_wait">Listening for words…</string>
+    <string name="annotate_paused">Annotation paused</string>
+    <string name="annotate_scope_changed">The captured area no longer matches the screen. Start a new annotation to choose the whole screen again.</string>
 </resources>

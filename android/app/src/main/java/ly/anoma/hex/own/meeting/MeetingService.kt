@@ -48,7 +48,19 @@ class MeetingService : Service() {
     private var meeting: Meeting? = null
     private var held: FileLock? = null
     private var began = 0L
-    private var warned = false
+    private var warned=false
+    private var lease:RecordingLease?=null
+    private var overlay:RecordingOverlay?=null
+    private var overlayWasShown=false
+    private var discarding=false
+    private val guard=object:Runnable {
+        override fun run(){
+            if(meeting==null||synchronized(monitor){control.stopping})return
+            if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||!visible(this@MeetingService)||
+                (overlayWasShown&&(!android.provider.Settings.canDrawOverlays(this@MeetingService)||overlay?.showing!=true)))return change{it.stop()}
+            main.postDelayed(this,500)
+        }
+    }
     private val dictationOver = Runnable { change { it.release(Hold.Dictation) } }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -75,10 +87,19 @@ class MeetingService : Service() {
         try { startForeground(NOTE, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) } catch (_: RuntimeException) { return }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
             !visible(this) || filesDir.usableSpace < MeetingRules.START_ROOM) return leave()
+        lease=RecordingLease.take(this)?:return leave()
         held = store.lock()
         val new = store.create(System.currentTimeMillis())
-        meeting = new
+        meeting=new
         tell()
+        if(android.provider.Settings.canDrawOverlays(this)){
+            overlay=runCatching{RecordingOverlay(this){ctx->RecorderDock(ctx,R.string.meeting_recording,{SystemClock.elapsedRealtime()-began},
+                {synchronized(monitor){Hold.Person in control.holds}},
+                {change{if(Hold.Person in it.holds)it.release(Hold.Person)else it.hold(Hold.Person)}},
+                {change{it.stop()}},::discard)}}.getOrNull()
+            overlayWasShown=overlay?.open()==true
+        }
+        main.post(guard)
         Thread({ listen(new.id) }, "h4x meeting").start()
         write(new.id, 0)
     }
@@ -109,7 +130,13 @@ class MeetingService : Service() {
             control = next
             monitor.notifyAll()
         }
-        if (meeting != null) { tell(); notifyAgain() }
+        if(meeting!=null){if(synchronized(monitor){control.stopping})hideOverlay();tell();notifyAgain()}
+    }
+    private fun hideOverlay(){main.removeCallbacks(guard);overlay?.close();overlay=null}
+    private fun discard(){
+        if(meeting==null)return
+        synchronized(monitor){if(control.stopping)return;discarding=true;control=control.stop();yielding=true;monitor.notifyAll()}
+        words?.stop();hideOverlay();tell();notifyAgain()
     }
 
     /** Fills the file. Every way out of here leaves a whole one behind and lets the writer finish. */
@@ -180,9 +207,11 @@ class MeetingService : Service() {
             }
         } catch (_: SecurityException) { error = getString(R.string.meeting_no_microphone)
         } catch (_: Exception) { error = getString(R.string.meeting_no_file) }
-        synchronized(monitor) { control = control.stop(); finished = true; monitor.notifyAll() }
-        runCatching { save(MeetingState.Transcribing, synchronized(monitor) { committed }, System.currentTimeMillis(), error) }
-        main.post { tell(); notifyAgain() }
+        synchronized(monitor){control=control.stop()}
+        // A discard is not deleted until both the audio writer and the transcript worker have finished.
+        if(!synchronized(monitor){discarding})runCatching{save(MeetingState.Transcribing,synchronized(monitor){committed},System.currentTimeMillis(),error)}
+        synchronized(monitor){finished=true;monitor.notifyAll()}
+        main.post{hideOverlay();tell();notifyAgain()}
     }
 
     private var hushedAt = -1L
@@ -246,7 +275,9 @@ class MeetingService : Service() {
                 while (!finished && !yielding) monitor.wait((until - SystemClock.elapsedRealtime()).takeIf { it > 0 } ?: break)
             }
         }
-        val stays = synchronized(monitor) { yielding }
+        val discard=synchronized(monitor){while(discarding&&!finished)monitor.wait();discarding}
+        if(discard){runCatching{store.delete(id)};main.post(::leave);return}
+        val stays=synchronized(monitor){yielding}
         runCatching {
             val samples = synchronized(monitor) { committed }
             if (!stays) save(if (error == null) MeetingState.Complete else MeetingState.Failed, samples, error = error ?: meeting?.error)
@@ -269,16 +300,16 @@ class MeetingService : Service() {
     override fun onTimeout(startId: Int) { synchronized(monitor) { yielding = true; monitor.notifyAll() }; words?.stop() }
 
     private fun leave() {
-        runCatching { store.tell(null) }
-        meeting = null
-        runCatching { held?.release() }
+        hideOverlay();runCatching{store.tell(null)}
+        meeting=null;lease?.close();lease=null
+        runCatching{held?.release()}
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
     /** The next meeting starts afresh, with the settings of its day and none of the model's memory. */
     override fun onDestroy() {
         super.onDestroy()
-        main.removeCallbacksAndMessages(null)
+        main.removeCallbacksAndMessages(null);overlay?.close();lease?.close()
         Process.killProcess(Process.myPid())
     }
 

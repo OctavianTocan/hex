@@ -1165,6 +1165,9 @@ impl SharedCaptureTelemetry {
             on: None,
             pin: None,
             laser: true,
+            ink_color: None,
+            ink_width: None,
+            ink_fades: false,
             pts: Vec::new(),
         });
         let dt = t_ms.saturating_sub(stroke.t0) as i32;
@@ -1271,6 +1274,9 @@ fn track_shift_ink_at(
             on: None,
             pin: None,
             laser: false,
+            ink_color: None,
+            ink_width: None,
+            ink_fades: false,
             pts: Vec::new(),
         });
         let dt = t_ms.saturating_sub(stroke.t0) as i32;

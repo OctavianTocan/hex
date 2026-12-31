@@ -1,6 +1,5 @@
 package ly.anoma.hex.own
 
-import android.annotation.SuppressLint
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.ColorStateList
@@ -9,140 +8,140 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.widget.ImageView
 import android.widget.LinearLayout
-import kotlin.math.abs
-import kotlin.math.roundToInt
+import android.widget.TextView
+import android.text.TextUtils
 import ly.anoma.hex.R
+import ly.anoma.hex.keyboard.barKey
+import ly.anoma.hex.useInter
+import kotlin.math.roundToInt
 import org.json.JSONObject
 
-/** What lies over the other apps while something is annotated: a small pill, which can be pulled anywhere, and under it a sheet to draw
- * on. The sheet is there only while the pen is out, so otherwise every touch reaches the app below. */
+/** Persistent, draggable recording controls and an explicitly toggled drawing sheet over the granted screen.
+ * Outside the sheet's visible pen mode the app beneath receives its own touches. The Android recording notification
+ * is independent of this overlay, so a system-hidden overlay never becomes the only way to stop. */
 internal class AnnotatePen(service: Context, private val clock: () -> Long, private val told: Told) {
     interface Told {
         fun pen(t: Long)
-        /** Whether a finger is on the sheet. */
         fun drawing(now: Boolean)
         fun stroke(one: JSONObject)
         fun undo()
         fun turned()
+        fun paused(): Boolean
+        fun pause()
         fun stop()
+        fun cancel()
+        fun subtitles(on: Boolean)
     }
-
-    private val context = service.createDisplayContext(service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY))
-        .createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY, null)
-    private val windows = context.getSystemService(WindowManager::class.java)
-    private val density = context.resources.displayMetrics.density
-    val dpi get() = context.resources.configuration.densityDpi
-    val screen: Rect get() = windows.maximumWindowMetrics.bounds
-
-    private val sheet = AnnotateSheet(context)
-    private var turned = Rect()
-    private val pen = button(R.drawable.ic_own_annotate, R.string.annotate_pen) { out(sheet.ink == null) }
-    private val undo = button(R.drawable.ic_undo, R.string.own_tool_undo) { sheet.ink?.undo() }.apply { visibility = View.GONE }
-    private val stop = button(R.drawable.ic_own_stop, R.string.annotate_stop) { told.stop() }.apply { imageTintList = ColorStateList.valueOf(RED) }
-    private val pill = Pill(context).apply {
-        orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply { setColor(DARK); cornerRadius = 24 * density; setStroke(density.roundToInt(), LINE) }
-        for (one in listOf(pen, undo, stop)) addView(one, (48 * density).roundToInt(), (48 * density).roundToInt())
+    private val context=service.createDisplayContext(service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY))
+        .createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY,null)
+    private val windows=context.getSystemService(WindowManager::class.java)
+    private val density=context.resources.displayMetrics.density
+    private fun dp(value:Int)=(value*density).roundToInt()
+    val dpi get()=context.resources.configuration.densityDpi
+    val screen:Rect get()=windows.maximumWindowMetrics.bounds
+    private val look=AnnotateLook(service)
+    private var pinNumber=0
+    private val sheet=AnnotateSheet(context)
+    private var turned=Rect()
+    private var opened=false
+    private val dock=RecorderDock(context,R.string.annotate_recording,clock,told::paused,told::pause,told::stop,told::cancel)
+    private val penIcon=ImageView(context).apply {setImageResource(R.drawable.ic_own_annotate)}
+    private val pen=barKey(context,penIcon,VoiceShape.Scallop) {out(sheet.ink==null)}
+    private fun label(action:()->Unit)=TextView(context).apply {
+        useInter(550);textSize=13f;includeFontPadding=false;setTextColor(context.getColor(R.color.ink));gravity=Gravity.CENTER;minHeight=dp(44)
+        background=GradientDrawable().apply{setColor(context.getColor(R.color.key));cornerRadius=dp(16).toFloat()}
+        setPadding(dp(6),0,dp(6),0);isFocusable=true;setOnClickListener{action()}
     }
-    private val place = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, LayoutParams.TYPE_APPLICATION_OVERLAY,
-        LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply {
-        gravity = Gravity.TOP or Gravity.LEFT
-        title = "h4x annotate"
+    private val mode=label {val current=look.style;look.style=current.copy(mode=InkMode.entries[(current.mode.ordinal+1)%InkMode.entries.size]);choices()}
+    private val color=label {val current=look.style;val at=InkStyle.COLORS.indexOf(current.color);look.style=current.copy(color=InkStyle.COLORS[(at+1)%InkStyle.COLORS.size]);choices()}
+    private val width=label {val current=look.style;val at=InkStyle.WIDTHS.indexOf(current.thickness);look.style=current.copy(thickness=InkStyle.WIDTHS[(at+1)%InkStyle.WIDTHS.size]);choices()}
+    private val undo=barKey(context,ImageView(context).apply{setImageResource(R.drawable.ic_undo)},VoiceShape.Square) {sheet.ink?.undo()}.apply{contentDescription=context.getString(R.string.own_tool_undo)}
+    private val clear=barKey(context,ImageView(context).apply{setImageResource(R.drawable.ic_delete)},VoiceShape.Square){sheet.ink?.clear()}.apply{contentDescription=context.getString(R.string.annotate_clear_canvas)}
+    private val subtitles=label { look.subtitles=!look.subtitles;told.subtitles(look.subtitles);caption("");choices() }
+    private val caption=TextView(context).apply {
+        useInter(500);textSize=14f;includeFontPadding=false;setTextColor(context.getColor(R.color.ink));maxLines=3;ellipsize=TextUtils.TruncateAt.END
+        setPadding(dp(12),dp(8),dp(12),dp(8));accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
+        background=GradientDrawable().apply{setColor(context.getColor(R.color.key));cornerRadius=dp(16).toFloat()};visibility=View.GONE
     }
-    private val turns = object : ComponentCallbacks {
-        override fun onConfigurationChanged(now: Configuration) {
-            if (screen == turned) return
-            turned = screen
-            // What was drawn would lie elsewhere now.
-            if (sheet.ink != null) out(false)
-            move(0, 0); told.turned()
-        }
-        @Deprecated("Android asks for it") override fun onLowMemory() = Unit
+    private val options=LinearLayout(context).apply {
+        gravity=Gravity.CENTER_VERTICAL;setPadding(dp(4),dp(2),dp(4),dp(2))
+        addView(mode,LinearLayout.LayoutParams(0,dp(44),1f))
+        for(v in listOf(color,width,undo,clear))addView(v,LinearLayout.LayoutParams(dp(44),dp(44)).apply{marginStart=dp(3)})
+        visibility=View.GONE
     }
-
-    /** The keyboard came, went or grew. It may be in the middle of its layout. */
-    private val room: () -> Unit = { pill.post { move(0, 0) } }
-
-    fun open() {
-        windows.addView(sheet, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, LayoutParams.TYPE_APPLICATION_OVERLAY,
-            LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_LAYOUT_IN_SCREEN or LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
-            layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            setFitInsetsTypes(0)
-            title = "h4x annotate sheet"
-        })
-        turned = screen
-        place.x = turned.width() - (56 * density).roundToInt(); place.y = turned.height() / 4
-        windows.addView(pill, place)
-        context.registerComponentCallbacks(turns)
-        AnnotateLink.heard += room
+    private val tools=LinearLayout(context).apply {
+        gravity=Gravity.CENTER_VERTICAL;addView(pen,LinearLayout.LayoutParams(dp(46),dp(44)))
+        addView(subtitles,LinearLayout.LayoutParams(0,dp(44),1f).apply{marginStart=dp(4);marginEnd=dp(4)})
     }
-    fun close() {
-        AnnotateLink.heard -= room
-        context.unregisterComponentCallbacks(turns)
-        AnnotateLink.draws(null)
-        for (view in listOf(pill, sheet)) runCatching { windows.removeViewImmediate(view) }
+    private val pill=RecordingHandle(context,::move).apply {
+        orientation=LinearLayout.VERTICAL;background=GradientDrawable().apply{setColor(context.getColor(R.color.keyboard));cornerRadius=dp(26).toFloat();setStroke(dp(1),context.getColor(R.color.rule))}
+        addView(dock,LinearLayout.LayoutParams(-1,-2));addView(tools,LinearLayout.LayoutParams(-1,-2));addView(options,LinearLayout.LayoutParams(-1,-2))
+        addView(caption,LinearLayout.LayoutParams(-1,-2).apply{setMargins(dp(5),dp(3),dp(5),dp(5))})
     }
-
-    /** Putting the pen away takes the drawing off the screen; it stays in the pictures. */
-    private fun out(now: Boolean) {
-        if (now) told.pen(clock())
-        sheet.ink = if (now) AnnotateInk(screen, density, clock, told) else null
-        AnnotateLink.draws(sheet.ink)
-        undo.visibility = if (now) View.VISIBLE else View.GONE
-        pen.imageTintList = ColorStateList.valueOf(if (now) RED else Color.WHITE)
-        pen.isSelected = now
-        pen.contentDescription = context.getString(if (now) R.string.annotate_pen_away else R.string.annotate_pen)
-        move(0, 0)
+    private val place=LayoutParams(dp(322),LayoutParams.WRAP_CONTENT,LayoutParams.TYPE_APPLICATION_OVERLAY,
+        LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT).apply {
+        gravity=Gravity.TOP or Gravity.LEFT;title="h4x annotate controls"
     }
-    private fun move(x: Int, y: Int) {
-        val all = screen
-        place.x = (place.x + x).coerceIn(0, (all.width() - pill.width).coerceAtLeast(0))
-        place.y = (place.y + y).coerceIn(0, (all.height() - AnnotateLink.covered - pill.height).coerceAtLeast(0))
-        if (pill.isAttachedToWindow) windows.updateViewLayout(pill, place)
+    private val turns=object:ComponentCallbacks {
+        override fun onConfigurationChanged(now:Configuration){if(screen==turned)return;turned=screen;out(false);move(0,0);told.turned()}
+        @Deprecated("Android asks for it")override fun onLowMemory()=Unit
     }
-
-    private fun button(icon: Int, name: Int, act: () -> Unit) = ImageView(context).apply {
-        setImageResource(icon)
-        imageTintList = ColorStateList.valueOf(Color.WHITE)
-        scaleType = ImageView.ScaleType.CENTER
-        contentDescription = context.getString(name)
-        background = RippleDrawable(ColorStateList.valueOf(LINE), null, GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = 24 * density })
-        setOnClickListener { act() }
+    private val room:()->Unit={pill.post{move(0,0)}}
+    fun open(){
+        try {
+            windows.addView(sheet,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT,LayoutParams.TYPE_APPLICATION_OVERLAY,
+                LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_LAYOUT_IN_SCREEN or LayoutParams.FLAG_LAYOUT_NO_LIMITS,PixelFormat.TRANSLUCENT).apply {
+                layoutInDisplayCutoutMode=LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;setFitInsetsTypes(0);title="h4x annotate sheet"
+            })
+            turned=screen;place.x=turned.width()-dp(326);place.y=turned.height()/5;move(0,0)
+            windows.addView(pill,place);opened=true;context.registerComponentCallbacks(turns);AnnotateLink.heard+=room
+            told.subtitles(look.subtitles);caption("");choices();pill.post{move(0,0)}
+        }catch(fault:RuntimeException){close();throw fault}
     }
-
-    /** Its buttons take taps; a finger that moves takes the whole pill along. */
-    private inner class Pill(context: Context) : LinearLayout(context) {
-        private val slop = ViewConfiguration.get(context).scaledTouchSlop
-        private var x0 = 0f
-        private var y0 = 0f
-        override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) { x0 = event.rawX; y0 = event.rawY }
-            return event.actionMasked == MotionEvent.ACTION_MOVE && (abs(event.rawX - x0) > slop || abs(event.rawY - y0) > slop)
-        }
-        @SuppressLint("ClickableViewAccessibility")
-        override fun onTouchEvent(event: MotionEvent): Boolean {
-            if (event.actionMasked == MotionEvent.ACTION_MOVE) {
-                move((event.rawX - x0).roundToInt(), (event.rawY - y0).roundToInt())
-                x0 = event.rawX; y0 = event.rawY
-            }
-            return true
-        }
+    fun close(){
+        if(opened){opened=false;AnnotateLink.heard-=room;runCatching{context.unregisterComponentCallbacks(turns)}}
+        sheet.ink?.cancelStroke();sheet.ink=null;AnnotateLink.draws(null)
+        for(view in listOf(pill,sheet))if(view.isAttachedToWindow)runCatching{windows.removeViewImmediate(view)}
     }
-
-    private companion object {
-        val RED = Color.rgb(255, 92, 84)
-        val DARK = Color.rgb(28, 29, 34)
-        val LINE = Color.argb(70, 255, 255, 255)
+    fun present()=opened&&pill.isAttachedToWindow
+    fun state(){if(told.paused())out(false);dock.refresh();choices();caption("")}
+    fun caption(words:String){
+        val show=look.subtitles&&!told.paused();caption.visibility=if(show)View.VISIBLE else View.GONE
+        caption.text=if(!show)"" else words.trim().takeLast(420).ifEmpty{context.getString(R.string.annotate_subtitles_wait)}
+        pill.post{move(0,0)}
+    }
+    private fun choices(){
+        val style=look.style
+        mode.setText(when(style.mode){InkMode.Permanent->R.string.annotate_ink_permanent;InkMode.Fade->R.string.annotate_ink_fade;InkMode.Laser->R.string.annotate_ink_laser;InkMode.Pin->R.string.annotate_ink_pin})
+        mode.maxLines=2;mode.contentDescription=mode.text
+        color.text="●";color.setTextColor(style.color);color.textSize=23f;color.contentDescription=context.getString(R.string.annotate_color)+" #"+String.format(java.util.Locale.ROOT,"%06X",style.color and 0xffffff)
+        width.text="${style.thickness}dp";width.contentDescription=context.getString(R.string.annotate_thickness)+": "+width.text
+        subtitles.setText(if(look.subtitles)R.string.annotate_subtitles_on else R.string.annotate_subtitles_off)
+        pen.contentDescription=context.getString(if(sheet.ink!=null)R.string.annotate_pen_away else R.string.annotate_pen)
+        pen.isEnabled=!told.paused();pen.alpha=if(pen.isEnabled)1f else .45f;penIcon.imageTintList=ColorStateList.valueOf(if(sheet.ink!=null)context.getColor(R.color.recording)else context.getColor(R.color.ink))
+    }
+    private fun out(now:Boolean){
+        val keep=now&&!told.paused()
+        if(keep)told.pen(clock())else sheet.ink?.cancelStroke()
+        sheet.ink=if(keep)AnnotateInk(screen,density,clock,told,{look.style},{++pinNumber})else null
+        AnnotateLink.draws(sheet.ink);options.visibility=if(keep)View.VISIBLE else View.GONE;choices();pill.post{move(0,0)}
+    }
+    private fun move(x:Int,y:Int){
+        val metrics=windows.maximumWindowMetrics;val all=metrics.bounds;val inset=metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        val left=inset.left+dp(4);val right=all.width()-inset.right-dp(4);val top=inset.top+dp(4)
+        place.width=minOf(dp(322),(right-left).coerceAtLeast(dp(180)))
+        place.x=(place.x+x).coerceIn(left,(right-place.width).coerceAtLeast(left))
+        val bottom=all.height()-maxOf(inset.bottom,AnnotateLink.covered)-dp(4)
+        place.y=(place.y+y).coerceIn(top,(bottom-maxOf(dp(98),pill.height)).coerceAtLeast(top))
+        if(pill.isAttachedToWindow)runCatching{windows.updateViewLayout(pill,place)}.onFailure{close()}
     }
 }

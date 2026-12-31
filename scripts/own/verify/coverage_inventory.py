@@ -26,6 +26,10 @@ register("keyboard/EditingKeyPress.kt keyboard/KeyboardEngine.kt keyboard/WholeF
 register("keyboard/AudioAttachmentBar.kt keyboard/AudioDelivery.kt keyboard/FloatingDictation.kt keyboard/KeyboardView.kt keyboard/HexKeyboard.kt",
          "source guards + bounded transition model", "attachment_lifecycle.py")
 register("keyboard/AudioDelivery.kt", "compiled exact-once attachment/fallback route", "app/AudioDelivery.kt; audio_delivery.smt2")
+register("own/recording/CaptureClock.kt own/recording/RecordingLease.kt own/annotate/AnnotateLook.kt",
+         "compiled production recording clock, ink fade and exclusive lease cases", "app/Recording.kt")
+register("own/annotate/AnnotateService.kt own/annotate/AnnotateStills.kt own/annotate/AnnotatePen.kt own/annotate/AnnotateInk.kt own/recording/RecordingOverlay.kt own/recording/RecorderDock.kt own/meeting/MeetingService.kt",
+         "recording lifecycle source bindings and finite visibility model", "recording_contracts.py; recording_visibility.smt2")
 register("keyboard/PillPlacement.kt keyboard/MovingPill.kt keyboard/HexKeyboard.kt keyboard/VoiceSubtype.kt",
          "source bindings + integer geometry obligations", "floating_geometry.py")
 register("own/motion/Scene.kt keyboard/DotScopeView.kt keyboard/StripView.kt keyboard/VoiceBarView.kt keyboard/VoicePill.kt own/motion/MotionPage.kt",
