@@ -7,6 +7,7 @@ import android.media.AudioTrack
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -18,11 +19,14 @@ internal interface Voicing {
     interface Hears {
         /** It can begin. */
         fun ready()
+        /** Player reports audio has begun, not just synthesized. */
+        fun started()
         /** It is at this letter of this piece. [word]: a word begins there. */
         fun at(piece: Int, letter: Int, word: Boolean)
         fun over()
         /** [none]: there is no voice for the language. */
         fun failed(none: Boolean)
+        fun stalled()
     }
     fun prepare(hears: Hears)
     /** Begins at this letter of this piece. */
@@ -55,11 +59,11 @@ internal class PhoneVoicing(context: Context, private val pieces: List<String>, 
         speech.setAudioAttributes(sound)
         if (speech.setVoice(voice) != TextToSpeech.SUCCESS) return hears.failed(true)
         speech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String) = Unit
+            override fun onStart(id: String) = mine(id) { hears.started() }
             override fun onDone(id: String) = mine(id) { if (++piece < pieces.size) { from = 0; hears.at(piece, 0, false); say() } else hears.over() }
             @Deprecated("Deprecated in Java") override fun onError(id: String) = mine(id) { hears.failed(false) }
             override fun onError(id: String, code: Int) = mine(id) { hears.failed(false) }
-            override fun onRangeStart(id: String, start: Int, end: Int, frame: Int) = mine(id) { hears.at(piece, from + start, true) }
+            override fun onRangeStart(id: String, start: Int, end: Int, frame: Int) = mine(id) { hears.started(); hears.at(piece, from + start, true) }
         })
         hears.ready()
     }
@@ -104,6 +108,9 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
     /** Where the last word ends, once everything is made. */
     private var end = -1L
     private var place = -1
+    private var audibleSamples = false
+    private var reportedHead = 0L
+    private val progress = PlaybackWatch()
 
     override fun prepare(hears: Voicing.Hears) {
         this.hears = hears
@@ -132,10 +139,11 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
             else if (Voices.say(app, text, language, speaker) { samples, rate -> play(samples, rate) } != Voices.Said.Done) return fail()
             synchronized(lock) { mark.frames = written - mark.from }
         }
-        val out = synchronized(lock) { end = written; track } ?: return
+        if (!audibleSamples || synchronized(lock) { written <= 0L }) return fail()
+        val out = synchronized(lock) { end = written; track } ?: return fail()
         // A little silence, so that a short text is enough to begin with and the last word comes out whole. Android's stop()
         // would do that too, but after it nothing can be paused.
-        play(ShortArray(out.sampleRate * 3 / 10), out.sampleRate)
+        if (!play(ShortArray(out.sampleRate * 3 / 10), out.sampleRate)) fail()
     }
     /** A sentence in several parts. The voice is silent for almost half a second around each, which stays only around the sentence. */
     private fun inParts(parts: List<String>) = parts.withIndex().all { (i, part) ->
@@ -150,42 +158,64 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
     private fun fail() { main.post { if (!closed) hears.failed(false) } }
 
     private fun play(samples: ShortArray, rate: Int): Boolean {
+        if (samples.isEmpty()) return !closed
+        if (!audibleSamples && samples.any { it != 0.toShort() }) audibleSamples = true
         val out = synchronized(lock) { if (closed) return false; track ?: (runCatching { open(rate) }.getOrNull() ?: return false).also { track = it } }
+        if (out.sampleRate != rate) return false
         var at = 0
+        val writes = PlaybackWatch()
         while (at < samples.size) {
-            if (closed) return false
+            synchronized(lock) {
+                // A user pause waits without consuming a deadline or busy-looping on a full track.
+                while (paused && !closed) { writes.reset(); lock.wait() }
+                if (closed) return false
+            }
             val took = runCatching { out.write(samples, at, samples.size - at, AudioTrack.WRITE_NON_BLOCKING) }.getOrDefault(AudioTrack.ERROR)
             if (took < 0) return false
             at += took
+            if (writes.stalled(SystemClock.elapsedRealtime(), at.toLong(), took == 0)) { stall(); return false }
             synchronized(lock) {
                 written += took
-                // Full: far enough ahead for now.
+                // Full: far enough ahead for now. A pause or close wakes the writer directly.
                 if (at < samples.size && !closed) lock.wait(FULL_MS)
             }
         }
         return true
     }
-    private fun open(rate: Int) = AudioTrack.Builder().setAudioAttributes(sound)
-        .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-        .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(rate * 2 * AHEAD).build().apply {
-            setStartThresholdInFrames(rate / 4)
-            if (!paused) play()
-        }
+    private fun open(rate: Int): AudioTrack {
+        val out = AudioTrack.Builder().setAudioAttributes(sound)
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(rate * 2 * AHEAD).build()
+        try {
+            check(out.state == AudioTrack.STATE_INITIALIZED)
+            out.setStartThresholdInFrames(rate / 4)
+            if (!paused) out.play()
+            return out
+        } catch (e: RuntimeException) { runCatching { out.release() }; throw e }
+    }
+    private fun stall() { main.post { if (!closed) hears.stalled() } }
 
-    /** Says where the sound is while it plays. */
+    /** Says where the sound is while it actually progresses. While no frames have sounded, do not draw a spoken sentence. */
     private val watch = object : Runnable {
         override fun run() {
             if (closed || paused) return
             var over = false
+            var stalled = false
             synchronized(lock) {
                 val out = track
                 if (out != null) {
-                    val head = out.playbackHeadPosition.toLong() and 0xffffffffL
-                    marks.lastOrNull { it.from <= head }?.let { tell(it, head) }
-                    over = end in 0..head
-                } else over = end >= 0
+                    val head = runCatching { out.playbackHeadPosition.toLong() and 0xffffffffL }.getOrNull()
+                    if (head == null) { stalled = true }
+                    else {
+                        val moved = head > reportedHead
+                        if (moved) { reportedHead = head; hears.started(); marks.lastOrNull { it.from <= head }?.let { tell(it, head) } }
+                        over = end in 0..head
+                        val waiting = written > head && (head > 0L || written >= runCatching { out.startThresholdInFrames }.getOrDefault(1) || end >= 0)
+                        stalled = !over && progress.stalled(SystemClock.elapsedRealtime(), head, waiting)
+                    }
+                }
             }
-            if (over) hears.over() else main.postDelayed(this, WATCH_MS)
+            if (stalled) hears.stalled() else if (over) hears.over() else main.postDelayed(this, WATCH_MS)
         }
     }
     /** The word it is at, going by how much of the sentence has sounded: these voices don't say where they are. */
@@ -202,16 +232,20 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
         hears.at(mark.piece, word, true)
     }
 
-    override fun pause() { paused = true; synchronized(lock) { runCatching { track?.pause() } } }
+    override fun pause() {
+        paused = true; main.removeCallbacks(watch); progress.reset()
+        synchronized(lock) { runCatching { track?.pause() }; lock.notifyAll() }
+    }
     override fun resume(piece: Int, letter: Int) {
         paused = false
-        synchronized(lock) { runCatching { track?.play() } }
-        main.post(watch)
+        val playing = synchronized(lock) { runCatching { track?.play() }.isSuccess.also { lock.notifyAll() } }
+        if (playing) main.post(watch) else stall()
     }
     override fun close() {
+        if (closed) return
         closed = true
         main.removeCallbacks(watch)
-        synchronized(lock) { track?.let { runCatching { it.pause(); it.flush() }; it.release() }; track = null; lock.notifyAll() }
+        synchronized(lock) { track?.let { runCatching { it.pause(); it.flush() }; runCatching { it.release() } }; track = null; lock.notifyAll() }
         Voices.rest()
     }
     private companion object {

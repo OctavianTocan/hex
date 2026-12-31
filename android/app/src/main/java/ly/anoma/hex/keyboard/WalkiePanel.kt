@@ -209,10 +209,10 @@ internal class WalkiePanel(private val ime: HexKeyboard, private val leave: () -
         message="";val bar=ReadBar(context,stop=::stopReader){reader?.let{if(it.state==ReadAloud.State.Paused)it.resume()else it.pause()}}
         readingBar=bar;show()
         val read=runCatching { ReadAloud(context,words,ime.engine.writes?:Locale.getDefault().language,tell={now->
-            if(reader===now&&valid()){bar.show(now);when(now.state){ReadAloud.State.Over->stopReader();ReadAloud.State.NoVoice->{stopReader();notice(R.string.read_no_voice)};ReadAloud.State.Failed->{stopReader();notice(R.string.read_failed)};else->Unit}}
+            if(reader===now&&valid()){bar.show(now);when(now.state){ReadAloud.State.Over->stopReader();ReadAloud.State.NoVoice->{stopReader();notice(R.string.read_no_voice)};ReadAloud.State.Failed->{stopReader();notice(R.string.read_failed)};ReadAloud.State.Blocked->{stopReader();notice(R.string.read_blocked)};ReadAloud.State.Stalled->{stopReader();notice(R.string.read_stalled)};else->Unit}}
         },word=bar::beat) }.getOrElse { stopReader();notice(R.string.read_failed);return }
         reader=read;bar.show(read)
-        when(read.state){ReadAloud.State.Over->stopReader();ReadAloud.State.NoVoice->{stopReader();notice(R.string.read_no_voice)};ReadAloud.State.Failed->{stopReader();notice(R.string.read_failed)};else->Unit}
+        when(read.state){ReadAloud.State.Over->stopReader();ReadAloud.State.NoVoice->{stopReader();notice(R.string.read_no_voice)};ReadAloud.State.Failed->{stopReader();notice(R.string.read_failed)};ReadAloud.State.Blocked->{stopReader();notice(R.string.read_blocked)};ReadAloud.State.Stalled->{stopReader();notice(R.string.read_stalled)};else->Unit}
     }
     private fun stopReader(){reader?.stop();reader=null;readingBar=null;turn.readEnded();show()}
     fun close() {

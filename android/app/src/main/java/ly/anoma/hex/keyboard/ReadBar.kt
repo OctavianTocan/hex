@@ -85,15 +85,18 @@ internal class ReadBar(context: Context, stop: () -> Unit, private val toggle: (
         reading = read.state == ReadAloud.State.Reading
         target = read.progress
         line.text = when (read.state) {
-            ReadAloud.State.Starting -> context.getString(R.string.read_starting)
+            ReadAloud.State.Starting -> context.getString(if (read.fallback) R.string.read_fallback else R.string.read_starting)
             ReadAloud.State.NoVoice -> context.getString(R.string.read_no_voice)
             ReadAloud.State.Failed -> context.getString(R.string.read_failed)
+            ReadAloud.State.Blocked -> context.getString(R.string.read_blocked)
+            ReadAloud.State.Stalled -> context.getString(R.string.read_stalled)
+            ReadAloud.State.Paused -> context.getString(R.string.read_paused)
             else -> read.now.replace('\n', ' ')
         }
         val paused = read.state == ReadAloud.State.Paused
         pauseIcon.setImageResource(if (paused) R.drawable.ic_own_play else R.drawable.ic_own_pause)
         pauseKey.contentDescription = context.getString(if (paused) R.string.read_resume else R.string.read_pause)
-        pauseKey.isEnabled = paused || reading; pauseKey.alpha = if (pauseKey.isEnabled) 1f else .4f
+        pauseKey.isEnabled = paused || read.canPause; pauseKey.alpha = if (pauseKey.isEnabled) 1f else .4f
         line.invalidate()
     }
     fun beat() { beatAt = SystemClock.uptimeMillis(); line.invalidate() }

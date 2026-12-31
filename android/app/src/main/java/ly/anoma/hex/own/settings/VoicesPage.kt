@@ -56,6 +56,8 @@ internal fun VoicesPage() {
             ReadAloud.State.Starting -> R.string.read_starting
             ReadAloud.State.NoVoice -> R.string.read_no_voice
             ReadAloud.State.Failed -> R.string.read_failed
+            ReadAloud.State.Blocked -> R.string.read_blocked
+            ReadAloud.State.Stalled -> R.string.read_stalled
             else -> R.string.read_stop
         })) {
             if (said == ReadAloud.State.Reading || said == ReadAloud.State.Starting) quiet()
