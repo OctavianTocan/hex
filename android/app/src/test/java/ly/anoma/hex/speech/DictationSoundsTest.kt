@@ -7,12 +7,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DictationSoundsTest {
-    private val sounds = File("../../resources/audio/sounds")
+    // Desktop's sets are read from the repository, and h4x's own are in its assets.
+    private val places = listOf(File("../../resources/audio/sounds"), File("src/main/assets/sounds"))
+    private fun sound(path: String) = places.map { File(it, path) }.firstOrNull { it.isFile } ?: File(places[0], path)
 
-    @Test fun everySetsSoundIsDesktopsOwnFile() {
+    @Test fun everySetsSoundIsThere() {
         for (set in SoundSet.entries) for (cue in SoundCue.entries) {
             val asset = soundAsset(set, cue) ?: continue
-            assertTrue("$set $cue", File(sounds, asset.removePrefix("sounds/")).isFile)
+            assertTrue("$set $cue", sound(asset.removePrefix("sounds/")).isFile)
         }
     }
 
@@ -25,10 +27,10 @@ class DictationSoundsTest {
 
     @Test fun startSoundsLastTheirLength() {
         // Classic's is 44.1 kHz stereo, the others 48 kHz mono.
-        assertEquals(271L, wavDurationMs(File(sounds, "classic/start.wav").readBytes()))
-        assertEquals(116L, wavDurationMs(File(sounds, "signature/start.wav").readBytes()))
+        assertEquals(271L, wavDurationMs(sound("classic/start.wav").readBytes()))
+        assertEquals(116L, wavDurationMs(sound("signature/start.wav").readBytes()))
         for (set in SoundSet.entries) {
-            val ms = wavDurationMs(File(sounds, "${set.folder}/start.wav").readBytes())
+            val ms = wavDurationMs(sound("${set.folder}/start.wav").readBytes())
             assertTrue("$set $ms", ms != null && ms in 50..500)
         }
     }

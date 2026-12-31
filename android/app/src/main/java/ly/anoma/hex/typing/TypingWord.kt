@@ -442,9 +442,13 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         lookup(text).startsWith(lookup(read),ignoreCase = true)
 
     /** Lower is better. Context, habits and the dictionary all use the same
-     * language cost. Keep a modest lead while the next letter supports it. */
+     * language cost. Keep a modest lead while the next letter supports it.
+     * So does every letter typed for a word that only misses its apostrophe
+     * ("well" for "we'll", "laltro" for "l'altro"). */
     private fun rank(slot: Suggestion, carried: String?): Double {
         val text = slot.text
+        val apostrophe = text.indexOf('\'')
+        val whole = apostrophe > 0 && '\'' !in lookup(read) && text.removeRange(apostrophe,apostrophe + 1).equals(read,true)
         val completes = completesToken(text)
         val fix = slot.kind == Suggestion.Kind.Fix
         if (fix && (shortcut || owned || text.equals(token,true))) return -40.0
@@ -456,6 +460,10 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
                 if (completes) (14.0 - 3.0 * token.length).coerceIn(2.0,SpatialDecoder.USER_WORD_COST) else 2.0,
                 if (index >= 0) model.languageCost(previous,index).coerceAtLeast(0.0) else SpatialDecoder.USER_WORD_COST)
             index >= 0 -> model.languageCost(previous,index).coerceIn(0.0,18.0)
+            // Few elisions are in the word list. They are as likely as the word after the apostrophe.
+            whole && model.index(text.substring(apostrophe + 1).lowercase(Locale.ROOT)) >= 0 -> model.languageCost(
+                model.context(text.substring(0,apostrophe).lowercase(Locale.ROOT)),
+                model.index(text.substring(apostrophe + 1).lowercase(Locale.ROOT))).coerceIn(0.0,18.0)
             else -> 11.0
         }
         // Continuing to type a prefix is positive evidence at every length.
@@ -464,7 +472,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         val continuity = if (completes && text.equals(carried,true)) 2.4 else 0.0
         val caution = 5.0 / token.length.coerceAtLeast(1)
         val adjustment = when {
-            completes -> -3.0 - caution
+            completes || whole -> -3.0 - caution
             fix -> 1.0 + caution
             else -> 4.0 + caution
         }

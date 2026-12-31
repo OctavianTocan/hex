@@ -68,7 +68,7 @@ class KoreanLayoutTest {
         // The next syllables start afresh after the space, and a mark ends them as typed.
         h.type("ㅇㅏㄴㄴㅕㅇ")
         h.engine.type(".")
-        assertEquals("한글 안녕.", h.editor.text.toString())
+        assertEquals("한글 안녕. ", h.editor.text.toString()) // with the space h4x puts after a mark
         assertEquals(-1, h.editor.composingStart)
     }
 
@@ -107,10 +107,11 @@ class KoreanLayoutTest {
             loadDecoder = { error("Korean has no typing model") },
             clock = { 1_000L },
             main = null,
+            predictionSettings = { error("Nothing is measured here") },
         ).also {
             it.surface = object : KeyboardSurface {
                 override fun showPage(page: KeyboardPage) {}
-                override fun shown(slots: List<ly.anoma.hex.typing.Suggestion?>) {}
+                override fun shown(slots: List<ly.anoma.hex.typing.Suggestion?>, typed: String) {}
                 override fun undoDictation(shown: Boolean) {}
             }
             it.startInput(EditorInfo().apply {

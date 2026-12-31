@@ -126,7 +126,7 @@ class HardwareTypingTest {
     private class RecordingSurface : KeyboardSurface {
         var lastShown: List<Suggestion?> = emptyList()
         override fun showPage(page: KeyboardPage) {}
-        override fun shown(slots: List<Suggestion?>) { lastShown = slots }
+        override fun shown(slots: List<Suggestion?>, typed: String) { lastShown = slots }
         override fun undoDictation(shown: Boolean) {}
     }
 
@@ -146,6 +146,7 @@ class HardwareTypingTest {
             loadDecoder = { SpatialDecoder(model) },
             clock = { 1_000L },
             main = null,
+            predictionSettings = { error("Nothing is measured here") },
         ).also {
             it.surface = surface
             val info = EditorInfo().apply {
@@ -182,7 +183,8 @@ class HardwareTypingTest {
         val h = Harness()
         h.type("woudl")
         h.engine.type(",")
-        assertEquals("would,", h.editor.text.toString())
+        // With the space that h4x puts after a mark.
+        assertEquals("would, ", h.editor.text.toString())
         assertEquals(-1, h.editor.composingStart)
     }
 

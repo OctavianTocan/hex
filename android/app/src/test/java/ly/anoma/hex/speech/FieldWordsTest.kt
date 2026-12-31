@@ -48,12 +48,12 @@ class FieldWordsTest {
 
     @Test fun fieldHintsFollowTheCustomWordsForOneDictationOnly() {
         val options = SpeechOptions(Style.Polished, DictationLanguage.English, false, false, vocabulary = listOf("Ghidra"))
-        val withField = options.withFieldHints(listOf("ghidra", "Y700"))
+        val withField = options.copy(nearby = { listOf("ghidra", "Y700") })
         assertEquals(listOf("Ghidra", "Y700"), withField.recognitionHints)
         // Hints only: formatting never forces them as spellings.
         assertEquals(listOf("Ghidra"), withField.vocabulary)
         assertEquals(listOf("Ghidra"), options.recognitionHints)
-        val translated = SpeechOptions(Style.Polished, DictationLanguage.Spanish, false, true).withFieldHints(listOf("Y700"))
+        val translated = SpeechOptions(Style.Polished, DictationLanguage.Spanish, false, true, nearby = { listOf("Y700") })
         assertEquals(emptyList<String>(), translated.recognitionHints)
     }
 }

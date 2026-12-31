@@ -546,8 +546,9 @@ internal class KeyboardEngine(
     private var capsAnswer = false
     @Volatile private var edits = 0
     internal val editRevision get() = edits
-    /** Whether the field asks for a capital here (with Auto-capitalisation on), or caps lock is on: what shift would show. */
-    private fun capsWanted(): Boolean {
+    /** Whether the field asks for a capital here (with Auto-capitalisation on), or caps lock is on: what shift would show.
+     * [known] is the text before the cursor where it was just read. */
+    private fun capsWanted(known: String? = null): Boolean {
         if (shift.locked) return true
         // Korean has no capitals: its shift doubles a consonant, so it never comes on by itself.
         if (!feedback.autoCapitalize || layoutLanguage() == Spoken.Korean) return false
@@ -556,9 +557,9 @@ internal class KeyboardEngine(
         // Right after Enter an app may still answer for the line before. What was just typed is known better here.
         if (lineEdits == edits && clock() - lineAt < NEW_LINE_MS) return true
         // A field that never told us where its cursor is has no "same cursor" to keep: ask it every time.
-        if (selStart < 0) return capsAt(mask)
+        if (selStart < 0) return capsAt(mask, known)
         if (capsCaret == selStart && capsMask == mask && capsEdits == edits) return capsAnswer
-        capsAnswer = capsAt(mask)
+        capsAnswer = capsAt(mask, known)
         capsCaret = selStart; capsMask = mask; capsEdits = edits
         return capsAnswer
     }
@@ -588,12 +589,14 @@ internal class KeyboardEngine(
             else -> 0
         }
     }
-    private fun capsAt(mask: Int): Boolean {
+    private fun capsAt(mask: Int, known: String?): Boolean {
         if (selStart == 0 && selEnd == 0) return true
         if (!target.connected) return false
         if (target.capsMode(mask) != 0) return true
+        // Nothing starts within a word, and reading the field waits for the app on every key.
+        if (word?.token?.isNotEmpty() == true) return false
         // An empty paragraph of a rich editor may hold only a mark nobody sees.
-        val before = target.before(32)?.trimEnd('\u200B', '\u2060', '\uFEFF') ?: return false
+        val before = (known?.takeLast(32) ?: target.before(32))?.trimEnd('\u200B', '\u2060', '\uFEFF') ?: return false
         if (before.isEmpty() || before.last() == '\n') return true
         if (mask and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES == 0 || !before.last().isWhitespace()) return false
         val trimmed = before.trimEnd(' ', '\t')
@@ -960,7 +963,7 @@ internal class KeyboardEngine(
         val next = if (w != null && before != null && !symbols && canEndWord() &&
             !KeyboardTools.showsInEmptyField(feedback.keyboardTools, before) { afterOnce() } &&
             !KeyboardTools.showsAfterSentence(feedback.keyboardTools && feedback.toolsBetweenWords, before))
-            guard("next words", emptyList()) { w.predictions(before, capitalize = capsWanted()) { source = it } }.map { shown(Suggestion(it, Suggestion.Kind.Next)) } else emptyList()
+            guard("next words", emptyList()) { w.predictions(before, capitalize = capsWanted(before)) { source = it } }.map { shown(Suggestion(it, Suggestion.Kind.Next)) } else emptyList()
         val session = KeyboardStats.consent
         val measurement = if (session != null && next.isNotEmpty() && surface != null && measureField()) {
             offers.publish(session, edits, source, predictionSettings)

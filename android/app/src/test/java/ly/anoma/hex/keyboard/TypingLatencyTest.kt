@@ -101,7 +101,7 @@ class TypingLatencyTest {
 
     private class Surface : KeyboardSurface {
         override fun showPage(page: KeyboardPage) {}
-        override fun shown(slots: List<Suggestion?>) {}
+        override fun shown(slots: List<Suggestion?>, typed: String) {}
         override fun undoDictation(shown: Boolean) {}
     }
 
@@ -121,7 +121,7 @@ class TypingLatencyTest {
         val field = Field()
         private var now = 0L
         val engine = KeyboardEngine(field.target, TypingPreferences(Prefs()), { Spoken.English }, { "en" }, { decoder },
-            clock = { now.also { now += 200 } })
+            clock = { now.also { now += 200 } }, predictionSettings = { error("Nothing is measured here") })
         init {
             engine.surface = Surface()
             engine.startInput(EditorInfo().apply {

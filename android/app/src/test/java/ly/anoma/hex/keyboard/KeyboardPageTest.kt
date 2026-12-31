@@ -206,11 +206,18 @@ class KeyboardPageTest {
     }
 
     @Test fun keyRowsFollowGboardsThreeScreenWidths() {
-        assertEquals(RowSize(KeyboardMetrics.ROW, KeyboardMetrics.KEY_HEIGHT), KeyRows.of(411.4f, landscape = false))
+        // Upright, h4x makes the rows 1.08 of Gboard's and keeps the gap between them. Turned, they are Gboard's.
+        fun taller(pitch: Float, key: Float, width: Float) {
+            val rows = KeyRows.of(width, landscape = false)
+            assertEquals(pitch * 1.08f, rows.pitch, 0.01f)
+            assertEquals(pitch - key, rows.gap, 0.01f)
+        }
+        taller(KeyboardMetrics.ROW, KeyboardMetrics.KEY_HEIGHT, 411.4f)
         assertEquals(KeyRows.of(400f, false), KeyRows.of(480f, false))
-        assertEquals(RowSize(50.3f, 40.3f), KeyRows.of(360f, false))
-        assertEquals(RowSize(50.3f, 40.3f), KeyRows.of(392.7f, false))
-        assertEquals(RowSize(48f, 37.7f), KeyRows.of(344.4f, false))
+        taller(50.3f, 40.3f, 360f)
+        taller(50.3f, 40.3f, 392.7f)
+        taller(53f, 42.6f, 384f)
+        taller(48f, 37.7f, 344.4f)
         assertEquals(RowSize(KeyboardMetrics.ROW_LANDSCAPE, KeyboardMetrics.KEY_HEIGHT_LANDSCAPE), KeyRows.of(411.4f, landscape = true))
     }
 
@@ -248,8 +255,9 @@ class KeyboardPageTest {
     }
 
     @Test fun theNumberRowTakesGboardsHeightNotAWholeLetterRow() {
-        // A Pixel 8 upright: letters every 56.4 dp, digits every 52.6 dp; the keyboard grows by 45 dp, not 59.
-        val upright = KeyRows.of(411.4f, false)
+        // A Pixel 8 upright, Gboard's own rows: letters every 56.4 dp, digits every 52.6 dp; the keyboard grows by 45
+        // dp, not 59. h4x's taller keys keep the same shares.
+        val upright = RowSize(KeyboardMetrics.ROW, KeyboardMetrics.KEY_HEIGHT)
         val on = KeyRows.withNumberRow(upright, landscape = false)
         assertEquals(56.4f, on.letters.pitch, 0.1f)
         assertEquals(52.6f, on.digits.pitch, 0.1f)
