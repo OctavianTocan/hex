@@ -20,6 +20,7 @@ checks = {
     "keyboard/StripView.kt": ["scope.between(this, if (collapsing) collapseFace else cancelFace, hexFace)", "scope.isRadiance -> .65f; else -> .4f"],
     "keyboard/VoiceBarView.kt": ["if (scope.isRadiance) .65f else .4f"],
     "keyboard/VoicePill.kt": ["scope.between("],
+    "keyboard/FloatingSurface.kt": ["addView(scope, LayoutParams(-1, -1))", "addView(active, LayoutParams(-1, -1))", "scope.between(this, (cancel as ViewGroup).getChildAt(0), (done as ViewGroup).getChildAt(0))"],
     "own/motion/MotionPage.kt": ["val behind = scene.fills", "if (behind) signal(back.fillMaxSize()", "if (!behind) signal(back.fillMaxSize()"],
 }
 for file, terms in checks.items():

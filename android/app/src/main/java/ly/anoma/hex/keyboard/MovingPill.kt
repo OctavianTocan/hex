@@ -25,6 +25,7 @@ internal class MovingPill(private val host: VoiceBarView, private val pill: Voic
     private fun dp(n: Int) = (n*context.resources.displayMetrics.density).roundToInt()
     private val height = dp(VoicePill.HEIGHT) + (tools?.let { it.rowHeight + dp(6) } ?: 0)
     private val min = dp(188)
+    private val moves = ly.anoma.hex.own.Moves.of(context)
     private val prefs = context.getSharedPreferences("collapsed_bar_geometry",0)
     private var placement: PillPlacement? = if (prefs.getBoolean("floating",false))
         PillPlacement(prefs.getFloat("x",.5f),prefs.getFloat("y",.8f),prefs.getFloat("w",.72f)) else null
@@ -122,6 +123,7 @@ internal class MovingPill(private val host: VoiceBarView, private val pill: Voic
         host.getLocationOnScreen(location)
         val b = placement?.fit(a,height,min) ?: PillPlacement.Box(location[0]+host.paddingLeft,
             location[1]+host.paddingTop,(host.width-host.paddingLeft-host.paddingRight).coerceAtLeast(1),height)
+        pill.floatingOpacity(if (placement != null) moves.floatingOpacity else 100)
         if (box == b && popup.isShowing) return
         try {
             if (popup.isShowing) popup.update(b.x,b.y,b.w,height)
@@ -184,6 +186,7 @@ internal class MovingPill(private val host: VoiceBarView, private val pill: Voic
     private fun clear(){body.removeCallbacks(hold);armed=false;moving=false;sizing=false;ignoreUntilUp=false;firstBox=null}
     fun stop(){
         cachedArea = null
+        pill.floatingOpacity(100)
         clear();host.removeCallbacks(update);popup.dismiss();popup.contentView=null;box=null
         if (dock.parent===host) host.removeView(dock)
         (body.parent as? ViewGroup)?.takeIf { it!==host }?.removeView(body)

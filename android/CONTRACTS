@@ -87,8 +87,12 @@ Source: Tavi, approved overnight research follow-up, 2026-12-29.
 Hide keys beside Cancel MUST collapse the keyboard into the small voice bar without stopping, restarting or discarding the dictation. Show keyboard MUST NOT finish or cancel it either. The editing toolbar MUST stand over the small bar only when chosen in settings. The keyboard MUST stay small after each dictation and in later fields until Show keyboard. Password fields MUST keep their keys.
 While nobody dictates, the small bar MUST show the top bar's tools and word suggestions between its buttons only as chosen in settings, each on its own. A tool that needs the keys MUST bring them back for it without changing that choice.
 Undo in the small bar MUST use the keyboard's own undo offer and its checks.
-A long press in the middle of the collapsed bar MUST let it move inside the IME window. Pinching MUST change only its width. Its controls and their existing holds MUST keep working. Outside the floating bar, touches MUST go to the host app. A tap on the grip or its accessibility action MUST dock it again. Its size and position persist without recording text or requiring an overlay permission.
+A long press in the middle of the collapsed bar MUST let it move inside the IME window. Pinching MUST change only its width. Its controls and their existing holds MUST keep working. Outside the floating bar, touches MUST go to the host app. A tap on the grip or its accessibility action MUST dock it again. Its size and position persist without recording text or requiring an overlay permission. The undocked surface opacity MUST be configurable without fading control glyphs or text; docking restores the original opaque surface.
 Source: Tavi, Rambler recording and small keyboard request, 2026-12-29.
+
+@cc [owner:OctavianTocan,label:android] floating-microphone
+The optional microphone popup above the IME MUST have a visible draggable handle, accessibility movement/reset actions, and a normalized persisted position that fits the current window and insets without covering the keyboard or its composer safety margin. An explicit setting MAY grow its controls and active width, but ordinary dragging MUST NOT alter dimensions. Controls MUST be at least 48dp and surface opacity MUST NOT fade glyphs or text. Only a deliberate lift after moving the handle saves position; cancel, another pointer, field loss or a change between idle and active MUST NOT activate dictation or save a partial drag. The standard IME, its same-editor transaction and existing explicit mic action remain authoritative; no global window, new permission or implicit audio capture.
+Source: Tavi, floating dictation movement, size and opacity, 2026-12-31.
 
 @cc [owner:OctavianTocan,label:android] dictation-controls
 Standard, Compact, Expanded, both voice bars and their previews MUST share the same dictation control shapes with every animation: a scalloped Cancel and Show keyboard, a round Hide keys and a soft square Finish.
@@ -227,7 +231,7 @@ SettingsSchema is the only list of settings; the reference in skills/h4x-setting
 Source: Tavi, settings an agent can write, 2026-12-30.
 
 @cc [owner:OctavianTocan,label:android] audio-attachment
-Recording a voice message MUST be explicit and separate from dictation. Stop MUST offer local preview, discard or attach, never transcription or automatic send. An editor that accepts the advertised audio type gets one read-only grant. Rejection or missing support MUST offer an explicit share action, never automatically open another app. Private fields MUST NOT offer recording. Nothing may guess or press the host's Send button.
+Recording a voice message MUST be explicit and separate from dictation. Stop MUST offer local preview, discard or attach, never transcription or automatic send. An editor that accepts the advertised audio type gets one read-only grant. The same explicit Attach tap MUST open the native Sharesheet once when the original active editor rejects or lacks applicable audio MIME support; an accepting editor must not also open Sharesheet. Recheck ownership and privacy before the fallback, retain the recording on failure, and never send automatically. Private fields MUST NOT offer recording. Nothing may guess or press the host's Send button.
 Source: Tavi, record audio from the keyboard and attach it to the current chat, 2026-12-31.
 
 @cc [owner:OctavianTocan,label:android] editing-selection

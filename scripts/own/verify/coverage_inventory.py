@@ -26,6 +26,12 @@ register("keyboard/EditingKeyPress.kt keyboard/KeyboardEngine.kt keyboard/WholeF
 register("keyboard/AudioAttachmentBar.kt keyboard/AudioDelivery.kt keyboard/FloatingDictation.kt keyboard/KeyboardView.kt keyboard/HexKeyboard.kt",
          "source guards + bounded transition model", "attachment_lifecycle.py")
 register("keyboard/AudioDelivery.kt", "compiled exact-once attachment/fallback route", "app/AudioDelivery.kt; audio_delivery.smt2")
+register("keyboard/FloatingPlacement.kt keyboard/FloatingDictation.kt keyboard/FloatingSurface.kt keyboard/VoicePill.kt keyboard/MovingPill.kt own/motion/Moves.kt own/motion/MotionPage.kt",
+         "compiled normalized geometry and handle release/cancellation model; source-bound IME, touch and opacity obligations",
+         "app/FloatingCheck.kt; floating_control_contracts.py; floating_control.smt2")
+register("keyboard/HintLook.kt keyboard/NextKeyRenderer.kt keyboard/NextKey.kt keyboard/KeyboardEngine.kt typing/TypingWord.kt typing/TypingPreferences.kt own/settings/NextKeyPage.kt own/diagnostics/KeyboardStats.kt",
+         "compiled visual/tally constraints, independent prediction enumeration, current field and shared renderer source binding", "app/HintCheck.kt; app/Words.kt; next_key_contracts.py; next_key_visual.smt2")
+register("own/config/SettingsSchema.kt own/config/SettingsFile.kt", "compiled concrete settings inventory versus independent generated guide, exact APK catalogs, typed import and failure transitions", "app/SchemaInventory.kt; settings_inventory_contracts.py; app/Settings.kt")
 register("keyboard/PillPlacement.kt keyboard/MovingPill.kt keyboard/HexKeyboard.kt keyboard/VoiceSubtype.kt",
          "source bindings + integer geometry obligations", "floating_geometry.py")
 register("own/motion/Scene.kt keyboard/DotScopeView.kt keyboard/StripView.kt keyboard/VoiceBarView.kt keyboard/VoicePill.kt own/motion/MotionPage.kt",

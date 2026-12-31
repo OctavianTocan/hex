@@ -60,6 +60,8 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         private set
     /** Whether [view] starts or ends a dictation, which Dictation sounds may answer. */
     fun dictates(view: View) = view === rightKey
+    /** Only the surface fades, never the existing controls, reading text or microphone state. */
+    fun floatingOpacity(percent: Int) { background?.alpha = (255 * percent.coerceIn(FloatingLook.OPACITY) / 100f).roundToInt() }
     private var canUndo = false
 
     init {

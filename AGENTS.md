@@ -1,6 +1,8 @@
 <!-- tallow -->
 # Hex Agent Guide
 
+**Downstream Android h4x (`own` branch):** Changes under `android/`, `scripts/own/`, and `skills/h4x-settings/` follow [android/AGENTS.md](android/AGENTS.md), [android/CONTRACTS](android/CONTRACTS), and the own release workflow. The upstream desktop `dev`/`production` workflow below does not govern our private Android release. Start there only when making actual upstream desktop changes.
+
 ## Workflow
 
 - `dev` is canonical and ships the Rune desktop UI on macOS, Windows, and Linux (there is no `main`).

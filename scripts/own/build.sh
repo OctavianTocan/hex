@@ -6,6 +6,10 @@ source "$(dirname "$0")/env.sh"
 [ -z "$(g status --porcelain --untracked-files=no)" ] || stop "Commit the changes first."
 new=$(g ls-files --others --exclude-standard android/app/src android/annotate crates resources/audio/sounds)
 [ -z "$new" ] || stop "These files are in no commit: $new"
+# The private receipt refers to reviewed exact QA source, not a plan or generic proof claim.
+prepared="$root/android/app/build/own-verification.json"
+python3 -I "$own/verify/release_receipt.py" check-source --prepared "$prepared" || stop "Prepare exact QA evidence first: python3 scripts/own/verify/release_receipt.py prepare --candidate <tested-revision> --evidence <tracked-report.md> --out android/app/build/own-verification.json"
+
 # Until this one is finished there is nothing to publish.
 rm -f "$out/version"
 code=$(( $(g log -1 --format=%ct) / 60 ))
@@ -74,4 +78,9 @@ python3 -I "$own/verify/native_names.py" "$apk" "$tools/dexdump" || stop "The ap
 declares=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk")
 if grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|(READ|RECEIVE)_SMS' <<< "$declares"; then stop "Play Protect would refuse this app."; fi
 printf '%s\n%s\n%s\n' "$code" "$name" "$(g rev-parse HEAD)" > "$out/version"
+badging=$("$tools/aapt2" dump badging "$apk")
+package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging" | head -n1)
+minimum=$(sed -n "s/^sdkVersion:'\([0-9]*\)'/\1/p" <<< "$badging" | head -n1)
+python3 -I "$own/verify/release_receipt.py" attest --prepared "$prepared" --receipt "$out/release-verification.json" --apk "$apk" --version-file "$out/version" --package "$package" --min-sdk "$minimum" --changelog true --ears true || { rm -f "$out/version"; stop "The exact signed own APK did not match its QA evidence. Rebuild only after repairing the named mismatch."; }
+
 say "Built $name ($code), $(du -h "$apk" | cut -f1)"

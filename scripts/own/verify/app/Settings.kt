@@ -91,6 +91,11 @@ internal object Settings {
             no("format = 2\n${one.path} = ${values(one, false).first()}")
             no("format = 0\n${one.path} = ${values(one, false).first()}")
         }
+        for ((old, replacement) in SettingsSchema.moved) {
+            count++
+            val refused = SettingsFile.plan(phone, HEAD + good + "$old = true\n") as? SettingsFile.Plan.Refused
+            if (refused == null || refused.problems.none { old in it.text && replacement in it.text }) wrong("Retired setting does not explain its replacement", "$old → $replacement")
+        }
         no(""); no(HEAD)
         if (phone.seen().isNotEmpty()) wrong("Reading a file writes something")
         return count

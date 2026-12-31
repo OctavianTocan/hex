@@ -3,9 +3,18 @@
 source "$(dirname "$0")/env.sh"
 { read -r code; read -r name; read -r revision; } < "$out/version"
 [ "$revision" = "$(g rev-parse HEAD)" ] || stop "Build the last commit first."
-python3 -I - "$root" "$out/app-own.apk" "$code" "$name" "$revision" > "$out/latest.json.part" <<'P'
+# This guard is only for the downstream own release, never debug/development builds.
+prepared="$root/android/app/build/own-verification.json"
+tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+"$tools/apksigner" verify "$out/app-own.apk"
+badging=$("$tools/aapt2" dump badging "$out/app-own.apk")
+package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging" | head -n1)
+minimum=$(sed -n "s/^sdkVersion:'\([0-9]*\)'/\1/p" <<< "$badging" | head -n1)
+python3 -I "$own/verify/release_receipt.py" check-artifact --prepared "$prepared" --receipt "$out/release-verification.json" --apk "$out/app-own.apk" --version-file "$out/version" --package "$package" --min-sdk "$minimum" || stop "Rebuild the exact signed own APK with a current private QA receipt before publishing."
+
+python3 -I - "$root" "$out/app-own.apk" "$code" "$name" "$revision" "$minimum" > "$out/latest.json.part" <<'P'
 import hashlib, json, pathlib, sys, zipfile
-root, apk, code, name, revision = sys.argv[1], pathlib.Path(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5]
+root, apk, code, name, revision, minimum = sys.argv[1], pathlib.Path(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5], int(sys.argv[6])
 with zipfile.ZipFile(apk) as package:
     releases = json.loads(package.read('assets/h4x-changelog.json'))['releases']
 if (releases[0]['versionCode'], releases[0]['versionName']) != (code, name):
@@ -18,7 +27,7 @@ if previous.exists() and len(news) < 20:
     cutoff = news[-1]['code']
     legacy = json.loads(previous.read_text()).get('news', [])
     news.extend(n for n in legacy if 'name' not in n and n['code'] < cutoff)
-print(json.dumps({'versionCode': code, 'versionName': name, 'minSdk': 31, 'file': f'hex-{code}.apk', 'size': apk.stat().st_size,
+print(json.dumps({'versionCode': code, 'versionName': name, 'minSdk': minimum, 'file': f'hex-{code}.apk', 'size': apk.stat().st_size,
                   'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(), 'revision': revision, 'news': news[:20]}, ensure_ascii=False))
 P
 # Keep the manifest within the installed updater's response size limit.

@@ -39,8 +39,9 @@ ANCHORS = {
         'if (owns() && phase == SpeechPhase.Idle) ime.beginSpeech()',
         'if (owns() && phase != SpeechPhase.Idle) ime.cancelSpeech()',
         'ime.finishSpeech()', 'if (!placed) { rejected = session; dismiss() }',
-        'host.removeCallbacks(place)', 'popup.dismiss()', 'scope.clear(); label.text = ""',
+        'host.removeCallbacks(place)', 'popup.dismiss()', 'content.clear(); phase = SpeechPhase.Idle',
     ),
+    "FloatingSurface.kt": ('scope.clear(); label.text = ""', 'check(actions == null)', 'actions?.mic?.invoke()'),
     "KeyboardView.kt": (
         'if (audioAttachment != null || conversation != null) freeStrip()', 'audioAttachment?.close()',
         'floating?.dismiss(); take++', 'floating?.heard(text)', 'input !== ime.currentInputConnection',

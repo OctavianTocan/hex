@@ -40,6 +40,9 @@ cat "$out"/typing-*.txt | awk '/ runs, .* broken/ {r += $1; b += $3} END {print 
 check Slide "$assets" 5 || failed=1
 check SelectionCheck || failed=1
 check HintCheck "$assets" || failed=1
+check FloatingCheck || failed=1
+check SchemaInventory "$assets" > "$out/settings-inventory.json" || failed=1
+python3 "$root/scripts/own/verify/settings_inventory_contracts.py" --inventory "$out/settings-inventory.json" --guide "$root/skills/h4x-settings/references/settings.md" || failed=1
 python3 "$root/scripts/own/settings-reference.py" --check || failed=1
 check UpdateCheck || failed=1
 check Settings "$assets" || failed=1
