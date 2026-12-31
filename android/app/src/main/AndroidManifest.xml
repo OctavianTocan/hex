@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Annotate (own/annotate): pictures of the screen, each time only after Android's own question and while its notification
+         shows, and a pen over the other apps, which the person allows on Android's own page. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Whether the phone's network charges for data (unmetered Wi-Fi or not), so the speech model waits for Wi-Fi
          unless the person chooses mobile data. Hex asks for nothing else about the network. -->
@@ -110,6 +114,15 @@
             android:theme="@style/HexApp" android:launchMode="singleTask" android:taskAffinity="${applicationId}.meetings"
             android:windowSoftInputMode="adjustResize" />
         <service android:name=".own.MeetingTile" android:exported="true" android:label="@string/meeting" android:icon="@drawable/ic_own_meeting"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service android:name=".own.AnnotateService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone|shortService" />
+        <activity android:name=".own.AnnotateActivity" android:exported="false" android:label="@string/annotations"
+            android:theme="@style/HexApp" android:launchMode="singleTask" android:taskAffinity="${applicationId}.annotations" />
+        <service android:name=".own.AnnotateTile" android:exported="true" android:label="@string/annotate" android:icon="@drawable/ic_own_annotate"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

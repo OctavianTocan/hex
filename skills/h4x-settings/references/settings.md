@@ -32,7 +32,7 @@ Made by `scripts/own/settings-reference.py` from `SettingsSchema.kt`. Don’t ed
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
 | `top_bar.tools` | `true` or `false` | `true` |  |
-| `top_bar.order` | a list, in order, of `"emoji"`, `"edit"`, `"clipboard"`, `"names"`, `"grammar"`, `"rewrite"`, `"read"`, `"theme"`, `"settings"`, `"one_handed"`, `"paste"`, `"private"`, `"meeting"`, `"undo"`. What is left out is hidden |  |  |
+| `top_bar.order` | a list, in order, of `"emoji"`, `"edit"`, `"clipboard"`, `"names"`, `"grammar"`, `"rewrite"`, `"read"`, `"theme"`, `"settings"`, `"one_handed"`, `"paste"`, `"private"`, `"meeting"`, `"annotate"`, `"undo"`. What is left out is hidden |  |  |
 | `top_bar.tools_between_words` | `true` or `false` | `false` |  |
 | `top_bar.clipboard_keys` | `true` or `false` | `false` |  |
 | `top_bar.microphone_left` | `true` or `false` | `false` |  |

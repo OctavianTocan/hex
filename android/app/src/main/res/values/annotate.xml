@@ -1,0 +1,37 @@
+<resources>
+    <string name="annotate">Annotate</string>
+    <string name="annotations">Annotations</string>
+    <string name="annotate_start">Annotate the screen</string>
+    <string name="annotate_start_note">Talk about any app and draw on it. You get pictures with your drawing and your words. Up to 10 minutes.</string>
+    <string name="annotate_tell">What is recorded</string>
+    <string name="annotate_tell_note">h4x takes pictures of the whole screen and records your voice until you stop, also while you use other apps. Whatever is on the screen can be in the pictures, so keep passwords and private chats away. Screens that forbid pictures stay black, and so do h4x’s keys while you type a password. Everything stays on this phone until you share it.</string>
+    <string name="annotate_told">Start</string>
+    <string name="annotate_recording">Annotating</string>
+    <string name="annotate_recording_note">The screen and the microphone are recorded. Tap the pen in the small bar to draw.</string>
+    <string name="annotate_writing">Putting it together</string>
+    <string name="annotate_writing_note">Nothing is recorded any more.</string>
+    <string name="annotate_stop">Stop</string>
+    <string name="annotate_pen">Take the pen</string>
+    <string name="annotate_pen_away">Put the pen away</string>
+    <string name="annotate_over">Let h4x draw over other apps</string>
+    <string name="annotate_over_note">The pen needs it. Android opens its page: turn on “Allow display over other apps” and come back. If the switch is gray, open App info for h4x, tap ⋮ at the top, choose “Allow restricted settings” and try again.</string>
+    <string name="annotate_over_open">Open the page</string>
+    <string name="annotate_no_screen">Android wasn’t allowed to show h4x the screen, so nothing was recorded.</string>
+    <string name="annotate_no_microphone">Annotate needs the microphone. Allow it in Android’s settings.</string>
+    <string name="annotate_no_notification">Annotate needs its notification, so that you always see when it records. Allow notifications for h4x.</string>
+    <string name="annotate_cut_off">It was cut off before it was put together.</string>
+    <string name="annotate_finish">Finish it</string>
+    <string name="annotate_keep">Keep annotations</string>
+    <string name="annotate_private">Annotations stay on this phone until you share one. The desktop app writes the same kind of folder.</string>
+    <string name="annotate_sheet">All pictures at a glance</string>
+    <string name="annotate_share">Share pictures and words</string>
+    <string name="annotate_share_note">For a chat: the pictures, with your words as the message.</string>
+    <string name="annotate_share_zip">Share as a ZIP file</string>
+    <string name="annotate_share_zip_note">For a coding agent: the pictures, your words and where you drew, without the sound.</string>
+    <string name="annotate_copy">Copy the words</string>
+    <string name="annotate_delete">Delete</string>
+    <plurals name="annotate_pictures">
+        <item quantity="one">%d picture</item>
+        <item quantity="other">%d pictures</item>
+    </plurals>
+</resources>

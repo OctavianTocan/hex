@@ -225,7 +225,11 @@ class HexKeyboard : InputMethodService() {
         collapsed = opensCollapsed()
         clips.start()
         ly.anoma.hex.own.Crashes.recover = ::recover
+        annotated = ly.anoma.hex.own.AnnotateKeyboard(this) { engine.secure }
     }
+
+    /** Its part in an annotation of the screen. */
+    private var annotated: ly.anoma.hex.own.AnnotateKeyboard? = null
 
     /** Something failed and was got over: whatever it left half done goes, and the keys are made afresh. After a thread of
      * its own ended, a dictation has nobody left to finish it. */
@@ -285,6 +289,7 @@ class HexKeyboard : InputMethodService() {
      * gets its touches there. */
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
+        annotated?.covers(outInsets.visibleTopInsets)
         val rise = view?.takeIf { bar == null && it.isShown }?.rise ?: return
         val whole = window?.window?.decorView?.height ?: return
         if (rise == 0 || outInsets.contentTopInsets + rise > whole) return
@@ -445,6 +450,7 @@ class HexKeyboard : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         view?.stand()
+        annotated?.look()
         main.removeCallbacks(resumeTyping)
         if (ly.anoma.hex.own.PhoneWriter.preferred(this) || ly.anoma.hex.own.Moves.of(this).phraseModel == 2)
             ly.anoma.hex.own.PhoneWriter.run { if (info.packageName == packageName) inside(); foreground() }
@@ -935,7 +941,7 @@ class HexKeyboard : InputMethodService() {
     }
     // The keyboard dismissed: the next showing has its keys again (Labs › Keyboard › Voice bar from the Hex menu), or
     // the bar with Labs › Keyboard › Open as the voice bar on.
-    override fun onWindowHidden() { leaveEditor(fieldGone = false); borrowed = false; collapsed = opensCollapsed(); ly.anoma.hex.own.Language.leaveAll(); ly.anoma.hex.own.KeySounds.leave(); super.onWindowHidden() }
+    override fun onWindowHidden() { leaveEditor(fieldGone = false); borrowed = false; collapsed = opensCollapsed(); ly.anoma.hex.own.Language.leaveAll(); ly.anoma.hex.own.KeySounds.leave(); annotated?.leave(); super.onWindowHidden() }
     // The speech model is a few hundred MB while loaded; give it back on memory pressure or background/hidden trim
     // (Android 14+ delivers TRIM_MEMORY_UI_HIDDEN and TRIM_MEMORY_BACKGROUND rather than RUNNING_*).
     override fun onTrimMemory(level: Int) {
@@ -946,6 +952,7 @@ class HexKeyboard : InputMethodService() {
     }
     override fun onDestroy() {
         ly.anoma.hex.own.Crashes.recover = null
+        annotated?.close()
         ly.anoma.hex.own.Language.freeAll(); ly.anoma.hex.own.KeySounds.leave()
         Themes.unwatch(themeChanged)
         dropKept()

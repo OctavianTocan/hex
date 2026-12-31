@@ -192,3 +192,25 @@ target_link_libraries(hexfreya PRIVATE ${BINARY_DIR}/aarch64-linux-android/relea
 target_link_options(hexfreya PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
 add_custom_command(TARGET hexfreya POST_BUILD VERBATIM
     COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIB=$<TARGET_FILE:hexfreya> -P ${CMAKE_CURRENT_LIST_DIR}/check-imports.cmake)
+
+# Our own: what the desktop makes of an annotation (own/annotate/), from its own files, which android/annotate links to. Cargo
+# itself knows whether anything changed. One of its crates is C, which takes the phone's compiler.
+ExternalProject_Add(annotate
+    SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/../../../../annotate
+    DOWNLOAD_COMMAND ""
+    CONFIGURE_COMMAND ""
+    BUILD_ALWAYS ON
+    BUILD_COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=${ANDROID_TOOLCHAIN_ROOT}/bin/aarch64-linux-android${ANDROID_PLATFORM_LEVEL}-clang
+        CC_aarch64_linux_android=${ANDROID_TOOLCHAIN_ROOT}/bin/aarch64-linux-android${ANDROID_PLATFORM_LEVEL}-clang AR_aarch64_linux_android=${CMAKE_AR}
+        ${CARGO_EXECUTABLE} rustc --release --locked --lib --crate-type staticlib --target aarch64-linux-android
+        --manifest-path <SOURCE_DIR>/Cargo.toml --target-dir <BINARY_DIR>
+    INSTALL_COMMAND ""
+    BUILD_BYPRODUCTS <BINARY_DIR>/aarch64-linux-android/release/libhexannotate.a)
+ExternalProject_Get_Property(annotate BINARY_DIR)
+add_library(hexannotate SHARED annotate.cpp)
+add_dependencies(hexannotate annotate)
+target_compile_features(hexannotate PRIVATE cxx_std_17)
+target_link_libraries(hexannotate PRIVATE ${BINARY_DIR}/aarch64-linux-android/release/libhexannotate.a)
+target_link_options(hexannotate PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
+add_custom_command(TARGET hexannotate POST_BUILD VERBATIM
+    COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIB=$<TARGET_FILE:hexannotate> -P ${CMAKE_CURRENT_LIST_DIR}/check-imports.cmake)
