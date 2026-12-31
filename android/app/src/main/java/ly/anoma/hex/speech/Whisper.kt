@@ -291,7 +291,9 @@ internal object SpeechModel {
     /** Each setting gets a fresh session; wall/CPU time exclude loading and audio is the same fixed clip. Blood maintains
      * its own worker pool. We measure its real thread/affinity configurations, not the ggml-only per-graph mode. */
     @Synchronized fun measureBlood(app: Context, pcm: ShortArray, workers: Int, mask: Long, job: Long): Measured? {
+        val hadModel = handle != 0L || english != 0L || blood != 0L || OwnSpeech.isLoaded
         unload(); freeEnglish()
+        if (hadModel) purgeUnusedPages()
         val file = ModelStore.small.verified(app)
         if (!Ears.runs(app, if (file == null) TINY else SMALL)) return null
         if (!OwnSpeech.roomFor(app, (file?.length() ?: 32_000_000L) * 11 / 10 + 250_000_000L)) return null
