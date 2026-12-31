@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""List the downstream diff and the strongest named evidence for each path.
+
+Reports scope, not a percent proved. A row is never evidence for a whole file.
+Pass a different upstream base and head after updating the fork.
+"""
+import argparse
+import csv
+from pathlib import PurePosixPath as Path
+import subprocess
+import sys
+
+BASE = "fe45b4cf317186929beb11438b438f412b7a0112"
+JAVA = "android/app/src/main/java/ly/anoma/hex/"
+CHECK = "scripts/own/verify/"
+EVIDENCE = {}
+
+
+def register(names, kind, evidence):
+    for name in names.split():
+        EVIDENCE.setdefault(JAVA + name, []).append((kind, CHECK + evidence))
+
+
+register("keyboard/EditingKeyPress.kt keyboard/KeyboardEngine.kt keyboard/WholeFieldSwipe.kt",
+         "source guards + bounded transition model", "gesture_contracts.py")
+register("keyboard/AudioAttachmentBar.kt keyboard/FloatingDictation.kt keyboard/KeyboardView.kt keyboard/HexKeyboard.kt",
+         "source guards + bounded transition model", "attachment_lifecycle.py")
+register("keyboard/PillPlacement.kt keyboard/MovingPill.kt keyboard/HexKeyboard.kt keyboard/VoiceSubtype.kt",
+         "source bindings + integer geometry obligations", "floating_geometry.py")
+register("own/motion/Scene.kt keyboard/DotScopeView.kt keyboard/StripView.kt keyboard/VoiceBarView.kt keyboard/VoicePill.kt own/motion/MotionPage.kt",
+         "source bindings + rail geometry obligations", "dictation_rails.py")
+register("speech/Recovery.kt speech/ModelStore.kt own/speech/Ears.kt",
+         "compiled policy, file and exception exercises", "app/Recovery.kt")
+register("speech/Recovery.kt", "decision formulas only", "recovery.smt2")
+register("typing/TypingWord.kt", "compiled prediction rules over EN/ES prefixes", "app/Words.kt")
+register("keyboard/KeyboardEngine.kt", "bounded production kernel replay", "app/Slide.kt")
+
+
+def evidence_for(path):
+    if path in EVIDENCE:
+        rows = EVIDENCE[path]
+        return "; ".join(k for k, _ in rows), "; ".join(e for _, e in rows)
+    suffix = Path(path).suffix.lower()
+    if path.startswith(CHECK) or "/src/test/" in path or "/src/androidTest/" in path:
+        return "verification artifact, not proof of itself", ""
+    if path.startswith(("design/", "skills/")) or suffix == ".md":
+        return "documentation", ""
+    if "/assets/" in path or "/res/" in path:
+        return "data/resource, no per-file behavior proof", ""
+    return "no direct file-specific proof indexed", ""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("base", nargs="?", default=BASE)
+    parser.add_argument("head", nargs="?", default="HEAD")
+    args = parser.parse_args()
+    # Resolve exact commits. Do not treat paths as options.
+    def commit(rev):
+        return subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options",
+                                        rev + "^{commit}"], text=True).strip()
+    raw = subprocess.check_output(["git", "diff", "--name-status", "-z", "--no-renames",
+                                   commit(args.base), commit(args.head), "--"])
+    fields = raw.decode("utf-8", errors="surrogateescape").split("\0")[:-1]
+    writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
+    writer.writerow(("status", "path", "evidence boundary", "related artifact"))
+    for status, path in zip(fields[::2], fields[1::2]):
+        kind, refs = evidence_for(path) if status != "D" else ("removed downstream", "")
+        writer.writerow((status, path, kind, refs))
+
+
+if __name__ == "__main__":
+    main()
