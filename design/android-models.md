@@ -61,11 +61,12 @@ three seconds for each second of speech even on the computer, so expect to wait 
   ending the app. The build for phone processors wrote the same words as the one for computers. After two seconds of silence it
   writes "okay", so it relies on h4x not sending silence. A second model with the same engine is Turkish.
 
-### Medium
+### Medium, left out
 
-- **LFM3-Audio 2B** (1.4 GB in two files, `audio.cpp`): 8.7 / 11.6 % in English, 1.9 / 14.0 % in Spanish, no Romanian, 1.5 GB of memory.
-  It also speaks, 38 voices in 19 languages, in about real time on a computer. Cohere Nano, small, does as well in 335 MB.
-- **Qwen3-ForcedAligner** (1.1 GB): says when each word of a given text was said. Not tried: Parakeet gives that with its text.
+- **LFM3-Audio 2B** for dictation: 8.7 / 11.6 % in English, 1.9 / 14.0 % in Spanish, no Romanian, 1.5 GB of memory. Cohere Nano, small, does
+  as well in 335 MB and runs on Blood STT, which this doesn't. As a voice it is in the app, below.
+- **Qwen3-ForcedAligner** (1.1 GB): says when each word of a given text was said. Nothing in h4x would use it: where that is needed,
+  Parakeet gives it with its text.
 
 ### Tried and left out
 
@@ -102,11 +103,12 @@ beside the phone's own voices. Measured on a computer with four threads, after t
 | PocketTTS Small | 47 to 112 MB | en | 0.2 s | 0.34 s (7M) | 111 MB (7M) |
 | Supertonic 3 | 193 MB | en es ro de fr it pt | a sentence at a time | 0.34 s | 220 MB |
 | NeuTTS Mini | 191 MB | en es de fr it pt | 1.0 s | 0.49 s | 297 MB |
+| LFM3-Audio 2B | 1.4 GB in two files | 18, not ro | 0.6 s | 0.72 s | 1,344 MB |
 | Kokoro 82M | 190 MB | en es fr it pt | 80 letters at a time | 0.73 s | 705 MB |
 
-All of them stop within 70 ms. A dictation model wrote down every sentence they were tested with, in English, Spanish and Romanian,
+All of them stop within 70 ms, LFM3 within 170. A dictation model wrote down every sentence they were tested with, in English, Spanish and Romanian,
 without a mistake. Kokoro makes a whole sentence before any of it sounds, and 14 seconds in one go take 1.7 GB, so it gets 80 letters at a
-time. It is the slowest of them and has the most speakers, 37. It needs eSpeak-ng, whose library is built for Android (`cpp/audio-espeak.patch`)
+time. It has the most speakers for the languages it knows, 37. It needs eSpeak-ng, whose library is built for Android (`cpp/audio-espeak.patch`)
 and whose data is made on a computer (`scripts/own/espeak.sh`). **Piper** left out: its converted file holds one English voice.
 
 Heavy on a phone but the same engine: Qwen3-TTS 0.6B (2 GB), OmniVoice (1.4 GB), Kitten TTS 2 (2.2 GB), VoxCPM2 (3 GB).

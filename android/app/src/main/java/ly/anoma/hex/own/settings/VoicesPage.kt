@@ -41,7 +41,7 @@ internal fun VoicesPage() {
     var said by remember { mutableStateOf<ReadAloud.State?>(null) }
     fun quiet() { trying?.stop(); trying = null; said = null }
     DisposableEffect(at) { onDispose { quiet() } }
-    LaunchedEffect(Unit) { all.forEach { model -> model.store.refresh(context); model.speakers.forEach { it.store?.refresh(context) } } }
+    LaunchedEffect(Unit) { all.forEach { model -> model.files.forEach { it.refresh(context) }; model.speakers.forEach { it.store?.refresh(context) } } }
 
     Label(stringResource(R.string.voices_about), size = 14, muted = true, mod = Modifier.padding(horizontal = 8.dp))
     Tabs(languages.map(::called), languages.indexOf(at)) { at = languages[it] }
@@ -73,9 +73,9 @@ internal fun VoicesPage() {
         val state by model.store.state.collectAsState()
         if (state == State.Ready || model.store.installed(context) != null)
             InstalledModel(model.name, R.string.voices_delete_effect, remove = {
-                quiet(); Voices.forget(); model.store.delete(context); model.speakers.forEach { it.store?.delete(context) }; revision++
+                quiet(); Voices.forget(); model.files.forEach { it.delete(context) }; model.speakers.forEach { it.store?.delete(context) }; revision++
             }, content = title) else title()
-        if (model.inOneGo) Label(stringResource(R.string.voices_slow), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
+        model.note?.let { Label(stringResource(it), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp)) }
         Card(Modifier.selectableGroup()) {
             model.speakers.filter { it.speaks(at) }.forEachIndexed { i, speaker ->
                 if (i > 0) Rule()
@@ -93,11 +93,11 @@ internal fun VoicesPage() {
 @Composable
 private fun SpeakerRow(model: VoiceModel, speaker: Speaker, on: Boolean, choose: () -> Unit) {
     val context = LocalContext.current
-    val file by model.store.state.collectAsState()
-    val extra = speaker.store?.state?.collectAsState()?.value
-    val here = remember(file, extra) { Voices.here(context, model, speaker) }
-    fun fetch() { listOfNotNull(model.store, speaker.store).filter { it.installed(context) == null }.forEach { it.download(context) } }
-    val busy = listOf(model.store to file, speaker.store to extra).firstOrNull { (store, state) -> store != null && state != null && state != State.Ready && state != State.Available }
+    val files = model.files + listOfNotNull(speaker.store)
+    val states = files.map { it.state.collectAsState().value }
+    val here = remember(states) { Voices.here(context, model, speaker) }
+    fun fetch() { files.filter { it.installed(context) == null }.forEach { it.download(context) } }
+    val busy = files.zip(states).firstOrNull { (_, state) -> state != State.Ready && state != State.Available }
     val note = when (val now = busy?.second) {
         is State.Loading -> stringResource(R.string.own_model_loading, now.percent, size(model.bytes))
         State.WaitingForWifi -> stringResource(R.string.own_model_wifi, size(model.bytes))
@@ -109,7 +109,7 @@ private fun SpeakerRow(model: VoiceModel, speaker: Speaker, on: Boolean, choose:
         else -> if (here) null else stringResource(R.string.voices_download)
     }
     ChoiceRow(speaker.name, note, on) { choose(); if (!here) fetch() }
-    if (on && busy?.second == State.WaitingForWifi) Action(stringResource(R.string.voices_mobile)) { busy.first?.useMobileData(context) }
+    if (on && busy?.second == State.WaitingForWifi) Action(stringResource(R.string.voices_mobile)) { busy.first.useMobileData(context) }
 }
 
 private val own = setOf("en", "es", "ro")
@@ -121,4 +121,16 @@ private val samples = mapOf(
     "de" to "Guten Morgen. Das Wasser kocht schon, das Fenster ist offen, und der erste Zug fährt um sieben Uhr fünfundzwanzig. Kommst du mit?",
     "fr" to "Bonjour. L’eau est déjà chaude, la fenêtre est ouverte et le premier train part à sept heures vingt-cinq. Tu viens avec moi ?",
     "it" to "Buongiorno. L’acqua bolle già, la finestra è aperta e il primo treno parte alle sette e venticinque. Vieni anche tu?",
-    "pt" to "Bom dia. A água já está a ferver, a janela está aberta e o primeiro comboio sai às sete e vinte e cinco. Queres vir?")
+    "pt" to "Bom dia. A água já está a ferver, a janela está aberta e o primeiro comboio sai às sete e vinte e cinco. Queres vir?",
+    "ar" to "صباح الخير. الماء يغلي، والنافذة مفتوحة، والقطار الأول ينطلق في السابعة وخمس وعشرين دقيقة. هل تريد أن تأتي معنا؟",
+    "da" to "Godmorgen. Vandet koger, vinduet er åbent, og det første tog kører klokken syv femogtyve. Vil du med?",
+    "el" to "Καλημέρα. Το νερό βράζει, το παράθυρο είναι ανοιχτό και το πρώτο τρένο φεύγει στις επτά και είκοσι πέντε. Θέλεις να έρθεις μαζί;",
+    "fi" to "Hyvää huomenta. Vesi kiehuu jo, ikkuna on auki, ja ensimmäinen juna lähtee kello seitsemän kaksikymmentäviisi. Haluatko tulla mukaan?",
+    "he" to "בוקר טוב. המים כבר רותחים, החלון פתוח, והרכבת הראשונה יוצאת בשבע עשרים וחמש. רוצה לבוא איתנו?",
+    "ja" to "おはようございます。お湯が沸いていて、窓は開いています。始発の電車は七時二十五分に出ます。一緒に行きませんか。",
+    "ko" to "좋은 아침이에요. 물이 끓고 있고 창문은 열려 있어요. 첫 기차는 일곱 시 이십오 분에 떠나요. 같이 갈래요?",
+    "nl" to "Goedemorgen. Het water kookt al, het raam staat open en de eerste trein vertrekt om vijf voor half acht. Ga je mee?",
+    "pl" to "Dzień dobry. Woda już się gotuje, okno jest otwarte, a pierwszy pociąg odjeżdża o siódmej dwadzieścia pięć. Chcesz pojechać z nami?",
+    "sv" to "God morgon. Vattnet kokar redan, fönstret är öppet och det första tåget går klockan sju och tjugofem. Vill du följa med?",
+    "tr" to "Günaydın. Su kaynıyor, pencere açık ve ilk tren yediyi yirmi beş geçe kalkıyor. Sen de gelmek ister misin?",
+    "zh" to "早上好。水已经开了，窗户开着，第一班火车七点二十五分出发。你想一起去吗？")

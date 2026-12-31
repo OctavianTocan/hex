@@ -138,7 +138,7 @@ ExternalProject_Add(audio_cpp
         -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM} -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON
         "-DCMAKE_C_FLAGS=${HEXENGLISH_FLAGS}" "-DCMAKE_CXX_FLAGS=${HEXENGLISH_FLAGS} -fvisibility-inlines-hidden"
         -DAUDIOCPP_DEPLOYMENT_BUILD=ON -DAUDIOCPP_MODEL_SET=custom
-        -DAUDIOCPP_MODELS=pocket_tts|pocket_tts_small|supertonic|neutts_mini|kokoro_tts|speaker_encoders -DAUDIOCPP_STATIC_ESPEAK=ON
+        -DAUDIOCPP_MODELS=pocket_tts|pocket_tts_small|supertonic|neutts_mini|kokoro_tts|lfm3_audio|speaker_encoders -DAUDIOCPP_STATIC_ESPEAK=ON
         -DAUDIOCPP_BUILD_C_API=ON -DAUDIOCPP_BUILD_C_API_STATIC=ON -DENGINE_ENABLE_OPENMP=OFF -DGGML_OPENMP=OFF
         -DENGINE_ENABLE_LLAMAFILE=OFF -DENGINE_ENABLE_NATIVE_CPU=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target audiocpp_static --parallel 4

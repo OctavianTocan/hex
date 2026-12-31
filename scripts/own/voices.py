@@ -2,11 +2,13 @@
 """Writes assets/models/voices.txt, the voices Read aloud can download, with each file's size and SHA-256 as Hugging Face has them.
 
 Usage: python3 -I scripts/own/voices.py
-A model's line: id, name, audio.cpp's family, what the model calls its language, languages, bytes, SHA-256, address.
+A model's line: id, name, audio.cpp's family, what the model calls its language, languages, bytes, SHA-256, address, and the last three
+again for one that comes in two files.
 Its speakers follow, each starting with ">": id, name, the one language it is for or "*", and for a voice in a file of its own bytes, SHA-256, address."""
 import json, pathlib, urllib.request
 
 REPO, REVISION = 'audio-cpp/audio.cpp-gguf', '0dc9c9307387635eb7731ae879671026c6994824'
+LFM3 = 'LiquidAI/LFM3-Audio-2B-GGUF', 'fcfae9027c00a6f3f872c48a841cfeb77e2b5a1c'
 OUT = pathlib.Path(__file__).resolve().parents[2] / 'android/app/src/main/assets/models/voices.txt'
 PHONON, POCKET, SMALL = 'Gradium-Phonon-GGUF', 'PocketTTS-GGUF', 'PocketTTS-Small-GGUF'
 
@@ -22,6 +24,12 @@ def small(size):
     at = f'{SMALL}/english-{size}'
     return (f'pocket-small-{size}', f'PocketTTS Small {size.upper()}', 'pocket_tts_small', '', 'en', f'{at}/english-{size}-f32.gguf', [('alba', 'Alba', '*', f'{at}/embeddings/alba.safetensors')])
 
+# What LFM3 calls its languages, but for English, of which it has two kinds.
+LFM3_SPEAKS = {'ar': 'arabic', 'da': 'danish', 'de': 'german', 'el': 'greek', 'en': 'american_english', 'es': 'spanish', 'fi': 'finnish', 'fr': 'french',
+               'he': 'hebrew', 'it': 'italian', 'ja': 'japanese', 'ko': 'korean', 'nl': 'dutch', 'pl': 'polish', 'pt': 'portuguese', 'sv': 'swedish',
+               'tr': 'turkish', 'zh': 'chinese'}
+
+# A file is a path in audio.cpp's own repository, or that of another repository, a revision there and a path.
 MODELS = [
     phonon('en', 'Phonon English', 'en'), phonon('es', 'Phonon Spanish', 'es'),
     phonon('de', 'Phonon German', 'de'), phonon('fr', 'Phonon French', 'fr'), phonon('it', 'Phonon Italian', 'it'), phonon('pt', 'Phonon Portuguese', 'pt'),
@@ -42,17 +50,27 @@ MODELS = [
       ('af_heart af_bella af_nicole af_alloy af_aoede af_jessica af_kore af_nova af_river af_sarah af_sky am_michael am_fenrir am_puck am_adam '
        'am_echo am_eric am_liam am_onyx am_santa bf_emma bf_alice bf_isabella bf_lily bm_george bm_daniel bm_fable bm_lewis '
        'ef_dora em_alex em_santa ff_siwis if_sara im_nicola pf_dora pm_alex pm_santa').split()]),
+    ('lfm3', 'LFM3-Audio', 'lfm3_audio', '', ' '.join(LFM3_SPEAKS), (*LFM3, 'LFM3-Audio-2B-Q4_0.gguf'),
+     [(f'{t}_{k}', {'female': 'Woman', 'male': 'Man'}[k] + also, l, None) for l, t, also in
+      [('en', 'american_english', ', American'), ('en', 'british_english', ', British')] + [(l, t, '') for l, t in LFM3_SPEAKS.items() if l != 'en']
+      for k in ('female', 'male')], (*LFM3, 'mmproj-LFM3-Audio-2B-Q8_0.gguf')),
 ]
 
-wanted = [p for m in MODELS for p in [m[5]] + [s[3] for s in m[6] if s[3]]]
+def at(file): return file if isinstance(file, tuple) else (REPO, REVISION, file)
+wanted = {}
+for m in MODELS:
+    for repo, revision, path in map(at, [m[5], *m[7:]] + [s[3] for s in m[6] if s[3]]): wanted.setdefault((repo, revision), []).append(path)
 facts = {}
-for i in range(0, len(wanted), 80):
-    ask = urllib.request.Request(f'https://huggingface.co/api/models/{REPO}/paths-info/{REVISION}', json.dumps({'paths': wanted[i:i + 80]}).encode(), {'Content-Type': 'application/json'})
-    for f in json.load(urllib.request.urlopen(ask, timeout=60)): facts[f['path']] = (str(f['size']), f['lfs']['oid'])
-def file(path): return [*facts[path], f'{REPO}/resolve/{REVISION}/{path}']
+for (repo, revision), paths in wanted.items():
+    for i in range(0, len(paths), 80):
+        ask = urllib.request.Request(f'https://huggingface.co/api/models/{repo}/paths-info/{revision}', json.dumps({'paths': paths[i:i + 80]}).encode(), {'Content-Type': 'application/json'})
+        for f in json.load(urllib.request.urlopen(ask, timeout=60)): facts[repo, f['path']] = (str(f['size']), f['lfs']['oid'])
+def file(of):
+    repo, revision, path = at(of)
+    return [*facts[repo, path], f'{repo}/resolve/{revision}/{path}']
 lines = []
-for id, name, family, tongue, languages, path, speakers in MODELS:
-    lines.append('\t'.join([id, name, family, tongue, languages, *file(path)]))
+for id, name, family, tongue, languages, path, speakers, *second in MODELS:
+    lines.append('\t'.join([id, name, family, tongue, languages, *file(path), *(x for s in second for x in file(s))]))
     lines += ['\t'.join(['>', *s[:3], *(file(s[3]) if s[3] else [])]) for s in speakers]
 OUT.write_text('\n'.join(lines) + '\n')
 print(len(MODELS), 'voices with', sum(len(m[6]) for m in MODELS), 'speakers')

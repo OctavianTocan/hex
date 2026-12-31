@@ -125,3 +125,42 @@ kokoro	Kokoro	kokoro_tts		en es fr it pt	189550976	9a4ca6176460cdc8c7845b804c0bb
 >	pf_dora	Dora	pt
 >	pm_alex	Alex	pt
 >	pm_santa	Santa	pt
+lfm3	LFM3-Audio	lfm3_audio		ar da de el en es fi fr he it ja ko nl pl pt sv tr zh	1049613856	112e4acb79be79dcd8df5749495614817e51c064cd9ca576aead02b64b2b7584	LiquidAI/LFM3-Audio-2B-GGUF/resolve/fcfae9027c00a6f3f872c48a841cfeb77e2b5a1c/LFM3-Audio-2B-Q4_0.gguf	337862080	26601e904245a85bd8f3cf320a629e897cfc01c1d09369e8b4fd951f13024d3e	LiquidAI/LFM3-Audio-2B-GGUF/resolve/fcfae9027c00a6f3f872c48a841cfeb77e2b5a1c/mmproj-LFM3-Audio-2B-Q8_0.gguf
+>	american_english_female	Woman, American	en
+>	american_english_male	Man, American	en
+>	british_english_female	Woman, British	en
+>	british_english_male	Man, British	en
+>	arabic_female	Woman	ar
+>	arabic_male	Man	ar
+>	danish_female	Woman	da
+>	danish_male	Man	da
+>	german_female	Woman	de
+>	german_male	Man	de
+>	greek_female	Woman	el
+>	greek_male	Man	el
+>	spanish_female	Woman	es
+>	spanish_male	Man	es
+>	finnish_female	Woman	fi
+>	finnish_male	Man	fi
+>	french_female	Woman	fr
+>	french_male	Man	fr
+>	hebrew_female	Woman	he
+>	hebrew_male	Man	he
+>	italian_female	Woman	it
+>	italian_male	Man	it
+>	japanese_female	Woman	ja
+>	japanese_male	Man	ja
+>	korean_female	Woman	ko
+>	korean_male	Man	ko
+>	dutch_female	Woman	nl
+>	dutch_male	Man	nl
+>	polish_female	Woman	pl
+>	polish_male	Man	pl
+>	portuguese_female	Woman	pt
+>	portuguese_male	Man	pt
+>	swedish_female	Woman	sv
+>	swedish_male	Man	sv
+>	turkish_female	Woman	tr
+>	turkish_male	Man	tr
+>	chinese_female	Woman	zh
+>	chinese_male	Man	zh

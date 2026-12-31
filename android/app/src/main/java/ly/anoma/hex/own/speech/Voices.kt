@@ -8,6 +8,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import ly.anoma.hex.R
 import ly.anoma.hex.speech.ModelStore
 import ly.anoma.hex.speech.SpeechModel
 
@@ -17,10 +18,14 @@ internal class Speaker(val id: String, val name: String, private val language: S
 }
 
 /** A voice from assets/models/voices.txt for reading aloud. [tongue] is what the model itself calls its language, for a family
- * that has to be told when it is opened. */
+ * that has to be told when it is opened. [second]: LFM3 comes in two files, and looks for one called "mmproj-" next to the first. */
 internal class VoiceModel(val id: String, val name: String, val family: String, val tongue: String, val languages: List<String>, val bytes: Long,
-                          val store: ModelStore, val speakers: List<Speaker>) {
+                          val store: ModelStore, private val second: ModelStore?, val speakers: List<Speaker>) {
+    /** What it needs whoever speaks. */
+    val files = listOfNotNull(store, second)
     fun speaks(language: String) = language in languages
+    /** What to know before choosing it. */
+    val note = when (family) { "kokoro_tts" -> R.string.voices_slow; "lfm3_audio" -> R.string.voices_large; else -> null }
     /** Kokoro makes a sentence in one go: nothing sounds until all of it is there, and every second of it takes another 100 MB.
      * So it gets a few words at a time. */
     val inOneGo = family == "kokoro_tts"
@@ -65,8 +70,10 @@ internal object Voices {
                 speakers += Speaker(id, part[2], part[3], store)
             } else if (line.isNotBlank()) {
                 speakers = ArrayList()
-                out += VoiceModel(part[0], part[1], part[2], part[3], part[4].split(' '), part[5].toLong(),
-                    ModelStore("voice-${part[0]}", part[5].toLong(), part[6], url(part[7]), "gguf", wifiFirst = true), speakers)
+                fun file(name: String, at: Int) = ModelStore(name, part[at].toLong(), part[at + 1], url(part[at + 2]), "gguf", wifiFirst = true)
+                val second = if (part.size > 8) file("mmproj-${part[0]}", 8) else null
+                out += VoiceModel(part[0], part[1], part[2], part[3], part[4].split(' '), part[5].toLong() + if (second != null) part[8].toLong() else 0,
+                    file("voice-${part[0]}", 5), second, speakers)
             }
         }
         return out
@@ -75,7 +82,7 @@ internal object Voices {
 
     /** Whether all it needs is on the phone. */
     fun here(context: Context, model: VoiceModel, speaker: Speaker) =
-        model.store.installed(context) != null && (speaker.store == null || speaker.store.installed(context) != null)
+        (model.files + listOfNotNull(speaker.store)).all { it.installed(context) != null }
 
     private fun kept(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     /** "model/speaker" for a language, or null for the phone's own voice. */
@@ -130,6 +137,7 @@ internal object Voices {
         uses++
         if (handle != 0L && held == model.id) return true
         drop()
+        if (model.files.any { it.verified(context) == null }) return false
         val file = model.store.verified(context) ?: return false
         fun room() = ActivityManager.MemoryInfo().also(context.getSystemService(ActivityManager::class.java)::getMemoryInfo)
             .let { !it.lowMemory && it.availMem > model.bytes + model.room }

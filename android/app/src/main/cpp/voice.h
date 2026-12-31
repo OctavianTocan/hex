@@ -20,6 +20,7 @@ public:
         voice->threads = threads;
         // These hear the language from the text or know it from the speaker, and refuse to be told another name for it.
         voice->told = family != "gradium_phonon" && family != "kokoro_tts" && family.rfind("pocket_tts", 0) != 0;
+        voice->byName = family == "lfm3_audio";
         if (audiocpp_registry_create(nullptr, &voice->registry) != AUDIOCPP_OK) return nullptr;
         Options load;
         if (!language.empty()) audiocpp_options_set(load.all, "language", language.c_str());
@@ -42,6 +43,7 @@ public:
         std::unique_ptr<audiocpp_request, decltype(&audiocpp_request_free)> ask(audiocpp_request_create(), audiocpp_request_free);
         if (!ask || audiocpp_request_set_text(ask.get(), text.c_str(), told && !language.empty() ? language.c_str() : nullptr) != AUDIOCPP_OK) return Failed;
         if (!file.empty()) audiocpp_request_set_option(ask.get(), "voice_embedding_file", file.c_str());
+        else if (!speaker.empty() && byName) audiocpp_request_set_voice_id(ask.get(), speaker.c_str());
         else if (!speaker.empty()) audiocpp_request_set_option(ask.get(), "voice_id", speaker.c_str());
         // The same start for every sentence, or a voice would sound a little different in each.
         audiocpp_request_set_option(ask.get(), "seed", "7");
@@ -120,4 +122,6 @@ private:
     int threads = 4;
     bool pulls = false;
     bool told = false;
+    /** It takes its speaker as a voice, not as an option. */
+    bool byName = false;
 };

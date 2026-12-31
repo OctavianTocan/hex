@@ -151,7 +151,8 @@ audio.cpp by ShugoAI LLC, which runs the voices that read aloud and compares voi
 (apache-2.0.txt), with ggml, cJSON, libyaml, SentencePiece, utf8proc and lz4 in it. Changes: it never looks for more backends in files.
 The voices, converted by audio.cpp's authors (https://huggingface.co/audio-cpp/audio.cpp-gguf) and downloaded only when you ask:
 Phonon by Gradium, CC BY-NC 4.0, not for commercial use; PocketTTS and PocketTTS Small by Kyutai, CC BY 4.0 (cc-by-4.0.txt);
-Supertonic 3 by Supertone, BigScience OpenRAIL-M; NeuTTS Mini by Neuphonic, NeuTTS Open License 1.1; Kokoro 82M by hexgrad, Apache License 2.0.
+Supertonic 3 by Supertone, BigScience OpenRAIL-M; NeuTTS Mini by Neuphonic, NeuTTS Open License 1.1; Kokoro 82M by hexgrad, Apache License 2.0;
+LFM3-Audio 2B by Liquid AI, LFM Open License 1.0.
 eSpeak-ng 1.52 by Jonathan Duddington, Reece H. Dunn and others, from https://github.com/espeak-ng/espeak-ng, which tells Kokoro how words
 sound. GNU General Public License 3 or later (gpl-3.0.txt). It is built into the app, so whoever passes the app on has to offer its source too:
 https://github.com/OctavianTocan/hex. Its data in assets/espeak was made by scripts/own/espeak.sh.
