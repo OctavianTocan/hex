@@ -1,12 +1,10 @@
 package ly.anoma.hex.own
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
 import androidx.core.graphics.ColorUtils
@@ -138,12 +136,21 @@ internal class BackgroundFrames(private val view: View, private val scene: Backg
     private var attached = false
     private var visible = true
     private var running = false
-    private val policy = SceneMotionSetting(view.context, ::refresh)
+    private var permitted = false
+    private var policyChecked = -1L
+    private val policy = SceneMotionSetting(view.context) { refresh(true) }
+    private fun readPolicy(now: Long, force: Boolean = false) {
+        // The observer refreshes on system changes; poll at most once a second while visible as a fallback.
+        if (force || policyChecked < 0 || now - policyChecked >= 1_000L) {
+            permitted = SceneMotionSetting.enabled(view.context); policyChecked = now
+        }
+    }
     private fun redraw() { view.background?.invalidateSelf(); view.invalidate() }
     private val tick = object: Runnable {
         override fun run() {
-            if (!eligible()) { running = false; if (clock.stop()) redraw(); return }
             val now = SystemClock.uptimeMillis()
+            readPolicy(now)
+            if (!eligible()) { running = false; if (clock.stop()) redraw(); return }
             clock.advance(now)
             redraw()
             view.postOnAnimationDelayed(this,clock.delay(now))
@@ -151,12 +158,13 @@ internal class BackgroundFrames(private val view: View, private val scene: Backg
     }
     private fun eligible() = backgroundMoves(scene, paused,
         attached && visible && view.isShown && view.windowVisibility == View.VISIBLE && view.width > 0 && view.height > 0,
-        ValueAnimator.areAnimatorsEnabled(), view.context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true)
+        permitted, false)
     fun attach() { attached = true; visible = true; policy.start(); view.post { refresh() } }
-    fun visibility(shown: Boolean) { visible = shown; refresh(); if (shown) view.post { refresh() } }
+    fun visibility(shown: Boolean) { val changed = visible != shown; visible = shown; refresh(changed && shown); if (shown) view.post { refresh() } }
     fun layout() { if (attached) { visible = view.isShown && view.windowVisibility == View.VISIBLE; refresh() } }
     fun touched(at: Long) { clock.touched(at); if (!running) refresh() }
-    fun refresh() {
+    fun refresh(forcePolicy: Boolean = false) {
+        readPolicy(SystemClock.uptimeMillis(),forcePolicy)
         if (!eligible()) {
             if (running) { running = false; view.removeCallbacks(tick) }
             if (clock.stop()) redraw()

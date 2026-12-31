@@ -94,6 +94,9 @@ internal object Backdrop {
                     if (recorded) {
                         val w = kotlin.math.ceil(width).toInt(); val h = kotlin.math.ceil(height).toInt()
                         layer.setPosition(0,0,w,h)
+                        // Within the plane budget, cache the actual rasterized scene as a compositing layer too.
+                        // Key feedback at full display rate then blends one unchanged scene instead of all its translucent paths.
+                        layer.setUseCompositingLayer(w.toLong()*h <= MAX_SCENE_LAYER_PIXELS,null)
                         val recording = layer.beginRecording(w,h)
                         try { art.draw(recording,0f,0f,width,height,time,touches,clock.sampledAt) }
                         finally { layer.endRecording() }
@@ -115,6 +118,7 @@ internal object Backdrop {
         override fun setAlpha(alpha: Int) = Unit
         override fun setColorFilter(filter: ColorFilter?) = Unit
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.OPAQUE
+        private companion object { const val MAX_SCENE_LAYER_PIXELS = 2_500_000L }
     }
 
     fun photo(context: Context): Bitmap? {

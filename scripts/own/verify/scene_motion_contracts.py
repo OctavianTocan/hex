@@ -7,6 +7,8 @@ assert 'Backdrop.of(context,sceneMotion,sceneClock,ime.engine::measureField)' in
 assert 'backgroundFrames?.touched(at)' in keyboard and 'clock.advance(now)' in frame and 'clock.touched(at)' in frame
 assert 'cache.matches(clock.revision,width,height,plane)' in backdrop and 'canvas.drawRenderNode(layer)' in backdrop and 'layer.beginRecording(w,h)' in backdrop
 assert 'art.draw(canvas,left,top,width,height,time,touches,clock.sampledAt)' in backdrop
+assert 'layer.setUseCompositingLayer(w.toLong()*h <= MAX_SCENE_LAYER_PIXELS,null)' in backdrop and 'MAX_SCENE_LAYER_PIXELS = 2_500_000L' in backdrop
+assert 'SceneMotionSetting(view.context) { refresh(true) }' in frame and 'SceneMotionSetting.enabled(view.context)' in frame and 'now - policyChecked >= 1_000L' in frame
 assert 'view.background?.invalidateSelf(); view.invalidate()' in frame and 'view.postOnAnimationDelayed(this,clock.delay(now))' in frame and 'policy.start()' in frame and 'policy.stop()' in frame
 cache=(src/'own/appearance/SceneRecordingCache.kt').read_text()
 assert 'KeyboardStats.consent?.takeIf { measure() }' in cache and 'session !== KeyboardStats.consent || !measure()' in cache and '5_000_000_000L' in cache
