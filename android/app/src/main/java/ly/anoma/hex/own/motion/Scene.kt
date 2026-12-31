@@ -172,6 +172,7 @@ internal enum class Scene(val title: Int) {
 
     private fun draw(canvas: Canvas, stage: Stage, heard: Heard) {
         if (stage.wide <= 0f || stage.high <= 0f) return
+        stage.motion.fit(stage.wide, stage.dp)
         val saved = canvas.save()
         canvas.clipRect(0f, 0f, stage.wide, stage.high)
         canvas.scale(1f, if (heard.mirror) -heard.scale else heard.scale, stage.wide / 2f, stage.middle)

@@ -232,14 +232,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val language = TextView(context)
     private val speech = TextView(context)
     private var slim = false
-    /** Standard and Compact: the scene has the whole strip, behind the controls too. */
+    /** Standard and Compact: the field is the whole strip. Radiance fills it, every other scene stays between the controls. */
     private var glow = false
     private fun glows() = !idle && !panel && (!slim || singleLine)
     private val singleLine get() = slim && !compact
     private var transcriptTail = ""
     private var fallback = R.string.keyboard_recording
 
-    /** Compact: the animation has the whole field. The words, once there are any, stand in front of it and it steps back. */
+    /** Compact: the animation is as large as in Standard. The words, once there are any, stand in front of it and it steps back. */
     private fun showWords() {
         speech.gravity = Gravity.CENTER_VERTICAL or Gravity.START
         speech.text = transcriptTail
@@ -560,12 +560,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             marginStart = side + if (hexKeyLeft) idleHex else 0
             marginEnd = side + if (hexKeyLeft) 0 else idleHex
         }
-        // The scene runs across the bar under the controls, with no separate sheet
-        // flashing behind it. Preserve the transcript layouts.
+        // Radiance runs across the bar under the controls, with no separate sheet
+        // flashing behind any scene. Preserve the transcript layouts.
         glow = glows()
         scope.open = glow
         collapsing = collapses()
         collapseKey.visibility = if (collapsing) VISIBLE else GONE
+        scope.between(this, if (collapsing) collapseFace else cancelFace, hexFace)
         collapseKey.layoutParams = LayoutParams(collapseWidth, -1, Gravity.START).apply { marginStart = side + cancelWidth }
         well.background?.alpha = if (panel || glow) 0 else 255
         well.layoutParams = (well.layoutParams as LayoutParams).apply {
@@ -575,7 +576,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             marginEnd = if (glow) px(FIELD) else side + cancelWidth + dp(4)
         }
         well.clipToOutline = !glow
-        // Over a scene that runs behind the controls the words keep clear of them. Elsewhere the field already does.
+        // In a field that runs behind the controls the words keep clear of them. Elsewhere the field already does.
         if (singleLine) speech.layoutParams = LayoutParams(-1, -1).apply {
             marginStart = if (glow) side + cancelWidth + collapseWidth - px(FIELD) + dp(4) else dp(14)
             marginEnd = if (glow) side + cancelWidth - px(FIELD) + dp(4) else dp(14)

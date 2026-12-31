@@ -92,6 +92,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         }
         addView(keyboardKey, LayoutParams(dp(SIDE), -1, Gravity.START))
         addView(rightKey, LayoutParams(dp(SIDE), -1, Gravity.END))
+        scope.between(this, keyboardKey.getChildAt(0), rightKey.getChildAt(0))
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         status(SpeechPhase.Idle, "")
     }
