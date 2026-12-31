@@ -190,7 +190,7 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild.cmake {
             arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
-            targets += listOf("hexspeech", "hexenglish", "hexwords", "hexvoice", "hexfreya")
+            targets += listOf("hexspeech", "hexenglish", "hexwords", "hexvoice", "hexfreya", "hexannotate")
         }
     }
     externalNativeBuild.cmake {

@@ -1281,8 +1281,8 @@ mod native_text {
     }
 }
 
-/// Arial (Windows' Helvetica) from the system fonts, through `ab_glyph`.
-#[cfg(target_os = "windows")]
+/// Arial (Windows' Helvetica) from the system fonts, through `ab_glyph`. Our own: Android's Roboto the same way.
+#[cfg(any(target_os = "windows", target_os = "android"))]
 mod native_text {
     use ab_glyph::{Font, FontVec, PxScale, ScaleFont};
     use std::sync::OnceLock;
@@ -1290,6 +1290,17 @@ mod native_text {
     fn font(bold: bool) -> Option<&'static FontVec> {
         static REGULAR: OnceLock<Option<FontVec>> = OnceLock::new();
         static BOLD: OnceLock<Option<FontVec>> = OnceLock::new();
+        #[cfg(target_os = "android")]
+        let load = |name: &str| {
+            let dir = std::env::var_os("ANDROID_ROOT").unwrap_or_else(|| "/system".into());
+            let bytes = std::fs::read(std::path::Path::new(&dir).join("fonts/Roboto-Regular.ttf"));
+            let mut font = FontVec::try_from_vec(bytes.ok()?).ok()?;
+            // One file holds every weight.
+            let weight = if name == "arialbd.ttf" { 700.0 } else { 400.0 };
+            ab_glyph::VariableFont::set_variation(&mut font, b"wght", weight);
+            Some(font)
+        };
+        #[cfg(target_os = "windows")]
         let load = |name: &str| {
             let dir = std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into());
             let bytes = std::fs::read(std::path::Path::new(&dir).join("Fonts").join(name)).ok()?;
@@ -1358,7 +1369,7 @@ fn text_width(text: &str, size: f32, bold: bool) -> f32 {
     if let Some((_, line)) = native_text::line(text, size, bold) {
         return line.get_typographic_bounds().width as f32;
     }
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "android"))]
     if let Some(width) = native_text::width(text, size, bold) {
         return width;
     }
@@ -1378,7 +1389,11 @@ fn draw_text(
     if text.is_empty() || size <= 0.0 {
         return;
     }
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[cfg(any(
+        target_os = "macos",
+        target_os = "windows",
+        target_os = "android"
+    ))]
     if let Some((width, height, pixels)) = native_text::mask(text, size, bold) {
         for py in 0..height {
             for px in 0..width {

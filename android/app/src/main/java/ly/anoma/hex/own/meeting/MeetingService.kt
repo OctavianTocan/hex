@@ -1,7 +1,6 @@
 package ly.anoma.hex.own
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,9 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
-import android.media.AudioFormat
 import android.media.AudioRecord
-import android.media.MediaRecorder
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -29,12 +26,7 @@ import ly.anoma.hex.R
 import ly.anoma.hex.own.MeetingRules.Control
 import ly.anoma.hex.own.MeetingRules.Hold
 import ly.anoma.hex.own.MeetingRules.RATE
-import ly.anoma.hex.speech.LocalSpeech
 import ly.anoma.hex.speech.SpeechModel
-import ly.anoma.hex.speech.SpeechPreferences
-import ly.anoma.hex.speech.SpokenText
-import ly.anoma.hex.speech.VoiceTrack
-import ly.anoma.hex.speech.speechSpan
 
 /** Records a meeting from the phone's microphone and writes its words, in a process of its own, so that nothing the keyboard does
  * ends it. It starts only from [MeetingActivity], after a tap; it never starts itself again. One thread listens and one writes:
@@ -121,7 +113,6 @@ class MeetingService : Service() {
     }
 
     /** Fills the file. Every way out of here leaves a whole one behind and lets the writer finish. */
-    @SuppressLint("MissingPermission")
     private fun listen(id: String) {
         var error: String? = null
         try {
@@ -141,17 +132,17 @@ class MeetingService : Service() {
                         if (now.stopping) break
                         if (!now.open) {
                             // Closed, not only ignored: Android's microphone sign goes out and dictation can have it.
-                            record?.let(::close); record = null
+                            record?.let(MeetingWords::close); record = null
                             why = if (Hold.Person in now.holds) "paused" else "dictation"
                             synchronized(monitor) { if (!control.open && !control.stopping) monitor.wait(1_000) }
                             if (limits(id)) break
                             continue
                         }
-                        val mic = record ?: open()?.also { record = it; reopened = true }
+                        val mic = record ?: MeetingWords.listen()?.also { record = it; reopened = true }
                         val n = mic?.read(block, 0, block.size) ?: -1
                         if (n <= 0) {
                             // Taken away or not there yet: again and again, more slowly, for as long as the meeting lasts.
-                            record?.let(::close); record = null
+                            record?.let(MeetingWords::close); record = null
                             why = "microphone"
                             synchronized(monitor) { if (control.open) monitor.wait(wait) }
                             wait = (wait * 2).coerceAtMost(RETRY_MOST)
@@ -181,7 +172,7 @@ class MeetingService : Service() {
                         }
                     }
                 } finally {
-                    record?.let(::close)
+                    record?.let(MeetingWords::close)
                     hush(false, written)
                     file.setLength(MeetingRules.HEADER + written * 2)
                     file.seek(0); file.write(MeetingRules.header(written * 2)); file.fd.sync()
@@ -193,25 +184,6 @@ class MeetingService : Service() {
         runCatching { save(MeetingState.Transcribing, synchronized(monitor) { committed }, System.currentTimeMillis(), error) }
         main.post { tell(); notifyAgain() }
     }
-
-    @SuppressLint("MissingPermission")
-    private fun open(): AudioRecord? {
-        val least = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val record = try {
-            AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
-                .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                // Five seconds, for a phone that is busy with something else.
-                .setBufferSizeInBytes(maxOf(least, RATE * 2 * 5)).build()
-        } catch (_: UnsupportedOperationException) { return null }
-        try {
-            if (record.state == AudioRecord.STATE_INITIALIZED) record.startRecording()
-            if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) return record
-        } catch (_: IllegalStateException) {}
-        record.release()
-        return null
-    }
-    private fun close(record: AudioRecord) { runCatching { record.stop() }; record.release() }
 
     private var hushedAt = -1L
     /** A call or another app has the microphone: Android sends silence, and the person should know. Only the listener's thread. */
@@ -242,8 +214,7 @@ class MeetingService : Service() {
     /** Writes the words of what the listener has put in the file, piece by piece. A piece that fails while the meeting goes on is
      * tried again with the next batch; at the end it is said, and the sound stays for another try. */
     private fun transcribe(id: String, start: Long) {
-        val speech = LocalSpeech(applicationContext)
-        val options = SpeechPreferences(this).options(false)
+        val words = MeetingWords(this)
         var done = start
         var error: String? = null
         while (true) {
@@ -256,18 +227,9 @@ class MeetingService : Service() {
             try {
                 RandomAccessFile(store.audio(id), "r").use { file ->
                     while (synchronized(monitor) { !yielding }) {
-                        val to = MeetingRules.cut(done, ready, ending, if (!ending && synchronized(monitor) { reading() }) MeetingRules.LIVE_PIECE else MeetingRules.PIECE) { a, b -> quietest(file, a, b) }
+                        val to = MeetingRules.cut(done, ready, ending, if (!ending && synchronized(monitor) { reading() }) MeetingRules.LIVE_PIECE else MeetingRules.PIECE) { a, b -> MeetingWords.quietest(file, a, b) }
                         if (to < 0) break
-                        val pcm = read(file, done, to)
-                        val track = VoiceTrack(quietInput = false)
-                        for (at in 0 until pcm.size - 639 step 640) track.observe(pcm, at, 640)
-                        val text = if (track.edges.first < 0) "" else {
-                            val span = speechSpan(track.edges.first, track.edges.last, pcm.size)
-                            val part = pcm.copyOfRange(span.first, span.last + 1).let { if (it.size < RATE) it.copyOf(RATE) else it }
-                            val heard = speech.decode(part, part.size, options)
-                            SpokenText.format(checkNotNull(heard.text), heard.spoken?.let(options::writtenIn) ?: options)
-                        }
-                        store.append(id, MeetingRules.Line(done, to, text))
+                        store.append(id, MeetingRules.Line(done, to, words.write(file, done, to)?.text.orEmpty()))
                         done = to
                     }
                 }
@@ -297,23 +259,6 @@ class MeetingService : Service() {
         if (!wav.exists()) return
         val done = store.small(id).exists() || MeetingSound.shrink(wav, store.small(id)) { synchronized(monitor) { !yielding } }
         if (done) { wav.delete(); runCatching { meeting?.let(store::save) } }
-    }
-    private fun read(file: RandomAccessFile, from: Long, to: Long): ShortArray {
-        val bytes = ByteArray(((to - from) * 2).toInt())
-        file.seek(MeetingRules.HEADER + from * 2); file.readFully(bytes)
-        return ShortArray(bytes.size / 2).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
-    }
-    /** The middle of the quietest 200 ms. */
-    private fun quietest(file: RandomAccessFile, from: Long, to: Long): Long {
-        val pcm = read(file, from, to)
-        val wide = RATE / 5
-        var best = Long.MAX_VALUE; var at = 0
-        for (i in 0..pcm.size - wide step RATE / 50) {
-            var sum = 0L
-            for (k in i until i + wide) sum += Math.abs(pcm[k].toInt())
-            if (sum < best) { best = sum; at = i }
-        }
-        return from + at + wide / 2
     }
 
     /** Android gives a service without the microphone three minutes. What is left is written when the meetings are opened again. */

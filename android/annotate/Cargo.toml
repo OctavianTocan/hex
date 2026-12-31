@@ -1,0 +1,27 @@
+# Our own: the desktop's annotation code for Annotate on the phone (own/annotate/), so that both write the same packages.
+# src/ links to the files of crates/capture and crates/router that need no screen and no settings of a desktop. The rest is ours:
+# lib.rs, and the few things those files ask of others in handoff.rs, routing.rs and transcribe.rs.
+[package]
+name = "hexannotate"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+anyhow = "1.0.104"
+png = "0.18.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+webp = { version = "0.3.1", default-features = false }
+
+[target.'cfg(target_os = "android")'.dependencies]
+ab_glyph = "0.2.32"
+
+[profile.release]
+strip = "debuginfo"
+
+[workspace]

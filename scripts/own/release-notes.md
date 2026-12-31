@@ -1,3 +1,3 @@
-after: 29978302
-- New: LFM3-Audio can read aloud: a woman and a man for each of 18 languages, and British ones too. It takes 1.4 GB and wants a very fast phone.
-- Better: Being short of memory no longer sends a dictation to an older engine. Blood STT then hears a long recording piece after piece, which takes much less.
+after: 29978358
+- New: Annotate. Talk about any app and draw on it. You get pictures with your marks and your words, to share with a chat or a coding agent. It is in the keyboard's top bar and in Quick Settings.
+- New: An annotation from the phone is the same kind of folder that the desktop app writes.

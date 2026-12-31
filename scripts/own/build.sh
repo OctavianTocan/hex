@@ -30,7 +30,7 @@ if [ -z "${builder:-}" ]; then
   (cd "$root/android" && ./gradlew --console=plain -q -Dorg.gradle.java.home="$JAVA_HOME" "${ask[@]}")
 else
   # What is no longer in the repository goes there too; what Gradle keeps for the next time stays.
-  g archive HEAD android resources/audio/sounds | tailscale ssh "$builder" "mkdir -p hex-own-build && cd hex-own-build && rm -rf android/app/src resources && tar x"
+  g archive HEAD android resources/audio/sounds crates/capture/src crates/router/src | tailscale ssh "$builder" "mkdir -p hex-own-build && cd hex-own-build && rm -rf android/app/src android/annotate crates resources && tar x"
   tailscale ssh "$builder" "cd hex-own-build/android && mkdir -p ${history%/*} && cat > $history" < "$root/android/$history"
   tar c -C "$root/android" "$ears" | tailscale ssh "$builder" "cd hex-own-build/android && rm -rf $ears && tar x"
   tailscale ssh "$builder" "cd hex-own-build/android && rm -rf app/build/outputs/apk && export ANDROID_HOME=\$HOME/Android/Sdk JAVA_HOME=\$HOME/opt/jdk-21 && ./gradlew --no-daemon --console=plain -q $(printf '%q ' "${ask[@]}")" < /dev/null
