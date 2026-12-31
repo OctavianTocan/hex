@@ -38,6 +38,15 @@ Changed by h4x on 30 December 2026:
 - `ears/any.blood`: `Model.timed`, when each word was said, for Parakeet. Same words, same starts as transcribe.cpp for 95 of 100 words.
 - `bench/h4x.blood`, `app/try.cpp`: new, for comparing and for trying the door on a computer.
 
-It is compiled for processors with the dot product (`SDOT` in `ears/cpu.blood`, which the script switches on in a copy); others aren't
-offered it. To run it on an ARM processor without a phone: `blood build bench.h4x.main --target android-arm64 --emit ir`, then link the parts
-with the NDK's clang and `-static`, and start it with `qemu-aarch64-static -cpu max`.
+Android ships two math builds of this same source, not a second model or recognition engine.
+`libhexears.so` links the Cortex-A76 / SDOT build; on baseline ARMv8-A (or if CPU features in
+`/proc/cpuinfo` cannot be read), the app loads `libhexearsbase.so`, which links the generic ARMv8-A
+build without SDOT. Its bridge never loads the fast library. Run `scripts/own/verify/arm64_ears.py`
+against the actual NDK-built libraries to check both dependency pairs and the dot-product instructions.
+The private release includes both. Freya Miskal's different model architecture is a separate limitation.
+
+For an Android ARM smoke test without a phone, build `bench.h4x.main --target android-arm64 --emit ir`
+with `BLOOD_CPU=generic` and SDOT disabled in `ears/cpu.blood`. Link the generated parts with the NDK's
+clang (`-static -Wl,--gc-sections -lm -ldl`) and start with `qemu-aarch64-static -cpu cortex-a53`.
+Use the same model, PCM, detectors, language, hints and thread count as the fast comparison with
+`-cpu max`. Emulator wall-clock timings are not phone latency.

@@ -33,8 +33,8 @@ internal object Ears {
 
     private fun kept(context: Context) = context.getSharedPreferences("own-ears", Context.MODE_PRIVATE)
 
-    /** The app has it (scripts/own/ears.sh) and the processor can run it. */
-    val offered get() = BuildConfig.EARS && Language.able
+    /** Both arm64 builds are bundled together; even unreadable CPU flags use baseline ARMv8-A safely. */
+    val offered get() = BuildConfig.EARS
     fun on(context: Context) = shown ?: kept(context).getBoolean(ON, true).also { shown = it }
     fun choose(context: Context, on: Boolean) {
         kept(context).edit { clear(); putBoolean(ON, on) }
@@ -48,7 +48,6 @@ internal object Ears {
     /** Why the older engine has [model] now, null while this one does. */
     fun instead(context: Context, model: String) = when {
         !BuildConfig.EARS -> Instead.NotIncluded
-        !Language.able -> Instead.Unsupported
         !on(context) -> Instead.Off
         broken(context) -> Instead.Ended
         mark(model) in refused(context) -> Instead.Failed
@@ -102,7 +101,7 @@ internal object Ears {
     fun free(session: Long) = Native.close(session)
 
     private object Native {
-        init { System.loadLibrary("hexears") }
+        init { System.loadLibrary(if (Language.able) "hexears" else "hexearsbase") }
         external fun open(path: ByteArray, assets: AssetManager?, vad: ByteArray, more: ByteArray, threads: Int, cores: Long): Long
         external fun close(session: Long)
         external fun cancel(job: Long)
@@ -112,7 +111,7 @@ internal object Ears {
 
 /** Why an older engine wrote a dictation, or would. */
 internal enum class Instead(val why: String) {
-    NotIncluded("Blood STT is not included in this build"), Unsupported("this processor cannot run Blood STT"),
+    NotIncluded("Blood STT is not included in this build"),
     Off("Blood STT is off"), Ended("Blood STT ended the app twice"),
     Failed("Blood STT failed with this model")
 }

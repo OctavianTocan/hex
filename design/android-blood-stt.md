@@ -3,7 +3,11 @@
 Plan, 30 December 2026. Asked for by Tavi: Blood STT becomes the only engine that turns speech into text, with no switch and no
 fallback. What was read, what was run and what is only intended is said each time.
 
-## Where it stands, 31 December
+## December 31 follow-up: what actually ran
+
+The historical table below is a same-file comparison on a computer. Separately, [the Android 13 phone run](../android/ime-lab/memory/2026-12-31.md) reports repeated real speech-service requests, decoder switches, and memory use with synthetic audio. Build 29978921 keeps verified model weights across native errors and reports which fallback was used. The Android package now builds baseline ARM64 and accelerated math from the same Blood source; [the CPU replay](../android/ime-lab/memory/2026-12-31-arm64.md) distinguishes instruction compatibility from recognition quality. Freya Miskal still needs its own native decoder. No full proof of all accents, noise, hardware or settings is claimed.
+
+## Original port notes, 31 December
 
 Blood STT is the default, on by itself for everybody who never touched its switch, and reads every model of the list but Freya Miskal, and the
 Whisper Tiny inside the app. whisper.cpp and transcribe.cpp are still there and step in when it fails or
