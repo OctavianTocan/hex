@@ -145,6 +145,8 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
         val companion=buddy!=TypingBuddy.Off
         val sampleWord=if(companion){
             val page=ly.anoma.hex.keyboard.KeyboardPage(language,false,false,false,false,ly.anoma.hex.keyboard.EnterKey.from(null),
+                numberRow=numberRow,swiftKey=typing.swiftKeyLayout,
+                currency=if(typing.localCurrency)ly.anoma.hex.keyboard.LocalCurrency.local()else null,
                 compactGerman=typing.compactGerman,hungarianQwerty=typing.hungarianQwerty)
             BuddyPreviewSample.keys(language,page.lines)
         }else when(language.code){
