@@ -37,7 +37,7 @@ import ly.anoma.hex.R
 @Composable
 internal fun BuddyGallery(selected:TypingBuddy, choose:(TypingBuddy)->Unit) {
     Label(stringResource(R.string.typing_buddies_help), size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
-    Card { Entry(stringResource(R.string.buddy_off),stringResource(R.string.buddy_off_help), value=if(selected==TypingBuddy.Off) "✓" else "") { choose(TypingBuddy.Off) } }
+    Card { Entry(stringResource(R.string.buddy_off),stringResource(R.string.buddy_off_help), value=if(selected==TypingBuddy.Off) "✓" else "",action={ choose(TypingBuddy.Off) }) }
     Label(stringResource(selected.description),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
     val painter=remember{BuddyPainter()}
     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
