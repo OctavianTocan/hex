@@ -242,12 +242,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private fun glows() = !idle && !floatingRecording() && !panel && (!slim || singleLine)
     private val singleLine get() = slim && !compact
     private var transcriptTail = ""
+    private var compactWordsLook:ly.anoma.hex.own.CompactWordsLook?=null
     private var fallback = R.string.keyboard_recording
 
     /** Compact: the animation is as large as in Standard. The words, once there are any, stand in front of it and it steps back. */
     private fun showWords() {
-        speech.gravity = Gravity.CENTER_VERTICAL or Gravity.START
-        speech.text = transcriptTail
+        val selected=Moves.of(context).compactWords
+        if(compactWordsLook!=selected){compactWordsLook=selected;CompactSpeechText.apply(speech,color(R.color.ink),color(R.color.keyboard),look=selected)}
+        CompactSpeechText.update(speech,transcriptTail,selected)
         val back = CompactSpeechText.sceneAlpha(transcriptTail,scope)
         if (!floatingRecording() && scope.alpha != back) scope.animate().alpha(back).setDuration(220).start()
     }
@@ -1075,7 +1077,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 if (singleLine) {
                     transcriptTail = ""
                     // A soft edge in the keyboard's colour keeps the words clear of whatever moves behind them.
-                    CompactSpeechText.apply(speech,color(R.color.ink),color(R.color.keyboard))
+                    compactWordsLook=Moves.of(context).compactWords
+                    CompactSpeechText.apply(speech,color(R.color.ink),color(R.color.keyboard),look=compactWordsLook!!)
                 }
             }
             language.visibility = if (slim && !singleLine) VISIBLE else GONE

@@ -46,7 +46,7 @@ import kotlin.math.*
  * Expanding never resizes the bubble's WindowManager surface, which Android otherwise animates independently.
  * Transparent space between actions belongs to the underlying app, not an invisible menu rectangle. */
 internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction)->Unit,private val failed:()->Unit) {
-    private val context=service.overlayWindowContext();private val look=AnywhereLook(context)
+    private val context=service.overlayWindowContext().also(Themes::wear);private val look=AnywhereLook(context)
     private val windows=context.getSystemService(WindowManager::class.java)
     private fun dp(value:Int)=(value*context.resources.displayMetrics.density).roundToInt()
     private val mask=WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.mandatorySystemGestures()
@@ -82,6 +82,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     private var share=0f;private var effect=0f;private var spatialShare=0f
     private var hovered:Int?=null
     private var mounted=false;private var menuMounted=false
+    private val themeChanged:()->Unit={if(mounted)layout(false)}
     private fun bodyGlyph(semantic:Int)=PhoneGlyphView(context,semantic).apply{
         scaleType=ImageView.ScaleType.CENTER_INSIDE;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -328,7 +329,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     }
     fun hide(){
         cancel();dropMenu();placed=null;bodyPaint=emptyList()
-        if(mounted){mounted=false;runCatching{windows.removeViewImmediate(root)}}
+        if(mounted){mounted=false;Themes.unwatch(themeChanged);runCatching{windows.removeViewImmediate(root)}}
     }
     private fun setFrame(p:WindowManager.LayoutParams,b:PillPlacement.Box){p.x=b.x;p.y=b.y;p.width=b.w;p.height=b.h}
     private fun layout(rebuild:Boolean,opening:Boolean=false) {
@@ -341,7 +342,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         try {
             // Expanding and collapsing never call updateViewLayout on this surface. Android cannot apply
             // a move animation to the real button as a side effect of showing another window.
-            if(!mounted||placed!=idle){setFrame(params,idle);if(mounted)windows.updateViewLayout(root,params)else{windows.addView(root,params);mounted=true};placed=idle}
+            if(!mounted||placed!=idle){setFrame(params,idle);if(mounted)windows.updateViewLayout(root,params)else{windows.addView(root,params);mounted=true;Themes.watch(themeChanged)};placed=idle}
             val recolored=updateBody()
             if(!expanded)return
             val actions=look.menuActions

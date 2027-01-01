@@ -118,6 +118,8 @@ look.phone_corner_language	Appearance	Phone	Optional Apple-inspired visual chang
 look.phone_rounded_top	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
 look.phone_emoji_search_first	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
 look.typing_buddy	Appearance	Buddies	Optional visual companion preview.
+look.buddy_microphone	Appearance	Buddies	Optional microphone decoration; no extra capture.
+look.buddy_typing_effects	Appearance	Buddies	Independent companion typing animation choice.
 look.background_scene	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
 look.scene_speed	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
 look.scene_strength	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
@@ -193,6 +195,14 @@ voice.floating_rail_height	FloatingAppearance		The actual draggable recording su
 voice.floating_rail_text	FloatingAppearance		The actual draggable recording surface and preview; not another model.
 voice.floating_rail_shape	FloatingAppearance		The actual draggable recording surface and preview; not another model.
 voice.floating_rail_transition	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+voice.floating_controls_shape	FloatingAppearance		Shared visual shape of the floating primary controls; actions unchanged.
+voice.compact_text_size	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
+voice.compact_text_font	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
+voice.compact_text_weight	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
+voice.compact_text_color	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
+voice.compact_text_opacity	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
+voice.compact_text_align	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
+voice.compact_text_motion	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
 voice.floating_opacity	FloatingAppearance		The actual draggable recording surface and preview; not another model.
 live_text.enabled	Scene		Where spoken text appears and how it moves.
 live_text.style	Live		Where spoken text appears and how it moves.

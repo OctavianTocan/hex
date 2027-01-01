@@ -315,6 +315,14 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `voice.floating_rail_text` | 85 to 120 percent | `100` |  |
 | `voice.floating_rail_shape` | `"capsule"`, `"soft"`, `"rounded"` | `"capsule"` |  |
 | `voice.floating_rail_transition` | `true` or `false` | `true` |  |
+| `voice.floating_controls_shape` | `"matched"`, `"soft"`, `"expressive"` | `"matched"` |  |
+| `voice.compact_text_size` | 85 to 140 percent | `100` |  |
+| `voice.compact_text_font` | `"keyboard"`, `"inter"`, `"system"` | `"keyboard"` |  |
+| `voice.compact_text_weight` | `"follow"`, `"normal"`, `"medium"`, `"semibold"`, `"bold"` | `"follow"` |  |
+| `voice.compact_text_color` | `"ink"`, `"accent"`, `"quiet"` | `"ink"` |  |
+| `voice.compact_text_opacity` | 70 to 100 percent | `100` | Raised if needed to keep the recognized words legible |
+| `voice.compact_text_align` | `"start"`, `"center"`, `"end"` | `"start"` |  |
+| `voice.compact_text_motion` | `"still"`, `"fade"`, `"rise"` | `"still"` |  |
 | `voice.floating_opacity` | 65 to 100 percent | `100` | Floating microphone and undocked collapsed bar surface opacity; labels and icons stay opaque |
 
 ## [live_text]

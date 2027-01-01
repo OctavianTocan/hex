@@ -23,6 +23,8 @@ import android.content.res.ColorStateList
 import android.widget.ImageView
 import ly.anoma.hex.own.Moves
 import ly.anoma.hex.own.FloatingRailShape
+import ly.anoma.hex.own.CompactWordsLook
+import ly.anoma.hex.own.FloatingControlShape
 import ly.anoma.hex.own.SceneMotionSetting
 import ly.anoma.hex.speech.SpeechPhase
 import ly.anoma.hex.useInter
@@ -43,11 +45,14 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     private var size = -1; private var opacity = -1; private var phase = SpeechPhase.Idle
     private var railHeight = -1; private var railText = -1; private var railShape: FloatingRailShape? = null
     private var resultMode = false
+    private var wordsLook:CompactWordsLook?=null
+    private var controlShape:FloatingControlShape?=null
+    private var palette:List<Int> = emptyList()
     private var transition = true
     private var retireFinishHold: (() -> Unit)? = null
     private fun control(icon: ImageView, shape: VoiceShape, colorId: Int, strong: Boolean = false, action: () -> Unit): View =
         barKey(context,icon,shape,action).apply {
-            (this as ViewGroup).getChildAt(0).background=VoiceFace(context,shape,color(colorId),if(strong)VoiceFace.STRONG else VoiceFace.SOFT)
+            (this as ViewGroup).getChildAt(0).background=VoiceFace(context,shape,color(colorId),if(strong)VoiceFace.STRONG else VoiceFace.SOFT,color(R.color.ink))
             icon.imageTintList=ColorStateList.valueOf(color(R.color.ink))
         }
     private val mic = control(PhoneGlyphView(context,R.drawable.ic_own_dictate), VoiceShape.Scallop, R.color.modifier) {
@@ -146,7 +151,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         val switched = (phase == SpeechPhase.Idle) != (next == SpeechPhase.Idle)
         if (switched || next == SpeechPhase.Transcribing) retireFinishHold?.invoke()
         val opening = phase == SpeechPhase.Idle && next != SpeechPhase.Idle || next == SpeechPhase.Opening
-        if (opening || next == SpeechPhase.Idle) { scope.animate().cancel(); scope.clear(); label.text = ""; scope.alpha = 1f }
+        if (opening || next == SpeechPhase.Idle) { scope.animate().cancel(); scope.clear(); label.animate().cancel();label.alpha=1f;label.translationY=0f;label.text = ""; scope.alpha = 1f }
         phase = next
         val idle = next == SpeechPhase.Idle
         mic.visibility = if (idle) View.VISIBLE else View.GONE
@@ -176,13 +181,13 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         done.isEnabled=true;done.alpha=1f;done.contentDescription=context.getString(R.string.anywhere_copy)
         refreshBuddy()
         cancel.contentDescription=context.getString(R.string.quick_close)
-        label.ellipsize=TextUtils.TruncateAt.END;label.text="$caption · "+words.take(160).dropLastWhile{it.isHighSurrogate()}.replace('\n',' ')
+        label.animate().cancel();label.alpha=1f;label.translationY=0f;label.ellipsize=TextUtils.TruncateAt.END;label.text="$caption · "+words.take(160).dropLastWhile{it.isHighSurrogate()}.replace('\n',' ')
         well.isClickable=choices;if(choices)well.setOnClickListener{actions?.chooseResult?.invoke()}else well.setOnClickListener(null)
         well.contentDescription="$caption. $words"+(if(choices)". "+context.getString(R.string.anywhere_result_switch)else "")
     }
 
     fun heard(words: String) {
-        label.text = CompactSpeechText.tail(words)
+        CompactSpeechText.update(label,CompactSpeechText.tail(words),wordsLook?:moves.compactWords)
         val shade = CompactSpeechText.sceneAlpha(label.text,scope)
         if (transition && SceneMotionSetting.enabled(context)) scope.animate().alpha(shade).setDuration(220).start()
         else scope.alpha = shade
@@ -200,8 +205,10 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     /** A settings-only sample of the actual view; it has no action callbacks and cannot start a capture. */
     fun preview(recording: Boolean, sample: String) {
         check(actions == null)
-        clear()
-        if (recording) { status(SpeechPhase.Listening, animate = false); heard(sample); level(.48f) }
+        if(recording){
+            if(phase==SpeechPhase.Idle)status(SpeechPhase.Listening,animate=false)
+            heard(sample);level(.48f)
+        }else if(phase!=SpeechPhase.Idle)clear()
     }
     fun clear() {
         retireFinishHold?.invoke(); cancel.isPressed = false
@@ -209,28 +216,61 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         mic.alpha = 1f; activeSurface.alpha = 1f
     }
     override fun onDetachedFromWindow() { clear(); super.onDetachedFromWindow() }
+    private fun faceShape(key:View,style:FloatingControlShape)=when {
+        key===mic -> VoiceShape.Scallop
+        key===collapse -> VoiceShape.Round
+        style==FloatingControlShape.Matched -> VoiceShape.Round
+        style==FloatingControlShape.Soft -> VoiceShape.Square
+        key===done -> VoiceShape.Square
+        else -> VoiceShape.Scallop
+    }
+    private fun applyPalette(style:FloatingControlShape):Boolean {
+        val next=listOf(color(R.color.sheet),color(R.color.ink),color(R.color.modifier),color(R.color.key),color(R.color.accent),color(R.color.quiet))
+        val changed=palette!=next
+        if(changed||controlShape!=style){
+            palette=next;controlShape=style
+            for(key in listOf(mic,cancel,collapse,done)){
+                val group=key as ViewGroup;val fill=if(key===collapse)next[3] else next[2]
+                val face=group.getChildAt(0);val shape=faceShape(key,style);val depth=if(key===done)VoiceFace.STRONG else VoiceFace.SOFT
+                if(changed)face.background=VoiceFace(context,shape,fill,depth,next[1]) else (face.background as? VoiceFace)?.become(shape,fill,depth)
+                (group.getChildAt(1) as ImageView).imageTintList=ColorStateList.valueOf(next[1])
+            }
+            (rail.background as GradientDrawable).setColor(next[0])
+            if(opacity>=0)rail.background.alpha=(255*opacity/100f).roundToInt()
+        }
+        val radiance=scope.isRadiance
+        scope.appearance()
+        if(radiance!=scope.isRadiance&&phase!=SpeechPhase.Idle&&!resultMode){scope.animate().cancel();scope.alpha=CompactSpeechText.sceneAlpha(label.text,scope)}
+        return changed
+    }
     fun setLook(selected: Int, chosenOpacity: Int, thickness: Int = moves.floatingRailHeight,
                 textSize: Int = moves.floatingRailText, form: FloatingRailShape = moves.floatingRailShape,
-                animate: Boolean = moves.floatingRailTransition) {
+                animate: Boolean = moves.floatingRailTransition, words:CompactWordsLook=moves.compactWords,
+                controls:FloatingControlShape=moves.floatingControlShape) {
         transition = animate
+        val recolored=applyPalette(controls)
         val height=thickness.coerceIn(FloatingLook.RAIL_HEIGHT)
         if (height!=railHeight || form!=railShape) {
             railHeight=height;railShape=form
             rail.layoutParams=LayoutParams(-1,dp(height),Gravity.CENTER_VERTICAL)
+            label.layoutParams=LayoutParams(-1,dp(height),Gravity.CENTER_VERTICAL)
             val radius=dp(when(form){FloatingRailShape.Capsule->height/2;FloatingRailShape.Soft->12;FloatingRailShape.Rounded->7}).toFloat()
             (rail.background as GradientDrawable).cornerRadius=radius; scope.corner=radius
             for ((key,id) in listOf(cancel to R.drawable.ic_cancel,collapse to R.drawable.ic_own_collapse,done to R.drawable.ic_check)) {
                 val face=key as ViewGroup;val reference=if(key===collapse)VoiceFace.ROUND else VoiceFace.FACE
-                val side=dp(minOf(reference.roundToInt(),height-2))
+                // Equal primary face diameters, with a little breathing room inside the
+                // painted rail; the actual accessible tap band remains 48dp.
+                val faceDp=minOf(reference.roundToInt(),height-6)
+                val side=dp(faceDp)
                 face.getChildAt(0).layoutParams=LayoutParams(side,side,Gravity.CENTER)
-                val glyph=(look.voiceIcon(id)*resources.displayMetrics.density).roundToInt()
+                val glyph=(minOf(look.voiceIcon(id),faceDp-8f)*resources.displayMetrics.density).roundToInt()
                 face.getChildAt(1).layoutParams=LayoutParams(glyph,glyph,Gravity.CENTER)
                 if(key===done)finishBuddy.layoutParams=LayoutParams(side,side,Gravity.CENTER)
             }
         }
-        if(textSize!=railText) {
-            railText=textSize
-            CompactSpeechText.apply(label,color(R.color.ink),color(R.color.sheet),textSize)
+        if(textSize!=railText||wordsLook!=words||recolored) {
+            railText=textSize;wordsLook=words
+            CompactSpeechText.apply(label,color(R.color.ink),color(R.color.sheet),textSize,words)
             if(resultMode)label.ellipsize=TextUtils.TruncateAt.END
         }
         if (selected != size) {

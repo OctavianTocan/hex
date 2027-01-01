@@ -17,10 +17,11 @@ checks = {
       "minOf(to, across(it, bar, 0f) - left - GAP * stage.dp)", "to = maxOf(from, to)", "const val GAP = 10f",
       "val start = from", "val span = to - from", "stage.wide = span", "canvas.translate(start, 0f)",
       "if (leaving.fills) veil?.across()", "if (!success && radiance)", "val radiance = isRadiance"],
-    "keyboard/StripView.kt": ["scope.between(this, if (collapsing) collapseFace else cancelFace, hexFace)", "scope.isRadiance -> .65f; else -> .4f"],
+    "keyboard/StripView.kt": ["scope.between(this, if (collapsing) collapseFace else cancelFace, hexFace)", "CompactSpeechText.sceneAlpha(transcriptTail,scope)"],
+    "keyboard/CompactSpeechText.kt": ["scope.isRadiance -> .65f", "else -> .4f"],
     "keyboard/VoiceBarView.kt": ["if (scope.isRadiance) .65f else .4f", "scope.between(dockSurface, cancelKey.getChildAt(0), doneKey.getChildAt(0))", "scope.dismiss(dockLight)"],
     "keyboard/VoicePill.kt": ["scope.between("],
-    "keyboard/FloatingSurface.kt": ["addView(scope, LayoutParams(-1, -1))", "addView(active, LayoutParams(-1, -1))", "scope.between(this, (cancel as ViewGroup).getChildAt(0), (done as ViewGroup).getChildAt(0))"],
+    "keyboard/FloatingSurface.kt": ["addView(scope,LayoutParams(-1,-1))", "addView(active, LayoutParams(-1, -1))", "scope.between(this, (cancel as ViewGroup).getChildAt(0), (done as ViewGroup).getChildAt(0))", "CompactSpeechText.sceneAlpha(label.text,scope)", "scope.between(activeSurface, ((if(show)collapse else cancel) as ViewGroup).getChildAt(0), (done as ViewGroup).getChildAt(0))"],
     "own/motion/MotionPage.kt": ["val behind = scene.fills", "if (behind) signal(back.fillMaxSize()", "if (!behind) signal(back.fillMaxSize()"],
 }
 for file, terms in checks.items():

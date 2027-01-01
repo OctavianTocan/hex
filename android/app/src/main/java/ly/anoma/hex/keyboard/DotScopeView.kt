@@ -67,12 +67,19 @@ internal class DotScopeView(context: Context, /** Uncovers what comes after it a
 
     fun clear() {
         running = false; heard.clear()
-        scene = moves.scene; gain = moves.sceneGain / 100f
+        appearance()
+        invalidate()
+    }
+    /** A recording theme/scene may change without resetting the incoming speech or scene history. */
+    fun appearance() {
+        val next=moves.scene;val ink=ly.anoma.hex.own.PhoneLook.color(context,R.color.ink)
+        val accent=if(moves.sceneAccent)ly.anoma.hex.own.PhoneLook.color(context,R.color.accent) else ink
+        val themeChanged=next!=scene||stage.ink!=ink||stage.accent!=accent
+        scene = next; gain = moves.sceneGain / 100f
         heard.speed = moves.sceneSpeed / 100f; heard.decay = moves.sceneDecay / 100f
         heard.scale = moves.sceneScale / 100f; heard.mirror = moves.sceneMirror
-        stage.ink = ly.anoma.hex.own.PhoneLook.color(context,R.color.ink)
-        stage.accent = if (moves.sceneAccent) ly.anoma.hex.own.PhoneLook.color(context,R.color.accent) else stage.ink
-        invalidate()
+        stage.ink = ink;stage.accent = accent
+        if(themeChanged)invalidate()
     }
     /** A different visible recording surface is authoritative. Retire our pixels AND the exit animation. */
     fun suspendDrawing() { finish?.cancel(); animate().cancel(); alpha = 1f; clear() }

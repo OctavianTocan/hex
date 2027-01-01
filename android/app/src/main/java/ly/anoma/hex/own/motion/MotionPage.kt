@@ -328,15 +328,26 @@ private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, s
 /** Render the actual native surface without editor ownership, grant, recorder or any action callbacks. */
 @Composable
 private fun FloatingSample(size: Int, width: Int, opacity: Int, recording: Boolean, scene: Scene,
-                           thickness:Int, textSize:Int, shape:FloatingRailShape, transition:Boolean) {
+                           thickness:Int, textSize:Int, shape:FloatingRailShape, transition:Boolean,words:CompactWordsLook,controls:FloatingControlShape,live:Boolean) {
     val wanted = ly.anoma.hex.keyboard.FloatingLook.wanted(size, width, recording)
     val height = ly.anoma.hex.keyboard.FloatingLook.height(size, recording)
     val sample = stringResource(R.string.floating_preview_words)
+    val wordSamples=listOf(stringResource(R.string.own_live_sample_one),stringResource(R.string.own_live_sample_two),stringResource(R.string.own_live_sample_three),sample)
+    var partial by remember{mutableStateOf(sample)}
+    val context=LocalContext.current
+    LaunchedEffect(recording,sample){
+        partial=sample
+        if(recording&&SceneMotionSetting.enabled(context)){
+            var next=0
+            while(SceneMotionSetting.enabled(context)){partial=wordSamples[next%wordSamples.size];next++;delay(850)}
+            partial=sample
+        }
+    }
     // The Settings card is its own small safe viewport; the real popup clamps to the actual editor viewport.
     Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         androidx.compose.runtime.key(scene) {
             AndroidView(factory = { ly.anoma.hex.keyboard.FloatingSurface(it) }, modifier = Modifier.width(wanted.dp).height(height.dp),
-                update = { view -> view.setLook(size, opacity,thickness,textSize,shape,transition); view.preview(recording, sample) })
+                update = { view -> view.setLook(size, opacity,thickness,textSize,shape,transition,words,controls); view.preview(recording, if(live)partial else "") })
         }
     }
     Label(stringResource(R.string.floating_preview_note), size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
@@ -356,6 +367,8 @@ internal fun FloatingAppearancePage() {
     var railText by remember { mutableIntStateOf(moves.floatingRailText) }
     var railShape by remember { mutableStateOf(moves.floatingRailShape) }
     var railTransition by remember { mutableStateOf(moves.floatingRailTransition) }
+    var controls by remember { mutableStateOf(moves.floatingControlShape) }
+    var compactWords by remember { mutableStateOf(moves.compactWords) }
     Card {
         Toggle(stringResource(R.string.floating_dictation), stringResource(R.string.floating_dictation_detail), floating, noteLines = Int.MAX_VALUE) { floating = it; moves.floatingVoice = it }
         if (floating) {
@@ -364,7 +377,7 @@ internal fun FloatingAppearancePage() {
                 Label(stringResource(R.string.floating_preview), mod = Modifier.weight(1f))
                 ly.anoma.hex.Action(stringResource(if (previewRecording) R.string.floating_preview_idle else R.string.floating_preview_recording)) { previewRecording = !previewRecording }
             }
-            FloatingSample(floatingSize, floatingWidth, floatingOpacity, previewRecording, chosen,railHeight,railText,railShape,railTransition)
+            FloatingSample(floatingSize, floatingWidth, floatingOpacity, previewRecording, chosen,railHeight,railText,railShape,railTransition,compactWords,controls,moves.liveWords)
         }
     }
     ly.anoma.hex.Fold(R.string.settings_group_floating_details, stringResource(R.string.settings_floating_appearance_note), initial = floating) {
@@ -377,6 +390,8 @@ internal fun FloatingAppearancePage() {
             Rule(); Percent(R.string.floating_rail_text,railText,ly.anoma.hex.keyboard.FloatingLook.TEXT_SIZE,{railText=it}){moves.floatingRailText=railText}
             Rule(); Label(stringResource(R.string.floating_rail_shape),mod=Modifier.padding(horizontal=16.dp,vertical=6.dp))
             Choice(FloatingRailShape.entries.map{it.title},railShape.ordinal){railShape=FloatingRailShape.entries[it];moves.floatingRailShape=railShape}
+            Rule();Label(stringResource(R.string.floating_controls_shape),mod=Modifier.padding(horizontal=16.dp,vertical=6.dp))
+            Choice(FloatingControlShape.entries.map{it.title},controls.ordinal){controls=FloatingControlShape.entries[it];moves.floatingControlShape=controls}
             Rule(); Toggle(stringResource(R.string.floating_rail_transition),stringResource(R.string.floating_rail_transition_note),railTransition,default=true){railTransition=it;moves.floatingRailTransition=it}
             Rule(); Entry(stringResource(R.string.floating_reset_position), action = { moves.floatingPosition = ly.anoma.hex.keyboard.FloatingPosition.DEFAULT })
             Fold(R.string.floating_rail_position) {
@@ -391,6 +406,33 @@ internal fun FloatingAppearancePage() {
         Rule(); Percent(R.string.floating_opacity, floatingOpacity, ly.anoma.hex.keyboard.FloatingLook.OPACITY, { floatingOpacity = it }) { moves.floatingOpacity = floatingOpacity }
         Label(stringResource(R.string.floating_opacity_detail), size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
     }
+    }
+    CompactWordsControls(moves,compactWords,moves.liveWords){compactWords=it}
+}
+
+/** Actual shared style values. Both settings entry points edit the same saved choices. */
+@Composable private fun CompactWordsControls(moves:Moves,selected:CompactWordsLook,available:Boolean,change:(CompactWordsLook)->Unit) {
+    var draftSize by remember{mutableIntStateOf(selected.size)}
+    var draftOpacity by remember{mutableIntStateOf(selected.opacity)}
+    Fold(R.string.compact_words_title,stringResource(R.string.compact_words_note)){
+        Card {
+            Label(stringResource(R.string.compact_words_note),size=13,muted=true,mod=Modifier.padding(16.dp))
+            ly.anoma.hex.Needs(available,R.string.own_live){
+            Percent(R.string.compact_words_size,selected.size,85..140,{draftSize=it;change(selected.copy(size=it))}){moves.compactTextSize=draftSize}
+            Rule();Label(stringResource(R.string.compact_words_font),mod=Modifier.padding(horizontal=16.dp,vertical=6.dp))
+            Choice(CompactWordsFont.entries.map{it.title},selected.font.ordinal){val value=CompactWordsFont.entries[it];moves.compactTextFont=value;change(selected.copy(font=value))}
+            Rule();Label(stringResource(R.string.compact_words_weight),mod=Modifier.padding(horizontal=16.dp,vertical=6.dp))
+            Choice(CompactWordsWeight.entries.map{it.title},selected.weight.ordinal,default=CompactWordsWeight.Follow.ordinal){val value=CompactWordsWeight.entries[it];moves.compactTextWeight=value;change(selected.copy(weight=value))}
+            Rule();Label(stringResource(R.string.compact_words_color),mod=Modifier.padding(horizontal=16.dp,vertical=6.dp))
+            Choice(CompactWordsColor.entries.map{it.title},selected.color.ordinal){val value=CompactWordsColor.entries[it];moves.compactTextColor=value;change(selected.copy(color=value))}
+            Rule();Percent(R.string.compact_words_opacity,selected.opacity,70..100,{draftOpacity=it;change(selected.copy(opacity=it))}){moves.compactTextOpacity=draftOpacity}
+            Label(stringResource(R.string.compact_words_contrast),size=13,muted=true,mod=Modifier.padding(horizontal=16.dp,vertical=4.dp))
+            Rule();Label(stringResource(R.string.compact_words_align),mod=Modifier.padding(horizontal=16.dp,vertical=6.dp))
+            Choice(CompactWordsAlign.entries.map{it.title},selected.align.ordinal){val value=CompactWordsAlign.entries[it];moves.compactTextAlign=value;change(selected.copy(align=value))}
+            Rule();Label(stringResource(R.string.compact_words_motion),mod=Modifier.padding(horizontal=16.dp,vertical=6.dp))
+            Choice(CompactWordsMotion.entries.map{it.title},selected.motion.ordinal){val value=CompactWordsMotion.entries[it];moves.compactTextMotion=value;change(selected.copy(motion=value))}
+            }
+        }
     }
 }
 
@@ -410,6 +452,7 @@ internal fun ScenePage(customize: () -> Unit, floatingOptions: () -> Unit) {
         else -> 0
     }) }
     var live by remember { mutableStateOf(moves.liveWords) }
+    var compactWords by remember { mutableStateOf(moves.compactWords) }
     Heading(R.string.voice_layout)
     Choice(listOf(R.string.voice_standard, R.string.voice_compact, R.string.voice_expanded), layout) {
         layout = it
@@ -481,7 +524,8 @@ internal fun ScenePage(customize: () -> Unit, floatingOptions: () -> Unit) {
     }
     val topBar = KeyLook(LocalContext.current).editing
     var join by remember { mutableStateOf(moves.topJoin) }
-    RecordingPreview(layout, live, stringResource(previewText), chosen, accent, heard, processing, join.takeIf { topBar }) { picture }
+    RecordingPreview(layout, live, stringResource(previewText), chosen, accent, heard, processing, join.takeIf { topBar },compactWords) { picture }
+    CompactWordsControls(moves,compactWords,live){compactWords=it}
     if (topBar) ly.anoma.hex.Fold(R.string.top_join, stringResource(join.title)) {
         Choice(TopJoin.entries.map { it.title }, join.ordinal) { join = TopJoin.entries[it]; moves.topJoin = join }
         Label(stringResource(join.detail), size = 14, muted = true, mod = Modifier.padding(horizontal = 10.dp))
@@ -528,12 +572,14 @@ private val finishShape = androidx.compose.foundation.shape.GenericShape { size,
 
 @Composable
 private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: Scene, accent: Boolean,
-                             heard: Heard, processing: Boolean, join: TopJoin? = null, picture: () -> Int) {
+                             heard: Heard, processing: Boolean, join: TopJoin? = null, compactWords:CompactWordsLook=CompactWordsLook(), picture: () -> Int) {
     val density = LocalDensity.current.density
     val stage = remember(density) { Stage(density) }
-    val look = KeyLook(LocalContext.current)
-    val ink = colorResource(R.color.ink).toArgb()
-    val tint = if (accent) colorResource(R.color.accent).toArgb() else ink
+    val context=LocalContext.current
+    val look = KeyLook(context)
+    fun tone(id:Int)=Color(PhoneLook.color(context,id))
+    val ink = tone(R.color.ink).toArgb();val base=tone(R.color.keyboard).toArgb()
+    val tint = if (accent) tone(R.color.accent).toArgb() else ink
     @Composable fun signal(mod: Modifier, alreadyClipped: Boolean = false) {
         Canvas(if (alreadyClipped) mod else mod.clip(RoundedCornerShape(12.dp))) {
             if (picture() >= 0) drawIntoCanvas {
@@ -545,7 +591,7 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
         }
     }
     @Composable fun face(icon: Int, fill: Int, shape: androidx.compose.ui.graphics.Shape, mod: Modifier = Modifier) {
-        Box(mod.size((if (shape == CircleShape) VoiceFace.ROUND else VoiceFace.FACE).dp).background(colorResource(fill), shape), contentAlignment = Alignment.Center) {
+        Box(mod.size((if (shape == CircleShape) VoiceFace.ROUND else VoiceFace.FACE).dp).background(tone(fill), shape), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(look.icon(icon)),
                 contentDescription = null, modifier = Modifier.size(look.voiceIcon(icon).dp),
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(ink)))
@@ -554,7 +600,7 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
     @Composable fun cancel() = face(R.drawable.ic_cancel, R.color.modifier, cancelShape)
     @Composable fun hideKeys() = face(R.drawable.ic_own_collapse, R.color.key, CircleShape)
     @Composable fun finish() {
-        Box(Modifier.size(VoiceFace.FACE.dp).background(colorResource(R.color.modifier), finishShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(VoiceFace.FACE.dp).background(tone(R.color.modifier), finishShape), contentAlignment = Alignment.Center) {
             AndroidView(
                 factory = { FinishIcon(it).apply {
                     setImageResource(look.icon(R.drawable.ic_check))
@@ -590,14 +636,16 @@ private fun RecordingPreview(layout: Int, live: Boolean, words: String, scene: S
             }
         }
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.keyboard))) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(tone(R.color.keyboard))) {
     if (join != null) TopBarPicture(join, dictating = true)
     Column(Modifier.fillMaxWidth().padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (layout) {
             1 -> strip(Modifier.graphicsLayer { alpha = if (!live) 1f else if (scene == Scene.Radiance) .65f else .4f }) {
-                if (live) BasicText(words, maxLines = 1, overflow = TextOverflow.StartEllipsis,
-                    style = TextStyle(fontFamily = inter, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Color(ink)))
+                if(live)AndroidView(factory={android.widget.TextView(it)},modifier=Modifier.fillMaxSize(),update={view->
+                    ly.anoma.hex.keyboard.CompactSpeechText.apply(view,ink,base,look=compactWords)
+                    ly.anoma.hex.keyboard.CompactSpeechText.update(view,ly.anoma.hex.keyboard.CompactSpeechText.tail(words),compactWords)
+                })
             }
             2 -> {
                 controls { mod ->
@@ -675,11 +723,12 @@ private fun TypingPreview(join: TopJoin) {
 private fun SceneTile(scene: Scene, on: Boolean, accent: Boolean, heard: Heard, picture: () -> Int, mod: Modifier, choose: () -> Unit) {
     val density = LocalDensity.current.density
     val stage = remember(density) { Stage(density) }
-    val ink = colorResource(R.color.ink).toArgb()
-    val other = if (accent) colorResource(R.color.accent).toArgb() else ink
+    val context=LocalContext.current
+    val ink = PhoneLook.color(context,R.color.ink)
+    val other = if (accent) PhoneLook.color(context,R.color.accent) else ink
     ShowTile(stringResource(scene.title), on, mod, 64, choose, factory = scene == Scene.Dots) {
         Box(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(18.dp)).background(colorResource(R.color.sheet)).padding(horizontal = if (scene.fills) 0.dp else 8.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(18.dp)).background(Color(PhoneLook.color(context,R.color.sheet))).padding(horizontal = if (scene.fills) 0.dp else 8.dp)) {
                 if (picture() >= 0) drawIntoCanvas {
                     stage.wide = size.width; stage.high = size.height; stage.ink = ink; stage.accent = other
                     stage.previewSweep = heard.previewSweep()
