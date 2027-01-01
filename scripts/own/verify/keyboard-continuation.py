@@ -22,6 +22,9 @@ def check(ime,bridge,service,strip,plane,space,hardware,mic):
     assert 'val take=takes[options.keyboardTakeId]?:return' in bridge
     assert 'if(valid(take,ime)&&(shown&&ime?.isInputViewShown==true||options.postPlan==null))' in bridge
     assert 'else service?.keep(text,raw,options.copy(mayLearn=false,learnFixes=false))' in bridge
+    assert 'if(!foreground.keep(original,raw,options.copy(postPlan=null,mayLearn=false,learnFixes=false)))return false' in bridge
+    assert ime.count('capture.keepReview(recoveryText,heard,options)')==2
+    assert 'waiting.addLast(Completion(text,raw,options));refresh();return true' in service
     assert bridge.count('actual.start(options,take.field')==1
     assert 'fun activate(foreground:KeyboardSpeechService)' in bridge
     assert service.index('startTypedForeground(NOTE,note(owner,false),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)')<service.index('owner.activate(this)')
@@ -34,9 +37,9 @@ def check(ime,bridge,service,strip,plane,space,hardware,mic):
     assert 'if (!event.isCanceled && shortcutHolds' in hardware
     assert 'fun leave()' not in mic
 check(*args)
-for i,old,new in [(0,'capture.hide()','capture.finishFrom(null)'),(1,'fun hide(){shown=false;','fun hide(){actual.cancel();shown=false;'),(1,'if(valid(take,ime)&&(shown&&ime?.isInputViewShown==true||options.postPlan==null))','if(true)'),(2,'if(owner!=null&&owner.waitingForForeground&&capture==null)begin(owner)','if(owner!=null)begin(owner)'),(3,'// A system touch cancellation relinquishes','ime.finishSpeech() // A system touch cancellation relinquishes'),(6,'if (!event.isCanceled && shortcutHolds','if (shortcutHolds')]:
+for i,old,new in [(0,'capture.hide()','capture.finishFrom(null)'),(1,'fun hide(){shown=false;','fun hide(){actual.cancel();shown=false;'),(1,'if(valid(take,ime)&&(shown&&ime?.isInputViewShown==true||options.postPlan==null))','if(true)'),(2,'if(owner!=null&&owner.waitingForForeground&&capture==null)begin(owner)','if(owner!=null)begin(owner)'),(3,'// A system touch cancellation relinquishes','ime.finishSpeech() // A system touch cancellation relinquishes'),(6,'if (!event.isCanceled && shortcutHolds','if (shortcutHolds'),(1,'if(!foreground.keep(original,raw,options.copy(postPlan=null,mayLearn=false,learnFixes=false)))return false','foreground.keep(original,raw,options.copy(postPlan=null,mayLearn=false,learnFixes=false))')]:
     changed=args.copy();assert old in changed[i];changed[i]=changed[i].replace(old,new,1)
     try:check(*changed)
     except (AssertionError,ValueError):pass
     else:raise AssertionError('unsafe lifecycle mutation escaped')
-print('Keyboard continuation: one ticket start, typed foreground before capture, hide/field/mode/destruction and canceled-pointer separation, exact original editor or explicit recovery; six negative controls. Device replay separate.')
+print('Keyboard continuation: one ticket start, typed foreground before capture, hide/field/mode/destruction and canceled-pointer separation, exact original editor or explicit recovery; seven negative controls. Device replay separate.')
