@@ -25,16 +25,12 @@ internal object TypingStats {
         // word names or a second copy of the word history. Export still uses rows.
         private class Count(var value:Long=0L)
         private val totals by lazy {
-            val result=HashMap<String,Count>()
+            val result=HashMap<String,Count>(64)
             for(row in rows)result.getOrPut(row.kind){Count()}.value+=row.count
             result
         }
         fun total(kind:String)=totals[kind]?.value?:0L
-        fun ranks(kind:String):List<Map.Entry<String,Long>> {
-            val result=LinkedHashMap<String,Count>()
-            for(row in rows)if(row.kind==kind)result.getOrPut(row.name){Count()}.value+=row.count
-            return result.mapValues{it.value.value}.entries.sortedByDescending{it.value}
-        }
+        fun ranks(kind:String)=rows.filter{it.kind==kind}.groupingBy{it.name}.fold(0L){n,row->n+row.count}.entries.sortedByDescending{it.value}
         /** Only numerical/fixed-category counters are in an export. Opted-in local word strings are never included. */
         fun export()=JSONObject().put("format",1).put("fromDay",from).put("throughDay",through).put("rows",JSONArray().apply {
             rows.filterNot{wordKind(it.kind)}.forEach{put(JSONObject().put("day",it.day).put("metric",it.kind).put("category",it.name).put("count",it.count))}
