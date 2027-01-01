@@ -329,6 +329,30 @@ class OldReceipt:
         self.accept(raw);self.pending=[]
 
 
+def journal_check():
+    """Independent read-only private receipt chain validation. No file stats
+    for old assets are claimed here; the next actual stage rechecks them.
+    """
+    device, rates=preflight()
+    raw=(TARGET/'evidence/cloudflare-manifest.json').read_bytes()
+    index_raw=(TARGET/'evidence/source-index.json').read_bytes()
+    require(sha(raw)==OLD_ROUTES and sha(index_raw)==OLD_INDEX,'prior evidence identity')
+    receipt=object.__new__(OldReceipt)
+    receipt.routes=json.loads(raw)['manifest'];receipt.index=json.loads(index_raw);receipt.device=device
+    receipt.folder=TARGET/'evidence'/OLD_JOURNAL
+    directory(receipt.folder,device)
+    require(stat.S_IMODE(receipt.folder.stat().st_mode)&0o077==0,'private journal directory')
+    receipt.rows={};receipt.pending=[];receipt.sequence=0;receipt.previous='0'*64
+    for path in sorted(receipt.folder.iterdir()):
+        pressure(initial=True)
+        require(path.name==f'batch-{receipt.sequence:06d}.json','uncommitted or unknown evidence, leave untouched')
+        receipt.private_file(path);receipt.accept(path.read_bytes())
+    print(json.dumps({'oldVerifiedRecorded':len(receipt.rows),'oldTotalExpected':len(receipt.routes),
+        'recordedBytes':sum(row['bytes'] for row in receipt.rows.values()),'journalBatches':receipt.sequence,
+        'lastReceiptSha256':receipt.previous,'oldRoutesSha256':OLD_ROUTES,'oldIndexSha256':OLD_INDEX,
+        'initialFullIO':rates,'finalFullIO':pressure(initial=True),'status':'private receipt chain verified; old file identities must be rechecked before promotion'},sort_keys=True))
+
+
 def verify_old(device):
     pause_guard()
     raw = (TARGET / 'evidence/cloudflare-manifest.json').read_bytes()
@@ -462,12 +486,14 @@ def receive():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('stream', 'receive', 'preflight', 'ledger-check'))
+    parser.add_argument('action', choices=('stream', 'receive', 'preflight', 'ledger-check', 'journal-check'))
     args = parser.parse_args()
     if args.action == 'stream':
         stream()
     elif args.action == 'receive':
         receive()
+    elif args.action == 'journal-check':
+        journal_check()
     elif args.action == 'preflight':
         _, rates = preflight(create=True)
         print(json.dumps({'external': str(TARGET), 'fullIO': rates, 'ready': True}))
