@@ -40,7 +40,11 @@ internal object DictationFixes {
         val recordKeys = records.map(::keys).toMutableList()
         val pairKeys = edit.pairs.map(::PairKeys)
         val firstIndex = HashMap<FixKeys, Int>()
-        if (pairKeys.isNotEmpty()) for (index in recordKeys.indices) firstIndex.putIfAbsent(recordKeys[index], index)
+        fun indexRecords() {
+            firstIndex.clear()
+            for (index in recordKeys.indices) firstIndex.putIfAbsent(recordKeys[index], index)
+        }
+        if (pairKeys.isNotEmpty()) indexRecords()
         for (signal in pairKeys) {
             val pair = signal.pair
             val heardKey = signal.heard
@@ -58,11 +62,21 @@ internal object DictationFixes {
             if (index >= 0) {
                 val old = out[index]
                 // The latest spelling wins, as it is the one the person last typed.
-                out[index] = DictationFix(old.heard, pair.meant.trim(), old.count + 1, old.contradictions, at)
+                val updated = DictationFix(old.heard, pair.meant.trim(), old.count + 1, old.contradictions, at)
+                out[index] = updated
+                // Don't assume that normalizing an unusual Unicode key or trimming a value
+                // is idempotent. Index the value actually stored, retaining first-match order.
+                val stored = keys(updated)
+                if (stored != recordKeys[index]) {
+                    recordKeys[index] = stored
+                    indexRecords()
+                }
             } else {
-                firstIndex[key] = out.size
-                recordKeys += key
-                out += DictationFix(heardKey, pair.meant.trim(), 1, 0, at)
+                val added = DictationFix(heardKey, pair.meant.trim(), 1, 0, at)
+                val stored = keys(added)
+                firstIndex.putIfAbsent(stored, out.size)
+                recordKeys += stored
+                out += added
             }
         }
         for (index in out.indices) {
