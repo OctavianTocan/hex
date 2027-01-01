@@ -202,8 +202,42 @@ internal fun FontPickerPage(modifier: Modifier, chosen: KeyFont, choose: (KeyFon
             Label(stringResource(R.string.smart_about), size = 14, muted = true, mod = Modifier.padding(horizontal = 8.dp))
             SmartFont.earlier(context)?.takeIf { chosen.smart == null }?.let { one ->
                 Label(stringResource(R.string.smart_earlier,KeyFont.entries.first { it.smart == one }.title!!),size = 14,mod = Modifier.padding(horizontal = 8.dp))
+                LegacySmartInstall(one)
             }
             chosen.smart?.let { SmartTry(it) }
+        }
+    }
+}
+
+/** Recover the independently saved earlier smart face, not a new key
+ * font selection. No automatic download, no preference rewrite. */
+@Composable
+private fun LegacySmartInstall(smart:SmartFont){
+    if(!V3AssetTransfer.available)return
+    val context=LocalContext.current
+    var bytes by remember(smart){mutableLongStateOf(-1L)}
+    var failed by remember(smart){mutableStateOf(false)}
+    var running by remember(smart){mutableStateOf(false)}
+    var attempt by remember(smart){mutableIntStateOf(0)}
+    val count=remember(smart,attempt){MutableStateFlow(0L)}
+    val received by count.collectAsState()
+    LaunchedEffect(smart,running,attempt){
+        bytes=withContext(Dispatchers.IO){PackagedFonts.missingLegacySmartBytes(context,smart)}
+        if(!running)return@LaunchedEffect
+        val ok=withContext(Dispatchers.IO){
+            val job=currentCoroutineContext()[Job]?:return@withContext false
+            PackagedFonts.installLegacySmart(context,smart,{job.isActive}){n->count.value+=n}
+        }
+        failed=!ok;running=false
+    }
+    if(bytes<0L)return
+    if(running){
+        Label(stringResource(R.string.fonts_progress,if(bytes>0L)(100L*received/bytes).toInt().coerceIn(0,99)else 0),size=14,muted=true)
+        androidx.compose.material3.TextButton(onClick={running=false}){Text(stringResource(R.string.home_cancel))}
+    }else if(bytes>0L){
+        if(failed)Label(stringResource(R.string.lean_typing_download_failed),size=14,muted=true)
+        androidx.compose.material3.TextButton(onClick={failed=false;attempt++;running=true}){
+            Text(stringResource(R.string.lean_data_download_size,Formatter.formatShortFileSize(context,bytes)))
         }
     }
 }

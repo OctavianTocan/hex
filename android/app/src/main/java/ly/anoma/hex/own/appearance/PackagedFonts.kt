@@ -104,6 +104,24 @@ internal object PackagedFonts {
     @Synchronized fun installChosen(context:Context,font:KeyFont,stillWanted:()->Boolean,received:(Long)->Unit):Boolean {
         if(!V3AssetTransfer.available||font.download!=null||!stillWanted())return false
         val wanted=runCatching{missing(context,font)}.getOrNull()?:return false
+        return installCopies(context,wanted,stillWanted,received)&&available(context,font)
+    }
+
+    /** Independent old smart choice is still used by Home/dictation text when
+     * the key font is not a smart font. Never replace that saved selection
+     * just to recover the actual optional file after a skipped upgrade. */
+    fun missingLegacySmartBytes(context:Context,smart:SmartFont):Long {
+        val pin=smartPin(context,smart.id)?:return 0L
+        return if(bundledSmart(context,smart.id)||verified(context,pin,fresh=true)!=null)0L else pin.bytes
+    }
+    @Synchronized fun installLegacySmart(context:Context,smart:SmartFont,stillWanted:()->Boolean,received:(Long)->Unit):Boolean {
+        val wanted={stillWanted()&&KeyLook(context).font.smart==null&&SmartFont.earlier(context)==smart}
+        if(!V3AssetTransfer.available||!wanted())return false
+        val pin=smartPin(context,smart.id)?:return false
+        if(missingLegacySmartBytes(context,smart)==0L)return wanted()
+        return installCopies(context,listOf(Copy(pin){context.assets.open("smart/${smart.id}.ttf")}),wanted,received)&&missingLegacySmartBytes(context,smart)==0L
+    }
+    private fun installCopies(context:Context,wanted:List<Copy>,stillWanted:()->Boolean,received:(Long)->Unit):Boolean {
         for(copy in wanted){
             if(!stillWanted())return false
             val pin=copy.pin
@@ -132,7 +150,7 @@ internal object PackagedFonts {
                 checked[pin.sha]=target
             }catch(_:Exception){return false}finally{temporary?.delete()}
         }
-        return stillWanted()&&available(context,font)
+        return stillWanted()
     }
 
     /** Explicit future upgrade preparation/readiness only. Core/system fonts
