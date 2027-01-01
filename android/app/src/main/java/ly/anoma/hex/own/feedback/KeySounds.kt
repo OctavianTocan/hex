@@ -48,6 +48,7 @@ internal object KeySounds {
              sample: Tonette.Effect? = null) =
         (if (late) picker else keyboard).play(context,chosen,kind,level,late,sample)
     fun cancelPreview() = picker.cancelPreview()
+    fun releasePreview() = picker.resetBank()
     fun leave() = keyboard.leave()
     fun resetBank() { picker.resetBank(); keyboard.invalidateAssignments() }
 }
