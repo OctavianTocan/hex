@@ -100,6 +100,7 @@ internal class MicCapture(
         if (place == DictationPlace.Keyboard && options.mayLearn && command == null &&
             mayMeasure() && mayLogHistory()) {
             ticket.measure = ly.anoma.hex.own.KeyboardStats.consent
+            ticket.stats = ly.anoma.hex.own.TypingStats.consent
         }
         DictationSounds.prepare(context)?.let { ticket.sounds = true; ticket.guardMs = it; ticket.startPending = true }
         active = ticket
@@ -265,6 +266,9 @@ internal class MicCapture(
                 val times = durations(place, next, it, if (next.text != null) returnedAt else 0L)
                 val measured = next.measure != null && next.measure === ly.anoma.hex.own.KeyboardStats.consent && mayLogHistory()
                 if (place != DictationPlace.Keyboard || measured) lastDictation.value = times
+                if(next.stats!=null&&!next.left&&mayLogHistory())ly.anoma.hex.own.TypingStats.dictation(next.stats,
+                    it.modelUsed.ifEmpty{"Unknown"},(next.written?:next.options).spoken.code,times.recordedMs,
+                    (times.decodeEndedMs-times.decodeStartedMs).coerceAtLeast(0),!next.failed&&next.text!=null)
                 if (measured && !next.left) {
                     val model = it.modelUsed.ifEmpty { "Unknown" } + " · " + times.ran.name
                     // Callback timing is not display latency. Missing stamps (including

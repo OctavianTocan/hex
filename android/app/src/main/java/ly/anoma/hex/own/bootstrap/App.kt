@@ -12,6 +12,7 @@ class App : Application() {
         // Before anything reads a setting.
         Crashes.guard("settings-file", Unit) { SettingsFile.recover(this) }
         KeyboardStats.attach(noBackupFilesDir)
+        TypingStats.attach(this)
         MeetingLink.start(this)
         KeyLook(this).retireTools()
         BarTool.bringMeeting(this)

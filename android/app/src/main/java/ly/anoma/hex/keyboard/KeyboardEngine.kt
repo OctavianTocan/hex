@@ -2,6 +2,7 @@ package ly.anoma.hex.keyboard
 
 import ly.anoma.hex.keyboard.CorrectionTrace.Reason
 import ly.anoma.hex.own.KeyboardStats
+import ly.anoma.hex.own.TypingStats
 import ly.anoma.hex.own.PredictionSettings
 import android.os.Handler
 import android.os.Looper
@@ -361,12 +362,15 @@ internal class KeyboardEngine(
 
     /** [typed] and [meant] only say what kind of slip it was ([Slip]); neither is kept. */
     private fun trace(reason: Reason, typed: String? = null, meant: String? = null, language: String? = null, episode:Long=0, origin:String?=null, details:Map<String,Int> = emptyMap()) {
-        if (CorrectionTrace.active && measureField()) CorrectionTrace.record(reason, predictionSettings(),
+        if ((!CorrectionTrace.active && !TypingStats.enabled) || !measureField()) return
+        val settings = predictionSettings()
+        if (CorrectionTrace.active) CorrectionTrace.record(reason, settings,
             if (typed != null && meant != null) Slip.of(typed, meant) else null, language,episode,origin,details)
+        TypingStats.correction(reason,language,origin,settings.packCount,typed,meant)
     }
 
     private fun opportunity(language:String, candidate:Boolean, source:String):Long {
-        if(!CorrectionTrace.active||!measureField())return 0
+        if((!CorrectionTrace.active&&!TypingStats.enabled)||!measureField())return 0
         val id=ly.anoma.hex.own.KeyboardStats.id()
         val gap=word?.let{w->w.twin?.let{twin->kotlin.math.abs(w.fit(false,false)-twin.fit(false,false))}}
         val confidence=when{gap==null->3;!gap.isFinite()||gap>=4.0->3;gap>=2.0->2;gap>=.7->1;else->0}
@@ -390,6 +394,7 @@ internal class KeyboardEngine(
     })
 
     fun startInput(attribute: EditorInfo) {
+        statsKeyAt=0L;statsKeyToken=null
         retireHints()
         offers.current = null
         lastPick = null
@@ -815,6 +820,19 @@ internal class KeyboardEngine(
     fun fastTapsGainChanged(saved: Double) { fast?.retune(saved) }
     // A key went in now: how fast it came after the last one (0 with Looser fast taps off).
     private fun keyIn(): Double = fast?.key(clock()) ?: 0.0
+    private var statsKeyAt=0L
+    private var statsKeyToken:TypingStats.Consent?=null
+    /** Counts successful keyboard input actions, never editing in another app or unverified predictions. */
+    private fun noteTypingKey(letter:Boolean=false) {
+        val token=TypingStats.consent?.takeIf { measureField() }
+        if(token==null){statsKeyAt=0;statsKeyToken=null;return}
+        val now=clock();val span=if(token===statsKeyToken&&statsKeyAt>0)now-statsKeyAt else 0L
+        statsKeyAt=now;statsKeyToken=token
+        TypingStats.key(token,writes,span)
+        if(letter)TypingStats.letter(token)
+    }
+    private fun noteWord(value:String?) { if(value!=null&&TypingStats.enabled&&measureField())TypingStats.word(TypingStats.consent,value) }
+    private fun statsWord(w:TypingWord?,before:String):String? = if(TypingStats.enabled&&measureField()&&w!=null&&w.token.isNotEmpty()&&wordBeforeCursorMatches(w,before))w.token else null
     private fun forgetSwipe() { swiped = null; takenBack = null }
     private fun cancelChip() { pendingChip?.let { main?.removeCallbacks(it) }; pendingChip = null }
     private fun newWord(language: String, standIn: Boolean) = oneWord(language, standIn).also { it.twin = other(it)?.let { second -> oneWord(second.model.language, false) } }
@@ -1926,6 +1944,7 @@ internal class KeyboardEngine(
         val start = if (expectedCaret >= 0) expectedCaret else minOf(selStart, selEnd)
         recordExpectedCaret(if (start >= 0) start + text.length else -1)
         if (commitToTarget(text)) {
+            noteTypingKey(letter=true)
             tapOwner = if (explicit) null else target.connectionToken
             if (explicit) { w.explicit(text); teacher?.untapped() }
             else {
@@ -2206,7 +2225,7 @@ internal class KeyboardEngine(
         if (pickSwiped(text)) return false
         val rank=lastShown.indexOfFirst{it!=null&&sameSpelling(it.text,text)}
         val displayed=lastShown.getOrNull(rank)
-        val pickEpisode=if(displayed!=null&&CorrectionTrace.active&&measureField())ly.anoma.hex.own.KeyboardStats.id()else 0L
+        val pickEpisode=if(displayed!=null&&(CorrectionTrace.active||TypingStats.enabled)&&measureField())ly.anoma.hex.own.KeyboardStats.id()else 0L
         val pickSource=when{displayed?.pack==true->"pack";displayed?.kind==Suggestion.Kind.Typed->"literal";displayed?.kind==Suggestion.Kind.Fix->"decoder_fix";else->"suggestion"}
         val pickDetails=if(rank>=0)mapOf("rank" to rank+1,"visibleOptions" to lastShown.count{it!=null})else emptyMap()
         if(pickEpisode>0)trace(Reason.PICK_OPPORTUNITY,language=w.decoder.model.language,episode=pickEpisode,origin=pickSource,details=pickDetails)
@@ -2245,6 +2264,7 @@ internal class KeyboardEngine(
             selEnd = selStart
             recordExpectedCaret(selStart)
         } else if (!replace(old, inserted)) return false
+        noteWord(committed)
         if(pickEpisode>0){
             trace(Reason.PICK_ACCEPTED,language=w.decoder.model.language,episode=pickEpisode,origin=pickSource,details=pickDetails)
             if(displayed?.pack==true)trace(Reason.PACK_PICK,language=w.decoder.model.language,episode=pickEpisode,origin="pack",details=pickDetails)
@@ -2411,7 +2431,7 @@ internal class KeyboardEngine(
                 val inserted = smartWord(swap.replacement) + " "
                 if (replace(swap.original, inserted)) {
                     teachEnd(b, swap); resetTyping()
-                    afterSpace(now, deliberate, advanceBefore(b, swap.original.length, inserted))
+                    afterSpace(now, deliberate, advanceBefore(b, swap.original.length, inserted),swap.replacement)
                     undo?.let(::underline)
                     if (feedback.marksTakeFixSpace) anchors.fixedAnchor = anchors.spaceAnchor
                     return
@@ -2433,7 +2453,7 @@ internal class KeyboardEngine(
                     if (late == null) teachEnd(b, fix) else adaptive?.forget()
                     w.reset()
                     trace(Reason.CORRECTION_ON_SPACE, fix.original, fix.replacement, tongue,undo?.episode?:0,source)
-                    afterSpace(now, deliberate, advanceBefore(b, fix.original.length, fix.replacement + " "))
+                    afterSpace(now, deliberate, advanceBefore(b, fix.original.length, fix.replacement + " "),fix.replacement)
                     undo?.let(::underline)
                     if (feedback.marksTakeFixSpace) anchors.fixedAnchor = anchors.spaceAnchor
                     if (feedback.keyboardTools) surface?.toolsChanged()
@@ -2441,10 +2461,11 @@ internal class KeyboardEngine(
                 }
             }
         }
+        val completed=statsWord(w,b)
         teachEnd(b); learnKept(b)
         val ok = commitToTarget(" ")
         resetTyping()
-        if (ok) afterSpace(now, deliberate, advanceBefore(b, 0, " ")) else inputDone()
+        if (ok) afterSpace(now, deliberate, advanceBefore(b, 0, " "),completed) else inputDone()
     }
     /** The word as its full stop would correct it ([mend]), already at its space: for one whose taps were lost, as when the app
      * moved the cursor in between, or say nothing. Only a spelling no dictionary has, and never one put back by hand. */
@@ -2456,7 +2477,8 @@ internal class KeyboardEngine(
         val (language, meant) = guard("late fix", null) { mend(w, typed, rest, null) } ?: return null
         return language to Correction(typed, meant)
     }
-    private fun afterSpace(now: Long, deliberate: Boolean, after: String) {
+    private fun afterSpace(now: Long, deliberate: Boolean, after: String,completed:String?=null) {
+        noteTypingKey();noteWord(completed)
         anchors.spaceAnchor = after.takeIf { deliberate }; anchors.spaceAt = now
         wordEnded(after)
         showPredictions(after); inputDone(after)
@@ -2482,6 +2504,7 @@ internal class KeyboardEngine(
             val start = if (expectedCaret >= 0) expectedCaret else minOf(selStart, selEnd)
             recordExpectedCaret(if (start >= 0) start + str.length else -1)
             if (commitToTarget(str)) {
+                noteTypingKey()
                 w.apostrophe(str)
                 teacher?.untapped()
                 showSuggestions(w)
@@ -2582,6 +2605,7 @@ internal class KeyboardEngine(
             if (swap != null) {
                 val inserted = smartWord(swap.replacement) + put
                 if (replace(swap.original, inserted)) {
+                    noteTypingKey();noteWord(swap.replacement)
                     teachEnd(text, swap); resetTyping()
                     val after = advanceBefore(text, swap.original.length, inserted)
                     rememberMark(after)
@@ -2606,6 +2630,7 @@ internal class KeyboardEngine(
                     undo = Undo(tongue, fix.original, fix.replacement, speed, trailing = put, caret = selStart,episode=episode).also { fixed(it, text.dropLast(fix.original.length)) }
                     if (caretBase >= 0) recordExpectedCaret(caretBase + fix.replacement.length + put.length - fix.original.length)
                     val after = advanceBefore(text, fix.original.length, fix.replacement + put)
+                    noteTypingKey();noteWord(fix.replacement)
                     trace(Reason.CORRECTION_ON_MARK, fix.original, fix.replacement, tongue,undo?.episode?:0,source)
                     rememberMark(after)
                     wordEnded(after)
@@ -2620,8 +2645,10 @@ internal class KeyboardEngine(
         // A mark, digit or Return ends the word as typed; a letter outside a word, or an emoji, is nothing to follow.
         if (value.length == 1 && !value[0].isLetter()) teachEnd(text) else adaptive?.forget()
         if (mark) learnKept(b)
+        val completed=if(mark)statsWord(w,text)else null
         resetTyping()
         val ok = commitToTarget(put)
+        if(ok&&value.length==1){noteTypingKey(value[0].isLetter());noteWord(completed)}
         val after = advanceBefore(text, 0, put)
         if (ok) rememberMark(after)
         if (mark && ok) wordEnded(after)
@@ -2888,6 +2915,7 @@ internal class KeyboardEngine(
 
     /** The editor or the keyboard went away: forget the word, never carry it to the next field. */
     fun leave() {
+        statsKeyAt=0L;statsKeyToken=null
         retireHints()
         honeySession++
         honeyRemoved = null

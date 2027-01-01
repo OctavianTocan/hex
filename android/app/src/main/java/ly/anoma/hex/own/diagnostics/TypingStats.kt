@@ -1,0 +1,183 @@
+package ly.anoma.hex.own
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.database.sqlite.SQLiteDatabase
+import java.io.File
+import java.time.LocalDate
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import ly.anoma.hex.keyboard.CorrectionTrace.Reason
+
+/** Opt-in local daily counters, never a sequence of typed characters or a history of editor contents.
+ * The keyboard only updates a bounded memory bucket; the single disk actor batches writes off the input thread. */
+internal object TypingStats {
+    enum class Period(val days:Int) { Day(1),Week(7),Month(30),Year(365) }
+    class Consent internal constructor()
+    private data class Cell(val day:Long,val kind:String,val name:String="")
+    data class Tally(val day:Long,val kind:String,val name:String,val count:Long)
+    data class Snapshot(val from:Long,val through:Long,val rows:List<Tally>) {
+        fun total(kind:String)=rows.filter{it.kind==kind}.sumOf{it.count}
+        fun ranks(kind:String)=rows.filter{it.kind==kind}.groupingBy{it.name}.fold(0L){n,row->n+row.count}.entries.sortedByDescending{it.value}
+        /** Only numerical/fixed-category counters are in an export. Opted-in local word strings are never included. */
+        fun export()=JSONObject().put("format",1).put("fromDay",from).put("throughDay",through).put("rows",JSONArray().apply {
+            rows.filterNot{wordKind(it.kind)}.forEach{put(JSONObject().put("day",it.day).put("metric",it.kind).put("category",it.name).put("count",it.count))}
+        }).put("note","Observed local activity, not independently measured spelling accuracy. No words or editor identities.").toString(2)
+    }
+    private val worker=Executors.newSingleThreadScheduledExecutor{Thread(it,"h4x daily stats")}
+    private val io=worker.asCoroutineDispatcher()
+    private lateinit var preferences:SharedPreferences
+    private lateinit var file:File
+    private var db:SQLiteDatabase?=null
+    private var pending=HashMap<Cell,Long>()
+    private var scheduled=false
+    @Volatile var consent:Consent?=null;private set
+    @Volatile var words=false;private set
+    @Volatile var failed=false;private set
+    val enabled get()=consent!=null
+    private const val DAYS=365L
+    private const val LIMIT=4096
+    private const val WORD_LIMIT=650
+    private const val SPELL_LIMIT=350
+    private val safeCategory=Regex("[\\p{L}\\p{N} ._+:/·-]{1,100}")
+    private val safeWord=Regex("[\\p{L}\\p{M}]+(?:['’][\\p{L}\\p{M}]+)*")
+    private fun day()=LocalDate.now().toEpochDay()
+    private fun wordKind(kind:String)=kind=="word"||kind=="changed_spelling"
+    fun attach(context:Context) {
+        preferences=context.getSharedPreferences("own.stats",0)
+        file=File(context.noBackupFilesDir,"typing-stats.db")
+        if(preferences.getBoolean("enabled",false))consent=Consent()
+        words=preferences.getBoolean("words",false)&&enabled
+    }
+    @Synchronized fun configure(on:Boolean):Boolean {
+        if(!::preferences.isInitialized)return false
+        if(!preferences.edit().putBoolean("enabled",on).apply { if(!on)putBoolean("words",false) }.commit())return false
+        consent=if(on)Consent()else null
+        if(!on)words=false
+        return true
+    }
+    @Synchronized fun configureWords(on:Boolean):Boolean {
+        if(!::preferences.isInitialized||on&&!enabled)return false
+        if(!preferences.edit().putBoolean("words",on).commit())return false
+        words=on
+        return true
+    }
+    private fun database():SQLiteDatabase {
+        db?.let{return it}
+        val opened=SQLiteDatabase.openOrCreateDatabase(file,null)
+        opened.execSQL("CREATE TABLE IF NOT EXISTS daily(day INTEGER NOT NULL,kind TEXT NOT NULL,name TEXT NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(day,kind,name))")
+        opened.execSQL("PRAGMA secure_delete=ON")
+        db=opened
+        return opened
+    }
+    /** Fixed values only. Validated categories are keyboard language codes, names of shipped local models, and fixed decoder routes. */
+    private fun category(value:String)=value.takeIf{safeCategory.matches(it)}?.take(100)?:"Other"
+    @Synchronized private fun add(kind:String,name:String="",count:Long=1,token:Consent?=consent) {
+        if(token==null||token!==consent||count<=0||wordKind(kind)&&!words)return
+        val cell=Cell(day(),kind,name)
+        if(pending.size>=LIMIT&&cell !in pending) {
+            // Preserve aggregate counters if the optional local word bucket is full.
+            if(wordKind(kind))return
+            pending.keys.firstOrNull{wordKind(it.kind)}?.let {pending.remove(it)} ?: return
+        }
+        pending[cell]=(pending[cell]?:0L)+count
+        if(!scheduled){scheduled=true;worker.schedule({flush()},12,TimeUnit.SECONDS)}
+    }
+    fun key(token:Consent?,language:String?,intervalMs:Long) {
+        add("key",token=token);if(intervalMs in 1..2000)add("active_ms",count=intervalMs,token=token)
+        if(!language.isNullOrBlank())add("language_key",category(language),token=token)
+    }
+    fun letter(token:Consent?)=add("committed_letter",token=token)
+    fun word(token:Consent?,value:String) {
+        if(value.isBlank())return
+        add("word_ended",token=token)
+        if(words)normalize(value)?.let{add("word",it,token=token)}
+    }
+    private fun normalize(value:String):String? = value.lowercase(java.util.Locale.ROOT).replace('’','\'')
+        .takeIf{it.length in 2..40&&safeWord.matches(it)}
+    /** No text enters the aggregate unless the person turned on the distinct local word-history switch. */
+    fun correction(reason:Reason,language:String?,source:String?,packs:Int,typed:String?,meant:String?) {
+        val token=consent?:return
+        val metric=when(reason){
+            Reason.DECODER_OPPORTUNITY->"correction_opportunity"
+            Reason.DECODER_CANDIDATE->"correction_candidate"
+            Reason.CORRECTION_ON_SPACE,Reason.CORRECTION_ON_MARK->"correction_applied"
+            Reason.CORRECTION_UNDONE->"correction_undo"
+            Reason.FIXED_BY_HAND->"correction_manual"
+            Reason.TYPED_KEPT->"correction_kept"
+            Reason.PICK_OPPORTUNITY->"pick_attempt"
+            Reason.PICK_ACCEPTED->"pick_accepted"
+            Reason.PACK_PICK->"pack_accepted"
+            Reason.SENTENCE_CORRECTED->"sentence_applied"
+            Reason.SENTENCE_UNDONE->"sentence_undo"
+            Reason.SWIPE_TAKEN_BACK->"swipe_undo"
+            else->return
+        }
+        add(metric,token=token)
+        if(metric in setOf("correction_opportunity","correction_applied","correction_undo","correction_manual","pack_accepted")) {
+            val setup="${category(language.orEmpty())} · ${packs.coerceIn(0,1000)} packs"
+            add("${metric}_setup",setup,token=token)
+            if(!source.isNullOrBlank())add("${metric}_source",category(source),token=token)
+        }
+        if(words&&metric in setOf("correction_applied","correction_manual")&&typed!=null&&meant!=null){
+            val a=normalize(typed);val b=normalize(meant)
+            if(a!=null&&b!=null&&a!=b)add("changed_spelling","$a → $b",token=token)
+        }
+    }
+    fun dictation(token:Consent?,model:String,language:String,recorded:Long,decoded:Long,success:Boolean) {
+        if(token==null||token!==consent)return
+        val modelTag=category(model)
+        add("dictation",token=token);add("dictation_audio_ms",count=recorded.coerceAtMost(600_000L),token=token)
+        add("dictation_model",modelTag,token=token)
+        add("dictation_model_decode_ms",modelTag,decoded.coerceAtMost(600_000L),token)
+        add(if(success)"dictation_decoded" else "dictation_incomplete",modelTag,token=token)
+        add("dictation_language",category(language),token=token)
+    }
+    private fun flush() {
+        val batch=synchronized(this){scheduled=false;pending.also{pending=HashMap()}}
+        if(batch.isEmpty())return
+        try {
+            val store=database();store.beginTransaction()
+            try {
+                for((cell,count)in batch) {
+                    store.execSQL("INSERT OR IGNORE INTO daily(day,kind,name,total) VALUES(?,?,?,0)",arrayOf(cell.day,cell.kind,cell.name))
+                    store.execSQL("UPDATE daily SET total=total+? WHERE day=? AND kind=? AND name=?",arrayOf(count,cell.day,cell.kind,cell.name))
+                }
+                store.execSQL("DELETE FROM daily WHERE day<?",arrayOf(day()-DAYS+1))
+                for(d in batch.keys.filter{wordKind(it.kind)}.map{it.day}.distinct())for((kind,limit) in listOf("word" to WORD_LIMIT,"changed_spelling" to SPELL_LIMIT)) {
+                    store.execSQL("DELETE FROM daily WHERE day=? AND kind=? AND name NOT IN (SELECT name FROM daily WHERE day=? AND kind=? ORDER BY total DESC,name LIMIT ?)",arrayOf(d,kind,d,kind,limit))
+                }
+                store.setTransactionSuccessful()
+            }finally{store.endTransaction()}
+            failed=false
+        }catch(_:Exception){failed=true}
+    }
+    suspend fun snapshot(period:Period):Snapshot=withContext(io) {
+        flush();val through=day();val from=through-period.days+1
+        val values=if(!::file.isInitialized||!file.exists())emptyList()else try {
+            val list=ArrayList<Tally>()
+            val store=database();store.execSQL("DELETE FROM daily WHERE day<?",arrayOf(through-DAYS+1))
+            store.rawQuery("SELECT day,kind,name,total FROM daily WHERE day BETWEEN ? AND ? AND kind NOT IN ('word','changed_spelling') ORDER BY day",arrayOf(from.toString(),through.toString())).use{c->
+                while(c.moveToNext())list+=Tally(c.getLong(0),c.getString(1),c.getString(2),c.getLong(3))
+            }
+            for(kind in listOf("word","changed_spelling"))store.rawQuery("SELECT name,SUM(total) AS n FROM daily WHERE day BETWEEN ? AND ? AND kind=? GROUP BY name ORDER BY n DESC,name LIMIT 40",arrayOf(from.toString(),through.toString(),kind)).use{c->
+                while(c.moveToNext())list+=Tally(from,kind,c.getString(0),c.getLong(1))
+            };list
+        }catch(_:Exception){failed=true;emptyList()}
+        Snapshot(from,through,values)
+    }
+    /** Reset retires asynchronous capture/typing tokens; old work cannot recreate cleared counters. */
+    suspend fun clear(onlyWords:Boolean):Boolean=withContext(io) {
+        synchronized(this) {
+            if(onlyWords)pending.keys.removeAll{wordKind(it.kind)}else {pending.clear();consent=if(enabled)Consent()else null}
+        }
+        try {
+            if(::file.isInitialized&&file.exists())database().execSQL(if(onlyWords)"DELETE FROM daily WHERE kind IN ('word','changed_spelling')" else "DELETE FROM daily")
+            failed=false;true
+        }catch(_:Exception){failed=true;false}
+    }
+}
