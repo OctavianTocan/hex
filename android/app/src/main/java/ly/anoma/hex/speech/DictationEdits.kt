@@ -47,8 +47,21 @@ internal object DictationText {
     /** How two words compare: lowercased, with a curly apostrophe made straight. */
     fun key(word: String) = word.lowercase(Locale.ROOT).replace('’', '\'')
 
-    /** A phrase's word keys joined by single spaces. */
-    fun phraseKey(phrase: String) = words(phrase).joinToString(" ") { key(it.text) }
+    /** A phrase's exact word keys joined by single spaces, with no intermediate word list. */
+    fun phraseKey(phrase: String): String {
+        var first: String? = null
+        var joined: StringBuilder? = null
+        scanWords(phrase) { start, end ->
+            val word = key(phrase.substring(start, end))
+            if (first == null) first = word
+            else {
+                val out = joined ?: StringBuilder().append(first).also { joined = it }
+                out.append(' ').append(word)
+            }
+            true
+        }
+        return joined?.toString() ?: first.orEmpty()
+    }
 
     /** Letters and digits only, lowercased, so spacing and punctuation don't count. */
     fun letters(text: String) = text.lowercase(Locale.ROOT).filter(Char::isLetterOrDigit)
