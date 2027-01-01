@@ -98,7 +98,7 @@ internal object TypingStats {
         if(words)normalize(value)?.let{add("word",it,token=token)}
     }
     private fun normalize(value:String):String? = value.lowercase(java.util.Locale.ROOT).replace('’','\'')
-        .takeIf{it.length in 2..40&&safeWord.matches(it)}
+        .takeIf{it.length in 1..40&&safeWord.matches(it)}
     /** No text enters the aggregate unless the person turned on the distinct local word-history switch. */
     fun correction(reason:Reason,language:String?,source:String?,packs:Int,typed:String?,meant:String?) {
         val token=consent?:return

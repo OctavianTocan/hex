@@ -3221,6 +3221,7 @@ internal class KeyboardEngine(
         val inserted = if (space) " $text" else text
         clearSpaces(); resetTyping()
         if (!commitToTarget(inserted)) return
+        noteTypingKey();noteWord(text)
         swiped = Swiped(text, alternatives); takenBack = null; leaveAlone(text)
         anchors.swipeAnchor = advanceBefore(b, 0, inserted)
         wordEnded(anchors.swipeAnchor.orEmpty()); listen("${anchors.swipeAnchor} ")
