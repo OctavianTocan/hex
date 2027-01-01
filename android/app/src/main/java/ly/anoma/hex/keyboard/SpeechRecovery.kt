@@ -18,14 +18,14 @@ internal class SpeechRecovery(private val main: Handler, private val offer: () -
     var current: Kept? = null
         private set
     private val forgetKept = Runnable { expire() }
-    fun keep(text: String, heard: String, options: SpeechOptions, app: String?) {
+    fun keep(text: String, heard: String, options: SpeechOptions, app: String?, offerNow:Boolean=true) {
         if (app == null) return
         val earlier = current?.takeIf { it.app == app }
         current = Kept(earlier?.let { it.text + " " + text } ?: text, earlier?.let { it.heard + " " + heard } ?: heard,
             options.copy(mayLearn = options.mayLearn && earlier?.options?.mayLearn != false), app)
         main.removeCallbacks(forgetKept)
         main.postDelayed(forgetKept, KEPT_MS)
-        offer()
+        if(offerNow)offer()
     }
 
     fun clear(): Boolean {

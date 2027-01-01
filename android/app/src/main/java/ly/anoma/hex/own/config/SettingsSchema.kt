@@ -259,6 +259,8 @@ internal object SettingsSchema {
         number("anywhere.opacity", AnywhereLook.FILE, "opacity", percent(AnywhereLook.OPACITY), 100)
         add(Setting("anywhere.shortcuts", AnywhereLook.FILE, "shortcuts", Takes.Order(AnywhereAction.entries.associate { plain(it.name) to it.name }), "", now = { AnywhereLook(it).shortcuts.joinToString(",") { action -> action.name } }))
 
+        flag("dictation.processing", DictationProcess.FILE, "enabled", false, "Local review-only post-dictation transforms. Personal modes and prompt text stay in Settings")
+
         // Looks
         choice("look.theme", "own.theme", "id", Takes.Choice(Themes.plain(c).associate { it.id to it.id }), GoogleThemes.PHONE)
         choice("look.shade", "own.theme", "shade", numbered<Shade>(), Shade.Automatic.ordinal)

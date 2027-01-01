@@ -439,6 +439,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         keys.visibility = GONE; menu.appear()
         strip.choosing = true; strip.menuOpened(); menu.home(); strip.update()
     }
+    fun postReview():Boolean {showMenu(true);if(menu.visibility!=VISIBLE)return false;menu.postReview();return true}
+    fun postUpdated(){if(menu.visibility==VISIBLE)menu.postUpdated()}
     fun openLanguageMenu() { openMenu(); menu.language() }
     /** The strip's Clipboard tool: the menu's Clipboard page, which going back closes. */
     fun openClipboard(direct: Boolean = true) { openMenu(); if (menu.visibility == VISIBLE) menu.clipboardPage(direct) }

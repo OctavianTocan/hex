@@ -505,10 +505,12 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Model -> ModelPage { open(Page.Language) }
                     Page.Voices -> ly.anoma.hex.own.VoicesPage()
                     Page.Anywhere -> ly.anoma.hex.own.AnywhereSettings()
+                    Page.DictationProcess -> ly.anoma.hex.own.DictationProcessPage()
                     Page.Dictation -> {
                         ly.anoma.hex.own.RecorderLookRows(revision)
                         Card {
-                            Entry(stringResource(R.string.voice_behavior), action = { open(Page.VoiceBehavior) })
+                            Entry(stringResource(R.string.post_title), stringResource(R.string.post_enable_note), action = { open(Page.DictationProcess) })
+                            Rule(); Entry(stringResource(R.string.voice_behavior), action = { open(Page.VoiceBehavior) })
                             Rule(); Entry(stringResource(R.string.read_aloud), stringResource(R.string.voices_note), action = { open(Page.Voices) })
                         }
                         Card {
