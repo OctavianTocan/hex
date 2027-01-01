@@ -126,6 +126,40 @@ val prepareDictationSounds by tasks.registering(Sync::class) {
     into(soundAssets.map { it.dir("sounds") })
 }
 
+// Opt-in source only for evaluated own-package candidates. The ordinary
+// assembleOwn/full release remains unchanged when these properties are absent.
+val ownLeanData = providers.gradleProperty("ownLeanData").map(String::toBooleanStrict).orElse(false)
+val ownCompressNative = providers.gradleProperty("ownCompressNative").map(String::toBooleanStrict).orElse(false)
+val ownCompressDex = providers.gradleProperty("ownCompressDex").map(String::toBooleanStrict).orElse(false)
+val leanPaths = file("src/main/assets/lean-data.tsv").readLines().map { it.split('\t')[1] }.toSet()
+val optionalFontPins = file("src/main/assets/optional-fonts.tsv").readLines().map { it.split('\t') }
+val leanFonts = optionalFontPins.filter { it[0] == "resource" }.map { it[1] }.toSet()
+val leanSmart = optionalFontPins.filter { it[0] == "smart" }.map { "smart/${it[1]}.ttf" }.toSet()
+val leanAssets = layout.buildDirectory.dir("generated/lean-own/assets")
+val leanResources = layout.buildDirectory.dir("generated/lean-own/res")
+val prepareLeanAssets by tasks.registering(Sync::class) {
+    // Only the actual signed-data manifest and deliberate optional font/sound
+    // classes; keep core defaults, safety dictionary list, labels and licenses.
+    from(file("src/main/assets")) { exclude(leanPaths + leanSmart + "tonette.bin") }
+    from(soundAssets) { exclude(leanPaths) }
+    dependsOn(prepareDictationSounds)
+    into(leanAssets)
+}
+val prepareLeanResources by tasks.registering(Sync::class) {
+    from(file("src/main/res")) { exclude(leanFonts.map { "font/$it.ttf" }) }
+    into(leanResources)
+    inputs.file("src/main/assets/optional-fonts.tsv")
+    // Keep every R.font name valid without a dummy binary face. PackagedFonts
+    // explicitly rejects an XML resource as actual font bytes, then uses a
+    // verified private face or the real core fallback without changing choice.
+    doLast {
+        val directory = leanResources.get().asFile.resolve("font")
+        directory.mkdirs()
+        for (name in leanFonts) directory.resolve("$name.xml").writeText(
+            """<font-family xmlns:android="http://schemas.android.com/apk/res/android"><font android:font="@font/font_google" android:fontStyle="normal" android:fontWeight="400" /></font-family>""")
+    }
+}
+
 // Resolve the key relative to its private properties file, never to a checked-in path.
 val uploadProperties = providers.environmentVariable("HEX_ANDROID_KEYSTORE_PROPERTIES").orNull
     ?.let(::file) ?: File(System.getProperty("user.home"), ".config/hex-android/keystore.properties")
@@ -257,9 +291,14 @@ android {
     // TypingModel.asset maps each typing file through openFd, which fails on a compressed asset (TypingAssetsTest).
     // Labs › Dictation sounds hands SoundPool each sound through openFd too.
     androidResources { noCompress += listOf("bin", "hextm", "valid", "capitals", "spellings", "wav") }
-    sourceSets["main"].assets.srcDir(modelAssets)
-    sourceSets["main"].assets.srcDir(smallAssets)
-    sourceSets["main"].assets.srcDir(soundAssets)
+    if (ownLeanData.get()) {
+        sourceSets["main"].assets.setSrcDirs(listOf(leanAssets))
+        sourceSets["main"].res.setSrcDirs(listOf(leanResources))
+    } else {
+        sourceSets["main"].assets.srcDir(modelAssets)
+        sourceSets["main"].assets.srcDir(smallAssets)
+        sourceSets["main"].assets.srcDir(soundAssets)
+    }
     if (providers.gradleProperty("ownChangelog").isPresent) {
         sourceSets["own"].assets.srcDir(layout.buildDirectory.dir("generated/own-changelog"))
     }
@@ -281,6 +320,10 @@ androidComponents {
     onVariants(selector().withBuildType("own")) { variant ->
         variant.sources.res?.addGeneratedSourceDirectory(keyboardLabels, KeyboardLabels::resources)
         variant.applicationId.set("com.octaviantocan.hex")
+        // AGP's normal compressed native/Dex APK packaging; neither is an
+        // unsigned ZIP mutation. Separate explicit experiments, default off.
+        if (ownCompressNative.get()) variant.packaging.jniLibs.useLegacyPackaging.set(true)
+        if (ownCompressDex.get()) variant.packaging.dex.useLegacyPackaging.set(true)
         variant.outputs.forEach { it.versionCode.set(ownBuild); it.versionName.set(ownName) }
     }
     onVariants(selector().withBuildType("preview")) { variant ->
@@ -319,7 +362,19 @@ val verifyTypingModels by tasks.registering {
         }
     }
 }
-tasks.named("preBuild").configure { dependsOn(prepareSpeechModel, prepareSmallSpeech, prepareDictationSounds, verifyInter, verifyTypingModels) }
+tasks.named("preBuild").configure {
+    if (ownLeanData.get()) dependsOn(prepareLeanAssets,prepareLeanResources,verifyInter,verifyTypingModels)
+    else dependsOn(prepareSpeechModel,prepareSmallSpeech,prepareDictationSounds,verifyInter,verifyTypingModels)
+}
+// Do not accidentally create a Play/preview/debug package with experimental
+// own data settings. The ordinary published full source path uses no flags.
+if (ownLeanData.get() || ownCompressNative.get() || ownCompressDex.get()) {
+    gradle.taskGraph.whenReady {
+        check(allTasks.none { task -> task.project.path == ":app" && task.name.matches(Regex("(?:assemble|bundle|package)(?:Debug|Release|Preview).*")) }) {
+            "Lean/compression candidate properties are for own packages only."
+        }
+    }
+}
 // Every native library the APK ships, Hex's own and AndroidX's prebuilt ones, gets the check Hex's get when they are built
 // (src/main/cpp/check-imports.cmake): no call that starts, replaces or traces a process or loads a shared object, and
 // nothing exported but JNI entry points.

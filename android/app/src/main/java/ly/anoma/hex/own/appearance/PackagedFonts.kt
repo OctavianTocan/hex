@@ -43,8 +43,8 @@ internal object PackagedFonts {
 
     private fun verified(context:Context,pin:Pin,fresh:Boolean=false):File? = runCatching{
         val file=privateFile(context,pin)
-        if(!file.isFile||file.length()!=pin.bytes)return null
-        if(!fresh&&checked[pin.sha]==file)return file
+        if(!file.isFile||file.length()!=pin.bytes)return@runCatching null
+        if(!fresh&&checked[pin.sha]==file)return@runCatching file
         val digest=MessageDigest.getInstance("SHA-256");val buffer=ByteArray(65536)
         file.inputStream().use{input->while(true){val n=input.read(buffer);if(n<0)break;if(n>0)digest.update(buffer,0,n)}}
         if(digest.digest().joinToString(""){"%02x".format(it)}!=pin.sha){checked.remove(pin.sha);null}
@@ -56,7 +56,7 @@ internal object PackagedFonts {
     private fun fontHeader(open:()->InputStream):Boolean=runCatching{
         open().use{stream->
             val bytes=ByteArray(4);var at=0
-            while(at<4){val n=stream.read(bytes,at,4-at);if(n<=0)return false;at+=n}
+            while(at<4){val n=stream.read(bytes,at,4-at);if(n<=0)return@runCatching false;at+=n}
             bytes.contentEquals(byteArrayOf(0,1,0,0))||String(bytes,Charsets.US_ASCII) in setOf("OTTO","ttcf","true")
         }
     }.getOrDefault(false)
