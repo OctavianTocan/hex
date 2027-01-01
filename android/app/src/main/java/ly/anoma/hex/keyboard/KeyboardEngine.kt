@@ -3023,10 +3023,9 @@ internal class KeyboardEngine(
             if (expectedCaret >= 0) { resetTyping(); showStrip(emptyList()) }
             lineEdits = -1
             capsAfter(now)
-            val words = DictationText.words(result).size
             // A signed dictation carries a line Hex added, not just what was said: it is never tracked.
             if (learn && !signature && heard != null && !secure && wordField && !keyEventEditor && learnsTyping &&
-                words in 1..DictationEdits.maxWords) tracker.inserted(heard, result, if (pulls) before?.dropLast(1) else before, after)
+                DictationText.wordCount(result, DictationEdits.maxWords + 1) in 1..DictationEdits.maxWords) tracker.inserted(heard, result, if (pulls) before?.dropLast(1) else before, after)
             scheduleDictationCheck()
             return true
         }

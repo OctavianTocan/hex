@@ -32,8 +32,8 @@ internal object DictationFixes {
             // A case change is not a fix, unless the capital is part of the spelling.
             if (heardKey == meantKey && pair.meant.none(Char::isUpperCase)) continue
             // A folded long phrase (a spoken number) is no fix; the classifier already leaves these out.
-            if (DictationText.words(heardKey).size > DictationEdits.maxPairWords ||
-                DictationText.words(meantKey).size > DictationEdits.maxPairWords) continue
+            if (DictationText.wordCount(heardKey, DictationEdits.maxPairWords + 1) > DictationEdits.maxPairWords ||
+                DictationText.wordCount(meantKey, DictationEdits.maxPairWords + 1) > DictationEdits.maxPairWords) continue
             // The meant side matches regardless of case, so "claude" and "Claude" stay one record.
             val index = out.indexOfFirst { DictationText.phraseKey(it.heard) == heardKey && DictationText.phraseKey(it.meant) == meantKey }
             if (index >= 0) {
@@ -66,8 +66,8 @@ internal object DictationFixes {
             val heardKey = DictationText.phraseKey(record.heard)
             val meantKey = DictationText.phraseKey(record.meant)
             if (heardKey.isEmpty() || meantKey.isEmpty()) continue
-            if (DictationText.words(heardKey).size > DictationEdits.maxPairWords ||
-                DictationText.words(meantKey).size > DictationEdits.maxPairWords) continue
+            if (DictationText.wordCount(heardKey, DictationEdits.maxPairWords + 1) > DictationEdits.maxPairWords ||
+                DictationText.wordCount(meantKey, DictationEdits.maxPairWords + 1) > DictationEdits.maxPairWords) continue
             val group = groups.getOrPut(heardKey + " → " + meantKey) { Group(heardKey, record.meant) }
             group.count += record.count
             group.contradictions += record.contradictions
@@ -97,7 +97,7 @@ internal object DictationFixes {
             val keys = DictationText.words(fix.heard).map { DictationText.key(it.text) }
             val meant = fix.meant.trim()
             if (keys.isEmpty() || keys.size > DictationEdits.maxPairWords ||
-                DictationText.words(meant).size > DictationEdits.maxPairWords || meant.isEmpty() || table.containsKey(keys)) continue
+                DictationText.wordCount(meant, DictationEdits.maxPairWords + 1) > DictationEdits.maxPairWords || meant.isEmpty() || table.containsKey(keys)) continue
             table[keys] = meant
         }
         return replace(table, text)
