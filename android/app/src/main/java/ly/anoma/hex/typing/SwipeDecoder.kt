@@ -247,6 +247,7 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
         // 3. A quick point-by-point pass over them all, then the aligned pass for the best.
         val samples = p.samples
         val templateX = DoubleArray(samples); val templateY = DoubleArray(samples)
+        val templateFrame = DoubleArray(3)
         val vx = DoubleArray(64); val vy = DoubleArray(64)
         val rowA = DoubleArray(samples); val rowB = DoubleArray(samples)
         val evidenceA = DoubleArray(gesture.evidenceCount + 1); val evidenceB = DoubleArray(gesture.evidenceCount + 1)
@@ -257,20 +258,19 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
             resample(vx, vy, m, lengths[c], templateX, templateY)
             val location = if (aligned) warpedDistance(gesture.pointsX, gesture.pointsY, templateX, templateY, band, rowA, rowB)
                 else meanSquaredDistance(gesture.pointsX, gesture.pointsY, templateX, templateY)
-            val shape = shapeDistance(gesture.shapeX, gesture.shapeY, templateX, templateY)
+            val shape = shapeDistance(gesture.shapeX, gesture.shapeY, templateX, templateY, templateFrame)
             val evidence = if (aligned) evidenceCost(vx, vy, m, gesture, p, evidenceA, evidenceB) else 0.0
             return startCost[sequence[from]] + endCost[sequence[to - 1]] + p.locationWeight * location + p.shapeWeight * shape + evidence
         }
-        var pool = IntArray(words.size) { it }
-        if (pool.size > p.prefilter) {
-            val rough = DoubleArray(pool.size) { c ->
+        val pool = if (words.size > p.prefilter) {
+            val rough = DoubleArray(words.size) { c ->
                 startCost[sequence[offsets[c]]] + endCost[sequence[offsets[c + 1] - 1]] + p.locationWeight * nearness[c] +
                     p.lmWeight * lmCost(words[c], -1, extras)
             }
-            pool = pool.sortedWith(compareBy { rough[it] }).take(p.prefilter).toIntArray()
-        }
+            rankedIndices(rough, p.prefilter)
+        } else IntArray(words.size) { it }
         val quick = DoubleArray(pool.size) { spatial(pool[it], aligned = false) + p.lmWeight * lmCost(words[pool[it]], -1, extras) }
-        val order = pool.indices.sortedWith(compareBy { quick[it] })
+        val order = rankedIndices(quick, max(limit, p.shortlist))
 
         val previousWord = previous?.let { model.index(it.lowercase()) } ?: -1
         val scored = ArrayList<Pair<Int, Double>>()
@@ -293,7 +293,7 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
             for (i in 0 until n) if (once == 0 || scratch[once - 1] != scratch[i]) scratch[once++] = scratch[i]
             return if (once == n) whole else min(whole, SwipeNet.cost(chances, scratch, once, room))
         }
-        for (q in order.take(max(limit, p.shortlist))) {
+        for (q in order) {
             val c = pool[q]
             val word = words[c]
             if (word >= 0 && model.neverSuggest.blocksFollowing(word, swears, previousWord)) continue
@@ -488,7 +488,7 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
         }
 
         /** Centroid, and the scale that makes the bounding box's longer side 1. */
-        private fun frame(xs: DoubleArray, ys: DoubleArray): DoubleArray {
+        private fun frame(xs: DoubleArray, ys: DoubleArray, out: DoubleArray = DoubleArray(3)): DoubleArray {
             var sx = 0.0; var sy = 0.0
             var minX = Double.POSITIVE_INFINITY; var maxX = Double.NEGATIVE_INFINITY
             var minY = Double.POSITIVE_INFINITY; var maxY = Double.NEGATIVE_INFINITY
@@ -497,7 +497,10 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
                 minX = min(minX, xs[i]); maxX = max(maxX, xs[i]); minY = min(minY, ys[i]); maxY = max(maxY, ys[i])
             }
             val side = max(maxX - minX, maxY - minY)
-            return doubleArrayOf(sx / xs.size, sy / xs.size, if (side > 1e-6) 1 / side else 1.0)
+            out[0] = sx / xs.size
+            out[1] = sy / xs.size
+            out[2] = if (side > 1e-6) 1 / side else 1.0
+            return out
         }
 
         private fun normalized(xs: DoubleArray, ys: DoubleArray): Pair<DoubleArray, DoubleArray> {
@@ -505,9 +508,39 @@ internal class SwipeDecoder(val model: TypingModel, val parameters: Parameters =
             return DoubleArray(xs.size) { (xs[it] - cx) * scale } to DoubleArray(ys.size) { (ys[it] - cy) * scale }
         }
 
+        /** Stable ascending cost order of the requested prefix, without boxing every candidate.
+         * Equal Double costs keep original encounter order, including exceptional values. */
+        internal fun rankedIndices(costs: DoubleArray, limit: Int): IntArray {
+            require(limit >= 0)
+            val count = costs.size
+            val kept = min(count, limit)
+            if (kept == 0) return IntArray(0)
+            var from = IntArray(count) { it }
+            var to = IntArray(count)
+            var width = 1
+            while (width < count) {
+                var start = 0
+                while (start < count) {
+                    val middle = start + min(width, count - start)
+                    val end = middle + min(width, count - middle)
+                    var a = start; var b = middle
+                    for (at in start until end) {
+                        if (b >= end || (a < middle && costs[from[a]].compareTo(costs[from[b]]) <= 0))
+                            to[at] = from[a++]
+                        else to[at] = from[b++]
+                    }
+                    start = end
+                }
+                val swap = from; from = to; to = swap
+                width = if (width > count / 2) count else width * 2
+            }
+            return if (kept == count) from else from.copyOf(kept)
+        }
+
         /** Mean squared distance between the gesture's normalized shape and the template's. */
-        private fun shapeDistance(sx: DoubleArray, sy: DoubleArray, tx: DoubleArray, ty: DoubleArray): Double {
-            val f = frame(tx, ty)
+        private fun shapeDistance(sx: DoubleArray, sy: DoubleArray, tx: DoubleArray, ty: DoubleArray, scratch: DoubleArray): Double {
+            // Every frame writes all three values; reuse the read-local scratch for each word.
+            val f = frame(tx, ty, scratch)
             var total = 0.0
             for (i in sx.indices) {
                 val dx = sx[i] - (tx[i] - f[0]) * f[2]; val dy = sy[i] - (ty[i] - f[1]) * f[2]

@@ -79,7 +79,22 @@ internal class SpatialDecoder(val model: TypingModel) {
             }
         }
         for (i in 1 until costs.size) costs[i] -= min
-        val choices = (1 until costs.size).filter { costs[it] <= MAX_TAP_COST }.sortedBy { costs[it] }.toIntArray()
+        // The small keyboard alphabet needs no boxed list or comparator sort. Count the accepted
+        // codes, then insert them into their exact-size result in stable ascending cost order.
+        var count = 0
+        for (i in 1 until costs.size) if (costs[i] <= MAX_TAP_COST) count++
+        val choices = IntArray(count)
+        var used = 0
+        for (i in 1 until costs.size) {
+            if (!(costs[i] <= MAX_TAP_COST)) continue
+            var at = used
+            while (at > 0 && costs[choices[at - 1]].compareTo(costs[i]) > 0) {
+                choices[at] = choices[at - 1]
+                at--
+            }
+            choices[at] = i
+            used++
+        }
         return Tap(costs, choices, y > grid.bottomY, grid.missedSpaceCost, spaceCost(grid, x, y), barCost(grid, x, y))
     }
 

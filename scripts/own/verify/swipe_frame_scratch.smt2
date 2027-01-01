@@ -1,0 +1,21 @@
+; Three-value template frame fully overwritten before shape reads. Abstract numeric values
+; are arbitrary, so old scratch does not affect output. Actual floating outputs checked in replay.
+(set-logic QF_AUFLIA)
+(declare-const previous (Array Int Int))
+(declare-const cx Int)
+(declare-const cy Int)
+(declare-const scale Int)
+(declare-const slot Int)
+(define-fun fresh () (Array Int Int) (store (store (store ((as const (Array Int Int)) 0) 0 cx) 1 cy) 2 scale))
+(define-fun reused () (Array Int Int) (store (store (store previous 0 cx) 1 cy) 2 scale))
+(assert (and (>= slot 0) (< slot 3)))
+(push)
+(assert (distinct (select fresh slot) (select reused slot)))
+(check-sat)
+(pop)
+; Negative: failing to overwrite scale reads stale values for some previous word.
+(push)
+(assert (= slot 2))
+(assert (distinct (select fresh slot) (select (store (store previous 0 cx) 1 cy) slot)))
+(check-sat)
+(pop)

@@ -1,0 +1,48 @@
+; Primitive stable merge: local cursor/coverage obligations and tie selection.
+; Abstract ranks represent total Double order; actual Double values/costs and full
+; decoder outputs are checked by Kotlin replay, including NaN and signed zero.
+(set-logic QF_LIA)
+(declare-const start Int)
+(declare-const mid Int)
+(declare-const end Int)
+(declare-const a Int)
+(declare-const b Int)
+(declare-const at Int)
+(declare-const lc Int)
+(declare-const rc Int)
+(assert (and (<= 0 start) (<= start mid) (<= mid end)
+ (<= start a) (<= a mid) (<= mid b) (<= b end)
+ (= (- at start) (+ (- a start) (- b mid))) (< at end)))
+(define-fun left () Bool (or (= b end) (and (< a mid) (<= lc rc))))
+(define-fun nextA () Int (+ a (ite left 1 0)))
+(define-fun nextB () Int (+ b (ite left 0 1)))
+; A left read always has an available element (not both runs exhausted).
+(push)
+(assert left)
+(assert (>= a mid))
+(check-sat)
+(pop)
+; A right read always has an available element.
+(push)
+(assert (not left))
+(assert (>= b end))
+(check-sat)
+(pop)
+; Progress consumes precisely one existing source and preserves run cursors.
+(push)
+(assert (or (> nextA mid) (> nextB end)
+ (distinct (- (+ at 1) start) (+ (- nextA start) (- nextB mid)))))
+(check-sat)
+(pop)
+; If both available, the lower cost is selected; equal costs always left.
+(push)
+(assert (and (< a mid) (< b end)))
+(assert (or (and left (> lc rc)) (and (not left) (<= lc rc))))
+(check-sat)
+(pop)
+; Negative: strict less-than would choose the later right-side equal-cost entry.
+(push)
+(assert (and (< a mid) (< b end) (= lc rc)))
+(assert (not (< lc rc)))
+(check-sat)
+(pop)
