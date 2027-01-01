@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -99,8 +100,9 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     val soft = readable(filledSoft)
     val hintInk = readable(Color(overrideKeys?.quiet ?: colours.quiet))
     val measurer = rememberTextMeasurer(64)
-    val font = remember(keyFont, sample.weight) { keyFont.family(context.resources, sample.weight) }
-    val hintFont = remember(keyFont, sample.weight) { keyFont.family(context.resources, 500 + sample.weight - KeyLook.REGULAR) }
+    val fontRevision = if (keyFont.download != null) FontAvailability.revision.collectAsState().value else 0
+    val font = remember(keyFont, sample.weight, fontRevision) { keyFont.family(context, sample.weight) }
+    val hintFont = remember(keyFont, sample.weight, fontRevision) { keyFont.family(context, 500 + sample.weight - KeyLook.REGULAR) }
     val shift = painterResource(symbol(R.drawable.ic_shift))
     val delete = painterResource(symbol(R.drawable.ic_delete))
     val enter = painterResource(symbol(R.drawable.ic_enter))

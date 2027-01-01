@@ -41,6 +41,6 @@ internal val hexTypography = Typography().run {
 // In our Hex the font is the one chosen in Appearance (KeyFont.kt).
 internal fun TextView.useInter(weight: Int) {
     val look = KeyLook(context)
-    typeface = look.font.typeface(resources, look.weigh(weight))
+    typeface = look.font.typeface(context,look.weigh(weight))
     fontFeatureSettings = "tnum"
 }

@@ -43,7 +43,9 @@ internal interface OfflineScreen
  * an unmetered network ([State.WaitingForWifi]) unless the person chooses mobile data. */
 internal class ModelStore internal constructor(private val name: String, internal val size: Long, private val hash: String,
                                               private val url: String, private val extension: String,
-                                              internal val wifiFirst: Boolean = false) {
+                                              internal val wifiFirst: Boolean = false,
+                                              private val onReady: (Context) -> Unit = { ly.anoma.hex.own.OneModel.arrived(it) },
+                                              private val resumeInForeground: Boolean = true) {
     /** Metadata comparison only. File verification remains in verified(). */
     fun matchesPin(sha256: String, revision: String) =
         revision.isNotEmpty() && hash == sha256 && url.substringAfter("/resolve/", "").substringBefore('/') == revision
@@ -188,7 +190,7 @@ internal class ModelStore internal constructor(private val name: String, interna
 
     @Synchronized fun refresh(context: Context) {
         val app = context.applicationContext as Application
-        if (!watching) { watching = true; app.registerActivityLifecycleCallbacks(foreground) }
+        if (resumeInForeground && !watching) { watching = true; app.registerActivityLifecycleCallbacks(foreground) }
         if (installed(app) != null) progress.value = State.Ready
         else if (progress.value == State.Ready) progress.value = State.Available
     }
@@ -244,13 +246,13 @@ internal class ModelStore internal constructor(private val name: String, interna
                 } else if (result == null) {
                     progress.value = State.Available
                 // A Wi-Fi-first download whose Wi-Fi went away waits for it again rather than saying there's no connection.
-                } else if (result == State.Retry(Problem.Connection) && (started == 0 || stops != since ||
+                } else if (resumeInForeground && result == State.Retry(Problem.Connection) && (started == 0 || stops != since ||
                         !startsNow(mobileDataChosen(app), unmeteredNetwork(app)))) {
                     waiting = true
                     if (started > 0) download(app)
                 } else {
                     progress.value = result
-                    if (result == State.Ready) ly.anoma.hex.own.OneModel.arrived(app)
+                    if (result == State.Ready) onReady(app)
                 }
             }
         }, "Hex $name download").start()

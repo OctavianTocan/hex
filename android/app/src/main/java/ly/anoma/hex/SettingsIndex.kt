@@ -180,7 +180,8 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                 addLabel(path.last())
                 for (id in labels(dest).distinct()) {
                     val part = if (dest != Page.Appearance) LookPart.Start else when (id) {
-                        R.string.own_font, R.string.own_font_weight, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons, R.string.own_space_name -> LookPart.Letters
+                        R.string.own_font -> LookPart.Fonts
+                        R.string.own_font_weight, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons, R.string.own_space_name -> LookPart.Letters
                         R.string.own_background, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_background_plain,
                         R.string.own_background_gradient, R.string.own_background_photo, R.string.scene_gallery, R.string.scene_speed,
                         R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys -> LookPart.Background
@@ -200,7 +201,8 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                     Page.Scene -> if (ly.anoma.hex.own.KeyLook(context).editing) addLabel(context.getString(R.string.top_join))
                     Page.Theme -> ly.anoma.hex.own.Themes.all(context).forEach { addLabel(it.name) }
                     Page.Appearance -> {
-                        ly.anoma.hex.own.KeyFont.entries.mapNotNull { it.title }.forEach { addLabel(it, LookPart.Letters) }
+                        ly.anoma.hex.own.KeyFont.entries.mapNotNull { it.title }.forEach { addLabel(it, LookPart.Fonts) }
+                        addLabel(context.getString(R.string.phone_fonts_title),LookPart.Fonts)
                         ly.anoma.hex.own.TypingBuddy.entries.drop(1).forEach { addLabel(context.getString(it.title), LookPart.Buddies) }
                     }
                     Page.KeyArrangement -> addLabel(context.getString(R.string.own_caps_hint) + " · " + context.getString(R.string.letter_symbols))

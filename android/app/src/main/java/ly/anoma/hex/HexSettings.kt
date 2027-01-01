@@ -174,7 +174,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     }
     var part by rememberSaveable { mutableStateOf(ly.anoma.hex.own.LookPart.Start) }
     fun back() {
-        if (page == Page.Appearance && part != ly.anoma.hex.own.LookPart.Start) part = ly.anoma.hex.own.LookPart.Start
+        if (page == Page.Appearance && part != ly.anoma.hex.own.LookPart.Start) part =
+            if (part == ly.anoma.hex.own.LookPart.Fonts) ly.anoma.hex.own.LookPart.Letters else ly.anoma.hex.own.LookPart.Start
         else {
             val parent = history.lastOrNull()?.let { Page.valueOf(it) } ?: page.parent
             history = ArrayList(history.dropLast(1))

@@ -130,7 +130,7 @@ private fun NextKeySample(typing: TypingPreferences, look: HintLook, replay: Int
     val renderer = remember { NextKeyRenderer() }
     val keyFaces = remember(paints) { Array(5) { KeyFace.of(paints, KeyShape.Plain, paints.key, paints.pressed, context.resources.displayMetrics.density) } }
     val labels = remember(paints) { Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER; color = paints.letterInk; typeface = KeyLook(context).font.typeface(context.resources, KeyLook(context).weigh(400))
+        textAlign = Paint.Align.CENTER; color = paints.letterInk; typeface = KeyLook(context).font.typeface(context, KeyLook(context).weigh(400))
     } }
     val bounds = remember { RectF() }
     val description = stringResource(R.string.next_key_preview)

@@ -1,6 +1,6 @@
 package ly.anoma.hex.own
 
-import android.content.res.Resources
+import android.content.Context
 import android.graphics.Typeface
 import android.graphics.fonts.FontFamily as NativeFontFamily
 import android.graphics.fonts.Font as NativeFont
@@ -10,7 +10,7 @@ import ly.anoma.hex.R
 /** The fonts the keys can have. [title] is the font's name, or null for the phone's own. A font with a [bold] file has just
  * the two weights; every other one has all of [weights], its own axis, in [file]. Letters a font lacks come from the phone's.
  * [smart]: it also marks up text that h4x shows itself. On the keys such a font has only its plain letters. */
-internal enum class KeyFont(val title: String?, private val file: Int, private val bold: Int = 0, private val weights: IntRange = 100..900, val smart: SmartFont? = null) {
+internal enum class KeyFont(val title: String?, private val file: Int, private val bold: Int = 0, private val weights: IntRange = 100..900, val smart: SmartFont? = null, val download: FontDownload? = null) {
     Google("Google Sans", R.font.font_google, weights = 400..700),
     OpenCode("OpenCode", R.font.font_openmono, R.font.font_openmono_bold),
     Inter("Inter", R.font.inter_variable),
@@ -50,27 +50,40 @@ internal enum class KeyFont(val title: String?, private val file: Int, private v
     Fredoka("Fredoka", R.font.font_fredoka, weights = 300..700),
     RedditMono("Reddit Mono", R.font.font_redditmono, weights = 200..900),
     Lora("Lora", R.font.font_lora, weights = 400..700),
-    Caveat("Caveat", R.font.font_caveat, weights = 400..700);
+    Caveat("Caveat", R.font.font_caveat, weights = 400..700),
+    // Actual open-license alternatives explicitly designed for a similar
+    // system-font role; installed only on explicit request.
+    PublicSans("Public Sans", 0, download = FontDownload.PublicSans),
+    OpenRunde("Open Runde", 0, weights = 400..700, download = FontDownload.OpenRunde);
 
     /** The weights to choose from, in hundreds: those the font really draws differently. */
     val choices: List<Int> get() = if (bold != 0) listOf(400, 700) else (100..900 step 100).filter { it in weights }
     /** [weight], or the nearest the font has. */
-    fun nearest(weight: Int) = weight.coerceIn(weights.first, weights.last)
+    fun nearest(weight: Int) = if (download != null && download.files.all { it.weight != null })
+        choices.minBy { kotlin.math.abs(it - weight) } else weight.coerceIn(weights.first, weights.last)
     /** For Compose, in [weight], from the very typeface the keys have. */
-    fun family(resources: Resources, weight: Int) = FontFamily(typeface(resources, nearest(weight)))
+    fun family(context: Context, weight: Int) = FontFamily(typeface(context,nearest(weight)))
 
-    fun typeface(resources: Resources, weight: Int): Typeface = made.getOrPut(Triple(file, if (file == 0) smart else null, weight)) {
-        if (this == Phone) return@getOrPut Typeface.create(Typeface.SANS_SERIF, weight, false)
-        // Slop Sans has one file. Its rules are about phrases, which no key has.
-        val font = if (file == 0) NativeFont.Builder(resources.assets, "smart/${smart!!.id}.ttf").build()
-            else if (bold != 0) NativeFont.Builder(resources, if (weight >= 600) bold else file).build()
-            else NativeFont.Builder(resources, file).setWeight(weight)
-                .setFontVariationSettings(if (this == Inter) "'wght' $weight, 'opsz' 14" else "'wght' $weight").build()
-        Typeface.CustomFallbackBuilder(NativeFontFamily.Builder(font).build()).setSystemFallback("sans-serif").build()
+    fun typeface(context: Context, weight: Int): Typeface {
+        // A saved choice is not reset when a file is unavailable (offline,
+        // import or interrupted download). The bundled working font still
+        // draws keys until the person installs their selected font again.
+        download?.let { return it.typeface(context,nearest(weight)) ?: Google.typeface(context,Google.nearest(weight)) }
+        val resources = context.resources
+        return made.getOrPut(Triple(file,if (file == 0) smart else null,weight)) {
+            if (this == Phone) return@getOrPut Typeface.create(Typeface.SANS_SERIF, weight, false)
+            // Slop Sans has one file. Its rules are about phrases, which no key has.
+            val font = if (file == 0) NativeFont.Builder(resources.assets, "smart/${smart!!.id}.ttf").build()
+                else if (bold != 0) NativeFont.Builder(resources,if (weight >= 600) bold else file).build()
+                else NativeFont.Builder(resources,file).setWeight(weight)
+                    .setFontVariationSettings(if (this == Inter) "'wght' $weight, 'opsz' 14" else "'wght' $weight").build()
+            Typeface.CustomFallbackBuilder(NativeFontFamily.Builder(font).build()).setSystemFallback("sans-serif").build()
+        }
     }
 
-    private companion object {
-        /** One typeface per file and weight: a new one for every label would fill the keyboard's memory. */
-        val made = HashMap<Triple<Int, SmartFont?, Int>, Typeface>()
+    companion object {
+        val phoneChoices = listOf(PublicSans,OpenRunde)
+        /** One typeface per bundled file and weight, as before. Downloaded faces have their own cache. */
+        private val made = HashMap<Triple<Int,SmartFont?,Int>,Typeface>()
     }
 }

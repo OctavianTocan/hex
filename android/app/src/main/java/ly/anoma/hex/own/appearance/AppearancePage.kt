@@ -41,6 +41,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,7 +77,7 @@ import kotlin.math.roundToInt
 
 internal enum class LookPart(val title: Int) {
     Start(R.string.own_appearance), Keys(R.string.own_key_style), Letters(R.string.own_lettering),
-    Background(R.string.own_background), Buddies(R.string.typing_buddies), Phone(R.string.phone_style)
+    Background(R.string.own_background), Buddies(R.string.typing_buddies), Phone(R.string.phone_style), Fonts(R.string.own_font)
 }
 
 internal data class KeySample(
@@ -222,14 +223,16 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 Spacer(Modifier.height(12.dp))
             }
             key(part) {
-                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                if (part == LookPart.Fonts) {
+                    FontPickerPage(Modifier.fillMaxWidth().weight(1f), font) { SmartFont.forget(activity); look.font = it }
+                } else Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (part) {
                         LookPart.Start -> {
                             Card { Entry(stringResource(R.string.own_theme),
                                 note=if(phone.palette!=PhonePalette.Off)stringResource(R.string.phone_palette_overrides_theme)else null,
                                 value = Themes.name(activity) + "  ›", action = theme) }
-                            for (item in LookPart.entries.drop(1)) {
+                            for (item in LookPart.entries.drop(1).filterNot { it == LookPart.Fonts }) {
                                 Card {
                                     val value = when (item) {
                                         LookPart.Keys -> {
@@ -271,16 +274,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 }
                 Card { Entry(stringResource(R.string.phone_icons), stringResource(R.string.phone_icons_note),
                     value = stringResource(if(phone.icons) R.string.choice_on else R.string.choice_off), action = { edit(LookPart.Phone) }) }
-                ly.anoma.hex.Fold(R.string.own_font, font.title ?: stringResource(R.string.own_phone_font)) {
-                val pick = { it: KeyFont -> SmartFont.forget(activity); look.font = it }
-                SettingTitle(R.string.own_font, font, KeyFont.Google, pick)
-                Label(stringResource(R.string.smart_about), size = 14, muted = true, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 8.dp))
-                SmartFont.earlier(activity)?.takeIf { font.smart == null }?.let { one ->
-                    Label(stringResource(R.string.smart_earlier, KeyFont.entries.first { it.smart == one }.title!!), size = 14, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 8.dp))
-                }
-                FontChoice(font, pick)
-                font.smart?.let { SmartTry(it) }
-                }
+                Card { Entry(stringResource(R.string.own_font),value = (font.title ?: stringResource(R.string.own_phone_font)) + "  ›", action = { edit(LookPart.Fonts) }) }
                 SettingTitle(R.string.own_font_weight, weight, KeyLook.REGULAR) { look.weight = it }
                 WeightChoice(font, font.nearest(weight)) { look.weight = it }
                 Label(stringResource(if (weight != font.nearest(weight)) R.string.own_weight_missing else R.string.own_weight_note, font.title ?: stringResource(R.string.own_phone_font)),
@@ -294,6 +288,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                     }
                 }
                         }
+                        LookPart.Fonts -> Unit // its bounded lazy list is hosted above
                         LookPart.Phone -> { PhoneSettings(look,phone); practice() }
                         LookPart.Buddies -> {
                             BuddyGallery(buddy,replay,tight,{replay++}) {
@@ -429,33 +424,13 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, borders: 
     }
 }
 
-@Composable
-private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
-    val cols = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
-    val resources = LocalContext.current.resources
-    Card {
-        for (row in KeyFont.entries.chunked(cols)) Row(Modifier.fillMaxWidth().padding(3.dp)) {
-            for (font in row) {
-                val on = font == chosen
-                Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
-                    .background(if (on) colorResource(R.color.accent) else Color.Transparent)
-                    .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { choose(font) }.padding(6.dp), contentAlignment = Alignment.Center) {
-                    val name = font.title ?: stringResource(R.string.own_phone_font)
-                    Text(if (font == KeyFont.Google) stringResource(R.string.choice_usual, name) else if (font.smart != null) "$name ✦" else name, modifier = Modifier.revealMatch(name), fontSize = 16.sp,
-                        fontFamily = remember(font) { font.family(resources, KeyLook.REGULAR) }, color = colorResource(if (on) R.color.accent_ink else R.color.ink))
-                }
-            }
-            if (row.size < cols) Spacer(Modifier.weight(1f))
-        }
-    }
-}
-
 /** The weights [font] has, each written in itself. */
 @Composable
 private fun WeightChoice(font: KeyFont, chosen: Int, choose: (Int) -> Unit) {
-    val resources = LocalContext.current.resources
+    val context = LocalContext.current
     val cols = if (LocalDensity.current.fontScale > 1.35f) 2 else 3
     // A font without the exact weight shows the nearest one it offers.
+    val fontRevision = if (font.download != null) FontAvailability.revision.collectAsState().value else 0
     val on = font.choices.minByOrNull { kotlin.math.abs(it - chosen) }
     Card {
         for (row in font.choices.chunked(cols)) Row(Modifier.fillMaxWidth().padding(3.dp)) {
@@ -466,7 +441,7 @@ private fun WeightChoice(font: KeyFont, chosen: Int, choose: (Int) -> Unit) {
                     .background(if (picked) colorResource(R.color.accent) else Color.Transparent)
                     .selectable(picked, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { choose(weight) }.padding(6.dp), contentAlignment = Alignment.Center) {
                     Text(if (weight == KeyLook.REGULAR) stringResource(R.string.choice_usual, name) else name, modifier = Modifier.revealMatch(name), fontSize = 16.sp,
-                        fontFamily = remember(font, weight) { font.family(resources, weight) }, color = colorResource(if (picked) R.color.accent_ink else R.color.ink))
+                        fontFamily = remember(font, weight, fontRevision) { font.family(context, weight) }, color = colorResource(if (picked) R.color.accent_ink else R.color.ink))
                 }
             }
             repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }

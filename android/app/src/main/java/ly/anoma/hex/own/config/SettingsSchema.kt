@@ -263,7 +263,7 @@ internal object SettingsSchema {
         // Looks
         choice("look.theme", "own.theme", "id", Takes.Choice(Themes.plain(c).associate { it.id to it.id }), GoogleThemes.PHONE)
         choice("look.shade", "own.theme", "shade", numbered<Shade>(), Shade.Automatic.ordinal)
-        choice("look.font", LOOK, "font", named<KeyFont>(), KeyFont.Google.name, "The smart ones, such as geist_everything, also mark up what is dictated on h4x’s home", now = { KeyLook(it).font.name })
+        choice("look.font", LOOK, "font", named<KeyFont>(), KeyFont.Google.name, "The smart ones, such as geist_everything, also mark up what is dictated on h4x’s home. Public Sans and Open Runde are licensed optional downloads; their saved choices use the bundled default font until installed. No Apple system font is included", now = { KeyLook(it).font.name })
         number("look.font_weight", LOOK, "weight", Takes.Number(KeyLook.WEIGHTS, ""), KeyLook.REGULAR, "400 is regular, 700 bold. A font without it uses its nearest")
         number("look.letter_size", LOOK, "letters", percent(KeyLook.SIZES), 100)
         choice("look.icons", LOOK, "icons", named<Icons>(), Icons.Google.name, now = { KeyLook(it).icons.name })

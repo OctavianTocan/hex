@@ -158,3 +158,11 @@ sound. GNU General Public License 3 or later (gpl-3.0.txt). It is built into the
 https://github.com/OctavianTocan/hex. Its data in assets/espeak was made by scripts/own/espeak.sh.
 Remembered voices in meetings: WeSpeaker ResNet34-LM by the WeSpeaker community, from
 https://huggingface.co/pyannote/wespeaker-voxceleb-resnet34-LM, CC BY 4.0 (cc-by-4.0.txt), converted by audio.cpp's authors.
+
+Public Sans v2.001, a USWDS modification of Libre Franklin by the Public Sans Project Authors,
+from https://github.com/uswds/public-sans at c7923167a592d941646f99fb7b5fba17aa7d69e1.
+SIL OFL 1.1 and GSA modification terms: public-sans-ofl.txt and public-sans-license.md.
+Open Runde v1.0.1 by lauridskern, rounded Inter, from https://github.com/lauridskern/open-runde
+at 8a3edbe533846f88799a59aa0a77654fcc6c6b8a. SIL OFL 1.1: open-runde-ofl.txt.
+The original unmodified public font files are installed only upon explicit selection.
+Neither family is Apple's San Francisco.

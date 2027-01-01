@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_fonts_title">Tipografías inspiradas en iPhone</string>
+    <string name="phone_fonts_note">Alternativas con licencia libre y aspecto similar a las tipografías de texto y redondeadas de Apple. No son las tipografías de Apple. Descarga la que quieras usar; las que ya estén instaladas siguen disponibles sin conexión.</string>
+    <string name="fonts_standard">Tipografías estándar</string>
+    <string name="fonts_smart">Tipografías inteligentes</string>
+    <string name="fonts_public_sans">Texto · variable 100–900 · v2.001</string>
+    <string name="fonts_open_runde">Redondeada · cuatro grosores · v1.0.1</string>
+    <string name="fonts_weight_count">Grosores disponibles: %1$d</string>
+    <string name="fonts_installed">Disponible sin conexión</string>
+    <string name="fonts_download_size">Descargar · %1$s</string>
+    <string name="fonts_checking">Comprobando tipografía…</string>
+    <string name="fonts_unreadable">No se puede abrir esta tipografía en el dispositivo</string>
+    <string name="fonts_progress">Descargando · %1$d%%</string>
+    <string name="fonts_retry_connection">Sin conexión · toca para reintentar</string>
+    <string name="fonts_retry_server">Error de descarga · toca para reintentar</string>
+    <string name="fonts_retry_space">No hay espacio suficiente · toca para reintentar</string>
+    <string name="fonts_saved_missing">Se conserva tu elección. Se muestra la tipografía predeterminada hasta que se instale y verifique la familia elegida.</string>
+</resources>

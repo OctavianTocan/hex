@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_fonts_title">iPhone-inspired fonts</string>
+    <string name="phone_fonts_note">Open-license alternatives with a similar appearance to Apple’s text and rounded system fonts, not Apple’s own fonts. Download the font you want to use; existing installed fonts remain available offline.</string>
+    <string name="fonts_standard">Standard fonts</string>
+    <string name="fonts_smart">Smart fonts</string>
+    <string name="fonts_public_sans">Text · variable 100–900 · v2.001</string>
+    <string name="fonts_open_runde">Rounded · four weights · v1.0.1</string>
+    <string name="fonts_weight_count">Weights available: %1$d</string>
+    <string name="fonts_installed">Available offline</string>
+    <string name="fonts_download_size">Download · %1$s</string>
+    <string name="fonts_checking">Checking font…</string>
+    <string name="fonts_unreadable">Cannot open this font on the device</string>
+    <string name="fonts_progress">Downloading · %1$d%%</string>
+    <string name="fonts_retry_connection">No connection · tap to retry</string>
+    <string name="fonts_retry_server">Download failed · tap to retry</string>
+    <string name="fonts_retry_space">Not enough space · tap to retry</string>
+    <string name="fonts_saved_missing">Your font choice is saved. The default font is shown until the selected family is installed and verified.</string>
+</resources>
