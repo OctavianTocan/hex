@@ -638,4 +638,5 @@
     <string name="lean_typing_required_size">Files for these choices · %1$s</string>
     <string name="lean_typing_downloading">Downloading selected files · %1$d%%</string>
     <string name="lean_typing_download_failed">Could not finish the download. Verified files are kept; tap Download to retry.</string>
+    <string name="lean_data_download_size">Download · %1$s</string>
 </resources>

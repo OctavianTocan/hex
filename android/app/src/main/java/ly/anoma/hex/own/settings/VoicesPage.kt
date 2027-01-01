@@ -151,13 +151,17 @@ internal fun VoicesPage(appearance: () -> Unit) {
                 ArtifactDetails(facts, showTests = false)
                 Label(stringResource(R.string.read_model_memory, size(model.bytes + model.room)), size = 14, muted = true)
             }
+            if((open||mine)&&model.spelled&&NativeFeatures.has(context,NativeFeature.Voice)&&!Voices.phonemesReady(context)){
+                Label(stringResource(R.string.lean_phonemes_missing),size=14,muted=true,mod=Modifier.padding(horizontal=16.dp))
+                LeanGroupInstall("voice-phonemes"){revision++}
+            }
             if (open || mine) Column(Modifier.selectableGroup()) {
                 for (speaker in speakers) key(speaker.id) {
                     val id = "${model.id}/${speaker.id}"
                     // Of a closed one only the voice that reads, or will.
                     if (open || id == picked || id == next) {
                         Rule()
-                        SpeakerRow(model, speaker, picked == id, next == id, { OneModel.leave(context, task) },
+                        SpeakerRow(model, speaker, picked == id, next == id, revision, { OneModel.leave(context, task) },
                             tryingId == id && speaking, said.takeIf { tryingId == id },
                             preview = { audition(id, ReadAloud.Audition.Downloaded(model, speaker)) },
                             choose = { quiet(); take(id) })
@@ -215,14 +219,14 @@ private fun AuditionAction(active: Boolean, state: ReadAloud.State?, play: () ->
 
 /** A download for an audition is not a selection. The sample never starts on file arrival. */
 @Composable
-private fun SpeakerRow(model: VoiceModel, speaker: Speaker, on: Boolean, next: Boolean, stop: () -> Unit,
+private fun SpeakerRow(model: VoiceModel, speaker: Speaker, on: Boolean, next: Boolean, revision:Int, stop: () -> Unit,
                        active: Boolean, auditionState: ReadAloud.State?, preview: () -> Unit, choose: () -> Unit) {
     val context = LocalContext.current
     val files = model.files + listOfNotNull(speaker.store)
     val states = files.map { it.state.collectAsState().value }
     val phonemes=!model.spelled||Voices.phonemesReady(context)
     val engine=NativeFeatures.has(context,NativeFeature.Voice)
-    val here = remember(states,phonemes,engine) { Voices.here(context, model, speaker) }
+    val here = remember(states,phonemes,engine,revision) { Voices.here(context, model, speaker) }
     val busy = files.zip(states).firstOrNull { (_, state) -> state != State.Ready && state != State.Available }
     val missing = files.filter { it.installed(context) == null }
     val note = when (val now = busy?.second) {

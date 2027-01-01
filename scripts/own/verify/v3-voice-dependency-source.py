@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import xml.etree.ElementTree as ET
+root=Path(__file__).resolve().parents[3];p=root/'android/app/src/main/java/ly/anoma/hex/own/settings';voice=(p/'VoicesPage.kt').read_text();g=(p/'LeanGroupInstall.kt').read_text();data=(root/'android/app/src/main/assets/lean-data.tsv').read_text().splitlines();rows=[r.split('\t') for r in data if r.startswith('voice-phonemes\t')];assert len(rows)==28 and sum(int(r[2]) for r in rows)==1467629
+checks=['if(!V3AssetTransfer.available)return' in g,'bytes=withContext(Dispatchers.IO){LeanData.missingBytes(context,group)}' in g,'if(!running)return@LaunchedEffect' in g,'V3AssetTransfer.installGroup(context,group,{job.isActive})' in g,'remember(group,attempt){MutableStateFlow(0L)}' in g,'if(success)finished()' in g,'if((open||mine)&&model.spelled&&NativeFeatures.has(context,NativeFeature.Voice)&&!Voices.phonemesReady(context))' in voice,'LeanGroupInstall("voice-phonemes"){revision++}' in voice,'if(phonemes&&engine)choose()' in voice,'if (here) AuditionAction' in voice,'remember(states,phonemes,engine,revision)' in voice];assert all(checks)
+for loc in ('values','values-es'):assert 'lean_data_download_size' in {x.get('name') for x in ET.parse(root/f'android/app/src/main/res/{loc}/strings.xml').getroot()}
+print(len(checks),'source bindings and 28 exact phoneme data files (1,467,629B) plus EN/ES label; no network/build')

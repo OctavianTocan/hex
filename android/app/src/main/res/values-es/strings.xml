@@ -558,4 +558,5 @@
     <string name="lean_typing_required_size">Archivos para estas opciones · %1$s</string>
     <string name="lean_typing_downloading">Descargando archivos seleccionados · %1$d%%</string>
     <string name="lean_typing_download_failed">No se ha podido completar la descarga. Se conservan los archivos verificados; pulsa Descargar para reintentar.</string>
+    <string name="lean_data_download_size">Descargar · %1$s</string>
 </resources>
