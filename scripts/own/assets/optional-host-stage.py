@@ -224,6 +224,9 @@ def receive():
                     member.size == rows[path]['bytes'], 'unexpected or duplicate archive member')
             data = tar.extractfile(member).read()
             verify_bytes(data, rows[path])
+            # A 20 MiB member may take ten seconds or longer to arrive.
+            # Recheck after receiving it, before any external write.
+            pressure()
             p = stage / member.name
             p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             directory(p.parent, device)
@@ -231,6 +234,7 @@ def receive():
                 f.write(data)
                 f.flush()
                 os.fsync(f.fileno())
+            pressure()
             seen.add(path)
         require(seen == set(rows), 'incomplete archive')
     require(exact_files(stage) == set(rows), 'staged path set')
