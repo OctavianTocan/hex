@@ -219,7 +219,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                 verticalArrangement = Arrangement.spacedBy(if (page == Page.Home) 16.dp else 14.dp)) {
                 Column {
                     Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (page == Page.Home) Image(painterResource(R.drawable.hex_mark), null, Modifier.size(27.dp),
+                        if (page == Page.Home) Image(painterResource(R.drawable.h4x_brand_mark), null, Modifier.size(27.dp),
                             colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
                         else Box(Modifier.size(48.dp).clip(CircleShape).background(colorResource(R.color.sheet))
                             .clickable(role = Role.Button) { back() }, contentAlignment = Alignment.Center) {

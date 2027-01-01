@@ -35,7 +35,7 @@ internal fun blend(a: Int, b: Int, part: Float): Int {
 /** Hex's sign on a cookie that turns once in forty seconds. */
 internal class Mark(context: Context) : View(context) {
     private val dough = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val sign = context.getDrawable(R.drawable.hex_mark)?.mutate()
+    private val sign = context.getDrawable(R.drawable.h4x_brand_mark)?.mutate()
     private var cookie = Path()
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
