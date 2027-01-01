@@ -101,7 +101,9 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
         try {
             windows.addView(sheet,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT,LayoutParams.TYPE_APPLICATION_OVERLAY,
                 LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_LAYOUT_IN_SCREEN or LayoutParams.FLAG_LAYOUT_NO_LIMITS,PixelFormat.TRANSLUCENT).apply {
-                layoutInDisplayCutoutMode=LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;setFitInsetsTypes(0);title="h4x annotate sheet"
+                if(android.os.Build.VERSION.SDK_INT>=30){layoutInDisplayCutoutMode=LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;setFitInsetsTypes(0)}
+                else layoutInDisplayCutoutMode=LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                title="h4x annotate sheet"
             })
             turned=screen;place.x=turned.width()-dp(326);place.y=turned.height()/5;move(0,0)
             windows.addView(pill,place);opened=true;context.registerComponentCallbacks(turns);AnnotateLink.heard+=room
