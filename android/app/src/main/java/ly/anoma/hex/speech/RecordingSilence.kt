@@ -40,14 +40,19 @@ internal fun speechBreak(pcm: ShortArray, from: Int, end: Int): Int? {
 }
 
 /** The middle of the quietest [QUIET] samples of [pcm] between [from] and [to]. */
-internal fun quietest(pcm: ShortArray, from: Int, to: Int): Int {
-    var least = Double.MAX_VALUE
-    var best = to; var at = from
-    while (at + QUIET <= to) {
-        var loud = 0.0
-        for (i in at until at + QUIET) loud += pcm[i].toDouble() * pcm[i]
-        if (loud < least) { least = loud; best = at + QUIET / 2 }
-        at += QUIET / 4
+internal fun quietest(pcm:ShortArray,from:Int,to:Int):Int {
+    if(from+QUIET>to)return to
+    val step=QUIET/4
+    // The squared samples and each 3200-sample sum are exact integers in
+    // binary64; a rolling Long sum keeps every former score and first tie.
+    var loud=0L
+    for(i in from until from+QUIET){val x=pcm[i].toLong();loud+=x*x}
+    var least=loud;var best=from+QUIET/2;var at=from+step
+    while(at+QUIET<=to){
+        for(i in at-step until at){val x=pcm[i].toLong();loud-=x*x}
+        for(i in at+QUIET-step until at+QUIET){val x=pcm[i].toLong();loud+=x*x}
+        if(loud<least){least=loud;best=at+QUIET/2}
+        at+=step
     }
     return best
 }
