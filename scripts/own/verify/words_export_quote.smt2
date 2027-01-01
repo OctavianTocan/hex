@@ -1,0 +1,25 @@
+; Local quote-builder fusion. The existing per-character escaping logic
+; is unchanged; old builder accumulates field, new accumulates same field
+; after existing JSON prefix. Actual source replay checks exported bytes.
+(set-logic QF_SLIA)
+(declare-const prefix String)
+(declare-const oldField String)
+(declare-const fused String)
+(declare-const escapedUnit String)
+(define-fun quote () String "\u{0022}")
+(assert (= fused (str.++ prefix oldField)))
+(push)
+(assert (distinct (str.++ fused escapedUnit) (str.++ prefix (str.++ oldField escapedUnit))))
+(check-sat)
+(pop)
+(push)
+(assert (distinct (str.++ fused quote) (str.++ prefix (str.++ oldField quote))))
+(check-sat)
+(pop)
+; Negative control: omitting the closing quote changes the emitted bytes.
+(push)
+(assert (= prefix "p"))
+(assert (= oldField "field"))
+(assert (distinct fused (str.++ prefix oldField quote)))
+(check-sat)
+(pop)
