@@ -12,6 +12,8 @@ assert 'val recorders get() = entries.filter { it != Settings }' in look
 assert 'val menuActions get()=shortcuts+AnywhereAction.Settings' in look
 assert 'AnywhereAction.recorders.firstOrNull' in look and 'value.filter{it in AnywhereAction.recorders}' in look
 assert 'AnywhereAction.recorders.forEachIndexed' in settings and 'if(next.isNotEmpty())' in settings
+schema=(base.parent/'config/SettingsSchema.kt').read_text()
+assert 'Takes.Order(AnywhereAction.recorders.associate' in schema
 assert 'val actions=look.menuActions' in window and 'lastActions=actions;buildMenu(relative,current,actions,opening)' in window
 assert 'actions.zip(plan.tiles)' in window and 'actions.forEach{addView(tile(it,true)' in window
 assert 'count !in 1..5' in fan

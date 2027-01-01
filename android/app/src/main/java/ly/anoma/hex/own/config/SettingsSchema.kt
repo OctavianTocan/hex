@@ -258,7 +258,7 @@ internal object SettingsSchema {
         number("recorder.opacity", RecorderLook.FILE, "opacity", percent(RecorderLook.OPACITY), 100)
         number("anywhere.size", AnywhereLook.FILE, "size", percent(AnywhereLook.SIZE), AnywhereLook.DEFAULT)
         number("anywhere.opacity", AnywhereLook.FILE, "opacity", percent(AnywhereLook.OPACITY), 100)
-        add(Setting("anywhere.shortcuts", AnywhereLook.FILE, "shortcuts", Takes.Order(AnywhereAction.entries.associate { plain(it.name) to it.name }, setOf("keyboard")), "", "Old keyboard shortcut is ignored; if no supported shortcuts remain, the four defaults are restored", now = { AnywhereLook(it).shortcuts.joinToString(",") { action -> action.name } }))
+        add(Setting("anywhere.shortcuts", AnywhereLook.FILE, "shortcuts", Takes.Order(AnywhereAction.recorders.associate { plain(it.name) to it.name }, setOf("keyboard")), "", "Old keyboard shortcut is ignored; if no supported shortcuts remain, the four defaults are restored. Settings is always shown and is not a recording shortcut", now = { AnywhereLook(it).shortcuts.joinToString(",") { action -> action.name } }))
 
         // Looks
         choice("look.theme", "own.theme", "id", Takes.Choice(Themes.plain(c).associate { it.id to it.id }), GoogleThemes.PHONE)
