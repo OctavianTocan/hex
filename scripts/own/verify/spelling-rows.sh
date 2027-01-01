@@ -10,5 +10,8 @@ src=android/app/src/main/java/ly/anoma/hex/typing; android=${ANDROID_HOME:?ANDRO
 git -C "$root" show "$baseline:$src/SpellingChoices.kt" | sed 's/SpellingChoices/SpellingChoicesPrevious/g' > "$out/SpellingChoicesPrevious.kt"
 JAVA_OPTS="-Djava.io.tmpdir=$out/scratch" kotlinc -nowarn -jvm-target 17 -cp "$android" -d "$out/classes" \
  "$root/$src/TypingModel.kt" "$root/$src/NeverSuggest.kt" "$root/$src/Capitals.kt" "$root/$src/SpellingChoices.kt" \
- "$out/SpellingChoicesPrevious.kt" "$here/builtin-prefix/"{TypingTypes,PredictionTypes}.kt "$here/spelling-rows/SpellingReplay.kt"
+ "$out/SpellingChoicesPrevious.kt" "$here/builtin-prefix/"{TypingTypes,PredictionTypes}.kt "$here/spelling-rows/"*.kt
 kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/classes:$android" ly.anoma.hex.typing.SpellingReplayKt "$root/android/app/src/main/assets/typing"
+if [[ ${3:-} == beam ]]; then
+  kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/classes:$android" ly.anoma.hex.typing.BeamReplayKt
+fi

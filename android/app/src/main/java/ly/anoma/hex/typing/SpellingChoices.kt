@@ -55,6 +55,35 @@ internal object SpellingChoices {
         return next
     }
 
+    /** The edit beam uses small nonnegative integer ranks. Count their positions and retain
+     * at most 64 in stable encounter order, with the original sort for unexpected ranks. */
+    internal fun rankedBeamIndices(size: Int, counts: IntArray, rankAt: (Int) -> Int): IntArray {
+        val limit = minOf(size, 64)
+        if (limit == 0) return IntArray(0)
+        counts.fill(0)
+        for (i in 0 until size) {
+            val rank = rankAt(i)
+            if (rank !in counts.indices) return (0 until size).sortedBy { rankAt(it) }.take(limit).toIntArray()
+            counts[rank]++
+        }
+        var total = 0
+        var cutoff = 0
+        for (rank in counts.indices) {
+            val count = counts[rank]
+            counts[rank] = total
+            total += count
+            if (total >= limit) { cutoff = rank; break }
+        }
+        val result = IntArray(limit)
+        for (i in 0 until size) {
+            val rank = rankAt(i)
+            if (rank > cutoff) continue
+            val at = counts[rank]++
+            if (at < limit) result[at] = i
+        }
+        return result
+    }
+
     fun find(model: TypingModel, token: String, previous: Int, swears: Boolean,
              current: () -> Boolean): List<Choice> {
         if (token.length !in 3..24 || !token.all(Char::isLetter) ||
@@ -81,6 +110,7 @@ internal object SpellingChoices {
         }
         val first = IntArray(token.length+1) { it*10 }
         var beam = listOf(Node(0,model.size,first,null,' ',0))
+        val beamCounts = IntArray(512)
         var budget = 12000
         for (depth in 0 until token.length+minOf(3,limit/5)) {
             if (!current()) return emptyList()
@@ -112,7 +142,8 @@ internal object SpellingChoices {
                     lo = end
                 }
             }
-            beam = next.sortedBy { it.rank }.take(64)
+            beam = if (next.size <= 64) { next.sortBy { it.rank }; next }
+                else rankedBeamIndices(next.size, beamCounts) { next[it].rank }.map { next[it] }
         }
         // Rare inflections and compounds can live only in the mapped spelling
         // list. A long common stem makes a small, bounded suffix search useful.
