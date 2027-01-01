@@ -19,14 +19,55 @@ internal object DictationFixes {
 
     fun id(heard: String, meant: String) = DictationText.phraseKey(heard) + " → " + DictationText.phraseKey(meant)
 
+    // These keys are scoped to this merge only: never retain transcript or fix material.
+    private data class FixKeys(val heard: String, val meant: String) {
+        val id get() = heard + " → " + meant
+    }
+
+    private fun keys(fix: DictationFix) = FixKeys(DictationText.phraseKey(fix.heard), DictationText.phraseKey(fix.meant))
+
+    private class PairKeys(val pair: DictationEditPair) {
+        val heard = DictationText.phraseKey(pair.heard)
+        val inserted = DictationText.phraseKey(pair.inserted)
+        val meant = DictationText.phraseKey(pair.meant)
+    }
+
     /** Folds one dictation into the records: a count for each plausible fix, then a contradiction for every fix
      * whose heard words were kept, changed to something else, or fixed the other way round. [disabled] fixes
      * are switched off in Settings and take no contradiction, so untouched dictations never retire them. */
     fun merge(records: List<DictationFix>, edit: DictationEdit, at: Long, disabled: Set<String> = emptySet()): List<DictationFix> {
         val out = records.toMutableList()
-        for (pair in edit.pairs) {
-            val heardKey = DictationText.phraseKey(pair.heard)
-            val meantKey = DictationText.phraseKey(pair.meant)
+        if (edit.pairs.isEmpty()) {
+            if (edit.keptHeard.isNotEmpty()) for (index in out.indices) {
+                val fix = out[index]
+                val heard = DictationText.phraseKey(fix.heard)
+                val meant = DictationText.phraseKey(fix.meant)
+                if (heard != meant && (disabled.isEmpty() || heard + " → " + meant !in disabled) &&
+                    keptContains(edit.keptHeard, heard)) out[index] = fix.copy(contradictions = fix.contradictions + 1)
+            }
+        } else mergePairs(out, edit, at, disabled)
+        if (out.size > maxRecords) {
+            val drop = out.indices.sortedWith(compareBy({ out[it].count }, { out[it].lastAt }))
+                .take(out.size - maxRecords).sortedDescending()
+            for (index in drop) out.removeAt(index)
+        }
+        return out
+    }
+
+    private fun mergePairs(out: MutableList<DictationFix>, edit: DictationEdit, at: Long, disabled: Set<String>) {
+        val pairKeys = edit.pairs.map(::PairKeys)
+        val recordKeys = ArrayList<FixKeys>(out.size)
+        for (record in out) recordKeys += keys(record)
+        val firstIndex = HashMap<FixKeys, Int>()
+        fun indexRecords() {
+            firstIndex.clear()
+            for (index in recordKeys.indices) firstIndex.putIfAbsent(recordKeys[index], index)
+        }
+        indexRecords()
+        for (signal in pairKeys) {
+            val pair = signal.pair
+            val heardKey = signal.heard
+            val meantKey = signal.meant
             if (heardKey.isEmpty() || meantKey.isEmpty() || pair.meant.isBlank()) continue
             if (pair.meant == pair.heard) continue
             // A case change is not a fix, unless the capital is part of the spelling.
@@ -35,26 +76,34 @@ internal object DictationFixes {
             if (DictationText.wordCount(heardKey, DictationEdits.maxPairWords + 1) > DictationEdits.maxPairWords ||
                 DictationText.wordCount(meantKey, DictationEdits.maxPairWords + 1) > DictationEdits.maxPairWords) continue
             // The meant side matches regardless of case, so "claude" and "Claude" stay one record.
-            val index = out.indexOfFirst { DictationText.phraseKey(it.heard) == heardKey && DictationText.phraseKey(it.meant) == meantKey }
+            val key = FixKeys(heardKey, meantKey)
+            val index = firstIndex[key] ?: -1
             if (index >= 0) {
                 val old = out[index]
                 // The latest spelling wins, as it is the one the person last typed.
-                out[index] = DictationFix(old.heard, pair.meant.trim(), old.count + 1, old.contradictions, at)
+                val updated = DictationFix(old.heard, pair.meant.trim(), old.count + 1, old.contradictions, at)
+                out[index] = updated
+                // Don't assume that normalizing an unusual Unicode key or trimming a value
+                // is idempotent. Index the value actually stored, retaining first-match order.
+                val stored = keys(updated)
+                if (stored != recordKeys[index]) {
+                    recordKeys[index] = stored
+                    indexRecords()
+                }
             } else {
-                out += DictationFix(heardKey, pair.meant.trim(), 1, 0, at)
+                val added = DictationFix(heardKey, pair.meant.trim(), 1, 0, at)
+                val stored = keys(added)
+                firstIndex.putIfAbsent(stored, out.size)
+                recordKeys += stored
+                out += added
             }
         }
         for (index in out.indices) {
             val fix = out[index]
-            if (fix.id in disabled) continue
-            if (contradicts(edit, fix)) out[index] = DictationFix(fix.heard, fix.meant, fix.count, fix.contradictions + 1, fix.lastAt)
+            val key = recordKeys[index]
+            if (disabled.isNotEmpty() && key.id in disabled) continue
+            if (contradicts(edit.keptHeard, pairKeys, fix, key)) out[index] = DictationFix(fix.heard, fix.meant, fix.count, fix.contradictions + 1, fix.lastAt)
         }
-        if (out.size > maxRecords) {
-            val drop = out.indices.sortedWith(compareBy({ out[it].count }, { out[it].lastAt }))
-                .take(out.size - maxRecords).sortedDescending()
-            for (index in drop) out.removeAt(index)
-        }
-        return out
     }
 
     /** Fixes seen at least twice, never contradicted, and the only meaning for those heard words. */
@@ -108,29 +157,46 @@ internal object DictationFixes {
     fun replace(table: Map<List<String>, String>, text: String): String {
         if (table.isEmpty() || text.isEmpty()) return text
         val longest = table.keys.maxOf { it.size }
+        if (longest == 0) return text
         val words = DictationText.words(text)
-        val out = StringBuilder(text.length)
+        if (words.isEmpty()) return text
+        // Every normalized word and space-only gap is computed at most once.
+        // The mutable key is used only for synchronous lookups (never installed in the table).
+        val normalized = arrayOfNulls<String>(words.size)
+        val spaces = BooleanArray(words.size)
+        for (index in 1 until words.size) spaces[index] = joinedBySpaces(text, words[index - 1].end, words[index].start)
+        val keys = ArrayList<String>(minOf(longest, words.size))
+        var out: StringBuilder? = null
         var copied = 0
         var index = 0
         while (index < words.size) {
+            keys.clear()
+            val limit = minOf(longest, words.size - index)
+            var length = 0
+            while (length < limit && (length == 0 || spaces[index + length])) {
+                val at = index + length
+                val key = normalized[at] ?: DictationText.key(words[at].text).also { normalized[at] = it }
+                keys += key
+                length++
+            }
             var matched = 0
-            for (count in minOf(longest, words.size - index) downTo 1) {
-                val window = words.subList(index, index + count)
-                if (!joinedBySpaces(window, text)) continue
-                val keys = window.map { DictationText.key(it.text) }
-                val meant = table[keys] ?: continue
-                val start = window.first().start
-                val end = window.last().end
-                if (!bounded(start, end, text)) continue
-                out.append(text, copied, start)
-                out.append(matchCase(meant, text.substring(start, end)))
-                copied = end
-                matched = count
-                break
+            val start = words[index].start
+            while (length > 0) {
+                val meant = table[keys]
+                val end = words[index + length - 1].end
+                if (meant != null && bounded(start, end, text)) {
+                    val result = out ?: StringBuilder(text.length).also { out = it }
+                    result.append(text, copied, start)
+                    result.append(matchCase(meant, text.substring(start, end)))
+                    copied = end
+                    matched = length
+                    break
+                }
+                keys.removeAt(--length)
             }
             index += maxOf(1, matched)
         }
-        return out.append(text, copied, text.length).toString()
+        return out?.append(text, copied, text.length)?.toString() ?: text
     }
 
     /** The custom vocabulary first, then the meant words of learned fixes, under the vocabulary's own rules:
@@ -159,34 +225,41 @@ internal object DictationFixes {
         else DictationFix(heard, meant, count, contradictions, at)
     }
 
-    private fun contradicts(edit: DictationEdit, fix: DictationFix): Boolean {
-        val heardKey = DictationText.phraseKey(fix.heard)
-        val meantKey = DictationText.phraseKey(fix.meant)
-        val heardRun = heardKey.split(' ')
-        if (heardKey != meantKey && edit.keptHeard.any { containsRun(it, heardRun) }) return true
-        for (pair in edit.pairs) {
-            val pairHeard = DictationText.phraseKey(pair.heard)
-            val pairInserted = DictationText.phraseKey(pair.inserted)
-            val pairMeant = DictationText.phraseKey(pair.meant)
-            val extended = DictationText.letters(pair.meant).length > DictationText.letters(fix.meant).length &&
-                DictationText.letters(pair.meant).startsWith(DictationText.letters(fix.meant))
-            val changedFix = pairHeard == heardKey && pairInserted == meantKey && pair.meant != fix.meant && !extended
-            val reversed = pairMeant == heardKey && pairMeant != meantKey &&
-                (pairInserted == meantKey || pairHeard == meantKey)
-            if (changedFix || reversed) return true
+    private fun contradicts(kept: List<List<String>>, pairs: List<PairKeys>, fix: DictationFix, key: FixKeys): Boolean {
+        if (key.heard != key.meant && kept.isNotEmpty() && keptContains(kept, key.heard)) return true
+        for (signal in pairs) {
+            if (signal.meant == key.heard && signal.meant != key.meant &&
+                (signal.inserted == key.meant || signal.heard == key.meant)) return true
+            if (signal.heard == key.heard && signal.inserted == key.meant && signal.pair.meant != fix.meant) {
+                val pairLetters = DictationText.letters(signal.pair.meant)
+                val fixLetters = DictationText.letters(fix.meant)
+                val extended = pairLetters.length > fixLetters.length && pairLetters.startsWith(fixLetters)
+                if (!extended) return true
+            }
         }
         return false
     }
 
+    private fun keptContains(kept: List<List<String>>, heard: String): Boolean {
+        if (' ' !in heard) return kept.any { heard in it }
+        val run = heard.split(' ')
+        return kept.any { containsRun(it, run) }
+    }
+
     private fun containsRun(run: List<String>, phrase: List<String>): Boolean {
         if (phrase.isEmpty() || phrase.size > run.size) return false
-        for (start in 0..(run.size - phrase.size)) if (run.subList(start, start + phrase.size) == phrase) return true
+        for (start in 0..(run.size - phrase.size)) {
+            var offset = 0
+            while (offset < phrase.size && run[start + offset] == phrase[offset]) offset++
+            if (offset == phrase.size) return true
+        }
         return false
     }
 
-    private fun joinedBySpaces(window: List<DictationWord>, text: String) = window.indices.drop(1).all { index ->
-        val gap = text.substring(window[index - 1].end, window[index].start)
-        gap.isNotEmpty() && gap.all { it == ' ' || it == '\t' }
+    private fun joinedBySpaces(text: String, start: Int, end: Int): Boolean {
+        if (start >= end) return false
+        for (index in start until end) if (text[index] != ' ' && text[index] != '\t') return false
+        return true
     }
 
     /** Not part of a longer token: no joiner right before, and none right after except a sentence-ending

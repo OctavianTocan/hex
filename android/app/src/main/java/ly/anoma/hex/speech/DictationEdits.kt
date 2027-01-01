@@ -47,8 +47,21 @@ internal object DictationText {
     /** How two words compare: lowercased, with a curly apostrophe made straight. */
     fun key(word: String) = word.lowercase(Locale.ROOT).replace('’', '\'')
 
-    /** A phrase's word keys joined by single spaces. */
-    fun phraseKey(phrase: String) = words(phrase).joinToString(" ") { key(it.text) }
+    /** A phrase's exact word keys joined by single spaces, with no intermediate word list. */
+    fun phraseKey(phrase: String): String {
+        var first: String? = null
+        var joined: StringBuilder? = null
+        scanWords(phrase) { start, end ->
+            val word = key(phrase.substring(start, end))
+            if (first == null) first = word
+            else {
+                val out = joined ?: StringBuilder().append(first).also { joined = it }
+                out.append(' ').append(word)
+            }
+            true
+        }
+        return joined?.toString() ?: first.orEmpty()
+    }
 
     /** Letters and digits only, lowercased, so spacing and punctuation don't count. */
     fun letters(text: String) = text.lowercase(Locale.ROOT).filter(Char::isLetterOrDigit)
@@ -99,14 +112,24 @@ internal object DictationWordDiff {
         val a = old.subList(prefix, old.size - suffix)
         val b = new.subList(prefix, new.size - suffix)
         if (a.isEmpty() && b.isEmpty()) return emptyList()
-        if (a.isEmpty() || b.isEmpty() || a.size * b.size > maxCells)
+        if (a.isEmpty() || b.isEmpty() || a.size.toLong() * b.size > maxCells)
             return listOf(WordHunk(prefix until prefix + a.size, prefix until prefix + b.size))
 
         val n = a.size
         val m = b.size
-        val table = Array(n + 1) { IntArray(m + 1) }
-        for (i in n - 1 downTo 0) for (j in m - 1 downTo 0)
-            table[i][j] = if (a[i] == b[j]) table[i + 1][j + 1] + 1 else maxOf(table[i + 1][j], table[i][j + 1])
+        // A table within the cell budget has min(n,m) <= 500, so every LCS
+        // length fits losslessly in a Short. Flat storage also avoids a row object per word.
+        val stride = m + 1
+        val table = ShortArray((n + 1) * stride)
+        for (i in n - 1 downTo 0) {
+            val row = i * stride; val below = row + stride
+            val word = a[i]
+            for (j in m - 1 downTo 0) {
+                val value = if (word == b[j]) table[below + j + 1].toInt() + 1
+                    else maxOf(table[below + j].toInt(), table[row + j + 1].toInt())
+                table[row + j] = value.toShort()
+            }
+        }
 
         val hunks = ArrayList<WordHunk>()
         var i = 0
@@ -119,7 +142,7 @@ internal object DictationWordDiff {
                 i++; j++
             } else {
                 if (openI < 0) { openI = i; openJ = j }
-                if (j >= m || (i < n && table[i + 1][j] >= table[i][j + 1])) i++ else j++
+                if (j >= m || (i < n && table[(i + 1) * stride + j] >= table[i * stride + j + 1])) i++ else j++
             }
         }
         if (openI >= 0) hunks += WordHunk(prefix + openI until prefix + n, prefix + openJ until prefix + m)
