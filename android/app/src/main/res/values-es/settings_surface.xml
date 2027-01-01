@@ -18,4 +18,7 @@
     <string name="settings_group_gestures">Gestos del teclado</string>
     <string name="settings_group_delete_cursor">Borrado y cursor</string>
     <string name="settings_voice_fallback">La voz seleccionada no está disponible. Escucha la voz del teléfono.</string>
+    <string name="settings_post_summary">Modos y pasos editables en el dispositivo.</string>
+    <string name="settings_live_summary">Previsualiza las palabras al hablar y ajusta cómo aparece el texto en directo.</string>
+    <string name="settings_voice_unsupported">Este dispositivo no admite voces descargadas.</string>
 </resources>

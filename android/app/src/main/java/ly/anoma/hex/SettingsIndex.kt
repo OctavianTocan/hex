@@ -43,15 +43,11 @@ internal fun Fold(title: Int, summary: String? = null, initial: Boolean = false,
         if (target == header) { states[id] = true; parent() }
         discovering = false
     }
-    val row: @Composable () -> Unit = {
-        Entry(header, if (open) null else summary, if (open) "⌃" else "⌄", action = {
-            discovering = false
-            states[id] = !open
-        })
-    }
+    val toggle = { discovering = false; states[id] = !open }
     // Expanded group labels do not need a second large filled card above
     // their actual controls. Closed groups retain their tappable card.
-    if (LocalSettingsSurface.current && open) row() else Card { row() }
+    if (LocalSettingsSurface.current && open) SettingsOpenSection(header, toggle)
+    else Card { Entry(header, if (open) null else summary, if (open) "⌃" else "⌄", action = toggle) }
     if (open) CompositionLocalProvider(LocalRevealGroup provides {
         states[id] = true
         parent()

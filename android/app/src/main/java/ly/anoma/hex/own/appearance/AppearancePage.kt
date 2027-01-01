@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import ly.anoma.hex.own.hexColorResource as colorResource
@@ -134,6 +135,9 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val before = remember { now }
     var comparing by remember { mutableStateOf(false) }
     var railState by remember(part){mutableStateOf(if(part==LookPart.Buddies)RailState.Suggestions else RailState.Tools)}
+    LaunchedEffect(rails.editing.isEmpty()) {
+        if (rails.editing.isEmpty() && railState == RailState.Selecting) railState = RailState.Tools
+    }
     var replay by remember { mutableIntStateOf(0) }
     var pressed by remember { mutableStateOf<Char?>(null) }
     LaunchedEffect(part) {
@@ -187,8 +191,9 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 }
                 Row(Modifier.fillMaxWidth().selectableGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly){
                     RailState.entries.forEach{state->Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
+                        val available = state != RailState.Selecting || rails.editing.isNotEmpty()
                         Label(stringResource(state.title),size=12,weight=if(railState==state)FontWeight.SemiBold else FontWeight.Normal,muted=railState!=state,
-                            mod=Modifier.heightIn(min=48.dp).selectable(selected=railState==state,role=Role.RadioButton,onClick={railState=state}).padding(6.dp))
+                            mod=Modifier.heightIn(min=48.dp).alpha(if(available)1f else .45f).selectable(selected=railState==state,enabled=available,role=Role.RadioButton,onClick={railState=state}).padding(6.dp))
                     }}
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,

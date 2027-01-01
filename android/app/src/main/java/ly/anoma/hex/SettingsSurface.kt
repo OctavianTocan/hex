@@ -33,7 +33,21 @@ internal val LocalSettingsSurface = staticCompositionLocalOf { false }
 @Composable
 internal fun SettingsSection(title: String) {
     Label(title, size = 15, weight = FontWeight.Medium, muted = true,
-        mod = Modifier.padding(start = 4.dp, end = 4.dp, top = 7.dp).semantics { heading() })
+        mod = Modifier.padding(start = 16.dp, end = 16.dp, top = 7.dp).semantics { heading() })
+}
+
+/** An expanded section has a quiet heading on the same rail as card text.
+ * It remains a full-size accessible collapse control. */
+@Composable
+internal fun SettingsOpenSection(title: String, collapse: () -> Unit) {
+    val state = stringResource(R.string.fold_open)
+    Row(Modifier.fillMaxWidth().clickable(enabled = LocalAvailable.current, role = Role.Button, onClick = collapse)
+        .semantics { stateDescription = state }.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Label(title, weight = FontWeight.Medium, size = 15, muted = true,
+            mod = Modifier.weight(1f).semantics { heading() })
+        Label("⌃", muted = true, size = 20, mod = Modifier.clearAndSetSemantics {})
+    }
 }
 
 /** A decision row: current value at the trailing edge when it fits; a full-width
@@ -71,7 +85,7 @@ internal fun SettingsValueRow(
                         if (defaultMark) Label(stringResource(R.string.choice_default), muted = true, size = 12)
                     }
                 }
-                if (display != null && inline) Column(Modifier.weight(.64f, fill = false),
+                if (display != null && inline) Column(Modifier.weight(.64f),
                     horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Label(display, size = 15, muted = true, align = TextAlign.End)
                     if (defaultMark) Label(stringResource(R.string.choice_default), muted = true, size = 12, align = TextAlign.End)

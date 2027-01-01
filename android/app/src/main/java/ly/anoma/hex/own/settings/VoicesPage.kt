@@ -109,7 +109,7 @@ internal fun VoicesPage() {
             }
         }
     }
-    Label(stringResource(R.string.voices_about), size = 14, muted = true, mod = Modifier.padding(horizontal = 4.dp))
+    Label(stringResource(R.string.voices_about), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
     SettingsSection(stringResource(R.string.settings_voice_available))
     Card(Modifier.selectableGroup()) {
         ChoiceRow(stringResource(R.string.voices_phone), stringResource(R.string.voices_phone_note), picked == null, factory = true) {
@@ -118,7 +118,15 @@ internal fun VoicesPage() {
     }
     Label(stringResource(R.string.one_reading), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
     Spares(task)
-    if (!Voices.able) { Label(stringResource(R.string.guide_cpu), size = 14); return }
+    if (!Voices.able) {
+        Card {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Label(stringResource(R.string.settings_voice_unsupported), size = 16, weight = FontWeight.Medium)
+                Label(stringResource(R.string.guide_cpu), size = 14, muted = true)
+            }
+        }
+        return
+    }
     for (model in all.filter { it.speaks(at) }) key(model.id, at) {
         val states = model.files.map { it.state.collectAsState().value }
         val whole = remember(states, revision) { model.files.all { it.installed(context) != null } }

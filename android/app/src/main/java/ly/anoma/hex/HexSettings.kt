@@ -539,7 +539,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 else -> R.string.settings_translate_detail
                             }), translate, enabled = translatable) { speech.translation = it }
                         }
-                        Fold(R.string.settings_group_format, stringResource(style.label)) {
+                        Fold(R.string.settings_group_format) {
                             Card {
                                 Toggle(stringResource(R.string.dictation_lowercase), stringResource(R.string.dictation_lowercase_detail),
                                     lowercase) { speech.lowercase = it }
@@ -553,7 +553,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                         SettingsSection(stringResource(R.string.settings_group_voice_tools))
                         Card {
-                            Entry(stringResource(R.string.post_title), stringResource(R.string.post_enable_note), action = { open(Page.DictationProcess) })
+                            val enabled = remember(context, revision) { ly.anoma.hex.own.DictationProcess(context).enabled }
+                            Entry(stringResource(R.string.post_title), stringResource(R.string.settings_post_summary),
+                                value = stringResource(if (enabled) R.string.choice_on else R.string.choice_off),
+                                defaultLabel = stringResource(R.string.choice_off), action = { open(Page.DictationProcess) })
                         }
                         Card {
                             var voiceEdits by remember(revision) { mutableStateOf(speech.voiceEdits) }
@@ -564,6 +567,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 clean, enabled = cleanAvailable, default = true) { speech.clean = it }
                         }
                         Card { Entry(stringResource(R.string.voice_behavior), action = { open(Page.VoiceBehavior) }) }
+                        Card { Entry(stringResource(R.string.own_live_style), stringResource(R.string.settings_live_summary), action = { open(Page.Live) }) }
                         Card { Entry(stringResource(R.string.read_aloud), stringResource(R.string.voices_note), action = { open(Page.Voices) }) }
                         SettingsSection(stringResource(R.string.settings_group_recognition))
                         Card {
