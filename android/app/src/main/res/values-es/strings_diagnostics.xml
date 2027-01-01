@@ -1,0 +1,41 @@
+<resources>
+    <string name="diagnostics">Diagnóstico</string>
+    <string name="diagnostics_android_tap">Pulsar como hace Android con los teclados</string>
+    <string name="diagnostics_android_tap_detail">La vibración propia del teclado de Android, controlada por sus ajustes</string>
+    <string name="diagnostics_check">Comprobar este teléfono</string>
+    <string name="diagnostics_contents">El informe incluye el modelo de este teléfono, la versión de Android, la memoria, el procesador y el soporte de vibración, además de la versión y los ajustes de H4X, los tiempos de las pruebas y cuánto tardó tu último dictado. Nada de lo que escribiste o dijiste, y no se envía nada.</string>
+    <string name="diagnostics_copy">Copiar informe</string>
+    <string name="diagnostics_detail">Informe sobre el funcionamiento de H4X en este teléfono</string>
+    <string name="diagnostics_dismiss">Descartar</string>
+    <string name="diagnostics_done">Listo. Los tiempos están en el informe.</string>
+    <string name="diagnostics_failed">El modelo de voz no se ha cargado</string>
+    <string name="diagnostics_haptics">Respuesta háptica</string>
+    <string name="diagnostics_haptics_detail">Escribe unas letras en otra aplicación, como Mensajes, y vuelve aquí.</string>
+    <string name="diagnostics_none">Toca Comprobar este teléfono o una prueba para crear el informe.</string>
+    <string name="diagnostics_pulse">Vibración más fuerte</string>
+    <string name="diagnostics_pulse_detail">Una vibración larga a máxima intensidad, independientemente de los interruptores</string>
+    <string name="diagnostics_run_app">Ejecutar en la aplicación</string>
+    <string name="diagnostics_run_keyboard">Ejecutar en el teclado</string>
+    <string name="diagnostics_run_keyboard_detail">Después abre un campo de texto en otra aplicación</string>
+    <string name="diagnostics_running">Ejecutando %1$d de %2$d</string>
+    <string name="diagnostics_speed">Prueba de velocidad</string>
+    <string name="diagnostics_speed_detail">Transcribe dos veces un clip integrado de 11 segundos en inglés por cada forma en que H4X puede ejecutarlo. Puede tardar unos minutos.</string>
+    <string name="diagnostics_strip_done">Prueba de velocidad terminada. Toca para verla</string>
+    <string name="diagnostics_strip_running">Ejecutando la prueba de velocidad de H4X…</string>
+    <string name="diagnostics_tap_click">clic</string>
+    <string name="diagnostics_tap_default_strength">con la intensidad predeterminada del teléfono</string>
+    <string name="diagnostics_tap_end">Fin del dictado</string>
+    <string name="diagnostics_tap_heavy_click">clic fuerte</string>
+    <string name="diagnostics_tap_predefined" formatted="false">%1$s: %2$s de Android</string>
+    <string name="diagnostics_tap_press">Pulsación de tecla</string>
+    <string name="diagnostics_tap_pulse" formatted="false">%1$s: una vibración de %2$d ms %3$s, porque este teléfono no ofrece %4$s de Android</string>
+    <string name="diagnostics_tap_release">Soltar tecla mantenida</string>
+    <string name="diagnostics_tap_start">Inicio del dictado</string>
+    <string name="diagnostics_tap_strength" formatted="false">con intensidad del %1$d%%</string>
+    <string name="diagnostics_tap_tick">toque</string>
+    <string name="diagnostics_tap_word">Palabra al mantener pulsado Borrar</string>
+    <string name="diagnostics_tick">Vibración mediante el motor</string>
+    <string name="diagnostics_tick_detail">La vibración que reproduce una pulsación de tecla con los ajustes de H4X</string>
+    <string name="diagnostics_waiting">Abre un campo de texto en otra aplicación para iniciarlo</string>
+    <string name="labs_troubleshooting">Solución de problemas</string>
+</resources>

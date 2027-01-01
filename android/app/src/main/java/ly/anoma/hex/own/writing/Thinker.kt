@@ -26,7 +26,7 @@ class Thinker : Service() {
     private fun pair(handle: Long, language: String, prompt: ByteArray): IntArray? {
         if (language !in Sentence.KNOWN) return null
         val map = projection?.takeIf { it.first == language }?.second ?: run {
-            val model = TypingModel.sharedAsset(assets, language)
+            val model = LeanTyping.available(this, language) ?: return null
             WordProjection.build(model) { words ->
                 Language.Native.starts(handle, words.joinToString("\n").toByteArray())
             }?.also { projection = language to it }
@@ -38,7 +38,7 @@ class Thinker : Service() {
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
             if (code !in LOAD..CLEAR || reply == null) return super.onTransact(code, data, reply, flags)
             if (code == LOAD) {
-                val made = try {
+                val made = if(!NativeFeatures.has(this@Thinker,NativeFeature.Language))0L else try {
                     Language.Native.load(data.createByteArray()!!, data.readInt(), data.readInt(), data.readInt() == 1, data.readInt() == 1)
                 } catch (_: LinkageError) { 0L }
                 if (made != 0L) synchronized(loaded) { loaded.add(made) }

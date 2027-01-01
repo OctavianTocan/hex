@@ -10,37 +10,35 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.LinearLayout
 import android.widget.TextView
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.ButtonFeel
 import ly.anoma.hex.keyboard.HexKeyboard
+import ly.anoma.hex.keyboard.MenuSettingsSurface
 import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
 /** The Hex menu's Arrange tools: what stands in the top bar and in the editing row, and in which order, without leaving the
  * keyboard. Settings has the same two lists. Saving makes the keyboard anew, so it happens once, when the page is left. */
-internal class ArrangePage(private val context: Context, private val body: LinearLayout, private val ime: HexKeyboard) {
+internal class ArrangePage(private val context: Context, private val ime: HexKeyboard) {
     private var bar: List<Pair<BarTool, Boolean>>? = null
     private var row: List<Pair<EditTool, Boolean>>? = null
     private var editing: Boolean? = null
 
-    fun fill(line: (label: String, value: String, click: () -> Unit) -> Unit, again: () -> Unit) {
+    fun fill(surface: MenuSettingsSurface, again: () -> Unit) {
         val look = KeyLook(context)
-        text(R.string.arrange_how, 13f, R.color.quiet)
-        text(R.string.arrange_bar, 15f, R.color.ink)
-        body.addView(ArrangeGrid(context, bar ?: BarTool.arranged(context), { it.icon }, { it.title }) { bar = it })
-        val on = editing ?: look.editing
-        line(context.getString(R.string.own_editing_row), context.getString(if (on) R.string.keyboard_on else R.string.keyboard_off)) { editing = !on; again() }
-        body.addView(ArrangeGrid(context, row ?: EditTool.order(look), { it.icon }, { it.title }) { row = it })
-    }
-
-    private fun text(what: Int, size: Float, color: Int) {
-        val density = context.resources.displayMetrics.density
-        body.addView(TextView(context).apply {
-            setText(what); setTextSize(TypedValue.COMPLEX_UNIT_DIP, size); useInter(500); setTextColor(context.hexColor(color))
-            setPadding((16 * density).roundToInt(), (6 * density).roundToInt(), (16 * density).roundToInt(), (4 * density).roundToInt())
-        })
+        surface.note(context.getString(R.string.arrange_how))
+        surface.section(R.string.arrange_bar) {
+            custom(ArrangeGrid(context,bar ?: BarTool.arranged(context),{ it.icon },{ it.title }) { bar = it })
+        }
+        surface.section(R.string.own_editing_row) {
+            val on = editing ?: look.editing
+            toggle(context.getString(R.string.keyboard_menu_show_editing_row),on,default = false,
+                note = if (on) null else context.getString(R.string.keyboard_menu_editing_dormant)) {
+                editing = !on; again()
+            }
+            custom(ArrangeGrid(context,row ?: EditTool.order(look),{ it.icon },{ it.title }) { row = it })
+        }
     }
 
     /** Whatever takes the page away keeps what was arranged. Later than now, because the view may be going at this moment. */
@@ -64,12 +62,13 @@ private class ArrangeGrid<T : Any>(context: Context, tools: List<Pair<T, Boolean
     private fun dp(n: Int) = (n * density).roundToInt()
     private val shown = tools.filter { it.second }.map { it.first }.toMutableList()
     private val hidden = tools.filter { !it.second }.map { it.first }.toMutableList()
-    private val tiles = tools.associate { (tool, _) -> tool to toolTile(context, icon(tool), title(tool)) }
+    private val tiles = tools.associate { (tool, _) -> tool to toolTile(context, icon(tool), title(tool),multiline = true) }
     private val divider = TextView(context).apply {
-        setText(R.string.arrange_hidden); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f); useInter(500)
-        setTextColor(context.hexColor(R.color.quiet)); setPadding(dp(8), dp(6), dp(8), dp(2))
+        setText(R.string.arrange_hidden); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); useInter(500)
+        setTextColor(PhoneLook.color(context,R.color.quiet)); setPadding(dp(8), dp(6), dp(8), dp(2))
     }
-    private val tall = dp(78)
+    private var tall = dp(78)
+    private var across = MAX_ACROSS
     private var held: T? = null
     /** A screen reader asks for a long press without a finger, which nothing could end. */
     private var touching = false
@@ -127,15 +126,30 @@ private class ArrangeGrid<T : Any>(context: Context, tools: List<Pair<T, Boolean
         changed(shown.map { it to true } + hidden.map { it to false })
     }
 
-    private fun lines(count: Int) = maxOf(1, (count + ACROSS - 1) / ACROSS)
-    private val wide get() = (width - paddingLeft - paddingRight) / ACROSS
+    private fun lines(count: Int) = maxOf(1, (count + across - 1) / across)
+    private val wide get() = (width - paddingLeft - paddingRight) / across
     private val second get() = lines(shown.size) * tall + divider.measuredHeight
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val width = MeasureSpec.getSize(widthMeasureSpec); val inner = width - paddingLeft - paddingRight
-        divider.measure(MeasureSpec.makeMeasureSpec(inner, MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
-        for (tile in tiles.values) tile.measure(MeasureSpec.makeMeasureSpec(inner / ACROSS, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(tall, MeasureSpec.EXACTLY))
-        setMeasuredDimension(width, second + lines(hidden.size) * tall + paddingBottom)
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val inner = (width-paddingLeft-paddingRight).coerceAtLeast(0)
+        // Measure the actual available keyboard width (not the whole phone)
+        // and label height, including Spanish and larger accessibility text.
+        val nextAcross = (inner / (dp(82)*resources.configuration.fontScale.coerceAtLeast(1f)))
+            .toInt().coerceIn(1,MAX_ACROSS)
+        if (held != null && (nextAcross != across || width != this.width)) drop()
+        across = nextAcross
+        val cell = MeasureSpec.makeMeasureSpec(inner/across,MeasureSpec.EXACTLY)
+        divider.measure(MeasureSpec.makeMeasureSpec(inner,MeasureSpec.EXACTLY),MeasureSpec.UNSPECIFIED)
+        var nextTall = dp(78)
+        for (tile in tiles.values) {
+            tile.measure(cell,MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED))
+            nextTall = maxOf(nextTall,tile.measuredHeight)
+        }
+        if (held != null && nextTall != tall) drop()
+        tall = nextTall
+        for (tile in tiles.values) tile.measure(cell,MeasureSpec.makeMeasureSpec(tall,MeasureSpec.EXACTLY))
+        setMeasuredDimension(width,second+lines(hidden.size)*tall+paddingBottom)
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
@@ -143,7 +157,7 @@ private class ArrangeGrid<T : Any>(context: Context, tools: List<Pair<T, Boolean
         divider.layout(paddingLeft, top, width - paddingRight, top + divider.measuredHeight)
         for ((list, from) in listOf(shown to 0, hidden to second)) list.forEachIndexed { i, tool ->
             val tile = tiles.getValue(tool)
-            val left = paddingLeft + i % ACROSS * wide; val y = from + i / ACROSS * tall
+            val left = paddingLeft + i % across * wide; val y = from + i / across * tall
             val wasX = tile.left + tile.translationX; val wasY = tile.top + tile.translationY
             val stood = tile.width > 0
             tile.layout(left, y, left + wide, y + tall)
@@ -175,11 +189,12 @@ private class ArrangeGrid<T : Any>(context: Context, tools: List<Pair<T, Boolean
 
     private fun drag() {
         val tool = held ?: return
+        if (wide <= 0 || tall <= 0) return
         // The middle of the tile decides, not the finger, which may hold it by a corner.
         val midX = fingerX - grabX + wide / 2f; val midY = fingerY - grabY + tall / 2f
         val on = midY < second - divider.measuredHeight / 2f
         val line = ((midY - if (on) 0 else second) / tall).toInt().coerceAtLeast(0)
-        val at = line * ACROSS + ((midX - paddingLeft) / wide).toInt().coerceIn(0, ACROSS - 1)
+        val at = line * across + ((midX - paddingLeft) / wide).toInt().coerceIn(0, across - 1)
         place(tool, on, at)
         follow()
         val tile = tiles.getValue(tool)
@@ -207,5 +222,5 @@ private class ArrangeGrid<T : Any>(context: Context, tools: List<Pair<T, Boolean
     override fun onTouchEvent(event: MotionEvent): Boolean { if (held == null) return false; touch(event); return true }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); drop() }
 
-    private companion object { const val ACROSS = 5 }
+    private companion object { const val MAX_ACROSS = 5 }
 }

@@ -48,10 +48,14 @@ private val ROW = 56.dp
 internal fun BarPage(enabled: Boolean, revision: Int, editing: () -> Unit, arrange: () -> Unit) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
-    var shoulders by remember { mutableStateOf(look.shoulders) }
+    var shoulders by remember(revision) { mutableStateOf(look.shoulders) }
+    val shouldersAvailable=remember(revision){PhoneControlAvailability.from(look).shoulders}
     Card {
-        Toggle(stringResource(R.string.own_shoulders), stringResource(R.string.own_shoulders_detail), shoulders, default = true, noteLines = Int.MAX_VALUE) {
-            shoulders = it; look.shoulders = it
+        ly.anoma.hex.Available(shouldersAvailable, stringResource(R.string.phone_shoulders_locked)) {
+            Toggle(stringResource(R.string.own_shoulders), stringResource(R.string.own_shoulders_detail),
+                shoulders, default = true, noteLines = Int.MAX_VALUE) {
+                shoulders = it; look.shoulders = it
+            }
         }
         ly.anoma.hex.Rule()
         ly.anoma.hex.Entry(stringResource(R.string.own_editing_row), stringResource(R.string.settings_editing_row_note),
@@ -89,7 +93,7 @@ internal fun EditingPage(revision: Int) {
         }
         ly.anoma.hex.Needs(enabled,R.string.own_editing_row) {
             ly.anoma.hex.Rule()
-            Toggle(stringResource(R.string.own_edit_repeat), "Keep moving the cursor while you hold an arrow.", repeat, default = true) { repeat = it; look.repeatArrows = it }
+            Toggle(stringResource(R.string.own_edit_repeat), stringResource(R.string.settings_edit_repeat_note), repeat, default = true) { repeat = it; look.repeatArrows = it }
             ly.anoma.hex.Rule()
             Percent(R.string.own_edit_height, height, 100..150, { height = it }) { look.editHeight = height }
         }
@@ -182,7 +186,7 @@ private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> In
                                 is BarTool -> tool.standing
                                 else -> false
                             }
-                            Toggle(stringResource(title(tool)), if (ly.anoma.hex.LocalSettingsSurface.current) null else "Include this action in the keyboard toolbar.", on, default = standard) { now ->
+                            Toggle(stringResource(title(tool)), if (ly.anoma.hex.LocalSettingsSurface.current) null else stringResource(R.string.settings_toolbar_include), on, default = standard) { now ->
                                 save(tools.map { if (it.first == tool) tool to now else it })
                             }
                         }

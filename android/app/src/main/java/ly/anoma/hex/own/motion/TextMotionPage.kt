@@ -143,25 +143,25 @@ internal fun WordsPage() {
             Card {
                 Dial(R.string.own_motion_speed, moves::wordSpeed, Moves.SPEEDS)
                 Rule(); Dial(R.string.own_word_fade_length, moves::wordFade, 10..160)
-                ly.anoma.hex.Available(chosen != WordMove.Fade && chosen != WordMove.Letters,"Choose a motion that moves the word.") {
+                ly.anoma.hex.Available(chosen != WordMove.Fade && chosen != WordMove.Letters,stringResource(R.string.settings_need_word_motion)) {
                     Rule(); Dial(R.string.own_word_distance, moves::wordDistance, 0..150)
                 }
-                ly.anoma.hex.Available(chosen == WordMove.Cascade,"Choose " + stringResource(WordMove.Cascade.title) + ".") {
+                ly.anoma.hex.Available(chosen == WordMove.Cascade,stringResource(R.string.settings_choose_value,stringResource(WordMove.Cascade.title))) {
                     Rule(); Dial(R.string.own_word_stagger, moves::wordStagger, 0..85)
                 }
             }
-            ly.anoma.hex.Available(chosen in setOf(WordMove.Slide, WordMove.Arc, WordMove.Fan),"Choose Slide, Arc or Fan.") {
+            ly.anoma.hex.Available(chosen in setOf(WordMove.Slide, WordMove.Arc, WordMove.Fan),stringResource(R.string.settings_need_word_slide)) {
                 Options(R.string.own_word_direction, moves::wordDirection, R.string.own_word_forward, R.string.own_word_reverse, change = refresh)
             }
-            ly.anoma.hex.Available(chosen == WordMove.Zoom || chosen == WordMove.Stretch,"Choose Zoom or Stretch.") {
+            ly.anoma.hex.Available(chosen == WordMove.Zoom || chosen == WordMove.Stretch,stringResource(R.string.settings_need_word_zoom)) {
                 Card { Dial(R.string.own_word_zoom_amount, moves::wordZoom, 20..150, change = refresh) }
             }
             // Letters and Fade have no way to go, and Spring swings by a rule of its own.
-            ly.anoma.hex.Available(chosen !in setOf(WordMove.Fade, WordMove.Letters, WordMove.Spring),"Choose a motion that moves the word, other than Spring.") {
+            ly.anoma.hex.Available(chosen !in setOf(WordMove.Fade, WordMove.Letters, WordMove.Spring),stringResource(R.string.settings_need_word_not_spring)) {
                 Options(R.string.own_word_curve, moves::wordCurve, R.string.own_word_out, R.string.own_word_smooth, R.string.own_word_linear)
             }
             Options(R.string.own_word_exit, moves::wordDeparture, R.string.own_word_match, R.string.own_word_fade, R.string.own_word_still, change = refresh)
-            ly.anoma.hex.Available(remember(revision) { moves.wordDeparture } != 2,"Choose an exit animation.") {
+            ly.anoma.hex.Available(remember(revision) { moves.wordDeparture } != 2,stringResource(R.string.settings_need_word_exit)) {
                 Card { Dial(R.string.own_word_exit_duration, moves::wordExit, 25..200) }
             }
             Card {
@@ -222,7 +222,7 @@ internal fun LivePage() {
         Options(R.string.own_edit_position, moves::livePosition, R.string.own_live_top, R.string.own_live_middle, R.string.own_live_bottom, change = refresh)
         Card {
             Dial(R.string.own_live_size, moves::liveSize, 70..145, change = refresh)
-            ly.anoma.hex.Available(remember(revision) { moves.liveStyle } != 5,"Choose an animated text style.") {
+            ly.anoma.hex.Available(remember(revision) { moves.liveStyle } != 5,stringResource(R.string.settings_need_text_motion)) {
                 Rule(); Dial(R.string.own_motion_speed, moves::liveSpeed, Moves.SPEEDS, change = refresh)
                 Rule(); Dial(R.string.own_live_fade, moves::liveFade, 0..200, change = refresh)
                 Rule(); Dial(R.string.own_live_tint, moves::liveTint, 0..100, change = refresh)
@@ -233,8 +233,8 @@ internal fun LivePage() {
         }
         }
         ly.anoma.hex.Available(!moves.slimVoice && !moves.expandedVoice,
-            if (moves.slimVoice) "Shown in the compact bar. Choose Standard for cursor preview."
-            else "Shown in the panel. Choose Standard for cursor preview.") {
+            if (moves.slimVoice) stringResource(R.string.settings_cursor_compact_note)
+            else stringResource(R.string.settings_cursor_panel_note)) {
         Card {
             Switch(R.string.own_live_cursor, moves::liveCursor, R.string.own_live_cursor_detail, refresh)
             ly.anoma.hex.Needs(remember(revision) { moves.liveCursor }, R.string.own_live_cursor) {
@@ -260,7 +260,7 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
     val nano by PhoneWriter.status.collectAsState()
     val choice = remember(revision) { moves.phraseModel }
     val last by PhoneWriter.ghost.collectAsState()
-    if (enabled && last.isNotBlank()) Label("Last keyboard suggestion · $last", size = 14, muted = true)
+    if (enabled && last.isNotBlank()) Label(stringResource(R.string.settings_last_suggestion,last), size = 14, muted = true)
     val speech = remember { ly.anoma.hex.speech.SpeechPreferences(context) }
     val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, speech.spoken)
     val state = phraseStatus(choice, nano, words, layout?.layoutCode)
@@ -310,7 +310,9 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
         val response = kotlinx.coroutines.CompletableDeferred<String?>()
         try {
             withContext(Dispatchers.Default) {
-                val model = Sentence.join(context, TypingModel.sharedAsset(context.assets, "en"))
+                val dictionary=LeanTyping.available(context,"en")
+                if(dictionary==null){response.complete(null);return@withContext}
+                val model = Sentence.join(context, dictionary)
                 repeat(40) { if (model.sentence == null) delay(50) }
                 model.sentence?.predict(start, moves.phraseLength, moves.phraseThreshold, false, choice, { response.isActive }) {
                     response.complete(it)

@@ -130,6 +130,10 @@ private fun Match(text: String, words: List<String>, small: Boolean) {
         color = if (small) colorResource(R.color.quiet) else ink))
 }
 
+/** Fold accents in Spanish settings search, never in editor text or vocabulary rules. */
+private val searchMarks=Regex("\\p{M}+")
+internal fun settingsSearchFold(value:String)=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFD).replace(searchMarks,"")
+
 @Composable
 internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> Unit,
                            navigate: (Page, LookPart, String) -> Unit, feedback: Boolean) {
@@ -176,19 +180,24 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                 addLabel(path.last())
                 for (id in labels(dest).distinct()) {
                     val part = if (dest != Page.Appearance) LookPart.Start else when (id) {
-                        R.string.own_font, R.string.own_font_weight, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons, R.string.own_space_name -> LookPart.Letters
+                        R.string.own_font -> LookPart.Fonts
+                        R.string.own_font_weight, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons, R.string.own_space_name -> LookPart.Letters
                         R.string.own_background, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_background_plain,
                         R.string.own_background_gradient, R.string.own_background_photo, R.string.scene_gallery, R.string.scene_speed,
                         R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys -> LookPart.Background
-                        R.string.typing_buddies -> LookPart.Buddies
+                        R.string.typing_buddies, R.string.buddy_microphone, R.string.buddy_typing_effects -> LookPart.Buddies
                         R.string.phone_style, R.string.phone_palette, R.string.phone_icons, R.string.phone_style_off, R.string.phone_style_frost,
-                        R.string.phone_style_porcelain, R.string.phone_style_mist, R.string.phone_uniform_caps, R.string.phone_compact_row,
+                        R.string.phone_style_porcelain, R.string.phone_style_mist, R.string.phone_uniform_caps, R.string.phone_custom_finish, R.string.phone_compact_row,
                         R.string.phone_equal_slots, R.string.phone_corner_language, R.string.phone_rounded_top, R.string.phone_emoji_search_first -> LookPart.Phone
                         else -> LookPart.Keys
                     }
                     addLabel(context.getString(id), part)
                 }
                 when (dest) {
+                    Page.VoiceModels -> ly.anoma.hex.own.Voices.all(context).forEach { model ->
+                        addLabel(model.name)
+                        model.speakers.forEach { addLabel(it.name) }
+                    }
                     Page.Model -> {
                         ly.anoma.hex.own.Models.all(context).forEach { addLabel(it.name) }
                         if (ly.anoma.hex.own.Ears.offered) addLabel(context.getString(R.string.ears))
@@ -196,11 +205,12 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                     Page.Scene -> if (ly.anoma.hex.own.KeyLook(context).editing) addLabel(context.getString(R.string.top_join))
                     Page.Theme -> ly.anoma.hex.own.Themes.all(context).forEach { addLabel(it.name) }
                     Page.Appearance -> {
-                        ly.anoma.hex.own.KeyFont.entries.mapNotNull { it.title }.forEach { addLabel(it, LookPart.Letters) }
+                        ly.anoma.hex.own.KeyFont.entries.mapNotNull { it.title }.forEach { addLabel(it, LookPart.Fonts) }
+                        addLabel(context.getString(R.string.phone_fonts_title),LookPart.Fonts)
                         ly.anoma.hex.own.TypingBuddy.entries.drop(1).forEach { addLabel(context.getString(it.title), LookPart.Buddies) }
                     }
                     Page.KeyArrangement -> addLabel(context.getString(R.string.own_caps_hint) + " · " + context.getString(R.string.letter_symbols))
-                    Page.Fit -> addLabel("Thumb fitting · " + context.getString(R.string.fit_off))
+                    Page.Fit -> addLabel(context.getString(R.string.fit_page) + " · " + context.getString(R.string.fit_off))
                     Page.Language -> ly.anoma.hex.speech.DictationLanguage.entries.forEach { addLabel(it.label) }
                     Page.Layout -> ly.anoma.hex.speech.Spoken.entries.filterNot { it.labs }.forEach { addLabel(it.label) }
                     else -> Unit
@@ -209,14 +219,20 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
         }.distinct()
     }
     var limit by remember(query) { mutableIntStateOf(24) }
-    val words = query.trim().split(Regex("\\s+")).distinct()
+    val spanish=context.resources.configuration.locales[0].language=="es"
+    val searchText=if(spanish)settingsSearchFold(query.trim())else query.trim()
+    val words = searchText.split(Regex("\\s+")).distinct()
+    val fields=remember(index,spanish){index.associateWith{hit->
+        listOf(hit.caption,hit.path,hit.description).map{if(spanish)settingsSearchFold(it)else it}
+    }}
     val results = index.filter { hit ->
-        (hit.groupTitle || words.any { hit.caption.contains(it, true) || hit.description.contains(it, true) }) &&
-            words.all { hit.caption.contains(it, true) || hit.path.contains(it, true) || hit.description.contains(it, true) }
-    }.sortedBy { hit -> when {
-        hit.caption.equals(query.trim(), true) -> 0
-        hit.caption.startsWith(query.trim(), true) -> 1
-        words.any { hit.caption.contains(it, true) } -> 2
+        val (caption,path,description)=fields.getValue(hit)
+        (hit.groupTitle || words.any { caption.contains(it, true) || description.contains(it, true) }) &&
+            words.all { caption.contains(it, true) || path.contains(it, true) || description.contains(it, true) }
+    }.sortedBy { hit -> val caption=fields.getValue(hit)[0];when {
+        caption.equals(searchText, true) -> 0
+        caption.startsWith(searchText, true) -> 1
+        words.any { caption.contains(it, true) } -> 2
         else -> 3
     } }
     if (results.isEmpty()) Label(stringResource(R.string.find_none), muted = true)
@@ -249,7 +265,7 @@ private val notes = mapOf(Page.Vocabulary to R.string.vocabulary_note, Page.Sett
     Page.Appearance to R.string.shortcut_appearance, Page.Animations to R.string.shortcut_motion,
     Page.Audio to R.string.shortcut_sounds, Page.Haptics to R.string.shortcut_haptics,
     Page.Typing to R.string.typing_note, Page.Accuracy to R.string.accuracy_summary, Page.Fit to R.string.fit_page_note,
-    Page.Packs to R.string.packs_note, Page.Voices to R.string.voices_note, Page.Learning to R.string.settings_learning_manage_note,
+    Page.Packs to R.string.packs_note, Page.Voices to R.string.read_appearance_note, Page.VoiceModels to R.string.voices_note, Page.Learning to R.string.settings_learning_manage_note,
     Page.Recorders to R.string.settings_recorders_note, Page.DictationOutput to R.string.settings_output_note, Page.DictationContext to R.string.settings_context_note,
     Page.RecognitionAdvanced to R.string.settings_recognition_advanced_note, Page.Scene to R.string.settings_voice_appearance_note, Page.FloatingAppearance to R.string.settings_floating_appearance_note,
     Page.KeyArrangement to R.string.settings_keyboard_arrangement_note, Page.Gestures to R.string.gestures_detail,
@@ -260,8 +276,8 @@ private fun labels(dest: Page) = when (dest) {
         listOf(R.string.own_corners, R.string.own_round, R.string.own_space_name, R.string.own_background_plain,
         R.string.own_background_gradient, R.string.own_background_photo, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
         R.string.own_font, R.string.own_font_weight, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.key_strength, R.string.own_background,
-            R.string.scene_gallery, R.string.scene_speed, R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys, R.string.typing_buddies, R.string.phone_style, R.string.phone_palette, R.string.phone_icons, R.string.phone_style_off,
-            R.string.phone_style_frost, R.string.phone_style_porcelain, R.string.phone_style_mist, R.string.phone_uniform_caps,
+            R.string.scene_gallery, R.string.scene_speed, R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys, R.string.typing_buddies, R.string.buddy_microphone, R.string.buddy_typing_effects, R.string.phone_style, R.string.phone_palette, R.string.phone_icons, R.string.phone_style_off,
+            R.string.phone_style_frost, R.string.phone_style_porcelain, R.string.phone_style_mist, R.string.phone_uniform_caps, R.string.phone_custom_finish,
             R.string.phone_compact_row, R.string.phone_equal_slots, R.string.phone_corner_language, R.string.phone_rounded_top, R.string.phone_emoji_search_first)
     Page.Keyboard -> listOf(R.string.number_row, R.string.own_second, R.string.settings_keyboard_layout, R.string.settings_keyboard_height)
     Page.KeyArrangement -> ly.anoma.hex.own.VoiceKey.entries.map { it.title } +
@@ -310,20 +326,21 @@ private fun labels(dest: Page) = when (dest) {
     Page.Scene -> ly.anoma.hex.own.Scene.entries.map { it.title } + listOf(R.string.own_scene,R.string.settings_voice_appearance,R.string.voice_scenes, R.string.voice_scene_controls,
         R.string.own_motion_speed, R.string.own_scene_accent, R.string.own_scene_gain,
         R.string.own_scene_scale, R.string.own_scene_decay, R.string.own_scene_mirror, R.string.own_live, R.string.voice_standard,
-        R.string.voice_compact, R.string.voice_layout, R.string.voice_expanded)
+        R.string.voice_compact, R.string.voice_layout, R.string.voice_expanded,R.string.compact_words_title,R.string.compact_words_size,R.string.compact_words_font,R.string.compact_words_weight,R.string.compact_words_color,R.string.compact_words_opacity,R.string.compact_words_align,R.string.compact_words_motion)
     Page.FloatingAppearance -> listOf(R.string.floating_dictation, R.string.floating_size, R.string.floating_width, R.string.floating_opacity, R.string.floating_reset_position,R.string.floating_rail_height,R.string.floating_rail_text,
-        R.string.floating_rail_shape,R.string.floating_rail_transition,R.string.floating_rail_position)
+        R.string.floating_rail_shape,R.string.floating_rail_transition,R.string.floating_rail_position,R.string.floating_controls_shape,R.string.idle_floaty,R.string.idle_floaty_size,R.string.idle_floaty_delay,R.string.compact_words_title,R.string.compact_words_size,R.string.compact_words_font,R.string.compact_words_weight,R.string.compact_words_color,R.string.compact_words_opacity,R.string.compact_words_align,R.string.compact_words_motion)
     Page.Motion -> listOf(R.string.press_presets) + ly.anoma.hex.own.PressPreset.entries.map { it.title } + ly.anoma.hex.own.Motion.entries.map { it.title } + ly.anoma.hex.own.Press.entries.map { it.title } +
         ly.anoma.hex.own.Trail.entries.map { it.title } + listOf(R.string.own_press, R.string.own_trail, R.string.settings_popups, R.string.popup_options,
         R.string.own_motion_speed, R.string.own_motion_strength, R.string.effect_pressed, R.string.own_motion_size, R.string.own_release,
         R.string.own_motion_stay, R.string.own_trail_width, R.string.own_trail_length, R.string.own_trail_fade)
-    Page.Anywhere -> listOf(R.string.anywhere_show,R.string.anywhere_hide,R.string.anywhere_tile,R.string.anywhere_shortcuts,R.string.anywhere_size,R.string.floating_opacity,R.string.anywhere_reset_position)
+    Page.Anywhere -> listOf(R.string.anywhere_show,R.string.anywhere_hide,R.string.anywhere_tile,R.string.anywhere_shortcuts,R.string.anywhere_size,R.string.floating_opacity,R.string.anywhere_reset_position,R.string.idle_floaty,R.string.idle_floaty_size,R.string.idle_floaty_delay)
     Page.Dictation -> listOf(R.string.settings_translate, R.string.listen_for_language, R.string.settings_style, R.string.settings_dictation_language)
     Page.DictationOutput -> listOf(R.string.settings_style,R.string.voice_edit,R.string.settings_clean,R.string.dictation_lowercase,R.string.dictation_format_lists,R.string.dictation_end_with_period,R.string.dictation_spoken_punctuation,R.string.signature,R.string.signature_same_line)
     Page.DictationContext -> listOf(R.string.field_words,R.string.own_screen)
-    Page.Voices -> listOf(R.string.settings_voice_language,R.string.settings_voice_current,R.string.voices_phone,R.string.voices_try)
+    Page.VoiceModels -> listOf(R.string.settings_voice_language,R.string.settings_voice_current,R.string.voices_phone,R.string.voices_try)
+    Page.Voices -> listOf(R.string.read_appearance_title,R.string.read_motion,R.string.read_rail_shape,R.string.read_text_size,R.string.read_progress_color,R.string.read_appearance_note,R.string.read_models)
     Page.DictationProcess -> listOf(R.string.post_enable,R.string.post_modes,R.string.post_model,R.string.post_steps,R.string.post_default,R.string.post_app,R.string.post_deadline,R.string.post_minimum)
-    Page.Recorders -> listOf(R.string.recording_compact_width,R.string.recording_compact_opacity)
+    Page.Recorders -> listOf(R.string.recording_compact_width,R.string.recording_compact_opacity,R.string.annotate_start_microphone)
     Page.RecognitionAdvanced -> listOf(R.string.pick_model,R.string.fast_english)
     Page.Haptics -> listOf(R.string.settings_haptics, R.string.key_vibration, R.string.hold_click, R.string.slide_ticks,
         R.string.tap_press, R.string.tap_release, R.string.tap_start, R.string.tap_end, R.string.tap_word, R.string.tap_mute)
@@ -338,7 +355,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.KeyColors -> ly.anoma.hex.keyboard.KeyColor.entries.map { it.label }
     Page.Styles -> ly.anoma.hex.speech.Style.entries.map { it.label }
     Page.Dictionary -> listOf(R.string.own_dictionary_add, R.string.own_unwanted)
-    Page.Theme -> listOf(R.string.key_colors)
+    Page.Theme -> listOf(R.string.key_colors,R.string.theme_options,R.string.own_paint,R.string.key_color)
     Page.Paint -> listOf(R.string.own_paint_tint, R.string.own_paint_vivid, R.string.own_paint_reset)
     Page.Words -> ly.anoma.hex.own.WordMove.entries.map { it.title } + listOf(R.string.own_motion_speed,
         R.string.own_incoming, R.string.own_word_curve, R.string.own_word_direction, R.string.own_word_exit,

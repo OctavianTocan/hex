@@ -2,6 +2,7 @@ package ly.anoma.hex.own
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -16,6 +17,7 @@ class MeetingTile : TileService() {
             state = if (live != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             label = getString(R.string.meeting)
             subtitle = live?.let { getString(when { it.stopping -> R.string.meeting_writing; it.held -> R.string.meeting_paused; else -> R.string.meeting_recording }) }
+            icon=Icon.createWithResource(this@MeetingTile,R.drawable.ic_tile_meeting)
             updateTile()
         }
     }

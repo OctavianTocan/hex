@@ -1,0 +1,12 @@
+<resources>
+    <string name="fit_check">Comprobar el ajuste</string>
+    <string name="fit_delete_all">¿Borrar las correcciones aprendidas de dictado, las pulsaciones adaptativas, el ajuste de pulsaciones rápidas y toda la práctica y mejoras de los pulgares? Se conservan los perfiles y las distribuciones manuales.</string>
+    <string name="fit_improve">Mejorar el ajuste al escribir</string>
+    <string name="fit_improve_detail">Sigue ajustando tu perfil practicado a partir de las palabras que confirmas. Cambia qué tecla se pulsa al tocar cerca de un borde. Desactívalo para usar tu práctica tal como se guardó.</string>
+    <string name="fit_off">Desactivado · Estándar</string>
+    <string name="fit_paused">%1$s\nEn pausa · %2$s</string>
+    <string name="fit_privacy">La práctica y los ajustes aprendidos permanecen en este teléfono. Al desactivar el ajuste, se conservan los perfiles. Restablecer las mejoras conserva la práctica. Borrar lo aprendido por H4X en Vocabulario y sustituciones → Restablecer datos aprendidos borra la práctica y las mejoras de todos los perfiles.</string>
+    <string name="fit_reset_centres">Restablecer pulsaciones adaptativas</string>
+    <string name="fit_reset_refinement">Restablecer mejoras</string>
+    <string name="thumb_title">Ajustar las teclas a tus pulgares</string>
+</resources>

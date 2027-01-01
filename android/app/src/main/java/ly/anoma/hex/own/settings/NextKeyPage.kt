@@ -68,6 +68,7 @@ internal fun NextKeyPage(typing: TypingPreferences, revision: Int) {
         NextKeySample(typing, look, replay, revision)
         Label(stringResource(R.string.next_key_sample), size = 13, muted = true, mod = Modifier.padding(16.dp))
     }
+    ly.anoma.hex.Needs(remember(revision){typing.nextKey},R.string.next_key){
     Heading(R.string.next_key_shape)
     Card {
         for ((i, value) in HintShape.entries.withIndex()) {
@@ -94,6 +95,7 @@ internal fun NextKeyPage(typing: TypingPreferences, revision: Int) {
             if (i != 0) Rule()
             ChoiceRow(stringResource(value.title), selected = value == motion, factory = value == HintMotion.Expand) { typing.nextKeyMotion = value }
         }
+    }
     }
 }
 
@@ -128,7 +130,7 @@ private fun NextKeySample(typing: TypingPreferences, look: HintLook, replay: Int
     val renderer = remember { NextKeyRenderer() }
     val keyFaces = remember(paints) { Array(5) { KeyFace.of(paints, KeyShape.Plain, paints.key, paints.pressed, context.resources.displayMetrics.density) } }
     val labels = remember(paints) { Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER; color = paints.letterInk; typeface = KeyLook(context).font.typeface(context.resources, KeyLook(context).weigh(400))
+        textAlign = Paint.Align.CENTER; color = paints.letterInk; typeface = KeyLook(context).font.typeface(context, KeyLook(context).weigh(400))
     } }
     val bounds = remember { RectF() }
     val description = stringResource(R.string.next_key_preview)

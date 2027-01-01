@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compact_words_title">Transcripción compacta</string>
+    <string name="compact_words_note">Estas opciones ajustan las palabras reconocidas sobre la animación en el dictado compacto y flotante. El texto estándar y ampliado conserva su aspecto independiente.</string>
+    <string name="compact_words_size">Tamaño de texto</string>
+    <string name="compact_words_font">Fuente</string>
+    <string name="compact_words_font_keyboard">Fuente del teclado</string>
+    <string name="compact_words_font_inter">Inter</string>
+    <string name="compact_words_font_system">Fuente del sistema</string>
+    <string name="compact_words_weight">Grosor</string>
+    <string name="compact_words_weight_normal">Normal</string>
+    <string name="compact_words_weight_medium">Medio</string>
+    <string name="compact_words_weight_semibold">Seminegrita</string>
+    <string name="compact_words_weight_bold">Negrita</string>
+    <string name="compact_words_color">Color del texto</string>
+    <string name="compact_words_color_ink">Texto del tema</string>
+    <string name="compact_words_color_accent">Acento</string>
+    <string name="compact_words_color_quiet">Texto atenuado del tema</string>
+    <string name="compact_words_opacity">Opacidad del texto</string>
+    <string name="compact_words_contrast">Los colores y la opacidad siguen el tema efectivo del teclado. Se aumenta el contraste cuando es necesario para facilitar la lectura.</string>
+    <string name="compact_words_align">Alineación</string>
+    <string name="compact_words_align_start">Inicio</string>
+    <string name="compact_words_align_center">Centro</string>
+    <string name="compact_words_align_end">Final</string>
+    <string name="compact_words_motion">Aparición de palabras nuevas</string>
+    <string name="compact_words_motion_still">Sin animación</string>
+    <string name="compact_words_motion_fade">Fundido</string>
+    <string name="compact_words_motion_rise">Ascenso</string>
+    <string name="floating_controls_shape">Forma de los controles</string>
+    <string name="floating_controls_matched">Círculos iguales</string>
+    <string name="floating_controls_soft">Cuadrados suaves iguales</string>
+    <string name="floating_controls_expressive">Formas expresivas</string>
+    <string name="compact_words_weight_follow">Seguir el grosor del teclado</string>
+</resources>

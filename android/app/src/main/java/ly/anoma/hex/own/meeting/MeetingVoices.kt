@@ -22,7 +22,7 @@ internal object MeetingVoices {
     val store = ModelStore("wespeaker-resnet34-lm", 26_530_432L, "33d838bfaf023b980e93ad898b51f98c4dc51e59dc1a40b11c23449310a693b3",
         "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/WeSpeaker-ResNet34-LM-GGUF/wespeaker-resnet34-lm-f32.gguf",
         "gguf", wifiFirst = true)
-    val able get() = Voices.able
+    val able get() = Voices.able && NativeFeatures.has(NativeFeature.Voice)
 
     class Known(val name: String, val print: FloatArray, /** How many meetings it was made from. */ val times: Int)
 
@@ -66,6 +66,7 @@ internal object MeetingVoices {
 
     /** One for each person who said enough, from the longest things they said. */
     private fun prints(context: Context, file: RandomAccessFile, turns: List<MeetingRules.Turn>): Map<Int, FloatArray> {
+        if(!NativeFeatures.has(context,NativeFeature.Voice))return emptyMap()
         val model = store.verified(context) ?: return emptyMap()
         if (!OwnSpeech.roomFor(context, ROOM)) return emptyMap()
         val handle = try { Native.open(model.path.encodeToByteArray(), SpeechModel.threads) } catch (_: LinkageError) { 0L }

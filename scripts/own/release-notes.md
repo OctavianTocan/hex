@@ -1,6 +1,8 @@
-
-after: 29979995
-- Better: Tap Anywhere to open its compact floating shortcuts, or hold, move to an action and release to select it. Early deliberate movement drags the launcher instead. The controls animate together from the actual bubble with a connected shape, glyph transition and selection feedback.
-- Better: Dictating without an editor uses the same thin floating dictation rail rather than opening a Scratchpad. Finish keeps the local transcript in a compact copy-or-close review; a different editor is never filled automatically.
-- Fixed: Record meeting and Annotate start their actual recording flow directly from the keyboard, floating menu or their Quick Settings tiles. Existing required permission and screen-consent prompts still apply, and an active recorder retains its compact controls instead of opening a library first.
-- Fixed: Dictation continues in the same live session when the keyboard is hidden, dismissed or changed. The compact floating controls or notification remain available; finish returns text only to its original connected editor, otherwise it offers an explicit local copy. A system-cancelled hold no longer stops dictation.
+after: 29980150
+- Better: Settings are available in Spanish, with clearer availability and dependencies, an organized keyboard quick menu, real theme and font selection, and a unified model and read-aloud experience.
+- Better: Spanish-first thumb fitting uses the actual Spanish key layout and independent calibration. Optional Apple-inspired key finish and additional selectable phone-like fonts preserve your existing choices.
+- Better: Annotate has an explicit microphone mute, including screen-only start, and retains more meaningful screen changes and markers without flooding the session with duplicate screenshots.
+- Better: Compact dictation has independent transcript appearance controls, matching floating colors and controls, and an optional smaller idle floaty. Anywhere has a direct Settings shortcut; Typing Buddy can optionally appear on the existing microphone.
+- Better: Read-aloud has independent appearance and animation, explicit voice samples, and model metadata to help compare supported local choices. Quick Settings tiles have distinct icons; H4X has its new seven-key logo.
+- Better: Optional detailed local word/correction analytics, with separate explicit export and the existing protected-field exclusions. Sounds have separate Listen and Choose actions, and selected custom sounds can recover their exact files.
+- Better: Preparations for a smaller optional-download starter are included, but this release retains the complete bundled APK and existing update path. The smaller package and optional data route are not activated yet.

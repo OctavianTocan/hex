@@ -32,7 +32,7 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
     <application android:name=".own.App" android:label="@string/app_name" android:icon="@mipmap/ic_launcher"
-        android:theme="@style/HexApp" android:allowBackup="false"
+        android:theme="@style/HexApp" android:allowBackup="false" android:localeConfig="@xml/locale_config"
         android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true"
             android:windowSoftInputMode="adjustResize">
@@ -113,7 +113,7 @@
         <service android:name=".own.AnywhereService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User explicitly summons a draggable keyboard shortcut menu with a visible hide action; no screen or microphone capture in this service." />
         </service>
-        <service android:name=".own.AnywhereTile" android:exported="true" android:label="@string/anywhere_title" android:icon="@drawable/ic_own_anywhere" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+        <service android:name=".own.AnywhereTile" android:exported="true" android:label="@string/anywhere_title" android:icon="@drawable/ic_tile_anywhere" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
             <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true" />
         </service>
@@ -133,16 +133,17 @@
         <activity android:name=".own.MeetingActivity" android:exported="false" android:label="@string/meetings"
             android:theme="@style/HexApp" android:launchMode="singleTask" android:taskAffinity="${applicationId}.meetings"
             android:windowSoftInputMode="adjustResize" />
-        <service android:name=".own.MeetingTile" android:exported="true" android:label="@string/meeting" android:icon="@drawable/ic_own_meeting"
+        <service android:name=".own.MeetingTile" android:exported="true" android:label="@string/meeting" android:icon="@drawable/ic_tile_meeting"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+        <activity android:name=".own.AnnotateMicActivity" android:exported="false" android:theme="@style/HexSheet" android:taskAffinity="" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density|fontScale" />
         <service android:name=".own.AnnotateService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone|shortService" />
         <activity android:name=".own.AnnotateActivity" android:exported="false" android:label="@string/annotations"
             android:theme="@style/HexApp" android:launchMode="singleTask" android:taskAffinity="${applicationId}.annotations" />
-        <service android:name=".own.AnnotateTile" android:exported="true" android:label="@string/annotate" android:icon="@drawable/ic_own_annotate"
+        <service android:name=".own.AnnotateTile" android:exported="true" android:label="@string/annotate" android:icon="@drawable/ic_tile_annotate"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -152,7 +153,7 @@
              lab off Android offers no Hex tile. The sheet is Hex's own (not exported), in a task of its own so it opens
              over the app in front rather than bringing Hex forward, and kept out of Recents. -->
         <service android:name=".QuickDictationTile" android:exported="true" android:enabled="false"
-            android:label="@string/quick_tile" android:icon="@drawable/hex_mark"
+            android:label="@string/quick_tile" android:icon="@drawable/ic_tile_dictate"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

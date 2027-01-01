@@ -4,7 +4,7 @@
     <string name="read_pause">Pause reading</string>
     <string name="read_resume">Go on reading</string>
     <string name="read_starting">Getting the voice ready</string>
-    <string name="read_no_voice">No voice for this language. Download one in h4x’s settings, under Dictation, Read aloud.</string>
+    <string name="read_no_voice">No voice for this language. Open Settings, Models, Read-aloud voices to choose one.</string>
     <string name="read_failed">The voice stopped. The phone may be short of memory.</string>
     <string name="read_fallback">The selected voice stopped. Getting the phone’s voice ready.</string>
     <string name="read_blocked">Audio playback is unavailable. Stop and try again.</string>

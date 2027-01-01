@@ -37,9 +37,10 @@ internal object KeyboardStats {
     fun now() = System.nanoTime() / 1_000_000L
     @Synchronized fun event(session: Session?, type: String, model: String, result: String, ms: Long = -1,
               language: String = "", id: Long = 0,
-              details: Map<String, Long> = emptyMap(), settings: PredictionSettings? = null) {
+              details: Map<String, Long> = emptyMap(), settings: PredictionSettings? = null,
+              statsToken:TypingStats.Consent?=TypingStats.consent.takeIf{session!=null&&session===consent}) {
+        TypingStats.diagnostic(type,model,result,details,ms,language,statsToken)
         if (session == null || session !== consent) return
-        TypingStats.diagnostic(type,model,result,details)
         val time = System.currentTimeMillis()
         LocalHistory.append(LocalHistory.Kind.Performance) {
             val row = JSONObject().put("v", 1).put("time", time).put("task", type)

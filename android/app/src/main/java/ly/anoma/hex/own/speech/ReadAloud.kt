@@ -13,7 +13,13 @@ import java.util.Locale
  * ([Voices]). Nothing is kept, and a voice that needs a connection is never used. */
 internal class ReadAloud(private val context: Context, private val text: String, language: String,
                          private val tell: (ReadAloud) -> Unit, /** A word begins at this place. */ private val word: () -> Unit,
-                         /** Only with the voice that was picked: somebody is trying it. */ private val trial: Boolean = false) {
+                         /** Visible Settings trial: no provider fallback. */ private val trial: Boolean = false,
+                         /** Explicit sample-only choice; cannot replace a production reading voice. */ audition: Audition? = null) {
+    sealed interface Audition {
+        data object Phone : Audition
+        data class Downloaded(val model: VoiceModel, val speaker: Speaker) : Audition
+    }
+    init { require(audition == null || trial) }
     enum class State { Starting, Reading, Paused, Over, NoVoice, Failed, Blocked, Stalled }
     var state = State.Starting
         private set
@@ -31,8 +37,15 @@ internal class ReadAloud(private val context: Context, private val text: String,
         .setOnAudioFocusChangeListener({ if (it < 0) pause() }, Handler(Looper.getMainLooper())).build()
     private val said = pieces.map { text.substring(it.first, it.last + 1) }
     private val spoken = Locale.forLanguageTag(language).language
-    private var voice: Voicing = Voices.picked(context, spoken)?.let { (model, speaker) -> MadeVoicing(context, said, spoken, sound, model, speaker) }
-        ?: PhoneVoicing(context, said, spoken, sound)
+    private var voice: Voicing = when (audition) {
+        Audition.Phone -> PhoneVoicing(context, said, spoken, sound)
+        is Audition.Downloaded -> {
+            require(Voices.able && audition.model.speaks(spoken) && audition.speaker.speaks(spoken))
+            MadeVoicing(context, said, spoken, sound, audition.model, audition.speaker)
+        }
+        null -> Voices.picked(context, spoken)?.let { (model, speaker) -> MadeVoicing(context, said, spoken, sound, model, speaker) }
+            ?: PhoneVoicing(context, said, spoken, sound)
+    }
     private val main = Handler(Looper.getMainLooper())
     private var ticket = 0L
     private var begun = false

@@ -1,0 +1,20 @@
+<resources>
+    <string name="cursor_ruler">Regla del cursor</string>
+    <string name="cursor_ruler_detail">Desliza sobre la barra espaciadora para mover el cursor. Una regla muestra cada carácter y, al deslizar hacia atrás, recuperas la posición del cursor.</string>
+    <string name="cursor_ruler_step">Distancia para deslizar el cursor</string>
+    <string name="cursor_ruler_step_detail">Cuánto deslizar por cada carácter. Un valor mayor da más precisión.</string>
+    <string name="slide_delete">Deslizar para borrar</string>
+    <string name="slide_delete_detail">Desliza desde Borrar para marcar texto y hacia atrás para recuperarlo. El texto marcado solo se borra al soltar. No funciona en campos de contraseña.</string>
+    <string name="slide_delete_instead">No se usa mientras Deslizar para borrar está activado.</string>
+    <string name="slide_delete_step">Distancia de deslizamiento</string>
+    <string name="slide_delete_step_detail">Espaciado de la regla. Las marcas de palabras están más separadas; en modo preciso, las primeras 24 marcas son caracteres individuales.</string>
+    <string name="slide_delete_step_dp">%1$d dp</string>
+    <string name="slide_word_snap">Ajustar a palabras completas</string>
+    <string name="slide_word_snap_detail">Desliza sobre una palabra en inglés o español para marcarla como una sola pieza. Desactívalo para marcar caracteres individuales. El cursor de la barra espaciadora sigue siendo preciso en ambos casos.</string>
+    <string name="swipe_clear">Desliza hacia arriba para borrar todo el campo</string>
+    <string name="swipe_clear_detail">Desde Borrar, tira del asa hacia arriba y suelta para eliminar todo el borrador. Vuelve hacia atrás antes de soltar para cancelar. Desactivado en campos protegidos.</string>
+    <string name="swipe_clear_done">Campo borrado</string>
+    <string name="swipe_clear_lift">Suelta para borrar el campo</string>
+    <string name="swipe_clear_pull">Tira hacia arriba para borrar el campo</string>
+    <string name="swipe_clear_unavailable">No se puede borrar este campo</string>
+</resources>

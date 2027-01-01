@@ -7,8 +7,8 @@ use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 
 use model::{
-    CaptureMode, DeviceInfo, Keyframe, Mark, MissingTranscript, RgbaFrame, ScrawlBundle, Stroke,
-    TargetFrame, TargetInfo, TranscriptData, keyframe_budget,
+    CaptureMode, DeviceInfo, Keyframe, KeyframeReason, Mark, MissingTranscript, RgbaFrame,
+    ScrawlBundle, Stroke, TargetFrame, TargetInfo, TranscriptData, keyframe_budget,
 };
 
 // autocrop.rs asks for the model by its crate's name.
@@ -72,6 +72,20 @@ struct Still {
     t: u64,
     /// WebP, relative to the package.
     file: String,
+    #[serde(default)]
+    reason: Option<String>,
+    #[serde(default, rename = "eventAt")]
+    event_at: Option<u64>,
+    #[serde(default)]
+    events: Vec<StillEvent>,
+}
+
+/// The exact prior capture can be associated with an explicit marker on the
+/// same unchanged screen. `at` is the event time, never an invented capture time.
+#[derive(Deserialize)]
+struct StillEvent {
+    reason: String,
+    at: u64,
 }
 
 /// Writes the package around the stills in `folder` and returns its summary as it reads in a copy that is unpacked
@@ -95,6 +109,11 @@ pub fn pack(folder: &Path, kept: &str) -> Result<String> {
         &transcript,
         keyframe_budget(kept.duration_ms),
     );
+    // The desktop selector sees luma and real marks. Android also recorded
+    // actual RGB/local changes and short-lived visual state pairs; retain a
+    // bounded set the older scene selector may otherwise miss, without
+    // fabricating taps, coordinates, app identity or transcript timing.
+    let chosen = android_visual_witnesses(chosen, &small, &kept.stills);
     let chosen = apart(chosen, &mut marks, &small, &kept.pens, &transcript);
     drop(small);
     let chosen = chosen
@@ -133,18 +152,22 @@ pub fn pack(folder: &Path, kept: &str) -> Result<String> {
     render::stamp_keyframe_badges(&mut pictures);
 
     std::fs::create_dir_all(folder.join("frames"))?;
-    std::thread::scope(|scope| -> Result<()> {
-        let saving: Vec<_> = pictures
-            .iter()
-            .map(|(keyframe, frame)| {
-                scope.spawn(|| render::save_png(frame, &folder.join(&keyframe.file)))
-            })
-            .collect();
-        for one in saving {
-            one.join().map_err(|_| anyhow::anyhow!("a picture"))??;
-        }
-        Ok(())
-    })?;
+    // Extra meaningful keyframes must not also create a thread/full PNG
+    // encoder for every image at once on a phone.
+    for batch in pictures.chunks(3) {
+        std::thread::scope(|scope| -> Result<()> {
+            let saving: Vec<_> = batch
+                .iter()
+                .map(|(keyframe, frame)| {
+                    scope.spawn(|| render::save_png(frame, &folder.join(&keyframe.file)))
+                })
+                .collect();
+            for one in saving {
+                one.join().map_err(|_| anyhow::anyhow!("a picture"))??;
+            }
+            Ok(())
+        })?;
+    }
     let no_screen = pictures
         .is_empty()
         .then(|| "Android gave no picture".to_owned());
@@ -196,6 +219,152 @@ pub fn pack(folder: &Path, kept: &str) -> Result<String> {
     routing::undo::write_private(&part, &serde_json::to_vec_pretty(&whole)?)?;
     std::fs::rename(part, folder.join("annotation.json"))?;
     Ok(summary)
+}
+
+/// Android-only evidence hints from actual sampled screen frames; legacy
+/// stills have none and the existing desktop selection is returned unchanged.
+/// Keep existing marks/transcript selections, then at most six extra visual
+/// witnesses (favor explicit markers and time coverage, preserve transient
+/// before/after pairs when possible). No invented user interactions.
+fn android_visual_witnesses(
+    mut chosen: Vec<(Keyframe, RgbaFrame)>,
+    frames: &[RgbaFrame],
+    stills: &[Still],
+) -> Vec<(Keyframe, RgbaFrame)> {
+    const EXTRA: usize = 6;
+    fn priority(reason: &str) -> u8 {
+        match reason {
+            "marker" => 100,
+            "stroke" | "pen" => 90,
+            "transient" | "restored" => 85,
+            "rotation" => 80,
+            "local" => 75,
+            "undo" => 70,
+            "final" => 60,
+            "settled" | "motion" => 50,
+            _ => 0,
+        }
+    }
+    fn tag(still: &Still) -> (&str, Option<u64>) {
+        let mut selected = (still.reason.as_deref().unwrap_or(""), still.event_at);
+        for event in &still.events {
+            if priority(&event.reason) > priority(selected.0) {
+                selected = (&event.reason, Some(event.at));
+            }
+        }
+        selected
+    }
+    let mut hints: Vec<(&Still, &RgbaFrame, &str, Option<u64>)> = stills
+        .iter()
+        .filter_map(|still| {
+            let (reason, at) = tag(still);
+            if priority(reason) == 0 {
+                return None;
+            }
+            let frame = frames.iter().find(|frame| frame.t_ms == still.t)?;
+            Some((still, frame, reason, at))
+        })
+        .collect();
+    hints.sort_by_key(|(still, ..)| still.t);
+    // Avoid adding all similar early changes. A real time-separated state
+    // wins ties; existing selected frames are never removed.
+    let mut remaining = EXTRA;
+    while remaining > 0 {
+        let best = hints
+            .iter()
+            .filter(|(still, frame, reason, _)| {
+                !chosen.iter().any(|(key, selected)| {
+                    key.t == still.t
+                        || (matches!(*reason, "stroke" | "pen" | "marker")
+                            && matches!(key.reason, KeyframeReason::Mark | KeyframeReason::Laser)
+                            && key.t.abs_diff(still.t) <= 250
+                            && selected.width == frame.width
+                            && selected.height == frame.height
+                            && selected.rgba == frame.rgba)
+                })
+            })
+            .max_by_key(|(still, _, reason, _)| {
+                let distance = chosen
+                    .iter()
+                    .map(|(key, _)| key.t.abs_diff(still.t))
+                    .min()
+                    .unwrap_or(u64::MAX);
+                (priority(reason), distance)
+            })
+            .copied();
+        let Some((still, frame, reason, event_at)) = best else {
+            break;
+        };
+        let pair = if reason == "transient" || reason == "restored" {
+            let other = if reason == "transient" {
+                "restored"
+            } else {
+                "transient"
+            };
+            hints
+                .iter()
+                .filter(|(next, _, kind, _)| {
+                    *kind == other
+                        && next.t.abs_diff(still.t) <= 1_500
+                        && ((reason == "transient" && next.t > still.t)
+                            || (reason == "restored" && next.t < still.t))
+                })
+                .min_by_key(|(next, ..)| next.t.abs_diff(still.t))
+                .copied()
+        } else {
+            None
+        };
+        let add = |chosen: &mut Vec<(Keyframe, RgbaFrame)>,
+                   item: (&Still, &RgbaFrame, &str, Option<u64>)| {
+            let (still, frame, reason, at) = item;
+            if chosen.iter().any(|(key, _)| key.t == still.t) {
+                return false;
+            }
+            let description = match reason {
+                "marker" => "screen used at explicit annotation marker",
+                "stroke" => "screen after annotation stroke",
+                "pen" => "screen when annotation pen opened",
+                "local" => "small or color-only visual change",
+                "transient" => "brief visible state",
+                "restored" => "screen returned after brief visible state",
+                "rotation" => "screen layout changed",
+                "undo" => "screen after undo",
+                "motion" => "screen during sustained visual motion",
+                "final" => "last observed screen before annotation stopped",
+                _ => "screen after a visual change settled",
+            };
+            let description = at.map_or_else(
+                || description.to_owned(),
+                |t| format!("{description} (event at {})", model::format_clock(t)),
+            );
+            chosen.push((
+                Keyframe {
+                    index: 0,
+                    t: still.t,
+                    reason: KeyframeReason::SceneChange,
+                    file: format!("android-witness-{}", still.t),
+                    event: description,
+                    said: None,
+                    mark_id: None,
+                    cursor: None,
+                },
+                frame.clone(),
+            ));
+            true
+        };
+        if add(&mut chosen, (still, frame, reason, event_at)) {
+            remaining -= 1;
+        }
+        if remaining > 0 {
+            if let Some(other) = pair {
+                if add(&mut chosen, other) {
+                    remaining -= 1;
+                }
+            }
+        }
+    }
+    chosen.sort_by_key(|(keyframe, _)| keyframe.t);
+    chosen
 }
 
 /// The desktop puts marks on one picture as long as the screen looks alike and nothing was clicked between them. Here it is
@@ -370,5 +539,78 @@ pub unsafe extern "C" fn hexannotate_pack(
 pub unsafe extern "C" fn hexannotate_free(text: *mut c_char) {
     if !text.is_null() {
         drop(unsafe { CString::from_raw(text) });
+    }
+}
+
+#[cfg(test)]
+mod android_visual_witness_tests {
+    use super::*;
+
+    fn still(t: u64, reason: Option<&str>) -> Still {
+        Still {
+            t,
+            file: format!("stills/{t}.webp"),
+            reason: reason.map(str::to_owned),
+            event_at: None,
+            events: Vec::new(),
+        }
+    }
+    fn frame(t: u64) -> RgbaFrame {
+        RgbaFrame::new(t, 1, 1, vec![1, 2, 3, 255])
+    }
+    fn selected(t: u64) -> (Keyframe, RgbaFrame) {
+        (
+            Keyframe {
+                index: 1,
+                t,
+                reason: KeyframeReason::Mark,
+                file: "existing".into(),
+                event: "actual mark".into(),
+                said: Some("previous words".into()),
+                mark_id: Some("mark1".into()),
+                cursor: None,
+            },
+            frame(t),
+        )
+    }
+    #[test]
+    fn real_transient_pair_and_local_change_survive_with_existing_mark() {
+        let stills = vec![
+            still(0, None),
+            still(100, Some("transient")),
+            still(180, Some("restored")),
+            still(600, Some("local")),
+        ];
+        let frames = stills.iter().map(|one| frame(one.t)).collect::<Vec<_>>();
+        let out = android_visual_witnesses(vec![selected(0)], &frames, &stills);
+        assert_eq!(
+            out.iter().map(|(key, _)| key.t).collect::<Vec<_>>(),
+            vec![0, 100, 180, 600]
+        );
+        assert_eq!(out[0].0.mark_id.as_deref(), Some("mark1"));
+        assert!(out[1..].iter().all(|(key, _)| key.cursor.is_none()));
+    }
+    #[test]
+    fn marker_uses_actual_prior_time_and_extra_budget_is_bounded() {
+        let mut stills = (1..=15)
+            .map(|t| still(t * 1000, Some("settled")))
+            .collect::<Vec<_>>();
+        stills[14].events.push(StillEvent {
+            reason: "marker".into(),
+            at: 15_350,
+        });
+        let frames = stills.iter().map(|one| frame(one.t)).collect::<Vec<_>>();
+        let out = android_visual_witnesses(vec![selected(0)], &frames, &stills);
+        assert_eq!(out.len(), 7);
+        let mark = out.iter().find(|(key, _)| key.t == 15_000).unwrap();
+        assert!(mark.0.event.contains("explicit annotation marker"));
+        assert_eq!(mark.1.t_ms, 15_000);
+    }
+    #[test]
+    fn legacy_or_missing_image_never_invents_a_frame() {
+        let stills = vec![still(0, None), still(100, Some("marker"))];
+        let out = android_visual_witnesses(vec![selected(0)], &[frame(0)], &stills);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].0.file, "existing");
     }
 }

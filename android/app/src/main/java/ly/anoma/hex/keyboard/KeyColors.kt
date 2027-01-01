@@ -83,15 +83,16 @@ internal class KeyPaints(private val context: Context, val color: KeyColor) {
     private val look = KeyLook(context)
     private val phone = look.phonePalette != PhonePalette.Off
     private val uniform = look.phoneUniformCaps
+    private val customFinish = look.uniformCustomFinish
     private val gboard = set == null && !phone && !uniform && Themes.gboard(context)
     val borders = look.borders || uniform
     val round = look.round && !uniform
     val letters = look.letters / 100f
-    val corner = if (uniform) 10f else look.corner
+    val corner = if (uniform&&!customFinish) 10f else look.corner
     val silhouette = if (uniform) Silhouette.Classic else look.silhouette
-    val depth = if (uniform) Depth.Flat else look.depth
+    val depth = if (uniform&&!customFinish) Depth.Flat else look.depth
     val detail = if (uniform) 50 else look.detail
-    val intensity = if (uniform) 0 else look.intensity
+    val intensity = if (uniform&&!customFinish) 0 else look.intensity
     val google = look.effectiveIcons == Icons.Google
     fun icon(drawable: Int) = look.icon(drawable)
     private fun tone(id: Int) = PhoneLook.color(context,id)

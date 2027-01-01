@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_facts_params_b">%1$s mil M de parámetros</string>
+    <string name="model_facts_params_m">%1$s M de parámetros</string>
+    <string name="model_facts_params_unknown">No se ha publicado el recuento exacto de parámetros de este archivo.</string>
+    <string name="model_facts_source_likes">%1$s Me gusta del origen</string>
+    <string name="model_facts_likes">%1$s Me gusta</string>
+    <string name="model_facts_downloads">%1$s descargas en 30 días</string>
+    <string name="model_facts_all_time">%1$s descargas totales</string>
+    <string name="model_facts_upstream">Origen del modelo</string>
+    <string name="model_facts_artifact_repo">Repositorio de descarga</string>
+    <string name="model_facts_repo_created">Repositorio creado el %1$s</string>
+    <string name="model_facts_snapshot">Datos públicos del %1$s (UTC)</string>
+    <string name="model_facts_pinned_source">Revisión exacta del archivo</string>
+    <string name="model_facts_popularity_note">Los Me gusta y solicitudes de descarga corresponden a un repositorio completo de Hugging Face, no a un archivo, número de usuarios ni nota de calidad. Las variantes del mismo repositorio comparten estos datos. La fecha de creación del repositorio no implica el lanzamiento del modelo.</string>
+    <string name="model_facts_missing">No hay metadatos públicos verificados para esta revisión exacta del archivo.</string>
+    <string name="model_facts_architecture">Arquitectura: %1$s</string>
+    <string name="model_facts_license">Licencia publicada: %1$s</string>
+    <string name="model_facts_no_exact_test">No hay resultados publicados para esta cuantización exacta en el idioma seleccionado.</string>
+    <string name="model_facts_exact_tests">Pruebas publicadas de la cuantización exacta</string>
+    <string name="model_facts_test_row">%1$s %2$s%% · %3$s · %4$s</string>
+    <string name="model_facts_test_note">Resultados del documento de la revisión fijada. Compara solo el mismo origen de evaluación, idioma, conjunto de datos y métrica de error. No se presupone la partición de FLEURS si el documento no la especifica. No son mediciones de H4X en el teléfono.</string>
+    <string name="model_facts_rtf">Velocidad en ordenador publicada</string>
+    <string name="model_facts_rtf_note">Campos RTF del documento publicado. No se especifica la cuantización exacta de estos resultados de hardware; no se deduce velocidad en teléfono ni una clasificación justa entre modelos.</string>
+    <string name="model_order_popularity">Me gusta del origen</string>
+    <string name="model_order_popularity_detail">Me gusta del repositorio original en la fecha indicada, no calidad. Las conversiones sin un recuento verificado del origen aparecen al final.</string>
+    <string name="model_facts_search">Buscar nombres, idiomas o tipos de modelo</string>
+    <string name="model_facts_no_matches">Ningún modelo coincide con esta búsqueda.</string>
+    <string name="model_facts_ram">Memoria de ejecución estimada: %1$s</string>
+    <string name="model_facts_reviewed">comparación revisada</string>
+    <string name="model_facts_better">%1$s puntos porcentuales menos de %2$s que %4$s · %3$s</string>
+    <string name="model_facts_worse">%1$s puntos porcentuales más de %2$s que %4$s · %3$s</string>
+    <string name="model_facts_equal">%1$s puntos de diferencia en %2$s frente a %4$s · %3$s</string>
+    <string name="model_facts_relative_better">%1$s%% menos errores publicados respecto al modelo de referencia</string>
+    <string name="model_facts_relative_worse">%1$s%% más errores publicados respecto al modelo de referencia</string>
+    <string name="model_facts_default_not_comparable">No hay una referencia verificada de la misma prueba para la ruta automática actual (%1$s).</string>
+</resources>

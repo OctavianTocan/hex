@@ -203,6 +203,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             else context.getString(R.string.keyboard_hint_hold))
     }
 
+    internal fun buddyKey(){
+        if(phase!=SpeechPhase.Idle||!ime.engine.companionField())return
+        if(floatingPresentation==FloatingPresentation.Idle)floating?.buddyKey() else strip.buddyKey()
+    }
     internal fun buddyPerch(out:Rect):Boolean {
         if(compact||phase!=SpeechPhase.Idle||choosing||asking||searchingEmoji||reading!=null||audioAttachment!=null||meeting!=null||keys.visibility!=VISIBLE)return false
         val cell=strip.companionCell()?:return false

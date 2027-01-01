@@ -24,7 +24,31 @@ internal class Annotating(val folder: File, private val all: JSONObject) {
 
     fun pen(t: Long) = change { list("pens").put(t) }
     fun stroke(one: JSONObject) = change { list("strokes").put(one) }
-    fun still(t: Long) = change { list("stills").put(JSONObject().put("t", t).put("file", still(folder, t).relativeTo(folder).path)) }
+    fun still(t: Long,reason:String?=null,eventAt:Long?=null) = change {
+        list("stills").put(JSONObject().put("t",t).put("file",still(folder,t).relativeTo(folder).path).apply{
+            if(reason!=null)put("reason",reason);if(eventAt!=null)put("eventAt",eventAt)
+        })
+    }
+    /** Keep actual screenshot time, and associate a deliberate event with the
+     * same already retained visual state; never pretend a fresh capture. */
+    fun promoteStill(t:Long,reason:String,eventAt:Long):Boolean = synchronized(this){
+        val stills=list("stills")
+        for(i in stills.length()-1 downTo 0){
+            val item=stills.getJSONObject(i)
+            if(item.optLong("t")==t){
+                val events=item.optJSONArray("events")?:JSONArray().also{item.put("events",it)}
+                events.put(JSONObject().put("reason",reason).put("at",eventAt));save();return@synchronized true
+            }
+        }
+        false
+    }
+    /** A wanted image cannot always be retained (no frame, storage, budget).
+     * Keep an honest event receipt instead of tagging an unrelated visual. */
+    fun missedStill(reason:String,at:Long)=change {
+        val gaps=list("visualGaps")
+        if(gaps.length()<256)gaps.put(JSONObject().put("reason",reason).put("at",at))
+        all.put("visualGapCount",all.optInt("visualGapCount")+1)
+    }
     /** Takes back the last stroke, and the stills that show it. */
     fun undo() = change {
         val strokes = list("strokes")
@@ -34,6 +58,62 @@ internal class Annotating(val folder: File, private val all: JSONObject) {
         while (stills.length() > 0 && stills.getJSONObject(stills.length() - 1).getLong("t") >= since)
             still(folder, (stills.remove(stills.length() - 1) as JSONObject).getLong("t")).delete()
     }
+    /** Actual mic coverage, in the annotation clock's PCM sample coordinates.
+     * Missing legacy metadata means legacy continuous audio. New captures
+     * explicitly start with no covered samples, never a fake silent track. */
+    data class AudioRange(val from:Long,val to:Long,val closed:Boolean)
+    fun audioRanges(committed:Long,ending:Boolean):List<AudioRange> = synchronized(this){
+        val spans=all.optJSONArray("audioSpans")
+        if(spans==null)return@synchronized if(committed>0)listOf(AudioRange(0,committed,ending))else emptyList()
+        buildList {
+            for(i in 0 until spans.length()){
+                val span=spans.getJSONObject(i);val from=span.optLong("from",Long.MAX_VALUE)
+                val end=span.optLong("to",-1);val to=minOf(committed,if(end>=0)end else committed)
+                if(from>=0&&to>from)add(AudioRange(from,to,ending||end>=0))
+            }
+        }
+    }
+    /** Persist the beginning before writing any PCM in this span. A crash
+     * during capture leaves an open span, whose end is the repaired file size. */
+    fun openAudioSpan(from:Long,model:String)=change {
+        list("audioSpans").put(JSONObject().put("from",from));all.put("model",model)
+    }
+    fun closeAudioSpan(to:Long)=change {
+        val spans=list("audioSpans");if(spans.length()>0){val last=spans.getJSONObject(spans.length()-1);if(!last.has("to"))last.put("to",to)}
+    }
+    fun micChanged(atMs:Long,muted:Boolean)=change {
+        val changes=list("microphoneChanges")
+        if(changes.length()==0||changes.getJSONObject(changes.length()-1).optBoolean("muted")!=muted)
+            changes.put(JSONObject().put("t",atMs).put("muted",muted))
+    }
+    fun finishAudio(available:Long)=change {
+        // Existing cut-off recordings without this metadata remain compatible.
+        if(!all.has("audioSpans"))return@change
+        val spans=audioRanges(available,true);val context=all.optJSONObject("context")?:JSONObject().also{all.put("context",it)}
+        if(spans.isEmpty()){
+            all.put("model",JSONObject.NULL);context.put("Microphone","Screen only; no audio captured")
+            // A crash between creating the header and the first actual PCM
+            // block must not advertise an empty track in the new package.
+            if(available==0L&&sound.isFile&&sound.length()<=MeetingRules.HEADER)sound.delete()
+        }else{
+            val duration=all.optLong("durationMs")
+            val last=spans.last().to*1000/MeetingRules.RATE
+            val changes=list("microphoneChanges")
+            val intervals=buildList {
+                for(i in 0 until changes.length()){
+                    val entry=changes.getJSONObject(i)
+                    if(entry.optBoolean("muted")){
+                        val from=entry.optLong("t").coerceIn(0,duration)
+                        val to=if(i+1<changes.length())changes.getJSONObject(i+1).optLong("t").coerceIn(from,duration)else duration
+                        if(to>from)add("${from}–${to} ms")
+                    }
+                }
+            }
+            if(changes.length()>0&&changes.getJSONObject(changes.length()-1).optBoolean("muted")&&last<duration)all.put("audioStoppedAtMs",last)
+            if(intervals.isNotEmpty())context.put("Microphone muted intervals",intervals.joinToString(", "))
+        }
+    }
+
     /** The sound up to [samples] is written down, with what was [said] there. */
     fun heard(samples: Long, said: MeetingWords.Said?) = change {
         if (!said?.text.isNullOrBlank()) list("pieces").put(JSONObject().put("t0", said!!.from * 1000 / MeetingRules.RATE).put("t1", said.to * 1000 / MeetingRules.RATE).put("text", said.text.trim()))
@@ -52,7 +132,12 @@ internal class Annotating(val folder: File, private val all: JSONObject) {
 
     /** Makes the package. The stills are in its pictures then, so they go. */
     fun finish() {
-        AnnotatePack.make(folder, synchronized(this) { all.toString() })
+        AnnotatePack.make(folder,synchronized(this){
+            val missing=all.optInt("visualGapCount")
+            if(missing>0){val context=all.optJSONObject("context")?:JSONObject().also{all.put("context",it)}
+                context.put("Unretained explicit visual moments","$missing requested visual moments could not retain an actual frame; nearest genuine images remain")}
+            all.toString()
+        })
         File(folder, AnnotateStore.STILLS).deleteRecursively()
         AtomicFile(File(folder, AnnotateStore.KEPT)).delete()
     }
@@ -79,16 +164,16 @@ internal class AnnotateStore(private val context: Context) {
         set(value) { prefs.edit().putInt("days", value).apply() }
 
     /** [width] and [height] are the screen's, in pixels; [app] is where it was started. */
-    fun create(now: Long, width: Int, height: Int, density: Float, model: String, app: String?): Annotating {
+    fun create(now: Long, width: Int, height: Int, density: Float, model: String?, app: String?): Annotating {
         val folder = folder("$now-" + java.util.UUID.randomUUID().toString().replace("-", ""))
         check(File(folder, STILLS).mkdirs())
         val wide = (width / density).toDouble(); val high = (height / density).toDouble()
-        return Annotating(folder, JSONObject().put("createdAtMs", now).put("durationMs", 0).put("model", model)
+        return Annotating(folder, JSONObject().put("createdAtMs", now).put("durationMs", 0).put("model", model?:JSONObject.NULL)
             .put("device", JSONObject().put("name", Build.MODEL).put("capture", "h4x").put("model", Build.MODEL).put("system", "Android " + Build.VERSION.RELEASE)
                 .put("width", width).put("height", height).put("screen", JSONArray(listOf(wide, high, density.toDouble()))))
             .put("frame", JSONObject().put("x", 0).put("y", 0).put("width", wide).put("height", high).put("scale", density.toDouble()))
             .put("context", JSONObject().apply { if (app != null) put("Started in", app) })
-            .put("pens", JSONArray()).put("strokes", JSONArray()).put("stills", JSONArray()).put("pieces", JSONArray())).also(Annotating::save)
+            .put("pens", JSONArray()).put("strokes", JSONArray()).put("stills", JSONArray()).put("pieces", JSONArray()).put("audioSpans",JSONArray())).also(Annotating::save)
     }
     fun open(id: String): Annotating? = runCatching {
         Annotating(folder(id), JSONObject(AtomicFile(File(folder(id), KEPT)).readFully().decodeToString()))
@@ -135,6 +220,7 @@ internal class AnnotateStore(private val context: Context) {
  * them and writes the package. */
 internal object AnnotatePack {
     fun make(folder: File, kept: String) {
+        if(!NativeFeatures.has(NativeFeature.Annotation))throw IOException("Annotation component is not installed")
         val why = arrayOfNulls<ByteArray>(1)
         Native.pack(folder.path.encodeToByteArray(), kept.encodeToByteArray(), why) ?: throw IOException(why[0]?.decodeToString())
     }

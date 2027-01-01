@@ -4,12 +4,45 @@ import org.json.JSONObject
 
 internal const val thumbExtras = "0123456789@#&-()!?"
 internal const val thumbSamples = "abcdefghijklmnopqrstuvwxyz" + thumbExtras
-internal val thumbRows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+/** Physical key layout, independent of the dictionaries used to decode a word. */
+internal enum class ThumbLayout(val code: String) {
+    English("en"), Spanish("es");
+
+    val rows = ly.anoma.hex.keyboard.KeyboardLetters.rows(code)
+    val letters = rows.joinToString("")
+    val samples = if (code == "en") thumbSamples else letters + thumbExtras
+    val fingerprint = "$code:${rows.joinToString("/")}"
+    val middleMax = if (code == "es") 100 else 110
+
+    fun center(c: Char): Pair<Float,Int>? {
+        val row = rows.indexOfFirst { c in it }
+        if (row < 0) return null
+        val step = if (row == 2) 7f/rows[row].length else 1f
+        return (10-rows[row].length*step)/2 + (rows[row].indexOf(c)+.5f)*step to row
+    }
+
+    /** Display and exercise use the same physical hand zones. Preserve the
+     * historical English grouping; Spanish includes the right-edge Ñ key. */
+    fun region(c: Char): Int = if (this == English) when (c) {
+        in "qweasdzx" -> 0
+        in "iopklm" -> 2
+        else -> 1
+    } else when {
+        (center(c)?.first ?: 5f) < 3f -> 0
+        (center(c)?.first ?: 5f) >= 7f -> 2
+        else -> 1
+    }
+
+    companion object {
+        fun of(code: String?) = entries.firstOrNull { it.code == code }
+    }
+}
 
 /** Coordinates in pitches, independent of screen width, handedness and keyboard height. */
-internal class ThumbFit(val data: JSONObject = JSONObject()) {
-    val mode get() = data.optInt("mode").coerceIn(0, 3)
-    val trained get() = thumbSamples.any { data.optInt("n$it") > 0 }
+internal class ThumbFit(val data: JSONObject = JSONObject(), val layout: ThumbLayout = ThumbLayout.English) {
+    val rows get() = layout.rows
+    val mode get() = if (layout == ThumbLayout.English) data.optInt("mode").coerceIn(0, 3) else 0
+    val trained get() = layout.samples.any { data.optInt("n$it") > 0 }
     // Keep distinct manual geometries reversible. A reset followed by Undo
     // should find the same evidence, regardless of JSON insertion order.
     val geometry: String get() {
@@ -27,17 +60,21 @@ internal class ThumbFit(val data: JSONObject = JSONObject()) {
     val hidden get() = data.optBoolean("hidden")
     val gap get() = number("gap", 100, 25, 175)
     fun number(key: String, initial: Int, low: Int, high: Int) = data.optInt(key, initial).coerceIn(low, high)
-    fun copy() = ThumbFit(JSONObject(data.toString()))
+    fun copy() = ThumbFit(JSONObject(data.toString()),layout)
     fun clearSamples() {
-        for (c in thumbSamples) {
+        for (c in layout.samples) {
             for (axis in "nxyst") data.remove("$axis$c")
             data.remove("anchor$c")
         }
     }
-    fun sample(c: Char, x: Float, y: Float, lines: List<String> = thumbRows) {
+    fun sample(c: Char, x: Float, y: Float, lines: List<String> = rows) {
         val row = lines.indexOfFirst { c in it }
         if (row < 0) return
-        val step = if (row == 2) 7f/lines[row].length else 1f
+        val step = when {
+            row == 2 -> 7f/lines[row].length
+            layout == ThumbLayout.Spanish && lines != rows -> 10f/lines[row].length
+            else -> 1f
+        }
         val center = (10 - lines[row].length*step)/2 + (lines[row].indexOf(c)+.5f)*step
         val dx = (x-center).coerceIn(-.85f,.85f)
         if (c in thumbExtras) data.put("anchor$c",center.toDouble())
@@ -57,8 +94,8 @@ internal class ThumbFit(val data: JSONObject = JSONObject()) {
         number(if (vertical) "edith$c" else "editw$c",100,60,150)/100f
 
     fun heights(): List<Float> {
-        val values = thumbRows.map { line -> line.map { size(it,true) }.average().toFloat() }
-        val shifts = thumbRows.map { line -> line.map { offset(it,"y") }.average().toFloat() }
+        val values = rows.map { line -> line.map { size(it,true) }.average().toFloat() }
+        val shifts = rows.map { line -> line.map { offset(it,"y") }.average().toFloat() }
         val first = (values[0]/values.sum()*3 + (shifts[0]+shifts[1])/2).coerceIn(.75f,1.25f)
         val last = (values[2]/values.sum()*3 - (shifts[1]+shifts[2])/2).coerceIn(.75f,1.25f)
         return listOf(first,3-first-last,last)
@@ -69,7 +106,7 @@ internal class ThumbFit(val data: JSONObject = JSONObject()) {
         return top to space-top
     }
     fun edges(row: Int, start: Float, end: Float): FloatArray {
-        val line = thumbRows[row]
+        val line = rows[row]
         val pitch = (end-start)/line.length
         val minimum = pitch * number("minimum",60,50,90)/100f
         val edges = FloatArray(line.length+1)
@@ -84,7 +121,7 @@ internal class ThumbFit(val data: JSONObject = JSONObject()) {
         return edges
     }
     fun margin(row: Int) = when(row) {
-        1 -> if (mode == 3) 1.15f else (10 - 9 * number("middle",100,85,110)/100f)/2
+        1 -> if (mode == 3) 1.15f else ((10 - rows[1].length * number("middle",100,85,layout.middleMax)/100f)/2).coerceAtLeast(0f)
         2 -> 1.5f
         else -> 0f
     }

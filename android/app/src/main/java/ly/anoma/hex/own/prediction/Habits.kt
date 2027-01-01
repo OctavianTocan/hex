@@ -236,6 +236,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
         }
         val count=counts()
         val measurement=KeyboardStats.consent
+        val stats=TypingStats.consent
         writer.execute {
             if(retired)return@execute
             val began=KeyboardStats.now()
@@ -245,13 +246,13 @@ internal class Habits private constructor(private val model: TypingModel, privat
                 if(!retired)unsaved=(unsaved+changes).coerceAtMost(SAVE_EVERY)
             }
             KeyboardStats.event(measurement,"Typing habits","local store",if(written)"persisted" else "write_failed",KeyboardStats.now()-began,model.language,
-                details=mapOf("words" to count.words.toLong(),"pairs" to count.pairs.toLong(),"pending" to count.pending.toLong(),"fixes" to count.fixes.toLong()))
+                details=mapOf("words" to count.words.toLong(),"pairs" to count.pairs.toLong(),"pending" to count.pending.toLong(),"fixes" to count.fixes.toLong()),statsToken=stats)
         }
     }
 
     @Synchronized private fun load() {
         if (!file.exists()) return
-        val measurement=KeyboardStats.consent;val began=KeyboardStats.now()
+        val measurement=KeyboardStats.consent;val stats=TypingStats.consent;val began=KeyboardStats.now()
         val loaded=runCatching {
             AtomicFile(file).openRead().bufferedReader().useLines { lines ->
                 for (line in lines) {
@@ -272,7 +273,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
         }.isSuccess
         val count=counts()
         KeyboardStats.event(measurement,"Typing habits","local store",if(loaded)"reloaded" else "read_failed",KeyboardStats.now()-began,model.language,
-            details=mapOf("words" to count.words.toLong(),"pairs" to count.pairs.toLong(),"pending" to count.pending.toLong(),"fixes" to count.fixes.toLong()))
+            details=mapOf("words" to count.words.toLong(),"pairs" to count.pairs.toLong(),"pending" to count.pending.toLong(),"fixes" to count.fixes.toLong()),statsToken=stats)
     }
 
     companion object {
@@ -360,7 +361,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
 
         /** The fixes the person asked for, read once what was saved is loaded. Not on the main thread. */
         fun always(context: Context): List<Pair<String, String>> {
-            for (language in Spelling.JUDGED) join(context, TypingModel.sharedAsset(context.assets, language))
+            for (language in Spelling.JUDGED) LeanTyping.available(context,language)?.let{join(context,it)}
             return writer.submit(java.util.concurrent.Callable {
                 models.values.flatMap { it.habits?.settled().orEmpty() }.distinct().sortedBy { it.first }
             }).get()
@@ -384,11 +385,14 @@ internal class Habits private constructor(private val model: TypingModel, privat
         @Synchronized fun forget(context: Context) {
             PersonalFixes.forget(context)
             for (model in models.values){model.habits?.retire();model.habits=null}
-            val measurement=KeyboardStats.consent
+            val measurement=KeyboardStats.consent;val stats=TypingStats.consent
+            val languages=if(stats!=null)models.values.map{it.language}.distinct()else emptyList()
             writer.execute {
                 val files=context.noBackupFilesDir.listFiles { one -> one.name.startsWith("habits-") }.orEmpty()
                 val clean=files.map{it.delete()||!it.exists()}.all{it}
-                KeyboardStats.event(measurement,"Typing habits","local store",if(clean)"forgotten" else "forget_failed")
+                KeyboardStats.event(measurement,"Typing habits","local store",if(clean)"forgotten" else "forget_failed",statsToken=stats)
+                if(clean)for(language in languages)TypingStats.diagnostic("Typing habits","local store","forgotten_counts",
+                    mapOf("words" to 0L,"pairs" to 0L,"pending" to 0L,"fixes" to 0L),language=language,token=stats)
             }
             if (wanted(context)) for (model in models.values) model.habits = Habits(model, file(context, model.language))
         }

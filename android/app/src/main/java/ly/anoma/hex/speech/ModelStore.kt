@@ -43,7 +43,9 @@ internal interface OfflineScreen
  * an unmetered network ([State.WaitingForWifi]) unless the person chooses mobile data. */
 internal class ModelStore internal constructor(private val name: String, internal val size: Long, private val hash: String,
                                               private val url: String, private val extension: String,
-                                              internal val wifiFirst: Boolean = false) {
+                                              internal val wifiFirst: Boolean = false,
+                                              private val onReady: (Context) -> Unit = { ly.anoma.hex.own.OneModel.arrived(it) },
+                                              private val resumeInForeground: Boolean = true) {
     /** Metadata comparison only. File verification remains in verified(). */
     fun matchesPin(sha256: String, revision: String) =
         revision.isNotEmpty() && hash == sha256 && url.substringAfter("/resolve/", "").substringBefore('/') == revision
@@ -113,6 +115,26 @@ internal class ModelStore internal constructor(private val name: String, interna
             else if (matches) { checked = file; file }
             else { if (file.delete() && !running) progress.value = State.Available; null }
         }
+    }
+
+    /** Preserve one explicitly wanted bundled asset before an asset-light
+     * update. No networking, no changes to the chosen model, no interference
+     * with an existing user-requested transfer. Called off the main thread. */
+    @Synchronized internal fun retainBundled(context:Context,asset:String):Boolean {
+        if(verified(context)!=null)return true
+        if(running||waiting||context.noBackupFilesDir.usableSpace<=size+8_000_000L)return false
+        var temporary:File?=null
+        return try{
+            val file=File.createTempFile("retained-model-",".part",context.noBackupFilesDir);temporary=file
+            val digest=MessageDigest.getInstance("SHA-256");var total=0L
+            context.assets.open(asset).use{input->FileOutputStream(file).use{output->
+                pump(input){buffer,count->total+=count;if(total>size)throw IOException("Bundled asset length");digest.update(buffer,0,count);output.write(buffer,0,count)}
+                output.fd.sync()
+            }}
+            if(total!=size||digest.digest().joinToString(""){"%02x".format(it)}!=hash)return false
+            Files.move(file.toPath(),path(context).toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
+            checked=path(context);progress.value=State.Ready;true
+        }catch(_:IOException){false}catch(_:SecurityException){false}finally{temporary?.delete()}
     }
 
     /** Removes the file and any partial download, stopping a transfer in progress; [state] is Available again. */
@@ -188,7 +210,7 @@ internal class ModelStore internal constructor(private val name: String, interna
 
     @Synchronized fun refresh(context: Context) {
         val app = context.applicationContext as Application
-        if (!watching) { watching = true; app.registerActivityLifecycleCallbacks(foreground) }
+        if (resumeInForeground && !watching) { watching = true; app.registerActivityLifecycleCallbacks(foreground) }
         if (installed(app) != null) progress.value = State.Ready
         else if (progress.value == State.Ready) progress.value = State.Available
     }
@@ -244,13 +266,13 @@ internal class ModelStore internal constructor(private val name: String, interna
                 } else if (result == null) {
                     progress.value = State.Available
                 // A Wi-Fi-first download whose Wi-Fi went away waits for it again rather than saying there's no connection.
-                } else if (result == State.Retry(Problem.Connection) && (started == 0 || stops != since ||
+                } else if (resumeInForeground && result == State.Retry(Problem.Connection) && (started == 0 || stops != since ||
                         !startsNow(mobileDataChosen(app), unmeteredNetwork(app)))) {
                     waiting = true
                     if (started > 0) download(app)
                 } else {
                     progress.value = result
-                    if (result == State.Ready) ly.anoma.hex.own.OneModel.arrived(app)
+                    if (result == State.Ready) onReady(app)
                 }
             }
         }, "Hex $name download").start()

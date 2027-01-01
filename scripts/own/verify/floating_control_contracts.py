@@ -16,7 +16,7 @@ assert 'dragOrigin = screenAnchor()' in view and 'area != viewport.screen && pre
 assert 'FloatingLook.minimum(size, active)' in view and 'FloatingLook.wanted(size, moves.floatingWidth, active)' in view and 'if (active) 2 * side(size, true) + 48 else side(size, false)' in place
 assert 'addView(mic, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))' in surface and 'val SIZE = 100..200' in place and 'DEFAULT_SIZE = 155' in place and 'default = ly.anoma.hex.keyboard.FloatingLook.DEFAULT_SIZE' in preview
 assert 'movable(mic, true)' in surface and 'movable(well, false)' in surface and 'handleFace' not in surface and 'resetHandle' not in surface
-assert 'setOnTouchListener { view, event -> act.touch(view, event, micBody) }' in surface and 'touch = ::moveBody' in view and 'if (!owns()) { cancelGesture(); return false }' in view
+assert 'setOnTouchListener { view, event ->' in surface and 'val consumed=act.touch(view,event,micBody)' in surface and 'consumed&&micBody&&phase==SpeechPhase.Idle&&event.actionMasked==MotionEvent.ACTION_DOWN' in surface and 'touch = ::moveBody' in view and 'if (!owns()) { cancelGesture(); return false }' in view
 assert 'FloatingLook.holdWait(ViewConfiguration.getLongPressTimeout().toLong())' in view and 'host.postDelayed(hold, wait)' in view and 'if (crossed) tap = false' in place and 'wait <= 300L && at - downAt >= minOf(90L, wait)' in place
 assert 'ACTION_POINTER_DOWN -> { cancelGesture(); position() }' in view and 'ACTION_CANCEL -> { cancelGesture(); position() }' in view
 assert 'is FloatingDrag.Release.Save -> if (owns()) { savePosition(FloatingPosition(release.anchor, fullScreen = true)); position() }' in view and 'if (switched) cancelGesture()' in view

@@ -3,7 +3,6 @@ package ly.anoma.hex.own
 import android.content.Context
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.graphics.fonts.Font as NativeFont
 import android.graphics.fonts.FontFamily as NativeFontFamily
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -65,7 +64,7 @@ internal enum class SmartFont(val id: String, val note: Int, val sample: String)
     /** Null when the phone can't read the font: then the text is shown plainly. Not on the main thread; the largest is 6.6 MB. */
     fun typeface(context: Context): Typeface? = synchronized(made) {
         made[this]?.get() ?: runCatching {
-            val font = NativeFont.Builder(context.assets, "smart/$id.ttf").build()
+            val font = PackagedFonts.smartBuilder(context,id)?.build() ?: return@runCatching null
             Typeface.CustomFallbackBuilder(NativeFontFamily.Builder(font).build()).setSystemFallback("sans-serif").build()
         }.getOrNull()?.also { made[this] = WeakReference(it) }
     }

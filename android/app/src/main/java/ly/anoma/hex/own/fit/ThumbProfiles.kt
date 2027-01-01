@@ -9,9 +9,9 @@ internal class ThumbProfiles(private val context: Context) {
         prefs.getStringSet("names", emptySet()).orEmpty().sorted()
     val active get() = prefs.getString("active","").orEmpty().takeIf { it.isEmpty() || it in names }.orEmpty()
     val remembered get() = active.ifEmpty { prefs.getString("last","").orEmpty().takeIf { it in names }.orEmpty() }
-    val hasPractice get() = active.isNotEmpty() && load().let { it.mode == 0 && it.trained }
+    fun hasPractice(layout: ThumbLayout?) = layout != null && active.isNotEmpty() && load(layout = layout).let { it.mode == 0 && it.trained }
     val hasProfiles get() = remembered.isNotEmpty() || prefs.getStringSet("names",emptySet()).orEmpty().isNotEmpty() ||
-        builtins.any { prefs.contains("fit:$it") }
+        builtins.any { name -> ThumbLayout.entries.any { prefs.contains(fitKey(name,it)) } }
     val revision get() = prefs.getLong("revision",0)
     fun id(name: String) = prefs.getLong("id:$name", -1)
 
@@ -42,7 +42,13 @@ internal class ThumbProfiles(private val context: Context) {
         }
     }
 
-    fun load(name: String = active) = ThumbFit(runCatching { JSONObject(prefs.getString("fit:$name","{}")!!) }.getOrDefault(JSONObject()))
+    // Keep the pre-existing English keys byte-compatible. Spanish is a distinct
+    // namespace; a custom profile name containing a colon cannot alias it.
+    private fun fitKey(name: String, layout: ThumbLayout) =
+        if (layout == ThumbLayout.English) "fit:$name" else "fit.${layout.code}:$name"
+
+    fun load(name: String = active, layout: ThumbLayout = ThumbLayout.English) =
+        ThumbFit(runCatching { JSONObject(prefs.getString(fitKey(name,layout),"{}")!!) }.getOrDefault(JSONObject()),layout)
     fun select(name: String) {
         if (name == active || name.isNotEmpty() && name !in names) return
         FitEvidence.flushPending()
@@ -59,13 +65,13 @@ internal class ThumbProfiles(private val context: Context) {
                 edit.putLong("id:$name",next).putLong("nextId",next+1)
                     .putStringSet("names", prefs.getStringSet("names",emptySet()).orEmpty()+name)
             } else {
-                val old = load(name).data
-                if (replacePractice || thumbSamples.any { c ->
+                val old = load(name,fit.layout).data
+                if (replacePractice || fit.layout.samples.any { c ->
                     "nxyst".any { axis -> old.optDouble("$axis$c",0.0) != fit.data.optDouble("$axis$c",0.0) } ||
                         old.optDouble("anchor$c",0.0) != fit.data.optDouble("anchor$c",0.0)
-                }) edit.remove("evidence:${id(name)}")
+                }) edit.remove(FitEvidence.key(id(name),fit.layout))
             }
-            edit.putString("last",name).putString("fit:$name",fit.data.toString())
+            edit.putString("last",name).putString(fitKey(name,fit.layout),fit.data.toString())
         }
         edit.apply()
     }
@@ -77,27 +83,28 @@ internal class ThumbProfiles(private val context: Context) {
     fun remove(name: String) {
         if (name !in names || name in builtins) return
         FitEvidence.flushPending()
-        val edit = prefs.edit().remove("fit:$name").remove("id:$name").remove("evidence:${id(name)}")
+        val edit = prefs.edit().remove("id:$name")
             .putStringSet("names",prefs.getStringSet("names",emptySet()).orEmpty()-name)
+        for (layout in ThumbLayout.entries) edit.remove(fitKey(name,layout)).remove(FitEvidence.key(id(name),layout))
         if (remembered == name) edit.remove("last")
         if (active == name) edit.putString("active","")
         edit.putLong("revision",revision+1).apply()
     }
 
-    fun resetRefinement(name: String) {
+    fun resetRefinement(name: String, layout: ThumbLayout) {
         if (name !in names) return
-        FitEvidence.clear(context,id(name))
+        FitEvidence.clear(context,id(name),layout)
         prefs.edit().putLong("revision",revision+1).apply()
     }
 
     fun forgetTraining() {
         FitEvidence.clear(context)
         val edit = prefs.edit()
-        for (name in names) {
-            if (!prefs.contains("fit:$name")) continue
-            val fit = load(name)
+        for (name in names) for (layout in ThumbLayout.entries) {
+            if (!prefs.contains(fitKey(name,layout))) continue
+            val fit = load(name,layout)
             fit.clearSamples()
-            edit.putString("fit:$name",fit.data.toString())
+            edit.putString(fitKey(name,layout),fit.data.toString())
         }
         edit.putLong("revision",revision+1).apply()
     }

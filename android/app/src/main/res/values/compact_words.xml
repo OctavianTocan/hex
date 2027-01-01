@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compact_words_title">Compact transcript</string>
+    <string name="compact_words_note">These choices style recognized words over the scene in Compact and Floating dictation. Standard and Expanded text keep their separate appearance.</string>
+    <string name="compact_words_size">Text size</string>
+    <string name="compact_words_font">Font</string>
+    <string name="compact_words_font_keyboard">Keyboard font</string>
+    <string name="compact_words_font_inter">Inter</string>
+    <string name="compact_words_font_system">System font</string>
+    <string name="compact_words_weight">Weight</string>
+    <string name="compact_words_weight_normal">Regular</string>
+    <string name="compact_words_weight_medium">Medium</string>
+    <string name="compact_words_weight_semibold">Semibold</string>
+    <string name="compact_words_weight_bold">Bold</string>
+    <string name="compact_words_color">Text color</string>
+    <string name="compact_words_color_ink">Theme text</string>
+    <string name="compact_words_color_accent">Accent</string>
+    <string name="compact_words_color_quiet">Muted theme text</string>
+    <string name="compact_words_opacity">Text opacity</string>
+    <string name="compact_words_contrast">Colors and opacity follow the effective keyboard theme. Contrast is raised when necessary for readability.</string>
+    <string name="compact_words_align">Alignment</string>
+    <string name="compact_words_align_start">Start</string>
+    <string name="compact_words_align_center">Center</string>
+    <string name="compact_words_align_end">End</string>
+    <string name="compact_words_motion">New word appearance</string>
+    <string name="compact_words_motion_still">Still</string>
+    <string name="compact_words_motion_fade">Fade</string>
+    <string name="compact_words_motion_rise">Rise</string>
+    <string name="floating_controls_shape">Control shape</string>
+    <string name="floating_controls_matched">Matching circles</string>
+    <string name="floating_controls_soft">Matching soft squares</string>
+    <string name="floating_controls_expressive">Expressive shapes</string>
+    <string name="compact_words_weight_follow">Follow keyboard weight</string>
+</resources>

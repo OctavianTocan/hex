@@ -2,6 +2,7 @@ package ly.anoma.hex.own
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -16,6 +17,7 @@ class AnnotateTile : TileService() {
             state = if (live != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             label = getString(R.string.annotate)
             subtitle = live?.let { getString(if (it.writing) R.string.annotate_writing else R.string.annotate_recording) }
+            icon=Icon.createWithResource(this@AnnotateTile,R.drawable.ic_tile_annotate)
             updateTile()
         }
     }

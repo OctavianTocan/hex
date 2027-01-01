@@ -12,12 +12,12 @@ import kotlin.math.abs
  * Never save a tap, character, sequence, timestamp, editor or application.
  */
 internal class FitEvidence private constructor(
-    private val context: Context, private val profileId: Long, private val geometry: String
+    private val context: Context, private val profileId: Long, private val geometry: String, private val layout: ThumbLayout
 ) {
     private val prefs = context.getSharedPreferences("thumb.profiles", Context.MODE_PRIVATE)
-    private val key = "evidence:$profileId"
+    private val key = Companion.key(profileId,layout)
     private val revision = prefs.getLong("revision",0)
-    private val record = read(context,profileId)
+    private val record = read(context,profileId,layout)
     // Taken out and put back last, so that the first is the one not used for longest.
     private val plane = (record.remove(geometry) as? JSONObject ?: JSONObject()).also {
         // Rotation, number row, keyboard height and one-handed widths have
@@ -52,7 +52,7 @@ internal class FitEvidence private constructor(
     fun region(u: Float, v: Float): Int {
         val row = v.toInt().coerceIn(0,2)
         // QWERTY seams fall at whole pitches, the lower two rows at half pitches.
-        val column = if (row == 0) (u+.5f).toInt() else u.toInt()
+        val column = if (row == 0 || row == 1 && layout == ThumbLayout.Spanish) (u+.5f).toInt() else u.toInt()
         return row*11 + column.coerceIn(0,10)
     }
 
@@ -160,20 +160,22 @@ internal class FitEvidence private constructor(
     companion object {
         private const val LIMIT = .08f
         private var current: FitEvidence? = null
-        private fun read(c: Context,profileId: Long) = runCatching {
-            JSONObject(c.getSharedPreferences("thumb.profiles",0).getString("evidence:$profileId","{}") ?: "{}")
+        fun key(profileId: Long, layout: ThumbLayout) =
+            if (layout == ThumbLayout.English) "evidence:$profileId" else "evidence.${layout.code}:$profileId"
+        private fun read(c: Context,profileId: Long,layout: ThumbLayout) = runCatching {
+            JSONObject(c.getSharedPreferences("thumb.profiles",0).getString(key(profileId,layout),"{}") ?: "{}")
         }.getOrElse { JSONObject() }
 
         // An exercise never switches the live learner or flushes its pending data.
-        fun snapshot(c: Context, profileId: Long, geometry: String) =
-            FitEvidence(c.applicationContext,profileId,geometry)
+        fun snapshot(c: Context, profileId: Long, geometry: String, layout: ThumbLayout) =
+            FitEvidence(c.applicationContext,profileId,geometry,layout)
 
-        fun of(c: Context, profileId: Long, geometry: String): FitEvidence {
+        fun of(c: Context, profileId: Long, geometry: String, layout: ThumbLayout): FitEvidence {
             val old = current
-            if (old != null && old.valid && old.profileId == profileId && old.geometry == geometry &&
+            if (old != null && old.valid && old.profileId == profileId && old.geometry == geometry && old.layout == layout &&
                 old.revision == old.prefs.getLong("revision",0)) return old
             old?.close(save = true)
-            return FitEvidence(c.applicationContext,profileId,geometry).also { current = it }
+            return FitEvidence(c.applicationContext,profileId,geometry,layout).also { current = it }
         }
 
         fun flushPending() {
@@ -181,18 +183,21 @@ internal class FitEvidence private constructor(
             current = null
         }
 
-        fun clear(c: Context, profileId: Long? = null) {
-            current?.let { it.close(save = profileId != null && profileId != it.profileId) }
+        fun clear(c: Context, profileId: Long? = null, layout: ThumbLayout? = null) {
+            current?.let { it.close(save = profileId != null &&
+                (profileId != it.profileId || layout != null && layout != it.layout)) }
             current = null
             val prefs = c.getSharedPreferences("thumb.profiles",0)
             val edit = prefs.edit()
-            if (profileId != null) edit.remove("evidence:$profileId")
-            else for (key in prefs.all.keys) if (key.startsWith("evidence:") || key.startsWith("quality:")) edit.remove(key)
+            if (profileId != null) {
+                for (target in ThumbLayout.entries.filter { layout == null || it == layout }) edit.remove(key(profileId,target))
+            } else for (key in prefs.all.keys) if (key.startsWith("evidence:") ||
+                key.startsWith("evidence.es:") || key.startsWith("quality:")) edit.remove(key)
             edit.apply()
         }
 
-        fun status(c: Context,profileId: Long): String {
-            val record = current?.takeIf { it.profileId == profileId && it.valid }?.record ?: read(c,profileId)
+        fun status(c: Context,profileId: Long,layout: ThumbLayout): String {
+            val record = current?.takeIf { it.profileId == profileId && it.layout == layout && it.valid }?.record ?: read(c,profileId,layout)
             var helped = 0
             var hurt = 0
             var active = false

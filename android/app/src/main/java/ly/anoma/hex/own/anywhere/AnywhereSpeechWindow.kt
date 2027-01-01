@@ -21,7 +21,7 @@ import kotlin.math.roundToInt
 
 /** Same recording rail as the normal IME. Only this bounded touch band owns the explicit global session. */
 internal class AnywhereSpeechWindow(service:Context,stop:()->Unit,cancel:()->Unit,private val switch:()->Unit,private val useAnywhereAnchor:Boolean=true){
-    private val context=service.overlayWindowContext();private val wm=context.getSystemService(WindowManager::class.java)
+    private val context=service.overlayWindowContext().also(Themes::wear);private val wm=context.getSystemService(WindowManager::class.java)
     private val look=AnywhereLook(context);private val moves=Moves.of(context);private val drag=FloatingDrag()
     private fun savedAnchor()=if(useAnywhereAnchor)look.anchor()else moves.floatingPosition.anchor
     private fun saveAnchor(a:FloatingAnchor){if(useAnywhereAnchor)look.anchor(a)else moves.floatingPosition=FloatingPosition(a,true)}
@@ -33,6 +33,11 @@ internal class AnywhereSpeechWindow(service:Context,stop:()->Unit,cancel:()->Uni
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
         PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.LEFT;title="h4x Anywhere dictation"}
     private var mounted=false
+    private val themeChanged:()->Unit={if(mounted)layout()}
+    private val preferences=context.getSharedPreferences("own.moves",Context.MODE_PRIVATE)
+    private val appearanceChanged=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,key->
+        if(mounted&&key!=null&&(key.startsWith("floating")||key.startsWith("compactText")||key.startsWith("scene")))layout()
+    }
     val showing get()=mounted&&view.isAttachedToWindow
     val view=FloatingSurface(context,FloatingSurface.Actions({},cancel,stop,::touch,{mounted},
         {resetAnchor();anchor=savedAnchor();layout()},::nudge,{false},{},{false},{},switch))
@@ -49,7 +54,7 @@ internal class AnywhereSpeechWindow(service:Context,stop:()->Unit,cancel:()->Uni
         val selected=(drag.draft?:anchor).fit(bounds,dp(FloatingLook.wanted(moves.floatingSize,moves.floatingWidth,true)),dp(48),dp(144))?:return false
         view.setLook(moves.floatingSize,moves.floatingOpacity);box=selected
         params.x=selected.x;params.y=selected.y;params.width=selected.w;params.height=selected.h
-        return runCatching{if(mounted)wm.updateViewLayout(view,params)else{wm.addView(view,params);mounted=true};true}.getOrDefault(false)
+        return runCatching{if(mounted)wm.updateViewLayout(view,params)else{wm.addView(view,params);mounted=true;Themes.watch(themeChanged);preferences.registerOnSharedPreferenceChangeListener(appearanceChanged)};true}.getOrDefault(false)
     }
     private fun nudge(x:Int,y:Int){val b=box?:return;val a=area?:return;anchor=FloatingAnchor.from(a,b,(b.x+dp(x)).toFloat(),(b.y+dp(y)).toFloat(),anchor);saveAnchor(anchor);layout()}
     private val hold=Runnable{if(drag.hold(android.os.SystemClock.uptimeMillis(),wait))ButtonFeel.hold(context)}
@@ -70,5 +75,5 @@ internal class AnywhereSpeechWindow(service:Context,stop:()->Unit,cancel:()->Uni
         }
         return true
     }
-    fun close(){view.removeCallbacks(hold);drag.cancel();pointer=-1;if(mounted){runCatching{wm.removeViewImmediate(view)};mounted=false};box=null;area=null}
+    fun close(){view.removeCallbacks(hold);drag.cancel();pointer=-1;if(mounted){Themes.unwatch(themeChanged);preferences.unregisterOnSharedPreferenceChangeListener(appearanceChanged);runCatching{wm.removeViewImmediate(view)};mounted=false};box=null;area=null}
 }

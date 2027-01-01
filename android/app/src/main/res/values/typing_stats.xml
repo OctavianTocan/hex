@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stats_title">Your typing stats</string>
-    <string name="stats_intro">A little recap of how you use H4X, how it helps, and where it can improve. All stats stay on this device unless you explicitly save an aggregate export.</string>
+    <string name="stats_intro">A little recap of how you use H4X, how it helps, and where it can improve. All stats stay on this device unless you explicitly save an export.</string>
     <string name="stats_enable">Collect local stats</string>
     <string name="stats_enable_note">Off by default. Keep daily counts and hourly activity buckets for up to 365 days. No app names, messages, audio, or typed words. Private, protected and no-personalized-learning fields are excluded.</string>
     <string name="stats_day">Day</string><string name="stats_week">Week</string><string name="stats_month">Month</string><string name="stats_year">Year</string>
@@ -32,17 +32,69 @@
     <string name="stats_model_row">%1$s attempts · %2$s decoded · %3$s mean decode</string>
     <string name="stats_dictation_languages">Dictation languages</string>
     <string name="stats_learning">Learning &amp; model signals</string>
-    <string name="stats_learning_note">Additional aggregate outcomes from the existing optional Local analytics performance recorder. Turn that on separately to see these signals. They are counts of events, not a count of retained words.</string>
+    <string name="stats_learning_note">Observed learning outcomes and last-known store counts. The optional Local analytics performance recorder supplies additional prediction and timing signals. These are counts of events, not a count of all retained words.</string>
     <string name="stats_cue_matched">Next-key cues matched</string><string name="stats_cue_compared">Cues compared</string>
     <string name="stats_model_signals">Prediction model outcomes</string>
     <string name="stats_words">Keep local word counts</string>
-    <string name="stats_words_note">Separate opt-in, off by default. Count single completed words and changed spellings in eligible typing fields. No sentences, app identities, exact times, or editor contents. Turning it off stops new word counts; delete saved words below.</string>
+    <string name="stats_words_note">Separate opt-in, off by default. Count single completed words and changed spellings in eligible typing fields. No sentences, app identities, exact times, or surrounding editor contents. Turning it off stops new word counts and detail history; delete saved words below.</string>
     <string name="stats_top_words">Most-used words</string><string name="stats_words_empty">No local word counts for this range.</string>
     <string name="stats_changed_spelling">Common changed spellings</string><string name="stats_spelling_empty">No local spelling pairs observed for this range.</string>
-    <string name="stats_word_note">The bounded local list shows your most frequently observed entries, not a complete word history. Changes are suggestions you used, not guaranteed true misspellings. Word strings never appear in analytics exports or a stats export.</string>
-    <string name="stats_clear_words">Delete local word counts</string>
+    <string name="stats_word_note">The bounded local list shows your most frequently observed entries, not a complete word history. Changes are suggestions you used, not guaranteed true misspellings. Only the separate exact-history export below may include words; aggregate stats and diagnostics never include them.</string>
+    <string name="stats_clear_words">Delete word counts and exact history</string>
     <string name="stats_export">Save aggregate stats</string><string name="stats_export_note">Save only numbers and fixed categories for this range. Never includes word strings.</string>
     <string name="stats_exported">Aggregate stats saved.</string><string name="stats_clear_all">Reset all local stats</string>
     <string name="stats_candidates">Decoder candidates</string><string name="stats_own_spelling">Kept as typed</string>
     <string name="stats_sources">Replacement sources</string>
+    <string name="stats_exact_history">Keep exact correction history</string>
+    <string name="stats_exact_history_note">Optional, requires local word counts above. Save exact typed words, shown suggestions, accepted corrections and linked learning outcomes in eligible fields for up to 30 days or 8,000 events. Never passwords, protected fields, surrounding editor text, app names or audio. Stays on this phone unless you explicitly export it.</string>
+    <string name="stats_exact_show">Recent exact decisions</string>
+    <string name="stats_exact_show_note">See the most recent 12 events in the selected range.</string>
+    <string name="stats_exact_empty">No detailed decisions in this range. Enable exact history to collect new ones.</string>
+    <string name="stats_exact_export">Save exact correction history</string>
+    <string name="stats_exact_export_note">Separate export with words and candidates, limited to the last 30 days. The normal stats export excludes them.</string>
+    <string name="stats_exact_export_warning">This separate file contains the exact words and suggested corrections you allowed H4X to retain. Anyone with the file can read them. Choose where to save it.</string>
+    <string name="stats_exact_exported">Exact correction history saved.</string>
+    <string name="stats_exact_candidates">Shown: %1$s</string>
+    <string name="stats_observed_funnel">Observed correction decisions</string>
+    <string name="stats_observed_funnel_note">Candidate/opportunity, applied/candidate and accepted/attempted ratios are observed actions, not true spelling accuracy. The retained range can begin or end inside an episode.</string>
+    <string name="stats_candidate_rate">Candidates / opportunities</string>
+    <string name="stats_apply_rate">Applied / candidates</string>
+    <string name="stats_pick_rate">Accepted / attempted picks</string>
+    <string name="stats_exact_dropped">Detail events skipped by limit</string>
+    <string name="stats_latest_counts">Latest observed learning counts</string>
+    <string name="stats_latest_counts_note">Last observed value per language and selected period. Dictionary provider entries can include manually added or imported words; they are not all words learned by H4X.</string>
+    <string name="stats_gauge_dictionary">Dictionary provider entries</string>
+    <string name="stats_gauge_packs">Pack candidates loaded</string>
+    <string name="stats_gauge_words">Habit words</string>
+    <string name="stats_gauge_pairs">Habit word pairs</string>
+    <string name="stats_gauge_pending">Pending habit words</string>
+    <string name="stats_gauge_fixes">Habit fixes</string>
+    <string name="stats_gauge_heap">Java heap (MiB)</string>
+    <string name="stats_learning_used">Applied personal or learned corrections</string>
+    <string name="stats_latency_observed">Observed processing time</string>
+    <string name="stats_latency_sample">%1$s samples · %2$s mean</string>
+    <string name="stats_exact_words">Exact word counts</string>
+    <string name="stats_exact_words_note">Case and accents are preserved; the bounded list is not a sequence of typed messages.</string>
+    <string name="stats_exact_clear">Delete exact history only</string>
+    <string name="stats_pack_sources">Selected pack terms by source</string>
+    <string name="stats_pack_sources_note">A term can belong to more than one enabled pack. Membership counts may overlap; this is not a unique ranking winner.</string>
+    <string name="stats_pick_slots">Accepted suggestions by visible position</string>
+    <string name="stats_detail_opportunity">Decoder opportunity</string>
+    <string name="stats_detail_candidate">Correction candidate</string>
+    <string name="stats_detail_applied">Correction applied</string>
+    <string name="stats_detail_undo">Correction undone</string>
+    <string name="stats_detail_pick_attempt">Suggestion tapped</string>
+    <string name="stats_detail_pick_accepted">Suggestion accepted</string>
+    <string name="stats_detail_kept">Kept as typed</string>
+    <string name="stats_detail_manual">Manual spelling choice</string>
+    <string name="stats_detail_learn_eligible">Eligible for learning</string>
+    <string name="stats_detail_learn_skipped">Learning skipped</string>
+    <string name="stats_detail_learn_attempt">Dictionary write attempted</string>
+    <string name="stats_detail_learn_saved">Dictionary write verified</string>
+    <string name="stats_detail_learn_existing">Dictionary entry already present</string>
+    <string name="stats_detail_learn_unavailable">Dictionary write not completed</string>
+    <string name="stats_detail_other">Other correction decision</string>
+    <string name="stats_scene_cache">Animation cache</string>
+    <string name="stats_scene_cache_note">Observed render-window counters from local performance analytics, not total keyboard latency or battery usage.</string>
+    <string name="stats_scene_cache_row">%1$s reused · %2$s rebuilt · %3$s software · %4$s mean µs draw</string>
 </resources>

@@ -48,8 +48,7 @@ internal enum class VoiceShape(val reach: (Double) -> Double) {
 /** One dictation control's face. A press spreads from the finger to the outline and fades on release, and a control that
  * changes its job morphs. With animations off, both change at once. */
 internal class VoiceFace(context: Context, private var shape: VoiceShape, private var fill: Int,
-                         private var depth: Float = SOFT) : Drawable() {
-    private val ink = context.hexColor(R.color.ink)
+                         private var depth: Float = SOFT, private val ink:Int=context.hexColor(R.color.ink)) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val outline = Path()
     private val spot = Path()

@@ -4,7 +4,7 @@
     <string name="annotate_start">Annotate the screen</string>
     <string name="annotate_start_note">Talk about any app and draw on it. You get pictures with your drawing and your words. Up to 10 minutes.</string>
     <string name="annotate_tell">What is recorded</string>
-    <string name="annotate_tell_note">h4x takes pictures of the whole screen and records your voice until you stop, also while you use other apps. Whatever is on the screen can be in the pictures, so keep passwords and private chats away. Screens that forbid pictures stay black, and so do h4x’s keys while you type a password. Everything stays on this phone until you share it.</string>
+    <string name="annotate_tell_note">h4x takes pictures of the whole screen until you stop and records your voice only while the microphone is enabled, also while you use other apps. Whatever is on the screen can be in the pictures, so keep passwords and private chats away. Screens that forbid pictures stay black, and so do h4x’s keys while you type a password. Everything stays on this phone until you share it.</string>
     <string name="annotate_told">Start</string>
     <string name="annotate_recording">Annotating</string>
     <string name="annotate_recording_note">The screen and the microphone are recorded. Tap the pen in the small bar to draw.</string>
@@ -17,7 +17,7 @@
     <string name="annotate_over_note">The pen needs it. Android opens its page: turn on “Allow display over other apps” and come back. If the switch is gray, open App info for h4x, tap ⋮ at the top, choose “Allow restricted settings” and try again.</string>
     <string name="annotate_over_open">Open the page</string>
     <string name="annotate_no_screen">Android wasn’t allowed to show h4x the screen, so nothing was recorded.</string>
-    <string name="annotate_no_microphone">Annotate needs the microphone. Allow it in Android’s settings.</string>
+    <string name="annotate_no_microphone">Microphone permission is needed to include voice. You can continue with screen pictures and drawing only.</string>
     <string name="annotate_no_notification">Annotate needs its notification, so that you always see when it records. Allow notifications for h4x.</string>
     <string name="annotate_cut_off">It was cut off before it was put together.</string>
     <string name="annotate_finish">Finish it</string>
@@ -47,4 +47,13 @@
     <string name="annotate_subtitles_wait">Listening for words…</string>
     <string name="annotate_paused">Annotation paused</string>
     <string name="annotate_scope_changed">The captured area no longer matches the screen. Start a new annotation to choose the whole screen again.</string>
+    <string name="annotate_start_microphone">Microphone when starting Annotate</string>
+    <string name="annotate_start_microphone_note">Start with voice or screen only. You can mute or unmute during the same annotation.</string>
+    <string name="annotate_screen_only">Annotating · microphone muted</string>
+    <string name="annotate_screen_only_note">Only screen pictures and drawing are captured. Unmute for voice.</string>
+    <string name="annotate_mute">Mute microphone</string>
+    <string name="annotate_unmute">Unmute microphone</string>
+    <string name="annotate_mic_unavailable">Microphone stays muted. Screen annotation continues.</string>
+    <string name="annotate_subtitles_paused">Subtitles paused (mic off)</string>
+    <string name="annotate_continue_screen_only">Continue with screen only</string>
 </resources>

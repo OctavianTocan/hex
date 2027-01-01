@@ -104,7 +104,7 @@ class PlaybackService : Service() {
         val stop = Intent(this, PlaybackService::class.java).setAction(STOP).setData(Uri.parse("h4x:read/$owner")).putExtra(TICKET, owner)
         val action = PendingIntent.getService(this, 0, stop, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val (title, detail) = Playback.labels(owner)
-        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.hex_mark).setContentTitle(getString(title))
+        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.h4x_brand_mark).setContentTitle(getString(title))
             .setContentText(getString(detail)).setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_SECRET)
             .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_cancel), getString(R.string.read_stop), action).build()).build()
     }

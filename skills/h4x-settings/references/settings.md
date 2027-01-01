@@ -17,6 +17,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 - Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard: they connect h4x to other apps or to Android.
 - Word replacements: they come in a words file (.hexwords), opened in Vocabulary and replacements.
 - Vocabulary packs: they are picked in Vocabulary and replacements.
+- Annotation microphone at start: it chooses whether a new explicitly started screen annotation includes voice; the person changes it in Recorders.
 - Dictation processing modes, app rules and transformation instructions: they contain personal prompts, not reusable switches.
 - Thumb practice and profiles, your dictionary and imported words, rewriting samples, a background photo and single sounds: they are your data, not switches.
 
@@ -184,7 +185,10 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 |---|---|---|---|
 | `anywhere.size` | 100 to 200 percent | `135` |  |
 | `anywhere.opacity` | 65 to 100 percent | `100` |  |
-| `anywhere.shortcuts` | a list, in order, of `"annotate"`, `"meeting"`, `"audio"`, `"dictate"`. What is left out is hidden |  | Old keyboard shortcut is ignored; if no supported shortcuts remain, the four defaults are restored |
+| `anywhere.tiny_idle` | `true` or `false` | `false` |  |
+| `anywhere.idle_size` | 25 to 70 percent | `40` | Visual scale only; the touch target stays the same |
+| `anywhere.idle_seconds` | 1 to 10 seconds | `3` |  |
+| `anywhere.shortcuts` | a list, in order, of `"annotate"`, `"meeting"`, `"audio"`, `"dictate"`. What is left out is hidden |  | Old keyboard shortcut is ignored; if no supported shortcuts remain, the four defaults are restored. Settings is always shown and is not a recording shortcut |
 
 ## [look]
 
@@ -192,7 +196,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 |---|---|---|---|
 | `look.theme` | a theme’s id. The guide shared from the app lists them | `"phone"` |  |
 | `look.shade` | `"automatic"`, `"light"`, `"dark"` | `"automatic"` |  |
-| `look.font` | `"google"`, `"open_code"`, `"inter"`, `"phone"`, `"geist"`, `"geist_mono"`, `"geist_everything"`, `"geist_markdown"`, `"geist_subtext"`, `"geist_charts"`, `"geist_hex"`, `"geist_shortcuts"`, `"geist_mono_highlight"`, `"slop_sans"`, `"nunito"`, `"lexend"`, `"atkinson"`, `"jet_brains"`, `"space_grotesk"`, `"oxanium"`, `"sora"`, `"manrope"`, `"pixelify_sans"`, `"orbitron"`, `"outfit"`, `"exo2"`, `"bricolage_grotesque"`, `"chivo_mono"`, `"comfortaa"`, `"rubik"`, `"roboto"`, `"dm_sans"`, `"figtree"`, `"plus_jakarta_sans"`, `"ibm_plex_sans"`, `"quicksand"`, `"fredoka"`, `"reddit_mono"`, `"lora"`, `"caveat"` | `"google"` | The smart ones, such as geist_everything, also mark up what is dictated on h4x’s home |
+| `look.font` | `"google"`, `"open_code"`, `"inter"`, `"phone"`, `"geist"`, `"geist_mono"`, `"geist_everything"`, `"geist_markdown"`, `"geist_subtext"`, `"geist_charts"`, `"geist_hex"`, `"geist_shortcuts"`, `"geist_mono_highlight"`, `"slop_sans"`, `"nunito"`, `"lexend"`, `"atkinson"`, `"jet_brains"`, `"space_grotesk"`, `"oxanium"`, `"sora"`, `"manrope"`, `"pixelify_sans"`, `"orbitron"`, `"outfit"`, `"exo2"`, `"bricolage_grotesque"`, `"chivo_mono"`, `"comfortaa"`, `"rubik"`, `"roboto"`, `"dm_sans"`, `"figtree"`, `"plus_jakarta_sans"`, `"ibm_plex_sans"`, `"quicksand"`, `"fredoka"`, `"reddit_mono"`, `"lora"`, `"caveat"`, `"public_sans"`, `"open_runde"`, `"cal_sans_text_ui"` | `"google"` | The smart ones, such as geist_everything, also mark up what is dictated on h4x’s home. Public Sans, Open Runde and Cal Sans Text UI are licensed optional downloads; their saved choices use the bundled default font until installed. No Apple system font is included |
 | `look.font_weight` | 100 to 900 | `400` | 400 is regular, 700 bold. A font without it uses its nearest |
 | `look.letter_size` | 85 to 200 percent | `100` |  |
 | `look.icons` | `"google"`, `"hex"`, `"open_code"` | `"google"` |  |
@@ -205,6 +209,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `look.background` | `"plain"`, `"gradient"` | `"plain"` |  |
 | `look.phone_palette` | `"off"`, `"frost"`, `"porcelain"`, `"mist"` | `"off"` | Keyboard-local palette only; explicit key colours still win |
 | `look.phone_uniform_caps` | `true` or `false` | `false` |  |
+| `look.phone_custom_finish` | `true` or `false` | `false` | Uses saved corners, depth and strength within uniform caps |
 | `look.phone_icons` | `true` or `false` | `false` | Independent original rounded icon set; keeps the selected key shape and palette |
 | `look.phone_compact_row` | `true` or `false` | `false` | Standard plain letters only; preserves dedicated voice and punctuation keys, split, secure and address fields |
 | `look.phone_equal_slots` | `true` or `false` | `false` |  |
@@ -212,6 +217,8 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `look.phone_rounded_top` | `true` or `false` | `false` |  |
 | `look.phone_emoji_search_first` | `true` or `false` | `false` |  |
 | `look.typing_buddy` | `"off"`, `"ripple"`, `"hops"`, `"coral"`, `"nimbus"`, `"pollen"`, `"glimmer"` | `"off"` | Decorative reactions only; off in protected fields |
+| `look.buddy_microphone` | `true` or `false` | `false` | Use the selected companion on the existing dictation button instead of a separate perch |
+| `look.buddy_typing_effects` | `true` or `false` | `true` | Keep the companion visible without reactions to key presses; independent of microphone mode |
 | `look.background_scene` | `"off"`, `"koi"`, `"aurora"`, `"rain"`, `"fireflies"`, `"ink"`, `"ocean"`, `"orbit"`, `"petals"`, `"dunes"`, `"stars"`, `"bubbles"`, `"embers"`, `"circuit"`, `"snow"`, `"clouds"` | `"off"` |  |
 | `look.scene_speed` | 25 to 200 percent | `100` |  |
 | `look.scene_strength` | 0 to 100 percent | `75` |  |
@@ -306,13 +313,33 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `voice.fall` | 35 to 200 percent | `100` |  |
 | `voice.upside_down` | `true` or `false` | `false` |  |
 | `voice.floating_control` | `true` or `false` | `false` | Show one optional floating microphone instead of the idle bar mic; hold and drag to move |
+| `voice.floating_tiny_idle` | `true` or `false` | `false` |  |
+| `voice.floating_idle_size` | 25 to 70 percent | `40` | Visual scale only; the touch target stays the same |
+| `voice.floating_idle_seconds` | 1 to 10 seconds | `3` |  |
 | `voice.floating_size` | 100 to 200 percent | `155` | Explicit floating body size; touch targets stay at least 48dp |
 | `voice.floating_width` | 80 to 140 percent | `100` | Active floating dictation width; collapsed-bar pinch stays independent |
 | `voice.floating_rail_height` | 32 to 44 dp | `36` | Visual height inside independent 48dp touch targets |
 | `voice.floating_rail_text` | 85 to 120 percent | `100` |  |
 | `voice.floating_rail_shape` | `"capsule"`, `"soft"`, `"rounded"` | `"capsule"` |  |
 | `voice.floating_rail_transition` | `true` or `false` | `true` |  |
+| `voice.floating_controls_shape` | `"matched"`, `"soft"`, `"expressive"` | `"matched"` |  |
+| `voice.compact_text_size` | 85 to 140 percent | `100` |  |
+| `voice.compact_text_font` | `"keyboard"`, `"inter"`, `"system"` | `"keyboard"` |  |
+| `voice.compact_text_weight` | `"follow"`, `"normal"`, `"medium"`, `"semibold"`, `"bold"` | `"follow"` |  |
+| `voice.compact_text_color` | `"ink"`, `"accent"`, `"quiet"` | `"ink"` |  |
+| `voice.compact_text_opacity` | 70 to 100 percent | `100` | Raised if needed to keep the recognized words legible |
+| `voice.compact_text_align` | `"start"`, `"center"`, `"end"` | `"start"` |  |
+| `voice.compact_text_motion` | `"still"`, `"fade"`, `"rise"` | `"still"` |  |
 | `voice.floating_opacity` | 65 to 100 percent | `100` | Floating microphone and undocked collapsed bar surface opacity; labels and icons stay opaque |
+
+## [read_aloud]
+
+| Setting | Takes | Usual | Notes |
+|---|---|---|---|
+| `read_aloud.motion` | `"glow"`, `"beads"`, `"line"`, `"still"` | `"glow"` | |
+| `read_aloud.shape` | `"capsule"`, `"soft"` | `"capsule"` | |
+| `read_aloud.color` | `"accent"`, `"ink"` | `"accent"` | |
+| `read_aloud.text_size` | 85 to 130 percent | `100` | |
 
 ## [live_text]
 

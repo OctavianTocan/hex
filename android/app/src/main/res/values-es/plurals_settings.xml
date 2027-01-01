@@ -1,0 +1,23 @@
+<resources>
+    <plurals name="packs_count"><item quantity="one">%1$d paquete</item><item quantity="other">%1$d paquetes</item></plurals>
+    <plurals name="packs_clear"><item quantity="one">Desactivar %1$d paquete</item><item quantity="other">Desactivar los %1$d paquetes</item></plurals>
+    <plurals name="keyboard_clipboard_clear_confirm"><item quantity="one">¿Borrar %d texto copiado? Los fijados se conservan.</item><item quantity="other">¿Borrar %d textos copiados? Los fijados se conservan.</item></plurals>
+    <plurals name="voices_count"><item quantity="one">%1$d voz</item><item quantity="other">%1$d voces</item></plurals>
+    <plurals name="own_model_languages"><item quantity="one">%1$d idioma</item><item quantity="other">%1$d idiomas</item></plurals>
+    <plurals name="settings_file_changes"><item quantity="one">Cambiará %1$d ajuste</item><item quantity="other">Cambiarán %1$d ajustes</item></plurals>
+    <plurals name="settings_file_same"><item quantity="one">%1$d ajuste más ya es correcto.</item><item quantity="other">%1$d ajustes más ya son correctos.</item></plurals>
+    <plurals name="settings_file_done"><item quantity="one">Se ha cambiado %1$d ajuste.</item><item quantity="other">Se han cambiado %1$d ajustes.</item></plurals>
+    <plurals name="home_finish_setup"><item quantity="one">Terminar configuración · %d paso</item><item quantity="other">Terminar configuración · %d pasos</item></plurals>
+    <plurals name="imported_words_added"><item quantity="one">Se ha añadido %s palabra nueva.</item><item quantity="other">Se han añadido %s palabras nuevas.</item></plurals>
+    <plurals name="imported_words_already"><item quantity="one">%s ya estaba aquí.</item><item quantity="other">%s ya estaban aquí.</item></plurals>
+    <plurals name="imported_words_full"><item quantity="one">Se ha omitido %s: la lista está llena.</item><item quantity="other">Se han omitido %s: la lista está llena.</item></plurals>
+    <plurals name="imported_words_kept"><item quantity="one">%s palabra importada</item><item quantity="other">%s palabras importadas</item></plurals>
+    <plurals name="words_not_usable_short"><item quantity="one">%1$d término tiene menos de 2 letras o números, demasiado corto para este teléfono: %2$s</item><item quantity="other">%1$d términos tienen menos de 2 letras o números, demasiado cortos para este teléfono: %2$s</item></plurals>
+    <plurals name="words_not_usable_full"><item quantity="one">%1$d no cabía, ya que el teléfono conserva hasta 100 términos y 1000 sustituciones: %2$s</item><item quantity="other">%1$d no cabían, ya que el teléfono conserva hasta 100 términos y 1000 sustituciones: %2$s</item></plurals>
+    <plurals name="words_not_usable_deletion"><item quantity="one">%1$d sustitución no escribe nada o solo espacios o saltos de línea, algo que este teléfono aún no puede hacer: %2$s</item><item quantity="other">%1$d sustituciones no escriben nada o solo espacios o saltos de línea, algo que este teléfono aún no puede hacer: %2$s</item></plurals>
+    <plurals name="words_not_usable_duplicate"><item quantity="one">%1$d grafía repite palabras que el archivo ya sustituye, por lo que se usa la primera: %2$s</item><item quantity="other">%1$d grafías repiten palabras que el archivo ya sustituye, por lo que se usa la primera: %2$s</item></plurals>
+    <plurals name="words_terms"><item quantity="one">%d término</item><item quantity="other">%d términos</item></plurals>
+    <plurals name="words_replacement_count"><item quantity="one">%d sustitución</item><item quantity="other">%d sustituciones</item></plurals>
+    <plurals name="annotate_pictures"><item quantity="one">%d imagen</item><item quantity="other">%d imágenes</item></plurals>
+    <plurals name="slide_delete_done"><item quantity="one">%1$d carácter borrado</item><item quantity="other">%1$d caracteres borrados</item></plurals>
+</resources>

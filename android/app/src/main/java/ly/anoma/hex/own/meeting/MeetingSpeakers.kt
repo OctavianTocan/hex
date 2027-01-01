@@ -28,6 +28,7 @@ internal object MeetingSpeakers {
 
     /** The turns with their words, or null when it didn't work. [step] hears how far it is, 0 to 1. Leaving the screen ends it. */
     suspend fun label(context: Context, sound: File, step: (Float) -> Unit): Said? = withContext(Dispatchers.IO) {
+        if(!NativeFeatures.has(context,NativeFeature.Recognition))return@withContext null
         val model = store.verified(context) ?: return@withContext null
         val job = coroutineContext.job
         try {

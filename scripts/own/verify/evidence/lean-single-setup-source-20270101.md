@@ -1,0 +1,3 @@
+# Data-light monolithic candidate uses the same actual chosen setup
+
+Source-only correction: lean-data intermediate with all native engines present also needs chosen language/model downloads, not just eventual native-feature starter. Distinct `BuildConfig.OWN_LEAN_DATA` drives first-use primary/secondary/dictation choices and explicit speech download action; only real full APK retains prior automatic first-tap Small download. Native split readiness remains separate `OWN_FEATURE_STARTER`. Ordinary full behavior unchanged. No intermediate release route or APK built. Qualified nested `LeanData` exact member access. 16 setup bindings,31 lean-data bindings/1,416 finite groups,13 packaging bindings; no build or runtime.

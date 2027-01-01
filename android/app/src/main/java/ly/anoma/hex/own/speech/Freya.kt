@@ -13,12 +13,14 @@ internal object Freya {
 
     /** A session, 0 when a file can't be read. */
     fun open(context: Context, file: File): Long {
-        val (pieces, language) = try { beside(context, "pieces.model") to beside(context, "language.tlm") } catch (_: IOException) { return 0 }
+        val (pieces, language) = try { beside(context, LeanSpeechAssets.pieces) to beside(context, LeanSpeechAssets.language) } catch (_: IOException) { return 0 }
         return Native.load(file.path.encodeToByteArray(), pieces, language)
     }
 
     /** Its engine reads files, so the ones in the app are written out once for each version of it. */
-    private fun beside(context: Context, name: String): ByteArray {
+    private fun beside(context:Context,asset:LeanSpeechAssets.Asset):ByteArray{
+        if(!asset.bundled(context))return asset.local(context)?.path?.encodeToByteArray()?:throw IOException("Speech support file missing")
+        val name=asset.path.substringAfterLast('/')
         val folder = File(context.noBackupFilesDir, "freya").apply { mkdirs() }
         val file = File(folder, "${context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode}-$name")
         if (!file.isFile) {

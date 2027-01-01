@@ -106,7 +106,7 @@ internal fun LearningPage(typing: TypingPreferences, revision: Int) {
         }
         // While it is on the keyboard holds what it tuned and would write it again.
         Rule(); ConfirmEntry(R.string.forget_gain, R.string.forget_gain_note, !remember(revision) { typing.fastTaps }) { typing.forgetFastTapsGain() }
-        Rule(); RefinementForget()
+        Rule(); RefinementForget(typing,revision)
     }
     // The only one that clears fixes from dictation, and everything learned from touch with them.
     Card {
@@ -127,12 +127,15 @@ private fun ConfirmEntry(title: Int, note: Int, on: Boolean, act: () -> Unit) {
 }
 
 @Composable
-private fun RefinementForget() {
+private fun RefinementForget(typing:TypingPreferences,revision:Int) {
     val context = LocalContext.current
     val profiles = remember { ThumbProfiles(context) }
     val name = profiles.remembered
-    val trained = remember(profiles.revision, name) { name.isNotEmpty() && profiles.load(name).trained }
-    ConfirmEntry(R.string.fit_reset_refinement, R.string.forget_refinement_note, trained) { profiles.resetRefinement(name) }
+    val spoken = ly.anoma.hex.speech.SpeechPreferences(context).spoken
+    val physical = typing.pinnedLayout ?: spoken.layout ?: ly.anoma.hex.speech.Spoken.English
+    val layout = ThumbLayout.of(physical.layoutCode)
+    val trained = remember(profiles.revision,name,layout,revision) { layout!=null && name.isNotEmpty() && profiles.load(name,layout).trained }
+    ConfirmEntry(R.string.fit_reset_refinement,R.string.forget_refinement_note,trained) { layout?.let{profiles.resetRefinement(name,it)} }
 }
 
 /** Settings › Suggestions: what is offered while typing. */
@@ -188,9 +191,8 @@ private fun TouchRows(typing: TypingPreferences, revision: Int) {
     if (on && paused == null) {
         // How far it has learned: labelled taps on one key plane, and whether any reads your own centres.
         val (taps, active) = remember(revision) { AdaptiveTouchStore.get(context).let { it.taps to it.anyActive } }
-        Label(if (active) "Personal centers are ready on at least one layout."
-            else "Most taps on one layout · $taps. At least ${AdaptiveTouchModel.ACTIVE_TAPS} taps across " +
-                "${AdaptiveTouchModel.ACTIVE_SESSIONS} sessions must improve accuracy.",
+        Label(if (active) stringResource(R.string.settings_touch_ready)
+            else stringResource(R.string.settings_touch_progress,taps,AdaptiveTouchModel.ACTIVE_TAPS,AdaptiveTouchModel.ACTIVE_SESSIONS),
             muted = true, size = 13, mod = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
     }
 }

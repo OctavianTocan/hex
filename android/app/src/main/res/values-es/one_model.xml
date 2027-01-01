@@ -1,0 +1,10 @@
+<resources>
+    <string name="one_dictation">Tu teléfono conserva un modelo para dictado. Elige otro y se descargará primero. Después lo sustituye y se borra el anterior.</string>
+    <string name="one_download">Descargar y usar · %1$s</string>
+    <string name="one_first">Descarga %1$s primero</string>
+    <string name="one_next">Lo sustituirá cuando esté listo. Hasta entonces: %1$s</string>
+    <string name="one_reading">Cada idioma conserva una voz. Elige otra y se descargará primero. Después la sustituye y se elimina la anterior, salvo que otro idioma la use.</string>
+    <string name="one_spare">Sigue en tu teléfono, pero no se usa: %1$s</string>
+    <string name="one_spare_delete">Borrar · libera %1$s</string>
+    <string name="one_writing">Tu teléfono conserva un modelo para %1$s. Elige otro y se descargará primero. Después lo sustituye y se borra el anterior, salvo que %2$s también lo utilice.</string>
+</resources>

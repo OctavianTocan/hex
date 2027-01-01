@@ -1,0 +1,8 @@
+<!-- Drawing on a screen, not an ordinary keyboard or standalone recording. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.9" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M12,4 H5 Q3,4 3,6 V18 Q3,20 5,20 H19 Q21,20 21,18 V14"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M18,2.4 L21.6,6 L12.2,15.4 L8,16 L8.6,11.8 Z M16.4,4 L18.9,6.5 L19.8,5.6 L17.3,3.1 Z"
+        android:fillType="evenOdd"/>
+</vector>

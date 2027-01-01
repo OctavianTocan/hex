@@ -1,0 +1,15 @@
+<resources>
+    <string name="notes_better">Mejorado</string>
+    <string name="notes_earlier">Versiones anteriores</string>
+    <string name="notes_fixed">Corregido</string>
+    <string name="notes_new">Nuevo</string>
+    <string name="release_archive">Historial de versiones</string>
+    <string name="release_build">Compilación %1$s</string>
+    <string name="release_current">Versión instalada</string>
+    <string name="release_development">Versión de desarrollo · Fecha de lanzamiento no disponible</string>
+    <string name="release_earlier">Versiones anteriores</string>
+    <string name="release_history">Novedades</string>
+    <string name="release_history_summary">Notas de versión, historial de versiones y compilación de este dispositivo.</string>
+    <string name="release_no_date">Fecha de lanzamiento no disponible</string>
+    <string name="release_no_notes">Las notas de versión no están disponibles para esta compilación.</string>
+</resources>

@@ -1,0 +1,31 @@
+<resources>
+    <string name="anywhere_annotation_saving">Guardando tu anotación anterior. Vuelve a intentarlo en un momento.</string>
+    <string name="anywhere_close_menu">Cerrar accesos rápidos</string>
+    <string name="anywhere_copy">Copiar</string>
+    <string name="anywhere_dictation_notification">El dictado está listo. Cópialo desde la notificación.</string>
+    <string name="anywhere_dictation_protected">El dictado no está disponible en este campo protegido.</string>
+    <string name="anywhere_dictation_result">Dictado listo para copiar</string>
+    <string name="anywhere_dictation_stopped">El dictado se ha detenido porque sus controles ya no estaban disponibles.</string>
+    <string name="anywhere_hide">Ocultar menú flotante</string>
+    <string name="anywhere_launch_failed">No se pudo abrir ese acceso rápido. Vuelve a intentarlo desde el menú flotante.</string>
+    <string name="anywhere_move_note">Arrastra el botón de inmediato para moverlo. Tócalo para abrir o cerrar los accesos rápidos, o mantenlo pulsado sin moverlo, desliza hacia una acción y suelta para elegirla. Suelta fuera de las acciones para cancelar. Los controles de grabación mantienen la misma posición.</string>
+    <string name="anywhere_notification">Tus accesos rápidos flotantes están disponibles. Ocúltalos cuando quieras.</string>
+    <string name="anywhere_notifications">Permitir notificación visible</string>
+    <string name="anywhere_notifications_note">Una notificación te permite controlar el menú, incluida la acción Ocultar.</string>
+    <string name="anywhere_overlay">Permitir el menú flotante</string>
+    <string name="anywhere_overlay_note">Android pregunta si H4X puede dibujar su pequeño control encima de otras aplicaciones.</string>
+    <string name="anywhere_permissions_note">Un menú flotante que tú abres, nunca se abre automáticamente. Toca para ver los accesos rápidos o mantén pulsado y desliza para elegir uno. La grabación solo comienza con los permisos y controles habituales de esa función.</string>
+    <string name="anywhere_reset_position">Restablecer posición del menú flotante</string>
+    <string name="anywhere_result_switch">Toca el texto para cambiar de versión de transcripción.</string>
+    <string name="anywhere_shortcuts">Atajos de grabación</string>
+    <string name="anywhere_show">Mostrar menú flotante</string>
+    <string name="anywhere_size">Tamaño del menú flotante</string>
+    <string name="anywhere_tile">Añadir a Ajustes rápidos</string>
+    <string name="anywhere_tile_note">Edita Ajustes rápidos para añadir H4X Anywhere y mostrar u ocultar el menú desde cualquier aplicación.</string>
+    <string name="anywhere_title">H4X Anywhere</string>
+    <string name="anywhere_window_failed">No se pudo mostrar el menú flotante. Comprueba los permisos de superposición y notificaciones y vuelve a intentarlo.</string>
+    <string name="keyboard_continuation_stopped">El dictado se ha detenido porque el acceso al micrófono o los controles de grabación seguros ya no estaban disponibles.</string>
+    <string name="keyboard_continuation_unavailable">El dictado necesita una sesión visible de micrófono y controles de grabación. Permite las notificaciones o los controles flotantes y vuelve a intentarlo.</string>
+    <string name="recorder_starting">Iniciando grabación…</string>
+    <string name="anywhere_settings_always">Los ajustes siempre están disponibles desde el menú flotante.</string>
+</resources>

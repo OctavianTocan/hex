@@ -7,6 +7,7 @@ import ly.anoma.hex.R
 internal object PhoneIcons {
     private val drawn=mapOf(
         R.drawable.ic_mic to R.drawable.ic_phone_mic,
+        R.drawable.ic_own_mic_off to R.drawable.ic_phone_mic_off,
         R.drawable.ic_own_dictate to R.drawable.ic_phone_mic,
         R.drawable.ic_keyboard to R.drawable.ic_phone_keyboard,
         R.drawable.ic_shift to R.drawable.ic_phone_shift,

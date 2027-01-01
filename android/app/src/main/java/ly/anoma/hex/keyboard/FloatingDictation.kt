@@ -59,7 +59,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         touch = ::moveBody, canMove = ::owns, reset = ::resetPosition, nudge = ::nudge,
         canFinish = ::canFinish, finishChange = { if (canFinish()) ime.finishAsChange() },
         canCollapse = ::canCollapse, collapse = { if (canCollapse()) ime.collapseKeys(stays = true) },
-    ))
+    ), buddyAllowed={ime.engine.companionField()})
     private val popup = PopupWindow(content, dp(48), dp(52), false).apply {
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         isTouchable = true; isOutsideTouchable = false; isTouchModal = false
@@ -103,6 +103,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
     }
     fun suppressWords() = content.heard("")
     fun level(value: Float) { if (popup.isShowing && owns()) content.level(value) }
+    fun buddyKey(){if(phase==SpeechPhase.Idle&&popup.isShowing&&owns())content.buddyKey()}
 
     /** A layout, rotation or field change may shift the composer. The popup uses only its own tiny rectangle; everything
      * else remains touchable by the app. No full-size transparent input catcher is ever created. */
@@ -141,7 +142,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         return true
     }
     private fun acknowledgeHold() { pressed?.isPressed = false; ButtonFeel.hold(context) }
-    private fun cancelGesture() { host.removeCallbacks(hold); pressed?.isPressed = false; pressed = null; drag.cancel() }
+    private fun cancelGesture() { host.removeCallbacks(hold); pressed?.isPressed = false;if(pressed!=null)content.retireIdleTouch();pressed = null; drag.cancel() }
     private fun resetPosition() { cancelGesture(); if(global())anywhere.reset()else moves.floatingPosition = FloatingPosition.DEFAULT; position() }
     private fun screenAnchor(): FloatingAnchor {
         val a = area ?: return savedPosition().anchor

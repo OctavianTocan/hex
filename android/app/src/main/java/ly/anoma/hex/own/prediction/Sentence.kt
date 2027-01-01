@@ -12,7 +12,8 @@ import kotlin.math.ln
 /** What is likely next by the whole text so far, where the typing model knows only the word before. For English [SentenceNet]
  * works it out in a moment; a general language model ([Language.words]), once downloaded, knows far more, and other languages
  * too. Both are asked beside the typing, once for each word that ends; until they answer, the typing model speaks alone. */
-internal class Sentence(private val context: Context, private val net: SentenceNet?, vocabulary: List<String>, private val model: TypingModel) {
+internal class Sentence(private val context: Context, private val net: SentenceNet?, vocabulary: List<String>, private val model: TypingModel,
+                        private val dataEpoch:Pair<Long,Long?> = PhraseAssets.revision(model.language)) {
     /** [share] is how far this is believed over the word pairs. */
     private class Heard(val previous: Int, val chances: FloatArray, val likeliest: List<Int>, val share: Double)
     private val numbers = HashMap<String, Int>(vocabulary.size * 2).apply {
@@ -23,38 +24,33 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     }
     /** The typing model's number of each of the net's words. */
     private val known = IntArray(vocabulary.size) { model.index(vocabulary[it].lowercase()) }
+    // One compatible bundled/private group for this real language model lifetime.
+    // The full APK retains the exact previous bundled mmap path.
+    private val phraseAssets by lazy { PhraseAssets.source(context,model.language) }
     // Load only the language used for a phrase, on the prediction worker.
     private val phrases by lazy {
         if (model.language !in KNOWN) null else runCatching {
-            context.assets.open("nets/phrases-${model.language}.dat").use {
-                PhraseModel(ByteBuffer.wrap(it.readBytes()))
-            }
+            phraseAssets?.let { PhraseModel(ByteBuffer.wrap(it.bytes("phrases-${model.language}.dat"))) }
         }.getOrNull()
     }
     private val gate = PhraseGate(model)
     private val conversation by lazy {
         if (model.language !in KNOWN) null else runCatching {
-            // Access the active language directly in the APK. Avoid a 34 MB heap allocation.
-            val table = context.assets.openFd("nets/dialog-${model.language}.bin").use { asset ->
-                java.io.FileInputStream(asset.fileDescriptor).use { stream ->
-                    stream.channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.length)
-                }
-            }
-            val weights = context.assets.open("nets/rank-${model.language}.bin").use { it.readBytes() }
-            ConversationRank(table, ByteBuffer.wrap(weights), model)
+            val source=phraseAssets?:return@runCatching null
+            // Preserve mmap for the large table, never copy it to the heap.
+            val table=source.map("dialog-${model.language}.bin")
+            val weights=source.bytes("rank-${model.language}.bin")
+            ConversationRank(table,ByteBuffer.wrap(weights),model)
         }.getOrNull()
     }
 
     private val draftModel = lazy {
         if (model.language !in KNOWN) null else runCatching {
-            val table = context.assets.openFd("nets/context-" + model.language + ".bin").use { asset ->
-                java.io.FileInputStream(asset.fileDescriptor).use { stream ->
-                    stream.channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.length)
-                }
-            }
-            val weights = context.assets.open("nets/wide-" + model.language + ".bin").use { it.readBytes() }
-            val memory = context.assets.open("nets/memory-" + model.language + ".bin").use { it.readBytes() }
-            ContextModel(table, model, DraftNetwork(ByteBuffer.wrap(memory)), ByteBuffer.wrap(weights))
+            val source=phraseAssets?:return@runCatching null
+            val table=source.map("context-${model.language}.bin")
+            val weights=source.bytes("wide-${model.language}.bin")
+            val memory=source.bytes("memory-${model.language}.bin")
+            ContextModel(table,model,DraftNetwork(ByteBuffer.wrap(memory)),ByteBuffer.wrap(weights))
         }.getOrNull()
     }
 
@@ -69,7 +65,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     private val firstWords by lazy {
         if (model.language !in KNOWN) null else runCatching {
-            FirstWords(context.assets.open("nets/start-" + model.language + ".tsv"))
+            phraseAssets?.let { FirstWords(it.open("start-${model.language}.tsv")) }
         }.getOrNull()
     }
 
@@ -131,7 +127,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     private val conversationWords by lazy {
         runCatching {
-            context.assets.open("nets/memory-${model.language}.bin").use { DraftNetwork(ByteBuffer.wrap(it.readBytes())) }
+            phraseAssets?.let { DraftNetwork(ByteBuffer.wrap(it.bytes("memory-${model.language}.bin"))) }
         }.getOrNull()
     }
 
@@ -423,14 +419,17 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
         /** [model] knows the sentence from soon on, if there is a model for its language. */
         fun join(context: Context, model: TypingModel): TypingModel {
-            if (model.sentence != null) return model
+            val revision=PhraseAssets.revision(model.language)
+            if(model.sentence?.dataEpoch==revision)return model
             val app = context.applicationContext
-            if (model.language != "en") { model.sentence = Sentence(app, null, emptyList(), model); return model }
-            val assets = app.assets
+            if (model.language != "en") { model.sentence?.forget();model.sentence = Sentence(app, null, emptyList(), model,revision); return model }
             worker.execute {
-                if (model.sentence == null) runCatching {
-                    model.sentence = Sentence(app, SentenceNet(assets.open("nets/sentence.f16").use { it.readBytes() }),
-                        assets.open("nets/sentence.txt").bufferedReader().readLines().filter { it.isNotEmpty() }, model)
+                val wanted=PhraseAssets.revision(model.language)
+                if (model.sentence?.dataEpoch!=wanted) runCatching {
+                    model.sentence?.forget()
+                    val source=LeanData.source(app,"shared-sentence")
+                    model.sentence = if(source==null)Sentence(app,null,emptyList(),model,wanted) else Sentence(app,SentenceNet(source.bytes("nets/sentence.f16")),
+                        source.open("nets/sentence.txt").bufferedReader().use{it.readLines().filter(String::isNotEmpty)},model,wanted)
                 }
             }
             return model
@@ -444,11 +443,13 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         fun letterNet() = letters
         fun loadSwipeNet(context: Context) {
             if (swipe != null) return
-            val assets = context.applicationContext.assets
+            val app = context.applicationContext
             worker.execute {
                 if (swipe == null) runCatching {
-                    letters = LetterNet(assets.open("nets/letters.f16").use { it.readBytes() })
-                    swipe = SwipeNet(assets.open("nets/swipe.f16").use { it.readBytes() })
+                    val source=LeanData.source(app,"shared-swipe")?:return@runCatching
+                    val nextLetters=LetterNet(source.bytes("nets/letters.f16"))
+                    val nextSwipe=SwipeNet(source.bytes("nets/swipe.f16"))
+                    letters=nextLetters;swipe=nextSwipe
                 }
             }
         }

@@ -1,0 +1,17 @@
+<resources>
+    <string name="recording_compact_note">La grabadora flotante empieza con un temporizador pequeño y Detener. Toca el temporizador para ver los demás controles o mantén pulsado el cuerpo para moverla.</string>
+    <string name="recording_compact_opacity">Opacidad de la grabadora flotante</string>
+    <string name="recording_compact_width">Anchura de la grabación compacta</string>
+    <string name="recording_discard">Descartar grabación</string>
+    <string name="recording_discard_confirm">Toca Descartar de nuevo para borrar esta grabación</string>
+    <string name="recording_discard_short">¿Descartar?</string>
+    <string name="recording_less">Toca para contraer los controles de grabación</string>
+    <string name="recording_more">Toca para mostrar los controles de grabación</string>
+    <string name="recording_overlay_note">Muestra los controles de grabación encima de las aplicaciones (opcional). La notificación de grabación de Android sigue disponible.</string>
+    <string name="recording_overlay_title">Controles de grabación flotantes</string>
+    <string name="recording_pause">Pausar grabación</string>
+    <string name="recording_paused">En pausa</string>
+    <string name="recording_resume">Reanudar grabación</string>
+    <string name="recording_stop">Detener y guardar grabación</string>
+    <string name="recording_width_dp">%1$d dp</string>
+</resources>

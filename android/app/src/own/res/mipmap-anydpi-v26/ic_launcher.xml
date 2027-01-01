@@ -1,0 +1,6 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/launcher_background" />
+    <!-- Concept C has a hexagonal silhouette inside the adaptive safe circle. -->
+    <foreground><inset android:drawable="@drawable/h4x_launcher_mark" android:inset="23%" /></foreground>
+    <monochrome><inset android:drawable="@drawable/h4x_brand_mark" android:inset="23%" /></monochrome>
+</adaptive-icon>

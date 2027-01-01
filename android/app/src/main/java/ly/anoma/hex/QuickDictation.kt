@@ -65,7 +65,7 @@ internal object QuickDictation {
             PackageManager.DONT_KILL_APP)
         if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) try {
             context.getSystemService(StatusBarManager::class.java)?.requestAddTileService(tile(context),
-                context.getString(R.string.quick_tile), Icon.createWithResource(context, R.drawable.hex_mark),
+                context.getString(R.string.quick_tile), Icon.createWithResource(context, R.drawable.ic_tile_dictate),
                 context.mainExecutor) {}
         } catch (_: RuntimeException) {
             // Android said no (or has no Quick Settings): the tile is still in Quick Settings' edit list.
@@ -88,7 +88,7 @@ internal object QuickDictation {
 class QuickDictationTile : TileService() {
     override fun onStartListening() {
         super.onStartListening()
-        qsTile?.run { state = Tile.STATE_INACTIVE; label = getString(R.string.quick_tile); updateTile() }
+        qsTile?.run { state = Tile.STATE_INACTIVE; label = getString(R.string.quick_tile); icon=Icon.createWithResource(this@QuickDictationTile,R.drawable.ic_tile_dictate); updateTile() }
     }
 
     override fun onClick() {

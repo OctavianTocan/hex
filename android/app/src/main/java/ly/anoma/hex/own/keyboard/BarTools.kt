@@ -200,7 +200,7 @@ internal const val BAR_ICON = 20
 internal const val BAR_ICON_SOLID = 21
 
 /** An icon on a key with its name under it, as the Hex menu shows a tool. [on] fills it with the accent. */
-internal fun toolTile(context: Context, icon: Int, title: Int, on: Boolean = false): LinearLayout {
+internal fun toolTile(context: Context, icon: Int, title: Int, on: Boolean = false, multiline: Boolean = false): LinearLayout {
     val density = context.resources.displayMetrics.density
     fun dp(n: Int) = (n * density).roundToInt()
     fun face(color: Int) = GradientDrawable().apply { cornerRadius = 16 * density; setColor(PhoneLook.color(context,color)) }
@@ -220,17 +220,18 @@ internal fun toolTile(context: Context, icon: Int, title: Int, on: Boolean = fal
             }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }, LinearLayout.LayoutParams(-1, dp(48)))
         addView(TextView(context).apply {
-            setText(title); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); useInter(500); includeFontPadding = false
-            setTextColor(PhoneLook.color(context,R.color.ink)); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setText(title); setTextSize(if (multiline) TypedValue.COMPLEX_UNIT_SP else TypedValue.COMPLEX_UNIT_DIP, 12f); useInter(500); includeFontPadding = false
+            setTextColor(PhoneLook.color(context,R.color.ink)); gravity = Gravity.CENTER; maxLines = if (multiline) Int.MAX_VALUE else 1
+            if (!multiline) ellipsize = TextUtils.TruncateAt.END
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(-1, dp(22)))
+        }, LinearLayout.LayoutParams(-1, if(multiline) -2 else dp(22)))
     }
 }
 
 /** Every tool with its name, four across, at the top of the Hex menu. */
-internal fun toolGrid(context: Context, tools: List<BarTool>, use: (BarTool) -> Unit): View {
+internal fun toolGrid(context: Context, tools: List<BarTool>, use: (BarTool) -> Unit, multiline: Boolean = false): View {
     fun dp(n: Int) = (n * context.resources.displayMetrics.density).roundToInt()
-    fun tile(tool: BarTool) = toolTile(context, tool.icon, tool.title, tool == BarTool.Private && PrivateTyping.on(context))
+    fun tile(tool: BarTool) = toolTile(context, tool.icon, tool.title, tool == BarTool.Private && PrivateTyping.on(context),multiline)
         .apply { setOnClickListener { use(tool) } }
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL

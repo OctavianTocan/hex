@@ -1,0 +1,9 @@
+<resources>
+    <string name="tonette_downloading">Obteniendo los efectos de sonido seleccionados…</string>
+    <string name="tonette_download_failed">No se ha podido obtener el sonido exacto. Tu elección anterior no ha cambiado. Pulsa el sonido para volver a intentarlo.</string>
+    <string name="tonette_choice_changed">Tus ajustes de sonido han cambiado mientras esta pantalla estaba abierta. No se ha sobrescrito tu elección; vuelve a elegir.</string>
+    <string name="tonette_unavailable">Un sonido guardado no está disponible. Se conserva su asignación; se usa el sonido base hasta recuperar el efecto exacto.</string>
+    <string name="tonette_restore_title">Recupera los sonidos seleccionados</string>
+    <string name="tonette_restore_note">%1$d efectos seleccionados · %2$s. Solo se descargarán los efectos que faltan. Tus elecciones no cambian.</string>
+    <string name="tonette_restore_action">Descargar sonidos seleccionados</string>
+</resources>

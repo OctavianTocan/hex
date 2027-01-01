@@ -6,6 +6,7 @@ import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.FloatingAnchor
 import ly.anoma.hex.keyboard.FloatingPosition
 import ly.anoma.hex.keyboard.FloatingLook
+import ly.anoma.hex.keyboard.IdleBubbleLook
 
 /** What a key itself does under the finger, besides changing its colour. */
 internal enum class Press(val title: Int) {
@@ -28,6 +29,15 @@ internal enum class WordMove(val title: Int) {
 internal enum class FloatingRailShape(val title: Int) {
     Capsule(R.string.floating_rail_capsule), Soft(R.string.floating_rail_soft), Rounded(R.string.floating_rail_rounded)
 }
+
+internal enum class CompactWordsFont(val title:Int) { Keyboard(R.string.compact_words_font_keyboard), Inter(R.string.compact_words_font_inter), System(R.string.compact_words_font_system) }
+internal enum class CompactWordsWeight(val title:Int,val weight:Int) { Follow(R.string.compact_words_weight_follow,500), Normal(R.string.compact_words_weight_normal,400), Medium(R.string.compact_words_weight_medium,500), Semibold(R.string.compact_words_weight_semibold,600), Bold(R.string.compact_words_weight_bold,700) }
+internal enum class CompactWordsColor(val title:Int) { Ink(R.string.compact_words_color_ink), Accent(R.string.compact_words_color_accent), Quiet(R.string.compact_words_color_quiet) }
+internal enum class CompactWordsAlign(val title:Int) { Start(R.string.compact_words_align_start), Center(R.string.compact_words_align_center), End(R.string.compact_words_align_end) }
+internal enum class CompactWordsMotion(val title:Int) { Still(R.string.compact_words_motion_still), Fade(R.string.compact_words_motion_fade), Rise(R.string.compact_words_motion_rise) }
+internal data class CompactWordsLook(val size:Int=100,val font:CompactWordsFont=CompactWordsFont.Keyboard,val weight:CompactWordsWeight=CompactWordsWeight.Follow,
+    val color:CompactWordsColor=CompactWordsColor.Ink,val opacity:Int=100,val align:CompactWordsAlign=CompactWordsAlign.Start,val motion:CompactWordsMotion=CompactWordsMotion.Still)
+internal enum class FloatingControlShape(val title:Int) { Matched(R.string.floating_controls_matched), Soft(R.string.floating_controls_soft), Expressive(R.string.floating_controls_expressive) }
 
 /** Everything about how the keyboard moves. Nothing here needs the keys to be made again: each is looked at when it is used. */
 internal class Moves private constructor(context: Context) {
@@ -89,6 +99,10 @@ internal class Moves private constructor(context: Context) {
     var fullKeys by switch("fullKeys", false)
     var slimVoice by switch("slimVoice", false)
     var floatingVoice by switch("floatingVoice", false)
+    var floatingTinyIdle by switch("floatingTinyIdle",false)
+    var floatingIdleSize by percent("floatingIdleSize",IdleBubbleLook.SIZE,IdleBubbleLook.DEFAULT_SIZE)
+    var floatingIdleSeconds by percent("floatingIdleSeconds",IdleBubbleLook.SECONDS,IdleBubbleLook.DEFAULT_SECONDS)
+    val floatingIdleLook get()=IdleBubbleLook(floatingTinyIdle,floatingIdleSize,floatingIdleSeconds)
     var floatingSize by percent("floatingSize", FloatingLook.SIZE, FloatingLook.DEFAULT_SIZE)
     var floatingWidth by percent("floatingWidth", FloatingLook.WIDTH, FloatingLook.DEFAULT_WIDTH)
     var floatingOpacity by percent("floatingOpacity", FloatingLook.OPACITY, FloatingLook.DEFAULT_OPACITY)
@@ -98,6 +112,29 @@ internal class Moves private constructor(context: Context) {
         get() = saved.getString("floatingRailShape", null).let { name -> FloatingRailShape.entries.firstOrNull { it.name == name } } ?: FloatingRailShape.Capsule
         set(value) = saved.edit { putString("floatingRailShape", value.name) }
     var floatingRailTransition by switch("floatingRailTransition", true)
+    var floatingControlShape:FloatingControlShape
+        get()=saved.getString("floatingControlShape",null).let{n->FloatingControlShape.entries.firstOrNull{it.name==n}}?:FloatingControlShape.Matched
+        set(value)=saved.edit{putString("floatingControlShape",value.name)}
+    // Shared actual compact/floaty words. The floating-only rail text slider is
+    // an extra scale, so existing saved adjustments are not discarded.
+    var compactTextSize by percent("compactTextSize",85..140)
+    var compactTextOpacity by percent("compactTextOpacity",70..100)
+    var compactTextFont:CompactWordsFont
+        get()=saved.getString("compactTextFont",null).let{n->CompactWordsFont.entries.firstOrNull{it.name==n}}?:CompactWordsFont.Keyboard
+        set(value)=saved.edit{putString("compactTextFont",value.name)}
+    var compactTextWeight:CompactWordsWeight
+        get()=saved.getString("compactTextWeight",null).let{n->CompactWordsWeight.entries.firstOrNull{it.name==n}}?:CompactWordsWeight.Follow
+        set(value)=saved.edit{putString("compactTextWeight",value.name)}
+    var compactTextColor:CompactWordsColor
+        get()=saved.getString("compactTextColor",null).let{n->CompactWordsColor.entries.firstOrNull{it.name==n}}?:CompactWordsColor.Ink
+        set(value)=saved.edit{putString("compactTextColor",value.name)}
+    var compactTextAlign:CompactWordsAlign
+        get()=saved.getString("compactTextAlign",null).let{n->CompactWordsAlign.entries.firstOrNull{it.name==n}}?:CompactWordsAlign.Start
+        set(value)=saved.edit{putString("compactTextAlign",value.name)}
+    var compactTextMotion:CompactWordsMotion
+        get()=saved.getString("compactTextMotion",null).let{n->CompactWordsMotion.entries.firstOrNull{it.name==n}}?:CompactWordsMotion.Still
+        set(value)=saved.edit{putString("compactTextMotion",value.name)}
+    val compactWords get()=CompactWordsLook(compactTextSize,compactTextFont,compactTextWeight,compactTextColor,compactTextOpacity,compactTextAlign,compactTextMotion)
     var floatingPosition: FloatingPosition
         get() = FloatingPosition(FloatingAnchor(floatingLayout.getInt("x", 1000).coerceIn(0, 1000), floatingLayout.getInt("y", 1000).coerceIn(0, 1000)),
             floatingLayout.getBoolean("screenAnchor", false))

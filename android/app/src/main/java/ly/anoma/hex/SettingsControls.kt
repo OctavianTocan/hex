@@ -35,10 +35,10 @@ import androidx.compose.ui.unit.sp
         contentAlignment = Alignment.Center) { Label(text, weight = FontWeight.Medium, size = 15) }
 }
 @Composable internal fun Card(mod: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(mod.fillMaxWidth().clip(RoundedCornerShape(if (LocalSettingsSurface.current) 18.dp else 14.dp)).background(colorResource(R.color.sheet)), content = content)
+    Column(mod.fillMaxWidth().clip(RoundedCornerShape(if (LocalSettingsSurface.current) SettingsMetrics.CARD_RADIUS.dp else 14.dp)).background(colorResource(R.color.sheet)), content = content)
 }
 @Composable internal fun Rule() {
-    Spacer(Modifier.fillMaxWidth().padding(start = 16.dp, end = if (LocalSettingsSurface.current) 16.dp else 0.dp).height(1.dp).background(colorResource(R.color.rule)))
+    Spacer(Modifier.fillMaxWidth().padding(start = SettingsMetrics.INSET.dp, end = if (LocalSettingsSurface.current) SettingsMetrics.INSET.dp else 0.dp).height(1.dp).background(colorResource(R.color.rule)))
 }
 @Composable private fun RowScope.RowTitle(title: String, note: String?, noteLines: Int = Int.MAX_VALUE, titleLines: Int = Int.MAX_VALUE) {
     Column(Modifier.weight(1f)) {

@@ -49,9 +49,25 @@ internal object PhoneLook {
 }
 
 internal data class PhoneSample(val palette:PhonePalette=PhonePalette.Off,val uniform:Boolean=false,val compactRow:Boolean=false,
-    val equalSlots:Boolean=false,val cornerLanguage:Boolean=false,val roundedTop:Boolean=false,val emojiSearchFirst:Boolean=false,val icons:Boolean=false) {
+    val equalSlots:Boolean=false,val cornerLanguage:Boolean=false,val roundedTop:Boolean=false,val emojiSearchFirst:Boolean=false,val icons:Boolean=false,val customFinish:Boolean=false) {
     companion object {
         fun from(look:KeyLook)=PhoneSample(look.phonePalette,look.phoneUniformCaps,look.phoneCompactRow,look.phoneEqualSlots,
-            look.phoneCornerLanguage,look.phoneRoundedTop,look.phoneEmojiSearchFirst,look.phoneIcons)
+            look.phoneCornerLanguage,look.phoneRoundedTop,look.phoneEmojiSearchFirst,look.phoneIcons,look.phoneCustomFinish)
+    }
+}
+
+/** Settings availability follows the existing effective rendering, not the mere selection of any phone option.
+ * Old inferred fonts and the separate editing keyboard still have readers of some saved choices. */
+internal data class PhoneControlAvailability(
+    val uniform:Boolean, val legacyFont:Boolean, val savedRound:Boolean, val savedIcons:Icons, val roundedTop:Boolean,val customFinish:Boolean=false
+) {
+    val capStyle get() = !uniform
+    val finish get() = !uniform||customFinish
+    val actionRounding get() = !uniform || (legacyFont && savedIcons == Icons.Google)
+    val baseIcons get() = !uniform || (legacyFont && savedRound)
+    val shoulders get() = !roundedTop
+
+    companion object {
+        fun from(look:KeyLook) = PhoneControlAvailability(look.phoneUniformCaps,look.legacyFontUsesStyle,look.round,look.icons,look.phoneRoundedTop,look.uniformCustomFinish)
     }
 }

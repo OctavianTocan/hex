@@ -10,6 +10,7 @@ import ly.anoma.hex.keyboard.HintColor
 import ly.anoma.hex.keyboard.HintMotion
 import ly.anoma.hex.keyboard.HintLook
 import ly.anoma.hex.keyboard.FloatingLook
+import ly.anoma.hex.keyboard.IdleBubbleLook
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.HoldSpace
 import ly.anoma.hex.keyboard.KeyClick
@@ -127,6 +128,7 @@ internal object SettingsSchema {
         "Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard" to "they connect h4x to other apps or to Android",
         "Word replacements" to "they come in a words file (.hexwords), opened in Vocabulary and replacements",
         "Vocabulary packs" to "they are picked in Vocabulary and replacements",
+        "Annotation microphone at start" to "it chooses whether a new explicitly started screen annotation includes voice; the person changes it in Recorders",
         "Dictation processing modes, app rules and transformation instructions" to "they contain personal prompts, not reusable switches",
         "Thumb practice and profiles, your dictionary and imported words, rewriting samples, a background photo and single sounds" to "they are your data, not switches",
     )
@@ -258,12 +260,15 @@ internal object SettingsSchema {
         number("recorder.opacity", RecorderLook.FILE, "opacity", percent(RecorderLook.OPACITY), 100)
         number("anywhere.size", AnywhereLook.FILE, "size", percent(AnywhereLook.SIZE), AnywhereLook.DEFAULT)
         number("anywhere.opacity", AnywhereLook.FILE, "opacity", percent(AnywhereLook.OPACITY), 100)
-        add(Setting("anywhere.shortcuts", AnywhereLook.FILE, "shortcuts", Takes.Order(AnywhereAction.entries.associate { plain(it.name) to it.name }, setOf("keyboard")), "", "Old keyboard shortcut is ignored; if no supported shortcuts remain, the four defaults are restored", now = { AnywhereLook(it).shortcuts.joinToString(",") { action -> action.name } }))
+        flag("anywhere.tiny_idle", AnywhereLook.FILE, "tinyIdle", false)
+        number("anywhere.idle_size", AnywhereLook.FILE, "idleSize", percent(IdleBubbleLook.SIZE), IdleBubbleLook.DEFAULT_SIZE, "Visual scale only; the touch target stays the same")
+        number("anywhere.idle_seconds", AnywhereLook.FILE, "idleSeconds", Takes.Number(IdleBubbleLook.SECONDS,"seconds"), IdleBubbleLook.DEFAULT_SECONDS)
+        add(Setting("anywhere.shortcuts", AnywhereLook.FILE, "shortcuts", Takes.Order(AnywhereAction.recorders.associate { plain(it.name) to it.name }, setOf("keyboard")), "", "Old keyboard shortcut is ignored; if no supported shortcuts remain, the four defaults are restored. Settings is always shown and is not a recording shortcut", now = { AnywhereLook(it).shortcuts.joinToString(",") { action -> action.name } }))
 
         // Looks
         choice("look.theme", "own.theme", "id", Takes.Choice(Themes.plain(c).associate { it.id to it.id }), GoogleThemes.PHONE)
         choice("look.shade", "own.theme", "shade", numbered<Shade>(), Shade.Automatic.ordinal)
-        choice("look.font", LOOK, "font", named<KeyFont>(), KeyFont.Google.name, "The smart ones, such as geist_everything, also mark up what is dictated on h4x’s home", now = { KeyLook(it).font.name })
+        choice("look.font", LOOK, "font", named<KeyFont>(), KeyFont.Google.name, "The smart ones, such as geist_everything, also mark up what is dictated on h4x’s home. Public Sans, Open Runde and Cal Sans Text UI are licensed optional downloads; their saved choices use the bundled default font until installed. No Apple system font is included", now = { KeyLook(it).font.name })
         number("look.font_weight", LOOK, "weight", Takes.Number(KeyLook.WEIGHTS, ""), KeyLook.REGULAR, "400 is regular, 700 bold. A font without it uses its nearest")
         number("look.letter_size", LOOK, "letters", percent(KeyLook.SIZES), 100)
         choice("look.icons", LOOK, "icons", named<Icons>(), Icons.Google.name, now = { KeyLook(it).icons.name })
@@ -276,6 +281,7 @@ internal object SettingsSchema {
         choice("look.background", LOOK, "ground", Takes.Choice(mapOf("plain" to Ground.Plain.ordinal, "gradient" to Ground.Gradient.ordinal), mapOf(Ground.Photo.ordinal to "photo")), Ground.Plain.ordinal)
         choice("look.phone_palette", LOOK, "phonePalette", named<PhonePalette>(), PhonePalette.Off.name, "Keyboard-local palette only; explicit key colours still win")
         flag("look.phone_uniform_caps", LOOK, "phoneUniformCaps", false)
+        flag("look.phone_custom_finish", LOOK, "phoneCustomFinish", false, "Uses saved corners, depth and strength within uniform caps")
         flag("look.phone_icons", LOOK, "phoneIcons", false, "Independent original rounded icon set; keeps the selected key shape and palette")
         flag("look.phone_compact_row", LOOK, "phoneCompactRow", false, "Standard plain letters only; preserves dedicated voice and punctuation keys, split, secure and address fields")
         flag("look.phone_equal_slots", LOOK, "phoneEqualSlots", false)
@@ -283,6 +289,8 @@ internal object SettingsSchema {
         flag("look.phone_rounded_top", LOOK, "phoneRoundedTop", false)
         flag("look.phone_emoji_search_first", LOOK, "phoneEmojiSearchFirst", false)
         choice("look.typing_buddy", LOOK, "typingBuddy", named<TypingBuddy>(), TypingBuddy.Off.name, "Decorative reactions only; off in protected fields")
+        flag("look.buddy_microphone", LOOK, "buddyMicrophone", false, "Use the selected companion on the existing dictation button instead of a separate perch")
+        flag("look.buddy_typing_effects", LOOK, "buddyTypingEffects", true, "Keep the companion visible without reactions to key presses; independent of microphone mode")
         choice("look.background_scene", LOOK, "backgroundScene", named<BackgroundScene>(), BackgroundScene.Off.name)
         number("look.scene_speed", LOOK, "sceneSpeed", percent(25..200), 100)
         number("look.scene_strength", LOOK, "sceneStrength", percent(0..100), 75)
@@ -367,13 +375,28 @@ internal object SettingsSchema {
         number("voice.fall", MOVES, "sceneDecay", percent(35..200), 100)
         flag("voice.upside_down", MOVES, "sceneMirror", false)
         flag("voice.floating_control", MOVES, "floatingVoice", false, "Show one optional floating microphone instead of the idle bar mic; hold and drag to move")
+        flag("voice.floating_tiny_idle", MOVES, "floatingTinyIdle", false)
+        number("voice.floating_idle_size", MOVES, "floatingIdleSize", percent(IdleBubbleLook.SIZE), IdleBubbleLook.DEFAULT_SIZE, "Visual scale only; the touch target stays the same")
+        number("voice.floating_idle_seconds", MOVES, "floatingIdleSeconds", Takes.Number(IdleBubbleLook.SECONDS,"seconds"), IdleBubbleLook.DEFAULT_SECONDS)
         number("voice.floating_size", MOVES, "floatingSize", percent(FloatingLook.SIZE), FloatingLook.DEFAULT_SIZE, "Explicit floating body size; touch targets stay at least 48dp")
         number("voice.floating_width", MOVES, "floatingWidth", percent(FloatingLook.WIDTH), FloatingLook.DEFAULT_WIDTH, "Active floating dictation width; collapsed-bar pinch stays independent")
         number("voice.floating_rail_height", MOVES, "floatingRailHeight", Takes.Number(FloatingLook.RAIL_HEIGHT, "dp"), FloatingLook.DEFAULT_RAIL_HEIGHT, "Visual height inside independent 48dp touch targets")
         number("voice.floating_rail_text", MOVES, "floatingRailText", percent(FloatingLook.TEXT_SIZE), 100)
         choice("voice.floating_rail_shape", MOVES, "floatingRailShape", named<FloatingRailShape>(), FloatingRailShape.Capsule.name)
         flag("voice.floating_rail_transition", MOVES, "floatingRailTransition", true)
+        choice("voice.floating_controls_shape", MOVES, "floatingControlShape", named<FloatingControlShape>(), FloatingControlShape.Matched.name)
+        number("voice.compact_text_size", MOVES, "compactTextSize", percent(85..140), 100)
+        choice("voice.compact_text_font", MOVES, "compactTextFont", named<CompactWordsFont>(), CompactWordsFont.Keyboard.name)
+        choice("voice.compact_text_weight", MOVES, "compactTextWeight", named<CompactWordsWeight>(), CompactWordsWeight.Follow.name)
+        choice("voice.compact_text_color", MOVES, "compactTextColor", named<CompactWordsColor>(), CompactWordsColor.Ink.name)
+        number("voice.compact_text_opacity", MOVES, "compactTextOpacity", percent(70..100), 100, "Raised if needed to keep the recognized words legible")
+        choice("voice.compact_text_align", MOVES, "compactTextAlign", named<CompactWordsAlign>(), CompactWordsAlign.Start.name)
+        choice("voice.compact_text_motion", MOVES, "compactTextMotion", named<CompactWordsMotion>(), CompactWordsMotion.Still.name)
         number("voice.floating_opacity", MOVES, "floatingOpacity", percent(FloatingLook.OPACITY), FloatingLook.DEFAULT_OPACITY, "Floating microphone and undocked collapsed bar surface opacity; labels and icons stay opaque")
+        choice("read_aloud.motion", MOVES, "readMotion", named<ReadMotion>(), ReadMotion.Glow.name)
+        choice("read_aloud.shape", MOVES, "readShape", named<ReadRailShape>(), ReadRailShape.Capsule.name)
+        choice("read_aloud.color", MOVES, "readColor", named<ReadColor>(), ReadColor.Accent.name)
+        number("read_aloud.text_size", MOVES, "readTextSize", percent(ReadLook.TEXT_SIZE), 100)
         flag("live_text.enabled", MOVES, "liveWords", true)
         choice("live_text.style", MOVES, "liveStyle", options("rise", "fade", "float", "pop", "drift", "plain"), 0)
         choice("live_text.position", MOVES, "livePosition", options("top", "middle", "bottom"), 0)

@@ -66,12 +66,12 @@ internal object TwoLanguages {
         val words = WORD.findAll(text).map { it.value.lowercase().replace('’', '\'') }.take(60).toList()
         val fits = among.mapNotNull { one ->
             val code = one.layout?.takeIf { it.hasModel }?.layoutCode ?: return@mapNotNull null
-            val model = TypingModel.sharedAsset(context.assets, code)
+            val model = LeanTyping.available(context,code)?:return first
             one to words.sumOf { cost(model, it) }
         }
         val best = fits.minByOrNull { it.second } ?: return first
         // Words that no list has are of the one language without a list, if there is just one.
-        val strange = words.count { word -> fits.none { TypingModel.sharedAsset(context.assets, it.first.layout!!.layoutCode).index(word) >= 0 } }
+        val strange = words.count { word -> fits.none { (LeanTyping.available(context,it.first.layout!!.layoutCode)?.index(word)?:-1) >= 0 } }
         if (strange * 2 > words.size) return among.singleOrNull { one -> fits.none { it.first == one } } ?: first
         val own = fits.firstOrNull { it.first == first }?.second ?: return if (strange * 5 <= words.size) best.first else first
         return if (own - best.second > 3.0) best.first else first

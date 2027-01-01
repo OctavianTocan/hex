@@ -51,6 +51,36 @@ val keyboardLabels by tasks.registering(KeyboardLabels::class) {
     resources.set(layout.buildDirectory.dir("generated/keyboardLabels/res"))
 }
 
+// A generated model copied from the exact previous builder is still checked
+// against the same immutable upstream pin. Reuse verified bytes, not a
+// second network download merely because the Gradle task history is new.
+fun exactCachedAsset(file: java.io.File, sha: String): Boolean {
+    if (!file.isFile) return false
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(65536)
+        while (true) { val n = input.read(buffer); if (n < 0) break; if (n > 0) digest.update(buffer, 0, n) }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) } == sha
+}
+
+// Gradle may clear a task's declared outputs before re-running the action.
+// This optional verified build-input cache is deliberately outside those
+// outputs, not in any APK source set. Both the cached input and copy must
+// match the exact build pin before the ordinary task considers it ready.
+val verifiedModelCache = layout.buildDirectory.dir("verified-model-cache")
+fun copyExactCachedAsset(cache: java.io.File, target: java.io.File, sha: String): Boolean {
+    if (!exactCachedAsset(cache, sha)) return false
+    target.parentFile.mkdirs()
+    val part = Files.createTempFile(target.parentFile.toPath(), "verified-model", ".part")
+    try {
+        Files.copy(cache.toPath(), part, StandardCopyOption.REPLACE_EXISTING)
+        check(exactCachedAsset(part.toFile(), sha)) { "Verified model copy checksum mismatch" }
+        Files.move(part, target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        return true
+    } finally { Files.deleteIfExists(part) }
+}
+
 // Resolved at build time only. A clean install works with airplane mode on.
 val modelAssets = layout.buildDirectory.dir("generated/whisper/assets")
 val modelRevision = "5359861c739e955e79d9a303bcbc70fb988958b1"
@@ -63,6 +93,7 @@ val prepareSpeechModel by tasks.registering {
     outputs.file(destination)
     doLast {
         val file = destination.get().asFile
+        if (exactCachedAsset(file, modelSha256) || copyExactCachedAsset(verifiedModelCache.get().asFile.resolve("whisper-tiny.bin"), file, modelSha256)) return@doLast
         file.parentFile.mkdirs()
         val part = Files.createTempFile(file.parentFile.toPath(), "whisper", ".part")
         try {
@@ -104,12 +135,14 @@ val prepareSmallSpeech by tasks.registering {
     doLast {
         for ((name, from) in files) {
             val (url, sha256) = from
+            val file = smallAssets.get().asFile.resolve(name)
+            if (exactCachedAsset(file, sha256) || copyExactCachedAsset(verifiedModelCache.get().asFile.resolve(name), file, sha256)) continue
             val connection = URI(url).toURL().openConnection().apply { connectTimeout = 30_000; readTimeout = 120_000 }
             val bytes = connection.getInputStream().use { it.readBytes() }
             check(MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) } == sha256) {
                 "Checksum mismatch: $name"
             }
-            smallAssets.get().asFile.resolve(name).also { it.parentFile.mkdirs() }.writeBytes(bytes)
+            file.also { it.parentFile.mkdirs() }.writeBytes(bytes)
         }
     }
 }
@@ -124,6 +157,75 @@ val prepareDictationSounds by tasks.registering(Sync::class) {
         sets.forEach { set -> sounds.forEach { include("$set/$it.wav") } }
     }
     into(soundAssets.map { it.dir("sounds") })
+}
+
+// Opt-in source only for evaluated own-package candidates. The ordinary
+// assembleOwn/full release remains unchanged when these properties are absent.
+val ownLeanData = providers.gradleProperty("ownLeanData").map(String::toBooleanStrict).orElse(false)
+val ownCompressNative = providers.gradleProperty("ownCompressNative").map(String::toBooleanStrict).orElse(false)
+val ownCompressDex = providers.gradleProperty("ownCompressDex").map(String::toBooleanStrict).orElse(false)
+val ownFeatureStarter = providers.gradleProperty("ownFeatureStarter").map(String::toBooleanStrict).orElse(false)
+check(!ownFeatureStarter.get() || ownLeanData.get()) { "Feature starter requires the exact lean-data candidate." }
+val featureStage = providers.gradleProperty("ownFeatureStage")
+val featureRevision = providers.gradleProperty("ownFeatureRevision")
+check(!ownFeatureStarter.get() || featureStage.isPresent && featureRevision.isPresent) { "Starter requires an exact normally verified full package native stage and revision." }
+check(!ownFeatureStarter.get() || providers.gradleProperty("ownEars").isPresent && providers.gradleProperty("ownChangelog").isPresent) { "Starter keeps the exact Blood engine configuration and release changelog." }
+val featureGroups = mapOf(
+    "speech_core" to listOf("libhexspeech.so","libears.so","libearsbase.so","libhexears.so","libhexearsbase.so"),
+    "speech_extra" to listOf("libhexenglish.so"), "freya" to listOf("libhexfreya.so"),
+    "voice" to listOf("libhexvoice.so"), "local_language" to listOf("libhexwords.so"),
+    "annotation" to listOf("libhexannotate.so"))
+val verifyFeatureStage by tasks.registering {
+    onlyIf { ownFeatureStarter.get() }
+    doLast {
+        val stage = file(featureStage.get())
+        val json = groovy.json.JsonSlurper().parse(stage.resolve("native-stage.json")) as Map<*,*>
+        check((json["schema"] as Number).toInt()==1 && json["package"]=="com.octaviantocan.hex")
+        check((json["versionCode"] as Number).toInt()==providers.gradleProperty("ownBuild").get().toInt() && json["versionName"]==providers.gradleProperty("ownName").get() && json["revision"]==featureRevision.get())
+        val groups=json["groups"] as Map<*,*>
+        check(groups.keys==featureGroups.keys)
+        for ((group,names) in featureGroups) {
+            val rows=(groups[group] as List<*>).map { it as Map<*,*> }
+            check(rows.map { it["name"] }.toSet()==names.toSet() && rows.size==names.size)
+            val dir=stage.resolve("$group/arm64-v8a")
+            check(dir.list().orEmpty().toSet()==names.toSet())
+            for (row in rows) {
+                val binary=dir.resolve(row["name"] as String)
+                check(binary.isFile && binary.length()==(row["size"] as Number).toLong())
+                val digest=MessageDigest.getInstance("SHA-256")
+                binary.inputStream().use { input -> val buffer=ByteArray(65536); while(true){val n=input.read(buffer);if(n<0)break;if(n>0)digest.update(buffer,0,n)} }
+                check(digest.digest().joinToString(""){"%02x".format(it)}==row["sha256"])
+            }
+        }
+    }
+}
+val leanPaths = file("src/main/assets/lean-data.tsv").readLines().map { it.split('\t')[1] }.toSet()
+val optionalFontPins = file("src/main/assets/optional-fonts.tsv").readLines().map { it.split('\t') }
+val leanFonts = optionalFontPins.filter { it[0] == "resource" }.map { it[1] }.toSet()
+val leanSmart = optionalFontPins.filter { it[0] == "smart" }.map { "smart/${it[1]}.ttf" }.toSet()
+val leanAssets = layout.buildDirectory.dir("generated/lean-own/assets")
+val leanResources = layout.buildDirectory.dir("generated/lean-own/res")
+val prepareLeanAssets by tasks.registering(Sync::class) {
+    // Only the actual signed-data manifest and deliberate optional font/sound
+    // classes; keep core defaults, safety dictionary list, labels and licenses.
+    from(file("src/main/assets")) { exclude(leanPaths + leanSmart + "tonette.bin") }
+    from(soundAssets) { exclude(leanPaths) }
+    dependsOn(prepareDictationSounds)
+    into(leanAssets)
+}
+val prepareLeanResources by tasks.registering(Sync::class) {
+    from(file("src/main/res")) { exclude(leanFonts.map { "font/$it.ttf" }) }
+    into(leanResources)
+    inputs.file("src/main/assets/optional-fonts.tsv")
+    // Keep every R.font name valid without a dummy binary face. PackagedFonts
+    // explicitly rejects an XML resource as actual font bytes, then uses a
+    // verified private face or the real core fallback without changing choice.
+    doLast {
+        val directory = leanResources.get().asFile.resolve("font")
+        directory.mkdirs()
+        for (name in leanFonts) directory.resolve("$name.xml").writeText(
+            """<font-family xmlns:android="http://schemas.android.com/apk/res/android"><font android:font="@font/font_google" android:fontStyle="normal" android:fontWeight="400" /></font-family>""")
+    }
 }
 
 // Resolve the key relative to its private properties file, never to a checked-in path.
@@ -187,6 +289,8 @@ android {
         // Labs › Diagnostics: Hex Preview and debug builds (below), never the Play release.
         buildConfigField("boolean", "DIAGNOSTICS", "false")
         buildConfigField("boolean", "EARS", "${providers.gradleProperty("ownEars").isPresent}")
+        buildConfigField("boolean", "OWN_FEATURE_STARTER", "${ownFeatureStarter.get()}")
+        buildConfigField("boolean", "OWN_LEAN_DATA", "${ownLeanData.get()}")
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild.cmake {
             arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
@@ -253,13 +357,25 @@ android {
     sourceSets["debug"].assets.srcDir("src/diagnostics/assets")
     sourceSets["preview"].assets.srcDir("src/diagnostics/assets")
     packaging.resources.excludes += "DebugProbesKt.bin"
+    if (ownFeatureStarter.get()) {
+        dynamicFeatures += featureGroups.keys.map { ":$it" }
+        // Bundletool makes one base APK and six independent feature APKs;
+        // no required language/density/ABI config split strands the starter.
+        bundle { language { enableSplit = false }; density { enableSplit = false }; abi { enableSplit = false } }
+        packaging.jniLibs.excludes += featureGroups.values.flatten().map { "**/$it" }
+    }
     buildFeatures { compose = true; buildConfig = true }
     // TypingModel.asset maps each typing file through openFd, which fails on a compressed asset (TypingAssetsTest).
     // Labs › Dictation sounds hands SoundPool each sound through openFd too.
     androidResources { noCompress += listOf("bin", "hextm", "valid", "capitals", "spellings", "wav") }
-    sourceSets["main"].assets.srcDir(modelAssets)
-    sourceSets["main"].assets.srcDir(smallAssets)
-    sourceSets["main"].assets.srcDir(soundAssets)
+    if (ownLeanData.get()) {
+        sourceSets["main"].assets.setSrcDirs(listOf(leanAssets))
+        sourceSets["main"].res.setSrcDirs(listOf(leanResources))
+    } else {
+        sourceSets["main"].assets.srcDir(modelAssets)
+        sourceSets["main"].assets.srcDir(smallAssets)
+        sourceSets["main"].assets.srcDir(soundAssets)
+    }
     if (providers.gradleProperty("ownChangelog").isPresent) {
         sourceSets["own"].assets.srcDir(layout.buildDirectory.dir("generated/own-changelog"))
     }
@@ -281,6 +397,10 @@ androidComponents {
     onVariants(selector().withBuildType("own")) { variant ->
         variant.sources.res?.addGeneratedSourceDirectory(keyboardLabels, KeyboardLabels::resources)
         variant.applicationId.set("com.octaviantocan.hex")
+        // AGP's normal compressed native/Dex APK packaging; neither is an
+        // unsigned ZIP mutation. Separate explicit experiments, default off.
+        if (ownCompressNative.get()) variant.packaging.jniLibs.useLegacyPackaging.set(true)
+        if (ownCompressDex.get()) variant.packaging.dex.useLegacyPackaging.set(true)
         variant.outputs.forEach { it.versionCode.set(ownBuild); it.versionName.set(ownName) }
     }
     onVariants(selector().withBuildType("preview")) { variant ->
@@ -319,7 +439,23 @@ val verifyTypingModels by tasks.registering {
         }
     }
 }
-tasks.named("preBuild").configure { dependsOn(prepareSpeechModel, prepareSmallSpeech, prepareDictationSounds, verifyInter, verifyTypingModels) }
+tasks.named("preBuild").configure {
+    if (ownLeanData.get()) dependsOn(prepareLeanAssets,prepareLeanResources,verifyInter,verifyTypingModels)
+    else dependsOn(prepareSpeechModel,prepareSmallSpeech,prepareDictationSounds,verifyInter,verifyTypingModels)
+    if (ownFeatureStarter.get()) dependsOn(verifyFeatureStage)
+}
+// Do not accidentally create a Play/preview/debug package with experimental
+// own data settings. The ordinary published full source path uses no flags.
+if (ownLeanData.get() || ownCompressNative.get() || ownCompressDex.get() || ownFeatureStarter.get()) {
+    gradle.taskGraph.whenReady {
+        check(allTasks.none { task -> task.project.path == ":app" && task.name.matches(Regex("(?:assemble|bundle|package)(?:Debug|Release|Preview).*")) }) {
+            "Lean/compression candidate properties are for own packages only."
+        }
+        if(ownFeatureStarter.get())check(allTasks.none { task->task.project.path==":app"&&task.name=="assembleOwn" }) {
+            "Use the standard starter bundle/package-set workflow, never a base-only assembleOwn."
+        }
+    }
+}
 // Every native library the APK ships, Hex's own and AndroidX's prebuilt ones, gets the check Hex's get when they are built
 // (src/main/cpp/check-imports.cmake): no call that starts, replaces or traces a process or loads a shared object, and
 // nothing exported but JNI entry points.

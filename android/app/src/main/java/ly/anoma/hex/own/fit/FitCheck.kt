@@ -4,12 +4,14 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.compose.runtime.*
 import ly.anoma.hex.BuildConfig
+import ly.anoma.hex.R
 import ly.anoma.hex.typing.*
 
 /** Exists only while the guided Settings screen is open. No preferences, event
  * history, or connection to ordinary editors. Only the unfinished decoder word
  * and fixed totals survive a tap. */
-internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: Boolean) {
+internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: Boolean, val keyLayout: ThumbLayout) {
+    private val strings=context.applicationContext
     companion object {
         const val OPTION = "h4x.fit.exercise"
         var active: FitCheck? = null
@@ -20,16 +22,25 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
         private val spanishWords = listOf("barco","silla","perro","verde","noche","leche","papel","fruta","libro","plato",
             "reloj","dulce","cielo","campo","tarde","lugar","queso","playa","arena","flores","monte","negro","salto",
             "viaje","puerta","carta","tierra","lunes","plaza","ramas","casas","verde","fuego","calle","bolsa","coche",
-            "lento","rueda","nuevo","llave","huevo","mundo","vasos","pared","rocas","hojas","manos","solar","grano","nubes")
+            "lento","rueda","nuevo","llave","huevo","mundo","vasos","pared","rocas","hojas","manos","solar","grano","nubes",
+            "niño","niña","caña","leña","sueño","otoño","piña","daño","baño","uñas","araña","moño",
+            "pequeño","mañana","cumple","yegua","chico","zanja","puzzle","pollo","duque","juego","buzos","plumas",
+            "jardines","caracoles","desayuno","compañero","ventanas","campanas","montaña","cuaderno","golondrina")
     }
     enum class Mode(val label: String, val fit: Boolean, val refined: Boolean, val adaptive: Boolean) {
         Standard("Standard",false,false,false), Centers("Standard + Adaptive",false,false,true),
         Saved("Practice",true,false,false), Both("Practice + Adaptive",true,false,true),
         Refined("Refined",true,true,false), All("Refined + Adaptive",true,true,true)
     }
+    private fun modeTitle(mode:Mode)=strings.getString(when(mode){
+        Mode.Standard->R.string.fit_mode_standard;Mode.Centers->R.string.fit_mode_centers
+        Mode.Saved->R.string.fit_mode_saved;Mode.Both->R.string.fit_mode_both
+        Mode.Refined->R.string.fit_mode_refined;Mode.All->R.string.fit_mode_all
+    })
     private class Counts {
         var taps = 0
         var hits = 0
+        var rawHits = 0
         var words = 0
         var before = 0
         var after = 0
@@ -47,27 +58,30 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
         var unavailable = ""
         val samples = IntArray(3)
         val misses = IntArray(3)
+        val rawMisses = IntArray(3)
         val left = IntArray(3)
         val right = IntArray(3)
-        fun summary() = buildString {
+        fun summary(context:Context) = buildString {
             if (unavailable.isNotEmpty()) append("$unavailable. ")
-            if (taps == 0) { append("No scored taps."); return@buildString }
-            append("First choices $hits/$taps. Exact words before Space $before/$words, after $after/$words. ")
-            append("Rescued $rescued, regressed $regressed, still wrong ${words-after-regressed}. ")
-            append("$deletes Backspaces (${100*deletes/taps} per 100 taps), $retries retries, $skipped skipped. ")
+            if (taps == 0) { append(context.getString(R.string.fit_result_no_taps)); return@buildString }
+            append(context.getString(R.string.fit_result_raw,rawHits,taps)).append(' ')
+            append(context.getString(R.string.fit_result_exact,hits,taps,before,words,after)).append(' ')
+            append(context.getString(R.string.fit_result_rescues,rescued,regressed,words-after-regressed)).append(' ')
+            append(context.getString(R.string.fit_result_retries,deletes,100*deletes/taps,retries,skipped)).append(' ')
             if (compared > 0) {
-                append("On the same $compared taps, drawn keys got $drawnHits right, practice $savedHits, applied targets $refinedHits. ")
-                append("Compared with drawn keys on this board, fit helped $helped and hurt $hurt.")
+                append(context.getString(R.string.fit_result_compare,compared,drawnHits,savedHits,refinedHits)).append(' ')
+                append(context.getString(R.string.fit_result_compare_effect,helped,hurt))
             }
-            for (r in 0..2) if (samples[r] >= 20) {
-                append("\n${listOf("Left","Middle","Right")[r]} · ${misses[r]}/${samples[r]} misses")
-                append(" · ← ${left[r]} left, → ${right[r]} right")
+            for (r in 0..2) {
+                val label = context.getString(listOf(R.string.fit_region_left,R.string.fit_region_middle,R.string.fit_region_right)[r])
+                if (samples[r] >= 20) append('\n').append(context.getString(R.string.fit_check_raw_region,label,rawMisses[r],misses[r],samples[r],left[r],right[r]))
+                else append('\n').append(context.getString(R.string.fit_check_minimum,label))
             }
         }
     }
     val revision = profiles.revision
     val profile = profiles.remembered
-    val fit = profiles.load(profile)
+    val fit = profiles.load(profile,keyLayout)
     val profileId = profiles.id(profile)
     val trained = profile.isNotEmpty() && fit.mode == 0 && fit.trained
     val model = AdaptiveTouchModel.from(AdaptiveTouchStore.get(context).model.serialized())?.let {
@@ -78,8 +92,35 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
         val offset = it.indices.random()
         (it.drop(offset)+it.take(offset)).let { order -> if (kotlin.random.Random.nextBoolean()) order else order.reversed() }
     }
-    private val pool = (if (spanish) spanishWords else english).distinct().shuffled()
-    private val comparison = pool.take(6)
+    private val pool = (if (spanish) spanishWords else english).distinct()
+        .filter { word -> word.all { it in keyLayout.letters } }.shuffled()
+    // Direct Spanish keys include Ñ. The secondary Spanish dictionary on an
+    // English board can use only its actual unheld letters. Choose enough
+    // direct positions for each reach zone, with a bounded exercise length.
+    private val comparison = if (spanish || keyLayout == ThumbLayout.Spanish) balanced(pool) else pool.take(6)
+    private fun balanced(words: List<String>): List<String> {
+        val remaining = words.toMutableList()
+        val totals = IntArray(3)
+        val chosen = mutableListOf<String>()
+        if (spanish && keyLayout == ThumbLayout.Spanish) {
+            remaining.firstOrNull { 'ñ' in it }?.let { word ->
+                chosen.add(word)
+                remaining.remove(word)
+                for (c in word) totals[keyLayout.region(c)]++
+            }
+        }
+        while (remaining.isNotEmpty() && chosen.size < 18 && (chosen.size < 6 || totals.any { it < 20 })) {
+            val word = remaining.maxByOrNull { candidate ->
+                val counts = IntArray(3)
+                for (c in candidate) counts[keyLayout.region(c)]++
+                (0..2).sumOf { minOf(counts[it],(20-totals[it]).coerceAtLeast(0)) }
+            } ?: break
+            chosen.add(word)
+            remaining.remove(word)
+            for (c in word) totals[keyLayout.region(c)]++
+        }
+        return chosen
+    }
     private var prompts = comparison
     private var block by mutableIntStateOf(0)
     private var index by mutableIntStateOf(0)
@@ -93,11 +134,11 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
     }
     val done get() = if (extra) index >= prompts.size else block >= modes.size
     val prompt get() = prompts.getOrNull(index).orEmpty()
-    val progress get() = if (extra) "Extra practice" else "Block ${block+1}/${modes.size} · ${mode.label}"
+    val progress get() = if (extra) strings.getString(R.string.fit_exercise_extra) else strings.getString(R.string.fit_exercise_block,block+1,modes.size,modeTitle(mode))
     private val score get() = if (extra) extraCounts else counts.getValue(mode)
     var word: TypingWord? = null
         private set
-    var explanation by mutableStateOf("Tap a boundary to see how this board reads it.")
+    var explanation by mutableStateOf(strings.getString(R.string.fit_exercise_boundary))
     var exploring by mutableStateOf(true)
     var position by mutableIntStateOf(0)
     var refresh: (() -> Unit)? = null
@@ -119,33 +160,33 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
         val plane = grid.plane ?: return
         val previous = currentLayout
         if (previous != null && previous != plane.key) {
-            explanation = "Keyboard size changed. Cancel and start a separate check."
+            explanation = strings.getString(R.string.fit_exercise_size)
             return
         }
         if (mode.fit) layout = plane.key else standardLayout = plane.key
         if (mode.fit) {
-            val shape = geometry ?: return unavailable("Practice unavailable on this board")
+            val shape = geometry ?: return unavailable(strings.getString(R.string.fit_exercise_unavailable))
             if (evidence == null) {
                 frozenGeometry = shape
-                evidence = ly.anoma.hex.own.FitEvidence.snapshot(context,profileId,shape)
+                evidence = ly.anoma.hex.own.FitEvidence.snapshot(context,profileId,shape,keyLayout)
             }
             if (frozenGeometry != shape) return
             if (!exploring && mode.refined && evidence?.hasApplied != true)
-                return unavailable("No promoted refinement for this size")
+                return unavailable(strings.getString(R.string.fit_exercise_no_refine))
         }
         if (word != null) return
         val w = createWord() ?: run {
-            explanation = "Waiting for the typing model. Tap a key when it is ready."
+            explanation = strings.getString(R.string.fit_exercise_wait_model)
             return
         }
         val language = if (spanish) "es" else "en"
         if (w.decoder.model.language != language && w.twin?.decoder?.model?.language != language) {
-            explanation = "This prompt language needs its typing dictionary. Choose a matching keyboard language first."
+            explanation = strings.getString(R.string.fit_exercise_wrong_language)
             return
         }
         if (mode.adaptive) {
             if (model?.personal(grid) == null)
-                return unavailable("No active Adaptive touch centers for this layout")
+                return unavailable(strings.getString(R.string.fit_exercise_no_centers))
             w.adaptive = model
         }
         word = w
@@ -155,7 +196,7 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
         word?.reset(); word = null
         exploring = false
         began = SystemClock.elapsedRealtime()
-        explanation = "Type with both thumbs at your usual speed. Press Space after each word."
+        explanation = strings.getString(R.string.fit_exercise_type)
         refresh?.invoke()
     }
     fun ignore(reason: String) {
@@ -163,24 +204,20 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
         if (!exploring) score.retries++
         explanation = reason
     }
-    private fun region(c: Char): Int = when (c) {
-        in "qweasdzx" -> 0
-        in "iopklm" -> 2
-        else -> 1
-    }
+    private fun region(c: Char): Int = keyLayout.region(c)
     fun letter(raw: Char, saved: Char?, applied: Char?, winner: Char, grid: KeyGrid, x: Double, y: Double, redirected: Boolean) {
         val w = word ?: return
-        val drawn = if (mode.fit && fit.hasManualLayout) "Manual" else "Drawn"
-        fun name(c: Char?) = when (c) { null -> "unavailable"; ' ' -> "Space"; else -> c.toString() }
+        val drawn = if (mode.fit && fit.hasManualLayout) strings.getString(R.string.fit_exercise_manual) else strings.getString(R.string.fit_exercise_key_drawn)
+        fun name(c: Char?) = when (c) { null -> strings.getString(R.string.fit_exercise_na); ' ' -> strings.getString(R.string.fit_exercise_space); else -> c.toString() }
         val reason = when {
-            winner != raw && !redirected -> "The word so far favored a neighbor."
-            redirected -> "The touch target reached a neighbor."
-            saved == null -> "This block uses Standard."
-            else -> "The drawn key kept the tap."
+            winner != raw && !redirected -> strings.getString(R.string.fit_exercise_neighbor)
+            redirected -> strings.getString(R.string.fit_exercise_reach_neighbor)
+            saved == null -> strings.getString(R.string.fit_exercise_standard)
+            else -> strings.getString(R.string.fit_exercise_drawn)
         }
-        explanation = "$drawn $raw · practice ${name(saved)} · refined ${name(applied)} · first choice ${name(winner)}. $reason"
+        explanation = strings.getString(R.string.fit_exercise_choice,drawn,raw.toString(),name(saved),name(applied),name(winner),reason)
         if (exploring) return
-        val expected = prompt.getOrNull(position) ?: return ignore("Press Space or undo the last letter.")
+        val expected = prompt.getOrNull(position) ?: return ignore(strings.getString(R.string.fit_exercise_space_undo))
         lastSkip = null
         val s = pendingScore
         val r = region(expected)
@@ -197,6 +234,7 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
         fun count(delta: Int) {
             s.taps += delta
             if (hit) s.hits += delta
+            if (drawnHit) s.rawHits += delta
             if (hasPair) {
                 s.compared += delta
                 if (drawnHit) s.drawnHits += delta
@@ -207,13 +245,14 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
             if (hurt) s.hurt += delta
             s.samples[r] += delta
             if (!hit) s.misses[r] += delta
+            if (!drawnHit) s.rawMisses[r] += delta
             if (direction < 0) s.left[r] += delta
             if (direction > 0) s.right[r] += delta
         }
         if (first) { count(1); firstCorrect = firstCorrect && hit; scoredThrough++ }
         if (winner == ' ') {
             undo = { if (first) { count(-1); firstCorrect = prior; scoredThrough-- }; s.retries++ }
-            explanation = "That tap reached Space. Try the letter again."
+            explanation = strings.getString(R.string.fit_exercise_hit_space)
             return
         }
         w.letter(winner.toString(),x,y,grid,calibrated = redirected)
@@ -231,24 +270,25 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
         word?.pop()
         position--
         undo = null
-        explanation = "Retype this letter. The first choice still counts."
+        explanation = strings.getString(R.string.fit_exercise_retype)
     }
     fun retry() {
         if (undo == null && lastSkip == null) {
-            explanation = "Tap this letter again. No previous tap to undo."
+            explanation = strings.getString(R.string.fit_exercise_no_undo)
             return
         }
         (undo ?: lastSkip)?.invoke()
         undo = null
         lastSkip = null
-        explanation = "Try that position again."
+        explanation = strings.getString(R.string.fit_exercise_retry)
     }
     fun finish(final: String) {
         if (exploring || done) return
-        if (position != prompt.length) return ignore("Finish the word, or skip it if you lost your place.")
+        if (position != prompt.length) return ignore(strings.getString(R.string.fit_exercise_finish_word))
         val s = score
         s.taps += pendingScore.taps
         s.hits += pendingScore.hits
+        s.rawHits += pendingScore.rawHits
         s.compared += pendingScore.compared
         s.drawnHits += pendingScore.drawnHits
         s.savedHits += pendingScore.savedHits
@@ -258,6 +298,7 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
         for (r in 0..2) {
             s.samples[r] += pendingScore.samples[r]
             s.misses[r] += pendingScore.misses[r]
+            s.rawMisses[r] += pendingScore.rawMisses[r]
             s.left[r] += pendingScore.left[r]
             s.right[r] += pendingScore.right[r]
         }
@@ -269,11 +310,11 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
         if (!before && after) s.rescued++
         if (before && !after) s.regressed++
         explanation = when {
-            !before && after -> "Space repaired that word."
-            before && !after -> "Space changed a correct word."
-            !firstCorrect && before -> "You repaired that word before Space."
-            after -> "Correct on the first try."
-            else -> "That word was still different after Space."
+            !before && after -> strings.getString(R.string.fit_exercise_rescued)
+            before && !after -> strings.getString(R.string.fit_exercise_regressed)
+            !firstCorrect && before -> strings.getString(R.string.fit_exercise_manual_repaired)
+            after -> strings.getString(R.string.fit_exercise_correct)
+            else -> strings.getString(R.string.fit_exercise_wrong)
         }
         lastSkip = null
         advance()
@@ -330,36 +371,38 @@ internal class FitCheck(context: Context, profiles: ThumbProfiles, val spanish: 
     val canRepeat get() = !extra && uncertain() != null
     fun repeatRegion() {
         val (m,r) = uncertain() ?: return
-        prompts = pool.drop(comparison.size).sortedByDescending { word -> word.count { region(it) == r } }.take(3)
+        prompts = pool.filterNot { it in comparison }.sortedByDescending { word -> word.count { region(it) == r } }.take(3)
         extraMode = m
         index = 0
         extra = true
         lastSkip = null
-        explanation = "More ${listOf("left","middle","right")[r]} reaches. These stay separate from the comparison."
+        explanation = strings.getString(R.string.fit_exercise_more_region,strings.getString(listOf(R.string.fit_region_left,R.string.fit_region_middle,R.string.fit_region_right)[r]))
     }
     // Pool coarse reach counts only for a descriptive picture, never a setting recommendation.
     fun regions() = (0..2).map { r ->
         val n = modes.sumOf { counts.getValue(it).samples[r] }
         val misses = modes.sumOf { counts.getValue(it).misses[r] }
+        val rawMisses = modes.sumOf { counts.getValue(it).rawMisses[r] }
         val left = modes.sumOf { counts.getValue(it).left[r] }
         val right = modes.sumOf { counts.getValue(it).right[r] }
-        if (n < 20) null else Reach(n, misses, left, right)
+        if (n < 20) null else Reach(n, misses, left, right, rawMisses)
     }
-    data class Reach(val total: Int, val misses: Int, val left: Int, val right: Int)
+    data class Reach(val total: Int, val misses: Int, val left: Int, val right: Int, val rawMisses: Int)
 
     fun summary() = buildString {
-        append("Need more examples. One session cannot support a change. $seconds seconds.\n")
-        append("Only completed prompts count toward accuracy. First choices count each prompted position once. A rescue is a wrong word corrected by Space. A regression is the reverse.\n")
-        for (m in modes) append("\n${m.label}\n${counts.getValue(m).summary()}\n")
-        if (extra) append("\nExtra practice · ${extraMode.label}\n${extraCounts.summary()}")
+        append(strings.getString(R.string.fit_result_note,seconds)).append('\n')
+        append(strings.getString(R.string.fit_result_method)).append('\n')
+        for (m in modes) append("\n${modeTitle(m)}\n${counts.getValue(m).summary(strings)}\n")
+        if (extra) append("\n${strings.getString(R.string.fit_exercise_extra)} · ${modeTitle(extraMode)}\n${extraCounts.summary(strings)}")
     }
     fun report() = buildString {
         appendLine("h4x guided fit v1 · build ${BuildConfig.VERSION_CODE}")
-        appendLine(if (spanish) "Spanish prompts · English QWERTY" else "English prompts · English QWERTY")
+        appendLine("${if (spanish) "Spanish" else "English"} prompts · ${keyLayout.fingerprint}")
         appendLine("One session. Uncertainty unknown. Cells under 20 and complementary totals omitted.")
         for (m in modes) {
             val s = counts.getValue(m)
             if (s.taps >= 20) appendLine("${m.label} · ${s.taps} scored positions")
+            if (s.rawHits >= 20 && s.taps-s.rawHits >= 20) appendLine("${m.label} · physical keys ${s.rawHits}/${s.taps}")
             if (s.hits >= 20 && s.taps-s.hits >= 20) appendLine("${m.label} · first choices ${s.hits}/${s.taps}")
         }
     }

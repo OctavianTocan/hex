@@ -1,0 +1,5 @@
+<resources>
+    <string name="phone_custom_finish">Personalizar el acabado de las teclas uniformes</string>
+    <string name="phone_custom_finish_note">Usa el radio de las esquinas, la profundidad y la intensidad guardados y conserva la forma y el color uniformes. Solo se aplica con Teclas redondeadas uniformes activadas.</string>
+    <string name="phone_custom_finish_active">Se conservan la forma, el color y los iconos uniformes. Modifica las esquinas, la profundidad y la intensidad en Teclas.</string>
+</resources>

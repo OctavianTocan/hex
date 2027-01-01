@@ -16,7 +16,7 @@ internal object AnywhereFan {
     fun idle(body: Box) = Plan(body, body, emptyList())
 
     fun open(area: Area, body: Box, count: Int, tileW: Int, tileH: Int, gap: Int, radiusStep: Int, maxRadius: Int): Plan {
-        if (count !in 1..4 || tileW <= 0 || tileH <= 0 || gap < 0 || !inside(body, area)) return idle(body)
+        if (count !in 1..5 || tileW <= 0 || tileH <= 0 || gap < 0 || !inside(body, area)) return idle(body)
         val cx = body.x + body.w / 2.0
         val cy = body.y + body.h / 2.0
         val dx = area.x + area.w / 2.0 - cx
@@ -25,7 +25,7 @@ internal object AnywhereFan {
         val begin = maxOf(body.w,body.h) / 2 + minOf(tileW,tileH) / 2 + gap
         var best: Plan? = null; var bestScore = Double.MAX_VALUE
         val around = listOf(0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8)
-        val spreads=when(count){1->listOf(0);2->listOf(55,65,75);3->listOf(85,100,115,130);else->listOf(105,120,135,150)}
+        val spreads=when(count){1->listOf(0);2->listOf(55,65,75);3->listOf(85,100,115,130);4->listOf(105,120,135,150);else->listOf(130,145,160,175,190,205)}
         for (radius in begin..maxOf(begin,maxRadius) step radiusStep.coerceAtLeast(1)) for (offset in around) for(degrees in spreads) {
             val direction=preferred+offset*PI/8
             val spread=degrees*PI/180

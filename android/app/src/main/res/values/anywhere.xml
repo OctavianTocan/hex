@@ -12,7 +12,7 @@
     <string name="anywhere_notifications_note">A notification keeps the menu under your control, including its Hide action.</string>
     <string name="anywhere_tile">Add Quick Settings tile</string>
     <string name="anywhere_tile_note">Use Quick Settings edit to add H4X Anywhere and show or hide the menu from any app.</string>
-    <string name="anywhere_shortcuts">Radial shortcuts</string>
+    <string name="anywhere_shortcuts">Recording shortcuts</string>
     <string name="anywhere_move_note">Drag the button immediately to move it. Tap to open or close the shortcuts, or hold still, slide to an action and lift to choose it. Lift away from the actions to cancel. Recording controls keep the same position.</string>
     <string name="anywhere_copy">Copy</string>
     <string name="anywhere_launch_failed">Could not open that shortcut. Try again from the floating menu.</string>
@@ -28,4 +28,5 @@
     <string name="anywhere_dictation_stopped">Dictation was stopped because its controls were no longer available.</string>
     <string name="keyboard_continuation_unavailable">Dictation needs a visible microphone session and recording controls. Allow notifications or floating controls, then try again.</string>
     <string name="keyboard_continuation_stopped">Dictation stopped because microphone access or safe recording controls were no longer available.</string>
+    <string name="anywhere_settings_always">Settings is always available from the floating menu.</string>
 </resources>

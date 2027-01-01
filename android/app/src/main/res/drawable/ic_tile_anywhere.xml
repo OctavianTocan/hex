@@ -1,0 +1,7 @@
+<!-- One launcher, four radial tools. The outlined center is distinct from the filled tool faces. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.9"
+        android:pathData="M12,9.3 A2.7,2.7 0,1 0,12 14.7 A2.7,2.7 0,1 0,12 9.3 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M10,1.8 H14 Q15.5,1.8 15.5,3.3 V5 Q15.5,6.5 14,6.5 H10 Q8.5,6.5 8.5,5 V3.3 Q8.5,1.8 10,1.8 Z M19,8.5 H20.7 Q22.2,8.5 22.2,10 V14 Q22.2,15.5 20.7,15.5 H19 Q17.5,15.5 17.5,14 V10 Q17.5,8.5 19,8.5 Z M10,17.5 H14 Q15.5,17.5 15.5,19 V20.7 Q15.5,22.2 14,22.2 H10 Q8.5,22.2 8.5,20.7 V19 Q8.5,17.5 10,17.5 Z M3.3,8.5 H5 Q6.5,8.5 6.5,10 V14 Q6.5,15.5 5,15.5 H3.3 Q1.8,15.5 1.8,14 V10 Q1.8,8.5 3.3,8.5 Z"/>
+</vector>

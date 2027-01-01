@@ -43,6 +43,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     private val light = FrameLayout(context)
     private val rightFace = VoiceFace(context, VoiceShape.Scallop, context.hexColor(R.color.modifier))
     private val rightIcon = FinishIcon(context)
+    private val buddyMic = ly.anoma.hex.own.BuddyMicrophoneView(context)
     private val keyboardKey = key(VoiceFace(context, VoiceShape.Scallop, context.hexColor(R.color.modifier)), ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_keyboard)) },
         R.string.voice_bar_show_keyboard, expand, switch) { true }
     private val rightKey = key(rightFace, rightIcon, R.string.keyboard_hex, tap, change) { phase == SpeechPhase.Opening || phase == SpeechPhase.Listening }
@@ -104,6 +105,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
             rest.addView(undoChip, LayoutParams(dp(UNDO), dp(46), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(SIDE) })
         }
         addView(keyboardKey, LayoutParams(dp(SIDE), -1, Gravity.START))
+        rightKey.addView(buddyMic,LayoutParams(dp(38),dp(38),Gravity.CENTER))
         addView(rightKey, LayoutParams(dp(SIDE), -1, Gravity.END))
         addView(grip,LayoutParams(dp(44),dp(12),Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         scope.between(this, keyboardKey.getChildAt(0), rightKey.getChildAt(0))
@@ -157,11 +159,16 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         settle()
     }
 
-    fun externalControlsChanged(){rightKey.visibility=if(phase==SpeechPhase.Idle&&ly.anoma.hex.own.AnywhereLink.keyboardExternalControls)INVISIBLE else VISIBLE}
+    fun externalControlsChanged(){
+        rightKey.visibility=if(phase==SpeechPhase.Idle&&ly.anoma.hex.own.AnywhereLink.keyboardExternalControls)INVISIBLE else VISIBLE
+        val eligible=look.buddyMicActive&&(context as? HexKeyboard)?.engine?.companionField()==true
+        val decorated=buddyMic.present(phase,eligible&&rightKey.visibility==VISIBLE)
+        rightIcon.visibility=if(decorated)INVISIBLE else VISIBLE
+    }
 
     fun undo(offered: Boolean) { canUndo = offered; settle() }
     fun completed() = scope.completed(light)
-    fun setLevel(value: Float) = scope.push(value)
+    fun setLevel(value: Float) {scope.push(value);buddyMic.level(value)}
 
     /** The light uncovers it as it leaves. A note that needs reading comes before the others. */
     private fun settle() {

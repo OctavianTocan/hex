@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -224,28 +225,33 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                         model: ModelStore.State, download: () -> Unit, rowAction: () -> Unit,
                         language: PhoneLanguage) {
     val colors = MaterialTheme.colorScheme
+    val lean=ly.anoma.hex.own.LeanBootstrap.enabled
+    var modelPicker by rememberSaveable{mutableStateOf(false)}
+    val setupScroll=rememberScrollState();val modelScroll=rememberScrollState()
+    BackHandler(lean&&page==1&&modelPicker){modelPicker=false}
     var text by remember(page) { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
     Surface(Modifier.fillMaxSize()) {
         Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().fillMaxHeight().padding(horizontal = 24.dp)) {
                 Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (page == 2) IconButton(onClick = { go(1) }) {
+                    if (page == 2 || lean&&modelPicker) IconButton(onClick = { if(modelPicker)modelPicker=false else go(1) }) {
                         Icon(painterResource(ly.anoma.hex.own.KeyLook(androidx.compose.ui.platform.LocalContext.current).phoneIcon(R.drawable.ic_back)), stringResource(R.string.back), Modifier.size(22.dp))
                     } else {
-                        Icon(painterResource(R.drawable.hex_mark), null, Modifier.size(24.dp))
+                        Icon(painterResource(R.drawable.h4x_brand_mark), null, Modifier.size(24.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(if(lean&&modelPicker&&page==1)modelScroll else setupScroll)) {
                     if (page == 2) Practice(text, { text = it }, setup, choose, model)
+                    else if(lean&&modelPicker)ly.anoma.hex.own.ModelPage { modelPicker=false }
                     else {
                         // Moves on by itself once the last step is done here, as iPhone Hex's setup does
                         // (not when Back returns to a page that was already done).
                         var wasReady by remember { mutableStateOf(setup.ready) }
                         LaunchedEffect(setup.ready) {
-                            if (setup.ready && !wasReady) { delay(800); go(2) }
+                            if (!lean&&setup.ready && !wasReady) { delay(800); go(2) }
                             wasReady = setup.ready
                         }
                         Spacer(Modifier.height(20.dp))
@@ -264,16 +270,37 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                                 else -> R.string.setup_keyboard_off
                             }), setup.chosen)
                             HorizontalDivider(color = colors.outline)
-                            ModelRow(model, rowAction)
-                            HorizontalDivider(color = colors.outline)
-                            SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
+                            if(!lean){
+                                ModelRow(model, rowAction)
+                                HorizontalDivider(color = colors.outline)
+                                SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
+                            }
+                            ly.anoma.hex.own.LeanSetupChoices()
+                            if(lean){
+                                HorizontalDivider(color = colors.outline)
+                                val context=androidx.compose.ui.platform.LocalContext.current
+                                val speechPrefs=remember(context){SpeechPreferences(context)}
+                                val picked=ly.anoma.hex.own.Models.chosen(context)
+                                // Same real model hub and choice coordinator, never a second model setting.
+                                val route=ly.anoma.hex.own.speechRoute(speechPrefs)
+                                val nextModel=remember(ly.anoma.hex.own.OneModel.changes){ly.anoma.hex.own.OneModel.next(context,ly.anoma.hex.own.Task.Dictation)}
+                                val pendingName=nextModel?.let{id->if(id.isEmpty())stringResource(R.string.models_auto)else ly.anoma.hex.own.Models.all(context).firstOrNull{it.id==id}?.name}
+                                val note=listOfNotNull(route.reason?:stringResource(R.string.using_model,route.active),pendingName?.let{stringResource(R.string.one_next,it)}).joinToString("\n")
+                                Entry(stringResource(R.string.model_title),note,
+                                    value=if(picked.isEmpty())stringResource(R.string.models_auto)else ly.anoma.hex.own.Models.name(context),action={modelPicker=true},noteLines=Int.MAX_VALUE)
+                            }
+                            ly.anoma.hex.own.LeanSpeechReadiness()
+                            ly.anoma.hex.updates.Updates.ComponentsCard()
                         }
+                        if(lean)Detail(stringResource(R.string.lean_setup_download_later))
                         // Said before Android's own warning, which every keyboard gets, so it isn't a surprise.
                         if (setup.next == Next.Keyboard) Detail(stringResource(R.string.setup_keyboard_warning))
                         Spacer(Modifier.height(16.dp))
                     }
                 }
-                if (page == 2 && text.isBlank()) {
+                if(lean&&modelPicker&&page==1){
+                    TextButton(onClick={modelPicker=false},modifier=Modifier.align(Alignment.End)){Text(stringResource(R.string.back))}
+                }else if (page == 2 && text.isBlank()) {
                     TextButton(onClick = { keyboard?.hide(); go(3) }, modifier = Modifier.align(Alignment.End)) {
                         Text(stringResource(R.string.setup_skip))
                     }
@@ -282,8 +309,9 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                     Button(onClick = {
                         if (page == 2) { keyboard?.hide(); go(3) }
                         else {
-                            // The first tap starts the speech model's download, as Get started did.
-                            download()
+                            // Full builds keep their original first-tap download. A starter asks for
+                            // actual chosen component/model files separately, not 190MB automatically.
+                            if(!ly.anoma.hex.own.LeanBootstrap.enabled)download()
                             when (next) {
                                 Next.Microphone, Next.MicrophoneSettings -> ask()
                                 Next.Keyboard -> enable()
@@ -321,6 +349,7 @@ private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choos
         if (windowFocused) { focus.requestFocus(); keyboard?.show() }
     }
     if (!setup.chosen) TextButton(onClick = choose) { Text(stringResource(R.string.setup_choose_hex)) }
+    ly.anoma.hex.own.LeanSpeechReadiness()
     // The keyboard and this page share Hex's process: a dictation the keyboard put in since the page opened.
     val before = remember { lastDictation.value }
     val last by lastDictation.collectAsState()
@@ -330,8 +359,10 @@ private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choos
     LaunchedEffect(last) {
         val dictation = last
         if (dictation != null && dictation !== before && dictation.place == DictationPlace.Keyboard && dictation.insertedMs != null)
-            builtIn = model != ModelStore.State.Ready
+            builtIn = dictation.used.startsWith("Whisper Tiny")
     }
+    val tinyState by ly.anoma.hex.own.LeanSpeechAssets.tiny.store.state.collectAsState()
+    val tinyPresent=ly.anoma.hex.own.LeanSpeechAssets.tiny.bundled(androidx.compose.ui.platform.LocalContext.current)||tinyState==ModelStore.State.Ready
     val note = when {
         builtIn == true -> when (model) {
             is ModelStore.State.Loading -> stringResource(R.string.setup_try_built_in_loading, model.percent)
@@ -339,7 +370,7 @@ private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choos
             else -> stringResource(R.string.setup_try_built_in)
         }
         builtIn == false -> null
-        model is ModelStore.State.Loading -> stringResource(R.string.setup_try_model_loading, model.percent)
+        model is ModelStore.State.Loading -> stringResource(if(tinyPresent)R.string.setup_try_model_loading else R.string.model_loading, model.percent)
         model is ModelStore.State.Retry || model == ModelStore.State.WaitingForWifi -> modelStatus(model)
         else -> null
     }
@@ -397,16 +428,21 @@ private fun SetupRow(title: String, note: String, ready: Boolean) {
 }
 
 /** The speech model's state in a few words, the same in setup and in Dictation. */
-@Composable internal fun modelStatus(state: ModelStore.State) = when (state) {
+@Composable internal fun modelStatus(state:ModelStore.State):String {
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val tinyState by ly.anoma.hex.own.LeanSpeechAssets.tiny.store.state.collectAsState()
+    val fallback=ly.anoma.hex.own.LeanSpeechAssets.tiny.bundled(context)||tinyState==ModelStore.State.Ready||ly.anoma.hex.own.LeanSpeechAssets.tiny.present(context)
+    return when (state) {
     ModelStore.State.Ready -> stringResource(R.string.model_ready)
-    ModelStore.State.Available -> stringResource(R.string.model_available)
+    ModelStore.State.Available -> stringResource(if(fallback)R.string.model_available else R.string.lean_speech_no_fallback)
     is ModelStore.State.Retry -> stringResource(when (state.problem) {
-        ModelStore.Problem.Connection -> R.string.model_no_connection
-        ModelStore.Problem.Space -> R.string.model_no_space
-        ModelStore.Problem.Server -> R.string.model_stopped
+        ModelStore.Problem.Connection -> if(fallback)R.string.model_no_connection else R.string.lean_speech_connection
+        ModelStore.Problem.Space -> if(fallback)R.string.model_no_space else R.string.lean_speech_space
+        ModelStore.Problem.Server -> if(fallback)R.string.model_stopped else R.string.lean_speech_stopped
     })
     is ModelStore.State.Loading -> stringResource(R.string.model_loading, state.percent)
     ModelStore.State.WaitingForWifi -> stringResource(R.string.model_waiting_wifi)
+    }
 }
 internal fun modelAction(state: ModelStore.State) = when (state) {
     ModelStore.State.Available -> R.string.model_download
@@ -424,7 +460,7 @@ internal fun modelAction(state: ModelStore.State) = when (state) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             // Setup's first tap starts the download; the row keeps Try again and, waiting for Wi-Fi, Use mobile data.
-            if (state != ModelStore.State.Available) modelAction(state)?.let { TextButton(onClick = download) { Text(stringResource(it)) } }
+            if (state != ModelStore.State.Available||ly.anoma.hex.own.LeanBootstrap.enabled) modelAction(state)?.let { TextButton(onClick = download) { Text(stringResource(it)) } }
         }
         if (state is ModelStore.State.Loading) LinearProgressIndicator(progress = { state.percent / 100f },
             modifier = Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.outline)

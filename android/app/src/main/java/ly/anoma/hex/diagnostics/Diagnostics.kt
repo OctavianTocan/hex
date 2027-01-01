@@ -210,6 +210,7 @@ internal object Diagnostics {
         val channel = when (BuildConfig.BUILD_TYPE) { "preview" -> "preview"; "release" -> "play"; else -> BuildConfig.BUILD_TYPE }
         val blood = SpeechModel.bloodDiagnostics(c)
         val library = if (blood) "Blood STT (${if (ly.anoma.hex.own.Language.able) "accelerated" else "baseline ARM64"})"
+            else if(!ly.anoma.hex.own.NativeFeatures.has(c,ly.anoma.hex.own.NativeFeature.Speech))c.getString(R.string.feature_missing_names,c.getString(ly.anoma.hex.own.NativeFeature.Speech.label))
             else runCatching { libraryLabel(Whisper.library()) }.getOrDefault("speech library didn't load")
         return listOf(
             "Build: ${BuildConfig.APP_TITLE} ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}), $channel",

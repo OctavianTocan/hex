@@ -24,7 +24,7 @@ import ly.anoma.hex.own.ThumbFit
 import ly.anoma.hex.own.ThumbProfiles
 import ly.anoma.hex.own.ThumbReach
 import ly.anoma.hex.own.VoiceKey
-import ly.anoma.hex.own.thumbRows
+import ly.anoma.hex.own.ThumbLayout
 import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.LetterCase
 import ly.anoma.hex.typing.KeyGrid
@@ -45,7 +45,9 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         haptics = { ime.feedback.haptics }, clickPercent = { ime.feedback.clickPercent },
         vibrationPercent = { ime.feedback.vibrationPercent }, visualDown = {
             // Delete's own listener observes its real press/repeat/release lifecycle.
-            if(it.sound!=android.media.AudioManager.FX_KEYPRESS_DELETE)buddy?.touch(it)
+            if(it.sound!=android.media.AudioManager.FX_KEYPRESS_DELETE&&look.buddyTypingEffects){
+                buddy?.touch(it);if(look.buddyMicActive)host.buddyKey()
+            }
         })
     internal val ink = caps.ink
     internal val modifier = caps.modifier
@@ -76,7 +78,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     /** Emoji, or on [SideKey.Switch] the next keyboard. */
     internal val emojiKey: KeyCap
     internal val look = KeyLook(context)
-    private val buddy: BuddyAnimation? = look.typingBuddy.takeUnless { it == ly.anoma.hex.own.TypingBuddy.Off }?.let { BuddyAnimation(this,host,it) }
+    private val buddy: BuddyAnimation? = look.typingBuddy.takeUnless { it == ly.anoma.hex.own.TypingBuddy.Off || look.buddyMicActive }?.let { BuddyAnimation(this,host,it) }
     private val switches = look.sideKey == SideKey.Switch
     internal val sideName = if (switches) R.string.keyboard_next else R.string.keyboard_emoji
     private val period: KeyCap
@@ -369,7 +371,8 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         exercise?.let { return it.evidence }
         if (revision != profiles.revision || !ime.engine.canStudyFit) return null
         cachedEvidence?.takeIf { it.available }?.let { return it }
-        return ly.anoma.hex.own.FitEvidence.of(context,profileId,geometry).also { cachedEvidence = it }
+        val layout = ThumbLayout.of(current?.letterLayout) ?: return null
+        return ly.anoma.hex.own.FitEvidence.of(context,profileId,geometry,layout).also { cachedEvidence = it }
     }
     internal val targets by lazy(LazyThreadSafetyMode.NONE) {
         val board = FitBoard(this, rows, bottomRow, letters, spaceKey, metrics.side, metrics.reach, metrics.letterBand.pitch,
@@ -421,13 +424,13 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
 
     internal val groups = mutableListOf<Pair<KeyCap,String>>()
     private fun eligible(page: KeyboardPage?) = page != null && !page.symbols && page.pad == null &&
-        !ime.engine.secure && !searching && page.letterLayout == "en" && page.lines == thumbRows
+        !ime.engine.secure && !searching && ThumbLayout.of(page.letterLayout)?.rows == page.lines
     private fun prepareExercise(check: FitCheck) {
         if (exercise !== check || check.done || !isAttachedToWindow) return
         val page = current ?: return
-        if (!eligible(page) || look.honeycomb || check.revision != profiles.revision ||
+        if (!eligible(page) || page.letterLayout != check.keyLayout.code || look.honeycomb || check.revision != profiles.revision ||
             !ime.engine.previewsAllowed || ime.engine.selectionStart != 0 || ime.engine.selectionEnd != 0) {
-            check.explanation = "This field or layout changed. Cancel and reopen the check on English QWERTY."
+            check.explanation = context.getString(R.string.fit_exercise_layout_changed)
             return
         }
         if (exerciseMode != check.mode) {
@@ -444,11 +447,11 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     private val exerciseGesture = ExerciseGesture()
     fun exerciseTouch(event: MotionEvent) {
         val check = exercise ?: return
-        if (check.done || !isShown || !eligible(current) || look.honeycomb ||
+        if (check.done || !isShown || !eligible(current) || current?.letterLayout != check.keyLayout.code || look.honeycomb ||
             profiles.revision != check.revision || !ime.engine.previewsAllowed ||
             ime.engine.selectionStart != 0 || ime.engine.selectionEnd != 0) {
             exerciseGesture.cancel()
-            check.explanation = "Check paused. Return to the empty exercise on English QWERTY."
+            check.explanation = context.getString(R.string.fit_exercise_layout_paused)
             return
         }
         if (check.mode != exerciseMode || check.word == null) {
@@ -473,11 +476,11 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         if (inside(spaceKey)) {
             if (!check.exploring && check.position == check.prompt.length)
                 check.finish(ime.engine.exerciseFinish(w))
-            else check.ignore("Finish this word before pressing Space.")
+            else check.ignore(context.getString(R.string.fit_exercise_space_early))
             return
         }
         val slot = plane.slotAt(p.x,p.y)
-        if (slot < 0) return check.ignore("Outside the letters. Try this tap again or skip.")
+        if (slot < 0) return check.ignore(context.getString(R.string.fit_exercise_outside))
         val raw = plane.letters[slot]
         val cap = letters[raw] ?: return
         val cell = plane.cells[slot]
@@ -526,7 +529,8 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         val splitWidth = if (split) resources.configuration.screenWidthDp else null
         val guided = exercise
         val chosenProfile = if (guided == null) active else if (guided.mode.fit) guided.profile else ""
-        val personalized = eligible(page) && chosenProfile.isNotEmpty() && !look.honeycomb
+        val personalized = eligible(page) && chosenProfile.isNotEmpty() && !look.honeycomb &&
+            (guided == null || page.letterLayout == guided.keyLayout.code)
         if (splitWidth == splitWidthDrawn && exerciseMode == guided?.mode && revision == profiles.revision &&
             personalized == activeProfile && shown != null && page.copy(shifted = shown.shifted, locked = shown.locked) == shown &&
             letterSymbols == letterSymbolsDrawn) {
@@ -546,14 +550,15 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         profileId = if (personalized) profiles.id(chosenProfile) else -1
         evidenceGeometry = null
         cachedEvidence = null
-        val loadedProfile = if (personalized) (guided?.fit?.copy() ?: profiles.load()).also {
+        val keyLayout = ThumbLayout.of(page.letterLayout)
+        val loadedProfile = if (personalized && keyLayout != null) (guided?.fit?.copy() ?: profiles.load(layout = keyLayout)).also {
             if (literalABC && it.mode >= 2) it.data.put("mode",0)
         } else null
         // Use the same physical calibration on the digits, symbols and pads.
         // Manual edits remain visible. Learned offsets never move the faces.
         val profile = loadedProfile ?: if (!look.honeycomb && !ime.engine.secure && !searching &&
-            active.isNotEmpty() && page.letterLayout == "en" && (page.pad != null || page.symbols))
-            profiles.load() else null
+            active.isNotEmpty() && keyLayout != null && (page.pad != null || page.symbols))
+            profiles.load(layout = keyLayout) else null
         learned = profile?.takeIf { it.mode == 0 && !literalABC }?.let {
             ThumbReach(it, page.symbols || page.pad != null, page.digits != null).takeIf { it.trained }
         }
@@ -631,9 +636,9 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     internal fun detachBuddy()=buddy?.detach()
     internal fun busyBuddyGesture()=deletePress.hasGesture||primarySpace.ruler!=null||secondSpace.ruler!=null||ime.engine.swiping
     internal fun buddyDeleteGesture()=deletePress.hasGesture
-    internal fun companionDeleteDown(key:KeyCap)=buddy?.deleteDown(key)
-    internal fun companionDeleteRepeat(key:KeyCap)=buddy?.deleteRepeat(key)
-    internal fun companionDeleteReleased()=buddy?.deleteReleased()
+    internal fun companionDeleteDown(key:KeyCap){if(look.buddyTypingEffects){buddy?.deleteDown(key);if(look.buddyMicActive)host.buddyKey()}}
+    internal fun companionDeleteRepeat(key:KeyCap){if(look.buddyTypingEffects)buddy?.deleteRepeat(key)}
+    internal fun companionDeleteReleased(){if(look.buddyTypingEffects)buddy?.deleteReleased()}
 
     /** The letter a touch types: its own key's, or a neighbour's the word list makes likelier when the
      * touch is within TypingWord.REACH dp of that neighbour's touch area (never from a key's centre). */
@@ -711,7 +716,10 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
             "${fit?.mode ?: 0}|$literalABC$manualGeometry"
         // A sorted custom index could have belonged to a different profile.
         // Only standard and the fixed built-in slots have a known owner.
-        val prior = legacy.takeIf { splitTotal == null && (!activeProfile || profileId in 0L..2L) && !literalABC && (fit?.mode ?: 0) == 0 }
+        // TouchPlane includes actual letter/row identity in both hashes. Keep
+        // existing adaptive records for standard layouts. A fitted Spanish
+        // plane did not exist before this support, so never guess a legacy slot.
+        val prior = legacy.takeIf { !(activeProfile && current?.letterLayout == "es") && splitTotal == null && (!activeProfile || profileId in 0L..2L) && !literalABC && (fit?.mode ?: 0) == 0 }
         return TouchPlane(signature, keys.map { it.key }.toCharArray(), caps.toTypedArray(), cells.toTypedArray(),
             keys.map { (c, _) -> lines.indexOfFirst { c in it } }.toIntArray(), pitchX, pitchY, prior)
     }
@@ -720,7 +728,8 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         if (changed) grid = null
         if (activeProfile && learned != null && revision == profiles.revision && (changed || evidenceGeometry == null) && width > 0) {
             val geometry = listOf((width/(metrics.density*10)).roundToInt(),(metrics.rowSize.pitch*10).roundToInt(),
-                metrics.landscape,look.hand,current?.digits != null).joinToString("|") + manualGeometry
+                metrics.landscape,look.hand,current?.digits != null).joinToString("|") + manualGeometry +
+                (ThumbLayout.of(current?.letterLayout)?.takeIf { it != ThumbLayout.English }?.let { "|${it.fingerprint}" } ?: "")
             if (geometry != evidenceGeometry) cachedEvidence = null
             evidenceGeometry = geometry
         }

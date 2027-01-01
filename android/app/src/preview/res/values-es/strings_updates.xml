@@ -1,0 +1,21 @@
+<resources>
+    <string name="setup_keyboard">Teclado Hex Preview</string>
+    <string name="setup_keyboard_enabled">Elige Hex Preview en la lista</string>
+    <string name="setup_choose_hex">Elegir teclado Hex Preview</string>
+    <string name="keyboard_hint_microphone">Permite el micrófono en Hex Preview</string>
+    <string name="settings_privacy_updates">Para buscar actualizaciones, Hex Preview consulta a GitHub por su última versión cuando lo abres y, como máximo, una vez al día desde el teclado. Esa solicitud no lleva información sobre ti ni sobre lo que escribes, aunque GitHub ve tu dirección de internet como cualquier sitio web. Desactívalo en Buscar actualizaciones automáticamente.</string>
+    <string name="updates_available">Hex Preview %1$s (compilación %2$d) está disponible</string>
+    <string name="updates_update">Descargar actualización</string>
+    <string name="updates_browser_note">Tu navegador la descarga desde GitHub. Abre la descarga y toca Actualizar cuando Android te lo pida. La primera vez, Android pregunta si permites al navegador instalar aplicaciones. Permítelo, vuelve atrás y toca la descarga de nuevo.</string>
+    <string name="updates_keyboard_note">Actualizar cierra el teclado durante un momento. Toca un campo de texto para recuperarlo.</string>
+    <string name="updates_auto">Buscar actualizaciones automáticamente</string>
+    <string name="updates_auto_detail">Al abrir Hex Preview y una vez al día desde el teclado</string>
+    <string name="updates_check_now">Comprobar ahora</string>
+    <string name="updates_installed">Versión %1$s, compilación %2$d</string>
+    <string name="updates_checking">Comprobando…</string>
+    <string name="updates_current">Al día</string>
+    <string name="updates_check_failed">No se pudo comprobar</string>
+    <string name="updates_ready">Actualización disponible</string>
+    <string name="updates_strip">Actualización de Hex Preview disponible</string>
+    <string name="updates_strip_dismiss">Descartar</string>
+</resources>

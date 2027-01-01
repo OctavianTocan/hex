@@ -1,0 +1,6 @@
+<resources>
+    <string name="android10_autofill_note">Las sugerencias integradas del gestor de contraseñas requieren Android 11 o posterior. Este teléfono sigue usando el menú de autocompletado de Android.</string>
+    <string name="android10_blur_note">El desenfoque en directo por hardware requiere Android 12. Las demás animaciones, formas, opacidad y respuestas de las teclas siguen funcionando en esta versión.</string>
+    <string name="android10_haptic_note">Esta versión de Android usa pulsaciones predefinidas compatibles o vibraciones en lugar de composiciones hápticas por hardware.</string>
+    <string name="theme_phone_classic">Colores del teléfono (clásico)</string>
+</resources>

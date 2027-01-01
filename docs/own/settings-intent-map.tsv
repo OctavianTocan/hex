@@ -95,6 +95,9 @@ recorder.compact_width	Recorders		Shared visual control of annotation, meeting a
 recorder.opacity	Recorders		Shared visual control of annotation, meeting and audio; no capture begins here.
 anywhere.size	Anywhere		Choose global shortcut bubble appearance and actions.
 anywhere.opacity	Anywhere		Choose global shortcut bubble appearance and actions.
+anywhere.tiny_idle	Anywhere		Optional visual idle size/timer; same full touch target and actual actions.
+anywhere.idle_size	Anywhere		Optional visual idle size/timer; same full touch target and actual actions.
+anywhere.idle_seconds	Anywhere		Optional visual idle size/timer; same full touch target and actual actions.
 anywhere.shortcuts	Anywhere		Choose global shortcut bubble appearance and actions.
 look.theme	Theme		Select effective palette, theme and coloring.
 look.shade	Theme		Select effective palette, theme and coloring.
@@ -111,6 +114,7 @@ look.space_shows_language	Appearance	Letters	Text labels and independent icon se
 look.background	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
 look.phone_palette	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
 look.phone_uniform_caps	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
+look.phone_custom_finish	Appearance	Phone	Opt-in custom corners and depth within uniform phone caps; actual live renderer and preview.
 look.phone_icons	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
 look.phone_compact_row	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
 look.phone_equal_slots	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
@@ -118,6 +122,8 @@ look.phone_corner_language	Appearance	Phone	Optional Apple-inspired visual chang
 look.phone_rounded_top	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
 look.phone_emoji_search_first	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
 look.typing_buddy	Appearance	Buddies	Optional visual companion preview.
+look.buddy_microphone	Appearance	Buddies	Optional microphone decoration; no extra capture.
+look.buddy_typing_effects	Appearance	Buddies	Independent companion typing animation choice.
 look.background_scene	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
 look.scene_speed	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
 look.scene_strength	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
@@ -187,13 +193,28 @@ voice.size	Scene		Actual normal/compact recording layout and live animation.
 voice.fall	Scene		Actual normal/compact recording layout and live animation.
 voice.upside_down	Scene		Actual normal/compact recording layout and live animation.
 voice.floating_control	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+voice.floating_tiny_idle	FloatingAppearance		Optional visual idle size/timer; same full touch target and actual actions.
+voice.floating_idle_size	FloatingAppearance		Optional visual idle size/timer; same full touch target and actual actions.
+voice.floating_idle_seconds	FloatingAppearance		Optional visual idle size/timer; same full touch target and actual actions.
 voice.floating_size	FloatingAppearance		The actual draggable recording surface and preview; not another model.
 voice.floating_width	FloatingAppearance		The actual draggable recording surface and preview; not another model.
 voice.floating_rail_height	FloatingAppearance		The actual draggable recording surface and preview; not another model.
 voice.floating_rail_text	FloatingAppearance		The actual draggable recording surface and preview; not another model.
 voice.floating_rail_shape	FloatingAppearance		The actual draggable recording surface and preview; not another model.
 voice.floating_rail_transition	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+voice.floating_controls_shape	FloatingAppearance		Shared visual shape of the floating primary controls; actions unchanged.
+voice.compact_text_size	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
+voice.compact_text_font	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
+voice.compact_text_weight	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
+voice.compact_text_color	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
+voice.compact_text_opacity	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
+voice.compact_text_align	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
+voice.compact_text_motion	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
 voice.floating_opacity	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+read_aloud.motion	Voices		Read-aloud appearance only; independent of dictation and voice selection.
+read_aloud.shape	Voices		Read-aloud appearance only; independent of dictation and voice selection.
+read_aloud.color	Voices		Read-aloud appearance only; independent of dictation and voice selection.
+read_aloud.text_size	Voices		Read-aloud appearance only; independent of dictation and voice selection.
 live_text.enabled	Scene		Where spoken text appears and how it moves.
 live_text.style	Live		Where spoken text appears and how it moves.
 live_text.position	Live		Where spoken text appears and how it moves.

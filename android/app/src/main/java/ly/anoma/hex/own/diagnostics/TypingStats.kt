@@ -18,6 +18,10 @@ import ly.anoma.hex.keyboard.CorrectionTrace.Reason
 internal object TypingStats {
     enum class Period(val days:Int) { Day(1),Week(7),Month(30),Year(365) }
     class Consent internal constructor()
+    class DetailConsent internal constructor()
+    data class Offered(val slot:Int,val kind:String,val pack:Boolean,val word:String,val proposalOrder:Int?,val packIds:List<String>)
+    data class LearnOrigin(val stats:Consent?,val detail:DetailConsent?,val episode:Long,val packs:Int)
+    data class Detail(val day:Long,val reason:String,val payload:String)
     private data class Cell(val day:Long,val kind:String,val name:String="")
     data class Tally(val day:Long,val kind:String,val name:String,val count:Long)
     data class Snapshot(val from:Long,val through:Long,val rows:List<Tally>) {
@@ -31,6 +35,7 @@ internal object TypingStats {
         }
         fun total(kind:String)=totals[kind]?.value?:0L
         fun ranks(kind:String)=rows.filter{it.kind==kind}.groupingBy{it.name}.fold(0L){n,row->n+row.count}.entries.sortedByDescending{it.value}
+        fun latest(kind:String)=rows.filter{it.kind=="gauge_$kind"}.groupBy{it.name}.mapNotNull{(_,values)->values.maxByOrNull{it.day}}.sortedBy{it.name}
         private val activeDayCount by lazy { countActiveDays() }
         fun activeDays():Int=activeDayCount
         private fun countActiveDays():Int {
@@ -92,6 +97,9 @@ internal object TypingStats {
     private var db:SQLiteDatabase?=null
     private var pending=HashMap<Cell,Long>()
     private var scheduled=false
+    private var detailPending=ArrayList<Detail>()
+    @Volatile var detailConsent:DetailConsent?=null;private set
+    val detailsEnabled get()=detailConsent!=null
     @Volatile var consent:Consent?=null;private set
     @Volatile var words=false;private set
     @Volatile var failed=false;private set
@@ -100,33 +108,46 @@ internal object TypingStats {
     private const val LIMIT=4096
     private const val WORD_LIMIT=650
     private const val SPELL_LIMIT=350
+    private const val DETAIL_DAYS=30L
+    private const val DETAIL_LIMIT=8000
+    private const val DETAIL_PENDING=256
+    private const val DETAIL_BYTES=2048
     private val safeCategory=Regex("[\\p{L}\\p{N} ._+:/·-]{1,100}")
     private val safeWord=Regex("[\\p{L}\\p{M}]+(?:['’][\\p{L}\\p{M}]+)*")
     private fun day()=LocalDate.now().toEpochDay()
-    private fun wordKind(kind:String)=kind=="word"||kind=="changed_spelling"
+    private fun wordKind(kind:String)=kind=="word"||kind=="changed_spelling"||kind=="exact_word"
     fun attach(context:Context) {
         preferences=context.getSharedPreferences("own.stats",0)
         file=File(context.noBackupFilesDir,"typing-stats.db")
         if(preferences.getBoolean("enabled",false))consent=Consent()
         words=preferences.getBoolean("words",false)&&enabled
+        detailConsent=if(words&&preferences.getBoolean("correctionDetails",false))DetailConsent()else null
     }
     @Synchronized fun configure(on:Boolean):Boolean {
         if(!::preferences.isInitialized)return false
-        if(!preferences.edit().putBoolean("enabled",on).apply { if(!on)putBoolean("words",false) }.commit())return false
+        if(!preferences.edit().putBoolean("enabled",on).apply { if(!on){putBoolean("words",false);putBoolean("correctionDetails",false)} }.commit())return false
         consent=if(on)Consent()else null
-        if(!on)words=false
+        if(!on){words=false;detailConsent=null}
         return true
     }
     @Synchronized fun configureWords(on:Boolean):Boolean {
         if(!::preferences.isInitialized||on&&!enabled)return false
-        if(!preferences.edit().putBoolean("words",on).commit())return false
+        if(!preferences.edit().putBoolean("words",on).apply{if(!on)putBoolean("correctionDetails",false)}.commit())return false
         words=on
+        if(!on)detailConsent=null
+        return true
+    }
+    @Synchronized fun configureDetails(on:Boolean):Boolean {
+        if(!::preferences.isInitialized||on&&(!enabled||!words))return false
+        if(!preferences.edit().putBoolean("correctionDetails",on).commit())return false
+        detailConsent=if(on)DetailConsent()else null
         return true
     }
     private fun database():SQLiteDatabase {
         db?.let{return it}
         val opened=SQLiteDatabase.openOrCreateDatabase(file,null)
         opened.execSQL("CREATE TABLE IF NOT EXISTS daily(day INTEGER NOT NULL,kind TEXT NOT NULL,name TEXT NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(day,kind,name))")
+        opened.execSQL("CREATE TABLE IF NOT EXISTS correction_detail(seq INTEGER PRIMARY KEY,day INTEGER NOT NULL,reason TEXT NOT NULL,payload TEXT NOT NULL)")
         opened.rawQuery("PRAGMA secure_delete=ON",null).use{check(it.moveToFirst()&&it.getInt(0)==1)}
         db=opened
         return opened
@@ -146,7 +167,40 @@ internal object TypingStats {
             pending.keys.firstOrNull{wordKind(it.kind)}?.let {pending.remove(it)} ?: return
         }
         pending[cell]=(pending[cell]?:0L)+count
+        scheduleFlush()
+    }
+    private fun scheduleFlush() {
         if(!scheduled){scheduled=true;worker.schedule({flush()},12,TimeUnit.SECONDS)}
+    }
+    /** A correction span can join two words. No surrounding context, codes, URLs, sentences or
+     * custom shortcut expansion is ever stored. Preserve exact case, accents and apostrophes. */
+    private fun exactSpan(value:String?):String?=value?.takeIf{it.length in 1..96&&it.split(' ').let{pieces->pieces.size in 1..3&&pieces.all(safeWord::matches)}}
+    @Synchronized fun detail(token:DetailConsent?,reason:String,language:String?,source:String?,packs:Int,episode:String?,
+        typed:String?=null,meant:String?=null,offered:List<Offered> = emptyList(),numbers:Map<String,Int> = emptyMap()) {
+        if(token==null||token!==detailConsent||!words||!enabled)return
+        if(detailPending.size>=DETAIL_PENDING){tally(day(),"detail_dropped");return}
+        val row=JSONObject().put("language",category(language.orEmpty())).put("source",category(source.orEmpty())).put("packCount",packs.coerceIn(0,1000))
+        episode?.takeIf{it.length<=64&&it.all{ch->ch in 'a'..'f'||ch.isDigit()||ch=='-'||ch==':'}}?.let{row.put("episode",it)}
+        // Nearby names and expanded shortcuts can come from an existing editor rather than the typed word.
+        // Keep their source/outcome, but never serialize the expansion itself.
+        if(source !in setOf("shortcut","nearby")){
+            exactSpan(typed)?.let{row.put("typed",it)};exactSpan(meant)?.let{row.put("candidate",it)}
+            val slots=JSONArray()
+            for(item in offered.take(3))exactSpan(item.word)?.let{word->
+                slots.put(JSONObject().put("slot",item.slot).put("kind",category(item.kind)).put("pack",item.pack).put("word",word).apply{
+                    item.proposalOrder?.let{put("proposalOrder",it)}
+                    if(item.packIds.isNotEmpty())put("packSources",JSONArray(item.packIds.take(12).map(::category)))
+                })
+            }
+            if(slots.length()>0)row.put("shown",slots)
+        }
+        val values=JSONObject()
+        for((key,value)in numbers.entries.take(24))if(value>=0)values.put(category(if(key=="rank")"displaySlot" else key),value)
+        if(values.length()>0)row.put("numbers",values)
+        val json=row.toString()
+        if(json.toByteArray(Charsets.UTF_8).size>DETAIL_BYTES){tally(day(),"detail_dropped");return}
+        detailPending+=Detail(day(),category(reason),json)
+        scheduleFlush()
     }
     @Synchronized fun key(token:Consent?,language:String?,intervalMs:Long,letter:Boolean=false) {
         if(token==null||token!==consent)return
@@ -161,15 +215,16 @@ internal object TypingStats {
         if(!language.isNullOrBlank())tally(date,"language_key",category(language))
         if(letter)tally(date,"committed_letter")
     }
-    fun word(token:Consent?,value:String) {
+    @Synchronized fun word(token:Consent?,value:String) {
         if(value.isBlank())return
         add("word_ended",token=token)
         if(words)normalize(value)?.let{add("word",it,token=token)}
+        if(token!=null&&token===consent&&detailConsent!=null&&words&&value.length in 1..40&&safeWord.matches(value))tally(day(),"exact_word",value)
     }
     private fun normalize(value:String):String? = value.lowercase(java.util.Locale.ROOT).replace('’','\'')
         .takeIf{it.length in 1..40&&safeWord.matches(it)}
     /** No text enters the aggregate unless the person turned on the distinct local word-history switch. */
-    fun correction(reason:Reason,language:String?,source:String?,packs:Int,typed:String?,meant:String?) {
+    fun correction(reason:Reason,language:String?,source:String?,packs:Int,typed:String?,meant:String?,numbers:Map<String,Int> = emptyMap()) {
         val token=consent?:return
         val metric=when(reason){
             Reason.DECODER_OPPORTUNITY->"correction_opportunity"
@@ -187,6 +242,9 @@ internal object TypingStats {
             else->return
         }
         add(metric,token=token)
+        if(metric in setOf("pick_attempt","pick_accepted","pack_accepted"))numbers["rank"]?.takeIf{it in 1..3}?.let{add("${metric}_slot",it.toString(),token=token)}
+        if(metric=="correction_opportunity")numbers["languageConfidence"]?.takeIf{it in 0..3}?.let{add("language_confidence_bucket",it.toString(),token=token)}
+        if(metric=="correction_applied"&&source in setOf("learned_fix","personal_word"))add("learning_used",category(source.orEmpty()),token=token)
         if(metric in setOf("correction_opportunity","correction_applied","correction_undo","correction_manual","pack_accepted")) {
             val setup="${category(language.orEmpty())} · ${packs.coerceIn(0,1000)} packs"
             add("${metric}_setup",setup,token=token)
@@ -197,6 +255,9 @@ internal object TypingStats {
             if(a!=null&&b!=null&&a!=b)add("changed_spelling","$a → $b",token=token)
         }
     }
+    fun packSelection(ids:List<String>,token:Consent?) {
+        for(id in ids.distinct().take(12))add("pack_source_accepted",category(id),token=token)
+    }
     fun dictation(token:Consent?,model:String,language:String,recorded:Long,decoded:Long,success:Boolean) {
         if(token==null||token!==consent)return
         val modelTag=category(model)
@@ -206,29 +267,49 @@ internal object TypingStats {
         add(if(success)"dictation_decoded" else "dictation_incomplete",modelTag,token=token)
         add("dictation_language",category(language),token=token)
     }
-    /** Existing consent-gated diagnostic outcomes, summarized only while the separate Stats switch is on. */
-    fun diagnostic(type:String,model:String,result:String,details:Map<String,Long>) {
-        val token=consent?:return
-        when(type){
-            "Typing habits","Typing dictionary","Typing learning eligibility","typing-learning" -> add("learning_signal",category("$type · $result"),token=token)
-            "Prediction","Choice","Refusal" -> add("model_signal",category("$model · $result"),token=token)
-            "Next key cue" -> for(key in listOf("requests","candidates","drawn","compared","matched","abstained","superseded"))
-                add("cue_"+key,count=details[key]?:0,token=token)
+    /** Diagnostic results remain numerical and fixed categories. A gauge is the last observed
+     * value for a language on that day, not the sum of repeated dictionary/store loads. */
+    @Synchronized fun diagnostic(type:String,model:String,result:String,details:Map<String,Long>,ms:Long=-1,
+        language:String="",token:Consent?=consent) {
+        if(token==null||token!==consent)return
+        val learning=type in setOf("Typing habits","Typing dictionary","Typing learning eligibility","typing-learning")
+        val prediction=type in setOf("Prediction","Choice","Refusal","Next-word strip","Next word","Time to preview","Correction")
+        if(learning)add("learning_signal",category("$type · $result"),token=token)
+        if(prediction)add("model_signal",category("$model · $result"),token=token)
+        if((learning||prediction)&&ms>=0) {
+            val key=category("$type · $model")
+            add("diagnostic_latency_ms",key,ms.coerceAtMost(600_000L),token)
+            add("diagnostic_latency_count",key,token=token)
         }
+        if(learning)for(key in listOf("providerEntries","packCandidates","javaHeapMiB","words","pairs","pending","fixes")){
+            val value=details[key]?.takeIf{it>=0}?:continue
+            val cell=Cell(day(),"gauge_$key",category(language))
+            if(pending.size<LIMIT||cell in pending){pending[cell]=value;scheduleFlush()}
+        }
+        if(prediction)for(key in listOf("queueMs","visibleMs","totalMs","computeUs"))details[key]?.takeIf{it>=0}?.let{value->
+            add("diagnostic_$key",category(model),value.coerceAtMost(600_000_000L),token)
+            add("diagnostic_${key}_count",category(model),token=token)
+        }
+        if(type=="Background scene")for(key in listOf("recordedFrames","reusedFrames","softwareFrames","drawUs","windowMs"))
+            add("scene_$key",category(model),details[key]?:0,token)
+        if(type=="Next key cue")for(key in listOf("requests","candidates","drawn","compared","matched","abstained","superseded"))
+            add("cue_"+key,count=details[key]?:0,token=token)
     }
-    @Synchronized fun flushSoon() { if(pending.isNotEmpty())worker.execute{flush()} }
+    @Synchronized fun flushSoon() { if(pending.isNotEmpty()||detailPending.isNotEmpty())worker.execute{flush()} }
     private fun flush() {
-        val batch=synchronized(this){scheduled=false;pending.also{pending=HashMap()}}
-        if(batch.isEmpty())return
+        val (batch,exact)=synchronized(this){scheduled=false;val old=pending;val oldDetails=detailPending;pending=HashMap();detailPending=ArrayList();old to oldDetails}
+        if(batch.isEmpty()&&exact.isEmpty())return
         try {
             val store=database();store.beginTransaction()
             try {
                 for((cell,count)in batch) {
                     store.execSQL("INSERT OR IGNORE INTO daily(day,kind,name,total) VALUES(?,?,?,0)",arrayOf(cell.day,cell.kind,cell.name))
-                    store.execSQL("UPDATE daily SET total=total+? WHERE day=? AND kind=? AND name=?",arrayOf(count,cell.day,cell.kind,cell.name))
+                    store.execSQL(if(cell.kind.startsWith("gauge_"))"UPDATE daily SET total=? WHERE day=? AND kind=? AND name=?" else "UPDATE daily SET total=total+? WHERE day=? AND kind=? AND name=?",arrayOf(count,cell.day,cell.kind,cell.name))
                 }
+                for(event in exact)store.execSQL("INSERT INTO correction_detail(day,reason,payload) VALUES(?,?,?)",arrayOf(event.day,event.reason,event.payload))
+                pruneDetails(store)
                 store.execSQL("DELETE FROM daily WHERE day<?",arrayOf(day()-DAYS+1))
-                for(d in batch.keys.filter{wordKind(it.kind)}.map{it.day}.distinct())for((kind,limit) in listOf("word" to WORD_LIMIT,"changed_spelling" to SPELL_LIMIT)) {
+                for(d in batch.keys.filter{wordKind(it.kind)}.map{it.day}.distinct())for((kind,limit) in listOf("word" to WORD_LIMIT,"changed_spelling" to SPELL_LIMIT,"exact_word" to WORD_LIMIT)) {
                     store.execSQL("DELETE FROM daily WHERE day=? AND kind=? AND name NOT IN (SELECT name FROM daily WHERE day=? AND kind=? ORDER BY total DESC,name LIMIT ?)",arrayOf(d,kind,d,kind,limit))
                 }
                 store.setTransactionSuccessful()
@@ -236,27 +317,73 @@ internal object TypingStats {
             failed=false
         }catch(_:Exception){failed=true}
     }
+    private fun pruneDetails(store:SQLiteDatabase) {
+        store.execSQL("DELETE FROM correction_detail WHERE day<?",arrayOf(day()-DETAIL_DAYS+1))
+        store.execSQL("DELETE FROM daily WHERE kind='exact_word' AND day<?",arrayOf(day()-DETAIL_DAYS+1))
+        store.execSQL("DELETE FROM correction_detail WHERE seq < COALESCE((SELECT seq FROM correction_detail ORDER BY seq DESC LIMIT 1 OFFSET ?),0)",arrayOf(DETAIL_LIMIT-1))
+    }
+    /** Explicit separate export only; ordinary analytics and aggregate export never read this table. */
+    suspend fun detailSnapshot(period:Period,previewLimit:Int=DETAIL_LIMIT):List<Detail> = withContext(io) {
+        flush();val through=day();val from=through-minOf(period.days.toLong(),DETAIL_DAYS)+1
+        if(!::file.isInitialized||!file.exists())emptyList()else try {
+            val store=database();pruneDetails(store)
+            val result=ArrayList<Detail>()
+            store.rawQuery("SELECT day,reason,payload FROM correction_detail WHERE day BETWEEN ? AND ? ORDER BY seq DESC LIMIT ?",arrayOf(from.toString(),through.toString(),previewLimit.coerceIn(1,DETAIL_LIMIT).toString())).use{c->
+                while(c.moveToNext())result+=Detail(c.getLong(0),c.getString(1),c.getString(2))
+            };result
+        }catch(_:Exception){failed=true;emptyList()}
+    }
+    data class ExactSnapshot(val events:List<Detail>,val words:List<Pair<String,Long>>)
+    suspend fun exactExportSnapshot(period:Period):ExactSnapshot=withContext(io) {
+        flush();val through=day();val from=through-minOf(period.days.toLong(),DETAIL_DAYS)+1
+        val events=detailSnapshot(period)
+        if(failed||!::file.isInitialized||!file.exists())ExactSnapshot(events,emptyList())else try {
+            val result=ArrayList<Pair<String,Long>>()
+            database().rawQuery("SELECT name,SUM(total) AS n FROM daily WHERE day BETWEEN ? AND ? AND kind='exact_word' GROUP BY name ORDER BY n DESC,name LIMIT 1200",arrayOf(from.toString(),through.toString())).use{c->
+                while(c.moveToNext())result+=c.getString(0) to c.getLong(1)
+            };ExactSnapshot(events,result)
+        }catch(_:Exception){failed=true;ExactSnapshot(events,emptyList())}
+    }
+    fun exportDetails(snapshot:ExactSnapshot):String=JSONObject().put("format",1).put("includesExactWords",true).put("events",JSONArray().apply{
+        snapshot.events.asReversed().forEach{put(JSONObject(it.payload).put("day",it.day).put("reason",it.reason))}
+    }).put("exactWordCounts",JSONArray().apply{snapshot.words.forEach{(word,count)->put(JSONObject().put("word",word).put("count",count))}}).put("note","Observed correction decisions, not measured truth; no full field text or editor identities.").toString(2)
     suspend fun snapshot(period:Period):Snapshot=withContext(io) {
         flush();val through=day();val from=through-period.days+1
         val values=if(!::file.isInitialized||!file.exists())emptyList()else try {
             val list=ArrayList<Tally>()
-            val store=database();store.execSQL("DELETE FROM daily WHERE day<?",arrayOf(through-DAYS+1))
-            store.rawQuery("SELECT day,kind,name,total FROM daily WHERE day BETWEEN ? AND ? AND kind NOT IN ('word','changed_spelling') ORDER BY day",arrayOf(from.toString(),through.toString())).use{c->
+            val store=database();pruneDetails(store);store.execSQL("DELETE FROM daily WHERE day<?",arrayOf(through-DAYS+1))
+            store.rawQuery("SELECT day,kind,name,total FROM daily WHERE day BETWEEN ? AND ? AND kind NOT IN ('word','changed_spelling','exact_word') ORDER BY day",arrayOf(from.toString(),through.toString())).use{c->
                 while(c.moveToNext())list+=Tally(c.getLong(0),c.getString(1),c.getString(2),c.getLong(3))
             }
-            for(kind in listOf("word","changed_spelling"))store.rawQuery("SELECT name,SUM(total) AS n FROM daily WHERE day BETWEEN ? AND ? AND kind=? GROUP BY name ORDER BY n DESC,name LIMIT 40",arrayOf(from.toString(),through.toString(),kind)).use{c->
+            for(kind in listOf("word","changed_spelling","exact_word"))store.rawQuery("SELECT name,SUM(total) AS n FROM daily WHERE day BETWEEN ? AND ? AND kind=? GROUP BY name ORDER BY n DESC,name LIMIT 40",arrayOf(from.toString(),through.toString(),kind)).use{c->
                 while(c.moveToNext())list+=Tally(from,kind,c.getString(0),c.getLong(1))
             };list
         }catch(_:Exception){failed=true;emptyList()}
         Snapshot(from,through,values)
     }
+    /** Delete exact history independently of the older normalized word totals. */
+    suspend fun clearDetails():Boolean=withContext(io) {
+        synchronized(this){detailPending.clear();pending.keys.removeAll{it.kind=="exact_word"};detailConsent=if(detailsEnabled)DetailConsent()else null}
+        try {
+            if(::file.isInitialized&&file.exists()){
+                val store=database();store.beginTransaction()
+                try{store.execSQL("DELETE FROM correction_detail");store.execSQL("DELETE FROM daily WHERE kind='exact_word'");store.setTransactionSuccessful()}finally{store.endTransaction()}
+            }
+            failed=false;true
+        }catch(_:Exception){failed=true;false}
+    }
     /** Reset retires asynchronous capture/typing tokens; old work cannot recreate cleared counters. */
     suspend fun clear(onlyWords:Boolean):Boolean=withContext(io) {
         synchronized(this) {
+            detailPending.clear();detailConsent=if(detailsEnabled)DetailConsent()else null
             if(onlyWords)pending.keys.removeAll{wordKind(it.kind)}else {pending.clear();consent=if(enabled)Consent()else null}
         }
         try {
-            if(::file.isInitialized&&file.exists())database().execSQL(if(onlyWords)"DELETE FROM daily WHERE kind IN ('word','changed_spelling')" else "DELETE FROM daily")
+            if(::file.isInitialized&&file.exists()){
+                val store=database();store.beginTransaction()
+                try{store.execSQL(if(onlyWords)"DELETE FROM daily WHERE kind IN ('word','changed_spelling','exact_word')" else "DELETE FROM daily")
+                    store.execSQL("DELETE FROM correction_detail");store.setTransactionSuccessful()}finally{store.endTransaction()}
+            }
             failed=false;true
         }catch(_:Exception){failed=true;false}
     }

@@ -78,6 +78,12 @@ def takes(text):
     if 'SmartFont.entries' in text: return None, ['none'] + strings('SmartFont')
     if 'DictationLanguage.entries' in text: return None, ['automatic'] + strings('DictationLanguage')
     if 'writers' in text: return None, ['automatic'] + [n for n in names('Writer') if 'filter' not in text or n != 'loqira']
+    if 'Takes.Order(AnywhereAction.recorders' in text:
+        source = files[code / 'own/anywhere/AnywhereLook.kt']
+        excluded = re.search(r'val recorders get\(\) = entries\.filter \{ it != (\w+) \}', source)
+        if not excluded: sys.exit('Unrecognized Anywhere recording shortcut subset')
+        selected = [n for n in names('AnywhereAction') if n != plain(excluded[1])]
+        return 'a list, in order, of ' + ', '.join(f'`"{n}"`' for n in selected) + '. What is left out is hidden', None
     if (m := re.match(r'Takes\.Order\((\w+)\.entries', text)): return 'a list, in order, of ' + ', '.join(f'`"{n}"`' for n in names(m[1])) + '. What is left out is hidden', None
     if (m := re.match(r'Takes\.Choice\((\w+)\.entries\.associate \{ (plain\()?it\.key', text)): return None, [plain(k) if m[2] else k for k in strings(m[1])]
     if (m := re.match(r'Takes\.Choice\(mapOf\((.*)\)\)$', text)): return None, re.findall(r'"(\w+)" to', m[1])

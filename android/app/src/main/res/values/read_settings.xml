@@ -1,0 +1,27 @@
+<resources>
+    <string name="read_models">Read-aloud voices</string>
+    <string name="read_models_note">Choose a voice by language, download it and hear a sample before choosing.</string>
+    <string name="read_model_group_voice">Voice and reading</string>
+    <string name="read_model_group_typing">Typing and prediction</string>
+    <string name="read_model_group_writing">Writing and correction</string>
+    <string name="read_model_memory">Estimated model and working memory: %1$s. Not a measurement on this phone.</string>
+    <string name="read_preview_download">Download %1$s to hear this voice</string>
+    <string name="read_preview_no_voice">This voice could not start for the selected language. No other voice was used.</string>
+    <string name="read_appearance_title">Reading appearance</string>
+    <string name="read_appearance_note">Customize the read-aloud bar independently of dictation.</string>
+    <string name="read_preview_visual">Live visual preview with sample text, no audio. Pause or stop it using the actual reading controls.</string>
+    <string name="read_motion">Reading animation</string>
+    <string name="read_motion_glow">Word glow</string>
+    <string name="read_motion_beads">Moving beads</string>
+    <string name="read_motion_line">Progress line</string>
+    <string name="read_motion_still">Still progress</string>
+    <string name="read_rail_shape">Reading bar shape</string>
+    <string name="read_shape_capsule">Capsule</string>
+    <string name="read_shape_soft">Soft rounded edges</string>
+    <string name="read_progress_color">Progress color</string>
+    <string name="read_color_accent">Theme accent</string>
+    <string name="read_color_ink">Theme ink</string>
+    <string name="read_text_size">Reading text size</string>
+    <string name="read_model_nano_first">Automatic · Try Gemini Nano first</string>
+    <string name="read_model_nano_phrase">Gemini Nano selected · Local suggestions can appear first.</string>
+</resources>

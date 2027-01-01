@@ -19,7 +19,7 @@ import ly.anoma.hex.typing.TypingModel
 /** Wire the engine once per IME. Preference and language callbacks read current values on each use. */
 internal fun HexKeyboard.createTypingEngine(
     words: Executor,
-    learnWord: (String, String) -> Unit,
+    learnWord: (String, String, ly.anoma.hex.own.TypingStats.LearnOrigin?) -> Unit,
     swipeUnavailable: () -> Unit,
 ): KeyboardEngine {
     /** Labs › Learn from my fixes: the word pairs, their counts and when each was last made, and the
@@ -29,7 +29,7 @@ internal fun HexKeyboard.createTypingEngine(
     val fitLabels by lazy { ly.anoma.hex.typing.AdaptiveTouch().also { it.centresEnabled = false } }
 
     return KeyboardEngine(InputConnectionTarget(this), feedback, { layoutLanguage }, { typingLanguage },
-        { SpatialDecoder(Sentence.join(this, Habits.join(this, TypingModel.sharedAsset(assets, it))).also { model -> model.leaveOut(Unwanted.all(this)) })
+        { SpatialDecoder(Sentence.join(this, Habits.join(this, ly.anoma.hex.own.LeanTyping.model(this, it))).also { model -> model.leaveOut(Unwanted.all(this)) })
             .also { Sentence.loadSwipeNet(this) } },
         readPersonal = { PersonalWords.read(contentResolver, it, (if (feedback.importedWords) ImportedWords.read(this) else emptyList()) + Names.missing(this, it)) },
         readPacks = { model -> ly.anoma.hex.speech.VocabularyPacks.typing(this, model.language) { model.index(it) >= 0 || model.known(it) } },
@@ -39,13 +39,13 @@ internal fun HexKeyboard.createTypingEngine(
         adaptiveTouch = {
             when {
                 feedback.adaptiveTouch -> AdaptiveTouchStore.get(this)
-                feedback.improveFit && thumbProfiles.hasPractice -> fitLabels
+                feedback.improveFit && thumbProfiles.hasPractice(ly.anoma.hex.own.ThumbLayout.of(layoutLanguage.layoutCode)) -> fitLabels
                 else -> null
             }
         },
         fastTaps = { if (feedback.fastTaps) FastTaps(feedback.fastTapsGain) { feedback.fastTapsGain = it } else null },
         swipeUnavailable = swipeUnavailable,
-        learnWord = learnWord,
+        learnMeasured = learnWord,
         secondLanguage = { TwoLanguages.second(this, typingLanguage) },
         privately = { PrivateTyping.on(this) },
         wholeSentence = { SentenceCheck.on(this) },

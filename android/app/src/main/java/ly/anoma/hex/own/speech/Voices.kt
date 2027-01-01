@@ -98,7 +98,9 @@ internal object Voices {
 
     /** Whether all it needs is on the phone. */
     fun here(context: Context, model: VoiceModel, speaker: Speaker) =
-        (model.files + listOfNotNull(speaker.store)).all { it.installed(context) != null }
+        NativeFeatures.has(context,NativeFeature.Voice) && (model.files + listOfNotNull(speaker.store)).all { it.installed(context) != null } && (!model.spelled || phonemesReady(context))
+
+    fun phonemesReady(context:Context)=LeanData.source(context,"voice-phonemes")!=null
 
     private fun kept(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     /** "model/speaker" for a language, or null for the phone's own voice. */
@@ -138,28 +140,33 @@ internal object Voices {
         return links[0]
     }
 
-    /** eSpeak reads how words sound from files: the ones in the app are written out once for each version of it. */
-    private fun sounds(context: Context): Boolean = try {
-        val all = File(context.noBackupFilesDir, "espeak")
-        val mine = File(all, context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toString())
-        if (!mine.isDirectory) {
-            all.deleteRecursively()
-            val part = File(all, "part")
-            fun copy(path: String) {
-                val inside = context.assets.list(path).orEmpty()
-                if (inside.isNotEmpty()) inside.forEach { copy("$path/$it") }
-                else File(part, "espeak-ng-data" + path.removePrefix("espeak")).also { it.parentFile?.mkdirs() }.outputStream()
-                    .use { to -> context.assets.open(path).use { it.copyTo(to) } }
-            }
-            copy("espeak")
-            if (!part.renameTo(mine)) throw IOException()
+    /** Exact eSpeak data for the current model. A full bundle or complete
+     * verified private group feeds the same conventional native directory.
+     * Do not discard an older working copy while installing a new one. */
+    private fun sounds(context:Context):Boolean {
+        val source=LeanData.source(context,"voice-phonemes")?:return false
+        return try {
+        val all=File(context.noBackupFilesDir,"espeak").apply{mkdirs()}
+        val mine=File(all,"lean-"+source.identity.substringBefore(':'))
+        if(!mine.isDirectory){
+            val part=java.nio.file.Files.createTempDirectory(all.toPath(),"phonemes-").toFile()
+            try{
+                source.paths().forEach{path->
+                    val target=File(part,"espeak-ng-data/"+path.removePrefix("espeak/"))
+                    target.parentFile?.mkdirs()
+                    source.open(path).use{input->target.outputStream().use{output->input.copyTo(output)}}
+                }
+                java.nio.file.Files.move(part.toPath(),mine.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            }finally{if(part.exists())part.deleteRecursively()}
         }
-        Os.setenv("AUDIOCPP_ESPEAK_DATA", File(mine, "espeak-ng-data").path, true)
+        Os.setenv("AUDIOCPP_ESPEAK_DATA",File(mine,"espeak-ng-data").path,true)
         true
-    } catch (_: IOException) { false } catch (_: ErrnoException) { false }
+    }catch(_:IOException){false}catch(_:ErrnoException){false}
+    }
 
     /** Only on the voice's thread. */
     fun open(context: Context, model: VoiceModel): Boolean {
+        if(!NativeFeatures.has(context,NativeFeature.Voice))return false
         uses++
         if (handle != 0L && held == model.id) return true
         drop()

@@ -6,6 +6,8 @@ transcribe.cpp by the transcribe.cpp authors, with ggml, miniz and Silero VAD co
 TinyASR's models by Telegram (dkaraush/tinyasr), Apache License 2.0; the language packs are downloaded only when you ask,
 and run on Blood STT. Trained primarily on YODAS v3 (ESPnet, CC BY 3.0). The app includes Silero VAD, MIT, Copyright (c) 2020-present
 Silero Team. See apache-2.0.txt.
+FireRedVAD by FireRedTeam, Apache License 2.0 (apache-2.0.txt), https://huggingface.co/FireRedTeam/FireRedVAD.
+Converted to F32 GGUF by audio.cpp authors, https://huggingface.co/audio-cpp/audio.cpp-gguf/tree/0dc9c9307387635eb7731ae879671026c6994824/FireRedVAD-GGUF.
 Kirinki-110M by Feanor Labs, built on NVIDIA's Parakeet TDT-CTC 110M. CC BY 4.0, see cc-by-4.0.txt.
 https://huggingface.co/FeanorLabs/Kirinki-110M. Changes: converted to GGUF and quantized to 8 bits (Q8_0) for h4x from
 revision 8ac5740cafdc1a3b3dbb1d7af26cead32ed9e716; downloaded only when you ask.
@@ -123,7 +125,8 @@ also filled, and one of the menu's squares can be an arrow.
 The keys' other fonts, all under the SIL Open Font License 1.1 (fonts-ofl.txt): Google Sans, Geist, Nunito, Lexend, Atkinson
 Hyperlegible Next, JetBrains Mono, Roboto, DM Sans, Figtree, Plus Jakarta Sans, IBM Plex Sans, Quicksand, Fredoka, Reddit Mono,
 Lora and Caveat, from https://github.com/google/fonts, and OpenMono, OpenCode's font, from
-https://github.com/anomalyco/opencode. Google Sans is cut to the Latin, Greek and Cyrillic letters and to its weights from
+https://github.com/anomalyco/opencode. OpenMono’s exact upstream OFL and copyright notices: openmono-ofl.txt, from
+https://github.com/anomalyco/openmono/blob/6a91729ee0fcdd22894bac658db77145cf128401/OFL.txt. Google Sans is cut to the Latin, Greek and Cyrillic letters and to its weights from
 400 to 700; the others are unchanged.
 
 The smart fonts, all under the SIL Open Font License 1.1 (fonts-ofl.txt). In each, the no-break space is drawn as an ordinary one.
@@ -158,3 +161,14 @@ sound. GNU General Public License 3 or later (gpl-3.0.txt). It is built into the
 https://github.com/OctavianTocan/hex. Its data in assets/espeak was made by scripts/own/espeak.sh.
 Remembered voices in meetings: WeSpeaker ResNet34-LM by the WeSpeaker community, from
 https://huggingface.co/pyannote/wespeaker-voxceleb-resnet34-LM, CC BY 4.0 (cc-by-4.0.txt), converted by audio.cpp's authors.
+
+Public Sans v2.001, a USWDS modification of Libre Franklin by the Public Sans Project Authors,
+from https://github.com/uswds/public-sans at c7923167a592d941646f99fb7b5fba17aa7d69e1.
+SIL OFL 1.1 and GSA modification terms: public-sans-ofl.txt and public-sans-license.md.
+Open Runde v1.0.1 by lauridskern, rounded Inter, from https://github.com/lauridskern/open-runde
+at 8a3edbe533846f88799a59aa0a77654fcc6c6b8a. SIL OFL 1.1: open-runde-ofl.txt.
+The original unmodified public font files are installed only upon explicit selection.
+Neither family is Apple's San Francisco.
+Cal Sans Text UI (v2.020) by The Cal Sans Project Authors, from https://github.com/calcom/sans at
+7529124c86c5f94f57f95455b87f5104fc2295c2. SIL OFL 1.1: cal-sans-ofl.txt.
+The original Text UI variable font is installed only on explicit selection; it is not Apple's font.

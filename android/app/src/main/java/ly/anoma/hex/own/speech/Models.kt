@@ -85,21 +85,21 @@ internal object Models {
         if (options.modelId.isEmpty()) null else all(context).firstOrNull { it.id == options.modelId }
 
     fun problem(context: Context, options: SpeechOptions): String? {
-        if (options.modelId.isEmpty()) return null
+        if (options.modelId.isEmpty()) return NativeFeatures.speechProblem(context,options)?:LeanSpeechAssets.problem(context,options)
         val model = pinned(context,options) ?: return context.getString(R.string.voice_missing_choice)
         return when {
             options.translate -> context.getString(R.string.voice_no_translate,model.name)
             !model.writes(options) -> context.getString(R.string.voice_no_language,model.name,options.spoken.label)
             model.store.installed(context) == null -> context.getString(R.string.model_not_installed,model.name)
-            else -> null
+            else -> NativeFeatures.speechProblem(context,options)?:LeanSpeechAssets.problem(context,options)
         }
     }
 
     /** Resolve at the boundary shared by keyboard, app and Android recognition requests.
      * A failed pin is never represented as a request for Automatic. */
     fun resolve(context: Context, options: SpeechOptions): SpeechOptions {
-        if (options.modelId.isEmpty()) return options
         problem(context,options)?.let { throw SpeechUnavailable(it) }
+        if (options.modelId.isEmpty()) return options
         return pinned(context,options)?.forSpeech(options)
             ?: throw SpeechUnavailable(context.getString(R.string.voice_missing_choice))
     }

@@ -13,6 +13,8 @@
     <string name="spelling_choose_android_note">Search Android settings for “Spell checker”, then choose h4x spelling. If you turn this off later, choose another one there.</string>
     <string name="spelling_ask">Ask Android’s chosen spell checker</string>
     <string name="spelling_ask_note">Adds a button to message review. Tapping it sends that message to the spell checker chosen in Android, such as Google’s. That app may use the internet.</string>
+    <string name="spelling_ask_self">Android already uses h4x spelling. This option is only for asking another spell checker; your saved choice returns if you select one.</string>
+    <string name="spelling_ask_unavailable">Choose and enable another spell checker in Android settings to use this option. Your saved choice is kept.</string>
     <string name="spelling_automatic">Automatic fixes</string>
     <string name="spelling_automatic_none">None yet</string>
     <string name="spelling_automatic_some">Fixes you asked h4x to make for you</string>

@@ -467,6 +467,7 @@ class HexKeyboard : InputMethodService() {
     internal val editorComposing get() = hadComposition
     private val delivery = SpeechDelivery()
 
+    private var offlineDataEpoch=0L
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         abandonPostReview(offerNow=false)
@@ -488,6 +489,8 @@ class HexKeyboard : InputMethodService() {
         engine.exerciseField = attribute.packageName == packageName &&
             attribute.privateImeOptions == ly.anoma.hex.own.FitCheck.OPTION
         engine.startInput(attribute)
+        val offlineEpoch=ly.anoma.hex.own.LeanData.typingEpoch()
+        if(offlineDataEpoch!=offlineEpoch){engine.offlineDataChanged();offlineDataEpoch=offlineEpoch}
         capture.fieldChanged()
         // Only now is the field it was said in gone for sure, so that what was said is kept and not typed into this one.
         voiceEdit.stop()

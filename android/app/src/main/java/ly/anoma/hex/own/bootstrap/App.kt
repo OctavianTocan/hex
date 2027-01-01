@@ -6,6 +6,7 @@ import android.app.Application
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        NativeFeatures.attach(this)
         // The language models' own process has nothing to show and starts afresh each time (Thinker.kt).
         if (getProcessName() != packageName) return
         Crashes.start(this)
@@ -15,6 +16,7 @@ class App : Application() {
         TypingStats.attach(this)
         MeetingLink.start(this)
         KeyLook(this).retireTools()
+        TonetteAssets.start(this)
         BarTool.bringMeeting(this)
         OneModel.start(this)
         // Older versions could enable the recognizer solely for Android's assistant role.

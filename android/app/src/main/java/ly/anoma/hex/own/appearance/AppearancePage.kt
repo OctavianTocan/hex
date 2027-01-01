@@ -41,6 +41,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,7 +77,7 @@ import kotlin.math.roundToInt
 
 internal enum class LookPart(val title: Int) {
     Start(R.string.own_appearance), Keys(R.string.own_key_style), Letters(R.string.own_lettering),
-    Background(R.string.own_background), Buddies(R.string.typing_buddies), Phone(R.string.phone_style)
+    Background(R.string.own_background), Buddies(R.string.typing_buddies), Phone(R.string.phone_style), Fonts(R.string.own_font)
 }
 
 internal data class KeySample(
@@ -85,7 +86,8 @@ internal data class KeySample(
     val spaceName: Boolean, val detail: Int, val intensity: Int, val gradient: Int, val hints: Boolean, val honeycomb: Boolean, val weight: Int = KeyLook.REGULAR,
     val scene: BackgroundScene = BackgroundScene.Off, val sceneSpeed: Int = 100, val sceneStrength: Int = 75,
     val scenePaused: Boolean = false, val sceneThrough: Boolean = true, val buddy: TypingBuddy = TypingBuddy.Off,
-    val phone: PhoneSample = PhoneSample(),val rails:RailSample=RailSample()
+    val phone: PhoneSample = PhoneSample(),val rails:RailSample=RailSample(),
+    val buddyMicrophone:Boolean=false,val buddyTypingEffects:Boolean=true
 )
 
 /** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
@@ -116,6 +118,8 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
 
     val ground = remember(revision) { look.ground }
     var buddy by remember(revision) { mutableStateOf(look.typingBuddy) }
+    var buddyMicrophone by remember(revision){mutableStateOf(look.buddyMicrophone)}
+    var buddyTypingEffects by remember(revision){mutableStateOf(look.buddyTypingEffects)}
     var scene by remember(revision){mutableStateOf(look.backgroundScene)}
     var sceneSpeed by remember(revision) { mutableIntStateOf(look.sceneSpeed) }
     var sceneStrength by remember(revision) { mutableIntStateOf(look.sceneStrength) }
@@ -129,15 +133,14 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     val phone = remember(revision) { PhoneSample.from(look) }
+    val phoneControls = remember(revision) { PhoneControlAvailability.from(look) }
     val rails=remember(revision){RailSample.from(activity,typing,look)}
-    val now = KeySample(ground, veil, borders, round, font, letters, corners, depth, icons, silhouette,
-        spaceName, detail, intensity, gradient, hints, look.honeycomb, weight, scene, sceneSpeed, sceneStrength, scenePaused, sceneThrough, buddy, phone,rails)
+    val now = appearanceSample(activity,typing,look).copy(letters=letters,corners=corners,detail=detail,intensity=intensity,
+        gradient=gradient,veil=veil,scene=scene,sceneSpeed=sceneSpeed,sceneStrength=sceneStrength,scenePaused=scenePaused,
+        sceneThrough=sceneThrough,buddy=buddy,phone=phone,rails=rails,buddyMicrophone=buddyMicrophone,buddyTypingEffects=buddyTypingEffects)
     val before = remember { now }
     var comparing by remember { mutableStateOf(false) }
-    var railState by remember(part){mutableStateOf(if(part==LookPart.Buddies)RailState.Suggestions else RailState.Tools)}
-    LaunchedEffect(rails.editing.isEmpty()) {
-        if (rails.editing.isEmpty() && railState == RailState.Selecting) railState = RailState.Tools
-    }
+    var editor by remember { mutableStateOf(PreviewEditor()) }
     var replay by remember { mutableIntStateOf(0) }
     var pressed by remember { mutableStateOf<Char?>(null) }
     LaunchedEffect(part) {
@@ -147,21 +150,9 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
         if(part==LookPart.Buddies&&buddy!=TypingBuddy.Off&&SceneMotionSetting.enabled(activity))replay++
     }
     LaunchedEffect(replay) {
-        val language = typing.pinnedLayout ?: ly.anoma.hex.speech.SpeechPreferences(activity).spoken.layout ?: ly.anoma.hex.speech.Spoken.English
-        val companion=buddy!=TypingBuddy.Off
-        val sampleWord=if(companion){
-            val page=ly.anoma.hex.keyboard.KeyboardPage(language,false,false,false,false,ly.anoma.hex.keyboard.EnterKey.from(null),
-                numberRow=numberRow,swiftKey=typing.swiftKeyLayout,
-                currency=if(typing.localCurrency)ly.anoma.hex.keyboard.LocalCurrency.local()else null,
-                compactGerman=typing.compactGerman,hungarianQwerty=typing.hungarianQwerty)
-            BuddyPreviewSample.keys(language,page.lines)
-        }else when(language.code){
-            "ru" -> "привет"
-            "ar" -> "مرحبا"
-            "ko" -> "ㅇㅏㄴㄴㅕㅇ"
-            else -> "hello"
-        }
-        val sequence=if(companion)sampleWord+" \b" else sampleWord
+        val companion = buddy != TypingBuddy.Off
+        val sequence = previewSequence(activity,typing,companion)
+        editor = PreviewEditor()
         // The gallery and the actual keyboard sample greet together, then perform their
         // real animations. Do not have a second independent replay that misses the preview.
         pressed=null
@@ -169,6 +160,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
             if(replay>0&&companion&&SceneMotionSetting.enabled(activity))delay(BuddyHabitat.FIRST_TOUCH_MS)
             if (replay > 0) for (c in sequence) {
                 pressed = c
+                editor = editor.key(c,typing,sampleLanguage(activity,typing))
                 // A normal held Delete demonstrates the character's separate
                 // acting pose. A configured editing ruler keeps its own behavior.
                 delay(if(companion&&c=='\b'&&!typing.slideDelete)BuddyHabitat.PREVIEW_DELETE_HOLD_MS else 145L)
@@ -187,14 +179,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                     horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.width(width).padding(horizontal = 8.dp)) {
                     KeyPicture(look, if (comparing) before else now, sideKey, voice, numberRow, hand,
-                        typing, pressed, replay, edit, showCompanionRail = part == LookPart.Buddies, railState=railState)
-                }
-                Row(Modifier.fillMaxWidth().selectableGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly){
-                    RailState.entries.forEach{state->Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
-                        val available = state != RailState.Selecting || rails.editing.isNotEmpty()
-                        Label(stringResource(state.title),size=12,weight=if(railState==state)FontWeight.SemiBold else FontWeight.Normal,muted=railState!=state,
-                            mod=Modifier.heightIn(min=48.dp).alpha(if(available)1f else .45f).selectable(selected=railState==state,enabled=available,role=Role.RadioButton,onClick={railState=state}).padding(6.dp))
-                    }}
+                        typing, pressed, replay, edit, showCompanionRail = part == LookPart.Buddies, editor=editor)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -218,15 +203,22 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 Spacer(Modifier.height(12.dp))
             }
             key(part) {
-                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                if (part == LookPart.Fonts) {
+                    FontPickerPage(Modifier.fillMaxWidth().weight(1f), font) { SmartFont.forget(activity); look.font = it }
+                } else Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (part) {
                         LookPart.Start -> {
-                            Card { Entry(stringResource(R.string.own_theme), value = Themes.name(activity) + "  ›", action = theme) }
-                            for (item in LookPart.entries.drop(1)) {
+                            Card { Entry(stringResource(R.string.own_theme),
+                                note=if(phone.palette!=PhonePalette.Off)stringResource(R.string.phone_palette_overrides_theme)else null,
+                                value = Themes.name(activity) + "  ›", action = theme) }
+                            for (item in LookPart.entries.drop(1).filterNot { it == LookPart.Fonts }) {
                                 Card {
                                     val value = when (item) {
-                                        LookPart.Keys -> if (borders) stringResource(silhouette.title) else stringResource(R.string.own_bare)
+                                        LookPart.Keys -> {
+                                            val savedStyle=if (borders) stringResource(silhouette.title) else stringResource(R.string.own_bare)
+                                            if(phone.uniform)stringResource(R.string.phone_uniform_saved_style,savedStyle)else savedStyle
+                                        }
                                         LookPart.Letters -> font.title ?: stringResource(R.string.own_phone_font)
                                         LookPart.Background -> stringResource(listOf(R.string.own_background_plain,
                                             R.string.own_background_gradient, R.string.own_background_photo)[ground.ordinal]) +
@@ -245,25 +237,24 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                             Card {
                                 Entry(stringResource(R.string.key_color_link), stringResource(R.string.key_color_help), action = paint)
                             }
-                            KeyControls(look, borders, silhouette, round, corners, depth, detail, intensity,
+                            if(phone.uniform) Card {
+                                Entry(stringResource(R.string.phone_uniform_caps),stringResource(if(phone.customFinish)R.string.phone_custom_finish_active else R.string.phone_uniform_saved_note),
+                                    value=stringResource(R.string.choice_on)+"  ›",action={edit(LookPart.Phone)})
+                            }
+                            KeyControls(look, phoneControls, borders, silhouette, round, corners, depth, detail, intensity,
                             { corners = it }, { detail = it }, { intensity = it },
                             { look.corners = corners }, { look.detail = detail }, { look.intensity = intensity })
                         }
                         LookPart.Letters -> {
                 Label(stringResource(R.string.own_icons), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
-                Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
+                if(phone.uniform&&phoneControls.baseIcons)Label(stringResource(R.string.phone_uniform_icons_legacy),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
+                else if(phone.icons&&!phone.uniform)Label(stringResource(R.string.phone_icons_base_note),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
+                ly.anoma.hex.Available(phoneControls.baseIcons,stringResource(R.string.phone_uniform_icons_locked)) {
+                    Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
+                }
                 Card { Entry(stringResource(R.string.phone_icons), stringResource(R.string.phone_icons_note),
                     value = stringResource(if(phone.icons) R.string.choice_on else R.string.choice_off), action = { edit(LookPart.Phone) }) }
-                ly.anoma.hex.Fold(R.string.own_font, font.title ?: stringResource(R.string.own_phone_font)) {
-                val pick = { it: KeyFont -> SmartFont.forget(activity); look.font = it }
-                SettingTitle(R.string.own_font, font, KeyFont.Google, pick)
-                Label(stringResource(R.string.smart_about), size = 14, muted = true, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 8.dp))
-                SmartFont.earlier(activity)?.takeIf { font.smart == null }?.let { one ->
-                    Label(stringResource(R.string.smart_earlier, KeyFont.entries.first { it.smart == one }.title!!), size = 14, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 8.dp))
-                }
-                FontChoice(font, pick)
-                font.smart?.let { SmartTry(it) }
-                }
+                Card { Entry(stringResource(R.string.own_font),value = (font.title ?: stringResource(R.string.own_phone_font)) + "  ›", action = { edit(LookPart.Fonts) }) }
                 SettingTitle(R.string.own_font_weight, weight, KeyLook.REGULAR) { look.weight = it }
                 WeightChoice(font, font.nearest(weight)) { look.weight = it }
                 Label(stringResource(if (weight != font.nearest(weight)) R.string.own_weight_missing else R.string.own_weight_note, font.title ?: stringResource(R.string.own_phone_font)),
@@ -273,15 +264,25 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 }
                 Card {
                     ly.anoma.hex.Available(!look.honeycomb,stringResource(R.string.need_standard_keys)) {
-                    Toggle(stringResource(R.string.own_space_name), "Show the typing language on the space bar.", spaceName, default = true) { look.spaceName = it }
+                    Toggle(stringResource(R.string.own_space_name), stringResource(R.string.settings_space_name_note), spaceName, default = true) { look.spaceName = it }
                     }
                 }
                         }
+                        LookPart.Fonts -> Unit // its bounded lazy list is hosted above
                         LookPart.Phone -> { PhoneSettings(look,phone); practice() }
                         LookPart.Buddies -> {
                             BuddyGallery(buddy,replay,tight,{replay++}) {
                                 buddy=it;look.typingBuddy=it;replay=if(it==TypingBuddy.Off)0 else replay+1
                             }
+                            ly.anoma.hex.Available(buddy!=TypingBuddy.Off,stringResource(R.string.buddy_choose_first)){Card{
+                                Toggle(stringResource(R.string.buddy_microphone),stringResource(R.string.buddy_microphone_help),buddyMicrophone){
+                                    buddyMicrophone=it;look.buddyMicrophone=it
+                                }
+                                Rule()
+                                Toggle(stringResource(R.string.buddy_typing_effects),stringResource(R.string.buddy_typing_effects_help),buddyTypingEffects,default=true){
+                                    buddyTypingEffects=it;look.buddyTypingEffects=it
+                                }
+                            }}
                             practice()
                         }
                         LookPart.Background -> {
@@ -290,19 +291,23 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                     if (it != Ground.Photo.ordinal) look.ground = Ground.entries[it]
                     else if (Backdrop.photo(activity) == null) pick() else look.photo()
                 }
-                ly.anoma.hex.Available(ground == Ground.Photo,"Choose Photo to change the picture or its opacity.") { Card {
+                ly.anoma.hex.Available(ground == Ground.Photo,stringResource(R.string.settings_need_photo)) { Card {
                     Entry(stringResource(R.string.own_background_another), action = pick)
                     Rule(); Percent(R.string.own_background_fade, veil, KeyLook.VEILS, { veil = it }, default = 45) { look.veil = veil }
                 } }
-                ly.anoma.hex.Available(ground == Ground.Gradient,"Choose Gradient to adjust its strength.") { Card {
+                ly.anoma.hex.Available(ground == Ground.Gradient,stringResource(R.string.settings_need_gradient)) { Card {
                     Percent(R.string.own_gradient_amount, gradient, 0..65, { gradient = it }, default = 32) { look.gradient = gradient }
                 } }
                 SceneGallery(scene,scenePaused,sceneSpeed,sceneStrength){scene=it;look.backgroundScene=it}
                 if (scene != BackgroundScene.Off) Card {
                     Percent(R.string.scene_strength, sceneStrength, 0..100, { sceneStrength = it }, default = 75) { look.sceneStrength = sceneStrength }
-                    Rule(); Percent(R.string.scene_speed, sceneSpeed, 25..200, { sceneSpeed = it }, default = 100) { look.sceneSpeed = sceneSpeed }
-                    Rule(); Toggle(stringResource(R.string.scene_paused), stringResource(R.string.scene_paused_help), scenePaused, default = false) {scenePaused=it;look.scenePaused=it}
-                    Rule(); Toggle(stringResource(R.string.scene_through_keys), stringResource(R.string.scene_through_help), sceneThrough, default = true) {sceneThrough=it;look.sceneThroughKeys=it}
+                    Rule(); ly.anoma.hex.Available(sceneStrength>0&& !scenePaused,stringResource(if(sceneStrength==0)R.string.scene_strength_required else R.string.scene_resume_required)) {
+                        Percent(R.string.scene_speed, sceneSpeed, 25..200, { sceneSpeed = it }, default = 100) { look.sceneSpeed = sceneSpeed }
+                    }
+                    Rule(); ly.anoma.hex.Available(sceneStrength>0,stringResource(R.string.scene_strength_required)) {
+                        Toggle(stringResource(R.string.scene_paused), stringResource(R.string.scene_paused_help), scenePaused, default = false) {scenePaused=it;look.scenePaused=it}
+                        Rule(); Toggle(stringResource(R.string.scene_through_keys), stringResource(R.string.scene_through_help), sceneThrough, default = true) {sceneThrough=it;look.sceneThroughKeys=it}
+                    }
                 }
 
                         }
@@ -315,90 +320,87 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
 }
 
 @Composable
-private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette, round: Boolean, corners: Int,
+private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, borders: Boolean, silhouette: Silhouette, round: Boolean, corners: Int,
                         depth: Depth, detail: Int, intensity: Int, setCorners: (Int) -> Unit, setDetail: (Int) -> Unit,
                         setIntensity: (Int) -> Unit, saveCorners: () -> Unit, saveDetail: () -> Unit,
                         saveIntensity: () -> Unit) {
     ly.anoma.hex.Available(!look.honeycomb,stringResource(R.string.need_standard_keys)) {
-    ly.anoma.hex.Needs(borders,R.string.own_borders) {
-        SettingTitle(R.string.own_shape, silhouette, Silhouette.Classic) { look.silhouette = it }
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (row in Silhouette.entries.chunked(if (LocalDensity.current.fontScale > 1.15f) 2 else 4)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (cut in row) {
-                    val on = cut == silhouette
-                    val tint = colorResource(if (on) R.color.accent_ink else R.color.ink)
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(colorResource(if (on) R.color.accent else R.color.sheet))
-                        .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { look.silhouette = cut }.padding(vertical = 9.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Canvas(Modifier.size(24.dp, 28.dp)) {
-                            val path = android.graphics.Path()
-                            cut.trace(path, 0f, 0f, size.width, size.height)
-                            drawPath(path.asComposePath(), tint)
+        ly.anoma.hex.Available(phone.capStyle,stringResource(R.string.phone_uniform_shape_locked)) {
+            ly.anoma.hex.Needs(borders,R.string.own_borders) {
+                SettingTitle(R.string.own_shape, silhouette, Silhouette.Classic) { look.silhouette = it }
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (row in Silhouette.entries.chunked(if (LocalDensity.current.fontScale > 1.15f) 2 else 4)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (cut in row) {
+                            val on = cut == silhouette
+                            val tint = colorResource(if (on) R.color.accent_ink else R.color.ink)
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                .background(colorResource(if (on) R.color.accent else R.color.sheet))
+                                .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { look.silhouette = cut }.padding(vertical = 9.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Canvas(Modifier.size(24.dp, 28.dp)) {
+                                    val path = android.graphics.Path()
+                                    cut.trace(path, 0f, 0f, size.width, size.height)
+                                    drawPath(path.asComposePath(), tint)
+                                }
+                                Label(stringResource(cut.title), size = 13, inverted = on)
+                                if (cut == Silhouette.Classic) Label(stringResource(R.string.choice_default), size = 12, inverted = on, muted = !on)
+                            }
                         }
-                        Label(stringResource(cut.title), size = 13, inverted = on)
-                        if (cut == Silhouette.Classic) Label(stringResource(R.string.choice_default), size = 12, inverted = on, muted = !on)
+                    }
+                }
+            }
+        }
+        Card {
+            ly.anoma.hex.Available(phone.capStyle, stringResource(R.string.phone_uniform_borders_locked)) {
+                Toggle(stringResource(R.string.own_borders), stringResource(R.string.settings_borders_note), borders, default = true) { look.borders = it }
+            }
+            // The default uniform caps still fix corners. The opt-in custom finish
+            // uses the actual saved corners even if saved borders/shape are different.
+            val cornerReason=if(phone.uniform)stringResource(R.string.phone_uniform_corners_unavailable)else stringResource(R.string.settings_need_classic)
+            ly.anoma.hex.Available(phone.customFinish||(borders && silhouette == Silhouette.Classic),cornerReason) {
+                Rule()
+                if(phone.uniform&&!phone.customFinish)Label(stringResource(R.string.phone_uniform_corners_editing),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=16.dp,vertical=8.dp))
+                Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners, default = KeyLook.CORNERS, done = saveCorners)
+            }
+            Rule()
+            ly.anoma.hex.Available(phone.actionRounding, stringResource(R.string.phone_uniform_round_locked)) {
+                val roundNote = if (phone.uniform && phone.actionRounding) stringResource(R.string.phone_uniform_round_legacy)
+                else stringResource(R.string.settings_round_note)
+                Toggle(stringResource(R.string.own_round), roundNote, round, default = true) { look.round = it }
+            }
+            if (borders && silhouette != Silhouette.Classic) {
+                Rule()
+                val name = when (silhouette) {
+                    Silhouette.Capsule -> R.string.own_shape_curve
+                    Silhouette.Bevel -> R.string.own_shape_cut
+                    Silhouette.Pixel -> R.string.own_shape_pixel_step
+                    Silhouette.Slash -> R.string.own_shape_slant
+                    Silhouette.Leaf -> R.string.own_shape_leaf_tip
+                    Silhouette.Shield -> R.string.own_shape_shield_tip
+                    Silhouette.Hexagon -> R.string.own_shape_hex_side
+                    else -> R.string.own_style_size
+                }
+                ly.anoma.hex.Available(phone.capStyle,stringResource(R.string.phone_uniform_shape_locked)) {
+                    key(silhouette) {
+                        Percent(name, detail, KeyLook.SHARES, setDetail, default = if (silhouette == Silhouette.Capsule) 100 else 50, done = saveDetail)
                     }
                 }
             }
         }
     }
-    Card {
-        Toggle(stringResource(R.string.own_borders), "Draw a separate face behind each key.", borders, default = true) { look.borders = it }
-        ly.anoma.hex.Available(borders && silhouette == Silhouette.Classic,"Turn on key borders and choose Classic to change corners.") {
-            Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners, default = KeyLook.CORNERS, done = saveCorners)
-        }
-        Rule(); Toggle(stringResource(R.string.own_round), "Use rounded action keys even when letter keys have a different shape.", round, default = true) { look.round = it }
-        if (borders && silhouette != Silhouette.Classic) {
-            Rule()
-            val name = when (silhouette) {
-                Silhouette.Capsule -> R.string.own_shape_curve
-                Silhouette.Bevel -> R.string.own_shape_cut
-                Silhouette.Pixel -> R.string.own_shape_pixel_step
-                Silhouette.Slash -> R.string.own_shape_slant
-                Silhouette.Leaf -> R.string.own_shape_leaf_tip
-                Silhouette.Shield -> R.string.own_shape_shield_tip
-                Silhouette.Hexagon -> R.string.own_shape_hex_side
-                else -> R.string.own_style_size
-            }
-            key(silhouette) {
-                Percent(name, detail, KeyLook.SHARES, setDetail, default = if (silhouette == Silhouette.Capsule) 100 else 50, done = saveDetail)
-            }
-        }
-    }
-    }
-    ly.anoma.hex.Fold(R.string.own_depth, stringResource(depth.title)) {
-        ly.anoma.hex.Needs(borders,R.string.own_borders) {
-        Choice(Depth.entries.map { it.title }, depth.ordinal) { look.depth = Depth.entries[it] }
-        val finish = when (depth) {
-            Depth.Flat -> R.string.own_key_tint
-            Depth.Shadow -> R.string.own_shade_size
-            Depth.Edge -> R.string.own_edge_size
-            Depth.Outline -> R.string.own_line_size
-            else -> R.string.key_strength
-        }
-        key(depth) { Card { Percent(finish, intensity, KeyLook.SHARES, setIntensity, default = if (depth == Depth.Flat) 0 else 50, done = saveIntensity) } }
-        }
-    }
-}
-
-@Composable
-private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
-    val cols = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
-    val resources = LocalContext.current.resources
-    Card {
-        for (row in KeyFont.entries.chunked(cols)) Row(Modifier.fillMaxWidth().padding(3.dp)) {
-            for (font in row) {
-                val on = font == chosen
-                Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
-                    .background(if (on) colorResource(R.color.accent) else Color.Transparent)
-                    .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { choose(font) }.padding(6.dp), contentAlignment = Alignment.Center) {
-                    val name = font.title ?: stringResource(R.string.own_phone_font)
-                    Text(if (font == KeyFont.Google) stringResource(R.string.choice_usual, name) else if (font.smart != null) "$name ✦" else name, modifier = Modifier.revealMatch(name), fontSize = 16.sp,
-                        fontFamily = remember(font) { font.family(resources, KeyLook.REGULAR) }, color = colorResource(if (on) R.color.accent_ink else R.color.ink))
+    ly.anoma.hex.Available(phone.finish,stringResource(R.string.phone_uniform_depth_locked)) {
+        ly.anoma.hex.Fold(R.string.own_depth, stringResource(depth.title)) {
+            ly.anoma.hex.Needs(borders||phone.customFinish,R.string.own_borders) {
+                Choice(Depth.entries.map { it.title }, depth.ordinal) { look.depth = Depth.entries[it] }
+                val finish = when (depth) {
+                    Depth.Flat -> R.string.own_key_tint
+                    Depth.Shadow -> R.string.own_shade_size
+                    Depth.Edge -> R.string.own_edge_size
+                    Depth.Outline -> R.string.own_line_size
+                    else -> R.string.key_strength
                 }
+                key(depth) { Card { Percent(finish, intensity, KeyLook.SHARES, setIntensity, default = if (depth == Depth.Flat) 0 else 50, done = saveIntensity) } }
             }
-            if (row.size < cols) Spacer(Modifier.weight(1f))
         }
     }
 }
@@ -406,9 +408,10 @@ private fun FontChoice(chosen: KeyFont, choose: (KeyFont) -> Unit) {
 /** The weights [font] has, each written in itself. */
 @Composable
 private fun WeightChoice(font: KeyFont, chosen: Int, choose: (Int) -> Unit) {
-    val resources = LocalContext.current.resources
+    val context = LocalContext.current
     val cols = if (LocalDensity.current.fontScale > 1.35f) 2 else 3
     // A font without the exact weight shows the nearest one it offers.
+    val fontRevision = if (font.download != null) FontAvailability.revision.collectAsState().value else 0
     val on = font.choices.minByOrNull { kotlin.math.abs(it - chosen) }
     Card {
         for (row in font.choices.chunked(cols)) Row(Modifier.fillMaxWidth().padding(3.dp)) {
@@ -419,7 +422,7 @@ private fun WeightChoice(font: KeyFont, chosen: Int, choose: (Int) -> Unit) {
                     .background(if (picked) colorResource(R.color.accent) else Color.Transparent)
                     .selectable(picked, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { choose(weight) }.padding(6.dp), contentAlignment = Alignment.Center) {
                     Text(if (weight == KeyLook.REGULAR) stringResource(R.string.choice_usual, name) else name, modifier = Modifier.revealMatch(name), fontSize = 16.sp,
-                        fontFamily = remember(font, weight) { font.family(resources, weight) }, color = colorResource(if (picked) R.color.accent_ink else R.color.ink))
+                        fontFamily = remember(font, weight, fontRevision) { font.family(context, weight) }, color = colorResource(if (picked) R.color.accent_ink else R.color.ink))
                 }
             }
             repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }

@@ -30,7 +30,7 @@ with zipfile.ZipFile(source) as archive:
         ms = round(1000 * MP3(BytesIO(data)).info.length)
         if ms <= 0 or ms > 5000:
             raise ValueError((entry, ms))
-        index.append(f"{group}/{sound}\t{len(bank)}\t{len(data)}\t{ms}\n")
+        index.append(f"{group}/{sound}\t{len(bank)}\t{len(data)}\t{ms}\t{hashlib.sha256(data).hexdigest()}\n")
         bank.extend(data)
     if len(index) != 4571:
         raise ValueError("Incomplete Tonette bank")
