@@ -73,7 +73,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     /** Emoji, or on [SideKey.Switch] the next keyboard. */
     internal val emojiKey: KeyCap
     internal val look = KeyLook(context)
-    private val buddy: BuddyAnimation? = look.typingBuddy.takeUnless { it == ly.anoma.hex.own.TypingBuddy.Off }?.let { BuddyAnimation(this,it) }
+    private val buddy: BuddyAnimation? = look.typingBuddy.takeUnless { it == ly.anoma.hex.own.TypingBuddy.Off }?.let { BuddyAnimation(this,host,it) }
     private val switches = look.sideKey == SideKey.Switch
     internal val sideName = if (switches) R.string.keyboard_next else R.string.keyboard_emoji
     private val period: KeyCap
@@ -532,6 +532,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         // Another kind of field in the same box (the app changed its type): the keys, not the emoji panel over them.
         if (emojiOpen && !searching) host.closeEmoji()
         if (shown != null && splitWidthDrawn != splitWidth) cancelGestures()
+        buddy?.clear() // Old footprints belong to the previous physical key layout.
         current = page; letterSymbolsDrawn = letterSymbols; splitWidthDrawn = splitWidth
         clearCallout(); touches.endSlide(); touches.cancelSwipe(); grid = null; letters.clear(); caseKeys.clear(); slides.clear(); shiftIcon = null
         honey = null; honeyLines = null; groups.clear()
@@ -614,13 +615,18 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
-        buddy?.draw(canvas)
         next.draw(canvas)
         touches.drawTrail(canvas)
         deletePress.track?.draw(canvas)
         deletePress.wipe?.draw(canvas)
         (primarySpace.ruler ?: secondSpace.ruler)?.draw(canvas)
     }
+
+    internal fun drawBuddy(canvas:Canvas)=buddy?.draw(canvas)
+    internal fun clearBuddy()=buddy?.clear()
+    internal fun attachBuddy()=buddy?.attach()
+    internal fun detachBuddy()=buddy?.detach()
+    internal fun busyBuddyGesture()=deletePress.track!=null||deletePress.wipe!=null||primarySpace.ruler!=null||secondSpace.ruler!=null
 
     /** The letter a touch types: its own key's, or a neighbour's the word list makes likelier when the
      * touch is within TypingWord.REACH dp of that neighbour's touch area (never from a key's centre). */

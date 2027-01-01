@@ -72,6 +72,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val look = ly.anoma.hex.own.KeyLook(context)
 
     private val idleRow = ly.anoma.hex.own.UnveilRow(context)
+    /** A reserved cell beside, not on top of, the microphone or a suggestion. The mascot isn't an input control. */
+    private var companionSuppressed=false
+    private val buddyRest=View(context).apply { visibility=GONE;importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO;isClickable=false;isFocusable=false }
     private val statusText = TextView(context)
     private val slotRow = LinearLayout(context)
     // Android's inline autofill suggestions (Labs › Keyboard › Password manager suggestions), in the
@@ -501,6 +504,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         listOf(clipCopy, clipPaste, clipHistory).forEach { clipKeysRow.addView(it, LinearLayout.LayoutParams(dp(36), -1)) }
         clipKeysRow.visibility = GONE
         idleRow.addView(clipKeysRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, -1))
+        idleRow.addView(buddyRest,LinearLayout.LayoutParams(dp(if(landscape)36 else 44),-1))
         addView(idleRow, LayoutParams(-1, -1))
 
         well.background = shape(color(R.color.sheet), pill / 2f)
@@ -584,7 +588,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val params = clipKeysRow.layoutParams
         idleRow.removeView(clipKeysRow)
         if (left) idleRow.addView(clipKeysRow, 0, params) else idleRow.addView(clipKeysRow, params)
+        // Keep the companion at the far end of the actual free row; the independently placed mic keeps its target.
+        val perchParams=buddyRest.layoutParams;idleRow.removeView(buddyRest);idleRow.addView(buddyRest,perchParams)
     }
+    internal fun companionUnavailable(){companionSuppressed=true;buddyRest.visibility=GONE}
+    internal fun companionCell():View?=buddyRest.takeIf{it.visibility==VISIBLE&&idleRow.isShown&&it.width>0&&it.height>0&&idle}
 
     private fun placeVoiceControls() {
         val left = idle && hexKeyLeft
@@ -836,6 +844,10 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // popup can restore its mic immediately, and existing pinned logins must still fit without a new OS request.
         return whole - 2 * side - lead - menu - if (pixel) cancelWidth else hexWidth
     }
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){
+        super.onSizeChanged(w,h,oldw,oldh)
+        if(w!=oldw&&w>0&&look.typingBuddy!=ly.anoma.hex.own.TypingBuddy.Off)post{if(isAttachedToWindow)update()}
+    }
     fun update() {
         updateDot?.visibility = if (idle && updateAvailable && !choosing) VISIBLE else GONE
         // A dictation's note wins over the notice (Hex Preview's update line), which returns with the idle hint:
@@ -906,7 +918,22 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             } else statusText.setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, TypedValue.COMPLEX_UNIT_DIP)
         }
         inlineArea.visibility = if (chips) VISIBLE else GONE
-        val lead = ime.feedback.keyboardTools && !compact
+        val wide=if(width>0)width else dp(resources.configuration.screenWidthDp)
+        val lead=ime.feedback.keyboardTools&&!compact
+        // The companion inherits a slot, never eats a microphone, autofill or essential tool
+        // target. Narrow/one-handed/large-type strips get a smaller cell; if unavailable the
+        // existing controls win. A reserved cell is measured, not painted over the suggestions.
+        val voiceRoom=if(idleMicReplaced())0 else if(pixel)cancelWidth else hexWidth
+        val menuRoom=if(compact||lead&&(!swap||show))0 else dp(if(show||shared||chips||clipKeys.isNotEmpty())40 else 62)
+        val controlRoom=2*side+voiceRoom+if(lead)dp(44)else 0
+        val needed=controlRoom+menuRoom+dp(clipKeys.size*36)+if(review.visibility==VISIBLE)dp(42)else 0
+        val contentRoom=dp(if(show)135 else if(tools.isNotEmpty())132 else 58)
+        val wanted=dp(when{landscape->36;wide>=dp(380)->48;wide>=dp(320)->44;else->34})
+        val cell=minOf(wanted,(wide-needed-contentRoom).coerceAtLeast(0))
+        val companion=!companionSuppressed&&idle&&!compact&&!choosing&&!spoken&&!chips&&!undo&&!noted&&picture==null&&fresh==null&&
+            wide>=dp(260)&&cell>=dp(28)&&this.look.typingBuddy!=ly.anoma.hex.own.TypingBuddy.Off&&ime.engine.measureField()
+        if(companion&&buddyRest.layoutParams.width!=cell)buddyRest.layoutParams=buddyRest.layoutParams.apply{width=cell}
+        buddyRest.visibility=if(companion)VISIBLE else GONE
         toolsKey.visibility = if (lead) VISIBLE else GONE
         swapping = swap
         val private = ly.anoma.hex.own.PrivateTyping.on(context)

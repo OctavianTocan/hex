@@ -142,7 +142,8 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
             "ko" -> "ㅇㅏㄴㄴㅕㅇ"
             else -> "hello"
         }
-        if (replay > 0) for (c in sampleWord) {
+        val sequence=if(buddy!=TypingBuddy.Off)sampleWord+" \b" else sampleWord
+        if (replay > 0) for (c in sequence) {
             pressed = c; delay(145); pressed = null; delay(60)
         }
     }
@@ -235,7 +236,10 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 }
                         }
                         LookPart.Phone -> { PhoneSettings(look,phone); practice() }
-                        LookPart.Buddies -> BuddyGallery(buddy) { buddy = it; look.typingBuddy = it; if (it != TypingBuddy.Off) replay++ }
+                        LookPart.Buddies -> {
+                            BuddyGallery(buddy) { buddy = it; look.typingBuddy = it; if (it != TypingBuddy.Off) replay++ }
+                            practice()
+                        }
                         LookPart.Background -> {
                 Label(stringResource(R.string.own_background), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
                 Choice(listOf(R.string.own_background_plain, R.string.own_background_gradient, R.string.own_background_photo), ground.ordinal) {

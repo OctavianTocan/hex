@@ -143,19 +143,21 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     override fun onWindowVisibilityChanged(visibility:Int){
         super.onWindowVisibilityChanged(visibility);backgroundFrames?.visibility(visibility==VISIBLE&&isShown)
-        if (visibility != VISIBLE) floating?.dismiss() else floating?.status(phase)
+        if (visibility != VISIBLE) { floating?.dismiss();keys.clearBuddy() } else floating?.status(phase)
     }
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         backgroundFrames?.visibility(isVisible)
-        if (!isVisible) floating?.dismiss() else floating?.status(phase)
+        if (!isVisible) {floating?.dismiss();keys.clearBuddy()} else floating?.status(phase)
     }
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         backgroundFrames?.attach()
+        keys.attachBuddy()
         context.getSharedPreferences("own.moves",0).registerOnSharedPreferenceChangeListener(voiceChanged)
     }
     override fun onDetachedFromWindow() {
+        keys.detachBuddy()
         backgroundFrames?.detach()
         freeStrip()
         context.getSharedPreferences("own.moves",0).unregisterOnSharedPreferenceChangeListener(voiceChanged)
@@ -204,6 +206,14 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         status(SpeechPhase.Idle, if (compact) ime.feedback.hardwareShortcut.hint(context)
             else context.getString(R.string.keyboard_hint_hold))
     }
+
+    internal fun buddyPerch(out:Rect):Boolean {
+        if(compact||phase!=SpeechPhase.Idle||choosing||asking||searchingEmoji||reading!=null||audioAttachment!=null||meeting!=null||keys.visibility!=VISIBLE)return false
+        val cell=strip.companionCell()?:return false
+        out.set(0,0,cell.width,cell.height);offsetDescendantRectToMyCoords(cell,out);return true
+    }
+    internal fun companionUnavailable(){post{if(isAttachedToWindow)strip.companionUnavailable()}}
+    override fun dispatchDraw(canvas:android.graphics.Canvas){super.dispatchDraw(canvas);keys.drawBuddy(canvas)}
 
     private fun pad() = setPadding(edges.left + (hand?.freeLeft ?: 0), rise, edges.right + (hand?.freeRight ?: 0), edges.bottom)
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {

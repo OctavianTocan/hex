@@ -1,5 +1,7 @@
 package ly.anoma.hex.own
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,69 +17,113 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.delay
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import ly.anoma.hex.own.hexColorResource as colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ly.anoma.hex.Card
-import ly.anoma.hex.Entry
+import kotlinx.coroutines.delay
+import ly.anoma.hex.Action
+import ly.anoma.hex.ChoiceRow
 import ly.anoma.hex.Label
 import ly.anoma.hex.R
+import ly.anoma.hex.own.hexColorResource as colorResource
 
-/** The actual keyboard preview stays above this gallery. A choice replays a few ordinary preview keystrokes. */
-@Composable
-internal fun BuddyGallery(selected:TypingBuddy, choose:(TypingBuddy)->Unit) {
-    Label(stringResource(R.string.typing_buddies_help), size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
-    Card { Entry(stringResource(R.string.buddy_off),stringResource(R.string.buddy_off_help), value=if(selected==TypingBuddy.Off) "✓" else "",action={ choose(TypingBuddy.Off) }) }
-    Label(stringResource(selected.description),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
-    val painter=remember{BuddyPainter()}
+/** Unlike a once-sampled preference, this tracks actual system motion/battery changes while
+ * the settings page remains visible. Animation never silently overrides the Android policy. */
+@Composable internal fun buddyMotionAllowed():Boolean {
     val context=LocalContext.current
-    val pulse=remember(selected){mutableFloatStateOf(1f)}
-    LaunchedEffect(selected){
-        if(selected==TypingBuddy.Off)return@LaunchedEffect
-        val start=android.os.SystemClock.uptimeMillis();var progress=0f
-        while(progress<1f&&SceneMotionSetting.enabled(context)){
-            androidx.compose.runtime.withFrameNanos{progress=((android.os.SystemClock.uptimeMillis()-start)/BuddyPainter.DURATION.toFloat()).coerceIn(0f,1f);pulse.floatValue=progress}
-            delay(BuddyPainter.FRAME)
-        }
-        pulse.floatValue=1f
+    var allowed by remember(context){mutableStateOf(SceneMotionSetting.enabled(context))}
+    DisposableEffect(context){
+        val setting=SceneMotionSetting(context){allowed=SceneMotionSetting.enabled(context)}
+        setting.start();onDispose{setting.stop()}
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
-        val columns=if(maxWidth<320.dp||LocalDensity.current.fontScale>1.3f)2 else 3
-        Column(verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            for(row in TypingBuddy.entries.drop(1).chunked(columns)) Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                for(buddy in row){
-                    val on=buddy==selected;val shape=RoundedCornerShape(18.dp)
-                    Column(Modifier.weight(1f).clip(shape).background(colorResource(R.color.sheet))
-                        .border(if(on)2.dp else 1.dp,if(on)colorResource(R.color.accent) else colorResource(R.color.rule),shape)
-                        .selectable(on,role=Role.RadioButton){choose(buddy)}.padding(9.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                        Canvas(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp))) {
-                            drawRect(Color(buddy.tint).copy(alpha=.16f))
-                            drawIntoCanvas{
-                                val t=if(on)pulse.floatValue else 1f
-                                val half=minOf(size.width,size.height)*.31f
-                                if(t<1f)painter.draw(it.nativeCanvas,buddy,size.width,size.height,half,size.width*.20f,size.height*.76f,t,size.width*.56f,size.height*.43f)
-                                else painter.portrait(it.nativeCanvas,buddy,size.width/2,size.height/2,half)
+    return allowed
+}
+
+/** A little collection, not a settings list with generic icons. The real gallery renderer draws
+ * the same bodies, articulated motions and key marks as the real keyboard. */
+@Composable internal fun BuddyGallery(selected:TypingBuddy,choose:(TypingBuddy)->Unit) {
+    val context=LocalContext.current
+    val moving=buddyMotionAllowed()
+    val base=colorResource(R.color.sheet);val rule=colorResource(R.color.rule);val muted=colorResource(R.color.quiet)
+    val light=context.hexLightBars()
+    val tint=if(selected==TypingBuddy.Off)base else lerp(base,Color(selected.tint),if(light) .34f else .17f)
+    val backdrop by animateColorAsState(targetValue=tint,animationSpec=tween(if(moving)260 else 0),label="buddy habitat")
+    var replay by remember{mutableIntStateOf(0)}
+    val elapsed=remember(selected,replay){mutableLongStateOf(0L)}
+    LaunchedEffect(selected,replay,moving){
+        if(selected==TypingBuddy.Off||!moving){elapsed.longValue=BuddyHabitat.DURATION;return@LaunchedEffect}
+        val start=android.os.SystemClock.uptimeMillis()
+        while(android.os.SystemClock.uptimeMillis()-start<BuddyHabitat.DURATION&&SceneMotionSetting.enabled(context)){
+            androidx.compose.runtime.withFrameNanos{elapsed.longValue=android.os.SystemClock.uptimeMillis()-start}
+            delay(if(elapsed.longValue<2000L)20 else 48L)
+        }
+        elapsed.longValue=BuddyHabitat.DURATION
+    }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(backdrop).padding(10.dp).selectableGroup(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f)){
+                Label(stringResource(R.string.typing_buddies),size=20,weight=FontWeight.SemiBold)
+                Label(stringResource(selected.description),size=14,muted=true,lines=Int.MAX_VALUE)
+            }
+            if(selected!=TypingBuddy.Off)Action(stringResource(R.string.own_replay)){replay++}
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns=if(maxWidth<308.dp||LocalDensity.current.fontScale>1.3f)2 else 3
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                for(row in TypingBuddy.entries.drop(1).chunked(columns))Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    for(buddy in row){
+                        val on=buddy==selected
+                        val outline=if(on)Color(if(light)buddy.shade else buddy.tint)else rule.copy(alpha=.36f)
+                        val shape=RoundedCornerShape(21.dp)
+                        val demo=remember(buddy,if(on)replay else -1){BuddyPreviewRun()}
+                        val tile by animateColorAsState(if(on)lerp(base,Color(buddy.tint),if(light).04f else .08f)else base,
+                            animationSpec=tween(if(moving)220 else 0),label="companion card")
+                        Column(Modifier.weight(1f).clip(shape).background(tile).border(if(on)2.dp else 1.dp,outline,shape)
+                            .selectable(on,role=Role.RadioButton){if(on)replay++ else choose(buddy)}.padding(9.dp),
+                            horizontalAlignment=Alignment.CenterHorizontally){
+                            Canvas(Modifier.fillMaxWidth().height(94.dp)){
+                                // Only the active card reads the animation clock; the sleeping
+                                // cards do not continuously redraw while one companion performs.
+                                val frame=if(on)elapsed.longValue else BuddyHabitat.DURATION
+                                drawIntoCanvas{canvas->
+                                    demo.gallery(canvas.nativeCanvas,buddy,size.width,size.height,frame,on,moving,tile.toArgb(),muted.toArgb(),buddy.tint)
+                                }
                             }
+                            Label(stringResource(buddy.title),size=14,weight=if(on)FontWeight.SemiBold else FontWeight.Medium,
+                                mod=Modifier.padding(top=2.dp,bottom=4.dp))
                         }
-                        Label(stringResource(buddy.title),size=14,weight=if(on)FontWeight.Bold else FontWeight.Medium,mod=Modifier.padding(top=6.dp,bottom=3.dp))
                     }
+                    repeat(columns-row.size){Spacer(Modifier.weight(1f))}
                 }
-                repeat(columns-row.size){Spacer(Modifier.weight(1f))}
             }
         }
+        // Keep turning the effect off as clear as turning one on, without adding a separate panel.
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(base)){
+            ChoiceRow(stringResource(R.string.buddy_off),selected=selected==TypingBuddy.Off){choose(TypingBuddy.Off)}
+        }
     }
+    if(!moving&&selected!=TypingBuddy.Off){
+        val reason=SceneMotionSetting.reason(context)
+        if(reason!=0)Label(stringResource(reason),size=13,muted=true,mod=Modifier.padding(horizontal=8.dp))
+    }
+    Label(stringResource(R.string.typing_buddies_help),size=13,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
 }
