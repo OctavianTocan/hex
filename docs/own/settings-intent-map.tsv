@@ -210,6 +210,10 @@ voice.compact_text_opacity	Scene		Shared actual compact and floating transcript 
 voice.compact_text_align	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
 voice.compact_text_motion	Scene		Shared actual compact and floating transcript appearance; not separate recognition.
 voice.floating_opacity	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+read_aloud.motion	Voices		Read-aloud appearance only; independent of dictation and voice selection.
+read_aloud.shape	Voices		Read-aloud appearance only; independent of dictation and voice selection.
+read_aloud.color	Voices		Read-aloud appearance only; independent of dictation and voice selection.
+read_aloud.text_size	Voices		Read-aloud appearance only; independent of dictation and voice selection.
 live_text.enabled	Scene		Where spoken text appears and how it moves.
 live_text.style	Live		Where spoken text appears and how it moves.
 live_text.position	Live		Where spoken text appears and how it moves.

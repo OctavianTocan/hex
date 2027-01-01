@@ -494,7 +494,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Editing -> ly.anoma.hex.own.EditingPage(revision)
                     Page.Dictionary -> ly.anoma.hex.own.DictionaryPage()
                     Page.Writing -> ly.anoma.hex.own.WritingPage({ open(Page.Model) }, { open(Page.PredictionModel) },
-                        { open(Page.GrammarModel) }, { open(Page.RewriteModel) }, { open(Page.Phrases) })
+                        { open(Page.GrammarModel) }, { open(Page.RewriteModel) }, { open(Page.Phrases) }, { open(Page.VoiceModels) })
                     Page.PredictionModel -> ly.anoma.hex.own.PredictionPage { open(Page.Phrases) }
                     Page.GrammarModel, Page.RewriteModel -> ly.anoma.hex.own.WriterPage(page == Page.GrammarModel)
                     Page.SoundMix -> {
@@ -550,7 +550,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             value = stringResource(if(Models.chosen(context).isNotEmpty())R.string.recognition_automatic_only else if(fastEnglish||pickModel)R.string.choice_on else R.string.choice_off), action = { open(Page.RecognitionAdvanced) }) }
                         ModelPage { open(Page.Language) }
                     }
-                    Page.Voices -> ly.anoma.hex.own.VoicesPage()
+                    Page.Voices -> ly.anoma.hex.own.ReadAppearancePage { open(Page.VoiceModels) }
+                    Page.VoiceModels -> ly.anoma.hex.own.VoicesPage { open(Page.Voices) }
                     Page.Anywhere -> {
                         ly.anoma.hex.own.AnywhereSettings()
                         Card { Entry(stringResource(R.string.settings_recorders), stringResource(R.string.settings_recorders_note), action = { open(Page.Recorders) }) }

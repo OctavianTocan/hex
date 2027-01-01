@@ -13,8 +13,8 @@
     <string name="settings_floating_appearance_note">Micrófono móvil opcional y vista compacta de grabación</string>
     <string name="settings_keyboard_arrangement">Distribución de teclas</string>
     <string name="settings_keyboard_arrangement_note">Teclas adicionales, teclado dividido, hexagonal y a una mano</string>
-    <string name="settings_model_overview">Resumen de modelos</string>
-    <string name="settings_model_overview_note">Compara los modelos de dictado, sugerencias y escritura</string>
+    <string name="settings_model_overview">Modelos</string>
+    <string name="settings_model_overview_note">Compara y gestiona los modelos de dictado, lectura, sugerencias y escritura</string>
     <string name="settings_learning_manage">Borrar datos aprendidos</string>
     <string name="settings_learning_manage_note">Olvida hábitos o correcciones; cada acción pide confirmación</string>
     <string name="settings_suggestion_motion_note">Cómo se mueven las sugerencias</string>

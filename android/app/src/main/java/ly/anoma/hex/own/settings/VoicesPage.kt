@@ -37,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.Locale
+import ly.anoma.hex.Action
 import ly.anoma.hex.Card
 import ly.anoma.hex.ChoiceRow
 import ly.anoma.hex.Entry
@@ -46,9 +47,9 @@ import ly.anoma.hex.Rule
 import ly.anoma.hex.speech.ModelStore
 import ly.anoma.hex.speech.ModelStore.State
 
-/** Settings › Read aloud: for each language, the phone's own voice or a downloaded one, and a way to hear it. */
+/** Model overview › Read-aloud voices: explicitly choose or audition a voice for each language. */
 @Composable
-internal fun VoicesPage() {
+internal fun VoicesPage(appearance: () -> Unit) {
     val context = LocalContext.current
     val all = remember { Voices.all(context) }
     val languages = remember { all.flatMap { it.languages }.distinct().sortedWith(compareByDescending<String> { it in own }.thenBy { called(it) }) }
@@ -60,7 +61,17 @@ internal fun VoicesPage() {
     val take = { id: String -> OneModel.take(context, task, id) }
     var trying by remember { mutableStateOf<ReadAloud?>(null) }
     var said by remember { mutableStateOf<ReadAloud.State?>(null) }
-    fun quiet() { trying?.stop(); trying = null; said = null }
+    var tryingId by remember { mutableStateOf<String?>(null) }
+    val speaking = said in setOf(ReadAloud.State.Reading, ReadAloud.State.Starting, ReadAloud.State.Paused)
+    fun quiet() { trying?.stop(); trying = null; said = null; tryingId = null }
+    fun audition(id: String, voice: ReadAloud.Audition? = null) {
+        if (tryingId == id && speaking) { quiet(); return }
+        quiet()
+        tryingId = id
+        trying = ReadAloud(context, voiceSample(at), at, tell = {
+            if (trying === it) said = it.state
+        }, word = {}, trial = true, audition = voice).also { said = it.state }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(at, lifecycle) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) quiet() }
@@ -72,23 +83,14 @@ internal fun VoicesPage() {
     val usableVoice = Voices.picked(context, at)
     val voiceName = usableVoice?.second?.name ?: stringResource(R.string.voices_phone)
     val unavailable = picked != null && usableVoice == null
-    val sample = samples[at] ?: samples.getValue("en")
-    val active = said == ReadAloud.State.Reading || said == ReadAloud.State.Starting || said == ReadAloud.State.Paused
-    val status = when (said) {
-        null, ReadAloud.State.Over -> if (unavailable) stringResource(R.string.settings_voice_fallback) else null
-        ReadAloud.State.Starting -> stringResource(R.string.read_starting)
-        ReadAloud.State.NoVoice -> stringResource(R.string.read_no_voice)
-        ReadAloud.State.Failed -> stringResource(R.string.read_failed)
-        ReadAloud.State.Blocked -> stringResource(R.string.read_blocked)
-        ReadAloud.State.Stalled -> stringResource(R.string.read_stalled)
-        else -> null
-    }
+    val sample = voiceSample(at)
+    val status = auditionStatus(said.takeIf { tryingId == "current" })
+        ?: if (unavailable) stringResource(R.string.settings_voice_fallback) else null
     SettingsSection(stringResource(R.string.settings_voice_current))
-    VoiceSample(voiceName, sample, status, active) {
-        if (active) quiet() else {
-            quiet()
-            trying = ReadAloud(context, sample, at, tell = { said = it.state }, word = {}, trial = true).also { said = it.state }
-        }
+    VoiceSample(voiceName, sample, status, tryingId == "current" && speaking) { audition("current") }
+    Card {
+        Entry(stringResource(R.string.read_appearance_title), stringResource(R.string.read_appearance_note),
+            action = { quiet(); appearance() })
     }
     var chooseLanguage by rememberSaveable { mutableStateOf(false) }
     Card {
@@ -115,6 +117,9 @@ internal fun VoicesPage() {
         ChoiceRow(stringResource(R.string.voices_phone), stringResource(R.string.voices_phone_note), picked == null, factory = true) {
             quiet(); take("")
         }
+        AuditionAction(tryingId == "phone" && speaking, said.takeIf { tryingId == "phone" }) {
+            audition("phone", ReadAloud.Audition.Phone)
+        }
     }
     Label(stringResource(R.string.one_reading), size = 14, muted = true, mod = Modifier.padding(horizontal = 16.dp))
     Spares(task)
@@ -131,6 +136,7 @@ internal fun VoicesPage() {
         val states = model.files.map { it.state.collectAsState().value }
         val whole = remember(states, revision) { model.files.all { it.installed(context) != null } }
         val speakers = model.speakers.filter { it.speaks(at) }
+        val facts = remember(model) { ModelCatalogFacts.voice(context, model) }
         val mine = listOfNotNull(picked, next).any { it.substringBefore('/') == model.id }
         var open by rememberSaveable { mutableStateOf(false) }
         val title: @Composable () -> Unit = {
@@ -141,13 +147,20 @@ internal fun VoicesPage() {
             if (whole) InstalledModel(model.name, R.string.voices_delete_effect, remove = {
                 quiet(); Voices.forget(); model.everything.forEach { it.delete(context) }; revision++
             }, content = title) else title()
+            if (open) GuideDetails(summary = facts?.summary()) {
+                ArtifactDetails(facts, showTests = false)
+                Label(stringResource(R.string.read_model_memory, size(model.bytes + model.room)), size = 14, muted = true)
+            }
             if (open || mine) Column(Modifier.selectableGroup()) {
                 for (speaker in speakers) key(speaker.id) {
                     val id = "${model.id}/${speaker.id}"
                     // Of a closed one only the voice that reads, or will.
                     if (open || id == picked || id == next) {
                         Rule()
-                        SpeakerRow(model, speaker, picked == id, next == id, { OneModel.leave(context, task) }) { quiet(); take(id) }
+                        SpeakerRow(model, speaker, picked == id, next == id, { OneModel.leave(context, task) },
+                            tryingId == id && speaking, said.takeIf { tryingId == id },
+                            preview = { audition(id, ReadAloud.Audition.Downloaded(model, speaker)) },
+                            choose = { quiet(); take(id) })
                     }
                 }
             }
@@ -155,8 +168,7 @@ internal fun VoicesPage() {
     }
 }
 
-/** Only this preview is playable. Inspecting the language/model list does not
- * start audio or download. The state and fixed sample belong to ReadAloud. */
+/** Inspecting/choosing a model never starts audio. The explicit preview uses a fixed sample. */
 @Composable
 private fun VoiceSample(name: String, sample: String, status: String?, playing: Boolean, play: () -> Unit) {
     val iconLook = KeyLook(LocalContext.current)
@@ -185,14 +197,32 @@ private fun VoiceSample(name: String, sample: String, status: String?, playing: 
     }
 }
 
-/** Choosing a voice downloads what it needs, and it reads as soon as that is there. */
+@Composable internal fun auditionStatus(state: ReadAloud.State?): String? = when (state) {
+    ReadAloud.State.Starting -> stringResource(R.string.read_starting)
+    ReadAloud.State.Paused -> stringResource(R.string.read_paused)
+    ReadAloud.State.NoVoice -> stringResource(R.string.read_preview_no_voice)
+    ReadAloud.State.Failed -> stringResource(R.string.read_failed)
+    ReadAloud.State.Blocked -> stringResource(R.string.read_blocked)
+    ReadAloud.State.Stalled -> stringResource(R.string.read_stalled)
+    else -> null
+}
+
 @Composable
-private fun SpeakerRow(model: VoiceModel, speaker: Speaker, on: Boolean, next: Boolean, stop: () -> Unit, choose: () -> Unit) {
+private fun AuditionAction(active: Boolean, state: ReadAloud.State?, play: () -> Unit) {
+    Action(stringResource(if (active) R.string.read_stop else R.string.voices_try), play)
+    auditionStatus(state)?.let { Label(it, size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp)) }
+}
+
+/** A download for an audition is not a selection. The sample never starts on file arrival. */
+@Composable
+private fun SpeakerRow(model: VoiceModel, speaker: Speaker, on: Boolean, next: Boolean, stop: () -> Unit,
+                       active: Boolean, auditionState: ReadAloud.State?, preview: () -> Unit, choose: () -> Unit) {
     val context = LocalContext.current
     val files = model.files + listOfNotNull(speaker.store)
     val states = files.map { it.state.collectAsState().value }
     val here = remember(states) { Voices.here(context, model, speaker) }
-    val busy = files.zip(states).firstOrNull { (_, state) -> state != State.Ready && state != State.Available }?.takeIf { on || next }
+    val busy = files.zip(states).firstOrNull { (_, state) -> state != State.Ready && state != State.Available }
+    val missing = files.filter { it.installed(context) == null }
     val note = when (val now = busy?.second) {
         is State.Loading -> stringResource(R.string.own_model_loading, now.percent, size(model.bytes))
         State.WaitingForWifi -> stringResource(R.string.own_model_wifi, size(model.bytes))
@@ -204,13 +234,33 @@ private fun SpeakerRow(model: VoiceModel, speaker: Speaker, on: Boolean, next: B
         else -> if (here) null else stringResource(R.string.voices_download)
     }
     ChoiceRow(speaker.name, note, on, action = choose)
-    if (busy != null) Downloading(busy.first, busy.second, speaker.name) {
-        if (next) stop() else files.filter { it.installed(context) == null }.forEach { it.delete(context) }
+    if (here) AuditionAction(active, auditionState, preview)
+    else {
+        val missingBytes = missing.sumOf { it.size }
+        if (missing.isNotEmpty() && missing.any { it.state.value == State.Available || it.state.value is State.Retry })
+            Action(stringResource(R.string.read_preview_download, size(missingBytes))) {
+                missing.forEach { it.download(context) }
+            }
+        if (busy != null) {
+            if (on || next) Downloading(busy.first, busy.second, speaker.name) {
+                if (next) stop() else files.filter { it.installed(context) == null }.forEach { it.delete(context) }
+            } else {
+                // Audition files may also belong to a different language/task. Do not remove them here.
+                if (busy.second is State.Loading) {
+                    val loading = busy.second as State.Loading
+                    ProgressMeter(loading.received, busy.first.size)
+                }
+                files.filter { it.state.value == State.WaitingForWifi }.takeIf { it.isNotEmpty() }?.let { waiting ->
+                    Action(stringResource(R.string.own_model_mobile)) { waiting.forEach { it.useMobileData(context) } }
+                }
+            }
+        }
     }
 }
 
 private val own = setOf("en", "es", "ro")
 private fun called(language: String) = Locale.forLanguageTag(language).let { it.getDisplayLanguage(it).replaceFirstChar { c -> c.titlecase(it) } }
+internal fun voiceSample(language: String) = samples[language] ?: samples.getValue("en")
 private val samples = mapOf(
     "en" to "Good morning. The kettle is on, the window is open, and the first train leaves at seven twenty-five. Do you want to come along?",
     "es" to "Buenos días. El agua ya está hirviendo, la ventana está abierta y el primer tren sale a las siete y veinticinco. ¿Quieres venir?",

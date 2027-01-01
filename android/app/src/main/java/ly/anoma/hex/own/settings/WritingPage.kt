@@ -43,7 +43,7 @@ internal fun writingName(context: android.content.Context, grammar: Boolean): St
 
 /** Every card opens the choices for just that task. Downloads are shared by both writing tools. */
 @Composable
-internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: () -> Unit, rewrite: () -> Unit, ghost: () -> Unit) {
+internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: () -> Unit, rewrite: () -> Unit, ghost: () -> Unit, reading: () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { Language.refresh(context); PhoneWriter.check() }
     val nano by PhoneWriter.status.collectAsState()
@@ -61,7 +61,24 @@ internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: (
     val voice = if (route.reason != null)
         stringResource(R.string.selected_model,preferred?.name ?: route.active) + "\n" + route.reason
     else stringResource(R.string.using_model,route.active)
+    Heading(R.string.read_model_group_voice)
     task(R.string.settings_dictation, R.string.role_voice, voice, speech)
+    val readModels = remember { Voices.all(context) }
+    val readLanguage = context.resources.configuration.locales[0].language
+        .takeIf { language -> readModels.any { it.speaks(language) } } ?: "en"
+    val readLocale = java.util.Locale.forLanguageTag(readLanguage)
+    val readLanguageName = readLocale.getDisplayLanguage(readLocale).replaceFirstChar { it.titlecase(readLocale) }
+    val chosenVoice = Voices.choice(context, readLanguage)
+    val usableVoice = Voices.picked(context, readLanguage)
+    val chosenName = chosenVoice?.let { id ->
+        readModels.firstOrNull { it.id == id.substringBefore('/') }?.speakers?.firstOrNull { it.id == id.substringAfter('/') }?.name
+    }
+    val phone = stringResource(R.string.voices_phone)
+    val voiceStatus = if (chosenVoice != null && usableVoice == null)
+        stringResource(R.string.selected_model, chosenName ?: stringResource(R.string.models_missing)) + "\n" + stringResource(R.string.settings_voice_fallback)
+    else stringResource(R.string.using_model, usableVoice?.second?.name ?: phone)
+    task(R.string.read_models, R.string.voices_note, readLanguageName + " · " + voiceStatus, reading)
+    Heading(R.string.read_model_group_typing)
     val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, preferences.spoken)
     val prediction = when {
         !Sentence.useDownload(context) || layout?.layoutCode !in Sentence.KNOWN || words != State.Ready ||
@@ -78,13 +95,14 @@ internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: (
         !moves.phrases -> stringResource(R.string.ghost_off)
         else -> phraseStatus(preference, nano, words, layout?.layoutCode)
     }, ghost)
+    Heading(R.string.read_model_group_writing)
     var revision by remember { mutableIntStateOf(0) }
     key(nano, files, revision, OneModel.changes) {
         for (review in listOf(true, false)) {
             val name = writingName(context, review)
             val chosen = PhoneWriter.choice(context, review)
             val status = when {
-                chosen == null && PhoneWriter.ready(context,review) -> "Automatic · Try Gemini Nano first"
+                chosen == null && PhoneWriter.ready(context,review) -> stringResource(R.string.read_model_nano_first)
                 chosen == null -> stringResource(R.string.role_auto, name)
                 name != stringResource(chosen.title) -> stringResource(chosen.title) + "\n" + name
                 else -> stringResource(R.string.using_model, name)
@@ -119,7 +137,7 @@ internal fun phraseStatus(choice: Int, nano: PhoneWriter.Status, words: State, l
         language == null -> stringResource(R.string.no_prediction_layout)
         language !in Sentence.KNOWN -> stringResource(R.string.ghost_word_only, preferred)
         !available -> stringResource(R.string.ghost_backup, preferred)
-        choice == 2 -> "Gemini Nano selected · Local suggestions can appear first."
+        choice == 2 -> stringResource(R.string.read_model_nano_phrase)
         else -> stringResource(R.string.using_model, preferred)
     }
 }

@@ -13,8 +13,8 @@
     <string name="settings_floating_appearance_note">Optional draggable microphone and compact recording view</string>
     <string name="settings_keyboard_arrangement">Key arrangement</string>
     <string name="settings_keyboard_arrangement_note">Extra keys, split layout, honeycomb and one-handed use</string>
-    <string name="settings_model_overview">Model overview</string>
-    <string name="settings_model_overview_note">Compare the models used by dictation, suggestions and writing</string>
+    <string name="settings_model_overview">Models</string>
+    <string name="settings_model_overview_note">Compare and manage models for dictation, read-aloud, suggestions and writing</string>
     <string name="settings_learning_manage">Reset learned data</string>
     <string name="settings_learning_manage_note">Forget specific habits or learned fixes; each action asks first</string>
     <string name="settings_suggestion_motion_note">How the suggestion strip moves and settles</string>

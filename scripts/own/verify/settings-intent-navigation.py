@@ -38,9 +38,9 @@ def check(page_text, ledger, source_text, index_text):
             assert p not in chain, f'Parent cycle: {chain}'
             chain.append(p)
         assert chain[-1] in group_roots | {'Vocabulary'}, (page, chain)
-    for page, parent in {'Model':'Dictation','RecognitionAdvanced':'Model','Styles':'DictationOutput','DictationOutput':'Dictation',
+    for page, parent in {'Model':'Writing','RecognitionAdvanced':'Model','Styles':'DictationOutput','DictationOutput':'Dictation',
                          'DictationContext':'Dictation','Scene':'Dictation','FloatingAppearance':'Dictation','Live':'Scene',
-                         'PredictionModel':'Suggestions','GrammarModel':'Grammar','Learning':'Vocabulary','BarTools':'Bar','KeyArrangement':'Keyboard'}.items():
+                         'PredictionModel':'Writing','GrammarModel':'Writing','RewriteModel':'Writing','VoiceModels':'Writing','Learning':'Vocabulary','BarTools':'Bar','KeyArrangement':'Keyboard'}.items():
         assert parents.get(page) == parent, f'{page} belongs to {parent}'
     assert {'Recorders','Voices','Anywhere'} <= group_roots
     assert 'settingsGroups(BuildConfig.BUILD_TYPE == "own", feedback)' in index_text
@@ -56,7 +56,7 @@ def check(page_text, ledger, source_text, index_text):
     assert pages <= rendered, f'No render for {pages-rendered}'
     for row in ledger:
         assert row['page'] in rendered and row['reason'], row
-    for dest in ['Recorders','FloatingAppearance','DictationOutput','DictationContext','RecognitionAdvanced','KeyArrangement','BarTools','Learning','PredictionModel','GrammarModel']:
+    for dest in ['Recorders','FloatingAppearance','DictationOutput','DictationContext','RecognitionAdvanced','KeyArrangement','BarTools','Learning','PredictionModel','GrammarModel','VoiceModels']:
         assert f'open(Page.{dest})' in source_text, f'No contextual route to {dest}'
     assert 'R.string.phone_icons' in index_text and 'LookPart.Phone' in index_text
     return len(pages),len(ledger),len(group_roots)

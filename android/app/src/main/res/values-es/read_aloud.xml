@@ -3,7 +3,7 @@
     <string name="read_blocked">La reproducción de audio no está disponible. Detén y vuelve a intentarlo.</string>
     <string name="read_failed">La voz se ha detenido. Es posible que el teléfono tenga poca memoria disponible.</string>
     <string name="read_fallback">La voz seleccionada se detuvo. Preparando la voz del teléfono.</string>
-    <string name="read_no_voice">No hay voz para este idioma. Descarga una en los ajustes de H4X, en Dictado, Leer en voz alta.</string>
+    <string name="read_no_voice">No hay voz para este idioma. Abre Ajustes, Modelos, Voces de lectura para elegir una.</string>
     <string name="read_note">Lectura en voz alta en el teclado. Detén la lectura aquí o en la barra.</string>
     <string name="read_nothing">No hay texto que leer.</string>
     <string name="read_pause">Pausar lectura</string>

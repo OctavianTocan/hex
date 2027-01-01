@@ -331,6 +331,15 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `voice.compact_text_motion` | `"still"`, `"fade"`, `"rise"` | `"still"` |  |
 | `voice.floating_opacity` | 65 to 100 percent | `100` | Floating microphone and undocked collapsed bar surface opacity; labels and icons stay opaque |
 
+## [read_aloud]
+
+| Setting | Takes | Usual | Notes |
+|---|---|---|---|
+| `read_aloud.motion` | `"glow"`, `"beads"`, `"line"`, `"still"` | `"glow"` | |
+| `read_aloud.shape` | `"capsule"`, `"soft"` | `"capsule"` | |
+| `read_aloud.color` | `"accent"`, `"ink"` | `"accent"` | |
+| `read_aloud.text_size` | 85 to 130 percent | `100` | |
+
 ## [live_text]
 
 | Setting | Takes | Usual | Notes |

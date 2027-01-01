@@ -1,0 +1,27 @@
+<resources>
+    <string name="read_models">Voces de lectura</string>
+    <string name="read_models_note">Elige una voz por idioma, descárgala y escucha una muestra antes de seleccionarla.</string>
+    <string name="read_model_group_voice">Voz y lectura</string>
+    <string name="read_model_group_typing">Escritura y predicción</string>
+    <string name="read_model_group_writing">Redacción y corrección</string>
+    <string name="read_model_memory">Memoria estimada del modelo y de trabajo: %1$s. No es una medición en este teléfono.</string>
+    <string name="read_preview_download">Descargar %1$s para escuchar esta voz</string>
+    <string name="read_preview_no_voice">Esta voz no ha podido iniciarse en el idioma seleccionado. No se ha utilizado otra voz.</string>
+    <string name="read_appearance_title">Apariencia de lectura</string>
+    <string name="read_appearance_note">Personaliza la barra de lectura en voz alta independientemente del dictado.</string>
+    <string name="read_preview_visual">Vista previa animada con texto de muestra, sin audio. Usa los controles de lectura para pausarla o detenerla.</string>
+    <string name="read_motion">Animación de lectura</string>
+    <string name="read_motion_glow">Brillo de palabras</string>
+    <string name="read_motion_beads">Puntos en movimiento</string>
+    <string name="read_motion_line">Línea de progreso</string>
+    <string name="read_motion_still">Progreso sin animación</string>
+    <string name="read_rail_shape">Forma de la barra de lectura</string>
+    <string name="read_shape_capsule">Cápsula</string>
+    <string name="read_shape_soft">Bordes suaves</string>
+    <string name="read_progress_color">Color del progreso</string>
+    <string name="read_color_accent">Color destacado del tema</string>
+    <string name="read_color_ink">Color de texto del tema</string>
+    <string name="read_text_size">Tamaño del texto de lectura</string>
+    <string name="read_model_nano_first">Automático · Probar Gemini Nano primero</string>
+    <string name="read_model_nano_phrase">Gemini Nano seleccionado · Las sugerencias locales pueden aparecer primero.</string>
+</resources>

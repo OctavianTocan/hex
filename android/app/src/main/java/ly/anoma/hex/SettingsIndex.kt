@@ -194,6 +194,10 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                     addLabel(context.getString(id), part)
                 }
                 when (dest) {
+                    Page.VoiceModels -> ly.anoma.hex.own.Voices.all(context).forEach { model ->
+                        addLabel(model.name)
+                        model.speakers.forEach { addLabel(it.name) }
+                    }
                     Page.Model -> {
                         ly.anoma.hex.own.Models.all(context).forEach { addLabel(it.name) }
                         if (ly.anoma.hex.own.Ears.offered) addLabel(context.getString(R.string.ears))
@@ -261,7 +265,7 @@ private val notes = mapOf(Page.Vocabulary to R.string.vocabulary_note, Page.Sett
     Page.Appearance to R.string.shortcut_appearance, Page.Animations to R.string.shortcut_motion,
     Page.Audio to R.string.shortcut_sounds, Page.Haptics to R.string.shortcut_haptics,
     Page.Typing to R.string.typing_note, Page.Accuracy to R.string.accuracy_summary, Page.Fit to R.string.fit_page_note,
-    Page.Packs to R.string.packs_note, Page.Voices to R.string.voices_note, Page.Learning to R.string.settings_learning_manage_note,
+    Page.Packs to R.string.packs_note, Page.Voices to R.string.read_appearance_note, Page.VoiceModels to R.string.voices_note, Page.Learning to R.string.settings_learning_manage_note,
     Page.Recorders to R.string.settings_recorders_note, Page.DictationOutput to R.string.settings_output_note, Page.DictationContext to R.string.settings_context_note,
     Page.RecognitionAdvanced to R.string.settings_recognition_advanced_note, Page.Scene to R.string.settings_voice_appearance_note, Page.FloatingAppearance to R.string.settings_floating_appearance_note,
     Page.KeyArrangement to R.string.settings_keyboard_arrangement_note, Page.Gestures to R.string.gestures_detail,
@@ -333,7 +337,8 @@ private fun labels(dest: Page) = when (dest) {
     Page.Dictation -> listOf(R.string.settings_translate, R.string.listen_for_language, R.string.settings_style, R.string.settings_dictation_language)
     Page.DictationOutput -> listOf(R.string.settings_style,R.string.voice_edit,R.string.settings_clean,R.string.dictation_lowercase,R.string.dictation_format_lists,R.string.dictation_end_with_period,R.string.dictation_spoken_punctuation,R.string.signature,R.string.signature_same_line)
     Page.DictationContext -> listOf(R.string.field_words,R.string.own_screen)
-    Page.Voices -> listOf(R.string.settings_voice_language,R.string.settings_voice_current,R.string.voices_phone,R.string.voices_try)
+    Page.VoiceModels -> listOf(R.string.settings_voice_language,R.string.settings_voice_current,R.string.voices_phone,R.string.voices_try)
+    Page.Voices -> listOf(R.string.read_appearance_title,R.string.read_motion,R.string.read_rail_shape,R.string.read_text_size,R.string.read_progress_color,R.string.read_appearance_note,R.string.read_models)
     Page.DictationProcess -> listOf(R.string.post_enable,R.string.post_modes,R.string.post_model,R.string.post_steps,R.string.post_default,R.string.post_app,R.string.post_deadline,R.string.post_minimum)
     Page.Recorders -> listOf(R.string.recording_compact_width,R.string.recording_compact_opacity,R.string.annotate_start_microphone)
     Page.RecognitionAdvanced -> listOf(R.string.pick_model,R.string.fast_english)
