@@ -6,7 +6,7 @@ import android.widget.ImageView
 
 /** A secondary control retains its semantic glyph across theme changes; an attached overlay can
  * change icon family without recreating a recorder or accepting a different action. */
-internal class PhoneGlyphView(context: Context, initial: Int = 0) : ImageView(context) {
+internal open class PhoneGlyphView(context: Context, initial: Int = 0) : ImageView(context) {
     private val saved = context.getSharedPreferences(KeyLook.FILE, Context.MODE_PRIVATE)
     private var semantic = initial
     private var painted = 0

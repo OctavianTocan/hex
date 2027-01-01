@@ -11,8 +11,7 @@ internal enum class AnywhereAction(val title:Int,val icon:Int) {
     Annotate(R.string.annotate,R.drawable.ic_own_annotate),
     Meeting(R.string.meeting,R.drawable.ic_own_meeting),
     Audio(R.string.audio_attachment,R.drawable.ic_own_audio_attachment),
-    Dictate(R.string.home_dictate,R.drawable.ic_mic),
-    Keyboard(R.string.anywhere_scratchpad,R.drawable.ic_keyboard);
+    Dictate(R.string.home_dictate,R.drawable.ic_mic);
 }
 
 /** Appearance is kept, but the overlay itself never starts from a stored preference. */
@@ -25,7 +24,7 @@ internal class AnywhereLook(private val context:Context) {
         get()=saved.getInt("opacity",100).coerceIn(OPACITY)
         set(value){saved.edit().putInt("opacity",value.coerceIn(OPACITY)).apply()}
     var shortcuts:List<AnywhereAction>
-        get()=saved.getString("shortcuts",null)?.split(',')?.filterNot{it.startsWith('-')}?.mapNotNull{word->AnywhereAction.entries.firstOrNull{it.name==word}}?.distinct()?:AnywhereAction.entries
+        get()=saved.getString("shortcuts",null)?.split(',')?.filterNot{it.startsWith('-')}?.mapNotNull{word->AnywhereAction.entries.firstOrNull{it.name==word}}?.distinct()?.takeIf{it.isNotEmpty()}?:AnywhereAction.entries
         set(value){saved.edit().putString("shortcuts",value.distinct().joinToString(","){it.name}).apply()}
     /** The meeting recorder has its own process. Position alone is shared in a small atomic private file. */
     private val place get()=AtomicFile(File(context.noBackupFilesDir,"anywhere-position"))

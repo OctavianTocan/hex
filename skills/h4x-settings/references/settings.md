@@ -184,7 +184,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 |---|---|---|---|
 | `anywhere.size` | 100 to 200 percent | `135` |  |
 | `anywhere.opacity` | 65 to 100 percent | `100` |  |
-| `anywhere.shortcuts` | a list, in order, of `"annotate"`, `"meeting"`, `"audio"`, `"dictate"`, `"keyboard"`. What is left out is hidden |  |  |
+| `anywhere.shortcuts` | a list, in order, of `"annotate"`, `"meeting"`, `"audio"`, `"dictate"`. What is left out is hidden |  | Old keyboard shortcut is ignored; if no supported shortcuts remain, the four defaults are restored |
 
 ## [look]
 

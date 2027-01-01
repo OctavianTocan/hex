@@ -1,16 +1,25 @@
 package ly.anoma.hex.own
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -43,7 +52,10 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     }
     private val drag=FloatingDrag();private val wait=FloatingLook.holdWait(ViewConfiguration.getLongPressTimeout().toLong());private val slop=ViewConfiguration.get(context).scaledTouchSlop
     private var area:PillPlacement.Area?=null;private var box:PillPlacement.Box?=null
-    private var expanded=false;private var lastSize=-1;private var lastOpacity=-1;private var lastActions=emptyList<AnywhereAction>()
+    private var expanded=false;private var closing=false
+    private var lastPlan:AnywhereFan.Plan?=null;private var lastOpacity=-1;private var lastActions=emptyList<AnywhereAction>()
+    private var bodyView:View?=null;private var cluster:View?=null;private val petals=ArrayList<View>(4)
+    private var animation:ValueAnimator?=null;private var share=0f
     private var heldView:View?=null
     private val held=Runnable{if(drag.hold(SystemClock.uptimeMillis(),wait)){heldView?.isPressed=false;heldView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)}}
     // addView has accepted ownership before the asynchronous View attachment callback. Repeated state
@@ -51,42 +63,106 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     private var mounted=false
     private var changing=false
     val showing get()=mounted
+    private fun color(id:Int)=PhoneLook.color(context,id)
     private fun surface(accent:Boolean)=GradientDrawable().apply {
-        shape=GradientDrawable.OVAL;setColor(context.hexColor(if(accent)R.color.accent else R.color.sheet));setStroke(dp(1),context.hexColor(R.color.rule))
+        shape=GradientDrawable.OVAL;setColor(color(if(accent)R.color.accent else R.color.sheet));setStroke(dp(1),color(R.color.rule))
+        alpha=(255*look.opacity/100f).roundToInt()
     }
-    private fun button(icon:Int,label:Int,accent:Boolean,size:Int,action:()->Unit)=PhoneGlyphView(context,icon).apply {
-        imageTintList=ColorStateList.valueOf(context.hexColor(if(accent)R.color.accent_ink else R.color.ink));scaleType=ImageView.ScaleType.CENTER_INSIDE
-        background=surface(accent);setPadding(size/4,size/4,size/4,size/4);contentDescription=context.getString(label);isFocusable=true;isClickable=true
-        setOnClickListener{action()};elevation=dp(3).toFloat()
+    private fun childParams(box:PillPlacement.Box)=FrameLayout.LayoutParams(box.w,box.h).apply{leftMargin=box.x;topMargin=box.y}
+    private fun rounding(radius:Int,tint:Int)=GradientDrawable().apply{cornerRadius=dp(radius).toFloat();setColor(tint)}
+
+    /** One shared painted cluster, not separate white labels and floating circles. The real tiles still own touches. */
+    private fun backdrop(plan:AnywhereFan.Plan):View=object:View(context){
+        private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
+        override fun onDraw(canvas:Canvas){
+            super.onDraw(canvas)
+            paint.color=color(R.color.sheet);paint.alpha=(255*look.opacity/100f).roundToInt()
+            val b=plan.body;val x=b.x+b.w/2f;val y=b.y+b.h/2f
+            val panel=plan.panel
+            if(panel!=null){
+                paint.strokeWidth=dp(18).toFloat();canvas.drawLine(x,y,panel.x+panel.w/2f,panel.y+panel.h/2f,paint)
+                canvas.drawRoundRect(panel.x.toFloat(),panel.y.toFloat(),(panel.x+panel.w).toFloat(),(panel.y+panel.h).toFloat(),dp(18).toFloat(),dp(18).toFloat(),paint)
+            }else for(tile in plan.tiles){
+                paint.strokeWidth=dp(18).toFloat();canvas.drawLine(x,y,tile.x+tile.w/2f,tile.y+tile.h/2f,paint)
+                canvas.drawRoundRect(tile.x.toFloat(),tile.y.toFloat(),(tile.x+tile.w).toFloat(),(tile.y+tile.h).toFloat(),dp(17).toFloat(),dp(17).toFloat(),paint)
+            }
+        }
+    }.apply{importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO;isClickable=false;isFocusable=false}
+
+    private fun tile(action:AnywhereAction,list:Boolean=false)=LinearLayout(context).apply{
+        orientation=if(list)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription=context.getString(action.title)
+        setPadding(dp(4),dp(3),dp(4),dp(3))
+        background=RippleDrawable(ColorStateList.valueOf(color(R.color.pressed)),null,rounding(14,color(R.color.sheet)))
+        setOnClickListener{if(expanded&&!closing&&share>=.98f){collapse();choose(action)}}
+        addView(PhoneGlyphView(context,action.icon).apply{
+            imageTintList=ColorStateList.valueOf(color(R.color.ink));scaleType=ImageView.ScaleType.CENTER_INSIDE
+            importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        },LinearLayout.LayoutParams(dp(23),dp(23)))
+        addView(TextView(context).apply{
+            useInter(550);textSize=12f;gravity=if(list)Gravity.START or Gravity.CENTER_VERTICAL else Gravity.CENTER
+            maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;includeFontPadding=false
+            setText(action.title);setTextColor(color(R.color.ink));importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            if(list)setPadding(dp(9),0,0,0)else setAutoSizeTextTypeUniformWithConfiguration(10,12,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+        },if(list)LinearLayout.LayoutParams(0,-1,1f)else LinearLayout.LayoutParams(-1,0,1f))
     }
-    private fun build(size:Int,menu:Int) {
-        root.removeAllViews();root.alpha=look.opacity/100f
-        if(expanded&&menu<dp(245)){
-            val scroll=ScrollView(context);val list=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL;background=GradientDrawable().apply{setColor(context.hexColor(R.color.keyboard));cornerRadius=dp(18).toFloat()};setPadding(dp(6),dp(6),dp(6),dp(6))}
-            fun row(title:Int,icon:Int,action:()->Unit){list.addView(LinearLayout(context).apply{gravity=Gravity.CENTER_VERTICAL;isFocusable=true;isClickable=true;contentDescription=context.getString(title);setOnClickListener{action()};addView(button(icon,title,false,dp(48),action),LinearLayout.LayoutParams(dp(48),dp(48)));addView(TextView(context).apply{useInter(550);textSize=13f;setText(title);setTextColor(context.hexColor(R.color.ink));maxLines=2},LinearLayout.LayoutParams(0,-2,1f))},LinearLayout.LayoutParams(-1,dp(52)))}
-            row(R.string.anywhere_close_menu,R.drawable.ic_cancel,::collapse)
-            look.shortcuts.forEach{action->row(action.title,action.icon){collapse();choose(action)}}
-            scroll.addView(list);root.addView(scroll,FrameLayout.LayoutParams(-1,-1));return
+
+    private fun build(plan:AnywhereFan.Plan,animate:Boolean){
+        stopAnimation();root.removeAllViews();petals.clear();cluster=null
+        root.setOnClickListener(if(expanded)View.OnClickListener{collapse()}else null)
+        root.isClickable=expanded
+        if(expanded){
+            val sheet=backdrop(plan);cluster=sheet;root.addView(sheet,FrameLayout.LayoutParams(-1,-1))
+            if(plan.scroll){
+                val panel=requireNotNull(plan.panel)
+                val list=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL;look.shortcuts.forEach{addView(tile(it,true),LinearLayout.LayoutParams(-1,dp(54)))}}
+                val scroll=ScrollView(context).apply{isFillViewport=true;addView(list,FrameLayout.LayoutParams(-1,-2))}
+                root.addView(scroll,childParams(panel));petals.add(scroll)
+            }else look.shortcuts.zip(plan.tiles).forEach{(action,box)->tile(action).also{root.addView(it,childParams(box));petals.add(it)}}
         }
-        val center=if(expanded)menu/2 else size/2
-        val body=button(if(expanded)R.drawable.ic_cancel else R.drawable.ic_own_anywhere,if(expanded)R.string.anywhere_close_menu else R.string.anywhere_title,true,size) { if(expanded)collapse()else{expanded=true;layout(true)} }
-        root.addView(body,FrameLayout.LayoutParams(size,size).apply{leftMargin=center-size/2;topMargin=center-size/2})
-        if(!expanded){body.setOnTouchListener(::touch);return}
-        val actions=look.shortcuts;val orbit=(menu-size)/2f-dp(20);val target=dp(54)
-        actions.forEachIndexed{i,action->
-            val angle=-PI/2+2*PI*i/actions.size.coerceAtLeast(1);val x=center+cos(angle)*orbit;val y=center+sin(angle)*orbit
-            val tile=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription=context.getString(action.title);setOnClickListener{collapse();choose(action)}}
-            val icon=button(action.icon,action.title,false,target){collapse();choose(action)}
-            icon.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO;icon.isFocusable=false
-            tile.addView(icon,LinearLayout.LayoutParams(target,target))
-            tile.addView(TextView(context).apply{
-                useInter(550);textSize=10f;gravity=Gravity.CENTER;maxLines=2;setText(action.title);setTextColor(context.hexColor(R.color.ink));setPadding(dp(3),dp(2),dp(3),dp(2));background=GradientDrawable().apply{setColor(context.hexColor(R.color.sheet));cornerRadius=dp(8).toFloat()};importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            },LinearLayout.LayoutParams(-1,-2))
-            val w=dp(82);val h=dp(86)
-            root.addView(tile,FrameLayout.LayoutParams(w,h).apply{leftMargin=(x-w/2).roundToInt().coerceIn(0,(menu-w).coerceAtLeast(0));topMargin=(y-target/2).roundToInt().coerceIn(0,(menu-h).coerceAtLeast(0))})
+        val b=plan.body
+        val body=PhoneGlyphView(context,if(expanded)R.drawable.ic_cancel else R.drawable.ic_own_anywhere).apply{
+            val label=if(expanded)R.string.anywhere_close_menu else R.string.anywhere_title
+            contentDescription=context.getString(label);tooltipText=contentDescription
+            imageTintList=ColorStateList.valueOf(color(R.color.accent_ink));scaleType=ImageView.ScaleType.CENTER_INSIDE
+            val visual=if(expanded)minOf(b.w,dp(52))else b.w
+            val inset=(b.w-visual)/2
+            background=if(inset>0)InsetDrawable(surface(true),inset)else surface(true)
+            setPadding((b.w-dp(23).coerceAtMost(visual/2))/2,(b.h-dp(23).coerceAtMost(visual/2))/2,(b.w-dp(23).coerceAtMost(visual/2))/2,(b.h-dp(23).coerceAtMost(visual/2))/2)
+            elevation=dp(3).toFloat();isFocusable=true;isClickable=true
+            setOnClickListener{if(expanded)collapse()else{expanded=true;layout(true,true)}}
         }
-        // The close body remains above any nearby label; no radial item can steal its touch target.
-        body.bringToFront()
+        bodyView=body;root.addView(body,childParams(b));body.bringToFront()
+        if(!expanded){body.setOnTouchListener(::touch);share=0f;return}
+        share=if(animate&&motion())0f else 1f;paintMenu(plan,share)
+        if(share<1f)root.postOnAnimation{if(expanded&&!closing&&lastPlan==plan)animateTo(plan,1f){}}
+    }
+
+    private fun motion()=ValueAnimator.areAnimatorsEnabled()&&context.getSystemService(PowerManager::class.java)?.isPowerSaveMode!=true
+    private fun stopAnimation(){val old=animation;animation=null;old?.cancel()}
+    private fun paintMenu(plan:AnywhereFan.Plan,value:Float){
+        share=value.coerceIn(0f,1f)
+        val b=plan.body;val cx=b.x+b.w/2f;val cy=b.y+b.h/2f
+        cluster?.apply{pivotX=cx;pivotY=cy;alpha=share;scaleX=.72f+.28f*share;scaleY=scaleX}
+        petals.forEachIndexed{i,v->
+            val tile=if(plan.scroll)requireNotNull(plan.panel)else plan.tiles[i]
+            val progress=((share-i*.075f)/(1f-(petals.size-1)*.075f)).coerceIn(0f,1f)
+            v.translationX=(cx-tile.x-tile.w/2f)*(1f-progress)
+            v.translationY=(cy-tile.y-tile.h/2f)*(1f-progress)
+            v.alpha=progress;v.scaleX=.48f+.52f*progress;v.scaleY=v.scaleX
+            v.isEnabled=share>=.98f&&!closing
+        }
+        bodyView?.rotation=if(expanded)-45f*(1f-share)else 0f
+    }
+    private fun animateTo(plan:AnywhereFan.Plan,target:Float,done:()->Unit){
+        stopAnimation();if(!motion()){paintMenu(plan,target);done();return}
+        val run=ValueAnimator.ofFloat(share,target).apply{
+            duration=if(target>share)230L else 155L
+            interpolator=PathInterpolator(.2f,.85f,.2f,1f)
+            addUpdateListener{paintMenu(plan,it.animatedValue as Float)}
+            addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(anim:Animator){if(animation===anim){animation=null;paintMenu(plan,target);done()}}})
+        }
+        animation=run;run.start()
     }
     private fun viewport():PillPlacement.Area {
         val metrics=windows.safeDisplay(context,root,maximum=true,mask=mask);val b=metrics.bounds;val i=metrics.insets
@@ -95,19 +171,30 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     }
     fun open(){if(showing){layout(false);return};layout(true)}
     fun reload(){if(showing)layout(false)}
-    fun collapse(){if(expanded){expanded=false;layout(true)}}
+    fun collapse(){
+        if(!expanded||closing)return
+        closing=true
+        val plan=lastPlan
+        fun closed(){expanded=false;closing=false;layout(true)}
+        if(plan==null)closed()else animateTo(plan,0f,::closed)
+    }
     fun hide(){
-        cancel();expanded=false
+        cancel();stopAnimation();expanded=false;closing=false;lastPlan=null
         if(mounted){mounted=false;runCatching{windows.removeViewImmediate(root)}}
     }
-    private fun layout(rebuild:Boolean) {
+    private fun layout(rebuild:Boolean,opening:Boolean=false) {
         if(changing)return
-        val a=viewport();if(area!=null&&area!=a)cancel();area=a
+        val a=viewport();if(area!=null&&area!=a){cancel();if(closing){expanded=false;closing=false;stopAnimation()}};area=a
         val size=FloatingLook.scale(48,look.size).let(::dp);val p=drag.draft?:look.anchor();val idle=p.fit(a,size,size,size)?:return hide()
-        val menu=minOf(dp(302),a.w,a.h)
-        val current=if(!expanded)idle else PillPlacement.Box((idle.x+idle.w/2-menu/2).coerceIn(a.x,a.x+a.w-menu),(idle.y+idle.h/2-menu/2).coerceIn(a.y,a.y+a.h-menu),menu,menu)
+        val actions=look.shortcuts
+        val plan=if(expanded)AnywhereFan.open(a,idle,actions.size,dp(74),dp(58),dp(4),dp(4),dp(115))else AnywhereFan.idle(idle)
+        if(expanded&&plan.tiles.isEmpty()&&!plan.scroll){expanded=false;closing=false}
+        val current=plan.window
+        val relative=AnywhereFan.Plan(PillPlacement.Box(0,0,current.w,current.h),plan.local(plan.body),plan.tiles.map(plan::local),plan.panel?.let(plan::local),plan.scroll)
         box=idle;params.x=current.x;params.y=current.y;params.width=current.w;params.height=current.h
-        if(rebuild||lastSize!=size||lastOpacity!=look.opacity||lastActions!=look.shortcuts){build(size,menu);lastSize=size;lastOpacity=look.opacity;lastActions=look.shortcuts}
+        val changed=rebuild||lastPlan!=relative||lastOpacity!=look.opacity||lastActions!=actions
+        if(closing&&changed){expanded=false;closing=false;stopAnimation();layout(true);return}
+        if(changed){lastPlan=relative;lastOpacity=look.opacity;lastActions=actions;build(relative,opening)}
         changing=true
         try {
             if(mounted)windows.updateViewLayout(root,params)else {windows.addView(root,params);mounted=true}
@@ -120,7 +207,8 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             MotionEvent.ACTION_POINTER_DOWN->{cancel();layout(false)}
             MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP->{
                 if(drag.move(area,e.rawX,e.rawY,e.eventTime,wait,slop,look.anchor())){v.isPressed=false;v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)}
-                if(!drag.pressing){v.isPressed=false;root.removeCallbacks(held)}
+                if(!drag.tapEligible)v.isPressed=false
+                if(!drag.pressing)root.removeCallbacks(held)
                 if(drag.draft!=null)layout(false)
                 if(e.actionMasked==MotionEvent.ACTION_UP){val result=drag.up(e.eventTime,wait);cancel();when(result){is FloatingDrag.Release.Save->{look.anchor(result.anchor);layout(false)};FloatingDrag.Release.Tap->v.performClick();else->layout(false)}}
             }

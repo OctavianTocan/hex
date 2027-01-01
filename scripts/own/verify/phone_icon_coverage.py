@@ -57,12 +57,12 @@ def check_map(mapping, owned):
 def secondary_routes(overrides=None):
     overrides = overrides or {}
     required = {
-        'keyboard/FloatingSurface.kt': ('PhoneGlyphView(context,R.drawable.ic_own_dictate)', 'PhoneGlyphView(context,R.drawable.ic_cancel)', 'PhoneGlyphView(context,R.drawable.ic_check)'),
+        'keyboard/FloatingSurface.kt': ('PhoneGlyphView(context,R.drawable.ic_own_dictate)', 'PhoneGlyphView(context,R.drawable.ic_cancel)', 'FinishIcon(context,R.drawable.ic_check)', 'PhoneGlyphView(context,R.drawable.ic_own_collapse)'),
         'keyboard/AudioAttachmentBar.kt': ('PhoneGlyphView(context,icon)', '.show(if (playing) R.drawable.ic_own_pause else R.drawable.ic_own_play)', 'R.drawable.ic_own_audio_share'),
         'keyboard/ReadBar.kt': ('PhoneGlyphView(context)', 'pauseIcon.show(if (paused) R.drawable.ic_own_play else R.drawable.ic_own_pause)'),
         'keyboard/ClipboardPage.kt': ('PhoneGlyphView(context,R.drawable.ic_own_more)', 'contentDescription = s(R.string.clip_actions)', 'holding = if (held) null else item.text; redraw()'),
         'keyboard/PlaneHoneycomb.kt': ('glyph=if(look.phoneIcons && page.enter.label==null) actionIcon(page.enter.action) else null', 'ime.engine.enter()', 'actionColors(it,page)'),
-        'own/anywhere/AnywhereWindow.kt': ('PhoneGlyphView(context,icon)', 'button(if(expanded)R.drawable.ic_cancel else R.drawable.ic_own_anywhere', 'button(action.icon,action.title'),
+        'own/anywhere/AnywhereWindow.kt': ('PhoneGlyphView(context,action.icon)', 'PhoneGlyphView(context,if(expanded)R.drawable.ic_cancel else R.drawable.ic_own_anywhere)', 'PhoneGlyphView(context,action.icon)'),
         'own/annotate/AnnotatePen.kt': ('PhoneGlyphView(context,R.drawable.ic_own_annotate)', 'PhoneGlyphView(context,R.drawable.ic_undo)', 'PhoneGlyphView(context,R.drawable.ic_delete)'),
         'own/meeting/MeetingBar.kt': ('PhoneGlyphView(context,R.drawable.ic_own_stop)', 'pauseIcon.show(if (live?.manual == true) R.drawable.ic_own_play else R.drawable.ic_own_pause)'),
         'own/recording/RecorderDock.kt': ('PhoneGlyphView(context,R.drawable.ic_cancel)', 'PhoneGlyphView(context,R.drawable.ic_own_stop)', 'pauseIcon.show(if(manual)R.drawable.ic_own_play else R.drawable.ic_own_pause)', 'semanticIndicator=icon;val resolved=icon?.let(iconLook::phoneIcon)', 'indicator(semanticIndicator)'),
@@ -109,7 +109,7 @@ def main():
         assert 'ic_own_audio_share' in str(error)
     else:
         raise AssertionError('missing secondary share glyph escaped coverage')
-    path = 'own/anywhere/AnywhereWindow.kt'; bypass = (BASE/path).read_text().replace('PhoneGlyphView(context,icon)','ImageView(context)')
+    path = 'own/anywhere/AnywhereWindow.kt'; bypass = (BASE/path).read_text().replace('PhoneGlyphView(context,action.icon)','ImageView(context)')
     try:
         secondary_routes({path:bypass})
     except AssertionError as error:

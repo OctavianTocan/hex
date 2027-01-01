@@ -74,7 +74,7 @@ class AnywhereService:Service() {
             AnywhereAction.Annotate->{AnywhereDock.mark(this,action);Intent(this,AnnotateActivity::class.java).setAction(AnnotateActivity.START)}
             AnywhereAction.Meeting->{AnywhereDock.mark(this,action);Intent(this,MeetingActivity::class.java).setAction(MeetingActivity.RECORD)}
             AnywhereAction.Audio->{AnywhereDock.mark(this,action);Intent(this,AudioAttachmentActivity::class.java).setAction(AudioAttachmentActivity.START_ANYWHERE)}
-            AnywhereAction.Dictate,AnywhereAction.Keyboard->Intent(this,AnywhereScratchpadActivity::class.java).setAction(if(action==AnywhereAction.Dictate)AnywhereScratchpadActivity.DICTATE else AnywhereScratchpadActivity.WRITE)
+            AnywhereAction.Dictate->Intent(this,AnywhereScratchpadActivity::class.java).setAction(AnywhereScratchpadActivity.DICTATE)
         }.putExtra(FROM,true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching{startActivity(launch);AnywhereLink.pending(action);window?.hide()}.onFailure{AnywhereDock.clear(this);Toast.makeText(this,R.string.anywhere_launch_failed,Toast.LENGTH_LONG).show();sync()}
         main.removeCallbacks(guard);main.postDelayed(guard,300)
