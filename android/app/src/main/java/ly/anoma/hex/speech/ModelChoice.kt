@@ -18,6 +18,7 @@ internal data class ModelChoiceState(val ratios: List<Double> = emptyList(), val
                                      val skipped: Map<NotCounted, Int> = emptyMap(), val decidedDay: Long? = null,
                                      val decidedMedian: Double? = null) {
     val decided get() = decidedDay != null
+    val hasHistory get()=ratios.isNotEmpty()||counted>0||englishInARow>0||skipped.isNotEmpty()||decided||decidedMedian!=null
 }
 
 /** One dictation as the rule sees it: whether it would go to faster English dictation were it on, the speech kept, the

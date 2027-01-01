@@ -158,7 +158,13 @@
     <!-- Labs › Dictation › Faster English dictation. Never name a speech engine or model in these. %1$d: the download's
          size in MB (ModelStore.english). -->
     <string name="fast_english">Faster English dictation</string>
-    <string name="fast_english_detail">Several times faster after a one-time %1$d MB download. Other languages are unchanged.</string>
+    <string name="fast_english_detail">When the speech model is Automatic, eligible English-only dictation can use the faster model after a one-time %1$d MB download. Translation and multilingual recognition use the standard model.</string>
+    <string name="recognition_automatic_only">Automatic only</string>
+    <string name="recognition_pinned_note">Your selected speech model takes priority. Choose Automatic to use these options. Your saved choices are kept.</string>
+    <string name="recognition_spare_note">This download is not used by your selected model.</string>
+    <string name="recognition_language_note">The saved faster-English choice may still set the initial default for listening for the language. Set that separately in Language; this does not change your chosen speech model.</string>
+    <string name="recognition_timings_note">Only the local timings and previous automatic model-choice decision are cleared. Your models, settings and dictations stay as they are.</string>
+    <string name="recognition_no_timings">No past automatic model-choice timings to delete.</string>
     <string name="fast_english_download">Download %1$d MB</string>
     <string name="fast_english_loading">Downloading %1$d MB · %2$d%%</string>
     <string name="fast_english_ready">Ready · %1$d MB</string>

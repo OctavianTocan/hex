@@ -547,7 +547,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.SettingsFile -> ly.anoma.hex.own.SettingsFilePage()
                     Page.Model -> {
                         Card { Entry(stringResource(R.string.settings_recognition_advanced), stringResource(R.string.settings_recognition_advanced_note),
-                            value = if (fastEnglish || pickModel) stringResource(R.string.choice_on) else stringResource(R.string.choice_off), action = { open(Page.RecognitionAdvanced) }) }
+                            value = stringResource(if(Models.chosen(context).isNotEmpty())R.string.recognition_automatic_only else if(fastEnglish||pickModel)R.string.choice_on else R.string.choice_off), action = { open(Page.RecognitionAdvanced) }) }
                         ModelPage { open(Page.Language) }
                     }
                     Page.Voices -> ly.anoma.hex.own.VoicesPage()
@@ -592,7 +592,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             // true now: waiting for Wi-Fi, downloading, stopped, or in use.
                             val size = ModelStore.english.megabytes
                             val fastInUse = ly.anoma.hex.own.speechRoute(speech).active == stringResource(R.string.model_fast)
-                            val line = if (!fastEnglish || listening || english == ModelStore.State.Ready && !fastInUse) null else if (chosenForPhone) when (english) {
+                            val line = if (Models.chosen(context).isNotEmpty() || !fastEnglish || listening || english == ModelStore.State.Ready && !fastInUse) null else if (chosenForPhone) when (english) {
                                 ModelStore.State.Ready -> stringResource(R.string.fast_english_chosen)
                                 ModelStore.State.WaitingForWifi -> stringResource(R.string.fast_english_chosen_waiting, size)
                                 is ModelStore.State.Loading -> stringResource(R.string.fast_english_chosen_loading, size, english.percent)
@@ -772,61 +772,58 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.WordsFile -> WordsFilePage(speech, words, revision)
                     Page.RecognitionAdvanced -> {
-                            Card {
-                                val size = ModelStore.english.megabytes
-                                                // Its line says what the download is and what stays as it was, and is never cut off, however
-                                // large the font.
-                                fun toggleEnglish(it: Boolean) {
-                                    speech.fastEnglish = it
-                                    // Off is the person's choice: Dictation › Model › Advanced recognition never turns it
-                                    // on again.
-                                    speech.fastEnglishOffByHand = ModelChoice.offByHandWhenFasterEnglishTurned(it, speech.fastEnglishOffByHand)
-                                    // Off stops a download under way and drops its partial file; a finished one stays
-                                    // until Delete download.
-                                    if (!it && english != ModelStore.State.Ready) ModelStore.english.delete(context)
-                                }
-                                var discard by remember { mutableStateOf(false) }
-                                Toggle(stringResource(R.string.fast_english), stringResource(R.string.fast_english_detail, size),
-                                    fastEnglish, noteLines = Int.MAX_VALUE) {
-                                    if (!it && english !in listOf(ModelStore.State.Ready, ModelStore.State.Available)) discard = true
+                        val automatic=Models.chosen(context).isEmpty()
+                        val size=ModelStore.english.megabytes
+                        val canDownload=automatic&&fastEnglish
+                        val choiceStore=remember(context){ModelChoiceStore(context)}
+                        var timings by remember(revision,automatic){mutableStateOf(choiceStore.state)}
+                        Card {
+                            fun toggleEnglish(on:Boolean){
+                                speech.fastEnglish=on
+                                speech.fastEnglishOffByHand=ModelChoice.offByHandWhenFasterEnglishTurned(on,speech.fastEnglishOffByHand)
+                                if(!on&&english!=ModelStore.State.Ready)ModelStore.english.delete(context)
+                            }
+                            var discard by remember(automatic){mutableStateOf(false)}
+                            Available(automatic,stringResource(R.string.recognition_pinned_note)) {
+                                Toggle(stringResource(R.string.fast_english),stringResource(R.string.fast_english_detail,size),fastEnglish,noteLines=Int.MAX_VALUE){
+                                    if(!it&&english !in listOf(ModelStore.State.Ready,ModelStore.State.Available))discard=true
                                     else toggleEnglish(it)
                                 }
-                                if (discard) ly.anoma.hex.own.ConfirmDialog(stringResource(R.string.discard_model_download),
-                                    { discard = false }) { discard = false; toggleEnglish(false) }
-                                // With a model of one's own there is only that one.
-                                if (fastEnglish && (english != ModelStore.State.Available || Models.chosen(context).isEmpty())) {
-                                    Rule()
-                                    // The download starts on this tap, with its size on the row, or by itself when Labs › Pick the
-                                    // English model for this phone chose it. Like the first model's, it waits for Wi-Fi on a
-                                    // network that charges for data, unless the person taps Use mobile data.
-                                    when (english) {
-                                        ModelStore.State.Available -> Entry(stringResource(R.string.fast_english_download, size), value = "",
-                                            action = { ModelStore.english.download(context) })
-                                        ModelStore.State.WaitingForWifi -> Entry(stringResource(R.string.fast_english_waiting_wifi, size),
-                                            value = stringResource(R.string.model_use_mobile_data), action = { ModelStore.english.useMobileData(context) }, titleLines = 2)
-                                        is ModelStore.State.Loading -> Entry(stringResource(R.string.fast_english_loading, size, english.percent))
-                                        is ModelStore.State.Retry -> Entry(stringResource(fastEnglishProblem(english.problem)),
-                                            value = stringResource(R.string.model_try_again), action = { ModelStore.english.download(context) })
-                                        ModelStore.State.Ready -> {
-                                            ly.anoma.hex.own.InstalledModel(stringResource(R.string.fast_english), R.string.guide_remove_fast, {
-                                                ModelStore.english.delete(context); speech.fastEnglish = false
-                                                speech.fastEnglishOffByHand = ModelChoice.offByHandWhenFasterEnglishTurned(false, speech.fastEnglishOffByHand)
-                                            }) { Entry(stringResource(R.string.fast_english_ready, size)) }
-                                        }
-                                    }
-                                }
                                 Rule()
-                                // Off pauses sampling. Erasing existing samples requires a separate hold.
-                                // On is a new request: an earlier by-hand off of faster English dictation no longer holds it.
-                                Toggle(stringResource(R.string.pick_model), stringResource(R.string.pick_model_detail, size),
-                                    pickModel, noteLines = Int.MAX_VALUE) {
-                                    speech.fastEnglishOffByHand = ModelChoice.offByHandWhenLabTurned(it, speech.fastEnglishOffByHand)
-                                    speech.pickModel = it
-                                }
-                                if (!pickModel) ly.anoma.hex.own.ConfirmAction(stringResource(R.string.forget_timings)) {
-                                    ModelChoiceStore(context).clear()
+                                Toggle(stringResource(R.string.pick_model),stringResource(R.string.pick_model_detail,size),pickModel,noteLines=Int.MAX_VALUE){
+                                    speech.fastEnglishOffByHand=ModelChoice.offByHandWhenLabTurned(it,speech.fastEnglishOffByHand);speech.pickModel=it
                                 }
                             }
+                            if(discard&&automatic)ly.anoma.hex.own.ConfirmDialog(stringResource(R.string.discard_model_download),{discard=false}){discard=false;toggleEnglish(false)}
+                            // A finished spare still belongs to the user. It may be removed explicitly, not used as a fallback.
+                            if(english==ModelStore.State.Ready||fastEnglish&&automatic||english!=ModelStore.State.Available){
+                                Rule()
+                                when(english){
+                                    ModelStore.State.Available -> if(canDownload)Entry(stringResource(R.string.fast_english_download,size),value="",action={ModelStore.english.download(context)})
+                                    ModelStore.State.WaitingForWifi -> Entry(stringResource(R.string.fast_english_waiting_wifi,size),
+                                        note=if(automatic)null else stringResource(R.string.recognition_spare_note),
+                                        value=if(canDownload)stringResource(R.string.model_use_mobile_data)else "",action=if(canDownload)({ModelStore.english.useMobileData(context)})else null,titleLines=2)
+                                    is ModelStore.State.Loading -> Entry(stringResource(R.string.fast_english_loading,size,english.percent),note=if(automatic)null else stringResource(R.string.recognition_spare_note))
+                                    is ModelStore.State.Retry -> Entry(stringResource(fastEnglishProblem(english.problem)),note=if(automatic)null else stringResource(R.string.recognition_spare_note),
+                                        value=if(canDownload)stringResource(R.string.model_try_again)else "",action=if(canDownload)({ModelStore.english.download(context)})else null)
+                                    ModelStore.State.Ready -> {
+                                        ly.anoma.hex.own.InstalledModel(stringResource(R.string.fast_english),R.string.guide_remove_fast,{
+                                            ModelStore.english.delete(context);speech.fastEnglish=false
+                                            speech.fastEnglishOffByHand=ModelChoice.offByHandWhenFasterEnglishTurned(false,speech.fastEnglishOffByHand)
+                                        }){Entry(stringResource(R.string.fast_english_ready,size),note=if(automatic)null else stringResource(R.string.recognition_spare_note))}
+                                    }
+                                }
+                            }
+                            if(!automatic){
+                                Rule();Entry(stringResource(R.string.settings_dictation_language),stringResource(R.string.recognition_language_note),action={open(Page.Language)})
+                            }
+                            if(!pickModel||!automatic){
+                                Rule();Label(stringResource(R.string.recognition_timings_note),size=13,muted=true,mod=Modifier.padding(horizontal=16.dp,vertical=6.dp))
+                                Available(timings.hasHistory,stringResource(R.string.recognition_no_timings)){
+                                    ly.anoma.hex.own.ConfirmAction(stringResource(R.string.forget_timings)){choiceStore.clear();timings=choiceStore.state}
+                                }
+                            }
+                        }
                     }
                     Page.Labs -> {
                             Card {
