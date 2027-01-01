@@ -37,8 +37,9 @@ internal object DictationFixes {
      * are switched off in Settings and take no contradiction, so untouched dictations never retire them. */
     fun merge(records: List<DictationFix>, edit: DictationEdit, at: Long, disabled: Set<String> = emptySet()): List<DictationFix> {
         val out = records.toMutableList()
-        val recordKeys = records.map(::keys).toMutableList()
         val pairKeys = edit.pairs.map(::PairKeys)
+        val recordKeys = ArrayList<FixKeys>(if (pairKeys.isEmpty()) 0 else records.size)
+        if (pairKeys.isNotEmpty()) for (record in records) recordKeys += keys(record)
         val firstIndex = HashMap<FixKeys, Int>()
         fun indexRecords() {
             firstIndex.clear()
@@ -79,9 +80,9 @@ internal object DictationFixes {
                 out += added
             }
         }
-        for (index in out.indices) {
+        if (edit.keptHeard.isNotEmpty() || pairKeys.isNotEmpty()) for (index in out.indices) {
             val fix = out[index]
-            val key = recordKeys[index]
+            val key = if (pairKeys.isEmpty()) keys(fix) else recordKeys[index]
             if (disabled.isNotEmpty() && key.id in disabled) continue
             if (contradicts(edit.keptHeard, pairKeys, fix, key)) out[index] = DictationFix(fix.heard, fix.meant, fix.count, fix.contradictions + 1, fix.lastAt)
         }
