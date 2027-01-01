@@ -86,11 +86,12 @@ internal object LeanData {
     /** Exact remaining network bytes for a selected missing group. Complete
      * bundle/private groups need no download; retained partial originals are
      * independently verified and skipped by the same installer. Worker only. */
-    fun missingBytes(context:Context,key:String):Long {
-        val group=groups(context)[key]?:return 0L
-        if(bundled(context,group))return 0L
-        return group.files.filterNot{verified(file(context,group,it),it,true)}.sumOf{it.bytes}
+    fun missingPins(context:Context,key:String):List<Pin> {
+        val group=groups(context)[key]?:return emptyList()
+        if(bundled(context,group))return emptyList()
+        return group.files.filterNot{verified(file(context,group,it),it,true)}
     }
+    fun missingBytes(context:Context,key:String)=missingPins(context,key).sumOf{it.bytes}
     /** Process-local generations are advanced only once a genuinely absent
      * bundled group has become wholly verified offline. Current keystrokes or
      * pending dictations are never interrupted simply by data arrival. */
@@ -109,22 +110,22 @@ internal object LeanData {
     fun retain(context:Context,key:String,stillWanted:()->Boolean):Boolean {
         val group=runCatching{groups(context).getValue(key)}.getOrNull()?:return false
         if(!bundled(context,group))return retained(context,key)&&stillWanted()
-        return install(context,group,stillWanted){context.assets.open(it.path)}
+        return install(context,group,stillWanted,{}){context.assets.open(it.path)}
     }
     /** Local installation boundary for a future explicitly approved data
      * provider. The provider cannot choose an arbitrary filename/hash; only
      * one known signed group and its actual verified byte streams are allowed.
      * No network implementation here; full original files are independently
      * verified before the complete group becomes visible to consumers. */
-    fun installVerified(context:Context,key:String,stillWanted:()->Boolean,receive:(Pin)->InputStream):Boolean {
+    fun installVerified(context:Context,key:String,stillWanted:()->Boolean,accepted:(Pin)->Unit={},receive:(Pin)->InputStream):Boolean {
         val group=runCatching{groups(context).getValue(key)}.getOrNull()?:return false
-        return install(context,group,stillWanted,receive)
+        return install(context,group,stillWanted,accepted,receive)
     }
-    @Synchronized private fun install(context:Context,group:Group,stillWanted:()->Boolean,receive:(Pin)->InputStream):Boolean {
+    @Synchronized private fun install(context:Context,group:Group,stillWanted:()->Boolean,accepted:(Pin)->Unit,receive:(Pin)->InputStream):Boolean {
         for(pin in group.files){
             if(!stillWanted())return false
             val target=file(context,group,pin)
-            if(verified(target,pin,true))continue
+            if(verified(target,pin,true)){runCatching{accepted(pin)};continue}
             val parent=target.parentFile?:return false
             if(!parent.isDirectory&&!parent.mkdirs()||parent.usableSpace<pin.bytes+8_000_000L)return false
             var part:File?=null
@@ -137,6 +138,9 @@ internal object LeanData {
                 }}
                 if(written!=pin.bytes||!verified(tmp,pin,true)||!stillWanted())return false
                 Files.move(tmp.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
+                // Only an independently verified, atomically installed original
+                // can retire that provider's redundant complete chunk cache.
+                runCatching{accepted(pin)}
             }catch(_:Exception){return false}finally{part?.delete()}
         }
         val ready=stillWanted()&&retained(context,group.key)

@@ -646,4 +646,6 @@
     <string name="lean_setup_download_later">Choose the offline files and models you need. You can try basic typing or finish setup now and download the rest later.</string>
     <string name="lean_recovery_title">Finish downloading your choices</string>
     <string name="lean_recovery_note">Your choices are saved. Install the missing files to use them offline, or keep using the available features.</string>
+    <string name="lean_data_install_cached">Install saved files</string>
+    <string name="lean_data_installing_cached">Installing verified saved files…</string>
 </resources>

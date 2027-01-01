@@ -43,9 +43,9 @@ checks=[
  'digest!!.update(buffer,offset,n)' in transfer and 'actual!=expected' in transfer,
  'stream?.close()' in transfer and 'connection?.disconnect()' in transfer,
  'if(closed||!wanted())throw IOException' in transfer and 'checkWanted()' in transfer,
- 'LeanData.installVerified(context,key,stillWanted)' in transfer and 'open(table.getValue(pin.path)' in transfer,
+ 'LeanData.installVerified(context,key,stillWanted,accepted={pin->' in transfer and 'CachedParts(context.applicationContext,fragments,stillWanted,received)' in transfer,
  'written!=pin.bytes||!verified(tmp,pin,true)||!stillWanted()' in store and 'StandardCopyOption.ATOMIC_MOVE' in store,
- 'if(verified(target,pin,true))continue' in store and 'group.files.filterNot{verified(file(context,group,it),it,true)}.sumOf{it.bytes}' in store,
+ 'if(verified(target,pin,true)){runCatching{accepted(pin)};continue}' in store and 'missingPins(context,key).sumOf{it.bytes}' in store,
  'if(ready)announce(context,group)' in store,
  'var running by remember(chosen){mutableStateOf(false)}' in ui and 'attempt++;running=true' in ui,
  'if(!V3AssetTransfer.available){running=false;return@LaunchedEffect}' in ui,
@@ -54,7 +54,7 @@ checks=[
  'selection.first.all{group->wanted()&&V3AssetTransfer.installGroup' in ui,
  'wanted()&&LeanTyping.missing(context).isEmpty()' in ui,
  'onClick={running=false}' in ui and 'if(V3AssetTransfer.available)' in ui,
- 'absent to absent.sumOf{LeanData.missingBytes(context,it)}' in ui,
+ 'absent to absent.sumOf{if(V3AssetTransfer.available)V3AssetTransfer.missingBytes(context,it)else LeanData.missingBytes(context,it)}' in ui,
 ]
 assert all(checks),[i+1 for i,c in enumerate(checks)if not c]
 for loc in ('values','values-es'):

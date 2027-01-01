@@ -30,7 +30,7 @@ internal fun LeanTypingReadiness(){
     LaunchedEffect(chosen,running,attempt){
         val selection=withContext(Dispatchers.IO){
             val absent=LeanTyping.missing(context)
-            absent to absent.sumOf{LeanData.missingBytes(context,it)}
+            absent to absent.sumOf{if(V3AssetTransfer.available)V3AssetTransfer.missingBytes(context,it)else LeanData.missingBytes(context,it)}
         }
         missing=selection
         if(!running)return@LaunchedEffect
@@ -56,11 +56,11 @@ internal fun LeanTypingReadiness(){
     if(V3AssetTransfer.available){
         if(running){
             val percent=if(bytes>0)(100L*received/bytes).toInt().coerceIn(0,99)else 0
-            Text(stringResource(R.string.lean_typing_downloading,percent),style=MaterialTheme.typography.bodyMedium)
+            Text(if(bytes>0L)stringResource(R.string.lean_typing_downloading,percent)else stringResource(R.string.lean_data_installing_cached),style=MaterialTheme.typography.bodyMedium)
             TextButton(onClick={running=false}){Text(stringResource(R.string.home_cancel))}
         }else{
             if(failed)Text(stringResource(R.string.lean_typing_download_failed),style=MaterialTheme.typography.bodySmall)
-            TextButton(onClick={failed=false;attempt++;running=true}){Text(stringResource(R.string.model_download))}
+            TextButton(onClick={failed=false;attempt++;running=true}){Text(stringResource(if(bytes>0L)R.string.model_download else R.string.lean_data_install_cached))}
         }
     }
 }

@@ -566,4 +566,6 @@
     <string name="lean_setup_download_later">Elige los archivos y modelos sin conexión que necesites. Puedes probar la escritura básica o terminar ahora y descargar el resto más tarde.</string>
     <string name="lean_recovery_title">Termina de descargar tus opciones</string>
     <string name="lean_recovery_note">Se han guardado tus opciones. Instala los archivos que faltan para usarlas sin conexión o sigue usando las funciones disponibles.</string>
+    <string name="lean_data_install_cached">Instalar archivos guardados</string>
+    <string name="lean_data_installing_cached">Instalando archivos guardados verificados…</string>
 </resources>
