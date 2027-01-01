@@ -1,0 +1,47 @@
+; Cached immutable IDs are equivalent to repeated lookup: unknown cost, follower
+; presence and contraction penalty. Concrete Double values/order and synthetic
+; score callback sequence checked separately by the actual Kotlin replay.
+(set-logic QF_UFLIRA)
+(declare-const prev Int)
+(declare-const current Int)
+(declare-const following Int)
+(declare-const cachedPrev Int)
+(declare-const cachedCurrent Int)
+(declare-const cachedFollowing Int)
+(declare-const hasNext Bool)
+(declare-const rich Bool)
+(declare-const pairSlot Int)
+(declare-const pairCost Real)
+(declare-const initial Real)
+(declare-fun languageCost (Int Int) Real)
+(assert (and (= prev cachedPrev) (= current cachedCurrent) (= following cachedFollowing)))
+(assert (=> (>= pairSlot 0) (>= pairCost 0)))
+(assert (=> (< pairSlot 0) (= pairCost (- 1))))
+(define-fun modelCost ((p Int) (w Int)) Real (ite (< w 0) 15 (languageCost p w)))
+(define-fun oldPenalty () Bool (and rich (not (and (>= current 0) (>= following 0) (>= pairSlot 0)))))
+(define-fun newPenalty () Bool (and rich (or (< cachedCurrent 0) (< cachedFollowing 0) (< pairCost 0))))
+(push)
+(assert (distinct oldPenalty newPenalty))
+(check-sat)
+(pop)
+; The first expansion score and each adjacent pair use exactly the same ordered IDs.
+(push)
+(assert (distinct (modelCost prev current) (modelCost cachedPrev cachedCurrent)))
+(check-sat)
+(pop)
+; Optionally append following cost and the identical penalty to any preceding
+; expansion sum. This is the inductive last-step obligation.
+(push)
+(assert (distinct
+ (ite hasNext (+ initial (modelCost current following) (ite oldPenalty 5 0)) initial)
+ (ite hasNext (+ initial (modelCost cachedCurrent cachedFollowing) (ite newPenalty 5 0)) initial)))
+(check-sat)
+(pop)
+; Negative: treating an unknown next word as if no next word was supplied changes score.
+(push)
+(assert hasNext)
+(assert (< following 0))
+(assert (not rich))
+(assert (distinct (+ initial (modelCost current following)) initial))
+(check-sat)
+(pop)
