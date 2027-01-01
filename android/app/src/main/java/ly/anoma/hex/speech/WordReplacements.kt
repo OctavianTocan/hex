@@ -53,8 +53,13 @@ internal object WordReplacements {
     }
 
     /** One entry a line, heard and output tab-separated and escaped as [DictationFixes.encode] escapes. */
-    fun encode(entries: List<WordReplacement>) =
-        entries.joinToString("\n") { DictationFixes.escape(it.heard) + "\t" + DictationFixes.escape(it.write) }
+    fun encode(entries: List<WordReplacement>) = buildString {
+        for ((index, entry) in entries.withIndex()) {
+            if (index != 0) append('\n')
+            DictationFixes.appendEscaped(this, entry.heard).append('\t')
+            DictationFixes.appendEscaped(this, entry.write)
+        }
+    }
 
     fun decode(text: String): List<WordReplacement> = valid(text.split('\n').mapNotNull { line ->
         val fields = line.split('\t')

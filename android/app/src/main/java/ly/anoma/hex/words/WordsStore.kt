@@ -11,9 +11,11 @@ internal data class WordsUndo(val lists: WordsLists, val customVocabulary: Boole
      * escaped as the learned fixes are. */
     fun encode() = buildString {
         append(if (customVocabulary) "on" else "off")
-        for (term in lists.terms) append("\nt\t").append(DictationFixes.escape(term))
-        for (entry in lists.replacements)
-            append("\nr\t").append(DictationFixes.escape(entry.heard)).append('\t').append(DictationFixes.escape(entry.write))
+        for (term in lists.terms) DictationFixes.appendEscaped(append("\nt\t"), term)
+        for (entry in lists.replacements) {
+            DictationFixes.appendEscaped(append("\nr\t"), entry.heard).append('\t')
+            DictationFixes.appendEscaped(this, entry.write)
+        }
     }
 
     companion object {
