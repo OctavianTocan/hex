@@ -12,7 +12,7 @@ private fun collides(a:Box,b:Box)=a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y
 fun main(){
     var layouts=0;var radial=0;var grid=0;var scroll=0;var impossible=0
     for(density in listOf(1f,1.5f,2f,2.75f,3.5f))for((w,h) in listOf(160 to 180,230 to 380,280 to 550,320 to 640,360 to 720,600 to 700,700 to 300,1000 to 850))
-        for(size in listOf(100,135,155,200))for(count in 1..4)for(ax in listOf(0,250,500,750,1000))for(ay in listOf(0,500,1000)){
+        for(size in listOf(100,135,155,200))for(count in 1..5)for(ax in listOf(0,250,500,750,1000))for(ay in listOf(0,500,1000)){
             fun dp(n:Int)=(n*density).roundToInt()
             val area=Area(-dp(12),dp(32),dp(w),dp(h));val bsize=dp(FloatingLook.scale(48,size));val anchor=FloatingAnchor(ax,ay)
             val body=anchor.fit(area,bsize,bsize,bsize)!!
@@ -33,7 +33,10 @@ fun main(){
     for (density in listOf(1f, 2.625f, 3.5f)) {
         fun dp(n:Int)=(n*density).roundToInt()
         val wide=Area(0,0,dp(360),dp(820));val size=dp(65);val bob=FloatingAnchor(1000,500).fit(wide,size,size,size)!!
-        val fan=AnywhereFan.open(wide,bob,4,dp(74),dp(58),dp(4),dp(4),dp(140));check(fan.panel==null&&fan.tiles.size==4&&fan.body==bob)
+        for(count in 4..5){
+            val fan=AnywhereFan.open(wide,bob,count,dp(74),dp(58),dp(4),dp(4),dp(140))
+            check(fan.panel==null&&fan.tiles.size==count&&fan.body==bob)
+        }
     }
     val a=Area(12,32,500,680);val old=FloatingAnchor.DEFAULT;val body=old.fit(a,64,64,64)!!
     var traces=0

@@ -22,6 +22,7 @@ import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
+import ly.anoma.hex.MainActivity
 import ly.anoma.hex.R
 import ly.anoma.hex.startTypedForeground
 
@@ -89,6 +90,25 @@ class AnywhereService:Service() {
     }
     private fun choose(action:AnywhereAction){
         if(!running||AnywhereLink.captureActive()||AnywhereLink.pending)return
+        if(action==AnywhereAction.Settings){
+            if(AnywhereLink.visiblePanel)return
+            // Direct existing Settings activity, not a recorder handoff.
+            // SINGLE_TOP avoids destroying a foreground MainActivity just to
+            // reopen its own Settings; no CLEAR_TOP or capture stop.
+            window?.open()
+            val launch=Intent(this,MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            runCatching {
+                startActivity(launch)
+                AnywhereLink.pending()
+                window?.hide()
+            }.onFailure {
+                Toast.makeText(this,R.string.anywhere_launch_failed,Toast.LENGTH_LONG).show()
+                sync()
+            }
+            main.removeCallbacks(guard);main.postDelayed(guard,300)
+            return
+        }
         // The global control stays visible until Android accepts the explicit activity launch. Direct editor
         // dictation retires it synchronously through the current owner. This is not a background bypass.
         if(action==AnywhereAction.Annotate&&AnnotateLink.live?.writing==true){Toast.makeText(this,R.string.anywhere_annotation_saving,Toast.LENGTH_SHORT).show();return}
@@ -104,6 +124,7 @@ class AnywhereService:Service() {
             AnywhereAction.Meeting->RecorderLauncher.intent(this,RecorderLauncher.Kind.Meeting,true)
             AnywhereAction.Audio->{AnywhereDock.mark(this,action);Intent(this,AudioAttachmentActivity::class.java).setAction(AudioAttachmentActivity.START_ANYWHERE)}
             AnywhereAction.Dictate->RecorderLauncher.intent(this,RecorderLauncher.Kind.Dictate,true)
+            AnywhereAction.Settings->return // never mark a settings launch as a recording
         }.putExtra(FROM,true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching{startActivity(launch);AnywhereLink.pending(action);window?.hide()}.onFailure{AnywhereDock.clear(this);Toast.makeText(this,R.string.anywhere_launch_failed,Toast.LENGTH_LONG).show();sync()}
         main.removeCallbacks(guard);main.postDelayed(guard,300)

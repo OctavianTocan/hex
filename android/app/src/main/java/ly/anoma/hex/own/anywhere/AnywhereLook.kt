@@ -11,7 +11,12 @@ internal enum class AnywhereAction(val title:Int,val icon:Int) {
     Annotate(R.string.annotate,R.drawable.ic_own_annotate),
     Meeting(R.string.meeting,R.drawable.ic_own_meeting),
     Audio(R.string.audio_attachment,R.drawable.ic_own_audio_attachment),
-    Dictate(R.string.home_dictate,R.drawable.ic_mic);
+    Dictate(R.string.home_dictate,R.drawable.ic_mic),
+    Settings(R.string.own_tool_settings,R.drawable.ic_settings);
+
+    companion object {
+        val recorders get() = entries.filter { it != Settings }
+    }
 }
 
 /** Appearance is kept, but the overlay itself never starts from a stored preference. */
@@ -24,8 +29,11 @@ internal class AnywhereLook(private val context:Context) {
         get()=saved.getInt("opacity",100).coerceIn(OPACITY)
         set(value){saved.edit().putInt("opacity",value.coerceIn(OPACITY)).apply()}
     var shortcuts:List<AnywhereAction>
-        get()=saved.getString("shortcuts",null)?.split(',')?.filterNot{it.startsWith('-')}?.mapNotNull{word->AnywhereAction.entries.firstOrNull{it.name==word}}?.distinct()?.takeIf{it.isNotEmpty()}?:AnywhereAction.entries
-        set(value){saved.edit().putString("shortcuts",value.distinct().joinToString(","){it.name}).apply()}
+        get()=saved.getString("shortcuts",null)?.split(',')?.filterNot{it.startsWith('-')}?.mapNotNull{word->AnywhereAction.recorders.firstOrNull{it.name==word}}?.distinct()?.takeIf{it.isNotEmpty()}?:AnywhereAction.recorders
+        set(value){saved.edit().putString("shortcuts",value.filter{it in AnywhereAction.recorders}.distinct().joinToString(","){it.name}).apply()}
+    // Settings is a separate utility, visible even with an older saved
+    // recording-shortcut list. Never rewrite a person's existing selection.
+    val menuActions get()=shortcuts+AnywhereAction.Settings
     /** The meeting recorder has its own process. Position alone is shared in a small atomic private file. */
     private val place get()=AtomicFile(File(context.noBackupFilesDir,"anywhere-position"))
     fun anchor():FloatingAnchor=runCatching{val v=place.readFully().decodeToString().split(',');FloatingAnchor(v[0].toInt().coerceIn(0,1000),v[1].toInt().coerceIn(0,1000))}.getOrDefault(FloatingAnchor(1000,460))

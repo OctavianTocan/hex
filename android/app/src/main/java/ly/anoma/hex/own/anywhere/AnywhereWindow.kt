@@ -76,8 +76,8 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     private var bodyPaint=emptyList<Int>();private var cluster:View?=null
     private data class Target(val view:View,val frame:WindowManager.LayoutParams,val bounds:PillPlacement.Box,var touchable:Boolean=false)
     private data class TileFace(val view:LinearLayout,val face:GradientDrawable,val icon:PhoneGlyphView,val text:TextView,var selected:Float=0f)
-    private val petals=ArrayList<Target>(4)
-    private val faces=ArrayList<TileFace>(4)
+    private val petals=ArrayList<Target>(5)
+    private val faces=ArrayList<TileFace>(5)
     private var animation:ValueAnimator?=null;private var selectionAnimation:ValueAnimator?=null
     private var share=0f;private var effect=0f;private var spatialShare=0f
     private var hovered:Int?=null
@@ -220,7 +220,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         selectionAnimation=anim;anim.start()
     }
 
-    private fun buildMenu(plan:AnywhereFan.Plan,absolute:PillPlacement.Box,animate:Boolean){
+    private fun buildMenu(plan:AnywhereFan.Plan,absolute:PillPlacement.Box,actions:List<AnywhereAction>,animate:Boolean){
         stopAnimation();retireMenuWindows();share=if(animate&&motion())0f else 1f;effect=share;spatialShare=share
         val sheet=backdrop(plan);setFrame(visualParams,absolute);sheet.alpha=1f
         windows.addView(sheet,visualParams);cluster=sheet;menuMounted=true;menuPlaced=absolute
@@ -231,9 +231,9 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         }
         if(plan.scroll){
             val panel=requireNotNull(plan.panel)
-            val list=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL;look.shortcuts.forEach{addView(tile(it,true),LinearLayout.LayoutParams(-1,dp(54)))}}
+            val list=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL;actions.forEach{addView(tile(it,true),LinearLayout.LayoutParams(-1,dp(54)))}}
             target(ScrollView(context).apply{isFillViewport=true;addView(list,FrameLayout.LayoutParams(-1,-2))},panel)
-        }else look.shortcuts.zip(plan.tiles).forEach{(action,b)->target(tile(action),b)}
+        }else actions.zip(plan.tiles).forEach{(action,b)->target(tile(action),b)}
         updateBody();paintMenu(plan,share,effect)
         if(share<1f)root.postOnAnimation{if(expanded&&!closing&&lastPlan==plan&&menuMounted)animateTo(plan,1f){}}
     }
@@ -344,7 +344,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             if(!mounted||placed!=idle){setFrame(params,idle);if(mounted)windows.updateViewLayout(root,params)else{windows.addView(root,params);mounted=true};placed=idle}
             val recolored=updateBody()
             if(!expanded)return
-            val actions=look.shortcuts
+            val actions=look.menuActions
             if(menuMounted&&(recolored||lastActions!=actions)){dropMenu();return}
             if(menuMounted&&!rebuild)return
             val plan=AnywhereFan.open(a,idle,actions.size,dp(72),dp(58),dp(4),dp(4),dp(138))
@@ -354,7 +354,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             if(menuMounted&&menuPlaced!=current){dropMenu();return}
             if(closing)return
             if(rebuild||lastPlan!=relative||lastActions!=actions||!menuMounted){
-                lastPlan=relative;lastActions=actions;buildMenu(relative,current,opening)
+                lastPlan=relative;lastActions=actions;buildMenu(relative,current,actions,opening)
             }
         }catch(_:RuntimeException){hide();failed()}finally{changing=false}
     }

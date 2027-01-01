@@ -72,13 +72,14 @@ class AnywherePermissionActivity:ComponentActivity(){
             Rule();Entry(stringResource(R.string.anywhere_reset_position),action={look.reset();AnywhereLink.tell()})
         }
         Label(stringResource(R.string.anywhere_shortcuts),size=17,mod=Modifier.padding(horizontal=7.dp))
-        Card { AnywhereAction.entries.forEachIndexed{i,action->
+        Card { AnywhereAction.recorders.forEachIndexed{i,action->
             if(i>0)Rule()
             Toggle(stringResource(action.title),null,action in actions,default=true){enabled->
-                val next=if(enabled)AnywhereAction.entries.filter{it in actions||it==action}else actions.filterNot{it==action}
+                val next=if(enabled)AnywhereAction.recorders.filter{it in actions||it==action}else actions.filterNot{it==action}
                 if(next.isNotEmpty()){actions=next;look.shortcuts=next;AnywhereLink.tell()}
             }
         }}
+        Label(stringResource(R.string.anywhere_settings_always),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=7.dp))
         Label(stringResource(R.string.anywhere_move_note),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=7.dp))
     }
 }
