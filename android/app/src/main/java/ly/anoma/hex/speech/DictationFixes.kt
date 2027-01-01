@@ -19,14 +19,32 @@ internal object DictationFixes {
 
     fun id(heard: String, meant: String) = DictationText.phraseKey(heard) + " → " + DictationText.phraseKey(meant)
 
+    // These keys are scoped to this merge only: never retain transcript or fix material.
+    private data class FixKeys(val heard: String, val meant: String) {
+        val id get() = heard + " → " + meant
+    }
+
+    private fun keys(fix: DictationFix) = FixKeys(DictationText.phraseKey(fix.heard), DictationText.phraseKey(fix.meant))
+
+    private class PairKeys(val pair: DictationEditPair) {
+        val heard = DictationText.phraseKey(pair.heard)
+        val inserted = DictationText.phraseKey(pair.inserted)
+        val meant = DictationText.phraseKey(pair.meant)
+    }
+
     /** Folds one dictation into the records: a count for each plausible fix, then a contradiction for every fix
      * whose heard words were kept, changed to something else, or fixed the other way round. [disabled] fixes
      * are switched off in Settings and take no contradiction, so untouched dictations never retire them. */
     fun merge(records: List<DictationFix>, edit: DictationEdit, at: Long, disabled: Set<String> = emptySet()): List<DictationFix> {
         val out = records.toMutableList()
-        for (pair in edit.pairs) {
-            val heardKey = DictationText.phraseKey(pair.heard)
-            val meantKey = DictationText.phraseKey(pair.meant)
+        val recordKeys = records.map(::keys).toMutableList()
+        val pairKeys = edit.pairs.map(::PairKeys)
+        val firstIndex = HashMap<FixKeys, Int>()
+        if (pairKeys.isNotEmpty()) for (index in recordKeys.indices) firstIndex.putIfAbsent(recordKeys[index], index)
+        for (signal in pairKeys) {
+            val pair = signal.pair
+            val heardKey = signal.heard
+            val meantKey = signal.meant
             if (heardKey.isEmpty() || meantKey.isEmpty() || pair.meant.isBlank()) continue
             if (pair.meant == pair.heard) continue
             // A case change is not a fix, unless the capital is part of the spelling.
@@ -35,19 +53,23 @@ internal object DictationFixes {
             if (DictationText.wordCount(heardKey, DictationEdits.maxPairWords + 1) > DictationEdits.maxPairWords ||
                 DictationText.wordCount(meantKey, DictationEdits.maxPairWords + 1) > DictationEdits.maxPairWords) continue
             // The meant side matches regardless of case, so "claude" and "Claude" stay one record.
-            val index = out.indexOfFirst { DictationText.phraseKey(it.heard) == heardKey && DictationText.phraseKey(it.meant) == meantKey }
+            val key = FixKeys(heardKey, meantKey)
+            val index = firstIndex[key] ?: -1
             if (index >= 0) {
                 val old = out[index]
                 // The latest spelling wins, as it is the one the person last typed.
                 out[index] = DictationFix(old.heard, pair.meant.trim(), old.count + 1, old.contradictions, at)
             } else {
+                firstIndex[key] = out.size
+                recordKeys += key
                 out += DictationFix(heardKey, pair.meant.trim(), 1, 0, at)
             }
         }
         for (index in out.indices) {
             val fix = out[index]
-            if (fix.id in disabled) continue
-            if (contradicts(edit, fix)) out[index] = DictationFix(fix.heard, fix.meant, fix.count, fix.contradictions + 1, fix.lastAt)
+            val key = recordKeys[index]
+            if (disabled.isNotEmpty() && key.id in disabled) continue
+            if (contradicts(edit.keptHeard, pairKeys, fix, key)) out[index] = DictationFix(fix.heard, fix.meant, fix.count, fix.contradictions + 1, fix.lastAt)
         }
         if (out.size > maxRecords) {
             val drop = out.indices.sortedWith(compareBy({ out[it].count }, { out[it].lastAt }))
@@ -159,21 +181,20 @@ internal object DictationFixes {
         else DictationFix(heard, meant, count, contradictions, at)
     }
 
-    private fun contradicts(edit: DictationEdit, fix: DictationFix): Boolean {
-        val heardKey = DictationText.phraseKey(fix.heard)
-        val meantKey = DictationText.phraseKey(fix.meant)
-        val heardRun = heardKey.split(' ')
-        if (heardKey != meantKey && edit.keptHeard.any { containsRun(it, heardRun) }) return true
-        for (pair in edit.pairs) {
-            val pairHeard = DictationText.phraseKey(pair.heard)
-            val pairInserted = DictationText.phraseKey(pair.inserted)
-            val pairMeant = DictationText.phraseKey(pair.meant)
-            val extended = DictationText.letters(pair.meant).length > DictationText.letters(fix.meant).length &&
-                DictationText.letters(pair.meant).startsWith(DictationText.letters(fix.meant))
-            val changedFix = pairHeard == heardKey && pairInserted == meantKey && pair.meant != fix.meant && !extended
-            val reversed = pairMeant == heardKey && pairMeant != meantKey &&
-                (pairInserted == meantKey || pairHeard == meantKey)
-            if (changedFix || reversed) return true
+    private fun contradicts(kept: List<List<String>>, pairs: List<PairKeys>, fix: DictationFix, key: FixKeys): Boolean {
+        if (key.heard != key.meant && kept.isNotEmpty()) {
+            val heardRun = key.heard.split(' ')
+            if (kept.any { containsRun(it, heardRun) }) return true
+        }
+        for (signal in pairs) {
+            if (signal.meant == key.heard && signal.meant != key.meant &&
+                (signal.inserted == key.meant || signal.heard == key.meant)) return true
+            if (signal.heard == key.heard && signal.inserted == key.meant && signal.pair.meant != fix.meant) {
+                val pairLetters = DictationText.letters(signal.pair.meant)
+                val fixLetters = DictationText.letters(fix.meant)
+                val extended = pairLetters.length > fixLetters.length && pairLetters.startsWith(fixLetters)
+                if (!extended) return true
+            }
         }
         return false
     }
