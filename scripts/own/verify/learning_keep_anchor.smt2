@@ -1,0 +1,38 @@
+; PendingKeep abstract transition: outstanding word + editor anchor are needed only
+; for one unchanged ending. New implementation discards both on every cancellation.
+; Actual source states, callback traces and returned words checked by Kotlin replay.
+(set-logic QF_LIA)
+(declare-const hasWord Bool)
+(declare-const anchor Int)
+(declare-const nextAnchor Int)
+(declare-const correctToken Bool)
+(declare-const correctLanguage Bool)
+(declare-const combined Bool)
+(declare-const before Int)
+(define-fun oldReturn () Bool (and hasWord (= before anchor) correctToken correctLanguage))
+(define-fun newReturn () Bool (and hasWord (= before anchor) correctToken correctLanguage))
+(push)
+(assert (distinct oldReturn newReturn))
+(check-sat)
+(pop)
+; New drop/end remove both fields, combined undo never keeps an anchor.
+(define-fun hasAfterCombined () Bool (not combined))
+(define-fun anchorAfterCombined () Int (ite combined 0 nextAnchor))
+(push)
+(assert combined)
+(assert (or hasAfterCombined (distinct anchorAfterCombined 0)))
+(check-sat)
+(pop)
+; Nonmatching end, successful end and explicit drop all clear storage before returning.
+(define-fun hasAfterResolve () Bool false)
+(define-fun anchorAfterResolve () Int 0)
+(push)
+(assert (or hasAfterResolve (distinct anchorAfterResolve 0)))
+(check-sat)
+(pop)
+; Negative: older storage kept a nonempty anchor after dropping an outstanding word.
+(push)
+(assert hasWord)
+(assert (distinct anchor 0))
+(check-sat)
+(pop)
