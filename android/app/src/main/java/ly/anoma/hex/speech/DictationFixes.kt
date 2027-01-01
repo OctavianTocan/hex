@@ -230,28 +230,25 @@ internal object DictationFixes {
         return records
     }
 
-    /** Parse the five existing fields without allocating every line or its split list. */
+    /** Parse the five existing fields without allocating a line list or per-line split list. */
     private fun decodeRecord(text: String, start: Int, end: Int): DictationFix? {
-        var heardEnd = -1
-        var meantEnd = -1
-        var countEnd = -1
-        var contradictionsEnd = -1
-        for (index in start until end) if (text[index] == '\t') {
-            when {
-                heardEnd < 0 -> heardEnd = index
-                meantEnd < 0 -> meantEnd = index
-                countEnd < 0 -> countEnd = index
-                contradictionsEnd < 0 -> contradictionsEnd = index
-                else -> return null
-            }
-        }
-        if (contradictionsEnd < 0) return null
-        val count = text.substring(meantEnd + 1, countEnd).toIntOrNull() ?: return null
-        val contradictions = text.substring(countEnd + 1, contradictionsEnd).toIntOrNull() ?: return null
-        val at = text.substring(contradictionsEnd + 1, end).toLongOrNull() ?: return null
+        // Keep delimiter searches inside this line so a malformed line cannot
+        // repeatedly scan the rest of the persisted store.
+        val line = text.substring(start, end)
+        val heardEnd = line.indexOf('\t')
+        if (heardEnd < 0) return null
+        val meantEnd = line.indexOf('\t', heardEnd + 1)
+        if (meantEnd < 0) return null
+        val countEnd = line.indexOf('\t', meantEnd + 1)
+        if (countEnd < 0) return null
+        val contradictionsEnd = line.indexOf('\t', countEnd + 1)
+        if (contradictionsEnd < 0 || line.indexOf('\t', contradictionsEnd + 1) >= 0) return null
+        val count = line.substring(meantEnd + 1, countEnd).toIntOrNull() ?: return null
+        val contradictions = line.substring(countEnd + 1, contradictionsEnd).toIntOrNull() ?: return null
+        val at = line.substring(contradictionsEnd + 1).toLongOrNull() ?: return null
         if (count < 1 || contradictions < 0) return null
-        val heard = unescape(text.substring(start, heardEnd))
-        val meant = unescape(text.substring(heardEnd + 1, meantEnd))
+        val heard = unescape(line.substring(0, heardEnd))
+        val meant = unescape(line.substring(heardEnd + 1, meantEnd))
         return if (heard.isBlank() || meant.isBlank()) null else DictationFix(heard, meant, count, contradictions, at)
     }
 
