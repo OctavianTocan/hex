@@ -89,15 +89,21 @@ internal object FeatureDelivery {
                 for((part,file)in files){
                     proceed();target.openWrite(part.file,0,file.length()).use{output->file.inputStream().use{it.copyTo(output)};target.fsync(output)}
                 }
-                proceed()
-                val expected=if(updating)plan.map{it.split}.filter{it!="base"}.toSet() else NativeFeatures.installed(context).map{it.split}.toSet()+plan.map{it.split}
-                // Record only this owned platform session. No broad abandon
-                // of other installs; callback intent is explicit and not exported.
-                if(!kept(context).edit().putInt("session",id).putLong("version",set.code).putStringSet("features",expected).putBoolean("update",updating).commit())throw IOException("Cannot save package install state")
-                state.value=Status(Phase.Installing,100)
-                if(updating)Updates.featureInstalling()
-                target.commit(PendingIntent.getBroadcast(context,id,Intent(context,FeaturesInstalled::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE).intentSender)
-                session=0
+                // Cancellation and the last plan/ownership guard are linearized
+                // with saving this exact session and handing it to Android.
+                // A cancellation before this boundary cannot commit a set;
+                // after it, cancel can abandon the saved owned OS session.
+                synchronized(this){
+                    proceed()
+                    val expected=if(updating)plan.map{it.split}.filter{it!="base"}.toSet() else NativeFeatures.installed(context).map{it.split}.toSet()+plan.map{it.split}
+                    // Record only this owned platform session. No broad abandon
+                    // of other installs; callback intent is explicit and not exported.
+                    if(!kept(context).edit().putInt("session",id).putLong("version",set.code).putStringSet("features",expected).putBoolean("update",updating).commit())throw IOException("Cannot save package install state")
+                    state.value=Status(Phase.Installing,100)
+                    if(updating)Updates.featureInstalling()
+                    target.commit(PendingIntent.getBroadcast(context,id,Intent(context,FeaturesInstalled::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE).intentSender)
+                    session=0
+                }
             }
             // Installer has fsynced its own exact copy; discard only our
             // transient transport file, not any installed selected model data.
@@ -113,14 +119,14 @@ internal object FeatureDelivery {
     }
     /** Restore actual OS result after process replacement. Do not retry or
      * launch any installer consent automatically from a background worker. */
-    fun reconcile(context:Context){
+    @Synchronized fun reconcile(context:Context){
         if(!NativeFeatures.starter)return
         val saved=kept(context);val id=saved.getInt("session",0)
         if(id==0)return
         if(runCatching{success(context)}.getOrDefault(false)){val update=saved.getBoolean("update",false);saved.edit().clear().apply();state.value=Status();manifest.value=null;if(update)Updates.featureFinished(true,null)}
         else if(!busy()&&confirmation==null)state.value=Status(Phase.Confirm)
     }
-    fun continueConfirmation(context:Context){
+    @Synchronized fun continueConfirmation(context:Context){
         val question=confirmation?:run{state.value=Status(Phase.Failed,error="The installer confirmation expired. Cancel and try again.");return}
         confirmation=null;context.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -128,10 +134,13 @@ internal object FeatureDelivery {
         val saved=kept(context);val id=saved.getInt("session",0)
         generation++
         if(id==0){if(updatingWork)Updates.featureFinished(false,null);state.value=Status();return}
+        // If Android already completed an explicitly accepted install, it
+        // cannot be rolled back by pressing Cancel at the same moment.
+        if(runCatching{success(context)}.getOrDefault(false)){reconcile(context);return}
         runCatching{val installer=context.packageManager.packageInstaller;if(installer.getSessionInfo(id)!=null)installer.abandonSession(id)}.onFailure{state.value=Status(Phase.Failed,error=it.message.orEmpty());return}
         val update=saved.getBoolean("update",false);saved.edit().clear().apply();confirmation=null;state.value=Status();if(update)Updates.featureFinished(false,null)
     }
-    fun answered(context:Context,intent:Intent){
+    @Synchronized fun answered(context:Context,intent:Intent){
         val prefs=kept(context);val id=prefs.getInt("session",0)
         if(id==0||intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID,0)!=id)return
         val updating=prefs.getBoolean("update",false)
