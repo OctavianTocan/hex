@@ -662,7 +662,7 @@ class HexKeyboard : InputMethodService() {
         main.postDelayed({ if (view?.shownNotice === note) { view?.notice(null); giveBack() } else borrowed = false }, REWRITTEN_NOTICE_MS)
     }
     /** One explicit walkie turn uses the existing serialized recorder/decoder, never a competing microphone. */
-    internal fun walkieIdle() = capture.phase == SpeechPhase.Idle && !capture.hasNewerRecording
+    internal fun walkieIdle() = capture.phase == SpeechPhase.Idle && !capture.hasNewerRecording && !ly.anoma.hex.own.AudioAttachmentLink.busy
     internal fun beginWalkieTurn(panel: WalkiePanel,take: Long): Boolean {
         if(view?.ownsConversation(panel)!=true || !walkieIdle() || !WalkiePanel.allowed(this) ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)return false
@@ -678,6 +678,9 @@ class HexKeyboard : InputMethodService() {
 
     internal fun beginSpeech(command: ((String, Int) -> Unit)? = null): Boolean {
         if (view?.conversationOpen == true) return false
+        if (ly.anoma.hex.own.AudioAttachmentLink.busy) {
+            view?.status(capture.phase, getString(R.string.audio_busy), true); return false
+        }
         if (engine.exerciseField || engine.emojiQuery != null || engine.secure || currentInputConnection == null || !capture.canStart ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             view?.status(capture.phase, idleHint())
@@ -721,6 +724,7 @@ class HexKeyboard : InputMethodService() {
         voice.removeCallbacks(pendingLeave)
         left = false
         val blocked = when {
+            ly.anoma.hex.own.AudioAttachmentLink.busy -> getString(R.string.audio_busy)
             engine.secure -> getString(R.string.keyboard_hint_password)
             currentInputConnection == null -> getString(R.string.voice_only_unavailable)
             !capture.canStart -> getString(R.string.keyboard_note_microphone)

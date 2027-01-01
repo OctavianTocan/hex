@@ -23,7 +23,7 @@ def register(names, kind, evidence):
 
 register("keyboard/EditingKeyPress.kt keyboard/KeyboardEngine.kt keyboard/WholeFieldSwipe.kt keyboard/KeyboardTextTarget.kt keyboard/DeleteTrack.kt keyboard/DeleteSlide.kt keyboard/DeleteDrag.kt",
          "compiled direction/snapshot/selection and source guard obligations", "app/Slide.kt; gesture_contracts.py; delete_direction.smt2")
-register("keyboard/AudioAttachmentBar.kt keyboard/AudioDelivery.kt keyboard/FloatingDictation.kt keyboard/KeyboardView.kt keyboard/HexKeyboard.kt",
+register("keyboard/AudioAttachmentBar.kt keyboard/AudioDelivery.kt own/audio/AudioAttachmentLink.kt own/audio/AudioAttachmentService.kt own/audio/AudioAttachmentFiles.kt own/audio/AudioAttachmentActivity.kt keyboard/FloatingDictation.kt keyboard/KeyboardView.kt keyboard/HexKeyboard.kt",
          "source guards + bounded transition model", "attachment_lifecycle.py")
 register("keyboard/AudioDelivery.kt", "compiled exact-once attachment/fallback route", "app/AudioDelivery.kt; audio_delivery.smt2")
 register("keyboard/FloatingPlacement.kt keyboard/FloatingDictation.kt keyboard/FloatingSurface.kt keyboard/StripView.kt keyboard/KeyboardView.kt keyboard/DotScopeView.kt keyboard/VoicePill.kt keyboard/MovingPill.kt own/motion/Moves.kt own/motion/MotionPage.kt",
@@ -34,6 +34,12 @@ register("keyboard/HintLook.kt keyboard/NextKeyRenderer.kt keyboard/NextKey.kt k
 register("own/config/SettingsSchema.kt own/config/SettingsFile.kt", "compiled concrete settings inventory versus independent generated guide, exact APK catalogs, typed import and failure transitions", "app/SchemaInventory.kt; settings_inventory_contracts.py; app/Settings.kt")
 register("own/speech/PlaybackRules.kt own/speech/PlaybackService.kt own/speech/ReadAloud.kt own/speech/Voicing.kt keyboard/ReadBar.kt keyboard/WalkiePanel.kt own/settings/VoicesPage.kt",
          "compiled foreground-ticket and bounded real PCM progress clocks; source-bound focus, privacy and actual progress obligations", "app/PlaybackCheck.kt; playback_contracts.py; read_playback.smt2")
+register("own/recording/CaptureClock.kt own/recording/RecordingLease.kt own/annotate/AnnotateLook.kt",
+         "compiled production recording clock, ink fade and exclusive lease cases", "app/Recording.kt")
+register("own/meeting/MeetingReasons.kt own/meeting/MeetingRules.kt own/meeting/MeetingStore.kt own/meeting/MeetingService.kt own/meeting/MeetingActivity.kt own/meeting/MeetingBar.kt own/recording/RecorderDock.kt",
+         "compiled source-bound independent pause-reason/epoch/file codec cases plus explicit status and manual control obligations", "app/Recording.kt; recording_contracts.py; meeting_boundaries.smt2")
+register("own/annotate/AnnotateService.kt own/annotate/AnnotateStills.kt own/annotate/AnnotatePen.kt own/annotate/AnnotateInk.kt own/recording/RecordingOverlay.kt own/recording/RecorderDock.kt own/meeting/MeetingService.kt",
+         "recording lifecycle source bindings and finite visibility model", "recording_contracts.py; recording_visibility.smt2")
 register("keyboard/PillPlacement.kt keyboard/MovingPill.kt keyboard/HexKeyboard.kt keyboard/VoiceSubtype.kt",
          "source bindings + integer geometry obligations", "floating_geometry.py")
 register("own/motion/Scene.kt keyboard/DotScopeView.kt keyboard/StripView.kt keyboard/VoiceBarView.kt keyboard/VoicePill.kt own/motion/MotionPage.kt",

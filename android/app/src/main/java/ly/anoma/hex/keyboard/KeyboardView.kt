@@ -487,7 +487,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         freeStrip(); closeEmoji(); clearPreviews(); grammar.cancel()
         val audio = AudioAttachmentBar(ime, ::freeStrip)
         audioAttachment = audio
-        takeStrip(audio)
+        takeStrip(audio, maxOf(strip.stripHeight, (54 * resources.displayMetrics.density).toInt()))
         audio.start()
     }
     private var meeting: ly.anoma.hex.own.MeetingBar? = null
@@ -498,8 +498,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         meeting = ly.anoma.hex.own.MeetingBar(ime, ::freeStrip).also { takeStrip(it) }
         return true
     }
-    private fun takeStrip(bar: View) {
-        addView(bar, indexOfChild(strip), LayoutParams(-1, strip.stripHeight))
+    private fun takeStrip(bar: View, height: Int = strip.stripHeight) {
+        addView(bar, indexOfChild(strip), LayoutParams(-1, height))
         strip.visibility = GONE; bar.fadeIn()
     }
     /** What stands in the strip's place goes, and a voice that reads stops. */

@@ -428,6 +428,13 @@ pub struct Stroke {
     pub pin: Option<u32>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub laser: bool,
+    /// Optional per-stroke color and logical width. Older packages and desktop's default ink omit them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ink_color: Option<[u8; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ink_width: Option<f32>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ink_fades: bool,
     /// Flat triples `[x, y, dt_ms, ...]` where `x, y` are in `0..=SCALE` and `dt_ms` is ms since `t0`.
     pub pts: Vec<i32>,
 }
@@ -821,6 +828,9 @@ mod tests {
             on: None,
             pin: None,
             laser: false,
+            ink_color: None,
+            ink_width: None,
+            ink_fades: false,
             pts: vec![10, 20, 0, 30, 40, 300],
         };
         assert!(!before.rebase(500));
@@ -833,6 +843,9 @@ mod tests {
             on: None,
             pin: None,
             laser: false,
+            ink_color: None,
+            ink_width: None,
+            ink_fades: false,
             pts: vec![10, 20, 0, 20, 30, 150, 30, 40, 200, 50, 60, 400],
         };
         assert!(spanning.rebase(500));
@@ -848,6 +861,9 @@ mod tests {
             on: None,
             pin: None,
             laser: false,
+            ink_color: None,
+            ink_width: None,
+            ink_fades: false,
             pts: vec![10, 20, 0, 50, 60, 200],
         };
         assert!(after.rebase(500));

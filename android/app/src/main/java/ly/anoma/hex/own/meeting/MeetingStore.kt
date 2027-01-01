@@ -13,15 +13,37 @@ import org.json.JSONObject
 
 /** The states of upstream's meetings, by the same names in the file. */
 internal enum class MeetingState { Recording, Transcribing, Complete, Failed }
-internal class MeetingGap(val startMs: Long, val durationMs: Long, val why: String)
+internal class MeetingGap(val startMs: Long, val durationMs: Long, val causes: Set<GapCause>) {
+    val why get() = MeetingReasons.legacy(causes)
+    fun json() = JSONObject().put("start_ms", startMs).put("duration_ms", durationMs).put("why", why)
+        .put("reasons", JSONArray(MeetingReasons.names(causes)))
+    companion object {
+        fun read(data: JSONObject) = MeetingGap(data.optLong("start_ms"), data.optLong("duration_ms"),
+            MeetingReasons.readGap(data.optJSONArray("reasons")?.words(), data.optString("why")))
+    }
+}
 internal class Meeting(val id: String, val state: MeetingState, val startedAt: Long, val endedAt: Long? = null,
-                       val samples: Long = 0, val gaps: List<MeetingGap> = emptyList(), val error: String? = null) {
+                       val samples: Long = 0, val gaps: List<MeetingGap> = emptyList(), val error: String? = null,
+                       val pendingReasons: Set<GapCause> = emptySet()) {
     val durationMs get() = samples * 1000 / MeetingRules.RATE
     fun with(state: MeetingState = this.state, endedAt: Long? = this.endedAt, samples: Long = this.samples,
-             gaps: List<MeetingGap> = this.gaps, error: String? = null) = Meeting(id, state, startedAt, endedAt, samples, gaps, error)
+             gaps: List<MeetingGap> = this.gaps, error: String? = null, pendingReasons: Set<GapCause> = this.pendingReasons) =
+        Meeting(id, state, startedAt, endedAt, samples, gaps, error, pendingReasons)
 }
 /** What the recorder tells the keyboard and the screens while it runs. [began] is on [android.os.SystemClock.elapsedRealtime]. */
-internal class LiveMeeting(val id: String, val began: Long, val held: Boolean, val silenced: Boolean, val stopping: Boolean)
+internal class LiveMeeting(val id: String, val began: Long, val holds: Set<MeetingRules.Hold>, val silenced: Boolean, val stopping: Boolean) {
+    val held get() = holds.isNotEmpty()
+    val manual get() = MeetingRules.Hold.Person in holds
+    val unknown get() = MeetingRules.Hold.Unknown in holds
+}
+internal fun meetingTitle(holds: Set<MeetingRules.Hold>): Int = when (MeetingReasons.state(holds)) {
+    MeetingReasons.State.Recording -> ly.anoma.hex.R.string.meeting_recording
+    MeetingReasons.State.Manual -> ly.anoma.hex.R.string.meeting_paused
+    MeetingReasons.State.Dictation -> ly.anoma.hex.R.string.meeting_dictating
+    MeetingReasons.State.Both -> ly.anoma.hex.R.string.meeting_paused_both
+    MeetingReasons.State.Unknown -> ly.anoma.hex.R.string.meeting_paused_unknown
+}
+private fun JSONArray.words() = List(length()) { optString(it) }
 
 /** All of [text] or what was there before. */
 internal fun AtomicFile.put(text: String) {
@@ -68,12 +90,13 @@ internal class MeetingStore(private val context: Context) {
     fun live(): LiveMeeting? {
         val said = runCatching { JSONObject(AtomicFile(File(root, LIVE)).readFully().decodeToString()) }.getOrNull() ?: return null
         if (!running()) return null
-        return LiveMeeting(said.optString("id"), said.optLong("began"), said.optBoolean("held"), said.optBoolean("silenced"), said.optBoolean("stopping"))
+        return LiveMeeting(said.optString("id"), said.optLong("began"),
+            MeetingReasons.readHolds(said.optJSONArray("holds")?.words(), said.optBoolean("held")), said.optBoolean("silenced"), said.optBoolean("stopping"))
     }
     fun tell(live: LiveMeeting?) {
         if (live == null) { File(root, LIVE).delete(); return }
         AtomicFile(File(root, LIVE)).put(JSONObject().put("id", live.id).put("began", live.began).put("held", live.held)
-            .put("silenced", live.silenced).put("stopping", live.stopping).toString())
+            .put("holds", JSONArray(MeetingReasons.holdNames(live.holds))).put("silenced", live.silenced).put("stopping", live.stopping).toString())
     }
 
     fun create(now: Long): Meeting {
@@ -86,15 +109,17 @@ internal class MeetingStore(private val context: Context) {
         .put("ended_at_ms", meeting.endedAt ?: JSONObject.NULL).put("duration_ms", meeting.durationMs)
         .put("error", meeting.error ?: JSONObject.NULL)
         .put("microphone", JSONObject().put("file", if (small(meeting.id).exists()) "microphone.m4a" else "microphone.wav").put("sample_rate", MeetingRules.RATE).put("samples", meeting.samples)
-            .put("gaps", JSONArray(meeting.gaps.map { JSONObject().put("start_ms", it.startMs).put("duration_ms", it.durationMs).put("why", it.why) }))).toString(1))
+            .put("pending_gap_reasons", JSONArray(MeetingReasons.names(meeting.pendingReasons)))
+            .put("gaps", JSONArray(meeting.gaps.map(MeetingGap::json)))).toString(1))
     fun read(id: String): Meeting? = runCatching {
         val said = JSONObject(manifest(id).readFully().decodeToString())
         val track = said.getJSONObject("microphone")
         val gaps = track.optJSONArray("gaps") ?: JSONArray()
         Meeting(id, MeetingState.entries.first { it.name.lowercase() == said.getString("status") }, said.getLong("created_at_ms"),
             if (said.isNull("ended_at_ms")) null else said.getLong("ended_at_ms"), track.optLong("samples"),
-            List(gaps.length()) { i -> gaps.getJSONObject(i).let { MeetingGap(it.optLong("start_ms"), it.optLong("duration_ms"), it.optString("why")) } },
-            if (said.isNull("error")) null else said.getString("error"))
+            List(gaps.length()) { i -> MeetingGap.read(gaps.getJSONObject(i)) },
+            if (said.isNull("error")) null else said.getString("error"),
+            track.optJSONArray("pending_gap_reasons")?.words()?.takeIf { it.isNotEmpty() }?.let { MeetingReasons.readGap(it, null) }.orEmpty())
     }.getOrNull()
     /** Newest first. */
     fun all() = root.listFiles().orEmpty().filter { it.isDirectory }.mapNotNull { read(it.name) }.sortedByDescending { it.startedAt }

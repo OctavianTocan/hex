@@ -50,7 +50,7 @@ internal object Models {
 
     private fun here(store: ModelStore) = store.installed(phone) != null
     private fun meeting(on: Boolean) = MeetingLink::class.java.getDeclaredField("live").also { it.isAccessible = true }
-        .set(null, if (on) LiveMeeting("a", 0, false, false, false) else null)
+        .set(null, if (on) LiveMeeting("a", 0, emptySet(), false, false) else null)
     private fun bring(store: ModelStore) {
         val mine = store.begin()
         RandomAccessFile(File(disk, store.fileName), "rw").use { it.setLength(store.size) }

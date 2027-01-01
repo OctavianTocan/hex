@@ -21,15 +21,15 @@ import ly.anoma.hex.R
 internal object Playback {
     private val main = Handler(Looper.getMainLooper())
     private val rules = PlaybackRules(SystemClock.elapsedRealtimeNanos())
-    private class Reader(val ticket: Long, val ready: () -> Unit, val ended: (Boolean) -> Unit) {
+    private class Reader(val ticket: Long, val ready: () -> Unit, val ended: (Boolean) -> Unit, val title: Int, val detail: Int) {
         var service: PlaybackService? = null
         var timeout: Runnable? = null
     }
     private var reader: Reader? = null
 
-    fun start(context: Context, ready: () -> Unit, ended: (Boolean) -> Unit): Long {
+    fun start(context: Context, ready: () -> Unit, ended: (Boolean) -> Unit, title: Int = R.string.read_aloud, detail: Int = R.string.read_note): Long {
         val prior = reader
-        val next = Reader(rules.open(), ready, ended)
+        val next = Reader(rules.open(), ready, ended, title, detail)
         reader = next
         if (prior != null) { prior.timeout?.let(main::removeCallbacks); prior.ended(true); prior.service?.retire(prior.ticket) }
         // A current IME can launch a foreground service. Playback, unlike capture, needs no microphone grant.
@@ -38,6 +38,7 @@ internal object Playback {
         next.timeout = Runnable { finish(next.ticket, true) }.also { main.postDelayed(it, 4_000L) }
         return next.ticket
     }
+    fun labels(ticket: Long): Pair<Int, Int> = reader?.takeIf { it.ticket == ticket }?.let { it.title to it.detail } ?: (R.string.read_aloud to R.string.read_note)
     fun owns(ticket: Long) = rules.owns(ticket)
     fun started(ticket: Long) = rules.started(ticket)
     fun ready(ticket: Long, service: PlaybackService) {
@@ -100,8 +101,9 @@ class PlaybackService : Service() {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.read_aloud), NotificationManager.IMPORTANCE_LOW))
         val stop = Intent(this, PlaybackService::class.java).setAction(STOP).setData(Uri.parse("h4x:read/$owner")).putExtra(TICKET, owner)
         val action = PendingIntent.getService(this, 0, stop, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.hex_mark).setContentTitle(getString(R.string.read_aloud))
-            .setContentText(getString(R.string.read_note)).setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_SECRET)
+        val (title, detail) = Playback.labels(owner)
+        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.hex_mark).setContentTitle(getString(title))
+            .setContentText(getString(detail)).setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_SECRET)
             .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_cancel), getString(R.string.read_stop), action).build()).build()
     }
     companion object {

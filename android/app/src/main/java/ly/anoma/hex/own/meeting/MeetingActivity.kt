@@ -129,6 +129,9 @@ class MeetingActivity : ComponentActivity() {
                 Action(stringResource(R.string.meeting_told)) { store.told = true; explain = false; ask() }
             }
             Recorder()
+            if(!Settings.canDrawOverlays(this@MeetingActivity))Card {
+                Entry(stringResource(R.string.recording_overlay_title),stringResource(R.string.recording_overlay_note),action={startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))})
+            }
             if (refused != 0) Card {
                 Entry(stringResource(refused))
                 if (refused == R.string.meeting_no_microphone || refused == R.string.meeting_no_notification)
@@ -155,7 +158,7 @@ class MeetingActivity : ComponentActivity() {
         if (now == null) { Entry(stringResource(R.string.meeting_start), stringResource(R.string.meeting_start_note), action = ::ask); return@Card }
         var time by remember { mutableLongStateOf(0L) }
         LaunchedEffect(now.began) { while (true) { time = SystemClock.elapsedRealtime() - now.began; delay(500) } }
-        Entry(stringResource(when { now.stopping -> R.string.meeting_writing; now.held -> R.string.meeting_paused; else -> R.string.meeting_recording }),
+        Entry(stringResource(if (now.stopping) R.string.meeting_writing else meetingTitle(now.holds)),
             if (now.stopping) stringResource(R.string.meeting_writing_note) else if (now.silenced) stringResource(R.string.meeting_taken) else null,
             value = if (now.stopping) "" else MeetingRules.clock(time))
         // Told again and again, so that a screen that is gone stops counting by itself.
@@ -172,8 +175,8 @@ class MeetingActivity : ComponentActivity() {
             }
         }
         if (!now.stopping) Row {
-            Action(stringResource(if (now.held) R.string.meeting_resume else R.string.meeting_pause)) {
-                MeetingService.send(this@MeetingActivity, if (now.held) MeetingService.RESUME else MeetingService.PAUSE)
+            if (!now.unknown) Action(stringResource(if (now.manual) R.string.meeting_resume else R.string.meeting_pause)) {
+                MeetingService.send(this@MeetingActivity, if (now.manual) MeetingService.RESUME else MeetingService.PAUSE)
             }
             Action(stringResource(R.string.meeting_stop), ::stop)
         }
@@ -202,7 +205,12 @@ class MeetingActivity : ComponentActivity() {
         val busy = meeting.state == MeetingState.Recording || meeting.state == MeetingState.Transcribing
         Label(MeetingRules.clock(meeting.durationMs) + if (busy) " · " + stringResource(R.string.meeting_writing) else "", muted = true, size = 14)
         meeting.error?.let { Card { Entry(it); if (sound && meeting.state == MeetingState.Failed) Action(stringResource(R.string.meeting_again)) { finishWords(meeting.id) } } }
-        if (meeting.gaps.isNotEmpty()) Label(stringResource(R.string.meeting_gaps, meeting.gaps.joinToString { MeetingRules.clock(it.startMs) + " (" + MeetingRules.clock(it.durationMs) + ")" }),
+        if (meeting.gaps.isNotEmpty()) Label(stringResource(R.string.meeting_gaps, meeting.gaps.joinToString { gap -> MeetingRules.clock(gap.startMs) + " (" + MeetingRules.clock(gap.durationMs) + " · " +
+            gap.causes.joinToString(" + ") { getString(when (it) {
+                GapCause.Start -> R.string.meeting_gap_start; GapCause.Manual -> R.string.meeting_gap_manual
+                GapCause.Dictation -> R.string.meeting_gap_dictation; GapCause.Microphone -> R.string.meeting_gap_microphone
+                GapCause.Taken -> R.string.meeting_gap_taken; GapCause.Unknown -> R.string.meeting_gap_unknown
+            }) } + ")" }),
             muted = true, size = 14)
         val said = words.filter { it.text.isNotBlank() }
         if (!busy && said.isNotEmpty()) Summary(meeting, said.map { it.text }) { title = store.title(meeting) }
