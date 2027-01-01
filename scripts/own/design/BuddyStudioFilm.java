@@ -93,7 +93,7 @@ public final class BuddyStudioFilm {
         long release=TIME[TIME.length-1]+BuddyHabitat.PREVIEW_DELETE_HOLD_MS;
         if(state.tapped[TIME.length-1]&&!state.deleteReleased){
             float[] p=key('⌫');float x=p[0]+p[2]/2,y=p[1]+p[3]/2,my=BuddyContact.Flat.markY(p[1],p[3],r),room=BuddyContact.Flat.halfWidth(p[2],p[3],r);
-            while(state.nextRepeat<=time&&state.nextRepeat<release){state.keyboard.repeatDelete(kind,x,y,my,room,PERCH_X,hy,r,state.nextRepeat,STRIP);state.nextRepeat+=185L;}
+            while(state.nextRepeat<=time&&state.nextRepeat<release){state.keyboard.repeatDelete(kind,x,y,my,room,PERCH_X,hy,r,state.nextRepeat,STRIP);state.nextRepeat+=BuddyMotion.HELD_DELETE_VISUAL_REPEAT_MS;}
             if(time>=release){state.keyboard.releaseDelete(release);state.deleteReleased=true;}
         }
         BuddyRender surface=new BuddyRender(g);

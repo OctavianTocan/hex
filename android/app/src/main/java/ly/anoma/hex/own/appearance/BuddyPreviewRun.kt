@@ -41,7 +41,7 @@ internal class BuddyPreviewRun {
         }
         if(animate&&normalDelete&&heldPulse>=0&&deleteDown&&time>=repeatAt&&targetX!=null&&targetY!=null&&markY!=null&&halfWidth!=null){
             painter.repeatDelete(buddy,targetX,targetY,markY,halfWidth,homeX,homeY,radius,time,keyTop)
-            repeatAt=time+185L
+            repeatAt=time+BuddyMotion.HELD_DELETE_VISUAL_REPEAT_MS
         }
         painter.drawKeyboard(canvas,buddy,left,0f,right,high,keyTop,homeX-perchWidth*.5f,homeX+perchWidth*.5f,homeX,homeY,radius,time,animate)
     }

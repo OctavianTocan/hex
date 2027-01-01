@@ -63,7 +63,7 @@ import ly.anoma.hex.speech.Spoken
 /** The keyboard with the chosen colours and shapes, drawn small. */
 @Composable
 internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey, voice: VoiceKey, numberRow: Boolean, hand: Hand,
-                        typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, replay:Int, edit: (LookPart) -> Unit) {
+                        typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, replay:Int, edit: (LookPart) -> Unit, showCompanionRail: Boolean = false) {
     val phone = chosenSample.phone
     val sample = if (phone.uniform) chosenSample.copy(borders=true,round=false,corners=50,depth=Depth.Flat,
         icons=Icons.Hex,silhouette=Silhouette.Classic,detail=50,intensity=0) else chosenSample
@@ -107,7 +107,9 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     val side = painterResource(symbol(if (sideKey == SideKey.Switch) R.drawable.ic_own_globe else R.drawable.ic_emoji))
     val mic = painterResource(symbol(R.drawable.ic_mic))
     val rows = if (numberRow) 5 else 4
-    val buddyBand = if(sample.buddy==TypingBuddy.Off)0f else 11.6f
+    // The companion settings should not jump when Off becomes selected.
+    // On that page the normal suggestion/mic example stays put, with or without a buddy.
+    val buddyBand = if(sample.buddy!=TypingBuddy.Off||showCompanionRail)11.6f else 0f
     val pictureHeight=rows*ROW+5f+buddyBand
     val landscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val normal = ly.anoma.hex.keyboard.KeySize.of(context.resources,typing.heightShare).rows
@@ -259,7 +261,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         fun target(c:Char,place:Pair<Offset,Size>,shape:ly.anoma.hex.keyboard.KeyShape=ly.anoma.hex.keyboard.KeyShape.Plain){
             if(buddyLetter?.equals(c,ignoreCase=true)==true){buddyTarget=place;buddyShape=shape}
         }
-        fun drawBuddy(){if(sample.buddy!=TypingBuddy.Off){
+        fun drawCompanionRail(){if(buddyBand>0){
             // A small but correctly placed example of the reserved strip cell, above the chosen
             // key layout. Match the user's leading/trailing microphone placement and hand.
             val band=buddyBand*whole;val end=left+wide;val micWidth=minOf(11.6f*whole,wide*.12f)
@@ -267,7 +269,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             val micAt=if(micLeft)left else end-micWidth
             val freeStart=if(micLeft)left+micWidth else left
             val freeEnd=if(micLeft)end else end-micWidth
-            val perchWidth=minOf(12.4f*whole,wide*.128f)
+            val perchWidth=if(sample.buddy==TypingBuddy.Off)0f else minOf(12.4f*whole,wide*.128f)
             val perch=freeEnd-perchWidth*.5f
             val glyphSide=5.0f*whole
             icon(mic,Offset(micAt,0f) to Size(micWidth,band),glyphSide,soft)
@@ -278,7 +280,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                 written(word,Offset(freeStart+cell*i,0f) to Size(cell,band),3.7f,soft)
                 if(i>0)drawLine(soft.copy(alpha=.22f),Offset(freeStart+cell*i,band*.25f),Offset(freeStart+cell*i,band*.75f),strokeWidth=.5f*whole)
             }
-            drawIntoCanvas{canvas->
+            if(sample.buddy!=TypingBuddy.Off)drawIntoCanvas{canvas->
                 val point=buddyTarget
                 val kind=sample.buddy.artwork?:return@drawIntoCanvas
                 val radius=BuddyArt.restRadius(kind,perchWidth,band)
@@ -342,7 +344,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                     }
                 }
             }
-            drawBuddy()
+            drawCompanionRail()
             return@Canvas
         } else {
             val columns = KeyboardMetrics.columns(lines)
@@ -373,7 +375,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             val bar=cap(row,2.35f,5.15f,if(pressed==' ')pushed else if(borders)keyFill else ink.toArgb() and 0xffffff or 0x1a000000,space=true)
             target(' ',bar,ly.anoma.hex.keyboard.KeyShape.Space);spaceLabel(bar)
             drawn(enter,cap(row,7.5f,2.5f,if(marked)colours.accent else plain,special=true),if(marked)Color(colours.accentInk)else filledSoft)
-            drawBuddy()
+            drawCompanionRail()
             return@Canvas
         }
         written(if (page.swiftKey) "123" else "?123", cap(row, 0f, 1.5f, plain, special = true), 3.1f, filledSoft)
@@ -405,7 +407,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         } }
         drawn(enter, cap(row, 8.5f, 1.5f, if (marked) colours.accent else plain, special = true),
             if (marked) Color(colours.accentInk) else filledSoft)
-        drawBuddy()
+        drawCompanionRail()
     }
 }
 

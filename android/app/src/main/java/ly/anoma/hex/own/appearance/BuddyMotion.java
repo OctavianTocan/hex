@@ -12,7 +12,8 @@ public final class BuddyMotion {
     public static final long SETTLE_MS=MARK_LIFE+250;
     private static final int MAX_LIMBS=4,MAX_MARKS_PER_CAP=4;
     private static final long LIMB_CROSSFADE_MS=58;
-    private static final long BEE_LINGER=460,BEE_RETURN=215;
+    private static final long BEE_LINGER=460,BEE_RETURN=215,HELD_DELETE_ATTACH_MS=120;
+    public static final long HELD_DELETE_VISUAL_REPEAT_MS=185;
     static final class Beat {
         float x,y,markX,markY,markRadius,spillX,spillY,visualScale=1,cutReach,reachBias;
         long at=NEVER,impact,skipAt,retireAt=NEVER,cutAt=NEVER,wait;
@@ -143,7 +144,7 @@ public final class BuddyMotion {
         if(kind==BuddyArt.Kind.CORAL)relaxOldest(kind,now,3);
         else if(kind==BuddyArt.Kind.RIPPLE)relaxOldest(kind,now,2);
         else if(kind==BuddyArt.Kind.NIMBUS||kind==BuddyArt.Kind.GLIMMER)relaxOldest(kind,now,1);
-        b.impact=now+b.wait+Math.round((kind.strikeMs+(kind==BuddyArt.Kind.CORAL?16:0))*b.visualScale);
+        b.impact=now+b.wait+Math.round((kind.strikeMs+(kind==BuddyArt.Kind.CORAL?BuddyEffects.CORAL_CONTACT_SETTLE_MS:0))*b.visualScale);
         if(kind==BuddyArt.Kind.POLLEN){
             b.visualScale=1f;
             position(now,radius,hx,hy,flying);
@@ -238,19 +239,19 @@ public final class BuddyMotion {
     public boolean repeatDelete(BuddyArt.Kind kind,float x,float y,float markY,float halfWidth,float hx,float hy,float r,long now,float keyTop){
         if(deleteStarted==NEVER){beginDelete(kind,x,y,markY,halfWidth,hx,hy,r,now,keyTop);return true;}
         if(kind==BuddyArt.Kind.CORAL)return false; // one attached arm, rather than a pile of repeating arms
-        if(now-lastDeletePulse<185L)return false;
+        if(now-lastDeletePulse<HELD_DELETE_VISUAL_REPEAT_MS)return false;
         lastDeletePulse=now;tapKey(kind,x,y,markY,halfWidth,hx,hy,r,now,keyTop,true);return true;
     }
     public boolean releaseDelete(long now){
         if(deleteStarted==NEVER)return false;
-        if(now-deleteStarted>=120L)deleteReleased=now;else deleteReleased=NEVER;
+        if(now-deleteStarted>=HELD_DELETE_ATTACH_MS)deleteReleased=now;else deleteReleased=NEVER;
         deleteStarted=NEVER;lastDeletePulse=NEVER;return true;
     }
     private boolean attachedDelete(long now){
-        return deleteStarted!=NEVER&&now-deleteStarted>=120L;
+        return deleteStarted!=NEVER&&now-deleteStarted>=HELD_DELETE_ATTACH_MS;
     }
     private boolean retractingDelete(long now){
-        return deleteReleased!=NEVER&&now-deleteReleased<130L;
+        return deleteReleased!=NEVER&&now-deleteReleased<BuddyEffects.CORAL_RETRACT_MS;
     }
     /** A fast, soft landing: the reference's flying bee travels most of the
      * distance during the first two 30fps frames and eases onto the cap. A longer
@@ -445,7 +446,7 @@ public final class BuddyMotion {
                 p.squash=-.38f*bell(actionAge,108,115)+.26f*bell(actionAge,241,94);
                 p.y=hy-r*.21f*bell(actionAge,112,160);p.tilt=-p.gazeX*8f*bell(actionAge,114,175);
                 p.exert=bell(actionAge,103,170);
-                if(actionAge<370)p.flap=sin(actionAge/67f)*fading(actionAge,180,370);
+                if(actionAge<BuddyArt.Kind.GLIMMER.reactionMs)p.flap=sin(actionAge/67f)*fading(actionAge,180,BuddyArt.Kind.GLIMMER.reactionMs);
                 break;
             case POLLEN:
                 p.squash=.37f*bell(actionAge,140,80)-.13f*bell(actionAge,52,54);
@@ -605,7 +606,7 @@ public final class BuddyMotion {
         }
         boolean heldArm=kind==BuddyArt.Kind.CORAL&&(attachedDelete(now)||retractingDelete(now));
         if(heldArm){
-            long life=deleteStarted!=NEVER?Math.min(now-deleteStarted,145L):180L+(now-deleteReleased);
+            long life=deleteStarted!=NEVER?Math.min(now-deleteStarted,BuddyEffects.CORAL_HOLD_MS-35L):BuddyEffects.CORAL_HOLD_MS+(now-deleteReleased);
             float wave=deleteStarted!=NEVER?.65f+.35f*sin((now-deleteStarted)/123f):0f;
             coralFromFoot(c,heldDelete,hx,r,life,p,keyTop,perchLeft,perchRight,l,right,wave,now);
         }

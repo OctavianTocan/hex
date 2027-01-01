@@ -89,7 +89,7 @@ import ly.anoma.hex.own.hexColorResource as colorResource
     // are individual blink/sleep deadlines; closing or backgrounding the page cancels them.
     LaunchedEffect(selected,replay,moving,galleryShown){
         val start=android.os.SystemClock.uptimeMillis()
-        awakenings.choose(selected.artwork,start);awakenings.replay(selected.artwork,start);restClock.longValue=start
+        awakenings.chooseReplay(selected.artwork,replay.toLong(),start);restClock.longValue=start
         if(!moving||!galleryShown)return@LaunchedEffect
         while(SceneMotionSetting.enabled(context)){
             val next=awakenings.delay(android.os.SystemClock.uptimeMillis())
@@ -103,13 +103,19 @@ import ly.anoma.hex.own.hexColorResource as colorResource
         choose(next)
     }
     val elapsed=remember(selected,replay){mutableLongStateOf(0L)}
+    val played=remember(selected,replay){mutableStateOf(false)}
     LaunchedEffect(selected,replay,moving,selectedShown){
-        if(!moving||!selectedShown||selected==TypingBuddy.Off){elapsed.longValue=BuddyHabitat.DURATION;return@LaunchedEffect}
+        if(!moving||selected==TypingBuddy.Off){elapsed.longValue=BuddyHabitat.DURATION;return@LaunchedEffect}
+        if(!selectedShown){if(played.value)elapsed.longValue=BuddyHabitat.DURATION;return@LaunchedEffect}
+        // Play a selection once. Scrolling it out of view cancels the demo;
+        // scrolling back shows its settled portrait instead of replaying forever.
+        if(played.value){elapsed.longValue=BuddyHabitat.DURATION;return@LaunchedEffect}
+        played.value=true
         val duration=BuddyHabitat.DURATION
         val start=android.os.SystemClock.uptimeMillis()
         while(android.os.SystemClock.uptimeMillis()-start<duration&&SceneMotionSetting.enabled(context)){
             androidx.compose.runtime.withFrameNanos{elapsed.longValue=android.os.SystemClock.uptimeMillis()-start}
-            delay(if(elapsed.longValue<3380L)20 else 48L)
+            delay(if(elapsed.longValue<BuddyHabitat.ACTIVE_PREVIEW_MS)BuddyPainter.FRAME else 48L)
         }
         elapsed.longValue=BuddyHabitat.DURATION
     }
@@ -140,7 +146,8 @@ import ly.anoma.hex.own.hexColorResource as colorResource
                         val corner by animateDpAsState(if(on)24.dp else 21.dp,animationSpec=tween(if(moving)240 else 0),label="companion corner")
                         val edge by animateDpAsState(if(on)2.dp else 1.dp,animationSpec=tween(if(moving)220 else 0),label="companion border")
                         val shape=RoundedCornerShape(corner)
-                        val demo=remember(buddy,if(on)replay else -1){BuddyPreviewRun()}
+                        // Each card keeps its warmed vector/gradient cache across selection and Replay.
+                        val demo=remember(buddy){BuddyPreviewRun()}
                         val tile by animateColorAsState(if(on)lerp(base,Color(buddy.tint),if(light).04f else .08f)else base,
                             animationSpec=tween(if(moving)220 else 0),label="companion card")
                         Column(Modifier.weight(1f).clip(shape).background(tile).border(edge,outline,shape)

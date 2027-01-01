@@ -225,14 +225,16 @@ final class BuddyEffects {
         }
         w=widthAt(thick,1)*side;p.l(px[count-1]+nx[count-1]*w,py[count-1]+ny[count-1]*w);
     }
+    static final long CORAL_HOLD_MS=180,CORAL_RETRACT_MS=BuddyArt.Kind.CORAL.reactionMs-CORAL_HOLD_MS,CORAL_CONTACT_SETTLE_MS=16;
+    private static final long CORAL_FADE_MS=265;
     private static final BuddyArt.Brush CORAL_FILL=BuddyArt.Brush.solid(CORAL);
     private static final BuddyArt.Brush CORAL_TIP=BuddyArt.Brush.radial(-.28f,-.27f,1.3f,0xffffc8ca,0xfff27d91,CORAL_SHADE);
     /** A swept tapered tentacle, with little suction rings along the actual curve. Unlike a line to the key,
      * the ribbon bends, stretches and coils back even during overlapping rapid taps. */
     static float tentacleReach(long age,boolean miniature,float shallowBias){
-        if(age<0||age>=310)return 0;
-        if(age<78){
-            float u=age/78f;
+        if(age<0||age>=BuddyArt.Kind.CORAL.reactionMs)return 0;
+        if(age<BuddyArt.Kind.CORAL.strikeMs){
+            float u=age/(float)BuddyArt.Kind.CORAL.strikeMs;
             if(miniature)return out(u);
             // Dense source frames show an initial elastic reach, a slower
             // second stage, then contact. A single quadratic/cubic easing
@@ -243,20 +245,20 @@ final class BuddyEffects {
             float v=1-u,fast=1-v*v*v*v*v*v;
             return mix(base,fast,shallowBias);
         }
-        return age<180?1f:1f-smooth((age-180)/130f);
+        return age<CORAL_HOLD_MS?1f:1f-smooth((age-CORAL_HOLD_MS)/(float)CORAL_RETRACT_MS);
     }
     void tentacle(BuddyArt.Surface c,Beat b,float hx,float sx,float sy,float radius,long age,float keyTop,float perchLeft,float perchRight,float left,float right,float holdingWave,float forcedReach,float forcedAlpha){
         // Match the source's quick 2–3-frame reach, a visible contact hold and
         // four-frame curled return. The matched 30fps sheet revealed the arm
         // remained attached one frame longer than our first reconstruction.
-        if(age<0||age>=310||forcedAlpha<.018f)return;
+        if(age<0||age>=BuddyArt.Kind.CORAL.reactionMs||forcedAlpha<.018f)return;
         float reach=forcedReach>=0?forcedReach:tentacleReach(age,keyTop<=0,b.reachBias);
         if(reach<.018f)return;
         // Each live arm starts on a different transformed lower scallop,
         // as supplied by the actual animated character pose.
         float dx=b.x-sx,dy=b.y-sy,dist=length(dx,dy);
         float turn=(b.seed%3-1)*.28f;
-        float curlWeight=age>180?1f:forcedReach>=0?1-forcedAlpha:0f;
+        float curlWeight=age>CORAL_HOLD_MS?1f:forcedReach>=0?1-forcedAlpha:0f;
         float curl=curlWeight*(1-reach)*radius*(2.18f+random(b.seed));
         float naturalSide=Math.abs(dx)<radius*.85f?(b.seed%2==0?1f:-1f):Math.signum(dx);
         // In the actual reference the middle-row arm descends near the creature
@@ -287,7 +289,7 @@ final class BuddyEffects {
         // A short gallery action coils immediately below its full portrait;
         // don't let the retracting tip make a huge loop over the card label.
         float coil=route.prefix==0?curl*.58f*clamp(reach*2.2f,0,1):curl*clamp((reach-route.prefix)*3.7f,0,1);
-        int count=(int)clamp(14+dist*reach/(radius*1.04f),age>180?22:14,33);for(int i=0;i<count;i++){
+        int count=(int)clamp(14+dist*reach/(radius*1.04f),age>CORAL_HOLD_MS?22:14,33);for(int i=0;i<count;i++){
             float p=i/(float)(count-1),u=p*reach;
             float bend=route.prefix==0?p:clamp((u-route.prefix)/Math.max(.001f,reach-route.prefix),0,1);
             // The root exits its actual strip cell before coiling. The last curl gathers
@@ -303,7 +305,7 @@ final class BuddyEffects {
             py[i]=route.y(u)+coil*(1-cos(bend*PI*1.45f))*.64f*bend+radius*.12f*holdPhase*holdEnvelope*sin(route.beyond(u)*PI*2);
         }
         normals(count);
-        float thickness=radius*(keyTop<=0?.158f+.045f*reach:.18f+.055f*reach),alpha=fading(age,265,310)*forcedAlpha;
+        float thickness=radius*(keyTop<=0?.158f+.045f*reach:.18f+.055f*reach),alpha=fading(age,CORAL_FADE_MS,BuddyArt.Kind.CORAL.reactionMs)*forcedAlpha;
         shapeRibbon(c,count,thickness,CORAL_FILL,CORAL_SHADE,alpha);
         ribbonLine(contour,count,thickness,-.60f);
         c.stroke(contour,CORAL_SHADE,radius*.076f,alpha*.29f);
@@ -329,7 +331,7 @@ final class BuddyEffects {
         if(holdingWave!=0)c.ovalStroke(0,.02f,.63f,.50f,CORAL_LIGHT,.13f,alpha*.83f);
         c.dot(-.21f,-.21f,.31f,CORAL_LIGHT,alpha*.93f);c.dot(.18f,.18f,.13f,CORAL,alpha*.88f);c.restore();
     }
-    static final long FROG_START=5,FROG_STRIKE=66,FROG_HOLD=145,FROG_END=300;
+    static final long FROG_START=5,FROG_STRIKE=BuddyArt.Kind.HOPS.strikeMs,FROG_HOLD=145,FROG_END=BuddyArt.Kind.HOPS.reactionMs;
     static float frogReach(long age){
         if(age<FROG_START||age>=FROG_END)return 0;
         if(age<FROG_STRIKE)return out((age-FROG_START)/(float)(FROG_STRIKE-FROG_START));
@@ -375,7 +377,7 @@ final class BuddyEffects {
             age<WATER_HOLD?1f:1-smooth((age-WATER_HOLD)/(float)(WATER_RETRACT-WATER_HOLD));
     }
     void splash(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight,float forcedReach,float forcedAlpha){
-        if(age<0||age>=310||forcedAlpha<.018f)return;
+        if(age<0||age>=BuddyArt.Kind.RIPPLE.reactionMs||forcedAlpha<.018f)return;
         float dx=b.x-sx,dy=b.y-sy,side=dx<0?-1:1;
         // A watery rubber-hose curve ends in a glossy round bead, as in the actual reference.
         // Pull the root down first, then spring towards the target; after impact the visible
@@ -412,7 +414,7 @@ final class BuddyEffects {
             }
         }
         if(age>=hold){
-            float u=(age-hold)/(float)(310-hold);float a=forcedAlpha*(1-smooth(u));
+            float u=(age-hold)/(float)(BuddyArt.Kind.RIPPLE.reactionMs-hold);float a=forcedAlpha*(1-smooth(u));
             // The supplied water buddy leaves a small ripple, not a huge
             // exploding bubble over neighboring keys. Keep the impact local
             // and let the little lower ring remain as its separate stamp.

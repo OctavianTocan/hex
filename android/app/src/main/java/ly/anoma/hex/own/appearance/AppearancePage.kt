@@ -176,7 +176,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
             if (!tight) {
                 Box(Modifier.width(width)) {
                     KeyPicture(look, if (comparing) before else now, sideKey, voice, numberRow, hand,
-                        typing, pressed, replay, edit)
+                        typing, pressed, replay, edit, showCompanionRail = part == LookPart.Buddies)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly) {

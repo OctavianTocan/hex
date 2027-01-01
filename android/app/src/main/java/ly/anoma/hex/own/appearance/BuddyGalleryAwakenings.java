@@ -12,6 +12,7 @@ public final class BuddyGalleryAwakenings {
     private final long[] chosenAt=new long[KINDS.length];
     private final long[] sleepAt=new long[chosenAt.length];
     private BuddyArt.Kind selected;
+    private long replayToken=NONE;
 
     public BuddyGalleryAwakenings(){java.util.Arrays.fill(chosenAt,NONE);java.util.Arrays.fill(sleepAt,NONE);}
     public void choose(BuddyArt.Kind next,long now){
@@ -20,8 +21,12 @@ public final class BuddyGalleryAwakenings {
         selected=next;
         if(next!=null){int i=next.ordinal();chosenAt[i]=now;sleepAt[i]=NONE;}
     }
-    /** Replay resets the brief selected idle acting after a fresh sample. */
-    public void replay(BuddyArt.Kind kind,long now){if(kind!=null&&kind==selected)chosenAt[kind.ordinal()]=now;}
+    /** The selected card's new replay gets a fresh finite idle performance.
+     * Scrolling or changing Android's motion policy must not reset its age. */
+    public void chooseReplay(BuddyArt.Kind kind,long token,long now){
+        if(kind!=selected){choose(kind,now);replayToken=token;}
+        else if(token!=replayToken){replayToken=token;if(kind!=null)chosenAt[kind.ordinal()]=now;}
+    }
     public float sleep(BuddyArt.Kind kind,long now){
         if(kind==selected)return 0;
         long at=sleepAt[kind.ordinal()];
