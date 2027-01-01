@@ -104,7 +104,7 @@ import java.text.NumberFormat
 private fun number(n:Long)=NumberFormat.getIntegerInstance().format(n)
 private fun duration(ms:Long):String {
     val minutes=ms/60_000
-    return if(minutes>=60)"${minutes/60}h ${minutes%60}m" else if(minutes>0)"${minutes}m" else "${ms/1000}s"
+    return if(minutes>=60)"${minutes/60}h ${minutes%60}m" else if(minutes>0)"${minutes}m" else if(ms in 1..999)"${ms} ms" else "${ms/1000}s"
 }
 @Composable private fun Figure(value:String,label:String,modifier:Modifier=Modifier) {
     Column(modifier.padding(12.dp)) {
@@ -146,8 +146,8 @@ private fun duration(ms:Long):String {
 }
 @Composable private fun ActivityChart(points:List<Long>,period:TypingStats.Period) {
     val accent=hexColorResource(R.color.accent);val line=hexColorResource(R.color.rule);val muted=hexColorResource(R.color.quiet)
-    val high=points.maxOrNull()?.coerceAtLeast(1L)?:1L
-    val sum=points.sum();val description=stringResource(R.string.stats_chart_description,number(sum),number(high))
+    val peak=points.maxOrNull()?:0L;val high=peak.coerceAtLeast(1L)
+    val sum=points.sum();val description=stringResource(R.string.stats_chart_description,number(sum),number(peak))
     Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)){
         Canvas(Modifier.fillMaxWidth().height(118.dp).semantics{contentDescription=description}) {
             for(i in 0..3)drawLine(line.copy(alpha=.45f),Offset(0f,size.height*i/3f),Offset(size.width,size.height*i/3f),strokeWidth=1.dp.toPx())
