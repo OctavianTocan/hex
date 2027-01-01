@@ -31,7 +31,9 @@ internal object TypingStats {
         }
         fun total(kind:String)=totals[kind]?.value?:0L
         fun ranks(kind:String)=rows.filter{it.kind==kind}.groupingBy{it.name}.fold(0L){n,row->n+row.count}.entries.sortedByDescending{it.value}
-        fun activeDays():Int {
+        private val activeDayCount by lazy { countActiveDays() }
+        fun activeDays():Int=activeDayCount
+        private fun countActiveDays():Int {
             // The real snapshot covers no more than 365 days. Out-of-range
             // malformed rows and synthetic snapshots keep exact set semantics.
             val width=if(through<from||from>Long.MAX_VALUE-364||through>from+364)0 else (through-from).toInt()+1
