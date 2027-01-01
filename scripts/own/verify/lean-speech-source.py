@@ -23,7 +23,7 @@ checks=[
  'asset.local(context)?.path?.encodeToByteArray()?:throw IOException' in freya,
  'model?.engine==Engine.Freya->listOf(pieces,language)' in speech and 'model?.engine==Engine.Blood->listOf(silero,lid)' in speech,
  'model!=null&&Ears.runs(context,model.id)->listOf(silero,fire)' in speech,
- 'if (options.modelId.isEmpty()) return LeanSpeechAssets.problem(context,options)' in models,
+ 'if (options.modelId.isEmpty()) return NativeFeatures.speechProblem(context,options)?:LeanSpeechAssets.problem(context,options)' in models,
  'problem(context,options)?.let { throw SpeechUnavailable(it) }\n        if (options.modelId.isEmpty()) return options' in models,
  'Models.resolve(context,options)' in read('speech/MicCapture.kt'),
  'LeanSpeechAssets.requiredDownloads(context,id)' in task and 'if(!LeanSpeechAssets.isDependency(file))super.delete(context,file)' in task,

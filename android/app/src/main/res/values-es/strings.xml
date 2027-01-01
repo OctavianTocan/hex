@@ -535,4 +535,12 @@
     <string name="lean_speech_stopped">Descarga del modelo de voz detenida.</string>
     <string name="lean_cue_missing">Este conjunto de sonidos necesita sus archivos sin conexión.</string>
     <string name="lean_phonemes_missing">Esta voz necesita los archivos de pronunciación sin conexión.</string>
+    <string name="feature_speech">Motores de dictado básicos</string>
+    <string name="feature_recognition">Reconocimiento adicional y separación de voces en reuniones</string>
+    <string name="feature_freya">Motor de reconocimiento Miskal</string>
+    <string name="feature_voice">Motor de lectura en voz alta y voces de reuniones</string>
+    <string name="feature_language">Motor de modelos de idioma locales</string>
+    <string name="feature_annotation">Motor de exportación de anotaciones</string>
+    <string name="feature_missing_names">Instala primero los componentes necesarios: %1$s.</string>
+    <string name="feature_missing_recorder">Esta grabación necesita un componente de la aplicación. Instálalo primero en Modelos.</string>
 </resources>

@@ -34,7 +34,7 @@ internal object Ears {
     private fun kept(context: Context) = context.getSharedPreferences("own-ears", Context.MODE_PRIVATE)
 
     /** Both arm64 builds are bundled together; even unreadable CPU flags use baseline ARMv8-A safely. */
-    val offered get() = BuildConfig.EARS
+    val offered get() = BuildConfig.EARS && NativeFeatures.has(NativeFeature.Speech)
     fun on(context: Context) = shown ?: kept(context).getBoolean(ON, true).also { shown = it }
     fun choose(context: Context, on: Boolean) {
         kept(context).edit { clear(); putBoolean(ON, on) }

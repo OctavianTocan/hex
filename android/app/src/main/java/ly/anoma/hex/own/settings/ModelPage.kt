@@ -66,7 +66,7 @@ internal fun speechRoute(preferences: SpeechPreferences): SpeechRoute {
         else -> if(LeanSpeechAssets.tiny.bundled(context))R.string.model_bundled else R.string.lean_speech_tiny
     })
     val id=when{english&&fast==State.Ready->"parakeet-tdt_ctc-110m";standard==State.Ready->"whisper-small";else->"whisper-tiny.bin"}
-    return SpeechRoute(active, LeanSpeechAssets.problem(context,options),id)
+    return SpeechRoute(active, NativeFeatures.speechProblem(context,options)?:LeanSpeechAssets.problem(context,options),id)
 }
 
 /** A model can be selected before download. Only Automatic may substitute another engine. */

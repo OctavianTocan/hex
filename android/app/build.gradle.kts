@@ -131,6 +131,11 @@ val prepareDictationSounds by tasks.registering(Sync::class) {
 val ownLeanData = providers.gradleProperty("ownLeanData").map(String::toBooleanStrict).orElse(false)
 val ownCompressNative = providers.gradleProperty("ownCompressNative").map(String::toBooleanStrict).orElse(false)
 val ownCompressDex = providers.gradleProperty("ownCompressDex").map(String::toBooleanStrict).orElse(false)
+val ownFeatureStarter = providers.gradleProperty("ownFeatureStarter").map(String::toBooleanStrict).orElse(false)
+check(!ownFeatureStarter.get() || ownLeanData.get()) { "Feature starter requires the exact lean-data candidate." }
+// Until the separate exact signed split build path can provide its package-set
+// receipt, a flag must never emit a misleading core-only APK.
+check(!ownFeatureStarter.get()) { "Starter package-set production is not enabled yet." }
 val leanPaths = file("src/main/assets/lean-data.tsv").readLines().map { it.split('\t')[1] }.toSet()
 val optionalFontPins = file("src/main/assets/optional-fonts.tsv").readLines().map { it.split('\t') }
 val leanFonts = optionalFontPins.filter { it[0] == "resource" }.map { it[1] }.toSet()
@@ -221,6 +226,7 @@ android {
         // Labs › Diagnostics: Hex Preview and debug builds (below), never the Play release.
         buildConfigField("boolean", "DIAGNOSTICS", "false")
         buildConfigField("boolean", "EARS", "${providers.gradleProperty("ownEars").isPresent}")
+        buildConfigField("boolean", "OWN_FEATURE_STARTER", "${ownFeatureStarter.get()}")
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild.cmake {
             arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
@@ -368,7 +374,7 @@ tasks.named("preBuild").configure {
 }
 // Do not accidentally create a Play/preview/debug package with experimental
 // own data settings. The ordinary published full source path uses no flags.
-if (ownLeanData.get() || ownCompressNative.get() || ownCompressDex.get()) {
+if (ownLeanData.get() || ownCompressNative.get() || ownCompressDex.get() || ownFeatureStarter.get()) {
     gradle.taskGraph.whenReady {
         check(allTasks.none { task -> task.project.path == ":app" && task.name.matches(Regex("(?:assemble|bundle|package)(?:Debug|Release|Preview).*")) }) {
             "Lean/compression candidate properties are for own packages only."

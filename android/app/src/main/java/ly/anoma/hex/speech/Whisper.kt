@@ -39,10 +39,12 @@ internal interface Recognizer {
 internal const val LOW_MEMORY_NOTE = "Low on memory: used standard dictation."
 
 internal class LocalSpeech(private val app: Context) : Recognizer {
-    override fun prepare(options: SpeechOptions) =
-        if (options.modelId.isEmpty()) SpeechModel.prepare(app,engineFor(options))
-        else SpeechModel.prepareOwn(app,options)
+    override fun prepare(options: SpeechOptions):Boolean {
+        ly.anoma.hex.own.NativeFeatures.speechProblem(app,options)?.let{throw ly.anoma.hex.own.SpeechUnavailable(it)}
+        return if (options.modelId.isEmpty()) SpeechModel.prepare(app,engineFor(options)) else SpeechModel.prepareOwn(app,options)
+    }
     override fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Heard {
+        ly.anoma.hex.own.NativeFeatures.speechProblem(app,options)?.let{throw ly.anoma.hex.own.SpeechUnavailable(it)}
         val decoded = SpeechModel.decode(app, pcm, count, options, job)
         return Heard(decoded.text, if (decoded.lowMemory && lowMemoryNoteDue()) LOW_MEMORY_NOTE else null,
             decoded.choice?.takeIf { it.candidates.size > 1 }?.language
@@ -122,7 +124,7 @@ internal object SpeechModel {
     /** Where dictation's threads are kept, for Labs › Diagnostics: the loaded model's pool (-1 for none, 0 for any core,
      * else a bit per core), or, before a model loads, where its pool would be (the same check, the kernel asked). */
     @Synchronized fun dictationCores(): Long =
-        (if (handle != 0L) Whisper.poolCores(handle) else -1L).takeIf { it >= 0 } ?: Whisper.usableCores(poolMask, threads)
+        if(!ly.anoma.hex.own.NativeFeatures.has(ly.anoma.hex.own.NativeFeature.Speech))-1L else (if (handle != 0L) Whisper.poolCores(handle) else -1L).takeIf { it >= 0 } ?: Whisper.usableCores(poolMask, threads)
 
     /** The debug ratings standing in for the kernel's, or null (always null outside debug builds). */
     val debugRatings: List<Int?>? get() = capacityOverride?.takeIf { BuildConfig.DEBUG }
@@ -135,6 +137,7 @@ internal object SpeechModel {
     private var opened = 0L
 
     @Synchronized fun prepare(app: Context, engine: Engine): Boolean {
+        if(!ly.anoma.hex.own.NativeFeatures.has(app,ly.anoma.hex.own.NativeFeature.Speech))return false
         val before = opened
         if (engine == Engine.Standard || openEnglish(app) != null) if (standardOnBlood(app) == null) { load(app); ensurePool() }
         if(handle==0L&&blood==0L&&english==0L&&!ly.anoma.hex.own.LeanSpeechAssets.tiny.bundled(app))
@@ -293,6 +296,7 @@ internal object SpeechModel {
     /** Each setting gets a fresh session; wall/CPU time exclude loading and audio is the same fixed clip. Blood maintains
      * its own worker pool. We measure its real thread/affinity configurations, not the ggml-only per-graph mode. */
     @Synchronized fun measureBlood(app: Context, pcm: ShortArray, workers: Int, mask: Long, job: Long): Measured? {
+        if(!ly.anoma.hex.own.NativeFeatures.has(app,ly.anoma.hex.own.NativeFeature.Speech))return null
         val hadModel = handle != 0L || english != 0L || blood != 0L || OwnSpeech.isLoaded
         unload(); freeEnglish()
         if (hadModel) purgeUnusedPages()
@@ -323,6 +327,7 @@ internal object SpeechModel {
      * that thread's name, which is how the core sampler finds them, and frees it afterwards: no worker the test made,
      * pinned or not, outlives the run, and dictation makes its own pool again on its own thread when it next starts. */
     @Synchronized fun measure(app: Context, pcm: ShortArray, threads: Int, pool: Int, mask: Long, job: Long): Measured? {
+        if(!ly.anoma.hex.own.NativeFeatures.has(app,ly.anoma.hex.own.NativeFeature.Speech))return null
         val small = load(app)
         if (handle == 0L) return null
         try {
@@ -347,6 +352,7 @@ internal object SpeechModel {
      * runs it (its own thread count, SentenceEnds included); null when that model isn't downloaded or failed. Opening it
      * frees today's model, as a dictation would; the timing starts once it is open. */
     @Synchronized fun measureEnglish(app: Context, pcm: ShortArray, job: Long): Measured? {
+        if(!ly.anoma.hex.own.NativeFeatures.has(app,ly.anoma.hex.own.NativeFeature.Recognition)||!ly.anoma.hex.own.NativeFeatures.has(app,ly.anoma.hex.own.NativeFeature.Speech))return null
         if (ModelStore.english.installed(app) == null || openEnglish(app) != null) return null
         val cpu = android.os.Process.getElapsedCpuTime()
         val started = System.nanoTime()
@@ -379,7 +385,7 @@ internal object SpeechModel {
 
     private fun purgeUnusedPages() {
         if (Ears.offered && runCatching { Ears.purgeUnusedPages() }.isSuccess) return
-        Whisper.purgeUnusedPages()
+        if(ly.anoma.hex.own.NativeFeatures.has(ly.anoma.hex.own.NativeFeature.Speech))Whisper.purgeUnusedPages()
     }
 
     /** Returns whether the downloaded model is the one loaded. */

@@ -53,6 +53,7 @@ internal object OwnSpeech {
     }
 
     fun open(context: Context, model: Model, threads: Int): Boolean {
+        if(!NativeFeatures.has(context,when(model.engine){Engine.Freya->NativeFeature.Freya;Engine.Blood->NativeFeature.Speech;Engine.Transcribe->NativeFeature.Recognition}))return false
         if (holds(model)) return true
         free()
         val file = model.store.verified(context) ?: return false

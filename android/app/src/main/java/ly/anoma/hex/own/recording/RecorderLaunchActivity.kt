@@ -102,6 +102,7 @@ class RecorderLaunchActivity:ComponentActivity(),OfflineScreen {
     private fun advance(){
         val target=kind?:return
         if(asking||submitted||isFinishing)return
+        if(NativeFeatures.recorderMissing(this,target,annotationMic).isNotEmpty()){failure(R.string.feature_missing_recorder);return}
         if(AnywhereLink.captureActive()){
             if((target==RecorderLauncher.Kind.Meeting&&MeetingLink.live!=null)||(target==RecorderLauncher.Kind.Annotate&&AnnotateLink.live!=null)){finish();return}
             failure(R.string.audio_busy);return

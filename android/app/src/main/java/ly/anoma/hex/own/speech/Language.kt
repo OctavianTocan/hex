@@ -35,7 +35,7 @@ internal class Language internal constructor(val name: String, val bytes: Long, 
     fun run(work: () -> Unit) { thread.execute { Crashes.guard(name, Unit) { work() } } }
 
     /** Whether it is on this phone and this phone can run it. */
-    fun here(context: Context) = able && store.installed(context) != null && !broken(context)
+    fun here(context: Context) = able && NativeFeatures.has(context,NativeFeature.Language) && store.installed(context) != null && !broken(context)
 
     /** Loads it if need be. Only on its own thread, as everything below but [stop]. */
     fun ready(context: Context): Boolean {

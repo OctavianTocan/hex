@@ -615,4 +615,12 @@
     <string name="lean_speech_stopped">Speech model download stopped.</string>
     <string name="lean_cue_missing">Sound set needs its offline files.</string>
     <string name="lean_phonemes_missing">This voice needs the offline pronunciation files.</string>
+    <string name="feature_speech">Core dictation engines</string>
+    <string name="feature_recognition">Extra recognition and meeting diarization</string>
+    <string name="feature_freya">Miskal recognition engine</string>
+    <string name="feature_voice">Read-aloud and meeting voice engine</string>
+    <string name="feature_language">Local language model engine</string>
+    <string name="feature_annotation">Annotation export engine</string>
+    <string name="feature_missing_names">Install the required app components first: %1$s.</string>
+    <string name="feature_missing_recorder">This recording needs an app component. Install it in Models first.</string>
 </resources>

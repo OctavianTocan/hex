@@ -98,7 +98,7 @@ internal object Voices {
 
     /** Whether all it needs is on the phone. */
     fun here(context: Context, model: VoiceModel, speaker: Speaker) =
-        (model.files + listOfNotNull(speaker.store)).all { it.installed(context) != null } && (!model.spelled || phonemesReady(context))
+        NativeFeatures.has(context,NativeFeature.Voice) && (model.files + listOfNotNull(speaker.store)).all { it.installed(context) != null } && (!model.spelled || phonemesReady(context))
 
     fun phonemesReady(context:Context)=LeanData.source(context,"voice-phonemes")!=null
 
@@ -166,6 +166,7 @@ internal object Voices {
 
     /** Only on the voice's thread. */
     fun open(context: Context, model: VoiceModel): Boolean {
+        if(!NativeFeatures.has(context,NativeFeature.Voice))return false
         uses++
         if (handle != 0L && held == model.id) return true
         drop()

@@ -220,6 +220,7 @@ internal class AnnotateStore(private val context: Context) {
  * them and writes the package. */
 internal object AnnotatePack {
     fun make(folder: File, kept: String) {
+        if(!NativeFeatures.has(NativeFeature.Annotation))throw IOException("Annotation component is not installed")
         val why = arrayOfNulls<ByteArray>(1)
         Native.pack(folder.path.encodeToByteArray(), kept.encodeToByteArray(), why) ?: throw IOException(why[0]?.decodeToString())
     }

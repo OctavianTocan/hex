@@ -38,7 +38,7 @@ class Thinker : Service() {
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
             if (code !in LOAD..CLEAR || reply == null) return super.onTransact(code, data, reply, flags)
             if (code == LOAD) {
-                val made = try {
+                val made = if(!NativeFeatures.has(this@Thinker,NativeFeature.Language))0L else try {
                     Language.Native.load(data.createByteArray()!!, data.readInt(), data.readInt(), data.readInt() == 1, data.readInt() == 1)
                 } catch (_: LinkageError) { 0L }
                 if (made != 0L) synchronized(loaded) { loaded.add(made) }

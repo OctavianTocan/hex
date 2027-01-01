@@ -24,7 +24,7 @@ checks=[
  'Files.move(part.toPath(),mine.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE)' in v,
  'all.deleteRecursively()' not in v,
  'if (model.spelled && !sounds(context)) return false' in v,
- 'ChoiceRow(speaker.name, note, on, action = {if(phonemes)choose()})' in p,
+ 'ChoiceRow(speaker.name, note, on, action = {if(phonemes&&engine)choose()})' in p,
  'Voices.choice(context,language)?.substringBefore(\'/\')==model.id' in vd,
  'LeanData.retain(context,"voice-phonemes"){selected(context)}' in vd,
  all(x in b for x in ('LeanTyping.readyForSlim','LeanSpeechAssets.readyForSlim','LeanVoiceData.readyForSlim','LeanCues.readyForSlim','PackagedFonts.readyForSlim','TonetteAssets.readyForBankless')),

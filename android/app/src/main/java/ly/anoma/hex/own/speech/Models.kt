@@ -85,13 +85,13 @@ internal object Models {
         if (options.modelId.isEmpty()) null else all(context).firstOrNull { it.id == options.modelId }
 
     fun problem(context: Context, options: SpeechOptions): String? {
-        if (options.modelId.isEmpty()) return LeanSpeechAssets.problem(context,options)
+        if (options.modelId.isEmpty()) return NativeFeatures.speechProblem(context,options)?:LeanSpeechAssets.problem(context,options)
         val model = pinned(context,options) ?: return context.getString(R.string.voice_missing_choice)
         return when {
             options.translate -> context.getString(R.string.voice_no_translate,model.name)
             !model.writes(options) -> context.getString(R.string.voice_no_language,model.name,options.spoken.label)
             model.store.installed(context) == null -> context.getString(R.string.model_not_installed,model.name)
-            else -> LeanSpeechAssets.problem(context,options)
+            else -> NativeFeatures.speechProblem(context,options)?:LeanSpeechAssets.problem(context,options)
         }
     }
 
