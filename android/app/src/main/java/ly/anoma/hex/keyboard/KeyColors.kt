@@ -10,6 +10,11 @@ import ly.anoma.hex.R
 import ly.anoma.hex.own.Backdrop
 import ly.anoma.hex.own.KeyLook
 import ly.anoma.hex.own.Themes
+import ly.anoma.hex.own.PhoneLook
+import ly.anoma.hex.own.Icons
+import ly.anoma.hex.own.Depth
+import ly.anoma.hex.own.Silhouette
+import ly.anoma.hex.own.PhonePalette
 
 /** Labs › Keyboard › Key colors: iPhone Hex's key themes (KeyboardTheme.swift), in the same colours so the two apps
  * match. A theme colours the keys only: every keycap, the special keys included, a pressed key, the pop-up and the
@@ -73,37 +78,40 @@ internal fun legibleOnKeyboard(background: Int, preferred: Int): Int {
 }
 
 /** What the keys are drawn with: a theme's colours, or Automatic's own (the resources, light or dark with the phone). */
-internal class KeyPaints(context: Context, val color: KeyColor) {
+internal class KeyPaints(private val context: Context, val color: KeyColor) {
     private val set = color.keys
     private val look = KeyLook(context)
-    private val gboard = set == null && Themes.gboard(context)
-    val borders = look.borders
-    val round = look.round
+    private val phone = look.phonePalette != PhonePalette.Off
+    private val uniform = look.phoneUniformCaps
+    private val gboard = set == null && !phone && !uniform && Themes.gboard(context)
+    val borders = look.borders || uniform
+    val round = look.round && !uniform
     val letters = look.letters / 100f
-    val corner = look.corner
-    val silhouette = look.silhouette
-    val depth = look.depth
-    val detail = look.detail
-    val intensity = look.intensity
-    val google = look.icons == ly.anoma.hex.own.Icons.Google
-    fun icon(drawable: Int) = look.icon(drawable)
-    val ink = set?.ink ?: context.hexColor(R.color.ink)
-    val quiet = set?.quiet ?: context.hexColor(R.color.quiet)
-    val key = Backdrop.cap(look, set?.keyFill ?: context.hexColor(R.color.key), ink, quiet)
+    val corner = if (uniform) 10f else look.corner
+    val silhouette = if (uniform) Silhouette.Classic else look.silhouette
+    val depth = if (uniform) Depth.Flat else look.depth
+    val detail = if (uniform) 50 else look.detail
+    val intensity = if (uniform) 0 else look.intensity
+    val google = !uniform && look.icons == Icons.Google
+    fun icon(drawable: Int) = look.icon(drawable, if (uniform) Icons.Hex else look.icons)
+    private fun tone(id: Int) = PhoneLook.color(context,id)
+    val ink = set?.ink ?: tone(R.color.ink)
+    val quiet = set?.quiet ?: tone(R.color.quiet)
+    val key = Backdrop.cap(look, set?.keyFill ?: tone(R.color.key), ink, quiet)
     /** Shift, delete, ?123, enter and the other special keys: one colour with the letters under a theme, as on iPhone. */
-    val modifier = Backdrop.cap(look, set?.keyFill ?: context.hexColor(R.color.modifier), ink, quiet)
-    val pressed = set?.keyPressedFill ?: context.hexColor(R.color.pressed)
+    val modifier = Backdrop.cap(look, set?.keyFill ?: tone(if (uniform) R.color.key else R.color.modifier), ink, quiet)
+    val pressed = set?.keyPressedFill ?: tone(R.color.pressed)
     /** What stands on a special key: Gboard draws it softer than its letters. */
     val modifierInk = if (gboard && modifier != key) quiet else ink
-    private val base = context.hexColor(R.color.keyboard)
+    private val base = tone(R.color.keyboard)
     val letterInk = if (borders) ink else legibleOnKeyboard(base, ink)
     val hintInk = if (borders) quiet else legibleOnKeyboard(base, quiet)
     val plainModifierInk = if (borders) modifierInk else legibleOnKeyboard(base, modifierInk)
-    val popup = set?.bubbleFill ?: context.hexColor(if (gboard) R.color.key else R.color.sheet)
-    val popupRim = set?.functionHeldFill ?: context.hexColor(R.color.modifier)
+    val popup = set?.bubbleFill ?: tone(if (gboard) R.color.key else R.color.sheet)
+    val popupRim = set?.functionHeldFill ?: tone(R.color.modifier)
     /** A held key's chosen option: Automatic inverts it; a theme puts it on a lighter square, as on iPhone. */
-    val choice = set?.accentSelectFill ?: context.hexColor(if (gboard) R.color.accent else R.color.ink)
-    val choiceInk = set?.ink ?: context.hexColor(if (gboard) R.color.accent_ink else R.color.page)
+    val choice = set?.accentSelectFill ?: tone(if (gboard) R.color.accent else R.color.ink)
+    val choiceInk = set?.ink ?: tone(if (gboard) R.color.accent_ink else R.color.page)
     /** Enter in a field whose action is Send, Go, Search or Done (iPhone Hex's action keys): the theme's action
      * colour under a white symbol. Null for Automatic, whose enter key stays a special key. */
     fun action(editorAction: Int): Int? = when {
@@ -113,8 +121,8 @@ internal class KeyPaints(context: Context, val color: KeyColor) {
     }
     val actionPressed get() = set?.actionPressedFill ?: accent?.let { ColorUtils.blendARGB(it, ink, 0.18f) } ?: pressed
     /** With one of [Themes] on, Automatic's Enter key has its accent. */
-    private val accent = if (set == null && Themes.worn(context)) context.hexColor(R.color.accent) else null
-    val actionInk = if (accent != null) context.hexColor(R.color.accent_ink) else Color.WHITE
+    private val accent = if (set == null && (phone || Themes.worn(context))) tone(R.color.accent) else null
+    val actionInk = if (accent != null) tone(R.color.accent_ink) else Color.WHITE
     /** Without keycaps: a pressed letter, then the space bar and the space bar pressed. */
     val bareFill = floatArrayOf(0.12f, if (ColorUtils.calculateLuminance(letterInk) > 0.5) 0.16f else 0.10f, 0.3f)
         .map { ColorUtils.setAlphaComponent(letterInk, (it * 255).toInt()) }

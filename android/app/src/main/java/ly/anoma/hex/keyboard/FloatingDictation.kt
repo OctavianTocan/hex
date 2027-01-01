@@ -21,9 +21,12 @@ import kotlin.math.roundToInt
 /** An optional, IME-token-attached dictation control, movable across the safe display while h4x is visible.
  * It uses the same capture and editor transaction as the Hex key: never another recorder, a global overlay,
  * an accessibility service, another app's window token, or a send action. A rejected popup leaves the strip usable. */
-internal class FloatingDictation(private val host: KeyboardView, private val ime: HexKeyboard, private val presentationChanged: (FloatingPresentation) -> Unit, private val available: () -> Boolean) {
+internal class FloatingDictation(private val host: KeyboardView, private val ime: HexKeyboard, private val presentationChanged: (FloatingPresentation) -> Unit, private val global: () -> Boolean = {false}, private val available: () -> Boolean) {
     private val context = host.context
     private val moves = Moves.of(context)
+    private val anywhere=ly.anoma.hex.own.AnywhereLook(context)
+    private fun savedPosition()=if(global())FloatingPosition(anywhere.anchor(),true)else moves.floatingPosition
+    private fun savePosition(value:FloatingPosition){if(global())anywhere.anchor(value.anchor)else moves.floatingPosition=value}
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
     private val where = IntArray(2)
     private val lastBox = Rect()
@@ -75,7 +78,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
     }
     private val place = Runnable { position() }
     private var rejected = -1
-    private fun allowed() = moves.floatingVoice && available() && host.isAttachedToWindow && host.isShown &&
+    private fun allowed() = (moves.floatingVoice||global()) && available() && host.isAttachedToWindow && host.isShown &&
         ime.isInputViewShown && !ime.isFullscreenMode && ime.currentInputConnection != null && ime.engine.mayReadAloud && !ime.engine.exerciseField
     private fun owns() = allowed() && session == ime.editorSession && connection != null && connection === ime.currentInputConnection
     private fun canFinish() = owns() && phase in setOf(SpeechPhase.Opening, SpeechPhase.Listening)
@@ -126,7 +129,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
                     val release = drag.up(event.eventTime, wait)
                     cancelGesture()
                     when (release) {
-                        is FloatingDrag.Release.Save -> if (owns()) { moves.floatingPosition = FloatingPosition(release.anchor, fullScreen = true); position() }
+                        is FloatingDrag.Release.Save -> if (owns()) { savePosition(FloatingPosition(release.anchor, fullScreen = true)); position() }
                         FloatingDrag.Release.Tap -> if (micBody && owns() && phase == SpeechPhase.Idle) view.performClick()
                         FloatingDrag.Release.None -> Unit
                     }
@@ -138,16 +141,16 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
     }
     private fun acknowledgeHold() { pressed?.isPressed = false; ButtonFeel.hold(context) }
     private fun cancelGesture() { host.removeCallbacks(hold); pressed?.isPressed = false; pressed = null; drag.cancel() }
-    private fun resetPosition() { cancelGesture(); moves.floatingPosition = FloatingPosition.DEFAULT; position() }
+    private fun resetPosition() { cancelGesture(); if(global())anywhere.reset()else moves.floatingPosition = FloatingPosition.DEFAULT; position() }
     private fun screenAnchor(): FloatingAnchor {
-        val a = area ?: return moves.floatingPosition.anchor
-        val b = actualBox ?: return moves.floatingPosition.anchor
-        return FloatingAnchor.from(a, b, b.x.toFloat(), b.y.toFloat(), moves.floatingPosition.anchor)
+        val a = area ?: return savedPosition().anchor
+        val b = actualBox ?: return savedPosition().anchor
+        return FloatingAnchor.from(a, b, b.x.toFloat(), b.y.toFloat(), savedPosition().anchor)
     }
     private fun nudge(x: Int, y: Int) {
         val a = area ?: return; val b = actualBox ?: return
         cancelGesture()
-        moves.floatingPosition = FloatingPosition(FloatingAnchor.from(a, b, b.x + dp(x).toFloat(), b.y + dp(y).toFloat(), screenAnchor()), fullScreen = true)
+        savePosition(FloatingPosition(FloatingAnchor.from(a, b, b.x + dp(x).toFloat(), b.y + dp(y).toFloat(), screenAnchor()), fullScreen = true))
         position()
     }
     private fun position() {
@@ -168,13 +171,13 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
             PillPlacement.Area(where[0], where[1], host.width, host.height), dp(8), dp(4), dp(24), dp(48))
         // A geometry change retires an unfinished pointer sequence rather than saving a coordinate in a different viewport.
         if (area != null && area != viewport.screen && pressed != null) cancelGesture()
-        val size = moves.floatingSize
-        content.setLook(size, moves.floatingOpacity)
+        val size = if(global())anywhere.size else moves.floatingSize
+        content.setLook(size, if(global())anywhere.opacity else moves.floatingOpacity)
         val active = phase != SpeechPhase.Idle
         val height = dp(FloatingLook.height(size, active))
         val wanted = dp(FloatingLook.wanted(size, moves.floatingWidth, active))
         val minimum = dp(FloatingLook.minimum(size, active))
-        val chosen = drag.draft?.let { FloatingPosition(it, fullScreen = true) } ?: moves.floatingPosition
+        val chosen = drag.draft?.let { FloatingPosition(it, fullScreen = true) } ?: savedPosition()
         val placedBox = viewport.fit(chosen, wanted, height, minimum) ?: return dismiss()
         session = ime.editorSession; connection = ime.currentInputConnection
         val placed = runCatching {

@@ -5,7 +5,7 @@ import ly.anoma.hex.typing.TypingPreferences
 
 /** Only fixed labels, bounded choices and keyboard language codes. Never serialize
  * a preferences map, a profile name, a custom dictionary or any editor metadata. */
-internal class PredictionSettings private constructor(val summary: String) {
+internal class PredictionSettings private constructor(val summary: String, val packCount: Int) {
     companion object {
         fun capture(context: Context, keys: TypingPreferences, fit: Boolean, primary: String?, second: String?): PredictionSettings {
             val moves = Moves.of(context)
@@ -32,7 +32,7 @@ internal class PredictionSettings private constructor(val summary: String) {
                 append(" packs=${packs.size} packGroups=${packs.map{it.group}.distinct().size} packGlobal=${packs.count{it.lang=="*"}}")
                 append(" packPrimary=${packs.count{it.speaks(primary.orEmpty())}} packSecond=${if(second==null)0 else packs.count{it.speaks(second)}}")
                 append(" habits=${Habits.wanted(context)}")
-            })
+            }, packs.size)
         }
     }
 }

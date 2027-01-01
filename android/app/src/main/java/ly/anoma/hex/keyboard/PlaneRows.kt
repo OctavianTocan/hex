@@ -201,7 +201,7 @@ internal fun KeyPlaneView.buildRows(page: KeyboardPage, personal: ThumbFit?, let
     (emojiKey.face.getChildAt(0)).visibility = if (symbols) GONE else VISIBLE
     (emojiKey.face.getChildAt(1)).visibility = if (symbols) VISIBLE else GONE
     emojiKey.contentDescription = context.getString(if (symbols) R.string.keyboard_pad else sideName)
-    modeKey.label?.text = context.getString(if (symbols) R.string.keyboard_letters_label else R.string.keyboard_numbers_label)
+    modeKey.label?.text = if (phoneRow(page)) "123" else context.getString(if (symbols) R.string.keyboard_letters_label else R.string.keyboard_numbers_label)
     // العربية (Labs › Keyboard › Arabic layout) labels the two pages as Apple's Arabic keyboard does.
     if (page.arabic) modeKey.label?.text = context.getString(
         if (symbols) R.string.keyboard_letters_label_arabic else R.string.keyboard_numbers_label_arabic)

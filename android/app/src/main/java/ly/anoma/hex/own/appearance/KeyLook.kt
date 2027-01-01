@@ -96,6 +96,15 @@ internal class KeyLook(private val context: Context) {
     var ground: Ground
         get() = Ground.entries[saved.getInt("ground", 0).coerceIn(Ground.entries.indices)]
         set(value) = change { putInt("ground", value.ordinal) }
+    var phonePalette: PhonePalette
+        get() = PhonePalette.read(saved.getString("phonePalette", null))
+        set(value) = change { putString("phonePalette", value.name) }
+    var phoneUniformCaps by setting("phoneUniformCaps", false)
+    var phoneCompactRow by setting("phoneCompactRow", false)
+    var phoneEqualSlots by setting("phoneEqualSlots", false)
+    var phoneCornerLanguage by setting("phoneCornerLanguage", false)
+    var phoneRoundedTop by setting("phoneRoundedTop", false)
+    var phoneEmojiSearchFirst by setting("phoneEmojiSearchFirst", false)
     var typingBuddy: TypingBuddy
         get() = TypingBuddy.stored(saved.getString("typingBuddy", null))
         set(value) = change { putString("typingBuddy", value.name) }

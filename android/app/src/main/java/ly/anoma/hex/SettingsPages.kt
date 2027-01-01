@@ -7,7 +7,7 @@ import ly.anoma.hex.speech.Style
 
 internal enum class Page(val title: Int) {
     SystemSettings(R.string.home_keyboard_settings), Setup(R.string.home_run_setup),
-    Analytics(R.string.analytics_title), Updates(R.string.app_updates_title), Changelog(R.string.release_history),
+    Analytics(R.string.analytics_title), Stats(R.string.stats_title), Updates(R.string.app_updates_title), Changelog(R.string.release_history),
     Tonette(R.string.tonette), Templates(R.string.templates), Grammar(R.string.grammar), Suggestions(R.string.suggestions_home), NextKey(R.string.next_key_look),
     Typing(R.string.typing_title), Accuracy(R.string.accuracy_group), Fit(R.string.fit_page), Learning(R.string.learning_title),
     Vocabulary(R.string.vocabulary_title),
@@ -25,7 +25,7 @@ internal enum class Page(val title: Int) {
     Backup(R.string.own_backup),
     SettingsFile(R.string.settings_file),
     Model(R.string.own_model),
-    Dictation(R.string.settings_dictation),
+    Dictation(R.string.settings_dictation), Anywhere(R.string.anywhere_title),
     Keyboard(R.string.settings_keyboard),
     Privacy(R.string.settings_privacy),
     Labs(R.string.settings_labs), Animations(R.string.own_animations), Audio(R.string.own_audio), Haptics(R.string.own_vibration),

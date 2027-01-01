@@ -317,6 +317,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.SystemSettings, Page.Setup -> Unit
                     Page.Analytics -> ly.anoma.hex.own.AnalyticsPage()
+                    Page.Stats -> ly.anoma.hex.own.TypingStatsPage()
                     Page.Updates -> Updates.SettingsCard()
                     Page.Changelog -> ly.anoma.hex.own.ChangelogPage()
                     Page.Tonette -> ly.anoma.hex.own.TonettePage()
@@ -503,6 +504,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.SettingsFile -> ly.anoma.hex.own.SettingsFilePage()
                     Page.Model -> ModelPage { open(Page.Language) }
                     Page.Voices -> ly.anoma.hex.own.VoicesPage()
+                    Page.Anywhere -> ly.anoma.hex.own.AnywhereSettings()
                     Page.Dictation -> {
                         ly.anoma.hex.own.RecorderLookRows(revision)
                         Card {

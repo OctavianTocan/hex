@@ -37,8 +37,10 @@ class AudioAttachmentActivity : ComponentActivity() {
     }
     private var confirm by mutableStateOf(false)
     private var visibleScreen = false
+    private var anywhere=false
+    private var startNow=false
     private fun showControls() { AudioAttachmentLink.controlsVisible(this, take?.id?.takeIf { visibleScreen }) }
-    private val updated: () -> Unit = { take = AudioAttachmentLink.current; confirm = false; showControls() }
+    private val updated: () -> Unit = { take = AudioAttachmentLink.current; confirm = false; showControls();if(anywhere&&take?.phase==AudioAttachmentLink.Phase.Recording){anywhere=false;AnywhereLink.panel(this,false);moveTaskToBack(true)} }
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED || !AudioAttachmentService.visible(this))
             problem = R.string.audio_permission
@@ -46,12 +48,18 @@ class AudioAttachmentActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); enableEdgeToEdge()
+        anywhere=savedInstanceState?.getBoolean("anywhere")==true
+        if(savedInstanceState==null)from(intent)
         AudioAttachmentLink.heard += updated; AudioAttachmentLink.recover(this); updated()
         setContent { HexTheme { Screen() } }
     }
-    override fun onStart() { super.onStart(); visibleScreen = true; showControls() }
-    override fun onDestroy() { AudioAttachmentLink.controlsVisible(this, null); AudioAttachmentLink.heard -= updated; stopPreview(); super.onDestroy() }
-    override fun onStop() { visibleScreen = false; showControls(); stopPreview(); super.onStop() }
+    override fun onStart() { super.onStart(); visibleScreen = true; showControls();if(anywhere)AnywhereLink.panel(this,true) }
+    override fun onResume(){super.onResume();if(startNow){startNow=false;window.decorView.post{if(visibleScreen&&(take==null||take?.phase==AudioAttachmentLink.Phase.Failed))begin()}}}
+    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);from(intent)}
+    override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putBoolean("anywhere",anywhere)}
+    private fun from(intent:Intent){if(intent.action==START_ANYWHERE&&intent.getBooleanExtra(AnywhereService.FROM,false)&&intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY==0){anywhere=true;startNow=true;AnywhereLink.panel(this,true)};intent.action=null}
+    override fun onDestroy() { AnywhereLink.panel(this,false);AudioAttachmentLink.controlsVisible(this, null); AudioAttachmentLink.heard -= updated; stopPreview(); super.onDestroy() }
+    override fun onStop() { AnywhereLink.panel(this,false);visibleScreen = false; showControls(); stopPreview(); super.onStop() }
     private fun begin() {
         problem = 0
         val wanted = buildList {
@@ -61,6 +69,7 @@ class AudioAttachmentActivity : ComponentActivity() {
         if (wanted.isNotEmpty()) { permissions.launch(wanted.toTypedArray()); return }
         if (!AudioAttachmentService.visible(this)) { problem = R.string.meeting_no_notification; return }
         if (MeetingLink.live != null || AnnotateLink.live != null || AudioAttachmentLink.busy) { problem = R.string.audio_busy; return }
+        if(anywhere){AnywhereDock.mark(this,AnywhereAction.Audio);AnywhereLink.pending()}
         if (AudioAttachmentLink.begin(this) == null) problem = R.string.audio_foreground_failed
     }
     private fun command(action: String) { take?.id?.let { AudioAttachmentLink.command(this, it, action) } }
@@ -79,6 +88,7 @@ class AudioAttachmentActivity : ComponentActivity() {
     }
     private fun preview(index: Int) { take?.files?.getOrNull(index)?.let(playback::toggle) }
     private fun stopPreview() = playback.stop()
+    companion object{const val START_ANYWHERE="ly.anoma.hex.anywhere.AUDIO"}
     @Composable private fun Screen() {
         val now = take
         var elapsed by remember(now?.id, now?.phase) { mutableLongStateOf(now?.elapsedNow() ?: 0L) }

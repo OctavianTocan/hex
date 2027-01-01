@@ -2,7 +2,7 @@ package ly.anoma.hex.own
 
 internal object PortableSettings {
     /** What belongs to one phone or one version only, or says how long a recording on it stays. */
-    private val localFiles = setOf("thumb.profiles", "adaptiveTouch", "own-starts", "own-keyboard-starts", "own-assistant", "own-updates", "own-language",
+    private val localFiles = setOf("own.stats", "thumb.profiles", "adaptiveTouch", "own-starts", "own-keyboard-starts", "own-assistant", "own-updates", "own-language",
         "own-ears", "modelChoice", "own.voice", "own.fixes", "setup", "models", "feedback", "meetings", "annotations", SettingsFile.PENDING)
     fun includes(file: String) = file !in localFiles
 

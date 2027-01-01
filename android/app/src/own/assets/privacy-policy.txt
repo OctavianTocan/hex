@@ -11,6 +11,9 @@ Spelling is checked on the phone in English and Spanish. If you choose h4x as An
 Learning and personal words
 Depending on your settings, h4x can keep word counts, word pairs, corrections, learned dictation fixes, how often you accepted a spelling fix and tap patterns on the phone. Private typing stops new learning. Grammar hints stay off in password and private fields. Android’s personal dictionary is shared with other keyboards and survives uninstalling h4x. You can manage those entries in Android’s dictionary settings.
 
+Personal usage stats
+Stats are off unless you turn them on. They keep bounded daily and hourly numerical activity, model, language and correction counters on this phone. A separate opt-in can keep counts of individual words and spelling pairs locally, without sentences or app identities. Neither kind records private, protected or no-personalized-learning fields. Turning the switches off stops new collection. Delete stored stats or word counts in the Stats page. Stats and their consent stay out of app backups; numerical exports never contain the word strings.
+
 Dictation
 h4x uses the microphone when you start dictating. It processes speech on the phone. When another app asks for voice input and you use h4x to respond, that app receives the resulting text. You can turn off microphone access in Android settings.
 

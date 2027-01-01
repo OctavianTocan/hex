@@ -96,7 +96,7 @@ class MeetingService : Service() {
         meeting=new
         tell()
         if(android.provider.Settings.canDrawOverlays(this)){
-            overlay=runCatching{RecordingOverlay(this){ctx->RecorderDock(ctx,R.string.meeting_recording,{SystemClock.elapsedRealtime()-began},
+            overlay=runCatching{RecordingOverlay(this,AnywhereAction.Meeting){ctx->RecorderDock(ctx,R.string.meeting_recording,{SystemClock.elapsedRealtime()-began},
                 {synchronized(monitor){control.holds.isNotEmpty()}},
                 {change{if(Hold.Unknown in it.holds)it else if(Hold.Person in it.holds)it.release(Hold.Person)else it.hold(Hold.Person)}},
                 {change{it.stop()}},::discard,

@@ -22,6 +22,7 @@ internal class CaptureTicket(val options: SpeechOptions, val field: Int, val end
     // Apply the same engine limit to previews, settled phrases and final audio.
     val partLimit = 16_000 * ly.anoma.hex.own.Models.seconds(options.modelId)
     var measure: ly.anoma.hex.own.KeyboardStats.Session? = null
+    var stats: ly.anoma.hex.own.TypingStats.Consent? = null
     var reused = false
     val job = nextDecodeJob()
     val signal = CaptureSignal()

@@ -51,27 +51,31 @@ class MeetingActivity : ComponentActivity() {
     private var explain by mutableStateOf(false)
     private var refused by mutableIntStateOf(0)
     private var live by mutableStateOf<LiveMeeting?>(null)
+    private var anywhere=false
     private var meetings by mutableStateOf<List<Meeting>>(emptyList())
-    private val heard: () -> Unit = { live = MeetingLink.live; live?.let { if (!it.stopping) shown = null } }
+    private val heard: () -> Unit = { live = MeetingLink.live; live?.let { if (!it.stopping) { shown = null; if(anywhere){anywhere=false;AnywhereLink.panel(this,false);moveTaskToBack(true)} } } }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { record() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         shown = savedInstanceState?.getString("shown")
+        anywhere=savedInstanceState?.getBoolean("anywhere")==true
         MeetingLink.heard += heard
         heard()
         setContent { HexTheme { Screen() } }
         if (savedInstanceState == null) act(intent)
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); act(intent) }
-    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("shown", shown) }
-    override fun onDestroy() { MeetingLink.heard -= heard; super.onDestroy() }
+    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("shown", shown);out.putBoolean("anywhere",anywhere) }
+    override fun onStart(){super.onStart();if(anywhere)AnywhereLink.panel(this,true)}
+    override fun onStop(){AnywhereLink.panel(this,false);super.onStop()}
+    override fun onDestroy() { AnywhereLink.panel(this,false);MeetingLink.heard -= heard; super.onDestroy() }
 
     private fun act(intent: Intent) {
         when (intent.action) {
             // Coming back to this screen from the recent apps brings the old intent along: that is no tap.
-            RECORD -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) ask()
+            RECORD -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {anywhere=intent.getBooleanExtra(AnywhereService.FROM,false);if(anywhere)AnywhereLink.panel(this,true);ask()}
             STOP -> stop()
         }
         intent.action = null
@@ -98,6 +102,7 @@ class MeetingActivity : ComponentActivity() {
         }
         if (refused != 0 || live != null) return
         shown = null
+        if(anywhere){AnywhereDock.mark(this,AnywhereAction.Meeting);AnywhereLink.pending()}
         runCatching { startForegroundService(Intent(this, MeetingService::class.java).setAction(MeetingService.START)) }
             .onFailure { refused = R.string.meeting_not_started }
     }

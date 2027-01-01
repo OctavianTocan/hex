@@ -85,8 +85,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         }
     }
     private fun floatStatus(next: SpeechPhase) {
-        if (!moves.floatingVoice) { floating?.dismiss(); floating = null; return }
-        val control = floating ?: FloatingDictation(this, ime, ::floatingChanged) {
+        val anywhere=ly.anoma.hex.own.AnywhereLink
+        val shared = anywhere.owns(ime) && next != SpeechPhase.Idle
+        if (!shared && (!moves.floatingVoice || anywhere.enabled)) { floating?.dismiss(); floating = null; return }
+        val control = floating ?: FloatingDictation(this, ime, ::floatingChanged, global={anywhere.owns(ime)&&phase!=SpeechPhase.Idle}) {
             !choosing && !searchingEmoji && !asking && !strip.interactingMic && audioAttachment == null &&
                 reading == null && meeting == null
         }.also { floating = it }
@@ -185,7 +187,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         }
         pad()
         background = Backdrop.of(context,sceneMotion,sceneClock,ime.engine::measureField).let { ground ->
-            if (rise == 0) ground else ly.anoma.hex.own.Shoulders(ground, rise) { edit?.takeIf { it.visibility == VISIBLE }?.shade }
+            if (!compact && KeyLook(context).phoneRoundedTop) ly.anoma.hex.own.PhoneTop(ground,20*resources.displayMetrics.density)
+            else if (rise == 0) ground else ly.anoma.hex.own.Shoulders(ground, rise) { edit?.takeIf { it.visibility == VISIBLE }?.shade }
         }
         val sceneLook = KeyLook(context)
         if (sceneLook.backgroundScene != ly.anoma.hex.own.BackgroundScene.Off && sceneLook.sceneStrength > 0 && !sceneLook.scenePaused) backgroundFrames = BackgroundFrames(this, sceneLook.backgroundScene, sceneLook.scenePaused,sceneClock)

@@ -6,6 +6,9 @@ Anomaly Innovations, Inc. makes Hex and Hex Keyboard for Android. We do not coll
 Typing
 In ordinary text fields, Hex uses nearby text and your taps to suggest words and correct spelling on your phone. It keeps no keystroke log. The emoji panel remembers which emoji you picked most recently, on this phone only, except in fields where Hex doesn't learn. In fields that Android marks as passwords, including visible passwords and PINs, Hex types literally. It does not read the field's text, offer suggestions or start dictation.
 
+Personal usage stats
+Stats are off unless you turn them on. They keep bounded daily and hourly numerical activity, model, language and correction counters on this phone. A separate opt-in can keep counts of individual words and spelling pairs locally, without sentences or app identities. Neither kind records private, protected or no-personalized-learning fields. Turning the switches off stops new collection. Delete stored stats or word counts in the Stats page. Stats and their consent stay out of app backups; numerical exports never contain the word strings.
+
 Dictation
 Hex uses the microphone only when you start dictating. It processes the audio in memory, without saving a recording, and turns speech into text on your device. Translation and cleanup also run on your device. Hex keeps no transcript history. The app where you insert text may save or send it according to its own policy. If you turn on Answer apps' speech requests in Labs and choose Hex when an app or another keyboard asks Android for voice input, Hex dictates on this phone the same way and gives the text to the app that asked, which then handles it under its own policy. Hex keeps no recording or copy. Speech recognizer for apps, in Labs, works the same way for apps that ask Android's speech recognizer for Hex: Hex records only between the app's request and its text, gives the text to that app, and keeps no recording or copy.
 

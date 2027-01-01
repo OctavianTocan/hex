@@ -261,6 +261,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         val marks = page.bottomMarks
         val mode = KeyboardMetrics.MODE; val enter = KeyboardMetrics.ENTER
         val keys: List<Pair<KeyCap, Float>> = when {
+            phoneRow(page) -> listOf(modeKey to 1.25f, emojiKey to 1.1f, spaceKey to 5.15f, enterKey to 2.5f)
             !page.swiftKey -> gboardBottom().let { if (page.symbols) it else withEmoji(it, page) }
             marks.isNotEmpty() -> listOf(modeKey to mode, spaceKey to 10f - mode - enter - marks.length) +
                 markKeys.take(marks.length).map { it to 1f } + (enterKey to enter)
@@ -269,6 +270,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
             else -> withEmoji(listOf(modeKey to mode, emojiKey to KeyboardMetrics.EMOJI, comma to KeyboardMetrics.COMMA,
                 spaceKey to KeyboardMetrics.SPACE, period to KeyboardMetrics.PERIOD, enterKey to enter), page)
         }
+        if (!page.arabic && !page.symbols) modeKey.label?.text = if (phoneRow(page)) "123" else context.getString(R.string.keyboard_numbers_label)
         val shown = keys.mapTo(HashSet()) { it.first }
         for (k in listOf(modeKey, comma, emojiKey, spaceKey, period, enterKey) + markKeys) {
             val visibility = if (k in shown) VISIBLE else GONE
@@ -300,7 +302,9 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     }
 
     /** On the comma the emoji need no key, but SwiftKey layout's comma dictates when held, so there they keep it. */
-    private fun emojiShown(page: KeyboardPage) = look.sideKey != SideKey.None && (look.sideKey != SideKey.Comma || page.swiftKey || voiceIs(VoiceKey.HoldComma, page))
+    internal fun phoneRow(page: KeyboardPage) = ly.anoma.hex.own.PhoneLook.compact(look,page,
+        !ime.engine.secure && !searching && splitTotal==null)
+    private fun emojiShown(page: KeyboardPage) = phoneRow(page) || look.sideKey != SideKey.None && (look.sideKey != SideKey.Comma || page.swiftKey || voiceIs(VoiceKey.HoldComma, page))
     private fun commaEmoji(page: KeyboardPage?) = look.sideKey == SideKey.Comma && page != null && !page.symbols && !page.swiftKey && !voiceIs(VoiceKey.HoldComma, page)
     /** Whether the microphone is on the letters in this way. An address keeps its marks: it needs them more. */
     private fun voiceIs(way: VoiceKey, page: KeyboardPage? = current) = look.voiceKey == way && page != null && !page.symbols && !searching &&
@@ -727,8 +731,19 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
             // What TalkBack's long click does, which follows Labs › Keyboard › Hold space: dictate on and off, or the list.
             spaceKey.longClickLabel = if (ime.feedback.holdSpace.hold == HoldSpace.Hold.Dictation)
                 context.getString(R.string.keyboard_space_dictate_action) else context.getString(R.string.keyboard_space_language_action, label)
-            spaceKey.label?.text = if (next.translate || look.spaceName) named else ""
-            spaceKey.labelSize = if (next.translate) 12f else 14f
+            val corner = look.phoneCornerLanguage && !next.translate && current?.symbols == false && current?.pad == null
+            spaceKey.label?.apply {
+                text = when {
+                    next.translate -> named
+                    !look.spaceName -> ""
+                    corner -> ime.typingLanguage?.uppercase() ?: next.spoken.layout?.layoutCode?.uppercase() ?: named
+                    else -> named
+                }
+                gravity = if (corner) Gravity.BOTTOM or Gravity.RIGHT else Gravity.CENTER
+                val edge = if (corner) (7 * resources.displayMetrics.density).roundToInt() else 0
+                setPadding(edge,0,edge,if(corner) edge/2 else 0)
+            }
+            spaceKey.labelSize = if (corner) 11f else if (next.translate) 12f else 14f
             spaceKey.requestLayout() // A longer language name is fitted to the bar again.
         }
     }

@@ -75,7 +75,7 @@ import kotlin.math.roundToInt
 
 internal enum class LookPart(val title: Int) {
     Start(R.string.own_appearance), Keys(R.string.own_key_style), Letters(R.string.own_lettering),
-    Background(R.string.own_background), Buddies(R.string.typing_buddies)
+    Background(R.string.own_background), Buddies(R.string.typing_buddies), Phone(R.string.phone_style)
 }
 
 internal data class KeySample(
@@ -83,7 +83,8 @@ internal data class KeySample(
     val letters: Int, val corners: Int, val depth: Depth, val icons: Icons, val silhouette: Silhouette,
     val spaceName: Boolean, val detail: Int, val intensity: Int, val gradient: Int, val hints: Boolean, val honeycomb: Boolean, val weight: Int = KeyLook.REGULAR,
     val scene: BackgroundScene = BackgroundScene.Off, val sceneSpeed: Int = 100, val sceneStrength: Int = 75,
-    val scenePaused: Boolean = false, val sceneThrough: Boolean = true, val buddy: TypingBuddy = TypingBuddy.Off
+    val scenePaused: Boolean = false, val sceneThrough: Boolean = true, val buddy: TypingBuddy = TypingBuddy.Off,
+    val phone: PhoneSample = PhoneSample()
 )
 
 /** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
@@ -126,8 +127,9 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     }
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
+    val phone = remember(revision) { PhoneSample.from(look) }
     val now = KeySample(ground, veil, borders, round, font, letters, corners, depth, icons, silhouette,
-        spaceName, detail, intensity, gradient, hints, look.honeycomb, weight, scene, sceneSpeed, sceneStrength, scenePaused, sceneThrough, buddy)
+        spaceName, detail, intensity, gradient, hints, look.honeycomb, weight, scene, sceneSpeed, sceneStrength, scenePaused, sceneThrough, buddy, phone)
     val before = remember { now }
     var comparing by remember { mutableStateOf(false) }
     var replay by remember { mutableIntStateOf(0) }
@@ -189,6 +191,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                                             R.string.own_background_gradient, R.string.own_background_photo)[ground.ordinal]) +
                                             if (scene == BackgroundScene.Off) "" else " · " + stringResource(scene.title)
                                         LookPart.Buddies -> stringResource(buddy.title)
+                                        LookPart.Phone -> stringResource(phone.palette.title)
                                         else -> ""
                                     }
                                     Entry(stringResource(item.title), value = if (value.isEmpty()) "›" else "$value  ›", action = { edit(item) })
@@ -231,6 +234,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                     }
                 }
                         }
+                        LookPart.Phone -> { PhoneSettings(look,phone); practice() }
                         LookPart.Buddies -> BuddyGallery(buddy) { buddy = it; look.typingBuddy = it; if (it != TypingBuddy.Off) replay++ }
                         LookPart.Background -> {
                 Label(stringResource(R.string.own_background), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))

@@ -61,8 +61,11 @@ import ly.anoma.hex.speech.Spoken
 
 /** The keyboard with the chosen colours and shapes, drawn small. */
 @Composable
-internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voice: VoiceKey, numberRow: Boolean, hand: Hand,
+internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey, voice: VoiceKey, numberRow: Boolean, hand: Hand,
                         typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, edit: (LookPart) -> Unit) {
+    val phone = chosenSample.phone
+    val sample = if (phone.uniform) chosenSample.copy(borders=true,round=false,corners=50,depth=Depth.Flat,
+        icons=Icons.Hex,silhouette=Silhouette.Classic,detail=50,intensity=0) else chosenSample
     val (ground, veil, borders, round, keyFont, letters, corners, depth, icons, silhouette) = sample
     val amount = .3f + sample.intensity * .014f
     fun symbol(drawable: Int) = look.icon(drawable, icons)
@@ -71,7 +74,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
     val dark = shade == Shade.Dark || shade == Shade.Automatic && isSystemInDarkTheme()
     val chosen = Themes.chosen(context)
     val theme = Themes.all(context).firstOrNull { it.id == chosen } ?: return
-    val colours = if (dark) theme.night else theme.day
+    val colours = phone.palette.colors(dark) ?: if (dark) theme.night else theme.day
     val layout = typing.pinnedLayout ?: SpeechPreferences(context).spoken.layout ?: Spoken.English
     val page = ly.anoma.hex.keyboard.KeyboardPage(layout, false, false, false, false, EnterKey.from(null),
         numberRow = numberRow, swiftKey = typing.swiftKeyLayout,
@@ -83,15 +86,15 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
         layout.layoutCode.uppercase() + " • " + it.uppercase()
     } ?: layout.label
     val overrideKeys = typing.drawnKeyColor.keys
-    val marked = overrideKeys == null && Themes.worn(context) && !(borders && Themes.gboard(context))
+    val marked = overrideKeys == null && (phone.palette != PhonePalette.Off || Themes.worn(context) && !(borders && Themes.gboard(context)))
     val filledInk = Color(overrideKeys?.ink ?: colours.ink)
     fun readable(value: Color) = if (borders) value else
         Color(ly.anoma.hex.keyboard.legibleOnKeyboard(colours.bare, value.toArgb()))
     val ink = readable(filledInk)
     val keyFill = overrideKeys?.keyFill ?: colours.key
-    val plain = overrideKeys?.keyFill ?: colours.modifier
+    val plain = overrideKeys?.keyFill ?: if (phone.uniform) colours.key else colours.modifier
     val pushed = overrideKeys?.keyPressedFill ?: colours.pressed
-    val filledSoft = if (overrideKeys == null && Themes.gboard(context)) Color(colours.quiet) else filledInk
+    val filledSoft = if (overrideKeys == null && phone.palette == PhonePalette.Off && !phone.uniform && Themes.gboard(context)) Color(colours.quiet) else filledInk
     val soft = readable(filledSoft)
     val hintInk = readable(Color(overrideKeys?.quiet ?: colours.quiet))
     val measurer = rememberTextMeasurer(64)
@@ -154,7 +157,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
     }.aspectRatio(100f / (rows * ROW + 5f)).clip(RoundedCornerShape(14.dp))) {
         val base = Color(if (borders) colours.keyboard else colours.bare)
         when (ground) {
-            Ground.Plain -> drawRect(base)
+            Ground.Plain -> if (phone.palette == PhonePalette.Frost) drawRect(Brush.linearGradient(listOf(base,Color(ColorUtils.blendARGB(base.toArgb(),colours.sheet,.48f)),base))) else drawRect(base)
             Ground.Gradient -> drawRect(Brush.linearGradient(listOf(base, Color(ColorUtils.blendARGB(base.toArgb(), colours.accent, sample.gradient / 100f)))))
             Ground.Photo -> {
                 photo?.let { drawCovering(it) }
@@ -301,6 +304,22 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 row++
             }
         }
+        fun spaceLabel(bar: Pair<Offset,Size>) {
+            if (!sample.spaceName) return
+            if (phone.cornerLanguage) {
+                val (origin,bounds)=bar
+                written(layout.layoutCode.uppercase(),origin+Offset(bounds.width*.62f,bounds.height*.55f) to Size(bounds.width*.34f,bounds.height*.4f),2.1f,soft)
+            } else written(language,bar,2.8f,soft)
+        }
+        val compact = phone.compactRow && !page.swiftKey && !useHoney && voice == VoiceKey.None && sideKey in listOf(SideKey.Comma,SideKey.Emoji)
+        if (compact) {
+            written("123",cap(row,0f,1.25f,plain,special=true),3.1f,filledSoft)
+            drawn(side,cap(row,1.25f,1.1f,keyFill))
+            spaceLabel(cap(row,2.35f,5.15f,if(borders) keyFill else ink.toArgb() and 0xffffff or 0x1a000000,space=true))
+            drawn(enter,cap(row,7.5f,2.5f,if(marked)colours.accent else plain,special=true),if(marked)Color(colours.accentInk)else filledSoft)
+            drawBuddy()
+            return@Canvas
+        }
         written(if (page.swiftKey) "123" else "?123", cap(row, 0f, 1.5f, plain, special = true), 3.1f, filledSoft)
         val combined = sideKey == SideKey.Comma && !page.swiftKey && voice != VoiceKey.HoldComma
         val beside = sideKey != SideKey.None && !combined
@@ -323,7 +342,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
         }
         val space = if (beside) 3.5f else 2.5f
         val bar = cap(row, space, 7.5f - space, if (borders) keyFill else ink.toArgb() and 0xffffff or 0x1a000000, space = true)
-        if (sample.spaceName) written(language, bar, 2.8f, soft)
+        spaceLabel(bar)
         cap(row, 7.5f, 1f, plain).let { if (voice == VoiceKey.Period) drawn(mic, it, soft) else {
             written(page.periodText, it, 5.4f, soft)
             if (voice == VoiceKey.HoldPeriod) hint(it, mic)

@@ -136,11 +136,11 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                            navigate: (Page, LookPart, String) -> Unit, feedback: Boolean) {
     val context = LocalContext.current
     val groups = listOf(
-        R.string.group_keys to listOf(Page.Keyboard, Page.Bar, Page.Dictation),
+        R.string.group_keys to listOf(Page.Keyboard, Page.Bar, Page.Dictation, Page.Anywhere),
         R.string.group_typing to listOf(Page.Typing, Page.Accuracy, Page.Fit, Page.Learning, Page.Suggestions, Page.Gestures),
         R.string.group_write to listOf(Page.Grammar, Page.Writing),
         R.string.group_device to listOf(Page.Appearance, Page.Animations, Page.Audio, Page.Haptics, Page.Templates),
-        R.string.group_data to listOf(Page.Privacy, Page.Analytics, Page.SettingsFile, Page.Backup, Page.Crashes),
+        R.string.group_data to listOf(Page.Privacy, Page.Stats, Page.Analytics, Page.SettingsFile, Page.Backup, Page.Crashes),
         R.string.advanced_group to buildList {
             if (BuildConfig.BUILD_TYPE == "own") add(Page.Updates)
             add(Page.Changelog)
@@ -194,6 +194,9 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                         R.string.own_background_gradient, R.string.own_background_photo, R.string.scene_gallery, R.string.scene_speed,
                         R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys -> LookPart.Background
                         R.string.typing_buddies -> LookPart.Buddies
+                        R.string.phone_style, R.string.phone_palette, R.string.phone_style_off, R.string.phone_style_frost,
+                        R.string.phone_style_porcelain, R.string.phone_style_mist, R.string.phone_uniform_caps, R.string.phone_compact_row,
+                        R.string.phone_equal_slots, R.string.phone_corner_language, R.string.phone_rounded_top, R.string.phone_emoji_search_first -> LookPart.Phone
                         else -> LookPart.Keys
                     }
                     addLabel(context.getString(id), part)
@@ -254,7 +257,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
     }
 }
 
-private val notes = mapOf(Page.Vocabulary to R.string.vocabulary_note, Page.SettingsFile to R.string.settings_file_note, Page.Changelog to R.string.release_history_summary, Page.Analytics to R.string.analytics_summary, Page.Updates to R.string.update_corner, Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note, Page.NextKey to R.string.next_key_look_note,
+private val notes = mapOf(Page.Vocabulary to R.string.vocabulary_note, Page.SettingsFile to R.string.settings_file_note, Page.Changelog to R.string.release_history_summary, Page.Analytics to R.string.analytics_summary, Page.Stats to R.string.stats_intro, Page.Updates to R.string.update_corner, Page.Bar to R.string.top_edit_note, Page.Privacy to R.string.privacy_note, Page.Grammar to R.string.shortcut_grammar, Page.Suggestions to R.string.suggestions_note, Page.NextKey to R.string.next_key_look_note,
     Page.Writing to R.string.shortcut_model, Page.Templates to R.string.shortcut_templates,
     Page.Appearance to R.string.shortcut_appearance, Page.Animations to R.string.shortcut_motion,
     Page.Audio to R.string.shortcut_sounds, Page.Haptics to R.string.shortcut_haptics,
@@ -267,7 +270,9 @@ private fun labels(dest: Page) = when (dest) {
         listOf(R.string.own_corners, R.string.own_round, R.string.own_space_name, R.string.own_background_plain,
         R.string.own_background_gradient, R.string.own_background_photo, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
         R.string.own_font, R.string.own_font_weight, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.key_strength, R.string.own_background,
-            R.string.scene_gallery, R.string.scene_speed, R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys, R.string.typing_buddies)
+            R.string.scene_gallery, R.string.scene_speed, R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys, R.string.typing_buddies, R.string.phone_style, R.string.phone_palette, R.string.phone_style_off,
+            R.string.phone_style_frost, R.string.phone_style_porcelain, R.string.phone_style_mist, R.string.phone_uniform_caps,
+            R.string.phone_compact_row, R.string.phone_equal_slots, R.string.phone_corner_language, R.string.phone_rounded_top, R.string.phone_emoji_search_first)
     Page.Keyboard -> ly.anoma.hex.own.VoiceKey.entries.map { it.title } +
         listOf(R.string.split_unfolded, R.string.local_currency, R.string.own_side_key, R.string.honey_grid, R.string.own_voice_key,
         R.string.number_row, R.string.custom_height, R.string.own_one_handed, R.string.own_second)
@@ -319,6 +324,7 @@ private fun labels(dest: Page) = when (dest) {
         ly.anoma.hex.own.Trail.entries.map { it.title } + listOf(R.string.own_press, R.string.own_trail, R.string.settings_popups, R.string.popup_options,
         R.string.own_motion_speed, R.string.own_motion_strength, R.string.effect_pressed, R.string.own_motion_size, R.string.own_release,
         R.string.own_motion_stay, R.string.own_trail_width, R.string.own_trail_length, R.string.own_trail_fade)
+    Page.Anywhere -> listOf(R.string.anywhere_show,R.string.anywhere_hide,R.string.anywhere_tile,R.string.anywhere_shortcuts,R.string.floating_size,R.string.floating_opacity,R.string.floating_reset_position)
     Page.Dictation -> listOf(R.string.recording_compact_width,R.string.recording_compact_opacity,R.string.field_words, R.string.settings_translate, R.string.voice_edit, R.string.settings_clean, R.string.listen_for_language, R.string.own_screen, R.string.dictation_lowercase, R.string.dictation_format_lists, R.string.dictation_end_with_period, R.string.dictation_spoken_punctuation)
     Page.Haptics -> listOf(R.string.settings_haptics, R.string.key_vibration, R.string.hold_click, R.string.slide_ticks,
         R.string.tap_press, R.string.tap_release, R.string.tap_start, R.string.tap_end, R.string.tap_word, R.string.tap_mute)
@@ -327,6 +333,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Labs -> listOf(R.string.pick_model, R.string.quick_dictation, R.string.speech_recognizer,
         R.string.signature_same_line, R.string.signature, R.string.fast_english, R.string.test_keyboard_on_home)
     Page.Updates -> ly.anoma.hex.updates.Updates.keywords + listOf(R.string.update_corner, R.string.dot_right, R.string.dot_left, R.string.dot_none)
+    Page.Stats -> listOf(R.string.stats_enable,R.string.stats_words,R.string.stats_correction,R.string.stats_activity,R.string.stats_dictation,R.string.stats_top_words,R.string.stats_changed_spelling,R.string.stats_export)
     Page.Analytics -> listOf(R.string.share_analytics, R.string.trace_name, R.string.log_speed, R.string.trace_preview, R.string.trace_clear, R.string.copy_log, R.string.erase_log)
     Page.Editing -> listOf(R.string.own_edit_height, R.string.own_edit_order, R.string.own_edit_repeat)
     Page.Height -> ly.anoma.hex.keyboard.KeyboardHeight.entries.map { it.label }

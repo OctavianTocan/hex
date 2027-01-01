@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_title">Your typing stats</string>
+    <string name="stats_intro">A little recap of how you use H4X, how it helps, and where it can improve. All stats stay on this device unless you explicitly save an aggregate export.</string>
+    <string name="stats_enable">Collect local stats</string>
+    <string name="stats_enable_note">Off by default. Keep daily counts and hourly activity buckets for up to 365 days. No app names, messages, audio, or typed words. Private, protected and no-personalized-learning fields are excluded.</string>
+    <string name="stats_day">Day</string><string name="stats_week">Week</string><string name="stats_month">Month</string><string name="stats_year">Year</string>
+    <string name="stats_loading">Loading local stats…</string>
+    <string name="stats_empty_title">A little quiet here</string>
+    <string name="stats_empty_on">Your first typing and dictation activity will begin the recap. Older diagnostic logs stay separate; we do not invent missing historical measurements.</string>
+    <string name="stats_empty_off">Turn on local stats when you want to start your recap. H4X does not collect these new counts while it is off.</string>
+    <string name="stats_activity">Your rhythm</string>
+    <string name="stats_activity_note">Successful tracked typing actions in eligible fields, not every device interaction.</string>
+    <string name="stats_actions">Typing actions</string><string name="stats_active_time">Active typing</string>
+    <string name="stats_actions_min">Actions per active minute</string><string name="stats_active_days">Active days</string>
+    <string name="stats_letters">Letters committed</string><string name="stats_word_actions">Completed word actions</string>
+    <string name="stats_speed_note">Active time sums gaps of up to two seconds between observed successful typing actions in the same eligible field. It is not screen time or true words per minute.</string>
+    <string name="stats_chart_description">Activity chart. %1$s observed actions, largest bucket %2$s.</string>
+    <string name="stats_range_start">Start</string><string name="stats_range_end">Today</string>
+    <string name="stats_correction">How corrections help</string>
+    <string name="stats_correction_note">Observed replacements, reversals and spelling selections. These are usage signals, not measured spelling accuracy; an unchanged word may still be wrong.</string>
+    <string name="stats_auto">Auto replacements</string><string name="stats_undo">Undone</string>
+    <string name="stats_opportunity">Decoder opportunities</string><string name="stats_manual">Manual spelling picks</string>
+    <string name="stats_chosen">Suggestions chosen</string><string name="stats_pack_picks">Pack choices</string>
+    <string name="stats_languages">Typing languages</string><string name="stats_no_breakdown">There is not enough activity for this breakdown yet.</string>
+    <string name="stats_pack_setup">Language &amp; vocabulary packs</string>
+    <string name="stats_pack_setup_note">Compare the number of enabled packs and language during observed corrections. Counts are not controlled accuracy comparisons.</string>
+    <string name="stats_setup_row">%1$s opportunities · %2$s replacements · %3$s undos</string>
+    <string name="stats_dictation">Your voice</string><string name="stats_dictation_note">Keyboard dictation results in eligible fields. No audio or transcript is kept here.</string>
+    <string name="stats_takes">Measured dictations</string><string name="stats_audio_time">Captured time</string>
+    <string name="stats_no_dictation">No eligible measured dictation yet.</string>
+    <string name="stats_model_row">%1$s attempts · %2$s decoded · %3$s mean decode</string>
+    <string name="stats_dictation_languages">Dictation languages</string>
+    <string name="stats_learning">Learning &amp; model signals</string>
+    <string name="stats_learning_note">Additional aggregate outcomes from the existing optional Local analytics performance recorder. Turn that on separately to see these signals. They are counts of events, not a count of retained words.</string>
+    <string name="stats_cue_matched">Next-key cues matched</string><string name="stats_cue_compared">Cues compared</string>
+    <string name="stats_model_signals">Prediction model outcomes</string>
+    <string name="stats_words">Keep local word counts</string>
+    <string name="stats_words_note">Separate opt-in, off by default. Count single completed words and changed spellings in eligible typing fields. No sentences, app identities, exact times, or editor contents. Turning it off stops new word counts; delete saved words below.</string>
+    <string name="stats_top_words">Most-used words</string><string name="stats_words_empty">No local word counts for this range.</string>
+    <string name="stats_changed_spelling">Common changed spellings</string><string name="stats_spelling_empty">No local spelling pairs observed for this range.</string>
+    <string name="stats_word_note">The bounded local list shows your most frequently observed entries, not a complete word history. Changes are suggestions you used, not guaranteed true misspellings. Word strings never appear in analytics exports or a stats export.</string>
+    <string name="stats_clear_words">Delete local word counts</string>
+    <string name="stats_export">Save aggregate stats</string><string name="stats_export_note">Save only numbers and fixed categories for this range. Never includes word strings.</string>
+    <string name="stats_exported">Aggregate stats saved.</string><string name="stats_clear_all">Reset all local stats</string>
+    <string name="stats_candidates">Decoder candidates</string><string name="stats_own_spelling">Kept as typed</string>
+    <string name="stats_sources">Replacement sources</string>
+</resources>

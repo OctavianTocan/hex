@@ -122,7 +122,7 @@ internal object SettingsSchema {
 
     /** What only a person may turn on, by hand, and why. */
     val byHand = listOf(
-        "Private typing, clipboard history and local analytics" to "they decide what is kept",
+        "Private typing, clipboard history, local analytics and usage stats (including word history)" to "they decide what is kept",
         "Dictation’s words in the field, live words at the cursor and names from screenshots" to "they read what is on your screen",
         "Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard" to "they connect h4x to other apps or to Android",
         "Word replacements" to "they come in a words file (.hexwords), opened in Vocabulary and replacements",
@@ -255,6 +255,9 @@ internal object SettingsSchema {
 
         number("recorder.compact_width", RecorderLook.FILE, "width", Takes.Number(RecorderLook.WIDTH, "dp"), RecorderLook.DEFAULT)
         number("recorder.opacity", RecorderLook.FILE, "opacity", percent(RecorderLook.OPACITY), 100)
+        number("anywhere.size", AnywhereLook.FILE, "size", percent(AnywhereLook.SIZE), AnywhereLook.DEFAULT)
+        number("anywhere.opacity", AnywhereLook.FILE, "opacity", percent(AnywhereLook.OPACITY), 100)
+        add(Setting("anywhere.shortcuts", AnywhereLook.FILE, "shortcuts", Takes.Order(AnywhereAction.entries.associate { plain(it.name) to it.name }), "", now = { AnywhereLook(it).shortcuts.joinToString(",") { action -> action.name } }))
 
         // Looks
         choice("look.theme", "own.theme", "id", Takes.Choice(Themes.plain(c).associate { it.id to it.id }), GoogleThemes.PHONE)
@@ -270,6 +273,13 @@ internal object SettingsSchema {
         choice("look.key_finish", LOOK, "depth", numbered<Depth>(), Depth.Flat.ordinal)
         flag("look.space_shows_language", LOOK, "spaceName", true)
         choice("look.background", LOOK, "ground", Takes.Choice(mapOf("plain" to Ground.Plain.ordinal, "gradient" to Ground.Gradient.ordinal), mapOf(Ground.Photo.ordinal to "photo")), Ground.Plain.ordinal)
+        choice("look.phone_palette", LOOK, "phonePalette", named<PhonePalette>(), PhonePalette.Off.name, "Keyboard-local palette only; explicit key colours still win")
+        flag("look.phone_uniform_caps", LOOK, "phoneUniformCaps", false)
+        flag("look.phone_compact_row", LOOK, "phoneCompactRow", false, "Standard plain letters only; preserves dedicated voice and punctuation keys, split, secure and address fields")
+        flag("look.phone_equal_slots", LOOK, "phoneEqualSlots", false)
+        flag("look.phone_corner_language", LOOK, "phoneCornerLanguage", false, "Does not override Space shows language or translation")
+        flag("look.phone_rounded_top", LOOK, "phoneRoundedTop", false)
+        flag("look.phone_emoji_search_first", LOOK, "phoneEmojiSearchFirst", false)
         choice("look.typing_buddy", LOOK, "typingBuddy", named<TypingBuddy>(), TypingBuddy.Off.name, "Decorative reactions only; off in protected fields")
         choice("look.background_scene", LOOK, "backgroundScene", named<BackgroundScene>(), BackgroundScene.Off.name)
         number("look.scene_speed", LOOK, "sceneSpeed", percent(25..200), 100)

@@ -12,7 +12,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 
 ## Only by hand
 
-- Private typing, clipboard history and local analytics: they decide what is kept.
+- Private typing, clipboard history, local analytics and usage stats (including word history): they decide what is kept.
 - Dictation’s words in the field, live words at the cursor and names from screenshots: they read what is on your screen.
 - Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard: they connect h4x to other apps or to Android.
 - Word replacements: they come in a words file (.hexwords), opened in Vocabulary and replacements.
@@ -177,6 +177,14 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `recorder.compact_width` | 124 to 184 dp | `136` |  |
 | `recorder.opacity` | 65 to 100 percent | `100` |  |
 
+## [anywhere]
+
+| Setting | Takes | Usual | Notes |
+|---|---|---|---|
+| `anywhere.size` | 100 to 200 percent | `135` |  |
+| `anywhere.opacity` | 65 to 100 percent | `100` |  |
+| `anywhere.shortcuts` | a list, in order, of `"annotate"`, `"meeting"`, `"audio"`, `"dictate"`, `"keyboard"`. What is left out is hidden |  |  |
+
 ## [look]
 
 | Setting | Takes | Usual | Notes |
@@ -194,6 +202,13 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `look.key_finish` | `"flat"`, `"edge"`, `"shadow"`, `"outline"`, `"neon"`, `"double_line"`, `"glass"`, `"arcade"` | `"flat"` |  |
 | `look.space_shows_language` | `true` or `false` | `true` |  |
 | `look.background` | `"plain"`, `"gradient"` | `"plain"` |  |
+| `look.phone_palette` | `"off"`, `"frost"`, `"porcelain"`, `"mist"` | `"off"` | Keyboard-local palette only; explicit key colours still win |
+| `look.phone_uniform_caps` | `true` or `false` | `false` |  |
+| `look.phone_compact_row` | `true` or `false` | `false` | Standard plain letters only; preserves dedicated voice and punctuation keys, split, secure and address fields |
+| `look.phone_equal_slots` | `true` or `false` | `false` |  |
+| `look.phone_corner_language` | `true` or `false` | `false` | Does not override Space shows language or translation |
+| `look.phone_rounded_top` | `true` or `false` | `false` |  |
+| `look.phone_emoji_search_first` | `true` or `false` | `false` |  |
 | `look.typing_buddy` | `"off"`, `"ripple"`, `"hops"`, `"coral"`, `"nimbus"`, `"pollen"`, `"glimmer"` | `"off"` | Decorative reactions only; off in protected fields |
 | `look.background_scene` | `"off"`, `"koi"`, `"aurora"`, `"rain"`, `"fireflies"`, `"ink"`, `"ocean"`, `"orbit"`, `"petals"`, `"dunes"`, `"stars"`, `"bubbles"`, `"embers"`, `"circuit"`, `"snow"`, `"clouds"` | `"off"` |  |
 | `look.scene_speed` | 25 to 200 percent | `100` |  |

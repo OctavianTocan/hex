@@ -1,0 +1,31 @@
+package ly.anoma.hex.own
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import ly.anoma.hex.R
+import ly.anoma.hex.Card
+import ly.anoma.hex.Label
+import ly.anoma.hex.Rule
+import ly.anoma.hex.Toggle
+
+/** Each part is independent, so selecting a palette doesn't reset an existing H4X theme, font or layout. */
+@Composable internal fun PhoneSettings(look:KeyLook, sample:PhoneSample) {
+    Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Label(stringResource(R.string.phone_style_note),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
+        Label(stringResource(R.string.phone_palette),size=15,mod=Modifier.padding(horizontal=8.dp))
+        Choice(PhonePalette.entries.map { it.title },sample.palette.ordinal) { look.phonePalette=PhonePalette.entries[it] }
+        Card {
+            Toggle(stringResource(R.string.phone_uniform_caps),stringResource(R.string.phone_uniform_caps_note),sample.uniform,default=false) { look.phoneUniformCaps=it }
+            Rule();Toggle(stringResource(R.string.phone_compact_row),stringResource(R.string.phone_compact_row_note),sample.compactRow,default=false) { look.phoneCompactRow=it }
+            Rule();Toggle(stringResource(R.string.phone_equal_slots),stringResource(R.string.phone_equal_slots_note),sample.equalSlots,default=false) { look.phoneEqualSlots=it }
+            Rule();Toggle(stringResource(R.string.phone_corner_language),stringResource(R.string.phone_corner_language_note),sample.cornerLanguage,default=false) { look.phoneCornerLanguage=it }
+            Rule();Toggle(stringResource(R.string.phone_rounded_top),null,sample.roundedTop,default=false) { look.phoneRoundedTop=it }
+            Rule();Toggle(stringResource(R.string.phone_emoji_search_first),stringResource(R.string.phone_emoji_search_first_note),sample.emojiSearchFirst,default=false) { look.phoneEmojiSearchFirst=it }
+        }
+    }
+}
