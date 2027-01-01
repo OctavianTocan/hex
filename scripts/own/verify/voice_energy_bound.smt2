@@ -1,0 +1,31 @@
+; Every signed 16-bit product and sum in an ordinary <=1,000,000-sample
+; frame is integral and inside the exact integer range of IEEE binary64.
+; Actual RMS/voiced/stretch replay checks Java arithmetic and long fallback.
+(set-logic QF_NIA)
+(declare-const x Int)
+(declare-const y Int)
+(declare-const z Int)
+(assert (and (>= x (- 32768)) (<= x 32767) (>= y (- 32768)) (<= y 32767) (>= z (- 32768)) (<= z 32767)))
+(define-fun s () Int (+ y z))
+(push)
+(assert (or (> (* x x) 1073741824) (> (* s s) 4294967296) (> (* x s) 2147483648) (< (* x s) (- 2147483648))))
+(check-sat)
+(pop)
+(declare-const count Int)
+(declare-const acc Int)
+(declare-const term Int)
+(assert (and (>= count 0) (< count 1000000)))
+(assert (and (>= acc (* (- 4294967296) count)) (<= acc (* 4294967296 count)) (>= term (- 4294967296)) (<= term 4294967296)))
+(push)
+; Inductive conservative signed bound, covering partial cross sums too.
+(assert (not (and (>= (+ acc term) (* (- 4294967296) (+ count 1))) (<= (+ acc term) (* 4294967296 (+ count 1)))
+                  (>= (+ acc term) (- 9007199254740992)) (<= (+ acc term) 9007199254740992))))
+(check-sat)
+(pop)
+(push)
+; Negative: a 32-bit accumulator is insufficient even for one adjacent pair.
+(assert (= y (- 32768)))
+(assert (= z (- 32768)))
+(assert (> (* s s) 2147483647))
+(check-sat)
+(pop)
