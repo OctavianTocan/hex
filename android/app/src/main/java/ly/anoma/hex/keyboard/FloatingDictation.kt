@@ -107,8 +107,8 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
     /** A layout, rotation or field change may shift the composer. The popup uses only its own tiny rectangle; everything
      * else remains touchable by the app. No full-size transparent input catcher is ever created. */
     fun arrange() { host.removeCallbacks(place); if (allowed()) host.post(place) else dismiss() }
-    /** One body: a short deliberate tap dictates, a hold explicitly arms movement, and pre-hold motion cancels the tap.
-     * During a recording only the centre is movable; the two existing controls cannot become a drag. */
+    /** One body: a short deliberate tap dictates; a hold or deliberate drag arms movement, and early motion retires the tap.
+     * During a recording the whole centre is movable; Cancel, Hide keys and Finish never become a drag. */
     private fun moveBody(view: View, event: MotionEvent, micBody: Boolean): Boolean {
         if (!owns()) { cancelGesture(); return false }
         when (event.actionMasked) {
@@ -117,13 +117,14 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
                 dragOrigin = screenAnchor()
                 drag.down(actualBox, event.rawX, event.rawY, event.eventTime, micBody && phase == SpeechPhase.Idle)
                 pressed = view
-                view.drawableHotspotChanged(event.x, event.y); view.isPressed = drag.pressing
+                view.drawableHotspotChanged(event.x, event.y); view.isPressed = drag.tapEligible
                 host.postDelayed(hold, wait)
             }
             MotionEvent.ACTION_POINTER_DOWN -> { cancelGesture(); position() }
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
                 if (drag.move(area, event.rawX, event.rawY, event.eventTime, wait, slop, dragOrigin)) acknowledgeHold()
-                if (!drag.pressing) { view.isPressed = false; host.removeCallbacks(hold) }
+                if (!drag.tapEligible) view.isPressed = false
+                if (!drag.pressing) host.removeCallbacks(hold)
                 if (drag.draft != null) position()
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
                     val release = drag.up(event.eventTime, wait)

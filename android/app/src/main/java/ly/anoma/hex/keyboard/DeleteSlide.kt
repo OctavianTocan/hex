@@ -76,19 +76,19 @@ internal class DeleteSlide(private val target: KeyboardTextTarget, cursor: Int, 
         /** Cumulative UTF-16 lengths for a [DeleteTrack]: the last [LETTERS] characters as people see them, then whole
          * words. [cut]: [before] is not the field's beginning, so its first character or word may be half of one. */
         fun trackLengths(before: String, cut: Boolean): IntArray {
-            val out = ArrayList<Int>()
+            val out = BoundaryLengths(before.length)
             val it = java.text.BreakIterator.getCharacterInstance().apply { setText(before) }
             var at = it.last()
             while (out.size < LETTERS) {
                 at = it.previous()
                 if (at == java.text.BreakIterator.DONE) break
-                out += before.length - at
+                out.add(before.length - at)
             }
-            val letters = out.lastOrNull() ?: 0
+            val letters = out.lastOrZero()
             // An emoji made of several is one character, though a word may seem to end inside it.
-            for (length in wordLengths(before)) if (length > letters && it.isBoundary(before.length - length)) out += length
-            if (cut) out.remove(before.length)
-            return out.toIntArray()
+            for (length in wordLengths(before)) if (length > letters && it.isBoundary(before.length - length)) out.add(length)
+            if (cut) out.removeLastIf(before.length)
+            return out.toArray()
         }
 
         /** Whole Latin words for the optional swipe selector. Single CJK/emoji/punctuation graphemes stay
@@ -96,27 +96,29 @@ internal class DeleteSlide(private val target: KeyboardTextTarget, cursor: Int, 
         fun wordTrack(before: String, cut: Boolean): IntArray {
             if (before.isEmpty()) return IntArray(0)
             val bounds = java.text.BreakIterator.getCharacterInstance().apply { setText(before) }
-            val ends = ArrayList<Int>()
-            var end = before.length
+            val ends = BoundaryLengths(before.length)
+            var end = bounds.last()
             fun latin(i: Int) = i >= 0 && Character.isLetter(before.codePointAt(i)) &&
                 Character.UnicodeScript.of(before.codePointAt(i)) == Character.UnicodeScript.LATIN
             while (end > 0) {
-                var start = bounds.preceding(end)
+                var start = bounds.previous()
                 if (latin(start)) {
                     while (start > 0) {
-                        val left = bounds.preceding(start)
+                        val left = bounds.previous()
                         if (latin(left)) { start = left; continue }
                         if ((before[left] == '\'' || before[left] == '’') && left > 0) {
-                            val prior = bounds.preceding(left)
+                            val prior = bounds.previous()
                             if (latin(prior)) { start = prior; continue }
+                            bounds.next() // Return from the unaccepted lookahead to the apostrophe.
                         }
+                        bounds.next() // Keep the iterator at the accepted word start for the next step.
                         break
                     }
                 }
-                if (!cut || start != 0) ends += before.length-start
+                if (!cut || start != 0) ends.add(before.length-start)
                 end = start
             }
-            return ends.toIntArray()
+            return ends.toArray()
         }
 
         /** The UTF-16 length of the last character of [before] as people see it (a grapheme cluster). */
@@ -127,13 +129,13 @@ internal class DeleteSlide(private val target: KeyboardTextTarget, cursor: Int, 
         }
         /** Cumulative UTF-16 lengths of the last words of [before], nearest first. */
         fun wordLengths(before: String): IntArray {
-            val out = ArrayList<Int>()
+            val out = BoundaryLengths(before.length)
             var i = before.length
             while (i > 0) {
                 i = wordStart(before, i)
                 out.add(before.length - i)
             }
-            return out.toIntArray()
+            return out.toArray()
         }
         /** Held delete only needs the nearest word, not every boundary in the editor window. */
         fun lastWordLength(before: String): Int = before.length - wordStart(before, before.length)

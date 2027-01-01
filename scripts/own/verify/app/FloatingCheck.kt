@@ -37,8 +37,11 @@ internal object FloatingCheck {
                 when (event) {
                     0, 1 -> { mode = 1; down = at; mic = event == 0; drag.down(initial, 280f, 630f, at, mic) }
                     2, 3, 4 -> {
-                        val armed = held(at); val crossed = event != 2
-                        if (mode == 1 && crossed) mode = 0 else if (mode == 2 && crossed) mode = 3
+                        var armed = held(at); val crossed = event != 2
+                        if (crossed) mic = false
+                        // The far synthetic movements exceed twice slop and can deliberately arm at 90ms.
+                        if (mode == 1 && crossed && at - down >= 90L) { mode = 2; armed = true }
+                        if (mode == 2 && crossed) mode = 3
                         val x = if (event == 2) 281f else if (event == 3) 200f else -100f
                         val y = if (event == 2) 631f else if (event == 3) 300f else -300f
                         check(drag.move(a, x, y, at, threshold, slop, old) == armed)
@@ -52,7 +55,7 @@ internal object FloatingCheck {
                     7 -> { drag.cancel(); mode = 0 }
                     8 -> { drag.interrupt(); mode = 0 }
                 }
-                check(drag.pressing == (mode == 1)); check((drag.draft != null) == (mode == 3))
+                check(drag.pressing == (mode == 1));check(drag.tapEligible == (mode == 1 && mic)); check((drag.draft != null) == (mode == 3))
                 drag.draft?.let { draft -> val b = draft.fit(a, 240, 76, 144)!!; check(b.w == initial.w && b.h == initial.h && b.x >= a.x && b.y >= a.y) }
             }
             gestures++
@@ -60,7 +63,11 @@ internal object FloatingCheck {
         walk(emptyList())
         val t = FloatingDrag()
         t.down(initial, 280f, 630f, 0, true); check(t.up(120, threshold) == FloatingDrag.Release.Tap); check(t.up(130, threshold) == FloatingDrag.Release.None)
-        t.down(initial, 280f, 630f, 0, true); t.move(a, 200f, 300f, 100, threshold, slop, old); check(t.up(200, threshold) == FloatingDrag.Release.None)
+        t.down(initial, 280f, 630f, 0, true); t.move(a, 200f, 300f, 40, threshold, slop, old); check(t.up(80, threshold) == FloatingDrag.Release.None)
+        t.down(initial, 280f, 630f, 0, true); t.move(a, 200f, 300f, 100, threshold, slop, old); check(t.up(200, threshold) is FloatingDrag.Release.Save)
+        t.down(initial, 280f, 630f, 0, true); t.move(a, 271f, 630f, 100, threshold, slop, old); check(!t.tapEligible && t.pressing);t.move(a, 200f, 300f, 110, threshold, slop, old);check(t.up(140, threshold) is FloatingDrag.Release.Save)
+        t.down(initial, 280f, 630f, 0, true);t.move(a,200f,300f,100,1200,slop,old);check(t.pressing&&!t.tapEligible&&t.draft==null);check(t.up(200,1200)==FloatingDrag.Release.None)
+        t.down(initial, 280f, 630f, 0, true);t.move(a,200f,300f,100,1200,slop,old);t.move(a,180f,280f,1200,1200,slop,old);check(t.up(1240,1200) is FloatingDrag.Release.Save)
         t.down(initial, 280f, 630f, 0, true); check(t.hold(300, threshold)); check(!t.hold(500, threshold)); check(t.up(500, threshold) == FloatingDrag.Release.None)
         t.down(initial, 280f, 630f, 0, true); check(t.move(a, 200f, 300f, 320, threshold, slop, old)); check(!t.move(a, 100f, 200f, 420, threshold, slop, old)); val chosen = checkNotNull(t.draft); check(t.up(500, threshold) == FloatingDrag.Release.Save(chosen))
         t.down(initial, 280f, 630f, 0, true); t.move(a, 200f, 300f, 320, threshold, slop, old); t.interrupt(); check(t.up(500, threshold) == FloatingDrag.Release.None && t.draft == null)
@@ -72,7 +79,7 @@ internal object FloatingCheck {
             val replace = surface.replaces(idle)
             check(replace == actual && actual.xor(!replace))
         }
-        check(FloatingLook.holdWait(200) == 200L && FloatingLook.holdWait(500) == 300L && FloatingLook.holdWait(1200) == 1200L)
+        check(FloatingLook.holdWait(200) == 200L && FloatingLook.holdWait(500) == 220L && FloatingLook.holdWait(1200) == 1200L)
         for (size in FloatingLook.SIZE) for (width in FloatingLook.WIDTH) {
             check(FloatingLook.height(size, true) == 48 && FloatingLook.side(size, true) == 48)
             check(FloatingLook.minimum(size, true) == 144)

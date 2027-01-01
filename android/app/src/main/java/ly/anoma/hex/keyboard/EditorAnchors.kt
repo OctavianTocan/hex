@@ -28,12 +28,7 @@ internal class EditorAnchors {
     // The text before the cursor right after a swiped word: a letter, digit or opening mark tapped next goes in after
     // a space, as Gboard keeps one pending; closing marks go against the word (SpaceRules.JOINERS).
     var swipeAnchor: String? = null
-    fun sameAnchor(anchor: String?, current: String): Boolean {
-        if (anchor == null) return false
-        return if (anchor.length >= 64 && current.length >= 64 && (anchor.length > 64 || current.length > 64))
-            anchor.regionMatches(anchor.length - 64, current, current.length - 64, 64)
-        else anchor == current
-    }
+    fun sameAnchor(anchor: String?, current: String) = sameEditorAnchor(anchor, current)
 
     fun reset() { crossedAnchor = null; pulledAnchor = null; spaceAnchor = null; pickedAnchor = null; fixedAnchor = null; heldAnchor = null; swipeAnchor = null }
 
@@ -46,4 +41,12 @@ internal class EditorAnchors {
             now - spaceAt <= SpaceRules.DOUBLE_SPACE_MS && SpaceRules.periodFits(before) -> Press.Period
         else -> Press.Continue
     }
+}
+
+/** Both typed-space and swipe undo ownership use the same bounded editor suffix. */
+internal fun sameEditorAnchor(anchor: String?, current: String): Boolean {
+    if (anchor == null) return false
+    return if (anchor.length >= 64 && current.length >= 64 && (anchor.length > 64 || current.length > 64))
+        anchor.regionMatches(anchor.length - 64, current, current.length - 64, 64)
+    else anchor == current
 }

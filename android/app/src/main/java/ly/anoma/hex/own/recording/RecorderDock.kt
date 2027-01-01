@@ -9,7 +9,6 @@ import android.os.SystemClock
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import ly.anoma.hex.R
@@ -25,8 +24,10 @@ internal class RecorderDock(context: Context, private val title: Int, private va
                            private val manualPaused: () -> Boolean = paused, private val statusTitle: () -> Int = { title },
                            private val canPause: () -> Boolean = { true }) : LinearLayout(context) {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
+    private val iconLook=KeyLook(context)
     private var confirmingUntil = 0L
     private var indicatorId:Int?=null
+    private var semanticIndicator:Int?=null
     private var indicator:android.graphics.drawable.Drawable?=null
     private var disclosure: ((Boolean)->Unit)?=null
     val expandable get()=disclosure!=null
@@ -50,9 +51,9 @@ internal class RecorderDock(context: Context, private val title: Int, private va
         gravity=Gravity.CENTER_VERTICAL;addView(dot,LayoutParams(dp(14),dp(14)))
         addView(LinearLayout(context).apply{orientation=VERTICAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(4),0,dp(2),0);addView(label);addView(time)},LayoutParams(0,-1,1f))
     }
-    private val pauseIcon=ImageView(context)
+    private val pauseIcon=PhoneGlyphView(context)
     private val pauseKey=barKey(context,pauseIcon,VoiceShape.Square) {confirmingUntil=0;pause();collapse();refresh()}
-    private val discardKey=barKey(context,ImageView(context).apply{setImageResource(R.drawable.ic_cancel)},VoiceShape.Scallop) {
+    private val discardKey=barKey(context,PhoneGlyphView(context,R.drawable.ic_cancel),VoiceShape.Scallop) {
         val now=SystemClock.elapsedRealtime()
         if(confirmingUntil>now){confirmingUntil=0;discard()}else{confirmingUntil=now+4_000;refresh()}
     }
@@ -61,7 +62,7 @@ internal class RecorderDock(context: Context, private val title: Int, private va
         gravity=Gravity.CENTER_VERTICAL;dress()
         addView(middle,LayoutParams(0,dp(48),1f))
         addView(pauseKey,LayoutParams(dp(48),dp(48)))
-        addView(barKey(context,ImageView(context).apply {setImageResource(R.drawable.ic_own_stop)},VoiceShape.Square,stop).apply{contentDescription=context.getString(R.string.recording_stop)},LayoutParams(dp(48),dp(48)))
+        addView(barKey(context,PhoneGlyphView(context,R.drawable.ic_own_stop),VoiceShape.Square,stop).apply{contentDescription=context.getString(R.string.recording_stop)},LayoutParams(dp(48),dp(48)))
         addView(discardKey,LayoutParams(dp(48),dp(48)))
         refresh()
     }
@@ -82,7 +83,7 @@ internal class RecorderDock(context: Context, private val title: Int, private va
         setPadding(dp(8),dp(3),dp(4),dp(3))
     }
     fun collapse(){setExpanded(false)}
-    fun indicator(icon:Int?){if(icon!=indicatorId){indicatorId=icon;indicator=icon?.let{context.getDrawable(it)?.mutate()};dot.invalidate()}}
+    fun indicator(icon:Int?){semanticIndicator=icon;val resolved=icon?.let(iconLook::phoneIcon);if(resolved!=indicatorId){indicatorId=resolved;indicator=resolved?.let{context.getDrawable(it)?.mutate()};dot.invalidate()}}
     val preferredWidth get()=if(expanded)RecorderLook.EXPANDED else RecorderLook(context).width
     fun refresh() {
         val held=paused();val confirm=confirmingUntil>SystemClock.elapsedRealtime();val clock=MeetingRules.clock(elapsed())
@@ -90,7 +91,8 @@ internal class RecorderDock(context: Context, private val title: Int, private va
         time.text=if(held&&expanded)context.getString(R.string.recording_paused)+" · "+clock else clock
         if(expandable)middle.contentDescription=context.getString(statusTitle())+", "+clock+", "+context.getString(if(expanded)R.string.recording_less else R.string.recording_more)
         val manual=manualPaused()
-        pauseIcon.setImageResource(if(manual)R.drawable.ic_own_play else R.drawable.ic_own_pause)
+        pauseIcon.show(if(manual)R.drawable.ic_own_play else R.drawable.ic_own_pause)
+        indicator(semanticIndicator)
         pauseKey.contentDescription=context.getString(if(manual)R.string.recording_resume else R.string.recording_pause)
         pauseKey.isEnabled=canPause();pauseKey.alpha=if(pauseKey.isEnabled)1f else .4f
         discardKey.contentDescription=context.getString(if(confirm)R.string.recording_discard_confirm else R.string.recording_discard)

@@ -5,13 +5,12 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.SystemClock
-import android.widget.ImageView
 import ly.anoma.hex.R
 
 /** One fixed-size glyph. Only the parent button owns clicks and accessibility. */
-internal class FinishIcon(context: Context) : ImageView(context) {
+internal class FinishIcon(context: Context, semantic: Int = 0) : PhoneGlyphView(context, semantic) {
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.hexColor(R.color.ink)
+        color = PhoneLook.color(context,R.color.ink)
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeWidth = resources.displayMetrics.density * 2f

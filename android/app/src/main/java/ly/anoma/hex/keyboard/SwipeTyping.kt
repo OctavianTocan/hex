@@ -32,8 +32,7 @@ internal object SwipeText {
      * Delete swiped words letter by letter) makes delete an ordinary one, a letter at a time, as iPhone Hex's. */
     fun takesBack(before: String, anchor: String?, word: String, letterByLetter: Boolean): Boolean {
         if (letterByLetter || anchor == null || !before.endsWith(word)) return false
-        val same = if (anchor.length >= 64 && before.length >= 64) anchor.takeLast(64) == before.takeLast(64) else anchor == before
-        return same
+        return if (anchor.length < 64 || before.length < 64) anchor == before else sameEditorAnchor(anchor, before)
     }
 }
 
@@ -49,7 +48,13 @@ internal class SwipeRetries {
     fun reordered(readings: List<String>, before: String?): List<String> {
         if (words.isEmpty() || place(before) != place) return readings
         fun key(word: String) = word.lowercase().replace('\u2019', '\'')
-        return readings.filter { key(it) !in words } + readings.filter { key(it) in words }
+        val remaining = ArrayList<String>(readings.size)
+        val retried = ArrayList<String>()
+        for (reading in readings) {
+            if (key(reading) in words) retried.add(reading) else remaining.add(reading)
+        }
+        remaining.addAll(retried)
+        return remaining
     }
 
     /** [reordered], for a swipe going in now; one somewhere else forgets the words. */

@@ -3,7 +3,7 @@ package ly.anoma.hex.own
 import ly.anoma.hex.R
 
 /** Original geometric, rounded-stroke glyphs drawn for H4X, not SF Symbols or third-party platform art.
- * Unmapped specialist controls retain their existing semantic icon. */
+ * Only brand or external/system-owned icons are exempt from the keyboard family. */
 internal object PhoneIcons {
     private val drawn=mapOf(
         R.drawable.ic_mic to R.drawable.ic_phone_mic,
@@ -25,21 +25,22 @@ internal object PhoneIcons {
         R.drawable.ic_own_select to R.drawable.ic_phone_select,
         R.drawable.ic_copy to R.drawable.ic_phone_copy,
         R.drawable.ic_paste to R.drawable.ic_phone_paste,
-        R.drawable.ic_clipboard to R.drawable.ic_phone_paste,
+        R.drawable.ic_clipboard to R.drawable.ic_phone_clipboard,
         R.drawable.ic_undo to R.drawable.ic_phone_undo,
         R.drawable.ic_own_redo to R.drawable.ic_phone_redo,
         R.drawable.ic_cancel to R.drawable.ic_phone_cancel,
         R.drawable.ic_check to R.drawable.ic_phone_check,
         R.drawable.ic_action_done to R.drawable.ic_phone_check,
         R.drawable.ic_action_go to R.drawable.ic_phone_go,
-        R.drawable.ic_action_next to R.drawable.ic_phone_go,
+        R.drawable.ic_action_next to R.drawable.ic_phone_next,
+        R.drawable.ic_action_previous to R.drawable.ic_phone_previous,
         R.drawable.ic_action_search to R.drawable.ic_phone_search,
         R.drawable.ic_action_send to R.drawable.ic_phone_send,
         R.drawable.ic_emoji to R.drawable.ic_phone_emoji,
         R.drawable.ic_own_globe to R.drawable.ic_phone_globe,
         R.drawable.ic_tools to R.drawable.ic_phone_grid,
-        R.drawable.ic_own_show_tools to R.drawable.ic_phone_grid,
-        R.drawable.ic_own_show_words to R.drawable.ic_phone_words,
+        R.drawable.ic_own_show_tools to R.drawable.ic_phone_show_tools,
+        R.drawable.ic_own_show_words to R.drawable.ic_phone_show_words,
         R.drawable.ic_own_edit to R.drawable.ic_phone_edit,
         R.drawable.ic_own_annotate to R.drawable.ic_phone_pen,
         R.drawable.ic_own_read to R.drawable.ic_phone_speaker,
@@ -52,7 +53,26 @@ internal object PhoneIcons {
         R.drawable.ic_own_theme to R.drawable.ic_phone_theme,
         R.drawable.ic_own_grammar to R.drawable.ic_phone_grammar,
         R.drawable.ic_own_rewrite to R.drawable.ic_phone_rewrite,
-        R.drawable.ic_own_names to R.drawable.ic_phone_names
+        R.drawable.ic_own_names to R.drawable.ic_phone_names,
+        R.drawable.ic_space to R.drawable.ic_phone_space,
+        R.drawable.ic_dismiss to R.drawable.ic_phone_cancel,
+        R.drawable.ic_lock to R.drawable.ic_phone_lock,
+        R.drawable.ic_model_bin to R.drawable.ic_phone_bin,
+        R.drawable.ic_reset_value to R.drawable.ic_phone_reset,
+        R.drawable.ic_own_full_width to R.drawable.ic_phone_full_width,
+        R.drawable.ic_own_side to R.drawable.ic_phone_left,
+        R.drawable.ic_own_grip to R.drawable.ic_phone_grip,
+        R.drawable.ic_own_link to R.drawable.ic_phone_link,
+        R.drawable.ic_own_mail to R.drawable.ic_phone_mail,
+        R.drawable.ic_own_phone to R.drawable.ic_phone_phone,
+        R.drawable.ic_own_number to R.drawable.ic_phone_number,
+        R.drawable.ic_own_play to R.drawable.ic_phone_play,
+        R.drawable.ic_own_pause to R.drawable.ic_phone_pause,
+        R.drawable.ic_own_stop to R.drawable.ic_phone_stop,
+        R.drawable.ic_own_audio_share to R.drawable.ic_phone_audio_share,
+        R.drawable.ic_own_anywhere to R.drawable.ic_phone_anywhere,
+        R.drawable.ic_own_more to R.drawable.ic_phone_more
     )
     fun get(drawable:Int)=drawn[drawable]
+    fun resolve(drawable:Int, enabled:Boolean)=if(enabled) drawn[drawable] ?: drawable else drawable
 }

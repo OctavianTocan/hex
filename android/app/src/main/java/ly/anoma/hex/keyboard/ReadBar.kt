@@ -68,7 +68,7 @@ internal class ReadBar(context: Context, stop: () -> Unit, private val toggle: (
             if (moves && isShown && (reading || kotlin.math.abs(target - shown) > .001f)) postInvalidateOnAnimation()
         }
     }
-    private val pauseIcon = ImageView(context)
+    private val pauseIcon = ly.anoma.hex.own.PhoneGlyphView(context)
     private val pauseKey = barKey(context, pauseIcon, VoiceShape.Square, toggle)
 
     init {
@@ -97,7 +97,7 @@ internal class ReadBar(context: Context, stop: () -> Unit, private val toggle: (
             ReadAloud.State.Reading -> read.now.replace('\n', ' ')
         }
         val paused = read.state == ReadAloud.State.Paused
-        pauseIcon.setImageResource(if (paused) R.drawable.ic_own_play else R.drawable.ic_own_pause)
+        pauseIcon.show(if (paused) R.drawable.ic_own_play else R.drawable.ic_own_pause)
         pauseKey.contentDescription = context.getString(if (paused) R.string.read_resume else R.string.read_pause)
         pauseKey.isEnabled = paused || read.canPause; pauseKey.alpha = if (pauseKey.isEnabled) 1f else .4f
         line.invalidate()

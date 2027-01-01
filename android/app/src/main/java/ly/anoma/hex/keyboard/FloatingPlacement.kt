@@ -66,12 +66,13 @@ internal object FloatingLook {
     fun wanted(size: Int, width: Int, active: Boolean): Int =
         if (active) (240 * width.coerceIn(WIDTH) / 100f).roundToInt().coerceAtLeast(minimum(size, true)) else side(size, false)
     fun minimum(size: Int, active: Boolean): Int = if (active) 2 * side(size, true) + 48 else side(size, false)
-    /** A normal 500ms press may grab at 300ms; respect explicitly lengthened accessibility timeouts. */
-    fun holdWait(system: Long) = if (system > 500L) system else system.coerceIn(1L, 300L)
+    /** A normal 500ms press may grab at 220ms; respect explicitly lengthened accessibility timeouts. */
+    fun holdWait(system: Long) = if (system > 500L) system else system.coerceIn(1L, 220L)
 }
 
-/** The single body distinguishes an ordinary short tap from holding and moving. A slide before the hold threshold,
- * another pointer, cancellation or loss of the owner cannot click; only a deliberate lift after moving saves. */
+/** The single body distinguishes an ordinary short tap from holding and moving. Early motion retires the tap, but
+ * keeps the gesture alive until a hold or a purposeful drag arms it. Another pointer, cancellation or owner loss
+ * never clicks; only a deliberate lift after moving saves. Long system accessibility timeouts still govern arming. */
 internal class FloatingDrag {
     sealed interface Release { data class Save(val anchor: FloatingAnchor): Release; data object Tap : Release; data object None : Release }
     private var start: PillPlacement.Box? = null
@@ -80,6 +81,7 @@ internal class FloatingDrag {
     var draft: FloatingAnchor? = null
         private set
     val pressing get() = start != null && !held
+    val tapEligible get() = pressing && tap
     fun down(box: PillPlacement.Box?, x: Float, y: Float, at: Long, canTap: Boolean) {
         cancel()
         if (box == null || !x.isFinite() || !y.isFinite()) return
@@ -94,9 +96,16 @@ internal class FloatingDrag {
         val first = start ?: return false
         if (area == null || at < downAt || !x.isFinite() || !y.isFinite()) { cancel(); return false }
         val dx = x - rawX; val dy = y - rawY
-        val crossed = kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop
-        val began = hold(at, wait)
-        if (!held && crossed) { cancel(); return false }
+        val distance = kotlin.math.hypot(dx, dy)
+        val safeSlop = slop.coerceAtLeast(1)
+        val crossed = distance > safeSlop
+        if (crossed) tap = false
+        var began = hold(at, wait)
+        // A clear drag on a dedicated floating body can begin without waiting for a perfectly still finger.
+        // A quick flick that ends before this threshold cannot tap, move or start the microphone.
+        if (!held && wait <= 300L && at - downAt >= minOf(90L, wait) && distance >= safeSlop * 2f) {
+            held = true; began = true
+        }
         if (held && crossed) dragging = true
         if (dragging) draft = FloatingAnchor.from(area, first, first.x + dx, first.y + dy, previous)
         return began

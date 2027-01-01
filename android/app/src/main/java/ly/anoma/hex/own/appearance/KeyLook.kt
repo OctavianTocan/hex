@@ -100,7 +100,7 @@ internal class KeyLook(private val context: Context) {
         get() = PhonePalette.read(saved.getString("phonePalette", null))
         set(value) = change { putString("phonePalette", value.name) }
     var phoneUniformCaps by setting("phoneUniformCaps", false)
-    var phoneIcons by setting("phoneIcons", false)
+    var phoneIcons by setting(PHONE_ICONS, false)
     val effectiveIcons get()=if(phoneUniformCaps)Icons.Hex else icons
     var phoneCompactRow by setting("phoneCompactRow", false)
     var phoneEqualSlots by setting("phoneEqualSlots", false)
@@ -179,6 +179,9 @@ internal class KeyLook(private val context: Context) {
         Icons.OpenCode -> OPEN[drawable]
     } ?: drawable
 
+    /** Secondary H4X controls previously used their own glyphs. Apply only the optional phone override there. */
+    fun phoneIcon(drawable: Int) = PhoneIcons.resolve(drawable, phoneIcons)
+
     /** How large, in dp, to draw a dictation control's [drawable] so that its ink is as large as Gboard's: 11 dp for ✕,
      * 13 for ✓ and Hide keys, 17 for the keyboard and the microphone. The other sets' lines have their own margins. */
     fun voiceIcon(drawable: Int): Float {
@@ -199,6 +202,7 @@ internal class KeyLook(private val context: Context) {
 
     companion object {
         const val FILE = "own.look"
+        const val PHONE_ICONS = "phoneIcons"
         val SIZES = 85..200
         val VEILS = 20..90
         val SHARES = 0..100

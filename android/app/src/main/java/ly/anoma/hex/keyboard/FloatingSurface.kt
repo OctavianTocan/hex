@@ -1,6 +1,5 @@
 package ly.anoma.hex.keyboard
 
-import ly.anoma.hex.own.hexColor
 
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
@@ -10,12 +9,18 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import ly.anoma.hex.R
 import ly.anoma.hex.own.VoiceShape
+import ly.anoma.hex.own.VoiceFace
+import ly.anoma.hex.own.PhoneLook
+import ly.anoma.hex.own.KeyLook
+import ly.anoma.hex.own.PhoneGlyphView
+import ly.anoma.hex.own.FinishIcon
+import android.content.res.ColorStateList
+import android.widget.ImageView
 import ly.anoma.hex.own.Moves
 import ly.anoma.hex.own.FloatingRailShape
 import ly.anoma.hex.own.SceneMotionSetting
@@ -32,22 +37,33 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
                        val canCollapse: () -> Boolean, val collapse: () -> Unit)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private val scope = DotScopeView(context)
+    private val look = KeyLook(context)
+    private fun color(id:Int) = PhoneLook.color(context,id)
     private val moves = Moves.of(context)
     private var size = -1; private var opacity = -1; private var phase = SpeechPhase.Idle
     private var railHeight = -1; private var railText = -1; private var railShape: FloatingRailShape? = null
     private var transition = true
     private var retireFinishHold: (() -> Unit)? = null
-    private val mic = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_own_dictate) }, VoiceShape.Scallop) {
+    private fun control(icon: ImageView, shape: VoiceShape, colorId: Int, strong: Boolean = false, action: () -> Unit): View =
+        barKey(context,icon,shape,action).apply {
+            (this as ViewGroup).getChildAt(0).background=VoiceFace(context,shape,color(colorId),if(strong)VoiceFace.STRONG else VoiceFace.SOFT)
+            icon.imageTintList=ColorStateList.valueOf(color(R.color.ink))
+        }
+    private val mic = control(PhoneGlyphView(context,R.drawable.ic_own_dictate), VoiceShape.Scallop, R.color.modifier) {
         actions?.mic?.invoke()
     }.apply { contentDescription = context.getString(R.string.floating_mic_action); tooltipText = contentDescription }
-    private val cancel = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_cancel) }, VoiceShape.Scallop) {
+    private val cancel = control(PhoneGlyphView(context,R.drawable.ic_cancel), VoiceShape.Scallop, R.color.modifier) {
         actions?.cancel?.invoke()
-    }.apply { contentDescription = context.getString(R.string.voice_only_back) }
-    private val done = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_check) }, VoiceShape.Square) {
+    }.apply { contentDescription = context.getString(R.string.keyboard_cancel_dictation) }
+    private val collapse = control(PhoneGlyphView(context,R.drawable.ic_own_collapse), VoiceShape.Round, R.color.key) {
+        actions?.let{ if(it.canCollapse())it.collapse() }
+    }.apply{contentDescription=context.getString(R.string.own_hide_keys);visibility=View.GONE}
+    private val finishIcon = FinishIcon(context,R.drawable.ic_check)
+    private val done = control(finishIcon, VoiceShape.Square, R.color.modifier, strong=true) {
         actions?.finish?.invoke()
     }.apply { contentDescription = context.getString(R.string.keyboard_finish_dictation) }
     private val label = TextView(context).apply {
-        CompactSpeechText.apply(this,context.hexColor(R.color.ink),context.hexColor(R.color.sheet))
+        CompactSpeechText.apply(this,color(R.color.ink),color(R.color.sheet))
         setPadding(dp(3), 0, dp(3), 0)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
     }
@@ -57,12 +73,13 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     private val active = LinearLayout(context).apply {
         layoutDirection = View.LAYOUT_DIRECTION_LTR; gravity = Gravity.CENTER_VERTICAL
         addView(cancel, LinearLayout.LayoutParams(dp(48), -1))
+        addView(collapse, LinearLayout.LayoutParams(dp(48), -1))
         addView(well, LinearLayout.LayoutParams(0, -1, 1f))
         addView(done, LinearLayout.LayoutParams(dp(48), -1))
     }
     // Only the visible scene has a narrow rail; the 48dp control band stays touchable for accessibility.
     private val rail = FrameLayout(context).apply {
-        background = GradientDrawable().apply { setColor(context.hexColor(R.color.sheet)); cornerRadius = dp(18).toFloat() }
+        background = GradientDrawable().apply { setColor(color(R.color.sheet)); cornerRadius = dp(18).toFloat() }
         clipToOutline = true
         scope.corner = dp(18).toFloat()
         addView(scope,LayoutParams(-1,-1))
@@ -82,6 +99,23 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         action(R.string.pill_left) { act.nudge(-32, 0) }; action(R.string.pill_right) { act.nudge(32, 0) }
         action(R.string.floating_reset_position) { act.reset() }
     }
+    /** Same Cancel / Hide keys / Finish order as the full keyboard strip. Hide keys is visible only
+     * when it is a valid action and the remaining movable centre is at least 72dp wide. */
+    private fun layControls(availableWidth:Int=width){
+        val show=phase!=SpeechPhase.Idle && availableWidth>=dp(48*3+72) && (actions==null||actions.canCollapse())
+        val state=if(show)View.VISIBLE else View.GONE
+        if(collapse.visibility!=state){
+            collapse.visibility=state
+            scope.between(activeSurface, ((if(show)collapse else cancel) as ViewGroup).getChildAt(0), (done as ViewGroup).getChildAt(0))
+        }
+    }
+    // A compact preview changes its requested width when entering recording. Resolve visibility
+    // before measuring the children, not from stale idle bounds during the same traversal.
+    override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
+        layControls(MeasureSpec.getSize(widthMeasureSpec))
+        super.onMeasure(widthMeasureSpec,heightMeasureSpec)
+    }
+
     init {
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         addView(activeSurface, LayoutParams(-1, -1))
@@ -97,7 +131,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
             }
         } else {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            for (key in listOf(mic, cancel, done)) { key.setOnTouchListener(null); key.setOnClickListener(null); key.isClickable = false; key.isFocusable = false }
+            for (key in listOf(mic, cancel, collapse, done)) { key.setOnTouchListener(null); key.setOnClickListener(null); key.isClickable = false; key.isFocusable = false }
         }
         status(SpeechPhase.Idle, animate = false)
     }
@@ -111,6 +145,8 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         val idle = next == SpeechPhase.Idle
         mic.visibility = if (idle) View.VISIBLE else View.GONE
         activeSurface.visibility = if (idle) View.GONE else View.VISIBLE
+        layControls()
+        finishIcon.processing(next == SpeechPhase.Transcribing)
         if (switched && animate && transition && SceneMotionSetting.enabled(context)) {
             val target = if (idle) mic else activeSurface
             target.animate().cancel(); target.alpha = .45f; target.animate().alpha(1f).setDuration(150).start()
@@ -154,15 +190,17 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
             rail.layoutParams=LayoutParams(-1,dp(height),Gravity.CENTER_VERTICAL)
             val radius=dp(when(form){FloatingRailShape.Capsule->height/2;FloatingRailShape.Soft->12;FloatingRailShape.Rounded->7}).toFloat()
             (rail.background as GradientDrawable).cornerRadius=radius; scope.corner=radius
-            for (key in listOf(cancel,done)) {
-                val face=key as ViewGroup; val side=dp(minOf(34,height-2))
+            for ((key,id) in listOf(cancel to R.drawable.ic_cancel,collapse to R.drawable.ic_own_collapse,done to R.drawable.ic_check)) {
+                val face=key as ViewGroup;val reference=if(key===collapse)VoiceFace.ROUND else VoiceFace.FACE
+                val side=dp(minOf(reference.roundToInt(),height-2))
                 face.getChildAt(0).layoutParams=LayoutParams(side,side,Gravity.CENTER)
-                face.getChildAt(1).layoutParams=LayoutParams(dp(18),dp(18),Gravity.CENTER)
+                val glyph=(look.voiceIcon(id)*resources.displayMetrics.density).roundToInt()
+                face.getChildAt(1).layoutParams=LayoutParams(glyph,glyph,Gravity.CENTER)
             }
         }
         if(textSize!=railText) {
             railText=textSize
-            CompactSpeechText.apply(label,context.hexColor(R.color.ink),context.hexColor(R.color.sheet),textSize)
+            CompactSpeechText.apply(label,color(R.color.ink),color(R.color.sheet),textSize)
         }
         if (selected != size) {
             size = selected
@@ -177,8 +215,9 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
             opacity = chosenOpacity
             val alpha = opacity / 100f
             // Fade only the colored surfaces. The microphone, cancel/check glyphs and transcript remain opaque.
-            for (key in listOf(mic, cancel, done)) (key as ViewGroup).getChildAt(0).alpha = alpha
+            for (key in listOf(mic, cancel, collapse, done)) (key as ViewGroup).getChildAt(0).alpha = alpha
             rail.background.alpha = (255 * alpha).roundToInt()
         }
+        layControls()
     }
 }

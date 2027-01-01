@@ -13,7 +13,7 @@
     <string name="floating_preview_words">Example live words</string>
     <string name="floating_preview_note">This preview is only a layout sample. It does not record audio. The real control fits the safe screen, including the keyboard.</string>
     <string name="floating_mic_action">Floating microphone. Tap to dictate, or hold and drag to move.</string>
-    <string name="floating_move_action">Hold and drag the recording control to move it.</string>
+    <string name="floating_move_action">Hold or deliberately drag the recording control to move it.</string>
     <string name="pill_move">Move collapsed keyboard. Hold the middle and drag, or pinch to change its width.</string>
     <string name="pill_up">Move up</string>
     <string name="pill_down">Move down</string>
