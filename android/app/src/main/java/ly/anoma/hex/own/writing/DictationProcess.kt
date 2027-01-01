@@ -51,12 +51,12 @@ internal class DictationProcess(context:Context){
         })}}.toString()
         fun decode(raw:String?):List<DictationPlan>{
             if(raw.isNullOrBlank()||raw.length>100_000)return defaults()
-            val source=JSONArray(raw);val modes=(0 until minOf(source.length(),MAX_MODES)).mapNotNull{index->
-                val m=source.optJSONObject(index)?:return@mapNotNull null
-                val id=m.optString("id").take(64).ifBlank{return@mapNotNull null}
+            val source=JSONArray(raw);val modes=(0 until minOf(source.length(),MAX_MODES)).mapNotNull mode@{index->
+                val m=source.optJSONObject(index)?:return@mode null
+                val id=m.optString("id").take(64).ifBlank{return@mode null}
                 val rows=m.optJSONArray("steps")?:JSONArray()
-                val steps=(0 until minOf(rows.length(),MAX_STEPS)).mapNotNull{j->val row=rows.optJSONObject(j)?:return@mapNotNull null
-                    val key=row.optString("id").take(64).ifBlank{return@mapNotNull null}
+                val steps=(0 until minOf(rows.length(),MAX_STEPS)).mapNotNull step@{j->val row=rows.optJSONObject(j)?:return@step null
+                    val key=row.optString("id").take(64).ifBlank{return@step null}
                     DictationStep(key,row.optString("name").take(48),row.optString("prompt").take(MAX_PROMPT),row.optBoolean("enabled",true))
                 }.distinctBy{it.id}
                 DictationPlan(id,if(id==GLOBAL)"Global"else m.optString("name").take(48),if(id==GLOBAL)""else m.optString("app").take(180),m.optString("writer").take(80),

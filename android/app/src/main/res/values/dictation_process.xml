@@ -2,7 +2,7 @@
     <string name="post_title">Dictation processing</string>
     <string name="post_explanation">Shape a finished dictation with a sequence of instructions on your phone. Review the result or keep the original before inserting anything.</string>
     <string name="post_enable">Process finished dictations</string>
-    <string name="post_enable_note">Off by default. Uses an already available on-device writing model, never a cloud service.</string>
+    <string name="post_enable_note">Off by default. Uses an already available on-device writing model, never a cloud service. A configured mode takes precedence over automatic spoken edits; explicit spoken instructions, verbatim and protected fields stay unchanged.</string>
     <string name="post_modes">Modes</string>
     <string name="post_default">Default mode</string>
     <string name="post_untitled">New mode</string>
@@ -20,7 +20,7 @@
     <string name="post_minimum">Skip under words</string>
     <string name="post_remove_mode">Remove mode</string>
     <string name="post_steps">Transformations</string>
-    <string name="post_steps_note">Runs from top to bottom. Each complete result feeds the next step. Edit, disable or reorder any step.</string>
+    <string name="post_steps_note">Runs from top to bottom. Each complete result feeds the next step. Edit, disable or reorder any step. Short or numeric dictations bypass the steps; earlier overlapping takes insert normally to preserve their order.</string>
     <string name="post_run_step">Run this step</string>
     <string name="post_step_name">Step name</string>
     <string name="post_instructions">Instructions for the model</string>

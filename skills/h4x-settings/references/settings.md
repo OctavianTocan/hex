@@ -17,6 +17,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 - Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard: they connect h4x to other apps or to Android.
 - Word replacements: they come in a words file (.hexwords), opened in Vocabulary and replacements.
 - Vocabulary packs: they are picked in Vocabulary and replacements.
+- Dictation processing modes, app rules and transformation instructions: they contain personal prompts, not reusable switches.
 - Thumb practice and profiles, your dictionary and imported words, rewriting samples, a background photo and single sounds: they are your data, not switches.
 
 ## Retired paths
@@ -275,6 +276,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `dictation.style` | `"polished"`, `"casual"`, `"notes"`, `"verbatim"` | `"polished"` |  |
 | `dictation.clean_up` | `true` or `false` | `true` |  |
 | `dictation.voice_edits` | `true` or `false` | `true` |  |
+| `dictation.processing` | `true` or `false` | `false` | Local review-only transforms take precedence over automatic spoken edits when a mode applies |
 | `dictation.translate_spanish` | `true` or `false` | `false` |  |
 | `dictation.lowercase` | `true` or `false` | `false` |  |
 | `dictation.end_with_period` | `true` or `false` | `true` |  |

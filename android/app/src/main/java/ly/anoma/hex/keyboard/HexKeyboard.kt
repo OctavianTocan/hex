@@ -694,9 +694,9 @@ class HexKeyboard : InputMethodService() {
         emojiSearchIndex.load {}
         instructing = command != null
         val base = hints.dictationOptions(command != null)
-        val options=if(command==null&&!editsByVoice(base)&&base.mayLearn&&engine.companionField()&&currentInputEditorInfo?.packageName!=packageName&&base.style!=ly.anoma.hex.speech.Style.Verbatim)
+        val options=if(command==null&&base.mayLearn&&engine.companionField()&&currentInputEditorInfo?.packageName!=packageName&&base.style!=ly.anoma.hex.speech.Style.Verbatim)
             base.copy(postPlan=DictationProcess(this).plan(currentInputEditorInfo?.packageName))else base
-        liveEdits = command == null && editsByVoice(options)
+        liveEdits = command == null && options.postPlan==null && editsByVoice(options)
         capture.start(options, field.current, command = command, live = view != null && Moves.of(this).run { liveWords && (view?.compact == false || slimVoice) })
         nextEnglish = null
         return capture.phase == SpeechPhase.Opening || capture.phase == SpeechPhase.Listening
@@ -915,7 +915,7 @@ class HexKeyboard : InputMethodService() {
     }
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
         if(offerPostReview(text,heard,options,spokenIn))return
-        deliverSpeech(text,heard,options,spokenIn)
+        deliverSpeech(text,heard,options,spokenIn,allowVoiceEdits=options.postPlan==null)
     }
     private fun deliverSpeech(text: String,heard:String,options:SpeechOptions,spokenIn:Int,allowVoiceEdits:Boolean=true,recoveryText:String=text,recordHistory:Boolean=true) {
         val voice=allowVoiceEdits&&editsByVoice(options)

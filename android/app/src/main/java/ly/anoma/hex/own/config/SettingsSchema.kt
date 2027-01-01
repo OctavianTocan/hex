@@ -127,6 +127,7 @@ internal object SettingsSchema {
         "Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard" to "they connect h4x to other apps or to Android",
         "Word replacements" to "they come in a words file (.hexwords), opened in Vocabulary and replacements",
         "Vocabulary packs" to "they are picked in Vocabulary and replacements",
+        "Dictation processing modes, app rules and transformation instructions" to "they contain personal prompts, not reusable switches",
         "Thumb practice and profiles, your dictionary and imported words, rewriting samples, a background photo and single sounds" to "they are your data, not switches",
     )
 
@@ -259,8 +260,6 @@ internal object SettingsSchema {
         number("anywhere.opacity", AnywhereLook.FILE, "opacity", percent(AnywhereLook.OPACITY), 100)
         add(Setting("anywhere.shortcuts", AnywhereLook.FILE, "shortcuts", Takes.Order(AnywhereAction.entries.associate { plain(it.name) to it.name }), "", now = { AnywhereLook(it).shortcuts.joinToString(",") { action -> action.name } }))
 
-        flag("dictation.processing", DictationProcess.FILE, "enabled", false, "Local review-only post-dictation transforms. Personal modes and prompt text stay in Settings")
-
         // Looks
         choice("look.theme", "own.theme", "id", Takes.Choice(Themes.plain(c).associate { it.id to it.id }), GoogleThemes.PHONE)
         choice("look.shade", "own.theme", "shade", numbered<Shade>(), Shade.Automatic.ordinal)
@@ -331,6 +330,7 @@ internal object SettingsSchema {
         choice("dictation.style", SPEECH, "style", named<Style>(), Style.Polished.name)
         flag("dictation.clean_up", SPEECH, "clean", true)
         flag("dictation.voice_edits", SPEECH, "voiceEdits", true)
+        flag("dictation.processing", DictationProcess.FILE, "enabled", false, "Local review-only transforms take precedence over automatic spoken edits when a mode applies")
         flag("dictation.translate_spanish", SPEECH, "translation", false)
         flag("dictation.lowercase", SPEECH, "lowercase", false)
         flag("dictation.end_with_period", SPEECH, "endWithPeriod", true)
