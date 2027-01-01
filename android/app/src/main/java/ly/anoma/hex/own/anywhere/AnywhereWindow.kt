@@ -175,7 +175,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         val view=LinearLayout(context).apply{
             orientation=if(list)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription=context.getString(action.title)
-            setPadding(dp(7),dp(5),dp(7),dp(5))
+            setPadding(dp(5),dp(4),dp(5),dp(4))
         }
         val tinted=rounding(22,neutral()).apply{
             setStroke(dp(1),ColorUtils.blendARGB(color(R.color.sheet),color(R.color.ink),.18f));alpha=(255*look.opacity/100f).roundToInt()
@@ -186,7 +186,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             imageTintList=ColorStateList.valueOf(color(R.color.ink));scaleType=ImageView.ScaleType.CENTER_INSIDE
             importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        view.addView(icon,LinearLayout.LayoutParams(dp(23),dp(23)))
+        view.addView(icon,LinearLayout.LayoutParams(dp(21),dp(21)))
         val label=TextView(context).apply{
             useInter(600);textSize=12f;gravity=if(list)Gravity.START or Gravity.CENTER_VERTICAL else Gravity.CENTER
             maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;includeFontPadding=false
@@ -347,7 +347,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             val actions=look.shortcuts
             if(menuMounted&&(recolored||lastActions!=actions)){dropMenu();return}
             if(menuMounted&&!rebuild)return
-            val plan=AnywhereFan.open(a,idle,actions.size,dp(78),dp(62),dp(5),dp(4),dp(147))
+            val plan=AnywhereFan.open(a,idle,actions.size,dp(72),dp(58),dp(4),dp(4),dp(138))
             if(plan.tiles.isEmpty()&&!plan.scroll){dropMenu();return}
             val current=plan.window
             val relative=AnywhereFan.Plan(PillPlacement.Box(0,0,current.w,current.h),plan.local(plan.body),plan.tiles.map(plan::local),plan.panel?.let(plan::local),plan.scroll)

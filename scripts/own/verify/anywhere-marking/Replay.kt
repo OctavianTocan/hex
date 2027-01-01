@@ -7,7 +7,7 @@ fun main(){
     val area=PillPlacement.Area(0,0,1080,2337)
     val body=PillPlacement.Box(888,1069,171,171)
     val x=973f;val y=1154f;val wait=220L;val slop=18;val anchor=FloatingAnchor(1000,460)
-    val plan=AnywhereFan.open(area,body,4,205,163,13,11,385)
+    val plan=AnywhereFan.open(area,body,4,190,153,11,11,362)
     require(plan.tiles.size==4)
     val g=AnywhereGesture();var runs=0
     fun down(){g.down(body,x,y,1000,7);check(g.mode==AnywhereGesture.Mode.Pressed)}
