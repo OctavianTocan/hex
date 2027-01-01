@@ -1,4 +1,3 @@
-after: 29979716
-- Better: Dictation vocabulary correction searches only phrase starts that have an applicable pack rule or an explicitly protected phrase, while keeping existing language, topic, possessive, URL and user-owned-word behavior.
-- Better: Dictation phrase matching reuses the same normalized keys and scans each joining gap once rather than rebuilding the same candidates repeatedly. The previous corrected text stays identical, with less temporary allocation.
-- Better: Local correction analytics labels single missing, extra, wrong or swapped letters without constructing a new trial spelling for every position. The reported categories are unchanged and this does not change automatic corrections or privacy settings.
+after: 29979727
+- Better: Optional local typing stats use one consent and time snapshot per successful keystroke. Daily, hourly, language, active-time and committed-letter counts stay together, even across a clock or consent change, with less work on the input thread.
+- Better: Local correction analytics builds the same reports in one stable aggregation pass, reusing repeated diagnostic labels only while the report is generated. Large reports use less temporary memory and open faster, keeping the same distinct linked outcomes, category breakdowns and privacy controls.
