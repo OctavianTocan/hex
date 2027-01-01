@@ -23,25 +23,31 @@ internal object WordReplacements {
     /** Why [entry] (already [cleaned]) can't join [list], or null. [replacing] is the index it would take the
      * place of, when it is an edit. Empty or blank outputs, which delete words, aren't allowed yet. */
     fun problem(entry: WordReplacement, list: List<WordReplacement>, replacing: Int = -1): Problem? {
-        when (WordsReader.replacementProblem(entry.heard, entry.write)) {
-            "hiddenCharacters" -> return Problem.Hidden
-            "noLetters" -> return Problem.NoLetters
-            "tooLong" -> return Problem.TooLong
-            "tooManyWords" -> return Problem.TooManyWords
-        }
-        if (WordsText.blank(entry.write)) return Problem.Blank
+        intrinsicProblem(entry)?.let { return it }
         val key = WordsText.key(entry.heard)
         if (list.withIndex().any { (i, it) -> i != replacing && WordsText.key(it.heard) == key }) return Problem.Duplicate
         if (replacing < 0 && list.size >= maxCount) return Problem.Full
         return null
     }
 
+    private fun intrinsicProblem(entry: WordReplacement): Problem? {
+        when (WordsReader.replacementProblem(entry.heard, entry.write)) {
+            "hiddenCharacters" -> return Problem.Hidden
+            "noLetters" -> return Problem.NoLetters
+            "tooLong" -> return Problem.TooLong
+            "tooManyWords" -> return Problem.TooManyWords
+        }
+        return if (WordsText.blank(entry.write)) Problem.Blank else null
+    }
+
     /** Keeps only entries that still pass [problem], in order, so a damaged preference never reaches a dictation. */
     fun valid(entries: List<WordReplacement>): List<WordReplacement> {
         val kept = ArrayList<WordReplacement>()
+        val keys = HashSet<String>()
         for (entry in entries) {
+            if (kept.size >= maxCount) break
             val clean = cleaned(entry.heard, entry.write)
-            if (problem(clean, kept) == null) kept += clean
+            if (intrinsicProblem(clean) == null && keys.add(WordsText.key(clean.heard))) kept += clean
         }
         return kept
     }
@@ -126,36 +132,58 @@ internal object WordReplacements {
         val longest = table.keys.maxOf { it.size }
         val tokens = spans(text)
         if (tokens.isEmpty()) return text
-        val out = StringBuilder(text.length)
+        val spaces = BooleanArray(tokens.size)
+        for (index in 1 until tokens.size) {
+            val from = tokens[index - 1].end
+            val to = tokens[index].start
+            var joined = from < to
+            for (at in from until to) if (text[at] != ' ' && text[at] != '\t') { joined = false; break }
+            spaces[index] = joined
+        }
+        // Span keys already include the exact Unicode and symbol normalization.
+        // Look up a single short mutable window without installing it in the map.
+        val keys = ArrayList<String>(minOf(longest, tokens.size))
+        var out: StringBuilder? = null
         var copied = 0
         var index = 0
         while (index < tokens.size) {
+            keys.clear()
+            val limit = minOf(longest, tokens.size - index)
+            var length = 0
+            while (length < limit && (length == 0 || spaces[index + length])) {
+                keys += tokens[index + length].key
+                length++
+            }
             var matched = 0
-            for (count in minOf(longest, tokens.size - index) downTo 1) {
-                val window = tokens.subList(index, index + count)
-                val joined = (1 until window.size).all { n ->
-                    val gap = text.substring(window[n - 1].end, window[n].start)
-                    gap.isNotEmpty() && gap.all { it == ' ' || it == '\t' }
+            val start = tokens[index].start
+            while (length > 0) {
+                var end = tokens[index + length - 1].end
+                if (end >= text.length || !DictationText.isMark(text[end])) {
+                    val hasDot = end < text.length && text[end] == '.' &&
+                        (end + 1 >= text.length || (!text[end + 1].isLetterOrDigit() && text[end + 1] != '.'))
+                    val dottedWrite = if (hasDot) {
+                        val last = keys[length - 1]
+                        keys[length - 1] = last + "."
+                        val dotted = table[keys]
+                        keys[length - 1] = last
+                        dotted
+                    } else null
+                    val write = dottedWrite ?: table[keys]
+                    if (write != null) {
+                        if (dottedWrite != null) end++
+                        val result = out ?: StringBuilder(text.length).also { out = it }
+                        result.append(text, copied, start)
+                        result.append(matchCase(write, text.substring(start, end)))
+                        copied = end
+                        matched = length
+                        break
+                    }
                 }
-                if (!joined) continue
-                val start = window.first().start
-                var end = window.last().end
-                if (end < text.length && DictationText.isMark(text[end])) continue
-                val baseKeys = window.map { it.key }
-                val hasDot = end < text.length && text[end] == '.' &&
-                    (end + 1 >= text.length || (!text[end + 1].isLetterOrDigit() && text[end + 1] != '.'))
-                val dottedWrite = if (hasDot) table[baseKeys.dropLast(1) + (baseKeys.last() + ".")] else null
-                val write = dottedWrite ?: table[baseKeys] ?: continue
-                if (dottedWrite != null) end++
-                out.append(text, copied, start)
-                out.append(matchCase(write, text.substring(start, end)))
-                copied = end
-                matched = count
-                break
+                keys.removeAt(--length)
             }
             index += maxOf(1, matched)
         }
-        return out.append(text, copied, text.length).toString()
+        return out?.append(text, copied, text.length)?.toString() ?: text
     }
 
     /** Learned fixes for heard words a Word replacement already has: the person's own entry wins. */

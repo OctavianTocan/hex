@@ -207,22 +207,49 @@ internal object DictationFixes {
 
     /** One fix a line, tab-separated: heard, meant, count, contradictions, lastAt. Backslashes, tabs and newlines
      * in a word are escaped, so the list survives a SharedPreferences string. */
-    fun encode(records: List<DictationFix>) = records.joinToString("\n") {
-        listOf(it.heard, it.meant, it.count.toString(), it.contradictions.toString(), it.lastAt.toString())
-            .joinToString("\t") { value -> escape(value) }
+    fun encode(records: List<DictationFix>) = buildString {
+        for ((index, fix) in records.withIndex()) {
+            if (index != 0) append('\n')
+            appendEscaped(fix.heard); append('\t')
+            appendEscaped(fix.meant); append('\t')
+            append(fix.count); append('\t')
+            append(fix.contradictions); append('\t')
+            append(fix.lastAt)
+        }
     }
 
-    fun decode(text: String): List<DictationFix> = text.split('\n').mapNotNull { line ->
-        if (line.isEmpty()) return@mapNotNull null
-        val fields = line.split('\t')
-        if (fields.size != 5) return@mapNotNull null
-        val heard = unescape(fields[0])
-        val meant = unescape(fields[1])
-        val count = fields[2].toIntOrNull() ?: return@mapNotNull null
-        val contradictions = fields[3].toIntOrNull() ?: return@mapNotNull null
-        val at = fields[4].toLongOrNull() ?: return@mapNotNull null
-        if (heard.isBlank() || meant.isBlank() || count < 1 || contradictions < 0) null
-        else DictationFix(heard, meant, count, contradictions, at)
+    fun decode(text: String): List<DictationFix> {
+        val records = ArrayList<DictationFix>()
+        var start = 0
+        while (start < text.length) {
+            val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+            decodeRecord(text, start, end)?.let(records::add)
+            if (end == text.length) break
+            start = end + 1
+        }
+        return records
+    }
+
+    /** Parse the five existing fields without allocating a line list or per-line split list. */
+    private fun decodeRecord(text: String, start: Int, end: Int): DictationFix? {
+        // Keep delimiter searches inside this line so a malformed line cannot
+        // repeatedly scan the rest of the persisted store.
+        val line = text.substring(start, end)
+        val heardEnd = line.indexOf('\t')
+        if (heardEnd < 0) return null
+        val meantEnd = line.indexOf('\t', heardEnd + 1)
+        if (meantEnd < 0) return null
+        val countEnd = line.indexOf('\t', meantEnd + 1)
+        if (countEnd < 0) return null
+        val contradictionsEnd = line.indexOf('\t', countEnd + 1)
+        if (contradictionsEnd < 0 || line.indexOf('\t', contradictionsEnd + 1) >= 0) return null
+        val count = line.substring(meantEnd + 1, countEnd).toIntOrNull() ?: return null
+        val contradictions = line.substring(countEnd + 1, contradictionsEnd).toIntOrNull() ?: return null
+        val at = line.substring(contradictionsEnd + 1).toLongOrNull() ?: return null
+        if (count < 1 || contradictions < 0) return null
+        val heard = unescape(line.substring(0, heardEnd))
+        val meant = unescape(line.substring(heardEnd + 1, meantEnd))
+        return if (heard.isBlank() || meant.isBlank()) null else DictationFix(heard, meant, count, contradictions, at)
     }
 
     private fun contradicts(kept: List<List<String>>, pairs: List<PairKeys>, fix: DictationFix, key: FixKeys): Boolean {
@@ -285,10 +312,22 @@ internal object DictationFixes {
         return if (first?.isUpperCase() == true) meant.replaceFirstChar { it.uppercaseChar() } else meant
     }
 
+    private fun StringBuilder.appendEscaped(value: String) {
+        for (c in value) when (c) {
+            '\\' -> append("\\\\")
+            '\n' -> append("\\n")
+            '\t' -> append("\\t")
+            '\r' -> append("\\r")
+            else -> append(c)
+        }
+    }
+
     fun escape(value: String) = value.replace("\\", "\\\\").replace("\n", "\\n")
         .replace("\t", "\\t").replace("\r", "\\r")
 
     fun unescape(value: String): String {
+        val first = value.indexOf('\\')
+        if (first < 0 || first == value.lastIndex) return value
         val out = StringBuilder(value.length)
         var i = 0
         while (i < value.length) {
