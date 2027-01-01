@@ -46,7 +46,7 @@ internal class DictationTracker(
         tracked = null
         previous?.let { settle(it, now()) }
         val at = now()
-        val words = DictationText.words(inserted).size
+        val words = DictationText.wordCount(inserted, DictationEdits.maxWords + 1)
         if (words == 0 || words > DictationEdits.maxWords) return
         val pending = removed
         if (pending != null && at - pending.second > redictationWindow) {
@@ -121,7 +121,7 @@ internal class DictationTracker(
         tracked = null
         removed = null
         if (current == null || !current.located) return
-        if (DictationText.words(current.latest).isNotEmpty())
+        if (DictationText.hasWords(current.latest))
             DictationEdits.classify(current.heard, current.inserted, current.latest, current.undone)?.let(onResult)
         else emitRemoval(current)
     }
@@ -184,7 +184,7 @@ internal class DictationTracker(
         }
         if (bestStart < 0 || bestEnd - bestStart > current.inserted.length * 4 + 200) return !current.located
         val span = text.substring(bestStart, bestEnd)
-        val hasWords = DictationText.words(span).isNotEmpty()
+        val hasWords = DictationText.hasWords(span)
         if (hasWords) {
             // Text that appeared after the window is not this dictation coming back.
             if (expired) return true
@@ -203,7 +203,7 @@ internal class DictationTracker(
 
     private fun settle(current: Tracked, at: Long) {
         if (!current.located) return
-        if (DictationText.words(current.latest).isNotEmpty()) {
+        if (DictationText.hasWords(current.latest)) {
             DictationEdits.classify(current.heard, current.inserted, current.latest, current.undone)?.let(onResult)
             return
         }

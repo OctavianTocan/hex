@@ -9,6 +9,23 @@ internal class DictationWord(val text: String, val start: Int, val end: Int)
 internal object DictationText {
     fun words(text: String): List<DictationWord> {
         val words = ArrayList<DictationWord>()
+        scanWords(text) { start, end -> words += DictationWord(text.substring(start, end), start, end); true }
+        return words
+    }
+
+    /** The same word boundaries without making or retaining word strings. A positive cap lets
+     * callers that merely reject long phrases stop at the first out-of-range word. */
+    fun wordCount(text: String, cap: Int = Int.MAX_VALUE): Int {
+        require(cap > 0)
+        var count = 0
+        scanWords(text) { _, _ -> ++count < cap }
+        return count
+    }
+
+    // Marks and apostrophes can only continue an existing word; a letter or digit starts one.
+    fun hasWords(text: String) = text.any(Char::isLetterOrDigit)
+
+    private inline fun scanWords(text: String, accept: (Int, Int) -> Boolean) {
         var wordStart = -1
         var i = 0
         while (i < text.length) {
@@ -18,11 +35,13 @@ internal object DictationText {
             val word = c.isLetterOrDigit() || (join && wordStart >= 0 && i + 1 < text.length && text[i + 1].isLetter()) ||
                 (isMark(c) && wordStart >= 0)
             if (word) { if (wordStart < 0) wordStart = i }
-            else if (wordStart >= 0) { words += DictationWord(text.substring(wordStart, i), wordStart, i); wordStart = -1 }
+            else if (wordStart >= 0) {
+                if (!accept(wordStart, i)) return
+                wordStart = -1
+            }
             i++
         }
-        if (wordStart >= 0) words += DictationWord(text.substring(wordStart), wordStart, text.length)
-        return words
+        if (wordStart >= 0) accept(wordStart, text.length)
     }
 
     /** How two words compare: lowercased, with a curly apostrophe made straight. */
@@ -44,12 +63,18 @@ internal object DictationText {
         if (a.isEmpty()) return b.length
         if (b.isEmpty()) return a.length
         var previous = IntArray(b.length + 1) { it }
+        var row = IntArray(b.length + 1)
         for (i in 1..a.length) {
-            val row = IntArray(b.length + 1)
+            val letter = a[i - 1]
             row[0] = i
-            for (j in 1..b.length) row[j] = minOf(previous[j] + 1, row[j - 1] + 1,
-                previous[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
-            previous = row
+            var left = i; var diagonal = previous[0]
+            for (j in 1..b.length) {
+                val above = previous[j]
+                val value = minOf(above + 1, left + 1, diagonal + if (letter == b[j - 1]) 0 else 1)
+                row[j] = value
+                left = value; diagonal = above
+            }
+            val swap = previous; previous = row; row = swap
         }
         return previous[b.length]
     }
@@ -153,7 +178,7 @@ internal object DictationEdits {
             val heardText = alignment.heard(hunk.old) ?: insertedText
             // Alignment can fold a long spoken number ("one hundred and twenty five") onto one word ("125"):
             // a fix never carries more than three words a side.
-            if (DictationText.words(heardText).size > maxPairWords || DictationText.words(meantText).size > maxPairWords) continue
+            if (DictationText.wordCount(heardText, maxPairWords + 1) > maxPairWords || DictationText.wordCount(meantText, maxPairWords + 1) > maxPairWords) continue
             if (!plausible(insertedText, meantText) && !plausible(heardText, meantText)) continue
             val sentenceStart = if (hunk.new.first == 0) startsSentence
                 else startsSentence(finalWords[hunk.new.first], final)
@@ -187,7 +212,7 @@ internal object DictationEdits {
             val insertedText = oldWords.subList(hunk.old.first, hunk.old.last + 1).joinToString(" ")
             val heardText = alignment.heard(hunk.old) ?: insertedText
             var meantText = next.subList(hunk.new.first, hunk.new.last + 1).joinToString(" ") { it.text }
-            if (DictationText.words(heardText).size > maxPairWords || DictationText.words(meantText).size > maxPairWords) continue
+            if (DictationText.wordCount(heardText, maxPairWords + 1) > maxPairWords || DictationText.wordCount(meantText, maxPairWords + 1) > maxPairWords) continue
             if (!plausible(insertedText, meantText) && !plausible(heardText, meantText)) continue
             val sentenceStart = if (hunk.new.first == 0) startsSentence
                 else startsSentence(next[hunk.new.first], nextInserted)

@@ -11,8 +11,25 @@ internal data class DictationStep(val id:String,val name:String,val prompt:Strin
 internal data class DictationPlan(val id:String,val name:String,val app:String="",val writer:String="",val deadline:Int=30,
                                   val minimum:Int=0,val steps:List<DictationStep>) {
     val active get()=steps.filter{it.enabled&&it.prompt.isNotBlank()}
-    fun accepts(text:String)=text.isNotBlank()&&text.length<=Rewriter.LONGEST&&active.isNotEmpty()&&
-        text.any{it.isLetter()}&&text.trim().split(Regex("\\s+")).size>=minimum
+    val hasActiveSteps get()=steps.any{it.enabled&&it.prompt.isNotBlank()}
+    fun accepts(text:String)=text.length<=Rewriter.LONGEST&&hasActiveSteps&&text.any{it.isLetter()}&&enoughWords(text)
+    private fun enoughWords(text:String):Boolean {
+        // A nonblank letter-containing transcript always has at least one word segment.
+        if(minimum<=1)return true
+        // Preserve the prior trim().split(Regex("\\s+")) semantics exactly: Kotlin trim
+        // recognizes Unicode whitespace; the default JVM regex splits ASCII whitespace only.
+        var start=0;var end=text.length
+        while(start<end&&text[start].isWhitespace())start++
+        while(end>start&&text[end-1].isWhitespace())end--
+        var words=1;var separating=false
+        for(i in start until end){
+            when(text[i]){
+                ' ','\t','\n','\r','\u000B','\u000C'->separating=true
+                else->if(separating){if(++words>=minimum)return true;separating=false}
+            }
+        }
+        return false
+    }
     val model get()=Writer.entries.firstOrNull{!it.grammarOnly&&it.model.name==writer}
 }
 internal class DictationProcess(context:Context){
@@ -30,7 +47,7 @@ internal class DictationProcess(context:Context){
         if(!enabled)return null
         val all=modes
         return (all.firstOrNull{it.app.isNotBlank()&&it.app==app&&it.id!=GLOBAL}?:all.firstOrNull{it.id==selected}?:all.firstOrNull{it.id==GLOBAL})
-            ?.takeIf{it.active.isNotEmpty()}
+            ?.takeIf{it.hasActiveSteps}
     }
     companion object {
         const val FILE="own.dictation.process"

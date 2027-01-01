@@ -1,3 +1,4 @@
-after: 29979783
-- Better: The suggestion strip keeps only its two or three distinct best entries, using the same stable score order and the actual Space correction independently. Less candidate sorting and allocation.
-- Better: Suggestion-only spelling search reuses the same letter substitution costs and keeps its stable capped search beam using bounded integer ranks. Existing results, output restrictions, cancellation and search budget stay the same.
+after: 29979800
+- Better: Local dictation processing checks ordered-step eligibility without allocating transcript word lists, preserving exact minimum requirements.
+- Better: Read-aloud sentence and breath segmentation avoids copying unread text; the same voice text boundaries are preserved.
+- Better: Dictation learning counts words without temporary lists and reuses edit-distance rows. Existing privacy guards and decision behavior are unchanged.

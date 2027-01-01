@@ -35,14 +35,26 @@ internal class VoiceModel(val id: String, val name: String, val family: String, 
     val room = if (inOneGo) 600_000_000L else 350_000_000L
     fun parts(text: String): List<String> {
         val out = ArrayList<String>()
-        var rest = text
-        while (inOneGo && rest.length > BREATH) {
-            // Where a reader would breathe, if that isn't too soon.
-            val stop = rest.substring(0, BREATH).indexOfLast { it in ",;:.!?)…—–" }.takeIf { it >= BREATH / 3 && rest[it + 1].isWhitespace() }
-                ?: rest.lastIndexOf(' ', BREATH).takeIf { it > 0 } ?: (BREATH - 1)
-            out += rest.substring(0, stop + 1).trim(); rest = rest.substring(stop + 1).trim()
+        var start = 0; var end = text.length
+        while (inOneGo && end - start > BREATH) {
+            // Where a reader would breathe, if that isn't too soon. Keep a window into the
+            // original sentence instead of repeatedly copying its entire unread suffix.
+            var stop = start + BREATH - 1
+            while (stop >= start && text[stop] !in ",;:.!?)…—–") stop--
+            if (stop < start + BREATH / 3 || !text[stop + 1].isWhitespace()) {
+                stop = start + BREATH
+                while (stop > start && text[stop] != ' ') stop--
+                if (stop == start) stop = start + BREATH - 1
+            }
+            var pieceStart = start; var pieceEnd = stop + 1
+            while (pieceStart < pieceEnd && text[pieceStart].isWhitespace()) pieceStart++
+            while (pieceEnd > pieceStart && text[pieceEnd - 1].isWhitespace()) pieceEnd--
+            out += text.substring(pieceStart, pieceEnd)
+            start = stop + 1
+            while (start < end && text[start].isWhitespace()) start++
+            while (end > start && text[end - 1].isWhitespace()) end--
         }
-        if (rest.isNotEmpty()) out += rest
+        if (start < end) out += text.substring(start, end)
         return out
     }
     private companion object { const val BREATH = 80 }

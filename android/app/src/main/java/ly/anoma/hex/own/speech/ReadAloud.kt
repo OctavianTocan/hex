@@ -129,7 +129,7 @@ internal class ReadAloud(private val context: Context, private val text: String,
                     end = if (space > start) space + 1 else start + PIECE
                     if (end < text.length && text[end].isLowSurrogate()) end++
                 }
-                if (text.substring(start, end).any { it.isLetterOrDigit() } || out.isEmpty()) out += start until end
+                if (out.isEmpty() || (start until end).any { text[it].isLetterOrDigit() }) out += start until end
                 else out[out.lastIndex] = out.last().first until end
                 start = end
             }
