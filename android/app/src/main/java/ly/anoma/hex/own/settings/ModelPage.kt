@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -36,7 +38,7 @@ import ly.anoma.hex.speech.ModelStore.State
 import ly.anoma.hex.speech.SpeechPreferences
 
 /** A selected model is pinned. Only Automatic may choose a different engine. */
-internal data class SpeechRoute(val active: String, val reason: String?)
+internal data class SpeechRoute(val active: String, val reason: String?,val automaticId:String?=null)
 
 @Composable
 internal fun speechRoute(preferences: SpeechPreferences): SpeechRoute {
@@ -62,7 +64,8 @@ internal fun speechRoute(preferences: SpeechPreferences): SpeechRoute {
         standard == State.Ready -> R.string.model_whisper
         else -> R.string.model_bundled
     })
-    return SpeechRoute(active, null)
+    val id=when{english&&fast==State.Ready->"parakeet-tdt_ctc-110m";standard==State.Ready->"whisper-small";else->"whisper-tiny.bin"}
+    return SpeechRoute(active, null,id)
 }
 
 /** A model can be selected before download. Only Automatic may substitute another engine. */
@@ -109,14 +112,22 @@ internal fun ModelPage(languageSettings: () -> Unit) {
         if (next == "") Downloading(ModelStore.small, standard, stringResource(R.string.models_auto)) { OneModel.leave(context, Task.Dictation) }
         AutomaticFiles()
     }
-    val (writes, others) = all.partition(::covers)
+    var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    OutlinedTextField(query,{query=it},singleLine=true,label={Label(stringResource(R.string.model_facts_search))},modifier=Modifier.fillMaxWidth().padding(horizontal=8.dp))
+    Label(stringResource(R.string.model_facts_snapshot,ModelCatalogFacts.snapshot(context)),size=12,muted=true,mod=Modifier.padding(horizontal=16.dp))
+    val (compatible, incompatible) = all.partition(::covers)
+    val writes=compatible.filter{ModelCatalogFacts.matches(context,it,query)}
+    val others=incompatible.filter{ModelCatalogFacts.matches(context,it,query)}
     val name = among.joinToString { it.label }
     var place by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     var by by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(ModelOrder.Accuracy) }
     val shown = place.coerceIn(among.indices)
     val language = among[shown]
-    val ranking = remember(language, all, among) { ModelRanking(context, language, all, writes) }
-    if (ranking.picks.isNotEmpty()) {
+    val ranking = remember(language, all, among,chosen,compatible,route.automaticId) { ModelRanking(context,language,all,compatible,route.automaticId,route.active) }
+    if(chosen.isEmpty()&&ModelCatalogFacts.automatic(context,route.automaticId.orEmpty())?.forLanguage(language.code).orEmpty().none{it.group!=null})
+        Label(stringResource(R.string.model_facts_default_not_comparable,route.active),size=13,muted=true,mod=Modifier.padding(horizontal=16.dp))
+    if(query.isNotBlank()&&writes.isEmpty()&&others.isEmpty())Label(stringResource(R.string.model_facts_no_matches),size=14,muted=true,mod=Modifier.padding(16.dp))
+    if (query.isBlank()&&ranking.picks.isNotEmpty()) {
         Label(stringResource(R.string.model_picks, ranking.name), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
         Card(Modifier.selectableGroup()) {
             ranking.picks.groupBy({ it.second }, { it.first }).entries.forEachIndexed { i, (model, best) ->
@@ -144,7 +155,7 @@ internal fun ModelPage(languageSettings: () -> Unit) {
     // They write this language and not the others in use, so choosing one gives those up.
     val (some, rest) = if (options.translate) emptyList<Model>() to others else others.partition { it.writes(language) }
     Group(stringResource(R.string.model_only, ranking.name), ranking.sorted(some, by), chosen, now, next, route, ranking)
-    if (rest.isNotEmpty()) ly.anoma.hex.Fold(R.string.own_model_not, rest.size.toString(), initial = rest.any { it.id == chosen }) {
+    if (rest.isNotEmpty()) ly.anoma.hex.Fold(R.string.own_model_not, rest.size.toString(), initial = query.isNotBlank()||rest.any { it.id == chosen }) {
         Group(null, ranking.sorted(rest, by), chosen, now, next, route, null)
     }
     if (Ears.offered) Card {
@@ -222,6 +233,7 @@ private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, /** What i
         else -> FileStatus(now) + " · " + size
     }
     val record = review(Purpose.Speech, model.id, model.store)
+    val facts=remember(model){ModelCatalogFacts.speech(context,model)}
     Column {
         // The facts to choose by, then only what is unusual about its state.
         val status = when {
@@ -230,12 +242,13 @@ private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, /** What i
             on && state == State.Available -> stringResource(R.string.voice_chosen_pending)
             else -> null
         }
-        val info = listOfNotNull(note + " · " + languages(model), memory(context, model), engine(context, model), status).joinToString("\n")
+        val info = listOfNotNull(note + " · " + languages(model), facts?.summary()?.takeIf(String::isNotBlank),
+            stringResource(R.string.model_facts_ram,size(OwnSpeech.needs(model))),memory(context, model), engine(context, model), status).joinToString("\n")
         if (state == State.Ready) InstalledModel(model.name, if (on) R.string.guide_remove_pin else R.string.guide_remove_file,
             { remove(context, model) }) { Line(model.name, info, on, take) }
         else Line(model.name, info, on, take)
         if (ranking != null) ModelMeasures(ranking, model)
-        SpeechDetails(model, record)
+        SpeechDetails(model, record,ranking?.language)
         if (state == State.Available) Action(stringResource(R.string.one_download, size), take)
         Downloading(model.store, state, model.name) {
             if (after != null) OneModel.leave(context, Task.Dictation) else remove(context, model)

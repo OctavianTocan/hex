@@ -82,7 +82,7 @@
     <string name="model_errors_other">%1$s%% de palabras incorrectas, en otra prueba</string>
     <string name="model_only">%1$s, pero no todos tus idiomas</string>
     <string name="model_order_accuracy">Precisión</string>
-    <string name="model_order_accuracy_detail">Primero los modelos de la misma prueba de %1$s, con los que cometen menos errores arriba. Después, los de otras pruebas, que no se pueden comparar exactamente.</string>
+    <string name="model_order_accuracy_detail">Primero aparecen los modelos de la misma evaluación verificada de %1$s, conjunto de datos y métrica de error. Los demás resultados publicados no se clasifican en comparación con ellos; los desconocidos aparecen al final.</string>
     <string name="model_order_accuracy_few">Hay muy pocos resultados de pruebas de %1$s para comparar. Primero los modelos con resultados, después el recomendado y, por último, el más pequeño.</string>
     <string name="model_order_accuracy_none">No hay resultados de pruebas de %1$s para comparar aquí. Primero el modelo recomendado y después el más pequeño.</string>
     <string name="model_order_size">Tamaño</string>

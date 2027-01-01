@@ -54,7 +54,7 @@ internal fun Comparisons(all: List<Model>) {
 }
 
 @Composable
-private fun Evidence(record: Review?, comparisons: List<Study> = emptyList()) {
+private fun Evidence(record: Review?, comparisons: List<Study> = emptyList(),hasPublished:Boolean=false) {
     val releaseLabel = when (record?.id) {
         "WhisperLargeV3Turbo" -> R.string.guide_announcement
         "GraniteSpeech5" -> R.string.guide_revision
@@ -62,7 +62,7 @@ private fun Evidence(record: Review?, comparisons: List<Study> = emptyList()) {
     }
     Label(record?.release?.let { stringResource(releaseLabel, it) }
         ?: stringResource(R.string.guide_unknown), size = 14)
-    if (comparisons.isEmpty()) Label(stringResource(R.string.guide_unranked), size = 14)
+    if (comparisons.isEmpty()&&!hasPublished) Label(stringResource(R.string.guide_unranked), size = 14)
     if (record != null) {
         record.example?.let {
             Label(stringResource(R.string.guide_example) + "\n" + stringResource(it), size = 14)
@@ -92,7 +92,7 @@ private fun Memory(bytes: Long, enough: Boolean) {
 }
 
 @Composable
-internal fun SpeechDetails(model: Model, record: Review?) {
+internal fun SpeechDetails(model: Model, record: Review?,language:DictationLanguage?=null) {
     val context = LocalContext.current
     val comparisons = studies.filter { model.id in it.wer && it.current(Models.all(context)) }
     GuideDetails {
@@ -106,7 +106,9 @@ internal fun SpeechDetails(model: Model, record: Review?) {
             Label(stringResource(R.string.guide_mixed), size = 14)
         Label(stringResource(R.string.guide_pin), size = 14)
         Memory(OwnSpeech.needs(model), OwnSpeech.holds(model) || OwnSpeech.fits(context, model))
-        Evidence(record, comparisons)
+        val facts=ModelCatalogFacts.speech(context,model)
+        Evidence(record, comparisons,facts?.benchmarks?.isNotEmpty()==true)
+        ArtifactDetails(facts,language?.code)
     }
 }
 
@@ -146,6 +148,7 @@ internal fun AutomaticFiles() {
             val state by store.state.collectAsState()
             Label(stringResource(title) + "\n" + FileStatus(state), size = 14)
             Evidence(review(Purpose.Speech, id, store))
+            ArtifactDetails(ModelCatalogFacts.automatic(LocalContext.current,id))
         }
     }
 }

@@ -17,6 +17,7 @@ import ly.anoma.hex.own.GrammarEdits
 import ly.anoma.hex.own.MeetingVoices
 import ly.anoma.hex.own.ModelOrder
 import ly.anoma.hex.own.ModelRanking
+import ly.anoma.hex.own.ModelCatalogFacts
 import ly.anoma.hex.own.Models
 import ly.anoma.hex.own.PersonalFixes
 import ly.anoma.hex.own.Settling
@@ -195,10 +196,13 @@ internal object Words {
             val same = order.filter { ranking.errors(it)?.same == true }
             if (same.map { ranking.errors(it)!!.percent }.zipWithNext().any { (a, b) -> a > b }) wrong("Models aren't in the order of their errors", how())
             if (order.any { ranking.accuracy(it) != null && ranking.errors(it)?.same != true }) wrong("A bar compares figures from different tests", how())
-            if (able.any { model -> ranking.errors(model) != null && model.test?.language != language.code && studies.none { it.language == language.code && model.id in it.wer } }) wrong("A figure from another language is shown", how())
-            val studied = studies.firstOrNull { it.language == language.code }
-            val tests = same.map { model -> if (studied != null && studied.current(only) && model.id in studied.wer) "study" else model.test?.dataset }
-            if (tests.distinct().size > 1 || null in tests) wrong("Figures from different tests are compared", "${how()}: $tests")
+            if (able.any { model -> ranking.errors(model) != null && model.test?.language != language.code && studies.none { it.language == language.code && model.id in it.wer && it.current(only) } && ModelCatalogFacts.speech(phone,model)?.forLanguage(language.code).orEmpty().none{it.percent==ranking.errors(model)?.percent} }) wrong("A figure from another language or pin is shown", how())
+            val tests=same.map{ranking.errors(it)?.group}
+            if(tests.distinct().size>1||null in tests)wrong("Figures from different sources or error metrics are compared", "${how()}: $tests")
+            for(model in same){val rate=ranking.errors(model)!!;val reviewed=studies.any{it.language==language.code&&it.current(only)&&it.wer[model.id]?.toDoubleOrNull()==rate.percent&&rate.group=="reviewed:${it.source}:${it.language}"}
+                val published=ModelCatalogFacts.speech(phone,model)?.forLanguage(language.code).orEmpty().any{it.group==rate.group&&it.percent==rate.percent&&(it.metric=="CER")==rate.letters}
+                if(!reviewed&&!published)wrong("Comparable figure lacks exact source/language/metric evidence",how())
+            }
             for (model in able) if (R.string.own_badge_accurate in ranking.badges(model) && (ranking.errors(model)?.same != true || same.any { ranking.errors(it)!!.percent < ranking.errors(model)!!.percent })) wrong("A model is called the most accurate and isn't", how())
             for (by in ModelOrder.entries) if (ranking.sorted(able, by).toSet() != able.toSet()) wrong("Ordering loses a model", how())
         }

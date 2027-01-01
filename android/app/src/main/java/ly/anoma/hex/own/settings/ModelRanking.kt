@@ -32,39 +32,68 @@ import kotlin.math.sqrt
 internal enum class ModelOrder(val title: Int, val detail: Int) {
     Accuracy(R.string.model_order_accuracy, R.string.model_order_accuracy_detail),
     Speed(R.string.model_order_speed, R.string.model_order_speed_detail),
-    Size(R.string.model_order_size, R.string.model_order_size_detail)
+    Size(R.string.model_order_size, R.string.model_order_size_detail),
+    Popularity(R.string.model_order_popularity,R.string.model_order_popularity_detail)
 }
 
 /** One language's models, in an order that can be told. Only figures from one and the same test are compared, so those models
  * come first, then those with a figure from another test for [language], then those without one. */
 internal class ModelRanking(context: Context, val language: DictationLanguage, models: List<Model>,
                             /** The ones that can be recommended as they are: they write every language in use. */
-                            offered: List<Model>) {
+                            offered: List<Model>,automaticId:String?=null,private val automaticName:String?=null) {
     /** [same]: from the test this language is ordered by. */
-    data class Errors(val percent: Double, val same: Boolean, val letters: Boolean)
+    data class Errors(val percent: Double,val same:Boolean,val letters:Boolean,val dataset:String?,val group:String?)
+    data class Difference(val current:Double,val candidate:Double,val dataset:String,val metric:String,val reference:String) {
+        val points get()=current-candidate
+        val relative get()=if(current>0)points/current*100.0 else null
+    }
     val name: String = java.util.Locale.forLanguageTag(language.code).getDisplayLanguage(java.util.Locale.getDefault()).ifBlank { language.label }
     private val able = models.filter { it.writes(language) }
     private val advised: List<Pair<Model, Badge>> = Models.advice(context, language)
-    // A reviewed comparison, while its files are the reviewed ones, else the named test that most models share.
-    private val study = studies.firstOrNull { it.language == language.code && it.current(models) }
-    private val shared = if (study != null) null else able.mapNotNull { it.test?.takeIf { test -> test.language == language.code }?.dataset }
-        .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-    private val rates = able.mapNotNull { model -> find(model)?.let { model.id to it } }.toMap()
-    private val best = rates.values.filter { it.same }.takeIf { it.size > 1 }?.minOf { it.percent }
-    val compared get() = best != null
-    val measured get() = rates.isNotEmpty()
-    private val open = offered.filter { it in able }
-    private val fastest = able.mapNotNull { it.speed }.maxOrNull()
-
-    private fun find(model: Model): Errors? {
-        study?.wer?.get(model.id)?.let { return Errors(it.toDouble(), true, false) }
-        val test = model.test?.takeIf { it.language == language.code } ?: return null
-        return model.errors?.let { Errors(it, test.dataset != null && test.dataset == shared, test.letters) }
+    private val facts=able.associateWith{ModelCatalogFacts.speech(context,it)}
+    // Existing reviewed, pinned comparisons remain primary. Otherwise use only
+    // exact-quant cards from the same reported evaluator schema, language and metric.
+    private val study=studies.firstOrNull{it.language==language.code&&it.current(models)}
+    private val published=facts.mapValues{(_,record)->record?.forLanguage(language.code).orEmpty()}
+    private val shared=if(study!=null)null else published.values.flatten().mapNotNull{it.group}.groupingBy{it}.eachCount().entries
+        .filter{it.value>1}.sortedWith(compareByDescending<Map.Entry<String,Int>>{it.value}.thenBy{it.key}).firstOrNull()?.key
+    private val rates=able.mapNotNull{model->find(model)?.let{model.id to it}}.toMap()
+    private val best=rates.values.filter{it.same}.takeIf{it.size>1}?.minOf{it.percent}
+    val compared get()=best!=null
+    val measured get()=rates.isNotEmpty()
+    private val open=offered.filter{it in able}
+    private val fastest=able.mapNotNull{it.speed}.maxOrNull()
+    private val selected=models.firstOrNull{it.id==Models.chosen(context)}
+    private val automatic=if(Models.chosen(context).isEmpty())automaticId?.let{ModelCatalogFacts.automatic(context,it)}?.forLanguage(language.code).orEmpty()else emptyList()
+    private fun find(model:Model):Errors? {
+        val reviewed=study
+        if(reviewed!=null)reviewed.wer[model.id]?.let{return Errors(it.toDouble(),true,false,null,"reviewed:${reviewed.source}:${reviewed.language}")}
+        val samples=published[model].orEmpty()
+        val exact=samples.firstOrNull{it.group!=null&&it.group==shared}?:samples.firstOrNull{it.dataset=="FLEURS"}?:samples.firstOrNull()
+        if(exact!=null)return Errors(exact.percent,exact.group!=null&&exact.group==shared,exact.metric=="CER",exact.dataset,exact.group)
+        // Historical catalog values without an identical named evaluation source
+        // remain useful context, never a shared denominator or numerical ranking.
+        val test=model.test?.takeIf{it.language==language.code}?:return null
+        return model.errors?.let{Errors(it,false,test.letters,test.dataset,null)}
     }
-
-    fun errors(model: Model) = rates[model.id]
-    fun accuracy(model: Model) = errors(model)?.takeIf { it.same }?.let { rate -> best?.let { (it / rate.percent).toFloat() } }
-    fun speed(model: Model) = model.speed?.let { sqrt(it.toFloat() / fastest!!) }
+    fun errors(model:Model)=rates[model.id]
+    fun accuracy(model:Model)=errors(model)?.takeIf{it.same}?.let{rate->best?.let{if(rate.percent==0.0)1f else (it/rate.percent).toFloat()}}
+    fun speed(model:Model)=model.speed?.takeIf{it>0}?.let{fastest?.takeIf{n->n>0}?.let{top->sqrt(it.toFloat()/top)}}
+    fun popularity(model:Model)=facts[model]?.sourcePopularity?.likes
+    fun againstSelected(model:Model):Difference? {
+        val current=selected
+        if(current?.id==model.id)return null
+        if(current!=null){
+            val a=errors(current);val b=errors(model)
+            if(a!=null&&b!=null&&a.group!=null&&a.group==b.group&&a.letters==b.letters)
+                return Difference(a.percent,b.percent,b.dataset?:"reviewed",if(b.letters)"CER" else "WER",current.name)
+        }
+        val reference=if(current!=null)published[current].orEmpty()else automatic
+        val name=current?.name?:automaticName?:return null
+        for(candidate in published[model].orEmpty())for(actual in reference)if(candidate.comparable(actual))
+            return Difference(actual.percent,candidate.percent,candidate.dataset,candidate.metric,name)
+        return null
+    }
 
     private val advice: List<String> = advised.map { it.first.id }
     private fun place(model: Model): Int = advice.indexOf(model.id).let { if (it < 0) advice.size else it }
@@ -86,11 +115,12 @@ internal class ModelRanking(context: Context, val language: DictationLanguage, m
     fun badges(model: Model) = firsts.filter { (_, level) -> level.any { it.id == model.id } }.map { it.first }
 
     fun sorted(models: List<Model>, by: ModelOrder): List<Model> {
-        val accurate = compareBy<Model>({ errors(it)?.same != true }, { errors(it)?.percent ?: Double.MAX_VALUE }, { it.id != recommended }, { it.bytes })
+        val accurate = compareBy<Model>({ errors(it)?.same != true }, { errors(it)?.takeIf{rate->rate.same}?.percent ?: Double.MAX_VALUE }, { errors(it)==null }, { it.id != recommended }, { it.bytes })
         return models.sortedWith(when (by) {
             ModelOrder.Accuracy -> accurate
             ModelOrder.Speed -> compareByDescending<Model> { it.speed ?: 0 }.then(accurate)
             ModelOrder.Size -> compareBy<Model> { it.bytes }.then(accurate)
+            ModelOrder.Popularity -> compareByDescending<Model>{popularity(it)?:-1L}.then(accurate)
         })
     }
 }
@@ -122,13 +152,21 @@ internal fun Badges(titles: List<Int>) {
 
 @Composable
 internal fun ModelMeasures(ranking: ModelRanking, model: Model) {
-    val number = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1; minimumFractionDigits = 1 }
+    val number = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2; minimumFractionDigits = 1 }
     val errors = ranking.errors(model)
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Badges(ranking.badges(model))
-        if (errors != null) Measure(R.string.model_order_accuracy, ranking.accuracy(model), number.format(errors.percent).let {
-            stringResource(if (errors.letters) R.string.model_errors_letters else if (errors.same || !ranking.compared) R.string.model_errors else R.string.model_errors_other, it)
-        })
+        if(errors!=null) {
+            val reported=if(errors.dataset!=null)stringResource(R.string.model_facts_test_row,if(errors.letters)"CER" else "WER",number.format(errors.percent),errors.dataset,ranking.language.code.uppercase(java.util.Locale.ROOT))
+                else number.format(errors.percent).let{stringResource(if(errors.letters)R.string.model_errors_letters else if(errors.same||!ranking.compared)R.string.model_errors else R.string.model_errors_other,it)}
+            Measure(R.string.model_order_accuracy,ranking.accuracy(model),reported)
+        }
+        ranking.againstSelected(model)?.let{comparison->
+            val points=number.format(kotlin.math.abs(comparison.points));val relative=comparison.relative?.let{number.format(kotlin.math.abs(it))}
+            val dataset=if(comparison.dataset=="reviewed")stringResource(R.string.model_facts_reviewed)else comparison.dataset
+            Label(stringResource(when{comparison.points>0->R.string.model_facts_better;comparison.points<0->R.string.model_facts_worse;else->R.string.model_facts_equal},points,comparison.metric,dataset,comparison.reference),size=13,muted=true)
+            if(relative!=null&&comparison.points!=0.0)Label(stringResource(if(comparison.points>0)R.string.model_facts_relative_better else R.string.model_facts_relative_worse,relative),size=12,muted=true)
+        }
         if (model.speed != null) Measure(R.string.model_order_speed, ranking.speed(model), stringResource(R.string.model_speed, model.speed))
     }
 }

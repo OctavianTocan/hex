@@ -2,7 +2,7 @@
     <string name="model_picks">Best for %1$s</string>
     <string name="model_smallest">Smallest</string>
     <string name="model_order_accuracy">Accuracy</string>
-    <string name="model_order_accuracy_detail">Models from the same %1$s test come first, the fewest mistakes on top. Then those from other tests, which can’t be compared exactly.</string>
+    <string name="model_order_accuracy_detail">Models from the same verified %1$s evaluation source, dataset and error metric come first. Other reported results are not ranked against them; unknown results come last.</string>
     <string name="model_order_accuracy_few">There are too few %1$s test results to compare. Models with one come first, then the recommended one, then the smallest.</string>
     <string name="model_order_accuracy_none">There are no %1$s test results to compare here. The recommended model comes first, then the smallest.</string>
     <string name="model_only">%1$s, but not all your languages</string>

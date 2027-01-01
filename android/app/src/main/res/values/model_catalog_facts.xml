@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_facts_params_b">%1$sB parameters</string>
+    <string name="model_facts_params_m">%1$sM parameters</string>
+    <string name="model_facts_params_unknown">Exact parameter count not reported for this file.</string>
+    <string name="model_facts_source_likes">%1$s source likes</string>
+    <string name="model_facts_likes">%1$s likes</string>
+    <string name="model_facts_downloads">%1$s downloads in 30 days</string>
+    <string name="model_facts_all_time">%1$s total downloads</string>
+    <string name="model_facts_upstream">Upstream model source</string>
+    <string name="model_facts_artifact_repo">Download repository</string>
+    <string name="model_facts_repo_created">Repository created %1$s</string>
+    <string name="model_facts_snapshot">Public metadata snapshot %1$s (UTC)</string>
+    <string name="model_facts_pinned_source">Exact artifact revision</string>
+    <string name="model_facts_popularity_note">Likes and download requests belong to a whole Hugging Face repository, not a particular file, number of users, or quality score. Variants from the same repository share these counts. Repository creation is not necessarily a model release date.</string>
+    <string name="model_facts_missing">No verified public metadata for this exact file revision.</string>
+    <string name="model_facts_architecture">Architecture: %1$s</string>
+    <string name="model_facts_license">Published license: %1$s</string>
+    <string name="model_facts_no_exact_test">No published result for this exact quantization in the selected language.</string>
+    <string name="model_facts_exact_tests">Published exact-quantization tests</string>
+    <string name="model_facts_test_row">%1$s %2$s%% · %3$s · %4$s</string>
+    <string name="model_facts_test_note">Reported by the pinned artifact card. Compare only the same evaluation source, language, dataset and error metric. FLEURS split is not assumed where the card does not specify it. These are not H4X phone measurements.</string>
+    <string name="model_facts_rtf">Computer speed reported by the card</string>
+    <string name="model_facts_rtf_note">Raw RTF fields from the published card. The exact quantization of these hardware results is not specified; neither phone speed nor a fair cross-model ranking is inferred.</string>
+    <string name="model_order_popularity">Source likes</string>
+    <string name="model_order_popularity_detail">Source-repository likes from the dated snapshot, not quality. Conversions without a verified source popularity count are last.</string>
+    <string name="model_facts_search">Search names, languages or model types</string>
+    <string name="model_facts_no_matches">No models match this search.</string>
+    <string name="model_facts_ram">Estimated runtime memory: %1$s</string>
+    <string name="model_facts_reviewed">reviewed comparison</string>
+    <string name="model_facts_better">%1$s fewer %2$s percentage points than %4$s · %3$s</string>
+    <string name="model_facts_worse">%1$s more %2$s percentage points than %4$s · %3$s</string>
+    <string name="model_facts_equal">%1$s difference in %2$s from %4$s · %3$s</string>
+    <string name="model_facts_relative_better">%1$s%% fewer reported errors relative to the reference model</string>
+    <string name="model_facts_relative_worse">%1$s%% more reported errors relative to the reference model</string>
+    <string name="model_facts_default_not_comparable">No verified same-test reference for the current Automatic route (%1$s).</string>
+</resources>
