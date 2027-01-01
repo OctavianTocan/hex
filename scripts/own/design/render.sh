@@ -32,8 +32,9 @@ write shapes BuddyShapeFilm
 write viewports BuddyViewportFilm
 if [[ "$mode" == burst || "$mode" == all ]]; then mkdir -p "$out/burst"; render BuddyFilm "$out/burst" burst; render BuddyFilm "$out/burst" delete; fi
 if [[ "$mode" == matched || "$mode" == all ]]; then
-    mkdir -p "$out/matched/cards" "$out/matched/keyboard"
+    mkdir -p "$out/matched/cards" "$out/matched/onset" "$out/matched/keyboard"
     render BuddyGalleryMatchedFilm "$out/matched/cards"
+    render BuddyGalleryMatchedFilm "$out/matched/onset" onset
     render BuddyMatchedFilm "$out/matched/keyboard"
 fi
 if [[ "$mode" == films || "$mode" == all ]]; then
