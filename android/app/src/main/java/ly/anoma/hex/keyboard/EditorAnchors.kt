@@ -30,7 +30,8 @@ internal class EditorAnchors {
     var swipeAnchor: String? = null
     fun sameAnchor(anchor: String?, current: String): Boolean {
         if (anchor == null) return false
-        return if (anchor.length >= 64 && current.length >= 64) anchor.takeLast(64) == current.takeLast(64)
+        return if (anchor.length >= 64 && current.length >= 64 && (anchor.length > 64 || current.length > 64))
+            anchor.regionMatches(anchor.length - 64, current, current.length - 64, 64)
         else anchor == current
     }
 
