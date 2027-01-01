@@ -412,7 +412,10 @@ public final class BuddyArt {
             float flex=lookX*.065f*exert+flap*.055f*i;
             float topX=i*.46f+flex,topY=-1.05f+.058f*exert*i*lookX;
             detail.reset().m(i*.23f,-.63f).q(i*.24f+flex*.45f,-.90f,topX,topY);
-            c.stroke(detail,0xff352e3d,.058f,1);c.dot(topX,topY,.075f,0xff372b3b,1);c.dot(topX-.021f,topY-.029f,.019f,WHITE,.74f);
+            // Keep the black antennae recognizable even on a bare dark
+            // material, with a delicate translucent rim, not a white plate.
+            c.stroke(detail,0xffd7c6de,.092f,.64f);c.stroke(detail,0xff352e3d,.058f,1);
+            c.dot(topX,topY,.094f,0xffd7c6de,.58f);c.dot(topX,topY,.075f,0xff372b3b,1);c.dot(topX-.021f,topY-.029f,.019f,WHITE,.74f);
         }
         // The reference's golden body is a plump little oval (about 36×28px
         // at matched 390px scale), with the slim wings/antennae kept separate.
