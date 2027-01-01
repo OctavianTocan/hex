@@ -22,16 +22,19 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
-import android.view.animation.PathInterpolator
+import android.view.animation.LinearInterpolator
+import android.graphics.Rect
+import android.graphics.RectF
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.ScrollView
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.ViewCompat
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.FloatingAnchor
-import ly.anoma.hex.keyboard.FloatingDrag
+import ly.anoma.hex.keyboard.ButtonFeel
 import ly.anoma.hex.keyboard.FloatingLook
 import ly.anoma.hex.keyboard.PillPlacement
 import ly.anoma.hex.overlayWindowContext
@@ -49,7 +52,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     private val mask=WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.mandatorySystemGestures()
     private val root=object:FrameLayout(context){
         override fun dispatchTouchEvent(event:MotionEvent):Boolean {
-            if(event.actionMasked==MotionEvent.ACTION_OUTSIDE){if(expanded)collapse();return false}
+            if(event.actionMasked==MotionEvent.ACTION_OUTSIDE){if(expanded){cancel();collapse()};return false}
             return super.dispatchTouchEvent(event)
         }
     }
@@ -65,90 +68,148 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         // maximum. This one decorative layer is below that limit (not a security bypass).
         alpha=if(Build.VERSION.SDK_INT>=31)(context.getSystemService(InputManager::class.java)?.maximumObscuringOpacityForTouch?:.8f)*.95f else .76f
     }
-    private val drag=FloatingDrag();private val wait=FloatingLook.holdWait(ViewConfiguration.getLongPressTimeout().toLong());private val slop=ViewConfiguration.get(context).scaledTouchSlop
+    private val gesture=AnywhereGesture();private val wait=FloatingLook.holdWait(ViewConfiguration.getLongPressTimeout().toLong());private val slop=ViewConfiguration.get(context).scaledTouchSlop
     private var area:PillPlacement.Area?=null;private var box:PillPlacement.Box?=null
     private var placed:PillPlacement.Box?=null;private var menuPlaced:PillPlacement.Box?=null
     private var expanded=false;private var closing=false
     private var lastPlan:AnywhereFan.Plan?=null;private var lastActions=emptyList<AnywhereAction>()
     private var bodyPaint=emptyList<Int>();private var cluster:View?=null
     private data class Target(val view:View,val frame:WindowManager.LayoutParams,val bounds:PillPlacement.Box,var touchable:Boolean=false)
+    private data class TileFace(val view:LinearLayout,val face:GradientDrawable,val icon:PhoneGlyphView,val text:TextView,var selected:Float=0f)
     private val petals=ArrayList<Target>(4)
-    private var animation:ValueAnimator?=null;private var share=0f
+    private val faces=ArrayList<TileFace>(4)
+    private var animation:ValueAnimator?=null;private var selectionAnimation:ValueAnimator?=null
+    private var share=0f;private var effect=0f;private var spatialShare=0f
+    private var hovered:Int?=null
     private var mounted=false;private var menuMounted=false
     private val bodyView=PhoneGlyphView(context,R.drawable.ic_own_anywhere).apply {
         scaleType=ImageView.ScaleType.CENTER_INSIDE;isFocusable=true;isClickable=true;elevation=dp(3).toFloat()
-        setOnClickListener{if(expanded)collapse()else{expanded=true;layout(true,true)}}
+        setOnClickListener{if(expanded)collapse()else expand()}
         setOnTouchListener(::touch)
     }
-    init{root.addView(bodyView,FrameLayout.LayoutParams(-1,-1));root.setOnClickListener{if(expanded)collapse()}}
+    init{
+        root.addView(bodyView,FrameLayout.LayoutParams(-1,-1));root.setOnClickListener{if(expanded)collapse()}
+        fun movement(id:Int,dx:Int,dy:Int){ViewCompat.addAccessibilityAction(bodyView,context.getString(id)){_,_->nudge(dx,dy)}}
+        movement(R.string.pill_up,0,-32);movement(R.string.pill_down,0,32)
+        movement(R.string.pill_left,-32,0);movement(R.string.pill_right,32,0)
+        ViewCompat.addAccessibilityAction(bodyView,context.getString(R.string.anywhere_reset_position)){_,_->cancel();dropMenu();look.reset();layout(false);true}
+    }
     private var heldView:View?=null
-    private val held=Runnable{if(drag.hold(SystemClock.uptimeMillis(),wait)){heldView?.isPressed=false;heldView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)}}
+    private val held=Runnable{if(gesture.hold(SystemClock.uptimeMillis(),wait))beginMarking()}
     // addView has accepted ownership before the asynchronous View attachment callback. Repeated state
     // notifications must update that same window, not attempt a second registration during first traversal.
     private var changing=false
     val showing get()=mounted
     private fun color(id:Int)=PhoneLook.color(context,id)
-    private fun surface(accent:Boolean)=GradientDrawable().apply {
-        shape=GradientDrawable.OVAL;setColor(color(if(accent)R.color.accent else R.color.sheet));setStroke(dp(1),color(R.color.rule))
+    private fun surface()=GradientDrawable().apply {
+        shape=GradientDrawable.RECTANGLE;setColor(color(R.color.accent));cornerRadius=dp(60).toFloat()
+        setStroke(dp(1),ColorUtils.blendARGB(color(R.color.accent),color(R.color.accent_ink),.14f))
         alpha=(255*look.opacity/100f).roundToInt()
     }
-    private fun childParams(box:PillPlacement.Box)=FrameLayout.LayoutParams(box.w,box.h).apply{leftMargin=box.x;topMargin=box.y}
+    private fun neutral()=ColorUtils.blendARGB(color(R.color.sheet),color(R.color.ink),.045f)
     private fun rounding(radius:Int,tint:Int)=GradientDrawable().apply{cornerRadius=dp(radius).toFloat();setColor(tint)}
 
-    /** One shared painted cluster, not separate white labels and floating circles. The real tiles still own touches. */
+    /** The bloom originates in the actual launcher. A moving, translucent lobe shell is painted in one
+     * non-touchable window, then handed off to the real, fixed action target. No default white spokes. */
     private fun backdrop(plan:AnywhereFan.Plan):View=object:View(context){
         private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
-        private val hole=Path()
-        // Construct one outlined union once per geometry, including the stems. A solid surface is
-        // still distinguishable when the launcher is over an app using exactly the same sheet color.
-        private val shape=Path().apply{
-            val line=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=dp(18).toFloat();strokeCap=Paint.Cap.ROUND}
-            val b=plan.body;val x=b.x+b.w/2f;val y=b.y+b.h/2f
-            fun join(tile:PillPlacement.Box,radius:Int){
-                val stem=Path().apply{moveTo(x,y);lineTo(tile.x+tile.w/2f,tile.y+tile.h/2f)}
-                val thick=Path();line.getFillPath(stem,thick);op(thick,Path.Op.UNION)
-                val round=Path().apply{addRoundRect(tile.x.toFloat(),tile.y.toFloat(),(tile.x+tile.w).toFloat(),(tile.y+tile.h).toFloat(),dp(radius).toFloat(),dp(radius).toFloat(),Path.Direction.CW)}
-                op(round,Path.Op.UNION)
-            }
-            val panel=plan.panel
-            if(panel!=null)join(panel,18)else plan.tiles.forEach{join(it,17)}
-        }
+        private val path=Path();private val rect=RectF()
         override fun onDraw(canvas:Canvas){
             super.onDraw(canvas)
             val b=plan.body;val cx=b.x+b.w/2f;val cy=b.y+b.h/2f
-            hole.reset();hole.addCircle(cx,cy,minOf(b.w,b.h)/2f*bodyScale(share),Path.Direction.CW)
-            val save=canvas.save();canvas.clipOutPath(hole)
-            val grow=.72f+.28f*share;canvas.scale(grow,grow,cx,cy)
-            val sheet=color(R.color.sheet);val ink=color(R.color.ink)
-            paint.style=Paint.Style.FILL;paint.color=ColorUtils.blendARGB(sheet,ink,.09f);paint.alpha=(255*look.opacity/100f).roundToInt()
-            canvas.drawPath(shape,paint)
-            paint.style=Paint.Style.STROKE;paint.strokeWidth=dp(1).toFloat();paint.color=ColorUtils.blendARGB(sheet,ink,.24f);paint.alpha=(255*look.opacity.coerceAtLeast(70)/100f).roundToInt()
-            canvas.drawPath(shape,paint);canvas.restoreToCount(save)
+            val travel=spatialShare.coerceIn(0f,1f)
+            val grown=(1f+.24f*(spatialShare-1f).coerceIn(0f,.16f))
+            val alpha=look.opacity/100f
+            // Separate spatial and effect progress: opacity never overshoots, the silhouette can gently spring.
+            val points=plan.panel?.let{listOf(it)}?:plan.tiles
+            for((i,one) in points.withIndex()){
+                val tx=one.x+one.w/2f;val ty=one.y+one.h/2f
+                val x=cx+(tx-cx)*travel;val y=cy+(ty-cy)*travel
+                val size=(.26f+.74f*travel)*grown
+                val handoff=targetProgress(i)
+                paint.style=Paint.Style.FILL;paint.color=if(hovered==i)color(R.color.accent)else neutral()
+                paint.alpha=(255*alpha*effect*(1f-handoff)).roundToInt().coerceIn(0,255)
+                rect.set(x-one.w*size/2,y-one.h*size/2,x+one.w*size/2,y+one.h*size/2)
+                canvas.drawRoundRect(rect,dp(22)*size,dp(22)*size,paint)
+            }
+            // A slim orbit joins the petals without filling the underlying app's usable space.
+            if(plan.tiles.size>1&&!plan.scroll){
+                path.reset();plan.tiles.forEachIndexed{i,v->
+                    val x=cx+(v.x+v.w/2f-cx)*travel;val y=cy+(v.y+v.h/2f-cy)*travel
+                    if(i==0)path.moveTo(x,y)else{
+                        val prev=plan.tiles[i-1];val px=cx+(prev.x+prev.w/2f-cx)*travel;val py=cy+(prev.y+prev.h/2f-cy)*travel
+                        val midX=(px+x)/2f;val midY=(py+y)/2f
+                        path.quadTo(midX+(cx-midX)*.12f,midY+(cy-midY)*.12f,x,y)
+                    }
+                }
+                paint.style=Paint.Style.STROKE;paint.strokeWidth=dp(3).toFloat();paint.color=color(R.color.accent)
+                paint.alpha=(90*alpha*effect).roundToInt();canvas.drawPath(path,paint)
+            }
+            // A single short curved highlight leads from the source toward the current choice, only while marking.
+            val selected=hovered?.let{plan.tiles.getOrNull(it)}
+            if(selected!=null&&gesture.mode==AnywhereGesture.Mode.Marking){
+                val x=selected.x+selected.w/2f;val y=selected.y+selected.h/2f
+                val dx=x-cx;val dy=y-cy;val length=hypot(dx,dy).coerceAtLeast(1f)
+                val start=minOf(b.w,b.h)*bodyScale(share)/2f;val finish=(length-minOf(selected.w,selected.h)/2f).coerceAtLeast(start)
+                path.reset();path.moveTo(cx+dx*start/length,cy+dy*start/length);path.lineTo(cx+dx*finish/length,cy+dy*finish/length)
+                paint.style=Paint.Style.STROKE;paint.strokeWidth=dp(5).toFloat();paint.color=color(R.color.accent)
+                paint.alpha=(180*alpha*effect).roundToInt();canvas.drawPath(path,paint)
+            }
         }
     }.apply{importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO;isClickable=false;isFocusable=false}
 
-    private fun tile(action:AnywhereAction,list:Boolean=false)=LinearLayout(context).apply{
-        orientation=if(list)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription=context.getString(action.title)
-        setPadding(dp(4),dp(3),dp(4),dp(3))
-        val tinted=rounding(17,ColorUtils.blendARGB(color(R.color.sheet),color(R.color.ink),.09f)).apply{alpha=(255*look.opacity/100f).roundToInt()}
-        background=RippleDrawable(ColorStateList.valueOf(color(R.color.pressed)),tinted,rounding(17,color(R.color.sheet)))
-        setOnClickListener{if(expanded&&!closing&&share>=.98f){collapse();choose(action)}}
-        addView(PhoneGlyphView(context,action.icon).apply{
+    private fun tile(action:AnywhereAction,list:Boolean=false):LinearLayout {
+        val view=LinearLayout(context).apply{
+            orientation=if(list)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription=context.getString(action.title)
+            setPadding(dp(7),dp(5),dp(7),dp(5))
+        }
+        val tinted=rounding(22,neutral()).apply{
+            setStroke(dp(1),ColorUtils.blendARGB(color(R.color.sheet),color(R.color.ink),.18f));alpha=(255*look.opacity/100f).roundToInt()
+        }
+        view.background=RippleDrawable(ColorStateList.valueOf(color(R.color.pressed)),tinted,rounding(22,color(R.color.sheet)))
+        view.setOnClickListener{if(expanded&&!closing&&gesture.mode!=AnywhereGesture.Mode.Marking&&effect>=.68f)commit(action)}
+        val icon=PhoneGlyphView(context,action.icon).apply{
             imageTintList=ColorStateList.valueOf(color(R.color.ink));scaleType=ImageView.ScaleType.CENTER_INSIDE
             importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        },LinearLayout.LayoutParams(dp(23),dp(23)))
-        addView(TextView(context).apply{
-            useInter(550);textSize=12f;gravity=if(list)Gravity.START or Gravity.CENTER_VERTICAL else Gravity.CENTER
+        }
+        view.addView(icon,LinearLayout.LayoutParams(dp(23),dp(23)))
+        val label=TextView(context).apply{
+            useInter(600);textSize=12f;gravity=if(list)Gravity.START or Gravity.CENTER_VERTICAL else Gravity.CENTER
             maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;includeFontPadding=false
             setText(action.title);setTextColor(color(R.color.ink));importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            if(list)setPadding(dp(9),0,0,0)else setAutoSizeTextTypeUniformWithConfiguration(10,12,1,android.util.TypedValue.COMPLEX_UNIT_SP)
-        },if(list)LinearLayout.LayoutParams(0,-1,1f)else LinearLayout.LayoutParams(-1,0,1f))
+            if(list)setPadding(dp(9),0,0,0)else setAutoSizeTextTypeUniformWithConfiguration(11,12,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
+        view.addView(label,if(list)LinearLayout.LayoutParams(0,-1,1f)else LinearLayout.LayoutParams(-1,0,1f))
+        faces.add(TileFace(view,tinted,icon,label));return view
+    }
+    private fun paintFace(face:TileFace,value:Float){
+        face.selected=value
+        face.face.setColor(ColorUtils.blendARGB(neutral(),color(R.color.accent),value))
+        face.face.cornerRadius=dp(22).toFloat()+dp(8)*value
+        face.face.setStroke(dp(1),ColorUtils.blendARGB(ColorUtils.blendARGB(color(R.color.sheet),color(R.color.ink),.18f),color(R.color.accent),value))
+        val ink=ColorUtils.blendARGB(color(R.color.ink),color(R.color.accent_ink),value)
+        face.icon.imageTintList=ColorStateList.valueOf(ink);face.text.setTextColor(ink)
+    }
+    private fun select(index:Int?,haptic:Boolean=true){
+        if(hovered==index)return
+        hovered=index;cluster?.invalidate()
+        if(index!=null&&haptic)ButtonFeel.hold(context)
+        val old=selectionAnimation;selectionAnimation=null;old?.cancel()
+        val initial=faces.map{it.selected}
+        if(!motion()){faces.forEachIndexed{i,face->paintFace(face,if(i==index)1f else 0f)};return}
+        val anim=ValueAnimator.ofFloat(0f,1f).apply{
+            duration=145L;interpolator=LinearInterpolator()
+            addUpdateListener{a->val f=AnywhereMotion.effects((a.animatedValue as Float)*.145f)
+                faces.forEachIndexed{i,face->val from=initial.getOrElse(i){0f};paintFace(face,from+((if(i==index)1f else 0f)-from)*f)} }
+            addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(anim:Animator){if(selectionAnimation===anim){selectionAnimation=null;faces.forEachIndexed{i,v->paintFace(v,if(i==index)1f else 0f)}}}})
+        }
+        selectionAnimation=anim;anim.start()
     }
 
     private fun buildMenu(plan:AnywhereFan.Plan,absolute:PillPlacement.Box,animate:Boolean){
-        stopAnimation();retireMenuWindows();share=if(animate&&motion())0f else 1f
-        val sheet=backdrop(plan);setFrame(visualParams,absolute);sheet.alpha=share
+        stopAnimation();retireMenuWindows();share=if(animate&&motion())0f else 1f;effect=share;spatialShare=share
+        val sheet=backdrop(plan);setFrame(visualParams,absolute);sheet.alpha=1f
         windows.addView(sheet,visualParams);cluster=sheet;menuMounted=true;menuPlaced=absolute
         fun target(view:View,b:PillPlacement.Box){
             val abs=b.copy(x=b.x+absolute.x,y=b.y+absolute.y)
@@ -160,12 +221,12 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             val list=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL;look.shortcuts.forEach{addView(tile(it,true),LinearLayout.LayoutParams(-1,dp(54)))}}
             target(ScrollView(context).apply{isFillViewport=true;addView(list,FrameLayout.LayoutParams(-1,-2))},panel)
         }else look.shortcuts.zip(plan.tiles).forEach{(action,b)->target(tile(action),b)}
-        updateBody();paintMenu(plan,share)
+        updateBody();paintMenu(plan,share,effect)
         if(share<1f)root.postOnAnimation{if(expanded&&!closing&&lastPlan==plan&&menuMounted)animateTo(plan,1f){}}
     }
     private fun retireMenuWindows(){
         for(target in petals.asReversed())runCatching{windows.removeViewImmediate(target.view)}
-        petals.clear();cluster?.let{runCatching{windows.removeViewImmediate(it)}};cluster=null
+        petals.clear();faces.clear();val old=selectionAnimation;selectionAnimation=null;old?.cancel();hovered=null;cluster?.let{runCatching{windows.removeViewImmediate(it)}};cluster=null
         menuMounted=false;menuPlaced=null
     }
     private fun updateBody():Boolean {
@@ -173,7 +234,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         val paint=listOf(b.w,b.h,look.opacity,color(R.color.accent),color(R.color.rule),color(R.color.accent_ink))
         val changed=bodyPaint!=paint
         if(changed){
-            bodyPaint=paint;bodyView.background=surface(true);bodyView.imageTintList=ColorStateList.valueOf(color(R.color.accent_ink))
+            bodyPaint=paint;bodyView.background=surface();bodyView.imageTintList=ColorStateList.valueOf(color(R.color.accent_ink))
             val glyph=minOf(dp(23),b.w/2);val x=(b.w-glyph)/2;val y=(b.h-glyph)/2
             bodyView.setPadding(x,y,x,y)
         }
@@ -181,7 +242,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         bodyView.contentDescription=context.getString(if(expanded)R.string.anywhere_close_menu else R.string.anywhere_title)
         bodyView.tooltipText=bodyView.contentDescription
         bodyView.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES
-        if(!expanded){bodyView.rotation=0f;bodyView.scaleX=1f;bodyView.scaleY=1f}
+        if(!expanded){bodyView.rotation=0f;bodyView.scaleX=1f;bodyView.scaleY=1f;(bodyView.background as? GradientDrawable)?.cornerRadius=dp(60).toFloat()}
         return changed
     }
     private fun bodyScale(value:Float):Float {
@@ -191,18 +252,20 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
 
     private fun motion()=ValueAnimator.areAnimatorsEnabled()&&context.getSystemService(PowerManager::class.java)?.isPowerSaveMode!=true
     private fun stopAnimation(){val old=animation;animation=null;old?.cancel()}
-    private fun paintMenu(plan:AnywhereFan.Plan,value:Float){
-        share=value.coerceIn(0f,1f)
+    private fun targetProgress(index:Int):Float {
+        val p=((effect-index*.025f)/(1f-(petals.size-1).coerceAtLeast(0)*.025f)).coerceIn(0f,1f)
+        return AnywhereMotion.smooth(((minOf(share,p)-.30f)/.70f).coerceIn(0f,1f))
+    }
+    private fun paintMenu(plan:AnywhereFan.Plan,spatial:Float,opacityProgress:Float){
+        spatialShare=spatial;share=spatial.coerceIn(0f,1f);effect=opacityProgress.coerceIn(0f,1f)
         val b=plan.body;val cx=b.x+b.w/2f;val cy=b.y+b.h/2f
-        cluster?.apply{alpha=share;invalidate()}
+        cluster?.invalidate()
         for((i,target) in petals.withIndex()){
-            val tile=target.bounds;val v=target.view
-            val progress=((share-i*.075f)/(1f-(petals.size-1)*.075f)).coerceIn(0f,1f)
+            val tile=target.bounds;val v=target.view;val progress=targetProgress(i)
             v.pivotX=(cx-tile.x).coerceIn(0f,tile.w.toFloat());v.pivotY=(cy-tile.y).coerceIn(0f,tile.h.toFloat())
-            v.alpha=progress;v.scaleX=.48f+.52f*progress;v.scaleY=v.scaleX
-            v.isEnabled=share>=.98f&&!closing
-            // A completely invisible target is both non-touchable and transparent at the WM level.
-            // Once it is visible, only its own real action rectangle receives touches, never the gap.
+            v.alpha=progress;v.scaleX=.85f+.15f*share;v.scaleY=v.scaleX
+            v.isEnabled=effect>=.68f&&!closing
+            // Only already visible action windows receive touches. A held mark's original pointer stays on the body.
             val hit=progress>0f
             if(hit!=target.touchable){
                 target.touchable=hit
@@ -211,16 +274,18 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
                 try{windows.updateViewLayout(v,target.frame)}catch(_:RuntimeException){hide();failed();return}
             }
         }
-        bodyView.rotation=if(expanded)-45f*(1f-share)else 0f
+        bodyView.rotation=-22f*(1f-share)*effect
         val scale=bodyScale(share);bodyView.scaleX=scale;bodyView.scaleY=scale
+        (bodyView.background as? GradientDrawable)?.cornerRadius=dp(60).toFloat()+(dp(20)-dp(60))*share
     }
     private fun animateTo(plan:AnywhereFan.Plan,target:Float,done:()->Unit){
-        stopAnimation();if(!motion()){paintMenu(plan,target);done();return}
-        val run=ValueAnimator.ofFloat(share,target).apply{
-            duration=if(target>share)230L else 155L
-            interpolator=PathInterpolator(.2f,.85f,.2f,1f)
-            addUpdateListener{paintMenu(plan,it.animatedValue as Float)}
-            addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(anim:Animator){if(animation===anim){animation=null;paintMenu(plan,target);done()}}})
+        stopAnimation();if(!motion()){paintMenu(plan,target,target);done();return}
+        val oldSpatial=spatialShare;val oldEffect=effect
+        val run=ValueAnimator.ofFloat(0f,1f).apply{
+            duration=if(target>share)320L else 195L;interpolator=LinearInterpolator()
+            addUpdateListener{v->val elapsed=(v.animatedValue as Float)*duration/1000f
+                paintMenu(plan,oldSpatial+(target-oldSpatial)*AnywhereMotion.spatial(elapsed),oldEffect+(target-oldEffect)*AnywhereMotion.effects(elapsed))}
+            addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(anim:Animator){if(animation===anim){animation=null;paintMenu(plan,target,target);done()}}})
         }
         animation=run;run.start()
     }
@@ -231,14 +296,15 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     }
     fun open(){if(showing){layout(false);return};layout(true)}
     fun reload(){if(showing)layout(false)}
+    private fun expand(){if(!expanded){expanded=true;layout(true,true)}}
     fun collapse(){
         if(!expanded||closing)return
-        closing=true
+        select(null,false);closing=true
         val plan=lastPlan
         if(plan==null)dropMenu()else animateTo(plan,0f,::dropMenu)
     }
     private fun dropMenu(){
-        stopAnimation();expanded=false;closing=false;share=0f;lastPlan=null;lastActions=emptyList();retireMenuWindows();updateBody()
+        stopAnimation();expanded=false;closing=false;share=0f;effect=0f;spatialShare=0f;lastPlan=null;lastActions=emptyList();retireMenuWindows();updateBody()
     }
     fun hide(){
         cancel();dropMenu();placed=null;bodyPaint=emptyList()
@@ -248,7 +314,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     private fun layout(rebuild:Boolean,opening:Boolean=false) {
         if(changing)return
         val a=viewport();if(area!=null&&area!=a){cancel();dropMenu()};area=a
-        val size=FloatingLook.scale(48,look.size).let(::dp);val p=drag.draft?:look.anchor();val idle=p.fit(a,size,size,size)?:return hide()
+        val size=FloatingLook.scale(48,look.size).let(::dp);val p=gesture.draft?:look.anchor();val idle=p.fit(a,size,size,size)?:return hide()
         if(placed!=null&&placed!=idle&&expanded)dropMenu()
         box=idle
         changing=true
@@ -261,7 +327,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             val actions=look.shortcuts
             if(menuMounted&&(recolored||lastActions!=actions)){dropMenu();return}
             if(menuMounted&&!rebuild)return
-            val plan=AnywhereFan.open(a,idle,actions.size,dp(74),dp(58),dp(4),dp(4),dp(140))
+            val plan=AnywhereFan.open(a,idle,actions.size,dp(78),dp(62),dp(5),dp(4),dp(147))
             if(plan.tiles.isEmpty()&&!plan.scroll){dropMenu();return}
             val current=plan.window
             val relative=AnywhereFan.Plan(PillPlacement.Box(0,0,current.w,current.h),plan.local(plan.body),plan.tiles.map(plan::local),plan.panel?.let(plan::local),plan.scroll)
@@ -272,20 +338,64 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             }
         }catch(_:RuntimeException){hide();failed()}finally{changing=false}
     }
-    private fun cancel(){root.removeCallbacks(held);heldView?.isPressed=false;heldView=null;drag.cancel()}
+    private fun cancel(){root.removeCallbacks(held);heldView?.isPressed=false;heldView=null;gesture.cancel()}
+    private fun nudge(dx:Int,dy:Int):Boolean {
+        val a=area?:return false;val b=box?:return false
+        cancel();dropMenu();look.anchor(FloatingAnchor.from(a,b,b.x+dp(dx).toFloat(),b.y+dp(dy).toFloat(),look.anchor()));layout(false);return true
+    }
+    private fun beginMarking(){
+        heldView?.isPressed=false;ButtonFeel.hold(context);expand()
+    }
+    private fun markingTargets():Pair<PillPlacement.Box,List<PillPlacement.Box>>? {
+        val plan=lastPlan?:return null;val frame=menuPlaced?:return null
+        if(plan.scroll){
+            val rows=faces.map{val rect=Rect();if(it.view.getGlobalVisibleRect(rect))PillPlacement.Box(rect.left,rect.top,rect.width(),rect.height())else PillPlacement.Box(-1,-1,0,0)}
+            return (box?:return null) to rows
+        }
+        return (box?:return null) to plan.tiles.map{it.copy(x=it.x+frame.x,y=it.y+frame.y)}
+    }
+    private fun mark(x:Float,y:Float,release:Boolean=false):Int? {
+        val (body,targets)=markingTargets()?:return null
+        val hit=if(release)AnywhereSelection.eligible(body,targets,x,y)else AnywhereSelection.hover(body,targets,x,y,hovered,dp(4))
+        val index=hit?.takeIf{it in lastActions.indices&&effect>=.30f&&(!release||targetProgress(if(lastPlan?.scroll==true)0 else it)>=.28f)}
+        if(!release)select(index)
+        return index
+    }
+    private fun commit(action:AnywhereAction){
+        if(!expanded||closing||!mounted||action !in lastActions)return
+        closing=true;select(lastActions.indexOf(action),false)
+        // A deliberate completed selection may animate closed before the same action is launched.
+        // Permission/viewport/owner loss cancels the animation and therefore cannot launch a stale command.
+        val plan=lastPlan?:return dropMenu()
+        animateTo(plan,0f){if(mounted&&expanded&&closing){dropMenu();choose(action)}}
+    }
     @SuppressLint("ClickableViewAccessibility") private fun touch(v:View,e:MotionEvent):Boolean {
-        if(expanded)return false
+        val id=e.getPointerId(e.actionIndex)
         when(e.actionMasked){
-            MotionEvent.ACTION_DOWN->{cancel();heldView=v;drag.down(box,e.rawX,e.rawY,e.eventTime,true);v.isPressed=true;root.postDelayed(held,wait)}
-            MotionEvent.ACTION_POINTER_DOWN->{cancel();layout(false)}
-            MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP->{
-                if(drag.move(area,e.rawX,e.rawY,e.eventTime,wait,slop,look.anchor())){v.isPressed=false;v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)}
-                if(!drag.tapEligible)v.isPressed=false
-                if(!drag.pressing)root.removeCallbacks(held)
-                if(drag.draft!=null)layout(false)
-                if(e.actionMasked==MotionEvent.ACTION_UP){val result=drag.up(e.eventTime,wait);cancel();when(result){is FloatingDrag.Release.Save->{look.anchor(result.anchor);layout(false)};FloatingDrag.Release.Tap->v.performClick();else->layout(false)}}
+            MotionEvent.ACTION_DOWN->{
+                if(closing)return true
+                cancel();heldView=v;gesture.down(box,e.rawX,e.rawY,e.eventTime,id);v.isPressed=true;root.postDelayed(held,wait)
             }
-            MotionEvent.ACTION_CANCEL->{cancel();layout(false)}
+            MotionEvent.ACTION_POINTER_DOWN->{val mark=gesture.mode==AnywhereGesture.Mode.Marking;cancel();if(mark)collapse()else layout(false)}
+            MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP->{
+                val previous=gesture.mode
+                val next=gesture.move(area,e.rawX,e.rawY,e.eventTime,id,wait,slop,look.anchor())
+                if(next!=previous){
+                    v.isPressed=false;root.removeCallbacks(held)
+                    when(next){AnywhereGesture.Mode.Moving->{ButtonFeel.hold(context);if(expanded)dropMenu()};AnywhereGesture.Mode.Marking->beginMarking();else->Unit}
+                }
+                if(next==AnywhereGesture.Mode.Moving&&gesture.draft!=null)layout(false)
+                if(next==AnywhereGesture.Mode.Marking)mark(e.rawX,e.rawY)
+                if(e.actionMasked==MotionEvent.ACTION_UP){
+                    val releaseHit=if(next==AnywhereGesture.Mode.Marking)mark(e.rawX,e.rawY,true)else null
+                    val result=gesture.up(e.rawX,e.rawY,id);cancel()
+                    when(result){is AnywhereGesture.Release.Move->{look.anchor(result.anchor);layout(false)}
+                        AnywhereGesture.Release.Tap->v.performClick()
+                        is AnywhereGesture.Release.Mark->{val action=releaseHit?.let{lastActions.getOrNull(it)};if(action!=null)commit(action)else collapse()}
+                        AnywhereGesture.Release.Cancel->{if(previous==AnywhereGesture.Mode.Marking)collapse()else layout(false)}}
+                }
+            }
+            MotionEvent.ACTION_CANCEL->{val marking=gesture.mode==AnywhereGesture.Mode.Marking;cancel();if(marking)collapse()else layout(false)}
         }
         return true
     }

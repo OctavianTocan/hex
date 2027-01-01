@@ -24,9 +24,9 @@ class MeetingTile : TileService() {
         if (isLocked) unlockAndRun(::open) else open()
     }
     private fun open() {
-        val live = MeetingLink.live
-        val action = if (live == null) MeetingActivity.RECORD else if (live.stopping) null else MeetingActivity.STOP
-        val intent = Intent(this, MeetingActivity::class.java).setAction(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val live=MeetingLink.live
+        if(live!=null){if(!live.stopping)MeetingService.send(this,MeetingService.STOP);return}
+        val intent=RecorderLauncher.intent(this,RecorderLauncher.Kind.Meeting)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
             startActivityAndCollapse(PendingIntent.getActivity(this, 3, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         else @Suppress("DEPRECATION") startActivityAndCollapse(intent)

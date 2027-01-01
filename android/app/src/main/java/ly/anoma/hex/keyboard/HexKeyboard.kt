@@ -32,6 +32,8 @@ import ly.anoma.hex.R
 import ly.anoma.hex.diagnostics.Diagnostics
 import ly.anoma.hex.own.use
 import ly.anoma.hex.own.run
+import ly.anoma.hex.own.AnywhereLink
+import ly.anoma.hex.own.AnywhereService
 import ly.anoma.hex.own.Backdrop
 import ly.anoma.hex.own.Crashes
 import ly.anoma.hex.own.DictationProcess
@@ -672,11 +674,12 @@ class HexKeyboard : InputMethodService() {
         main.postDelayed({ if (view?.shownNotice === note) { view?.notice(null); giveBack() } else borrowed = false }, REWRITTEN_NOTICE_MS)
     }
     internal fun anywhereReady()=isInputViewShown&&currentInputConnection!=null&&engine.mayReadAloud&&!engine.exerciseField&&capture.phase==SpeechPhase.Idle&&capture.canStart&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
+    internal fun anywhereProtected()=isInputViewShown&&currentInputConnection!=null&&(!engine.mayReadAloud||engine.exerciseField)
     internal fun anywhereRecording()=capture.phase!=SpeechPhase.Idle
     internal fun anywhereRefresh(){view?.refreshFloating()}
-    internal fun beginSpeech(command: ((String, Int) -> Unit)? = null): Boolean {
+    internal fun beginSpeech(fromAnywhere:Boolean=false,command: ((String, Int) -> Unit)? = null): Boolean {
         if(postReview.current!=null){android.widget.Toast.makeText(this,R.string.post_waiting_review,android.widget.Toast.LENGTH_SHORT).show();return false}
-        if (ly.anoma.hex.own.AudioAttachmentLink.busy||ly.anoma.hex.own.AnywhereLink.scratchRecording) {
+        if (ly.anoma.hex.own.AudioAttachmentLink.busy||ly.anoma.hex.own.AnywhereLink.detachedRecording) {
             view?.status(capture.phase, getString(R.string.audio_busy), true); return false
         }
         if (engine.exerciseField || engine.emojiQuery != null || engine.secure || currentInputConnection == null || !capture.canStart ||
@@ -693,7 +696,7 @@ class HexKeyboard : InputMethodService() {
         voiceEdit.stop()
         emojiSearchIndex.load {}
         instructing = command != null
-        val base = hints.dictationOptions(command != null)
+        val base = hints.dictationOptions(command != null).copy(anywhereOrigin=fromAnywhere&&command==null)
         val options=if(command==null&&base.mayLearn&&engine.companionField()&&currentInputEditorInfo?.packageName!=packageName&&base.style!=ly.anoma.hex.speech.Style.Verbatim)
             base.copy(postPlan=DictationProcess(this).plan(currentInputEditorInfo?.packageName))else base
         liveEdits = command == null && options.postPlan==null && editsByVoice(options)
@@ -870,7 +873,7 @@ class HexKeyboard : InputMethodService() {
     private val postReview by lazy { DictationReview(this,main){view?.postUpdated()} }
     internal val postTake get()=postReview.current
     internal fun stopPostReview(){postReview.stop()}
-    private fun postAccepts(take:DictationReview.Take)=viewing&&isInputViewShown&&currentInputConnection===take.connection&&
+    private fun postAccepts(take:DictationReview.Take)=viewing&&isInputViewShown&&take.connection!=null&&currentInputConnection===take.connection&&
         field.takes(take.owner,true,engine.secure)&&engine.companionField()&&take.revision==engine.editRevision
     private fun offerPostReview(text:String,heard:String,options:SpeechOptions,spokenIn:Int):Boolean {
         val plan=options.postPlan?:return false
@@ -878,7 +881,7 @@ class HexKeyboard : InputMethodService() {
         // The ASR queue can still have a newer recording. Do not interleave a delayed, review-only insert with its ordered delivery.
         if(capture.hasNewerRecording||!viewing||!isInputViewShown||!engine.companionField()||!field.takes(spokenIn,true,engine.secure)||
             !plan.accepts(text)||editorPreview.uncertainSpeech||editorPreview.active&&!editorPreview.clear())return false
-        val take=DictationReview.Take(text,heard,options.copy(postPlan=null),field.appOf(spokenIn),spokenIn,input,plan)
+        val take=DictationReview.Take(text,heard,options.copy(postPlan=null),field.appOf(spokenIn),spokenIn,input,plan,options.anywhereOrigin)
         take.revision=engine.editRevision
         if(!postReview.offer(take))return false
         ly.anoma.hex.own.AnywhereLink.panel(postReview,true)
@@ -899,7 +902,7 @@ class HexKeyboard : InputMethodService() {
     internal fun abandonPostReview(offerNow:Boolean=true){
         val take=postReview.retire()?:return
         ly.anoma.hex.own.AnywhereLink.panel(postReview,false)
-        recovery.keep(take.original,take.raw,take.options,take.app,offerNow)
+        if(!take.anywhere||!AnywhereService.recover(take.original,take.raw))recovery.keep(take.original,take.raw,take.options,take.app,offerNow)
     }
     internal fun finishPostReview(processed:Boolean?,text:String?){
         val take=postReview.current?:return
@@ -909,23 +912,24 @@ class HexKeyboard : InputMethodService() {
         postReview.retire();ly.anoma.hex.own.AnywhereLink.panel(postReview,false)
         view?.closeMenu()
         if(processed==null){giveBack();return}
-        if(!valid||selected==null){recovery.keep(take.original,take.raw,take.options,take.app);return}
+        if(!valid||selected==null){if(!take.anywhere||!AnywhereService.recover(take.original,take.raw))recovery.keep(take.original,take.raw,take.options,take.app);return}
         val options=if(processed)take.options.copy(mayLearn=false,learnFixes=false)else take.options
-        deliverSpeech(selected,take.raw,options,take.owner,allowVoiceEdits=false,recoveryText=take.original,recordHistory=!processed)
+        deliverSpeech(selected,take.raw,options,take.owner,allowVoiceEdits=false,recoveryText=take.original,recordHistory=!processed,fromAnywhere=take.anywhere)
     }
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
         if(offerPostReview(text,heard,options,spokenIn))return
         deliverSpeech(text,heard,options,spokenIn,allowVoiceEdits=options.postPlan==null)
     }
-    private fun deliverSpeech(text: String,heard:String,options:SpeechOptions,spokenIn:Int,allowVoiceEdits:Boolean=true,recoveryText:String=text,recordHistory:Boolean=true) {
+    private fun deliverSpeech(text: String,heard:String,options:SpeechOptions,spokenIn:Int,allowVoiceEdits:Boolean=true,recoveryText:String=text,recordHistory:Boolean=true,fromAnywhere:Boolean=options.anywhereOrigin) {
+        fun keep(what:String,raw:String){if(!fromAnywhere||!AnywhereService.recover(what,raw))recovery.keep(what,raw,options,field.appOf(spokenIn))}
         val voice=allowVoiceEdits&&editsByVoice(options)
         val outcome = delivery.finish(spokenIn,
             accepts = { !engine.exerciseField && field.takes(spokenIn, currentInputConnection != null, engine.secure) },
             retirePreview = { !editorPreview.uncertainSpeech && (!editorPreview.active || editorPreview.clear()) },
-            recover = { recovery.keep(recoveryText, heard, options, field.appOf(spokenIn)) },
+            recover = { keep(recoveryText,heard) },
             insert = {
                 voice &&
-                    voiceEdit.take(text, lost = { recovery.keep(it, it, options, field.appOf(spokenIn)) }) { insertSpoken(it, it, options) } || insertSpoken(text, heard, options,recoveryText,recordHistory)
+                    voiceEdit.take(text, lost = { keep(it,it) }) { insertSpoken(it,it,options,fromAnywhere=fromAnywhere) } || insertSpoken(text, heard, options,recoveryText,recordHistory,fromAnywhere)
             })
         if (outcome == SpeechDelivery.Result.Deferred) return
         if (outcome == SpeechDelivery.Result.Inserted && !capture.hasNewerRecording) {
@@ -979,7 +983,7 @@ class HexKeyboard : InputMethodService() {
     /** The small bar's Undo: of the change by voice while there is one, else of the dictation. */
     private fun undoInBar() { if (voiceEdit.canUndo) voiceEdit.undo() else engine.undoDictation() }
 
-    private fun insertSpoken(text: String, heard: String, options: SpeechOptions,recoveryText:String=text,recordHistory:Boolean=true): Boolean {
+    private fun insertSpoken(text: String, heard: String, options: SpeechOptions,recoveryText:String=text,recordHistory:Boolean=true,fromAnywhere:Boolean=false): Boolean {
         if (editorPreview.active && !editorPreview.clear()) return false
         // Read now, so a toggle or text changed while it transcribed applies to this dictation. Hex's own
         // fields, such as Settings' practice box, never get the signature.
@@ -995,7 +999,7 @@ class HexKeyboard : InputMethodService() {
             heard, options.learnFixes && preferences.learnFixes && !options.translate)
         if (!inserted) {
             android.widget.Toast.makeText(this, R.string.speech_edit_refused, android.widget.Toast.LENGTH_SHORT).show()
-            recovery.keep(recoveryText, heard, options, currentInputEditorInfo?.packageName)
+            if(!fromAnywhere||!AnywhereService.recover(recoveryText,heard))recovery.keep(recoveryText, heard, options, currentInputEditorInfo?.packageName)
         }
         return inserted
     }
@@ -1071,7 +1075,7 @@ class HexKeyboard : InputMethodService() {
         if (level >= TRIM_MEMORY_BACKGROUND || level in TRIM_MEMORY_RUNNING_LOW until TRIM_MEMORY_UI_HIDDEN) ly.anoma.hex.own.Language.freeAll()
     }
     override fun onDestroy() {
-        postReview.retire();ly.anoma.hex.own.AnywhereLink.panel(postReview,false)
+        abandonPostReview(false)
         ly.anoma.hex.own.AnywhereLink.leave(this)
         view?.retireReader()
         ly.anoma.hex.own.Crashes.recover = null

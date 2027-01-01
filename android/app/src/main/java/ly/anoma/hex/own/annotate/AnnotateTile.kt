@@ -24,7 +24,9 @@ class AnnotateTile : TileService() {
         if (isLocked) unlockAndRun(::open) else open()
     }
     private fun open() {
-        val intent = Intent(this, AnnotateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).setAction(AnnotateLink.next)
+        val live=AnnotateLink.live
+        if(live!=null){if(!live.writing)runCatching{startService(Intent(this,AnnotateService::class.java).setAction(AnnotateService.STOP))};return}
+        val intent=RecorderLauncher.intent(this,RecorderLauncher.Kind.Annotate)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
             startActivityAndCollapse(PendingIntent.getActivity(this, 4, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         else @Suppress("DEPRECATION") startActivityAndCollapse(intent)

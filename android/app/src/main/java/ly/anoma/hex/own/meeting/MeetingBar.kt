@@ -28,16 +28,23 @@ internal object MeetingStart {
 
     /** The keyboard's meeting key: records, or shows the meeting that is recording already. */
     fun tap(ime: HexKeyboard) {
-        val live = MeetingLink.live
-        if(live!=null&&AnywhereLink.ownsRecorder(AnywhereAction.Meeting)){Toast.makeText(ime,R.string.meeting_bar_tell,Toast.LENGTH_SHORT).show();return}
-        if (live != null) { if (live.stopping || !ime.showMeeting()) open(ime, null); return }
-        // Only Android itself can ask for the microphone or the notification, and only over a screen. That is once.
-        if (!allowed(ime) || runCatching { ime.startForegroundService(Intent(ime, MeetingService::class.java).setAction(MeetingService.START)) }.isFailure)
-            return open(ime, MeetingActivity.RECORD)
-        MeetingStore(ime).told = true
-        val asked = SystemClock.elapsedRealtime()
-        if (!ime.showMeeting()) Toast.makeText(ime, R.string.meeting_bar_tell, Toast.LENGTH_LONG).show()
-        ime.window?.window?.decorView?.postDelayed({ if (MeetingLink.seen < asked && ime.isInputViewShown) open(ime, MeetingActivity.RECORD) }, LATE_MS)
+        val live=MeetingLink.live
+        if(live==null&&AnywhereLink.detachedRecording){Toast.makeText(ime,R.string.audio_busy,Toast.LENGTH_SHORT).show();return}
+        if(live?.controlsVisible==true||live!=null&&AnywhereLink.ownsRecorder(AnywhereAction.Meeting)){
+            Toast.makeText(ime,R.string.meeting_bar_tell,Toast.LENGTH_SHORT).show();return
+        }
+        if(live!=null){if(live.stopping||!ime.showMeeting())open(ime,null);return}
+        // First actual participant disclosure and missing native permissions use the compact launcher.
+        if(!MeetingStore(ime).told||!allowed(ime)||runCatching{ime.startForegroundService(Intent(ime,MeetingService::class.java).setAction(MeetingService.START))}.isFailure)
+            return RecorderLauncher.open(ime,RecorderLauncher.Kind.Meeting)
+        val asked=SystemClock.elapsedRealtime()
+        if(!android.provider.Settings.canDrawOverlays(ime)&&!ime.showMeeting())Toast.makeText(ime,R.string.meeting_bar_tell,Toast.LENGTH_LONG).show()
+        ime.window?.window?.decorView?.postDelayed({
+            if(!ime.isInputViewShown)return@postDelayed
+            val now=MeetingLink.live
+            if(now==null&&MeetingLink.seen<asked)RecorderLauncher.open(ime,RecorderLauncher.Kind.Meeting)
+            else if(now!=null&&!now.controlsVisible&&!now.stopping)ime.showMeeting()
+        },LATE_MS)
     }
     private fun allowed(context: Context) = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
         MeetingService.visible(context) && context.filesDir.usableSpace >= MeetingRules.START_ROOM
@@ -91,6 +98,7 @@ internal class MeetingBar(private val ime: HexKeyboard, private val leave: () ->
 
     private fun draw() {
         val live = MeetingLink.live
+        if(live?.controlsVisible==true){post{leave()};return}
         val stopping = live?.stopping == true || live == null && over
         if (stopping && !over) { over = true; stay() }
         time.text = if (live == null || stopping) "" else MeetingRules.clock(SystemClock.elapsedRealtime() - live.began)

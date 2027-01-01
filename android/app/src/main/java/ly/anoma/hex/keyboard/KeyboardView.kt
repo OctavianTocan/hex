@@ -488,7 +488,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private var meeting: ly.anoma.hex.own.MeetingBar? = null
     /** The meeting that records, in the strip's place for a moment. False while something else has that place. */
     fun showMeeting(): Boolean {
-        if (strip.recording || asking) return false
+        if (strip.recording || asking || ly.anoma.hex.own.MeetingLink.live?.controlsVisible==true) return false
         freeStrip(); closeEmoji(); clearPreviews()
         meeting = ly.anoma.hex.own.MeetingBar(ime, ::freeStrip).also { takeStrip(it) }
         return true

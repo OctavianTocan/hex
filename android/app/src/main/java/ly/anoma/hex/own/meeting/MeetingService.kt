@@ -94,7 +94,6 @@ class MeetingService : Service() {
         held = store.lock()
         val new = store.create(System.currentTimeMillis())
         meeting=new
-        tell()
         if(android.provider.Settings.canDrawOverlays(this)){
             overlay=runCatching{RecordingOverlay(this,AnywhereAction.Meeting){ctx->RecorderDock(ctx,R.string.meeting_recording,{SystemClock.elapsedRealtime()-began},
                 {synchronized(monitor){control.holds.isNotEmpty()}},
@@ -105,6 +104,7 @@ class MeetingService : Service() {
                 canPause={synchronized(monitor){Hold.Unknown !in control.holds}})}}.getOrNull()
             overlayWasShown=overlay?.open()==true
         }
+        tell()
         main.post(guard)
         Thread({ listen(new.id) }, "h4x meeting").start()
         write(new.id, 0)
@@ -344,7 +344,7 @@ class MeetingService : Service() {
 
     private fun tell() {
         val id = meeting?.id ?: return
-        val live = synchronized(monitor) { LiveMeeting(id, began, control.holds, silenced, control.stopping) }
+        val live = synchronized(monitor) { LiveMeeting(id, began, control.holds, silenced, control.stopping,overlay?.showing==true) }
         runCatching { store.tell(live) }
     }
     private fun notifyAgain() = getSystemService(NotificationManager::class.java).notify(NOTE, note())

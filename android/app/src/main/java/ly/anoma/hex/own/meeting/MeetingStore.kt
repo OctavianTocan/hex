@@ -31,7 +31,7 @@ internal class Meeting(val id: String, val state: MeetingState, val startedAt: L
         Meeting(id, state, startedAt, endedAt, samples, gaps, error, pendingReasons)
 }
 /** What the recorder tells the keyboard and the screens while it runs. [began] is on [android.os.SystemClock.elapsedRealtime]. */
-internal class LiveMeeting(val id: String, val began: Long, val holds: Set<MeetingRules.Hold>, val silenced: Boolean, val stopping: Boolean) {
+internal class LiveMeeting(val id: String, val began: Long, val holds: Set<MeetingRules.Hold>, val silenced: Boolean, val stopping: Boolean, val controlsVisible:Boolean=false) {
     val held get() = holds.isNotEmpty()
     val manual get() = MeetingRules.Hold.Person in holds
     val unknown get() = MeetingRules.Hold.Unknown in holds
@@ -91,12 +91,12 @@ internal class MeetingStore(private val context: Context) {
         val said = runCatching { JSONObject(AtomicFile(File(root, LIVE)).readFully().decodeToString()) }.getOrNull() ?: return null
         if (!running()) return null
         return LiveMeeting(said.optString("id"), said.optLong("began"),
-            MeetingReasons.readHolds(said.optJSONArray("holds")?.words(), said.optBoolean("held")), said.optBoolean("silenced"), said.optBoolean("stopping"))
+            MeetingReasons.readHolds(said.optJSONArray("holds")?.words(), said.optBoolean("held")), said.optBoolean("silenced"), said.optBoolean("stopping"),said.optBoolean("controls_visible"))
     }
     fun tell(live: LiveMeeting?) {
         if (live == null) { File(root, LIVE).delete(); return }
         AtomicFile(File(root, LIVE)).put(JSONObject().put("id", live.id).put("began", live.began).put("held", live.held)
-            .put("holds", JSONArray(MeetingReasons.holdNames(live.holds))).put("silenced", live.silenced).put("stopping", live.stopping).toString())
+            .put("holds", JSONArray(MeetingReasons.holdNames(live.holds))).put("silenced", live.silenced).put("stopping", live.stopping).put("controls_visible",live.controlsVisible).toString())
     }
 
     fun create(now: Long): Meeting {

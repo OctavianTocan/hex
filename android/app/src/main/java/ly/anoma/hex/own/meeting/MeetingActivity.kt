@@ -1,10 +1,8 @@
 package ly.anoma.hex.own
 
-import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,7 +12,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -48,64 +45,31 @@ import ly.anoma.hex.keyboard.hexClip
 class MeetingActivity : ComponentActivity() {
     private val store by lazy { MeetingStore(this) }
     private var shown by mutableStateOf<String?>(null)
-    private var explain by mutableStateOf(false)
-    private var refused by mutableIntStateOf(0)
     private var live by mutableStateOf<LiveMeeting?>(null)
-    private var anywhere=false
     private var meetings by mutableStateOf<List<Meeting>>(emptyList())
-    private val heard: () -> Unit = { live = MeetingLink.live; live?.let { if (!it.stopping) { shown = null; if(anywhere){anywhere=false;AnywhereLink.panel(this,false);moveTaskToBack(true)} } } }
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { record() }
+    private val heard: () -> Unit = { live = MeetingLink.live; live?.let { if (!it.stopping) shown = null } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if(savedInstanceState==null&&redirectStart(intent))return
         enableEdgeToEdge()
         shown = savedInstanceState?.getString("shown")
-        anywhere=savedInstanceState?.getBoolean("anywhere")==true
         MeetingLink.heard += heard
         heard()
         setContent { HexTheme { Screen() } }
         if (savedInstanceState == null) act(intent)
     }
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); act(intent) }
-    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("shown", shown);out.putBoolean("anywhere",anywhere) }
-    override fun onStart(){super.onStart();if(anywhere)AnywhereLink.panel(this,true)}
-    override fun onStop(){AnywhereLink.panel(this,false);super.onStop()}
-    override fun onDestroy() { AnywhereLink.panel(this,false);MeetingLink.heard -= heard; super.onDestroy() }
-
-    private fun act(intent: Intent) {
-        when (intent.action) {
-            // Coming back to this screen from the recent apps brings the old intent along: that is no tap.
-            RECORD -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {anywhere=intent.getBooleanExtra(AnywhereService.FROM,false);if(anywhere)AnywhereLink.panel(this,true);ask()}
-            STOP -> stop()
-        }
-        intent.action = null
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); if(!redirectStart(intent))act(intent) }
+    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("shown", shown) }
+    override fun onDestroy() { MeetingLink.heard -= heard; super.onDestroy() }
+    private fun redirectStart(intent:Intent):Boolean {
+        if(intent.action!=RECORD||intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY!=0)return false
+        intent.action=null;RecorderLauncher.open(this,RecorderLauncher.Kind.Meeting,intent.getBooleanExtra(AnywhereService.FROM,false));finish();return true
     }
+    private fun act(intent: Intent) { if(intent.action==STOP)stop();intent.action=null }
     private fun stop() { shown = live?.id; MeetingService.send(this, MeetingService.STOP) }
+    private fun ask() = RecorderLauncher.open(this,RecorderLauncher.Kind.Meeting)
 
-    /** Says once what is kept and that the others have to know, then asks Android's questions, then records. */
-    private fun ask() {
-        refused = 0
-        if (live != null) return
-        if (!store.told) { explain = true; return }
-        val wanted = buildList {
-            add(Manifest.permission.RECORD_AUDIO)
-            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-        }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (wanted.isEmpty()) record() else permission.launch(wanted.toTypedArray())
-    }
-    private fun record() {
-        refused = when {
-            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> R.string.meeting_no_microphone
-            !MeetingService.visible(this) -> R.string.meeting_no_notification
-            filesDir.usableSpace < MeetingRules.START_ROOM -> R.string.meeting_no_room
-            else -> 0
-        }
-        if (refused != 0 || live != null) return
-        shown = null
-        if(anywhere){AnywhereDock.mark(this,AnywhereAction.Meeting);AnywhereLink.pending()}
-        runCatching { startForegroundService(Intent(this, MeetingService::class.java).setAction(MeetingService.START)) }
-            .onFailure { refused = R.string.meeting_not_started }
-    }
     private fun finishWords(id: String) {
         runCatching { startForegroundService(Intent(this, MeetingService::class.java).setAction(MeetingService.FINISH).putExtra(MeetingService.ID, id)) }
     }
@@ -123,24 +87,14 @@ class MeetingActivity : ComponentActivity() {
                 ?.takeIf { withContext(Dispatchers.IO) { !store.running() } }?.let { finishWords(it.id) }
         }
         val open = meetings.firstOrNull { it.id == shown }
-        BackHandler(open != null || explain) { if (explain) explain = false else shown = null }
+        BackHandler(open != null) { shown = null }
         Column(Modifier.fillMaxSize().background(colorResource(R.color.page)).safeDrawingPadding().verticalScroll(rememberScrollState())
             .padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (open != null) return@Column Detail(open) { again++ }
             Label(stringResource(R.string.meetings), size = 26, weight = FontWeight.SemiBold)
-            if (explain) Card {
-                Entry(stringResource(R.string.meeting_tell), stringResource(R.string.meeting_tell_note))
-                Rule()
-                Action(stringResource(R.string.meeting_told)) { store.told = true; explain = false; ask() }
-            }
             Recorder()
             if(!Settings.canDrawOverlays(this@MeetingActivity))Card {
                 Entry(stringResource(R.string.recording_overlay_title),stringResource(R.string.recording_overlay_note),action={startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))})
-            }
-            if (refused != 0) Card {
-                Entry(stringResource(refused))
-                if (refused == R.string.meeting_no_microphone || refused == R.string.meeting_no_notification)
-                    Action(stringResource(R.string.setup_settings)) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
             }
             if (meetings.any { it.id != live?.id }) Card {
                 meetings.filter { it.id != live?.id }.forEachIndexed { i, one ->

@@ -8,7 +8,7 @@ import ly.anoma.hex.speech.SpeechOptions
 /** The raw and formatted transcript stay in memory. An incomplete chain never becomes an insertable candidate. */
 internal class DictationReview(private val context:Context,private val main:Handler,private val changed:()->Unit){
     enum class State { Waiting,Working,Ready,Failed,Stopped }
-    class Take(val original:String,val raw:String,val options:SpeechOptions,val app:String?,val owner:Int,val connection:InputConnection,val plan:DictationPlan){
+    class Take(val original:String,val raw:String,val options:SpeechOptions,val app:String?,val owner:Int,val connection:InputConnection?,val plan:DictationPlan,val anywhere:Boolean=false){
         val steps=plan.active
         var state=State.Waiting;internal set
         var at=0;internal set

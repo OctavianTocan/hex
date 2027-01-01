@@ -34,7 +34,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     data class Actions(val mic: () -> Unit, val cancel: () -> Unit, val finish: () -> Unit, val touch: (View, MotionEvent, Boolean) -> Boolean,
                        val canMove: () -> Boolean, val reset: () -> Unit, val nudge: (Int, Int) -> Unit,
                        val canFinish: () -> Boolean, val finishChange: () -> Unit,
-                       val canCollapse: () -> Boolean, val collapse: () -> Unit)
+                       val canCollapse: () -> Boolean, val collapse: () -> Unit, val chooseResult:(()->Unit)?=null)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private val scope = DotScopeView(context)
     private val look = KeyLook(context)
@@ -42,6 +42,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     private val moves = Moves.of(context)
     private var size = -1; private var opacity = -1; private var phase = SpeechPhase.Idle
     private var railHeight = -1; private var railText = -1; private var railShape: FloatingRailShape? = null
+    private var resultMode = false
     private var transition = true
     private var retireFinishHold: (() -> Unit)? = null
     private fun control(icon: ImageView, shape: VoiceShape, colorId: Int, strong: Boolean = false, action: () -> Unit): View =
@@ -102,7 +103,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     /** Same Cancel / Hide keys / Finish order as the full keyboard strip. Hide keys is visible only
      * when it is a valid action and the remaining movable centre is at least 72dp wide. */
     private fun layControls(availableWidth:Int=width){
-        val show=phase!=SpeechPhase.Idle && availableWidth>=dp(48*3+72) && (actions==null||actions.canCollapse())
+        val show=!resultMode && phase!=SpeechPhase.Idle && availableWidth>=dp(48*3+72) && (actions==null||actions.canCollapse())
         val state=if(show)View.VISIBLE else View.GONE
         if(collapse.visibility!=state){
             collapse.visibility=state
@@ -137,6 +138,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     }
 
     fun status(next: SpeechPhase, animate: Boolean = true) {
+        if(resultMode){resultMode=false;finishIcon.show(R.drawable.ic_check);(cancel as ViewGroup).getChildAt(1).let{(it as PhoneGlyphView).show(R.drawable.ic_cancel)};cancel.contentDescription=context.getString(R.string.keyboard_cancel_dictation);well.contentDescription=context.getString(R.string.floating_move_action);label.ellipsize=TextUtils.TruncateAt.START;well.isClickable=false;well.setOnClickListener(null)}
         val switched = (phase == SpeechPhase.Idle) != (next == SpeechPhase.Idle)
         if (switched || next == SpeechPhase.Transcribing) retireFinishHold?.invoke()
         val opening = phase == SpeechPhase.Idle && next != SpeechPhase.Idle || next == SpeechPhase.Opening
@@ -159,6 +161,18 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
             if (next == SpeechPhase.Transcribing && label.text.isEmpty()) label.setText(R.string.h4x_finishing)
             scope.alpha = CompactSpeechText.sceneAlpha(label.text,scope)
         }
+    }
+
+    /** Completed detached speech is not an editable field: no microphone, no moving scene and no automatic copy. */
+    fun result(words:String, caption:String, choices:Boolean) {
+        resultMode=true;retireFinishHold?.invoke();scope.animate().cancel();scope.clear();scope.alpha=0f
+        mic.visibility=View.GONE;activeSurface.visibility=View.VISIBLE;activeSurface.alpha=1f
+        layControls();finishIcon.processing(false);finishIcon.show(R.drawable.ic_copy)
+        done.isEnabled=true;done.alpha=1f;done.contentDescription=context.getString(R.string.anywhere_copy)
+        cancel.contentDescription=context.getString(R.string.quick_close)
+        label.ellipsize=TextUtils.TruncateAt.END;label.text="$caption · "+words.take(160).dropLastWhile{it.isHighSurrogate()}.replace('\n',' ')
+        well.isClickable=choices;if(choices)well.setOnClickListener{actions?.chooseResult?.invoke()}else well.setOnClickListener(null)
+        well.contentDescription="$caption. $words"+(if(choices)". "+context.getString(R.string.anywhere_result_switch)else "")
     }
 
     fun heard(words: String) {
