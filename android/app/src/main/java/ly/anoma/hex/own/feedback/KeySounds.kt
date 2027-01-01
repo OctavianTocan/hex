@@ -102,8 +102,10 @@ private class KeyBank {
         for (kind in Pressed.entries) {
             val custom = Tonette.assigned(context, kind.file)
             if (custom != null) {
-                ids[kind] = listOfNotNull(runCatching { custom.load(context, new) }.getOrNull()?.takeIf { it > 0 })
-                continue
+                val retained = runCatching { custom.load(context, new) }.getOrNull()?.takeIf { it > 0 }
+                if (retained != null) { ids[kind] = listOf(retained); continue }
+                // Keep the saved assignment; if the asset is genuinely missing,
+                // use the actual base family rather than silently losing feedback.
             }
             if (files.isEmpty()) continue
             ids[kind] = (1..kind.takes).mapNotNull { take ->
@@ -113,11 +115,12 @@ private class KeyBank {
     }
 
     /** Plays [kind] at [level] from 0 to 1. No two letters in a row are the same take, and none is quite the same height. */
-    fun play(context: Context, chosen: Sounds, kind: Pressed, level: Float, late: Boolean = false, sample: Tonette.Effect? = null) {
+    fun play(context: Context, chosen: Sounds, kind: Pressed, level: Float, late: Boolean = false, sample: Tonette.Effect? = null): Boolean {
         if (chosen != family || sample != audition) load(context, chosen, sample)
         if (!up) { main.removeCallbacks(drop); main.postDelayed(drop, STAY_MS) }
         val takes = ids[kind].orEmpty()
-        if (takes.isEmpty() || level <= 0f) return
+        if (takes.isEmpty()) return false
+        if (level <= 0f) return true
         last = (last + 1 + (0 until maxOf(1, takes.size - 1)).random()) % takes.size
         val id = takes[last]
         val pref = KeySounds.pref(context)
@@ -129,6 +132,7 @@ private class KeyBank {
             if (late) previewStream = stream
         }
         else if (late) waiting = Triple(id, loud, rate)
+        return true
     }
 
     /** The keyboard went away. */

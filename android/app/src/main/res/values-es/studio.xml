@@ -298,6 +298,7 @@
     <string name="tonette_credit">Tonette por Pratik · Licencia MIT</string>
     <string name="tonette_hint">Los sonidos de inicio se reproducen hasta 160 ms durante la grabación.</string>
     <string name="tonette_keys">Sonidos de escritura</string>
+    <string name="tonette_listen">Escuchar</string>
     <string name="tonette_length">%1$d ms</string>
     <string name="tonette_no_match">No hay sonidos que coincidan</string>
     <string name="tonette_none">Usar el conjunto de sonidos habitual</string>

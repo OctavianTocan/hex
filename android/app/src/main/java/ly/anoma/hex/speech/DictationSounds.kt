@@ -239,8 +239,11 @@ private class CuePlayer {
                         startGuardMs = custom.ms.coerceAtMost(160L)
                         trimStart = custom.ms > startGuardMs
                     }
+                    continue
                 }
-                continue
+                // An unavailable explicit audition must not play another sound.
+                if (sample != null) continue
+                // An unavailable saved override retains its ID but uses the base family.
             }
             val path = soundAsset(chosen, cue) ?: continue
             try {

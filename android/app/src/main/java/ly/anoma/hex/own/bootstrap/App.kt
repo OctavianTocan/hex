@@ -15,6 +15,7 @@ class App : Application() {
         TypingStats.attach(this)
         MeetingLink.start(this)
         KeyLook(this).retireTools()
+        TonetteAssets.start(this)
         BarTool.bringMeeting(this)
         OneModel.start(this)
         // Older versions could enable the recognizer solely for Android's assistant role.

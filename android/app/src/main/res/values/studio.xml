@@ -202,6 +202,7 @@
     <string name="tonette_search">Find a preset or effect</string>
     <string name="tonette_none">Use the regular sound set</string>
     <string name="tonette_things">Objects and everyday sounds</string>
+    <string name="tonette_listen">Listen</string>
     <string name="tonette_length">%1$d ms</string>
     <string name="tonette_all">All presets</string>
     <string name="tonette_changed">Applied · %1$s</string>

@@ -24,14 +24,12 @@ import ly.anoma.hex.R
 import ly.anoma.hex.speech.SoundSet
 import ly.anoma.hex.speech.SpeechPreferences
 
-/** Offsets into the uncompressed bank. Only selected events enter the keyboard’s SoundPool. */
+/** Exact effects with per-item hashes. Only selected events enter the keyboard’s SoundPool; the migration keeps the original bank temporarily. */
 internal object Tonette {
-    data class Effect(val path: String, val offset: Long, val length: Long, val ms: Long) {
+    data class Effect(val path: String, val offset: Long, val length: Long, val ms: Long, val sha256: String) {
         val group get() = path.substringBefore('/')
         val name get() = pretty(path.substringAfter('/'))
-        fun load(c: Context, pool: SoundPool) = c.assets.openFd("tonette.bin").use {
-            pool.load(it.fileDescriptor, it.startOffset + offset, length, 1)
-        }
+        fun load(c: Context, pool: SoundPool) = TonetteAssets.load(c,this,pool)
     }
 
     fun pretty(value: String) = value.split('-').joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
@@ -39,9 +37,11 @@ internal object Tonette {
     @Volatile private var bank: Map<String, Effect>? = null
     fun all(c: Context): Map<String, Effect> = bank ?: synchronized(this) {
         bank ?: c.assets.open("tonette.tsv").bufferedReader().useLines { rows ->
+            val hashPattern = Regex("[0-9a-f]{64}")
             rows.map {
-                val (path, start, length, duration) = it.split('\t')
-                Effect(path, start.toLong(), length.toLong(), duration.toLong())
+                val (path, start, length, duration, sha256) = it.split('\t')
+                require(sha256.matches(hashPattern))
+                Effect(path, start.toLong(), length.toLong(), duration.toLong(), sha256)
             }.associateBy { it.path }
         }.also { bank = it }
     }
@@ -268,7 +268,7 @@ internal fun TonettePage() {
                 items(matches, key = { it.path }) { effect ->
                     Card {
                         Entry(effect.name, Tonette.pretty(effect.group) + " · " + stringResource(R.string.tonette_length, effect.ms),
-                            value = "", action = { preview(effect) })
+                            value = stringResource(R.string.tonette_listen), action = { preview(effect) })
                         Rule()
                         Pick(stringResource(R.string.models_action, stringResource(events.getValue(event))), selection[event] == effect.path) {
                             if (selection[event] != effect.path) apply(selection + (event to effect.path))
