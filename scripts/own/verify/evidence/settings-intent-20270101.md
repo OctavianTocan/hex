@@ -5,7 +5,9 @@
 - Source `aab0de3ad1f74251f4b8153178892fb22fc948e2`, ordinary build29979977. Real package `com.octaviantocan.hex`, min SDK29, all 48 required native functions/callbacks present. Normal ordinary APK assembly passed. Unsigned334033033 bytes, SHA256 `2e5e7070f081f694a2214cd978689d7e567c8af5a02ff96979b5cbd88e451b6e`. Same APK signed with the existing isolated lab certificate SHA256 `5d0a558da5f5bd973a676c96a04393a446f5db8203c2d116527d1d9d255b3e72`. Canonical signing, source-bound private receipt and independent served-byte acceptance are separate required release gates.
 - Actual production settings rendered on the existing read-only isolated Android API36 emulator,1080×2400, no audio, airplane mode. RECORD_AUDIO denied before and after each capture. No physical device/Fold, owner data or microphone access. Only the fresh disposable setup sentinel installed. Package removed, emulator closed, original IME `com.callstack.agentdevice.imehelper/.TestInputMethodService` unchanged; original AVD config3834 bytes, Dec29 timestamp unchanged.
 
-## Reference-directed work and real rendered journeys
+## Production checks
+
+### Reference-directed work and real rendered journeys
 
 The owner rejected the earlier visual-only Claude-inspired settings treatment. Actual Claude iOS reference screens were inspected: settings6db9d860-ba9b-4e54-8f89-c2c55a6327b6, contextual Voice33cc3d8a-029b-457d-897e-81ae144f3ed1, model selectionf23dcf75-17ba-44ab-bb5e-2531f22aad22, capability dependencyed0c23e4-d2c7-428f-bf9c-d6efd38d7f47, speech languagee149bf20-5db2-47cd-9c34-a99552c1d30c and profileed70c4f5-1c28-4f2d-bc30-8cc4f902ef9d. The actual information architecture, not a copied visual skin or authorization model, is applied to our existing settings: preserve familiar groups, use user decisions for subpages, surface common choices first, give contextual details their own focused destination, keep shared links and explicit back history. `docs/own/settings-information-architecture.md` captures the design and `docs/own/settings-intent-map.tsv` maps all 234 schema path/family descriptions to existing real page/section owners.
 
