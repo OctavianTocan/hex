@@ -1,0 +1,26 @@
+; Local shared field-builder equivalence. Per-code-unit escaping is the
+; exact already-bound dictation_store_codec.smt2 implementation.
+; Actual three-codec replay checks every field, row and whole stored string.
+(set-logic QF_SLIA)
+(declare-const prefix String)
+(declare-const escapedField String)
+(declare-const nextField String)
+(declare-const fused String)
+(define-fun tab () String "\u{0009}")
+(assert (= fused (str.++ prefix escapedField)))
+(push)
+(assert (distinct fused (str.++ prefix escapedField)))
+(check-sat)
+(pop)
+(push)
+(assert (distinct (str.++ fused tab nextField) (str.++ prefix (str.++ escapedField tab nextField))))
+(check-sat)
+(pop)
+; Negative control: omitting the field delimiter corrupts the record.
+(push)
+(assert (= prefix "p"))
+(assert (= escapedField "a"))
+(assert (= nextField "b"))
+(assert (distinct (str.++ fused nextField) (str.++ fused tab nextField)))
+(check-sat)
+(pop)
