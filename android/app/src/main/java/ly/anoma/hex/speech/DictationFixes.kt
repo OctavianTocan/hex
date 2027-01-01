@@ -157,29 +157,46 @@ internal object DictationFixes {
     fun replace(table: Map<List<String>, String>, text: String): String {
         if (table.isEmpty() || text.isEmpty()) return text
         val longest = table.keys.maxOf { it.size }
+        if (longest == 0) return text
         val words = DictationText.words(text)
-        val out = StringBuilder(text.length)
+        if (words.isEmpty()) return text
+        // Every normalized word and space-only gap is computed at most once.
+        // The mutable key is used only for synchronous lookups (never installed in the table).
+        val normalized = arrayOfNulls<String>(words.size)
+        val spaces = BooleanArray(words.size)
+        for (index in 1 until words.size) spaces[index] = joinedBySpaces(text, words[index - 1].end, words[index].start)
+        val keys = ArrayList<String>(minOf(longest, words.size))
+        var out: StringBuilder? = null
         var copied = 0
         var index = 0
         while (index < words.size) {
+            keys.clear()
+            val limit = minOf(longest, words.size - index)
+            var length = 0
+            while (length < limit && (length == 0 || spaces[index + length])) {
+                val at = index + length
+                val key = normalized[at] ?: DictationText.key(words[at].text).also { normalized[at] = it }
+                keys += key
+                length++
+            }
             var matched = 0
-            for (count in minOf(longest, words.size - index) downTo 1) {
-                val window = words.subList(index, index + count)
-                if (!joinedBySpaces(window, text)) continue
-                val keys = window.map { DictationText.key(it.text) }
-                val meant = table[keys] ?: continue
-                val start = window.first().start
-                val end = window.last().end
-                if (!bounded(start, end, text)) continue
-                out.append(text, copied, start)
-                out.append(matchCase(meant, text.substring(start, end)))
-                copied = end
-                matched = count
-                break
+            val start = words[index].start
+            while (length > 0) {
+                val meant = table[keys]
+                val end = words[index + length - 1].end
+                if (meant != null && bounded(start, end, text)) {
+                    val result = out ?: StringBuilder(text.length).also { out = it }
+                    result.append(text, copied, start)
+                    result.append(matchCase(meant, text.substring(start, end)))
+                    copied = end
+                    matched = length
+                    break
+                }
+                keys.removeAt(--length)
             }
             index += maxOf(1, matched)
         }
-        return out.append(text, copied, text.length).toString()
+        return out?.append(text, copied, text.length)?.toString() ?: text
     }
 
     /** The custom vocabulary first, then the meant words of learned fixes, under the vocabulary's own rules:
@@ -239,9 +256,10 @@ internal object DictationFixes {
         return false
     }
 
-    private fun joinedBySpaces(window: List<DictationWord>, text: String) = window.indices.drop(1).all { index ->
-        val gap = text.substring(window[index - 1].end, window[index].start)
-        gap.isNotEmpty() && gap.all { it == ' ' || it == '\t' }
+    private fun joinedBySpaces(text: String, start: Int, end: Int): Boolean {
+        if (start >= end) return false
+        for (index in start until end) if (text[index] != ' ' && text[index] != '\t') return false
+        return true
     }
 
     /** Not part of a longer token: no joiner right before, and none right after except a sentence-ending
