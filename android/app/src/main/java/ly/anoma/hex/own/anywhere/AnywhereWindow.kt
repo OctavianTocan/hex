@@ -367,12 +367,23 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         heldView?.isPressed=false;ButtonFeel.hold(context);expand()
     }
     private fun markingTargets():Pair<PillPlacement.Box,List<PillPlacement.Box>>? {
-        val plan=lastPlan?:return null;val frame=menuPlaced?:return null
-        if(plan.scroll){
-            val rows=faces.map{val rect=Rect();if(it.view.getGlobalVisibleRect(rect))PillPlacement.Box(rect.left,rect.top,rect.width(),rect.height())else PillPlacement.Box(-1,-1,0,0)}
-            return (box?:return null) to rows
+        val plan=lastPlan?:return null
+        // getGlobalVisibleRect is relative to that target's root, not the physical screen. Account for
+        // the actual WindowManager offset plus the currently painted scale/pivot; never commit to a
+        // future full-size rectangle while it is still growing, or to a clipped list item.
+        fun screen(target:Target,rect:Rect):PillPlacement.Box {
+            val v=target.view;val f=target.frame
+            val left=ceil(v.pivotX+(rect.left-v.pivotX)*v.scaleX).toInt()
+            val right=floor(v.pivotX+(rect.right-v.pivotX)*v.scaleX).toInt()
+            val top=ceil(v.pivotY+(rect.top-v.pivotY)*v.scaleY).toInt()
+            val bottom=floor(v.pivotY+(rect.bottom-v.pivotY)*v.scaleY).toInt()
+            return PillPlacement.Box(f.x+left,f.y+top,(right-left).coerceAtLeast(0),(bottom-top).coerceAtLeast(0))
         }
-        return (box?:return null) to plan.tiles.map{it.copy(x=it.x+frame.x,y=it.y+frame.y)}
+        val targets=if(plan.scroll){
+            val panel=petals.firstOrNull()?:return null
+            faces.map{val rect=Rect();if(it.view.getGlobalVisibleRect(rect))screen(panel,rect)else PillPlacement.Box(-1,-1,0,0)}
+        }else petals.map{screen(it,Rect(0,0,it.bounds.w,it.bounds.h))}
+        return (box?:return null) to targets
     }
     private fun mark(x:Float,y:Float,release:Boolean=false):Int? {
         val (body,targets)=markingTargets()?:return null

@@ -28,6 +28,7 @@ def check(s):
     assert 'gesture.up(e.rawX,e.rawY,id)' in s and 'mark(e.rawX,e.rawY,true)' in s
     assert 'if(action!=null)commit(action)else collapse()' in s and 'if(mounted&&expanded&&closing){dropMenu();choose(action)}' in s
     assert 'if(release)AnywhereSelection.eligible(body,targets,x,y)' in s
+    assert 'PillPlacement.Box(f.x+left,f.y+top,(right-left).coerceAtLeast(0),(bottom-top).coerceAtLeast(0))' in s and 'screen(panel,rect)' in s
     assert 'ValueAnimator.areAnimatorsEnabled()' in s and 'isPowerSaveMode!=true' in s
     assert 'PRIVATE_FLAG_NO_MOVE_ANIMATION' not in s and 'hidden' not in s.lower()
 
