@@ -61,6 +61,7 @@ internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: (
     val voice = if (route.reason != null)
         stringResource(R.string.selected_model,preferred?.name ?: route.active) + "\n" + route.reason
     else stringResource(R.string.using_model,route.active)
+    ly.anoma.hex.updates.Updates.ComponentsCard()
     Heading(R.string.read_model_group_voice)
     task(R.string.settings_dictation, R.string.role_voice, voice, speech)
     val readModels = remember { Voices.all(context) }

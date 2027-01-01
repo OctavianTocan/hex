@@ -141,6 +141,7 @@ internal object Updates {
         try { context.startActivity(open) } catch (e: ActivityNotFoundException) { }
     }
 
+    @Composable fun ComponentsCard() = Unit
     @Composable fun HomeCard() {
         val c = LocalContext.current
         val r = (state.collectAsState().value as? State.Available)?.release ?: return

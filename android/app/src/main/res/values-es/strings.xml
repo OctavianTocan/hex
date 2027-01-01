@@ -543,4 +543,15 @@
     <string name="feature_annotation">Motor de exportación de anotaciones</string>
     <string name="feature_missing_names">Instala primero los componentes necesarios: %1$s.</string>
     <string name="feature_missing_recorder">Esta grabación necesita un componente de la aplicación. Instálalo primero en Modelos.</string>
+    <string name="feature_components">Componentes de la aplicación</string>
+    <string name="feature_components_detail">Instala solo los motores que necesites. Funcionan sin conexión una vez instalados. Las actualizaciones conservan tus componentes instalados.</string>
+    <string name="feature_check">Comprobar componentes disponibles</string>
+    <string name="feature_installed">Instalado</string>
+    <string name="feature_not_installed">No instalado</string>
+    <string name="feature_install">Instalar componente</string>
+    <string name="feature_checking">Comprobando componentes…</string>
+    <string name="feature_downloading">Descargando componentes · %1$d%%</string>
+    <string name="feature_installing">Instalando con Android…</string>
+    <string name="feature_confirm">Continuar instalación</string>
+    <string name="feature_failed">No se pudo completar la instalación del componente</string>
 </resources>

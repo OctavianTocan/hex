@@ -125,6 +125,7 @@ internal object Updates {
         if (context is MainActivity && context.findViewById<ComposeView>(R.id.own_update) == null)
             context.addContentView(ComposeView(context).apply { id = R.id.own_update; setContent { HexTheme { UpdateOver(context) } } },
                 LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        FeatureDelivery.reconcile(c)
         if (phase.value == Phase.Asking && allowed(c)) install(c) else lookIfDue(c)
     }
 
@@ -166,7 +167,7 @@ internal object Updates {
             val new = try { ask(c) } catch (_: Exception) { check.value = Check.Unknown; null }
             c.mainExecutor.execute { keyboard?.invoke(notice(c)) }
             // Already here when the person taps Update. On mobile data only that tap downloads it.
-            if (new != null && choice.value.automatic(new.key) && !c.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
+            if (new != null && !ly.anoma.hex.own.NativeFeatures.starter && choice.value.automatic(new.key) && !c.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
                 try { Server(c).download(new) { percent.value = it } } catch (_: Exception) {}
         }
     }
@@ -204,6 +205,14 @@ internal object Updates {
     private fun put(c: Context, hinted: Boolean = true, permitted: (() -> Boolean)? = null) {
         fun proceed() {
             if (permitted?.invoke() == false) throw java.util.concurrent.CancellationException()
+        }
+        if(ly.anoma.hex.own.NativeFeatures.starter){
+            // No whole monolithic download or silent version change for a
+            // starter. Manual update replaces all currently installed splits.
+            if(permitted!=null){ready();return}
+            try{val release=ask(c)?:return ready();FeatureDelivery.update(c,release)}
+            catch(e:Exception){featureFinished(false,e.message)}
+            return
         }
         var pending = 0
         try {
@@ -263,6 +272,11 @@ internal object Updates {
     }
 
     private fun ready() { phase.value = Phase.Ready }
+    internal fun featurePromptOpen()=open||panel
+    internal fun featureUpdateAllowed(c:Context)=!recording(c)&&!ly.anoma.hex.own.AnywhereLink.captureActive()
+    internal fun featureProgress(value:Int){percent.value=value;phase.value=Phase.Loading}
+    internal fun featureInstalling(){phase.value=Phase.Installing}
+    internal fun featureFinished(ok:Boolean,error:String?){if(ok||error==null)ready()else{why.value=error;phase.value=Phase.Failed}}
 
     /** At night. Android lets an app the person allowed to install replace itself without asking, however it came here first;
      * should it want to ask after all, the question waits until Hex is open. */
@@ -299,6 +313,7 @@ internal object Updates {
     }
 
     @androidx.compose.runtime.Composable fun HomeCard() = Unit
+    @androidx.compose.runtime.Composable fun ComponentsCard() = FeatureComponentsCard()
     @androidx.compose.runtime.Composable fun SettingsCard() = UpdateSettings()
 }
 

@@ -14,6 +14,7 @@ internal object Updates {
     fun closed() = Unit
     inline fun appOpened(context: Context) = Unit
     inline fun keyboardShown(context: Context, secure: Boolean, show: (StripNotice?) -> Unit) = Unit
+    @Composable fun ComponentsCard() = Unit
     @Composable inline fun HomeCard() = Unit
     @Composable inline fun SettingsCard() = Unit
 }

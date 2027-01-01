@@ -623,4 +623,15 @@
     <string name="feature_annotation">Annotation export engine</string>
     <string name="feature_missing_names">Install the required app components first: %1$s.</string>
     <string name="feature_missing_recorder">This recording needs an app component. Install it in Models first.</string>
+    <string name="feature_components">App components</string>
+    <string name="feature_components_detail">Install only the engines you need. App components work offline once installed. Updates keep your installed components.</string>
+    <string name="feature_check">Check available components</string>
+    <string name="feature_installed">Installed</string>
+    <string name="feature_not_installed">Not installed</string>
+    <string name="feature_install">Install component</string>
+    <string name="feature_checking">Checking components…</string>
+    <string name="feature_downloading">Downloading components · %1$d%%</string>
+    <string name="feature_installing">Installing with Android…</string>
+    <string name="feature_confirm">Continue installation</string>
+    <string name="feature_failed">Component installation could not finish</string>
 </resources>

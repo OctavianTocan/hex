@@ -269,6 +269,7 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                             SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
                             ly.anoma.hex.own.LeanTypingReadiness()
                             ly.anoma.hex.own.LeanSpeechReadiness()
+                            ly.anoma.hex.updates.Updates.ComponentsCard()
                         }
                         // Said before Android's own warning, which every keyboard gets, so it isn't a surprise.
                         if (setup.next == Next.Keyboard) Detail(stringResource(R.string.setup_keyboard_warning))
@@ -284,8 +285,9 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                     Button(onClick = {
                         if (page == 2) { keyboard?.hide(); go(3) }
                         else {
-                            // The first tap starts the speech model's download, as Get started did.
-                            download()
+                            // Full builds keep their original first-tap download. A starter asks for
+                            // actual chosen component/model files separately, not 190MB automatically.
+                            if(!ly.anoma.hex.own.NativeFeatures.starter)download()
                             when (next) {
                                 Next.Microphone, Next.MicrophoneSettings -> ask()
                                 Next.Keyboard -> enable()
@@ -434,7 +436,7 @@ internal fun modelAction(state: ModelStore.State) = when (state) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             // Setup's first tap starts the download; the row keeps Try again and, waiting for Wi-Fi, Use mobile data.
-            if (state != ModelStore.State.Available) modelAction(state)?.let { TextButton(onClick = download) { Text(stringResource(it)) } }
+            if (state != ModelStore.State.Available||ly.anoma.hex.own.NativeFeatures.starter) modelAction(state)?.let { TextButton(onClick = download) { Text(stringResource(it)) } }
         }
         if (state is ModelStore.State.Loading) LinearProgressIndicator(progress = { state.percent / 100f },
             modifier = Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.outline)
