@@ -24,12 +24,12 @@ private fun oldMass(model:TypingModelPrevious,prefix:String,context:Int,cancelle
     return mass
 }
 private fun same(a:DoubleArray?,b:DoubleArray?)=if(a==null)b==null else b!=null&&a.contentEquals(b)
-private fun round(f:(ContextProbe)->DoubleArray?,probes:ListContextProbe,repeat:Int):Pair<Double,Double>{
+private fun round(f:(ContextProbe)->DoubleArray?,probes:List<ContextProbe>,repeat:Int):Pair<Double,Double>{
     val initial=allocated();val start=System.nanoTime();repeat(repeat){for(p in probes)sink+=f(p)?.sum()?:0.0}
     val time=System.nanoTime()-start;val end=allocated();val calls=(repeat*probes.size).toDouble()
     return time/calls to if(initial>=0&&end>=initial)(end-initial)/calls else -1.0
 }
-private fun measure(label:String,a:(ContextProbe)->DoubleArray?,b:(ContextProbe)->DoubleArray?,probes:ListContextProbe,target:Int){
+private fun measure(label:String,a:(ContextProbe)->DoubleArray?,b:(ContextProbe)->DoubleArray?,probes:List<ContextProbe>,target:Int){
     check(probes.all{same(a(it),b(it))});val repeat=(target/probes.size).coerceIn(1,100)
     repeat(3){round(a,probes,repeat);round(b,probes,repeat)}
     val x=ArrayList<Pair<Double,Double>>();val y=ArrayList<Pair<Double,Double>>()
