@@ -22,4 +22,18 @@
     <string name="pill_narrow">Make narrower</string>
     <string name="pill_wide">Make wider</string>
     <string name="pill_dock">Dock at the bottom</string>
+    <string name="floating_rail_height">Recording pill thickness</string>
+    <string name="floating_rail_dp">%1$d dp</string>
+    <string name="floating_rail_text">Recording words size</string>
+    <string name="floating_rail_shape">Recording pill shape</string>
+    <string name="floating_rail_capsule">Capsule</string>
+    <string name="floating_rail_soft">Soft rectangle</string>
+    <string name="floating_rail_rounded">Small corners</string>
+    <string name="floating_rail_transition">Animate floating transitions</string>
+    <string name="floating_rail_transition_note">Fade between idle and recording; the selected live animation remains independently controlled above.</string>
+    <string name="floating_rail_position">Place on screen</string>
+    <string name="floating_top_left">Top left</string>
+    <string name="floating_top_right">Top right</string>
+    <string name="floating_bottom_left">Bottom left</string>
+    <string name="floating_bottom_right">Bottom right</string>
 </resources>

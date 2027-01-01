@@ -39,7 +39,7 @@ assert '!strip.interactingMic' in keyboard and 'host.refreshFloating()' in strip
 assert 'scope.suspendDrawing()' in strip and 'if (floatingRecording()) return' in strip
 assert 'strip.visibility = if (compact) INVISIBLE else GONE' in keyboard and 'live.clear()' in keyboard and 'if (floatingRecording) floating?.level(value) else' in keyboard
 assert 'if (phase == SpeechPhase.Transcribing) live.think()' in keyboard and 'lastSpeechWords' in keyboard
-assert 'if (active) 48 else scale(48, size)' in place and 'if (active) 52 else scale(52, size)' in place
+assert 'if (active) 48 else scale(48, size)' in place and 'if (active) 48 else scale(52, size)' in place
 assert 'FloatingLook.height(size, active)' in view and 'FloatingLook.height(size, recording)' in preview
 assert 'addView(well, LinearLayout.LayoutParams(0, -1, 1f))' in surface and 'addView(cancel, LinearLayout.LayoutParams(dp(48), -1))' in surface
 assert 'retireFinishHold = done.voiceClick(hold = actions.finishChange, holds = actions.canFinish, action = actions.finish)' in surface

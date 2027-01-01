@@ -61,6 +61,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import ly.anoma.hex.Card
 import ly.anoma.hex.Entry
+import ly.anoma.hex.Fold
 import ly.anoma.hex.Label
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
@@ -323,7 +324,8 @@ private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, s
 
 /** Render the actual native surface without editor ownership, grant, recorder or any action callbacks. */
 @Composable
-private fun FloatingSample(size: Int, width: Int, opacity: Int, recording: Boolean, scene: Scene) {
+private fun FloatingSample(size: Int, width: Int, opacity: Int, recording: Boolean, scene: Scene,
+                           thickness:Int, textSize:Int, shape:FloatingRailShape, transition:Boolean) {
     val wanted = ly.anoma.hex.keyboard.FloatingLook.wanted(size, width, recording)
     val height = ly.anoma.hex.keyboard.FloatingLook.height(size, recording)
     val sample = stringResource(R.string.floating_preview_words)
@@ -331,7 +333,7 @@ private fun FloatingSample(size: Int, width: Int, opacity: Int, recording: Boole
     Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         androidx.compose.runtime.key(scene) {
             AndroidView(factory = { ly.anoma.hex.keyboard.FloatingSurface(it) }, modifier = Modifier.width(wanted.dp).height(height.dp),
-                update = { view -> view.setLook(size, opacity); view.preview(recording, sample) })
+                update = { view -> view.setLook(size, opacity,thickness,textSize,shape,transition); view.preview(recording, sample) })
         }
     }
     Label(stringResource(R.string.floating_preview_note), size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
@@ -359,6 +361,10 @@ internal fun ScenePage(customize: () -> Unit) {
     var floatingWidth by remember { mutableIntStateOf(moves.floatingWidth) }
     var floatingOpacity by remember { mutableIntStateOf(moves.floatingOpacity) }
     var previewRecording by remember { mutableStateOf(false) }
+    var railHeight by remember { mutableIntStateOf(moves.floatingRailHeight) }
+    var railText by remember { mutableIntStateOf(moves.floatingRailText) }
+    var railShape by remember { mutableStateOf(moves.floatingRailShape) }
+    var railTransition by remember { mutableStateOf(moves.floatingRailTransition) }
     Heading(R.string.voice_layout)
     Choice(listOf(R.string.voice_standard, R.string.voice_compact, R.string.voice_expanded), layout) {
         layout = it
@@ -375,7 +381,20 @@ internal fun ScenePage(customize: () -> Unit) {
         ly.anoma.hex.Needs(floating, R.string.floating_dictation) {
             Rule(); Percent(R.string.floating_size, floatingSize, ly.anoma.hex.keyboard.FloatingLook.SIZE, { floatingSize = it }, default = ly.anoma.hex.keyboard.FloatingLook.DEFAULT_SIZE) { moves.floatingSize = floatingSize }
             Rule(); Percent(R.string.floating_width, floatingWidth, ly.anoma.hex.keyboard.FloatingLook.WIDTH, { floatingWidth = it }) { moves.floatingWidth = floatingWidth }
+            Rule(); Percent(R.string.floating_rail_height,railHeight,ly.anoma.hex.keyboard.FloatingLook.RAIL_HEIGHT,{railHeight=it},unit=R.string.floating_rail_dp,default=ly.anoma.hex.keyboard.FloatingLook.DEFAULT_RAIL_HEIGHT){moves.floatingRailHeight=railHeight}
+            Rule(); Percent(R.string.floating_rail_text,railText,ly.anoma.hex.keyboard.FloatingLook.TEXT_SIZE,{railText=it}){moves.floatingRailText=railText}
+            Rule(); Label(stringResource(R.string.floating_rail_shape),mod=Modifier.padding(horizontal=16.dp,vertical=6.dp))
+            Choice(FloatingRailShape.entries.map{it.title},railShape.ordinal){railShape=FloatingRailShape.entries[it];moves.floatingRailShape=railShape}
+            Rule(); Toggle(stringResource(R.string.floating_rail_transition),stringResource(R.string.floating_rail_transition_note),railTransition,default=true){railTransition=it;moves.floatingRailTransition=it}
             Rule(); Entry(stringResource(R.string.floating_reset_position), action = { moves.floatingPosition = ly.anoma.hex.keyboard.FloatingPosition.DEFAULT })
+            Fold(R.string.floating_rail_position) {
+                val positions=listOf(R.string.floating_top_left to (0 to 0),R.string.floating_top_right to (1000 to 0),
+                    R.string.floating_bottom_left to (0 to 1000),R.string.floating_bottom_right to (1000 to 1000))
+                Card {positions.forEachIndexed{index,(title,anchor)->
+                    if(index>0)Rule()
+                    Entry(stringResource(title),action={moves.floatingPosition=ly.anoma.hex.keyboard.FloatingPosition(ly.anoma.hex.keyboard.FloatingAnchor(anchor.first,anchor.second),true)})
+                }}
+            }
         }
         Rule(); Percent(R.string.floating_opacity, floatingOpacity, ly.anoma.hex.keyboard.FloatingLook.OPACITY, { floatingOpacity = it }) { moves.floatingOpacity = floatingOpacity }
         Label(stringResource(R.string.floating_opacity_detail), size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
@@ -385,7 +404,7 @@ internal fun ScenePage(customize: () -> Unit) {
                 Label(stringResource(R.string.floating_preview), mod = Modifier.weight(1f))
                 ly.anoma.hex.Action(stringResource(if (previewRecording) R.string.floating_preview_idle else R.string.floating_preview_recording)) { previewRecording = !previewRecording }
             }
-            FloatingSample(floatingSize, floatingWidth, floatingOpacity, previewRecording, chosen)
+            FloatingSample(floatingSize, floatingWidth, floatingOpacity, previewRecording, chosen,railHeight,railText,railShape,railTransition)
         }
         Rule()
         Toggle(stringResource(R.string.own_live), stringResource(R.string.own_live_detail), live, default = true, noteLines = Int.MAX_VALUE) { live = it; moves.liveWords = it }

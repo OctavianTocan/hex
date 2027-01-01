@@ -245,7 +245,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private fun showWords() {
         speech.gravity = Gravity.CENTER_VERTICAL or Gravity.START
         speech.text = transcriptTail
-        val back = when { transcriptTail.isEmpty() -> 1f; scope.isRadiance -> .65f; else -> .4f }
+        val back = CompactSpeechText.sceneAlpha(transcriptTail,scope)
         if (!floatingRecording() && scope.alpha != back) scope.animate().alpha(back).setDuration(220).start()
     }
 
@@ -1022,9 +1022,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 if (singleLine) {
                     transcriptTail = ""
                     // A soft edge in the keyboard's colour keeps the words clear of whatever moves behind them.
-                    speech.setShadowLayer(5f * density, 0f, 0f, color(R.color.keyboard))
-                    speech.setAutoSizeTextTypeUniformWithConfiguration(12, 15, 1, TypedValue.COMPLEX_UNIT_SP)
-                    speech.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+                    CompactSpeechText.apply(speech,color(R.color.ink),color(R.color.keyboard))
                 }
             }
             language.visibility = if (slim && !singleLine) VISIBLE else GONE
@@ -1094,7 +1092,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     fun transcript(text: String): Boolean {
         if (singleLine && recording) {
             if (text.isNotBlank()) {
-                transcriptTail = text.takeLast(160).dropWhile { it.isLowSurrogate() }.replace('\n', ' ')
+                transcriptTail = CompactSpeechText.tail(text)
                 showWords()
             }
         } else if (slim && (recording || finishing)) {

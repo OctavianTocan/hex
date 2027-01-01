@@ -313,7 +313,8 @@ private fun labels(dest: Page) = when (dest) {
     Page.Scene -> ly.anoma.hex.own.Scene.entries.map { it.title } + listOf(R.string.voice_scenes, R.string.voice_scene_controls,
         R.string.own_motion_speed, R.string.own_scene_accent, R.string.own_scene_gain,
         R.string.own_scene_scale, R.string.own_scene_decay, R.string.own_scene_mirror, R.string.own_live, R.string.voice_standard,
-        R.string.voice_compact, R.string.voice_layout, R.string.voice_expanded, R.string.floating_dictation, R.string.floating_size, R.string.floating_width, R.string.floating_opacity, R.string.floating_reset_position)
+        R.string.voice_compact, R.string.voice_layout, R.string.voice_expanded, R.string.floating_dictation, R.string.floating_size, R.string.floating_width, R.string.floating_opacity, R.string.floating_reset_position,R.string.floating_rail_height,R.string.floating_rail_text,
+        R.string.floating_rail_shape,R.string.floating_rail_transition,R.string.floating_rail_position)
     Page.Motion -> listOf(R.string.press_presets) + ly.anoma.hex.own.PressPreset.entries.map { it.title } + ly.anoma.hex.own.Motion.entries.map { it.title } + ly.anoma.hex.own.Press.entries.map { it.title } +
         ly.anoma.hex.own.Trail.entries.map { it.title } + listOf(R.string.own_press, R.string.own_trail, R.string.settings_popups, R.string.popup_options,
         R.string.own_motion_speed, R.string.own_motion_strength, R.string.effect_pressed, R.string.own_motion_size, R.string.own_release,

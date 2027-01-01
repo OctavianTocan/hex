@@ -1,3 +1,5 @@
 after: 29979397
 - Fixed: Annotation, meeting and audio floating recorders now begin as a genuinely small single-row timer and Stop control. Tap the timer for the additional options, or hold the body to move it. Pause, discard, ink choices and subtitle controls appear only when opened; outside taps or completed choices collapse them. Optional spoken captions appear only when they have real words.
 - New: Configure the compact recording width and floating recorder opacity in Dictation settings. Stop retains its accessible touch target at every size.
+- Fixed: The floating dictation surface now uses the same compact text/scene composition as the keyboard, with the live words vertically centered over the animation. The visible pill is thinner than its accessible touch area, and the recording controls no longer grow with the idle microphone.
+- New: Customize recording pill thickness, shape, words size, phase animation and safe-screen corner placement in Dictation settings. The actual compact visual remains previewable without capturing audio.

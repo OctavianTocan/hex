@@ -53,13 +53,16 @@ internal object FloatingLook {
     val SIZE = 100..200
     val WIDTH = 80..140
     val OPACITY = 65..100
+    val RAIL_HEIGHT = 32..44
+    val TEXT_SIZE = 85..120
+    const val DEFAULT_RAIL_HEIGHT = 36
     const val DEFAULT_SIZE = 155
     const val DEFAULT_WIDTH = 100
     const val DEFAULT_OPACITY = 100
     fun scale(dp: Int, size: Int) = (dp * size.coerceIn(SIZE) / 100f).roundToInt()
-    /** Idle magnification never enlarges recording controls. Keep the compact active rail 52dp high. */
+    /** A thin painted rail sits inside an independent 48dp touch band. Idle magnification never enlarges it. */
     fun side(size: Int, active: Boolean) = if (active) 48 else scale(48, size)
-    fun height(size: Int, active: Boolean) = if (active) 52 else scale(52, size)
+    fun height(size: Int, active: Boolean) = if (active) 48 else scale(52, size)
     fun wanted(size: Int, width: Int, active: Boolean): Int =
         if (active) (240 * width.coerceIn(WIDTH) / 100f).roundToInt().coerceAtLeast(minimum(size, true)) else side(size, false)
     fun minimum(size: Int, active: Boolean): Int = if (active) 2 * side(size, true) + 48 else side(size, false)

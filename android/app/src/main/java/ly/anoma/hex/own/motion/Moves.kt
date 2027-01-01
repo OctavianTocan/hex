@@ -25,6 +25,10 @@ internal enum class WordMove(val title: Int) {
     Spring(R.string.own_word_spring), Fan(R.string.own_word_fan), Stretch(R.string.own_word_stretch), Arc(R.string.own_word_arc)
 }
 
+internal enum class FloatingRailShape(val title: Int) {
+    Capsule(R.string.floating_rail_capsule), Soft(R.string.floating_rail_soft), Rounded(R.string.floating_rail_rounded)
+}
+
 /** Everything about how the keyboard moves. Nothing here needs the keys to be made again: each is looked at when it is used. */
 internal class Moves private constructor(context: Context) {
     private val saved = context.getSharedPreferences("own.moves", Context.MODE_PRIVATE)
@@ -88,6 +92,12 @@ internal class Moves private constructor(context: Context) {
     var floatingSize by percent("floatingSize", FloatingLook.SIZE, FloatingLook.DEFAULT_SIZE)
     var floatingWidth by percent("floatingWidth", FloatingLook.WIDTH, FloatingLook.DEFAULT_WIDTH)
     var floatingOpacity by percent("floatingOpacity", FloatingLook.OPACITY, FloatingLook.DEFAULT_OPACITY)
+    var floatingRailHeight by percent("floatingRailHeight", FloatingLook.RAIL_HEIGHT, FloatingLook.DEFAULT_RAIL_HEIGHT)
+    var floatingRailText by percent("floatingRailText", FloatingLook.TEXT_SIZE, 100)
+    var floatingRailShape: FloatingRailShape
+        get() = saved.getString("floatingRailShape", null).let { name -> FloatingRailShape.entries.firstOrNull { it.name == name } } ?: FloatingRailShape.Capsule
+        set(value) = saved.edit { putString("floatingRailShape", value.name) }
+    var floatingRailTransition by switch("floatingRailTransition", true)
     var floatingPosition: FloatingPosition
         get() = FloatingPosition(FloatingAnchor(floatingLayout.getInt("x", 1000).coerceIn(0, 1000), floatingLayout.getInt("y", 1000).coerceIn(0, 1000)),
             floatingLayout.getBoolean("screenAnchor", false))
