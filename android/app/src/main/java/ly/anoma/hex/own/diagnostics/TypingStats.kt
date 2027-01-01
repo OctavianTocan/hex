@@ -78,7 +78,11 @@ internal object TypingStats {
     private fun category(value:String)=value.takeIf{safeCategory.matches(it)}?.take(100)?:"Other"
     @Synchronized private fun add(kind:String,name:String="",count:Long=1,token:Consent?=consent) {
         if(token==null||token!==consent||count<=0||wordKind(kind)&&!words)return
-        val cell=Cell(day(),kind,name)
+        tally(day(),kind,name,count)
+    }
+    /** Caller holds the same stats lock and has validated the consent token. */
+    private fun tally(day:Long,kind:String,name:String="",count:Long=1) {
+        val cell=Cell(day,kind,name)
         if(pending.size>=LIMIT&&cell !in pending) {
             // Preserve aggregate counters if the optional local word bucket is full.
             if(wordKind(kind))return
@@ -87,11 +91,19 @@ internal object TypingStats {
         pending[cell]=(pending[cell]?:0L)+count
         if(!scheduled){scheduled=true;worker.schedule({flush()},12,TimeUnit.SECONDS)}
     }
-    fun key(token:Consent?,language:String?,intervalMs:Long) {
-        add("key",token=token);add("hour_key",java.time.LocalTime.now().hour.toString(),token=token);if(intervalMs in 1..2000)add("active_ms",count=intervalMs,token=token)
-        if(!language.isNullOrBlank())add("language_key",category(language),token=token)
+    @Synchronized fun key(token:Consent?,language:String?,intervalMs:Long,letter:Boolean=false) {
+        if(token==null||token!==consent)return
+        // The entire successful keystroke uses one local time and consent
+        // snapshot. Avoid repeated clock/time-zone lookup and lock entry;
+        // never split one key over midnight or an analytics reset.
+        val now=java.time.LocalDateTime.now()
+        val date=now.toLocalDate().toEpochDay()
+        tally(date,"key")
+        tally(date,"hour_key",now.hour.toString())
+        if(intervalMs in 1..2000)tally(date,"active_ms",count=intervalMs)
+        if(!language.isNullOrBlank())tally(date,"language_key",category(language))
+        if(letter)tally(date,"committed_letter")
     }
-    fun letter(token:Consent?)=add("committed_letter",token=token)
     fun word(token:Consent?,value:String) {
         if(value.isBlank())return
         add("word_ended",token=token)

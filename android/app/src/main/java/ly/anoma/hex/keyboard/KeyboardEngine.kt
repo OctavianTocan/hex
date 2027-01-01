@@ -844,8 +844,7 @@ internal class KeyboardEngine(
         if(token==null){statsKeyAt=0;statsKeyToken=null;return}
         val now=clock();val span=if(token===statsKeyToken&&statsKeyAt>0)now-statsKeyAt else 0L
         statsKeyAt=now;statsKeyToken=token
-        TypingStats.key(token,writes,span)
-        if(letter)TypingStats.letter(token)
+        TypingStats.key(token,writes,span,letter)
     }
     private fun noteWord(value:String?) { if(value!=null&&TypingStats.enabled&&measureField())TypingStats.word(TypingStats.consent,value) }
     private fun statsWord(w:TypingWord?,before:String):String? = if(TypingStats.enabled&&measureField()&&w!=null&&w.token.isNotEmpty()&&before.endsWith(w.token)&&wordBeforeCursorMatches(w,before))w.token else null
