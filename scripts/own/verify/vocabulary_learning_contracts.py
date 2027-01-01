@@ -51,4 +51,4 @@ assert 'Reason.DECODER_CANDIDATE' in engine and 'last.episode' in engine
 assert 'typed' not in trace[trace.index('fun record('):trace.index('fun report(')]
 assert 'packGroups=' in settings and 'packs.map{it.group}.distinct().size' in settings
 assert 'providerEntries' in engine and 'learned_fix' in word
-print('Vocabulary/learning source boundaries: context-only packs, exact verified write and owner, durable dirty retry/retirement, consent-gated anonymous opportunity/candidate/outcome links and no raw text.')
+print('Vocabulary/learning source boundaries: context-only packs, exact verified write and owner, durable dirty retry/retirement, consent-gated anonymous diagnostic links; separate optional local words excluded from numerical Stats export.')

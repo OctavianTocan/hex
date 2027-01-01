@@ -335,6 +335,15 @@ The separate arcade effects come from `scripts/own/sounds/arcade.py`.
 
 ### Android typing and dictation acceptance
 
+- For changes to contextual vocabulary completions, use the focused host replay
+  `scripts/own/verify/pack-prefix.sh BASE_COMMIT SSD_BACKED_OUTPUT`. It compiles
+  the actual old and new ranking code with the bundled pack catalogue, synthetic
+  contexts, and no Android editor or personal words. Preserve ordered results,
+  contextual eligibility, stable ties and the 96-eligible cap. Its timing and
+  allocated bytes are host microbenchmarks, not phone typing latency. The
+  companion `pack_prefix_top2.smt2` checks the abstract streaming rank update.
+  Neither adds a scheduled or upstream release gate.
+
 - Words in the field is disabled initially and independent of typing and screen
   hints. With a populated typing cache, confirm that only a current, eligible
   take with permission can use nearby field terms. Revoke and re-enable while
