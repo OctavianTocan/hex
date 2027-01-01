@@ -49,6 +49,35 @@ internal object MeetingRules {
         else -> -1
     }
 
+    /** Middle of the quietest 200 ms, sampled every 20 ms. Keep the first
+     * tied window, exactly as the former full-window scan did. */
+    fun quietest(pcm:ShortArray):Int {
+        val wide=RATE/5;val step=RATE/50
+        if(pcm.size<wide)return wide/2
+        var sum=0L
+        for(k in 0 until wide)sum+=Math.abs(pcm[k].toInt())
+        var best=sum;var at=0
+        for(i in step..pcm.size-wide step step){
+            // Every neighboring window overlaps by 90%. Remove exactly the
+            // exiting samples and add the new samples; integer sums do not
+            // accumulate floating-point error or change equal-energy ties.
+            for(k in i-step until i)sum-=Math.abs(pcm[k].toInt())
+            for(k in i+wide-step until i+wide)sum+=Math.abs(pcm[k].toInt())
+            if(sum<best){best=sum;at=i}
+        }
+        return at+wide/2
+    }
+
+    /** The caller owns [pcm] and does not use it after handing the segment
+     * to speech decoding. Use it unchanged if the complete sufficiently
+     * long segment is selected; otherwise allocate the padded range once. */
+    fun speechSamples(pcm:ShortArray,from:Int,to:Int):ShortArray {
+        require(from in 0..to&&to<=pcm.size)
+        val count=to-from
+        if(from==0&&to==pcm.size&&count>=RATE)return pcm
+        return ShortArray(maxOf(count,RATE)).also{pcm.copyInto(it,0,from,to)}
+    }
+
     fun header(bytes: Long): ByteArray {
         val size = bytes.coerceIn(0, 0xFFFF_FFFFL - 36)
         val out = java.nio.ByteBuffer.allocate(HEADER.toInt()).order(java.nio.ByteOrder.LITTLE_ENDIAN)

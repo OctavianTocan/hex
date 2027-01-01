@@ -79,9 +79,22 @@ internal object MeetingSound {
         } catch (_: IOException) { null } finally { made.delete() }
     }
     fun read(file: RandomAccessFile, from: Long, to: Long): ShortArray {
-        val bytes = ByteArray(((to - from) * 2).toInt())
-        file.seek(MeetingRules.HEADER + from * 2); file.readFully(bytes)
-        return ShortArray(bytes.size / 2).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
+        val size=((to-from)*2).toInt()
+        // Decode the same little-endian samples directly into the result in
+        // bounded chunks. A 30-second segment no longer needs a second full
+        // segment-sized byte array alongside the model's sample array.
+        val bytes=ByteArray(minOf(size,64*1024))
+        file.seek(MeetingRules.HEADER+from*2)
+        val result=ShortArray(size/2)
+        val samples=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        var at=0
+        while(at<result.size){
+            val count=minOf(bytes.size/2,result.size-at)
+            file.readFully(bytes,0,count*2)
+            samples.position(0);samples.get(result,at,count)
+            at+=count
+        }
+        return result
     }
 
     private fun encode(wav: File, part: File, samples: Long, go: () -> Boolean): Boolean {

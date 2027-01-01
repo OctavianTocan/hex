@@ -1,0 +1,41 @@
+; Actual Kotlin scratch values are computed with the same subtraction, and
+; dot/energy loops preserve term order and exact floating-point arithmetic.
+; Abstract integer index bijection for even decimation and even tested lag.
+(set-logic QF_LIA)
+(declare-const at Int)
+(declare-const n Int)
+(declare-const d Int)
+(declare-const i Int)
+(assert (>= at 0))
+(assert (>= n 640))
+(assert (and (>= d 40) (<= d 224) (= (mod d 4) 0)))
+(define-fun points () Int (div (+ n 1) 2))
+(define-fun shift () Int (div d 2))
+(define-fun original () Int (+ at (* i 2)))
+(push)
+(assert (and (>= i shift) (< i points)))
+(assert (not (and (>= original (+ at d)) (< original (+ at n))
+    (= (- original d) (+ at (* (- i shift) 2)))
+    (>= (- i shift) 0) (< (- i shift) points))))
+(check-sat)
+(pop)
+(push)
+; The finite decimated array has exactly the old loop's final included
+; original sample, including odd n (ceil(n/2)).
+(assert (= i (- points 1)))
+(assert (not (and (< original (+ at n)) (>= (+ original 2) (+ at n)))))
+(check-sat)
+(pop)
+(push)
+; Any old decimated paired sample within range maps back uniquely.
+(declare-const j Int)
+(assert (and (>= j (+ at d)) (< j (+ at n)) (= (mod (- j at) 2) 0)))
+(define-fun mapped () Int (div (- j at) 2))
+(assert (not (and (>= mapped shift) (< mapped points) (= j (+ at (* mapped 2))))))
+(check-sat)
+(pop)
+(push)
+; Negative: using undecimated d rather than d/2 reads wrong lag.
+(assert (distinct (- original d) (+ at (* (- i d) 2))))
+(check-sat)
+(pop)

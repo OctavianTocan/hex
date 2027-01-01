@@ -30,7 +30,7 @@ internal class MeetingWords(context: Context) {
         for (at in 0 until pcm.size - 639 step 640) track.observe(pcm, at, 640)
         if (track.edges.first < 0) return null
         val span = speechSpan(track.edges.first, track.edges.last, pcm.size)
-        val part = pcm.copyOfRange(span.first, span.last + 1).let { if (it.size < RATE) it.copyOf(RATE) else it }
+        val part = MeetingRules.speechSamples(pcm,span.first,span.last+1)
         job = nextDecodeJob()
         val heard = speech.decode(part, part.size, options, job)
         return Said(from + span.first, from + span.last + 1, SpokenText.format(checkNotNull(heard.text), heard.spoken?.let(options::writtenIn) ?: options))
@@ -38,17 +38,8 @@ internal class MeetingWords(context: Context) {
 
     companion object {
         /** The middle of the quietest 200 ms. */
-        fun quietest(file: RandomAccessFile, from: Long, to: Long): Long {
-            val pcm = MeetingSound.read(file, from, to)
-            val wide = RATE / 5
-            var best = Long.MAX_VALUE; var at = 0
-            for (i in 0..pcm.size - wide step RATE / 50) {
-                var sum = 0L
-                for (k in i until i + wide) sum += Math.abs(pcm[k].toInt())
-                if (sum < best) { best = sum; at = i }
-            }
-            return from + at + wide / 2
-        }
+        fun quietest(file: RandomAccessFile, from: Long, to: Long): Long =
+            from+MeetingRules.quietest(MeetingSound.read(file,from,to))
 
         /** The microphone, already listening, or null while something else keeps it. */
         @SuppressLint("MissingPermission")

@@ -23,19 +23,26 @@ internal fun speechSpan(first: Int, last: Int, count: Int, rate: Int = 16_000): 
  * lags, without assuming a frequency or rejecting normal changes in speech level. */
 private fun steadyTone(samples: ShortArray, start: Int, length: Int): Boolean {
     if (length < 160) return false
-    fun fits(lag: Int): Boolean {
-        var energy = 0.0
-        var adjacent = 0.0
-        var cross = 0.0
-        for (i in start + lag until start + length - lag) {
-            val x = samples[i].toDouble()
-            val sum = (samples[i - lag] + samples[i + lag]).toDouble()
-            energy += x * x
-            adjacent += sum * sum
-            cross += x * sum
+    fun fits(lag:Int):Boolean {
+        // Ordinary microphone frames are short. All products and partial
+        // sums for <=1,000,000 signed 16-bit samples are exactly representable
+        // in a Double, so integer accumulation gives identical residuals.
+        if(length<=1_000_000){
+            var energy=0L;var adjacent=0L;var cross=0L
+            for(i in start+lag until start+length-lag){
+                val x=samples[i].toLong();val sum=(samples[i-lag]+samples[i+lag]).toLong()
+                energy+=x*x;adjacent+=sum*sum;cross+=x*sum
+            }
+            val e=energy.toDouble();val a=adjacent.toDouble();val c=cross.toDouble()
+            return e>0&&a-c*c/e<e*.0001
         }
-        // Less than 0.01% unexplained energy, even for near-zero sums.
-        return energy > 0 && adjacent - cross * cross / energy < energy * .0001
+        // Keep the original accumulation order for unusually large inputs.
+        var energy=0.0;var adjacent=0.0;var cross=0.0
+        for(i in start+lag until start+length-lag){
+            val x=samples[i].toDouble();val sum=(samples[i-lag]+samples[i+lag]).toDouble()
+            energy+=x*x;adjacent+=sum*sum;cross+=x*sum
+        }
+        return energy>0&&adjacent-cross*cross/energy<energy*.0001
     }
     return fits(5) && fits(13)
 }
@@ -86,8 +93,11 @@ internal class VoiceTrack(private val quietInput: Boolean) {
     private var evidenceAt = -1
 
     fun observe(pcm: ShortArray, at: Int, n: Int): Double {
-        var energy = 0.0
-        for (i in at until at + n) energy += pcm[i].toDouble() * pcm[i]
+        val energy=if(n<=1_000_000){
+            var sum=0L;for(i in at until at+n){val x=pcm[i].toLong();sum+=x*x};sum.toDouble()
+        }else{
+            var sum=0.0;for(i in at until at+n)sum+=pcm[i].toDouble()*pcm[i];sum
+        }
         val rms = sqrt(energy / n) / 32768.0
         val signal = rms > (if (quietInput && regular.first < 0) QUIET else .004) && !steadyTone(pcm, at, n)
         voiced = rms > .004 && signal
@@ -124,25 +134,35 @@ internal class VoiceTrack(private val quietInput: Boolean) {
         return rms
     }
 
+    private var pitchBuffer=DoubleArray(0)
     /** Normalized autocorrelation on decimated samples. Reject constant DC. */
     private fun period(samples: ShortArray, at: Int, n: Int): Int {
         var mean = 0.0
         for (i in at until at + n step 2) mean += samples[i]
         mean /= n / 2
-        var energy = 0.0
-        for (i in at until at + n step 2) {
-            val v = samples[i] - mean
-            energy += v * v
+        val points=(n+1)/2
+        if(pitchBuffer.size<points)pitchBuffer=DoubleArray(points)
+        val centered=pitchBuffer
+        try {
+            var energy=0.0;var k=0
+            for(i in at until at+n step 2){
+                val v=samples[i]-mean
+                centered[k++]=v;energy+=v*v
+            }
+            if(energy<=0)return 0
+            var best=.45*energy;var lag=0
+            // Use the identical centered values and accumulation order for
+            // each lag, without two repeated subtractions per pair.
+            for(d in 40..224 step 4){
+                var dot=0.0;val shift=d/2
+                for(i in shift until points)dot+=centered[i]*centered[i-shift]
+                if(dot>best){best=dot;lag=d}
+            }
+            return lag
+        }finally{
+            // Scratch is reused, never a retained extra copy of a voice frame.
+            centered.fill(0.0,0,points)
         }
-        if (energy <= 0) return 0
-        var best = .45 * energy
-        var lag = 0
-        for (d in 40..224 step 4) {
-            var dot = 0.0
-            for (i in at + d until at + n step 2) dot += (samples[i] - mean) * (samples[i - d] - mean)
-            if (dot > best) { best = dot; lag = d }
-        }
-        return lag
     }
 
     private companion object {
