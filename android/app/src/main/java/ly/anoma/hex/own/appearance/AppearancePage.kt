@@ -84,7 +84,7 @@ internal data class KeySample(
     val spaceName: Boolean, val detail: Int, val intensity: Int, val gradient: Int, val hints: Boolean, val honeycomb: Boolean, val weight: Int = KeyLook.REGULAR,
     val scene: BackgroundScene = BackgroundScene.Off, val sceneSpeed: Int = 100, val sceneStrength: Int = 75,
     val scenePaused: Boolean = false, val sceneThrough: Boolean = true, val buddy: TypingBuddy = TypingBuddy.Off,
-    val phone: PhoneSample = PhoneSample()
+    val phone: PhoneSample = PhoneSample(),val rails:RailSample=RailSample()
 )
 
 /** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
@@ -128,10 +128,12 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     val phone = remember(revision) { PhoneSample.from(look) }
+    val rails=remember(revision){RailSample.from(activity,typing,look)}
     val now = KeySample(ground, veil, borders, round, font, letters, corners, depth, icons, silhouette,
-        spaceName, detail, intensity, gradient, hints, look.honeycomb, weight, scene, sceneSpeed, sceneStrength, scenePaused, sceneThrough, buddy, phone)
+        spaceName, detail, intensity, gradient, hints, look.honeycomb, weight, scene, sceneSpeed, sceneStrength, scenePaused, sceneThrough, buddy, phone,rails)
     val before = remember { now }
     var comparing by remember { mutableStateOf(false) }
+    var railState by remember(part){mutableStateOf(if(part==LookPart.Buddies)RailState.Suggestions else RailState.Tools)}
     var replay by remember { mutableIntStateOf(0) }
     var pressed by remember { mutableStateOf<Char?>(null) }
     LaunchedEffect(part) {
@@ -173,12 +175,18 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     // Reserve room for the controls even with a large system font or a keyboard in front.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val tight = maxHeight < 320.dp
-        val width = minOf(maxWidth, maxHeight * (if (numberRow) .56f else .68f))
+        val width = minOf(maxWidth, maxHeight * (if (numberRow) .46f else .53f))
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!tight) {
                 Box(Modifier.width(width)) {
                     KeyPicture(look, if (comparing) before else now, sideKey, voice, numberRow, hand,
-                        typing, pressed, replay, edit, showCompanionRail = part == LookPart.Buddies)
+                        typing, pressed, replay, edit, showCompanionRail = part == LookPart.Buddies, railState=railState)
+                }
+                Row(Modifier.fillMaxWidth().selectableGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly){
+                    RailState.entries.forEach{state->Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
+                        Label(stringResource(state.title),size=12,weight=if(railState==state)FontWeight.SemiBold else FontWeight.Normal,muted=railState!=state,
+                            mod=Modifier.heightIn(min=48.dp).selectable(selected=railState==state,role=Role.RadioButton,onClick={railState=state}).padding(6.dp))
+                    }}
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly) {

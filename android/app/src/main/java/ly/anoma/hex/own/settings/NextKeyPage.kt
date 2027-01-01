@@ -22,6 +22,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +30,7 @@ import ly.anoma.hex.own.hexColorResource as colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ly.anoma.hex.Action
@@ -42,10 +44,13 @@ import ly.anoma.hex.keyboard.HintFrame
 import ly.anoma.hex.keyboard.HintLook
 import ly.anoma.hex.keyboard.HintMotion
 import ly.anoma.hex.keyboard.HintShape
+import ly.anoma.hex.keyboard.KeyboardMetrics
 import ly.anoma.hex.keyboard.KeyPaints
 import ly.anoma.hex.keyboard.KeyShape
 import ly.anoma.hex.keyboard.NextKeyRenderer
 import ly.anoma.hex.typing.TypingPreferences
+import ly.anoma.hex.speech.SpeechPreferences
+import ly.anoma.hex.speech.Spoken
 
 @Composable
 internal fun NextKeyPage(typing: TypingPreferences, revision: Int) {
@@ -109,7 +114,17 @@ private val HintMotion.title get() = when (this) {
 @Composable
 private fun NextKeySample(typing: TypingPreferences, look: HintLook, replay: Int, revision: Int) {
     val context = LocalContext.current
-    val paints = remember(context, revision) { KeyPaints(context, typing.keyColor) }
+    val paints = remember(context, revision) { KeyPaints(context, typing.drawnKeyColor) }
+    val keyLook=remember(revision){KeyLook(context)}
+    val rails=remember(revision){RailSample.from(context,typing,keyLook)}
+    val palette=keyLook.phonePalette.colors(context)?:Themes.all(context).firstOrNull{it.id==Themes.chosen(context)}?.let{if(context.hexLightBars())it.day else it.night}?:return
+    val painters=railPainters(keyLook,rails,keyLook.effectiveIcons,keyLook.phoneIcons)
+    val words=rememberTextMeasurer(16)
+    val landscape=context.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val editDp=if(rails.editing.isEmpty())0f else 44f*rails.editHeight/100
+    val stripDp=if(landscape)KeyboardMetrics.STRIP_LANDSCAPE else KeyboardMetrics.STRIP
+    val example=typing.pinnedLayout?:SpeechPreferences(context).spoken.layout?:Spoken.English
+    val hint=context.getString(R.string.keyboard_hint_hold)
     val renderer = remember { NextKeyRenderer() }
     val keyFaces = remember(paints) { Array(5) { KeyFace.of(paints, KeyShape.Plain, paints.key, paints.pressed, context.resources.displayMetrics.density) } }
     val labels = remember(paints) { Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -128,10 +143,13 @@ private fun NextKeySample(typing: TypingPreferences, look: HintLook, replay: Int
         val start = withFrameNanos { it }; elapsed = 0
         while (elapsed < look.motion.durationMs) withFrameNanos { elapsed = (it - start) / 1_000_000L }
     }
-    Canvas(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(104.dp).clip(RoundedCornerShape(16.dp))
-        .background(colorResource(R.color.keyboard)).semantics { contentDescription = description }) {
-        val gap = 5.dp.toPx(); val width = (size.width - 6 * gap) / 5; val height = minOf(62.dp.toPx(), size.height - 2 * gap)
-        val top = (size.height - height) / 2f
+    Canvas(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height((104f+editDp+stripDp).dp).clip(RoundedCornerShape(16.dp))
+        .background(Color(palette.keyboard)).semantics { contentDescription = description }) {
+        val edit=editDp.dp.toPx();val strip=stripDp.dp.toPx()
+        previewRails(rails,RailState.Suggestions,palette,painters,words,density,edit,strip,paints.google,keyLook.phoneIcons,landscape,false,example,hint)
+        val bars=edit+strip
+        val gap = 5.dp.toPx(); val width = (size.width - 6 * gap) / 5; val height = minOf(62.dp.toPx(), size.height - bars - 2 * gap)
+        val top = bars+(size.height - bars-height) / 2f
         if (width <= 0f || height <= 0f) return@Canvas
         drawIntoCanvas { target ->
             val canvas = target.nativeCanvas
@@ -144,8 +162,8 @@ private fun NextKeySample(typing: TypingPreferences, look: HintLook, replay: Int
                     bounds.set(left, top, left + width, top + height)
                     renderer.draw(canvas, bounds, density, if (paints.borders) paints.silhouette else Silhouette.Classic, paints.detail,
                         if (paints.borders) paints.corner * density else 10f * density, look, HintFrame.at(look.motion, elapsed, allowed),
-                        context.hexColor(R.color.accent), if (paints.borders) paints.key else android.graphics.Color.TRANSPARENT,
-                        paints.letterInk, context.hexColor(R.color.keyboard))
+                        palette.accent, if (paints.borders) paints.key else android.graphics.Color.TRANSPARENT,
+                        paints.letterInk, palette.keyboard)
                 }
             }
         }

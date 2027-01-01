@@ -557,11 +557,14 @@
     <string name="phone_style_porcelain">Porcelain</string>
     <string name="phone_style_mist">Mist</string>
     <string name="phone_uniform_caps">Uniform rounded keys</string>
+    <string name="preview_tools">Tools</string>
+    <string name="preview_suggestions">Suggestions</string>
+    <string name="preview_selecting">Selecting</string>
     <string name="phone_icons">iPhone-inspired icons</string>
     <string name="phone_icons_note">Original rounded line and filled-state glyphs for keys, editing and toolbar. Changes no key shapes or actions.</string>
     <string name="phone_uniform_caps_note">Flat rounded caps and H4X line icons, keeping your chosen lettering and explicit key colours. The iPhone-inspired icon option overrides the line icons independently.</string>
     <string name="phone_compact_row">Compact bottom row</string>
-    <string name="phone_compact_row_note">123, emoji, wide space and action. Comma and period stay on Symbols. Standard letters only; fields requiring marks, split and dedicated voice-key layouts keep their keys.</string>
+    <string name="phone_compact_row_note">123, emoji, wide space and action when the standard letters layout has no dedicated or comma-hold microphone. Comma and period stay on Symbols. Fields requiring marks and split layouts keep their keys.</string>
     <string name="phone_equal_slots">Equal suggestion slots</string>
     <string name="phone_equal_slots_note">Give visible suggestions the same width, with smaller type for long words.</string>
     <string name="phone_corner_language">Language in space bar corner</string>

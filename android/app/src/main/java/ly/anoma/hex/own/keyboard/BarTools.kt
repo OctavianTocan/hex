@@ -175,10 +175,8 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>,
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec); val height = MeasureSpec.getSize(heightMeasureSpec)
         val whole = before + width + after
-        val room = ((whole / (LEAST * density)).toInt() - 1).coerceAtLeast(1)
-        // Undo is there only for a moment, so it comes last, and takes the last place when there is no other.
-        val steady = tools - BarTool.Undo
-        val shown = if (BarTool.Undo in tools) steady.take(room - 1) + BarTool.Undo else steady.take(room)
+        // The settings snapshot uses the same order/capacity, including Undo's reserved last slot.
+        val shown = ToolbarSlots.fitting(tools,whole/density)
         this.shown = shown
         step = whole / (shown.size + 1)
         place = minOf(step, WIDEST * density).roundToInt()
@@ -192,7 +190,7 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>,
         if (at < 0) button.layout(0, 0, 0, 0) else (step * (at + 1) - before - place / 2f).roundToInt().let { button.layout(it, 0, it + place, b - t) }
     }
 
-    private companion object { const val LEAST = 44f; const val WIDEST = 64f; const val MENU = 44f }
+    private companion object { const val WIDEST = 64f; const val MENU = 44f }
 }
 
 /** The top bar's icons, in dp. */
