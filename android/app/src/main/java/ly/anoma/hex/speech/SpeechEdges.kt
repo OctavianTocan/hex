@@ -124,25 +124,35 @@ internal class VoiceTrack(private val quietInput: Boolean) {
         return rms
     }
 
+    private var pitchBuffer=DoubleArray(0)
     /** Normalized autocorrelation on decimated samples. Reject constant DC. */
     private fun period(samples: ShortArray, at: Int, n: Int): Int {
         var mean = 0.0
         for (i in at until at + n step 2) mean += samples[i]
         mean /= n / 2
-        var energy = 0.0
-        for (i in at until at + n step 2) {
-            val v = samples[i] - mean
-            energy += v * v
+        val points=(n+1)/2
+        if(pitchBuffer.size<points)pitchBuffer=DoubleArray(points)
+        val centered=pitchBuffer
+        try {
+            var energy=0.0;var k=0
+            for(i in at until at+n step 2){
+                val v=samples[i]-mean
+                centered[k++]=v;energy+=v*v
+            }
+            if(energy<=0)return 0
+            var best=.45*energy;var lag=0
+            // Use the identical centered values and accumulation order for
+            // each lag, without two repeated subtractions per pair.
+            for(d in 40..224 step 4){
+                var dot=0.0;val shift=d/2
+                for(i in shift until points)dot+=centered[i]*centered[i-shift]
+                if(dot>best){best=dot;lag=d}
+            }
+            return lag
+        }finally{
+            // Scratch is reused, never a retained extra copy of a voice frame.
+            centered.fill(0.0,0,points)
         }
-        if (energy <= 0) return 0
-        var best = .45 * energy
-        var lag = 0
-        for (d in 40..224 step 4) {
-            var dot = 0.0
-            for (i in at + d until at + n step 2) dot += (samples[i] - mean) * (samples[i - d] - mean)
-            if (dot > best) { best = dot; lag = d }
-        }
-        return lag
     }
 
     private companion object {
