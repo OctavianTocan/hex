@@ -21,8 +21,65 @@ internal object TypingStats {
     private data class Cell(val day:Long,val kind:String,val name:String="")
     data class Tally(val day:Long,val kind:String,val name:String,val count:Long)
     data class Snapshot(val from:Long,val through:Long,val rows:List<Tally>) {
-        fun total(kind:String)=rows.filter{it.kind==kind}.sumOf{it.count}
+        // The snapshot is immutable to callers. Cache only metric totals, never
+        // word names or a second copy of the word history. Export still uses rows.
+        private class Count(var value:Long=0L)
+        private val totals by lazy {
+            val result=HashMap<String,Count>(64)
+            for(row in rows)result.getOrPut(row.kind){Count()}.value+=row.count
+            result
+        }
+        fun total(kind:String)=totals[kind]?.value?:0L
         fun ranks(kind:String)=rows.filter{it.kind==kind}.groupingBy{it.name}.fold(0L){n,row->n+row.count}.entries.sortedByDescending{it.value}
+        private val activeDayCount by lazy { countActiveDays() }
+        fun activeDays():Int=activeDayCount
+        private fun countActiveDays():Int {
+            // The real snapshot covers no more than 365 days. Out-of-range
+            // malformed rows and synthetic snapshots keep exact set semantics.
+            val width=if(through<from||from>Long.MAX_VALUE-364||through>from+364)0 else (through-from).toInt()+1
+            if(width==0||rows.size<width) {
+                val days=HashSet<Long>()
+                for(row in rows)if(row.kind=="key"&&row.count>0)days+=row.day
+                return days.size
+            }
+            val days=BooleanArray(width)
+            var seen=0
+            var outside:HashSet<Long>?=null
+            for(row in rows)if(row.kind=="key"&&row.count>0) {
+                if(row.day>=from&&row.day<=through) {
+                    val at=(row.day-from).toInt()
+                    if(!days[at]){days[at]=true;seen++}
+                } else {
+                    val extra=outside?:HashSet<Long>().also{outside=it}
+                    extra+=row.day
+                }
+            }
+            return seen+(outside?.size?:0)
+        }
+        /** The Activity chart's existing bucket boundaries, calculated in one pass. */
+        fun activityPoints(period:Period):List<Long> {
+            if(period==Period.Day) {
+                val hours=LongArray(24)
+                for(row in rows)if(row.kind=="hour_key") {
+                    val hour=row.name.toIntOrNull()?:continue
+                    if(hour in hours.indices&&row.name==hour.toString())hours[hour]+=row.count
+                }
+                return hours.toList()
+            }
+            val step=if(period==Period.Year)31 else 1
+            val points=LongArray((period.days+step-1)/step)
+            val width=points.size.toLong()*step
+            // LocalDate epoch days cannot overflow this range. Preserve the
+            // original bucket comparisons for a malformed/synthetic snapshot.
+            if(from>Long.MAX_VALUE-width)return (0 until period.days step step).map{i->
+                rows.filter{it.kind=="key"&&it.day>=from+i&&it.day<from+i+step}.sumOf{it.count}
+            }
+            val end=from+width
+            for(row in rows)if(row.kind=="key"&&row.day>=from&&row.day<end) {
+                points[((row.day-from)/step).toInt()]+=row.count
+            }
+            return points.toList()
+        }
         /** Only numerical/fixed-category counters are in an export. Opted-in local word strings are never included. */
         fun export()=JSONObject().put("format",1).put("fromDay",from).put("throughDay",through).put("rows",JSONArray().apply {
             rows.filterNot{wordKind(it.kind)}.forEach{put(JSONObject().put("day",it.day).put("metric",it.kind).put("category",it.name).put("count",it.count))}

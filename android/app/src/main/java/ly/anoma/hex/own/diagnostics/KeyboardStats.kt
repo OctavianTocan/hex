@@ -79,9 +79,11 @@ internal object KeyboardStats {
             val latency = if (drawn == 0L) "no drawn cues" else "${sum("drawWithin32ms")} ≤32ms · ${sum("drawWithin100ms")} 33–100ms · ${sum("drawOver100ms")} >100ms"
             "Next-key cue · ${sum("requests")} opportunities · $candidates candidates · $drawn drawn · ${sum("abstained")} abstained · ${sum("superseded")} superseded · $hit\n$latency (request to actual draw; not typing accuracy)"
         }
-        val learning=records.filter{it.optString("task") in setOf("Typing habits","Typing dictionary","Typing learning eligibility","typing-learning")}
+        val learningTasks=setOf("Typing habits","Typing dictionary","Typing learning eligibility","typing-learning")
+        val learningFields=listOf("words","pairs","pending","fixes","providerEntries","packCandidates","javaHeapMiB")
+        val learning=records.filter{it.optString("task") in learningTasks}
         val counts=learning.asReversed().distinctBy{it.optString("task")+":"+it.optString("language")}.mapNotNull{row->
-            val fields=listOf("words","pairs","pending","fixes","providerEntries","packCandidates","javaHeapMiB").filter{row.has(it)}
+            val fields=learningFields.filter{row.has(it)}
             if(fields.isEmpty())null else row.optString("language")+" · "+row.optString("task")+" · "+fields.joinToString(" · "){"$it ${row.optLong(it)}"}
         }.joinToString("\n")
         return listOf(hintSummary,counts,report,key).filter(String::isNotBlank).joinToString("\n\n")
