@@ -1,3 +1,5 @@
-after: 29979727
-- Better: Optional local typing stats use one consent and time snapshot per successful keystroke. Daily, hourly, language, active-time and committed-letter counts stay together, even across a clock or consent change, with less work on the input thread.
-- Better: Local correction analytics builds the same reports in one stable aggregation pass, reusing repeated diagnostic labels only while the report is generated. Large reports use less temporary memory and open faster, keeping the same distinct linked outcomes, category breakdowns and privacy controls.
+after: 29979736
+- Better: Meeting and annotation recordings read long PCM segments in a bounded decode buffer, avoiding a second segment-sized allocation. The same samples, file positions and read failures are preserved.
+- Better: Meeting and annotation cuts reuse overlapping quiet-window energy sums. Selected speech segments avoid an extra copy when the whole locally-owned buffer is needed, and short audio pads in one allocation. The same cut points and sample padding are preserved.
+- Better: Quiet-input pitch detection reuses and clears centered samples, and ordinary microphone energy uses exact short-frame integer sums before the same threshold calculation. Existing voiced decisions and speech boundaries remain unchanged.
+- Better: Dictation cuts also reuse their overlapping squared-energy sums, retaining the existing quietest window and earliest ties without repeated scans.
