@@ -19,7 +19,7 @@ internal object LeanData {
     internal data class Pin(val path:String,val bytes:Long,val sha:String,val chunks:Int)
     internal data class Group(val key:String,val files:List<Pin>) {
         val bytes get()=files.sumOf{it.bytes}
-        val identity=hash(files.joinToString("\n"){"${it.path}:${it.bytes}:${it.sha}"}.encodeToByteArray())
+        val identity=LeanData.hash(files.joinToString("\n"){"${it.path}:${it.bytes}:${it.sha}"}.encodeToByteArray())
     }
     private fun hex(bytes:ByteArray)=bytes.joinToString(""){"%02x".format(it)}
     private fun hash(bytes:ByteArray)=hex(MessageDigest.getInstance("SHA-256").digest(bytes))
@@ -61,17 +61,17 @@ internal object LeanData {
         private fun pin(path:String)=group.files.firstOrNull{it.path==path}?:throw IOException("Unknown data asset")
         fun open(path:String):InputStream {
             val pin=pin(path)
-            return if(local)file(context,group,pin).inputStream() else context.assets.open(pin.path)
+            return if(local)LeanData.file(context,group,pin).inputStream() else context.assets.open(pin.path)
         }
         fun bytes(path:String)=open(path).use{it.readBytes()}
         fun map(path:String):ByteBuffer {
             val pin=pin(path)
-            if(local)return FileInputStream(file(context,group,pin)).use{it.channel.map(FileChannel.MapMode.READ_ONLY,0,pin.bytes)}
+            if(local)return FileInputStream(LeanData.file(context,group,pin)).use{it.channel.map(FileChannel.MapMode.READ_ONLY,0,pin.bytes)}
             return context.assets.openFd(pin.path).use{fd->FileInputStream(fd.fileDescriptor).use{it.channel.map(FileChannel.MapMode.READ_ONLY,fd.startOffset,fd.declaredLength)}}
         }
         fun has(path:String)=group.files.any{it.path==path}
         fun paths()=group.files.map{it.path}
-        fun localFile(path:String):File?=if(local)file(context,group,pin(path))else null
+        fun localFile(path:String):File?=if(local)LeanData.file(context,group,pin(path))else null
     }
     /** Group is entirely available offline; no mixed table/weight generations. */
     fun source(context:Context,key:String):Source? = runCatching{

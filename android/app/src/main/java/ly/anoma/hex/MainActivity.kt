@@ -266,7 +266,7 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                             HorizontalDivider(color = colors.outline)
                             ModelRow(model, rowAction)
                             HorizontalDivider(color = colors.outline)
-                            if(!ly.anoma.hex.own.NativeFeatures.starter)SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
+                            if(!ly.anoma.hex.own.LeanBootstrap.enabled)SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
                             ly.anoma.hex.own.LeanSetupChoices()
                             ly.anoma.hex.own.LeanSpeechReadiness()
                             ly.anoma.hex.updates.Updates.ComponentsCard()
@@ -287,7 +287,7 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                         else {
                             // Full builds keep their original first-tap download. A starter asks for
                             // actual chosen component/model files separately, not 190MB automatically.
-                            if(!ly.anoma.hex.own.NativeFeatures.starter)download()
+                            if(!ly.anoma.hex.own.LeanBootstrap.enabled)download()
                             when (next) {
                                 Next.Microphone, Next.MicrophoneSettings -> ask()
                                 Next.Keyboard -> enable()
@@ -436,7 +436,7 @@ internal fun modelAction(state: ModelStore.State) = when (state) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             // Setup's first tap starts the download; the row keeps Try again and, waiting for Wi-Fi, Use mobile data.
-            if (state != ModelStore.State.Available||ly.anoma.hex.own.NativeFeatures.starter) modelAction(state)?.let { TextButton(onClick = download) { Text(stringResource(it)) } }
+            if (state != ModelStore.State.Available||ly.anoma.hex.own.LeanBootstrap.enabled) modelAction(state)?.let { TextButton(onClick = download) { Text(stringResource(it)) } }
         }
         if (state is ModelStore.State.Loading) LinearProgressIndicator(progress = { state.percent / 100f },
             modifier = Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.outline)

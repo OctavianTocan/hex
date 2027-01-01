@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[3];src=root/'android/app/src/main/java/ly/anoma/hex';read=lambda s:(src/s).read_text()
 u=read('own/settings/LeanSetupChoices.kt');r=read('own/settings/LeanTypingReadiness.kt');t=read('own/prediction/LeanTyping.kt');main=read('MainActivity.kt');f=(root/'android/app/src/own/java/ly/anoma/hex/updates/FeatureSet.kt').read_text()
 checks=[
- 'if(!NativeFeatures.starter){LeanTypingReadiness();return}' in u,
+ 'if(!LeanBootstrap.enabled){LeanTypingReadiness();return}' in u,
  'typing.layout=null;revision++' in u and 'typing.layout=layout;revision++' in u,
  'Spoken.available(typing.arabicLayout,typing.koreanLayout)' in u,
  'if(effective==null)ly.anoma.hex.Entry' in u and 'R.string.no_prediction_layout' in u,
@@ -14,9 +14,10 @@ checks=[
  '(actualSpeech.layout?:Spoken.English).label' in u,
  'val layout=TypingPreferences(context).pinnedLayout?:speech.spoken.layout?:ly.anoma.hex.speech.Spoken.English' in t,
  'if(languages.isEmpty()&&layout.hasModel){add("dictionary-${layout.layoutCode}");add("shared-swipe")}' in t,
- 'if(!ly.anoma.hex.own.NativeFeatures.starter)SetupRow' in main and 'LeanSetupChoices()' in main,
+ 'if(!ly.anoma.hex.own.LeanBootstrap.enabled)SetupRow' in main and 'LeanSetupChoices()' in main,
  'absent to absent.sumOf{LeanData.groups(context)[it]?.bytes?:0L}' in r,
  'R.string.lean_typing_required_size' in r,
+ 'val enabled get()=ly.anoma.hex.BuildConfig.OWN_LEAN_DATA' in read('own/prediction/LeanBootstrap.kt') and 'if(!ly.anoma.hex.own.LeanBootstrap.enabled)download()' in main,
  'names.all{name->NativeFeature.entries.any{it.split==name}}' in f,
  'return update(installed,installedGroups(context))' in f and 'return additions(installed,installedGroups(context),requested)' in f,
 ]

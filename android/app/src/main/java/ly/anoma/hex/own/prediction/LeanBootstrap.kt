@@ -7,6 +7,7 @@ import android.content.Context
  * Android's package installer. The current one-full-APK updater does not call
  * this yet. Nothing here changes preferences or contacts a server. */
 internal object LeanBootstrap {
+    val enabled get()=ly.anoma.hex.BuildConfig.OWN_LEAN_DATA
     fun readyForSlim(context:Context):Boolean=
         LeanTyping.readyForSlim(context)&&LeanSpeechAssets.readyForSlim(context)&&LeanVoiceData.readyForSlim(context)&&
             LeanCues.readyForSlim(context)&&PackagedFonts.readyForSlim(context)&&TonetteAssets.readyForBankless(context)

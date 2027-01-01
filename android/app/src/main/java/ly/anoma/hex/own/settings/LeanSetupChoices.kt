@@ -19,7 +19,7 @@ import ly.anoma.hex.typing.TypingPreferences
  * preference keys, no automatic whole-catalog download, no changing saved
  * defaults merely by opening this screen. */
 @Composable internal fun LeanSetupChoices(){
-    if(!NativeFeatures.starter){LeanTypingReadiness();return}
+    if(!LeanBootstrap.enabled){LeanTypingReadiness();return}
     val context=LocalContext.current
     val typing=remember{TypingPreferences(context)}
     val speech=remember{SpeechPreferences(context)}

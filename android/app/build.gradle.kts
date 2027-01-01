@@ -257,6 +257,7 @@ android {
         buildConfigField("boolean", "DIAGNOSTICS", "false")
         buildConfigField("boolean", "EARS", "${providers.gradleProperty("ownEars").isPresent}")
         buildConfigField("boolean", "OWN_FEATURE_STARTER", "${ownFeatureStarter.get()}")
+        buildConfigField("boolean", "OWN_LEAN_DATA", "${ownLeanData.get()}")
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild.cmake {
             arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
