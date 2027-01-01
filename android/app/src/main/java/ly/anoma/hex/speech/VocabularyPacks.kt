@@ -155,9 +155,12 @@ internal object VocabularyPacks {
     private class Need(val near: Set<String>, val least: Int)
     private class Token(val start: Int, val end: Int, val key: String)
     private fun normalized(word: String) = Normalizer.normalize(word.lowercase(Locale.ROOT), Normalizer.Form.NFC).replace('’', '\'')
-    private fun tokens(text: String) = TOKEN.findAll(text).map {
-        Token(it.range.first, it.range.last + 1, normalized(it.value))
-    }.toList()
+    private fun tokens(text:String):List<Token>{
+        val matcher=TOKEN.toPattern().matcher(text)
+        val out=ArrayList<Token>()
+        while(matcher.find())out.add(Token(matcher.start(),matcher.end(),normalized(matcher.group())))
+        return out
+    }
     fun key(text: String):String {
         // A key needs words only, not the ranges used by the dictation rewrite.
         val matcher=TOKEN.toPattern().matcher(text)
@@ -219,6 +222,8 @@ internal object VocabularyPacks {
             val tokens = tokens(text)
             val addresses = ADDRESS.findAll(text).map { it.range }.toList()
             val out = StringBuilder(text.length)
+            val phrase=StringBuilder()
+            val lengths=IntArray(MOST+1)
             var copied = 0
             var i = 0
             while (i < tokens.size) {
@@ -231,10 +236,22 @@ internal object VocabularyPacks {
                     i++;continue
                 }
                 var taken = 1
-                for (n in minOf(MOST, tokens.size - i) downTo 1) {
-                    if ((i until i + n - 1).any { !joined(text, tokens[it].end, tokens[it + 1].start) }) continue
+                // A failed gap makes every longer candidate ineligible. Walk
+                // the contiguous joining run once, and build the same space-
+                // joined keys in a reusable buffer instead of rejoining them.
+                val limit=minOf(MOST,tokens.size-i)
+                var run=1
+                while(run<limit&&joined(text,tokens[i+run-1].end,tokens[i+run].start))run++
+                if(run>1){
+                    phrase.setLength(0)
+                    for(k in 0 until run){
+                        if(k>0)phrase.append(' ')
+                        phrase.append(tokens[i+k].key);lengths[k+1]=phrase.length
+                    }
+                }
+                for(n in run downTo 1){
                     if (addresses.any { tokens[i].start <= it.last && tokens[i + n - 1].end > it.first }) continue
-                    val said = (i until i + n).joinToString(" ") { tokens[it].key }
+                    val said=if(n==1)first else phrase.substring(0,lengths[n])
                     if (own.isNotEmpty() && said in own) { taken = n; break }
                     val stem = said.removeSuffix("'s").takeIf { it.length < said.length }
                     val exact = rules[said]
@@ -262,8 +279,11 @@ internal object VocabularyPacks {
             return if (copied == 0) text else out.append(text, copied, text.length).toString()
         }
         private fun joined(text: String, from: Int, to: Int): Boolean {
-            val gap = text.substring(from, to)
-            return gap == "." || gap.trim(' ', '\t').let { it.isEmpty() || it == "-" }
+            if(to==from+1&&text[from]=='.')return true
+            var a=from;var b=to
+            while(a<b&&(text[a]==' '||text[a]=='\t'))a++
+            while(b>a&&(text[b-1]==' '||text[b-1]=='\t'))b--
+            return a==b||b==a+1&&text[a]=='-'
         }
     }
 
