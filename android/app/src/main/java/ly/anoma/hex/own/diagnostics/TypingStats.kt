@@ -34,12 +34,13 @@ internal object TypingStats {
         fun activeDays():Int {
             // The real snapshot covers no more than 365 days. Out-of-range
             // malformed rows and synthetic snapshots keep exact set semantics.
-            if(through<from||from>Long.MAX_VALUE-364||through>from+364) {
+            val width=if(through<from||from>Long.MAX_VALUE-364||through>from+364)0 else (through-from).toInt()+1
+            if(width==0||rows.size<width) {
                 val days=HashSet<Long>()
                 for(row in rows)if(row.kind=="key"&&row.count>0)days+=row.day
                 return days.size
             }
-            val days=BooleanArray((through-from).toInt()+1)
+            val days=BooleanArray(width)
             var seen=0
             var outside:HashSet<Long>?=null
             for(row in rows)if(row.kind=="key"&&row.count>0) {
@@ -55,11 +56,13 @@ internal object TypingStats {
         }
         /** Only the exact canonical ASCII labels 0 through 23 are chart hours. */
         private fun hourIndex(name:String):Int {
-            if(name.length==1)return (name[0]-'0').takeIf{it in 0..9}?:-1
+            if(name.length==1) {
+                val digit=name[0]-'0'
+                return if(digit in 0..9)digit else -1
+            }
             if(name.length!=2)return -1
             val tens=name[0]-'0';val ones=name[1]-'0'
-            if(tens !in 1..2||ones !in 0..9)return -1
-            return (tens*10+ones).takeIf{it<=23}?:-1
+            return if(ones in 0..9&&(tens==1||tens==2&&ones<=3))tens*10+ones else -1
         }
         /** The Activity chart's existing bucket boundaries, calculated in one pass. */
         fun activityPoints(period:Period):List<Long> {
