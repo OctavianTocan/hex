@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.drawable.Icon
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
@@ -35,15 +36,15 @@ class AnywhereService:Service() {
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action==HIDE){stopSelf();return START_NOT_STICKY}
         if(intent?.action!=SHOW){stopSelf();return START_NOT_STICKY}
-        if(!canShow(this)){stopSelf();return START_NOT_STICKY}
+        if(!canShow(this)){unavailable();return START_NOT_STICKY}
         if(!running){
             val note=note()
-            try{startTypedForeground(NOTE,note,if(Build.VERSION.SDK_INT>=34)ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)}catch(_:RuntimeException){stopSelf();return START_NOT_STICKY}
+            try{startTypedForeground(NOTE,note,if(Build.VERSION.SDK_INT>=34)ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)}catch(_:RuntimeException){unavailable();return START_NOT_STICKY}
             running=true
-            window=AnywhereWindow(this,::choose){Toast.makeText(this,R.string.anywhere_launch_failed,Toast.LENGTH_SHORT).show();stopSelf()}
+            window=AnywhereWindow(this,::choose,::unavailable)
             AnywhereLink.heard+=heard;MeetingLink.heard+=heard;AnnotateLink.heard+=heard;AudioAttachmentLink.heard+=heard
             runCatching{val filter=IntentFilter().apply{addAction(Intent.ACTION_SCREEN_OFF);addAction(Intent.ACTION_SCREEN_ON);addAction(Intent.ACTION_USER_PRESENT)};if(Build.VERSION.SDK_INT>=33)registerReceiver(screens,filter,Context.RECEIVER_NOT_EXPORTED)else @Suppress("DEPRECATION") registerReceiver(screens,filter);listening=true}
-            AnywhereLink.enabled(true);guard.run();updateTile()
+            AnywhereLink.enabled(true);main.postDelayed(guard,300);updateTile()
         }else sync()
         return START_NOT_STICKY
     }
@@ -51,10 +52,11 @@ class AnywhereService:Service() {
         val manager=getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL,getString(R.string.anywhere_title),NotificationManager.IMPORTANCE_LOW))
         val hide=PendingIntent.getService(this,41,Intent(this,AnywhereService::class.java).setAction(HIDE),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.hex_mark).setContentTitle(getString(R.string.anywhere_title))
+        return Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_own_anywhere).setContentTitle(getString(R.string.anywhere_title))
             .setContentText(getString(R.string.anywhere_notification)).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
             .addAction(Notification.Action.Builder(null,getString(R.string.anywhere_hide),hide).build()).build()
     }
+    private fun unavailable(){running=false;Toast.makeText(this,R.string.anywhere_window_failed,Toast.LENGTH_LONG).show();stopSelf()}
     private fun sync(){
         if(!running)return
         if(!canShow(this)){stopSelf();return}
@@ -65,6 +67,7 @@ class AnywhereService:Service() {
         if(!running||AnywhereLink.captureActive()||AnywhereLink.pending)return
         // The global control stays visible until Android accepts the explicit activity launch. Direct editor
         // dictation retires it synchronously through the current owner. This is not a background bypass.
+        if(action==AnywhereAction.Annotate&&AnnotateLink.live?.writing==true){Toast.makeText(this,R.string.anywhere_annotation_saving,Toast.LENGTH_SHORT).show();return}
         if(action==AnywhereAction.Dictate&&AnywhereLink.begin())return
         window?.open()
         val launch=when(action){
@@ -95,7 +98,7 @@ class AnywhereService:Service() {
 
 /** Android's real Quick Settings control: opening is a user's explicit action; nothing is restored at boot. */
 class AnywhereTile:TileService(){
-    override fun onStartListening(){super.onStartListening();qsTile?.apply{state=if(AnywhereLink.enabled)Tile.STATE_ACTIVE else Tile.STATE_INACTIVE;label=getString(R.string.anywhere_title);updateTile()}}
+    override fun onStartListening(){super.onStartListening();qsTile?.apply{state=if(AnywhereLink.enabled)Tile.STATE_ACTIVE else Tile.STATE_INACTIVE;label=getString(R.string.anywhere_title);icon=Icon.createWithResource(this@AnywhereTile,R.drawable.ic_own_anywhere);updateTile()}}
     override fun onClick(){super.onClick();if(isLocked)unlockAndRun(::toggle)else toggle()}
     private fun toggle(){
         if(AnywhereLink.enabled){AnywhereService.hide(this);return}

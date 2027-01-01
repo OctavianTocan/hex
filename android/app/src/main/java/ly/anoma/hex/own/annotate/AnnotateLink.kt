@@ -19,6 +19,9 @@ internal object AnnotateLink {
     /** How much of the screen's bottom h4x's keyboard takes. */
     var covered = 0
         private set
+    var controlsVisible=false
+        private set
+    fun controls(on:Boolean){if(controlsVisible!=on){controlsVisible=on;call()}}
     val heard = LinkedHashSet<() -> Unit>()
 
     /** What a tap on the tile or the keyboard's button asks [AnnotateActivity] for. */

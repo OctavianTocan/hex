@@ -56,22 +56,18 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private var floatingPresentation = FloatingPresentation.Hidden
     private val floatingRecording get() = phase != SpeechPhase.Idle && floatingPresentation == FloatingPresentation.Recording
     private var lastSpeechWords = ""
-    private var floatingStripHidden = false
+    private var floatingOwnsRecordingSurface = false
     private fun floatingChanged(next: FloatingPresentation) {
         floatingPresentation = next
         strip.floatingPresentation(next)
-        if (floatingStripHidden == floatingRecording) return
-        floatingStripHidden = floatingRecording
+        if (floatingOwnsRecordingSurface == floatingRecording) return
+        floatingOwnsRecordingSurface = floatingRecording
         if (floatingRecording) {
-            // The placed recorder owns the waveform and controls. Reclaim the redundant strip, not the keys.
+            // The placed recorder owns the waveform and controls. Keep the ordinary suggestion/tools row.
             live.clear()
             strip.panel(false)
-            // The hardware-keyboard layout has no keys below its strip; retain its window height and IME token.
-            strip.visibility = if (compact) INVISIBLE else GONE
             if (moves.liveWords && lastSpeechWords.isNotBlank()) floating?.heard(lastSpeechWords)
         } else {
-            // Only restore the strip we suppressed; never take over another tool's independently owned surface.
-            if (!searchingEmoji && !asking && audioAttachment == null && reading == null && meeting == null) strip.visibility = VISIBLE
             if (isShown && isAttachedToWindow && phase != SpeechPhase.Idle &&
                 session == ime.editorSession && input != null && input === ime.currentInputConnection) {
                 // Recreate only the view, not the capture, when the popup is no longer available.

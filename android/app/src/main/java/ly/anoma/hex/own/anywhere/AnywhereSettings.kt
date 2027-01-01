@@ -48,7 +48,7 @@ class AnywherePermissionActivity:ComponentActivity(){
     }
     override fun onResume(){super.onResume();revision++;resumeShow()}
     override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putBoolean("asked",requested)}
-    private fun resumeShow(){if(requested&&AnywhereService.canShow(this)){requested=false;if(AnywhereService.show(this))finish()else revision++}}
+    private fun resumeShow(){if(requested&&AnywhereService.canShow(this)){requested=false;if(AnywhereService.show(this))finish()else {revision++;android.widget.Toast.makeText(this,R.string.anywhere_window_failed,android.widget.Toast.LENGTH_LONG).show()}}}
     companion object{const val SHOW="ly.anoma.hex.anywhere.REQUEST"}
 }
 
@@ -62,14 +62,14 @@ class AnywherePermissionActivity:ComponentActivity(){
         Card{
             Entry(stringResource(if(on)R.string.anywhere_hide else R.string.anywhere_show),action={if(on)AnywhereService.hide(context)else context.startActivity(Intent(context,AnywherePermissionActivity::class.java).setAction(AnywherePermissionActivity.SHOW))})
             Rule();Entry(stringResource(R.string.anywhere_tile),stringResource(R.string.anywhere_tile_note),action={
-                if(Build.VERSION.SDK_INT>=33)runCatching{context.getSystemService(StatusBarManager::class.java)?.requestAddTileService(ComponentName(context,AnywhereTile::class.java),context.getString(R.string.anywhere_title),Icon.createWithResource(context,R.drawable.hex_mark),context.mainExecutor){}}
+                if(Build.VERSION.SDK_INT>=33)runCatching{context.getSystemService(StatusBarManager::class.java)?.requestAddTileService(ComponentName(context,AnywhereTile::class.java),context.getString(R.string.anywhere_title),Icon.createWithResource(context,R.drawable.ic_own_anywhere),context.mainExecutor){}}
                 else android.widget.Toast.makeText(context,R.string.anywhere_tile_note,android.widget.Toast.LENGTH_LONG).show()
             })
         }
         Card{
-            Percent(R.string.floating_size,size,AnywhereLook.SIZE,{size=it},default=AnywhereLook.DEFAULT){look.size=size;AnywhereLink.tell()}
+            Percent(R.string.anywhere_size,size,AnywhereLook.SIZE,{size=it},default=AnywhereLook.DEFAULT){look.size=size;AnywhereLink.tell()}
             Rule();Percent(R.string.floating_opacity,opacity,AnywhereLook.OPACITY,{opacity=it},default=100){look.opacity=opacity;AnywhereLink.tell()}
-            Rule();Entry(stringResource(R.string.floating_reset_position),action={look.reset();AnywhereLink.tell()})
+            Rule();Entry(stringResource(R.string.anywhere_reset_position),action={look.reset();AnywhereLink.tell()})
         }
         Label(stringResource(R.string.anywhere_shortcuts),size=17,mod=Modifier.padding(horizontal=7.dp))
         Card { AnywhereAction.entries.forEachIndexed{i,action->
