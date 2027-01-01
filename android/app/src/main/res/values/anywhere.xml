@@ -24,5 +24,6 @@
     <string name="anywhere_result_switch">Tap the text to switch transcript version.</string>
     <string name="anywhere_dictation_result">Dictation ready to copy</string>
     <string name="anywhere_dictation_protected">Dictation is unavailable in this protected field.</string>
+    <string name="anywhere_dictation_notification">Dictation is ready. Copy it from its notification.</string>
     <string name="anywhere_dictation_stopped">Dictation was stopped because its controls were no longer available.</string>
 </resources>

@@ -25,8 +25,8 @@ internal class AnywhereSpeechResult(private val context:Context,private val main
     private fun selections()=buildList{add(R.string.post_original to original);processed?.let{add(R.string.post_result to it)};if(raw.isNotBlank()&&raw!=original)add(R.string.post_recognized to raw)}
     fun display():Boolean{
         if(!active)return false
-        if(locked()){window?.close();window=null;painted=null;return true}
-        if(!android.provider.Settings.canDrawOverlays(context)){window?.close();window=null;painted=null;return false}
+        if(locked()||AnywhereLink.focused?.anywhereProtected()==true){hide();return true}
+        if(!AnywhereLink.enabled||!android.provider.Settings.canDrawOverlays(context)){hide();return false}
         val control=window?:AnywhereSpeechWindow(context,::copy,close,::next).also{window=it}
         val entries=selections();val (title,text)=entries[choice.coerceIn(entries.indices)]
         val status=when{pending->context.getString(R.string.post_review);else->context.getString(title)}
@@ -36,7 +36,7 @@ internal class AnywhereSpeechResult(private val context:Context,private val main
     }
     private fun next(){if(!active)return;choice=(choice+1)%selections().size;display()}
     fun copy(){
-        if(!active||locked())return
+        if(!active||locked()||AnywhereLink.focused?.anywhereProtected()==true)return
         val text=selections()[choice.coerceIn(selections().indices)].second
         val copied=runCatching{context.getSystemService(ClipboardManager::class.java).setPrimaryClip(hexClip(context.getString(R.string.anywhere_dictation_result),text))}.isSuccess
         if(copied){Toast.makeText(context,R.string.quick_copied,Toast.LENGTH_SHORT).show();close()}

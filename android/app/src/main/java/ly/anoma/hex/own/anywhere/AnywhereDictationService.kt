@@ -36,11 +36,13 @@ class AnywhereDictationService:Service(){
         if(!running)return
         val locked=getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true
         if(phase==SpeechPhase.Opening||phase==SpeechPhase.Listening){
-            if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||!visible(this)||!Settings.canDrawOverlays(this)||!AnywhereLink.enabled){fail(R.string.anywhere_dictation_stopped);return}
-            if(locked){capture.finish();window?.close();window=null}
+            if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||!visible(this)||AnywhereLink.focused?.anywhereProtected()==true){fail(R.string.anywhere_dictation_stopped);return}
+            // Losing the overlay or closing the launcher ends the microphone, but a completed take
+            // remains explicitly copyable from its existing visible notification. No automatic copy.
+            if(locked||!Settings.canDrawOverlays(this)||!AnywhereLink.enabled){capture.finish();window?.close();window=null}
         }
         if(locked){window?.close();window=null}
-        if(!locked&&phase==SpeechPhase.Transcribing&&window==null&&Settings.canDrawOverlays(this)){
+        if(!locked&&phase==SpeechPhase.Transcribing&&window==null&&AnywhereLink.enabled&&Settings.canDrawOverlays(this)){
             val dock=AnywhereSpeechWindow(this,{},::retire,{});dock.view.status(phase,false);if(dock.open())window=dock else dock.close()
         }
         if(result.active){if(locked||AnywhereLink.focused?.anywhereProtected()==true)result.hide()else if(!result.display()&&!visible(this)){retire();return}}
@@ -89,7 +91,7 @@ class AnywhereDictationService:Service(){
         if(!running||closing)return
         val plan=options.postPlan?.takeIf{!PrivateTyping.on(this)&&it.accepts(text)}
         window?.close();window=null
-        if(!result.offer(text,raw,plan!=null)){Toast.makeText(this,R.string.anywhere_window_failed,Toast.LENGTH_SHORT).show()}
+        if(!result.offer(text,raw,plan!=null)){Toast.makeText(this,R.string.anywhere_dictation_notification,Toast.LENGTH_SHORT).show()}
         if(plan!=null){val take=DictationReview.Take(text,raw,options.copy(postPlan=null),null,field,null,plan)
             if(review.offer(take))review.begin(take)else result.processed(null,R.string.post_failed)}
     }
