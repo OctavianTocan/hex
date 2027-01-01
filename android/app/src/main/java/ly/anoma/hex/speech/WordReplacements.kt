@@ -40,26 +40,58 @@ internal object WordReplacements {
         return if (WordsText.blank(entry.write)) Problem.Blank else null
     }
 
-    /** Keeps only entries that still pass [problem], in order, so a damaged preference never reaches a dictation. */
-    fun valid(entries: List<WordReplacement>): List<WordReplacement> {
+    private class ValidEntries {
         val kept = ArrayList<WordReplacement>()
-        val keys = HashSet<String>()
-        for (entry in entries) {
-            if (kept.size >= maxCount) break
-            val clean = cleaned(entry.heard, entry.write)
+        private val keys = HashSet<String>()
+        val full get() = kept.size >= maxCount
+
+        fun accept(heard: String, write: String) {
+            val clean = cleaned(heard, write)
             if (intrinsicProblem(clean) == null && keys.add(WordsText.key(clean.heard))) kept += clean
         }
-        return kept
+    }
+
+    /** Keeps only entries that still pass [problem], in order, so a damaged preference never reaches a dictation. */
+    fun valid(entries: List<WordReplacement>): List<WordReplacement> {
+        val result = ValidEntries()
+        for (entry in entries) {
+            if (result.full) break
+            result.accept(entry.heard, entry.write)
+        }
+        return result.kept
     }
 
     /** One entry a line, heard and output tab-separated and escaped as [DictationFixes.encode] escapes. */
-    fun encode(entries: List<WordReplacement>) =
-        entries.joinToString("\n") { DictationFixes.escape(it.heard) + "\t" + DictationFixes.escape(it.write) }
+    fun encode(entries: List<WordReplacement>) = buildString {
+        for ((index, entry) in entries.withIndex()) {
+            if (index != 0) append('\n')
+            DictationFixes.appendEscaped(this, entry.heard).append('\t')
+            DictationFixes.appendEscaped(this, entry.write)
+        }
+    }
 
-    fun decode(text: String): List<WordReplacement> = valid(text.split('\n').mapNotNull { line ->
-        val fields = line.split('\t')
-        if (fields.size != 2) null else WordReplacement(DictationFixes.unescape(fields[0]), DictationFixes.unescape(fields[1]))
-    })
+    fun decode(text: String): List<WordReplacement> {
+        val result = ValidEntries()
+        var start = 0
+        var nextTab = text.indexOf('\t')
+        while (start < text.length && nextTab >= 0 && !result.full) {
+            val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+            if (nextTab < start) nextTab = text.indexOf('\t', start)
+            if (nextTab >= start && nextTab < end) {
+                val split = nextTab
+                nextTab = text.indexOf('\t', split + 1)
+                if (nextTab < 0 || nextTab >= end) {
+                    result.accept(DictationFixes.unescape(text.substring(start, split)),
+                        DictationFixes.unescape(text.substring(split + 1, end)))
+                }
+            }
+            // Reuse a look-ahead delimiter beyond an invalid row. Once there
+            // are no remaining tabs, no later row could contain two fields.
+            if (end == text.length) break
+            start = end + 1
+        }
+        return result.kept
+    }
 
     private val symbolChars = setOf('-', '_', '/', '\\', '@', '#', '&', '+', '=', '~', '*', '.', '$', '%')
     private class Span(val key: String, val start: Int, val end: Int)

@@ -1,0 +1,33 @@
+; Local writer validation reason precedence and key-set membership.
+; Intrinsic validation maps to a nonzero reason, 0 means accepted.
+; Export output order, omitted paths and byte representation are replayed
+; using actual production code, including learned inclusion.
+(set-logic QF_LIA)
+(declare-const capped Bool)
+(declare-const invalid Int)
+(declare-const present Bool)
+(declare-const sameKey Bool)
+(declare-const observed Bool)
+(declare-const includeLearned Bool)
+(declare-const inUse Bool)
+(assert (>= invalid 0))
+(define-fun oldReason () Int (ite capped (- 1) (ite (distinct invalid 0) invalid (ite present (- 2) 0))))
+(define-fun intrinsicReason () Int (ite capped (- 1) invalid))
+(define-fun addKey () Bool (and (= intrinsicReason 0) (not present)))
+(define-fun newReason () Int (ite (distinct intrinsicReason 0) intrinsicReason (ite addKey 0 (- 2))))
+(push)
+(assert (distinct oldReason newReason))
+(check-sat)
+(pop)
+(push)
+(assert (distinct (or observed (and sameKey (= oldReason 0))) (or observed (and sameKey addKey))))
+(check-sat)
+(pop)
+; Negative control: duplicate must not outrank intrinsic invalidity.
+(push)
+(assert (not capped))
+(assert (> invalid 0))
+(assert present)
+(assert (distinct oldReason (- 2)))
+(check-sat)
+(pop)

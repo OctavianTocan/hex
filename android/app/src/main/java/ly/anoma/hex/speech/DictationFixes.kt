@@ -210,8 +210,8 @@ internal object DictationFixes {
     fun encode(records: List<DictationFix>) = buildString {
         for ((index, fix) in records.withIndex()) {
             if (index != 0) append('\n')
-            appendEscaped(fix.heard); append('\t')
-            appendEscaped(fix.meant); append('\t')
+            appendEscaped(this, fix.heard); append('\t')
+            appendEscaped(this, fix.meant); append('\t')
             append(fix.count); append('\t')
             append(fix.contradictions); append('\t')
             append(fix.lastAt)
@@ -312,14 +312,16 @@ internal object DictationFixes {
         return if (first?.isUpperCase() == true) meant.replaceFirstChar { it.uppercaseChar() } else meant
     }
 
-    private fun StringBuilder.appendEscaped(value: String) {
+    /** Appends one field of the shared tab-separated preference codec. */
+    fun appendEscaped(out: StringBuilder, value: String): StringBuilder {
         for (c in value) when (c) {
-            '\\' -> append("\\\\")
-            '\n' -> append("\\n")
-            '\t' -> append("\\t")
-            '\r' -> append("\\r")
-            else -> append(c)
+            '\\' -> out.append("\\\\")
+            '\n' -> out.append("\\n")
+            '\t' -> out.append("\\t")
+            '\r' -> out.append("\\r")
+            else -> out.append(c)
         }
+        return out
     }
 
     fun escape(value: String) = value.replace("\\", "\\\\").replace("\n", "\\n")
