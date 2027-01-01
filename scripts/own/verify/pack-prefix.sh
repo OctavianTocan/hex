@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Focused, local host replay of the actual production pack-prefix function.
 # Use an SSD-backed output directory; no personal dictionary, audio or network.
-# Usage: scripts/own/verify/pack-prefix.sh <baseline-git-commit> <output-directory> [normalization]
+# Usage: scripts/own/verify/pack-prefix.sh <baseline-git-commit> <output-directory> [normalization|dictation]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
@@ -22,4 +22,8 @@ kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/cl
 if [[ ${3:-} == normalization ]]; then
     kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/classes:$android" \
         ly.anoma.hex.speech.NormalizationReplayKt "$root/android/app/src/main/assets/packs/packs.tsv"
+fi
+if [[ ${3:-} == dictation ]]; then
+    kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/classes:$android" \
+        ly.anoma.hex.speech.DictationPackReplayKt "$root/android/app/src/main/assets/packs/packs.tsv"
 fi

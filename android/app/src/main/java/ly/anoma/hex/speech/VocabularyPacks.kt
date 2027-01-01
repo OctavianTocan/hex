@@ -172,7 +172,8 @@ internal object VocabularyPacks {
     /** Packs merged. Several may want the same words: the one whose subject is around wins, and where that doesn't settle it
      * nothing is changed. */
     class Index(packs: List<Pack>) {
-        private val byLanguage = HashMap<String, Map<String, Map<String, List<Need>>>>()
+        private class Rules(val entries:Map<String,Map<String,List<Need>>>,val starts:Set<String>)
+        private val byLanguage = HashMap<String, Rules>()
         private val packs = packs.toList()
 
         private fun rules(language: String) = synchronized(byLanguage) {
@@ -182,7 +183,7 @@ internal object VocabularyPacks {
                 val right = packs.filter { it.lang == language }.flatMapTo(HashSet()) { pack -> pack.terms.map(::key) + pack.rules.map { key(it.written) } }
                 for (pack in packs) if (pack.speaks(language)) for (rule in pack.rules) if (pack.lang == language || rule.key !in right)
                     out.getOrPut(rule.key) { HashMap() }.getOrPut(rule.written) { ArrayList() } += Need(pack.near, rule.asks)
-                out
+                Rules(out,out.keys.mapTo(HashSet()){it.substringBefore(' ')})
             }
         }
 
@@ -205,11 +206,15 @@ internal object VocabularyPacks {
          * can be the subject another one asks for, so it goes on until nothing changes. */
         fun apply(text: String, language: String, own: Set<String> = emptySet()): String {
             var now = text
-            repeat(MOST) { val next = once(now, language, own); if (next == now) return now; now = next }
+            // Protection can itself consume a longer phrase even when it
+            // has no pack rule. Keep those starting tokens for this call.
+            val ownStarts=if(own.isEmpty())emptySet()else own.mapTo(HashSet()){it.substringBefore(' ')}
+            repeat(MOST) { val next = once(now, language, own, ownStarts); if (next == now) return now; now = next }
             return now
         }
-        private fun once(text: String, language: String, own: Set<String>): String {
-            val rules = rules(language)
+        private fun once(text: String, language: String, own: Set<String>, ownStarts:Set<String>): String {
+            val languageRules=rules(language)
+            val rules=languageRules.entries
             if (rules.isEmpty() || text.isBlank()) return text
             val tokens = tokens(text)
             val addresses = ADDRESS.findAll(text).map { it.range }.toList()
@@ -217,6 +222,14 @@ internal object VocabularyPacks {
             var copied = 0
             var i = 0
             while (i < tokens.size) {
+                // No exact rule or explicitly owned phrase can begin here.
+                // A single possessive token may still match the old stem
+                // rule, so include its stem when checking the first word.
+                val first=tokens[i].key
+                if(first !in languageRules.starts&&first !in ownStarts&&
+                    !(first.endsWith("'s")&&first.removeSuffix("'s") in languageRules.starts)){
+                    i++;continue
+                }
                 var taken = 1
                 for (n in minOf(MOST, tokens.size - i) downTo 1) {
                     if ((i until i + n - 1).any { !joined(text, tokens[it].end, tokens[it + 1].start) }) continue
