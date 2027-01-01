@@ -45,6 +45,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val dockSurface = FrameLayout(context)
     private val dockLight = FrameLayout(context)
     private val check = ly.anoma.hex.own.FinishIcon(context)
+    private val buddyMic=ly.anoma.hex.own.BuddyMicrophoneView(context)
     private val cancelIcon = icon(R.drawable.ic_cancel)
     private val small = if (collapsed) VoicePill(context, tap, expand, undo, switch, change, middle) else null
     private val cancelKey = FrameLayout(context).apply {
@@ -64,6 +65,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
             FrameLayout.LayoutParams(px(VoiceFace.FACE), px(VoiceFace.FACE), Gravity.CENTER))
         check.setImageResource(look.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
         addView(check, glyph(R.drawable.ic_check))
+        addView(buddyMic,FrameLayout.LayoutParams(px(VoiceFace.FACE),px(VoiceFace.FACE),Gravity.CENTER))
         voiceClick { tap() }
     }
 
@@ -186,7 +188,13 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     fun undo(offered: Boolean) { small?.undo(offered) }
 
     private var spokenPhase=SpeechPhase.Idle
-    fun externalControlsChanged(){if(small!=null)small.externalControlsChanged()else doneKey.visibility=if(spokenPhase==SpeechPhase.Idle&&ly.anoma.hex.own.AnywhereLink.keyboardExternalControls)INVISIBLE else VISIBLE}
+    fun externalControlsChanged(){
+        if(small!=null){small.externalControlsChanged();return}
+        doneKey.visibility=if(spokenPhase==SpeechPhase.Idle&&ly.anoma.hex.own.AnywhereLink.keyboardExternalControls)INVISIBLE else VISIBLE
+        val eligible=look.buddyMicActive&&(context as? HexKeyboard)?.engine?.companionField()==true
+        val decorated=buddyMic.present(spokenPhase,eligible&&doneKey.visibility==VISIBLE)
+        check.visibility=if(decorated)INVISIBLE else VISIBLE
+    }
     fun status(phase: SpeechPhase, message: String) {
         spokenPhase=phase
         if (small != null) return small.status(phase, message)
@@ -217,7 +225,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     }
 
     fun completed() = small?.completed() ?: scope.completed(dockLight)
-    fun setLevel(value: Float) = small?.setLevel(value) ?: scope.push(value)
+    fun setLevel(value: Float) {if(small!=null)small.setLevel(value) else {scope.push(value);buddyMic.level(value)}}
 
     private fun glyph(res: Int) = px(look.voiceIcon(res)).let { FrameLayout.LayoutParams(it, it, Gravity.CENTER) }
     private fun icon(res: Int) = ImageView(context).apply { setImageResource(look.icon(res)); imageTintList = ColorStateList.valueOf(ink) }

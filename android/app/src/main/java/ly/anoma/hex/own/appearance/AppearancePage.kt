@@ -85,7 +85,8 @@ internal data class KeySample(
     val spaceName: Boolean, val detail: Int, val intensity: Int, val gradient: Int, val hints: Boolean, val honeycomb: Boolean, val weight: Int = KeyLook.REGULAR,
     val scene: BackgroundScene = BackgroundScene.Off, val sceneSpeed: Int = 100, val sceneStrength: Int = 75,
     val scenePaused: Boolean = false, val sceneThrough: Boolean = true, val buddy: TypingBuddy = TypingBuddy.Off,
-    val phone: PhoneSample = PhoneSample(),val rails:RailSample=RailSample()
+    val phone: PhoneSample = PhoneSample(),val rails:RailSample=RailSample(),
+    val buddyMicrophone:Boolean=false,val buddyTypingEffects:Boolean=true
 )
 
 /** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
@@ -116,6 +117,8 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
 
     val ground = remember(revision) { look.ground }
     var buddy by remember(revision) { mutableStateOf(look.typingBuddy) }
+    var buddyMicrophone by remember(revision){mutableStateOf(look.buddyMicrophone)}
+    var buddyTypingEffects by remember(revision){mutableStateOf(look.buddyTypingEffects)}
     var scene by remember(revision){mutableStateOf(look.backgroundScene)}
     var sceneSpeed by remember(revision) { mutableIntStateOf(look.sceneSpeed) }
     var sceneStrength by remember(revision) { mutableIntStateOf(look.sceneStrength) }
@@ -132,7 +135,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val phoneControls = remember(revision) { PhoneControlAvailability.from(look) }
     val rails=remember(revision){RailSample.from(activity,typing,look)}
     val now = KeySample(ground, veil, borders, round, font, letters, corners, depth, icons, silhouette,
-        spaceName, detail, intensity, gradient, hints, look.honeycomb, weight, scene, sceneSpeed, sceneStrength, scenePaused, sceneThrough, buddy, phone,rails)
+        spaceName, detail, intensity, gradient, hints, look.honeycomb, weight, scene, sceneSpeed, sceneStrength, scenePaused, sceneThrough, buddy, phone,rails,buddyMicrophone,buddyTypingEffects)
     val before = remember { now }
     var comparing by remember { mutableStateOf(false) }
     var railState by remember(part){mutableStateOf(if(part==LookPart.Buddies)RailState.Suggestions else RailState.Tools)}
@@ -296,6 +299,15 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                             BuddyGallery(buddy,replay,tight,{replay++}) {
                                 buddy=it;look.typingBuddy=it;replay=if(it==TypingBuddy.Off)0 else replay+1
                             }
+                            ly.anoma.hex.Available(buddy!=TypingBuddy.Off,stringResource(R.string.buddy_choose_first)){Card{
+                                Toggle(stringResource(R.string.buddy_microphone),stringResource(R.string.buddy_microphone_help),buddyMicrophone){
+                                    buddyMicrophone=it;look.buddyMicrophone=it
+                                }
+                                Rule()
+                                Toggle(stringResource(R.string.buddy_typing_effects),stringResource(R.string.buddy_typing_effects_help),buddyTypingEffects,default=true){
+                                    buddyTypingEffects=it;look.buddyTypingEffects=it
+                                }
+                            }}
                             practice()
                         }
                         LookPart.Background -> {

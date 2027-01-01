@@ -298,6 +298,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val finishShape = ly.anoma.hex.own.VoiceFace(context, ly.anoma.hex.own.VoiceShape.Round,
         androidx.core.graphics.ColorUtils.setAlphaComponent(color(R.color.modifier), 0))
     private val mark = ImageView(context)
+    private val buddyMic = ly.anoma.hex.own.BuddyMicrophoneView(context)
     private val check = ly.anoma.hex.own.FinishIcon(context)
 
     private var idle = true
@@ -336,6 +337,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             check.processing(finishing)
             if (!idle && !panel) scope.run(finishing)
         }
+        updateBuddyMic()
     }
     /** Labs › Keyboard › Hex key on the left, as [placeHexKey] last laid the strip out. */
     private var hexKeyLeft = false
@@ -572,6 +574,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             addView(mark, LayoutParams(size, size, Gravity.CENTER))
             check.setImageResource(host.paints.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
             addView(check, glyph(R.drawable.ic_check))
+            addView(buddyMic, LayoutParams(face,face,Gravity.CENTER))
             setTag(R.id.own_felt, true)
             setOnClickListener { ime.toggleSpeech() }
             // For TalkBack: touches are ours.
@@ -946,7 +949,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val availableRoom=(ordinaryRoom-extraRoom).coerceAtLeast(0)
         val cell=minOf(wanted,if(steadyRoom>=minCell)minOf(steadyRoom,availableRoom)else availableRoom)
         val companion=!companionSuppressed&&idle&&!compact&&!choosing&&!spoken&&!chips&&!undo&&!noted&&picture==null&&fresh==null&&
-            wide>=dp(260)&&cell>=minCell&&this.look.typingBuddy!=ly.anoma.hex.own.TypingBuddy.Off&&ime.engine.companionField()
+            wide>=dp(260)&&cell>=minCell&&this.look.typingBuddy!=ly.anoma.hex.own.TypingBuddy.Off&&!look.buddyMicActive&&ime.engine.companionField()
         if(companion&&buddyRest.layoutParams.width!=cell)buddyRest.layoutParams=buddyRest.layoutParams.apply{width=cell}
         buddyRest.visibility=if(companion)VISIBLE else GONE
         toolsKey.visibility = if (lead) VISIBLE else GONE
@@ -1030,7 +1033,15 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             choosing && statusText.text == context.getString(R.string.own_edit) -> INVISIBLE
             else -> VISIBLE
         }
+        updateBuddyMic()
     }
+    private fun updateBuddyMic(){
+        val phase=if(idle)SpeechPhase.Idle else if(finishing)SpeechPhase.Transcribing else SpeechPhase.Listening
+        val decorated=buddyMic.present(phase,look.buddyMicActive&&hexKey.visibility==VISIBLE&&!idleMicReplaced()&&!floatingRecording()&&ime.engine.companionField())
+        mark.visibility=if(idle&&!decorated)VISIBLE else GONE
+        check.visibility=if(!idle&&!floatingRecording()&&!decorated)VISIBLE else GONE
+    }
+    internal fun buddyKey(){buddyMic.typed()}
     private var roundBack = false
     /** What the tools key shows: the menu, the mask of private typing, or the line it changes to. */
     private var toolsGlyph = R.drawable.ic_tools
@@ -1146,6 +1157,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     fun completed() { if (!floatingRecording()) scope.completed(this) }
     fun setLevel(value: Float) {
         if (floatingRecording()) return
+        buddyMic.level(value)
         if (panel) panelState.level(value) else scope.push(value)
     }
 
@@ -1165,7 +1177,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         }
         well.visibility = if (idle || floatingRecording()) GONE else VISIBLE
         cancelKey.visibility = if (idle || floatingRecording()) GONE else VISIBLE
-        mark.visibility = if (idle) VISIBLE else GONE
+        updateBuddyMic()
         dressControls()
         well.clipBounds = null
         cancelKey.alpha = 1f

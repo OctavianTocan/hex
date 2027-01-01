@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
 
 /** Same native surface for the actual IME-owned popup and a synthetic non-recording Settings preview.
  * It cannot read an editor, open a microphone or choose a destination. Only the real popup supplies actions. */
-internal class FloatingSurface(context: Context, private val actions: Actions? = null) : FrameLayout(context) {
+internal class FloatingSurface(context: Context, private val actions: Actions? = null, private val buddyAllowed:()->Boolean={true}) : FrameLayout(context) {
     data class Actions(val mic: () -> Unit, val cancel: () -> Unit, val finish: () -> Unit, val touch: (View, MotionEvent, Boolean) -> Boolean,
                        val canMove: () -> Boolean, val reset: () -> Unit, val nudge: (Int, Int) -> Unit,
                        val canFinish: () -> Boolean, val finishChange: () -> Unit,
@@ -59,6 +59,8 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     private val collapse = control(PhoneGlyphView(context,R.drawable.ic_own_collapse), VoiceShape.Round, R.color.key) {
         actions?.let{ if(it.canCollapse())it.collapse() }
     }.apply{contentDescription=context.getString(R.string.own_hide_keys);visibility=View.GONE}
+    private val micBuddy = ly.anoma.hex.own.BuddyMicrophoneView(context)
+    private val finishBuddy = ly.anoma.hex.own.BuddyMicrophoneView(context)
     private val finishIcon = FinishIcon(context,R.drawable.ic_check)
     private val done = control(finishIcon, VoiceShape.Square, R.color.modifier, strong=true) {
         actions?.finish?.invoke()
@@ -119,6 +121,8 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
 
     init {
         layoutDirection = View.LAYOUT_DIRECTION_LTR
+        (mic as ViewGroup).addView(micBuddy,LayoutParams(dp(38),dp(38),Gravity.CENTER))
+        (done as ViewGroup).addView(finishBuddy,LayoutParams(dp(38),dp(38),Gravity.CENTER))
         addView(activeSurface, LayoutParams(-1, -1))
         addView(mic, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         movable(mic, true)
@@ -149,6 +153,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         activeSurface.visibility = if (idle) View.GONE else View.VISIBLE
         layControls()
         finishIcon.processing(next == SpeechPhase.Transcribing)
+        refreshBuddy()
         if (switched && animate && transition && SceneMotionSetting.enabled(context)) {
             val target = if (idle) mic else activeSurface
             target.animate().cancel(); target.alpha = .45f; target.animate().alpha(1f).setDuration(150).start()
@@ -169,6 +174,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         mic.visibility=View.GONE;activeSurface.visibility=View.VISIBLE;activeSurface.alpha=1f
         layControls();finishIcon.processing(false);finishIcon.show(R.drawable.ic_copy)
         done.isEnabled=true;done.alpha=1f;done.contentDescription=context.getString(R.string.anywhere_copy)
+        refreshBuddy()
         cancel.contentDescription=context.getString(R.string.quick_close)
         label.ellipsize=TextUtils.TruncateAt.END;label.text="$caption · "+words.take(160).dropLastWhile{it.isHighSurrogate()}.replace('\n',' ')
         well.isClickable=choices;if(choices)well.setOnClickListener{actions?.chooseResult?.invoke()}else well.setOnClickListener(null)
@@ -181,12 +187,21 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         if (transition && SceneMotionSetting.enabled(context)) scope.animate().alpha(shade).setDuration(220).start()
         else scope.alpha = shade
     }
-    fun level(value: Float) = scope.push(value)
+    private fun refreshBuddy(){
+        val allowed=look.buddyMicActive&&!resultMode&&buddyAllowed()
+        val idle=phase==SpeechPhase.Idle
+        val decoratedMic=micBuddy.present(phase,allowed&&idle)
+        val decoratedFinish=finishBuddy.present(phase,allowed&&!idle)
+        (mic as ViewGroup).getChildAt(1).visibility=if(decoratedMic)INVISIBLE else VISIBLE
+        finishIcon.visibility=if(decoratedFinish)INVISIBLE else VISIBLE
+    }
+    fun buddyKey(){refreshBuddy();micBuddy.typed()}
+    fun level(value: Float) {scope.push(value);finishBuddy.level(value)}
     /** A settings-only sample of the actual view; it has no action callbacks and cannot start a capture. */
     fun preview(recording: Boolean, sample: String) {
         check(actions == null)
         clear()
-        if (recording) { status(SpeechPhase.Listening, animate = false); heard(sample); scope.push(.48f) }
+        if (recording) { status(SpeechPhase.Listening, animate = false); heard(sample); level(.48f) }
     }
     fun clear() {
         retireFinishHold?.invoke(); cancel.isPressed = false
@@ -210,6 +225,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
                 face.getChildAt(0).layoutParams=LayoutParams(side,side,Gravity.CENTER)
                 val glyph=(look.voiceIcon(id)*resources.displayMetrics.density).roundToInt()
                 face.getChildAt(1).layoutParams=LayoutParams(glyph,glyph,Gravity.CENTER)
+                if(key===done)finishBuddy.layoutParams=LayoutParams(side,side,Gravity.CENTER)
             }
         }
         if(textSize!=railText) {
@@ -225,6 +241,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
             val face = mic as ViewGroup
             face.getChildAt(0).layoutParams = FrameLayout.LayoutParams(scale(38), scale(38), Gravity.CENTER)
             face.getChildAt(1).layoutParams = FrameLayout.LayoutParams(scale(20), scale(20), Gravity.CENTER)
+            micBuddy.layoutParams=LayoutParams(scale(38),scale(38),Gravity.CENTER)
         }
         if (chosenOpacity != opacity) {
             opacity = chosenOpacity
@@ -234,5 +251,6 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
             rail.background.alpha = (255 * alpha).roundToInt()
         }
         layControls()
+        refreshBuddy()
     }
 }

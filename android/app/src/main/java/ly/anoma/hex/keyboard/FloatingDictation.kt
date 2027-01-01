@@ -59,7 +59,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         touch = ::moveBody, canMove = ::owns, reset = ::resetPosition, nudge = ::nudge,
         canFinish = ::canFinish, finishChange = { if (canFinish()) ime.finishAsChange() },
         canCollapse = ::canCollapse, collapse = { if (canCollapse()) ime.collapseKeys(stays = true) },
-    ))
+    ), buddyAllowed={ime.engine.companionField()})
     private val popup = PopupWindow(content, dp(48), dp(52), false).apply {
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         isTouchable = true; isOutsideTouchable = false; isTouchModal = false
@@ -103,6 +103,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
     }
     fun suppressWords() = content.heard("")
     fun level(value: Float) { if (popup.isShowing && owns()) content.level(value) }
+    fun buddyKey(){if(phase==SpeechPhase.Idle&&popup.isShowing&&owns())content.buddyKey()}
 
     /** A layout, rotation or field change may shift the composer. The popup uses only its own tiny rectangle; everything
      * else remains touchable by the app. No full-size transparent input catcher is ever created. */

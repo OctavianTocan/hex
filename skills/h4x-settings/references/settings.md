@@ -212,6 +212,8 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `look.phone_rounded_top` | `true` or `false` | `false` |  |
 | `look.phone_emoji_search_first` | `true` or `false` | `false` |  |
 | `look.typing_buddy` | `"off"`, `"ripple"`, `"hops"`, `"coral"`, `"nimbus"`, `"pollen"`, `"glimmer"` | `"off"` | Decorative reactions only; off in protected fields |
+| `look.buddy_microphone` | `true` or `false` | `false` | Use the selected companion on the existing dictation button instead of a separate perch |
+| `look.buddy_typing_effects` | `true` or `false` | `true` | Keep the companion visible without reactions to key presses; independent of microphone mode |
 | `look.background_scene` | `"off"`, `"koi"`, `"aurora"`, `"rain"`, `"fireflies"`, `"ink"`, `"ocean"`, `"orbit"`, `"petals"`, `"dunes"`, `"stars"`, `"bubbles"`, `"embers"`, `"circuit"`, `"snow"`, `"clouds"` | `"off"` |  |
 | `look.scene_speed` | 25 to 200 percent | `100` |  |
 | `look.scene_strength` | 0 to 100 percent | `75` |  |

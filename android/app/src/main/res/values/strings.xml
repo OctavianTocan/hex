@@ -537,6 +537,11 @@
     <string name="typing_buddies_help">Choose a little companion that reacts to your taps. It keeps no typing history. Protected fields and essential toolbar controls take priority; movement follows Android animations and battery saver.</string>
     <string name="buddy_off">Off</string>
     <string name="buddy_off_help">No typing companion.</string>
+    <string name="buddy_microphone">Become the microphone</string>
+    <string name="buddy_microphone_help">Your companion takes the place of the dictation icon and reacts when you speak. The same button still starts and finishes dictation.</string>
+    <string name="buddy_typing_effects">React to typing</string>
+    <string name="buddy_typing_effects_help">Turn off key-press reactions without hiding your companion or its dictation reactions.</string>
+    <string name="buddy_choose_first">Choose a companion to customize it.</string>
     <string name="buddy_ripple">Ripple</string>
     <string name="buddy_ripple_help">A glossy water bead and little ripples.</string>
     <string name="buddy_hops">Hops</string>

@@ -283,6 +283,8 @@ internal object SettingsSchema {
         flag("look.phone_rounded_top", LOOK, "phoneRoundedTop", false)
         flag("look.phone_emoji_search_first", LOOK, "phoneEmojiSearchFirst", false)
         choice("look.typing_buddy", LOOK, "typingBuddy", named<TypingBuddy>(), TypingBuddy.Off.name, "Decorative reactions only; off in protected fields")
+        flag("look.buddy_microphone", LOOK, "buddyMicrophone", false, "Use the selected companion on the existing dictation button instead of a separate perch")
+        flag("look.buddy_typing_effects", LOOK, "buddyTypingEffects", true, "Keep the companion visible without reactions to key presses; independent of microphone mode")
         choice("look.background_scene", LOOK, "backgroundScene", named<BackgroundScene>(), BackgroundScene.Off.name)
         number("look.scene_speed", LOOK, "sceneSpeed", percent(25..200), 100)
         number("look.scene_strength", LOOK, "sceneStrength", percent(0..100), 75)

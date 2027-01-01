@@ -37,7 +37,8 @@ internal data class RailSample(val editing:List<EditTool> = emptyList(),val edit
             }},typing.keyboardTools,typing.hexKeyLeft)
     }
 }
-internal data class RailPicture(val top:Float,val strip:Float,val left:Float,val right:Float,val perchWidth:Float,val perchCenter:Float)
+internal data class RailPicture(val top:Float,val strip:Float,val left:Float,val right:Float,val perchWidth:Float,val perchCenter:Float,
+                                val micCenter:Float,val micFace:Float)
 
 /** The live layout and the settings snapshot share the capacity and order of the toolbar, not a second fabricated list. */
 internal object ToolbarSlots{
@@ -57,7 +58,7 @@ internal object ToolbarSlots{
  * reserved strip cell exactly as the live toolbar does; the parent paints the actor there, never over a tool. */
 internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Palette,painters:Map<Int,Painter>,measurer:TextMeasurer,
                                     unitsPerDp:Float,editHigh:Float,stripHigh:Float,google:Boolean,gboard:Boolean,phoneIcons:Boolean,
-                                    landscape:Boolean,hasBuddy:Boolean,language:Spoken,hint:String):RailPicture{
+                                    landscape:Boolean,hasBuddy:Boolean,language:Spoken,hint:String,buddyMic:Boolean=false):RailPicture{
     val width=size.width;val ink=Color(colours.ink);val accent=Color(colours.accent);val key=Color(colours.key)
     val dp=unitsPerDp;val side=KeyboardMetrics.SIDE*dp;val left=side;val right=width-side
     val glyph=if(landscape)18*dp else 21*dp
@@ -94,7 +95,7 @@ internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Pal
     }
     buttonFace(micAt,micWidth)
     val mark=if(phoneIcons||google)R.drawable.ic_own_dictate else R.drawable.hex_mark
-    painters[mark]?.let{icon(it,Offset(micAt,editHigh) to Size(micWidth,stripHigh),glyph.coerceAtMost(face*.83f),ink)}
+    if(!buddyMic)painters[mark]?.let{icon(it,Offset(micAt,editHigh) to Size(micWidth,stripHigh),glyph.coerceAtMost(face*.83f),ink)}
     if(rails.toolRow){
         if(google)buttonFace(menuAt,menuWidth)
         val symbol=if(state==RailState.Suggestions)R.drawable.ic_own_show_tools else R.drawable.ic_tools
@@ -116,5 +117,5 @@ internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Pal
             painters[tool.icon]?.let{icon(it,Offset(x,editHigh) to Size(cell,stripHigh),minOf(glyph,cell*.8f),ink)}
         }
     }
-    return RailPicture(editHigh,stripHigh,left,right,perchWidth,perchCenter)
+    return RailPicture(editHigh,stripHigh,left,right,perchWidth,perchCenter,micAt+micWidth/2,face)
 }

@@ -45,7 +45,9 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         haptics = { ime.feedback.haptics }, clickPercent = { ime.feedback.clickPercent },
         vibrationPercent = { ime.feedback.vibrationPercent }, visualDown = {
             // Delete's own listener observes its real press/repeat/release lifecycle.
-            if(it.sound!=android.media.AudioManager.FX_KEYPRESS_DELETE)buddy?.touch(it)
+            if(it.sound!=android.media.AudioManager.FX_KEYPRESS_DELETE&&look.buddyTypingEffects){
+                buddy?.touch(it);if(look.buddyMicActive)host.buddyKey()
+            }
         })
     internal val ink = caps.ink
     internal val modifier = caps.modifier
@@ -76,7 +78,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     /** Emoji, or on [SideKey.Switch] the next keyboard. */
     internal val emojiKey: KeyCap
     internal val look = KeyLook(context)
-    private val buddy: BuddyAnimation? = look.typingBuddy.takeUnless { it == ly.anoma.hex.own.TypingBuddy.Off }?.let { BuddyAnimation(this,host,it) }
+    private val buddy: BuddyAnimation? = look.typingBuddy.takeUnless { it == ly.anoma.hex.own.TypingBuddy.Off || look.buddyMicActive }?.let { BuddyAnimation(this,host,it) }
     private val switches = look.sideKey == SideKey.Switch
     internal val sideName = if (switches) R.string.keyboard_next else R.string.keyboard_emoji
     private val period: KeyCap
@@ -631,9 +633,9 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     internal fun detachBuddy()=buddy?.detach()
     internal fun busyBuddyGesture()=deletePress.hasGesture||primarySpace.ruler!=null||secondSpace.ruler!=null||ime.engine.swiping
     internal fun buddyDeleteGesture()=deletePress.hasGesture
-    internal fun companionDeleteDown(key:KeyCap)=buddy?.deleteDown(key)
-    internal fun companionDeleteRepeat(key:KeyCap)=buddy?.deleteRepeat(key)
-    internal fun companionDeleteReleased()=buddy?.deleteReleased()
+    internal fun companionDeleteDown(key:KeyCap){if(look.buddyTypingEffects){buddy?.deleteDown(key);if(look.buddyMicActive)host.buddyKey()}}
+    internal fun companionDeleteRepeat(key:KeyCap){if(look.buddyTypingEffects)buddy?.deleteRepeat(key)}
+    internal fun companionDeleteReleased(){if(look.buddyTypingEffects)buddy?.deleteReleased()}
 
     /** The letter a touch types: its own key's, or a neighbour's the word list makes likelier when the
      * touch is within TypingWord.REACH dp of that neighbour's touch area (never from a key's centre). */

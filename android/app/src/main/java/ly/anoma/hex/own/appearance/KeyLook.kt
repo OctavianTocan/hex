@@ -113,6 +113,9 @@ internal class KeyLook(private val context: Context) {
     var typingBuddy: TypingBuddy
         get() = TypingBuddy.stored(saved.getString("typingBuddy", null))
         set(value) = change { putString("typingBuddy", value.name) }
+    var buddyMicrophone by setting("buddyMicrophone", false)
+    var buddyTypingEffects by setting("buddyTypingEffects", true)
+    val buddyMicActive get()=buddyMicrophone&&typingBuddy!=TypingBuddy.Off
     var backgroundScene: BackgroundScene
         get() = BackgroundScene.stored(saved.getString("backgroundScene", null))
         set(value) = change { putString("backgroundScene", value.name) }
