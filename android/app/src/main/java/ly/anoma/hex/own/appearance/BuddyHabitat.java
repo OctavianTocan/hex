@@ -3,8 +3,8 @@ package ly.anoma.hex.own;
 /** The real companion gallery stage: its tiny key ledge, wake transition, three sample touches
  * and sleeping poses share the same drawing commands on Android and in the desktop design view. */
 public final class BuddyHabitat {
-    public static final long DURATION=4550L;
-    private static final long[] TAPS={300L,910L,1520L};
+    public static final long DURATION=5050L, RETIRE_MS=510L;
+    private static final long[] TAPS={630L,1240L,1850L};
     private static final int[] SAMPLE_KEYS={0,2,1};
     private static final float[] CENTERS={.19f,.50f,.81f};
     private final BuddyMotion stage=new BuddyMotion();
@@ -26,7 +26,7 @@ public final class BuddyHabitat {
         c.line(x-size*.32f,y+size*.34f,x+size*.32f,y+size*.34f,colour,size*.16f,alpha);
     }
     public void draw(BuddyArt.Surface c,BuddyArt.Kind next,float width,float height,long time,
-                     boolean selected,boolean animate,int base,int quiet,int accent){
+                     boolean selected,boolean animate,boolean retiring,int base,int quiet,int accent){
         if(width<=1||height<=1)return;
         if(kind!=next||time<lastTime||selected!=wasSelected||(!animate&&index>0))reset(next);
         lastTime=time;wasSelected=selected;
@@ -43,14 +43,19 @@ public final class BuddyHabitat {
             c.rounded(x,top,x+keyWidth,top+high,corner,down?pressed:normal,1);
         }
         if(!selected){
-            stage.portrait(c,next,homeX,homeY,r,false);
+            float sleep=retiring&&animate?smooth(time/(float)RETIRE_MS):1f;
+            if(sleep<1)stage.sleep(c,next,homeX,homeY,r,sleep);
+            else stage.portrait(c,next,homeX,homeY,r,false);
             int sleepInk=mix(accent,quiet,.25f);
-            z(c,homeX+r*.91f,homeY-r*.62f,r*.22f,sleepInk,.72f);
-            z(c,homeX+r*1.14f,homeY-r*.90f,r*.29f,sleepInk,.87f);
+            float zAlpha=smooth((sleep-.45f)/.55f);
+            if(zAlpha>0){
+                z(c,homeX+r*.91f,homeY-r*.62f,r*.22f,sleepInk,.72f*zAlpha);
+                z(c,homeX+r*1.14f,homeY-r*.90f,r*.29f,sleepInk,.87f*zAlpha);
+            }
             return;
         }
         if(!animate){stage.portrait(c,next,homeX,homeY,r,true);return;}
-        if(time<200){stage.wake(c,next,homeX,homeY,r,smooth(time/200f));return;}
+        if(time<510){stage.wake(c,next,homeX,homeY,r,smooth(time/510f));return;}
         while(index<TAPS.length&&time>=TAPS[index]){
             float x=width*CENTERS[SAMPLE_KEYS[index]],y=top+high*.5f;
             stage.tapKey(next,x,y,top+high*.82f,keyWidth*.5f,homeX,homeY,r,TAPS[index]);index++;

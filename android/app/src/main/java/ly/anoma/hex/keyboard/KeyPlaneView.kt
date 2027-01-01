@@ -43,7 +43,10 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     private val profiles = ThumbProfiles(context)
     internal val caps = KeyCaps(context, host.paints, KeyRows.labelBase(resources),
         haptics = { ime.feedback.haptics }, clickPercent = { ime.feedback.clickPercent },
-        vibrationPercent = { ime.feedback.vibrationPercent }, visualDown = { buddy?.touch(it) })
+        vibrationPercent = { ime.feedback.vibrationPercent }, visualDown = {
+            // Delete's own listener observes its real press/repeat/release lifecycle.
+            if(it.sound!=android.media.AudioManager.FX_KEYPRESS_DELETE)buddy?.touch(it)
+        })
     internal val ink = caps.ink
     internal val modifier = caps.modifier
     internal val quiet = caps.paints.quiet
@@ -626,7 +629,11 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     internal fun clearBuddy()=buddy?.clear()
     internal fun attachBuddy()=buddy?.attach()
     internal fun detachBuddy()=buddy?.detach()
-    internal fun busyBuddyGesture()=deletePress.track!=null||deletePress.wipe!=null||primarySpace.ruler!=null||secondSpace.ruler!=null
+    internal fun busyBuddyGesture()=deletePress.hasGesture||primarySpace.ruler!=null||secondSpace.ruler!=null||ime.engine.swiping
+    internal fun buddyDeleteGesture()=deletePress.hasGesture
+    internal fun companionDeleteDown(key:KeyCap)=buddy?.deleteDown(key)
+    internal fun companionDeleteRepeat(key:KeyCap)=buddy?.deleteRepeat(key)
+    internal fun companionDeleteReleased()=buddy?.deleteReleased()
 
     /** The letter a touch types: its own key's, or a neighbour's the word list makes likelier when the
      * touch is within TypingWord.REACH dp of that neighbour's touch area (never from a key's centre). */

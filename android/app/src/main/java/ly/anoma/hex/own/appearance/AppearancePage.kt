@@ -142,10 +142,17 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
             "ko" -> "ㅇㅏㄴㄴㅕㅇ"
             else -> "hello"
         }
-        val sequence=if(buddy!=TypingBuddy.Off)sampleWord+" \b" else sampleWord
-        if (replay > 0) for (c in sequence) {
-            pressed = c; delay(145); pressed = null; delay(60)
-        }
+        val companion=buddy!=TypingBuddy.Off
+        val sequence=if(companion)sampleWord+" \b" else sampleWord
+        // The gallery and the actual keyboard sample greet together, then perform their
+        // real animations. Do not have a second independent replay that misses the preview.
+        pressed=null
+        try {
+            if(replay>0&&companion&&SceneMotionSetting.enabled(activity))delay(630L)
+            if (replay > 0) for (c in sequence) {
+                pressed = c; delay(145); pressed = null; delay(60)
+            }
+        } finally {pressed=null}
     }
     // Reserve room for the controls even with a large system font or a keyboard in front.
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -155,7 +162,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
             if (!tight) {
                 Box(Modifier.width(width)) {
                     KeyPicture(look, if (comparing) before else now, sideKey, voice, numberRow, hand,
-                        typing, pressed, edit)
+                        typing, pressed, replay, edit)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -237,7 +244,9 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                         }
                         LookPart.Phone -> { PhoneSettings(look,phone); practice() }
                         LookPart.Buddies -> {
-                            BuddyGallery(buddy) { buddy = it; look.typingBuddy = it; if (it != TypingBuddy.Off) replay++ }
+                            BuddyGallery(buddy,replay,tight,{replay++}) {
+                                buddy=it;look.typingBuddy=it;replay=if(it==TypingBuddy.Off)0 else replay+1
+                            }
                             practice()
                         }
                         LookPart.Background -> {

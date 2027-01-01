@@ -17,15 +17,38 @@ internal class BuddyPainter {
     fun tapKey(buddy:TypingBuddy,x:Float,y:Float,markY:Float,halfWidth:Float,homeX:Float,homeY:Float,radius:Float,now:Long) {
         buddy.artwork?.let { stage.tapKey(it,x,y,markY,halfWidth,homeX,homeY,radius,now) }
     }
+    fun beginDelete(buddy:TypingBuddy,x:Float,y:Float,markY:Float,halfWidth:Float,homeX:Float,homeY:Float,radius:Float,now:Long){
+        buddy.artwork?.let{stage.beginDelete(it,x,y,markY,halfWidth,homeX,homeY,radius,now)}
+    }
+    fun repeatDelete(buddy:TypingBuddy,x:Float,y:Float,markY:Float,halfWidth:Float,homeX:Float,homeY:Float,radius:Float,now:Long)=
+        buddy.artwork?.let{stage.repeatDelete(it,x,y,markY,halfWidth,homeX,homeY,radius,now)}?:false
+    fun releaseDelete(now:Long)=stage.releaseDelete(now)
     fun drawKeyboard(canvas:Canvas,buddy:TypingBuddy,left:Float,top:Float,right:Float,bottom:Float,keysTop:Float,perchLeft:Float,perchRight:Float,
-                     homeX:Float,homeY:Float,radius:Float,now:Long,animate:Boolean){
+                     homeX:Float,homeY:Float,radius:Float,now:Long,animate:Boolean,layer:BuddyMotion.Layer=BuddyMotion.Layer.ALL){
         val kind=buddy.artwork?:return
-        adapter.on(canvas){stage.drawKeyboard(adapter,kind,left,top,right,bottom,keysTop,perchLeft,perchRight,homeX,homeY,radius,now,animate)}
+        val saved=adapter.begin(canvas)
+        try { stage.drawKeyboardLayer(adapter,kind,left,top,right,bottom,keysTop,perchLeft,perchRight,homeX,homeY,radius,now,animate,layer) }
+        finally { adapter.end(canvas,saved) }
     }
-    fun habitat(canvas:Canvas,buddy:TypingBuddy,wide:Float,high:Float,time:Long,selected:Boolean,animate:Boolean,base:Int,quiet:Int,accent:Int) {
+    fun perch(canvas:Canvas,buddy:TypingBuddy,left:Float,top:Float,right:Float,bottom:Float,homeX:Float,homeY:Float,radius:Float,mood:Float){
+        val kind=buddy.artwork?:return;val saved=adapter.begin(canvas)
+        try {adapter.clip(left,top,right,bottom);stage.perch(adapter,kind,homeX,homeY,radius,mood)}
+        finally {adapter.end(canvas,saved)}
+    }
+    fun greet(canvas:Canvas,buddy:TypingBuddy,left:Float,top:Float,right:Float,bottom:Float,homeX:Float,homeY:Float,radius:Float,progress:Float){
         val kind=buddy.artwork?:return
-        adapter.on(canvas){habitat.draw(adapter,kind,wide,high,time,selected,animate,base,quiet,accent)}
+        val saved=adapter.begin(canvas)
+        try {adapter.clip(left,top,right,bottom);stage.wake(adapter,kind,homeX,homeY,radius,progress)}
+        finally {adapter.end(canvas,saved)}
     }
+    fun habitat(canvas:Canvas,buddy:TypingBuddy,wide:Float,high:Float,time:Long,selected:Boolean,animate:Boolean,retiring:Boolean,base:Int,quiet:Int,accent:Int) {
+        val kind=buddy.artwork?:return
+        val saved=adapter.begin(canvas)
+        try {habitat.draw(adapter,kind,wide,high,time,selected,animate,retiring,base,quiet,accent)}
+        finally {adapter.end(canvas,saved)}
+    }
+    fun markRevision(now:Long,moving:Boolean)=stage.markRevision(now,moving)
+    fun actorRevision(buddy:TypingBuddy,now:Long,moving:Boolean)=buddy.artwork?.let{stage.actorRevision(it,now,moving)}?:0L
     fun nextFrame(buddy:TypingBuddy,now:Long)=buddy.artwork?.let{stage.delay(it,now)}?:-1L
     fun clear(){stage.clear();adapter.clearGeometry()}
     companion object { const val PREVIEW_MS=BuddyMotion.SETTLE_MS;const val FRAME=20L }
@@ -34,11 +57,8 @@ internal class BuddyPainter {
 private class AndroidBuddySurface:BuddyArt.Surface {
     private var target:Canvas?=null
     private val canvas get()=checkNotNull(target)
-    fun on(canvas:Canvas,draw:()->Unit){
-        val save=canvas.save()
-        target=canvas
-        try {draw()} finally {target=null;canvas.restoreToCount(save)}
-    }
+    fun begin(canvas:Canvas):Int{val saved=canvas.save();target=canvas;return saved}
+    fun end(canvas:Canvas,saved:Int){target=null;canvas.restoreToCount(saved)}
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND }
     private val dynamic=Path()
     private val keyboardClip=Path()

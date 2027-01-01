@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.graphics.RenderNode
 import android.os.SystemClock
 import ly.anoma.hex.own.BuddyArt
+import ly.anoma.hex.own.BuddyMotion
 import ly.anoma.hex.own.BuddyPainter
 import ly.anoma.hex.own.SceneMotionSetting
 import ly.anoma.hex.own.TypingBuddy
@@ -17,11 +18,16 @@ internal class BuddyAnimation(private val plane:KeyPlaneView,private val host:Ke
     private var radius=0f;private var homeX=0f;private var homeY=0f;private var session=-1
     private var previousHomeX=0f;private var previousHomeY=0f;private var previousRadius=0f;private var previousKeysTop=0
     private var requestedAt=Long.MAX_VALUE
-    private var node:RenderNode?=null
+    private var actorNode:RenderNode?=null
+    private var markNode:RenderNode?=null
+    private var cachedActor=Long.MIN_VALUE
+    private var cachedMarks=Long.MIN_VALUE
     private var hardwareFailed=false
     private var renderFailed=false
     private var dirty=true
     private var active=false
+    private var yielding=false
+    private var deletingGesture=false
     private var moving=SceneMotionSetting.enabled(plane.context)
     private val policy=SceneMotionSetting(plane.context) {
         val updated=SceneMotionSetting.enabled(plane.context)
@@ -30,12 +36,12 @@ internal class BuddyAnimation(private val plane:KeyPlaneView,private val host:Ke
     }
     private val frame=Runnable {
         requestedAt=Long.MAX_VALUE
-        if(allowed()){dirty=true;host.invalidate()}else clear()
+        if(allowed())host.invalidate()else clear()
     }
     fun attach(){policy.start()}
     fun detach(){policy.stop();clear()}
     private fun allowed()=!renderFailed&&host.isShown&&host.isAttachedToWindow&&plane.isShown&&plane.isAttachedToWindow&&
-        plane.ime.engine.measureField()&&!plane.emojiOpen&&!plane.searching&&!plane.ime.engine.swiping&&host.buddyPerch(perch)&&!plane.busyBuddyGesture()
+        plane.ime.engine.measureField()&&!plane.emojiOpen&&!plane.searching&&host.buddyPerch(perch)
     private fun geometry():Boolean {
         if(!allowed())return false
         // The anchor is an actual reserved strip cell. Clip limbs to the visible keyboard plane; never to the host app.
@@ -45,7 +51,7 @@ internal class BuddyAnimation(private val plane:KeyPlaneView,private val host:Ke
         radius=BuddyArt.restRadius(kind,perch.width().toFloat(),perch.height().toFloat())
         homeX=perch.exactCenterX();homeY=BuddyArt.restCenterY(kind,perch.top.toFloat(),perch.height().toFloat(),radius)
         if(previous!=stage||previousPerch!=perch||previousKeysTop!=plane.top||session!=plane.ime.editorSession||radius!=previousRadius||homeX!=previousHomeX||homeY!=previousHomeY){
-            painter.clear();dirty=true
+            painter.clear();dirty=true;cachedActor=Long.MIN_VALUE;cachedMarks=Long.MIN_VALUE
             previous.set(stage);previousPerch.set(perch);previousKeysTop=plane.top;session=plane.ime.editorSession;previousRadius=radius;previousHomeX=homeX;previousHomeY=homeY
         }
         active=radius>0;return active
@@ -56,51 +62,91 @@ internal class BuddyAnimation(private val plane:KeyPlaneView,private val host:Ke
         if(requestedAt<=at)return
         host.removeCallbacks(frame);requestedAt=at;host.postDelayed(frame,delay.coerceAtLeast(0L))
     }
-    fun touch(key:KeyCap){
-        if(!geometry()||!moving){clear();return}
+    private fun sampleKey(key:KeyCap):Boolean{
+        if(!geometry()){clear();return false}
+        if(!moving||plane.busyBuddyGesture())return false
+        // The first actual key after a ruler closed must not be erased by the next draw.
+        if(yielding){
+            yielding=false;deletingGesture=false;painter.clear()
+            cachedActor=Long.MIN_VALUE;cachedMarks=Long.MIN_VALUE;dirty=true
+        }
         keyBounds.set(key.paddingLeft,key.paddingTop,key.width-key.paddingRight,key.height-key.paddingBottom)
-        if(keyBounds.width()<=0||keyBounds.height()<=0)return
+        if(keyBounds.width()<=0||keyBounds.height()<=0)return false
         host.offsetDescendantRectToMyCoords(key,keyBounds)
-        val x=keyBounds.exactCenterX().coerceIn(stage.left+radius*.24f,stage.right-radius*.24f)
-        val y=keyBounds.exactCenterY().coerceIn(stage.top+radius*.30f,stage.bottom-radius*.35f)
-        // Like the reference, the stroke actually strikes the cap, then leaves a small stamp
-        // low on it. Repeated taps stagger stamps within the cap instead of obscuring letters.
-        val markY=(keyBounds.top+keyBounds.height()*.82f).coerceIn(stage.top+radius*.3f,stage.bottom-radius*.35f)
-        val now=SystemClock.uptimeMillis()
-        painter.tapKey(buddy,x,y,markY,keyBounds.width()*.5f,homeX,homeY,radius,now);dirty=true;host.invalidate();schedule(20L)
+        return true
+    }
+    private fun capX()=keyBounds.exactCenterX().coerceIn(stage.left+radius*.24f,stage.right-radius*.24f)
+    private fun capY()=keyBounds.exactCenterY().coerceIn(stage.top+radius*.30f,stage.bottom-radius*.35f)
+    private fun markY()=(keyBounds.top+keyBounds.height()*.82f).coerceIn(stage.top+radius*.3f,stage.bottom-radius*.35f)
+    private fun change(){dirty=true;host.invalidate();schedule(20L)}
+    fun touch(key:KeyCap){
+        if(!sampleKey(key))return
+        // Like the reference, strike the actual cap; a small stamp appears lower on it.
+        painter.tapKey(buddy,capX(),capY(),markY(),keyBounds.width()*.5f,homeX,homeY,radius,SystemClock.uptimeMillis())
+        change()
+    }
+    fun deleteDown(key:KeyCap){
+        if(!sampleKey(key))return
+        painter.beginDelete(buddy,capX(),capY(),markY(),keyBounds.width()*.5f,homeX,homeY,radius,SystemClock.uptimeMillis())
+        change()
+    }
+    fun deleteRepeat(key:KeyCap){
+        if(!sampleKey(key))return
+        if(painter.repeatDelete(buddy,capX(),capY(),markY(),keyBounds.width()*.5f,homeX,homeY,radius,SystemClock.uptimeMillis()))change()
+    }
+    fun deleteReleased(){
+        if(painter.releaseDelete(SystemClock.uptimeMillis()))change()
     }
     fun draw(canvas:Canvas){
         if(!geometry()){clear();return}
         val now=SystemClock.uptimeMillis()
+        val busy=plane.busyBuddyGesture()
+        val erasing=busy&&plane.buddyDeleteGesture()
+        if(yielding!=busy||deletingGesture!=erasing){
+            yielding=busy;deletingGesture=erasing
+            painter.clear();cachedActor=Long.MIN_VALUE;cachedMarks=Long.MIN_VALUE;dirty=true
+            host.removeCallbacks(frame);requestedAt=Long.MAX_VALUE
+        }
         if(!moving&&requestedAt!=Long.MAX_VALUE){
             painter.clear();host.removeCallbacks(frame);requestedAt=Long.MAX_VALUE;dirty=true
         }
-        // A buddy's frame clock is separate from the keyboard's key/gesture draw clock. Reuse
-        // the display list for unchanged animation samples; never force another backdrop layer.
+        // A buddy's frame clock is separate from the keyboard's key/gesture draw clock.
+        // Steady little stamps are one display list; articulated body/effects another. They
+        // change at different times. Ordinary key redraws reuse the companion's samples.
         if(canvas.isHardwareAccelerated&&!hardwareFailed){
             try {
-                val layer=node?:RenderNode("H4X typing companion").also{node=it}
-                if(dirty||!layer.hasDisplayList()){
-                    layer.setPosition(0,0,stage.width(),stage.height())
-                    val buffer=layer.beginRecording(stage.width(),stage.height())
-                    try {
-                        buffer.translate(-stage.left.toFloat(),-stage.top.toFloat())
-                        render(buffer,now)
-                    } finally {layer.endRecording()}
-                    dirty=false
+                val actor=actorNode?:RenderNode("H4X companion body").also{actorNode=it}
+                val actorSample=if(yielding)if(deletingGesture)-3L else -4L else painter.actorRevision(buddy,now,moving)
+                if(dirty||actorSample!=cachedActor||!actor.hasDisplayList()){
+                    record(actor,now,BuddyMotion.Layer.ACTOR);cachedActor=actorSample
                 }
+                val markSample=if(yielding)0L else painter.markRevision(now,moving)
+                val marks=if(markSample==0L){
+                    if(cachedMarks!=0L)markNode?.discardDisplayList()
+                    cachedMarks=0L;null
+                }else {
+                    val layer=markNode?:RenderNode("H4X companion key marks").also{markNode=it}
+                    if(markSample!=cachedMarks||!layer.hasDisplayList()){
+                        record(layer,now,BuddyMotion.Layer.MARKS);cachedMarks=markSample
+                    }
+                    layer
+                }
+                dirty=false
                 val save=canvas.save()
-                try {canvas.translate(stage.left.toFloat(),stage.top.toFloat());canvas.drawRenderNode(layer)}
-                finally {canvas.restoreToCount(save)}
-                if(moving)schedule(painter.nextFrame(buddy,now))
+                try {
+                    canvas.translate(stage.left.toFloat(),stage.top.toFloat())
+                    if(marks!=null)canvas.drawRenderNode(marks)
+                    canvas.drawRenderNode(actor)
+                } finally {canvas.restoreToCount(save)}
+                if(moving&&!yielding)schedule(painter.nextFrame(buddy,now))
                 return
             } catch(_:RuntimeException){
-                hardwareFailed=true;node=null;dirty=true
+                hardwareFailed=true;actorNode=null;markNode=null;dirty=true
             }
         }
         try {
             render(canvas,now)
-            if(moving)schedule(painter.nextFrame(buddy,now))
+            if(moving&&!yielding)schedule(painter.nextFrame(buddy,now))
         } catch (_:RuntimeException){
             // A decorative effect must never take down the IME. If even ordinary Canvas
             // drawing is unavailable, release the reserved cell for this view; a recreated
@@ -108,14 +154,26 @@ internal class BuddyAnimation(private val plane:KeyPlaneView,private val host:Ke
             renderFailed=true;clear();host.companionUnavailable()
         }
     }
-    private fun render(canvas:Canvas,now:Long){
+    private fun record(node:RenderNode,now:Long,layer:BuddyMotion.Layer){
+        node.setPosition(0,0,stage.width(),stage.height())
+        val buffer=node.beginRecording(stage.width(),stage.height())
+        try {buffer.translate(-stage.left.toFloat(),-stage.top.toFloat());render(buffer,now,layer)}
+        finally {node.endRecording()}
+    }
+    private fun render(canvas:Canvas,now:Long,layer:BuddyMotion.Layer=BuddyMotion.Layer.ALL){
+        if(yielding){
+            if(layer!=BuddyMotion.Layer.MARKS)painter.perch(canvas,buddy,perch.left.toFloat(),perch.top.toFloat(),
+                perch.right.toFloat(),perch.bottom.toFloat(),homeX,homeY,radius,if(deletingGesture).86f else 0f)
+            return
+        }
         painter.drawKeyboard(canvas,buddy,stage.left.toFloat(),stage.top.toFloat(),stage.right.toFloat(),stage.bottom.toFloat(),
-            plane.top.toFloat(),perch.left.toFloat(),perch.right.toFloat(),homeX,homeY,radius,now,moving)
+            plane.top.toFloat(),perch.left.toFloat(),perch.right.toFloat(),homeX,homeY,radius,now,moving,layer)
     }
     fun clear(){
         if(!active&&requestedAt==Long.MAX_VALUE&&previous.isEmpty)return
-        painter.clear();keyBounds.setEmpty();previous.setEmpty();previousPerch.setEmpty();session=-1;active=false;dirty=true
-        node?.discardDisplayList()
+        actorNode?.discardDisplayList();markNode?.discardDisplayList()
+        cachedActor=Long.MIN_VALUE;cachedMarks=Long.MIN_VALUE
+        painter.clear();keyBounds.setEmpty();previous.setEmpty();previousPerch.setEmpty();session=-1;active=false;yielding=false;deletingGesture=false;dirty=true
         host.removeCallbacks(frame);requestedAt=Long.MAX_VALUE
     }
 }

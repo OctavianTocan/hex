@@ -49,7 +49,7 @@ public final class BuddyGalleryFilm {
             int tile=on?mix(base,TINTS[i],dark?.08f:.04f):base;
             rounded(g,tile,x,y,tileWidth,tileHeight,21);edge(g,on?(dark?TINTS[i]:SHADES[i]):mix(base,quiet,.20f),x,y,tileWidth,tileHeight,21,on?2:1);
             Graphics2D card=(Graphics2D)g.create();card.translate(x+9,y+9);
-            states[i].draw(new BuddyRender(card),BuddyArt.Kind.values()[i],tileWidth-18,94,time,on,true,tile,quiet,TINTS[i]);card.dispose();
+            states[i].draw(new BuddyRender(card),BuddyArt.Kind.values()[i],tileWidth-18,94,time,on,true,false,tile,quiet,TINTS[i]);card.dispose();
             center(g,NAMES[i],x+tileWidth/2,y+119,14,ink,on);
         }
         float bottom=77+rows*141;
@@ -64,7 +64,7 @@ public final class BuddyGalleryFilm {
     public static void main(String[] args)throws Exception{
         File out=new File(args[0]);out.mkdirs();
         int[] widths={390,360,320,570};int[] columns={3,3,2,3};boolean[] darks={false,true,false,true};
-        int[] picks={2,4,1,5};long[] time={0,145,350,480,1005,1605,2180,4410};
+        int[] picks={2,4,1,5};long[] time={0,230,490,685,1320,1910,2480,4930};
         for(int layout=0;layout<widths.length;layout++){
             BuddyHabitat[] state=states();BufferedImage[] images=new BufferedImage[time.length];
             for(int i=0;i<time.length;i++)images[i]=panel(widths[layout],columns[layout],darks[layout],picks[layout],time[i],state,2);

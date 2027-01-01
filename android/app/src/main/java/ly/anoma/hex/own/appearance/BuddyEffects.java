@@ -144,18 +144,26 @@ final class BuddyEffects {
                 waterDrop(c,x-r*.53f,y+r*.04f,r*.43f,13f,a);
                 waterDrop(c,x+r*.23f,y-r*.25f,r*.55f,8f,a);
                 waterDrop(c,x+r*.10f,y+r*.60f,r*.32f,17f,a*.94f);
-                if(age<300)c.dot(x+r*.83f,y-r*.54f,r*.16f,THUNDER,a*(1-age/300f));
                 break;
             case POLLEN:pollenMark(c,x,y,r,b.seed,a);break;
             case GLIMMER:
                 star(c,x,y,r,random(b.seed)*90,SPELL_FILL,SPELL_DARK,a);star(c,x+r*.85f,y-r*.55f,r*.42f,-17,SPELL_FILL,SPELL_DARK,a*.70f);c.dot(x-r*.67f,y+r*.53f,r*.13f,SPELL_LIGHT,a);break;
         }
+    }
+    void impact(BuddyArt.Surface c,BuddyArt.Kind kind,Beat b,long now,float radius){
+        long age=now-b.impact;if(age<0||age>=260)return;
         // The small impact burst rises and settles into its lasting mark, never a screen flash.
-        if(age<260){float u=age/260f;float fade=(1-u)*a;
-            int color=kind==BuddyArt.Kind.CORAL?INK:kind==BuddyArt.Kind.RIPPLE?WATER:kind==BuddyArt.Kind.HOPS?GREEN:kind==BuddyArt.Kind.NIMBUS?THUNDER:kind==BuddyArt.Kind.POLLEN?HONEY:SPELL;
-            for(int j=0;j<4;j++){float angle=-PI*.92f+j*PI*.61f+random(b.seed+j)*.5f;float distance=radius*(.15f+.58f*out(u));
-                c.dot(x+cos(angle)*distance,y+sin(angle)*distance-radius*.29f*u,r*(.22f-.10f*u),color,fade*.9f);}
+        float u=age/260f;float fade=1-u;
+        float r=radius*.31f*(.68f+.32f*out(age/105f));
+        float x=b.markX+(random(b.seed*3)-.5f)*radius*.13f;
+        float y=b.markY+(random(b.seed*7)-.5f)*radius*.14f;
+        int color=kind==BuddyArt.Kind.CORAL?INK:kind==BuddyArt.Kind.RIPPLE?WATER:kind==BuddyArt.Kind.HOPS?GREEN:
+            kind==BuddyArt.Kind.NIMBUS?THUNDER:kind==BuddyArt.Kind.POLLEN?HONEY:SPELL;
+        for(int j=0;j<4;j++){
+            float angle=-PI*.92f+j*PI*.61f+random(b.seed+j)*.5f,distance=radius*(.15f+.58f*out(u));
+            c.dot(x+cos(angle)*distance,y+sin(angle)*distance-radius*.29f*u,r*(.22f-.10f*u),color,fade*.9f);
         }
+        if(kind==BuddyArt.Kind.NIMBUS)c.dot(x+r*.83f,y-r*.54f,r*.16f,THUNDER,fade);
     }
     private float widthAt(float thick,float q){
         // Plump root, a slowly thinning mid-limb, rounded tapered tip.
@@ -201,7 +209,7 @@ final class BuddyEffects {
     private static final BuddyArt.Brush CORAL_FILL=BuddyArt.Brush.solid(CORAL);
     /** A swept tapered tentacle, with little suction rings along the actual curve. Unlike a line to the key,
      * the ribbon bends, stretches and coils back even during overlapping rapid taps. */
-    void tentacle(BuddyArt.Surface c,Beat b,float hx,float hy,float radius,long age,float keyTop,float perchLeft,float perchRight,float left,float right){
+    void tentacle(BuddyArt.Surface c,Beat b,float hx,float hy,float radius,long age,float keyTop,float perchLeft,float perchRight,float left,float right,float holdingWave){
         // The reference reaches in about 2–3 30fps frames, stays for a short beat,
         // then retracts in a visibly curled 4-frame gesture. Keep this snappy cadence.
         if(age<0||age>=285)return;
@@ -225,7 +233,9 @@ final class BuddyEffects {
             float bend=route.prefix==0?p:clamp((u-route.prefix)/Math.max(.001f,reach-route.prefix),0,1);
             // The root exits its actual strip cell before coiling. The last curl gathers
             // around the perch instead of a long translucent arm sweeping across controls.
-            px[i]=route.x(u)+naturalSide*coil*sin(bend*PI*1.72f)*bend;
+            float innerSide=hx>(left+right)*.5f?-1:1;
+            float sway=holdingWave==0?0:innerSide*radius*(.37f+.15f*Math.abs(holdingWave))*sin(route.beyond(u)*PI);
+            px[i]=route.x(u)+naturalSide*coil*sin(bend*PI*1.72f)*bend+sway;
             py[i]=route.y(u)+coil*(1-cos(bend*PI*1.45f))*.64f*bend;
         }
         normals(count);
@@ -323,27 +333,69 @@ final class BuddyEffects {
             }
         }
     }
-    void lightning(BuddyArt.Surface c,Beat b,float hx,float hy,float r,long age){
-        if(age<0||age>=225)return;
-        float reach=out(age/76f);float a=fading(age,96,225);float sx=hx,sy=hy+r*.48f;
-        float dx=b.x-sx,dy=b.y-sy,len=Math.max(1,length(dx,dy));float nx=-dy/len,ny=dx/len;
-        int pieces=(int)clamp(len/(r*.84f),4,12);contour.reset().m(sx,sy);
-        float branchX=sx,branchY=sy;
-        for(int i=1;i<=pieces;i++){
-            float q=i/(float)pieces;if(q>reach){float z=reach;contour.l(sx+dx*z,sy+dy*z);break;}
-            float offset=i==pieces?0:(i%2==0?-.58f:.58f)*r*(.54f+.62f*random(b.seed+i));
-            float bx=sx+dx*q+nx*offset,by=sy+dy*q+ny*offset;
-            contour.l(bx,by);if(i==Math.max(1,pieces-3)){branchX=bx;branchY=by;}
+    void lightning(BuddyArt.Surface c,Beat b,float hx,float hy,float r,long age,float keyTop,float perchLeft,float perchRight){
+        if(age<0||age>=BuddyArt.Kind.NIMBUS.reactionMs)return;
+        float reach=out(age/(float)BuddyArt.Kind.NIMBUS.strikeMs),a=fading(age,96,BuddyArt.Kind.NIMBUS.reactionMs);
+        float sx=hx,sy=hy+r*.48f,dx=b.x-sx,dy=b.y-sy,len=Math.max(1,length(dx,dy));
+        float nX=-dy/len,nY=dx/len;
+        route.set(sx,sy,b.x,b.y,sx,sy+r*.70f,mix(sx,b.x,.68f),mix(sy,b.y,.68f),
+            keyTop,perchLeft,perchRight,r*.17f,r);
+        contour.reset().m(sx,sy);
+        if(route.prefix>0){
+            float q=Math.min(reach,route.prefix);
+            contour.l(route.x(q*.55f),route.y(q*.55f)).l(route.x(q),route.y(q));
         }
-        c.stroke(contour,THUNDER_LIGHT,r*.46f,a*.24f);c.stroke(contour,THUNDER_DARK,r*.19f,a*.92f);
-        c.stroke(contour,THUNDER,r*.15f,a);c.stroke(contour,0xfffffae0,r*.055f,a);
-        if(age>=76&&len>r*3){stamp.reset().m(branchX,branchY).l(branchX+nx*r*.53f+dx*.08f,branchY+ny*r*.53f+dy*.08f)
-          .l(branchX+nx*r*1.05f+dx*.14f,branchY+ny*r*1.05f+dy*.14f);c.stroke(stamp,THUNDER_LIGHT,r*.13f,a*.82f);c.stroke(stamp,THUNDER,r*.065f,a*.95f);}
-        if(age>=76){float q=out((age-76)/149f);star(c,b.x,b.y,r*(.36f+.13f*q),b.seed*17,THUNDER_FILL,THUNDER_DARK,a);}
+        // Keep the bolt continuous inside the actual keyboard. Its irregular jagged sections
+        // start only after the little cloud exits the reserved strip cell.
+        int pieces=(int)clamp(len/(r*1.12f),4,14);
+        float lastX=route.x(Math.min(reach,route.prefix)),lastY=route.y(Math.min(reach,route.prefix));
+        float branchX=lastX,branchY=lastY;boolean hasBranch=false;
+        if(reach>route.prefix){
+            float progress=route.beyond(reach);
+            for(int i=1;i<=pieces;i++){
+                float jitter=i==pieces?0:(random(b.seed*31+i)-.5f)*.49f/pieces;
+                float p=clamp(i/(float)pieces+jitter,0,1),q=Math.min(p,progress);
+                float t=route.prefix+(1-route.prefix)*q;
+                float offset=i==pieces?0:(i%2==0?-.61f:.61f)*r*(.39f+.85f*random(b.seed+i*3));
+                if(p>progress)offset*=clamp(progress/p,0,1);
+                float x=route.x(t)+nX*offset,y=route.y(t)+nY*offset;
+                if(keyTop>0)y=Math.max(keyTop+r*.17f,y);
+                if(q>=.999f){x=b.x;y=b.y;}
+                contour.l(x,y);lastX=x;lastY=y;
+                if(i==Math.max(1,pieces-3)&&p<=progress){branchX=x;branchY=y;hasBranch=true;}
+                if(p>=progress)break;
+            }
+        }
+        // A warm broad halo, darker gold outline and white-hot centre are small and local.
+        c.stroke(contour,THUNDER_LIGHT,r*.45f,a*.22f);c.stroke(contour,THUNDER_DARK,r*.18f,a*.94f);
+        c.stroke(contour,THUNDER,r*.135f,a);c.stroke(contour,0xfffffae0,r*.052f,a*.98f);
+        if(age>=76&&hasBranch&&len>r*3){
+            float x=branchX+nX*r*.53f+dx*.055f,y=branchY+nY*r*.53f+dy*.055f;
+            float tx=branchX+nX*r*.98f+dx*.11f,ty=branchY+nY*r*.98f+dy*.11f;
+            if(keyTop>0){y=Math.max(keyTop+r*.10f,y);ty=Math.max(keyTop+r*.10f,ty);}
+            stamp.reset().m(branchX,branchY).l(x,y).l(tx,ty);
+            c.stroke(stamp,THUNDER_LIGHT,r*.12f,a*.80f);c.stroke(stamp,THUNDER,r*.062f,a*.96f);
+        }
+        if(age>=76){float q=out((age-76)/149f);star(c,b.x,b.y,r*(.31f+.17f*q),b.seed*17,THUNDER_FILL,THUNDER_DARK,a);}
+    }
+    /** Under very rapid typing, the bee can turn before its previous landing. The tiny pollen
+     * bead completes that prior key's visual reaction from the bee's actual turning point. */
+    void beeSpill(BuddyArt.Surface c,Beat b,long now,float r){
+        if(!b.skipped||now<b.skipAt||now>=b.impact)return;
+        float u=out((now-b.skipAt)/(float)Math.max(1,b.impact-b.skipAt));
+        float dx=b.x-b.spillX,dy=b.y-b.spillY;
+        float arc=r*.36f*sin(u*PI),x=b.spillX+dx*u,y=b.spillY+dy*u-arc;
+        for(int i=2;i>=1;i--){
+            float q=Math.max(0,u-i*.12f),a=(1-i*.20f)*(1-u*.48f);
+            c.dot(b.spillX+dx*q,b.spillY+dy*q-r*.36f*sin(q*PI),r*(.06f+i*.015f),HONEY_LIGHT,a);
+        }
+        c.ovalSolid(x,y,r*.15f,r*.13f,HONEY,.95f);c.ovalStroke(x,y,r*.15f,r*.13f,HONEY_DARK,r*.026f,.85f);
+        c.dot(x-r*.04f,y-r*.05f,r*.042f,HONEY_LIGHT,.95f);
     }
     void wisp(BuddyArt.Surface c,Beat b,float hx,float hy,float r,long age,float keyTop,float perchLeft,float perchRight){
         if(age<0||age>=440)return;
-        float sx=hx,sy=hy+r*.63f;
+        float side=b.x<hx?-1:1;
+        float sx=hx+side*r*.64f,sy=hy+r*(.29f-.13f*sin(clamp(age/220f,0,1)*PI));
         float rise=Math.min(r*.75f,Math.max(0,(b.y-sy)*.38f));
         route.set(sx,sy,b.x,b.y,mix(sx,b.x,.26f),sy+r*.50f,mix(sx,b.x,.72f),b.y-rise,
             keyTop,perchLeft,perchRight,r*.37f,r);

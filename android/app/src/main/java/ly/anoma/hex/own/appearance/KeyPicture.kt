@@ -63,7 +63,7 @@ import ly.anoma.hex.speech.Spoken
 /** The keyboard with the chosen colours and shapes, drawn small. */
 @Composable
 internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey, voice: VoiceKey, numberRow: Boolean, hand: Hand,
-                        typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, edit: (LookPart) -> Unit) {
+                        typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, replay:Int, edit: (LookPart) -> Unit) {
     val phone = chosenSample.phone
     val sample = if (phone.uniform) chosenSample.copy(borders=true,round=false,corners=50,depth=Depth.Flat,
         icons=Icons.Hex,silhouette=Silhouette.Classic,detail=50,intensity=0) else chosenSample
@@ -131,6 +131,18 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     var buddyPressedAt by remember(sample.buddy){mutableLongStateOf(0L)}
     val buddyTime=remember(sample.buddy){mutableLongStateOf(android.os.SystemClock.uptimeMillis())}
     val buddyMoving=if(sample.buddy!=TypingBuddy.Off)buddyMotionAllowed()else false
+    var greeting by remember(sample.buddy){mutableFloatStateOf(1f)}
+    LaunchedEffect(replay,sample.buddy,buddyMoving){
+        if(replay==0||sample.buddy==TypingBuddy.Off||!buddyMoving){greeting=1f;return@LaunchedEffect}
+        buddyPreview.reset(buddyPulse)
+        val start=android.os.SystemClock.uptimeMillis()
+        greeting=0f
+        while(android.os.SystemClock.uptimeMillis()-start<510L&&SceneMotionSetting.enabled(context)){
+            androidx.compose.runtime.withFrameNanos{greeting=((android.os.SystemClock.uptimeMillis()-start)/510f).coerceIn(0f,1f)}
+            delay(20L)
+        }
+        greeting=1f
+    }
     LaunchedEffect(pressed,sample.buddy){ if(pressed!=null&&sample.buddy!=TypingBuddy.Off){
         buddyPressedAt=android.os.SystemClock.uptimeMillis();buddyTime.longValue=buddyPressedAt;buddyLetter=pressed;buddyPulse++
     } }
@@ -276,7 +288,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                 val center=point?.let{it.first+Offset(it.second.width*.5f,it.second.height*.5f)}
                 val markY=point?.let{it.first.y+it.second.height*.82f}
                 buddyPreview.keyboard(canvas.nativeCanvas,sample.buddy,left,end,size.height,keysTop,perchWidth,perch,homeY,radius,
-                    center?.x,center?.y,markY,point?.second?.width?.times(.5f),buddyPulse,buddyPressedAt,buddyTime.longValue,buddyMoving)
+                    center?.x,center?.y,markY,point?.second?.width?.times(.5f),buddyPulse,buddyPressedAt,buddyTime.longValue,buddyMoving,greeting)
             }
         }}
         fun letter(row: Int, letterRow: Int, index: Float, span: Float, c: Char, digit: Char?) {
