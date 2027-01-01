@@ -133,9 +133,39 @@ val ownCompressNative = providers.gradleProperty("ownCompressNative").map(String
 val ownCompressDex = providers.gradleProperty("ownCompressDex").map(String::toBooleanStrict).orElse(false)
 val ownFeatureStarter = providers.gradleProperty("ownFeatureStarter").map(String::toBooleanStrict).orElse(false)
 check(!ownFeatureStarter.get() || ownLeanData.get()) { "Feature starter requires the exact lean-data candidate." }
-// Until the separate exact signed split build path can provide its package-set
-// receipt, a flag must never emit a misleading core-only APK.
-check(!ownFeatureStarter.get()) { "Starter package-set production is not enabled yet." }
+val featureStage = providers.gradleProperty("ownFeatureStage")
+val featureRevision = providers.gradleProperty("ownFeatureRevision")
+check(!ownFeatureStarter.get() || featureStage.isPresent && featureRevision.isPresent) { "Starter requires an exact normally verified full package native stage and revision." }
+check(!ownFeatureStarter.get() || providers.gradleProperty("ownEars").isPresent && providers.gradleProperty("ownChangelog").isPresent) { "Starter keeps the exact Blood engine configuration and release changelog." }
+val featureGroups = mapOf(
+    "speech_core" to listOf("libhexspeech.so","libears.so","libearsbase.so","libhexears.so","libhexearsbase.so"),
+    "speech_extra" to listOf("libhexenglish.so"), "freya" to listOf("libhexfreya.so"),
+    "voice" to listOf("libhexvoice.so"), "local_language" to listOf("libhexwords.so"),
+    "annotation" to listOf("libhexannotate.so"))
+val verifyFeatureStage by tasks.registering {
+    onlyIf { ownFeatureStarter.get() }
+    doLast {
+        val stage = file(featureStage.get())
+        val json = groovy.json.JsonSlurper().parse(stage.resolve("native-stage.json")) as Map<*,*>
+        check((json["schema"] as Number).toInt()==1 && json["package"]=="com.octaviantocan.hex")
+        check((json["versionCode"] as Number).toInt()==providers.gradleProperty("ownBuild").get().toInt() && json["versionName"]==providers.gradleProperty("ownName").get() && json["revision"]==featureRevision.get())
+        val groups=json["groups"] as Map<*,*>
+        check(groups.keys==featureGroups.keys)
+        for ((group,names) in featureGroups) {
+            val rows=(groups[group] as List<*>).map { it as Map<*,*> }
+            check(rows.map { it["name"] }.toSet()==names.toSet() && rows.size==names.size)
+            val dir=stage.resolve("$group/arm64-v8a")
+            check(dir.list().orEmpty().toSet()==names.toSet())
+            for (row in rows) {
+                val binary=dir.resolve(row["name"] as String)
+                check(binary.isFile && binary.length()==(row["size"] as Number).toLong())
+                val digest=MessageDigest.getInstance("SHA-256")
+                binary.inputStream().use { input -> val buffer=ByteArray(65536); while(true){val n=input.read(buffer);if(n<0)break;if(n>0)digest.update(buffer,0,n)} }
+                check(digest.digest().joinToString(""){"%02x".format(it)}==row["sha256"])
+            }
+        }
+    }
+}
 val leanPaths = file("src/main/assets/lean-data.tsv").readLines().map { it.split('\t')[1] }.toSet()
 val optionalFontPins = file("src/main/assets/optional-fonts.tsv").readLines().map { it.split('\t') }
 val leanFonts = optionalFontPins.filter { it[0] == "resource" }.map { it[1] }.toSet()
@@ -293,6 +323,13 @@ android {
     sourceSets["debug"].assets.srcDir("src/diagnostics/assets")
     sourceSets["preview"].assets.srcDir("src/diagnostics/assets")
     packaging.resources.excludes += "DebugProbesKt.bin"
+    if (ownFeatureStarter.get()) {
+        dynamicFeatures += featureGroups.keys.map { ":$it" }
+        // Bundletool makes one base APK and six independent feature APKs;
+        // no required language/density/ABI config split strands the starter.
+        bundle { language { enableSplit = false }; density { enableSplit = false }; abi { enableSplit = false } }
+        packaging.jniLibs.excludes += featureGroups.values.flatten().map { "**/$it" }
+    }
     buildFeatures { compose = true; buildConfig = true }
     // TypingModel.asset maps each typing file through openFd, which fails on a compressed asset (TypingAssetsTest).
     // Labs › Dictation sounds hands SoundPool each sound through openFd too.
@@ -371,6 +408,7 @@ val verifyTypingModels by tasks.registering {
 tasks.named("preBuild").configure {
     if (ownLeanData.get()) dependsOn(prepareLeanAssets,prepareLeanResources,verifyInter,verifyTypingModels)
     else dependsOn(prepareSpeechModel,prepareSmallSpeech,prepareDictationSounds,verifyInter,verifyTypingModels)
+    if (ownFeatureStarter.get()) dependsOn(verifyFeatureStage)
 }
 // Do not accidentally create a Play/preview/debug package with experimental
 // own data settings. The ordinary published full source path uses no flags.
@@ -378,6 +416,9 @@ if (ownLeanData.get() || ownCompressNative.get() || ownCompressDex.get() || ownF
     gradle.taskGraph.whenReady {
         check(allTasks.none { task -> task.project.path == ":app" && task.name.matches(Regex("(?:assemble|bundle|package)(?:Debug|Release|Preview).*")) }) {
             "Lean/compression candidate properties are for own packages only."
+        }
+        if(ownFeatureStarter.get())check(allTasks.none { task->task.project.path==":app"&&task.name=="assembleOwn" }) {
+            "Use the standard starter bundle/package-set workflow, never a base-only assembleOwn."
         }
     }
 }

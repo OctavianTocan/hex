@@ -34,7 +34,7 @@ c=[
  'require(installedCode==code&&requested.isNotEmpty())' in f and '(requested-installed)' in f,
  'require(code>installedCode)' in f and 'listOf(base)+(installed+requested)' in f,
  'NativeFeatures.starter&&context.packageName==packageName&&installedCertificate(context)==certificate' in f,
- 'check(!ownFeatureStarter.get()) { "Starter package-set production is not enabled yet." }' in g,
+ 'Starter requires an exact normally verified full package native stage and revision.' in g,
 ]
 assert all(c),[i+1 for i,v in enumerate(c)if not v]
 sets=[{i for i in range(6) if mask&(1<<i)} for mask in range(64)]
