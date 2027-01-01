@@ -1002,11 +1002,12 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             val last = before.lastOrNull() ?: return true
             if (last == '\n') return true
             if (!last.isWhitespace()) return false
-            var rest = before.trimEnd { it.isWhitespace() && it != '\n' }
-            val written = rest.lastOrNull() ?: return true
-            if (written == '\n') return true
-            rest = rest.trimEnd { it in "\"')]\u201D\u2019" }
-            return rest.lastOrNull()?.let { it in ".!?" } ?: false
+            // Read only the suffix; don't copy the editor window when trimming spaces or quotes.
+            var end = before.length
+            while (end > 0 && before[end - 1].isWhitespace() && before[end - 1] != '\n') end--
+            if (end == 0 || before[end - 1] == '\n') return true
+            while (end > 0 && before[end - 1] in "\"')]\u201D\u2019") end--
+            return end > 0 && before[end - 1] in ".!?"
         }
         // After these German writes the noun with a capital ("das Haus", "im Haus", "mein Haus"), so
         // a word the books write both ways is a noun here (iOS GermanCapitals.determiners).
