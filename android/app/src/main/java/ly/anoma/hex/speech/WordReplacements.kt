@@ -45,8 +45,8 @@ internal object WordReplacements {
         private val keys = HashSet<String>()
         val full get() = kept.size >= maxCount
 
-        fun accept(entry: WordReplacement) {
-            val clean = cleaned(entry.heard, entry.write)
+        fun accept(heard: String, write: String) {
+            val clean = cleaned(heard, write)
             if (intrinsicProblem(clean) == null && keys.add(WordsText.key(clean.heard))) kept += clean
         }
     }
@@ -56,7 +56,7 @@ internal object WordReplacements {
         val result = ValidEntries()
         for (entry in entries) {
             if (result.full) break
-            result.accept(entry)
+            result.accept(entry.heard, entry.write)
         }
         return result.kept
     }
@@ -73,14 +73,20 @@ internal object WordReplacements {
     fun decode(text: String): List<WordReplacement> {
         val result = ValidEntries()
         var start = 0
-        while (start < text.length && !result.full) {
+        var nextTab = text.indexOf('\t')
+        while (start < text.length && nextTab >= 0 && !result.full) {
             val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
-            val line = text.substring(start, end)
-            val split = line.indexOf('\t')
-            if (split >= 0 && line.indexOf('\t', split + 1) < 0) {
-                result.accept(WordReplacement(DictationFixes.unescape(line.substring(0, split)),
-                    DictationFixes.unescape(line.substring(split + 1))))
+            if (nextTab < start) nextTab = text.indexOf('\t', start)
+            if (nextTab >= start && nextTab < end) {
+                val split = nextTab
+                nextTab = text.indexOf('\t', split + 1)
+                if (nextTab < 0 || nextTab >= end) {
+                    result.accept(DictationFixes.unescape(text.substring(start, split)),
+                        DictationFixes.unescape(text.substring(split + 1, end)))
+                }
             }
+            // Reuse a look-ahead delimiter beyond an invalid row. Once there
+            // are no remaining tabs, no later row could contain two fields.
             if (end == text.length) break
             start = end + 1
         }
