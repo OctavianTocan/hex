@@ -162,33 +162,66 @@ internal object PackagedFonts {
             copies(context,selection).all{verified(context,it.pin,fresh=true)!=null}&&selection==current(context)
     }.getOrDefault(false)
 
+    /** The full bridge preserves all actually bundled faces, not just the
+     * current family. Previously downloaded phone fonts keep their existing
+     * noBackupFilesDir identities; no picker or network operation is involved. */
+    private fun allCopies(context:Context):List<Copy> {
+        val resources=KeyFont.entries.flatMap{it.packagedResources}.distinct().filter{it !in core}.map{id->
+            val pinned=pin(context,id)?:error("Missing optional font pin")
+            Copy(pinned){context.resources.openRawResource(id)}
+        }
+        val marks=SmartFont.entries.map{smart->
+            val pinned=smartPin(context,smart.id)?:error("Missing optional smart font pin")
+            Copy(pinned){context.assets.open("smart/${smart.id}.ttf")}
+        }
+        return (resources+marks).distinctBy{it.pin.kind to it.pin.name}.also{all->
+            require(all.map{it.pin.kind to it.pin.name}.toSet()==pins(context).keys)
+        }
+    }
+    private fun selectedCopies(context:Context,keys:Set<Pair<String,String>>)=allCopies(context).filter{(it.pin.kind to it.pin.name) in keys}
+    fun bundledKeys(context:Context):Set<Pair<String,String>> = allCopies(context).filter{fontHeader(it.open)}.map{it.pin.kind to it.pin.name}.toSet()
+    fun missingRetentionBytes(context:Context,keys:Set<Pair<String,String>>)=selectedCopies(context,keys).filter{verified(context,it.pin,fresh=true)==null}.sumOf{it.pin.bytes}
+    fun retained(context:Context,keys:Set<Pair<String,String>>):Boolean=runCatching{
+        val chosen=selectedCopies(context,keys)
+        chosen.size==keys.size&&chosen.all{verified(context,it.pin,fresh=true)!=null}
+    }.getOrDefault(false)
+    @Synchronized fun prepareBundledOffline(context:Context,keys:Set<Pair<String,String>>,wanted:()->Boolean,accepted:()->Unit):Boolean {
+        val chosen=runCatching{selectedCopies(context,keys)}.getOrNull()?:return false
+        if(chosen.size!=keys.size)return false
+        for(copy in chosen){if(!retainCopy(context,copy,wanted))return false;accepted()}
+        return wanted()&&retained(context,keys)
+    }
+    private fun retainCopy(context:Context,copy:Copy,wanted:()->Boolean):Boolean {
+        if(!wanted())return false
+        val pin=copy.pin
+        if(verified(context,pin,fresh=true)!=null)return wanted()
+        val target=privateFile(context,pin);val parent=target.parentFile?:return false
+        if(!parent.isDirectory&&!parent.mkdirs()&&!parent.isDirectory)return false
+        if(parent.usableSpace<pin.bytes+8_000_000L)return false
+        var temp:File?=null
+        return try {
+            val part=File(parent,target.name+".retain.part");temp=part
+            val digest=MessageDigest.getInstance("SHA-256");val buffer=ByteArray(65536);var written=0L
+            copy.open().use{input->FileOutputStream(part).use{output->
+                while(true){if(!wanted())return false;val n=input.read(buffer);if(n<0)break;if(n==0)continue
+                    written+=n;if(written>pin.bytes)return false;digest.update(buffer,0,n);output.write(buffer,0,n)}
+                output.fd.sync()
+            }}
+            if(written!=pin.bytes||digest.digest().joinToString(""){"%02x".format(it)}!=pin.sha||!wanted())return false
+            if(!fontHeader{part.inputStream()})return false
+            Font.Builder(part).build()
+            if(!wanted())return false
+            Files.move(part.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
+            checked[pin.sha]=target
+            true
+        }catch(_:Exception){false}finally{temp?.delete()}
+    }
+
     @Synchronized fun prepareSelectedOffline(context:Context):Boolean {
         val selection=current(context)
         val chosen=runCatching{copies(context,selection)}.getOrNull()?:return false
         if(selection.first.download?.validates(context)==false)return false
-        for(copy in chosen){
-            if(selection!=current(context))return false
-            val pin=copy.pin
-            if(verified(context,pin,fresh=true)!=null)continue
-            val target=privateFile(context,pin);val parent=target.parentFile?:return false
-            if(!parent.isDirectory&&!parent.mkdirs()&&!parent.isDirectory)return false
-            if(parent.usableSpace<pin.bytes+8_000_000L)return false
-            var temp:File?=null
-            val saved=try {
-                val part=File.createTempFile("picked-font-",".part",parent);temp=part
-                val digest=MessageDigest.getInstance("SHA-256");val buffer=ByteArray(65536);var written=0L
-                copy.open().use{input->FileOutputStream(part).use{output->
-                    while(true){val n=input.read(buffer);if(n<0)break;if(n==0)continue
-                        written+=n;if(written>pin.bytes)return false;digest.update(buffer,0,n);output.write(buffer,0,n)}
-                    output.fd.sync()
-                }}
-                if(written!=pin.bytes||digest.digest().joinToString(""){"%02x".format(it)}!=pin.sha||selection!=current(context))return false
-                Files.move(part.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
-                checked[pin.sha]=target
-                true
-            }catch(_:Exception){false}finally{temp?.delete()}
-            if(!saved)return false
-        }
-        return selection==current(context)&&readyForSlim(context)
+        val wanted={selection==current(context)}
+        return chosen.all{retainCopy(context,it,wanted)}&&wanted()&&readyForSlim(context)
     }
 }

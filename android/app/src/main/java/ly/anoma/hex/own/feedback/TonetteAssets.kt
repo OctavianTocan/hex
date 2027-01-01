@@ -6,6 +6,7 @@ import android.media.SoundPool
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import java.nio.file.Files
@@ -21,6 +22,62 @@ import java.util.concurrent.atomic.AtomicBoolean
  * may fetch one or more exact selected/preview effects from verified v2. */
 internal object TonetteAssets {
     private const val DIRECTORY = "tonette-effects-v1"
+    private const val BANK_BYTES=37_148_544L
+    private const val BANK_SHA="cc77eba32e7a1a7b9f30a5032df6c5f980e6702c1833a7b2399c470f92c4bbb0"
+    @Volatile private var bankStamp:Pair<Long,Long>?=null
+    private fun bankPath(context:Context)=File(File(context.noBackupFilesDir,"tonette-bank-v1"),"$BANK_SHA.bin")
+    private fun bankFile(context:Context)=bankPath(context).takeIf{it.isFile&&it.length()==BANK_BYTES}
+    @Volatile private var bundlePresent:Boolean?=null
+    private fun bundledBank(context: Context): Boolean = bundlePresent?:runCatching {
+        context.assets.openFd("tonette.bin").use{it.length==BANK_BYTES}
+    }.getOrDefault(false).also{bundlePresent=it}
+    /** Fresh exact check on the migration worker only. Normal sound loading
+     * validates just the requested small slice, never a 37 MB main-thread hash. */
+    fun retainedBank(context:Context,fresh:Boolean=true):Boolean=runCatching{
+        val file=bankFile(context)?:return@runCatching false
+        val stamp=file.length() to file.lastModified()
+        if(!fresh&&bankStamp==stamp)return@runCatching true
+        val ok=file.inputStream().use(::digest)==BANK_SHA&&file.length()==stamp.first&&file.lastModified()==stamp.second
+        if(ok)bankStamp=stamp else bankStamp=null
+        ok
+    }.getOrDefault(false)
+    fun bundledForMigration(context:Context)=bundledBank(context)
+    fun missingBankRetentionBytes(context:Context)=if(retainedBank(context))0L else BANK_BYTES
+    /** Keep every already available licensed effect as one exact private bank,
+     * rather than re-downloading or exploding 4,568 small files on upgrade. */
+    @Synchronized fun prepareWholeBankOffline(context:Context,wanted:()->Boolean):Boolean {
+        if(!wanted())return false
+        if(retainedBank(context))return wanted()
+        if(!bundledBank(context))return false
+        val target=bankPath(context);val parent=target.parentFile?:return false
+        if(!parent.isDirectory&&!parent.mkdirs()&&!parent.isDirectory)return false
+        if(parent.usableSpace<BANK_BYTES+8_000_000L)return false
+        var temp:File?=null
+        return try{
+            val part=File(parent,target.name+".retain.part");temp=part
+            val hash=MessageDigest.getInstance("SHA-256");val buffer=ByteArray(65536);var count=0L
+            context.assets.open("tonette.bin").use{input->FileOutputStream(part).use{output->
+                while(true){if(!wanted())return false;val n=input.read(buffer);if(n<0)break;if(n==0)continue;count+=n
+                    if(count>BANK_BYTES)return false;hash.update(buffer,0,n);output.write(buffer,0,n)}
+                output.fd.sync()
+            }}
+            if(count!=BANK_BYTES||hash.digest().joinToString(""){"%02x".format(it)}!=BANK_SHA||!wanted())return false
+            Files.move(part.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
+            bankStamp=target.length() to target.lastModified()
+            wanted()&&retainedBank(context)
+        }catch(_:Exception){false}finally{temp?.delete()}
+    }
+    private fun verifiedSlice(file:RandomAccessFile,effect:Tonette.Effect):Boolean {
+        if(effect.length !in 1L..36_096L||effect.offset<0||effect.offset>file.length()-effect.length)return false
+        file.seek(effect.offset);val bytes=ByteArray(effect.length.toInt());file.readFully(bytes)
+        return verifiedBytes(effect,bytes)!=null
+    }
+    private fun bankHasEffect(context:Context,effect:Tonette.Effect):Boolean = bundledBank(context)||runCatching{
+        val file=bankFile(context)?:return@runCatching false
+        RandomAccessFile(file,"r").use{verifiedSlice(it,effect)}
+    }.getOrDefault(false)
+    fun availableLocally(context:Context,effect:Tonette.Effect)=bundledBank(context)||installed(context,effect)!=null||bankHasEffect(context,effect)
+
     private val checked = ConcurrentHashMap<String,File>()
     private val dirty = AtomicBoolean(false)
     private val running = AtomicBoolean(false)
@@ -76,7 +133,8 @@ internal object TonetteAssets {
         val selected=assigned(context)
         if(selected.isEmpty())return true
         val known=runCatching { Tonette.all(context) }.getOrNull() ?: return false
-        return selected.all { id -> known[id]?.let { installed(context,it,verify=true)!=null } == true }
+        val whole=retainedBank(context)
+        return selected.all { id -> known[id]?.let { whole||installed(context,it,verify=true)!=null } == true }
     }
 
     /** Local preparation only. A future compatible update may explicitly use
@@ -110,9 +168,7 @@ internal object TonetteAssets {
 
     /** This full release intentionally keeps the bank. A future slim package
      * may have only the trusted per-effect index. No automatic remote fallback. */
-    fun hasBank(context: Context): Boolean = runCatching {
-        context.assets.openFd("tonette.bin").use { it.length == 37_148_544L }
-    }.getOrDefault(false)
+    fun hasBank(context: Context): Boolean = bundledBank(context)||bankFile(context)!=null
 
     private const val ORIGIN = "https://h4x-assets.octa-i.workers.dev/v2/tonette/"
     // The entire public v2 corpus was verified independently: release receipt in
@@ -163,7 +219,7 @@ internal object TonetteAssets {
      * disposable, never installed or assigned; caller owns its lifetime. */
     fun explicitPreview(context:Context,effect:Tonette.Effect):Tonette.Effect? {
         if(!known(context,effect))return null
-        if(hasBank(context)||installed(context,effect)!=null)return effect
+        if(availableLocally(context,effect))return effect
         val bytes=fetch(context,effect) ?: return null
         val folder=File(context.cacheDir,PREVIEW_DIRECTORY)
         if(!folder.isDirectory&&!folder.mkdirs()&&!folder.isDirectory)return null
@@ -179,7 +235,7 @@ internal object TonetteAssets {
      * preview can be promoted; private install is atomic and content-addressed. */
     fun explicitInstall(context:Context,effect:Tonette.Effect,preview:Tonette.Effect?=null,wanted:()->Boolean={true}):Boolean {
         if(!wanted()||!known(context,effect))return false
-        if(installed(context,effect)!=null || hasBank(context))return true
+        if(availableLocally(context,effect))return true
         val bytes=preview?.takeIf{it.sha256==effect.sha256&&it.length==effect.length}?.let{previewBytes(context,it)}
             ?: fetch(context,effect) ?: return false
         if(!wanted())return false
@@ -209,10 +265,15 @@ internal object TonetteAssets {
             val id=runCatching { pool.load(file.path,1) }.getOrDefault(0)
             if(id>0)return id
         }
-        return runCatching { context.assets.openFd("tonette.bin").use {
+        val bundled=runCatching { context.assets.openFd("tonette.bin").use {
             if(effect.offset<0 || effect.length<=0 || effect.offset>it.length-effect.length)0
             else pool.load(it.fileDescriptor,it.startOffset+effect.offset,effect.length,1)
         } }.getOrDefault(0)
+        if(bundled>0)return bundled
+        return runCatching{
+            val file=bankFile(context)?:return@runCatching 0
+            RandomAccessFile(file,"r").use{bank->if(verifiedSlice(bank,effect))pool.load(bank.fd,effect.offset,effect.length,1)else 0}
+        }.getOrDefault(0)
     }
 
     /** Copy one selected entry, no whole-bank extraction, no network. If the
@@ -220,6 +281,7 @@ internal object TonetteAssets {
      * A later start can resume; malformed/incomplete data is never installed. */
     @Synchronized private fun retain(context: Context,effect:Tonette.Effect):Boolean {
         if(installed(context,effect,verify=true)!=null)return true
+        if(!bundledBank(context)&&bankHasEffect(context,effect))return true
         val target=path(context,effect)
         var temp:File?=null
         return try {

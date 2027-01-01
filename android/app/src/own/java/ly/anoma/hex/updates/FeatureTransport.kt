@@ -26,8 +26,10 @@ internal class FeatureTransport(private val context:Context){
             setRequestProperty("User-Agent","H4XPackageInstaller/1");setRequestProperty("Accept-Encoding","identity")
         }
     }
-    fun manifest(code:Long):FeatureSet {
-        val http=open("hex-$code-features.json")
+    fun manifest(code:Long,publication:StarterPublication?=null):FeatureSet {
+        val filename="hex-$code-features.json"
+        require(publication==null||publication.file==filename)
+        val http=open(filename)
         try{
             if(http.responseCode!=200)throw IOException("Component manifest not available")
             val bytes=http.inputStream.use{from->
@@ -37,22 +39,27 @@ internal class FeatureTransport(private val context:Context){
                 out.toByteArray()
             }
             if(bytes.size>100_000)throw IOException("Component manifest too large")
+            if(publication!=null&&(bytes.size.toLong()!=publication.bytes||MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}!=publication.sha))throw IOException("Component manifest checksum mismatch")
             return FeatureSet.read(JSONObject(bytes.decodeToString()),context.packageName,code,FeatureSet.installedCertificate(context))
         }finally{http.disconnect()}
     }
-    private fun path(part:FeaturePart)=File(File(context.cacheDir,"own-feature-packages"),part.sha+"-"+part.file)
+    internal fun cacheKey(part:FeaturePart)=part.sha+"-"+part.file
+    private fun path(part:FeaturePart)=File(File(context.cacheDir,"own-feature-packages"),cacheKey(part))
     private fun verify(file:File,part:FeaturePart):Boolean{
         if(!file.isFile||file.length()!=part.bytes)return false
         val digest=MessageDigest.getInstance("SHA-256");val buffer=ByteArray(65536)
         file.inputStream().use{from->while(true){val n=from.read(buffer);if(n<0)break;if(n>0)digest.update(buffer,0,n)}}
         return digest.digest().joinToString(""){"%02x".format(it)}==part.sha
     }
+    fun missingBytes(parts:List<FeaturePart>)=parts.filterNot{verify(path(it),it)}.sumOf{it.bytes}
     fun download(part:FeaturePart,progress:(Long)->Unit,proceed:()->Unit):File {
         val to=path(part)
         if(verify(to,part)){progress(part.bytes);return to}
         val directory=to.parentFile?:throw IOException("Component cache unavailable")
         if(!directory.isDirectory&&!directory.mkdirs()||directory.usableSpace<part.bytes+8_000_000L)throw IOException("Not enough storage for component")
-        val tmp=File.createTempFile("component-",".part",directory)
+        // One content-addressed partial. A process killed mid-transfer
+        // cannot turn its partial into a verified file or accumulate retries.
+        val tmp=File(directory,part.sha+"-"+part.file+".part")
         try{
             proceed()
             val http=open(part.file)
@@ -73,5 +80,10 @@ internal class FeatureTransport(private val context:Context){
         }finally{tmp.delete()}
     }
     fun verified(part:FeaturePart,file:File)=file==path(part)&&verify(file,part)
-    fun release(part:FeaturePart){path(part).delete()}
+    /** Only names bound to this exact verified committed session. Canceled
+     * or failed installs retain their verified files for a no-repeat retry. */
+    fun releaseOwned(keys:Set<String>){
+        val directory=File(context.cacheDir,"own-feature-packages")
+        keys.filter{it.matches(Regex("[a-f0-9]{64}-hex-[0-9]+-[a-z_]+\\.apk"))}.forEach{key->File(directory,key).delete()}
+    }
 }

@@ -106,11 +106,19 @@ internal object LeanData {
         epochs[group.key]=sequence.incrementAndGet()
         if(group.key.startsWith("dictionary-")||group.key.startsWith("phrase-")||group.key.startsWith("shared-"))typingSequence.incrementAndGet()
     }
+    /** The explicit full-to-starter bridge keeps every verified bundled group,
+     * including unselected languages/cues. Existing private groups need no copy. */
+    fun bundledKeys(context:Context):Set<String> = groups(context).values.filter{bundled(context,it)}.map{it.key}.toSet()
+    fun missingRetentionBytes(context:Context,key:String):Long {
+        val group=groups(context).getValue(key)
+        return group.files.filterNot{verified(file(context,group,it),it,true)}.sumOf{it.bytes}
+    }
     /** Local selected preservation; the existing full APK remains preferred. */
-    fun retain(context:Context,key:String,stillWanted:()->Boolean):Boolean {
+    fun retain(context:Context,key:String,stillWanted:()->Boolean):Boolean=retain(context,key,stillWanted,{})
+    fun retain(context:Context,key:String,stillWanted:()->Boolean,accepted:(Pin)->Unit):Boolean {
         val group=runCatching{groups(context).getValue(key)}.getOrNull()?:return false
         if(!bundled(context,group))return retained(context,key)&&stillWanted()
-        return install(context,group,stillWanted,{}){context.assets.open(it.path)}
+        return install(context,group,stillWanted,accepted,retaining=true){context.assets.open(it.path)}
     }
     /** Local installation boundary for a future explicitly approved data
      * provider. The provider cannot choose an arbitrary filename/hash; only
@@ -119,9 +127,9 @@ internal object LeanData {
      * verified before the complete group becomes visible to consumers. */
     fun installVerified(context:Context,key:String,stillWanted:()->Boolean,accepted:(Pin)->Unit={},receive:(Pin)->InputStream):Boolean {
         val group=runCatching{groups(context).getValue(key)}.getOrNull()?:return false
-        return install(context,group,stillWanted,accepted,receive)
+        return install(context,group,stillWanted,accepted,receive=receive)
     }
-    @Synchronized private fun install(context:Context,group:Group,stillWanted:()->Boolean,accepted:(Pin)->Unit,receive:(Pin)->InputStream):Boolean {
+    @Synchronized private fun install(context:Context,group:Group,stillWanted:()->Boolean,accepted:(Pin)->Unit,retaining:Boolean=false,receive:(Pin)->InputStream):Boolean {
         for(pin in group.files){
             if(!stillWanted())return false
             val target=file(context,group,pin)
@@ -130,7 +138,7 @@ internal object LeanData {
             if(!parent.isDirectory&&!parent.mkdirs()||parent.usableSpace<pin.bytes+8_000_000L)return false
             var part:File?=null
             try{
-                val tmp=File.createTempFile("lean-",".part",parent);part=tmp
+                val tmp=if(retaining)File(parent,target.name+"-"+pin.sha+".retain.part")else File.createTempFile("lean-",".part",parent);part=tmp
                 val buffer=ByteArray(65536);var written=0L
                 receive(pin).use{input->FileOutputStream(tmp).use{output->
                     while(true){val n=input.read(buffer);if(n<0)break;if(n==0)continue;written+=n;if(written>pin.bytes||!stillWanted())return false;output.write(buffer,0,n)}

@@ -41,6 +41,6 @@ want=$(sed -n 's/.*"sha256": "\([0-9a-f]*\)".*/\1/p' "$out/latest.json.part")
 got=$(curl -fsS "${address}hex-$code.apk" | sha256sum | cut -d' ' -f1)
 [ "$want" = "$got" ] || stop "What the server gives out isn't what was built."
 # The link for a first installation always leads to the newest one.
-tailscale ssh "$server" "cd $folder && cat > latest.json.part && ln -sf hex-$code.apk hex.apk && mv latest.json.part latest.json && ls -t hex-*.apk | tail -n +4 | xargs -r rm -- && ls -t hex-*.dm | tail -n +4 | xargs -r rm --" < "$out/latest.json.part"
+tailscale ssh "$server" "cd $folder && cat > latest.json.part && ln -sf hex-$code.apk hex.apk && mv latest.json.part latest.json && ls -t hex-*.apk | grep -E '^hex-[0-9]+\.apk$' | tail -n +4 | xargs -r rm -- && ls -t hex-*.dm | tail -n +4 | xargs -r rm --" < "$out/latest.json.part"
 mv "$out/latest.json.part" "$out/latest.json"
 say "Published $name: ${address}hex.apk"

@@ -16,9 +16,10 @@ import javax.net.ssl.HttpsURLConnection
  * This boundary is only called by an explicit selected-asset installation.
  */
 internal object V3AssetTransfer {
-    // Do not turn on merely because a local staging tree or manifest exists.
-    // Require exact public v1/v2 continuity and all v3 hashes verified first.
-    const val available = false
+    // Exact 4,802/4,802 public size/SHA/CF/MIME readback, both missing paths 404:
+    // scripts/own/verify/evidence/v3-public-continuity-20270101.md.
+    // No remote manifest controls the actual signed local data pins.
+    const val available = true
     private const val ORIGIN = "https://h4x-assets.octa-i.workers.dev/v3/data/chunks/"
     private const val PART_LIMIT = 20L * 1024 * 1024
     private val digestPattern = Regex("[a-f0-9]{64}")
