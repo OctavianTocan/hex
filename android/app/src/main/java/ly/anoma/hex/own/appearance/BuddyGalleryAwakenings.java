@@ -17,9 +17,14 @@ public final class BuddyGalleryAwakenings {
     public BuddyGalleryAwakenings(){java.util.Arrays.fill(chosenAt,NONE);java.util.Arrays.fill(sleepAt,NONE);}
     public void choose(BuddyArt.Kind next,long now){
         if(next==selected)return;
+        if(next==null){
+            // Off quiets the entire habitat in one short, deliberate sleep
+            // transition. The real keyboard companion disappears immediately.
+            for(int i=0;i<chosenAt.length;i++)if(chosenAt[i]!=NONE&&(sleepAt[i]==NONE||sleepAt[i]>now))sleepAt[i]=now;
+            selected=null;return;
+        }
         if(selected!=null){int i=selected.ordinal();sleepAt[i]=Math.max(now+MIN_GRACE_MS,chosenAt[i]+AWAKE_MS);}
-        selected=next;
-        if(next!=null){int i=next.ordinal();chosenAt[i]=now;sleepAt[i]=NONE;}
+        selected=next;int i=next.ordinal();chosenAt[i]=now;sleepAt[i]=NONE;
     }
     /** The selected card's new replay gets a fresh finite idle performance.
      * Scrolling or changing Android's motion policy must not reset its age. */
