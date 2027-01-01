@@ -671,7 +671,7 @@ class HexKeyboard : InputMethodService() {
     internal fun anywhereRecording()=capture.phase!=SpeechPhase.Idle
     internal fun anywhereRefresh(){view?.refreshFloating()}
     internal fun beginSpeech(command: ((String, Int) -> Unit)? = null): Boolean {
-        if (ly.anoma.hex.own.AudioAttachmentLink.busy) {
+        if (ly.anoma.hex.own.AudioAttachmentLink.busy||ly.anoma.hex.own.AnywhereLink.scratchRecording) {
             view?.status(capture.phase, getString(R.string.audio_busy), true); return false
         }
         if (engine.exerciseField || engine.emojiQuery != null || engine.secure || currentInputConnection == null || !capture.canStart ||

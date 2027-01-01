@@ -29,6 +29,7 @@ import kotlin.math.roundToInt
 /** A tiny, local, user-owned text field. Never impersonates another app, sends text or auto-copies it. */
 class AnywhereScratchpadActivity:ComponentActivity(),OfflineScreen {
     private lateinit var capture:MicCapture;private lateinit var edit:EditText;private lateinit var listen:TextView;private lateinit var cancel:TextView;private lateinit var note:TextView
+    private var lease:RecordingLease?=null
     private var phase=SpeechPhase.Idle;private var startOnResume=false;private var keyboardOnResume=false;private var asking=false
     private val speech by lazy{SpeechPreferences(this)}
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->asking=false;note.setText(if(granted)R.string.anywhere_dictate_ready else R.string.keyboard_hint_microphone)}
@@ -61,7 +62,7 @@ class AnywhereScratchpadActivity:ComponentActivity(),OfflineScreen {
         editActions.addView(key(R.string.quick_close){finish()},LinearLayout.LayoutParams(0,dp(48),1f).apply{marginStart=dp(5)})
         sheet.addView(editActions);root.addView(sheet,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));setContentView(root)
         capture=MicCapture(applicationContext,LocalSpeech(applicationContext),DictationPlace.QuickSettings,
-            update={next,why->phase=next;window.keepAwake(next);note.text=speechNote(why).orEmpty().ifEmpty{getString(if(next==SpeechPhase.Idle)R.string.anywhere_scratchpad_note else R.string.quick_hint)};showPhase()},
+            update={next,why->phase=next;if(next==SpeechPhase.Idle)release();window.keepAwake(next);note.text=speechNote(why).orEmpty().ifEmpty{getString(if(next==SpeechPhase.Idle)R.string.anywhere_scratchpad_note else R.string.quick_hint)};showPhase()},
             meter={},insert={text,_,_,_->if(!isFinishing&&edit.isAttachedToWindow){val at=edit.selectionStart.coerceIn(0,edit.text.length);val end=edit.selectionEnd.coerceIn(0,edit.text.length);edit.text.replace(minOf(at,end),maxOf(at,end),text);edit.setSelection((minOf(at,end)+text.length).coerceIn(0,edit.text.length))}})
         sheet.isFocusableInTouchMode=true;sheet.requestFocus();showPhase()
     }
@@ -73,10 +74,14 @@ class AnywhereScratchpadActivity:ComponentActivity(),OfflineScreen {
         if(phase!=SpeechPhase.Idle||AnywhereLink.captureActive()||!capture.canStart)return
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(edit.windowToken,0);edit.clearFocus()
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){asking=true;permissions.launch(Manifest.permission.RECORD_AUDIO);return}
-        capture.start(speech.options(null).copy(mayLearn=false,learnFixes=false,nearby={emptyList()}))
+        lease=RecordingLease.take(this)?:run{note.setText(R.string.audio_busy);return}
+        AnywhereLink.scratch(true)
+        runCatching{capture.start(speech.options(null).copy(mayLearn=false,learnFixes=false,nearby={emptyList()}))}.onFailure{release();note.setText(R.string.anywhere_launch_failed)}
+        if(capture.phase==SpeechPhase.Idle)release()
     }
-    private fun showPhase(){listen.setText(when(phase){SpeechPhase.Idle->R.string.home_dictate;SpeechPhase.Opening,SpeechPhase.Listening->R.string.home_finish;SpeechPhase.Transcribing->R.string.home_transcribing});listen.isEnabled=phase!=SpeechPhase.Transcribing;cancel.setText(if(phase==SpeechPhase.Idle)R.string.quick_close else R.string.home_cancel)}
-    override fun onStop(){super.onStop();AnywhereLink.panel(this,false);if(::capture.isInitialized&&phase!=SpeechPhase.Idle&&!asking)capture.cancel()}
-    override fun onDestroy(){AnywhereLink.panel(this,false);if(::capture.isInitialized)capture.close();super.onDestroy()}
+    private fun release(){lease?.close();lease=null;AnywhereLink.scratch(false)}
+    private fun showPhase(){edit.isEnabled=phase==SpeechPhase.Idle;listen.setText(when(phase){SpeechPhase.Idle->R.string.home_dictate;SpeechPhase.Opening,SpeechPhase.Listening->R.string.home_finish;SpeechPhase.Transcribing->R.string.home_transcribing});listen.isEnabled=phase!=SpeechPhase.Transcribing;cancel.setText(if(phase==SpeechPhase.Idle)R.string.quick_close else R.string.home_cancel)}
+    override fun onStop(){super.onStop();if(::capture.isInitialized&&phase!=SpeechPhase.Idle&&!asking)capture.cancel();release();AnywhereLink.panel(this,false)}
+    override fun onDestroy(){if(::capture.isInitialized)capture.close();release();AnywhereLink.panel(this,false);super.onDestroy()}
     companion object{const val DICTATE="ly.anoma.hex.anywhere.DICTATE";const val WRITE="ly.anoma.hex.anywhere.WRITE"}
 }

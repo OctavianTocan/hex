@@ -9,6 +9,8 @@ import java.lang.ref.WeakReference
 internal object AnywhereLink {
     val heard=LinkedHashSet<()->Unit>()
     var enabled=false;private set
+    var scratchRecording=false;private set
+    fun scratch(on:Boolean){scratchRecording=on;tell()}
     private var editor=WeakReference<HexKeyboard>(null)
     private var dictated=WeakReference<HexKeyboard>(null)
     private var owner=-1
@@ -39,5 +41,5 @@ internal object AnywhereLink {
     fun ownsRecorder(action:AnywhereAction)=enabled&&launched==action&&when(action){AnywhereAction.Meeting->MeetingLink.live!=null;AnywhereAction.Annotate->AnnotateLink.live!=null;AnywhereAction.Audio->AudioAttachmentLink.busy;else->false}
     fun retireLaunch(){if(!captureActive()&&!pending&&!visiblePanel)launched=null}
     fun panel(key:Any,visible:Boolean){if(visible){panels.add(key);pendingUntil=0}else panels.remove(key);tell()}
-    fun captureActive()=editor.get()?.anywhereRecording()==true||dictated.get()!=null||MeetingLink.live!=null||AnnotateLink.live!=null||AudioAttachmentLink.busy
+    fun captureActive()=scratchRecording||editor.get()?.anywhereRecording()==true||dictated.get()!=null||MeetingLink.live!=null||AnnotateLink.live!=null||AudioAttachmentLink.busy
 }

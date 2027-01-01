@@ -115,6 +115,7 @@
         </service>
         <service android:name=".own.AnywhereTile" android:exported="true" android:label="@string/anywhere_title" android:icon="@drawable/hex_mark" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true" />
         </service>
         <activity android:name=".own.AnywherePermissionActivity" android:exported="false" android:theme="@style/HexApp" android:excludeFromRecents="true" />
         <activity android:name=".own.AnywhereScratchpadActivity" android:exported="false" android:theme="@style/HexSheet" android:taskAffinity="" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density|fontScale" />

@@ -63,16 +63,17 @@ class AnywhereService:Service() {
     }
     private fun choose(action:AnywhereAction){
         if(!running||AnywhereLink.captureActive()||AnywhereLink.pending)return
-        window?.hide()
+        // The global control stays visible until Android accepts the explicit activity launch. Direct editor
+        // dictation retires it synchronously through the current owner. This is not a background bypass.
         if(action==AnywhereAction.Dictate&&AnywhereLink.begin())return
-        AnywhereLink.pending(action)
+        window?.open()
         val launch=when(action){
             AnywhereAction.Annotate->{AnywhereDock.mark(this,action);Intent(this,AnnotateActivity::class.java).setAction(AnnotateActivity.START)}
             AnywhereAction.Meeting->{AnywhereDock.mark(this,action);Intent(this,MeetingActivity::class.java).setAction(MeetingActivity.RECORD)}
             AnywhereAction.Audio->{AnywhereDock.mark(this,action);Intent(this,AudioAttachmentActivity::class.java).setAction(AudioAttachmentActivity.START_ANYWHERE)}
             AnywhereAction.Dictate,AnywhereAction.Keyboard->Intent(this,AnywhereScratchpadActivity::class.java).setAction(if(action==AnywhereAction.Dictate)AnywhereScratchpadActivity.DICTATE else AnywhereScratchpadActivity.WRITE)
         }.putExtra(FROM,true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching{startActivity(launch)}.onFailure{AnywhereDock.clear(this);Toast.makeText(this,R.string.anywhere_launch_failed,Toast.LENGTH_LONG).show()}
+        runCatching{startActivity(launch);AnywhereLink.pending(action);window?.hide()}.onFailure{AnywhereDock.clear(this);Toast.makeText(this,R.string.anywhere_launch_failed,Toast.LENGTH_LONG).show();sync()}
         main.removeCallbacks(guard);main.postDelayed(guard,300)
     }
     override fun onConfigurationChanged(next:Configuration){super.onConfigurationChanged(next);window?.reload()}

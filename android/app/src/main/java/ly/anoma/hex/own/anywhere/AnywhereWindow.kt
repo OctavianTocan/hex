@@ -15,6 +15,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ScrollView
 import androidx.core.view.WindowInsetsCompat
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.FloatingAnchor
@@ -56,6 +57,13 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     }
     private fun build(size:Int,menu:Int) {
         root.removeAllViews();root.alpha=look.opacity/100f
+        if(expanded&&menu<dp(245)){
+            val scroll=ScrollView(context);val list=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL;background=GradientDrawable().apply{setColor(context.hexColor(R.color.keyboard));cornerRadius=dp(18).toFloat()};setPadding(dp(6),dp(6),dp(6),dp(6))}
+            fun row(title:Int,icon:Int,action:()->Unit){list.addView(LinearLayout(context).apply{gravity=Gravity.CENTER_VERTICAL;isFocusable=true;isClickable=true;contentDescription=context.getString(title);setOnClickListener{action()};addView(button(icon,title,false,dp(48),action),LinearLayout.LayoutParams(dp(48),dp(48)));addView(TextView(context).apply{useInter(550);textSize=13f;setText(title);setTextColor(context.hexColor(R.color.ink));maxLines=2},LinearLayout.LayoutParams(0,-2,1f))},LinearLayout.LayoutParams(-1,dp(52)))}
+            row(R.string.anywhere_close_menu,R.drawable.ic_cancel,::collapse)
+            look.shortcuts.forEach{action->row(action.title,action.icon){collapse();choose(action)}}
+            scroll.addView(list);root.addView(scroll,FrameLayout.LayoutParams(-1,-1));return
+        }
         val center=if(expanded)menu/2 else size/2
         val body=button(if(expanded)R.drawable.ic_cancel else R.drawable.hex_mark,if(expanded)R.string.anywhere_close_menu else R.string.anywhere_title,true,size) { if(expanded)collapse()else{expanded=true;layout(true)} }
         root.addView(body,FrameLayout.LayoutParams(size,size).apply{leftMargin=center-size/2;topMargin=center-size/2})
@@ -89,7 +97,6 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         val a=viewport();if(area!=null&&area!=a)cancel();area=a
         val size=FloatingLook.scale(48,look.size).let(::dp);val p=drag.draft?:look.anchor();val idle=p.fit(a,size,size,size)?:return hide()
         val menu=minOf(dp(302),a.w,a.h)
-        if(expanded&&menu<dp(245))expanded=false // No room for accessible radial buttons; leave the small control.
         val current=if(!expanded)idle else PillPlacement.Box((idle.x+idle.w/2-menu/2).coerceIn(a.x,a.x+a.w-menu),(idle.y+idle.h/2-menu/2).coerceIn(a.y,a.y+a.h-menu),menu,menu)
         box=idle;params.x=current.x;params.y=current.y;params.width=current.w;params.height=current.h
         if(rebuild||lastSize!=size||lastOpacity!=look.opacity||lastActions!=look.shortcuts){build(size,menu);lastSize=size;lastOpacity=look.opacity;lastActions=look.shortcuts}
