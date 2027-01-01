@@ -9,6 +9,7 @@ baseline=${1:?exact baseline commit required}
 out=${2:?explicit output directory required}
 mkdir -p "$out/scratch"; out=$(cd "$out" && pwd)
 [[ "$out" != /tmp && "$out" != /tmp/* ]]
+test ! -e "$out/classes" || { echo "Choose a fresh output directory to avoid stale JVM classes." >&2; exit 1; }
 source_file=android/app/src/main/java/ly/anoma/hex/speech/VocabularyPacks.kt
 android=${ANDROID_HOME:?ANDROID_HOME required}/platforms/android-36/android.jar
 test -f "$android"

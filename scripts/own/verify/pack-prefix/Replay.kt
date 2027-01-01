@@ -46,7 +46,7 @@ private fun benchmark(name:String, readers:PairOfReaders, cases:List<Sample>) {
     fun median(list:List<Double>)=list.sorted()[list.size/2]
     val a=median(old.map { it.first });val b=median(next.map { it.first })
     val x=median(old.map { it.second });val y=median(next.map { it.second })
-    println("$name cases=${cases.size} calls/round=${cases.size*repeat} ns/op median old/new ${a.roundToLong()}/${b.roundToLong()} (x${"%.2f".format(Locale.ROOT,a/b)}); allocated bytes/op ${x.roundToLong()}/${y.roundToLong()}; all nine paired medians")
+    println("$name cases=${cases.size} calls/round=${cases.size*repeat} ns/op median old/new ${a.roundToLong()}/${b.roundToLong()} (x${"%.2f".format(Locale.ROOT,a/b)}); allocated bytes/op ${x.roundToLong()}/${y.roundToLong()}; nine alternating timed rounds")
     println("  old_ns=" + old.map{it.first.roundToLong()}.joinToString(",") + " new_ns=" + next.map{it.first.roundToLong()}.joinToString(","))
 }
 fun main(args:Array<String>) {
@@ -80,6 +80,7 @@ fun main(args:Array<String>) {
             }
         }
         val both=PairOfReaders(old::completions,new::completions)
+        check(noMatch.all{old.completions(it.prefix,it.context).isEmpty()})
         benchmark("$lang all packs, guaranteed misses",both,noMatch)
         // Every public prefix/topic combination has exact semantic parity.
         for(one in matched)check(old.completions(one.prefix,one.context)==new.completions(one.prefix,one.context)) {
