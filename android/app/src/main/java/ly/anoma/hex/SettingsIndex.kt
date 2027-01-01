@@ -130,6 +130,10 @@ private fun Match(text: String, words: List<String>, small: Boolean) {
         color = if (small) colorResource(R.color.quiet) else ink))
 }
 
+/** Fold accents in Spanish settings search, never in editor text or vocabulary rules. */
+private val searchMarks=Regex("\\p{M}+")
+internal fun settingsSearchFold(value:String)=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFD).replace(searchMarks,"")
+
 @Composable
 internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> Unit,
                            navigate: (Page, LookPart, String) -> Unit, feedback: Boolean) {
@@ -200,7 +204,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                         ly.anoma.hex.own.TypingBuddy.entries.drop(1).forEach { addLabel(context.getString(it.title), LookPart.Buddies) }
                     }
                     Page.KeyArrangement -> addLabel(context.getString(R.string.own_caps_hint) + " · " + context.getString(R.string.letter_symbols))
-                    Page.Fit -> addLabel("Thumb fitting · " + context.getString(R.string.fit_off))
+                    Page.Fit -> addLabel(context.getString(R.string.fit_page) + " · " + context.getString(R.string.fit_off))
                     Page.Language -> ly.anoma.hex.speech.DictationLanguage.entries.forEach { addLabel(it.label) }
                     Page.Layout -> ly.anoma.hex.speech.Spoken.entries.filterNot { it.labs }.forEach { addLabel(it.label) }
                     else -> Unit
@@ -209,14 +213,20 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
         }.distinct()
     }
     var limit by remember(query) { mutableIntStateOf(24) }
-    val words = query.trim().split(Regex("\\s+")).distinct()
+    val spanish=context.resources.configuration.locales[0].language=="es"
+    val searchText=if(spanish)settingsSearchFold(query.trim())else query.trim()
+    val words = searchText.split(Regex("\\s+")).distinct()
+    val fields=remember(index,spanish){index.associateWith{hit->
+        listOf(hit.caption,hit.path,hit.description).map{if(spanish)settingsSearchFold(it)else it}
+    }}
     val results = index.filter { hit ->
-        (hit.groupTitle || words.any { hit.caption.contains(it, true) || hit.description.contains(it, true) }) &&
-            words.all { hit.caption.contains(it, true) || hit.path.contains(it, true) || hit.description.contains(it, true) }
-    }.sortedBy { hit -> when {
-        hit.caption.equals(query.trim(), true) -> 0
-        hit.caption.startsWith(query.trim(), true) -> 1
-        words.any { hit.caption.contains(it, true) } -> 2
+        val (caption,path,description)=fields.getValue(hit)
+        (hit.groupTitle || words.any { caption.contains(it, true) || description.contains(it, true) }) &&
+            words.all { caption.contains(it, true) || path.contains(it, true) || description.contains(it, true) }
+    }.sortedBy { hit -> val caption=fields.getValue(hit)[0];when {
+        caption.equals(searchText, true) -> 0
+        caption.startsWith(searchText, true) -> 1
+        words.any { caption.contains(it, true) } -> 2
         else -> 3
     } }
     if (results.isEmpty()) Label(stringResource(R.string.find_none), muted = true)

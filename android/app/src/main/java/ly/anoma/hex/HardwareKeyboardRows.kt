@@ -33,7 +33,7 @@ internal fun HardwareKeyboardRows(typing: TypingPreferences, revision: Int, shor
     ly.anoma.hex.own.ResetEntry(R.string.hardware_shortcut, stringResource(R.string.hardware_shortcut_detail),
         stringResource(shortcut.label), shortcut, HardwareShortcut.CtrlSpace, shortcuts, stringResource(HardwareShortcut.CtrlSpace.label)) { typing.hardwareShortcut = it }
     Rule()
-    Available(shortcut != HardwareShortcut.Off,"Choose a dictation shortcut to use this setting.") {
+    Available(shortcut != HardwareShortcut.Off,stringResource(R.string.settings_need_shortcut)) {
     Toggle(stringResource(R.string.hardware_shortcut_hold), stringResource(R.string.hardware_shortcut_hold_detail),
         hold, noteLines = Int.MAX_VALUE) { typing.hardwareShortcutHold = it }
     }

@@ -76,4 +76,24 @@
     <string name="guide_writer_short">Cobertura completa de idiomas sin verificar</string>
     <string name="guide_announcement">Anuncio original · %1$s</string>
     <string name="guide_revision">Revisión multilingüe · %1$s</string>
+    <string name="example_miskalenglish" formatted="false">Prueba de H4X de este archivo · FLEURS inglés, 34 clips · limpio 12,0%, con ruido 24,3%</string>
+    <string name="model_errors">%1$s%% de palabras incorrectas</string>
+    <string name="model_errors_letters">%1$s%% de caracteres incorrectos</string>
+    <string name="model_errors_other">%1$s%% de palabras incorrectas, en otra prueba</string>
+    <string name="model_only">%1$s, pero no todos tus idiomas</string>
+    <string name="model_order_accuracy">Precisión</string>
+    <string name="model_order_accuracy_detail">Primero los modelos de la misma prueba de %1$s, con los que cometen menos errores arriba. Después, los de otras pruebas, que no se pueden comparar exactamente.</string>
+    <string name="model_order_accuracy_few">Hay muy pocos resultados de pruebas de %1$s para comparar. Primero los modelos con resultados, después el recomendado y, por último, el más pequeño.</string>
+    <string name="model_order_accuracy_none">No hay resultados de pruebas de %1$s para comparar aquí. Primero el modelo recomendado y después el más pequeño.</string>
+    <string name="model_order_size">Tamaño</string>
+    <string name="model_order_size_detail">Primero la descarga más pequeña.</string>
+    <string name="model_order_speed">Velocidad</string>
+    <string name="model_order_speed_detail">Primero los más rápidos. Tu teléfono es más lento que el ordenador donde se midieron y el orden puede variar. Al final quedan los modelos sin mediciones.</string>
+    <string name="model_picks">Los mejores para %1$s</string>
+    <string name="model_smallest">Más pequeño</string>
+    <string name="model_speed">%1$d× la velocidad de la voz, en un ordenador</string>
+    <string name="model_untested">Sin resultado de %1$s para comparar</string>
+    <string name="use_miskalenglish">Solo inglés y el más pequeño de todos. No escribe comas ni signos de interrogación y comete más errores con ruido.</string>
+    <string name="writer_largest">El más grande que admite tu teléfono</string>
+    <string name="writer_order">Nadie ha comparado estos modelos entre sí. Primero aparecen los descargados y después el más grande que admite tu teléfono.</string>
 </resources>

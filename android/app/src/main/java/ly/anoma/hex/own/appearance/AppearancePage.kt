@@ -290,7 +290,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 }
                 Card {
                     ly.anoma.hex.Available(!look.honeycomb,stringResource(R.string.need_standard_keys)) {
-                    Toggle(stringResource(R.string.own_space_name), "Show the typing language on the space bar.", spaceName, default = true) { look.spaceName = it }
+                    Toggle(stringResource(R.string.own_space_name), stringResource(R.string.settings_space_name_note), spaceName, default = true) { look.spaceName = it }
                     }
                 }
                         }
@@ -316,11 +316,11 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                     if (it != Ground.Photo.ordinal) look.ground = Ground.entries[it]
                     else if (Backdrop.photo(activity) == null) pick() else look.photo()
                 }
-                ly.anoma.hex.Available(ground == Ground.Photo,"Choose Photo to change the picture or its opacity.") { Card {
+                ly.anoma.hex.Available(ground == Ground.Photo,stringResource(R.string.settings_need_photo)) { Card {
                     Entry(stringResource(R.string.own_background_another), action = pick)
                     Rule(); Percent(R.string.own_background_fade, veil, KeyLook.VEILS, { veil = it }, default = 45) { look.veil = veil }
                 } }
-                ly.anoma.hex.Available(ground == Ground.Gradient,"Choose Gradient to adjust its strength.") { Card {
+                ly.anoma.hex.Available(ground == Ground.Gradient,stringResource(R.string.settings_need_gradient)) { Card {
                     Percent(R.string.own_gradient_amount, gradient, 0..65, { gradient = it }, default = 32) { look.gradient = gradient }
                 } }
                 SceneGallery(scene,scenePaused,sceneSpeed,sceneStrength){scene=it;look.backgroundScene=it}
@@ -377,10 +377,10 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, borders: 
         }
         Card {
             ly.anoma.hex.Available(phone.capStyle, stringResource(R.string.phone_uniform_borders_locked)) {
-                Toggle(stringResource(R.string.own_borders), "Draw a separate face behind each key.", borders, default = true) { look.borders = it }
+                Toggle(stringResource(R.string.own_borders), stringResource(R.string.settings_borders_note), borders, default = true) { look.borders = it }
             }
             // Standard caps have fixed corners, but the live editing keypad still reads this saved setting.
-            val cornerReason=if(phone.uniform)stringResource(R.string.phone_uniform_corners_unavailable)else "Turn on key borders and choose Classic to change corners."
+            val cornerReason=if(phone.uniform)stringResource(R.string.phone_uniform_corners_unavailable)else stringResource(R.string.settings_need_classic)
             ly.anoma.hex.Available(borders && silhouette == Silhouette.Classic,cornerReason) {
                 Rule()
                 if(phone.uniform)Label(stringResource(R.string.phone_uniform_corners_editing),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=16.dp,vertical=8.dp))
@@ -389,7 +389,7 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, borders: 
             Rule()
             ly.anoma.hex.Available(phone.actionRounding, stringResource(R.string.phone_uniform_round_locked)) {
                 val roundNote = if (phone.uniform && phone.actionRounding) stringResource(R.string.phone_uniform_round_legacy)
-                else "Use rounded action keys even when letter keys have a different shape."
+                else stringResource(R.string.settings_round_note)
                 Toggle(stringResource(R.string.own_round), roundNote, round, default = true) { look.round = it }
             }
             if (borders && silhouette != Silhouette.Classic) {

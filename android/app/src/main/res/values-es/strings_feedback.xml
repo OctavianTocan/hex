@@ -1,0 +1,36 @@
+<resources>
+    <string name="feedback_add">Añadir</string>
+    <string name="feedback_add_picture">Añadir una imagen</string>
+    <string name="feedback_count">%1$s de %2$s caracteres</string>
+    <string name="feedback_email">Correo electrónico para responderte (opcional)</string>
+    <string name="feedback_failed">No se pudieron enviar tus comentarios. Vuelve a intentarlo en un rato.</string>
+    <string name="feedback_idea">Idea</string>
+    <string name="feedback_invalid_email">Ese correo electrónico no parece correcto. Corrígelo o bórralo para enviar sin correo.</string>
+    <string name="feedback_message">¿Qué ha pasado o qué te gustaría?</string>
+    <string name="feedback_message_too_long">El mensaje es demasiado largo. Usa menos de 20 000 caracteres.</string>
+    <string name="feedback_offline">No se pudo enviar: parece que tu teléfono no tiene conexión. Tu mensaje sigue aquí; vuelve a intentarlo cuando tengas conexión.</string>
+    <string name="feedback_other">Otro</string>
+    <string name="feedback_picture">Imagen %1$d</string>
+    <string name="feedback_picture_unreadable">No se pudo abrir esa imagen.</string>
+    <string name="feedback_pictures">Imágenes</string>
+    <string name="feedback_pictures_too_large">Las imágenes juntas ocupan demasiado. Elimina una y vuelve a intentarlo.</string>
+    <string name="feedback_problem">Problema</string>
+    <string name="feedback_question">Pregunta</string>
+    <string name="feedback_remove_picture">Eliminar imagen %1$d</string>
+    <string name="feedback_retrying">Enviando… volviendo a intentar</string>
+    <string name="feedback_send">Enviar</string>
+    <string name="feedback_send_feedback">Enviar comentarios</string>
+    <string name="feedback_sending">Enviando… %1$d%%</string>
+    <string name="feedback_sends_anonymous">Al tocar Enviar, H4X envía tu mensaje, las imágenes de arriba, la versión de H4X y el idioma y modelo de voz que usa para dictar, el modelo de tu teléfono, la versión y el idioma de Android y la pantalla desde la que abriste esto al buzón de comentarios de Anomaly (Bellhop). Sin correo electrónico, es anónimo: no se envía un identificador de instalación y no se te puede responder. No se envía nada de lo que dictas o escribes en otros lugares.</string>
+    <string name="feedback_sends_email">Al tocar Enviar, H4X envía tu mensaje, las imágenes de arriba, tu correo electrónico, la versión de H4X y el idioma y modelo de voz que usa para dictar, el modelo de tu teléfono, la versión y el idioma de Android, la pantalla desde la que abriste esto y un identificador aleatorio de instalación que mantiene juntos tus informes, al buzón de comentarios de Anomaly (Bellhop). No se envía nada de lo que dictas o escribes en otros lugares.</string>
+    <string name="feedback_subject">Asunto (opcional)</string>
+    <string name="feedback_thanks">Ya lo tiene el equipo de Hex.</string>
+    <string name="feedback_thanks_anonymous">Ya lo tiene el equipo de Hex. No añadiste un correo electrónico, así que se ha enviado de forma anónima y no se te puede responder.</string>
+    <string name="feedback_thanks_email">Ya lo tiene el equipo de Hex. Si responden, recibirás un correo en %1$s y tendrás que confirmar tu dirección una sola vez desde ese correo. Todavía no se ha enviado ningún correo.</string>
+    <string name="feedback_thanks_title">Gracias por tus comentarios</string>
+    <string name="feedback_too_large">Ocupa demasiado para enviarlo. Elimina una imagen o añade una más pequeña y vuelve a intentarlo.</string>
+    <string name="feedback_try_later">Hay demasiados informes en este momento. Vuelve a intentarlo en un rato.</string>
+    <string name="feedback_unavailable">Los comentarios no están disponibles en esta versión de Hex.</string>
+    <string name="feedback_unsupported_image">No se pudo leer una de las imágenes. Elimínala y vuelve a intentarlo.</string>
+    <string name="feedback_window_note">La primera imagen muestra Hex tal como estaba cuando abriste esto. No incluye ningún dictado que se muestre en Inicio.</string>
+</resources>

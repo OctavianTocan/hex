@@ -1,0 +1,28 @@
+<resources>
+    <string name="next_key">Mostrar la siguiente tecla probable</string>
+    <string name="next_key_accent">Color de acento del tema</string>
+    <string name="next_key_animation">Animación de entrada</string>
+    <string name="next_key_color">Color</string>
+    <string name="next_key_color_note">El color se adapta cuando necesita contraste con la tecla.</string>
+    <string name="next_key_cool">Frío</string>
+    <string name="next_key_detail">Un resaltado marca una posible siguiente letra o espacio mientras escribes. Pueden contribuir los dos idiomas activos. Permanece en tu teléfono, no escribe nada por sí solo y no aparece cuando no está seguro.</string>
+    <string name="next_key_expand">Expandir</string>
+    <string name="next_key_fade">Desvanecer</string>
+    <string name="next_key_ink">Color del texto de la tecla</string>
+    <string name="next_key_look">Resaltado de la siguiente tecla</string>
+    <string name="next_key_look_note">Aspecto, animación e intensidad</string>
+    <string name="next_key_motion_note">Una entrada breve y después un resaltado estático. Se respetan las opciones de movimiento reducido y ahorro de energía de Android.</string>
+    <string name="next_key_pose_corners">Esquinas</string>
+    <string name="next_key_pose_outline">Contorno</string>
+    <string name="next_key_pose_tint">Tinte</string>
+    <string name="next_key_pose_underline">Subrayado</string>
+    <string name="next_key_preview">Vista previa · E probable</string>
+    <string name="next_key_pulse">Un pulso</string>
+    <string name="next_key_replay">Repetir</string>
+    <string name="next_key_sample">Teclas de ejemplo. Estas opciones se aplican cuando Mostrar la siguiente tecla probable está activado.</string>
+    <string name="next_key_shape">Aspecto</string>
+    <string name="next_key_still">Estático</string>
+    <string name="next_key_strength">Intensidad</string>
+    <string name="next_key_sweep">Un barrido</string>
+    <string name="next_key_warm">Cálido</string>
+</resources>

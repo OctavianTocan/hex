@@ -58,7 +58,7 @@ import java.text.NumberFormat
     Choice(listOf(R.string.stats_day,R.string.stats_week,R.string.stats_month,R.string.stats_year),period.ordinal,default=null,showReset=false){period=TypingStats.Period.entries[it]}
     data?.let { tally ->
         val start=LocalDate.ofEpochDay(tally.from);val end=LocalDate.ofEpochDay(tally.through)
-        val date=DateTimeFormatter.ofPattern("MMM d, yyyy")
+        val date=DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(context.resources.configuration.locales[0])
         Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
             Label(if(start==end)date.format(start)else "${date.format(start)} – ${date.format(end)}",size=13,muted=true,mod=Modifier.weight(1f))
             Action(stringResource(R.string.refresh_log)){refresh++}

@@ -1,0 +1,12 @@
+<resources>
+    <string name="packs">Paquetes de vocabulario</string>
+    <string name="packs_about">Los paquetes ayudan al dictado a escribir términos especiales y corregir confusiones habituales. El teclado puede sugerir términos técnicos pertinentes sin tratarlos como palabras aprendidas de ti. Las palabras que tú añades siempre tienen prioridad. Una palabra corriente que también sea un nombre, como «swift», solo cambia cuando hablas de ese tema.</string>
+    <string name="packs_any">cualquier idioma</string>
+    <string name="packs_detail">%1$d palabras · %2$s · %3$s</string>
+    <string name="packs_group_off">Desactivar todo en %1$s</string>
+    <string name="packs_group_on">Activar todo en %1$s</string>
+    <string name="packs_none">Ningún paquete contiene esta palabra.</string>
+    <string name="packs_note">Palabras listas para tu trabajo, tus aficiones e idiomas. Activa tantos paquetes como quieras.</string>
+    <string name="packs_on">%1$d activados</string>
+    <string name="packs_search">Buscar paquetes y palabras</string>
+</resources>

@@ -338,7 +338,7 @@ internal fun PhoneWriterCard(showPreference: Boolean = true, changed: () -> Unit
             waiting = false
         }
         if (state == PhoneWriter.Status.Ready && !waiting)
-            Entry("Test Gemini Nano","Ask for one color using a fixed prompt. This never uses your writing or another model.",action = PhoneWriter::diagnose)
+            Entry(stringResource(R.string.settings_nano_test),stringResource(R.string.settings_nano_test_note),action = PhoneWriter::diagnose)
         if (result.isNotEmpty()) Entry(result)
         trouble?.let { recovery ->
             val remaining = (recovery.retryAt-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
@@ -350,7 +350,7 @@ internal fun PhoneWriterCard(showPreference: Boolean = true, changed: () -> Unit
             Entry(stringResource(R.string.nano_check_again), stringResource(R.string.nano_check_detail),
                 action = { PhoneWriter.check() })
         }
-        for ((task,answer) in listOf("Rewrite" to rewrite,"Grammar" to grammar,"Ghost text" to ghost))
-            if (answer.isNotBlank()) Entry("Last $task",answer)
+        for ((task,answer) in listOf(stringResource(R.string.own_rewrite) to rewrite,stringResource(R.string.grammar) to grammar,stringResource(R.string.own_phrase_title) to ghost))
+            if (answer.isNotBlank()) Entry(stringResource(R.string.settings_last_result,task),answer)
     }
 }

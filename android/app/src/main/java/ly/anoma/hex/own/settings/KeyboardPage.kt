@@ -161,11 +161,11 @@ internal fun touchPause(typing: TypingPreferences): String? {
     val context = LocalContext.current
     val spoken = ly.anoma.hex.speech.SpeechPreferences(context).spoken
     return when {
-        PrivateTyping.on(context) -> "Private typing is on."
+        PrivateTyping.on(context) -> stringResource(R.string.settings_touch_private)
         !typing.autocorrect -> stringResource(R.string.need_option,stringResource(R.string.settings_autocorrect))
         !typing.spatial -> stringResource(R.string.need_option,stringResource(R.string.settings_spatial))
         ly.anoma.hex.speech.typingLayout(typing.pinnedLayout,spoken) == null ->
-            "Choose a keyboard layout with a typing model."
+            stringResource(R.string.settings_touch_layout)
         else -> null
     }
 }
@@ -184,7 +184,7 @@ internal fun SoundMix(typing: TypingPreferences, family: Sounds) {
         }
     }
     Available(family != Sounds.Phone || Tonette.keys.keys.any(Tonette.prefs(context)::contains),
-        "Choose a sound set or assign a sound to a key.") {
+        stringResource(R.string.settings_need_sound)) {
         Card {
             slider(R.string.own_pitch, "pitch", 65..150, 100)
             Rule(); slider(R.string.own_variation, "variation", 0..15, 3)

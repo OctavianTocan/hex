@@ -364,7 +364,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Theme -> {
                         Card {
-                            Toggle(stringResource(R.string.key_colors), "Color the return key for actions like Send, Search and Go.", keyColors) { typing.keyColors = it }
+                            Toggle(stringResource(R.string.key_colors), stringResource(R.string.settings_key_color_note), keyColors) { typing.keyColors = it }
                             Needs(keyColors,R.string.key_colors) {
                                 Rule()
                                 ly.anoma.hex.own.ResetEntry(R.string.key_color, null, stringResource(keyColor.label),
@@ -674,7 +674,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         }), size = 13, muted = true)
                                     }
                                     Rule()
-                                    Toggle(stringResource(R.string.signature_same_line), "Append the signature after the last word instead of starting a new line.",
+                                    Toggle(stringResource(R.string.signature_same_line), stringResource(R.string.settings_signature_same_line_note),
                                         signatureSameLine) { speech.signatureSameLine = it }
                                 }
                             }

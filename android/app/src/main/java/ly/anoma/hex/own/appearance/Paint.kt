@@ -206,6 +206,7 @@ private fun Picker(colour: Int, change: (Int) -> Unit, done: () -> Unit) {
                 Size(size.width, high), CornerRadius(high / 2))
             knob(Offset(hue / 360f * size.width, size.height / 2), Color(HSVToColor(floatArrayOf(hue, 1f, 1f))))
         }
+        val hexDescription=stringResource(R.string.settings_hex_color)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Label("#", muted = true)
             BasicTextField(letters, { typed ->
@@ -215,7 +216,7 @@ private fun Picker(colour: Int, change: (Int) -> Unit, done: () -> Unit) {
                     hue = parts[0]; strong = parts[1]; bright = parts[2]
                     tell(it); end()
                 }
-            }, Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Hex color" }.padding(vertical = 11.dp), singleLine = true,
+            }, Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = hexDescription }.padding(vertical = 11.dp), singleLine = true,
                 textStyle = TextStyle(color = ink, fontSize = 16.sp), cursorBrush = SolidColor(ink))
         }
     }

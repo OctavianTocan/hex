@@ -1,0 +1,7 @@
+<resources>
+    <string name="ears">Blood STT</string>
+    <string name="ears_broken">H4X se cerró dos veces mientras funcionaba, así que usará el motor anterior hasta la siguiente versión. Desactiva y activa esta opción para volver a intentarlo ahora.</string>
+    <string name="ears_detail">El motor que convierte tu voz en texto. Por ahora, uno anterior interviene si falla. Desactiva esta opción para usar el motor anterior en todo salvo TinyASR y Freya.</string>
+    <string name="ears_failed">En el motor anterior: Blood STT ha fallado con este modelo en esta versión</string>
+    <string name="ears_last">Último dictado: %1$s</string>
+</resources>

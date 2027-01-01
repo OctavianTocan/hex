@@ -1,0 +1,27 @@
+<resources>
+    <string name="read_aloud">Leer en voz alta</string>
+    <string name="read_blocked">La reproducción de audio no está disponible. Detén y vuelve a intentarlo.</string>
+    <string name="read_failed">La voz se ha detenido. Es posible que el teléfono tenga poca memoria disponible.</string>
+    <string name="read_fallback">La voz seleccionada se detuvo. Preparando la voz del teléfono.</string>
+    <string name="read_no_voice">No hay voz para este idioma. Descarga una en los ajustes de H4X, en Dictado, Leer en voz alta.</string>
+    <string name="read_note">Lectura en voz alta en el teclado. Detén la lectura aquí o en la barra.</string>
+    <string name="read_nothing">No hay texto que leer.</string>
+    <string name="read_pause">Pausar lectura</string>
+    <string name="read_paused">Lectura en pausa</string>
+    <string name="read_resume">Seguir leyendo</string>
+    <string name="read_select">Esta aplicación no comparte todo su texto. Selecciona primero lo que quieres leer.</string>
+    <string name="read_stalled">No se ha recibido audio. Detén la reproducción y vuelve a intentarlo o elige otra voz.</string>
+    <string name="read_starting">Preparando la voz</string>
+    <string name="read_stop">Detener lectura</string>
+    <string name="read_stopped">Lectura detenida</string>
+    <string name="voices_about">Leer en voz alta es un botón de la barra superior. Lee lo que has seleccionado o todo el campo. Todo permanece en tu teléfono.</string>
+    <string name="voices_delete_effect">Libera el espacio que ocupa. Los idiomas que la usaban vuelven a la voz de tu teléfono.</string>
+    <string name="voices_download">Toca para descargar</string>
+    <string name="voices_large">Pensado para un teléfono muy rápido. En otros puede detenerse entre palabras. Necesita unos 1,7 GB de memoria libre.</string>
+    <string name="voices_note">Voces que leen un texto en tu teléfono</string>
+    <string name="voices_phone">La voz de tu teléfono</string>
+    <string name="voices_phone_note">La de los ajustes de Android</string>
+    <string name="voices_slow">Tarda más en iniciar y puede detenerse entre fragmentos. Necesita unos 800 MB de memoria libre.</string>
+    <string name="voices_tiny">Muy pequeño y rápido, pero suena más simple que los modelos grandes.</string>
+    <string name="voices_try">Escuchar</string>
+</resources>

@@ -188,9 +188,8 @@ private fun TouchRows(typing: TypingPreferences, revision: Int) {
     if (on && paused == null) {
         // How far it has learned: labelled taps on one key plane, and whether any reads your own centres.
         val (taps, active) = remember(revision) { AdaptiveTouchStore.get(context).let { it.taps to it.anyActive } }
-        Label(if (active) "Personal centers are ready on at least one layout."
-            else "Most taps on one layout · $taps. At least ${AdaptiveTouchModel.ACTIVE_TAPS} taps across " +
-                "${AdaptiveTouchModel.ACTIVE_SESSIONS} sessions must improve accuracy.",
+        Label(if (active) stringResource(R.string.settings_touch_ready)
+            else stringResource(R.string.settings_touch_progress,taps,AdaptiveTouchModel.ACTIVE_TAPS,AdaptiveTouchModel.ACTIVE_SESSIONS),
             muted = true, size = 13, mod = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
     }
 }

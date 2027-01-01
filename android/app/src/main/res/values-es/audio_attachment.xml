@@ -1,0 +1,28 @@
+<resources>
+    <string name="audio_attach">Adjuntar audio</string>
+    <string name="audio_attachment">Grabar audio</string>
+    <string name="audio_background_note">Tu grabación puede continuar al cerrar el teclado. Usa el control compacto visible o su notificación de Android para pausarla o detenerla. Comparte una grabación terminada solo cuando tú lo decidas.</string>
+    <string name="audio_busy">Finaliza o descarta la grabación de audio actual antes de iniciar otra.</string>
+    <string name="audio_discard">Descartar grabación</string>
+    <string name="audio_finishing">Preparando tu grabación…</string>
+    <string name="audio_foreground_failed">Android no pudo iniciar la grabación desde aquí. Abre Revisar audio y toca Iniciar grabación.</string>
+    <string name="audio_part">Parte %1$d</string>
+    <string name="audio_parts_kept">No se pudieron unir las partes del audio. Las partes grabadas siguen aquí y se pueden compartir juntas.</string>
+    <string name="audio_pause_preview">Pausar reproducción</string>
+    <string name="audio_permission">Permite el acceso al micrófono a H4X en los permisos de aplicaciones de Android.</string>
+    <string name="audio_preview">Reproducir grabación</string>
+    <string name="audio_preview_failed">No se pudo reproducir la grabación.</string>
+    <string name="audio_ready">Grabación lista</string>
+    <string name="audio_record_again">Volver a grabar</string>
+    <string name="audio_record_failed">No se pudo grabar el audio. Vuelve a intentarlo.</string>
+    <string name="audio_recording">Grabando</string>
+    <string name="audio_review">Revisar audio</string>
+    <string name="audio_review_note">Reproduce, descarta o comparte la grabación local terminada.</string>
+    <string name="audio_share">Compartir audio…</string>
+    <string name="audio_share_failed">No se pudo abrir la opción de compartir. Tu grabación sigue aquí.</string>
+    <string name="audio_start">Iniciar grabación</string>
+    <string name="audio_start_note">Graba un archivo de voz, no un dictado. Detén la grabación cuando termines.</string>
+    <string name="audio_starting">Iniciando grabación…</string>
+    <string name="audio_stop">Detener grabación</string>
+    <string name="audio_stop_preview">Detener reproducción</string>
+</resources>

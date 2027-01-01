@@ -93,7 +93,7 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
     var again by remember { mutableIntStateOf(0) }
 
     practice()
-    Card { Toggle(stringResource(R.string.settings_popups), "Show the pressed character above your finger in fields that allow previews.", popups, default = true) { popups = it; typing.popups = it } }
+    Card { Toggle(stringResource(R.string.settings_popups), stringResource(R.string.settings_popups_note), popups, default = true) { popups = it; typing.popups = it } }
     Heading(R.string.press_presets)
     if (android.os.Build.VERSION.SDK_INT < 31) Label(stringResource(R.string.android10_blur_note), size = 13, muted = true, mod = Modifier.padding(horizontal = 8.dp))
     // Any control below that is moved away from a preset's value makes it the person's own.
@@ -468,7 +468,7 @@ internal fun ScenePage(customize: () -> Unit, floatingOptions: () -> Unit) {
         } while (ValueAnimator.areAnimatorsEnabled())
     }
     if (!ValueAnimator.areAnimatorsEnabled()) {
-        ly.anoma.hex.Action(if (processing) "Preview listening" else "Preview finishing") {
+        ly.anoma.hex.Action(if (processing) stringResource(R.string.settings_scene_listen) else stringResource(R.string.settings_scene_finish)) {
             processing = !processing
             heard.thinking = processing
             picture++
@@ -503,12 +503,12 @@ internal fun ScenePage(customize: () -> Unit, floatingOptions: () -> Unit) {
     }
     ly.anoma.hex.Fold(R.string.voice_scene_controls, stringResource(R.string.voice_scene_summary)) {
     Card {
-        Toggle(stringResource(R.string.own_scene_accent), "Use your accent color for the sound display.", accent) { accent = it; moves.sceneAccent = it }
+        Toggle(stringResource(R.string.own_scene_accent), stringResource(R.string.settings_scene_accent_note), accent) { accent = it; moves.sceneAccent = it }
         Rule(); Percent(R.string.own_scene_gain, gain, Moves.GAINS, { gain = it }) { moves.sceneGain = gain }
         Rule(); Percent(R.string.own_motion_speed, pace, Moves.SPEEDS, { pace = it }) { moves.sceneSpeed = pace }
         Rule(); Percent(R.string.own_scene_scale, scale, 50..135, { scale = it }) { moves.sceneScale = scale }
         Rule(); Percent(R.string.own_scene_decay, decay, 35..200, { decay = it }) { moves.sceneDecay = decay }
-        Rule(); Toggle(stringResource(R.string.own_scene_mirror), "Turn the sound display upside down.", mirror) { mirror = it; moves.sceneMirror = it }
+        Rule(); Toggle(stringResource(R.string.own_scene_mirror), stringResource(R.string.settings_scene_mirror_note), mirror) { mirror = it; moves.sceneMirror = it }
     }
     }
 }

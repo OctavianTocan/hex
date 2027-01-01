@@ -475,11 +475,11 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         if (inside(spaceKey)) {
             if (!check.exploring && check.position == check.prompt.length)
                 check.finish(ime.engine.exerciseFinish(w))
-            else check.ignore("Finish this word before pressing Space.")
+            else check.ignore(context.getString(R.string.fit_exercise_space_early))
             return
         }
         val slot = plane.slotAt(p.x,p.y)
-        if (slot < 0) return check.ignore("Outside the letters. Try this tap again or skip.")
+        if (slot < 0) return check.ignore(context.getString(R.string.fit_exercise_outside))
         val raw = plane.letters[slot]
         val cap = letters[raw] ?: return
         val cell = plane.cells[slot]

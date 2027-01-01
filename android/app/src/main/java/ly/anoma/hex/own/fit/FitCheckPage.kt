@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import ly.anoma.hex.own.hexColorResource as colorResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -39,7 +40,7 @@ internal fun FitCheckPage(profiles: ThumbProfiles, reason: String?, close: () ->
             val ok = withContext(Dispatchers.IO) {
                 runCatching { requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use { it.write(body.toByteArray()) } }.isSuccess
             }
-            message = if (ok) "Summary saved." else "Could not save the summary."
+            message = if (ok) context.getString(R.string.fit_result_saved) else context.getString(R.string.fit_result_save_failed)
         }
         preview = null
     }
@@ -49,43 +50,43 @@ internal fun FitCheckPage(profiles: ThumbProfiles, reason: String?, close: () ->
         Column(Modifier.fillMaxSize().background(colorResource(R.color.page)).safeDrawingPadding().imePadding()
             .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val check = run
-            Label("Check my fit",size = 22)
+            Label(stringResource(R.string.fit_check),size = 22)
             if (check == null) {
-                Label("Try the edges, then type six short words per available setting using h4x. Only this exercise counts taps. No messages, tap locations or history are saved. Your settings and practice stay unchanged.")
-                Label("English QWERTY · ${profiles.active.ifEmpty { "Standard" }}. A Spanish dictionary can read this board. A separate Spanish layout cannot use this fit.",size = 14,muted = true)
+                Label(stringResource(R.string.fit_check_intro))
+                Label(stringResource(R.string.fit_check_board,profiles.active.ifEmpty{context.getString(R.string.voice_standard)}),size = 14,muted = true)
                 if (reason != null) Label(reason) else {
                     fun begin(spanish: Boolean) {
                         run = FitCheck(context,profiles,spanish).also { FitCheck.active = it }
                     }
-                    Action("Start with English words") { begin(false) }
-                    Action("Start with Spanish words") { begin(true) }
+                    Action(stringResource(R.string.fit_check_english)) { begin(false) }
+                    Action(stringResource(R.string.fit_check_spanish)) { begin(true) }
                 }
-                Action("Cancel",::leave)
+                Action(stringResource(R.string.fit_cancel),::leave)
             } else if (check.done) {
                 if (preview == null) {
                     ReachSummary(check.regions())
                     Label(check.summary())
-                    if (check.canRepeat) Action("Practice uncertain reaches") { check.repeatRegion() }
-                    Action("Preview export") { preview = check.report() }
+                    if (check.canRepeat) Action(stringResource(R.string.fit_check_repeat)) { check.repeatRegion() }
+                    Action(stringResource(R.string.fit_check_preview)) { preview = check.report() }
                     if (message.isNotEmpty()) Label(message)
                 } else {
-                    Label("Exactly what will be saved",size = 18)
+                    Label(stringResource(R.string.fit_check_saved_what),size = 18)
                     Label(preview.orEmpty())
-                    Label("Choose a local or cloud destination. Deleting this check cannot recall an exported copy.",size = 14)
-                    Action("Choose destination") { save.launch("h4x-fit.txt") }
-                    Action("Cancel export") { preview = null }
+                    Label(stringResource(R.string.fit_check_export_note),size = 14)
+                    Action(stringResource(R.string.fit_check_destination)) { save.launch("h4x-fit.txt") }
+                    Action(stringResource(R.string.fit_check_cancel_export)) { preview = null }
                 }
-                Action("Delete and close",::leave)
+                Action(stringResource(R.string.fit_check_delete_close),::leave)
             } else {
-                val heading = if (check.exploring) "Explore the keyboard" else check.progress
+                val heading = if (check.exploring) stringResource(R.string.fit_check_explore) else check.progress
                 Label(heading)
                 if (!check.exploring) {
                     val at = check.position
                     val prompt = check.prompt
                     Label(prompt.take(at) + "│" + prompt.drop(at),size = 26)
                 } else {
-                    Label(if (check.trained) "Practice from ${check.profile}. A manual layout can differ from Standard."
-                        else "No saved QWERTY practice. Only Standard modes are available.",size = 14)
+                    Label(if (check.trained) stringResource(R.string.fit_check_practice_from,check.profile)
+                        else stringResource(R.string.fit_check_no_practice),size = 14)
                 }
                 Label(check.explanation,size = 15,mod = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 AndroidView(factory = { c ->
@@ -97,7 +98,7 @@ internal fun FitCheckPage(profiles: ThumbProfiles, reason: String?, close: () ->
                         isCursorVisible = false
                         importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
                         filters = arrayOf(android.text.InputFilter.LengthFilter(0))
-                        hint = "Tap to open h4x"
+                        hint = c.getString(R.string.fit_check_open_hint)
                         post {
                             if (isAttachedToWindow && FitCheck.active === check) {
                                 requestFocus()
@@ -106,12 +107,12 @@ internal fun FitCheckPage(profiles: ThumbProfiles, reason: String?, close: () ->
                         }
                     }
                 }, modifier = Modifier.fillMaxWidth().height(48.dp))
-                if (check.exploring) Action("Start the check") { check.start() }
+                if (check.exploring) Action(stringResource(R.string.fit_check_start)) { check.start() }
                 else Row {
-                    Action("Undo last",check::retry)
-                    Action("Skip word",check::skip)
+                    Action(stringResource(R.string.fit_check_undo),check::retry)
+                    Action(stringResource(R.string.fit_check_skip_word),check::skip)
                 }
-                Action("Cancel and delete",::leave)
+                Action(stringResource(R.string.fit_check_cancel_delete),::leave)
             }
         }
     }
@@ -121,7 +122,7 @@ internal fun FitCheckPage(profiles: ThumbProfiles, reason: String?, close: () ->
 private fun ReachSummary(regions: List<FitCheck.Reach?>) {
     val ink = colorResource(R.color.ink)
     val accent = colorResource(R.color.accent)
-    Label("First choices across all settings", size = 17)
+    Label(stringResource(R.string.fit_check_first_choices), size = 17)
     androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(90.dp)) {
         val pitch = size.width / 10f
         val row = size.height / 3f
@@ -136,9 +137,9 @@ private fun ReachSummary(regions: List<FitCheck.Reach?>) {
                 androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
         }
     }
-    for ((i, label) in listOf("Left","Middle","Right").withIndex()) {
+    for ((i, label) in listOf(R.string.fit_region_left,R.string.fit_region_middle,R.string.fit_region_right).withIndex()) {
         val r = regions[i]
-        Label(if (r == null) "$label · Need at least 20 attempts"
-            else "$label · ${r.misses}/${r.total} misses · ${r.left} to the left, ${r.right} to the right", size = 14)
+        Label(if (r == null) stringResource(R.string.fit_check_minimum,stringResource(label))
+            else stringResource(R.string.fit_check_region,stringResource(label),r.misses,r.total,r.left,r.right), size = 14)
     }
 }
