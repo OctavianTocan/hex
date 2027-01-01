@@ -23,38 +23,33 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     }
     /** The typing model's number of each of the net's words. */
     private val known = IntArray(vocabulary.size) { model.index(vocabulary[it].lowercase()) }
+    // One compatible bundled/private group for this real language model lifetime.
+    // The full APK retains the exact previous bundled mmap path.
+    private val phraseAssets by lazy { PhraseAssets.source(context,model.language) }
     // Load only the language used for a phrase, on the prediction worker.
     private val phrases by lazy {
         if (model.language !in KNOWN) null else runCatching {
-            context.assets.open("nets/phrases-${model.language}.dat").use {
-                PhraseModel(ByteBuffer.wrap(it.readBytes()))
-            }
+            phraseAssets?.let { PhraseModel(ByteBuffer.wrap(it.bytes("phrases-${model.language}.dat"))) }
         }.getOrNull()
     }
     private val gate = PhraseGate(model)
     private val conversation by lazy {
         if (model.language !in KNOWN) null else runCatching {
-            // Access the active language directly in the APK. Avoid a 34 MB heap allocation.
-            val table = context.assets.openFd("nets/dialog-${model.language}.bin").use { asset ->
-                java.io.FileInputStream(asset.fileDescriptor).use { stream ->
-                    stream.channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.length)
-                }
-            }
-            val weights = context.assets.open("nets/rank-${model.language}.bin").use { it.readBytes() }
-            ConversationRank(table, ByteBuffer.wrap(weights), model)
+            val source=phraseAssets?:return@runCatching null
+            // Preserve mmap for the large table, never copy it to the heap.
+            val table=source.map("dialog-${model.language}.bin")
+            val weights=source.bytes("rank-${model.language}.bin")
+            ConversationRank(table,ByteBuffer.wrap(weights),model)
         }.getOrNull()
     }
 
     private val draftModel = lazy {
         if (model.language !in KNOWN) null else runCatching {
-            val table = context.assets.openFd("nets/context-" + model.language + ".bin").use { asset ->
-                java.io.FileInputStream(asset.fileDescriptor).use { stream ->
-                    stream.channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.length)
-                }
-            }
-            val weights = context.assets.open("nets/wide-" + model.language + ".bin").use { it.readBytes() }
-            val memory = context.assets.open("nets/memory-" + model.language + ".bin").use { it.readBytes() }
-            ContextModel(table, model, DraftNetwork(ByteBuffer.wrap(memory)), ByteBuffer.wrap(weights))
+            val source=phraseAssets?:return@runCatching null
+            val table=source.map("context-${model.language}.bin")
+            val weights=source.bytes("wide-${model.language}.bin")
+            val memory=source.bytes("memory-${model.language}.bin")
+            ContextModel(table,model,DraftNetwork(ByteBuffer.wrap(memory)),ByteBuffer.wrap(weights))
         }.getOrNull()
     }
 
@@ -69,7 +64,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     private val firstWords by lazy {
         if (model.language !in KNOWN) null else runCatching {
-            FirstWords(context.assets.open("nets/start-" + model.language + ".tsv"))
+            phraseAssets?.let { FirstWords(it.open("start-${model.language}.tsv")) }
         }.getOrNull()
     }
 
@@ -131,7 +126,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     private val conversationWords by lazy {
         runCatching {
-            context.assets.open("nets/memory-${model.language}.bin").use { DraftNetwork(ByteBuffer.wrap(it.readBytes())) }
+            phraseAssets?.let { DraftNetwork(ByteBuffer.wrap(it.bytes("memory-${model.language}.bin"))) }
         }.getOrNull()
     }
 
