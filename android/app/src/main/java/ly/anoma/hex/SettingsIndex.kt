@@ -335,7 +335,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.DictationContext -> listOf(R.string.field_words,R.string.own_screen)
     Page.Voices -> listOf(R.string.settings_voice_language,R.string.settings_voice_current,R.string.voices_phone,R.string.voices_try)
     Page.DictationProcess -> listOf(R.string.post_enable,R.string.post_modes,R.string.post_model,R.string.post_steps,R.string.post_default,R.string.post_app,R.string.post_deadline,R.string.post_minimum)
-    Page.Recorders -> listOf(R.string.recording_compact_width,R.string.recording_compact_opacity)
+    Page.Recorders -> listOf(R.string.recording_compact_width,R.string.recording_compact_opacity,R.string.annotate_start_microphone)
     Page.RecognitionAdvanced -> listOf(R.string.pick_model,R.string.fast_english)
     Page.Haptics -> listOf(R.string.settings_haptics, R.string.key_vibration, R.string.hold_click, R.string.slide_ticks,
         R.string.tap_press, R.string.tap_release, R.string.tap_start, R.string.tap_end, R.string.tap_word, R.string.tap_mute)

@@ -36,6 +36,10 @@ internal class AnnotateLook(context: Context) {
             saved.getInt("inkColor", InkStyle.COLORS.first()).takeIf { it in InkStyle.COLORS } ?: InkStyle.COLORS.first(),
             saved.getInt("inkThickness",4).takeIf { it in InkStyle.WIDTHS } ?: 4)
         set(value) { saved.edit().putString("inkMode",value.mode.name).putInt("inkColor",value.color).putInt("inkThickness",value.thickness).apply() }
+    /** Default for a new annotation only; the live mute is per session. */
+    var microphone: Boolean
+        get() = saved.getBoolean("microphone",true)
+        set(value) { saved.edit().putBoolean("microphone",value).apply() }
     var subtitles: Boolean
         get() = saved.getBoolean("subtitles",false)
         set(value) { saved.edit().putBoolean("subtitles",value).apply() }

@@ -54,6 +54,11 @@ class AnnotateService : Service(), AnnotatePen.Told {
     @Volatile private var scopeChecking=false
     @Volatile private var captionEnabled=false
     @Volatile private var microphone:AudioRecord?=null
+    @Volatile private var muted=true
+    @Volatile private var voiceBroken=false
+    /** Incremented under monitor at each actual listening boundary. A blocked
+     * read from an older epoch cannot commit after mute then rapid unmute. */
+    private var micEpoch=0L
     private var projection: MediaProjection? = null
     private var stills: AnnotateStills? = null
     private var pen: AnnotatePen? = null
@@ -63,16 +68,20 @@ class AnnotateService : Service(), AnnotatePen.Told {
         override fun run(){
             if(stopping||made==null)return
             if(!allowed(this@AnnotateService)||pen?.present()!=true||filesDir.usableSpace<MeetingRules.STOP_ROOM)return stop(showReview=false)
+            if(!muted&&!micPermission(this@AnnotateService))mute(unavailable=true)
             main.postDelayed(this,250)
         }
     }
     private fun clock()=runClock.elapsed(SystemClock.elapsedRealtime())
     override fun paused()=runClock.state==CaptureClock.State.Paused
-    private fun canListen()=!stopping&&!paused()&&!scopeChecking
+    override fun micMuted()=muted
+    private fun canListen()=!muted&&!voiceBroken&&!stopping&&!paused()&&!scopeChecking&&micPermission(this)
+    /** monitor must be held; invalidate first, then unblock the owned read. */
+    private fun breakListening(){micEpoch++;stopMicrophone();monitor.notifyAll()}
     private fun stopMicrophone(){runCatching{microphone?.stop()}}
     private fun changed(){
         val open=made?:return
-        AnnotateLink.tell(this,AnnotateLink.Live(open.id,began,writing=stopping,paused=paused()))
+        AnnotateLink.tell(this,AnnotateLink.Live(open.id,began,writing=stopping,paused=paused(),micMuted=muted))
         pen?.state();notifyAgain()
     }
 
@@ -85,6 +94,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
             STOP -> stop()
             PAUSE -> if(!paused())pause()
             RESUME -> if(paused())pause()
+            MUTE -> if(intent.getStringExtra(ID)==made?.id)mute()
             SHOW -> if (made != null) notifyAgain()
         }
         if (made == null) stopSelf(startId)
@@ -92,11 +102,18 @@ class AnnotateService : Service(), AnnotatePen.Told {
     }
 
     private fun begin(intent: Intent) {
-        began = SystemClock.elapsedRealtime();runClock=CaptureClock(began);stopping=false;discarded=false;scopeChecking=false;captionEnabled=false
-        synchronized(monitor) { committed = 0; heard = false; seen = false }
+        began = SystemClock.elapsedRealtime();runClock=CaptureClock(began);stopping=false;discarded=false;scopeChecking=false;captionEnabled=false;voiceBroken=false
+        val requestedMuted=intent.getBooleanExtra(MIC_MUTED,!AnnotateLook(this).microphone)
+        muted=requestedMuted||!micPermission(this)
+        synchronized(monitor) { committed=0;heard=false;seen=false;micEpoch++ }
+        // Projection-only starts without mic permission or a microphone FGS.
         // Android wants the notification before it hands out the screen.
-        try { startTypedForeground(NOTE, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) }
-        catch (_: RuntimeException) { return }
+        try { startTypedForeground(NOTE,note(),captureTypes(!muted)) }
+        catch (_: RuntimeException) {
+            if(muted)return
+            muted=true
+            try{startTypedForeground(NOTE,note(),captureTypes(false))}catch(_:RuntimeException){return}
+        }
         val consent = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(CONSENT, Intent::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra(CONSENT)
         if(consent==null||!allowed(this)||filesDir.usableSpace<MeetingRules.START_ROOM)return leave()
         lease=RecordingLease.take(this)?:return leave()
@@ -109,12 +126,16 @@ class AnnotateService : Service(), AnnotatePen.Told {
         projection = screen
         val lying = AnnotatePen(this, ::clock, this)
         val size = lying.screen
-        val new = store.create(System.currentTimeMillis(), size.width(), size.height(), resources.displayMetrics.density, Models.name(this), intent.getStringExtra(APP))
+        val new = store.create(System.currentTimeMillis(), size.width(), size.height(), resources.displayMetrics.density, null, intent.getStringExtra(APP))
         made = new
+        try { new.micChanged(0,muted) } catch (_:IOException) { store.delete(new.id);made=null;screen.stop();return leave() }
         try { lying.open(); pen = lying } catch (_: RuntimeException) { store.delete(new.id); made = null; screen.stop(); return leave() }
         stills = AnnotateStills(screen,new,lying.dpi,::clock,{main.post{stop(showReview=false)}}).also{it.start(size.width(),size.height())}
-        AnnotateLink.tell(this, AnnotateLink.Live(new.id, began, writing = false))
-        RandomAccessFile(new.sound, "rw").use { it.write(MeetingRules.header(0)) }
+        AnnotateLink.tell(this, AnnotateLink.Live(new.id, began, writing=false,micMuted=muted))
+        AnnotateLink.microphone(new.id,::unmuteVisible)
+        notifyAgain() // the exact session's notification now includes Mute/Unmute
+        if(!requestedMuted&&muted)micUnavailable()
+        // No audio file or AudioRecord until a permitted, current mic block.
         Thread({ listen(new) }, "h4x annotate").start()
         write(new)
         main.postDelayed(over,MOST_MS);main.post(guard)
@@ -122,7 +143,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
 
     /** One that was cut off, by a crash or by the phone. The microphone stays closed. */
     private fun complete(id: String) {
-        began=SystemClock.elapsedRealtime();runClock=CaptureClock(began);runClock.stop(began);stopping=true;discarded=false
+        began=SystemClock.elapsedRealtime();runClock=CaptureClock(began);runClock.stop(began);stopping=true;discarded=false;muted=true;voiceBroken=false
         try {
             startTypedForeground(NOTE, note(), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE)
         } catch (_: RuntimeException) { return }
@@ -130,7 +151,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
         made = old
         committed = MeetingRules.repair(old.sound); heard = true; seen = true
         try { old.cutOff(committed * 1000 / RATE) } catch (_: IOException) {}
-        AnnotateLink.tell(this, AnnotateLink.Live(id, began, writing = true))
+        AnnotateLink.tell(this, AnnotateLink.Live(id, began, writing=true,micMuted=true))
         write(old)
     }
 
@@ -140,12 +161,41 @@ class AnnotateService : Service(), AnnotatePen.Told {
     override fun undo() { stills?.undo() }
     override fun turned() { pen?.screen?.let { if(!scopeChecking)stills?.size(it.width(),it.height()) } }
     override fun subtitles(on:Boolean){captionEnabled=on;synchronized(monitor){monitor.notifyAll()}}
+    override fun mic(){
+        val open=made?:return
+        if(stopping)return
+        if(muted)AnnotateLink.requestMic(this,open.id)else mute()
+    }
+    private fun captureTypes(withMic:Boolean)=ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+        (if(withMic)ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
+    private fun micUnavailable(){android.widget.Toast.makeText(this,R.string.annotate_mic_unavailable,android.widget.Toast.LENGTH_LONG).show()}
+    private fun mute(unavailable:Boolean=false){
+        if(stopping||made==null||muted)return
+        synchronized(monitor){muted=true;breakListening();runCatching{made?.micChanged(clock(),true)}}
+        // Microphone is stopped before changing types. A platform refusal
+        // to narrow the FGS must not stop projection or reopen the microphone.
+        runCatching{startTypedForeground(NOTE,note(),captureTypes(false))}
+        changed()
+        if(unavailable)micUnavailable()
+    }
+    /** The only unmute path: invoked synchronously by the deliberate,
+     * resumed non-exported Activity, with the live annotation matched. */
+    private fun unmuteVisible():Boolean {
+        if(stopping||made==null||!muted||voiceBroken||!micPermission(this)||!allowed(this))return false
+        try{startTypedForeground(NOTE,note(),captureTypes(true))}catch(_:RuntimeException){return false}
+        val at=clock()
+        if(runCatching{made?.micChanged(at,false)}.isFailure){
+            runCatching{startTypedForeground(NOTE,note(),captureTypes(false))};return false
+        }
+        synchronized(monitor){muted=false;breakListening()}
+        changed();return true
+    }
     override fun pause(){
         if(stopping||made==null)return
         synchronized(monitor){
             val now=SystemClock.elapsedRealtime()
-            if(paused())runClock.resume(now)else{runClock.pause(now);stopMicrophone()}
-            monitor.notifyAll()
+            if(paused())runClock.resume(now)else runClock.pause(now)
+            breakListening()
         }
         if(paused())stills?.pause()else if(!scopeChecking)stills?.resume()
         changed()
@@ -158,15 +208,15 @@ class AnnotateService : Service(), AnnotatePen.Told {
         val generation=++scopeGeneration
         val same=pen?.screen?.let{it.width()==w&&it.height()==h}==true
         if(same){
-            synchronized(monitor){scopeChecking=false;monitor.notifyAll()}
+            synchronized(monitor){if(scopeChecking){scopeChecking=false;breakListening()}}
             stills?.size(w,h);if(!paused())stills?.resume();return
         }
-        synchronized(monitor){scopeChecking=true;stopMicrophone();monitor.notifyAll()};stills?.pause()
+        synchronized(monitor){scopeChecking=true;breakListening()};stills?.pause()
         main.postDelayed({
             if(generation!=scopeGeneration||stopping)return@postDelayed
             val matches=pen?.screen?.let{it.width()==w&&it.height()==h}==true
             if(!matches){android.widget.Toast.makeText(this,R.string.annotate_scope_changed,android.widget.Toast.LENGTH_LONG).show();return@postDelayed stop(showReview=false)}
-            synchronized(monitor){scopeChecking=false;monitor.notifyAll()}
+            synchronized(monitor){if(scopeChecking){scopeChecking=false;breakListening()}}
             stills?.size(w,h);if(!paused())stills?.resume()
         },250)
     }
@@ -176,7 +226,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
     private fun stop(showReview:Boolean) {
         val open = made ?: return
         if (stopping) return
-        val lasted=synchronized(monitor){stopping=true;val at=runClock.stop(SystemClock.elapsedRealtime());stopMicrophone();monitor.notifyAll();at}
+        val lasted=synchronized(monitor){stopping=true;val at=runClock.stop(SystemClock.elapsedRealtime());breakListening();at}
         main.removeCallbacks(over);main.removeCallbacks(guard)
         // Only a deliberate stop may open its review; permission loss/interruption merely stops capture.
         if(showReview&&!discarded)runCatching {startActivity(Intent(this,AnnotateActivity::class.java).setAction(AnnotateActivity.LOOK).putExtra(ID,open.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
@@ -184,7 +234,8 @@ class AnnotateService : Service(), AnnotatePen.Told {
         val done = { try { open.lasted(lasted) } catch (_: IOException) {}; synchronized(monitor) { seen = true; monitor.notifyAll() } }
         // The last still comes before the pill goes, and the screen is let go right after it.
         if(pictures==null){done();release()}else pictures.close(save=!discarded){done();main.post(::release)}
-        AnnotateLink.tell(this,AnnotateLink.Live(open.id,began,writing=true))
+        AnnotateLink.clearMicrophone(open.id)
+        AnnotateLink.tell(this,AnnotateLink.Live(open.id,began,writing=true,micMuted=true))
         notifyAgain()
     }
     private fun release() {
@@ -192,39 +243,78 @@ class AnnotateService : Service(), AnnotatePen.Told {
         projection?.let { projection = null; runCatching { it.stop() } }
     }
 
-    /** Fills the file, with silence where the microphone gave nothing, so that it keeps the time of the pictures. */
+    /** Sparse WAV timestamps match the annotation clock, but only actual
+     * captured spans are recognized. Muted/scope/paused intervals never open
+     * AudioRecord or supply PCM to the decoder; a screen-only run has no WAV. */
     private fun listen(open: Annotating) {
-        var written = 0L
+        var written=0L
+        var file:RandomAccessFile?=null
+        var record:AudioRecord?=null
+        var recordEpoch=-1L
+        var spanOpen=false
+        var fresh=true
+        val block=ShortArray(RATE/10)
+        val bytes=ByteBuffer.allocate(block.size*2).order(ByteOrder.LITTLE_ENDIAN)
+        fun closeSpan(){
+            if(spanOpen){open.closeAudioSpan(written);spanOpen=false}
+        }
+        fun closeMic(){
+            val old=record;record=null;recordEpoch=-1
+            try { synchronized(monitor){if(microphone===old)microphone=null;closeSpan();monitor.notifyAll()} }
+            finally { runCatching{old?.let(MeetingWords::close)} }
+        }
+        fun unavailable(epoch:Long){main.post{
+            if(synchronized(monitor){made===open&&!stopping&&!muted&&micEpoch==epoch})mute(unavailable=true)
+        }}
         try {
-            RandomAccessFile(open.sound, "rw").use { file ->
-                val block = ShortArray(RATE / 10)
-                val bytes = ByteBuffer.allocate(block.size * 2).order(ByteOrder.LITTLE_ENDIAN)
-                var record: AudioRecord? = null
-                var fresh = true
-                try {
-                    fun closeMic(){val old=record;record=null;synchronized(monitor){if(microphone===old)microphone=null};old?.let(MeetingWords::close)}
-                    while(!stopping){
-                        if(!canListen()){closeMic();synchronized(monitor){if(!canListen()&&!stopping)monitor.wait(500)};continue}
-                        val mic=record?:synchronized(monitor){if(canListen())MeetingWords.listen()?.also{record=it;microphone=it;fresh=true}else null}
-                        val n=runCatching{mic?.read(block,0,block.size)?:-1}.getOrDefault(-1)
-                        if(n<=0){closeMic();synchronized(monitor){if(!stopping)monitor.wait(500)};continue}
-                        synchronized(monitor){
-                            // A block returned across pause/stop is not committed to the file.
-                            if(canListen()){
-                                written+=MeetingRules.gap(written,n,clock()*RATE/1000,fresh);fresh=false
-                                bytes.clear();bytes.asShortBuffer().put(block,0,n);file.seek(MeetingRules.HEADER+written*2);file.write(bytes.array(),0,n*2);written+=n
-                                committed=written;monitor.notifyAll()
-                            }
-                        }
-                    }
-                } finally {
-                    synchronized(monitor){microphone=null};record?.let(MeetingWords::close)
-                    file.setLength(MeetingRules.HEADER + written * 2)
-                    file.seek(0); file.write(MeetingRules.header(written * 2))
+            while(!stopping){
+                val epoch=synchronized(monitor){micEpoch}
+                if(!canListen()||(record!=null&&recordEpoch!=epoch)){
+                    closeMic()
+                    synchronized(monitor){if(!canListen()&&!stopping)monitor.wait(500)}
+                    continue
                 }
+                val mic=record?:synchronized(monitor){
+                    if(canListen()&&micEpoch==epoch)runCatching{MeetingWords.listen()}.getOrNull()?.also{
+                        record=it;recordEpoch=epoch;microphone=it;fresh=true
+                    }else null
+                }
+                if(mic==null){unavailable(epoch);synchronized(monitor){if(!stopping)monitor.wait(250)};continue}
+                val n=runCatching{mic.read(block,0,block.size)}.getOrDefault(-1)
+                if(n !in 1..block.size){
+                    closeMic();unavailable(epoch)
+                    synchronized(monitor){if(!stopping)monitor.wait(250)};continue
+                }
+                synchronized(monitor){
+                    // Mute then immediate unmute, pause/resume, rotation and
+                    // permission revocation all reject the obsolete block.
+                    if(canListen()&&micEpoch==epoch&&recordEpoch==epoch&&microphone===mic){
+                        val gap=if(fresh)(clock()*RATE/1000-written-n).coerceAtLeast(0L)
+                            else MeetingRules.gap(written,n,clock()*RATE/1000,false)
+                        val from=written+gap
+                        if(!spanOpen||gap>0||fresh){
+                            closeSpan();open.openAudioSpan(from,Models.name(this));spanOpen=true
+                        }
+                        val target=file?:RandomAccessFile(open.sound,"rw").also{it.write(MeetingRules.header(0));file=it}
+                        fresh=false;bytes.clear();bytes.asShortBuffer().put(block,0,n)
+                        target.seek(MeetingRules.HEADER+from*2);target.write(bytes.array(),0,n*2)
+                        written=from+n;committed=written;monitor.notifyAll()
+                    }
+                }
+                block.fill(0)
             }
-        } catch (_: SecurityException) {} catch (_: IOException) {}
-        synchronized(monitor) { heard = true; monitor.notifyAll() }
+        }catch(_:IOException){voiceBroken=true;main.post{if(made===open&&!stopping&&!muted)mute(unavailable=true)}}
+        catch(_:SecurityException){voiceBroken=true;main.post{if(made===open&&!stopping&&!muted)mute(unavailable=true)}}
+        finally {
+            block.fill(0)
+            val old=record;record=null
+            synchronized(monitor){if(microphone===old)microphone=null;runCatching{closeSpan()}}
+            runCatching{old?.let(MeetingWords::close)}
+            file?.let{target->runCatching{target.use{it.setLength(MeetingRules.HEADER+written*2);it.seek(0);it.write(MeetingRules.header(written*2))}}}
+            // Only our newly created empty file, if the first write failed.
+            if(written==0L&&file!=null)open.sound.delete()
+            synchronized(monitor){heard=true;monitor.notifyAll()}
+        }
     }
 
     private fun write(open: Annotating) = Thread({
@@ -232,46 +322,56 @@ class AnnotateService : Service(), AnnotatePen.Told {
         val why=if(discarded)null else try{words(open)}catch(_:IOException){getString(R.string.meeting_no_words)}
         synchronized(monitor) { while (made === open && (!heard || !seen)) monitor.wait() }
         if (made !== open) return@Thread
-        try { if(discarded)store.delete(open.id)else{open.missing(why);open.finish()} } catch (fault: Exception) { Crashes.note("annotate", fault) } catch (fault: LinkageError) { Crashes.note("annotate", fault) }
+        try { if(discarded)store.delete(open.id)else{open.missing(why);open.finishAudio(committed);open.finish()} } catch (fault: Exception) { Crashes.note("annotate", fault) } catch (fault: LinkageError) { Crashes.note("annotate", fault) }
         main.post { if (made === open) leave() }
     }, "h4x annotate words").start()
 
     /** A piece that fails is tried again later, for the last time once nothing is recorded any more; then the others go on without
      * it. Returns why something is missing. */
     private fun words(open: Annotating): String? {
-        val words = MeetingWords(this).also { this.words = it }
-        var done = open.heard
-        var why: String? = null
-        var again = true
-        RandomAccessFile(open.sound, "r").use { file ->
-            while (true) {
-                val (ending, ready) = synchronized(monitor) {
-                    while(made===open&&!heard&&!discarded&&committed-done<=if(captionEnabled)CAPTION_PIECE else MeetingRules.LIVE_PIECE)monitor.wait()
-                    heard to committed
-                }
-                if(made!==open||discarded)return why
-                val to=MeetingRules.cut(done,ready,ending,if(captionEnabled)CAPTION_PIECE else MeetingRules.LIVE_PIECE) { a, b -> MeetingWords.quietest(file, a, b) }
-                if (to < 0) return why
-                var said: MeetingWords.Said? = null
-                val fault = try { said = words.write(file, done, to); null } catch (none: SpeechUnavailable) { none.reason
-                    } catch (_: Exception) { getString(R.string.meeting_no_words) } catch (_: LinkageError) { getString(R.string.meeting_no_words) }
+        var recognizer:MeetingWords?=null
+        var input:RandomAccessFile?=null
+        var done=open.heard
+        var why:String?=null
+        var again=true
+        try {
+            while(true){
+                val work=synchronized(monitor){
+                    var next=open.audioRanges(committed,heard).firstOrNull{it.to>done}
+                    while(made===open&&!discarded&&!heard&&(next==null||(!next.closed&&next.to-maxOf(done,next.from)<=if(captionEnabled)CAPTION_PIECE else MeetingRules.LIVE_PIECE))){
+                        monitor.wait();next=open.audioRanges(committed,heard).firstOrNull{it.to>done}
+                    }
+                    if(made!==open||discarded)return why
+                    next?.let{Triple(it,micEpoch,if(captionEnabled)CAPTION_PIECE else MeetingRules.LIVE_PIECE)}
+                }?:return why
+                val (span,epoch,piece)=work
+                // Advance across muted gaps without even passing them to the
+                // decoder or constructing a recognizer for a screen-only run.
+                done=maxOf(done,span.from)
+                val file=input?:RandomAccessFile(open.sound,"r").also{input=it}
+                val to=MeetingRules.cut(done,span.to,span.closed,piece){a,b->MeetingWords.quietest(file,a,b)}
+                if(to<0){if(span.closed)break else continue}
+                val voice=recognizer?:MeetingWords(this).also{recognizer=it;words=it}
+                var said:MeetingWords.Said?=null
+                val fault=try{said=voice.write(file,done,to);null}catch(none:SpeechUnavailable){none.reason}
+                    catch(_:Exception){getString(R.string.meeting_no_words)}catch(_:LinkageError){getString(R.string.meeting_no_words)}
                 if(discarded)return why
-                if (fault != null && (!ending || again)) {
-                    if (ending) again = false
+                if(fault!=null&&(!span.closed||again)){
+                    if(span.closed)again=false
                     SpeechModel.releaseNow()
-                    val until = SystemClock.elapsedRealtime() + AGAIN_MS
-                    synchronized(monitor) { while (made === open && !heard) monitor.wait((until - SystemClock.elapsedRealtime()).takeIf { it > 0 } ?: break) }
+                    val until=SystemClock.elapsedRealtime()+AGAIN_MS
+                    synchronized(monitor){while(made===open&&!discarded&&!heard)monitor.wait((until-SystemClock.elapsedRealtime()).takeIf{it>0}?:break)}
                     continue
                 }
-                if (fault != null) why = fault
-                again = true
-                done = to
-                open.heard(done,said)
-                if(captionEnabled&&!said?.text.isNullOrBlank()){
-                    val text=said!!.text;main.post{if(made===open&&!stopping&&!paused()&&captionEnabled)pen?.caption(text)}
+                if(fault!=null)why=fault
+                again=true;done=to;open.heard(done,said)
+                if(captionEnabled&&!span.closed&&!said?.text.isNullOrBlank()){
+                    val text=said!!.text
+                    main.post{if(made===open&&!stopping&&!paused()&&!muted&&captionEnabled&&synchronized(monitor){micEpoch==epoch})pen?.caption(text)}
                 }
             }
-        }
+        }finally {runCatching{input?.close()}}
+        return why
     }
 
     /** Android's limit for one that is only finished. It stays as it is and can be finished again. */
@@ -281,6 +381,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
     private fun drop() {
         val id = made?.id
         made = null
+        AnnotateLink.clearMicrophone(id)
         words?.stop()
         synchronized(monitor) { monitor.notifyAll() }
         if(AnnotateLink.live?.id==id)AnnotateLink.tell(this,null)
@@ -293,7 +394,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
     }
     override fun onDestroy() {
         super.onDestroy()
-        synchronized(monitor){stopping=true;runClock.stop(SystemClock.elapsedRealtime());stopMicrophone();monitor.notifyAll()}
+        synchronized(monitor){stopping=true;runClock.stop(SystemClock.elapsedRealtime());breakListening()}
         main.removeCallbacksAndMessages(null)
         stills?.close {}; stills = null
         release()
@@ -304,11 +405,11 @@ class AnnotateService : Service(), AnnotatePen.Told {
     private fun note(): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.annotate), NotificationManager.IMPORTANCE_LOW))
-        fun ask(action: String) = PendingIntent.getService(this, 0, Intent(this, AnnotateService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
+        fun ask(action: String) = PendingIntent.getService(this, 0, Intent(this, AnnotateService::class.java).setAction(action).putExtra(ID,made?.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_own_annotate).setOngoing(true).setOnlyAlertOnce(true)
             .immediateForeground()
-            .setContentTitle(getString(if(stopping)R.string.annotate_writing else if(paused())R.string.annotate_paused else R.string.annotate_recording))
-            .setContentText(getString(if(stopping)R.string.annotate_writing_note else if(paused())R.string.recording_paused else R.string.annotate_recording_note))
+            .setContentTitle(getString(if(stopping)R.string.annotate_writing else if(paused())R.string.annotate_paused else if(muted)R.string.annotate_screen_only else R.string.annotate_recording))
+            .setContentText(getString(if(stopping)R.string.annotate_writing_note else if(paused())R.string.recording_paused else if(muted)R.string.annotate_screen_only_note else R.string.annotate_recording_note))
             .setContentIntent(PendingIntent.getActivity(this, 1, Intent(this, AnnotateActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             // Since Android 14 it can be swiped away; whoever is recorded keeps seeing it.
             .setDeleteIntent(ask(SHOW))
@@ -316,6 +417,11 @@ class AnnotateService : Service(), AnnotatePen.Told {
                 if (stopping) return@apply
                 setUsesChronometer(!paused()).setShowWhen(!paused()).setWhen(System.currentTimeMillis()-clock())
                 addAction(Notification.Action.Builder(Icon.createWithResource(this@AnnotateService,if(paused())R.drawable.ic_own_play else R.drawable.ic_own_pause),getString(if(paused())R.string.recording_resume else R.string.recording_pause),ask(if(paused())RESUME else PAUSE)).build())
+                made?.id?.let { id ->
+                    val intent=if(muted)PendingIntent.getActivity(this@AnnotateService,3,AnnotateMicActivity.intent(this@AnnotateService,id),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)else ask(MUTE)
+                    addAction(Notification.Action.Builder(Icon.createWithResource(this@AnnotateService,if(muted)R.drawable.ic_mic else R.drawable.ic_own_mic_off),
+                        getString(if(muted)R.string.annotate_unmute else R.string.annotate_mute),intent).build())
+                }
                 addAction(Notification.Action.Builder(Icon.createWithResource(this@AnnotateService, R.drawable.ic_own_stop), getString(R.string.annotate_stop),
                     // Through its screen: Android opens none from a service that a notification started.
                     PendingIntent.getActivity(this@AnnotateService, 2, Intent(this@AnnotateService, AnnotateActivity::class.java).setAction(AnnotateActivity.STOP), PendingIntent.FLAG_IMMUTABLE)).build())
@@ -329,6 +435,8 @@ class AnnotateService : Service(), AnnotatePen.Told {
         private const val SHOW="ly.anoma.hex.annotate.SHOW"
         internal const val PAUSE="ly.anoma.hex.annotate.PAUSE"
         internal const val RESUME="ly.anoma.hex.annotate.RESUME"
+        internal const val MUTE="ly.anoma.hex.annotate.MUTE"
+        internal const val MIC_MUTED="microphoneMuted"
         private const val CAPTION_PIECE=RATE*5
         internal const val CONSENT = "consent"
         internal const val APP = "app"
@@ -341,8 +449,8 @@ class AnnotateService : Service(), AnnotatePen.Told {
         private const val AGAIN_MS = 15_000L
 
         /** Nothing is recorded that can't be seen: not without the notification, and not without the pill. */
-        internal fun allowed(context: Context) = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
-            Settings.canDrawOverlays(context) && visible(context)
+        internal fun micPermission(context:Context)=context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
+        internal fun allowed(context: Context) = Settings.canDrawOverlays(context) && visible(context)
         internal fun visible(context: Context) = MeetingService.visible(context, CHANNEL)
     }
 }

@@ -127,6 +127,7 @@ internal object SettingsSchema {
         "Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard" to "they connect h4x to other apps or to Android",
         "Word replacements" to "they come in a words file (.hexwords), opened in Vocabulary and replacements",
         "Vocabulary packs" to "they are picked in Vocabulary and replacements",
+        "Annotation microphone at start" to "it chooses whether a new explicitly started screen annotation includes voice; the person changes it in Recorders",
         "Dictation processing modes, app rules and transformation instructions" to "they contain personal prompts, not reusable switches",
         "Thumb practice and profiles, your dictionary and imported words, rewriting samples, a background photo and single sounds" to "they are your data, not switches",
     )

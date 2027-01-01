@@ -13,7 +13,7 @@ internal fun settingsRevision(context: Context): Int {
     // Observe them even while trying the keyboard inside this page.
     var revision by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
-        val stores = listOf("speech", "typing", "thumb.profiles", AdaptiveTouchStore.FILE, ModelChoiceStore.FILE, KeyLook.FILE, "own", "own.typing", "own.tonette").map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
+        val stores = listOf("speech", "typing", "thumb.profiles", AdaptiveTouchStore.FILE, ModelChoiceStore.FILE, KeyLook.FILE, "own", "own.typing", "own.tonette", "annotations").map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
         val profiles = context.getSharedPreferences("thumb.profiles", Context.MODE_PRIVATE)
         val changed = SharedPreferences.OnSharedPreferenceChangeListener { store, key ->
             if (store !== profiles || key == null || key == "revision" || key.startsWith("evidence:")) revision++

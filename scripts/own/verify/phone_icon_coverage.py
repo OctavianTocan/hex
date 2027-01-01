@@ -50,6 +50,7 @@ def check_map(mapping, owned):
         ('ic_own_anywhere','ic_own_meeting','ic_own_audio_attachment','ic_own_annotate','ic_own_read'),
         ('ic_shift','ic_shift_on','ic_caps_lock'),
         ('ic_own_select','ic_own_all'),
+        ('ic_mic','ic_own_mic_off'),
     ]:
         assert len({mapping[x] for x in identities}) == len(identities), identities
 
@@ -63,7 +64,7 @@ def secondary_routes(overrides=None):
         'keyboard/ClipboardPage.kt': ('PhoneGlyphView(context,R.drawable.ic_own_more)', 'contentDescription = s(R.string.clip_actions)', 'holding = if (held) null else item.text; redraw()'),
         'keyboard/PlaneHoneycomb.kt': ('glyph=if(look.phoneIcons && page.enter.label==null) actionIcon(page.enter.action) else null', 'ime.engine.enter()', 'actionColors(it,page)'),
         'own/anywhere/AnywhereWindow.kt': ('PhoneGlyphView(context,action.icon)', 'private fun bodyGlyph(semantic:Int)=PhoneGlyphView(context,semantic)', 'PhoneGlyphView(context,action.icon)'),
-        'own/annotate/AnnotatePen.kt': ('PhoneGlyphView(context,R.drawable.ic_own_annotate)', 'PhoneGlyphView(context,R.drawable.ic_undo)', 'PhoneGlyphView(context,R.drawable.ic_delete)'),
+        'own/annotate/AnnotatePen.kt': ('PhoneGlyphView(context,R.drawable.ic_own_annotate)', 'PhoneGlyphView(context,R.drawable.ic_undo)', 'PhoneGlyphView(context,R.drawable.ic_delete)', 'micIcon.show(if(told.micMuted())R.drawable.ic_own_mic_off else R.drawable.ic_mic)'),
         'own/meeting/MeetingBar.kt': ('PhoneGlyphView(context,R.drawable.ic_own_stop)', 'pauseIcon.show(if (live?.manual == true) R.drawable.ic_own_play else R.drawable.ic_own_pause)'),
         'own/recording/RecorderDock.kt': ('PhoneGlyphView(context,R.drawable.ic_cancel)', 'PhoneGlyphView(context,R.drawable.ic_own_stop)', 'pauseIcon.show(if(manual)R.drawable.ic_own_play else R.drawable.ic_own_pause)', 'semanticIndicator=icon;val resolved=icon?.let(iconLook::phoneIcon)', 'indicator(semanticIndicator)'),
         'own/keyboard/ExpressiveButton.kt': ('context.getDrawable(KeyLook(context).phoneIcon(icon))',),
@@ -73,7 +74,7 @@ def secondary_routes(overrides=None):
         'keyboard/StripView.kt': ('host.paints.icon(part.kind.icon)', 'host.paints.icon(glyph)'),
         'keyboard/PlaneRows.kt': ('caps.paints.icon(when (action)', 'R.drawable.ic_action_previous', 'R.drawable.ic_action_next'),
         'own/appearance/PreviewRails.kt': ('look.icon(id,icons,phone)', 'if(id==R.drawable.hex_mark)id'),
-        'own/appearance/KeyPicture.kt': ('painterResource(symbol(R.drawable.ic_shift))','painterResource(symbol(R.drawable.ic_delete))','painterResource(symbol(R.drawable.ic_enter))'),
+        'own/appearance/KeyPicture.kt': ('painterResource(symbol(if(page.shifted)R.drawable.ic_shift_on else R.drawable.ic_shift))','painterResource(symbol(R.drawable.ic_delete))','painterResource(symbol(R.drawable.ic_enter))'),
         'own/settings/BarPage.kt': ('look.phoneIcon(R.drawable.ic_own_grip)','look.icon(icon(tool))'),
         'own/settings/VoicesPage.kt': ('iconLook.phoneIcon(if (playing) R.drawable.ic_own_stop else R.drawable.ic_own_play)',),
         'own/appearance/PhoneGlyphView.kt': ('PhoneIcons.resolve(semantic, saved.getBoolean(KeyLook.PHONE_ICONS, false))', 'registerOnSharedPreferenceChangeListener(changed)', 'unregisterOnSharedPreferenceChangeListener(changed)', 'if (key == null || key == KeyLook.PHONE_ICONS) render()', 'if (next != painted)'),

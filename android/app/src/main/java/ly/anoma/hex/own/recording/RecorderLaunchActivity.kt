@@ -41,6 +41,7 @@ class RecorderLaunchActivity:ComponentActivity(),OfflineScreen {
     private var kind:RecorderLauncher.Kind?=null
     private var anywhere=false
     private var app:String?=null
+    private var annotationMic=true
     private var ready=false;private var asking=false;private var waitingOverlay=false;private var submitted=false
     private var projection:Intent?=null
     private lateinit var root:FrameLayout
@@ -49,9 +50,13 @@ class RecorderLaunchActivity:ComponentActivity(),OfflineScreen {
     private val permission=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
         asking=false
         val target=kind?:return@registerForActivityResult
-        val refused=if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)micError(target)
+        val refused=if(needsMic(target)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)micError(target)
             else if(!notifications(target))notificationError(target)else null
-        if(refused!=null)failure(refused,true)else continueWhenVisible()
+        if(refused!=null){
+            if(target==RecorderLauncher.Kind.Annotate&&refused==R.string.annotate_no_microphone){
+                message(R.string.annotate,refused,R.string.annotate_continue_screen_only){annotationMic=false;continueWhenVisible()}
+            }else failure(refused,true)
+        }else continueWhenVisible()
     }
     private val screen=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){ result->
         asking=false
@@ -69,6 +74,7 @@ class RecorderLaunchActivity:ComponentActivity(),OfflineScreen {
         val explicit=savedInstanceState==null&&intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY==0
         kind=RecorderLauncher.Kind.entries.firstOrNull{it.action==intent.action}
         if(!explicit||kind==null){finish();return}
+        annotationMic=AnnotateLook(this).microphone
         anywhere=intent.getBooleanExtra(AnywhereService.FROM,false)
         app=intent.getStringExtra(AnnotateActivity.APP)?.let{name->runCatching{packageManager.getApplicationLabel(packageManager.getApplicationInfo(name,0)).toString()}.getOrNull()}
         intent.action=null
@@ -110,7 +116,7 @@ class RecorderLaunchActivity:ComponentActivity(),OfflineScreen {
             };return
         }
         val wanted=buildList{
-            add(Manifest.permission.RECORD_AUDIO)
+            if(needsMic(target))add(Manifest.permission.RECORD_AUDIO)
             if(Build.VERSION.SDK_INT>=33)add(Manifest.permission.POST_NOTIFICATIONS)
         }.filter{checkSelfPermission(it)!=PackageManager.PERMISSION_GRANTED}
         if(wanted.isNotEmpty()){asking=true;permission.launch(wanted.toTypedArray());return}
@@ -127,6 +133,7 @@ class RecorderLaunchActivity:ComponentActivity(),OfflineScreen {
         runCatching{screen.launch(if(Build.VERSION.SDK_INT>=34)manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())else manager.createScreenCaptureIntent())}
             .onFailure{asking=false;failure(R.string.annotate_no_screen)}
     }
+    private fun needsMic(target:RecorderLauncher.Kind)=target!=RecorderLauncher.Kind.Annotate||annotationMic
     private fun notifications(target:RecorderLauncher.Kind)=when(target){RecorderLauncher.Kind.Meeting->MeetingService.visible(this);RecorderLauncher.Kind.Annotate->AnnotateService.visible(this);RecorderLauncher.Kind.Dictate->AnywhereDictationService.visible(this)}
     private fun micError(target:RecorderLauncher.Kind)=when(target){RecorderLauncher.Kind.Meeting->R.string.meeting_no_microphone;RecorderLauncher.Kind.Annotate->R.string.annotate_no_microphone;RecorderLauncher.Kind.Dictate->R.string.keyboard_hint_microphone}
     private fun notificationError(target:RecorderLauncher.Kind)=when(target){RecorderLauncher.Kind.Meeting->R.string.meeting_no_notification;RecorderLauncher.Kind.Annotate->R.string.annotate_no_notification;RecorderLauncher.Kind.Dictate->R.string.anywhere_notifications_note}
@@ -151,7 +158,7 @@ class RecorderLaunchActivity:ComponentActivity(),OfflineScreen {
     private fun startAnnotation(consent:Intent){
         if(submitted||AnnotateLink.live!=null)return finish()
         submitted=true;handoff(AnywhereAction.Annotate)
-        runCatching{startForegroundService(Intent(this,AnnotateService::class.java).setAction(AnnotateService.START).putExtra(AnnotateService.CONSENT,consent).putExtra(AnnotateService.APP,app))}
+        runCatching{startForegroundService(Intent(this,AnnotateService::class.java).setAction(AnnotateService.START).putExtra(AnnotateService.CONSENT,consent).putExtra(AnnotateService.APP,app).putExtra(AnnotateService.MIC_MUTED,!annotationMic))}
             .onSuccess{finish()}.onFailure{submitted=false;AnywhereDock.clear(this);failure(R.string.meeting_not_started)}
     }
     private fun failure(reason:Int,settings:Boolean=false){

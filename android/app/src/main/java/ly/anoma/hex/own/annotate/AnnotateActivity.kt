@@ -77,11 +77,22 @@ class AnnotateActivity : ComponentActivity() {
             Label(stringResource(R.string.annotations), size = 26, weight = FontWeight.SemiBold)
             Card {
                 when {
-                    live == null -> Entry(stringResource(R.string.annotate_start), stringResource(R.string.annotate_start_note), action = { RecorderLauncher.open(this@AnnotateActivity,RecorderLauncher.Kind.Annotate) })
+                    live == null -> {
+                        AnnotationMicSetting()
+                        Rule()
+                        Entry(stringResource(R.string.annotate_start),stringResource(R.string.annotate_start_note), action = { RecorderLauncher.open(this@AnnotateActivity,RecorderLauncher.Kind.Annotate) })
+                    }
                     live.writing -> Entry(stringResource(R.string.annotate_writing), stringResource(R.string.annotate_writing_note), value = "")
                     else -> {
-                        Entry(stringResource(R.string.annotate_recording), stringResource(R.string.annotate_recording_note), value = "")
-                        Action(stringResource(R.string.annotate_stop), ::stop)
+                        Entry(stringResource(if(live.micMuted)R.string.annotate_screen_only else R.string.annotate_recording),
+                            stringResource(if(live.micMuted)R.string.annotate_screen_only_note else R.string.annotate_recording_note),value="")
+                        Row {
+                            Action(stringResource(if(live.micMuted)R.string.annotate_unmute else R.string.annotate_mute)){
+                                if(live.micMuted)AnnotateLink.requestMic(this@AnnotateActivity,live.id)
+                                else runCatching{startService(Intent(this@AnnotateActivity,AnnotateService::class.java).setAction(AnnotateService.MUTE).putExtra(AnnotateService.ID,live.id))}
+                            }
+                            Action(stringResource(R.string.annotate_stop),::stop)
+                        }
                     }
                 }
             }
