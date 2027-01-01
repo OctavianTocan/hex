@@ -43,9 +43,12 @@ internal class KeyLook(private val context: Context) {
     var letters: Int
         get() = saved.getInt("letters", 100).coerceIn(SIZES)
         set(value) = change { putInt("letters", value.coerceIn(SIZES)) }
+    private val selectedFont get() = saved.getString("font", null).let { name -> KeyFont.entries.firstOrNull { it.name == name } }
     var font: KeyFont
-        get() = saved.getString("font", null).let { name -> KeyFont.entries.firstOrNull { it.name == name } } ?: earlierFont
+        get() = selectedFont ?: earlierFont
         set(value) = change { putString("font", value.name) }
+    /** Only the old, unmigrated phone-font choice still uses action rounding and the saved icon family to pick lettering. */
+    val legacyFontUsesStyle get() = selectedFont == null && saved.getBoolean("phoneFont", false)
     /** How heavy the letters on the keys are; 400 is regular. Kept as chosen when another font has no such weight. */
     var weight: Int
         get() = saved.getInt("weight", REGULAR).coerceIn(WEIGHTS)

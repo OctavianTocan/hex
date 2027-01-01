@@ -56,6 +56,7 @@ internal fun ThemePage(customize: () -> Unit) {
     val shade = Themes.shade(activity)
     val dark = shade == Shade.Dark || shade == Shade.Automatic && isSystemInDarkTheme()
     SettingTitle(R.string.own_theme, chosen, GoogleThemes.PHONE) { Themes.choose(activity, id = it) }
+    if(KeyLook(activity).phonePalette!=PhonePalette.Off)Label(stringResource(R.string.phone_palette_overrides_theme),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
     Shades(shade) { Themes.choose(activity, shade = it) }
     val all = Themes.all(activity)
     Card { Entry(stringResource(R.string.own_paint), value = all.firstOrNull { it.id == chosen }?.name.orEmpty() + "  ›", action = customize) }

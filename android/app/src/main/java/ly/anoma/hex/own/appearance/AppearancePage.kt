@@ -129,6 +129,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     val phone = remember(revision) { PhoneSample.from(look) }
+    val phoneControls = remember(revision) { PhoneControlAvailability.from(look) }
     val rails=remember(revision){RailSample.from(activity,typing,look)}
     val now = KeySample(ground, veil, borders, round, font, letters, corners, depth, icons, silhouette,
         spaceName, detail, intensity, gradient, hints, look.honeycomb, weight, scene, sceneSpeed, sceneStrength, scenePaused, sceneThrough, buddy, phone,rails)
@@ -222,11 +223,16 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (part) {
                         LookPart.Start -> {
-                            Card { Entry(stringResource(R.string.own_theme), value = Themes.name(activity) + "  ›", action = theme) }
+                            Card { Entry(stringResource(R.string.own_theme),
+                                note=if(phone.palette!=PhonePalette.Off)stringResource(R.string.phone_palette_overrides_theme)else null,
+                                value = Themes.name(activity) + "  ›", action = theme) }
                             for (item in LookPart.entries.drop(1)) {
                                 Card {
                                     val value = when (item) {
-                                        LookPart.Keys -> if (borders) stringResource(silhouette.title) else stringResource(R.string.own_bare)
+                                        LookPart.Keys -> {
+                                            val savedStyle=if (borders) stringResource(silhouette.title) else stringResource(R.string.own_bare)
+                                            if(phone.uniform)stringResource(R.string.phone_uniform_saved_style,savedStyle)else savedStyle
+                                        }
                                         LookPart.Letters -> font.title ?: stringResource(R.string.own_phone_font)
                                         LookPart.Background -> stringResource(listOf(R.string.own_background_plain,
                                             R.string.own_background_gradient, R.string.own_background_photo)[ground.ordinal]) +
@@ -245,13 +251,21 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                             Card {
                                 Entry(stringResource(R.string.key_color_link), stringResource(R.string.key_color_help), action = paint)
                             }
-                            KeyControls(look, borders, silhouette, round, corners, depth, detail, intensity,
+                            if(phone.uniform) Card {
+                                Entry(stringResource(R.string.phone_uniform_caps),stringResource(R.string.phone_uniform_saved_note),
+                                    value=stringResource(R.string.choice_on)+"  ›",action={edit(LookPart.Phone)})
+                            }
+                            KeyControls(look, phoneControls, borders, silhouette, round, corners, depth, detail, intensity,
                             { corners = it }, { detail = it }, { intensity = it },
                             { look.corners = corners }, { look.detail = detail }, { look.intensity = intensity })
                         }
                         LookPart.Letters -> {
                 Label(stringResource(R.string.own_icons), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
-                Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
+                if(phone.uniform&&phoneControls.baseIcons)Label(stringResource(R.string.phone_uniform_icons_legacy),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
+                else if(phone.icons&&!phone.uniform)Label(stringResource(R.string.phone_icons_base_note),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
+                ly.anoma.hex.Available(phoneControls.baseIcons,stringResource(R.string.phone_uniform_icons_locked)) {
+                    Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
+                }
                 Card { Entry(stringResource(R.string.phone_icons), stringResource(R.string.phone_icons_note),
                     value = stringResource(if(phone.icons) R.string.choice_on else R.string.choice_off), action = { edit(LookPart.Phone) }) }
                 ly.anoma.hex.Fold(R.string.own_font, font.title ?: stringResource(R.string.own_phone_font)) {
@@ -315,69 +329,86 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
 }
 
 @Composable
-private fun KeyControls(look: KeyLook, borders: Boolean, silhouette: Silhouette, round: Boolean, corners: Int,
+private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, borders: Boolean, silhouette: Silhouette, round: Boolean, corners: Int,
                         depth: Depth, detail: Int, intensity: Int, setCorners: (Int) -> Unit, setDetail: (Int) -> Unit,
                         setIntensity: (Int) -> Unit, saveCorners: () -> Unit, saveDetail: () -> Unit,
                         saveIntensity: () -> Unit) {
     ly.anoma.hex.Available(!look.honeycomb,stringResource(R.string.need_standard_keys)) {
-    ly.anoma.hex.Needs(borders,R.string.own_borders) {
-        SettingTitle(R.string.own_shape, silhouette, Silhouette.Classic) { look.silhouette = it }
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (row in Silhouette.entries.chunked(if (LocalDensity.current.fontScale > 1.15f) 2 else 4)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (cut in row) {
-                    val on = cut == silhouette
-                    val tint = colorResource(if (on) R.color.accent_ink else R.color.ink)
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(colorResource(if (on) R.color.accent else R.color.sheet))
-                        .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { look.silhouette = cut }.padding(vertical = 9.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Canvas(Modifier.size(24.dp, 28.dp)) {
-                            val path = android.graphics.Path()
-                            cut.trace(path, 0f, 0f, size.width, size.height)
-                            drawPath(path.asComposePath(), tint)
+        ly.anoma.hex.Available(phone.capStyle,stringResource(R.string.phone_uniform_shape_locked)) {
+            ly.anoma.hex.Needs(borders,R.string.own_borders) {
+                SettingTitle(R.string.own_shape, silhouette, Silhouette.Classic) { look.silhouette = it }
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (row in Silhouette.entries.chunked(if (LocalDensity.current.fontScale > 1.15f) 2 else 4)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (cut in row) {
+                            val on = cut == silhouette
+                            val tint = colorResource(if (on) R.color.accent_ink else R.color.ink)
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                .background(colorResource(if (on) R.color.accent else R.color.sheet))
+                                .selectable(on, enabled = ly.anoma.hex.LocalAvailable.current, role = Role.RadioButton) { look.silhouette = cut }.padding(vertical = 9.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Canvas(Modifier.size(24.dp, 28.dp)) {
+                                    val path = android.graphics.Path()
+                                    cut.trace(path, 0f, 0f, size.width, size.height)
+                                    drawPath(path.asComposePath(), tint)
+                                }
+                                Label(stringResource(cut.title), size = 13, inverted = on)
+                                if (cut == Silhouette.Classic) Label(stringResource(R.string.choice_default), size = 12, inverted = on, muted = !on)
+                            }
                         }
-                        Label(stringResource(cut.title), size = 13, inverted = on)
-                        if (cut == Silhouette.Classic) Label(stringResource(R.string.choice_default), size = 12, inverted = on, muted = !on)
+                    }
+                }
+            }
+        }
+        Card {
+            ly.anoma.hex.Available(phone.capStyle, stringResource(R.string.phone_uniform_borders_locked)) {
+                Toggle(stringResource(R.string.own_borders), "Draw a separate face behind each key.", borders, default = true) { look.borders = it }
+            }
+            // Standard caps have fixed corners, but the live editing keypad still reads this saved setting.
+            val cornerReason=if(phone.uniform)stringResource(R.string.phone_uniform_corners_unavailable)else "Turn on key borders and choose Classic to change corners."
+            ly.anoma.hex.Available(borders && silhouette == Silhouette.Classic,cornerReason) {
+                Rule()
+                if(phone.uniform)Label(stringResource(R.string.phone_uniform_corners_editing),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=16.dp,vertical=8.dp))
+                Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners, default = KeyLook.CORNERS, done = saveCorners)
+            }
+            Rule()
+            ly.anoma.hex.Available(phone.actionRounding, stringResource(R.string.phone_uniform_round_locked)) {
+                val roundNote = if (phone.uniform && phone.actionRounding) stringResource(R.string.phone_uniform_round_legacy)
+                else "Use rounded action keys even when letter keys have a different shape."
+                Toggle(stringResource(R.string.own_round), roundNote, round, default = true) { look.round = it }
+            }
+            if (borders && silhouette != Silhouette.Classic) {
+                Rule()
+                val name = when (silhouette) {
+                    Silhouette.Capsule -> R.string.own_shape_curve
+                    Silhouette.Bevel -> R.string.own_shape_cut
+                    Silhouette.Pixel -> R.string.own_shape_pixel_step
+                    Silhouette.Slash -> R.string.own_shape_slant
+                    Silhouette.Leaf -> R.string.own_shape_leaf_tip
+                    Silhouette.Shield -> R.string.own_shape_shield_tip
+                    Silhouette.Hexagon -> R.string.own_shape_hex_side
+                    else -> R.string.own_style_size
+                }
+                ly.anoma.hex.Available(phone.capStyle,stringResource(R.string.phone_uniform_shape_locked)) {
+                    key(silhouette) {
+                        Percent(name, detail, KeyLook.SHARES, setDetail, default = if (silhouette == Silhouette.Capsule) 100 else 50, done = saveDetail)
                     }
                 }
             }
         }
     }
-    Card {
-        Toggle(stringResource(R.string.own_borders), "Draw a separate face behind each key.", borders, default = true) { look.borders = it }
-        ly.anoma.hex.Available(borders && silhouette == Silhouette.Classic,"Turn on key borders and choose Classic to change corners.") {
-            Rule(); Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners, default = KeyLook.CORNERS, done = saveCorners)
-        }
-        Rule(); Toggle(stringResource(R.string.own_round), "Use rounded action keys even when letter keys have a different shape.", round, default = true) { look.round = it }
-        if (borders && silhouette != Silhouette.Classic) {
-            Rule()
-            val name = when (silhouette) {
-                Silhouette.Capsule -> R.string.own_shape_curve
-                Silhouette.Bevel -> R.string.own_shape_cut
-                Silhouette.Pixel -> R.string.own_shape_pixel_step
-                Silhouette.Slash -> R.string.own_shape_slant
-                Silhouette.Leaf -> R.string.own_shape_leaf_tip
-                Silhouette.Shield -> R.string.own_shape_shield_tip
-                Silhouette.Hexagon -> R.string.own_shape_hex_side
-                else -> R.string.own_style_size
+    ly.anoma.hex.Available(phone.capStyle,stringResource(R.string.phone_uniform_depth_locked)) {
+        ly.anoma.hex.Fold(R.string.own_depth, stringResource(depth.title)) {
+            ly.anoma.hex.Needs(borders,R.string.own_borders) {
+                Choice(Depth.entries.map { it.title }, depth.ordinal) { look.depth = Depth.entries[it] }
+                val finish = when (depth) {
+                    Depth.Flat -> R.string.own_key_tint
+                    Depth.Shadow -> R.string.own_shade_size
+                    Depth.Edge -> R.string.own_edge_size
+                    Depth.Outline -> R.string.own_line_size
+                    else -> R.string.key_strength
+                }
+                key(depth) { Card { Percent(finish, intensity, KeyLook.SHARES, setIntensity, default = if (depth == Depth.Flat) 0 else 50, done = saveIntensity) } }
             }
-            key(silhouette) {
-                Percent(name, detail, KeyLook.SHARES, setDetail, default = if (silhouette == Silhouette.Capsule) 100 else 50, done = saveDetail)
-            }
-        }
-    }
-    }
-    ly.anoma.hex.Fold(R.string.own_depth, stringResource(depth.title)) {
-        ly.anoma.hex.Needs(borders,R.string.own_borders) {
-        Choice(Depth.entries.map { it.title }, depth.ordinal) { look.depth = Depth.entries[it] }
-        val finish = when (depth) {
-            Depth.Flat -> R.string.own_key_tint
-            Depth.Shadow -> R.string.own_shade_size
-            Depth.Edge -> R.string.own_edge_size
-            Depth.Outline -> R.string.own_line_size
-            else -> R.string.key_strength
-        }
-        key(depth) { Card { Percent(finish, intensity, KeyLook.SHARES, setIntensity, default = if (depth == Depth.Flat) 0 else 50, done = saveIntensity) } }
         }
     }
 }

@@ -48,10 +48,14 @@ private val ROW = 56.dp
 internal fun BarPage(enabled: Boolean, revision: Int, editing: () -> Unit, arrange: () -> Unit) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
-    var shoulders by remember { mutableStateOf(look.shoulders) }
+    var shoulders by remember(revision) { mutableStateOf(look.shoulders) }
+    val shouldersAvailable=remember(revision){PhoneControlAvailability.from(look).shoulders}
     Card {
-        Toggle(stringResource(R.string.own_shoulders), stringResource(R.string.own_shoulders_detail), shoulders, default = true, noteLines = Int.MAX_VALUE) {
-            shoulders = it; look.shoulders = it
+        ly.anoma.hex.Available(shouldersAvailable, stringResource(R.string.phone_shoulders_locked)) {
+            Toggle(stringResource(R.string.own_shoulders), stringResource(R.string.own_shoulders_detail),
+                shoulders, default = true, noteLines = Int.MAX_VALUE) {
+                shoulders = it; look.shoulders = it
+            }
         }
         ly.anoma.hex.Rule()
         ly.anoma.hex.Entry(stringResource(R.string.own_editing_row), stringResource(R.string.settings_editing_row_note),

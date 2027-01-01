@@ -55,3 +55,18 @@ internal data class PhoneSample(val palette:PhonePalette=PhonePalette.Off,val un
             look.phoneCornerLanguage,look.phoneRoundedTop,look.phoneEmojiSearchFirst,look.phoneIcons)
     }
 }
+
+/** Settings availability follows the existing effective rendering, not the mere selection of any phone option.
+ * Old inferred fonts and the separate editing keyboard still have readers of some saved choices. */
+internal data class PhoneControlAvailability(
+    val uniform:Boolean, val legacyFont:Boolean, val savedRound:Boolean, val savedIcons:Icons, val roundedTop:Boolean
+) {
+    val capStyle get() = !uniform
+    val actionRounding get() = !uniform || (legacyFont && savedIcons == Icons.Google)
+    val baseIcons get() = !uniform || (legacyFont && savedRound)
+    val shoulders get() = !roundedTop
+
+    companion object {
+        fun from(look:KeyLook) = PhoneControlAvailability(look.phoneUniformCaps,look.legacyFontUsesStyle,look.round,look.icons,look.phoneRoundedTop)
+    }
+}
