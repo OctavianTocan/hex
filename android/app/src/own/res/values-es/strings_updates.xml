@@ -1,0 +1,30 @@
+<resources>
+    <string name="own_update_title">Hay una nueva versión disponible</string>
+    <string name="own_update_do">Actualizar</string>
+    <string name="own_update_later">Omitir por ahora</string>
+    <string name="own_update_again">Volver a intentar</string>
+    <string name="own_update_loading">Descargando, %1$d%%</string>
+    <string name="own_update_downloading">Descargando</string>
+    <string name="own_update_let">Permitir actualizaciones</string>
+    <string name="own_update_allow">Android necesita que permitas a H4X instalar sus propias actualizaciones.</string>
+    <string name="own_update_offline">Se ha detenido la descarga. ¿Tiene conexión el teléfono?</string>
+    <string name="own_update_full">El almacenamiento del teléfono está lleno.</string>
+    <string name="own_update_failed">Android no la ha instalado.</string>
+    <string name="own_update_strip">Hay una nueva versión de H4X</string>
+    <string name="own_update_auto">Actualizar automáticamente</string>
+    <string name="own_update_auto_note">Con Wi-Fi, mientras no usas el teléfono</string>
+    <string name="own_update_check">Buscar actualizaciones</string>
+    <string name="own_update_version">Versión %1$s</string>
+    <string name="own_update_checking">Comprobando</string>
+    <string name="own_update_current">Al día</string>
+    <string name="own_update_available">Actualización disponible</string>
+    <string name="own_update_unknown">Sin conexión</string>
+    <string name="own_update_closes">Instalando. H4X se cierra al terminar. Ábrelo de nuevo entonces.</string>
+    <string name="own_update_slow">Android sigue comprobando la nueva versión. Si no pasa nada, vuelve a intentarlo.</string>
+    <string name="own_update_brought">Novedades de H4X</string>
+    <string name="own_update_go_on">Continuar</string>
+    <string name="own_broken_title">H4X no se ha abierto</string>
+    <string name="own_broken_note">Se ha cerrado dos veces al iniciar. Es posible que el teclado siga funcionando. Si hay una nueva versión que lo solucione, aparecerá aquí.</string>
+    <string name="own_broken_open">Volver a abrir H4X</string>
+    <string name="own_update_recording">H4X está grabando. Finaliza primero la grabación y después actualiza.</string>
+</resources>
