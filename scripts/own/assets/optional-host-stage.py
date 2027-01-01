@@ -32,6 +32,9 @@ LEDGER_MEMBER = 'ledger.json'
 V3_BYTES = 230_405_022
 RATE = 2 * 1024 * 1024
 CHUNK_LIMIT = 20 * 1024 * 1024
+# Consecutive host-pressure pauses only make our own read cadence slower.
+# Never compensate or hurry to catch up after a pause.
+PACE_FACTOR = 1.0
 
 
 def require(condition, detail):
@@ -167,12 +170,14 @@ def preflight(create=False):
 
 
 def pause_guard():
+    global PACE_FACTOR
     try:
         return pressure()
     except ValueError as spike:
         # Stop all external reads/writes. Only sample /proc while the
         # shared host settles. Never resume on a single transient low sample.
-        print(f'Pausing protected external I/O: {spike}', file=sys.stderr, flush=True)
+        PACE_FACTOR = max(0.125, PACE_FACTOR * 0.5)
+        print(f'Pausing protected external I/O: {spike}; read pacing factor now {PACE_FACTOR}', file=sys.stderr, flush=True)
         until = time.monotonic() + 180
         quiet = 0
         while time.monotonic() < until:
@@ -196,7 +201,7 @@ class Pacer:
 
     def tick(self, rate=None):
         # Never catch up with a burst after pause or SSH backpressure.
-        self.next = max(self.next, time.monotonic()) + 1 / (rate or self.rate)
+        self.next = max(self.next, time.monotonic()) + 1 / ((rate or self.rate) * PACE_FACTOR)
         time.sleep(max(0, self.next - time.monotonic()))
         self.count += 1
         if self.count % 16 == 0:
@@ -221,7 +226,7 @@ def files_under(base, rate):
 
 
 def exact_files(base):
-    return {name for name, _ in files_under(base, 64)}
+    return {name for name, _ in files_under(base, 32)}
 
 
 def file_identity(path, device):
@@ -334,10 +339,10 @@ def verify_old(device):
     for subdir in ('v1','v1/tonette','v2','v2/tonette'):
         directory(TARGET/'assets'/subdir,device)
     receipt=OldReceipt(routes,index,device)
-    pace=Pacer(16);fresh=0;reused=0
+    pace=Pacer(8);fresh=0;reused=0
     for path, row in sorted(routes.items()):
         prior=receipt.rows.get(path)
-        pace.tick(64 if prior is not None else 16)
+        pace.tick(32 if prior is not None else 8)
         p=TARGET/'assets'/path[1:]
         before=file_identity(p,device)
         if prior is not None and prior['identity']==before:
@@ -352,7 +357,7 @@ def verify_old(device):
     # Final paced enumeration also rechecks metadata, not just filenames.
     # Any path that changed since the preceding pass gets a full fresh hash.
     seen=set()
-    for path,p in files_under(TARGET/'assets',64):
+    for path,p in files_under(TARGET/'assets',32):
         require(path in routes and path not in seen,'unexpected old asset')
         seen.add(path);prior=receipt.rows[path];before=file_identity(p,device)
         if prior['identity']==before:continue
