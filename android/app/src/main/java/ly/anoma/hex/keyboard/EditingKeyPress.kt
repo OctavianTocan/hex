@@ -116,12 +116,8 @@ internal class SpacePress(private val plane: KeyPlaneView) : View.OnTouchListene
             MotionEvent.ACTION_CANCEL -> {
                 if (v !== heldSpaceKey) return true
                 plane.roll.up(v)
-                val dictating = talkingSpace
+                // Relinquish this pointer without stopping the accepted recording.
                 reset()
-                if (dictating) {
-                    // As the Hex key's: the keyboard going away under the finger finishes, a cancel with it up discards.
-                    if (DictationField.cancelledHoldFinishes(plane.ime.isInputViewShown && plane.isShown)) plane.ime.finishSpeech() else plane.ime.cancelSpeech()
-                }
             }
         }
         return true

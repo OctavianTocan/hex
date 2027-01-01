@@ -7,7 +7,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import ly.anoma.hex.R
 
-/** Quick Settings: starts an annotation from any app, also where no keyboard is open, and stops it. Both happen in [AnnotateActivity]. */
+/** Quick Settings: starts an annotation from any app, also where no keyboard is open, and stops it. Uses the direct recorder launch when native consent is required. */
 class AnnotateTile : TileService() {
     override fun onStartListening() {
         super.onStartListening()
@@ -24,7 +24,9 @@ class AnnotateTile : TileService() {
         if (isLocked) unlockAndRun(::open) else open()
     }
     private fun open() {
-        val intent = Intent(this, AnnotateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).setAction(AnnotateLink.next)
+        val live=AnnotateLink.live
+        if(live!=null){if(!live.writing)runCatching{startService(Intent(this,AnnotateService::class.java).setAction(AnnotateService.STOP))};return}
+        val intent=RecorderLauncher.intent(this,RecorderLauncher.Kind.Annotate)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
             startActivityAndCollapse(PendingIntent.getActivity(this, 4, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         else @Suppress("DEPRECATION") startActivityAndCollapse(intent)

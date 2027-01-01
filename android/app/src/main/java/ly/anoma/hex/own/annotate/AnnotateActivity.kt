@@ -1,13 +1,9 @@
 package ly.anoma.hex.own
 
-import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
-import android.media.projection.MediaProjectionConfig
-import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,7 +12,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -48,79 +43,21 @@ import ly.anoma.hex.keyboard.hexClip
 class AnnotateActivity : ComponentActivity() {
     private val store by lazy { AnnotateStore(this) }
     private var shown by mutableStateOf<String?>(null)
-    private var explain by mutableStateOf(false)
-    /** Waits for the switch in Android's settings. */
-    private var over by mutableStateOf(false)
-    private var refused by mutableIntStateOf(0)
-    private var app: String? = null
-    private var anywhere=false
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ask(again = true) }
-    private val screen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
-        val consent = answer.data
-        if (answer.resultCode != RESULT_OK || consent == null) { refused = R.string.annotate_no_screen; return@registerForActivityResult }
-        if(anywhere){AnywhereDock.mark(this,AnywhereAction.Annotate);AnywhereLink.pending()}
-        runCatching {
-            startForegroundService(Intent(this, AnnotateService::class.java).setAction(AnnotateService.START).putExtra(AnnotateService.CONSENT, consent).putExtra(AnnotateService.APP, app))
-        }.onSuccess { if(anywhere){anywhere=false;AnywhereLink.panel(this,false)};moveTaskToBack(true) }.onFailure { refused = R.string.meeting_not_started }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        shown = savedInstanceState?.getString("shown")
-        over = savedInstanceState?.getBoolean("over") == true
-        app = savedInstanceState?.getString("app")
-        anywhere=savedInstanceState?.getBoolean("anywhere")==true
+        if(savedInstanceState==null&&redirectStart(intent))return
+        enableEdgeToEdge();shown=savedInstanceState?.getString("shown")
         setContent { HexTheme { Screen() } }
         if (savedInstanceState == null) act(intent)
     }
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); act(intent) }
-    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("shown", shown); out.putBoolean("over", over); out.putString("app", app);out.putBoolean("anywhere",anywhere) }
-    override fun onStart(){super.onStart();if(anywhere)AnywhereLink.panel(this,true)}
-    override fun onStop(){AnywhereLink.panel(this,false);super.onStop()}
-    override fun onDestroy(){AnywhereLink.panel(this,false);super.onDestroy()}
-    override fun onResume() { super.onResume(); if (over && Settings.canDrawOverlays(this)) { over = false; ask() } }
-
-    private fun act(intent: Intent) {
-        when (intent.action) {
-            // Coming back to this screen from the recent apps brings the old intent along: that is no tap.
-            START -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
-                anywhere=intent.getBooleanExtra(AnywhereService.FROM,false);if(anywhere)AnywhereLink.panel(this,true)
-                app = intent.getStringExtra(APP)?.let { name -> runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString() }.getOrNull() }
-                ask()
-            }
-            STOP -> stop()
-            LOOK -> shown = intent.getStringExtra(AnnotateService.ID)
-        }
-        intent.action = null
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); if(!redirectStart(intent))act(intent) }
+    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out);out.putString("shown",shown) }
+    private fun redirectStart(intent:Intent):Boolean {
+        if(intent.action!=START||intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY!=0)return false
+        intent.action=null;RecorderLauncher.open(this,RecorderLauncher.Kind.Annotate,intent.getBooleanExtra(AnywhereService.FROM,false),intent.getStringExtra(APP));finish();return true
     }
-    private fun stop() { shown = AnnotateLink.live?.id; runCatching { startService(Intent(this, AnnotateService::class.java).setAction(AnnotateService.STOP)) } }
-
-    /** Says once what is kept, then asks for what is missing, one after the other, and last for the screen. */
-    private fun ask(again: Boolean = false) {
-        refused = 0
-        if (AnnotateLink.live != null) return
-        shown = null
-        if (!store.told) { explain = true; return }
-        val wanted = buildList {
-            add(Manifest.permission.RECORD_AUDIO)
-            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-        }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (wanted.isNotEmpty() && !again) return permission.launch(wanted.toTypedArray())
-        refused = when {
-            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> R.string.annotate_no_microphone
-            !AnnotateService.visible(this) -> R.string.annotate_no_notification
-            filesDir.usableSpace < MeetingRules.START_ROOM -> R.string.meeting_no_room
-            else -> 0
-        }
-        if (refused != 0) return
-        if (!Settings.canDrawOverlays(this)) { over = true; return }
-        val manager = getSystemService(MediaProjectionManager::class.java)
-        runCatching {
-            // The pen draws over whatever is in front, so it has to be the whole screen and not one app.
-            screen.launch(if (Build.VERSION.SDK_INT >= 34) manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()) else manager.createScreenCaptureIntent())
-        }.onFailure { refused = R.string.annotate_no_screen }
-    }
+    private fun act(intent:Intent){when(intent.action){STOP->stop();LOOK->shown=intent.getStringExtra(AnnotateService.ID)};intent.action=null}
+    private fun stop(){shown=AnnotateLink.live?.id;runCatching{startService(Intent(this,AnnotateService::class.java).setAction(AnnotateService.STOP))}}
 
     @Composable private fun Screen() {
         val live = AnnotateLink.live
@@ -133,34 +70,20 @@ class AnnotateActivity : ComponentActivity() {
             during = live?.id
         }
         val open = all.firstOrNull { it.id == shown && it.summary != null }
-        BackHandler(open != null || explain) { if (explain) explain = false else shown = null }
+        BackHandler(open != null) { shown = null }
         Column(Modifier.fillMaxSize().background(colorResource(R.color.page)).safeDrawingPadding().verticalScroll(rememberScrollState())
             .padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (open != null) return@Column Detail(open) { shown = null; again++ }
             Label(stringResource(R.string.annotations), size = 26, weight = FontWeight.SemiBold)
-            if (explain) Card {
-                Entry(stringResource(R.string.annotate_tell), stringResource(R.string.annotate_tell_note))
-                Rule()
-                Action(stringResource(R.string.annotate_told)) { store.told = true; explain = false; ask() }
-            }
             Card {
                 when {
-                    live == null -> Entry(stringResource(R.string.annotate_start), stringResource(R.string.annotate_start_note), action = { app = null; ask() })
+                    live == null -> Entry(stringResource(R.string.annotate_start), stringResource(R.string.annotate_start_note), action = { RecorderLauncher.open(this@AnnotateActivity,RecorderLauncher.Kind.Annotate) })
                     live.writing -> Entry(stringResource(R.string.annotate_writing), stringResource(R.string.annotate_writing_note), value = "")
                     else -> {
                         Entry(stringResource(R.string.annotate_recording), stringResource(R.string.annotate_recording_note), value = "")
                         Action(stringResource(R.string.annotate_stop), ::stop)
                     }
                 }
-            }
-            if (over) Card {
-                Entry(stringResource(R.string.annotate_over), stringResource(R.string.annotate_over_note), value = "")
-                Action(stringResource(R.string.annotate_over_open)) { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
-            }
-            if (refused != 0) Card {
-                Entry(stringResource(refused))
-                if (refused == R.string.annotate_no_microphone || refused == R.string.annotate_no_notification)
-                    Action(stringResource(R.string.setup_settings)) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
             }
             val rest = all.filter { it.id != live?.id && it.id != during }
             if (rest.isNotEmpty()) Card {

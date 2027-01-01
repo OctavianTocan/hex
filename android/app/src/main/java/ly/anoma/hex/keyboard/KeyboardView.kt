@@ -83,14 +83,14 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private fun floatStatus(next: SpeechPhase) {
         val anywhere=ly.anoma.hex.own.AnywhereLink
         val shared = anywhere.owns(ime) && next != SpeechPhase.Idle
-        if (!shared && (!moves.floatingVoice || anywhere.enabled)) { floating?.dismiss(); floating = null; return }
+        if (anywhere.keyboardExternalControls && next==SpeechPhase.Idle || !shared && (!moves.floatingVoice || anywhere.enabled)) { floating?.dismiss(); floating = null; return }
         val control = floating ?: FloatingDictation(this, ime, ::floatingChanged, global={anywhere.owns(ime)&&phase!=SpeechPhase.Idle}) {
             !choosing && !searchingEmoji && !asking && !strip.interactingMic && audioAttachment == null &&
                 reading == null && meeting == null
         }.also { floating = it }
         control.status(next)
     }
-    fun refreshFloating() = floatStatus(phase)
+    fun refreshFloating(){floatStatus(phase);strip.externalControlsChanged()}
     /** What is said, over the keys while it is said. */
     private val live = LiveWords(context, keys) { strip.panel(true, minimized = true) }
     private var panel = false
@@ -488,7 +488,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private var meeting: ly.anoma.hex.own.MeetingBar? = null
     /** The meeting that records, in the strip's place for a moment. False while something else has that place. */
     fun showMeeting(): Boolean {
-        if (strip.recording || asking) return false
+        if (strip.recording || asking || ly.anoma.hex.own.MeetingLink.live?.controlsVisible==true) return false
         freeStrip(); closeEmoji(); clearPreviews()
         meeting = ly.anoma.hex.own.MeetingBar(ime, ::freeStrip).also { takeStrip(it) }
         return true

@@ -32,7 +32,7 @@ import ly.anoma.hex.own.MeetingRules.RATE
 import ly.anoma.hex.speech.SpeechModel
 import org.json.JSONObject
 
-/** Records an annotation: pictures of the screen, what is drawn on it, and the voice. It starts only from [AnnotateActivity], after
+/** Records an annotation: pictures of the screen, what is drawn on it, and the voice. It starts only from [RecorderLaunchActivity], after
  * a tap and Android's own question, and its pill and its notification are there for as long as it records. The words are written
  * while somebody still speaks, so little is left to do at the end. */
 class AnnotateService : Service(), AnnotatePen.Told {

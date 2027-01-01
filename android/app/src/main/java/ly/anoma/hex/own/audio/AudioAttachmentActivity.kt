@@ -68,7 +68,7 @@ class AudioAttachmentActivity : ComponentActivity() {
         }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (wanted.isNotEmpty()) { permissions.launch(wanted.toTypedArray()); return }
         if (!AudioAttachmentService.visible(this)) { problem = R.string.meeting_no_notification; return }
-        if (MeetingLink.live != null || AnnotateLink.live != null || AudioAttachmentLink.busy) { problem = R.string.audio_busy; return }
+        if (AnywhereLink.detachedRecording || MeetingLink.live != null || AnnotateLink.live != null || AudioAttachmentLink.busy) { problem = R.string.audio_busy; return }
         if(anywhere){AnywhereDock.mark(this,AnywhereAction.Audio);AnywhereLink.pending()}
         if (AudioAttachmentLink.begin(this) == null) problem = R.string.audio_foreground_failed
     }

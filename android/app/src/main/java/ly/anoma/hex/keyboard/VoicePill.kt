@@ -148,6 +148,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         if (rightIcon.layoutParams.width != glyph) rightIcon.layoutParams = LayoutParams(glyph, glyph, Gravity.CENTER)
         rightIcon.processing(processing)
         rightKey.isEnabled = !processing
+        externalControlsChanged()
         rightKey.contentDescription = context.getString(when {
             idle -> R.string.keyboard_hex
             processing -> R.string.h4x_finishing
@@ -155,6 +156,8 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         })
         settle()
     }
+
+    fun externalControlsChanged(){rightKey.visibility=if(phase==SpeechPhase.Idle&&ly.anoma.hex.own.AnywhereLink.keyboardExternalControls)INVISIBLE else VISIBLE}
 
     fun undo(offered: Boolean) { canUndo = offered; settle() }
     fun completed() = scope.completed(light)

@@ -1040,10 +1040,17 @@ class InsertionTest {
         field.started()
         assertFalse(field.takes(spoken, connected = true, secure = false))
     }
-    @Test fun aHoldCutShortByTheKeyboardHidingFinishes() {
-        assertTrue(DictationField.cancelledHoldFinishes(keyboardShown = false))
-        // A cancel with the keyboard still up discards the hold's dictation, as before.
-        assertFalse(DictationField.cancelledHoldFinishes(keyboardShown = true))
+    @Test fun hidingTheKeyboardSelectsAContinuationSurfaceWithoutRetiringTheField() {
+        val field=DictationField();field.started();val original=field.current
+        assertEquals(KeyboardContinuation.Surface.Keyboard,KeyboardContinuation.surface(true,true,true,true))
+        assertEquals(KeyboardContinuation.Surface.Floating,KeyboardContinuation.surface(true,false,true,true))
+        assertEquals(KeyboardContinuation.Surface.Notification,KeyboardContinuation.surface(true,false,false,true))
+        assertTrue(field.takes(original,connected=true,secure=false))
+        field.started()
+        assertFalse(field.takes(original,connected=true,secure=false))
+        assertEquals(KeyboardContinuation.Surface.Floating,KeyboardContinuation.surface(true,false,true,true))
+        assertEquals(KeyboardContinuation.Surface.Unavailable,KeyboardContinuation.surface(true,false,false,false))
+        assertEquals(KeyboardContinuation.Surface.None,KeyboardContinuation.surface(false,false,true,true))
     }
     @Test fun aDictationWhoseFieldWentIsOfferedOnlyInTheSameApp() {
         val field = DictationField()

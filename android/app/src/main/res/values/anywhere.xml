@@ -5,7 +5,7 @@
     <string name="anywhere_hide">Hide floating menu</string>
     <string name="anywhere_notification">Your floating shortcuts are available. Hide them whenever you want.</string>
     <string name="anywhere_close_menu">Close shortcuts</string>
-    <string name="anywhere_permissions_note">A floating menu summoned by you, never opened automatically. Tap to choose a shortcut; recording starts only through that feature’s normal consent and controls.</string>
+    <string name="anywhere_permissions_note">A floating menu summoned by you, never opened automatically. Tap to see the shortcuts, or hold and slide to choose one. Recording starts only through that feature’s normal consent and controls.</string>
     <string name="anywhere_overlay">Allow the floating menu</string>
     <string name="anywhere_overlay_note">Android asks if H4X may draw its small control over other apps.</string>
     <string name="anywhere_notifications">Allow visible notification</string>
@@ -13,16 +13,19 @@
     <string name="anywhere_tile">Add Quick Settings tile</string>
     <string name="anywhere_tile_note">Use Quick Settings edit to add H4X Anywhere and show or hide the menu from any app.</string>
     <string name="anywhere_shortcuts">Radial shortcuts</string>
-    <string name="anywhere_move_note">Hold or deliberately drag the floating button to move it. Tap to open or close the shortcuts; tap outside to close. Recording controls keep the same position.</string>
-    <string name="anywhere_scratchpad">Scratchpad</string>
-    <string name="anywhere_scratchpad_note">Your private text here. Copy it explicitly when you’re ready.</string>
-    <string name="anywhere_write_hint">Type or dictate something…</string>
+    <string name="anywhere_move_note">Drag the button immediately to move it. Tap to open or close the shortcuts, or hold still, slide to an action and lift to choose it. Lift away from the actions to cancel. Recording controls keep the same position.</string>
     <string name="anywhere_copy">Copy</string>
-    <string name="anywhere_clear">Clear</string>
-    <string name="anywhere_dictate_ready">Microphone ready. Tap Dictate to start.</string>
     <string name="anywhere_launch_failed">Could not open that shortcut. Try again from the floating menu.</string>
     <string name="anywhere_size">Floating menu size</string>
     <string name="anywhere_reset_position">Reset floating menu position</string>
     <string name="anywhere_window_failed">Could not show the floating menu. Check the overlay and notification permissions, then try again.</string>
     <string name="anywhere_annotation_saving">Saving your previous annotation. Try again in a moment.</string>
+    <string name="recorder_starting">Starting recording…</string>
+    <string name="anywhere_result_switch">Tap the text to switch transcript version.</string>
+    <string name="anywhere_dictation_result">Dictation ready to copy</string>
+    <string name="anywhere_dictation_protected">Dictation is unavailable in this protected field.</string>
+    <string name="anywhere_dictation_notification">Dictation is ready. Copy it from its notification.</string>
+    <string name="anywhere_dictation_stopped">Dictation was stopped because its controls were no longer available.</string>
+    <string name="keyboard_continuation_unavailable">Dictation needs a visible microphone session and recording controls. Allow notifications or floating controls, then try again.</string>
+    <string name="keyboard_continuation_stopped">Dictation stopped because microphone access or safe recording controls were no longer available.</string>
 </resources>

@@ -62,7 +62,7 @@ def secondary_routes(overrides=None):
         'keyboard/ReadBar.kt': ('PhoneGlyphView(context)', 'pauseIcon.show(if (paused) R.drawable.ic_own_play else R.drawable.ic_own_pause)'),
         'keyboard/ClipboardPage.kt': ('PhoneGlyphView(context,R.drawable.ic_own_more)', 'contentDescription = s(R.string.clip_actions)', 'holding = if (held) null else item.text; redraw()'),
         'keyboard/PlaneHoneycomb.kt': ('glyph=if(look.phoneIcons && page.enter.label==null) actionIcon(page.enter.action) else null', 'ime.engine.enter()', 'actionColors(it,page)'),
-        'own/anywhere/AnywhereWindow.kt': ('PhoneGlyphView(context,action.icon)', 'bodyView.show(if(expanded)R.drawable.ic_cancel else R.drawable.ic_own_anywhere)', 'PhoneGlyphView(context,action.icon)'),
+        'own/anywhere/AnywhereWindow.kt': ('PhoneGlyphView(context,action.icon)', 'private fun bodyGlyph(semantic:Int)=PhoneGlyphView(context,semantic)', 'PhoneGlyphView(context,action.icon)'),
         'own/annotate/AnnotatePen.kt': ('PhoneGlyphView(context,R.drawable.ic_own_annotate)', 'PhoneGlyphView(context,R.drawable.ic_undo)', 'PhoneGlyphView(context,R.drawable.ic_delete)'),
         'own/meeting/MeetingBar.kt': ('PhoneGlyphView(context,R.drawable.ic_own_stop)', 'pauseIcon.show(if (live?.manual == true) R.drawable.ic_own_play else R.drawable.ic_own_pause)'),
         'own/recording/RecorderDock.kt': ('PhoneGlyphView(context,R.drawable.ic_cancel)', 'PhoneGlyphView(context,R.drawable.ic_own_stop)', 'pauseIcon.show(if(manual)R.drawable.ic_own_play else R.drawable.ic_own_pause)', 'semanticIndicator=icon;val resolved=icon?.let(iconLook::phoneIcon)', 'indicator(semanticIndicator)'),

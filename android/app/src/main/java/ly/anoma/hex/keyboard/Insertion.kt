@@ -74,8 +74,6 @@ internal class DictationField {
          * a password field. */
         fun offersKept(keptApp: String?, app: String?, secure: Boolean) = keptApp != null && keptApp == app && !secure
 
-        /** A hold on the Hex key that Android cancelled: the keyboard going away under the finger finishes the dictation,
-         * as the hide itself does; a cancel with the keyboard still up discards it. */
-        fun cancelledHoldFinishes(keyboardShown: Boolean) = !keyboardShown
+
     }
 }
