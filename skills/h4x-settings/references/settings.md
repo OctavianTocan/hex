@@ -286,7 +286,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `dictation.custom_vocabulary` | `true` or `false` | `false` |  |
 | `dictation.vocabulary` | a list of names and terms. It replaces your list |  | Needs custom_vocabulary |
 | `dictation.learn_from_fixes` | `true` or `false` | `false` |  |
-| `dictation.faster_english` | `true` or `false` | `false` | Used once its model is downloaded in Labs, and only with listen_for_language = false or English as the language |
+| `dictation.faster_english` | `true` or `false` | `false` | Used once its model is downloaded in Advanced recognition, and only with listen_for_language = false or English as the language |
 | `dictation.pick_english_model` | `true` or `false` | `false` |  |
 | `dictation.signature` | `true` or `false` | `false` |  |
 | `dictation.signature_text` | one line of text |  | Needs signature |

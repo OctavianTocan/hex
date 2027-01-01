@@ -1,0 +1,235 @@
+setting path	page	section	reason
+keyboard.layout	Layout		Pick actual key language and language-specific layout before physical appearance.
+keyboard.second_language	Keyboard		Pick actual key language and language-specific layout before physical appearance.
+keyboard.height	Height		Current keyboard geometry and dependent options.
+keyboard.custom_height	Height		Current keyboard geometry and dependent options.
+keyboard.custom_height_percent	Height		Current keyboard geometry and dependent options.
+keyboard.number_row	Keyboard		Select which physical keys and secondary symbols appear.
+keyboard.letter_symbols	KeyArrangement		Select which physical keys and secondary symbols appear.
+keyboard.local_currency	KeyArrangement		Pick actual key language and language-specific layout before physical appearance.
+keyboard.split_unfolded	KeyArrangement		Current keyboard geometry and dependent options.
+keyboard.swiftkey_layout	Layout		Pick actual key language and language-specific layout before physical appearance.
+keyboard.compact_german	Layout		Pick actual key language and language-specific layout before physical appearance.
+keyboard.hungarian_qwerty	Layout		Pick actual key language and language-specific layout before physical appearance.
+keyboard.arabic_layout	Layout		Pick actual key language and language-specific layout before physical appearance.
+keyboard.korean_layout	Layout		Pick actual key language and language-specific layout before physical appearance.
+keyboard.side_key	KeyArrangement		Select which physical keys and secondary symbols appear.
+keyboard.voice_key	KeyArrangement		Select which physical keys and secondary symbols appear.
+keyboard.one_handed	KeyArrangement		Current keyboard geometry and dependent options.
+keyboard.honeycomb	KeyArrangement		Current keyboard geometry and dependent options.
+top_bar.tools	Bar		Control which keyboard actions are shown and where.
+top_bar.order	BarTools		Control which keyboard actions are shown and where.
+top_bar.tools_between_words	Bar		Control which keyboard actions are shown and where.
+top_bar.clipboard_keys	Bar		Control which keyboard actions are shown and where.
+top_bar.microphone_left	Bar		Control which keyboard actions are shown and where.
+top_bar.volume_in_menu	Bar		Control which keyboard actions are shown and where.
+top_bar.rounded_corners	Bar		Control which keyboard actions are shown and where.
+editing_toolbar.enabled	Editing		Configure cursor and editing controls together.
+editing_toolbar.order	Editing		Configure cursor and editing controls together.
+editing_toolbar.height	Editing		Configure cursor and editing controls together.
+editing_toolbar.repeat_arrows	Editing		Configure cursor and editing controls together.
+editing_toolbar.join	Scene	Editing-bar join	Configure cursor and editing controls together.
+voice_bar.from_menu	VoiceBehavior		Controls the dedicated voice-only bar, not recognition.
+voice_bar.open_first	VoiceBehavior		Controls the dedicated voice-only bar, not recognition.
+voice_bar.editing_toolbar	VoiceBehavior		Controls the dedicated voice-only bar, not recognition.
+voice_bar.tools	VoiceBehavior		Controls the dedicated voice-only bar, not recognition.
+voice_bar.suggestions	VoiceBehavior		Controls the dedicated voice-only bar, not recognition.
+typing.autocorrect	Typing		Controls how typed text and punctuation are corrected.
+typing.check_sentence	Typing		Controls how typed text and punctuation are corrected.
+typing.mark_corrections	Typing		Controls how typed text and punctuation are corrected.
+typing.auto_capitals	Typing		Controls how typed text and punctuation are corrected.
+typing.marks_join_word	Typing		Controls how typed text and punctuation are corrected.
+typing.space_after_marks	Typing		Controls how typed text and punctuation are corrected.
+typing.closing_quote_joins_word	Typing		Controls how typed text and punctuation are corrected.
+typing.smart_quotes	Typing		Controls how typed text and punctuation are corrected.
+accuracy.spatial	Accuracy		Controls interpretation and fit; dependent on spatial analysis.
+accuracy.adaptive_touch	Accuracy		Controls interpretation and fit; dependent on spatial analysis.
+accuracy.improve_fit	Accuracy		Controls interpretation and fit; dependent on spatial analysis.
+accuracy.looser_fast_taps	Accuracy		Controls interpretation and fit; dependent on spatial analysis.
+accuracy.letters_as_spaces	Accuracy		Controls interpretation and fit; dependent on spatial analysis.
+accuracy.shifted_words	Accuracy		Controls interpretation and fit; dependent on spatial analysis.
+learning.how_you_write	Vocabulary		Consent and learned text together, not a reset-only settings page.
+learning.new_words	Vocabulary		Consent and learned text together, not a reset-only settings page.
+suggestions.swear_words	Suggestions		Word and emoji offers.
+suggestions.emoji	Suggestions		Word and emoji offers.
+suggestions.emoji_search	Suggestions		Word and emoji offers.
+suggestions.emoji_favourites	Suggestions		Word and emoji offers.
+suggestions.copied_text	Clipboard		Context permission and sensitive suggestion consent together; link from Suggestions.
+suggestions.password_manager	Clipboard		Context permission and sensitive suggestion consent together; link from Suggestions.
+suggestions.next_key	Suggestions		Independent opt-in and appearance choices, actual preview.
+suggestions.next_key_shape	NextKey		Independent opt-in and appearance choices, actual preview.
+suggestions.next_key_color	NextKey		Independent opt-in and appearance choices, actual preview.
+suggestions.next_key_motion	NextKey		Independent opt-in and appearance choices, actual preview.
+suggestions.next_key_strength	NextKey		Independent opt-in and appearance choices, actual preview.
+suggestions.prediction_model	PredictionModel		Actual selected/usable role model; model overview cross-link.
+ghost_text.enabled	Phrases		One feature with its activation, model, timing and appearance.
+ghost_text.source	Phrases		One feature with its activation, model, timing and appearance.
+ghost_text.words	Phrases		One feature with its activation, model, timing and appearance.
+ghost_text.confidence	Phrases		One feature with its activation, model, timing and appearance.
+ghost_text.delay	Phrases		One feature with its activation, model, timing and appearance.
+ghost_text.opacity	Phrases		One feature with its activation, model, timing and appearance.
+ghost_text.make_room	Phrases		One feature with its activation, model, timing and appearance.
+ghost_text.at_rest	Phrases		One feature with its activation, model, timing and appearance.
+ghost_text.sentence_starts	Phrases		One feature with its activation, model, timing and appearance.
+ghost_text.space_accepts	Phrases		One feature with its activation, model, timing and appearance.
+ghost_text.space_hint	Phrases		One feature with its activation, model, timing and appearance.
+gestures.swipe_typing	Gestures		Controls deliberate physical actions; advanced exact timing together.
+gestures.delete_swiped_letters	Gestures		Controls deliberate physical actions; advanced exact timing together.
+gestures.hold_delete_words	Gestures		Controls deliberate physical actions; advanced exact timing together.
+gestures.hold_delete_delay	Gestures		Controls deliberate physical actions; advanced exact timing together.
+gestures.hold_delete_speedup	Gestures		Controls deliberate physical actions; advanced exact timing together.
+gestures.swipe_clear	Gestures		Controls deliberate physical actions; advanced exact timing together.
+gestures.slide_delete	Gestures		Controls deliberate physical actions; advanced exact timing together.
+gestures.word_snap	Gestures		Controls deliberate physical actions; advanced exact timing together.
+gestures.slide_delete_step	Gestures		Controls deliberate physical actions; advanced exact timing together.
+gestures.cursor_ruler	Gestures		Controls deliberate physical actions; advanced exact timing together.
+gestures.cursor_ruler_step	Gestures		Controls deliberate physical actions; advanced exact timing together.
+gestures.hold_delay	HoldDelays		Controls deliberate physical actions; advanced exact timing together.
+gestures.hold_delay_custom	HoldDelays		Controls deliberate physical actions; advanced exact timing together.
+gestures.hold_space	Holds		Controls deliberate physical actions; advanced exact timing together.
+hardware_keyboard.enabled	Gestures		Separate hardware semantics from touch gestures.
+hardware_keyboard.shortcut	HardwareShortcuts		Separate hardware semantics from touch gestures.
+hardware_keyboard.keep_keys	Gestures		Separate hardware semantics from touch gestures.
+hardware_keyboard.hold_to_talk	Gestures		Separate hardware semantics from touch gestures.
+recorder.compact_width	Recorders		Shared visual control of annotation, meeting and audio; no capture begins here.
+recorder.opacity	Recorders		Shared visual control of annotation, meeting and audio; no capture begins here.
+anywhere.size	Anywhere		Choose global shortcut bubble appearance and actions.
+anywhere.opacity	Anywhere		Choose global shortcut bubble appearance and actions.
+anywhere.shortcuts	Anywhere		Choose global shortcut bubble appearance and actions.
+look.theme	Theme		Select effective palette, theme and coloring.
+look.shade	Theme		Select effective palette, theme and coloring.
+look.font	Appearance	Letters	Text labels and independent icon set shown in actual preview.
+look.font_weight	Appearance	Letters	Text labels and independent icon set shown in actual preview.
+look.letter_size	Appearance	Letters	Text labels and independent icon set shown in actual preview.
+look.icons	Appearance	Letters	Text labels and independent icon set shown in actual preview.
+look.key_borders	Appearance	Keys	Shape, corners, border and per-key customization.
+look.round_action_keys	Appearance	Keys	Shape, corners, border and per-key customization.
+look.key_shape	Appearance	Keys	Shape, corners, border and per-key customization.
+look.key_corners	Appearance	Keys	Shape, corners, border and per-key customization.
+look.key_finish	Appearance	Keys	Shape, corners, border and per-key customization.
+look.space_shows_language	Appearance	Letters	Text labels and independent icon set shown in actual preview.
+look.background	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
+look.phone_palette	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
+look.phone_uniform_caps	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
+look.phone_icons	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
+look.phone_compact_row	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
+look.phone_equal_slots	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
+look.phone_corner_language	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
+look.phone_rounded_top	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
+look.phone_emoji_search_first	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
+look.typing_buddy	Appearance	Buddies	Optional visual companion preview.
+look.background_scene	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
+look.scene_speed	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
+look.scene_strength	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
+look.scene_paused	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
+look.scene_through_keys	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
+look.gradient	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
+look.photo_fade	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
+look.color_action_key	Theme		Select effective palette, theme and coloring.
+look.key_color	KeyColors		Select effective palette, theme and coloring.
+look.shape_detail.*	Appearance	Keys	Shape, corners, border and per-key customization.
+look.finish_strength.*	Appearance	Keys	Shape, corners, border and per-key customization.
+press.preset	Motion	Press and pop-ups	Current press effect, presets and their detailed settings together.
+press.popups	Motion	Press and pop-ups	Current press effect, presets and their detailed settings together.
+press.popup	Motion	Press and pop-ups	Current press effect, presets and their detailed settings together.
+press.speed	Motion	Press and pop-ups	Current press effect, presets and their detailed settings together.
+press.strength	Motion	Press and pop-ups	Current press effect, presets and their detailed settings together.
+press.size	Motion	Press and pop-ups	Current press effect, presets and their detailed settings together.
+press.stay	Motion	Press and pop-ups	Current press effect, presets and their detailed settings together.
+press.key	Motion	Press and pop-ups	Current press effect, presets and their detailed settings together.
+press.key_strength	Motion	Press and pop-ups	Current press effect, presets and their detailed settings together.
+press.key_release	Motion	Press and pop-ups	Current press effect, presets and their detailed settings together.
+swipe_trail.style	Motion	Swipe trail	Appearance of swipe, not enabling the gesture itself.
+swipe_trail.width	Motion	Swipe trail	Appearance of swipe, not enabling the gesture itself.
+swipe_trail.length	Motion	Swipe trail	Appearance of swipe, not enabling the gesture itself.
+swipe_trail.fade	Motion	Swipe trail	Appearance of swipe, not enabling the gesture itself.
+suggestion_motion.style	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.speed	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.fade	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.distance	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.stagger	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.zoom	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.direction	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.easing	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.exit	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.exit_time	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.move_matching_words	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.move_time	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.wait_for_pause	Words		Controls visual changes to suggestions, link from Suggestions.
+suggestion_motion.pause	Words		Controls visual changes to suggestions, link from Suggestions.
+dictation.language	Language		Recognized language, automatic behavior and translation control.
+dictation.listen_for_language	Dictation		Recognized language, automatic behavior and translation control.
+dictation.model	Model		Current actual recognition model, selection, English routing and tuning.
+dictation.style	Styles		Fine output behavior, explicit signature and style under the feature.
+dictation.clean_up	DictationOutput		Fine output behavior, explicit signature and style under the feature.
+dictation.voice_edits	DictationOutput		Master voice functions with clear explanation.
+dictation.processing	DictationProcess		On-device transformation configuration and clear consent.
+dictation.translate_spanish	Dictation		Recognized language, automatic behavior and translation control.
+dictation.lowercase	DictationOutput		Fine output behavior, explicit signature and style under the feature.
+dictation.end_with_period	DictationOutput		Fine output behavior, explicit signature and style under the feature.
+dictation.format_lists	DictationOutput		Fine output behavior, explicit signature and style under the feature.
+dictation.spoken_punctuation	DictationOutput		Fine output behavior, explicit signature and style under the feature.
+dictation.custom_vocabulary	Vocabulary		Names, explicit word list and fixes; no personal values indexed.
+dictation.vocabulary	Vocabulary		Names, explicit word list and fixes; no personal values indexed.
+dictation.learn_from_fixes	Vocabulary		Names, explicit word list and fixes; no personal values indexed.
+dictation.faster_english	RecognitionAdvanced		Current actual recognition model, selection, English routing and tuning.
+dictation.pick_english_model	RecognitionAdvanced		Current actual recognition model, selection, English routing and tuning.
+dictation.signature	DictationOutput		Fine output behavior, explicit signature and style under the feature.
+dictation.signature_text	DictationOutput		Fine output behavior, explicit signature and style under the feature.
+dictation.signature_same_line	DictationOutput		Fine output behavior, explicit signature and style under the feature.
+dictation.recent_languages_first	VoiceBehavior		Shortcut ordering, not recognition itself.
+voice.scene	Scene		Actual normal/compact recording layout and live animation.
+voice.layout	Scene		Actual normal/compact recording layout and live animation.
+voice.accent_color	Scene		Actual normal/compact recording layout and live animation.
+voice.sensitivity	Scene		Actual normal/compact recording layout and live animation.
+voice.speed	Scene		Actual normal/compact recording layout and live animation.
+voice.size	Scene		Actual normal/compact recording layout and live animation.
+voice.fall	Scene		Actual normal/compact recording layout and live animation.
+voice.upside_down	Scene		Actual normal/compact recording layout and live animation.
+voice.floating_control	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+voice.floating_size	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+voice.floating_width	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+voice.floating_rail_height	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+voice.floating_rail_text	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+voice.floating_rail_shape	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+voice.floating_rail_transition	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+voice.floating_opacity	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+live_text.enabled	Scene		Where spoken text appears and how it moves.
+live_text.style	Live		Where spoken text appears and how it moves.
+live_text.position	Live		Where spoken text appears and how it moves.
+live_text.size	Live		Where spoken text appears and how it moves.
+live_text.speed	Live		Where spoken text appears and how it moves.
+live_text.fade	Live		Where spoken text appears and how it moves.
+live_text.tint	Live		Where spoken text appears and how it moves.
+live_text.word_gap	Live		Where spoken text appears and how it moves.
+live_text.stay	Live		Where spoken text appears and how it moves.
+live_text.glow	Live		Where spoken text appears and how it moves.
+live_text.cursor_opacity	Live		Where spoken text appears and how it moves.
+grammar.hints	Grammar		Grammar behavior and per-rule choices with model link.
+grammar.automatic	Grammar		Grammar behavior and per-rule choices with model link.
+grammar.pause	Grammar		Grammar behavior and per-rule choices with model link.
+grammar.underline	Grammar		Grammar behavior and per-rule choices with model link.
+grammar.spelling	Grammar		Grammar behavior and per-rule choices with model link.
+grammar.word_mix_ups	Grammar		Grammar behavior and per-rule choices with model link.
+grammar.check.*	Grammar		Grammar behavior and per-rule choices with model link.
+writing.prefer_gemini_nano	Writing		Role overview with links to real feature models.
+writing.grammar_model	GrammarModel		Role-specific review choice.
+writing.rewrite_model	RewriteModel		Role overview with links to real feature models.
+sounds.keys	Audio		Sound pack, key and speech cues; detailed mixer after current value.
+sounds.silent_keys	Audio		Sound pack, key and speech cues; detailed mixer after current value.
+sounds.own_volume	Audio		Sound pack, key and speech cues; detailed mixer after current value.
+sounds.volume	Audio		Sound pack, key and speech cues; detailed mixer after current value.
+sounds.pitch	SoundMix		Sound pack, key and speech cues; detailed mixer after current value.
+sounds.variation	SoundMix		Sound pack, key and speech cues; detailed mixer after current value.
+sounds.level.*	SoundMix		Sound pack, key and speech cues; detailed mixer after current value.
+sounds.dictation	Audio		Sound pack, key and speech cues; detailed mixer after current value.
+sounds.dictation_set	Sounds		Sound pack, key and speech cues; detailed mixer after current value.
+sounds.dictation_level.*	SoundMix		Sound pack, key and speech cues; detailed mixer after current value.
+haptics.enabled	Haptics		Feedback master and event-specific strength.
+haptics.when_hold_opens	Haptics		Feedback master and event-specific strength.
+haptics.while_sliding	Haptics		Feedback master and event-specific strength.
+haptics.own_strength	Haptics		Feedback master and event-specific strength.
+haptics.strength	Haptics		Feedback master and event-specific strength.
+haptics.feel.*	Haptics		Feedback master and event-specific strength.
+app.test_keyboard_on_home	Labs		App-level experimental setting or update surface.
+app.update_dot	Updates		Update appearance beside the real offer, with no forced installation.

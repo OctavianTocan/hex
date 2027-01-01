@@ -344,21 +344,9 @@ private fun FloatingSample(size: Int, width: Int, opacity: Int, recording: Boole
 
 /** Settings › Dictation › While you speak: the picture in the bar, and the words that come while they are said. */
 @Composable
-internal fun ScenePage(customize: () -> Unit) {
-    val moves = Moves.of(LocalContext.current)
-    var chosen by remember { mutableStateOf(moves.scene) }
-    var accent by remember { mutableStateOf(moves.sceneAccent) }
-    var gain by remember { mutableIntStateOf(moves.sceneGain) }
-    var pace by remember { mutableIntStateOf(moves.sceneSpeed) }
-    var decay by remember { mutableIntStateOf(moves.sceneDecay) }
-    var scale by remember { mutableIntStateOf(moves.sceneScale) }
-    var mirror by remember { mutableStateOf(moves.sceneMirror) }
-    var layout by remember { mutableIntStateOf(when {
-        moves.slimVoice -> 1
-        moves.expandedVoice -> 2
-        else -> 0
-    }) }
-    var live by remember { mutableStateOf(moves.liveWords) }
+internal fun FloatingAppearancePage() {
+    val moves=Moves.of(LocalContext.current)
+    val chosen=remember { moves.scene }
     var floating by remember { mutableStateOf(moves.floatingVoice) }
     var floatingSize by remember { mutableIntStateOf(moves.floatingSize) }
     var floatingWidth by remember { mutableIntStateOf(moves.floatingWidth) }
@@ -368,19 +356,19 @@ internal fun ScenePage(customize: () -> Unit) {
     var railText by remember { mutableIntStateOf(moves.floatingRailText) }
     var railShape by remember { mutableStateOf(moves.floatingRailShape) }
     var railTransition by remember { mutableStateOf(moves.floatingRailTransition) }
-    Heading(R.string.voice_layout)
-    Choice(listOf(R.string.voice_standard, R.string.voice_compact, R.string.voice_expanded), layout) {
-        layout = it
-        moves.slimVoice = it == 1
-        moves.expandedVoice = it == 2
-    }
-    Label(stringResource(when (layout) {
-        1 -> R.string.own_voice_slim_detail
-        2 -> R.string.voice_expanded_detail
-        else -> R.string.voice_standard_detail
-    }), size = 14, muted = true, mod = Modifier.padding(horizontal = 10.dp))
     Card {
         Toggle(stringResource(R.string.floating_dictation), stringResource(R.string.floating_dictation_detail), floating, noteLines = Int.MAX_VALUE) { floating = it; moves.floatingVoice = it }
+        if (floating) {
+            Rule()
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(stringResource(R.string.floating_preview), mod = Modifier.weight(1f))
+                ly.anoma.hex.Action(stringResource(if (previewRecording) R.string.floating_preview_idle else R.string.floating_preview_recording)) { previewRecording = !previewRecording }
+            }
+            FloatingSample(floatingSize, floatingWidth, floatingOpacity, previewRecording, chosen,railHeight,railText,railShape,railTransition)
+        }
+    }
+    ly.anoma.hex.Fold(R.string.settings_group_floating_details, stringResource(R.string.settings_floating_appearance_note), initial = floating) {
+    Card {
         ly.anoma.hex.Needs(floating, R.string.floating_dictation) {
             Rule(); Percent(R.string.floating_size, floatingSize, ly.anoma.hex.keyboard.FloatingLook.SIZE, { floatingSize = it }, default = ly.anoma.hex.keyboard.FloatingLook.DEFAULT_SIZE) { moves.floatingSize = floatingSize }
             Rule(); Percent(R.string.floating_width, floatingWidth, ly.anoma.hex.keyboard.FloatingLook.WIDTH, { floatingWidth = it }) { moves.floatingWidth = floatingWidth }
@@ -401,17 +389,42 @@ internal fun ScenePage(customize: () -> Unit) {
         }
         Rule(); Percent(R.string.floating_opacity, floatingOpacity, ly.anoma.hex.keyboard.FloatingLook.OPACITY, { floatingOpacity = it }) { moves.floatingOpacity = floatingOpacity }
         Label(stringResource(R.string.floating_opacity_detail), size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-        if (floating) {
-            Rule()
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(stringResource(R.string.floating_preview), mod = Modifier.weight(1f))
-                ly.anoma.hex.Action(stringResource(if (previewRecording) R.string.floating_preview_idle else R.string.floating_preview_recording)) { previewRecording = !previewRecording }
-            }
-            FloatingSample(floatingSize, floatingWidth, floatingOpacity, previewRecording, chosen,railHeight,railText,railShape,railTransition)
-        }
-        Rule()
+    }
+    }
+}
+
+@Composable
+internal fun ScenePage(customize: () -> Unit, floatingOptions: () -> Unit) {
+    val moves = Moves.of(LocalContext.current)
+    var chosen by remember { mutableStateOf(moves.scene) }
+    var accent by remember { mutableStateOf(moves.sceneAccent) }
+    var gain by remember { mutableIntStateOf(moves.sceneGain) }
+    var pace by remember { mutableIntStateOf(moves.sceneSpeed) }
+    var decay by remember { mutableIntStateOf(moves.sceneDecay) }
+    var scale by remember { mutableIntStateOf(moves.sceneScale) }
+    var mirror by remember { mutableStateOf(moves.sceneMirror) }
+    var layout by remember { mutableIntStateOf(when {
+        moves.slimVoice -> 1
+        moves.expandedVoice -> 2
+        else -> 0
+    }) }
+    var live by remember { mutableStateOf(moves.liveWords) }
+    Heading(R.string.voice_layout)
+    Choice(listOf(R.string.voice_standard, R.string.voice_compact, R.string.voice_expanded), layout) {
+        layout = it
+        moves.slimVoice = it == 1
+        moves.expandedVoice = it == 2
+    }
+    Label(stringResource(when (layout) {
+        1 -> R.string.own_voice_slim_detail
+        2 -> R.string.voice_expanded_detail
+        else -> R.string.voice_standard_detail
+    }), size = 14, muted = true, mod = Modifier.padding(horizontal = 10.dp))
+    Card {
         Toggle(stringResource(R.string.own_live), stringResource(R.string.own_live_detail), live, default = true, noteLines = Int.MAX_VALUE) { live = it; moves.liveWords = it }
         ly.anoma.hex.Needs(live, R.string.own_live) { Rule(); Entry(stringResource(R.string.own_live_style), value = "›", action = customize) }
+        Rule(); Entry(stringResource(R.string.settings_floating_appearance), stringResource(R.string.settings_floating_appearance_note),
+            value = stringResource(if(moves.floatingVoice) R.string.choice_on else R.string.choice_off), action = floatingOptions)
     }
     // One clock and one voice for them all.
     val heard = remember { Heard() }

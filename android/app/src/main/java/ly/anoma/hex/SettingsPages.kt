@@ -9,24 +9,25 @@ internal enum class Page(val title: Int) {
     SystemSettings(R.string.home_keyboard_settings), Setup(R.string.home_run_setup),
     Analytics(R.string.analytics_title), Stats(R.string.stats_title), Updates(R.string.app_updates_title), Changelog(R.string.release_history),
     Tonette(R.string.tonette), Templates(R.string.templates), Grammar(R.string.grammar), Suggestions(R.string.suggestions_home), NextKey(R.string.next_key_look),
-    Typing(R.string.typing_title), Accuracy(R.string.accuracy_group), Fit(R.string.fit_page), Learning(R.string.learning_title),
+    Typing(R.string.typing_title), Accuracy(R.string.accuracy_group), Fit(R.string.fit_page), Learning(R.string.settings_learning_manage),
     Vocabulary(R.string.vocabulary_title),
     Home(R.string.app_name),
     Appearance(R.string.own_appearance),
     Theme(R.string.own_theme),
     Paint(R.string.own_paint),
     Motion(R.string.own_motion),
-    Scene(R.string.own_scene),
+    Scene(R.string.settings_voice_appearance), FloatingAppearance(R.string.settings_floating_appearance),
     Words(R.string.own_suggestions_title),
-    Bar(R.string.own_bar),
+    Bar(R.string.own_bar), BarTools(R.string.settings_bar_tools),
     Dictionary(R.string.own_dictionary),
-    Writing(R.string.own_writing),
+    Writing(R.string.settings_model_overview),
     Crashes(R.string.own_crash),
     Backup(R.string.own_backup),
     SettingsFile(R.string.settings_file),
     Model(R.string.own_model),
     Dictation(R.string.settings_dictation), DictationProcess(R.string.post_title), Anywhere(R.string.anywhere_title),
-    Keyboard(R.string.settings_keyboard),
+    DictationOutput(R.string.settings_output), DictationContext(R.string.settings_context), RecognitionAdvanced(R.string.settings_recognition_advanced), Recorders(R.string.settings_recorders),
+    Keyboard(R.string.settings_keyboard), KeyArrangement(R.string.settings_keyboard_arrangement),
     Privacy(R.string.settings_privacy),
     Labs(R.string.settings_labs), Animations(R.string.own_animations), Audio(R.string.own_audio), Haptics(R.string.own_vibration),
     Language(R.string.settings_dictation_language),
@@ -46,19 +47,20 @@ internal enum class Page(val title: Int) {
         Diagnostics -> Labs
         KeyColors -> Theme
         Holds, HardwareShortcuts -> Gestures
-        Phrases, NextKey -> Suggestions
+        Phrases, NextKey, PredictionModel -> Suggestions
         Clipboard -> Privacy
-        VoiceBehavior, Voices, DictationProcess -> Dictation
+        VoiceBehavior, DictationProcess, DictationOutput, DictationContext, Scene, FloatingAppearance, Model, Language -> Dictation
+        RecognitionAdvanced -> Model
+        Styles -> DictationOutput
         Tonette, SoundMix, SoundPacks -> Audio
         Sounds -> SoundMix
-        PredictionModel, GrammarModel, RewriteModel -> Writing
-        Words, Motion, Scene -> Animations
-        Editing -> Bar
+        GrammarModel -> Grammar
+        RewriteModel -> Writing
+        Words, Motion -> Animations
+        Editing, BarTools -> Bar
         Live -> Scene
-        Language, Styles -> Dictation
-        Dictionary, Replacements, Packs, WordsFile -> Vocabulary
-        Model -> Writing
-        Layout, Height -> Keyboard
+        Dictionary, Replacements, Packs, WordsFile, Learning -> Vocabulary
+        Layout, Height, KeyArrangement -> Keyboard
         HoldDelays -> Gestures
         Theme -> Appearance
         Paint -> Theme
@@ -67,6 +69,22 @@ internal enum class Page(val title: Int) {
         else -> Home
     }
 }
+
+/** One source of truth for the six familiar groups and the search breadcrumbs. A cross-link
+ * opens its real Page without duplicating any setting; Back still restores the actual origin. */
+internal data class SettingsGroup(val title:Int,val pages:List<Page>,val summary:Int)
+internal fun settingsGroups(own:Boolean,feedback:Boolean)=listOf(
+    SettingsGroup(R.string.group_keys, listOf(Page.Keyboard,Page.Bar,Page.Dictation,Page.Voices,Page.Recorders,Page.Anywhere),R.string.settings_layout_summary),
+    SettingsGroup(R.string.group_typing, listOf(Page.Typing,Page.Suggestions,Page.Accuracy,Page.Fit,Page.Gestures),R.string.settings_typing_summary),
+    SettingsGroup(R.string.group_write, listOf(Page.Grammar,Page.Writing),R.string.settings_writing_summary),
+    SettingsGroup(R.string.group_device, listOf(Page.Appearance,Page.Animations,Page.Audio,Page.Haptics,Page.Templates),R.string.settings_personal_summary),
+    SettingsGroup(R.string.group_data, listOf(Page.Privacy,Page.Stats,Page.Analytics,Page.SettingsFile,Page.Backup,Page.Crashes),R.string.settings_data_summary),
+    SettingsGroup(R.string.advanced_group, buildList {
+        if(own)add(Page.Updates)
+        add(Page.Changelog);add(Page.Labs);add(Page.SystemSettings);add(Page.Setup)
+        if(feedback)add(Page.Feedback)
+    },R.string.settings_app_summary),
+)
 
 /** A dictation style's name, in the app and the keyboard's menu. */
 internal val Style.label get() = when (this) {

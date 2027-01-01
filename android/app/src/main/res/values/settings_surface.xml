@@ -1,5 +1,5 @@
 <resources>
-    <string name="settings_group_language">Language and style</string>
+    <string name="settings_group_language">Language and translation</string>
     <string name="settings_group_format">Formatting details</string>
     <string name="settings_group_voice_tools">Voice tools</string>
     <string name="settings_group_recognition">Recognition model</string>
