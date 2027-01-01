@@ -32,7 +32,7 @@ internal val LocalSettingsSurface = staticCompositionLocalOf { false }
 
 @Composable
 internal fun SettingsSection(title: String) {
-    Label(title, size = 14, weight = FontWeight.Medium, muted = true,
+    Label(title, size = 15, weight = FontWeight.Medium, muted = true,
         mod = Modifier.padding(start = 4.dp, end = 4.dp, top = 7.dp).semantics { heading() })
 }
 
@@ -65,7 +65,7 @@ internal fun SettingsValueRow(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Label(title, weight = FontWeight.Medium, size = 16, lines = titleLines)
+                    Label(title, weight = FontWeight.Medium, size = 17, lines = titleLines, leading = 23)
                     if (display != null && !inline) {
                         Label(display, size = 15, muted = true)
                         if (defaultMark) Label(stringResource(R.string.choice_default), muted = true, size = 12)
@@ -83,7 +83,7 @@ internal fun SettingsValueRow(
                 }
             }
         }
-        if (note != null) Label(note, size = 14, muted = true, lines = noteLines,
+        if (note != null) Label(note, size = 15, muted = true, lines = noteLines, leading = 22,
             mod = Modifier.padding(top = 5.dp))
         // Reset and Undo remain an independent accessible action. Calling the
         // slot even at the default keeps the single-value undo state alive.
@@ -113,7 +113,7 @@ internal fun SettingsSwitchRow(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Label(title, size = 16, weight = FontWeight.Medium)
+                Label(title, size = 17, weight = FontWeight.Medium, leading = 23)
                 if (note == null && state != null) Label(state, size = 12, muted = true)
             }
             if (note == null && default != null && available)
@@ -125,7 +125,7 @@ internal fun SettingsSwitchRow(
             }
         }
         if (note != null) {
-            Label(note, size = 14, muted = true, lines = noteLines, mod = Modifier.padding(top = 7.dp))
+            Label(note, size = 15, muted = true, lines = noteLines, leading = 22, mod = Modifier.padding(top = 7.dp))
             if (default != null && state != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Label(state, size = 12, muted = true, mod = Modifier.weight(1f))
@@ -142,10 +142,10 @@ internal fun SettingsChoiceRow(title: String, note: String?, selected: Boolean, 
         .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Label(title, size = 16, weight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+            Label(title, size = 17, weight = if (selected) FontWeight.SemiBold else FontWeight.Medium, leading = 23)
             if (factory && title != stringResource(R.string.choice_default))
                 Label(stringResource(R.string.choice_default), muted = true, size = 12)
-            if (note != null) Label(note, size = 14, muted = true)
+            if (note != null) Label(note, size = 15, muted = true, leading = 22)
         }
         if (selected) Image(painterResource(R.drawable.ic_check), null, Modifier.size(21.dp),
             colorFilter = ColorFilter.tint(colorResource(R.color.accent)))
