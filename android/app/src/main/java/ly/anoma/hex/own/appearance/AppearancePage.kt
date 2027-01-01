@@ -178,7 +178,10 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
         val width = minOf(maxWidth, maxHeight * (if (numberRow) .46f else .53f))
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!tight) {
-                Box(Modifier.width(width)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(colorResource(R.color.sheet)).padding(top = 12.dp, bottom = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.width(width).padding(horizontal = 8.dp)) {
                     KeyPicture(look, if (comparing) before else now, sideKey, voice, numberRow, hand,
                         typing, pressed, replay, edit, showCompanionRail = part == LookPart.Buddies, railState=railState)
                 }
@@ -206,16 +209,17 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                         Label(compare, size = if (LocalDensity.current.fontScale > 1.25f) 13 else 15, weight = FontWeight.Medium, muted = comparing)
                     }
                 }
+                }
+                Spacer(Modifier.height(12.dp))
             }
             key(part) {
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (part) {
                         LookPart.Start -> {
-                            Card {
-                                Entry(stringResource(R.string.own_theme), value = Themes.name(activity) + "  ›", action = theme)
-                                for (item in LookPart.entries.drop(1)) {
-                                    Rule()
+                            Card { Entry(stringResource(R.string.own_theme), value = Themes.name(activity) + "  ›", action = theme) }
+                            for (item in LookPart.entries.drop(1)) {
+                                Card {
                                     val value = when (item) {
                                         LookPart.Keys -> if (borders) stringResource(silhouette.title) else stringResource(R.string.own_bare)
                                         LookPart.Letters -> font.title ?: stringResource(R.string.own_phone_font)

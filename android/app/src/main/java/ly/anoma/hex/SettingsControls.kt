@@ -20,13 +20,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable internal fun Label(text: String, size: Int = 16, weight: FontWeight = FontWeight.Normal,
-                              muted: Boolean = false, inverted: Boolean = false, lines: Int = Int.MAX_VALUE, mod: Modifier = Modifier) {
+                              muted: Boolean = false, inverted: Boolean = false, lines: Int = Int.MAX_VALUE, mod: Modifier = Modifier, align: TextAlign = TextAlign.Start) {
     BasicText(text, mod.revealMatch(text), style = TextStyle(fontFamily = inter, fontWeight = weight, fontSize = size.sp,
-        lineHeight = (size + 5).sp, color = colorResource(if (inverted) R.color.accent_ink else if (muted) R.color.quiet else R.color.ink)),
+        lineHeight = (size + 5).sp, textAlign = align, color = colorResource(if (inverted) R.color.accent_ink else if (muted) R.color.quiet else R.color.ink)),
         maxLines = lines, overflow = TextOverflow.Ellipsis)
 }
 @Composable internal fun Action(text: String, onClick: () -> Unit) {
@@ -34,10 +35,10 @@ import androidx.compose.ui.unit.sp
         contentAlignment = Alignment.Center) { Label(text, weight = FontWeight.Medium, size = 15) }
 }
 @Composable internal fun Card(mod: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(mod.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colorResource(R.color.sheet)), content = content)
+    Column(mod.fillMaxWidth().clip(RoundedCornerShape(if (LocalSettingsSurface.current) 18.dp else 14.dp)).background(colorResource(R.color.sheet)), content = content)
 }
 @Composable internal fun Rule() {
-    Spacer(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(colorResource(R.color.rule)))
+    Spacer(Modifier.fillMaxWidth().padding(start = 16.dp, end = if (LocalSettingsSurface.current) 16.dp else 0.dp).height(1.dp).background(colorResource(R.color.rule)))
 }
 @Composable private fun RowScope.RowTitle(title: String, note: String?, noteLines: Int = Int.MAX_VALUE, titleLines: Int = Int.MAX_VALUE) {
     Column(Modifier.weight(1f)) {
@@ -47,7 +48,11 @@ import androidx.compose.ui.unit.sp
 }
 @Composable internal fun Entry(title: String, note: String? = null, value: String = "›", action: (() -> Unit)? = null,
                                titleLines: Int = Int.MAX_VALUE, noteLines: Int = Int.MAX_VALUE,
-                               defaultLabel: String? = null, dropdown: Boolean = false, expanded: Boolean? = null) {
+                               defaultLabel: String? = null, dropdown: Boolean = false, expanded: Boolean? = null,
+                               trailing: (@Composable () -> Unit)? = null) {
+    if (LocalSettingsSurface.current) {
+        SettingsValueRow(title, note, value, action, titleLines, noteLines, defaultLabel, dropdown, expanded, trailing); return
+    }
     val click = if (action != null) Modifier.clickable(enabled = LocalAvailable.current, role = Role.Button, onClick = action) else Modifier
     val open = expanded ?: when (value) { "⌃" -> true; "⌄" -> false; else -> null }
     val disclosure = open?.let { stringResource(if (it) R.string.fold_open else R.string.fold_closed) }
@@ -82,6 +87,7 @@ import androidx.compose.ui.unit.sp
 
 @Composable internal fun ChoiceRow(title: String, note: String? = null, selected: Boolean,
                                   factory: Boolean = false, action: () -> Unit) {
+    if (LocalSettingsSurface.current) { SettingsChoiceRow(title, note, selected, factory, action); return }
     Row(Modifier.fillMaxWidth().selectable(selected, enabled = LocalAvailable.current,
         role = Role.RadioButton, onClick = action).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -98,6 +104,7 @@ import androidx.compose.ui.unit.sp
 }
 @Composable internal fun Toggle(title: String, note: String?, on: Boolean, enabled: Boolean = true, noteLines: Int = Int.MAX_VALUE,
                                 default: Boolean? = false, change: (Boolean) -> Unit) {
+    if (LocalSettingsSurface.current) { SettingsSwitchRow(title, note, on, enabled, noteLines, default, change); return }
     val available = enabled && LocalAvailable.current
     Row(Modifier.fillMaxWidth().then(if (enabled) Modifier else Modifier.alpha(.48f)).toggleable(on, enabled = available, role = Role.Switch, onValueChange = change)
         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),

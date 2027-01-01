@@ -56,15 +56,17 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
     val look = remember { KeyLook(context) }
     val profile = remember(revision) { ThumbProfiles(context).active }
     Fold(R.string.own_group_layout, stringResource(R.string.settings_keyboard_layout), initial = true) {
+    layout()
+    Card { SecondLanguageRow(revision) }
     Card {
-        layout()
-        Rule(); SecondLanguageRow(revision)
-        Rule(); HoneyOption(look, profile)
-        Rule()
-        Toggle(stringResource(R.string.split_unfolded), stringResource(R.string.split_unfolded_detail),
+        HoneyOption(look, profile)
+        Rule(); Toggle(stringResource(R.string.split_unfolded), stringResource(R.string.split_unfolded_detail),
             typing.splitUnfolded, noteLines = Int.MAX_VALUE, default = false) { typing.splitUnfolded = it }
         Rule(); CustomHeightRows(typing, revision)
-        Rule(); Switch(R.string.number_row, R.string.number_row_detail, remember(revision) { typing.numberRow }) { typing.numberRow = it }
+    }
+    ly.anoma.hex.SettingsSection(stringResource(R.string.settings_group_key_content))
+    Card {
+        Switch(R.string.number_row, R.string.number_row_detail, remember(revision) { typing.numberRow }) { typing.numberRow = it }
         Rule()
         Available(!look.honeycomb, stringResource(R.string.need_standard_keys)) {
             Switch(R.string.letter_symbols, R.string.letter_symbols_detail, remember(revision) { typing.letterSymbols }) { typing.letterSymbols = it }

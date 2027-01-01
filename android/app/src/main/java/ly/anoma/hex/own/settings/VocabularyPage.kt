@@ -1,5 +1,10 @@
 package ly.anoma.hex.own
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -43,14 +48,16 @@ internal fun VocabularyPage(speech: SpeechPreferences, typing: TypingPreferences
         Toggle(stringResource(R.string.dictation_vocabulary), stringResource(R.string.vocabulary_custom_detail),
             vocabulary, noteLines = Int.MAX_VALUE) { speech.customVocabulary = it }
         if (vocabulary) Terms(speech, words, revision)
-        Rule(); Entry(stringResource(R.string.packs), stringResource(R.string.packs_note), action = { open(Page.Packs) })
+    }
+    Card {
+        Entry(stringResource(R.string.packs), stringResource(R.string.packs_note), action = { open(Page.Packs) })
         WordsRows(speech, words, revision, vocabulary, { open(Page.Replacements) }, { open(Page.WordsFile) })
     }
     Card { FixRows(speech, revision) }
     Heading(R.string.vocabulary_typing)
+    Card { Entry(stringResource(R.string.own_dictionary), stringResource(R.string.own_dictionary_detail), action = { open(Page.Dictionary) }) }
     Card {
-        Entry(stringResource(R.string.own_dictionary), stringResource(R.string.own_dictionary_detail), action = { open(Page.Dictionary) })
-        Rule(); Switch(R.string.learn_words, R.string.learn_words_detail, remember(revision) { typing.learnWords }) { typing.learnWords = it }
+        Switch(R.string.learn_words, R.string.learn_words_detail, remember(revision) { typing.learnWords }) { typing.learnWords = it }
         Rule(); HabitRow()
     }
     Card { ImportedWordsRows(typing, revision) }
@@ -66,7 +73,9 @@ private fun Terms(speech: SpeechPreferences, words: WordsStore, revision: Int) {
     val name = stringResource(R.string.dictation_vocabulary_hint)
     BasicTextField(value = draft, onValueChange = {
         draft = it; speech.vocabularyTerms = it.split('\n'); words.edited()
-    }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = name }.padding(horizontal = 16.dp).padding(bottom = 14.dp),
+    }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = name }.padding(horizontal = 16.dp).padding(bottom = 14.dp)
+        .heightIn(min = 68.dp).clip(RoundedCornerShape(12.dp)).background(colorResource(R.color.page))
+        .border(1.dp, colorResource(R.color.rule), RoundedCornerShape(12.dp)).padding(12.dp),
         maxLines = 8, textStyle = TextStyle(color = ink, fontFamily = inter, fontSize = 16.sp),
         cursorBrush = SolidColor(ink), decorationBox = { field ->
             Box { if (draft.isEmpty()) Label(name, muted = true); field() }

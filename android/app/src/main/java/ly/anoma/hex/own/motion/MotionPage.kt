@@ -231,7 +231,10 @@ private fun SwipeExample(trail: Trail, width: Int, length: Int, fade: Int) {
 }
 
 @Composable
-internal fun Heading(title: Int) = Label(stringResource(title), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp).semantics { heading() })
+internal fun Heading(title: Int) {
+    if (ly.anoma.hex.LocalSettingsSurface.current) ly.anoma.hex.SettingsSection(stringResource(title))
+    else Label(stringResource(title), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp).semantics { heading() })
+}
 
 /** Something to choose, with [content] showing what it does. */
 @Composable

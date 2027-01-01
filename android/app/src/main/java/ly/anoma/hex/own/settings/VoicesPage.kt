@@ -1,7 +1,12 @@
 package ly.anoma.hex.own
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -15,6 +20,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.window.Dialog
+import ly.anoma.hex.SettingsSection
+import ly.anoma.hex.own.hexColorResource as colorResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -23,7 +37,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.Locale
-import ly.anoma.hex.Action
 import ly.anoma.hex.Card
 import ly.anoma.hex.ChoiceRow
 import ly.anoma.hex.Entry
@@ -56,25 +69,48 @@ internal fun VoicesPage() {
     }
     LaunchedEffect(Unit) { all.forEach { model -> model.everything.forEach { it.refresh(context) } } }
 
-    Label(stringResource(R.string.voices_about), size = 14, muted = true, mod = Modifier.padding(horizontal = 8.dp))
-    Tabs(languages.map(::called), languages.indexOf(at)) { at = languages[it] }
+    val usableVoice = Voices.picked(context, at)
+    val voiceName = usableVoice?.second?.name ?: stringResource(R.string.voices_phone)
+    val unavailable = picked != null && usableVoice == null
+    val sample = samples[at] ?: samples.getValue("en")
+    val active = said == ReadAloud.State.Reading || said == ReadAloud.State.Starting || said == ReadAloud.State.Paused
+    val status = when (said) {
+        null, ReadAloud.State.Over -> if (unavailable) stringResource(R.string.settings_voice_fallback) else null
+        ReadAloud.State.Starting -> stringResource(R.string.read_starting)
+        ReadAloud.State.NoVoice -> stringResource(R.string.read_no_voice)
+        ReadAloud.State.Failed -> stringResource(R.string.read_failed)
+        ReadAloud.State.Blocked -> stringResource(R.string.read_blocked)
+        ReadAloud.State.Stalled -> stringResource(R.string.read_stalled)
+        else -> null
+    }
+    SettingsSection(stringResource(R.string.settings_voice_current))
+    VoiceSample(voiceName, sample, status, active) {
+        if (active) quiet() else {
+            quiet()
+            trying = ReadAloud(context, sample, at, tell = { said = it.state }, word = {}, trial = true).also { said = it.state }
+        }
+    }
+    var chooseLanguage by rememberSaveable { mutableStateOf(false) }
     Card {
-        Action(stringResource(when (said) {
-            null, ReadAloud.State.Over -> R.string.voices_try
-            ReadAloud.State.Starting -> R.string.read_starting
-            ReadAloud.State.NoVoice -> R.string.read_no_voice
-            ReadAloud.State.Failed -> R.string.read_failed
-            ReadAloud.State.Blocked -> R.string.read_blocked
-            ReadAloud.State.Stalled -> R.string.read_stalled
-            else -> R.string.read_stop
-        })) {
-            if (said == ReadAloud.State.Reading || said == ReadAloud.State.Starting || said == ReadAloud.State.Paused) quiet()
-            else {
-                quiet()
-                trying = ReadAloud(context, samples[at] ?: samples.getValue("en"), at, tell = { said = it.state }, word = {}, trial = true).also { said = it.state }
+        Entry(stringResource(R.string.settings_voice_language), value = called(at), action = { chooseLanguage = true }, dropdown = true)
+    }
+    if (chooseLanguage) Dialog(onDismissRequest = { chooseLanguage = false }) {
+        Card {
+            Label(stringResource(R.string.settings_voice_language), size = 18, weight = FontWeight.SemiBold,
+                mod = Modifier.padding(horizontal = 16.dp, vertical = 13.dp))
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()).selectableGroup()) {
+                languages.forEachIndexed { index, language ->
+                    if (index != 0) Rule()
+                    ChoiceRow(called(language), selected = at == language) {
+                        if (at != language) { quiet(); at = language }
+                        chooseLanguage = false
+                    }
+                }
             }
         }
     }
+    Label(stringResource(R.string.voices_about), size = 14, muted = true, mod = Modifier.padding(horizontal = 4.dp))
+    SettingsSection(stringResource(R.string.settings_voice_available))
     Card(Modifier.selectableGroup()) {
         ChoiceRow(stringResource(R.string.voices_phone), stringResource(R.string.voices_phone_note), picked == null, factory = true) {
             quiet(); take("")
@@ -107,6 +143,35 @@ internal fun VoicesPage() {
                     }
                 }
             }
+        }
+    }
+}
+
+/** Only this preview is playable. Inspecting the language/model list does not
+ * start audio or download. The state and fixed sample belong to ReadAloud. */
+@Composable
+private fun VoiceSample(name: String, sample: String, status: String?, playing: Boolean, play: () -> Unit) {
+    val action = stringResource(if (playing) R.string.read_stop else R.string.voices_try)
+    Card {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(46.dp).background(colorResource(R.color.modifier), CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Image(painterResource(R.drawable.ic_phone_wave), null, Modifier.size(27.dp),
+                        colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Label(name, size = 17, weight = FontWeight.SemiBold)
+                    Label(status ?: action, size = 14, muted = true)
+                }
+                Box(Modifier.size(52.dp).clip(CircleShape).background(colorResource(R.color.accent))
+                    .clickable(onClickLabel = action, role = Role.Button, onClick = play), contentAlignment = Alignment.Center) {
+                    Image(painterResource(if (playing) R.drawable.ic_own_stop else R.drawable.ic_own_play), action, Modifier.size(23.dp),
+                        colorFilter = ColorFilter.tint(colorResource(R.color.accent_ink)))
+                }
+            }
+            Label(sample, size = 15, muted = true, lines = 3)
         }
     }
 }
