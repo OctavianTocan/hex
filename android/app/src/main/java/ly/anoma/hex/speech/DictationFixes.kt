@@ -198,8 +198,12 @@ internal object DictationFixes {
 
     private fun contradicts(kept: List<List<String>>, pairs: List<PairKeys>, fix: DictationFix, key: FixKeys): Boolean {
         if (key.heard != key.meant && kept.isNotEmpty()) {
-            val heardRun = key.heard.split(' ')
-            if (kept.any { containsRun(it, heardRun) }) return true
+            if (' ' !in key.heard) {
+                if (kept.any { key.heard in it }) return true
+            } else {
+                val heardRun = key.heard.split(' ')
+                if (kept.any { containsRun(it, heardRun) }) return true
+            }
         }
         for (signal in pairs) {
             if (signal.meant == key.heard && signal.meant != key.meant &&
@@ -216,7 +220,11 @@ internal object DictationFixes {
 
     private fun containsRun(run: List<String>, phrase: List<String>): Boolean {
         if (phrase.isEmpty() || phrase.size > run.size) return false
-        for (start in 0..(run.size - phrase.size)) if (run.subList(start, start + phrase.size) == phrase) return true
+        for (start in 0..(run.size - phrase.size)) {
+            var offset = 0
+            while (offset < phrase.size && run[start + offset] == phrase[offset]) offset++
+            if (offset == phrase.size) return true
+        }
         return false
     }
 
