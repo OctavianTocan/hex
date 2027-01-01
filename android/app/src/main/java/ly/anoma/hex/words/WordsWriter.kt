@@ -54,16 +54,16 @@ internal object WordsWriter {
         }
         val json = StringBuilder()
         json.append("{\n  \"format\": \"").append(WordsReader.FORMAT).append("\",\n  \"version\": 1,\n")
-        json.append("  \"madeBy\": {\"app\": ").append(quote(APP))
-        if (version != null) json.append(", \"version\": ").append(quote(version))
+        json.append("  \"madeBy\": {\"app\": ").appendQuoted(APP)
+        if (version != null) json.append(", \"version\": ").appendQuoted(version)
         json.append("},\n  \"vocabulary\": [")
         vocabulary.forEachIndexed { index, term ->
-            json.append(if (index == 0) "\n" else ",\n").append("    {\"term\": ").append(quote(term)).append('}')
+            json.append(if (index == 0) "\n" else ",\n").append("    {\"term\": ").appendQuoted(term).append('}')
         }
         json.append(if (vocabulary.isEmpty()) "],\n" else "\n  ],\n").append("  \"replacements\": [")
         written.forEachIndexed { index, it ->
-            json.append(if (index == 0) "\n" else ",\n").append("    {\"heard\": ").append(quote(it.heard))
-                .append(", \"write\": ").append(quote(it.write))
+            json.append(if (index == 0) "\n" else ",\n").append("    {\"heard\": ").appendQuoted(it.heard)
+                .append(", \"write\": ").appendQuoted(it.write)
             if (it.learned) json.append(", \"learned\": true")
             json.append('}')
         }
@@ -71,16 +71,16 @@ internal object WordsWriter {
         return WordsWritten(json.toString().toByteArray(Charsets.UTF_8), vocabulary.size, written.size, notExported)
     }
 
-    private fun quote(text: String): String {
-        val out = StringBuilder(text.length + 2).append('"')
+    private fun StringBuilder.appendQuoted(text: String): StringBuilder {
+        append('"')
         for (c in text) when {
-            c == '"' -> out.append("\\\"")
-            c == '\\' -> out.append("\\\\")
-            c == '\n' -> out.append("\\n")
-            c == '\t' -> out.append("\\t")
-            c < ' ' -> out.append("\\u").append("%04x".format(Locale.ROOT, c.code))
-            else -> out.append(c)
+            c == '"' -> append("\\\"")
+            c == '\\' -> append("\\\\")
+            c == '\n' -> append("\\n")
+            c == '\t' -> append("\\t")
+            c < ' ' -> append("\\u").append("%04x".format(Locale.ROOT, c.code))
+            else -> append(c)
         }
-        return out.append('"').toString()
+        return append('"')
     }
 }
