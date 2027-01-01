@@ -161,7 +161,7 @@ internal fun SettingsChoiceRow(title: String, note: String?, selected: Boolean, 
                 Label(stringResource(R.string.choice_default), muted = true, size = 12)
             if (note != null) Label(note, size = 15, muted = true, leading = 22)
         }
-        if (selected) Image(painterResource(R.drawable.ic_check), null, Modifier.size(21.dp),
+        if (selected) Image(painterResource(ly.anoma.hex.own.KeyLook(androidx.compose.ui.platform.LocalContext.current).phoneIcon(R.drawable.ic_check)), null, Modifier.size(21.dp),
             colorFilter = ColorFilter.tint(colorResource(R.color.accent)))
         else Spacer(Modifier.size(21.dp))
     }

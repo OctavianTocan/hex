@@ -76,7 +76,7 @@ internal fun expressiveButton(context: Context, words: String, main: Boolean, ic
     gravity = Gravity.CENTER; isFocusable = true
     text = if (icon == null) words else SpannableString("\u00A0\u2002$words").apply {
         val size = dp(if (large) 24 else 20)
-        context.getDrawable(icon)?.mutate()?.let {
+        context.getDrawable(KeyLook(context).phoneIcon(icon))?.mutate()?.let {
             it.setTint(ink); it.setBounds(0, 0, size, size)
             setSpan(ImageSpan(it, ImageSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }

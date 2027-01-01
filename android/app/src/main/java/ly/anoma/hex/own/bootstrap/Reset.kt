@@ -26,7 +26,7 @@ internal fun <T: Any> ResetValue(label: String, value: T, default: T, change: (T
         if (reset) { previous = value; change(default) }
         else { previous = null; undo?.let(change) }
     }, contentAlignment = Alignment.Center) {
-        if (reset) Image(painterResource(R.drawable.ic_reset_value), hint, Modifier.size(19.dp),
+        if (reset) Image(painterResource(ly.anoma.hex.own.KeyLook(androidx.compose.ui.platform.LocalContext.current).phoneIcon(R.drawable.ic_reset_value)), hint, Modifier.size(19.dp),
             colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
         else Label(stringResource(R.string.own_tool_undo), size = 13)
     }

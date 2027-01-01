@@ -54,8 +54,8 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     private fun surface(accent:Boolean)=GradientDrawable().apply {
         shape=GradientDrawable.OVAL;setColor(context.hexColor(if(accent)R.color.accent else R.color.sheet));setStroke(dp(1),context.hexColor(R.color.rule))
     }
-    private fun button(icon:Int,label:Int,accent:Boolean,size:Int,action:()->Unit)=ImageView(context).apply {
-        setImageResource(icon);imageTintList=ColorStateList.valueOf(context.hexColor(if(accent)R.color.accent_ink else R.color.ink));scaleType=ImageView.ScaleType.CENTER_INSIDE
+    private fun button(icon:Int,label:Int,accent:Boolean,size:Int,action:()->Unit)=PhoneGlyphView(context,icon).apply {
+        imageTintList=ColorStateList.valueOf(context.hexColor(if(accent)R.color.accent_ink else R.color.ink));scaleType=ImageView.ScaleType.CENTER_INSIDE
         background=surface(accent);setPadding(size/4,size/4,size/4,size/4);contentDescription=context.getString(label);isFocusable=true;isClickable=true
         setOnClickListener{action()};elevation=dp(3).toFloat()
     }

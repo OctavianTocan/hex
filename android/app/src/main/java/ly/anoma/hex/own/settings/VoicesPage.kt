@@ -159,6 +159,7 @@ internal fun VoicesPage() {
  * start audio or download. The state and fixed sample belong to ReadAloud. */
 @Composable
 private fun VoiceSample(name: String, sample: String, status: String?, playing: Boolean, play: () -> Unit) {
+    val iconLook = KeyLook(LocalContext.current)
     val action = stringResource(if (playing) R.string.read_stop else R.string.voices_try)
     Card {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -175,7 +176,7 @@ private fun VoiceSample(name: String, sample: String, status: String?, playing: 
                 }
                 Box(Modifier.size(52.dp).clip(CircleShape).background(colorResource(R.color.accent))
                     .clickable(onClickLabel = action, role = Role.Button, onClick = play), contentAlignment = Alignment.Center) {
-                    Image(painterResource(if (playing) R.drawable.ic_own_stop else R.drawable.ic_own_play), action, Modifier.size(23.dp),
+                    Image(painterResource(iconLook.phoneIcon(if (playing) R.drawable.ic_own_stop else R.drawable.ic_own_play)), action, Modifier.size(23.dp),
                         colorFilter = ColorFilter.tint(colorResource(R.color.accent_ink)))
                 }
             }

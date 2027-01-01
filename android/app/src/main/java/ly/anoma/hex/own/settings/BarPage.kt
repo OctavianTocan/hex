@@ -165,7 +165,7 @@ private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> In
                                 if (to != from) tools = moved(from, to)
                             }
                         }, contentAlignment = Alignment.Center) {
-                            Image(painterResource(R.drawable.ic_own_grip), null, Modifier.size(22.dp),
+                            Image(painterResource(look.phoneIcon(R.drawable.ic_own_grip)), null, Modifier.size(22.dp),
                                 colorFilter = ColorFilter.tint(colorResource(R.color.quiet)))
                         }
                         Image(painterResource(look.icon(icon(tool))), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colorResource(R.color.ink)))

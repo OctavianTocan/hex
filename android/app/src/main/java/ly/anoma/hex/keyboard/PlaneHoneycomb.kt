@@ -35,8 +35,9 @@ internal fun KeyPlaneView.arrangeHoneycomb(page: KeyboardPage, rowPixels: Int) {
         val start = if (page.digits == null) metrics.reach else 0
         val grid = HoneyGrid(context, start)
         val arranged = HoneyGrid.lines(alphabet)
-        fun action(label: String, description: String, alternate: String? = null, click: () -> Unit): KeyCap {
-            val key = caps.cap(label,description,modifier,16f) { click() }
+        fun action(label: String, description: String, alternate: String? = null, glyph: Int? = null, click: () -> Unit): KeyCap {
+            val key = if (glyph == null) caps.cap(label,description,modifier,16f) { click() }
+                else caps.icon(glyph,description,modifier,click,size=24)
             if (alternate != null) {
                 key.label?.apply { setSingleLine(false); maxLines = 2; gravity = Gravity.CENTER }
                 key.longClickLabel = if (alternate == "☺") context.getString(R.string.keyboard_emoji) else alternate
@@ -60,7 +61,7 @@ internal fun KeyPlaneView.arrangeHoneycomb(page: KeyboardPage, rowPixels: Int) {
                 '?' -> action("!\n?", "?", "!") { ime.engine.type("?") }
                 '#' -> action("☺\n123", context.getString(R.string.keyboard_numbers), "☺") { ime.engine.mode() }
                 '↵' -> action(page.enter.label ?: "↵", page.enter.label ?: actionLabel(page.enter.action)
-                    ?: context.getString(R.string.keyboard_return)) { ime.engine.enter() }.also {
+                    ?: context.getString(R.string.keyboard_return), glyph=if(look.phoneIcons && page.enter.label==null) actionIcon(page.enter.action) else null) { ime.engine.enter() }.also {
                     it.sound = AudioManager.FX_KEYPRESS_RETURN
                     actionColors(it,page)
                 }

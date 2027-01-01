@@ -10,7 +10,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
@@ -37,13 +36,13 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     private var railHeight = -1; private var railText = -1; private var railShape: FloatingRailShape? = null
     private var transition = true
     private var retireFinishHold: (() -> Unit)? = null
-    private val mic = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_own_dictate) }, VoiceShape.Scallop) {
+    private val mic = barKey(context, ly.anoma.hex.own.PhoneGlyphView(context,R.drawable.ic_own_dictate), VoiceShape.Scallop) {
         actions?.mic?.invoke()
     }.apply { contentDescription = context.getString(R.string.floating_mic_action); tooltipText = contentDescription }
-    private val cancel = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_cancel) }, VoiceShape.Scallop) {
+    private val cancel = barKey(context, ly.anoma.hex.own.PhoneGlyphView(context,R.drawable.ic_cancel), VoiceShape.Scallop) {
         actions?.cancel?.invoke()
     }.apply { contentDescription = context.getString(R.string.voice_only_back) }
-    private val done = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_check) }, VoiceShape.Square) {
+    private val done = barKey(context, ly.anoma.hex.own.PhoneGlyphView(context,R.drawable.ic_check), VoiceShape.Square) {
         actions?.finish?.invoke()
     }.apply { contentDescription = context.getString(R.string.keyboard_finish_dictation) }
     private val label = TextView(context).apply {

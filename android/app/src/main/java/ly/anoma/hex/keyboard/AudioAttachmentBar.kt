@@ -11,7 +11,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -51,7 +50,7 @@ internal class AudioAttachmentBar(private val ime: HexKeyboard, private val leav
     private fun acceptsAudio() = ime.currentInputEditorInfo?.contentMimeTypes.orEmpty().any { ClipDescription.compareMimeTypes(AudioAttachmentFiles.MIME, it) }
     private fun canDeliver() = valid() && active()?.phase == AudioAttachmentLink.Phase.Ready
     private fun tell(name: Int) = Toast.makeText(context, name, Toast.LENGTH_LONG).show()
-    private fun key(icon: Int, name: Int, action: () -> Unit) = barKey(context, ImageView(context).apply { setImageResource(icon) }, VoiceShape.Square, action).apply {
+    private fun key(icon: Int, name: Int, action: () -> Unit) = barKey(context, ly.anoma.hex.own.PhoneGlyphView(context,icon), VoiceShape.Square, action).apply {
         contentDescription = context.getString(name)
     }
     fun start() {
@@ -116,7 +115,7 @@ internal class AudioAttachmentBar(private val ime: HexKeyboard, private val leav
     private fun previewLook() {
         val key = playKey as? ViewGroup ?: return
         val playing = playback.state in setOf(AudioPreview.State.Starting, AudioPreview.State.Playing)
-        (key.getChildAt(1) as ImageView).setImageResource(if (playing) R.drawable.ic_own_pause else R.drawable.ic_own_play)
+        (key.getChildAt(1) as ly.anoma.hex.own.PhoneGlyphView).show(if (playing) R.drawable.ic_own_pause else R.drawable.ic_own_play)
         key.contentDescription = context.getString(if (playing) R.string.audio_pause_preview else R.string.audio_preview)
     }
 

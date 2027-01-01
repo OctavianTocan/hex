@@ -11,7 +11,6 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -55,8 +54,8 @@ internal class MeetingBar(private val ime: HexKeyboard, private val leave: () ->
     }
     private val time = text().apply { fontFeatureSettings = "tnum" }
     private val line = text().apply { accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE; isSingleLine = true; ellipsize = TextUtils.TruncateAt.END }
-    private val stopKey = barKey(context, ImageView(context).apply { setImageResource(R.drawable.ic_own_stop) }, VoiceShape.Scallop) { MeetingService.send(ime, MeetingService.STOP) }
-    private val pauseIcon = ImageView(context)
+    private val stopKey = barKey(context, PhoneGlyphView(context,R.drawable.ic_own_stop), VoiceShape.Scallop) { MeetingService.send(ime, MeetingService.STOP) }
+    private val pauseIcon = PhoneGlyphView(context)
     private val pauseKey = barKey(context, pauseIcon, VoiceShape.Square) {
         MeetingLink.live?.takeUnless { it.unknown }?.let { MeetingService.send(ime, if (it.manual) MeetingService.RESUME else MeetingService.PAUSE); stay() }
     }
@@ -107,7 +106,7 @@ internal class MeetingBar(private val ime: HexKeyboard, private val leave: () ->
         }
         // Said once by TalkBack, and read from the moment it records.
         if (now != said) { said = now; line.setText(now); if (now == R.string.meeting_bar_tell) stay() }
-        pauseIcon.setImageResource(if (live?.manual == true) R.drawable.ic_own_play else R.drawable.ic_own_pause)
+        pauseIcon.show(if (live?.manual == true) R.drawable.ic_own_play else R.drawable.ic_own_pause)
         pauseKey.contentDescription = context.getString(if (live?.manual == true) R.string.meeting_resume else R.string.meeting_pause)
         stopKey.isEnabled = live != null && !stopping; stopKey.alpha = if (stopKey.isEnabled) 1f else .4f
         pauseKey.isEnabled = live != null && !stopping && !live.unknown; pauseKey.alpha = if (pauseKey.isEnabled) 1f else .4f

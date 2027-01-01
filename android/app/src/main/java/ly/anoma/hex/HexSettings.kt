@@ -222,7 +222,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
                         else Box(Modifier.size(48.dp).clip(CircleShape).background(colorResource(R.color.sheet))
                             .clickable(role = Role.Button) { back() }, contentAlignment = Alignment.Center) {
-                            Image(painterResource(R.drawable.ic_back), stringResource(R.string.back), Modifier.size(22.dp),
+                            Image(painterResource(ly.anoma.hex.own.KeyLook(androidx.compose.ui.platform.LocalContext.current).phoneIcon(R.drawable.ic_back)), stringResource(R.string.back), Modifier.size(22.dp),
                                 colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
                         }
                         Spacer(Modifier.width(if (page == Page.Home) 10.dp else 12.dp))
@@ -244,7 +244,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                         Row((if (steps > 0) Modifier.clickable(role = Role.Button) { setupPage(1) } else Modifier)
                             .heightIn(min = if (steps > 0) 48.dp else 26.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (steps == 0) Image(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp),
+                            if (steps == 0) Image(painterResource(ly.anoma.hex.own.KeyLook(androidx.compose.ui.platform.LocalContext.current).phoneIcon(R.drawable.ic_check)), null, Modifier.size(16.dp),
                                 colorFilter = ColorFilter.tint(colorResource(R.color.quiet)))
                             Spacer(Modifier.width(4.dp)); Label(status, muted = true, size = 14)
                             if (steps > 0) Label("  ›", muted = true)
@@ -638,7 +638,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         // A statement, not rows that look tappable.
                         // The promise is never cut short: it wraps, with the lock beside its first line.
                         Row(verticalAlignment = Alignment.Top) {
-                            Image(painterResource(R.drawable.ic_lock), null, Modifier.padding(top = 3.dp).size(15.dp), colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
+                            Image(painterResource(ly.anoma.hex.own.KeyLook(androidx.compose.ui.platform.LocalContext.current).phoneIcon(R.drawable.ic_lock)), null, Modifier.padding(top = 3.dp).size(15.dp), colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
                             Spacer(Modifier.width(8.dp)); Label(stringResource(R.string.settings_privacy_line), weight = FontWeight.Medium, lines = Int.MAX_VALUE)
                         }
                         Label(stringResource(R.string.settings_privacy_detail), muted = true, size = 14, lines = Int.MAX_VALUE)

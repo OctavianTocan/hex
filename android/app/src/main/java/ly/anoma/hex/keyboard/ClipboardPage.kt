@@ -150,8 +150,14 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
             maxLines = if (held) 2 else LINES; ellipsize = TextUtils.TruncateAt.END
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        face.addView(text("⋯", 21f, 500, R.color.ink).apply {
-            minWidth = dp(42f); gravity = Gravity.CENTER; isFocusable = true
+        val more = if (ly.anoma.hex.own.KeyLook(context).phoneIcons) {
+            ly.anoma.hex.own.PhoneGlyphView(context,R.drawable.ic_own_more).apply {
+                imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.ink))
+                scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            }
+        } else text("⋯", 21f, 500, R.color.ink).apply { gravity = Gravity.CENTER }
+        face.addView(more.apply {
+            minimumWidth = dp(42f); isFocusable = true
             contentDescription = s(R.string.clip_actions)
             setOnClickListener { holding = if (held) null else item.text; redraw() }
         }, LinearLayout.LayoutParams(dp(42f), dp(44f)))

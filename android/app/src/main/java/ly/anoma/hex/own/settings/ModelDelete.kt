@@ -25,7 +25,7 @@ internal fun InstalledModel(name: String, effect: Int, remove: () -> Unit, conte
         Box(Modifier.size(48.dp).clip(CircleShape)
             .clickable(enabled = LocalAvailable.current, role = Role.Button) { asking = true },
             contentAlignment = Alignment.Center) {
-            Image(painterResource(R.drawable.ic_model_bin), stringResource(R.string.guide_delete, name),
+            Image(painterResource(ly.anoma.hex.own.KeyLook(androidx.compose.ui.platform.LocalContext.current).phoneIcon(R.drawable.ic_model_bin)), stringResource(R.string.guide_delete, name),
                 Modifier.size(21.dp), colorFilter = ColorFilter.tint(colorResource(R.color.ink)))
         }
     }
