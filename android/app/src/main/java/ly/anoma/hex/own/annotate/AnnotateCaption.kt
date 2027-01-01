@@ -17,7 +17,7 @@ import ly.anoma.hex.useInter
 import kotlin.math.roundToInt
 
 /** Optional, single-line live tail. It never expands the recording handle and never owns input. */
-internal class AnnotateCaption(context: Context, private val windows: WindowManager) {
+internal class AnnotateCaption(private val context: Context, private val windows: WindowManager) {
     private fun dp(value:Int)=(value*context.resources.displayMetrics.density).roundToInt()
     private val maximum=if(Build.VERSION.SDK_INT>=31)
         context.getSystemService(InputManager::class.java)?.maximumObscuringOpacityForTouch ?: 0f else 1f
