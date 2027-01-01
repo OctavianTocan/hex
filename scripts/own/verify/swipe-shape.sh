@@ -17,3 +17,6 @@ JAVA_OPTS="-Djava.io.tmpdir=$out/scratch" kotlinc -nowarn -jvm-target 17 -cp "$a
  "$out/SwipeDecoder.kt" "$out/SwipeDecoderPrevious.kt" "$out/KeyGrid.kt" "$here/builtin-prefix/"{TypingTypes,PredictionTypes}.kt "$here/swipe-shape/"*.kt
 kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/classes:$android" \
  ly.anoma.hex.typing.SwipeReplayKt "$root/android/app/src/main/assets/typing"
+if [[ ${3:-} == rank ]]; then
+  kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/classes:$android" ly.anoma.hex.typing.RankReplayKt
+fi
