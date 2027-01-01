@@ -795,8 +795,12 @@ internal class KeyboardEngine(
     private var adaptive: AdaptiveTouch? = null
     // It learns only where autocorrect reads words: a field that takes corrections and lets Hex learn, never a password
     // or a terminal, with Autocorrect and Spatial autocorrect on and a typing model of the layout's own.
-    private fun touchLabels() = if (!exerciseField && (feedback.adaptiveTouch || feedback.improveFit))
-        adaptiveTouch()?.also { it.centresEnabled = feedback.adaptiveTouch } else null
+    private var touchLabelsLayout: String? = null
+    private fun touchLabels(): AdaptiveTouch? {
+        touchLabelsLayout = layoutLanguage().layoutCode
+        return if (!exerciseField && (feedback.adaptiveTouch || feedback.improveFit))
+            adaptiveTouch()?.also { it.centresEnabled = feedback.adaptiveTouch } else null
+    }
     private val eligibleTouchField get() = correctingField && learnsTyping && !privately() && !exactField &&
         !secure && !keyEventEditor && feedback.autocorrect && feedback.spatial
     internal val canStudyFit get() = feedback.improveFit && teacher != null && !japanese && !symbols &&
@@ -870,6 +874,10 @@ internal class KeyboardEngine(
         // dictionary, marked as a stand-in so none of English's words reach the strip or autocorrect. A layout
         // with keys of its own but no model yet (Русский) reads no words: its letters type as tapped.
         val layout = layoutLanguage()
+        // The labels-only teacher is available only for a trained physical
+        // profile. A language/layout switch in the same editor must refresh it,
+        // not continue using the previous layout's teacher or pending span.
+        if (touchLabelsLayout != layout.layoutCode) adaptiveTouchChanged()
         val language = typing?.let { main -> leaning?.takeIf { it == secondLanguage() && it != main } ?: main } ?: layout.layoutCode
         val standIn = typing == null
         literalLayout = typing == null && !layout.hasModel

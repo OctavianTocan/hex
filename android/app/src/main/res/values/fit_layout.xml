@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fit_layout_english">English QWERTY</string>
+    <string name="fit_layout_spanish">Spanish QWERTY (Ñ)</string>
+    <string name="fit_layout_scope">This profile is using %1$s. Practice and manual adjustments are saved separately for each keyboard layout.</string>
+    <string name="fit_mode_english_only">This alternate input mode is available on English QWERTY. Your Spanish layout keeps its own fit.</string>
+    <string name="fit_exercise_layout_changed">The field or keyboard layout changed. Cancel and reopen the check with the same layout.</string>
+    <string name="fit_exercise_layout_paused">Check paused. Return to the empty exercise using the same keyboard layout.</string>
+    <string name="fit_exercise_more_region">More %1$s reaches. These stay separate from the comparison.</string>
+    <string name="fit_result_raw">Physical keys hit %1$d/%2$d before any touch or word correction.</string>
+    <string name="fit_check_raw_region">%1$s · %2$d physical misses, %3$d first-choice misses / %4$d · %5$d to the left, %6$d to the right</string>
+    <string name="fit_check_direct_only">Only direct key taps count here. Held accents and punctuation are intentional choices, not nearby-key misses. Try them in the regular keyboard.</string>
+    <string name="fit_delete_profile_all_layouts">Delete %1$s, including practice, refinements and manual changes in both English and Spanish layouts? Fitting will turn off.</string>
+</resources>

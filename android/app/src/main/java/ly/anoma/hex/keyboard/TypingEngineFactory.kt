@@ -39,7 +39,7 @@ internal fun HexKeyboard.createTypingEngine(
         adaptiveTouch = {
             when {
                 feedback.adaptiveTouch -> AdaptiveTouchStore.get(this)
-                feedback.improveFit && thumbProfiles.hasPractice -> fitLabels
+                feedback.improveFit && thumbProfiles.hasPractice(ly.anoma.hex.own.ThumbLayout.of(layoutLanguage.layoutCode)) -> fitLabels
                 else -> null
             }
         },

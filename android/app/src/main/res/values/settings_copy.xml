@@ -36,7 +36,7 @@
     <string name="settings_touch_progress">Most taps on one layout · %1$d. At least %2$d taps across %3$d sessions must improve accuracy.</string>
     <string name="settings_touch_ready">Personal centers are ready on at least one layout.</string>
     <string name="fit_add_profile">Add and use %1$s</string>
-    <string name="fit_check_board">English QWERTY · %1$s. A Spanish dictionary can read this board. A separate Spanish layout cannot use this fit.</string>
+    <string name="fit_check_board">Keyboard: %1$s · %2$s. The prompt language may use a second dictionary; the physical layout does not change.</string>
     <string name="fit_check_cancel_delete">Cancel and delete</string>
     <string name="fit_check_cancel_export">Cancel export</string>
     <string name="fit_check_delete_close">Delete and close</string>
@@ -45,7 +45,7 @@
     <string name="fit_check_explore">Explore the keyboard</string>
     <string name="fit_check_export_note">Choose a local or cloud destination. Deleting this check cannot recall an exported copy.</string>
     <string name="fit_check_first_choices">First choices across all settings</string>
-    <string name="fit_check_intro">Try the edges, then type six short words per available setting using h4x. Only this exercise counts taps. No messages, tap locations or history are saved. Your settings and practice stay unchanged.</string>
+    <string name="fit_check_intro">Try the edges, then type short words for each available setting. The Spanish exercise includes a balanced set of reaches. Only completed direct taps count; messages, tap locations and history are never saved. Your settings and practice stay unchanged.</string>
     <string name="fit_check_minimum">%1$s · Need at least 20 attempts</string>
     <string name="fit_check_no_change">Compare taps on this keyboard without changing your profile.</string>
     <string name="fit_check_no_practice">No saved QWERTY practice. Only Standard modes are available.</string>

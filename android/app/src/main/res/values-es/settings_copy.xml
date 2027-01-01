@@ -36,7 +36,7 @@
     <string name="settings_touch_progress">Máximo de pulsaciones en una distribución · %1$d. Al menos %2$d pulsaciones en %3$d sesiones deben mejorar la precisión.</string>
     <string name="settings_touch_ready">Los centros personales están listos en al menos una distribución.</string>
     <string name="fit_add_profile">Añadir y usar %1$s</string>
-    <string name="fit_check_board">QWERTY inglés · %1$s. Un diccionario español puede leer este teclado. Una distribución española independiente no puede usar este ajuste.</string>
+    <string name="fit_check_board">Teclado: %1$s · %2$s. El idioma del ejercicio puede usar un segundo diccionario; la distribución física no cambia.</string>
     <string name="fit_check_cancel_delete">Cancelar y borrar</string>
     <string name="fit_check_cancel_export">Cancelar exportación</string>
     <string name="fit_check_delete_close">Borrar y cerrar</string>
@@ -45,7 +45,7 @@
     <string name="fit_check_explore">Explorar el teclado</string>
     <string name="fit_check_export_note">Elige un destino local o en la nube. Borrar esta comprobación no puede recuperar una copia exportada.</string>
     <string name="fit_check_first_choices">Primeras elecciones en todos los ajustes</string>
-    <string name="fit_check_intro">Prueba los bordes y escribe seis palabras breves por cada ajuste disponible con H4X. Solo se cuentan las pulsaciones de este ejercicio. No se guardan mensajes, posiciones de pulsación ni historial. Tus ajustes y práctica no cambian.</string>
+    <string name="fit_check_intro">Prueba los bordes y escribe palabras breves para cada ajuste disponible. El ejercicio de español incluye pulsaciones equilibradas por zonas. Solo cuentan las pulsaciones directas completadas; nunca se guardan mensajes, posiciones ni historial. Tus ajustes y práctica no cambian.</string>
     <string name="fit_check_minimum">%1$s · Se necesitan al menos 20 intentos</string>
     <string name="fit_check_no_change">Compara las pulsaciones de este teclado sin modificar tu perfil.</string>
     <string name="fit_check_no_practice">No hay práctica QWERTY guardada. Solo están disponibles los modos estándar.</string>

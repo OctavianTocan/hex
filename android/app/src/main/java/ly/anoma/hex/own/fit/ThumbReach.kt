@@ -17,7 +17,7 @@ internal class ThumbReach(fit: ThumbFit, symbols: Boolean, numberRow: Boolean) {
         val data = fit.data
         // Ten columns, with a possible digit row above the three text rows and Space below.
         val weight = FloatArray(50)
-        for (c in thumbSamples) {
+        for (c in fit.layout.samples) {
             val n = data.optInt("n$c")
             if (n <= 0) continue
             val topDigit = numberRow && c.isDigit()
@@ -26,10 +26,10 @@ internal class ThumbReach(fit: ThumbFit, symbols: Boolean, numberRow: Boolean) {
                 c.isDigit() -> 0
                 c in "@#&-()" -> 1
                 c in "!?" -> 2
-                else -> thumbRows.indexOfFirst { c in it }
+                else -> fit.layout.center(c)?.second ?: continue
             }
             val x = if (c in thumbExtras) data.optDouble("anchor$c",5.0).toFloat()
-                else (10-thumbRows[row].length)/2f + thumbRows[row].indexOf(c)+.5f
+                else fit.layout.center(c)?.first ?: continue
             val dx = data.optDouble("x$c",0.0).toFloat()
             val dy = data.optDouble("y$c",0.0).toFloat()
             val spread = sqrt((data.optDouble("s$c",0.0) + data.optDouble("t$c",0.0) -

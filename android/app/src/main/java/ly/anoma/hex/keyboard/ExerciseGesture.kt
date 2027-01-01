@@ -3,6 +3,7 @@ package ly.anoma.hex.keyboard
 import android.content.Context
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import ly.anoma.hex.R
 import ly.anoma.hex.typing.KeyPoint
 
 internal class ExerciseGesture {
@@ -15,8 +16,7 @@ internal class ExerciseGesture {
             MotionEvent.ACTION_DOWN -> { exerciseDown = KeyPoint(x,y); return null }
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
                 exerciseDown = null
-                reject(if (event.pointerCount > 1) "Two fingers landed together. Try this letter again."
-                    else "Tap interrupted. Try again.")
+                reject(context.getString(if (event.pointerCount > 1) R.string.fit_thumb_one else R.string.fit_tap_interrupted))
                 return null
             }
         }
@@ -24,7 +24,7 @@ internal class ExerciseGesture {
         if (kotlin.math.hypot(p.x-x,p.y-y) > ViewConfiguration.get(context).scaledTouchSlop*2 ||
             event.eventTime-event.downTime >= ViewConfiguration.getLongPressTimeout()) {
             exerciseDown = null
-            reject("That was a drag or hold. Tap again.")
+            reject(context.getString(R.string.fit_tap_no_slide))
             return null
         }
         if (event.actionMasked != MotionEvent.ACTION_UP) return null

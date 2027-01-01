@@ -171,7 +171,7 @@
     <string name="fold_open">Expanded</string>
     <string name="fold_closed">Collapsed</string>
     <string name="fit_tuning">Advanced adjustments</string>
-    <string name="fit_summary">Practice English QWERTY, numbers and symbols. Only touch targets adapt.</string>
+    <string name="fit_summary">Practice your English or Spanish QWERTY layout, numbers and symbols. Only touch targets adapt.</string>
     <string name="honey_shape">Point</string>
     <string name="shape_ticket">Ticket</string>
     <string name="shape_arc">Arch</string>
@@ -327,7 +327,7 @@
     <string name="h4x_finishing">Recording stopped. Transcribing…</string>
     <string name="need_standard_keys">Turn off Honeycomb to customize standard keys.</string>
     <string name="need_small_screen">One-handed mode is available below 600 dp. Try portrait orientation.</string>
-    <string name="need_english_fit">Select English QWERTY in Keyboard layout to fit keys.</string>
+    <string name="need_english_fit">Select English or Spanish QWERTY in Keyboard layout to fit keys.</string>
     <string name="need_microphone">Allow microphone access in Android app permissions to use dictation.</string>
     <string name="fit_guide">Keyboard training · %1$d / %2$d</string>
     <string name="fit_drag">Drag a letter and lift to save. Tap a key to resize it.</string>

@@ -51,7 +51,7 @@
     <string name="fit_skip">Omitir</string>
     <string name="fit_standard">Desactiva el ajuste de teclas a los pulgares para usar la distribución hexagonal.</string>
     <string name="fit_start">Empezar práctica</string>
-    <string name="fit_summary">Practica QWERTY inglés, números y símbolos. Solo se adaptan las áreas de pulsación.</string>
+    <string name="fit_summary">Practica tu distribución QWERTY inglesa o española, números y símbolos. Solo se adaptan las áreas de pulsación.</string>
     <string name="fit_try">Prueba tu teclado</string>
     <string name="fit_tuning">Ajustes avanzados</string>
     <string name="fit_undo">Deshacer pulsación</string>
@@ -142,7 +142,7 @@
     <string name="models_words">LFM2.5 230M</string>
     <string name="nano_failed">Gemini Nano no terminó de descargarse. Comprueba tu conexión y el espacio disponible.</string>
     <string name="need_audio">Desactiva Teclas silenciosas para escuchar los sonidos al escribir.</string>
-    <string name="need_english_fit">Selecciona QWERTY inglés en Distribución del teclado para ajustar las teclas.</string>
+    <string name="need_english_fit">Selecciona QWERTY inglés o español en Distribución del teclado para ajustar las teclas.</string>
     <string name="need_full_voice">Elige Estándar o Expandida para dar estilo a las palabras sobre el teclado.</string>
     <string name="need_grammar_checks">Activa las sugerencias gramaticales o las comprobaciones automáticas para usar estos ajustes.</string>
     <string name="need_grammar_marks">Subrayar problemas en otras aplicaciones requiere Android 14 o posterior.</string>

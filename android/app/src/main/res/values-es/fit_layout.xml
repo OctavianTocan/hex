@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fit_layout_english">QWERTY inglés</string>
+    <string name="fit_layout_spanish">QWERTY español (Ñ)</string>
+    <string name="fit_layout_scope">Este perfil utiliza %1$s. La práctica y los ajustes manuales se guardan por separado para cada distribución.</string>
+    <string name="fit_mode_english_only">Este modo de entrada alternativo está disponible en QWERTY inglés. La distribución española conserva su propio ajuste.</string>
+    <string name="fit_exercise_layout_changed">Ha cambiado el campo o la distribución del teclado. Cancela y vuelve a abrir la prueba con la misma distribución.</string>
+    <string name="fit_exercise_layout_paused">Prueba en pausa. Vuelve al campo vacío del ejercicio con la misma distribución.</string>
+    <string name="fit_exercise_more_region">Más pulsaciones de la zona %1$s. No se incluyen en la comparación.</string>
+    <string name="fit_result_raw">Teclas físicas acertadas: %1$d/%2$d antes de corregir las pulsaciones o palabras.</string>
+    <string name="fit_check_raw_region">%1$s · %2$d fallos físicos, %3$d fallos en la primera elección / %4$d · %5$d a la izquierda, %6$d a la derecha</string>
+    <string name="fit_check_direct_only">Aquí solo cuentan las pulsaciones directas. Las tildes y los signos mantenidos son elecciones intencionadas, no fallos de teclas vecinas. Pruébalos en el teclado habitual.</string>
+    <string name="fit_delete_profile_all_layouts">¿Eliminar %1$s, incluida la práctica, las mejoras y los ajustes manuales de las distribuciones inglesa y española? Se desactivará el ajuste.</string>
+</resources>

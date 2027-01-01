@@ -36,8 +36,13 @@ import ly.anoma.hex.keyboard.KeyRows
 import ly.anoma.hex.typing.TypingPreferences
 import kotlin.math.roundToInt
 
-private val practice = listOf("the quick brown fox jumps over a lazy dog", "bring the blue jacket with you",
+private val englishPractice = listOf("the quick brown fox jumps over a lazy dog", "bring the blue jacket with you",
     "we can meet at the quiet cafe", "save six seats by the window", "12345 67890 @# &- () !?")
+// Direct labels only. Accent holds are explicit selections, not nearby-key misses.
+private val spanishPractice = listOf("el zorro vio un kiwi junto al bosque",
+    "la niña juega con un joven boxeador", "un saxofonista escucha jazz",
+    "la web guarda fotos de cada mañana", "la playa tiene un grupo de amigos",
+    "12345 67890 @# &- () !?")
 
 @Composable
 internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
@@ -45,7 +50,14 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
     val profiles = remember { ThumbProfiles(context) }
     val name = remember(revision) { profiles.active }
     val remembered = profiles.remembered
-    val selectedFit = remember(profiles.revision) { profiles.load(name) }
+    val spoken = ly.anoma.hex.speech.SpeechPreferences(context).spoken
+    val layout = typing.pinnedLayout ?: spoken.layout ?: ly.anoma.hex.speech.Spoken.English
+    val primaryDictionary = ly.anoma.hex.speech.typingLayout(typing.pinnedLayout,spoken)?.layoutCode
+    val dictionaries = setOfNotNull(primaryDictionary,TwoLanguages.second(context,primaryDictionary))
+    val currentFitLayout = ThumbLayout.of(layout.layoutCode)
+    val fitLayout = currentFitLayout ?: ThumbLayout.English
+    val selectedFit = remember(profiles.revision,fitLayout) { profiles.load(name,fitLayout) }
+    val layoutName = stringResource(if (fitLayout == ThumbLayout.Spanish) R.string.fit_layout_spanish else R.string.fit_layout_english)
     val defaultName = stringResource(R.string.fit_safe_name)
     val target = name.ifEmpty {
         generateSequence(1) { it + 1 }.map { if (it == 1) defaultName else "$defaultName $it" }
@@ -60,16 +72,15 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
     val pitch = if (typing.numberRow) KeyRows.withNumberRow(rows,
         context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE).letters.pitch else rows.pitch
     val honey = KeyLook(context).honeycomb
-    val layout = typing.pinnedLayout ?: ly.anoma.hex.speech.SpeechPreferences(context).spoken.layout ?: ly.anoma.hex.speech.Spoken.English
     val unavailable = when {
         honey -> stringResource(R.string.fit_conflict)
-        layout.layoutCode != "en" -> stringResource(R.string.need_english_fit)
+        currentFitLayout == null -> stringResource(R.string.need_english_fit)
         else -> null
     }
     val practiceReason = unavailable ?: if (selectedFit.mode != 0) stringResource(R.string.fit_qwerty_only) else null
     var checking by remember { mutableStateOf(false) }
-    var training by remember(profiles.revision,practiceReason,pitch,typing.swiftKeyLayout) { mutableStateOf(false) }
-    val modes = listOf("QWERTY",stringResource(R.string.fit_mode_abc),stringResource(R.string.fit_mode_kana),"Romaji → かな")
+    var training by remember(profiles.revision,practiceReason,pitch,typing.swiftKeyLayout,fitLayout) { mutableStateOf(false) }
+    val modes = listOf(layoutName,stringResource(R.string.fit_mode_abc),stringResource(R.string.fit_mode_kana),"Romaji → かな")
     val standard = stringResource(R.string.fit_off)
     val enabled = name.isNotEmpty()
     val status = when {
@@ -84,7 +95,7 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
         ChoiceRow(standard, selected = !enabled, factory = true) { profiles.select(""); open = false; choosing = false }
         for (profile in profiles.names) {
             Rule()
-            val saved = profiles.load(profile)
+            val saved = profiles.load(profile,fitLayout)
             ChoiceRow(profile, modes[saved.mode] + " · " + stringResource(if(saved.trained)R.string.fit_practice_saved else R.string.fit_no_practice),
                 selected = profile == name) { profiles.select(profile); choosing = false }
         }
@@ -111,6 +122,8 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
                 }
             }
         }
+        if (unavailable == null) Label(stringResource(R.string.fit_layout_scope,layoutName),size = 13,muted = true,
+            mod = Modifier.padding(horizontal = 16.dp,vertical = 8.dp))
         Rule()
         Entry(stringResource(R.string.fit_manage), value = if (enabled) "$name · ${modes[selectedFit.mode]}" else standard,
             defaultLabel = standard, dropdown = true, expanded = open, action = { open = !open })
@@ -128,7 +141,7 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
             if (newName.isNotEmpty()) {
                 if ((profiles.names + listOf("Standard","Off",standard)).any { it.equals(newName,true) })
                     Entry(stringResource(R.string.fit_profile_name_taken))
-                else Entry(stringResource(R.string.fit_add_profile,newName), action = { profiles.save(newName,ThumbFit()); draft = "" })
+                else Entry(stringResource(R.string.fit_add_profile,newName), action = { profiles.save(newName,ThumbFit(layout = fitLayout)); draft = "" })
             }
         }
         Rule()
@@ -152,27 +165,27 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
             improve, default = true) { typing.improveFit = it }
         if (enabled && selectedFit.trained) {
             if (improve && paused == null)
-                Label(FitEvidence.status(context, profiles.id(name)), size = 13, muted = true,
+                Label(FitEvidence.status(context, profiles.id(name),fitLayout), size = 13, muted = true,
                     mod = Modifier.padding(horizontal = 16.dp,vertical = 8.dp))
             var reset by remember(name) { mutableStateOf(false) }
             Entry(stringResource(R.string.fit_reset_refinement),action = { reset = true })
             if (reset) ConfirmDialog(stringResource(R.string.fit_reset_refinement), { reset = false },
-                stringResource(R.string.fit_reset_profile_note,name)) {
-                profiles.resetRefinement(name)
+                stringResource(R.string.fit_reset_profile_note,"$name · $layoutName")) {
+                profiles.resetRefinement(name,fitLayout)
                 reset = false
             }
         } else if (search == stringResource(R.string.fit_reset_refinement)) {
             Entry(stringResource(R.string.fit_reset_refinement),stringResource(R.string.fit_choose_trained))
         }
     }
-    if (checking) FitCheckPage(profiles, practiceReason ?: touchPause(typing)) { checking = false }
+    if (checking) FitCheckPage(profiles,currentFitLayout,dictionaries,practiceReason ?: touchPause(typing)) { checking = false }
     if (training) {
         Dialog(onDismissRequest = { training = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             BoxWithConstraints(Modifier.fillMaxSize().background(colorResource(R.color.page)).safeDrawingPadding()) {
                 val height = maxHeight
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = height).padding(top = 12.dp),
                     verticalArrangement = Arrangement.SpaceBetween) {
-                    val original = remember(target) { profiles.load(target) }
+                    val original = remember(target,fitLayout) { profiles.load(target,fitLayout) }
                     val landscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                     val numbered = KeyRows.withNumberRow(rows,landscape)
                     val symbolPitch = if (typing.numberRow) (numbered.digits.pitch + 3*numbered.letters.pitch)/3 else rows.pitch
@@ -206,21 +219,23 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
         }
     }
     if (!enabled || !adjusting && !open) return
-    key(target,profiles.id(target),selectedFit.trained) {
+    key(target,profiles.id(target),selectedFit.trained,fitLayout) {
         var fit by remember(profiles.revision) { mutableStateOf(selectedFit) }
         val history = remember { mutableStateListOf<ThumbFit>() }
         var selected by remember { mutableStateOf<Char?>(null) }
         fun save(next: ThumbFit) {
-            history.add(profiles.load(target))
+            history.add(profiles.load(target,fitLayout))
             if (history.size > 24) history.removeAt(0)
             profiles.save(target,next)
             fit = next
         }
         fun set(k: String, v: Any) = save(fit.copy().also { it.data.put(k,v) })
-        if (open && name.isNotEmpty()) Card {
+        if (open && name.isNotEmpty() && unavailable == null) Card {
             modes.forEachIndexed { index, label ->
-                ly.anoma.hex.ChoiceRow(label, selected = fit.mode == index, factory = index == 0) {
-                    if (fit.mode != index) set("mode",index)
+                Available(fitLayout == ThumbLayout.English || index == 0,stringResource(R.string.fit_mode_english_only)) {
+                    ly.anoma.hex.ChoiceRow(label, selected = fit.mode == index, factory = index == 0) {
+                        if (fit.mode != index) set("mode",index)
+                    }
                 }
             }
             Entry(stringResource(R.string.fit_switch_layouts), stringResource(R.string.fit_switch))
@@ -247,7 +262,7 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
                 if (picking) Dialog(onDismissRequest = { picking = false }) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                         Card {
-                            for (letter in 'a'..'z') ChoiceRow(letter.uppercaseChar().toString(),selected = letter == selected) {
+                            for (letter in fit.layout.letters.sorted()) ChoiceRow(letter.uppercaseChar().toString(),selected = letter == selected) {
                                 selected = letter
                                 picking = false
                             }
@@ -264,7 +279,7 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
                     }
                 }
                 control(stringResource(R.string.fit_gap),"gap",25,175,100,stringResource(R.string.fit_gap_note))
-                if (fit.mode != 3) control(stringResource(R.string.fit_middle),"middle",85,110,100,stringResource(R.string.fit_middle_note))
+                if (fit.mode != 3) control(stringResource(R.string.fit_middle),"middle",85,fit.layout.middleMax,100,stringResource(R.string.fit_middle_note))
 
                 if (history.isNotEmpty()) Entry(stringResource(R.string.fit_undo_change),action = {
                     fit = history.removeAt(history.lastIndex)
@@ -279,22 +294,26 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
         }
         if (open && name.isNotEmpty()) {
             Fold(R.string.fit_tuning) {
-                val minimum = fit.number("minimum",60,50,90)
-                StepSlider(stringResource(R.string.fit_minimum_width),"$minimum%",minimum,50,90,5,60,
-                    { fit = fit.copy().also { next -> next.data.put("minimum",it) } }, { save(fit) },
-                    detail = stringResource(R.string.fit_minimum_note))
-                var erase by remember { mutableStateOf(false) }
-                var remove by remember { mutableStateOf(false) }
-                if (fit.trained) Entry(stringResource(R.string.fit_erase_practice),action = { erase = true })
-                if (erase) ConfirmDialog(stringResource(R.string.fit_erase_practice),{ erase = false },
-                    stringResource(R.string.fit_erase_profile_note,name)) {
-                    history.clear()
-                    profiles.save(name,fit.copy().also { it.clearSamples() },replacePractice = true)
-                    erase = false
+                if (currentFitLayout != null) {
+                    val minimum = fit.number("minimum",60,50,90)
+                    Available(unavailable == null,unavailable.orEmpty()) {
+                        StepSlider(stringResource(R.string.fit_minimum_width),"$minimum%",minimum,50,90,5,60,
+                            { fit = fit.copy().also { next -> next.data.put("minimum",it) } }, { save(fit) },
+                            detail = stringResource(R.string.fit_minimum_note))
+                    }
+                    var erase by remember { mutableStateOf(false) }
+                    if (fit.trained) Entry(stringResource(R.string.fit_erase_practice),action = { erase = true })
+                    if (erase) ConfirmDialog(stringResource(R.string.fit_erase_practice),{ erase = false },
+                        stringResource(R.string.fit_erase_profile_note,"$name · $layoutName")) {
+                        history.clear()
+                        profiles.save(name,fit.copy().also { it.clearSamples() },replacePractice = true)
+                        erase = false
+                    }
                 }
+                var remove by remember { mutableStateOf(false) }
                 if (name !in ThumbProfiles.builtins) Entry(stringResource(R.string.fit_delete_profile),action = { remove = true })
                 if (remove) ConfirmDialog(stringResource(R.string.fit_delete_profile),{ remove = false },
-                    stringResource(R.string.fit_delete_profile_note,name)) {
+                    stringResource(R.string.fit_delete_profile_all_layouts,name)) {
                     profiles.remove(name)
                     remove = false
                     open = false
@@ -309,9 +328,10 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
 private fun ColumnScope.Training(pitch: Float, symbolPitch: Float, bottomInset: Float,
                                  symbols: List<String>, profile: ThumbFit, save: (ThumbFit)->Unit, cancel: ()->Unit, target: String) {
     val taps = remember { mutableStateListOf<Pair<Float,Float>?>() }
-    val lines = remember { practice.map { it.filterNot(Char::isWhitespace) } }
+    val practice = if (profile.layout == ThumbLayout.Spanish) spanishPractice else englishPractice
+    val lines = remember(practice) { practice.map { it.filterNot(Char::isWhitespace) } }
     val all = remember { lines.joinToString("") }
-    val standard = remember { ThumbFit() }
+    val standard = remember(profile.layout) { ThumbFit(layout = profile.layout) }
     val at = taps.size
     val c = all.getOrNull(at)
     if (c != null) {
@@ -322,7 +342,7 @@ private fun ColumnScope.Training(pitch: Float, symbolPitch: Float, bottomInset: 
         val line = practice[index]
         val here = line.indices.filterNot { line[it].isWhitespace() }[pos]
         val numeric = c in thumbExtras
-        val board = if (numeric) symbols else thumbRows
+        val board = if (numeric) symbols else profile.rows
         // The two groups share the actual padded viewport. On short screens
         // their natural heights extend the scroll content instead of clipping.
         Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -363,7 +383,7 @@ private fun ColumnScope.Training(pitch: Float, symbolPitch: Float, bottomInset: 
         profile.copy().also { result ->
             result.clearSamples()
             taps.forEachIndexed { i,p ->
-                if (p != null) result.sample(all[i],p.first,p.second,if (all[i] in thumbExtras) symbols else thumbRows)
+                if (p != null) result.sample(all[i],p.first,p.second,if (all[i] in thumbExtras) symbols else profile.rows)
             }
         }
     }
@@ -378,8 +398,8 @@ private fun ColumnScope.Training(pitch: Float, symbolPitch: Float, bottomInset: 
         if (marks.isNotEmpty()) ThumbBoard(standard,symbolPitch,null,false,marks,lines = symbols)
     }
     Card {
-        fun recorded(fit: ThumbFit) = thumbSamples.sumOf { fit.data.optInt("n$it") }
-        fun practicedKeys(fit: ThumbFit) = thumbSamples.count { fit.data.optInt("n$it") > 0 }
+        fun recorded(fit: ThumbFit) = fit.layout.samples.sumOf { fit.data.optInt("n$it") }
+        fun practicedKeys(fit: ThumbFit) = fit.layout.samples.count { fit.data.optInt("n$it") > 0 }
         if (proposed.trained) {
             Entry(stringResource(R.string.fit_retake_counts,recorded(proposed),all.length,practicedKeys(proposed)))
         } else {
@@ -414,12 +434,12 @@ private class Drag {
 @Composable
 private fun ThumbBoard(fit: ThumbFit, pitch: Float, focus: Char?, blank: Boolean, marks: List<Pair<Float,Float>>,
                        select: ((Char)->Unit)? = null, preview: (ThumbFit)->Unit = {}, save: (ThumbFit)->Unit = {},
-                       tap: ((Pair<Float,Float>)->Unit)? = null, rejected: (String) -> Unit = {}, lines: List<String> = thumbRows) {
+                       tap: ((Pair<Float,Float>)->Unit)? = null, rejected: (String) -> Unit = {}, lines: List<String> = fit.rows) {
     // Adjust shows only explicit changes, never inferred boundaries.
     val rowHeights = remember(fit) { fit.heights() }
     val edges = remember(fit,lines) {
         lines.mapIndexed { i,line ->
-            if (lines == thumbRows) fit.previewEdges(i) else {
+            if (lines == fit.rows) fit.previewEdges(i) else {
                 val start = if (i == 2) 1.5f else 0f
                 FloatArray(line.length+1) { start + it*(10-2*start)/line.length }
             }
@@ -495,7 +515,7 @@ private fun ThumbBoard(fit: ThumbFit, pitch: Float, focus: Char?, blank: Boolean
             val pad = gap.dp.toPx()/2
             if (r == 2 || (r == 1 && fit.mode == 3)) {
                 val swap = fit.data.optBoolean("swap")
-                val controls = if (lines != thumbRows) listOf("= <", "⌫") else if (r == 1) listOf("変") else if (swap) listOf("⌫","⇧") else listOf("⇧","⌫")
+                val controls = if (lines != fit.rows) listOf("= <", "⌫") else if (r == 1) listOf("変") else if (swap) listOf("⌫","⇧") else listOf("⇧","⌫")
                 controls.forEachIndexed { index,label ->
                     val left = if (index == 0) 0f else edge.last()*w
                     val right = if (index == 0) edge.first()*w else size.width
