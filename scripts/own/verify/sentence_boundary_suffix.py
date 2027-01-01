@@ -31,7 +31,7 @@ for n in range(17):
         return 'true' if n==0 else f'(or (= c{n-1} 2) (and (= c{n-1} 1) (or (= {space} 0) {atLast(space,2)} {atLast(quote,4)})))'
     lines += [f'(assert (distinct {result("oldSpace","oldQuotes")} {result(newSpace,newQuote)}))','(check-sat)','(pop)'];checks+=1
 # Negative: punctuation preceding a quote and whitespace is a boundary only after quote trim.
-lines+=['(push)','(assert (= c0 4))','(assert (= c1 3))','(assert (= c2 1))','(check-sat)','(pop)']
+lines+=['(push)','(assert (= c0 4))','(assert (= c1 3))','(assert (= c2 1))','(assert (distinct (= c0 4) (= c1 4)))','(check-sat)','(pop)']
 result=run(['z3','-in'],input='\n'.join(lines)+'\n',text=True,capture_output=True,check=True)
 if result.stdout.splitlines()!=['unsat']*checks+['sat']:raise SystemExit(result.stdout+result.stderr)
 print(f'{checks} bounded suffix outcome equivalence obligations UNSAT; 1 missing-quote-trim negative SAT')
