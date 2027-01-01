@@ -350,19 +350,32 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     fun begins(word: Int, prefix: String) = length(word) > prefix.length && prefix.indices.all { byte(word, it) == code(prefix[it]) }
     private fun rankCompletions(key: Prefix): IntArray {
         val r = range(key.text)
-        val best = IntArray(3) { -1 }
+        // Frequency costs are unsigned bytes. Keep the existing stable top
+        // three in scan order; the sentinel 256 is worse than every real word.
+        var first=-1;var second=-1;var third=-1
+        var firstCost=256;var secondCost=256;var thirdCost=256
         for (word in (r ushr 32).toInt() until r.toInt()) {
-            if (neverSuggest.blocks(word, key.swears, key.context)) continue
-            val f = frequencyCost(word)
-            for (i in best.indices) {
-                if (best[i] == -1 || f < frequencyCost(best[i])) {
-                    for (j in best.lastIndex downTo i+1) best[j] = best[j-1]
-                    best[i] = word; break
-                }
+            val f=frequencyCost(word)
+            // A word tied with or worse than an already full third place
+            // cannot be retained. No need to search the restriction tables.
+            if(f>=thirdCost||neverSuggest.blocks(word,key.swears,key.context))continue
+            if(f<firstCost){
+                third=second;thirdCost=secondCost
+                second=first;secondCost=firstCost
+                first=word;firstCost=f
+            }else if(f<secondCost){
+                third=second;thirdCost=secondCost
+                second=word;secondCost=f
+            }else{
+                third=word;thirdCost=f
             }
         }
-        val count = best.indexOf(-1)
-        return if (count < 0) best else best.copyOf(count)
+        return when{
+            first<0->IntArray(0)
+            second<0->intArrayOf(first)
+            third<0->intArrayOf(first,second)
+            else->intArrayOf(first,second,third)
+        }
     }
     companion object {
         private const val UNCOUNTED = 256
