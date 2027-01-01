@@ -6,8 +6,8 @@ public final class BuddyHabitat {
     public static final long GREETING_MS=850L,FIRST_TOUCH_MS=940L,DURATION=5900L,RETIRE_MS=510L;
     private static final long[] TAPS={FIRST_TOUCH_MS,1540L,2920L};
     private static final int[] SAMPLE_KEYS={0,2,0};
-    private static final float[] CENTERS={.19f,.50f,.81f};
-    private final BuddyMotion stage=new BuddyMotion();
+    private static final float[] CENTERS={.196f,.50f,.804f};
+    private final BuddyMotion stage=new BuddyMotion(true);
     private long lastTime=-1;
     private int index;
     private BuddyArt.Kind kind;
@@ -30,16 +30,19 @@ public final class BuddyHabitat {
         if(width<=1||height<=1)return;
         if(kind!=next||time<lastTime||selected!=wasSelected||(!animate&&index>0))reset(next);
         lastTime=time;wasSelected=selected;
-        float r=Math.min(width*.27f,height*.27f),homeX=width*.50f,homeY=height*.34f;
-        float top=height*.65f,high=height*.17f,keyWidth=width*.272f,corner=Math.min(high*.34f,keyWidth*.24f);
-        int normal=mix(base,quiet,.115f),low=mix(base,quiet,.19f),pressed=mix(base,accent,.37f);
-        // All cards have actual little key faces, not a featureless slab.
+        float portraitShare=next==BuddyArt.Kind.POLLEN?.27f:next==BuddyArt.Kind.NIMBUS?.28f:next==BuddyArt.Kind.HOPS?.30f:.29f;
+        float r=Math.min(width*portraitShare,height*portraitShare),homeX=width*.50f;
+        float homeY=height*(next==BuddyArt.Kind.NIMBUS?.43f:next==BuddyArt.Kind.GLIMMER?.465f:next==BuddyArt.Kind.CORAL?.425f:.45f);
+        float top=height*.665f,high=height*.272f,keyWidth=width*.299f,corner=Math.min(high*.25f,keyWidth*.22f);
+        int normal=mix(base,quiet,.060f),low=mix(base,quiet,.10f),pressed=mix(base,accent,.16f);
+        // A quiet shallow ledge beneath the star of each card. Fine seams keep
+        // the three keys legible as a row without heavy competing squares.
         for(int i=0;i<3;i++){
             boolean down=false;
             if(selected&&animate)for(int j=0;j<TAPS.length;j++)
                 if(SAMPLE_KEYS[j]==i&&time>=TAPS[j]&&time-TAPS[j]<145)down=true;
             float x=width*CENTERS[i]-keyWidth/2;
-            c.rounded(x,top+high*.075f,x+keyWidth,top+high+high*.075f,corner,low,.68f);
+            c.rounded(x,top+high*.04f,x+keyWidth,top+high+high*.04f,corner,low,.48f);
             c.rounded(x,top,x+keyWidth,top+high,corner,down?pressed:normal,1);
         }
         if(!selected){
@@ -58,8 +61,13 @@ public final class BuddyHabitat {
         if(!animate){stage.portrait(c,next,homeX,homeY,r,true);return;}
         if(time<GREETING_MS){stage.wake(c,next,homeX,homeY,r,time/(float)GREETING_MS);return;}
         while(index<TAPS.length&&time>=TAPS[index]){
-            float x=width*CENTERS[SAMPLE_KEYS[index]],y=top+high*.5f;
-            stage.tapKey(next,x,y,top+high*.82f,keyWidth*.5f,homeX,homeY,r,TAPS[index]);index++;
+            int target=SAMPLE_KEYS[index];
+            // In the reference's card the creature travels towards the outer
+            // little caps, with the mark near the lower corner. Use the actual
+            // cap interior rather than an arbitrary centre-only effect.
+            float x=width*(target==0?.17f:target==2?.83f:.50f),y=top+high*.47f;
+            float mark=width*(target==0?.087f:target==2?.913f:.50f);
+            stage.tapGallery(next,x,y,mark,top+high*.93f,keyWidth*.45f,homeX,homeY,r,TAPS[index]);index++;
         }
         stage.draw(c,next,0,0,width,height,homeX,homeY,r,time,true);
     }

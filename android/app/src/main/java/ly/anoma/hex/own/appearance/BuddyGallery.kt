@@ -130,7 +130,7 @@ import ly.anoma.hex.own.hexColorResource as colorResource
                 for(row in TypingBuddy.entries.drop(1).chunked(columns))Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     for(buddy in row){
                         val on=buddy==selected
-                        val outline by animateColorAsState(if(on)if(light)lerp(Color(buddy.shade),Color(buddy.tint),.22f)else Color(buddy.tint)else rule.copy(alpha=if(light)0f else .36f),
+                        val outline by animateColorAsState(if(on)if(light)lerp(Color(buddy.shade),Color(buddy.tint),.42f)else Color(buddy.tint)else rule.copy(alpha=if(light)0f else .36f),
                             animationSpec=tween(if(moving)220 else 0),label="companion outline")
                         val corner by animateDpAsState(if(on)24.dp else 21.dp,animationSpec=tween(if(moving)240 else 0),label="companion corner")
                         val edge by animateDpAsState(if(on)2.dp else 1.dp,animationSpec=tween(if(moving)220 else 0),label="companion border")
@@ -139,7 +139,7 @@ import ly.anoma.hex.own.hexColorResource as colorResource
                         val tile by animateColorAsState(if(on)lerp(base,Color(buddy.tint),if(light).04f else .08f)else base,
                             animationSpec=tween(if(moving)220 else 0),label="companion card")
                         Column(Modifier.weight(1f).clip(shape).background(tile).border(edge,outline,shape)
-                            .selectable(on,role=Role.RadioButton){select(buddy)}.padding(9.dp),
+                            .selectable(on,role=Role.RadioButton){select(buddy)}.padding(vertical=9.dp),
                             horizontalAlignment=Alignment.CenterHorizontally){
                             Canvas(Modifier.fillMaxWidth().height(94.dp).onGloballyPositioned { position->
                                 val rect=position.boundsInWindow();val shown=rect.width>1f&&rect.height>1f
@@ -156,7 +156,7 @@ import ly.anoma.hex.own.hexColorResource as colorResource
                                 }
                             }
                             Label(stringResource(buddy.title),size=14,weight=if(on)FontWeight.SemiBold else FontWeight.Medium,muted=!on,
-                                mod=Modifier.padding(top=2.dp,bottom=4.dp))
+                                mod=Modifier.padding(start=5.dp,end=5.dp,top=2.dp,bottom=4.dp))
                         }
                     }
                     repeat(columns-row.size){Spacer(Modifier.weight(1f))}

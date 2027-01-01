@@ -8,41 +8,65 @@ import static ly.anoma.hex.own.BuddyMath.*;
 public final class BuddyMotion {
     private static final long NEVER=Long.MIN_VALUE/4;
     private static final int CAPACITY=24;
-    static final long MARK_LIFE=2700, MARK_HOLD=1500;
+    static final long MARK_LIFE=2700, MARK_HOLD=1500, MARK_RETIRE=140;
     public static final long SETTLE_MS=MARK_LIFE+250;
-    private static final int MAX_LIMBS=3;
-    private static final long BEE_LINGER=430,BEE_RETURN=215;
+    private static final int MAX_LIMBS=3,MAX_MARKS_PER_CAP=4;
+    private static final long BEE_LINGER=470,BEE_RETURN=215;
     static final class Beat {
         float x,y,markX,markY,markRadius,spillX,spillY;
-        long at=NEVER,impact,skipAt;
+        long at=NEVER,impact,skipAt,retireAt=NEVER;
         int seed;
         boolean skipped,erase;
+        float retirement(long now){return retireAt==NEVER?1f:1-smooth((now-retireAt)/(float)MARK_RETIRE);}
+        float markOpacity(long now){
+            long age=now-impact;if(age<0||age>=MARK_LIFE||markRadius<=.01f)return 0;
+            return fading(age,MARK_HOLD,MARK_LIFE)*retirement(now);
+        }
     }
     private static final class Pose {float x,y,vx,vy,tilt,travel,scale=1;}
     private static final class Expression {float y,tilt,squash,exert,gazeX,gazeY,eyes,rightEye,flap,mood;}
     private final BuddyArt art=new BuddyArt();
+    private final boolean fullPortrait;
     private final Beat[] beats=new Beat[CAPACITY];
     private final BuddyEffects effects=new BuddyEffects();
     private final Beat heldDelete=new Beat();
     private long deleteStarted=NEVER,deleteReleased=NEVER,lastDeletePulse=NEVER;
     private final Expression expression=new Expression();
     private final Pose flying=new Pose();
-    private int next=0,serial=0;
+    private int next=0,serial=0,burst=0;
     private long started=NEVER,lastAt=NEVER;
-    private float fromX,fromY,toX,toY,startVx,startVy,fromScale=1,flightPortal=-1;
+    private float fromX,fromY,toX,toY,startVx,startVy,fromScale=1,flightScale=.86f,flightPortal=-1;
     private long flightAt=NEVER;
     private int travelMs=110;
 
-    public BuddyMotion(){for(int i=0;i<CAPACITY;i++)beats[i]=new Beat();}
+    public BuddyMotion(){this(false);}
+    BuddyMotion(boolean fullPortrait){this.fullPortrait=fullPortrait;for(int i=0;i<CAPACITY;i++)beats[i]=new Beat();}
+    private float galleryWidth(BuddyArt.Kind kind){
+        if(!fullPortrait)return 1f;
+        switch(kind){case CORAL:return 1.17f;case RIPPLE:return 1.23f;case HOPS:return 1.17f;case NIMBUS:return 1.21f;case GLIMMER:return 1.17f;case POLLEN:return 1.08f;default:return 1f;}
+    }
+    private float galleryHeight(BuddyArt.Kind kind){
+        if(!fullPortrait)return 1f;
+        return kind==BuddyArt.Kind.CORAL?1.16f:kind==BuddyArt.Kind.RIPPLE?.98f:kind==BuddyArt.Kind.POLLEN?.96f:1f;
+    }
+    private void paintPortrait(BuddyArt.Surface c,BuddyArt.Kind kind,float x,float y,float r,float eye,float other,float lookX,float lookY,
+                               float exert,float tilt,float squash,float flap,float mood){
+        // The card has the reference's wide, full-body portrait. In the actual
+        // toolbar the original compact proportions fit the reserved slot.
+        float wide=galleryWidth(kind),tall=galleryHeight(kind);
+        if(wide!=1||tall!=1){c.save();c.translate(x,y);c.scale(wide,tall);x=y=0;}
+        art.portraitMood(c,kind,x,y,r,eye,other,lookX,lookY,exert,tilt,squash,flap,mood);
+        if(wide!=1||tall!=1)c.restore();
+    }
     public void clear(){
-        for(Beat b:beats){b.at=NEVER;b.impact=b.skipAt=0;b.seed=0;b.skipped=b.erase=false;b.x=b.y=b.markX=b.markY=b.markRadius=b.spillX=b.spillY=0f;}
-        heldDelete.at=NEVER;heldDelete.impact=heldDelete.skipAt=0;heldDelete.seed=0;heldDelete.skipped=heldDelete.erase=false;
+        for(Beat b:beats){b.at=b.retireAt=NEVER;b.impact=b.skipAt=0;b.seed=0;b.skipped=b.erase=false;b.x=b.y=b.markX=b.markY=b.markRadius=b.spillX=b.spillY=0f;}
+        heldDelete.at=heldDelete.retireAt=NEVER;heldDelete.impact=heldDelete.skipAt=0;heldDelete.seed=0;heldDelete.skipped=heldDelete.erase=false;
         heldDelete.x=heldDelete.y=heldDelete.markX=heldDelete.markY=heldDelete.markRadius=heldDelete.spillX=heldDelete.spillY=0f;
         deleteStarted=deleteReleased=lastDeletePulse=NEVER;
-        next=serial=0;lastAt=started=flightAt=NEVER;
+        next=serial=burst=0;lastAt=started=flightAt=NEVER;
         fromX=fromY=toX=toY=startVx=startVy=0f;
         flying.x=flying.y=flying.vx=flying.vy=flying.tilt=flying.travel=0f;
-        flying.scale=fromScale=1;flightPortal=-1;
+        flying.scale=fromScale=1;flightScale=.86f;flightPortal=-1;
         effects.clear();
     }
 
@@ -63,15 +87,28 @@ public final class BuddyMotion {
     private void tapKey(BuddyArt.Kind kind,float x,float y,float markY,float markHalfWidth,
                         float hx,float hy,float radius,long now,float keyTop,boolean erase){
         if(started==NEVER)started=now;
-        int repeated=0;for(Beat old:beats)
-            if(old.at!=NEVER&&now-old.at<MARK_LIFE&&Math.abs(old.x-x)<radius*.32f&&Math.abs(old.y-y)<radius*.32f)repeated++;
+        burst=lastAt==NEVER||now-lastAt>920L?1:Math.min(burst+1,8);
+        int repeated=0;Beat oldest=null;
+        for(Beat old:beats){
+            if(old.at!=NEVER&&old.retireAt==NEVER&&old.markRadius>0&&now-old.at<MARK_LIFE&&Math.abs(old.x-x)<radius*.32f&&Math.abs(old.y-y)<radius*.32f){
+                repeated++;if(oldest==null||old.at<oldest.at)oldest=old;
+            }
+        }
+        float reusedOffset=0;
+        if(repeated>=MAX_MARKS_PER_CAP&&oldest!=null){
+            // Repetition can keep the cap alive, not fill it with unreadable ink.
+            // Its oldest footprint fades away early; any active limb or flight
+            // remains owned by the original beat, independently of the stamp.
+            reusedOffset=oldest.markX-x;oldest.retireAt=now;
+        }
         Beat prior=latest();
         Beat b=beats[next];next=(next+1)%CAPACITY;
-        int slot=repeated%5;float offset=(slot==0?-.18f:slot==1?.28f:slot==2?-.58f:slot==3?.62f:0f)*radius;
-        float stamp=Math.min(radius*.31f,Math.max(0,markHalfWidth*.50f));
+        int slot=repeated%MAX_MARKS_PER_CAP;
+        float stamp=Math.min(radius*.31f,Math.max(0,markHalfWidth*.50f))*(repeated>=2?.86f:1f);
         float bounded=Math.max(0,markHalfWidth-stamp*1.45f);
+        float offset=repeated>=MAX_MARKS_PER_CAP?reusedOffset:(slot==0?-.38f:slot==1?.58f:slot==2?-1f:1f)*bounded;
         b.at=now;b.seed=++serial;b.x=x;b.y=y;b.markX=x+clamp(offset,-bounded,bounded);b.markY=markY;b.markRadius=stamp;
-        b.skipped=false;b.erase=erase;b.skipAt=0;b.spillX=b.spillY=0f;
+        b.skipped=false;b.erase=erase;b.skipAt=0;b.retireAt=NEVER;b.spillX=b.spillY=0f;
         b.impact=now+kind.strikeMs+(kind==BuddyArt.Kind.CORAL?16:0);
         if(kind==BuddyArt.Kind.POLLEN){
             position(now,radius,hx,hy,flying);
@@ -80,10 +117,12 @@ public final class BuddyMotion {
                 prior.impact=now+(long)clamp(35+length(prior.x-flying.x,prior.y-flying.y)/(radius*.18f),42,112);
             }
             fromX=flying.x;fromY=flying.y;fromScale=flying.scale;toX=x;
-            // Its smaller flying silhouette fits completely below the reserved
-            // suggestion strip even for a top-row key on a short keyboard.
+            // The first row has little hover room between the suggestion rail and
+            // its glyph. Shrink the flying body there, rather than covering the
+            // label for the whole hover or clipping its wings across the strip.
             flightPortal=keyTop>=0?keyTop+radius*.98f:-1;
-            toY=flightPortal>=0?Math.max(y-radius*.88f,flightPortal):y-radius*.44f;
+            flightScale=keyTop>=0?clamp((y-keyTop)/(radius*1.95f),.59f,.86f):.86f;
+            toY=keyTop>=0?Math.max(y-radius*1.24f,keyTop+radius*flightScale*.98f):Math.max(hy+radius*.12f,y-radius*1.27f);
             // Keep the analytical velocity of the previous flight, not a jump from another origin.
             startVx=clamp(flying.vx,-radius*.09f,radius*.09f);
             startVy=clamp(flying.vy,-radius*.09f,radius*.09f);
@@ -92,6 +131,14 @@ public final class BuddyMotion {
             flightAt=now;b.impact=now+travelMs;
         }
         lastAt=now;
+    }
+    /** The miniature ledge has the reference's stamps at its outer corners.
+     * This is a private synthetic preview only; real editor contact uses the
+     * lower interior of the actual shape and its glyph-safe mark geometry. */
+    void tapGallery(BuddyArt.Kind kind,float x,float y,float markX,float markY,float markHalfWidth,
+                    float hx,float hy,float radius,long now){
+        tapKey(kind,x,y,markY,markHalfWidth,hx,hy,radius,now,-1,false);
+        Beat beat=latest();if(beat!=null)beat.markX=markX;
     }
     /** A real Backspace press can keep Coral's arm attached after its normal reach.
      * This observes the existing key lifecycle; the keyboard alone owns repeats/deletion. */
@@ -117,13 +164,15 @@ public final class BuddyMotion {
         return deleteStarted!=NEVER&&now-deleteStarted>=120L;
     }
     private boolean retractingDelete(long now){
-        return deleteReleased!=NEVER&&now-deleteReleased<134L;
+        return deleteReleased!=NEVER&&now-deleteReleased<130L;
     }
     /** A fast, soft landing: the reference's flying bee travels most of the
      * distance during the first two 30fps frames and eases onto the cap. A longer
      * hover keeps it there between keys instead of constantly flying home. */
     private static float flyEase(float u){float q=1-clamp(u,0,1);return 1-q*q*q*q;}
     private static float flyRate(float u,float duration){float q=1-clamp(u,0,1);return 4*q*q*q/duration;}
+    private static float departureEase(float u){float q=1-clamp(u,0,1);return 1-q*q*q*q*q;}
+    private static float departureRate(float u,float duration){float q=1-clamp(u,0,1);return 5*q*q*q*q/duration;}
     private static void curve(Pose p,float x0,float y0,float x1,float y1,float x2,float y2,
                               float x3,float y3,float t,float rate){
         p.x=cubic(x0,x1,x2,x3,t);p.y=cubic(y0,y1,y2,y3,t);
@@ -131,7 +180,7 @@ public final class BuddyMotion {
     }
     private void flyTo(Pose p,float hx,float hy,float r,float t,float rate){
         float portal=flightPortal;
-        if(portal>=0&&fromY<portal-r*.04f&&Math.abs(fromX-hx)<r*.7f&&toY>=portal){
+        if(portal>=0&&fromY<portal-r*.04f&&Math.abs(fromX-hx)<r*.7f){
             // Leave the actual suggestion cell downwards, then bank towards the key.
             // This preserves the little face as it crosses the clipping boundary.
             float dy=portal-fromY,dist=length(toX-hx,toY-portal);
@@ -177,24 +226,32 @@ public final class BuddyMotion {
         if(flightAt==NEVER){pose.x=hx;pose.y=hy;pose.vx=pose.vy=pose.tilt=pose.travel=0;pose.scale=1;return;}
         long age=Math.max(0,now-flightAt);
         if(age<travelMs){
-            float u=age/(float)travelMs;flyTo(pose,hx,hy,r,flyEase(u),flyRate(u,travelMs));
-            pose.travel=1;pose.scale=mix(fromScale,.86f,smooth(age/61f));
+            float u=age/(float)travelMs;
+            boolean leavingHome=flightPortal>=0&&fromY<flightPortal-r*.04f&&Math.abs(fromX-hx)<r*.7f;
+            flyTo(pose,hx,hy,r,leavingHome?departureEase(u):flyEase(u),leavingHome?departureRate(u,travelMs):flyRate(u,travelMs));
+            pose.travel=1;pose.scale=mix(fromScale,flightScale,smooth(age/48f));
         }else if(age<BEE_LINGER){
             float t=(age-travelMs)/(float)Math.max(1,BEE_LINGER-travelMs);
             pose.x=toX;pose.y=toY+sin(t*PI*2)*r*.065f*sin(t*PI);
-            pose.vx=pose.vy=0;pose.travel=.40f;pose.scale=.86f;
+            pose.vx=pose.vy=0;pose.travel=.40f;pose.scale=flightScale;
         }else if(age<BEE_LINGER+BEE_RETURN){
             float u=(age-BEE_LINGER)/(float)BEE_RETURN;
             flyHome(pose,hx,hy,r,flyEase(u),flyRate(u,BEE_RETURN));
-            pose.travel=1;pose.scale=mix(.86f,1f,smooth((u-.24f)/.76f));
+            pose.travel=1;pose.scale=mix(flightScale,1f,smooth((u-.24f)/.76f));
         }else{pose.x=hx;pose.y=hy;pose.vx=pose.vy=pose.travel=0;pose.scale=1;}
         pose.tilt=clamp(pose.vx/r*120,-14,14);
     }
 
     private Beat latest(){if(lastAt==NEVER)return null;Beat b=beats[(next+CAPACITY-1)%CAPACITY];return b.at==lastAt?b:null;}
+    private static long settleStart(BuddyArt.Kind kind){return Math.max(480L,kind.reactionMs+60L);}
+    private static final long SETTLE_EXPRESSION=210L;
+    private boolean settling(BuddyArt.Kind kind,long age){
+        long start=settleStart(kind);return burst>=3&&age>=start&&age<start+SETTLE_EXPRESSION&&deleteStarted==NEVER;
+    }
     /** True when a short, clearly visible animation deserves a faster frame clock. */
     public boolean movingFast(BuddyArt.Kind kind,long now){
-        return kind==BuddyArt.Kind.CORAL&&deleteStarted!=NEVER||retractingDelete(now)||lastAt!=NEVER&&now-lastAt<kind.reactionMs;
+        return kind==BuddyArt.Kind.CORAL&&deleteStarted!=NEVER||retractingDelete(now)||lastAt!=NEVER&&
+            (now-lastAt<kind.reactionMs||settling(kind,now-lastAt));
     }
     private long idleAge(long now){
         if(started==NEVER)started=now;
@@ -244,6 +301,23 @@ public final class BuddyMotion {
     private static float bell(long age,float center,float halfWidth){
         return 1-smooth(Math.abs(age-center)/halfWidth);
     }
+    /** After a short burst of typing, let a little body settle at its perch. This
+     * is a brief secondary acting pose, not ongoing confetti or another key effect. */
+    private void settleExpression(BuddyArt.Kind kind,long age,float r){
+        if(!settling(kind,age))return;
+        Expression p=expression;long since=age-settleStart(kind);
+        float phase=since/(float)SETTLE_EXPRESSION,arch=sin(phase*PI);
+        float blink=bell(since,81,62);
+        p.eyes=Math.min(p.eyes,1-.94f*blink);p.rightEye=Math.min(p.rightEye,1-.91f*bell(since,87,61));
+        switch(kind){
+            case RIPPLE:p.squash+=.26f*arch;p.y+=r*.036f*arch;p.tilt+=1.2f*sin(phase*PI*2);break;
+            case HOPS:p.squash+=.18f*arch;p.y+=r*.029f*arch;break;
+            case CORAL:p.squash+=.25f*arch;p.y+=r*.030f*arch;p.tilt-=1.4f*sin(phase*PI*2);break;
+            case NIMBUS:p.squash-=.24f*arch;p.y-=r*.039f*arch;break;
+            case POLLEN:p.y-=r*.055f*arch;p.flap=sin(since/12f)*arch*.51f;break;
+            case GLIMMER:p.y-=r*.055f*arch;p.flap=sin(phase*PI*2)*arch*.65f;p.tilt-=2f*sin(phase*PI*2);break;
+        }
+    }
     private void express(BuddyArt.Kind kind,Beat latest,long age,float hx,float hy,float r,long now){
         Expression p=expression;
         p.gazeX=latest==null?0:clamp((latest.x-hx)/(r*8),-1,1)*fading(age,210,680);
@@ -259,13 +333,11 @@ public final class BuddyMotion {
                 p.y=hy+r*(.08f*bell(age,18,28)-.06f*bell(age,90,90));
                 p.tilt=p.gazeX*5f*bell(age,85,110);
                 // The mouth stays visibly open while the tongue retracts, closing at the end.
-                if(age>=14&&age<290){
-                    float reach=age<80?out((age-14)/66f):age<119?1:1-smooth((age-119)/171f);
-                    p.exert=reach<.04f?0:.40f+.59f*reach;
-                }
+                float reach=BuddyEffects.frogReach(age);
+                p.exert=reach<.04f?0:.40f+.59f*reach;
                 break;
             case CORAL:
-                p.squash=.39f*bell(age,21,34)-.36f*bell(age,88,72)+.21f*bell(age,198,75);
+                p.squash=.39f*bell(age,21,34)-.36f*bell(age,88,72)+.21f*bell(age,222,75);
                 p.y=hy+r*.09f*bell(age,22,44);p.tilt=p.gazeX*7.5f*bell(age,91,127);
                 p.exert=bell(age,94,141);break;
             case NIMBUS:
@@ -288,6 +360,7 @@ public final class BuddyMotion {
         }
         if(kind==BuddyArt.Kind.GLIMMER&&latest!=null&&latest.seed%4==0&&age<160)p.rightEye=1-.85f*bell(age,90,65);
         if(age>710&&deleteStarted==NEVER)idleExpression(kind,hy,r,now);
+        settleExpression(kind,age,r);
         if(latest!=null&&latest.erase&&age<250)p.mood=.55f*bell(age,96,152);
         if(attachedDelete(now)){
             p.mood=kind==BuddyArt.Kind.CORAL?.98f:.54f;
@@ -298,11 +371,38 @@ public final class BuddyMotion {
         }
         if(p.mood>.05f){p.eyes=Math.min(p.eyes,1-p.mood*.44f);p.rightEye=Math.min(p.rightEye,1-p.mood*.44f);}
     }
-    private float mouthX(float hx,float r,Expression p){
-        float a=p.tilt*PI/180f;return hx-sin(a)*r*(1-p.squash*.12f)*.10f;
+    /** Exact attachment space of the same transformed character portrait. Effects
+     * stay attached to the right mouth, foot or hand as the body squashes and
+     * turns. The gallery's wider silhouette is accounted for locally. */
+    private float attachmentX(BuddyArt.Kind kind,float hx,float r,Expression p,float localX,float localY){
+        float a=p.tilt*PI/180f,x=localX*r*(1+p.squash*.10f),y=localY*r*(1-p.squash*.12f);
+        return hx+galleryWidth(kind)*(cos(a)*x-sin(a)*y);
     }
-    private float mouthY(float r,Expression p){
-        float a=p.tilt*PI/180f;return p.y+cos(a)*r*(1-p.squash*.12f)*.10f;
+    private float attachmentY(BuddyArt.Kind kind,float r,Expression p,float localX,float localY){
+        float a=p.tilt*PI/180f,x=localX*r*(1+p.squash*.10f),y=localY*r*(1-p.squash*.12f);
+        return p.y+galleryHeight(kind)*(sin(a)*x+cos(a)*y);
+    }
+    private void coralFromFoot(BuddyArt.Surface c,Beat b,float hx,float r,long age,Expression p,float keyTop,float perchLeft,float perchRight,float left,float right,float wave){
+        float side=b.x<hx?-1:1,localX=side*(.28f+(b.seed%3)*.15f),localY=.44f+(b.seed%2)*.11f;
+        effects.tentacle(c,b,hx,attachmentX(BuddyArt.Kind.CORAL,hx,r,p,localX,localY),
+            attachmentY(BuddyArt.Kind.CORAL,r,p,localX,localY),r,age,keyTop,perchLeft,perchRight,left,right,wave);
+    }
+    private void waterFromBody(BuddyArt.Surface c,Beat b,float hx,float r,long age,Expression p,float keyTop,float perchLeft,float perchRight){
+        float side=b.x<hx?-1:1,localX=side*.28f,localY=.50f;
+        effects.splash(c,b,attachmentX(BuddyArt.Kind.RIPPLE,hx,r,p,localX,localY),
+            attachmentY(BuddyArt.Kind.RIPPLE,r,p,localX,localY),r,age,keyTop,perchLeft,perchRight);
+    }
+    private void cloudFromBelly(BuddyArt.Surface c,Beat b,float hx,float r,long age,Expression p,float keyTop,float perchLeft,float perchRight){
+        float side=b.x<hx?-1:1,localX=side*.32f,localY=.49f;
+        effects.lightning(c,b,attachmentX(BuddyArt.Kind.NIMBUS,hx,r,p,localX,localY),
+            attachmentY(BuddyArt.Kind.NIMBUS,r,p,localX,localY),r,age,keyTop,perchLeft,perchRight);
+    }
+    private void wispFromHand(BuddyArt.Surface c,Beat b,float hx,float r,long age,Expression p,float keyTop,float perchLeft,float perchRight){
+        // The spectral puffs leave the hand even as the ghost bobs and leans.
+        float side=b.x<hx?-1:1,lift=p.exert*(.07f+.13f*Math.max(0,side*p.gazeX));
+        float localX=side*.77f,localY=(.27f-lift)*BuddyArt.GHOST_STRETCH;
+        effects.wisp(c,b,attachmentX(BuddyArt.Kind.GLIMMER,hx,r,p,localX,localY),
+            attachmentY(BuddyArt.Kind.GLIMMER,r,p,localX,localY),r,age,keyTop,perchLeft,perchRight);
     }
     public enum Layer { ALL, MARKS, ACTOR }
 
@@ -313,11 +413,12 @@ public final class BuddyMotion {
         long revision=0;boolean any=false;
         for(int i=0;i<CAPACITY;i++){
             Beat b=beats[(next+i)%CAPACITY];
-            if(b.at==NEVER)continue;
+            if(b.at==NEVER||b.markRadius<=.01f)continue;
             long age=now-b.impact;
-            if(age<0||age>=MARK_LIFE||fading(age,MARK_HOLD,MARK_LIFE)<.018f)continue;
+            if(b.markOpacity(now)<.018f)continue;
             long phase=age<105?age/24:age<=MARK_HOLD?5:6+(age-MARK_HOLD)/48;
-            revision=(revision*1099511628211L)^(b.seed*67L+phase);any=true;
+            long retire=b.retireAt==NEVER?0:1+Math.max(0,now-b.retireAt)/24;
+            revision=(revision*1099511628211L)^(b.seed*67L+phase+retire*31L);any=true;
         }
         return any?(revision==0?1:revision):0;
     }
@@ -325,7 +426,7 @@ public final class BuddyMotion {
     public long actorRevision(BuddyArt.Kind kind,long now,boolean animate){
         if(!animate)return 0;
         long age=idleAge(now),cycle=age%kind.idlePeriodMs;
-        if(lastAt!=NEVER&&age<710||kind==BuddyArt.Kind.CORAL&&deleteStarted!=NEVER||deleteReleased!=NEVER&&now-deleteReleased<210L)return now/18+1;
+        if(lastAt!=NEVER&&(age<710||settling(kind,age))||kind==BuddyArt.Kind.CORAL&&deleteStarted!=NEVER||deleteReleased!=NEVER&&now-deleteReleased<210L)return now/18+1;
         if(deleteStarted!=NEVER)return -2;
         if(age>=kind.idlePeriodMs&&cycle<kind.idleWindowMs)return now/24+1;
         return -1;
@@ -349,7 +450,7 @@ public final class BuddyMotion {
         c.save();
         if(keyTop>top&&keyTop<bottom&&perchLeft<perchRight)c.clipKeyboard(l,top,right,bottom,keyTop,perchLeft,perchRight);
         else c.clip(l,top,right,bottom);
-        if(!animate){if(layer!=Layer.MARKS)art.portrait(c,kind,hx,hy,r,true);c.restore();return;}
+        if(!animate){if(layer!=Layer.MARKS)portrait(c,kind,hx,hy,r,true);c.restore();return;}
         if(started==NEVER)started=now;
         if(layer!=Layer.ACTOR){
             for(int i=0;i<CAPACITY;i++){
@@ -373,28 +474,32 @@ public final class BuddyMotion {
         }
         boolean heldArm=kind==BuddyArt.Kind.CORAL&&(attachedDelete(now)||retractingDelete(now));
         if(heldArm){
-            long life=deleteStarted!=NEVER?Math.min(now-deleteStarted,132L):151L+(now-deleteReleased);
+            long life=deleteStarted!=NEVER?Math.min(now-deleteStarted,145L):180L+(now-deleteReleased);
             float wave=deleteStarted!=NEVER?.65f+.35f*sin((now-deleteStarted)/123f):0f;
-            effects.tentacle(c,heldDelete,hx,p.y,r,life,keyTop,perchLeft,perchRight,l,right,wave);
+            coralFromFoot(c,heldDelete,hx,r,life,p,keyTop,perchLeft,perchRight,l,right,wave);
         }
         for(int i=live;i>=1;i--){
             Beat b=beats[(next+CAPACITY-i)%CAPACITY];long life=now-b.at;
             if(heldArm&&b.erase&&b.at==heldDelete.at)continue;
-            switch(kind){case RIPPLE:effects.splash(c,b,hx,p.y,r,life,keyTop,perchLeft,perchRight);break;case HOPS:break;
-                case CORAL:effects.tentacle(c,b,hx,p.y,r,life,keyTop,perchLeft,perchRight,l,right,0);break;case NIMBUS:effects.lightning(c,b,hx,p.y,r,life,keyTop,perchLeft,perchRight);break;
-                case GLIMMER:effects.wisp(c,b,hx,p.y,r,life,keyTop,perchLeft,perchRight);break;case POLLEN:break;}
+            switch(kind){case RIPPLE:waterFromBody(c,b,hx,r,life,p,keyTop,perchLeft,perchRight);break;case HOPS:break;
+                case CORAL:coralFromFoot(c,b,hx,r,life,p,keyTop,perchLeft,perchRight,l,right,0);break;case NIMBUS:cloudFromBelly(c,b,hx,r,life,p,keyTop,perchLeft,perchRight);break;
+                case GLIMMER:wispFromHand(c,b,hx,r,life,p,keyTop,perchLeft,perchRight);break;case POLLEN:break;}
         }
         if(kind==BuddyArt.Kind.POLLEN){
-            position(now,r,hx,hy,flying);float x=clamp(flying.x,l+r,right-r),y=clamp(flying.y+(p.y-hy),top+r*1.12f,bottom-r);
+            position(now,r,hx,hy,flying);
+            // The mini gallery may peek its outer wing at a card edge like the
+            // reference. On the real keyboard the full body stays in its rail.
+            float margin=keyTop>0?r:r*flying.scale*.50f;
+            float x=clamp(flying.x,l+margin,right-margin),y=clamp(flying.y+(p.y-hy),top+r*1.12f,bottom-r);
             float flap=flying.travel>0?sin((now%10000L)/11f)*flying.travel:p.flap;
             float lookX=flying.travel>0?clamp(flying.vx/(r*.055f),-1,1)*.90f:p.gazeX;
             float lookY=flying.travel>0?clamp(.42f+flying.vy/(r*.07f),-1,1):p.gazeY;
-            art.portraitMood(c,kind,x,y,r*flying.scale,p.eyes,p.rightEye,lookX,lookY,p.exert,flying.tilt+p.tilt,p.squash,flap,p.mood);
+            paintPortrait(c,kind,x,y,r*flying.scale,p.eyes,p.rightEye,lookX,lookY,p.exert,flying.tilt+p.tilt,p.squash,flap,p.mood);
         }else{
-            art.portraitMood(c,kind,hx,p.y,r,p.eyes,p.rightEye,p.gazeX,p.gazeY,p.exert,p.tilt,p.squash,p.flap,p.mood);
+            paintPortrait(c,kind,hx,p.y,r,p.eyes,p.rightEye,p.gazeX,p.gazeY,p.exert,p.tilt,p.squash,p.flap,p.mood);
             // Put the tongue on the front of the frog's articulated mouth, not behind its belly.
             if(kind==BuddyArt.Kind.HOPS&&latest!=null&&live>0)
-                effects.frogTongue(c,latest,mouthX(hx,r,p),mouthY(r,p),r,age,keyTop,perchLeft,perchRight);
+                effects.frogTongue(c,latest,attachmentX(kind,hx,r,p,0,.10f),attachmentY(kind,r,p,0,.10f),r,age,keyTop,perchLeft,perchRight);
         }
         c.restore();
     }
@@ -402,21 +507,23 @@ public final class BuddyMotion {
      * the keys. No limb or key mark competes with the user's gesture. */
     public void perch(BuddyArt.Surface c,BuddyArt.Kind kind,float hx,float hy,float r,float mood){
         float eyes=1-mood*.40f;
-        art.portraitMood(c,kind,hx,hy,r,eyes,eyes,0,0,0,0,0,0,mood);
+        paintPortrait(c,kind,hx,hy,r,eyes,eyes,0,0,0,0,0,0,mood);
     }
     /** The gallery may render the exact same artwork asleep or awake without creating a typing reaction. */
-    public void portrait(BuddyArt.Surface c,BuddyArt.Kind kind,float x,float y,float r,boolean awake){art.portrait(c,kind,x,y,r,awake);}
+    public void portrait(BuddyArt.Surface c,BuddyArt.Kind kind,float x,float y,float r,boolean awake){
+        float eyes=awake?1f:BuddyArt.SLEEPING_EYES;paintPortrait(c,kind,x,y,r,eyes,eyes,0,0,0,0,0,0,0);
+    }
     public void wake(BuddyArt.Surface c,BuddyArt.Kind kind,float x,float y,float r,float progress){
         float t=clamp(progress,0,1),bounce=sin(clamp(t/.46f,0,1)*PI);
         float eyes=BuddyArt.greetingEyes(smooth((t-.72f)/.28f));
         float flap=kind==BuddyArt.Kind.POLLEN?sin(t*PI*6)*bounce:kind==BuddyArt.Kind.GLIMMER?sin(t*PI*2)*bounce:0;
-        art.portraitEyes(c,kind,x,y-r*.105f*bounce,r,eyes,eyes,0,0,.33f*bounce,2f*sin(t*PI*2)*bounce,-.36f*bounce,flap);
+        paintPortrait(c,kind,x,y-r*.105f*bounce,r,eyes,eyes,0,0,.33f*bounce,2f*sin(t*PI*2)*bounce,-.36f*bounce,flap,0);
     }
     public void rest(BuddyArt.Surface c,BuddyArt.Kind kind,float x,float y,float r,float blink){
-        art.portrait(c,kind,x,y,r,1-.94f*clamp(blink,0,1),0,0,0,0,0,0);
+        float open=1-.94f*clamp(blink,0,1);paintPortrait(c,kind,x,y,r,open,open,0,0,0,0,0,0,0);
     }
     public void sleep(BuddyArt.Surface c,BuddyArt.Kind kind,float x,float y,float r,float progress){
         float t=clamp(progress,0,1),closed=t>=.999f?BuddyArt.SLEEPING_EYES:1-smooth(clamp((t-.26f)/.74f,0,1));
-        art.portrait(c,kind,x,y+r*.045f*sin(t*PI),r,closed,0,0,0,0,.12f*sin(t*PI),0);
+        paintPortrait(c,kind,x,y+r*.045f*sin(t*PI),r,closed,closed,0,0,0,0,.12f*sin(t*PI),0,0);
     }
 }

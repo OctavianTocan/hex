@@ -5,18 +5,18 @@ package ly.anoma.hex.own;
 public final class BuddyArt {
     // Eye expressions share the one floating openness parameter in the small rig.
     // Ordinary blinking stays in [0,1]; a sleep or delighted opening is distinct.
-    static final float SLEEPING_EYES=-2f,GREETING_EYES=2f;
+    static final float SLEEPING_EYES=-2f,GREETING_EYES=2f,GHOST_STRETCH=1.16f;
     static float greetingEyes(float reveal){return GREETING_EYES+BuddyMath.clamp(reveal,0,1);}
     private static boolean asleep(float value){return value<=SLEEPING_EYES;}
     private static boolean greeting(float value){return value>=GREETING_EYES;}
     private static float opening(float value){return greeting(value)?value-GREETING_EYES:value;}
     public enum Kind {
-        RIPPLE(120,310,4900,350),
-        HOPS(80,290,5400,390),
-        CORAL(78,285,4700,320),
-        NIMBUS(76,225,6100,420),
-        POLLEN(100,650,5800,410),
-        GLIMMER(138,440,6200,450);
+        RIPPLE(72,310,4900,350),
+        HOPS(66,300,5400,390),
+        CORAL(78,310,4700,320),
+        NIMBUS(45,225,6100,420),
+        POLLEN(100,690,5800,410),
+        GLIMMER(82,370,6200,450);
         final int strikeMs,reactionMs,idlePeriodMs,idleWindowMs;
         Kind(int strikeMs,int reactionMs,int idlePeriodMs,int idleWindowMs){
             this.strikeMs=strikeMs;this.reactionMs=reactionMs;this.idlePeriodMs=idlePeriodMs;this.idleWindowMs=idleWindowMs;
@@ -74,7 +74,7 @@ public final class BuddyArt {
     private static final Brush SOFT_SHADOW=Brush.radial(0,0,1f,0x44301b46,0x22301b46,0x00301b46);
     private static final Brush GLOSS=Brush.linear(-.6f,-.8f,.3f,.5f,0xccffffff,0x33ffffff,0x00ffffff);
     private static final Brush BLUSH=Brush.radial(0,0,1f,0x99ff9ebc,0x35ff9ebc,0x00ff9ebc);
-    private static final Brush MOUTH=solid(rgb(0x862d55));
+    private static final Brush MOUTH=solid(rgb(0x862d55)),HAPPY_MOUTH=solid(INK);
     private static final Brush TONGUE=grad(rgb(0xffa6c1),rgb(0xef608e),rgb(0xc03c6b));
 
     /** The six silhouettes have distinct anatomy, not recoloured circles. */
@@ -101,16 +101,17 @@ public final class BuddyArt {
     private static final Vector FROG_LEFT_FOOT=p().m(-.46f,.48f).c(-.70f,.47f,-.89f,.63f,-.82f,.71f)
         .q(-.78f,.76f,-.68f,.73f).q(-.60f,.79f,-.49f,.74f).q(-.38f,.76f,-.35f,.69f)
         .q(-.31f,.58f,-.46f,.48f).z().freeze();
-    private static final Vector FROG_BELLY=p().m(-.46f,.39f).c(-.38f,.21f,.36f,.20f,.46f,.39f)
-        .c(.53f,.56f,.29f,.70f,-.01f,.70f).c(-.29f,.70f,-.55f,.58f,-.46f,.39f).z().freeze();
+    private static final Vector FROG_BELLY=p().m(-.46f,.43f).c(-.46f,.27f,-.25f,.24f,0,.24f)
+        .c(.27f,.24f,.46f,.30f,.47f,.44f).c(.48f,.63f,.25f,.70f,-.01f,.70f)
+        .c(-.29f,.70f,-.48f,.60f,-.46f,.43f).z().freeze();
     private static final Vector FROG_HEAD_GLOSS=p().m(-.67f,-.33f).q(-.59f,-.54f,-.39f,-.56f).q(-.21f,-.54f,-.22f,-.45f)
         .q(-.41f,-.40f,-.52f,-.27f).q(-.65f,-.19f,-.67f,-.33f).z().freeze();
-    private static final Brush FROG_BODY=grad(rgb(0xc4f69c),rgb(0x80e26c),rgb(0x43b958),rgb(0x2d9455));
+    private static final Brush FROG_BODY=grad(rgb(0xb0f18a),rgb(0x76d861),rgb(0x43b75b),rgb(0x27914e));
     private static final Brush FROG_BELLY_PAINT=grad(rgb(0xf2ffc5),rgb(0xc7ef8b),rgb(0xa6d877));
     private static final Brush FROG_FOOT=grad(rgb(0x84e480),rgb(0x40b65d),rgb(0x28944d));
     private static final Brush FROG_EYE=grad(rgb(0xfffff3),rgb(0xf2fbd6),rgb(0xbde69b));
     private static final Brush FROG_LID=grad(rgb(0xc5f59d),rgb(0x87d969),rgb(0x5cbf55));
-    private static final Brush FROG_RIM=Brush.radial(-.33f,-.37f,1.3f,0x77f6ffd4,0x14e4ffc1,0x005cab40);
+    private static final Brush FROG_RIM=Brush.radial(-.33f,-.37f,1.3f,0x45f6ffd4,0x14e4ffc1,0x005cab40);
     private static final Brush FROG_CHEEK_PAINT=Brush.radial(0,0,1f,0xccffa3a2,0x50ffa3a2,0x00ffa3a2);
     private static final Brush BELLY_GLOW=Brush.radial(-.11f,.36f,.59f,0x80fffbd5,0x10fffbd5,0x00ffffff);
 
@@ -163,13 +164,13 @@ public final class BuddyArt {
     private static final Brush BEE_STRIPE_PAINT=grad(rgb(0x584344),rgb(0x392f39),rgb(0x2d2732));
     private static final Brush WING_PAINT=grad(0xf5ffffff,0xcce7f8ff,0x99a7d8f6);
 
-    private static final Vector GHOST=p().m(-.70f,.27f).c(-.79f,.12f,-.82f,-.10f,-.75f,-.33f)
-        .c(-.66f,-.69f,-.36f,-.86f,.01f,-.86f).c(.40f,-.86f,.71f,-.64f,.78f,-.28f)
-        .c(.81f,-.09f,.76f,.08f,.75f,.19f).c(.85f,.23f,.93f,.36f,.83f,.44f)
-        .q(.77f,.48f,.64f,.43f).l(.65f,.55f).q(.67f,.77f,.49f,.76f)
-        .q(.39f,.77f,.29f,.66f).q(.13f,.87f,-.02f,.74f).q(-.18f,.88f,-.33f,.69f)
-        .q(-.50f,.79f,-.62f,.65f).q(-.73f,.53f,-.69f,.42f).q(-.86f,.49f,-.89f,.39f)
-        .q(-.89f,.29f,-.70f,.27f).z().freeze();
+    private static final Vector GHOST=p().m(-.70f,.20f).c(-.77f,.04f,-.79f,-.14f,-.74f,-.35f)
+        .c(-.66f,-.68f,-.36f,-.86f,.01f,-.86f).c(.39f,-.86f,.71f,-.63f,.76f,-.28f)
+        .c(.79f,-.08f,.75f,.07f,.75f,.17f).c(.87f,.17f,.96f,.27f,.86f,.35f)
+        .q(.76f,.42f,.66f,.36f).l(.65f,.61f).q(.65f,.81f,.46f,.78f)
+        .q(.33f,.76f,.26f,.66f).q(.03f,.51f,-.15f,.72f).q(-.35f,.86f,-.49f,.69f)
+        .q(-.67f,.83f,-.70f,.58f).l(-.70f,.37f).q(-.88f,.43f,-.91f,.31f)
+        .q(-.91f,.21f,-.70f,.20f).z().freeze();
     private static final Vector GHOST_GLOSS=p().m(-.57f,-.31f).c(-.47f,-.56f,-.26f,-.70f,-.04f,-.70f)
         .q(.08f,-.70f,.10f,-.61f).c(-.15f,-.56f,-.28f,-.42f,-.37f,-.23f)
         .q(-.50f,-.07f,-.57f,-.31f).z().freeze();
@@ -179,6 +180,7 @@ public final class BuddyArt {
 
     private final Vector detail=new Vector(160);
     private final Vector movingGhost=new Vector(192);
+    private final Vector movingOctopus=new Vector(192);
     private final Vector movingDrop=new Vector(128);
     private final Vector movingCloud=new Vector(160);
     private float mood;
@@ -222,7 +224,7 @@ public final class BuddyArt {
     private void cheek(Surface c,float x,float y,float size){
         c.save();c.translate(x,y);c.scale(size,size*.58f);
         // A small warm centre survives when the face is only a few dozen pixels.
-        c.ovalSolid(0,0,.68f,.64f,0xffff9bb8,.49f);c.oval(0,0,1,1,BLUSH,1);c.restore();
+        c.ovalSolid(0,0,.76f,.70f,0xffff9bb8,.72f);c.oval(0,0,1,1,BLUSH,1);c.restore();
     }
     private void mouth(Surface c,float x,float y,float open,float smile,int lineColour){
         c.save();c.translate(x,y);
@@ -237,6 +239,11 @@ public final class BuddyArt {
         }
         c.restore();
     }
+    private void happyMouth(Surface c,float x,float y){
+        c.save();c.translate(x,y);
+        detail.reset().m(-.085f,-.025f).q(0,-.055f,.085f,-.025f).q(.055f,.085f,0,.095f).q(-.055f,.085f,-.085f,-.025f).z();
+        c.fill(detail,HAPPY_MOUTH,1);c.restore();
+    }
     private void face(Surface c,float y,float separation,float rx,float ry,float open,float rightOpen,float lookX,float lookY,
                       float mouthOpen,float smile,int iris){
         eye(c,-separation,y,rx,ry,open,lookX,lookY,iris);
@@ -244,6 +251,7 @@ public final class BuddyArt {
         cheek(c,-separation-rx*.97f,y+ry*.95f,.142f);
         cheek(c,separation+rx*.97f,y+ry*.95f,.142f);
         if(asleep(open)&&asleep(rightOpen))c.dot(0,y+ry*1.35f,.036f,INK,.83f);
+        else if(greeting(open)&&greeting(rightOpen))happyMouth(c,0,y+ry*1.35f);
         else mouth(c,0,y+ry*1.35f,mouthOpen,smile,INK);
     }
     private void softPuckeredMouth(Surface c,float y,float exert){
@@ -269,7 +277,8 @@ public final class BuddyArt {
         Vector body=dropPose(bend);
         shadow(c,.88f,.76f,.23f,.9f);c.fill(body,DROP_BODY,1);c.stroke(body,0xff3275ae,.028f,.73f);
         c.fill(body,DROP_LIGHT,1);
-        c.save();c.translate(bend*.24f,0);c.fill(DROP_INNER,GLOSS,.75f);c.fill(DROP_HIGHLIGHT,GLOSS,1);c.restore();
+        c.save();c.translate(bend*.24f,0);c.fill(DROP_INNER,GLOSS,.55f);c.fill(DROP_HIGHLIGHT,GLOSS,.72f);
+        c.save();c.translate(-.47f,-.21f);c.rotate(-24f);c.ovalSolid(0,0,.098f,.169f,WHITE,.89f);c.restore();c.restore();
         c.fill(DROP_BOTTOM,DROP_LOW,1);
         // A little moving lower glint suggests a watery body without drawing another busy effect.
         if(exert>.08f){
@@ -278,10 +287,11 @@ public final class BuddyArt {
         }
         c.oval(-.52f,.23f,.033f,.06f,EYE_SHINE,.65f);c.oval(.48f,.49f,.07f,.035f,EYE_SHINE,.52f);
         c.ovalSolid(0,.65f,.43f,.135f,0xffb4edff,.25f);
-        face(c,.29f,.227f,.125f,.157f,open,rightOpen,lookX,lookY,exert*.52f,.8f,0xff466ba7);
+        face(c,.27f,.245f,.140f,.165f,open,rightOpen,lookX,lookY,exert*.20f,.8f,0xff466ba7);
         c.dot(-.46f,.48f,.025f,0xfff0f8ff,.8f);c.dot(.47f,.43f,.023f,0xfff0f8ff,.8f);
     }
     private void frog(Surface c,float open,float rightOpen,float lookX,float lookY,float exert){
+        c.save();c.scale(1.08f,1f);
         shadow(c,.77f,.85f,.24f,1);c.fill(FROG,FROG_BODY,1);c.stroke(FROG,0xff438f53,.031f,.78f);
         c.fill(FROG,FROG_RIM,1);c.fill(FROG_BELLY,FROG_BELLY_PAINT,1);c.fill(FROG_BELLY,BELLY_GLOW,1);c.fill(FROG_HEAD_GLOSS,GLOSS,.42f);c.fill(FROG_LEFT_FOOT,FROG_FOOT,1);c.stroke(FROG_LEFT_FOOT,0xff33954e,.022f,.65f);
         c.save();c.scale(-1,1);c.fill(FROG_LEFT_FOOT,FROG_FOOT,1);c.stroke(FROG_LEFT_FOOT,0xff33954e,.022f,.65f);c.restore();
@@ -293,24 +303,41 @@ public final class BuddyArt {
             c.oval(x,-.39f,.217f,.244f,FROG_LID,1);
             if(sclera>.2f)c.oval(x,-.39f,.217f,.244f,FROG_EYE,Math.min(1,(sclera-.2f)/.46f));
             c.ovalStroke(x,-.39f,.217f,.244f,0xff5dad67,.023f,.8f);
-            eye(c,x,-.385f,.129f,.162f,eyeOpen,lookX,lookY,0xff50a95b);
-            c.save();c.translate(x+i*.18f,.095f);c.scale(.145f,.078f);c.ovalSolid(0,0,.70f,.63f,0xffffb3ae,.48f);c.oval(0,0,1,1,FROG_CHEEK_PAINT,.85f);c.restore();
+            eye(c,x,-.385f,.153f,.181f,eyeOpen,lookX,lookY,0xff50a95b);
+            c.save();c.translate(x+i*.18f,.095f);c.scale(.145f,.078f);c.ovalSolid(0,0,.70f,.63f,0xffffb3ae,.66f);c.oval(0,0,1,1,FROG_CHEEK_PAINT,.85f);c.restore();
             for(int j=0;j<2;j++)c.dot(x+i*(.09f+j*.08f),-.02f+j*.045f,.030f,0xff2f9e53,.42f);
             c.oval(x+i*.14f,-.59f,.037f,.022f,EYE_SHINE,.74f);
         }
         if(exert>.36f)mouth(c,0,.10f,.66f+exert*.22f,.65f,0xff276d3b);
         else{
-            detail.reset().m(-.265f,.075f).q(-.04f,.31f,.25f,.075f);c.stroke(detail,0xff28643d,.048f,1);
+            detail.reset().m(-.29f,.075f).q(-.04f,.31f,.28f,.075f);c.stroke(detail,0xff28643d,.048f,1);
         }
+        c.restore();
+    }
+    private Vector coralPose(float lookX,float exert){
+        if(exert<.018f)return OCTOPUS;
+        float left=exert*(.025f+.095f*Math.max(0,-lookX));
+        float right=exert*(.025f+.095f*Math.max(0,lookX));
+        // The soft foot on the active side stretches just enough to connect
+        // to an arm, while the dome keeps the character's recognizable shape.
+        return movingOctopus.reset().m(-.76f,.34f).c(-.83f,.17f,-.83f,-.09f,-.77f,-.34f)
+            .c(-.68f,-.70f,-.37f,-.89f,.01f,-.88f).c(.44f,-.87f,.73f,-.61f,.79f,-.25f)
+            .c(.85f,.03f,.77f,.25f,.76f,.38f).c(.90f+right,.44f,.98f+right,.54f+right*.34f,.89f+right*.75f,.65f+right*.34f)
+            .c(.81f,.74f+right*.45f,.67f,.66f,.54f,.62f).c(.51f,.79f,.34f,.78f,.23f,.69f)
+            .c(.18f,.83f,-.03f,.83f,-.12f,.70f).c(-.25f,.80f,-.43f,.77f,-.49f,.66f)
+            .c(-.58f,.75f,-.76f,.74f+left*.30f,-.83f-left*.60f,.66f+left*.34f)
+            .c(-.95f-left,.59f+left*.32f,-.93f-left,.46f,-.76f,.34f).z();
     }
     private void coral(Surface c,float open,float rightOpen,float lookX,float lookY,float exert){
-        shadow(c,.79f,.9f,.22f,1);c.fill(OCTOPUS,OCTOPUS_BODY,1);c.stroke(OCTOPUS,0xffd26c63,.026f,.81f);
-        c.fill(OCTOPUS,OCTOPUS_GLOWS,.82f);c.fill(OCTOPUS,OCTOPUS_RIM,1);c.fill(OCTOPUS_LOW,OCTOPUS_LOW_PAINT,1);c.fill(OCTOPUS_GLOSS,GLOSS,.53f);
-        c.oval(-.35f,-.63f,.052f,.036f,EYE_SHINE,.83f);c.oval(.06f,-.68f,.11f,.039f,EYE_SHINE,.42f);
-        eye(c,-.24f,.015f,.132f,.167f,open,lookX,lookY,0xffa44267);
-        eye(c,.24f,.015f,.132f,.167f,rightOpen,lookX,lookY,0xffa44267);
+        Vector body=coralPose(lookX,exert);
+        shadow(c,.79f,.9f,.22f,1);c.fill(body,OCTOPUS_BODY,1);c.stroke(body,0xffd26c63,.026f,.81f);
+        c.fill(body,OCTOPUS_GLOWS,.82f);c.fill(body,OCTOPUS_RIM,1);c.fill(OCTOPUS_LOW,OCTOPUS_LOW_PAINT,1);c.fill(OCTOPUS_GLOSS,GLOSS,.31f);
+        c.oval(-.39f,-.57f,.093f,.072f,EYE_SHINE,.89f);c.oval(-.22f,-.68f,.040f,.031f,EYE_SHINE,.80f);c.oval(.06f,-.68f,.09f,.033f,EYE_SHINE,.32f);
+        eye(c,-.255f,.015f,.145f,.171f,open,lookX,lookY,0xffa44267);
+        eye(c,.255f,.015f,.145f,.171f,rightOpen,lookX,lookY,0xffa44267);
         cheek(c,-.445f,.195f,.12f);cheek(c,.445f,.195f,.12f);
-        if(mood>.37f||(greeting(open)&&greeting(rightOpen)))mouth(c,0,.24f,0,.55f,0xff78344e);
+        if(mood>.37f)mouth(c,0,.24f,0,.55f,0xff78344e);
+        else if(greeting(open)&&greeting(rightOpen))happyMouth(c,0,.24f);
         else softPuckeredMouth(c,.26f,asleep(open)?0f:exert); 
         c.dot(.45f,-.47f,.056f,0xffc45165,.25f);c.dot(.54f,-.37f,.037f,0xffc45165,.27f);
         for(int i=-1;i<=1;i+=2){
@@ -337,27 +364,32 @@ public final class BuddyArt {
         if(exert>.06f)c.fill(body,CLOUD_CHARGE,exert*.70f);
         c.fill(CLOUD_GLOSS,GLOSS,1);
         c.oval(.54f,-.27f,.086f,.032f,EYE_SHINE,.68f);c.oval(-.60f,.02f,.06f,.026f,EYE_SHINE,.75f);
-        face(c,.27f,.214f,.122f,.142f,open,rightOpen,lookX,lookY,exert*.44f,.56f,0xff7c84c2);
+        face(c,.22f,.247f,.140f,.155f,open,rightOpen,lookX,lookY,exert*.16f,.56f,0xff7c84c2);
     }
     private void wing(Surface c,int side,float flap){
-        c.save();c.scale(side,1);c.translate(-.35f,-.47f);c.rotate(26f+flap*27f);c.scale(.61f,.65f+.14f*flap);
+        c.save();c.scale(side,1);c.translate(-.46f,-.56f);c.rotate(20f+flap*25f);c.scale(.69f,.72f+.14f*flap);
         c.fill(WING,WING_PAINT,1);c.stroke(WING,0xff99c7df,.030f,.88f);c.stroke(WING_VEIN,0xffb7e5f7,.022f,.9f);
         c.oval(-.70f,-.32f,.08f,.035f,EYE_SHINE,.83f);c.restore();
     }
     private void bee(Surface c,float open,float rightOpen,float lookX,float lookY,float exert,float flap){
-        shadow(c,.79f,.67f,.20f,.78f);wing(c,1,flap);wing(c,-1,-flap);
+        shadow(c,.91f,.77f,.20f,.78f);wing(c,1,flap);wing(c,-1,-flap);
         for(int i=-1;i<=1;i+=2){
             float flex=lookX*.065f*exert+flap*.055f*i;
-            float topX=i*.43f+flex,topY=-.91f+.058f*exert*i*lookX;
-            detail.reset().m(i*.22f,-.51f).q(i*.21f+flex*.45f,-.80f,topX,topY);
+            float topX=i*.46f+flex,topY=-1.05f+.058f*exert*i*lookX;
+            detail.reset().m(i*.23f,-.63f).q(i*.24f+flex*.45f,-.90f,topX,topY);
             c.stroke(detail,0xff352e3d,.058f,1);c.dot(topX,topY,.075f,0xff372b3b,1);c.dot(topX-.021f,topY-.029f,.019f,WHITE,.74f);
         }
+        // The reference's golden body is a plump little oval (about 36×28px
+        // at matched 390px scale), with the slim wings/antennae kept separate.
+        c.save();c.scale(1.16f,1.19f);
         c.fill(BEE,BEE_BODY,1);c.stroke(BEE,0xffcd9c46,.029f,.80f);c.fill(BEE,BEE_GLOW,1);c.fill(BEE_STRIPE,BEE_STRIPE_PAINT,1);c.fill(BEE_GLOSS,GLOSS,.8f);
         c.oval(-.35f,-.48f,.065f,.035f,EYE_SHINE,.85f);
         eye(c,-.226f,-.073f,.130f,.166f,open,lookX,lookY,0xffaa7436);eye(c,.226f,-.073f,.130f,.166f,rightOpen,lookX,lookY,0xffaa7436);
         cheek(c,-.45f,.12f,.14f);cheek(c,.45f,.12f,.14f);
-        if(asleep(open)&&asleep(rightOpen))c.dot(0,.155f,.032f,INK,.83f);else mouth(c,0,.155f,exert*.44f,.78f,INK);
-        c.oval(0,.60f,.22f,.046f,EYE_SHINE,.10f);
+        if(asleep(open)&&asleep(rightOpen))c.dot(0,.155f,.032f,INK,.83f);
+        else if(greeting(open)&&greeting(rightOpen))happyMouth(c,0,.155f);
+        else mouth(c,0,.155f,exert*.19f,.78f,INK);
+        c.oval(0,.60f,.22f,.046f,EYE_SHINE,.10f);c.restore();
     }
     /** The ghost's little hands lift toward its target and its hem rolls like a soft fabric.
      * At rest the vector is the same cached silhouette, not a constant wavy repaint. */
@@ -365,27 +397,29 @@ public final class BuddyArt {
         if(exert<.015f&&Math.abs(flap)<.015f)return GHOST;
         float left=exert*(.07f+.13f*Math.max(0,-lookX)),right=exert*(.07f+.13f*Math.max(0,lookX));
         float a=flap*.070f,b=-flap*.052f,d=flap*.054f;
-        return movingGhost.reset().m(-.70f,.27f-left).c(-.79f,.12f,-.82f,-.10f,-.75f,-.33f)
-            .c(-.66f,-.69f,-.36f,-.86f,.01f,-.86f).c(.40f,-.86f,.71f,-.64f,.78f,-.28f)
-            .c(.81f,-.09f,.76f,.08f,.75f,.19f-right)
-            .c(.85f,.23f-right,.93f,.36f-right,.83f,.44f-right)
-            .q(.77f,.48f-right,.64f,.43f-right).l(.65f,.55f+a)
-            .q(.67f,.77f+a,.49f,.76f+a).q(.39f,.77f+a,.29f,.66f)
-            .q(.13f,.87f+b,-.02f,.74f+b).q(-.18f,.88f+b,-.33f,.69f)
-            .q(-.50f,.79f+d,-.62f,.65f+d).q(-.73f,.53f+d,-.69f,.42f-left)
-            .q(-.86f,.49f-left,-.89f,.39f-left).q(-.89f,.29f-left,-.70f,.27f-left).z();
+        return movingGhost.reset().m(-.70f,.20f-left).c(-.77f,.04f,-.79f,-.14f,-.74f,-.35f)
+            .c(-.66f,-.68f,-.36f,-.86f,.01f,-.86f).c(.39f,-.86f,.71f,-.63f,.76f,-.28f)
+            .c(.79f,-.08f,.75f,.07f,.75f,.17f-right).c(.87f,.17f-right,.96f,.27f-right,.86f,.35f-right)
+            .q(.76f,.42f-right,.66f,.36f-right).l(.65f,.61f+a).q(.65f,.81f+a,.46f,.78f+a)
+            .q(.33f,.76f+a,.26f,.66f).q(.03f,.51f+b,-.15f,.72f+b).q(-.35f,.86f+b,-.49f,.69f)
+            .q(-.67f,.83f+d,-.70f,.58f+d).l(-.70f,.37f-left).q(-.88f,.43f-left,-.91f,.31f-left)
+            .q(-.91f,.21f-left,-.70f,.20f-left).z();
     }
     private void ghost(Surface c,float open,float rightOpen,float lookX,float lookY,float exert,float flap){
         Vector shape=ghostPose(lookX,exert,flap);
-        shadow(c,.90f,.65f,.18f,.70f);
+        shadow(c,1.00f,.65f,.18f,.70f);
+        // A taller soft sheet silhouette, with the face and waving hem parented
+        // to the same body transform as the original ghost-like character.
+        c.save();c.scale(1f,GHOST_STRETCH);
         c.fill(shape,GHOST_BODY,1);c.stroke(shape,0xffa58bc7,.024f,.79f);
         c.fill(shape,GHOST_GLOW,1);c.fill(shape,GHOST_LOW_PAINT,1);c.fill(GHOST_GLOSS,GLOSS,.9f);
-        face(c,.025f,.227f,.13f,.168f,open,rightOpen,lookX,lookY,exert*.54f,.72f,0xff8068b5);
+        face(c,-.05f,.247f,.145f,.168f,open,rightOpen,lookX,lookY,exert*.19f,.72f,0xff8068b5);
         c.oval(-.53f,.49f,.075f,.030f,EYE_SHINE,.36f);c.oval(.48f,.51f,.069f,.027f,EYE_SHINE,.31f);
         if(exert>.30f){
-            float side=lookX<0?-1:1,handY=.30f-exert*(.07f+.13f*Math.abs(lookX));
+            float side=lookX<0?-1:1,handY=.27f-exert*(.07f+.13f*Math.abs(lookX));
             c.dot(side*.76f,handY,.065f,0xffe6d6ff,exert*.72f);
         }
+        c.restore();
     }
 
     /** Fit the real silhouette in a reserved strip cell rather than drawing six equal circles.
@@ -394,18 +428,19 @@ public final class BuddyArt {
         float wide,tall;
         switch(kind){
             case RIPPLE:wide=1.78f;tall=2.03f;break;
-            case HOPS:wide=1.94f;tall=1.77f;break;
+            case HOPS:wide=2.08f;tall=1.77f;break;
             case CORAL:wide=2.02f;tall=1.85f;break;
             case NIMBUS:wide=2.02f;tall=1.53f;break;
-            case POLLEN:wide=1.98f;tall=2.19f;break;
-            case GLIMMER:wide=1.91f;tall=1.84f;break;
+            case POLLEN:wide=2.15f;tall=2.28f;break;
+            case GLIMMER:wide=1.91f;tall=2.04f;break;
             default:wide=tall=2;
         }
         // Leave small breathing room for eye/pose movement and the cast shadow.
-        // The reference creature is closer to one small key's width than a
-        // full-height toolbar button. Breathing room also lets its silhouette
-        // lean/expand without touching a neighboring control.
-        return Math.max(0,Math.min(width*.82f/wide,height*.83f/tall));
+        // At a matched 390dp crop the source octopus is about 46px wide and
+        // bee roughly 44px including wings. Keep them substantial, while the
+        // small real strip cell still protects its adjacent microphone/words.
+        float room=kind==Kind.CORAL||kind==Kind.POLLEN?.94f:.90f;
+        return Math.max(0,Math.min(width*room/wide,height*room/tall));
     }
     public static float restCenterY(Kind kind,float top,float height,float radius){
         float shift=kind==Kind.POLLEN?.08f:kind==Kind.NIMBUS?.025f:kind==Kind.RIPPLE?-.005f:-.018f;

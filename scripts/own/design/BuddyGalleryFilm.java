@@ -51,8 +51,8 @@ public final class BuddyGalleryFilm {
             boolean on=i==selected;
             int tile=on?mix(base,TINTS[i],dark?.08f:.04f):base;
             rounded(g,tile,x,y,tileWidth,tileHeight,21);edge(g,on?(dark?TINTS[i]:SHADES[i]):mix(base,quiet,.20f),x,y,tileWidth,tileHeight,21,on?2:1);
-            Graphics2D card=(Graphics2D)g.create();card.translate(x+9,y+9);
-            states[i].draw(new BuddyRender(card),BuddyArt.Kind.values()[i],tileWidth-18,94,time,on,true,on?0f:1f,0f,tile,quiet,TINTS[i]);card.dispose();
+            Graphics2D card=(Graphics2D)g.create();card.translate(x+1,y+9);
+            states[i].draw(new BuddyRender(card),BuddyArt.Kind.values()[i],tileWidth-2,94,time,on,true,on?0f:1f,0f,tile,quiet,TINTS[i]);card.dispose();
             center(g,NAMES[i],x+tileWidth/2,y+119,14,on?ink:quiet,on);
         }
         float bottom=77+rows*141;
