@@ -30,7 +30,9 @@ internal object LearnedWords {
         if(lower.any{!spells(it)})return Decision(null,Reason.ALPHABET)
         if(blocked(lower))return Decision(null,Reason.BLOCKED)
         if(knows(word))return Decision(null,Reason.KNOWN)
-        val onlyStart=word.first().isUpperCase()&&(1 until word.length).none{word[it].isUpperCase()}&&TypingWord.startsSentence(before)
+        var onlyStart=word.first().isUpperCase()
+        if(onlyStart)for(i in 1 until word.length)if(word[i].isUpperCase()){onlyStart=false;break}
+        if(onlyStart)onlyStart=TypingWord.startsSentence(before)
         return Decision(if(onlyStart)word.replaceFirstChar{it.lowercaseChar()}else word,Reason.ELIGIBLE)
     }
     fun candidate(typed: String,before:String,spells:(Char)->Boolean,knows:(String)->Boolean,blocked:(String)->Boolean={false}):String? =
