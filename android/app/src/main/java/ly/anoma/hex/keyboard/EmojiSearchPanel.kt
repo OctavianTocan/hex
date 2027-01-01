@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.content.Context
 import android.content.res.AssetManager
 import android.content.res.ColorStateList
@@ -164,7 +166,7 @@ internal class EmojiSearchView(context: Context, ink: Int, quiet: Int, fill: Int
             setTextColor(ink); contentDescription = name(e) ?: e; isFocusable = true
             background = GradientDrawable().apply { cornerRadius = dp(8f).toFloat() }.let { shape ->
                 android.graphics.drawable.StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { cornerRadius = dp(8f).toFloat(); setColor(context.getColor(R.color.emoji_pressed)) })
+                    addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { cornerRadius = dp(8f).toFloat(); setColor(context.hexColor(R.color.emoji_pressed)) })
                     addState(intArrayOf(), shape)
                 }
             }

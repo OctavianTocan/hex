@@ -43,7 +43,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     private val profiles = ThumbProfiles(context)
     internal val caps = KeyCaps(context, host.paints, KeyRows.labelBase(resources),
         haptics = { ime.feedback.haptics }, clickPercent = { ime.feedback.clickPercent },
-        vibrationPercent = { ime.feedback.vibrationPercent })
+        vibrationPercent = { ime.feedback.vibrationPercent }, visualDown = { buddy?.touch(it) })
     internal val ink = caps.ink
     internal val modifier = caps.modifier
     internal val quiet = caps.paints.quiet
@@ -73,6 +73,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     /** Emoji, or on [SideKey.Switch] the next keyboard. */
     internal val emojiKey: KeyCap
     internal val look = KeyLook(context)
+    private val buddy: BuddyAnimation? = look.typingBuddy.takeUnless { it == ly.anoma.hex.own.TypingBuddy.Off }?.let { BuddyAnimation(this,it) }
     private val switches = look.sideKey == SideKey.Switch
     internal val sideName = if (switches) R.string.keyboard_next else R.string.keyboard_emoji
     private val period: KeyCap
@@ -609,6 +610,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
+        buddy?.draw(canvas)
         next.draw(canvas)
         touches.drawTrail(canvas)
         deletePress.track?.draw(canvas)
@@ -754,6 +756,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); next.attached() }
     override fun onDetachedFromWindow() {
+        buddy?.clear()
         next.detached()
         exerciseGesture.cancel()
         cancelGestures()

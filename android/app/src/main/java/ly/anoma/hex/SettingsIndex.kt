@@ -193,6 +193,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                         R.string.own_background, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_background_plain,
                         R.string.own_background_gradient, R.string.own_background_photo, R.string.scene_gallery, R.string.scene_speed,
                         R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys -> LookPart.Background
+                        R.string.typing_buddies -> LookPart.Buddies
                         else -> LookPart.Keys
                     }
                     addLabel(context.getString(id), part)
@@ -204,7 +205,10 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                     }
                     Page.Scene -> if (ly.anoma.hex.own.KeyLook(context).editing) addLabel(context.getString(R.string.top_join))
                     Page.Theme -> ly.anoma.hex.own.Themes.all(context).forEach { addLabel(it.name) }
-                    Page.Appearance -> ly.anoma.hex.own.KeyFont.entries.mapNotNull { it.title }.forEach { addLabel(it, LookPart.Letters) }
+                    Page.Appearance -> {
+                        ly.anoma.hex.own.KeyFont.entries.mapNotNull { it.title }.forEach { addLabel(it, LookPart.Letters) }
+                        ly.anoma.hex.own.TypingBuddy.entries.drop(1).forEach { addLabel(context.getString(it.title), LookPart.Buddies) }
+                    }
                     Page.Keyboard -> addLabel(context.getString(R.string.own_caps_hint) + " · " + context.getString(R.string.letter_symbols))
                     Page.Fit -> addLabel("Thumb fitting · " + context.getString(R.string.fit_off))
                     Page.Language -> ly.anoma.hex.speech.DictationLanguage.entries.forEach { addLabel(it.label) }
@@ -263,7 +267,7 @@ private fun labels(dest: Page) = when (dest) {
         listOf(R.string.own_corners, R.string.own_round, R.string.own_space_name, R.string.own_background_plain,
         R.string.own_background_gradient, R.string.own_background_photo, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
         R.string.own_font, R.string.own_font_weight, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.key_strength, R.string.own_background,
-            R.string.scene_gallery, R.string.scene_speed, R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys)
+            R.string.scene_gallery, R.string.scene_speed, R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys, R.string.typing_buddies)
     Page.Keyboard -> ly.anoma.hex.own.VoiceKey.entries.map { it.title } +
         listOf(R.string.split_unfolded, R.string.local_currency, R.string.own_side_key, R.string.honey_grid, R.string.own_voice_key,
         R.string.number_row, R.string.custom_height, R.string.own_one_handed, R.string.own_second)

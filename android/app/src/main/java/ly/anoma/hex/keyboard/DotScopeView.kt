@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -69,8 +71,8 @@ internal class DotScopeView(context: Context, /** Uncovers what comes after it a
         scene = moves.scene; gain = moves.sceneGain / 100f
         heard.speed = moves.sceneSpeed / 100f; heard.decay = moves.sceneDecay / 100f
         heard.scale = moves.sceneScale / 100f; heard.mirror = moves.sceneMirror
-        stage.ink = context.getColor(R.color.ink)
-        stage.accent = if (moves.sceneAccent) context.getColor(R.color.accent) else stage.ink
+        stage.ink = context.hexColor(R.color.ink)
+        stage.accent = if (moves.sceneAccent) context.hexColor(R.color.accent) else stage.ink
         invalidate()
     }
     /** A different visible recording surface is authoritative. Retire our pixels AND the exit animation. */

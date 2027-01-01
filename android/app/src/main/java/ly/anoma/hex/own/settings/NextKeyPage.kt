@@ -25,7 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
+import ly.anoma.hex.own.hexColorResource as colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -144,8 +144,8 @@ private fun NextKeySample(typing: TypingPreferences, look: HintLook, replay: Int
                     bounds.set(left, top, left + width, top + height)
                     renderer.draw(canvas, bounds, density, if (paints.borders) paints.silhouette else Silhouette.Classic, paints.detail,
                         if (paints.borders) paints.corner * density else 10f * density, look, HintFrame.at(look.motion, elapsed, allowed),
-                        context.getColor(R.color.accent), if (paints.borders) paints.key else android.graphics.Color.TRANSPARENT,
-                        paints.letterInk, context.getColor(R.color.keyboard))
+                        context.hexColor(R.color.accent), if (paints.borders) paints.key else android.graphics.Color.TRANSPARENT,
+                        paints.letterInk, context.hexColor(R.color.keyboard))
                 }
             }
         }

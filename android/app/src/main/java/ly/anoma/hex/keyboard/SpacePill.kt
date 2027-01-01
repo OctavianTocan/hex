@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -63,7 +65,7 @@ internal class PhraseExample(context: Context) : TextView(context) {
     private var tint = 0
     init {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-        setTextColor(context.getColor(R.color.ink))
+        setTextColor(context.hexColor(R.color.ink))
         setLineSpacing(0f, 1.12f)
         includeFontPadding = false
         textDirection = TEXT_DIRECTION_LTR

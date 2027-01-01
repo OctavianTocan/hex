@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexLightBars
+
 import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -39,7 +41,7 @@ internal class TrackScale(private val step: Float, private val letters: Int = De
 internal class DeleteTrack(private val plane: KeyPlaneView, private val key: KeyCap, private val slide: DeleteSlide, private val origin: Float) {
     private val density = plane.metrics.density
     // Red for what is about to go, whatever the theme: Material's error colours.
-    private val light = plane.resources.getBoolean(R.bool.light_bars)
+    private val light = plane.context.hexLightBars()
     private val red = if (light) 0xFFB3261E.toInt() else 0xFFF2B8B5.toInt()
     private val onRed = if (light) 0xFFFFFFFF.toInt() else 0xFF601410.toInt()
     private val snap = plane.ime.feedback.slideWordSnap

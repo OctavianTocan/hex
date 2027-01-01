@@ -51,7 +51,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
 | `top_bar.tools` | `true` or `false` | `true` |  |
-| `top_bar.order` | a list, in order, of `"emoji"`, `"edit"`, `"clipboard"`, `"meeting"`, `"names"`, `"grammar"`, `"rewrite"`, `"read"`, `"theme"`, `"settings"`, `"one_handed"`, `"paste"`, `"private"`, `"annotate"`, `"undo"`, `"audio_attachment"`, `"walkie"`. What is left out is hidden |  |  |
+| `top_bar.order` | a list, in order, of `"emoji"`, `"edit"`, `"clipboard"`, `"meeting"`, `"names"`, `"grammar"`, `"rewrite"`, `"read"`, `"theme"`, `"settings"`, `"one_handed"`, `"paste"`, `"private"`, `"annotate"`, `"undo"`, `"audio_attachment"`. What is left out is hidden |  |  |
 | `top_bar.tools_between_words` | `true` or `false` | `false` |  |
 | `top_bar.clipboard_keys` | `true` or `false` | `false` |  |
 | `top_bar.microphone_left` | `true` or `false` | `false` |  |
@@ -118,7 +118,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `suggestions.emoji_search` | `true` or `false` | `true` |  |
 | `suggestions.emoji_favourites` | `true` or `false` | `false` |  |
 | `suggestions.copied_text` | `true` or `false` | `true` | Needs clipboard history |
-| `suggestions.password_manager` | `true` or `false` | `true` |  |
+| `suggestions.password_manager` | `true` or `false` | `true` | Inline chips require Android 11; older devices use system autofill |
 | `suggestions.next_key` | `true` or `false` | `false` | Marks the letter that nearly always comes next |
 | `suggestions.next_key_shape` | `"outline"`, `"tint"`, `"underline"`, `"corners"` | `"outline"` | Visual cue only; needs next_key |
 | `suggestions.next_key_color` | `"accent"`, `"ink"`, `"warm"`, `"cool"` | `"accent"` | Adaptive contrast; needs next_key |
@@ -187,6 +187,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `look.key_finish` | `"flat"`, `"edge"`, `"shadow"`, `"outline"`, `"neon"`, `"double_line"`, `"glass"`, `"arcade"` | `"flat"` |  |
 | `look.space_shows_language` | `true` or `false` | `true` |  |
 | `look.background` | `"plain"`, `"gradient"` | `"plain"` |  |
+| `look.typing_buddy` | `"off"`, `"ripple"`, `"hops"`, `"coral"`, `"nimbus"`, `"pollen"`, `"glimmer"` | `"off"` | Decorative reactions only; off in protected fields |
 | `look.background_scene` | `"off"`, `"koi"`, `"aurora"`, `"rain"`, `"fireflies"`, `"ink"`, `"ocean"`, `"orbit"`, `"petals"`, `"dunes"`, `"stars"`, `"bubbles"`, `"embers"`, `"circuit"`, `"snow"`, `"clouds"` | `"off"` |  |
 | `look.scene_speed` | 25 to 200 percent | `100` |  |
 | `look.scene_strength` | 0 to 100 percent | `75` |  |

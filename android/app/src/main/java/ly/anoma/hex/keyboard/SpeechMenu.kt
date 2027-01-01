@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.content.Context
 import android.media.AudioManager
 import android.util.TypedValue
@@ -174,7 +176,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         }
         fun text(s: String, weight: Int, color: Int) = TextView(context).apply {
             text = s; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f); useInter(weight); includeFontPadding = false
-            setTextColor(context.getColor(color)); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            setTextColor(context.hexColor(color)); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         line.addView(text(label, 500, R.color.ink), LinearLayout.LayoutParams(0, -2, 1f))
         line.addView(text(value, 450, R.color.quiet))

@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.content.Context
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
@@ -30,7 +32,7 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
     private val density = context.resources.displayMetrics.density
     private fun dp(n: Float) = (density * n).roundToInt()
     private fun s(id: Int) = context.getString(id)
-    private fun color(id: Int) = context.getColor(id)
+    private fun color(id: Int) = context.hexColor(id)
 
     fun fill() {
         val items = ClipboardHistory.items(context)

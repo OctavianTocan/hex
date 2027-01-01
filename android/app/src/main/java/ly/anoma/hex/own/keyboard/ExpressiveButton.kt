@@ -69,7 +69,7 @@ internal class ExpressiveShape(private val color: Int, private val over: Int, pr
 internal fun expressiveButton(context: Context, words: String, main: Boolean, icon: Int? = null, large: Boolean = false, act: () -> Unit) = TextView(context).apply {
     val density = resources.displayMetrics.density
     fun dp(n: Int) = (n * density).roundToInt()
-    val ink = context.getColor(if (main) R.color.accent_ink else R.color.ink)
+    val ink = context.hexColor(if (main) R.color.accent_ink else R.color.ink)
     textSize = if (large) 16f else 14f
     typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, 500, false)
     setTextColor(ink)
@@ -83,7 +83,7 @@ internal fun expressiveButton(context: Context, words: String, main: Boolean, ic
     }
     contentDescription = words
     minimumHeight = dp(if (large) 56 else 48)
-    val shape = ExpressiveShape(context.getColor(if (main) R.color.accent else R.color.key), ink, density, if (large) 12f else 8f)
+    val shape = ExpressiveShape(context.hexColor(if (main) R.color.accent else R.color.key), ink, density, if (large) 12f else 8f)
     background = if (large) shape else android.graphics.drawable.InsetDrawable(shape, 0, dp(4), 0, dp(4))
     // After the background, which brings a padding of its own.
     setPadding(dp(16), dp(4), dp(16), dp(4))

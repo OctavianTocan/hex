@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="android10_autofill_note">Inline password manager chips require Android 11 or later. This phone still uses Android’s own autofill dropdown.</string>
+    <string name="android10_blur_note">Live hardware blur requires Android 12. Other key motion, shape, opacity and feedback still work on this version.</string>
+    <string name="android10_haptic_note">This Android version uses supported predefined taps or vibration pulses instead of hardware haptic compositions.</string>
+    <string name="theme_phone_classic">Phone colors (classic)</string>
+</resources>

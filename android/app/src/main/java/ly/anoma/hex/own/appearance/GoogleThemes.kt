@@ -10,6 +10,12 @@ internal object GoogleThemes {
     const val PHONE = "phone"
 
     fun phone(context: Context): Theme {
+        if(android.os.Build.VERSION.SDK_INT < 31) {
+            // Wallpaper-derived system tonal resources were introduced in Android 12. Use our bundled
+            // classic day/night Gboard-style palette on Android 10/11, not nonexistent system colors.
+            val row=context.assets.open("themes/google.txt").bufferedReader().useLines{lines->lines.first{it.startsWith("google\t")}.split('\t')}
+            return Theme(PHONE,context.getString(R.string.theme_phone_classic),Themes.palette(row[2]),Themes.palette(row[3]))
+        }
         fun colour(id: Int) = context.getColor(id)
         // Android has the neutral tones in steps of ten; Material's surfaces lie between two of them.
         fun between(darker: Int, lighter: Int, part: Float): Int {

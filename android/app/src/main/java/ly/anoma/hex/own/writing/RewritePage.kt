@@ -168,7 +168,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
         redraw()
         var mine = 0
         mine = Rewriter.start(ime, what, now, longer = longer, manner = manner, tell = { so ->
-            main.post { if (turn == mine) { text = so; shown?.apply { setText(so); setTextColor(context.getColor(R.color.ink)) } } }
+            main.post { if (turn == mine) { text = so; shown?.apply { setText(so); setTextColor(context.hexColor(R.color.ink)) } } }
         }, done = { how ->
             val answered = PhoneWriter.rewrite.value
             main.post { if (turn == mine) { end = how; provider = answered; redraw() } }
@@ -224,7 +224,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
     }
 
     private fun label(words: String, size: Float, color: Int) = TextView(context).apply {
-        text = words; setTextSize(TypedValue.COMPLEX_UNIT_DIP, size); useInter(400); setTextColor(context.getColor(color))
+        text = words; setTextSize(TypedValue.COMPLEX_UNIT_DIP, size); useInter(400); setTextColor(context.hexColor(color))
         setLineSpacing(0f, 1.15f)
     }
 
@@ -232,10 +232,10 @@ internal class RewritePage(private val context: Context, private val body: Linea
         text = words
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); useInter(500); gravity = Gravity.CENTER
         maxLines = 2; ellipsize = TextUtils.TruncateAt.END
-        setTextColor(context.getColor(if (main) R.color.accent_ink else R.color.ink))
+        setTextColor(context.hexColor(if (main) R.color.accent_ink else R.color.ink))
         val gap = dp(3.5f)
-        background = InsetDrawable(ExpressiveShape(context.getColor(if (main) R.color.accent else R.color.key),
-            context.getColor(if (main) R.color.accent_ink else R.color.ink), density, 12f), gap)
+        background = InsetDrawable(ExpressiveShape(context.hexColor(if (main) R.color.accent else R.color.key),
+            context.hexColor(if (main) R.color.accent_ink else R.color.ink), density, 12f), gap)
         // After the background, which brings its own: the words keep off the key's edge.
         setPadding(gap + dp(6f), 0, gap + dp(6f), 0)
         isFocusable = true

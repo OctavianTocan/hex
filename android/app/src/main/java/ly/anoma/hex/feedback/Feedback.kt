@@ -1,5 +1,7 @@
 package ly.anoma.hex.feedback
 
+import ly.anoma.hex.own.hexColor
+
 import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
@@ -142,7 +144,7 @@ internal object Feedback {
         val view = activity.window.decorView
         if (view.width <= 0 || view.height <= 0) return done(null)
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        val sheet = activity.getColor(ly.anoma.hex.R.color.sheet)
+        val sheet = activity.hexColor(ly.anoma.hex.R.color.sheet)
         try {
             PixelCopy.request(activity.window, bitmap, { result ->
                 if (result != PixelCopy.SUCCESS) { bitmap.recycle(); return@request done(null) }

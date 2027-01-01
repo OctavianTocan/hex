@@ -49,7 +49,7 @@ internal enum class VoiceShape(val reach: (Double) -> Double) {
  * changes its job morphs. With animations off, both change at once. */
 internal class VoiceFace(context: Context, private var shape: VoiceShape, private var fill: Int,
                          private var depth: Float = SOFT) : Drawable() {
-    private val ink = context.getColor(R.color.ink)
+    private val ink = context.hexColor(R.color.ink)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val outline = Path()
     private val spot = Path()

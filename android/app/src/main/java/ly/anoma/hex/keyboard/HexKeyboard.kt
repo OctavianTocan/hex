@@ -1,5 +1,9 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexLightBars
+
+import ly.anoma.hex.own.hexColor
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -139,7 +143,7 @@ class HexKeyboard : InputMethodService() {
     private val main = Handler(Looper.getMainLooper())
     private val dictionary = KeyboardDictionary(this, words, main, { viewing }, { view })
     private val hints = KeyboardHints(this, words, main)
-    private val chips = AutofillChips(this, { feedback.passwordManagerSuggestions && barKind() == null }, { view })
+    private val chips = if (Build.VERSION.SDK_INT >= 30) AutofillChips(this, { feedback.passwordManagerSuggestions && barKind() == null }, { view }) else null
     private val hardwareKeys = HardwareKeyHandler(this, { view }, { bar != null }, { capture.phase })
     internal val grammarWorker: java.util.concurrent.Executor get() = words
     internal val editorPreview = EditorPreview(this)
@@ -171,7 +175,7 @@ class HexKeyboard : InputMethodService() {
         if (key == TypingPreferences.VOICE_BAR_FROM_MENU || key == TypingPreferences.VOICE_BAR_FIRST) {
             collapsed = opensCollapsed(); modeChanged(keepDictation = true)
         }
-        if (key == TypingPreferences.PASSWORD_MANAGER_SUGGESTIONS) chips.clear()
+        if (key == TypingPreferences.PASSWORD_MANAGER_SUGGESTIONS) chips?.clear()
         if (key == TypingPreferences.HEIGHT || key == TypingPreferences.CUSTOM_HEIGHT ||
             key == TypingPreferences.CUSTOM_HEIGHT_PERCENT) resize()
         if (key == TypingPreferences.ADAPTIVE_TOUCH || key == TypingPreferences.IMPROVE_FIT ||
@@ -290,12 +294,11 @@ class HexKeyboard : InputMethodService() {
         if (Build.VERSION.SDK_INT >= 36) w.insetsController?.run {
             if (barKind() == true) hide(android.view.WindowInsets.Type.captionBar()) else show(android.view.WindowInsets.Type.captionBar())
         }
-        val light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        w.insetsController?.setSystemBarsAppearance(if (resources.getBoolean(R.bool.light_bars)) light else 0, light)
+        androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightNavigationBars = hexLightBars()
     }
     /** The small bar floats: around it the app shows, not the keyboard's colour, which the window has in every other mode. */
     private fun clearWindow(clear: Boolean) {
-        val ground = android.graphics.drawable.ColorDrawable(if (clear) android.graphics.Color.TRANSPARENT else getColor(R.color.keyboard))
+        val ground = android.graphics.drawable.ColorDrawable(if (clear) android.graphics.Color.TRANSPARENT else hexColor(R.color.keyboard))
         // Behind the round corners the app shows too. The voice subtype's bar has none.
         val rise = if (barKind() == null) ly.anoma.hex.own.Shoulders.rise(this) else 0
         window?.window?.setBackgroundDrawable(if (rise == 0) ground else ly.anoma.hex.own.Shoulders(ground, rise))
@@ -559,8 +562,10 @@ class HexKeyboard : InputMethodService() {
         view?.selectionMoved(newSelStart, newSelEnd, oldSelStart != newSelStart || oldSelEnd != newSelEnd)
     }
 
-    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle) = chips.request()
-    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse) = chips.show(response)
+    @androidx.annotation.RequiresApi(30)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle) = chips?.request()
+    @androidx.annotation.RequiresApi(30)
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse) = chips?.show(response) ?: false
 
     /** Hex opens on [page], or on Home. */
     internal fun openSettings(page: String?) = startActivity(Intent(this, MainActivity::class.java)
@@ -649,7 +654,7 @@ class HexKeyboard : InputMethodService() {
     private var borrowed = false
     /** A page over the keys closed. */
     internal fun pageClosed() {
-        if (borrowed) main.post { if (view?.choosing == false && view?.searchingEmoji == false && view?.conversationOpen != true && view?.shownNotice == null && capture.phase == SpeechPhase.Idle) giveBack() }
+        if (borrowed) main.post { if (view?.choosing == false && view?.searchingEmoji == false && view?.shownNotice == null && capture.phase == SpeechPhase.Idle) giveBack() }
     }
     private fun giveBack() { if (borrowed) { borrowed = false; collapseKeys(stays = true) } }
     /** The new text is in the field, and [undo] brings the old one back; null when the field changed meanwhile. */
@@ -661,23 +666,7 @@ class HexKeyboard : InputMethodService() {
         // Typing or another notice since then means the keys are wanted.
         main.postDelayed({ if (view?.shownNotice === note) { view?.notice(null); giveBack() } else borrowed = false }, REWRITTEN_NOTICE_MS)
     }
-    /** One explicit walkie turn uses the existing serialized recorder/decoder, never a competing microphone. */
-    internal fun walkieIdle() = capture.phase == SpeechPhase.Idle && !capture.hasNewerRecording && !ly.anoma.hex.own.AudioAttachmentLink.busy
-    internal fun beginWalkieTurn(panel: WalkiePanel,take: Long): Boolean {
-        if(view?.ownsConversation(panel)!=true || !walkieIdle() || !WalkiePanel.allowed(this) ||
-            checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)return false
-        engine.clearForDictation();voiceEdit.stop();view?.clearPreviews()
-        instructing=true;liveEdits=false
-        val options=hints.dictationOptions(true).copy(mayLearn=false,learnFixes=false,nearby={ emptyList() })
-        capture.start(options,editorSession,command={words,owner->if(view?.ownsConversation(panel)==true)panel.heard(take,owner,words)},live=false)
-        nextEnglish=null
-        return capture.phase==SpeechPhase.Opening||capture.phase==SpeechPhase.Listening
-    }
-    internal fun finishWalkieTurn(panel: WalkiePanel) { if(view?.ownsConversation(panel)==true)finishSpeech() }
-    internal fun cancelWalkieTurn(panel: WalkiePanel) { if(view?.ownsConversation(panel)==true && capture.phase!=SpeechPhase.Idle)capture.cancelLatest() }
-
     internal fun beginSpeech(command: ((String, Int) -> Unit)? = null): Boolean {
-        if (view?.conversationOpen == true) return false
         if (ly.anoma.hex.own.AudioAttachmentLink.busy) {
             view?.status(capture.phase, getString(R.string.audio_busy), true); return false
         }
@@ -833,7 +822,6 @@ class HexKeyboard : InputMethodService() {
         // Hands-free dictation can outlast the display timeout; a hidden IME would cancel it.
         window?.window.keepAwake(phase)
         val spoken = speechNote(note)
-        if (view?.walkieStatus(phase,spoken)==true) return
         // A preflight error can arrive while a different accepted take is
         // finishing. Keep its progress visible and surface the new error.
         if (spoken != null && phase != SpeechPhase.Idle)
@@ -865,7 +853,6 @@ class HexKeyboard : InputMethodService() {
         })
     }
     private fun showLevel(level: Float) {
-        if(view?.walkieLevel(level)==true)return
         bar?.setLevel(level); view?.setLevel(level)
     }
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
@@ -989,7 +976,7 @@ class HexKeyboard : InputMethodService() {
         bar?.removeCallbacks(pendingLeave)
         viewing = false; watchClipboard()
         hardwareKeys.reset()
-        chips.clear(); view?.reset(); view?.cancelGestures(); engine.leave(); nextEnglish = null
+        chips?.clear(); view?.reset(); view?.cancelGestures(); engine.leave(); nextEnglish = null
         if (fieldGone) capture.leave() else finishSpeech()
         if (recovery.current?.offered == true) { dropKept(); view?.notice(null) }
     }

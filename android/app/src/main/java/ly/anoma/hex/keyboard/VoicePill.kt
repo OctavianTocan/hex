@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
@@ -28,7 +30,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     private val density = resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
     private val look = KeyLook(context)
-    private val ink = context.getColor(R.color.ink)
+    private val ink = context.hexColor(R.color.ink)
     /** What stands between the keys without a dictation, uncovered by its light. */
     private val rest = object : FrameLayout(context) {
         val veil = ly.anoma.hex.own.Unveil(::invalidate)
@@ -39,9 +41,9 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     private val scope = DotScopeView(context, rest.veil) { settle() }
     // The retiring light stays in this layer, under the keys.
     private val light = FrameLayout(context)
-    private val rightFace = VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier))
+    private val rightFace = VoiceFace(context, VoiceShape.Scallop, context.hexColor(R.color.modifier))
     private val rightIcon = FinishIcon(context)
-    private val keyboardKey = key(VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier)), ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_keyboard)) },
+    private val keyboardKey = key(VoiceFace(context, VoiceShape.Scallop, context.hexColor(R.color.modifier)), ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_keyboard)) },
         R.string.voice_bar_show_keyboard, expand, switch) { true }
     private val rightKey = key(rightFace, rightIcon, R.string.keyboard_hex, tap, change) { phase == SpeechPhase.Opening || phase == SpeechPhase.Listening }
     private val undoChip = TextView(context)
@@ -51,7 +53,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         isFocusable = true; contentDescription = context.getString(R.string.pill_move)
         tooltipText = contentDescription
         addView(View(context).apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            background = GradientDrawable().apply { setColor(context.getColor(R.color.quiet)); cornerRadius = dp(2).toFloat() }
+            background = GradientDrawable().apply { setColor(context.hexColor(R.color.quiet)); cornerRadius = dp(2).toFloat() }
             alpha = .5f
         },LayoutParams(dp(26),dp(3),Gravity.CENTER))
     }
@@ -65,7 +67,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     private var canUndo = false
 
     init {
-        background = GradientDrawable().apply { setColor(context.getColor(R.color.sheet)); cornerRadius = HEIGHT / 2f * density }
+        background = GradientDrawable().apply { setColor(context.hexColor(R.color.sheet)); cornerRadius = HEIGHT / 2f * density }
         clipToOutline = true
         elevation = 3f * density
         scope.corner = HEIGHT / 2f * density
@@ -73,7 +75,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         light.addView(scope, LayoutParams(-1, -1))
         addView(light, LayoutParams(-1, -1))
         note.apply {
-            useInter(500); setTextColor(context.getColor(R.color.quiet)); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            useInter(500); setTextColor(context.hexColor(R.color.quiet)); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             gravity = Gravity.CENTER; includeFontPadding = false; maxLines = 2; ellipsize = TextUtils.TruncateAt.END
             setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1, TypedValue.COMPLEX_UNIT_SP)
         }
@@ -85,7 +87,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
             useInter(500); setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
             gravity = Gravity.CENTER; includeFontPadding = false; isFocusable = true
             val chip = android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
-                setColor(context.getColor(R.color.modifier)); cornerRadius = 18f * density
+                setColor(context.hexColor(R.color.modifier)); cornerRadius = 18f * density
             }, 0, dp(5), 0, dp(5))
             background = android.graphics.drawable.RippleDrawable(
                 ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, (255 * VoiceFace.SOFT).toInt())), chip, null)
@@ -139,7 +141,7 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         }
         note.text = if (idle) message else ""
         contentDescription = if (idle) null else message
-        rightFace.become(if (idle) VoiceShape.Scallop else VoiceShape.Square, context.getColor(R.color.modifier),
+        rightFace.become(if (idle) VoiceShape.Scallop else VoiceShape.Square, context.hexColor(R.color.modifier),
             if (idle) VoiceFace.SOFT else VoiceFace.STRONG)
         rightIcon.setImageResource(look.icon(if (idle) R.drawable.ic_own_dictate else R.drawable.ic_check))
         val glyph = (look.voiceIcon(if (idle) R.drawable.ic_own_dictate else R.drawable.ic_check) * density).roundToInt()

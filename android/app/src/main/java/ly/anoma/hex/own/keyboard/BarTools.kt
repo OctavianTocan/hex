@@ -41,11 +41,10 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
     Private(R.drawable.ic_own_private, R.string.own_private, standing = false),
     Annotate(R.drawable.ic_own_annotate, R.string.annotate),
     Undo(R.drawable.ic_undo, R.string.own_tool_undo),
-    AudioAttachment(R.drawable.ic_own_audio_attachment, R.string.audio_attachment, standing = false),
-    Walkie(R.drawable.ic_own_walkie, R.string.walkie_mode, standing = false);
+    AudioAttachment(R.drawable.ic_own_audio_attachment, R.string.audio_attachment, standing = false);
 
     /** It opens in the keys' place or changes them. */
-    val needsKeys get() = this in setOf(Emoji, Edit, Clipboard, Grammar, Rewrite, Read, AudioAttachment, Walkie, OneHanded)
+    val needsKeys get() = this in setOf(Emoji, Edit, Clipboard, Grammar, Rewrite, Read, AudioAttachment, OneHanded)
 
     companion object {
         /** The ones that would do something now, also those taken out of the bar if [all]. [compact]: the bar stands without
@@ -60,7 +59,6 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
                 Rewrite -> !compact && !ime.engine.secure && (Language.able || PhoneWriter.ready(ime))
                 Read -> !compact && ime.engine.mayReadAloud
                 AudioAttachment -> !compact && ly.anoma.hex.keyboard.AudioAttachmentBar.allowed(ime)
-                Walkie -> !compact && ly.anoma.hex.keyboard.WalkiePanel.allowed(ime)
                 Theme, Settings, Private, Meeting, Annotate -> true
                 OneHanded -> !compact && HandColumn.reachable(ime)
                 Paste -> ime.hasClipboard()
@@ -110,7 +108,6 @@ internal fun KeyboardView.use(tool: BarTool, ime: HexKeyboard) {
         BarTool.Rewrite -> openRewriting(direct = !menu)
         BarTool.Read -> { closeMenu(); readAloud() }
         BarTool.AudioAttachment -> { closeMenu(); recordAudioAttachment() }
-        BarTool.Walkie -> { closeMenu(); openConversation() }
         BarTool.OneHanded -> {
             closeMenu()
             val look = KeyLook(ime)
@@ -160,7 +157,7 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>,
     private fun paint(tool: BarTool, on: Boolean, name: Int) {
         val button = buttons.getValue(tool)
         fun tint(view: View) {
-            if (view is ImageView) view.imageTintList = ColorStateList.valueOf(context.getColor(if (on) R.color.recording else R.color.ink))
+            if (view is ImageView) view.imageTintList = ColorStateList.valueOf(context.hexColor(if (on) R.color.recording else R.color.ink))
             if (view is ViewGroup) for (i in 0 until view.childCount) tint(view.getChildAt(i))
         }
         tint(button)
@@ -206,7 +203,7 @@ internal const val BAR_ICON_SOLID = 21
 internal fun toolTile(context: Context, icon: Int, title: Int, on: Boolean = false): LinearLayout {
     val density = context.resources.displayMetrics.density
     fun dp(n: Int) = (n * density).roundToInt()
-    fun face(color: Int) = GradientDrawable().apply { cornerRadius = 16 * density; setColor(context.getColor(color)) }
+    fun face(color: Int) = GradientDrawable().apply { cornerRadius = 16 * density; setColor(context.hexColor(color)) }
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(4), dp(4), dp(4), dp(4))
@@ -219,12 +216,12 @@ internal fun toolTile(context: Context, icon: Int, title: Int, on: Boolean = fal
             }
             addView(ImageView(context).apply {
                 setImageResource(KeyLook(context).icon(icon))
-                imageTintList = ColorStateList.valueOf(context.getColor(if (on) R.color.accent_ink else R.color.ink))
+                imageTintList = ColorStateList.valueOf(context.hexColor(if (on) R.color.accent_ink else R.color.ink))
             }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }, LinearLayout.LayoutParams(-1, dp(48)))
         addView(TextView(context).apply {
             setText(title); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); useInter(500); includeFontPadding = false
-            setTextColor(context.getColor(R.color.ink)); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setTextColor(context.hexColor(R.color.ink)); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(-1, dp(22)))
     }

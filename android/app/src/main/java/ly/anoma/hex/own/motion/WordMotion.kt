@@ -1,5 +1,6 @@
 package ly.anoma.hex.own
 
+import ly.anoma.hex.motionBlur
 import android.animation.ValueAnimator
 import android.content.Context
 import android.os.SystemClock
@@ -238,7 +239,7 @@ internal class WordMotion(private val row: ViewGroup, private val words: List<Te
     }
     private fun rest(view: View) {
         view.alpha = 1f; view.translationX = 0f; view.translationY = 0f; view.scaleX = 1f; view.scaleY = 1f; view.rotationX = 0f; view.rotation = 0f
-        view.setRenderEffect(null)
+        view.motionBlur(0f)
     }
     private fun out(t: Float) = when (curve) {
         1 -> t * t * (3 - 2 * t)
@@ -333,7 +334,7 @@ internal class WordShow(context: Context) : LinearLayout(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         dress(); put(STEPS.last())
     }
-    fun dress() = words.forEach { it.setTextColor(context.getColor(R.color.ink)) }
+    fun dress() = words.forEach { it.setTextColor(context.hexColor(R.color.ink)) }
     private fun put(line: List<String>) { motion.before(); line.forEachIndexed { i, text -> words[i].text = text }; motion.after() }
     /** Only while its page is seen. A window that goes away hides first. */
     override fun onWindowVisibilityChanged(visibility: Int) {

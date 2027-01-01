@@ -4,7 +4,6 @@ import android.text.InputType
 import android.os.Build
 import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.InputConnection
-import android.view.inputmethod.SurroundingText
 
 /**
  * Lend a multiline editor a temporary composing suffix so it can lay out and scroll its own text.
@@ -18,16 +17,16 @@ internal class EditorPreview(private val ime: HexKeyboard) {
 
         // A tap can move the selection all the way to the start of the message.
         // Include the complete original range even when it is now far beyond the caret.
-        fun window(): SurroundingText? {
-            val near = input.getSurroundingText(text.length + CONTEXT, text.length + 1, InputConnection.GET_TEXT_WITH_STYLES) ?: return null
+        fun window(): EditorWindow? {
+            val near = input.readWindow(text.length + CONTEXT, text.length + 1, InputConnection.GET_TEXT_WITH_STYLES) ?: return null
             if (near.offset < 0) return null
             if (near.offset + near.text.length >= end) return near
             val after = end - near.offset - maxOf(near.selectionStart, near.selectionEnd) + 1
             if (after <= text.length + 1 || after > MAX_START + LIMIT + 1) return near
-            return input.getSurroundingText(text.length + CONTEXT, after, InputConnection.GET_TEXT_WITH_STYLES)
+            return input.readWindow(text.length + CONTEXT, after, InputConnection.GET_TEXT_WITH_STYLES)
         }
 
-        fun suffix(window: SurroundingText): String? {
+        fun suffix(window: EditorWindow): String? {
             val left = start - prefix.length - window.offset
             if (window.offset < 0 || left < 0) return null
             val value = window.text.toString()
@@ -36,7 +35,7 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         }
 
         /** Whether the app still shows it in its faded colour. One that answers without styles can't be known to. */
-        fun faded(window: SurroundingText): Boolean {
+        fun faded(window: EditorWindow): Boolean {
             val all = window.text as? android.text.Spanned ?: return false
             val from = start - window.offset
             return from >= 0 && from + text.length <= all.length &&
@@ -104,7 +103,7 @@ internal class EditorPreview(private val ime: HexKeyboard) {
         val old = tail
         val prefix = if (old == null) {
             if (ime.editorComposing) return false
-            val prior = input.getSurroundingText(CONTEXT, 1, 0) ?: return false
+            val prior = input.readWindow(CONTEXT, 1, 0, start, start) ?: return false
             if (prior.offset < 0 || prior.selectionStart != prior.selectionEnd ||
                 prior.selectionEnd != prior.text.length || prior.offset + prior.text.length != start) return false
             prior.text.toString().takeLast(CONTEXT)
@@ -165,7 +164,7 @@ internal class EditorPreview(private val ime: HexKeyboard) {
     fun clearOwned(owner: Any) { if (tail?.owner === owner) clear() }
     fun clear(): Boolean = clear(null)
 
-    private fun clear(verified: SurroundingText?): Boolean {
+    private fun clear(verified: EditorWindow?): Boolean {
         val old = tail ?: return false
         if (old.speech) uncertainSpeech = true
         if (old.input !== ime.currentInputConnection) { tail = null; return false }

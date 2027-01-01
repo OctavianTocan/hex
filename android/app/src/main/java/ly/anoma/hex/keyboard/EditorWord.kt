@@ -80,7 +80,7 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
 
         private fun context(input: InputConnection,caret: Int): Pair<String,String>? {
             if (caret < 0) return null
-            val near = input.getSurroundingText(WINDOW,WINDOW,0)
+            val near = if (android.os.Build.VERSION.SDK_INT >= 31) input.getSurroundingText(WINDOW,WINDOW,0) else null
             if (near != null) {
                 if (near.selectionStart != near.selectionEnd || near.selectionStart !in 0..near.text.length) return null
                 if (near.offset >= 0) {

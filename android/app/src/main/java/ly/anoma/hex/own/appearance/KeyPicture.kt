@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.Modifier
@@ -113,6 +119,20 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
         val row=lines.indexOfFirst{it.contains(pressed,ignoreCase=true)}
         if(row>=0){val index=lines[row].indexOf(pressed,ignoreCase=true);motion.pulse((index+.5f)/lines[row].length,(row+.65f)/rows,android.os.SystemClock.uptimeMillis())}
     }}
+    val buddyPainter=remember { BuddyPainter() }
+    var buddyLetter by remember(sample.buddy){mutableStateOf<Char?>(null)}
+    var buddyPulse by remember(sample.buddy){mutableIntStateOf(0)}
+    val buddyTime=remember(sample.buddy){mutableFloatStateOf(1f)}
+    LaunchedEffect(pressed,sample.buddy){ if(pressed!=null&&sample.buddy!=TypingBuddy.Off){buddyLetter=pressed;buddyPulse++} }
+    LaunchedEffect(buddyPulse,sample.buddy){
+        if(buddyPulse==0||sample.buddy==TypingBuddy.Off)return@LaunchedEffect
+        val start=android.os.SystemClock.uptimeMillis();var progress=0f
+        while(progress<1f&&SceneMotionSetting.enabled(context)){
+            androidx.compose.runtime.withFrameNanos{progress=((android.os.SystemClock.uptimeMillis()-start)/BuddyPainter.DURATION.toFloat()).coerceIn(0f,1f);buddyTime.floatValue=progress}
+            delay(BuddyPainter.FRAME)
+        }
+        buddyTime.floatValue=1f
+    }
     val contour = remember { android.graphics.Path() }
     val shape = remember { contour.asComposePath() }
     val description = context.getString(R.string.own_preview_keys)
@@ -209,9 +229,16 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                 fontSize = (size * whole * letters / 100f).toSp()))
         fun drawn(icon: Painter, place: Pair<Offset, Size>, colour: Color = ink) = icon(icon, place, 5.4f * whole, colour)
 
+        var buddyTarget: Offset?=null
+        fun target(c:Char, place:Pair<Offset,Size>){if(c==buddyLetter)buddyTarget=place.first+Offset(place.second.width*.5f,place.second.height*.77f)}
+        fun drawBuddy(){if(sample.buddy!=TypingBuddy.Off)drawIntoCanvas{canvas->
+            val point=buddyTarget
+            buddyPainter.draw(canvas.nativeCanvas,sample.buddy,size.width,size.height,size.width*.033f,point?.x?:0f,point?.y?:0f,if(point==null)1f else buddyTime.floatValue)
+        }}
         fun letter(row: Int, letterRow: Int, index: Float, span: Float, c: Char, digit: Char?) {
             val down = c == pressed
             val place = cap(row, index, span, if (down) pushed else keyFill)
+            target(c,place)
             val tone = ink
             val hint = digit ?: page.symbolHint(c, letterRow, sample.hints)
             if (hint != null) {
@@ -245,6 +272,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                     val y = 2.5f * whole + digitHigh + (.5f + n*.75f) * honeyHigh
                     val w = pitch * HoneyGrid.span(n,index) * .95f; val h = honeyHigh * if (HoneyGrid.span(n,index) < 1f) .5f else .95f
                     val bounds = Offset(x-w/2, y-h/2) to Size(w,h)
+                    target(c,bounds)
                     surface(bounds.first, bounds.second, if (c == pressed) pushed else if (c.isLetter()) keyFill else plain, honey = true)
                     when (c) {
                         '^' -> drawn(shift, bounds, filledSoft)
@@ -257,6 +285,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
                     }
                 }
             }
+            drawBuddy()
             return@Canvas
         } else {
             val columns = KeyboardMetrics.columns(lines)
@@ -301,6 +330,7 @@ internal fun KeyPicture(look: KeyLook, sample: KeySample, sideKey: SideKey, voic
         } }
         drawn(enter, cap(row, 8.5f, 1.5f, if (marked) colours.accent else plain, special = true),
             if (marked) Color(colours.accentInk) else filledSoft)
+        drawBuddy()
     }
 }
 

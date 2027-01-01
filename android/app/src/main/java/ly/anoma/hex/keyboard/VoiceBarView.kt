@@ -1,5 +1,9 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
+import androidx.core.view.WindowInsetsCompat
+import ly.anoma.hex.compatInsets
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
@@ -32,7 +36,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val look = ly.anoma.hex.own.KeyLook(context)
     private fun dp(value: Int) = (value * density).roundToInt()
     private fun px(value: Float) = (value * density).roundToInt()
-    private val ink = context.getColor(R.color.ink)
+    private val ink = context.hexColor(R.color.ink)
     private val pill = px(KeyboardMetrics.PILL)
     private val scope = DotScopeView(context)
     private val statusText = TextView(context)
@@ -47,7 +51,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         isSoundEffectsEnabled = false
         contentDescription = context.getString(R.string.voice_only_back)
         isFocusable = true
-        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier)) },
+        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, VoiceShape.Scallop, context.hexColor(R.color.modifier)) },
             FrameLayout.LayoutParams(px(VoiceFace.FACE), px(VoiceFace.FACE), Gravity.CENTER))
         addView(cancelIcon,
             glyph(R.drawable.ic_cancel))
@@ -56,7 +60,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val doneKey = FrameLayout(context).apply {
         isSoundEffectsEnabled = false
         contentDescription = context.getString(R.string.keyboard_finish_dictation); isFocusable = true
-        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, VoiceShape.Square, context.getColor(R.color.modifier), VoiceFace.STRONG) },
+        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, VoiceShape.Square, context.hexColor(R.color.modifier), VoiceFace.STRONG) },
             FrameLayout.LayoutParams(px(VoiceFace.FACE), px(VoiceFace.FACE), Gravity.CENTER))
         check.setImageResource(look.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
         addView(check, glyph(R.drawable.ic_check))
@@ -79,10 +83,10 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private fun float(small: VoicePill) {
         clipChildren = false; clipToPadding = false
         setOnApplyWindowInsetsListener { _, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val bars = this.compatInsets(insets).getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             // Just above the gesture handle, as on a Pixel. Where Android still draws its keyboard buttons, or has
             // navigation buttons, the pill stands above them.
-            val buttons = maxOf(insets.getInsets(WindowInsets.Type.captionBar()).bottom, insets.getInsets(WindowInsets.Type.tappableElement()).bottom)
+            val buttons = maxOf(this.compatInsets(insets).getInsets(WindowInsetsCompat.Type.captionBar()).bottom, this.compatInsets(insets).getInsets(WindowInsetsCompat.Type.tappableElement()).bottom)
             val bottom = maxOf(dp(REST), if (buttons > 0) buttons + dp(6) else 0)
             if (paddingBottom != bottom || paddingLeft != dp(8) + bars.left || paddingRight != dp(8) + bars.right) {
                 setPadding(dp(8) + bars.left, dp(6), dp(8) + bars.right, bottom)
@@ -105,12 +109,12 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         setPadding(dp(8), dp(5), dp(8), dp(5))
         // The system's back and switcher buttons and gesture handle sit at the bottom of the IME window.
         setOnApplyWindowInsetsListener { _, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val bars = this.compatInsets(insets).getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             setPadding(dp(8) + bars.left, dp(5), dp(8) + bars.right, dp(5) + bars.bottom)
             insets
         }
         statusText.apply {
-            useInter(500); setTextColor(context.getColor(R.color.quiet)); textSize = 14f
+            useInter(500); setTextColor(context.hexColor(R.color.quiet)); textSize = 14f
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(6), 0)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -213,7 +217,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
 
     private fun glyph(res: Int) = px(look.voiceIcon(res)).let { FrameLayout.LayoutParams(it, it, Gravity.CENTER) }
     private fun icon(res: Int) = ImageView(context).apply { setImageResource(look.icon(res)); imageTintList = ColorStateList.valueOf(ink) }
-    private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(context.getColor(fill)); cornerRadius = radius }
+    private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(context.hexColor(fill)); cornerRadius = radius }
 
     private companion object {
         /** From the pill to the screen's edge: the gesture handle lies in the middle of it. */

@@ -49,7 +49,7 @@ internal class MeetingBar(private val ime: HexKeyboard, private val leave: () ->
     private val density = resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
     private val dot = object : View(context) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.recording) }
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.hexColor(R.color.recording) }
         override fun onDraw(canvas: Canvas) = canvas.drawCircle(width / 2f, height / 2f, dp(4).toFloat(), paint)
     }
     private val time = text().apply { fontFeatureSettings = "tnum" }
@@ -72,7 +72,7 @@ internal class MeetingBar(private val ime: HexKeyboard, private val leave: () ->
         addView(stopKey, LayoutParams(dp(50), -1))
         addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(context.getColor(R.color.key)); cornerRadius = dp(100).toFloat() }
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(context.hexColor(R.color.key)); cornerRadius = dp(100).toFloat() }
             setPadding(dp(12), 0, dp(16), 0)
             addView(dot, LayoutParams(dp(8), dp(8)))
             addView(time, LayoutParams(-2, -1).apply { marginStart = dp(8) })
@@ -84,7 +84,7 @@ internal class MeetingBar(private val ime: HexKeyboard, private val leave: () ->
         draw()
     }
     private fun text() = TextView(context).apply {
-        useInter(450); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); includeFontPadding = false; setTextColor(context.getColor(R.color.ink)); gravity = Gravity.CENTER_VERTICAL
+        useInter(450); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); includeFontPadding = false; setTextColor(context.hexColor(R.color.ink)); gravity = Gravity.CENTER_VERTICAL
     }
     /** Long enough to read it, then the suggestions are back. */
     private fun stay() { removeCallbacks(gone); postDelayed(gone, STAYS_MS) }

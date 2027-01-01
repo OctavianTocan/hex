@@ -15,7 +15,7 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
     val context = body.context
     fun dp(n: Int) = (n * context.resources.displayMetrics.density).roundToInt()
     fun label(words: CharSequence, size: Float, color: Int = R.color.ink, weight: Int = 450) = TextView(context).apply {
-        text = words; textSize = size; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, weight, false); setTextColor(context.getColor(color))
+        text = words; textSize = size; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, weight, false); setTextColor(context.hexColor(color))
         setPadding(dp(6), dp(3), dp(6), dp(3))
     }
     fun button(name: Int, main: Boolean = false, action: () -> Unit) = expressiveButton(context, context.getString(name), main, act = action)
@@ -43,7 +43,7 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
             setPadding(dp(9), dp(8), dp(9), dp(9))
             background = GradientDrawable().apply {
                 cornerRadius = dp(18).toFloat()
-                setColor(context.getColor(R.color.key))
+                setColor(context.hexColor(R.color.key))
             }
         }
         page.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(4) })

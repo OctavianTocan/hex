@@ -15,7 +15,7 @@ internal fun panelAction(context: Context, label: Int) = Button(context).apply {
     fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     fun capsule(color: Int) = InsetDrawable(GradientDrawable().apply {
         cornerRadius = dp(18).toFloat()
-        setColor(context.getColor(color))
+        setColor(context.hexColor(color))
     }, dp(3), dp(6), dp(3), dp(6))
     backgroundTintList = null
     stateListAnimator = null
@@ -27,7 +27,7 @@ internal fun panelAction(context: Context, label: Int) = Button(context).apply {
     }
     useInter(550)
     setText(label)
-    setTextColor(context.getColor(R.color.ink))
+    setTextColor(context.hexColor(R.color.ink))
     textSize = 14f
     isAllCaps = false
     setSingleLine()

@@ -146,7 +146,7 @@ internal class EditPage(private val context: Context, private val body: LinearLa
         }
 
     /** The keys on the right are Gboard's special ones, with softer words in its colours. */
-    private fun inkOn(color: Int) = context.getColor(if (color == R.color.modifier && Themes.gboard(context)) R.color.quiet else R.color.ink)
+    private fun inkOn(color: Int) = context.hexColor(if (color == R.color.modifier && Themes.gboard(context)) R.color.quiet else R.color.ink)
 
     /** Acts when touched, as the letter keys do, and again while held when it [repeats]. TalkBack uses the click. */
     @SuppressLint("ClickableViewAccessibility")
@@ -178,7 +178,7 @@ internal class EditPage(private val context: Context, private val body: LinearLa
         val gap = dp(GAP / 2)
         fun shape(id: Int) = android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
             cornerRadius = look.corner * density
-            setColor(context.getColor(id))
+            setColor(context.hexColor(id))
         }, gap)
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), shape(R.color.pressed))

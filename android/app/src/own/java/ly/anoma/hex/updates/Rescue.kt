@@ -1,5 +1,7 @@
 package ly.anoma.hex.updates
 
+import ly.anoma.hex.own.hexColor
+
 import android.app.Activity
 import android.app.AppComponentFactory
 import android.app.Application
@@ -64,13 +66,13 @@ class Rescue : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(null)
         val gap = (24 * resources.displayMetrics.density).toInt()
-        says = TextView(this).apply { textSize = 16f; setTextColor(getColor(R.color.quiet)); setPadding(0, gap / 2, 0, gap) }
+        says = TextView(this).apply { textSize = 16f; setTextColor(hexColor(R.color.quiet)); setPadding(0, gap / 2, 0, gap) }
         update = Button(this).apply { setOnClickListener { if (Updates.offer.value == null) Updates.look(context) else Updates.install(context) } }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(gap, gap, gap, gap)
-            addView(TextView(context).apply { textSize = 30f; setTextColor(getColor(R.color.ink)); setText(R.string.own_broken_title) })
+            addView(TextView(context).apply { textSize = 30f; setTextColor(hexColor(R.color.ink)); setText(R.string.own_broken_title) })
             addView(says)
             addView(update, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
             addView(Button(context).apply {

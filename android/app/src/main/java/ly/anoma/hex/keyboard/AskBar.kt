@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
@@ -24,9 +26,9 @@ internal class AskBar(context: Context, lines: Int, cancel: () -> Unit, send: ()
     private val density = resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
     private val look = KeyLook(context)
-    private val ink = context.getColor(R.color.ink)
+    private val ink = context.hexColor(R.color.ink)
     private val hint = context.getString(R.string.rewrite_type_hint)
-    private val caret = Paint().apply { color = context.getColor(R.color.accent) }
+    private val caret = Paint().apply { color = context.hexColor(R.color.accent) }
     private val field = object : TextView(context) {
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
@@ -49,7 +51,7 @@ internal class AskBar(context: Context, lines: Int, cancel: () -> Unit, send: ()
             useInter(450); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f); includeFontPadding = false
             maxLines = lines; if (lines == 1) isSingleLine = true
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(4), dp(14), dp(4))
-            background = GradientDrawable().apply { cornerRadius = 18f * density; setColor(context.getColor(R.color.key)) }
+            background = GradientDrawable().apply { cornerRadius = 18f * density; setColor(context.hexColor(R.color.key)) }
             isFocusable = true; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         addView(field, LayoutParams(0, -1, 1f).apply { topMargin = dp(5); bottomMargin = dp(5) })
@@ -60,7 +62,7 @@ internal class AskBar(context: Context, lines: Int, cancel: () -> Unit, send: ()
     fun show(text: String) {
         typed = text
         field.text = text.ifEmpty { hint }
-        field.setTextColor(context.getColor(if (text.isEmpty()) R.color.quiet else R.color.ink))
+        field.setTextColor(context.hexColor(if (text.isEmpty()) R.color.quiet else R.color.ink))
         go.isEnabled = text.isNotBlank(); go.alpha = if (go.isEnabled) 1f else .4f
     }
 
@@ -68,7 +70,7 @@ internal class AskBar(context: Context, lines: Int, cancel: () -> Unit, send: ()
         contentDescription = context.getString(label); isFocusable = true
         addView(View(context).apply {
             isDuplicateParentStateEnabled = true
-            background = VoiceFace(context, if (icon == R.drawable.ic_check) VoiceShape.Square else VoiceShape.Scallop, context.getColor(R.color.modifier))
+            background = VoiceFace(context, if (icon == R.drawable.ic_check) VoiceShape.Square else VoiceShape.Scallop, context.hexColor(R.color.modifier))
         }, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
         val size = (look.voiceIcon(icon) * density).roundToInt()
         addView(ImageView(context).apply { setImageResource(look.icon(icon)); imageTintList = ColorStateList.valueOf(ink) },

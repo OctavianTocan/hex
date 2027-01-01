@@ -178,7 +178,7 @@ android {
     defaultConfig {
         applicationId = "ly.anoma.hex"
         manifestPlaceholders["recognizerEnabled"] = "false"
-        minSdk = 31
+        minSdk = 29
         targetSdk = 36
         versionCode = 7
         versionName = "0.2.4"

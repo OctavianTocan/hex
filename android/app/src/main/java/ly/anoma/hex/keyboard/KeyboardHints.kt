@@ -43,7 +43,7 @@ internal class KeyboardHints(private val ime: HexKeyboard, private val words: Ex
         if (granted() && start >= 0 && end >= 0 && kotlin.math.abs(end - start) <= FieldWords.BEFORE) {
             words.execute { Crashes.guard("field hints", Unit) {
                 if (session !== Nearby.session || !granted() || PrivateTyping.on(ime)) return@guard
-                val around = input.getSurroundingText(FieldWords.BEFORE, FieldWords.AFTER, 0) ?: return@guard
+                val around = input.readWindow(FieldWords.BEFORE, FieldWords.AFTER, 0, start, end, legacyPrefixLimit = FieldWords.BEFORE) ?: return@guard
                 if (around.offset < 0 || around.offset + around.selectionStart != start ||
                     around.offset + around.selectionEnd != end) return@guard
                 val l = minOf(around.selectionStart, around.selectionEnd)

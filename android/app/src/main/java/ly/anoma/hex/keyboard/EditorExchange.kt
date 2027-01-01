@@ -14,7 +14,7 @@ internal fun exchange(input: InputConnection, at: Int, from: String, to: String,
     if (at < 0 || cursor < 0 || anchor < 0) return null
     val left = minOf(cursor, anchor)
     val right = maxOf(cursor, anchor)
-    val context = input.getSurroundingText(32 + maxOf(0, left - at), 32 + maxOf(0, at + from.length - right), 0)
+    val context = input.readWindow(32 + maxOf(0, left - at), 32 + maxOf(0, at + from.length - right), 0, cursor, anchor)
         ?: return null
     if (context.offset < 0) return null
     if (context.offset + minOf(context.selectionStart, context.selectionEnd) != left ||
@@ -30,14 +30,14 @@ internal fun exchange(input: InputConnection, at: Int, from: String, to: String,
         if (selected) return input.commitText(replacement, 1)
         if (Build.VERSION.SDK_INT >= 34) return input.replaceText(at, at + old.length, replacement, 1, null)
         if (!input.setSelection(at, at + old.length)) return false
-        val check = input.getSurroundingText(0, 0, 0) ?: return false
+        val check = input.readWindow(0, 0, 0, at, at + old.length) ?: return false
         if (check.offset != at || check.selectionStart != 0 || check.selectionEnd != old.length ||
             check.text.toString() != old) return false
         return input.commitText(replacement, 1)
     }
 
     fun received(length: Int): String? {
-        val window = input.getSurroundingText(length + before.length, 32, 0) ?: return null
+        val window = input.readWindow(length + before.length, 32, 0) ?: return null
         val start = at - window.offset
         val caret = window.selectionEnd
         val actual = window.text.toString()

@@ -27,7 +27,7 @@ internal class PillMiddle(private val ime: HexKeyboard, private val tools: Boole
     private val density = resources.displayMetrics.density
     private fun dp(n: Int) = (n * density).roundToInt()
     private val look = KeyLook(ime)
-    private val ink = ime.getColor(R.color.ink)
+    private val ink = ime.hexColor(R.color.ink)
     private val offered = arrayOfNulls<KeyboardEngine.SlotAction>(Suggestion.SLOTS)
     private var pinned = false
     private fun icon(drawable: Int, title: Int, act: () -> Unit) = FrameLayout(ime).apply {

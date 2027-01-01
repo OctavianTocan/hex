@@ -30,8 +30,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.booleanResource
-import androidx.compose.ui.res.colorResource
+import ly.anoma.hex.own.hexBooleanResource as booleanResource
+import ly.anoma.hex.own.hexColorResource as colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight

@@ -96,6 +96,9 @@ internal class KeyLook(private val context: Context) {
     var ground: Ground
         get() = Ground.entries[saved.getInt("ground", 0).coerceIn(Ground.entries.indices)]
         set(value) = change { putInt("ground", value.ordinal) }
+    var typingBuddy: TypingBuddy
+        get() = TypingBuddy.stored(saved.getString("typingBuddy", null))
+        set(value) = change { putString("typingBuddy", value.name) }
     var backgroundScene: BackgroundScene
         get() = BackgroundScene.stored(saved.getString("backgroundScene", null))
         set(value) = change { putString("backgroundScene", value.name) }
@@ -135,9 +138,16 @@ internal class KeyLook(private val context: Context) {
     }
 
     /** A hidden tool has a minus before it. Empty means the default order. */
+    private fun cleanTools(value:String) = value.split(',').filterNot { it == "Walkie" || it == "-Walkie" }.joinToString(",")
+    /** Retire the removed tool's old order marker, keeping every other placement and visibility unchanged. */
+    fun retireTools():String {
+        val before=saved.getString("tools", "").orEmpty();val after=cleanTools(before)
+        if(before!=after)saved.edit().putString("tools",after).apply()
+        return after
+    }
     var tools: String
-        get() = saved.getString("tools", "").orEmpty()
-        set(value) = change { putString("tools", value) }
+        get() = retireTools()
+        set(value) = change { putString("tools", cleanTools(value)) }
 
     /** Per-shape and per-finish tuning survives switching between designs. */
     var detail: Int

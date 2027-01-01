@@ -32,7 +32,7 @@ register("keyboard/FloatingPlacement.kt keyboard/FloatingDictation.kt keyboard/F
 register("keyboard/HintLook.kt keyboard/NextKeyRenderer.kt keyboard/NextKey.kt keyboard/KeyboardEngine.kt typing/TypingWord.kt typing/TypingPreferences.kt own/settings/NextKeyPage.kt own/diagnostics/KeyboardStats.kt",
          "compiled visual/tally constraints, independent prediction enumeration, current field and shared renderer source binding", "app/HintCheck.kt; app/Words.kt; next_key_contracts.py; next_key_visual.smt2")
 register("own/config/SettingsSchema.kt own/config/SettingsFile.kt", "compiled concrete settings inventory versus independent generated guide, exact APK catalogs, typed import and failure transitions", "app/SchemaInventory.kt; settings_inventory_contracts.py; app/Settings.kt")
-register("own/speech/PlaybackRules.kt own/speech/PlaybackService.kt own/speech/ReadAloud.kt own/speech/Voicing.kt keyboard/ReadBar.kt keyboard/WalkiePanel.kt own/settings/VoicesPage.kt",
+register("own/speech/PlaybackRules.kt own/speech/PlaybackService.kt own/speech/ReadAloud.kt own/speech/Voicing.kt keyboard/ReadBar.kt own/settings/VoicesPage.kt",
          "compiled foreground-ticket and bounded real PCM progress clocks; source-bound focus, privacy and actual progress obligations", "app/PlaybackCheck.kt; playback_contracts.py; read_playback.smt2")
 register("own/recording/CaptureClock.kt own/recording/RecordingLease.kt own/annotate/AnnotateLook.kt",
          "compiled production recording clock, ink fade and exclusive lease cases", "app/Recording.kt")
@@ -40,7 +40,7 @@ register("own/meeting/MeetingReasons.kt own/meeting/MeetingRules.kt own/meeting/
          "compiled source-bound independent pause-reason/epoch/file codec cases plus explicit status and manual control obligations", "app/Recording.kt; recording_contracts.py; meeting_boundaries.smt2")
 register("own/annotate/AnnotateService.kt own/annotate/AnnotateStills.kt own/annotate/AnnotatePen.kt own/annotate/AnnotateInk.kt own/recording/RecordingOverlay.kt own/recording/RecorderDock.kt own/meeting/MeetingService.kt",
          "recording lifecycle source bindings and finite visibility model", "recording_contracts.py; recording_visibility.smt2")
-register("keyboard/PillPlacement.kt keyboard/MovingPill.kt keyboard/HexKeyboard.kt keyboard/VoiceSubtype.kt",
+register("PlatformCompat.kt keyboard/PillPlacement.kt keyboard/MovingPill.kt keyboard/HexKeyboard.kt keyboard/VoiceSubtype.kt",
          "source bindings + integer geometry obligations", "floating_geometry.py")
 register("own/motion/Scene.kt keyboard/DotScopeView.kt keyboard/StripView.kt keyboard/VoiceBarView.kt keyboard/VoicePill.kt own/motion/MotionPage.kt",
          "source bindings + rail geometry obligations", "dictation_rails.py")

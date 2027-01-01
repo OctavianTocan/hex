@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.animation.ValueAnimator
 import android.content.ClipboardManager
 import android.content.Context
@@ -49,7 +51,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val density = resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
     private fun px(value: Float) = (value * density).roundToInt()
-    private fun color(id: Int) = context.getColor(id)
+    private fun color(id: Int) = context.hexColor(id)
     private val ink = color(R.color.ink)
     private val quiet = color(R.color.quiet)
     private val key = color(R.color.key)
@@ -799,8 +801,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             addView(View(context).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(context.getColor(R.color.accent))
-                    setStroke(dp(1), context.getColor(R.color.page))
+                    setColor(context.hexColor(R.color.accent))
+                    setStroke(dp(1), context.hexColor(R.color.page))
                 }
             }, LayoutParams(dp(9), dp(9), Gravity.CENTER))
         }.also { updateDot = it; addView(it) }

@@ -52,7 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
+import ly.anoma.hex.own.hexColorResource as colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +75,7 @@ import kotlin.math.roundToInt
 
 internal enum class LookPart(val title: Int) {
     Start(R.string.own_appearance), Keys(R.string.own_key_style), Letters(R.string.own_lettering),
-    Background(R.string.own_background)
+    Background(R.string.own_background), Buddies(R.string.typing_buddies)
 }
 
 internal data class KeySample(
@@ -83,7 +83,7 @@ internal data class KeySample(
     val letters: Int, val corners: Int, val depth: Depth, val icons: Icons, val silhouette: Silhouette,
     val spaceName: Boolean, val detail: Int, val intensity: Int, val gradient: Int, val hints: Boolean, val honeycomb: Boolean, val weight: Int = KeyLook.REGULAR,
     val scene: BackgroundScene = BackgroundScene.Off, val sceneSpeed: Int = 100, val sceneStrength: Int = 75,
-    val scenePaused: Boolean = false, val sceneThrough: Boolean = true
+    val scenePaused: Boolean = false, val sceneThrough: Boolean = true, val buddy: TypingBuddy = TypingBuddy.Off
 )
 
 /** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
@@ -113,6 +113,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     var gradient by remember(revision) { mutableIntStateOf(look.gradient) }
 
     val ground = remember(revision) { look.ground }
+    var buddy by remember(revision) { mutableStateOf(look.typingBuddy) }
     var scene by remember(revision){mutableStateOf(look.backgroundScene)}
     var sceneSpeed by remember(revision) { mutableIntStateOf(look.sceneSpeed) }
     var sceneStrength by remember(revision) { mutableIntStateOf(look.sceneStrength) }
@@ -126,7 +127,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     val now = KeySample(ground, veil, borders, round, font, letters, corners, depth, icons, silhouette,
-        spaceName, detail, intensity, gradient, hints, look.honeycomb, weight, scene, sceneSpeed, sceneStrength, scenePaused, sceneThrough)
+        spaceName, detail, intensity, gradient, hints, look.honeycomb, weight, scene, sceneSpeed, sceneStrength, scenePaused, sceneThrough, buddy)
     val before = remember { now }
     var comparing by remember { mutableStateOf(false) }
     var replay by remember { mutableIntStateOf(0) }
@@ -187,6 +188,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                                         LookPart.Background -> stringResource(listOf(R.string.own_background_plain,
                                             R.string.own_background_gradient, R.string.own_background_photo)[ground.ordinal]) +
                                             if (scene == BackgroundScene.Off) "" else " · " + stringResource(scene.title)
+                                        LookPart.Buddies -> stringResource(buddy.title)
                                         else -> ""
                                     }
                                     Entry(stringResource(item.title), value = if (value.isEmpty()) "›" else "$value  ›", action = { edit(item) })
@@ -229,6 +231,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                     }
                 }
                         }
+                        LookPart.Buddies -> BuddyGallery(buddy) { buddy = it; look.typingBuddy = it; if (it != TypingBuddy.Off) replay++ }
                         LookPart.Background -> {
                 Label(stringResource(R.string.own_background), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
                 Choice(listOf(R.string.own_background_plain, R.string.own_background_gradient, R.string.own_background_photo), ground.ordinal) {

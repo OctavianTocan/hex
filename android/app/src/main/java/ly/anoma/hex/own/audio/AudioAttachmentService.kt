@@ -1,5 +1,8 @@
 package ly.anoma.hex.own
 
+import ly.anoma.hex.startTypedForeground
+import ly.anoma.hex.immediateForeground
+import ly.anoma.hex.newMediaRecorder
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -65,7 +68,7 @@ class AudioAttachmentService : Service() {
         if (!visible(this) || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return failed(R.string.audio_permission)
         // A foreground microphone cannot be obtained merely because an IME is active. Android can reject the
         // while-in-use start; leave an explicit visible Activity retry instead of attempting a hidden workaround.
-        try { startForeground(NOTE, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) }
+        try { startTypedForeground(NOTE, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) }
         catch (_: RuntimeException) { return failed(R.string.audio_foreground_failed) }
         lease = RecordingLease.take(this) ?: return failed(R.string.audio_busy)
         if (cacheDir.usableSpace < 10 * 1024 * 1024L) return failed(R.string.audio_record_failed)
@@ -93,7 +96,7 @@ class AudioAttachmentService : Service() {
         val next = AudioAttachmentFiles.part(this, owner, index++)
         part = next
         return runCatching {
-            MediaRecorder(this).also { active ->
+            newMediaRecorder().also { active ->
                 recorder = active
                 active.setAudioSource(MediaRecorder.AudioSource.MIC)
                 active.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
@@ -182,7 +185,7 @@ class AudioAttachmentService : Service() {
         val title = if (finishing) R.string.audio_finishing else if (clock == null) R.string.audio_starting else if (held) R.string.recording_paused else R.string.audio_recording
         return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_mic).setContentTitle(getString(title))
             .setContentText(getString(R.string.audio_attachment)).setOngoing(true).setOnlyAlertOnce(true)
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE).setContentIntent(openIntent(owner)).setDeleteIntent(ask(owner, SHOW))
+            .immediateForeground().setContentIntent(openIntent(owner)).setDeleteIntent(ask(owner, SHOW))
             .apply {
                 if (!finishing) {
                     if (!held && clock != null) { setWhen(System.currentTimeMillis() - elapsed()); setUsesChronometer(true) }

@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
@@ -32,7 +34,7 @@ internal class ReadBar(context: Context, stop: () -> Unit, private val toggle: (
     private val density = resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
     private val look = KeyLook(context)
-    private val accent = context.getColor(R.color.accent)
+    private val accent = context.hexColor(R.color.accent)
     private val done = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ColorUtils.setAlphaComponent(accent, 56) }
     private val light = Paint(Paint.ANTI_ALIAS_FLAG)
     private val round = Path()
@@ -50,7 +52,7 @@ internal class ReadBar(context: Context, stop: () -> Unit, private val toggle: (
             shown = if (moves) shown + (target - shown) * .12f else target
             val x = width * shown
             canvas.save(); canvas.clipPath(round)
-            canvas.drawColor(context.getColor(R.color.key))
+            canvas.drawColor(context.hexColor(R.color.key))
             canvas.drawRect(0f, 0f, x, height.toFloat(), done)
             if (reading && moves) {
                 // Up at once and down slowly, as a voice's own loudness goes over a word.
@@ -74,7 +76,7 @@ internal class ReadBar(context: Context, stop: () -> Unit, private val toggle: (
         addView(barKey(context, ImageView(context).apply { setImageResource(look.icon(R.drawable.ic_cancel)) }, VoiceShape.Scallop, stop)
             .apply { contentDescription = context.getString(R.string.read_stop) }, LayoutParams(dp(50), -1))
         line.apply {
-            useInter(450); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); includeFontPadding = false; setTextColor(context.getColor(R.color.ink))
+            useInter(450); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); includeFontPadding = false; setTextColor(context.hexColor(R.color.ink))
             isSingleLine = true; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), 0, dp(16), 0)
         }
         addView(line, LayoutParams(0, -1, 1f).apply { topMargin = dp(5); bottomMargin = dp(5) })
@@ -109,9 +111,9 @@ internal class ReadBar(context: Context, stop: () -> Unit, private val toggle: (
 internal fun barKey(context: Context, icon: ImageView, shape: VoiceShape, act: () -> Unit): View = FrameLayout(context).apply {
     fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     isFocusable = true
-    addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, shape, context.getColor(R.color.modifier)) },
+    addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, shape, context.hexColor(R.color.modifier)) },
         FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
-    icon.imageTintList = ColorStateList.valueOf(context.getColor(R.color.ink))
+    icon.imageTintList = ColorStateList.valueOf(context.hexColor(R.color.ink))
     addView(icon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
     voiceClick(action = act)
 }
