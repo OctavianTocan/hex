@@ -17,4 +17,5 @@
     <string name="fonts_retry_server">Error de descarga · toca para reintentar</string>
     <string name="fonts_retry_space">No hay espacio suficiente · toca para reintentar</string>
     <string name="fonts_saved_missing">Se conserva tu elección. Se muestra la tipografía predeterminada hasta que se instale y verifique la familia elegida.</string>
+    <string name="fonts_optional_unavailable">No instalada en esta versión</string>
 </resources>

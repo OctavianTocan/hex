@@ -44,6 +44,7 @@ private sealed interface FontStatus {
     data object Checking : FontStatus
     data object Installed : FontStatus
     data object Unreadable : FontStatus
+    data object Unavailable : FontStatus
     data class Retry(val problem: ModelStore.Problem) : FontStatus
     data class Loading(val percent: Int) : FontStatus
 }
@@ -86,6 +87,14 @@ internal fun FontPickerPage(modifier: Modifier, chosen: KeyFont, choose: (KeyFon
     val context = LocalContext.current
     // Observe at the screen, not at a lazy row that can disappear during a transfer.
     val states = FontDownload.entries.associateWith { fontStatus(it) }
+    val packaged by produceState<Map<KeyFont,FontStatus>>(emptyMap(),context) {
+        value=withContext(Dispatchers.IO){
+            KeyFont.entries.filter{it.download==null}.associateWith{
+                if(PackagedFonts.available(context,it))FontStatus.Installed else FontStatus.Unavailable
+            }
+        }
+    }
+    fun status(font:KeyFont)=font.download?.let(states::get)?:packaged[font]?:FontStatus.Checking
     var requested by remember { mutableStateOf<Pair<KeyFont, KeyFont>?>(null) }
     val pending = requested
     val pendingState = pending?.first?.download?.let(states::get)
@@ -99,10 +108,10 @@ internal fun FontPickerPage(modifier: Modifier, chosen: KeyFont, choose: (KeyFon
         }
     }
     val select: (KeyFont) -> Unit = { font ->
-        if (font.download == null || states[font.download] == FontStatus.Installed) {
+        if (status(font) == FontStatus.Installed) {
             requested = null
             choose(font)
-        } else if (states[font.download] == FontStatus.Available || states[font.download] is FontStatus.Retry) {
+        } else if (font.download!=null&&(states[font.download] == FontStatus.Available || states[font.download] is FontStatus.Retry)) {
             requested = font to chosen
             font.download.download(context)
         }
@@ -129,7 +138,7 @@ internal fun FontPickerPage(modifier: Modifier, chosen: KeyFont, choose: (KeyFon
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingTitle(R.string.own_font, chosen, KeyFont.Google) { requested = null; choose(it) }
                 Label(stringResource(R.string.phone_fonts_note), size = 14, muted = true, mod = Modifier.padding(horizontal = 8.dp))
-                if (chosen.download != null && states[chosen.download] != FontStatus.Installed)
+                if (status(chosen)==FontStatus.Unavailable || chosen.download != null && states[chosen.download] != FontStatus.Installed)
                     Label(stringResource(R.string.fonts_saved_missing), size = 14, muted = true, mod = Modifier.padding(horizontal = 8.dp))
                 Spacer(Modifier.height(6.dp))
             }
@@ -142,7 +151,7 @@ internal fun FontPickerPage(modifier: Modifier, chosen: KeyFont, choose: (KeyFon
                 val bottom = if (index == fonts.lastIndex) radius else 3.dp
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(top,top,bottom,bottom))
                     .background(hexColorResource(R.color.sheet))) {
-                    FontRow(font, font == chosen, font.download?.let(states::get) ?: FontStatus.Installed) { select(font) }
+                    FontRow(font, font == chosen, status(font)) { select(font) }
                     if (index != fonts.lastIndex) Rule()
                 }
                 if (index == fonts.lastIndex) Spacer(Modifier.height(12.dp))
@@ -175,6 +184,7 @@ private fun FontRow(font: KeyFont, selected: Boolean, status: FontStatus, choose
         FontStatus.Available -> stringResource(R.string.fonts_download_size, Formatter.formatShortFileSize(context,font.download!!.bytes))
         FontStatus.Checking -> stringResource(R.string.fonts_checking)
         FontStatus.Unreadable -> stringResource(R.string.fonts_unreadable)
+        FontStatus.Unavailable -> stringResource(R.string.fonts_optional_unavailable)
         is FontStatus.Loading -> stringResource(R.string.fonts_progress,status.percent)
         is FontStatus.Retry -> stringResource(when(status.problem) {
             ModelStore.Problem.Connection -> R.string.fonts_retry_connection
@@ -203,7 +213,7 @@ private fun FontRow(font: KeyFont, selected: Boolean, status: FontStatus, choose
         Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Label(label,size = 17,weight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
             Label(metadata,size = 13,muted = true,lines = 2)
-            if (font.download != null || selected)
+            if (font.download != null || selected || status==FontStatus.Unavailable)
                 Label(state,size = 12,muted = true)
         }
         if (selected) Image(painterResource(KeyLook(context).phoneIcon(R.drawable.ic_check)),null,Modifier.size(22.dp),colorFilter = ColorFilter.tint(hexColorResource(R.color.accent)))

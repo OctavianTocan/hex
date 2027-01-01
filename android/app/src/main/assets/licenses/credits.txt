@@ -123,7 +123,8 @@ also filled, and one of the menu's squares can be an arrow.
 The keys' other fonts, all under the SIL Open Font License 1.1 (fonts-ofl.txt): Google Sans, Geist, Nunito, Lexend, Atkinson
 Hyperlegible Next, JetBrains Mono, Roboto, DM Sans, Figtree, Plus Jakarta Sans, IBM Plex Sans, Quicksand, Fredoka, Reddit Mono,
 Lora and Caveat, from https://github.com/google/fonts, and OpenMono, OpenCode's font, from
-https://github.com/anomalyco/opencode. Google Sans is cut to the Latin, Greek and Cyrillic letters and to its weights from
+https://github.com/anomalyco/opencode. OpenMono’s exact upstream OFL and copyright notices: openmono-ofl.txt, from
+https://github.com/anomalyco/openmono/blob/6a91729ee0fcdd22894bac658db77145cf128401/OFL.txt. Google Sans is cut to the Latin, Greek and Cyrillic letters and to its weights from
 400 to 700; the others are unchanged.
 
 The smart fonts, all under the SIL Open Font License 1.1 (fonts-ofl.txt). In each, the no-break space is drawn as an ordinary one.

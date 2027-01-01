@@ -3,7 +3,6 @@ package ly.anoma.hex.own
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.fonts.FontFamily as NativeFontFamily
-import android.graphics.fonts.Font as NativeFont
 import androidx.compose.ui.text.font.FontFamily
 import ly.anoma.hex.R
 
@@ -57,6 +56,9 @@ internal enum class KeyFont(val title: String?, private val file: Int, private v
     OpenRunde("Open Runde", 0, weights = 400..700, download = FontDownload.OpenRunde),
     CalSansTextUI("Cal Sans Text UI", 0, weights = 400..700, download = FontDownload.CalSansTextUI);
 
+    /** Both real static weights, or the one variable resource. System/downloaded faces have none. */
+    val packagedResources get() = listOf(file,bold).filter { it!=0 }.distinct()
+
     /** The weights to choose from, in hundreds: those the font really draws differently. */
     val choices: List<Int> get() = if (bold != 0) listOf(400, 700) else (100..900 step 100).filter { it in weights }
     /** [weight], or the nearest the font has. */
@@ -70,16 +72,25 @@ internal enum class KeyFont(val title: String?, private val file: Int, private v
         // import or interrupted download). The bundled working font still
         // draws keys until the person installs their selected font again.
         download?.let { return it.typeface(context,nearest(weight)) ?: Google.typeface(context,Google.nearest(weight)) }
-        val resources = context.resources
-        return made.getOrPut(Triple(file,if (file == 0) smart else null,weight)) {
-            if (this == Phone) return@getOrPut Typeface.create(Typeface.SANS_SERIF, weight, false)
-            // Slop Sans has one file. Its rules are about phrases, which no key has.
-            val font = if (file == 0) NativeFont.Builder(resources.assets, "smart/${smart!!.id}.ttf").build()
-                else if (bold != 0) NativeFont.Builder(resources,if (weight >= 600) bold else file).build()
-                else NativeFont.Builder(resources,file).setWeight(weight)
-                    .setFontVariationSettings(if (this == Inter) "'wght' $weight, 'opsz' 14" else "'wght' $weight").build()
-            Typeface.CustomFallbackBuilder(NativeFontFamily.Builder(font).build()).setSystemFallback("sans-serif").build()
+        val key=Triple(file,if(file==0)smart else null,weight)
+        val found=synchronized(made){
+            made[key]?:runCatching{
+                if(this==Phone) Typeface.create(Typeface.SANS_SERIF,weight,false)
+                else {
+                    // Same actual packaged font or its exact verified private face.
+                    // Smart markup is separate; Slop uses its actual asset for plain keys.
+                    val builder=if(file==0)PackagedFonts.smartBuilder(context,smart!!.id)
+                        else PackagedFonts.resourceBuilder(context,if(bold!=0&&weight>=600)bold else file)
+                    val face=builder?:return@runCatching null
+                    if(file!=0&&bold==0)face.setWeight(weight)
+                        .setFontVariationSettings(if(this==Inter)"'wght' $weight, 'opsz' 14" else "'wght' $weight")
+                    Typeface.CustomFallbackBuilder(NativeFontFamily.Builder(face.build()).build()).setSystemFallback("sans-serif").build()
+                }
+            }.getOrNull()?.also{made[key]=it}
         }
+        // Never cache a fallback as the missing font. Preserve its saved ID.
+        return found ?: if(this==Google)Typeface.create(Typeface.SANS_SERIF,weight,false)
+            else Google.typeface(context,Google.nearest(weight))
     }
 
     companion object {

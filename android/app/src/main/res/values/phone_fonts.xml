@@ -17,4 +17,5 @@
     <string name="fonts_retry_server">Download failed · tap to retry</string>
     <string name="fonts_retry_space">Not enough space · tap to retry</string>
     <string name="fonts_saved_missing">Your font choice is saved. The default font is shown until the selected family is installed and verified.</string>
+    <string name="fonts_optional_unavailable">Not installed in this build</string>
 </resources>
