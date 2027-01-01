@@ -54,14 +54,16 @@ internal data class EditorWord(val caret: Int,val start: Int,val spelling: Strin
             if (unsafe(preceding) || unsafe(following) || preceding == ':' ||
                 preceding == '.' && window.getOrNull(begin-2)?.isLetterOrDigit() == true ||
                 following == '.' && window.getOrNull(end+1)?.isLetterOrDigit() == true) return null
-            return EditorWord(caret,caret-cursor+begin,word,window.take(begin).takeLast(48),window.drop(end).take(48))
+            return EditorWord(caret,caret-cursor+begin,word,window.substring((begin - 48).coerceAtLeast(0), begin),
+                window.substring(end, end + minOf(48, window.length - end)))
         }
 
         fun inspection(caret: Int, before: String, after: String): EditorWord? {
             // At a word start, an explicitly labelled insertion owns zero letters.
             if (before.length == minOf(caret, WINDOW) && before.endsWith(' ') &&
                 (after.firstOrNull()?.isLetter() == true || after.startsWith(' ')) &&
-                after.trimStart(' ').firstOrNull()?.isLetter() == true && before.trimEnd(' ').lastOrNull()?.isLetter() == true)
+                after.getOrNull(after.indexOfFirst { it != ' ' })?.isLetter() == true &&
+                before.getOrNull(before.indexOfLast { it != ' ' })?.isLetter() == true)
                 return EditorWord(caret,caret,"",before.takeLast(48),after.take(48))
             return at(caret,before,after,1)
         }
