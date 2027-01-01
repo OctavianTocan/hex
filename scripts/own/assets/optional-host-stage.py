@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 import tarfile
 import time
@@ -26,6 +27,7 @@ EXTERNAL = Path('/run/media/octaviantocan/Seagate Portable Drive')
 TARGET = EXTERNAL / 'h4x-tonette-static-20270101'
 STAGE = '.v3-stage-ed9ee4c26062'
 RECEIPT = 'optional-v3-stage-ed9ee4c26062.json'
+OLD_JOURNAL = 'optional-v3-old-readback-ed9ee4c26062'
 LEDGER_MEMBER = 'ledger.json'
 V3_BYTES = 230_405_022
 RATE = 2 * 1024 * 1024
@@ -164,20 +166,41 @@ def preflight(create=False):
     return device, rates
 
 
+def pause_guard():
+    try:
+        return pressure()
+    except ValueError as spike:
+        # Stop all external reads/writes. Only sample /proc while the
+        # shared host settles. Never resume on a single transient low sample.
+        print(f'Pausing protected external I/O: {spike}', file=sys.stderr, flush=True)
+        until = time.monotonic() + 180
+        quiet = 0
+        while time.monotonic() < until:
+            time.sleep(10)
+            try:
+                sample = pressure(initial=True)
+                quiet += 1
+                if quiet == 3:
+                    print(f'Resuming protected external I/O: {sample}', file=sys.stderr, flush=True)
+                    return sample
+            except ValueError:
+                quiet = 0
+        raise ValueError('No sustained quiet after 180s; hold exact verified evidence')
+
+
 class Pacer:
     def __init__(self, rate):
         self.rate = rate
         self.next = time.monotonic()
         self.count = 0
 
-    def tick(self):
-        # Portable Seagate may be rotational. Avoid a 4,576-file metadata or
-        # random-seek burst even when the previous PSI sample was quiet.
-        self.next = max(self.next, time.monotonic()) + 1 / self.rate
+    def tick(self, rate=None):
+        # Never catch up with a burst after pause or SSH backpressure.
+        self.next = max(self.next, time.monotonic()) + 1 / (rate or self.rate)
         time.sleep(max(0, self.next - time.monotonic()))
         self.count += 1
         if self.count % 16 == 0:
-            pressure()
+            pause_guard()
 
 
 def files_under(base, rate):
@@ -201,25 +224,153 @@ def exact_files(base):
     return {name for name, _ in files_under(base, 64)}
 
 
-def verify_old():
+def file_identity(path, device):
+    info = path.lstat()
+    require(stat.S_ISREG(info.st_mode) and info.st_dev == device, 'external regular asset required')
+    # ctime is additionally recorded because restoring a file mtime must not
+    # make a changed old asset look like a prior verified byte identity.
+    return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_mode]
+
+
+class OldReceipt:
+    """Private append-only, atomic recovery journal on the external volume.
+    Each row independently verified exact bytes on this host. A restart can
+    reuse a row ONLY if current device/inode/size/time/mode still matches.
+    A changed identity always receives a fresh full SHA and CF hash check.
+    """
+    def __init__(self, routes, index, device):
+        self.routes, self.index, self.device = routes, index, device
+        self.folder = TARGET / 'evidence' / OLD_JOURNAL
+        self.rows, self.pending, self.sequence, self.previous = {}, [], 0, '0' * 64
+        pause_guard()
+        if not os.path.lexists(self.folder):
+            self.folder.mkdir(mode=0o700, exist_ok=False)
+        directory(self.folder, device)
+        require(stat.S_IMODE(self.folder.stat().st_mode) & 0o077 == 0, 'journal must be private')
+        names = sorted(p.name for p in self.folder.iterdir())
+        pending_file = None
+        for name in names:
+            if re.fullmatch(r'\.pending-[0-9]{6}\.json', name):
+                require(pending_file is None, 'multiple pending evidence batches')
+                pending_file = self.folder / name
+                continue
+            require(name == f'batch-{self.sequence:06d}.json', 'journal sequence changed')
+            p = self.folder / name
+            pause_guard()
+            self.private_file(p)
+            raw = p.read_bytes()
+            self.accept(raw)
+        if pending_file is not None:
+            require(pending_file.name == f'.pending-{self.sequence:06d}.json', 'unexpected pending journal sequence')
+            pause_guard();self.private_file(pending_file,partial=True)
+            raw = pending_file.read_bytes()
+            try:
+                self.decoded(raw)
+            except (ValueError, KeyError, TypeError, UnicodeError):
+                # Only this exact owner-private, unauthenticated partial batch
+                # may be removed. Earlier committed evidence is untouched.
+                pending_file.unlink()
+            else:
+                rename_noreplace(pending_file, self.folder / f'batch-{self.sequence:06d}.json')
+                sync_directory(self.folder)
+                self.accept(raw)
+
+    def private_file(self, path, partial=False):
+        info=path.lstat()
+        require(stat.S_ISREG(info.st_mode) and info.st_dev==self.device and info.st_nlink==1 and
+                info.st_uid==os.getuid() and stat.S_IMODE(info.st_mode)&0o077==0, 'private journal file identity')
+        require((0 if partial else 1) <= info.st_size <= 100_000, 'bounded journal batch')
+
+    def decoded(self, raw):
+        body = json.loads(raw)
+        require(raw==encoded(body), 'noncanonical journal batch')
+        require(body['schema']==1 and body['routesSha256']==OLD_ROUTES and body['sourceIndexSha256']==OLD_INDEX and
+                body['sequence']==self.sequence and body['previous']==self.previous, 'journal binding')
+        rows = body['rows']
+        require(isinstance(rows,list) and 0<len(rows)<=64 and len({r['path'] for r in rows})==len(rows), 'journal batch shape')
+        for row in rows:
+            route=self.routes[row['path']];entry=self.index[route['hash']]
+            identity=row['identity']
+            require(row['bytes']==route['size']==entry['size'] and row['sha256']==entry['sha256'] and
+                    row['cfhash']==route['hash'] and len(identity)==6 and all(type(v) is int for v in identity) and
+                    identity[2]==row['bytes'] and stat.S_ISREG(identity[5]) and type(row['verifiedAtNs']) is int and row['verifiedAtNs']>0, 'journal exact asset binding')
+        return rows
+
+    def accept(self, raw):
+        rows=self.decoded(raw)
+        for row in rows:self.rows[row['path']]=row
+        self.previous=sha(raw);self.sequence+=1
+
+    def remember(self, path, identity):
+        route=self.routes[path];entry=self.index[route['hash']]
+        row={'path':path,'identity':identity,'bytes':entry['size'],'sha256':entry['sha256'],'cfhash':route['hash'],'verifiedAtNs':time.time_ns()}
+        self.pending.append(row)
+        if len(self.pending)==64:self.flush()
+
+    def flush(self):
+        if not self.pending:return
+        pause_guard()
+        raw=encoded({'schema':1,'routesSha256':OLD_ROUTES,'sourceIndexSha256':OLD_INDEX,
+                     'sequence':self.sequence,'previous':self.previous,'rows':self.pending})
+        self.decoded(raw)
+        tmp=self.folder/f'.pending-{self.sequence:06d}.json'
+        fd=os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+        with os.fdopen(fd,'wb') as f:
+            f.write(raw);f.flush();os.fsync(f.fileno())
+        self.private_file(tmp)
+        pause_guard()
+        rename_noreplace(tmp,self.folder/f'batch-{self.sequence:06d}.json')
+        sync_directory(self.folder)
+        self.accept(raw);self.pending=[]
+
+
+def verify_old(device):
     raw = (TARGET / 'evidence/cloudflare-manifest.json').read_bytes()
     index_raw = (TARGET / 'evidence/source-index.json').read_bytes()
     require(sha(raw) == OLD_ROUTES and sha(index_raw) == OLD_INDEX, 'prior exact evidence')
     routes, index = json.loads(raw)['manifest'], json.loads(index_raw)
     require(len(routes) == 4576 and len(index) == 4571, 'old catalog count')
-    seen = set()
-    # One paced traversal/hash (16 files per second); no burst metadata walk
-    # followed by a second burst of small random data reads.
-    for path, p in files_under(TARGET / 'assets', 16):
-        require(path in routes and path not in seen, 'unexpected old path')
-        row = routes[path]
-        d = p.read_bytes()
-        entry = index[row['hash']]
-        require(len(d) == row['size'] == entry['size'] and sha(d) == entry['sha256'] and
-                cfhash(d, path) == row['hash'], 'old asset changed: ' + path)
-        seen.add(path)
-    require(seen == set(routes), 'old path set')
-    return routes
+    for subdir in ('v1','v1/tonette','v2','v2/tonette'):
+        directory(TARGET/'assets'/subdir,device)
+    receipt=OldReceipt(routes,index,device)
+    pace=Pacer(16);fresh=0;reused=0
+    for path, row in sorted(routes.items()):
+        prior=receipt.rows.get(path)
+        pace.tick(64 if prior is not None else 16)
+        p=TARGET/'assets'/path[1:]
+        before=file_identity(p,device)
+        if prior is not None and prior['identity']==before:
+            reused+=1;continue
+        pause_guard()
+        d=p.read_bytes();after=file_identity(p,device);entry=index[row['hash']]
+        require(before==after and len(d)==row['size']==entry['size'] and sha(d)==entry['sha256'] and
+                cfhash(d,path)==row['hash'], 'old asset changed: '+path)
+        receipt.remember(path,after);fresh+=1
+    receipt.flush()
+    require(receipt.rows.keys()==routes.keys(), 'old receipt coverage')
+    # Final paced enumeration also rechecks metadata, not just filenames.
+    # Any path that changed since the preceding pass gets a full fresh hash.
+    seen=set()
+    for path,p in files_under(TARGET/'assets',64):
+        require(path in routes and path not in seen,'unexpected old asset')
+        seen.add(path);prior=receipt.rows[path];before=file_identity(p,device)
+        if prior['identity']==before:continue
+        pause_guard();d=p.read_bytes();after=file_identity(p,device);row=routes[path];entry=index[row['hash']]
+        require(before==after and len(d)==row['size']==entry['size'] and sha(d)==entry['sha256'] and
+                cfhash(d,path)==row['hash'], 'old asset changed: '+path)
+        receipt.remember(path,after);fresh+=1
+    receipt.flush()
+    require(seen==set(routes), 'old path set')
+    # No previously checked byte identity is accepted after an ordinary file
+    # replacement/edit. The final pass after staging repeats this guard.
+    print(f'Old exact assets: {fresh} full byte checks, {reused} stable verified receipts; {receipt.sequence} committed batches',file=sys.stderr,flush=True)
+    return routes, receipt
+
+
+def sync_directory(path):
+    fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:os.fsync(fd)
+    finally:os.close(fd)
 
 
 def rename_noreplace(src, dst):
@@ -234,7 +385,8 @@ def rename_noreplace(src, dst):
 
 def receive():
     device, before = preflight(create=True)
-    prior = verify_old()
+    prior, old_receipt = verify_old(device)
+    pause_guard()
     pressure(initial=True)
     stage = TARGET / STAGE
     stage.mkdir(mode=0o700, exist_ok=False)
@@ -247,7 +399,7 @@ def receive():
         ledger, rows, _ = parse_ledger(raw)
         seen = set()
         while (member := tar.next()) is not None:
-            pressure()
+            pause_guard()
             path = '/' + member.name
             require(path in rows and path not in seen and member.type == tarfile.REGTYPE and
                     member.size == rows[path]['bytes'], 'unexpected or duplicate archive member')
@@ -255,7 +407,7 @@ def receive():
             verify_bytes(data, rows[path])
             # A 20 MiB member may take ten seconds or longer to arrive.
             # Recheck after receiving it, before any external write.
-            pressure()
+            pause_guard()
             p = stage / member.name
             p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             directory(p.parent, device)
@@ -263,16 +415,19 @@ def receive():
                 f.write(data)
                 f.flush()
                 os.fsync(f.fileno())
-            pressure()
+            pause_guard()
             seen.add(path)
         require(seen == set(rows), 'incomplete archive')
     require(exact_files(stage) == set(rows), 'staged path set')
     # Independent byte readback; original receiver buffers are no longer used.
     for path, row in sorted(rows.items()):
-        pressure()
+        pause_guard()
         verify_bytes((stage / path[1:]).read_bytes(), row)
-    # Old path set remained untouched; all old bytes verified independently above.
-    require(exact_files(TARGET / 'assets') == set(prior), 'old path set changed during transfer')
+    # Re-check all old asset identities and exact path set after staging;
+    # any identity that changed since the previous full hash is hashed again.
+    after, old_receipt = verify_old(device)
+    require(after==prior, 'old manifest changed during transfer')
+    pause_guard()
     _, final = preflight()
     # Verify the exact no-clobber target while old tree remains unchanged.
     rename_noreplace(stage / 'v3', TARGET / 'assets/v3')
@@ -283,7 +438,8 @@ def receive():
     receipt_dir = TARGET / 'evidence'
     result = {'schema': 1, 'ledgerSha256': sha(raw), 'manifestSha256': MANIFEST_SHA,
               'priorCloudflareManifestSha256': OLD_ROUTES, 'priorSourceIndexSha256': OLD_INDEX,
-              'verifiedOldPaths': len(prior), 'verifiedNewPaths': len(rows), 'newBytes': V3_BYTES,
+              'verifiedOldPaths': len(prior), 'oldReadbackBatches': old_receipt.sequence, 'oldReadbackLastSha256': old_receipt.previous,
+              'verifiedNewPaths': len(rows), 'newBytes': V3_BYTES,
               'combinedPaths': len(combined), 'combinedCloudflareManifestSha256': sha(encoded({'manifest': combined})),
               'initialFullIO': before, 'finalFullIO': final, 'utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
               'state': 'external staging verified; not deployed'}
