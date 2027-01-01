@@ -272,16 +272,23 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
             if((visited++ and 63)==0&&cancelled())return null
             val until=start(id+1);val pos=offset+depth;offset=until
             val code=if(pos<until)u8(blob+pos)else -1
-            val backoff=.92+frequencyCost(id)*.125
+            val f=frequencyCost(id)
+            val backoff=.92+f*.125
+            var standardMass=backoffMass[f]
             val cost=if(id==next){
-                val value=minOf(backoff,u8(bi+link)*.125)
+                val pairByte=u8(bi+link);val pairCost=pairByte*.125
+                val value=minOf(backoff,pairCost)
+                if(pairCost<backoff)standardMass=frequency[pairByte]
                 // Match pair()'s first equal entry even if a row contains an
                 // adjacent duplicate; don't strand the cursor on that ID.
                 do{link++}while(link<end&&int(seconds+4*link)==id)
                 next=if(link<end)int(seconds+4*link)else hi
                 value
             }else backoff
-            mass[if(code<0)0 else bases[code]]+=kotlin.math.exp(-told(previous,id,cost))
+            val advised=told(previous,id,cost)
+            // Fixed byte costs have only 256 values. If the context/personal
+            // models alter the cost, still evaluate its real exponential.
+            mass[if(code<0)0 else bases[code]]+=if(advised==cost)standardMass else kotlin.math.exp(-advised)
         }
         return mass
     }
@@ -424,6 +431,7 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     }
     companion object {
         private const val UNCOUNTED = 256
+        private val backoffMass = DoubleArray(256) { kotlin.math.exp(-(.92+it*.125)) }
         private val sharedAssets = HashMap<String, TypingModel>()
         /** Process-shared read-only asset model, so the keyboard and SpeechModel share one mapping of en.hextm. */
         @Synchronized fun sharedAsset(assets: AssetManager, language: String): TypingModel =
