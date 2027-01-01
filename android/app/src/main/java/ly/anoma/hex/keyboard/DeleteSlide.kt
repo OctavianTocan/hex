@@ -97,19 +97,21 @@ internal class DeleteSlide(private val target: KeyboardTextTarget, cursor: Int, 
             if (before.isEmpty()) return IntArray(0)
             val bounds = java.text.BreakIterator.getCharacterInstance().apply { setText(before) }
             val ends = BoundaryLengths(before.length)
-            var end = before.length
+            var end = bounds.last()
             fun latin(i: Int) = i >= 0 && Character.isLetter(before.codePointAt(i)) &&
                 Character.UnicodeScript.of(before.codePointAt(i)) == Character.UnicodeScript.LATIN
             while (end > 0) {
-                var start = bounds.preceding(end)
+                var start = bounds.previous()
                 if (latin(start)) {
                     while (start > 0) {
-                        val left = bounds.preceding(start)
+                        val left = bounds.previous()
                         if (latin(left)) { start = left; continue }
                         if ((before[left] == '\'' || before[left] == '’') && left > 0) {
-                            val prior = bounds.preceding(left)
+                            val prior = bounds.previous()
                             if (latin(prior)) { start = prior; continue }
+                            bounds.next() // Return from the unaccepted lookahead to the apostrophe.
                         }
+                        bounds.next() // Keep the iterator at the accepted word start for the next step.
                         break
                     }
                 }
