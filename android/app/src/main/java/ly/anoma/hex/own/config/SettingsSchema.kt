@@ -253,6 +253,9 @@ internal object SettingsSchema {
         flag("hardware_keyboard.keep_keys", MOVES, "fullKeys", false, "Shows the whole keyboard beside a physical one")
         flag("hardware_keyboard.hold_to_talk", TYPING, TypingPreferences.HARDWARE_SHORTCUT_HOLD, false)
 
+        number("recorder.compact_width", RecorderLook.FILE, "width", Takes.Number(RecorderLook.WIDTH, "dp"), RecorderLook.DEFAULT)
+        number("recorder.opacity", RecorderLook.FILE, "opacity", percent(RecorderLook.OPACITY), 100)
+
         // Looks
         choice("look.theme", "own.theme", "id", Takes.Choice(Themes.plain(c).associate { it.id to it.id }), GoogleThemes.PHONE)
         choice("look.shade", "own.theme", "shade", numbered<Shade>(), Shade.Automatic.ordinal)

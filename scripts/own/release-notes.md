@@ -1,5 +1,3 @@
-after: 29979375
-- New: H4X can install on Android 10 (arm64), with compatible display/inset handling, editor context, vibration, audio routing, microphone/recording service and native Blood STT builds.
-- Better: Older Android: use the platform's standard autofill presentation; visual blur and advanced haptic capabilities that need newer Android remain available only on supported versions. Phone colors use a classic day/night palette before Android 12; named themes still draw their chosen roles directly on Android 10. Modern Android behavior is unchanged.
-- New: Typing buddies in Appearance. Choose one of six original little companions that react to taps with a splash, tongue flick, curling arm, lightning, flight or little lights. Both the appearance preview and the keyboard use the same drawing; Off is the default, protected fields hide companions, and animations follow system motion and power-saving settings.
-- Fixed: Removed the walkie-talkie feature and its toolbar item entirely. Dictation, Read aloud, standalone audio and meeting controls remain separate and available.
+after: 29979397
+- Fixed: Annotation, meeting and audio floating recorders now begin as a genuinely small single-row timer and Stop control. Tap the timer for the additional options, or hold the body to move it. Pause, discard, ink choices and subtitle controls appear only when opened; outside taps or completed choices collapse them. Optional spoken captions appear only when they have real words.
+- New: Configure the compact recording width and floating recorder opacity in Dictation settings. Stop retains its accessible touch target at every size.

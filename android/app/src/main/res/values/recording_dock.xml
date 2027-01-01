@@ -8,4 +8,10 @@
     <string name="recording_paused">Paused</string>
     <string name="recording_overlay_title">Floating recording controls</string>
     <string name="recording_overlay_note">Show recording controls over apps (optional). Android’s recording notification stays available.</string>
+    <string name="recording_more">Tap to show recording controls</string>
+    <string name="recording_less">Tap to collapse recording controls</string>
+    <string name="recording_compact_width">Compact recording width</string>
+    <string name="recording_compact_opacity">Floating recorder opacity</string>
+    <string name="recording_compact_note">The floating recorder starts with a small timer and Stop. Tap the timer for the other controls, or hold the body to move it.</string>
+    <string name="recording_width_dp">%1$d dp</string>
 </resources>

@@ -170,6 +170,13 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `hardware_keyboard.keep_keys` | `true` or `false` | `false` | Shows the whole keyboard beside a physical one |
 | `hardware_keyboard.hold_to_talk` | `true` or `false` | `false` |  |
 
+## [recorder]
+
+| Setting | Takes | Usual | Notes |
+|---|---|---|---|
+| `recorder.compact_width` | 124 to 184 dp | `136` |  |
+| `recorder.opacity` | 65 to 100 percent | `100` |  |
+
 ## [look]
 
 | Setting | Takes | Usual | Notes |
