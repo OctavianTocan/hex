@@ -65,10 +65,29 @@ internal class JointStrip private constructor(
 
         /** Pure merge shared by live words and the word under the caret. */
         fun merge(typed: Suggestion?, entries: List<TypingWord.Ranked>): List<Suggestion> {
-            val fixed = entries.firstOrNull { it.slot.kind == Suggestion.Kind.Fix }?.slot
-            val ordered = entries.sortedBy { it.cost }.distinctBy { TypingWord.lookup(it.slot.text.lowercase()) }
-            val result = ordered.take(if (typed == null) Suggestion.SLOTS else Suggestion.SLOTS-1)
-                .map { it.slot }.toMutableList()
+            val limit = if (typed == null) Suggestion.SLOTS else Suggestion.SLOTS - 1
+            val best = ArrayList<TypingWord.Ranked>(limit)
+            val keys = ArrayList<String>(limit)
+            var firstFix: Suggestion? = null
+            for (entry in entries) {
+                // The fix actually chosen by Space remains the first fix in encounter order,
+                // regardless of the visible shortlist's ranking.
+                if (firstFix == null && entry.slot.kind == Suggestion.Kind.Fix) firstFix = entry.slot
+                if (best.size == limit && entry.cost.compareTo(best.last().cost) >= 0) continue
+                val key = TypingWord.lookup(entry.slot.text.lowercase())
+                val duplicate = keys.indexOf(key)
+                if (duplicate >= 0) {
+                    if (best[duplicate].cost.compareTo(entry.cost) <= 0) continue
+                    best.removeAt(duplicate); keys.removeAt(duplicate)
+                }
+                var at = 0
+                while (at < best.size && best[at].cost.compareTo(entry.cost) <= 0) at++
+                if (best.size == limit) { best.removeAt(limit - 1); keys.removeAt(limit - 1) }
+                best.add(at, entry); keys.add(at, key)
+            }
+            val result = ArrayList<Suggestion>(Suggestion.SLOTS)
+            for (one in best) result.add(one.slot)
+            val fixed = firstFix
             if (fixed != null && result.isNotEmpty()) {
                 val same = result.indexOfFirst { TypingWord.lookup(it.text).equals(TypingWord.lookup(fixed.text),true) }
                 result[if (same >= 0) same else result.lastIndex] = fixed
@@ -79,7 +98,8 @@ internal class JointStrip private constructor(
                     result.add(0,fixed)
                 }
             }
-            return listOfNotNull(typed)+result
+            if (typed != null) result.add(0, typed)
+            return result
         }
     }
 }
