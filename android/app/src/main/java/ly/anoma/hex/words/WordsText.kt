@@ -24,18 +24,30 @@ internal object WordsText {
      * either end. */
     fun line(text: String): String {
         val composed = Normalizer.normalize(text, Normalizer.Form.NFC)
-        val out = StringBuilder(composed.length)
-        var gap = false
+        var out: StringBuilder? = null
+        var gapStart = -1
         var i = 0
         while (i < composed.length) {
+            val start = i
             val cp = composed.codePointAt(i)
             i += Character.charCount(cp)
-            if (white(cp)) { gap = true; continue }
-            if (gap && out.isNotEmpty()) out.append(' ')
-            gap = false
-            out.appendCodePoint(cp)
+            if (white(cp)) {
+                if (gapStart < 0) gapStart = start
+                continue
+            }
+            if (gapStart >= 0) {
+                val canonical = gapStart > 0 && start - gapStart == 1 && composed[gapStart] == ' '
+                if (!canonical) {
+                    val result = out ?: StringBuilder(composed.length).append(composed, 0, gapStart).also { out = it }
+                    if (result.isNotEmpty()) result.append(' ')
+                } else out?.append(' ')
+                gapStart = -1
+            }
+            out?.appendCodePoint(cp)
         }
-        return out.toString()
+        // Already-clean text is the normalized string itself. A trailing
+        // whitespace run is excluded without copying an otherwise clean prefix.
+        return out?.toString() ?: if (gapStart < 0) composed else composed.substring(0, gapStart)
     }
 
     /** A replacement's output keeps its spaces: composed, and CR LF or a lone CR made LF. */
