@@ -89,21 +89,48 @@ internal object VocabularyPacks {
         }
         val size get()=entries.size
         private fun around(context:String)=key(context.takeLast(250)).split(' ').toSet()
+        /** The old sort order, strictly better only; equal ranks retain the
+         * earlier entry from the same ordered index. */
+        private fun better(text:String,score:Int,other:String?,otherScore:Int):Boolean=when{
+            other==null -> true
+            score!=otherScore -> score>otherScore
+            text.length!=other.length -> text.length<other.length
+            else -> text.lowercase(Locale.ROOT)<other.lowercase(Locale.ROOT)
+        }
         fun completions(prefix:String,context:String):List<String>{
+            if(entries.isEmpty())return emptyList()
             val p=key(prefix);if(p.length<4||p.contains(' '))return emptyList()
-            val near=around(context)
-            val found=ArrayList<Pair<String,Int>>()
-            for((lower,terms) in entries.tailMap(p,true)){
+            var contextWords:Set<String>?=null
+            var first:String?=null;var firstScore=0
+            var second:String?=null;var secondScore=0
+            var eligible=0
+            // No match means no surrounding-text tokenization. Never cache the
+            // editor's context in this shared, language-specific index.
+            for((lower,terms) in entries.tailMap(p,false)){
                 if(!lower.startsWith(p))break
-                if(lower==p)continue
-                val best=terms.maxWithOrNull(compareBy<Term>{one->near.count{it in one.near}}.thenByDescending{it.text})?:continue
-                val score=near.count{it in best.near}
-                // Short ambiguous prefixes need a relevant subject; a long literal prefix is useful on its own.
-                if(score>0||p.length>=6)found.add(best.text to score)
-                if(found.size>=96)break
+                val near=contextWords?:around(context).also{contextWords=it}
+                var text:String?=null;var score=-1
+                for(one in terms){
+                    val hit=near.count{it in one.near}
+                    val previous=text
+                    if(hit>score||hit==score&&(previous==null||one.text<previous)){
+                        text=one.text;score=hit
+                    }
+                }
+                val best=text?:continue
+                // Short ambiguous prefixes need a relevant subject; a long
+                // literal prefix is useful on its own. Preserve the cap on
+                // eligible matches (not scanned matches) and exact ranking.
+                if(score==0&&p.length<6)continue
+                if(better(best,score,first,firstScore)){
+                    second=first;secondScore=firstScore
+                    first=best;firstScore=score
+                }else if(better(best,score,second,secondScore)){
+                    second=best;secondScore=score
+                }
+                if(++eligible>=96)break
             }
-            return found.sortedWith(compareByDescending<Pair<String,Int>>{it.second}.thenBy{it.first.length}.thenBy{it.first.lowercase(Locale.ROOT)})
-                .take(2).map{it.first}
+            return listOfNotNull(first,second)
         }
     }
 
