@@ -301,10 +301,8 @@ internal object DictationFixes {
         }
     }
 
-    fun escape(value: String): String {
-        if (value.indexOf('\\') < 0 && value.indexOf('\n') < 0 && value.indexOf('\t') < 0 && value.indexOf('\r') < 0) return value
-        return buildString(value.length) { appendEscaped(value) }
-    }
+    fun escape(value: String) = value.replace("\\", "\\\\").replace("\n", "\\n")
+        .replace("\t", "\\t").replace("\r", "\\r")
 
     fun unescape(value: String): String {
         val first = value.indexOf('\\')
