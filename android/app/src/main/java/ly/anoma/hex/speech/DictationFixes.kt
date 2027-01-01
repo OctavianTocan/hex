@@ -218,17 +218,41 @@ internal object DictationFixes {
         }
     }
 
-    fun decode(text: String): List<DictationFix> = text.split('\n').mapNotNull { line ->
-        if (line.isEmpty()) return@mapNotNull null
-        val fields = line.split('\t')
-        if (fields.size != 5) return@mapNotNull null
-        val heard = unescape(fields[0])
-        val meant = unescape(fields[1])
-        val count = fields[2].toIntOrNull() ?: return@mapNotNull null
-        val contradictions = fields[3].toIntOrNull() ?: return@mapNotNull null
-        val at = fields[4].toLongOrNull() ?: return@mapNotNull null
-        if (heard.isBlank() || meant.isBlank() || count < 1 || contradictions < 0) null
-        else DictationFix(heard, meant, count, contradictions, at)
+    fun decode(text: String): List<DictationFix> {
+        val records = ArrayList<DictationFix>()
+        var start = 0
+        while (start < text.length) {
+            val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+            decodeRecord(text, start, end)?.let(records::add)
+            if (end == text.length) break
+            start = end + 1
+        }
+        return records
+    }
+
+    /** Parse the five existing fields without allocating every line or its split list. */
+    private fun decodeRecord(text: String, start: Int, end: Int): DictationFix? {
+        var heardEnd = -1
+        var meantEnd = -1
+        var countEnd = -1
+        var contradictionsEnd = -1
+        for (index in start until end) if (text[index] == '\t') {
+            when {
+                heardEnd < 0 -> heardEnd = index
+                meantEnd < 0 -> meantEnd = index
+                countEnd < 0 -> countEnd = index
+                contradictionsEnd < 0 -> contradictionsEnd = index
+                else -> return null
+            }
+        }
+        if (contradictionsEnd < 0) return null
+        val count = text.substring(meantEnd + 1, countEnd).toIntOrNull() ?: return null
+        val contradictions = text.substring(countEnd + 1, contradictionsEnd).toIntOrNull() ?: return null
+        val at = text.substring(contradictionsEnd + 1, end).toLongOrNull() ?: return null
+        if (count < 1 || contradictions < 0) return null
+        val heard = unescape(text.substring(start, heardEnd))
+        val meant = unescape(text.substring(heardEnd + 1, meantEnd))
+        return if (heard.isBlank() || meant.isBlank()) null else DictationFix(heard, meant, count, contradictions, at)
     }
 
     private fun contradicts(kept: List<List<String>>, pairs: List<PairKeys>, fix: DictationFix, key: FixKeys): Boolean {
