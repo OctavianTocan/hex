@@ -92,7 +92,7 @@ internal class KeyPaints(private val context: Context, val color: KeyColor) {
     val depth = if (uniform) Depth.Flat else look.depth
     val detail = if (uniform) 50 else look.detail
     val intensity = if (uniform) 0 else look.intensity
-    val google = !look.phoneIcons && look.effectiveIcons == Icons.Google
+    val google = look.effectiveIcons == Icons.Google
     fun icon(drawable: Int) = look.icon(drawable)
     private fun tone(id: Int) = PhoneLook.color(context,id)
     val ink = set?.ink ?: tone(R.color.ink)

@@ -272,7 +272,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         }
         fun drawCompanionRail(){
             val geometry=previewRails(rails,if(pressed!=null&&railState!=RailState.Selecting)RailState.Suggestions else railState,colours,painters,measurer,
-                units*whole,editingBand*whole,stripBand*whole,icons==Icons.Google&&!phone.icons,phone.icons,landscape,
+                units*whole,editingBand*whole,stripBand*whole,icons==Icons.Google,Themes.gboard(context),phone.icons,landscape,
                 sample.buddy!=TypingBuddy.Off,layout,hint)
             if(sample.buddy!=TypingBuddy.Off&&geometry.perchWidth>0f)drawIntoCanvas{canvas->
                 val point=buddyTarget

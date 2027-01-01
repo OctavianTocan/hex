@@ -6,6 +6,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
@@ -54,7 +56,7 @@ internal object ToolbarSlots{
 /** Same configured rows and palette in every appearance preview, in three synthetic editor states. The companion gets a
  * reserved strip cell exactly as the live toolbar does; the parent paints the actor there, never over a tool. */
 internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Palette,painters:Map<Int,Painter>,measurer:TextMeasurer,
-                                    unitsPerDp:Float,editHigh:Float,stripHigh:Float,google:Boolean,phoneIcons:Boolean,
+                                    unitsPerDp:Float,editHigh:Float,stripHigh:Float,google:Boolean,gboard:Boolean,phoneIcons:Boolean,
                                     landscape:Boolean,hasBuddy:Boolean,language:Spoken,hint:String):RailPicture{
     val width=size.width;val ink=Color(colours.ink);val accent=Color(colours.accent);val key=Color(colours.key)
     val dp=unitsPerDp;val side=KeyboardMetrics.SIDE*dp;val left=side;val right=width-side
@@ -84,11 +86,17 @@ internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Pal
     val contentEnd=(freeEnd-perchWidth).coerceAtLeast(freeStart)
     val showSuggestions=state==RailState.Suggestions
     // The sample uses the same icons and slots as a real ordinary editor. Only the text and selection are synthetic.
-    val face=minOf(34*dp,micWidth,stripHigh*.87f)
-    drawCircle(key,face/2,Offset(micAt+micWidth/2,editHigh+stripHigh/2))
+    val face=minOf(VoiceFace.FACE*dp,micWidth,stripHigh*.88f)
+    fun buttonFace(x:Float,w:Float){
+        val x0=x+(w-face)/2;val y0=editHigh+(stripHigh-face)/2
+        if(google)translate(x0,y0){drawPath(VoiceShape.Scallop.path(face).asComposePath(),Color(colours.modifier))}
+        else if(gboard)drawCircle(key,face/2,Offset(x+w/2,editHigh+stripHigh/2))
+    }
+    buttonFace(micAt,micWidth)
     val mark=if(phoneIcons||google)R.drawable.ic_own_dictate else R.drawable.hex_mark
     painters[mark]?.let{icon(it,Offset(micAt,editHigh) to Size(micWidth,stripHigh),glyph.coerceAtMost(face*.83f),ink)}
     if(rails.toolRow){
+        if(google)buttonFace(menuAt,menuWidth)
         val symbol=if(state==RailState.Suggestions)R.drawable.ic_own_show_tools else R.drawable.ic_tools
         painters[symbol]?.let{icon(it,Offset(menuAt,editHigh) to Size(menuWidth,stripHigh),glyph.coerceAtMost(menuWidth*.75f),ink)}
     }else write(measurer,if(showSuggestions)"⋯"else "Hex",Offset(menuAt,editHigh) to Size(menuWidth,stripHigh),

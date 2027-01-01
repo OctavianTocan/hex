@@ -146,7 +146,7 @@ private fun NextKeySample(typing: TypingPreferences, look: HintLook, replay: Int
     Canvas(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height((104f+editDp+stripDp).dp).clip(RoundedCornerShape(16.dp))
         .background(Color(palette.keyboard)).semantics { contentDescription = description }) {
         val edit=editDp.dp.toPx();val strip=stripDp.dp.toPx()
-        previewRails(rails,RailState.Suggestions,palette,painters,words,density,edit,strip,paints.google,keyLook.phoneIcons,landscape,false,example,hint)
+        previewRails(rails,RailState.Suggestions,palette,painters,words,density,edit,strip,paints.google,Themes.gboard(context),keyLook.phoneIcons,landscape,false,example,hint)
         val bars=edit+strip
         val gap = 5.dp.toPx(); val width = (size.width - 6 * gap) / 5; val height = minOf(62.dp.toPx(), size.height - bars - 2 * gap)
         val top = bars+(size.height - bars-height) / 2f
