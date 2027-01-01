@@ -165,6 +165,8 @@ val ownLeanData = providers.gradleProperty("ownLeanData").map(String::toBooleanS
 val ownCompressNative = providers.gradleProperty("ownCompressNative").map(String::toBooleanStrict).orElse(false)
 val ownCompressDex = providers.gradleProperty("ownCompressDex").map(String::toBooleanStrict).orElse(false)
 val ownFeatureStarter = providers.gradleProperty("ownFeatureStarter").map(String::toBooleanStrict).orElse(false)
+val ownFeatureQaUnsigned = providers.gradleProperty("ownFeatureQaUnsigned").map(String::toBooleanStrict).orElse(false)
+check(!ownFeatureQaUnsigned.get() || ownFeatureStarter.get()) { "Unsigned feature QA is valid only for the explicit starter bundle." }
 check(!ownFeatureStarter.get() || ownLeanData.get()) { "Feature starter requires the exact lean-data candidate." }
 val featureStage = providers.gradleProperty("ownFeatureStage")
 val featureRevision = providers.gradleProperty("ownFeatureRevision")
@@ -181,6 +183,11 @@ val verifyFeatureStage by tasks.registering {
         val stage = file(featureStage.get())
         val json = groovy.json.JsonSlurper().parse(stage.resolve("native-stage.json")) as Map<*,*>
         check((json["schema"] as Number).toInt()==1 && json["package"]=="com.octaviantocan.hex")
+        // An explicitly unsigned QA source has no production certificate and
+        // is never acceptable to the signed-set or feed publication verifier.
+        if (ownFeatureQaUnsigned.get()) check(json["qaUnsigned"]==true && json["certificateSha256"]==null)
+        else check(json["qaUnsigned"]==null && (json["certificateSha256"] as? String)?.matches(Regex("[a-f0-9]{64}"))==true)
+
         check((json["versionCode"] as Number).toInt()==providers.gradleProperty("ownBuild").get().toInt() && json["versionName"]==providers.gradleProperty("ownName").get() && json["revision"]==featureRevision.get())
         val groups=json["groups"] as Map<*,*>
         check(groups.keys==featureGroups.keys)

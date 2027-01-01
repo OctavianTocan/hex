@@ -18,7 +18,7 @@ def entry_sha(z,name):
  return h.hexdigest()
 def main():
  p=argparse.ArgumentParser();p.add_argument('--apk-set',type=pathlib.Path,required=True);p.add_argument('--native-stage',type=pathlib.Path,required=True);p.add_argument('--sdk-tools',type=pathlib.Path,required=True);p.add_argument('--output',type=pathlib.Path,required=True);a=p.parse_args()
- stage=json.loads((a.native_stage/'native-stage.json').read_text());code=stage['versionCode'];name=stage['versionName'];cert=stage['certificateSha256']
+ stage=json.loads((a.native_stage/'native-stage.json').read_text());require('qaUnsigned' not in stage,'Unsigned QA native stage cannot verify a production signed package set');code=stage['versionCode'];name=stage['versionName'];cert=stage['certificateSha256']
  require(stage['schema']==1 and stage['package']=='com.octaviantocan.hex' and type(code)==int and code>0 and re.fullmatch('[a-f0-9]{64}',cert) and set(stage['groups'])==set(GROUPS),'Invalid exact native stage')
  require(a.output.is_absolute() and not a.output.exists(),'Choose a new explicit package-set output directory (no overwrites)')
  root=pathlib.Path(__file__).resolve().parents[3];assets=root/'android/app/src/main/assets'
