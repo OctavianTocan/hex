@@ -71,7 +71,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             if (moves.liveWords && lastSpeechWords.isNotBlank()) floating?.heard(lastSpeechWords)
         } else {
             // Only restore the strip we suppressed; never take over another tool's independently owned surface.
-            if (!searchingEmoji && !asking && audioAttachment == null && reading == null && meeting == null && conversation == null) strip.visibility = VISIBLE
+            if (!searchingEmoji && !asking && audioAttachment == null && reading == null && meeting == null) strip.visibility = VISIBLE
             if (isShown && isAttachedToWindow && phase != SpeechPhase.Idle &&
                 session == ime.editorSession && input != null && input === ime.currentInputConnection) {
                 // Recreate only the view, not the capture, when the popup is no longer available.
@@ -88,7 +88,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (!moves.floatingVoice) { floating?.dismiss(); floating = null; return }
         val control = floating ?: FloatingDictation(this, ime, ::floatingChanged) {
             !choosing && !searchingEmoji && !asking && !strip.interactingMic && audioAttachment == null &&
-                reading == null && meeting == null && conversation == null
+                reading == null && meeting == null
         }.also { floating = it }
         control.status(next)
     }
@@ -280,7 +280,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (accessibilityPaneTitle != title) accessibilityPaneTitle = title
     }
     private val resting = Runnable {
-        if (conversation != null || ime.engine.exerciseField || !isShown || !ime.isInputViewShown || ime.engine.checkingWord || ime.engine.wordOffer != null || phase != SpeechPhase.Idle || strip.choosing ||
+        if (ime.engine.exerciseField || !isShown || !ime.isInputViewShown || ime.engine.checkingWord || ime.engine.wordOffer != null || phase != SpeechPhase.Idle || strip.choosing ||
             keys.emojiOpen || asking || menu.visibility == VISIBLE || !moves.phrases || !moves.idlePredictions) return@Runnable
         phrases.atRest()
     }
@@ -289,7 +289,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (moves.phrases && moves.idlePredictions && !ime.engine.checkingWord && ime.engine.wordOffer == null) postDelayed(resting, 80L)
     }
     override fun shown(slots: List<Suggestion?>, typed: String) {
-        if (ime.engine.exerciseField || conversation != null) return phrases.clear()
+        if (ime.engine.exerciseField) return phrases.clear()
         if (meeting != null && typed.isNotEmpty()) freeStrip() // Somebody types on.
         strip.suggestions(slots, typed)
         checkGrammar()
@@ -309,7 +309,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         phrases.completion(typed, word?.text?.drop(typed.length).orEmpty())
     }
     // A restart can bind the surface before Android marks it visible.
-    override val correctionAllowed get() = conversation == null && phase == SpeechPhase.Idle && !strip.choosing && !asking && !keys.emojiOpen
+    override val correctionAllowed get() = phase == SpeechPhase.Idle && !strip.choosing && !asking && !keys.emojiOpen
     override fun pauseIdlePrediction() {
         removeCallbacks(resting)
         if (phase == SpeechPhase.Idle) phrases.clear()
@@ -338,11 +338,11 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun stopGrammar() = grammar.cancel()
     private fun checkGrammar() {
         if (menu.visibility == VISIBLE && menu.reviewing) grammar.highlight()
-        else if (conversation == null && !strip.recording && !strip.choosing && !asking && !keys.emojiOpen && !ime.voiceEdit.working) grammar.schedule()
+        else if (!strip.recording && !strip.choosing && !asking && !keys.emojiOpen && !ime.voiceEdit.working) grammar.schedule()
         else grammar.cancel()
     }
     fun newGrammarField() {
-        if (audioAttachment != null || conversation != null) freeStrip()
+        if (audioAttachment != null) freeStrip()
         phrases.newField()
         // Search owns the letter keys until it is explicitly closed, even on a restart.
         closeEmoji(); dropAsk()
@@ -436,28 +436,6 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     fun rewriteAsked(kept: ly.anoma.hex.own.Written?, versions: List<String>, what: String?) {
         openRewriting(); if (menu.visibility == VISIBLE) menu.rewriteAsked(kept, versions, what)
     }
-    private var conversation: WalkiePanel? = null
-    val conversationOpen get() = conversation != null
-    fun ownsConversation(panel: WalkiePanel) = conversation === panel
-    /** Keep the existing editor and window height. Hide ordinary keys so a talk turn has one visible owner. */
-    fun openConversation() {
-        if (compact || phase != SpeechPhase.Idle || asking || !WalkiePanel.allowed(ime) || !ime.walkieIdle()) return
-        freeStrip();closeMenu();closeEmoji();clearPreviews();grammar.cancel();floating?.dismiss()
-        val height=strip.stripHeight+keys.menuHeight+(edit?.takeIf { it.visibility==VISIBLE }?.rowHeight?:0)
-        edit?.visibility=GONE;strip.visibility=GONE;keys.visibility=GONE
-        conversation = WalkiePanel(ime, ::closeConversation).also { addView(it,indexOfChild(strip),LayoutParams(-1,height));it.fadeIn() }
-    }
-    fun closeConversation() {
-        val old=conversation?:return
-        old.close();conversation=null;removeView(old)
-        if(!compact&&!asking&&!keys.emojiOpen) { keys.appear();strip.appear();edit?.reset();strip.update() }
-        phase=SpeechPhase.Idle;floatStatus(phase);ime.pageClosed()
-    }
-    fun walkieStatus(next: SpeechPhase,hint: String?): Boolean {
-        val current=conversation?:return false
-        phase=next;current.phase(next,hint);return true
-    }
-    fun walkieLevel(value: Float): Boolean { val current=conversation?:return false;current.level(value);return true }
     private var reading: Pair<ly.anoma.hex.own.ReadAloud, ReadBar>? = null
     /** Reads the selection or the field aloud, in the strip's place. */
     fun readAloud() {
@@ -506,9 +484,8 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     /** What stands in the strip's place goes, and a voice that reads stops. */
     /** A restarted editor is a new reader destination even when Android leaves the same keyboard view on screen. */
-    fun retireReader() { if (reading != null || conversation != null) freeStrip() }
+    fun retireReader() { if (reading != null) freeStrip() }
     fun freeStrip() {
-        if (conversation != null) { closeConversation(); return }
         val bar = reading?.second ?: meeting ?: audioAttachment ?: return
         reading?.first?.stop()
         audioAttachment?.close()

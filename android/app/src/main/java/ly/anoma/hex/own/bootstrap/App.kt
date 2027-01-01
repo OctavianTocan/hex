@@ -13,6 +13,7 @@ class App : Application() {
         Crashes.guard("settings-file", Unit) { SettingsFile.recover(this) }
         KeyboardStats.attach(noBackupFilesDir)
         MeetingLink.start(this)
+        KeyLook(this).retireTools()
         BarTool.bringMeeting(this)
         OneModel.start(this)
         // Older versions could enable the recognizer solely for Android's assistant role.

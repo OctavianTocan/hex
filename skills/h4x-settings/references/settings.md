@@ -51,7 +51,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
 | `top_bar.tools` | `true` or `false` | `true` |  |
-| `top_bar.order` | a list, in order, of `"emoji"`, `"edit"`, `"clipboard"`, `"meeting"`, `"names"`, `"grammar"`, `"rewrite"`, `"read"`, `"theme"`, `"settings"`, `"one_handed"`, `"paste"`, `"private"`, `"annotate"`, `"undo"`, `"audio_attachment"`, `"walkie"`. What is left out is hidden |  |  |
+| `top_bar.order` | a list, in order, of `"emoji"`, `"edit"`, `"clipboard"`, `"meeting"`, `"names"`, `"grammar"`, `"rewrite"`, `"read"`, `"theme"`, `"settings"`, `"one_handed"`, `"paste"`, `"private"`, `"annotate"`, `"undo"`, `"audio_attachment"`. What is left out is hidden |  |  |
 | `top_bar.tools_between_words` | `true` or `false` | `false` |  |
 | `top_bar.clipboard_keys` | `true` or `false` | `false` |  |
 | `top_bar.microphone_left` | `true` or `false` | `false` |  |

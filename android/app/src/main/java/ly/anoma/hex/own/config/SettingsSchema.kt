@@ -60,10 +60,10 @@ internal sealed class Takes {
         override fun shown(stored: Any?) = Toml.write(values.entries.firstOrNull { it.value == stored }?.key ?: byHand[stored] ?: stored ?: "automatic")
     }
     /** A bar's tools: those named are shown, in this order, and the others hidden. */
-    class Order(val names: Map<String, String>) : Takes() {
+    class Order(val names: Map<String, String>, private val retired: Set<String> = emptySet()) : Takes() {
         override val says = "a list, in order, of " + names.keys.joinToString(", ") { "\"$it\"" } + ". What is left out is hidden"
         override fun stored(value: Any): Any {
-            val list = (value as? List<*>)?.map { it as String } ?: throw Refused("needs a list, such as [\"${names.keys.first()}\"]")
+            val list = (value as? List<*>)?.map { it as String }?.filterNot { it in retired } ?: throw Refused("needs a list, such as [\"${names.keys.first()}\"]")
             list.firstOrNull { it !in names }?.let { throw Refused("\"$it\" isn’t one of ${names.keys.joinToString(", ")}") }
             if (list.toSet().size != list.size) throw Refused("names a tool twice")
             return (list.map(names::getValue) + names.filterKeys { it !in list }.values.map { "-$it" }).joinToString(",")
@@ -176,7 +176,7 @@ internal object SettingsSchema {
 
         // The bars over the keys
         flag("top_bar.tools", TYPING, TypingPreferences.KEYBOARD_TOOLS, true)
-        add(Setting("top_bar.order", LOOK, "tools", Takes.Order(BarTool.entries.associate { plain(it.name) to it.name }), "", now = { BarTool.saved(BarTool.arranged(it)) }))
+        add(Setting("top_bar.order", LOOK, "tools", Takes.Order(BarTool.entries.associate { plain(it.name) to it.name }, retired = setOf("walkie")), "", now = { BarTool.saved(BarTool.arranged(it)) }))
         flag("top_bar.tools_between_words", TYPING, TypingPreferences.TOOLS_BETWEEN_WORDS, false)
         flag("top_bar.clipboard_keys", TYPING, TypingPreferences.CLIPBOARD_KEYS, false)
         flag("top_bar.microphone_left", TYPING, TypingPreferences.HEX_KEY_LEFT, false)

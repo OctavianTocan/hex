@@ -32,7 +32,7 @@ register("keyboard/FloatingPlacement.kt keyboard/FloatingDictation.kt keyboard/F
 register("keyboard/HintLook.kt keyboard/NextKeyRenderer.kt keyboard/NextKey.kt keyboard/KeyboardEngine.kt typing/TypingWord.kt typing/TypingPreferences.kt own/settings/NextKeyPage.kt own/diagnostics/KeyboardStats.kt",
          "compiled visual/tally constraints, independent prediction enumeration, current field and shared renderer source binding", "app/HintCheck.kt; app/Words.kt; next_key_contracts.py; next_key_visual.smt2")
 register("own/config/SettingsSchema.kt own/config/SettingsFile.kt", "compiled concrete settings inventory versus independent generated guide, exact APK catalogs, typed import and failure transitions", "app/SchemaInventory.kt; settings_inventory_contracts.py; app/Settings.kt")
-register("own/speech/PlaybackRules.kt own/speech/PlaybackService.kt own/speech/ReadAloud.kt own/speech/Voicing.kt keyboard/ReadBar.kt keyboard/WalkiePanel.kt own/settings/VoicesPage.kt",
+register("own/speech/PlaybackRules.kt own/speech/PlaybackService.kt own/speech/ReadAloud.kt own/speech/Voicing.kt keyboard/ReadBar.kt own/settings/VoicesPage.kt",
          "compiled foreground-ticket and bounded real PCM progress clocks; source-bound focus, privacy and actual progress obligations", "app/PlaybackCheck.kt; playback_contracts.py; read_playback.smt2")
 register("own/recording/CaptureClock.kt own/recording/RecordingLease.kt own/annotate/AnnotateLook.kt",
          "compiled production recording clock, ink fade and exclusive lease cases", "app/Recording.kt")

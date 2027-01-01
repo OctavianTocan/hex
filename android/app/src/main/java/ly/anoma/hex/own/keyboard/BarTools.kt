@@ -41,11 +41,10 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
     Private(R.drawable.ic_own_private, R.string.own_private, standing = false),
     Annotate(R.drawable.ic_own_annotate, R.string.annotate),
     Undo(R.drawable.ic_undo, R.string.own_tool_undo),
-    AudioAttachment(R.drawable.ic_own_audio_attachment, R.string.audio_attachment, standing = false),
-    Walkie(R.drawable.ic_own_walkie, R.string.walkie_mode, standing = false);
+    AudioAttachment(R.drawable.ic_own_audio_attachment, R.string.audio_attachment, standing = false);
 
     /** It opens in the keys' place or changes them. */
-    val needsKeys get() = this in setOf(Emoji, Edit, Clipboard, Grammar, Rewrite, Read, AudioAttachment, Walkie, OneHanded)
+    val needsKeys get() = this in setOf(Emoji, Edit, Clipboard, Grammar, Rewrite, Read, AudioAttachment, OneHanded)
 
     companion object {
         /** The ones that would do something now, also those taken out of the bar if [all]. [compact]: the bar stands without
@@ -60,7 +59,6 @@ internal enum class BarTool(val icon: Int, val title: Int, val standing: Boolean
                 Rewrite -> !compact && !ime.engine.secure && (Language.able || PhoneWriter.ready(ime))
                 Read -> !compact && ime.engine.mayReadAloud
                 AudioAttachment -> !compact && ly.anoma.hex.keyboard.AudioAttachmentBar.allowed(ime)
-                Walkie -> !compact && ly.anoma.hex.keyboard.WalkiePanel.allowed(ime)
                 Theme, Settings, Private, Meeting, Annotate -> true
                 OneHanded -> !compact && HandColumn.reachable(ime)
                 Paste -> ime.hasClipboard()
@@ -110,7 +108,6 @@ internal fun KeyboardView.use(tool: BarTool, ime: HexKeyboard) {
         BarTool.Rewrite -> openRewriting(direct = !menu)
         BarTool.Read -> { closeMenu(); readAloud() }
         BarTool.AudioAttachment -> { closeMenu(); recordAudioAttachment() }
-        BarTool.Walkie -> { closeMenu(); openConversation() }
         BarTool.OneHanded -> {
             closeMenu()
             val look = KeyLook(ime)
