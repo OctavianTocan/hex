@@ -54,7 +54,8 @@ internal enum class KeyFont(val title: String?, private val file: Int, private v
     // Actual open-license alternatives explicitly designed for a similar
     // system-font role; installed only on explicit request.
     PublicSans("Public Sans", 0, download = FontDownload.PublicSans),
-    OpenRunde("Open Runde", 0, weights = 400..700, download = FontDownload.OpenRunde);
+    OpenRunde("Open Runde", 0, weights = 400..700, download = FontDownload.OpenRunde),
+    CalSansTextUI("Cal Sans Text UI", 0, weights = 400..700, download = FontDownload.CalSansTextUI);
 
     /** The weights to choose from, in hundreds: those the font really draws differently. */
     val choices: List<Int> get() = if (bold != 0) listOf(400, 700) else (100..900 step 100).filter { it in weights }
@@ -82,7 +83,7 @@ internal enum class KeyFont(val title: String?, private val file: Int, private v
     }
 
     companion object {
-        val phoneChoices = listOf(PublicSans,OpenRunde)
+        val phoneChoices = listOf(PublicSans,OpenRunde,CalSansTextUI)
         /** One typeface per bundled file and weight, as before. Downloaded faces have their own cache. */
         private val made = HashMap<Triple<Int,SmartFont?,Int>,Typeface>()
     }

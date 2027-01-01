@@ -167,6 +167,7 @@ private fun FontRow(font: KeyFont, selected: Boolean, status: FontStatus, choose
     val metadata = when (font) {
         KeyFont.PublicSans -> stringResource(R.string.fonts_public_sans)
         KeyFont.OpenRunde -> stringResource(R.string.fonts_open_runde)
+        KeyFont.CalSansTextUI -> stringResource(R.string.fonts_cal_sans)
         else -> font.smart?.let { stringResource(it.note) } ?: stringResource(R.string.fonts_weight_count, font.choices.size)
     }
     val state = when (status) {

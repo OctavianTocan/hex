@@ -6,6 +6,7 @@
     <string name="fonts_smart">Tipografías inteligentes</string>
     <string name="fonts_public_sans">Texto · variable 100–900 · v2.001</string>
     <string name="fonts_open_runde">Redondeada · cuatro grosores · v1.0.1</string>
+    <string name="fonts_cal_sans">Texto para interfaces · variable 400–700 · v2.020</string>
     <string name="fonts_weight_count">Grosores disponibles: %1$d</string>
     <string name="fonts_installed">Disponible sin conexión</string>
     <string name="fonts_download_size">Descargar · %1$s</string>

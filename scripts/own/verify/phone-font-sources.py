@@ -53,22 +53,22 @@ def main():
     page = read('own/appearance/AppearancePage.kt')
     backend = read('speech/ModelStore.kt')
     # Each supported face is an actual pinned immutable font, not a substitute.
-    assets = [('font_publicsans.ttf',None),('font_openrunde_regular.otf',400),('font_openrunde_medium.otf',500),('font_openrunde_semibold.otf',600),('font_openrunde_bold.otf',700)]
+    assets = [('font_publicsans.ttf',(100,900)),('font_calsanstextui.ttf',(400,700)),('font_openrunde_regular.otf',400),('font_openrunde_medium.otf',500),('font_openrunde_semibold.otf',600),('font_openrunde_bold.otf',700)]
     glyphs = set('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789áéíóúüñÁÉÍÓÚÜÑ¡¿ ')
     for name, weight in assets:
         data, tables, has, u16, u32 = sfnt(base / name)
         sha = hashlib.sha256(data).hexdigest()
         assert sha in pinned and f'{len(data)}L' in pinned, name
         assert all(has(ord(char)) for char in glyphs), (name, [char for char in glyphs if not has(ord(char))])
-        if weight is None:
+        if isinstance(weight,tuple):
             axis = tables['fvar'][0]
             axes = axis + u16(axis + 4)
-            assert data[axes:axes + 4] == b'wght' and (u32(axes + 4) >> 16) == 100 and (u32(axes + 12) >> 16) == 900
+            assert data[axes:axes + 4] == b'wght' and (u32(axes + 4) >> 16) == weight[0] and (u32(axes + 12) >> 16) == weight[1]
         else:
             assert u16(tables['OS/2'][0] + 4) == weight
         print(f'{name}: {len(data)} bytes, SHA-256 {sha}, {len(glyphs)}/{len(glyphs)} keyboard/Spanish glyphs')
     # Exact ownership and UI contracts: source inspection, not proof of Android execution.
-    assert len(re.findall(r'FontDownload\.(PublicSans|OpenRunde)\)', registry)) == 2
+    assert len(re.findall(r'FontDownload\.(PublicSans|OpenRunde|CalSansTextUI)\)', registry)) == 3
     assert 'private val resumeInForeground: Boolean = true' in backend
     assert 'resumeInForeground = false' in pinned and 'onReady = { FontAvailability.changed() }' in pinned
     assert pinned.count('it.store.download(context)') == 1 and picker.count('font.download.download(context)') == 1
@@ -85,7 +85,7 @@ def main():
     assert en.keys() == es.keys()
     assert all(re.findall(r'%\d+\$[ds]|%%', en[k]) == re.findall(r'%\d+\$[ds]|%%', es[k]) for k in en)
     assert set(re.findall(r'R.string.(fonts_\w+|phone_fonts_\w+)', picker)) <= en.keys()
-    assert all((root / 'android/app/src/main/assets/licenses' / name).read_bytes() == (base / name).read_bytes() for name in ('open-runde-ofl.txt','public-sans-license.md','public-sans-ofl.txt'))
+    assert all((root / 'android/app/src/main/assets/licenses' / name).read_bytes() == (base / name).read_bytes() for name in ('open-runde-ofl.txt','public-sans-license.md','public-sans-ofl.txt','cal-sans-ofl.txt'))
     for suffix in ('ttf','otf'):
         for file in (root / 'android/app/src/main').glob(f'**/*.{suffix}'):
             assert file.name not in {name for name, _ in assets}

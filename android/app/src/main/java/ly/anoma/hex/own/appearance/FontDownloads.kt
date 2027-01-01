@@ -30,7 +30,7 @@ private fun runde(weight: Int, style: String, bytes: Long, sha: String) =
     FontFile(weight,"open-runde-v1_0_1-$weight",bytes,sha,
         "https://raw.githubusercontent.com/lauridskern/open-runde/8a3edbe533846f88799a59aa0a77654fcc6c6b8a/src/desktop/OpenRunde-$style.otf","otf")
 
-/** Two independently selectable real fonts. The selected family is not
+/** Independently selectable real fonts. The selected family is not
  * committed until all of its advertised faces are verified and Android can
  * actually open them. Never download at startup merely because a saved
  * selection or an unavailable catalogue row exists. */
@@ -41,7 +41,10 @@ internal enum class FontDownload(val version: String,val files: List<FontFile>) 
         runde(500,"Medium",323716L,"163b5e80e397da746081f94ee0a2314d17d256f2ee4a06998f48ce372b56f056"),
         runde(600,"Semibold",315896L,"39d6c706cfbb9cad2a7ea2bfdbe12c4384185d8625a21208a39cbdfe1ea1790c"),
         runde(700,"Bold",314868L,"995f115d11590c73ed95cd58bf12db0417f8757986d95c9be773faf1583310fd")
-    ));
+    )),
+    CalSansTextUI("2.020",listOf(FontFile(null,"cal-sans-text-ui-v2_020",283300L,
+        "0d08e281e7980581dd95c6b28985f8aeb78700a1c9ae9d0768b6ef087e6932c7",
+        "https://raw.githubusercontent.com/calcom/sans/7529124c86c5f94f57f95455b87f5104fc2295c2/fonts/calsans-google-fonts-text-ui/variable/CalSansTextUI%5Bwght%5D.ttf","ttf")));
 
     val bytes get() = files.sumOf { it.store.size }
     fun present(context: Context) = files.all { it.store.installed(context) != null }

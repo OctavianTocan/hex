@@ -166,3 +166,6 @@ Open Runde v1.0.1 by lauridskern, rounded Inter, from https://github.com/laurids
 at 8a3edbe533846f88799a59aa0a77654fcc6c6b8a. SIL OFL 1.1: open-runde-ofl.txt.
 The original unmodified public font files are installed only upon explicit selection.
 Neither family is Apple's San Francisco.
+Cal Sans Text UI (v2.020) by The Cal Sans Project Authors, from https://github.com/calcom/sans at
+7529124c86c5f94f57f95455b87f5104fc2295c2. SIL OFL 1.1: cal-sans-ofl.txt.
+The original Text UI variable font is installed only on explicit selection; it is not Apple's font.
