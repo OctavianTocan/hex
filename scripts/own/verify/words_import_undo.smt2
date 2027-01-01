@@ -1,0 +1,30 @@
+; Local strict row acceptance: split recognizes exactly one-letter t/r
+; followed by tab and one/two payload fields. Direct code uses same tag,
+; first tab position, exact subsequent delimiter count. Actual Kotlin
+; replay checks all UTF16 positions, escaped fields and malformed headers.
+(set-logic QF_LIA)
+(declare-const size Int)
+(declare-const firstTab Int)
+(declare-const tabs Int)
+(declare-const tagT Bool)
+(declare-const tagR Bool)
+(assert (and (>= size 0) (>= tabs 0) (<= tabs size) (not (and tagT tagR))))
+(assert (=> (> tabs 0) (and (>= firstTab 0) (< firstTab size))))
+(assert (=> (= tabs 0) (= firstTab (- 1))))
+(define-fun splitValid () Bool (and (= firstTab 1) (or (and tagT (= tabs 1)) (and tagR (= tabs 2)))))
+(define-fun directValid () Bool (and (>= size 2) (= firstTab 1) (ite tagT (= tabs 1) (and tagR (= tabs 2)))))
+(push)
+(assert (distinct splitValid directValid))
+(check-sat)
+(pop)
+(push)
+(assert (= size 0))
+(assert directValid)
+(check-sat)
+(pop)
+; Negative control: tolerating a trailing empty row changes strict rejection.
+(push)
+(assert (= size 0))
+(assert (not directValid))
+(check-sat)
+(pop)

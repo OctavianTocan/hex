@@ -24,31 +24,53 @@ internal object WordsText {
      * either end. */
     fun line(text: String): String {
         val composed = Normalizer.normalize(text, Normalizer.Form.NFC)
-        val out = StringBuilder(composed.length)
-        var gap = false
+        var out: StringBuilder? = null
+        var gapStart = -1
         var i = 0
         while (i < composed.length) {
+            val start = i
             val cp = composed.codePointAt(i)
             i += Character.charCount(cp)
-            if (white(cp)) { gap = true; continue }
-            if (gap && out.isNotEmpty()) out.append(' ')
-            gap = false
-            out.appendCodePoint(cp)
+            if (white(cp)) {
+                if (gapStart < 0) gapStart = start
+                continue
+            }
+            if (gapStart >= 0) {
+                val canonical = gapStart > 0 && start - gapStart == 1 && composed[gapStart] == ' '
+                if (!canonical) {
+                    val result = out ?: StringBuilder(composed.length).append(composed, 0, gapStart).also { out = it }
+                    if (result.isNotEmpty()) result.append(' ')
+                } else out?.append(' ')
+                gapStart = -1
+            }
+            out?.appendCodePoint(cp)
         }
-        return out.toString()
+        // Already-clean text is the normalized string itself. A trailing
+        // whitespace run is excluded without copying an otherwise clean prefix.
+        return out?.toString() ?: if (gapStart < 0) composed else composed.substring(0, gapStart)
     }
 
     /** A replacement's output keeps its spaces: composed, and CR LF or a lone CR made LF. */
     fun output(text: String) = Normalizer.normalize(text, Normalizer.Form.NFC).replace("\r\n", "\n").replace('\r', '\n')
 
+    private inline fun anyCodePoint(text: String, predicate: (Int) -> Boolean): Boolean {
+        var index = 0
+        while (index < text.length) {
+            val cp = text.codePointAt(index)
+            if (predicate(cp)) return true
+            index += Character.charCount(cp)
+        }
+        return false
+    }
+
     /** Hidden characters in a cleaned line: any control character, or one of the invisible ones. */
-    fun lineHidden(text: String) = text.codePoints().anyMatch { control(it) || invisible(it) }
+    fun lineHidden(text: String) = anyCodePoint(text) { control(it) || invisible(it) }
 
     /** Hidden characters in a cleaned output, which may keep line feeds and tabs. */
-    fun outputHidden(text: String) = text.codePoints().anyMatch { (control(it) && it != 0x0A && it != 0x09) || invisible(it) }
+    fun outputHidden(text: String) = anyCodePoint(text) { (control(it) && it != 0x0A && it != 0x09) || invisible(it) }
 
     /** At least one code point in general category L or N. */
-    fun hasLetterOrDigit(text: String) = text.codePoints().anyMatch { letterOrDigit(it) }
+    fun hasLetterOrDigit(text: String) = anyCodePoint(text, ::letterOrDigit)
 
     fun letterOrDigit(cp: Int) = when (Character.getType(cp).toByte()) {
         Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER, Character.MODIFIER_LETTER,
@@ -65,7 +87,7 @@ internal object WordsText {
     fun key(text: String) = text.lowercase(Locale.ROOT).replace('ς', 'σ')
 
     /** Empty, or nothing but whitespace: a deletion, which phones can't keep yet. */
-    fun blank(text: String) = text.codePoints().allMatch(::white)
+    fun blank(text: String) = !anyCodePoint(text) { !white(it) }
 
     /** A phone's term key: composed, lowercased as [key], letters and digits only, so "Next.js" is "NextJS". */
     fun termKey(text: String): String {
