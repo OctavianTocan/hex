@@ -253,6 +253,9 @@ internal object SettingsSchema {
         flag("hardware_keyboard.keep_keys", MOVES, "fullKeys", false, "Shows the whole keyboard beside a physical one")
         flag("hardware_keyboard.hold_to_talk", TYPING, TypingPreferences.HARDWARE_SHORTCUT_HOLD, false)
 
+        number("recorder.compact_width", RecorderLook.FILE, "width", Takes.Number(RecorderLook.WIDTH, "dp"), RecorderLook.DEFAULT)
+        number("recorder.opacity", RecorderLook.FILE, "opacity", percent(RecorderLook.OPACITY), 100)
+
         // Looks
         choice("look.theme", "own.theme", "id", Takes.Choice(Themes.plain(c).associate { it.id to it.id }), GoogleThemes.PHONE)
         choice("look.shade", "own.theme", "shade", numbered<Shade>(), Shade.Automatic.ordinal)
@@ -353,6 +356,10 @@ internal object SettingsSchema {
         flag("voice.floating_control", MOVES, "floatingVoice", false, "Show one optional floating microphone instead of the idle bar mic; hold and drag to move")
         number("voice.floating_size", MOVES, "floatingSize", percent(FloatingLook.SIZE), FloatingLook.DEFAULT_SIZE, "Explicit floating body size; touch targets stay at least 48dp")
         number("voice.floating_width", MOVES, "floatingWidth", percent(FloatingLook.WIDTH), FloatingLook.DEFAULT_WIDTH, "Active floating dictation width; collapsed-bar pinch stays independent")
+        number("voice.floating_rail_height", MOVES, "floatingRailHeight", Takes.Number(FloatingLook.RAIL_HEIGHT, "dp"), FloatingLook.DEFAULT_RAIL_HEIGHT, "Visual height inside independent 48dp touch targets")
+        number("voice.floating_rail_text", MOVES, "floatingRailText", percent(FloatingLook.TEXT_SIZE), 100)
+        choice("voice.floating_rail_shape", MOVES, "floatingRailShape", named<FloatingRailShape>(), FloatingRailShape.Capsule.name)
+        flag("voice.floating_rail_transition", MOVES, "floatingRailTransition", true)
         number("voice.floating_opacity", MOVES, "floatingOpacity", percent(FloatingLook.OPACITY), FloatingLook.DEFAULT_OPACITY, "Floating microphone and undocked collapsed bar surface opacity; labels and icons stay opaque")
         flag("live_text.enabled", MOVES, "liveWords", true)
         choice("live_text.style", MOVES, "liveStyle", options("rise", "fade", "float", "pop", "drift", "plain"), 0)

@@ -15,7 +15,7 @@ internal object FloatingCheck {
                 val side = FloatingLook.side(size, !idle); val height = FloatingLook.height(size, !idle)
                 val minimum = FloatingLook.minimum(size, !idle); val wanted = FloatingLook.wanted(size, width, !idle)
                 val box = anchor.fit(area, wanted, height, minimum); boxes++
-                check(side >= 48 && height >= 52 && wanted >= minimum)
+                check(side >= 48 && height >= 48 && wanted >= minimum)
                 if (w < minimum || h < height) { check(box == null); continue }
                 val b = checkNotNull(box)
                 check(b.x >= x && b.y >= y && b.x + b.w <= x + w && b.y + b.h <= y + h)
@@ -74,7 +74,7 @@ internal object FloatingCheck {
         }
         check(FloatingLook.holdWait(200) == 200L && FloatingLook.holdWait(500) == 300L && FloatingLook.holdWait(1200) == 1200L)
         for (size in FloatingLook.SIZE) for (width in FloatingLook.WIDTH) {
-            check(FloatingLook.height(size, true) == 52 && FloatingLook.side(size, true) == 48)
+            check(FloatingLook.height(size, true) == 48 && FloatingLook.side(size, true) == 48)
             check(FloatingLook.minimum(size, true) == 144)
             check(FloatingLook.wanted(size, width, true) == FloatingLook.wanted(100, width, true))
         }
@@ -117,6 +117,6 @@ internal object FloatingCheck {
         val restored=checkNotNull(held.draft).fit(vp.screen,177,192,177)!!
         check(abs(restored.y-start.y)<=3)
         check(held.up(500,threshold) is FloatingDrag.Release.Save)
-        println("$boxes actual size/anchor boxes, $viewports safe-display/legacy viewport placements, $gestures independent-oracle tap/hold/move/cancel orders, six phase/actual-surface states; fixed active 52dp/48dp, accessibility hold and cross-keyboard witness; 0 broken")
+        println("$boxes actual size/anchor boxes, $viewports safe-display/legacy viewport placements, $gestures independent-oracle tap/hold/move/cancel orders, six phase/actual-surface states; fixed active 48dp/48dp, accessibility hold and cross-keyboard witness; 0 broken")
     }
 }

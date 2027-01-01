@@ -165,7 +165,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         val viewport = FloatingViewport.of(PillPlacement.Area(bounds.left, bounds.top, bounds.width(), bounds.height()),
             FloatingInsets(maxOf(bars.left, root?.left ?: 0), maxOf(bars.top, root?.top ?: 0),
                 maxOf(bars.right, root?.right ?: 0), maxOf(bars.bottom, root?.bottom ?: 0)),
-            PillPlacement.Area(where[0], where[1], host.width, host.height), dp(8), dp(4), dp(24), dp(52))
+            PillPlacement.Area(where[0], where[1], host.width, host.height), dp(8), dp(4), dp(24), dp(48))
         // A geometry change retires an unfinished pointer sequence rather than saving a coordinate in a different viewport.
         if (area != null && area != viewport.screen && pressed != null) cancelGesture()
         val size = moves.floatingSize

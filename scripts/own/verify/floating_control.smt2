@@ -31,7 +31,7 @@
 ; Compact active geometry is independent of idle scaling.
 (declare-const idleSizeA Int)(declare-const idleSizeB Int)(declare-const activeHeightA Int)(declare-const activeHeightB Int)
 (assert (and (<= 100 idleSizeA) (<= idleSizeA 200) (<= 100 idleSizeB) (<= idleSizeB 200)))
-(assert (and (= activeHeightA 52) (= activeHeightB 52)))
+(assert (and (= activeHeightA 48) (= activeHeightB 48)))
 (push)(assert (or (not (= activeHeightA activeHeightB)) (< activeHeightA 48)))(check-sat)(pop)
 ; A normalized full-display bottom anchor allows placement in the keyboard, without crossing safe nav.
 (declare-const displayHeight Int)(declare-const systemBottom Int)(declare-const hostTop Int)

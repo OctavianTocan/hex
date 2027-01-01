@@ -50,26 +50,27 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
     val dpi get()=context.resources.configuration.densityDpi
     val screen:Rect get()=windows.safeDisplay(context,null,maximum=true).bounds
     private val look=AnnotateLook(service)
+    private val recorderLook=RecorderLook(service)
     private var pinNumber=0
     private val sheet=AnnotateSheet(context)
     private var turned=Rect()
     private var opened=false
-    private val dock=RecorderDock(context,R.string.annotate_recording,clock,told::paused,told::pause,told::stop,told::cancel)
+    private val dock=RecorderDock(context,R.string.annotate_recording,clock,told::paused,told::pause,told::stop,told::cancel,statusTitle={if(sheet.ink!=null)R.string.annotate_pen_away else R.string.annotate_recording})
     private val penIcon=ImageView(context).apply {setImageResource(R.drawable.ic_own_annotate)}
-    private val pen=barKey(context,penIcon,VoiceShape.Scallop) {out(sheet.ink==null)}
+    private val pen=barKey(context,penIcon,VoiceShape.Scallop) {out(sheet.ink==null);dock.collapse()}
     private fun label(action:()->Unit)=TextView(context).apply {
         useInter(550);textSize=13f;includeFontPadding=false;setTextColor(context.hexColor(R.color.ink));gravity=Gravity.CENTER;minHeight=dp(44)
         background=GradientDrawable().apply{setColor(context.hexColor(R.color.key));cornerRadius=dp(16).toFloat()}
         setPadding(dp(6),0,dp(6),0);isFocusable=true;setOnClickListener{action()}
     }
-    private val mode=label {val current=look.style;look.style=current.copy(mode=InkMode.entries[(current.mode.ordinal+1)%InkMode.entries.size]);choices()}
-    private val color=label {val current=look.style;val at=InkStyle.COLORS.indexOf(current.color);look.style=current.copy(color=InkStyle.COLORS[(at+1)%InkStyle.COLORS.size]);choices()}
-    private val widthPick=label {val current=look.style;val at=InkStyle.WIDTHS.indexOf(current.thickness);look.style=current.copy(thickness=InkStyle.WIDTHS[(at+1)%InkStyle.WIDTHS.size]);choices()}
-    private val undo=barKey(context,ImageView(context).apply{setImageResource(R.drawable.ic_undo)},VoiceShape.Square) {sheet.ink?.undo()}.apply{contentDescription=context.getString(R.string.own_tool_undo)}
-    private val clear=barKey(context,ImageView(context).apply{setImageResource(R.drawable.ic_delete)},VoiceShape.Square){sheet.ink?.clear()}.apply{contentDescription=context.getString(R.string.annotate_clear_canvas)}
-    private val subtitles=label { look.subtitles=!look.subtitles;told.subtitles(look.subtitles);caption("");choices() }
+    private val mode=label {val current=look.style;look.style=current.copy(mode=InkMode.entries[(current.mode.ordinal+1)%InkMode.entries.size]);choices();dock.collapse()}
+    private val color=label {val current=look.style;val at=InkStyle.COLORS.indexOf(current.color);look.style=current.copy(color=InkStyle.COLORS[(at+1)%InkStyle.COLORS.size]);choices();dock.collapse()}
+    private val widthPick=label {val current=look.style;val at=InkStyle.WIDTHS.indexOf(current.thickness);look.style=current.copy(thickness=InkStyle.WIDTHS[(at+1)%InkStyle.WIDTHS.size]);choices();dock.collapse()}
+    private val undo=barKey(context,ImageView(context).apply{setImageResource(R.drawable.ic_undo)},VoiceShape.Square) {sheet.ink?.undo();dock.collapse()}.apply{contentDescription=context.getString(R.string.own_tool_undo)}
+    private val clear=barKey(context,ImageView(context).apply{setImageResource(R.drawable.ic_delete)},VoiceShape.Square){sheet.ink?.clear();dock.collapse()}.apply{contentDescription=context.getString(R.string.annotate_clear_canvas)}
+    private val subtitles=label { look.subtitles=!look.subtitles;told.subtitles(look.subtitles);caption("");choices();dock.collapse() }
     private val caption=TextView(context).apply {
-        useInter(500);textSize=14f;includeFontPadding=false;setTextColor(context.hexColor(R.color.ink));maxLines=3;ellipsize=TextUtils.TruncateAt.END
+        useInter(500);textSize=14f;includeFontPadding=false;setTextColor(context.hexColor(R.color.ink));maxLines=2;ellipsize=TextUtils.TruncateAt.END
         setPadding(dp(12),dp(8),dp(12),dp(8));accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
         background=GradientDrawable().apply{setColor(context.hexColor(R.color.key));cornerRadius=dp(16).toFloat()};visibility=View.GONE
     }
@@ -80,16 +81,17 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
         visibility=View.GONE
     }
     private val tools=LinearLayout(context).apply {
+        visibility=View.GONE
         gravity=Gravity.CENTER_VERTICAL;addView(pen,LinearLayout.LayoutParams(dp(46),dp(44)))
         addView(subtitles,LinearLayout.LayoutParams(0,dp(44),1f).apply{marginStart=dp(4);marginEnd=dp(4)})
     }
     private val pill=RecordingHandle(context,::move).apply {
         orientation=LinearLayout.VERTICAL;background=GradientDrawable().apply{setColor(context.hexColor(R.color.keyboard));cornerRadius=dp(26).toFloat();setStroke(dp(1),context.hexColor(R.color.rule))}
         addView(dock,LinearLayout.LayoutParams(-1,-2));addView(tools,LinearLayout.LayoutParams(-1,-2));addView(options,LinearLayout.LayoutParams(-1,-2))
-        addView(caption,LinearLayout.LayoutParams(-1,-2).apply{setMargins(dp(5),dp(3),dp(5),dp(5))})
+        addView(caption,LinearLayout.LayoutParams(-1,-2).apply{setMargins(dp(5),dp(3),dp(5),dp(5))});outside={dock.collapse()}
     }
-    private val place=LayoutParams(dp(322),LayoutParams.WRAP_CONTENT,LayoutParams.TYPE_APPLICATION_OVERLAY,
-        LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT).apply {
+    private val place=LayoutParams(dp(recorderLook.width),LayoutParams.WRAP_CONTENT,LayoutParams.TYPE_APPLICATION_OVERLAY,
+        LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT).apply {
         gravity=Gravity.TOP or Gravity.LEFT;title="h4x annotate controls"
     }
     private val turns=object:ComponentCallbacks {
@@ -97,6 +99,11 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
         @Deprecated("Android asks for it")override fun onLowMemory()=Unit
     }
     private val room:()->Unit={pill.post{move(0,0)}}
+    init{dock.compactMode{expanded->
+        tools.visibility=if(expanded)View.VISIBLE else View.GONE
+        options.visibility=if(expanded&&sheet.ink!=null)View.VISIBLE else View.GONE
+        pill.post{move(0,0)}
+    }}
     fun open(){
         try {
             windows.addView(sheet,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT,LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -105,7 +112,7 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
                 else layoutInDisplayCutoutMode=LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 title="h4x annotate sheet"
             })
-            turned=screen;place.x=turned.width()-dp(326);place.y=turned.height()/5;move(0,0)
+            turned=screen;place.x=turned.width()-dp(recorderLook.width+8);place.y=turned.height()/5;move(0,0)
             windows.addView(pill,place);opened=true;context.registerComponentCallbacks(turns);AnnotateLink.heard+=room
             told.subtitles(look.subtitles);caption("");choices();pill.post{move(0,0)}
         }catch(fault:RuntimeException){close();throw fault}
@@ -118,12 +125,13 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
     fun present()=opened&&pill.isAttachedToWindow
     fun state(){if(told.paused())out(false);dock.refresh();choices();caption("")}
     fun caption(words:String){
-        val show=look.subtitles&&!told.paused();caption.visibility=if(show)View.VISIBLE else View.GONE
-        caption.text=if(!show)"" else words.trim().takeLast(420).ifEmpty{context.getString(R.string.annotate_subtitles_wait)}
+        val text=words.trim().takeLast(420);val show=look.subtitles&&!told.paused()&&text.isNotEmpty();caption.visibility=if(show)View.VISIBLE else View.GONE
+        caption.text=if(show)text else ""
         pill.post{move(0,0)}
     }
     private fun choices(){
         val style=look.style
+        dock.indicator(if(sheet.ink!=null)R.drawable.ic_own_annotate else null)
         mode.setText(when(style.mode){InkMode.Permanent->R.string.annotate_ink_permanent;InkMode.Fade->R.string.annotate_ink_fade;InkMode.Laser->R.string.annotate_ink_laser;InkMode.Pin->R.string.annotate_ink_pin})
         mode.maxLines=2;mode.contentDescription=mode.text
         color.text="●";color.setTextColor(style.color);color.textSize=23f;color.contentDescription=context.getString(R.string.annotate_color)+" #"+String.format(java.util.Locale.ROOT,"%06X",style.color and 0xffffff)
@@ -136,15 +144,17 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
         val keep=now&&!told.paused()
         if(keep)told.pen(clock())else sheet.ink?.cancelStroke()
         sheet.ink=if(keep)AnnotateInk(screen,density,clock,told,{look.style},{++pinNumber})else null
-        AnnotateLink.draws(sheet.ink);options.visibility=if(keep)View.VISIBLE else View.GONE;choices();pill.post{move(0,0)}
+        AnnotateLink.draws(sheet.ink);options.visibility=if(keep&&dock.expanded)View.VISIBLE else View.GONE;choices();pill.post{move(0,0)}
     }
     private fun move(x:Int,y:Int){
         val metrics=windows.safeDisplay(context,pill,maximum=true);val all=metrics.bounds;val inset=metrics.insets
         val left=inset.left+dp(4);val right=all.width()-inset.right-dp(4);val top=inset.top+dp(4)
-        place.width=minOf(dp(322),(right-left).coerceAtLeast(dp(180)))
+        val oldWidth=place.width;place.width=minOf(dp(if(caption.visibility==View.VISIBLE&&!dock.expanded)maxOf(dock.preferredWidth,222) else dock.preferredWidth),(right-left).coerceAtLeast(dp(1)))
+        if(x==0&&oldWidth!=place.width&&place.x+oldWidth/2>(left+right)/2)place.x+=oldWidth-place.width
+        pill.alpha=recorderLook.opacity/100f
         place.x=(place.x+x).coerceIn(left,(right-place.width).coerceAtLeast(left))
         val bottom=all.height()-maxOf(inset.bottom,AnnotateLink.covered)-dp(4)
-        place.y=(place.y+y).coerceIn(top,(bottom-maxOf(dp(98),pill.height)).coerceAtLeast(top))
+        place.y=(place.y+y).coerceIn(top,(bottom-maxOf(dp(if(dock.expanded)98 else 54),pill.height)).coerceAtLeast(top))
         if(pill.isAttachedToWindow)runCatching{windows.updateViewLayout(pill,place)}.onFailure{close()}
     }
 }
