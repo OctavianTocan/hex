@@ -22,7 +22,8 @@ final class BuddyEffects {
     private static final BuddyArt.Brush WATER_BEAD=BuddyArt.Brush.radial(-.30f,-.28f,1.30f,0xffecfaff,0xff79d3fa,0xff2a99e0,0xff287ebd);
     private static final BuddyArt.Brush GREEN_FILL=BuddyArt.Brush.radial(-.21f,-.31f,1.3f,GREEN_LIGHT,GREEN,GREEN_DARK);
     private static final BuddyArt.Brush SPELL_FILL=BuddyArt.Brush.radial(-.23f,-.28f,1.3f,SPELL_LIGHT,SPELL,SPELL_DARK);
-    private static final BuddyArt.Brush SPELL_PUFF=BuddyArt.Brush.radial(-.13f,-.21f,1.3f,0xffe6d5ff,0xffa788e5,0x55967ad7,0x00967ad7);
+    private static final BuddyArt.Brush SPELL_PUFF=BuddyArt.Brush.radial(-.12f,-.17f,1.12f,0xffbda7ed,0xff9672dc,0xf08e67d4,0x80916bd3,0x00916bd3);
+    private static final BuddyArt.Brush SPELL_HEAD=BuddyArt.Brush.radial(-.12f,-.18f,1.08f,0xfff0e7ff,0xffd5c3f6,0xa69b83d8,0x389b83d8,0x009b83d8);
     private static final BuddyArt.Brush SPELL_HALO=BuddyArt.Brush.radial(0,0,1.0f,0x99eee4ff,0x44d9c6ff,0x00c5aaff);
     private static final BuddyArt.Brush HONEY_FILL=BuddyArt.Brush.radial(-.28f,-.35f,1.42f,0xffffefb0,HONEY,0xffe6a439);
 
@@ -154,7 +155,7 @@ final class BuddyEffects {
         switch(kind){
             case CORAL:inkBloom(c,x,y,r*1.12f,b.seed,a);break;
             case RIPPLE:
-                c.ovalStroke(x,y,r*1.04f,r*.62f,0xff286da8,r*.16f,a*.94f);c.ovalStroke(x,y,r*.58f,r*.32f,WATER_LIGHT,r*.17f,a*.96f);
+                c.ovalStroke(x,y,r*1.04f,r*.62f,0xff286da8,r*.16f,a*.94f);c.ovalStroke(x,y,r*.58f,r*.32f,0xff71bee9,r*.17f,a*.94f);
                 c.dot(x+r*.51f,y-r*.61f,r*.19f,WATER,a*.88f);break;
             case HOPS:greenMark(c,x,y,r,b.seed,a);break;
             case NIMBUS:
@@ -341,9 +342,13 @@ final class BuddyEffects {
     void frogTongue(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight,float forcedReach,float curlWeight){
         float reach=forcedReach>=0?forcedReach:frogReach(age);if(reach<.02f)return;
         float ex=b.x,ey=b.y,dx=ex-sx,dy=ey-sy,len=Math.max(1,length(dx,dy));
-        float bend=(b.seed%2==0?1:-1)*r*(.32f+.40f*sin(reach*PI));
-        float c1x=mix(sx,ex,.08f),c1y=sy+r*.79f;
-        float c2x=mix(sx,ex,.57f)-dy/len*bend,c2y=mix(sy,ey,.64f)+dx/len*bend;
+        // On the tiny demonstration card the tongue really travels
+        // diagonally from the mouth, with a much smaller bowed middle.
+        // The tall keyboard uses the existing safe downward strip exit.
+        boolean miniature=keyTop<=0;
+        float bend=(b.seed%2==0?1:-1)*r*((miniature?.12f:.32f)+(miniature?.15f:.40f)*sin(reach*PI));
+        float c1x=mix(sx,ex,miniature?.31f:.08f),c1y=miniature?mix(sy,ey,.36f):sy+r*.79f;
+        float c2x=mix(sx,ex,miniature?.68f:.57f)-dy/len*bend,c2y=mix(sy,ey,.64f)+dx/len*bend;
         // Curl only below the mouth, then shrink into it. The paired source
         // showed our previous recoil could lift the pink tip over an eye.
         float curl=age>FROG_HOLD||forcedReach>=0?curlWeight*(1-reach)*reach*r*1.55f:0f;
@@ -519,27 +524,23 @@ final class BuddyEffects {
             for(int i=0;i<puffs;i++){
                 float slot=i/(float)(puffs-1),q=mix(tail,head,slot);
                 float reveal=smooth((age+8-i*2.7f)/26f);
-                float radius=r*(.105f+.27f*slot)*reveal;
+                float radius=r*(.11f+.29f*slot)*reveal;
                 if(radius<.01f)continue;
                 // The little wisps drift off the trail by a few pixels as
                 // they dissipate; the hand and landing endpoints remain fixed.
                 float drift=r*.14f*sin(slot*PI*2f+age/82f)*sin(slot*PI)*smooth(age/70f);
                 float x=route.x(q)+normalX*drift,y=route.y(q)+normalY*drift;
                 float landingFade=1-smooth((age-strike)/62f);
-                float fade=release*(.55f+.40f*slot)*reveal*(1-slot*.85f*(1-landingFade));
+                float fade=release*(.66f+.34f*slot)*reveal*(1-slot*.85f*(1-landingFade));
                 if(i==puffs-1){
                     c.save();c.translate(x,y);c.scale(radius*1.22f,radius*1.22f);
-                    c.oval(0,0,1,1,SPELL_HALO,fade);c.ovalSolid(0,0,.68f,.65f,0xffdacaf9,fade*.90f);
-                    c.ovalStroke(0,0,.68f,.65f,SPELL_DARK,.072f,fade*.42f);c.restore();
+                    c.oval(0,0,1,1,SPELL_HEAD,fade);c.restore();
                 }else{
                     c.save();c.translate(x,y);c.scale(radius,radius);
-                    // A slightly deeper violet core and pale edge remain legible on a
-                    // lavender glass/bare keyboard without a neutral backing plate.
-                    c.oval(0,0,1,1,SPELL_PUFF,fade);c.ovalSolid(0,0,.67f,.64f,0xff9776d7,fade*.88f);
-                    if(radius>=r*.20f){
-                        c.ovalStroke(0,0,.67f,.64f,SPELL_DARK,.075f,fade*.40f);
-                        c.ovalSolid(-.18f,-.21f,.19f,.13f,SPELL_LIGHT,fade*.72f);
-                    }
+                    // A deeper violet core fades into its own translucent edge.
+                    // The reference is soft drifting smoke, not a string of
+                    // outlined glass beads. Gradients preserve contrast without rings.
+                    c.oval(0,0,1,1,SPELL_PUFF,fade);
                     c.restore();
                 }
             }

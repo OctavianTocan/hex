@@ -514,7 +514,9 @@ public final class BuddyMotion {
             b.cutAt==NEVER?-1f:b.cutReach*cut,b.cutAt==NEVER?1f:cut);
     }
     private void waterFromBody(BuddyArt.Surface c,Beat b,float hx,float r,long age,Expression p,float keyTop,float perchLeft,float perchRight,long now){
-        float side=b.x<hx?-1:1,localX=side*.28f,localY=.50f;
+        // The drop squeezes this elastic bead from its lower side; in the
+        // tiny strip keep the departure a little nearer the centre.
+        float side=b.x<hx?-1:1,localX=side*(fullPortrait?.46f:.34f),localY=fullPortrait?.43f:.50f;
         float cut=cutAlpha(b,now);
         effects.splash(c,b,attachmentX(hx,p,localX,localY),
             attachmentY(p,localX,localY),r,age,keyTop,perchLeft,perchRight,b.cutAt==NEVER?-1f:b.cutReach*cut,cut);

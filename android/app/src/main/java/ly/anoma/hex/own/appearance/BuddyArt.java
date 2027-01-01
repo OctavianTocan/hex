@@ -329,9 +329,16 @@ public final class BuddyArt {
             for(int j=0;j<2;j++)c.dot(x+i*(.09f+j*.08f),-.02f+j*.045f,.030f,0xff2f9e53,.42f);
             c.oval(x+i*.14f,-.59f,.037f,.022f,EYE_SHINE,.74f);
         }
-        if(exert>.36f)mouth(c,0,.10f,.66f+exert*.22f,.65f,0xff276d3b);
-        else{
-            detail.reset().m(-.29f,.075f).q(-.04f,.31f,.28f,.075f);c.stroke(detail,0xff28643d,.048f,1);
+        // The animated tongue leaves a clearly rounded little mouth. Fade
+        // the broad frog grin into it continuously, rather than snapping to
+        // a generic smile line as the tongue retracts.
+        float gape=BuddyMath.smooth((exert-.36f)/.48f);
+        if(gape<1){detail.reset().m(-.29f,.075f).q(-.04f,.31f,.28f,.075f);c.stroke(detail,0xff28643d,.048f,1-gape);}
+        if(gape>0){
+            float w=.10f+.12f*gape,h=.035f+.10f*gape;
+            c.ovalSolid(0,.135f,w,h,0xff4a263b,.97f*gape);
+            c.ovalStroke(0,.135f,w,h,0xff6e3d48,.023f,.75f*gape);
+            c.ovalSolid(0,.177f,w*.62f,h*.31f,0xffde7194,.83f*gape);
         }
         c.restore();
     }
