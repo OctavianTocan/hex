@@ -65,9 +65,15 @@ internal object DictationText {
         var previous = IntArray(b.length + 1) { it }
         var row = IntArray(b.length + 1)
         for (i in 1..a.length) {
+            val letter = a[i - 1]
             row[0] = i
-            for (j in 1..b.length) row[j] = minOf(previous[j] + 1, row[j - 1] + 1,
-                previous[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            var left = i; var diagonal = previous[0]
+            for (j in 1..b.length) {
+                val above = previous[j]
+                val value = minOf(above + 1, left + 1, diagonal + if (letter == b[j - 1]) 0 else 1)
+                row[j] = value
+                left = value; diagonal = above
+            }
             val swap = previous; previous = row; row = swap
         }
         return previous[b.length]
