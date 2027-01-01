@@ -7,7 +7,6 @@ import android.service.textservice.SpellCheckerService
 import android.view.textservice.SentenceSuggestionsInfo
 import android.view.textservice.SuggestionsInfo
 import android.view.textservice.TextInfo
-import android.view.textservice.TextServicesManager
 import ly.anoma.hex.typing.ImportedWords
 import ly.anoma.hex.typing.PersonalWords
 import ly.anoma.hex.typing.TypingModel
@@ -94,9 +93,6 @@ class SpellService : SpellCheckerService() {
         fun offer(context: Context, on: Boolean) = context.packageManager.setComponentEnabledSetting(component(context),
             if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
             PackageManager.DONT_KILL_APP)
-        fun chosen(context: Context) = runCatching {
-            val manager = context.getSystemService(TextServicesManager::class.java)
-            manager.isSpellCheckerEnabled && manager.currentSpellCheckerInfo?.packageName == context.packageName
-        }.getOrDefault(false)
+        fun chosen(context: Context) = SystemSpelling.ownChosen(context)
     }
 }

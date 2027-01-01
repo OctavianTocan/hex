@@ -1,9 +1,12 @@
 package ly.anoma.hex.own
 
 import android.content.Context
+import android.os.Build
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.view.textservice.SentenceSuggestionsInfo
+import android.view.textservice.SpellCheckerInfo
 import android.view.textservice.SpellCheckerSession
 import android.view.textservice.SuggestionsInfo
 import android.view.textservice.TextInfo
@@ -67,27 +70,59 @@ internal class SystemSpelling private constructor(private val done: (List<Gramma
         fun turn(context: Context, on: Boolean) = prefs(context).edit { putBoolean(KEY, on) }
         const val KEY = "askSystemChecker"
 
-        /** The checker chosen in Android, by name, unless there is none or it is h4x. */
-        fun name(context: Context): String? = runCatching {
-            val manager = context.getSystemService(TextServicesManager::class.java)
-            val info = manager.takeIf { it.isSpellCheckerEnabled }?.currentSpellCheckerInfo ?: return null
-            if (info.packageName == context.packageName) null else info.loadLabel(context.packageManager)?.toString()?.ifBlank { null }
+        private data class Selected(val packageName:String,val label:String?)
+        private var legacyAt=Long.MIN_VALUE
+        private var legacySelected:Selected?=null
+        private fun info(context:Context,checker:SpellCheckerInfo):Selected =
+            Selected(checker.packageName,checker.loadLabel(context.packageManager)?.toString()?.ifBlank { null })
+
+        // The current-provider getters are public only from API 31. Earlier Android can expose the
+        // actual selected service through its legacy session, without sending even an empty sentence.
+        // Cache this local status briefly, so repeated review redraws don't bind another service.
+        @Suppress("DEPRECATION")
+        private fun legacySession(manager:TextServicesManager,listener:SystemSpelling):SpellCheckerSession? =
+            manager.newSpellCheckerSession(null,null,listener,true)
+        private fun selected(context:Context,refreshLegacy:Boolean=false):Selected?=runCatching {
+            val manager=context.getSystemService(TextServicesManager::class.java)
+            if(Build.VERSION.SDK_INT>=31) {
+                val checker=manager.takeIf{it.isSpellCheckerEnabled}?.currentSpellCheckerInfo?:return null
+                info(context,checker)
+            }else{
+                if(Looper.myLooper()!=Looper.getMainLooper())return null
+                val now=SystemClock.elapsedRealtime()
+                if(!refreshLegacy&&legacyAt!=Long.MIN_VALUE&&now-legacyAt in 0L..2000L)return legacySelected
+                val probe=SystemSpelling{}
+                val selection=legacySession(manager,probe)?.let{session->
+                    try{info(context,session.spellChecker)}finally{session.close()}
+                }
+                legacyAt=now;legacySelected=selection;selection
+            }
         }.getOrNull()
+        fun refresh(context:Context){selected(context,refreshLegacy=true)}
+        fun ownChosen(context:Context)=selected(context)?.packageName==context.packageName
+        /** The checker chosen in Android, by name, unless there is none or it is h4x. */
+        fun name(context: Context): String? = selected(context)?.takeUnless{it.packageName==context.packageName}?.label
 
         /** Null to [done], once, when the checker can't be reached or doesn't answer in time. */
         fun ask(context: Context, text: String, done: (List<Grammar.Issue>?) -> Unit): SystemSpelling? {
-            if (name(context) == null) return null
+            val expected=selected(context)?.takeIf{it.packageName!=context.packageName&&it.label!=null}?:return null
             val request = SystemSpelling(done)
-            request.text = text
             return runCatching {
-                val params = SpellCheckerSession.SpellCheckerSessionParams.Builder()
-                    .setShouldReferToSpellCheckerLanguageSettings(true)
-                    .setSupportedAttributes(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY or
-                        SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO or SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_GRAMMAR_ERROR or
-                        SuggestionsInfo.RESULT_ATTR_HAS_RECOMMENDED_SUGGESTIONS).build()
-                val session = context.getSystemService(TextServicesManager::class.java)
-                    .newSpellCheckerSession(params, context.mainExecutor, request) ?: return null
-                request.session = session
+                val manager=context.getSystemService(TextServicesManager::class.java)
+                val session=if(Build.VERSION.SDK_INT>=31){
+                    val params = SpellCheckerSession.SpellCheckerSessionParams.Builder()
+                        .setShouldReferToSpellCheckerLanguageSettings(true)
+                        .setSupportedAttributes(SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY or
+                            SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO or SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_GRAMMAR_ERROR or
+                            SuggestionsInfo.RESULT_ATTR_HAS_RECOMMENDED_SUGGESTIONS).build()
+                    manager.newSpellCheckerSession(params,context.mainExecutor,request)
+                }else legacySession(manager,request)
+                if(session==null)return null
+                request.session=session
+                // A switch in Android Settings between the review button and the actual session
+                // must not send this message to h4x itself or to a different provider.
+                if(session.spellChecker.packageName!=expected.packageName){request.cancel();return null}
+                request.text = text
                 request.main.postDelayed(request.late, WAIT_MS)
                 session.getSentenceSuggestions(arrayOf(TextInfo(text, COOKIE, 1)), 3)
                 request

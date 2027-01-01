@@ -37,7 +37,7 @@ internal fun SpellingSettings(on: Boolean, turn: (Boolean) -> Unit) {
     var ask by remember { mutableStateOf(SystemSpelling.on(context)) }
     var chosen by remember { mutableStateOf(SpellService.chosen(context)) }
     var alternateChecker by remember { mutableStateOf(SystemSpelling.name(context)) }
-    fun refreshChecker(){chosen=SpellService.chosen(context);alternateChecker=SystemSpelling.name(context)}
+    fun refreshChecker(){SystemSpelling.refresh(context);chosen=SpellService.chosen(context);alternateChecker=SystemSpelling.name(context)}
     // The choice is made in Android's settings: look again on the way back.
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
