@@ -41,14 +41,24 @@ internal object WordsText {
     /** A replacement's output keeps its spaces: composed, and CR LF or a lone CR made LF. */
     fun output(text: String) = Normalizer.normalize(text, Normalizer.Form.NFC).replace("\r\n", "\n").replace('\r', '\n')
 
+    private inline fun anyCodePoint(text: String, predicate: (Int) -> Boolean): Boolean {
+        var index = 0
+        while (index < text.length) {
+            val cp = text.codePointAt(index)
+            if (predicate(cp)) return true
+            index += Character.charCount(cp)
+        }
+        return false
+    }
+
     /** Hidden characters in a cleaned line: any control character, or one of the invisible ones. */
-    fun lineHidden(text: String) = text.codePoints().anyMatch { control(it) || invisible(it) }
+    fun lineHidden(text: String) = anyCodePoint(text) { control(it) || invisible(it) }
 
     /** Hidden characters in a cleaned output, which may keep line feeds and tabs. */
-    fun outputHidden(text: String) = text.codePoints().anyMatch { (control(it) && it != 0x0A && it != 0x09) || invisible(it) }
+    fun outputHidden(text: String) = anyCodePoint(text) { (control(it) && it != 0x0A && it != 0x09) || invisible(it) }
 
     /** At least one code point in general category L or N. */
-    fun hasLetterOrDigit(text: String) = text.codePoints().anyMatch { letterOrDigit(it) }
+    fun hasLetterOrDigit(text: String) = anyCodePoint(text, ::letterOrDigit)
 
     fun letterOrDigit(cp: Int) = when (Character.getType(cp).toByte()) {
         Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER, Character.MODIFIER_LETTER,
@@ -65,13 +75,18 @@ internal object WordsText {
     fun key(text: String) = text.lowercase(Locale.ROOT).replace('ς', 'σ')
 
     /** Empty, or nothing but whitespace: a deletion, which phones can't keep yet. */
-    fun blank(text: String) = text.codePoints().allMatch(::white)
+    fun blank(text: String) = !anyCodePoint(text) { !white(it) }
 
     /** A phone's term key: composed, lowercased as [key], letters and digits only, so "Next.js" is "NextJS". */
     fun termKey(text: String): String {
         val lowered = key(Normalizer.normalize(text, Normalizer.Form.NFC))
         val out = StringBuilder(lowered.length)
-        lowered.codePoints().forEach { if (letterOrDigit(it)) out.appendCodePoint(it) }
+        var index = 0
+        while (index < lowered.length) {
+            val cp = lowered.codePointAt(index)
+            if (letterOrDigit(cp)) out.appendCodePoint(cp)
+            index += Character.charCount(cp)
+        }
         return out.toString()
     }
 
