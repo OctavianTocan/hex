@@ -27,16 +27,13 @@ for cap in (2,3):
             if filled:lines.append(f'(assert (distinct n {" ".join(r for r,k in prior)}))')
             for i,(r,k) in enumerate(prior):lines.append(f'(assert ({"=" if i==dup else "distinct"} nk {k}))')
             # Arbitrary old candidate not necessarily present: best same key or worse than full threshold.
-            lines += [f'(assert {covered(("o","ok"),prior,cap)})']
-            # If no candidate was represented yet, prior coverage formula is false;
-            # allow the empty initial state by omitting arbitrary old candidate obligations there.
-            # Inputs for verification use separate branch for a real old candidate; empty insertion
-            # is covered concretely and in the second check below.
+            if filled:lines += [f'(assert {covered(("o","ok"),prior,cap)})']
+            # An empty prefix has no prior candidate; check insertion nonvacuously.
             def check(out,conditions):
                 global checks
                 obligations=list(f'(< {out[i][0]} {out[i+1][0]})' for i in range(len(out)-1))
                 if len(out)>1:obligations.append(f'(distinct {" ".join(k for r,k in out)})')
-                obligations += [covered(x,out,cap) for x in prior+[('n','nk'),('o','ok')]]
+                obligations += [covered(x,out,cap) for x in prior+[('n','nk')]+([('o','ok')] if filled else [])]
                 lines.extend(['(push)']+[f'(assert {c})' for c in conditions]+[f'(assert (not {conj(obligations)}))','(check-sat)','(pop)']);checks+=1
             if filled==cap:check(prior,[f'(> n r{filled-1})'])
             if dup>=0:check(prior,[f'(> n r{dup})'])
@@ -49,8 +46,6 @@ for cap in (2,3):
                 out=(remain[:pos]+[('n','nk')]+remain[pos:])[:cap]
                 check(out,conditions)
             lines+=['(pop)']
-# First insertion nonvacuously: one rank/key is exactly its own representative.
-lines+=['(push)','(assert (not (and (= nk nk) (<= n n))))','(check-sat)','(pop)'];checks+=1
 # Negative: replacing first-seen better same-key rank with a later worse rank loses previous best.
 lines+=['(push)','(assert (= nk k0))','(assert (< r0 n))','(assert (not (<= n r0)))','(check-sat)','(pop)']
 result=run(['z3','-in'],input='\n'.join(lines)+'\n',text=True,capture_output=True,check=True)
