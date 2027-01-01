@@ -24,7 +24,31 @@ internal class Annotating(val folder: File, private val all: JSONObject) {
 
     fun pen(t: Long) = change { list("pens").put(t) }
     fun stroke(one: JSONObject) = change { list("strokes").put(one) }
-    fun still(t: Long) = change { list("stills").put(JSONObject().put("t", t).put("file", still(folder, t).relativeTo(folder).path)) }
+    fun still(t: Long,reason:String?=null,eventAt:Long?=null) = change {
+        list("stills").put(JSONObject().put("t",t).put("file",still(folder,t).relativeTo(folder).path).apply{
+            if(reason!=null)put("reason",reason);if(eventAt!=null)put("eventAt",eventAt)
+        })
+    }
+    /** Keep actual screenshot time, and associate a deliberate event with the
+     * same already retained visual state; never pretend a fresh capture. */
+    fun promoteStill(t:Long,reason:String,eventAt:Long):Boolean = synchronized(this){
+        val stills=list("stills")
+        for(i in stills.length()-1 downTo 0){
+            val item=stills.getJSONObject(i)
+            if(item.optLong("t")==t){
+                val events=item.optJSONArray("events")?:JSONArray().also{item.put("events",it)}
+                events.put(JSONObject().put("reason",reason).put("at",eventAt));save();return@synchronized true
+            }
+        }
+        false
+    }
+    /** A wanted image cannot always be retained (no frame, storage, budget).
+     * Keep an honest event receipt instead of tagging an unrelated visual. */
+    fun missedStill(reason:String,at:Long)=change {
+        val gaps=list("visualGaps")
+        if(gaps.length()<256)gaps.put(JSONObject().put("reason",reason).put("at",at))
+        all.put("visualGapCount",all.optInt("visualGapCount")+1)
+    }
     /** Takes back the last stroke, and the stills that show it. */
     fun undo() = change {
         val strokes = list("strokes")
@@ -108,7 +132,12 @@ internal class Annotating(val folder: File, private val all: JSONObject) {
 
     /** Makes the package. The stills are in its pictures then, so they go. */
     fun finish() {
-        AnnotatePack.make(folder, synchronized(this) { all.toString() })
+        AnnotatePack.make(folder,synchronized(this){
+            val missing=all.optInt("visualGapCount")
+            if(missing>0){val context=all.optJSONObject("context")?:JSONObject().also{all.put("context",it)}
+                context.put("Unretained explicit visual moments","$missing requested visual moments could not retain an actual frame; nearest genuine images remain")}
+            all.toString()
+        })
         File(folder, AnnotateStore.STILLS).deleteRecursively()
         AtomicFile(File(folder, AnnotateStore.KEPT)).delete()
     }
