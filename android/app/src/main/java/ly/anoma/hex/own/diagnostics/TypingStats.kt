@@ -56,23 +56,13 @@ internal object TypingStats {
             }
             return seen+(outside?.size?:0)
         }
-        /** Only the exact canonical ASCII labels 0 through 23 are chart hours. */
-        private fun hourIndex(name:String):Int {
-            if(name.length==1) {
-                val digit=name[0]-'0'
-                return if(digit in 0..9)digit else -1
-            }
-            if(name.length!=2)return -1
-            val tens=name[0]-'0';val ones=name[1]-'0'
-            return if(ones in 0..9&&(tens==1||tens==2&&ones<=3))tens*10+ones else -1
-        }
         /** The Activity chart's existing bucket boundaries, calculated in one pass. */
         fun activityPoints(period:Period):List<Long> {
             if(period==Period.Day) {
                 val hours=LongArray(24)
                 for(row in rows)if(row.kind=="hour_key") {
-                    val hour=hourIndex(row.name)
-                    if(hour>=0)hours[hour]+=row.count
+                    val hour=row.name.toIntOrNull()?:continue
+                    if(hour in hours.indices&&row.name==hour.toString())hours[hour]+=row.count
                 }
                 return hours.toList()
             }
