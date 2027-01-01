@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="idle_floaty">Tiny when idle</string>
+    <string name="idle_floaty_note">Shrink only the visible bubble after inactivity (at least a 24 dp face). Tap works immediately; hold or drag stays enlarged. The touch target, position, recording controls and screen-reader access stay usable.</string>
+    <string name="idle_floaty_size">Idle visual size</string>
+    <string name="idle_floaty_delay">Shrink after inactivity</string>
+    <string name="idle_floaty_seconds">%1$d s</string>
+    <string name="idle_floaty_preview">Preview an interaction</string>
+</resources>

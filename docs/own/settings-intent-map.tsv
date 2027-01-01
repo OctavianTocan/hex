@@ -95,6 +95,9 @@ recorder.compact_width	Recorders		Shared visual control of annotation, meeting a
 recorder.opacity	Recorders		Shared visual control of annotation, meeting and audio; no capture begins here.
 anywhere.size	Anywhere		Choose global shortcut bubble appearance and actions.
 anywhere.opacity	Anywhere		Choose global shortcut bubble appearance and actions.
+anywhere.tiny_idle	Anywhere		Optional visual idle size/timer; same full touch target and actual actions.
+anywhere.idle_size	Anywhere		Optional visual idle size/timer; same full touch target and actual actions.
+anywhere.idle_seconds	Anywhere		Optional visual idle size/timer; same full touch target and actual actions.
 anywhere.shortcuts	Anywhere		Choose global shortcut bubble appearance and actions.
 look.theme	Theme		Select effective palette, theme and coloring.
 look.shade	Theme		Select effective palette, theme and coloring.
@@ -189,6 +192,9 @@ voice.size	Scene		Actual normal/compact recording layout and live animation.
 voice.fall	Scene		Actual normal/compact recording layout and live animation.
 voice.upside_down	Scene		Actual normal/compact recording layout and live animation.
 voice.floating_control	FloatingAppearance		The actual draggable recording surface and preview; not another model.
+voice.floating_tiny_idle	FloatingAppearance		Optional visual idle size/timer; same full touch target and actual actions.
+voice.floating_idle_size	FloatingAppearance		Optional visual idle size/timer; same full touch target and actual actions.
+voice.floating_idle_seconds	FloatingAppearance		Optional visual idle size/timer; same full touch target and actual actions.
 voice.floating_size	FloatingAppearance		The actual draggable recording surface and preview; not another model.
 voice.floating_width	FloatingAppearance		The actual draggable recording surface and preview; not another model.
 voice.floating_rail_height	FloatingAppearance		The actual draggable recording surface and preview; not another model.

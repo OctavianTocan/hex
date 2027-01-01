@@ -185,6 +185,9 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 |---|---|---|---|
 | `anywhere.size` | 100 to 200 percent | `135` |  |
 | `anywhere.opacity` | 65 to 100 percent | `100` |  |
+| `anywhere.tiny_idle` | `true` or `false` | `false` |  |
+| `anywhere.idle_size` | 25 to 70 percent | `40` | Visual scale only; the touch target stays the same |
+| `anywhere.idle_seconds` | 1 to 10 seconds | `3` |  |
 | `anywhere.shortcuts` | a list, in order, of `"annotate"`, `"meeting"`, `"audio"`, `"dictate"`. What is left out is hidden |  | Old keyboard shortcut is ignored; if no supported shortcuts remain, the four defaults are restored. Settings is always shown and is not a recording shortcut |
 
 ## [look]
@@ -309,6 +312,9 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `voice.fall` | 35 to 200 percent | `100` |  |
 | `voice.upside_down` | `true` or `false` | `false` |  |
 | `voice.floating_control` | `true` or `false` | `false` | Show one optional floating microphone instead of the idle bar mic; hold and drag to move |
+| `voice.floating_tiny_idle` | `true` or `false` | `false` |  |
+| `voice.floating_idle_size` | 25 to 70 percent | `40` | Visual scale only; the touch target stays the same |
+| `voice.floating_idle_seconds` | 1 to 10 seconds | `3` |  |
 | `voice.floating_size` | 100 to 200 percent | `155` | Explicit floating body size; touch targets stay at least 48dp |
 | `voice.floating_width` | 80 to 140 percent | `100` | Active floating dictation width; collapsed-bar pinch stays independent |
 | `voice.floating_rail_height` | 32 to 44 dp | `36` | Visual height inside independent 48dp touch targets |

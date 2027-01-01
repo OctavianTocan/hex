@@ -56,7 +56,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
             icon.imageTintList=ColorStateList.valueOf(color(R.color.ink))
         }
     private val mic = control(PhoneGlyphView(context,R.drawable.ic_own_dictate), VoiceShape.Scallop, R.color.modifier) {
-        actions?.mic?.invoke()
+        idleVisual.engage();actions?.mic?.invoke();if(phase==SpeechPhase.Idle)idleVisual.release()
     }.apply { contentDescription = context.getString(R.string.floating_mic_action); tooltipText = contentDescription }
     private val cancel = control(PhoneGlyphView(context,R.drawable.ic_cancel), VoiceShape.Scallop, R.color.modifier) {
         actions?.cancel?.invoke()
@@ -66,6 +66,10 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     }.apply{contentDescription=context.getString(R.string.own_hide_keys);visibility=View.GONE}
     private val micBuddy = ly.anoma.hex.own.BuddyMicrophoneView(context)
     private val finishBuddy = ly.anoma.hex.own.BuddyMicrophoneView(context)
+    private val idleVisual by lazy { IdleBubble(this){scale->
+        val body=mic as ViewGroup
+        for(i in 0 until body.childCount){body.getChildAt(i).scaleX=scale;body.getChildAt(i).scaleY=scale}
+    } }
     private val finishIcon = FinishIcon(context,R.drawable.ic_check)
     private val done = control(finishIcon, VoiceShape.Square, R.color.modifier, strong=true) {
         actions?.finish?.invoke()
@@ -101,8 +105,14 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     private fun movable(body: View, micBody: Boolean) {
         val act = actions ?: return
         body.isFocusable = true; body.isClickable = micBody
-        body.setOnTouchListener { view, event -> act.touch(view, event, micBody) }
-        fun action(id: Int, run: () -> Unit) { ViewCompat.addAccessibilityAction(body, context.getString(id)) { _, _ -> if (!act.canMove()) false else { run(); true } } }
+        if(micBody)body.setOnFocusChangeListener{_,focused->idleVisual.focus(focused)}
+        body.setOnTouchListener { view, event ->
+            val consumed=act.touch(view,event,micBody)
+            if(consumed&&micBody&&phase==SpeechPhase.Idle&&event.actionMasked==MotionEvent.ACTION_DOWN)idleVisual.engage()
+            if(micBody&&phase==SpeechPhase.Idle)when(event.actionMasked){MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_POINTER_UP->idleVisual.release()}
+            consumed
+        }
+        fun action(id: Int, run: () -> Unit) { ViewCompat.addAccessibilityAction(body, context.getString(id)) { _, _ -> if (!act.canMove()) false else { if(micBody)idleVisual.engage();run();if(micBody)idleVisual.release();true } } }
         action(R.string.pill_up) { act.nudge(0, -32) }; action(R.string.pill_down) { act.nudge(0, 32) }
         action(R.string.pill_left) { act.nudge(-32, 0) }; action(R.string.pill_right) { act.nudge(32, 0) }
         action(R.string.floating_reset_position) { act.reset() }
@@ -154,6 +164,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         if (opening || next == SpeechPhase.Idle) { scope.animate().cancel(); scope.clear(); label.animate().cancel();label.alpha=1f;label.translationY=0f;label.text = ""; scope.alpha = 1f }
         phase = next
         val idle = next == SpeechPhase.Idle
+        if(switched){if(idle&&isAttachedToWindow)idleVisual.appear(initial=false)else if(!idle)idleVisual.leave()}
         mic.visibility = if (idle) View.VISIBLE else View.GONE
         activeSurface.visibility = if (idle) View.GONE else View.VISIBLE
         layControls()
@@ -175,7 +186,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
 
     /** Completed detached speech is not an editable field: no microphone, no moving scene and no automatic copy. */
     fun result(words:String, caption:String, choices:Boolean) {
-        resultMode=true;retireFinishHold?.invoke();scope.animate().cancel();scope.clear();scope.alpha=0f
+        resultMode=true;idleVisual.leave();retireFinishHold?.invoke();scope.animate().cancel();scope.clear();scope.alpha=0f
         mic.visibility=View.GONE;activeSurface.visibility=View.VISIBLE;activeSurface.alpha=1f
         layControls();finishIcon.processing(false);finishIcon.show(R.drawable.ic_copy)
         done.isEnabled=true;done.alpha=1f;done.contentDescription=context.getString(R.string.anywhere_copy)
@@ -215,7 +226,10 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         status(SpeechPhase.Idle, animate = false); mic.animate().cancel(); activeSurface.animate().cancel()
         mic.alpha = 1f; activeSurface.alpha = 1f
     }
-    override fun onDetachedFromWindow() { clear(); super.onDetachedFromWindow() }
+    override fun onAttachedToWindow(){super.onAttachedToWindow();if(phase==SpeechPhase.Idle&&!resultMode){idleVisual.appear(initial=true);if(mic.hasFocus())idleVisual.focus(true)}}
+    override fun onDetachedFromWindow() { clear();idleVisual.leave();super.onDetachedFromWindow() }
+    fun retireIdleTouch(){if(phase==SpeechPhase.Idle)idleVisual.release()}
+    fun previewIdleInteraction(){check(actions==null);if(phase==SpeechPhase.Idle){idleVisual.engage();idleVisual.release()}}
     private fun faceShape(key:View,style:FloatingControlShape)=when {
         key===mic -> VoiceShape.Scallop
         key===collapse -> VoiceShape.Round
@@ -246,7 +260,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     fun setLook(selected: Int, chosenOpacity: Int, thickness: Int = moves.floatingRailHeight,
                 textSize: Int = moves.floatingRailText, form: FloatingRailShape = moves.floatingRailShape,
                 animate: Boolean = moves.floatingRailTransition, words:CompactWordsLook=moves.compactWords,
-                controls:FloatingControlShape=moves.floatingControlShape) {
+                controls:FloatingControlShape=moves.floatingControlShape,idle:IdleBubbleLook=moves.floatingIdleLook) {
         transition = animate
         val recolored=applyPalette(controls)
         val height=thickness.coerceIn(FloatingLook.RAIL_HEIGHT)
@@ -290,6 +304,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
             for (key in listOf(mic, cancel, collapse, done)) (key as ViewGroup).getChildAt(0).alpha = alpha
             rail.background.alpha = (255 * alpha).roundToInt()
         }
+        idleVisual.configure(idle,FloatingLook.scale(38,selected))
         layControls()
         refreshBuddy()
     }

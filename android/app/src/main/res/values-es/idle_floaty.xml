@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="idle_floaty">Diminuta en reposo</string>
+    <string name="idle_floaty_note">Reduce solo la burbuja visible cuando no se usa (cara de al menos 24 dp). La pulsación funciona de inmediato; al mantener o arrastrar, se amplía. Se conservan el área táctil, la posición, los controles de grabación y el acceso con lector de pantalla.</string>
+    <string name="idle_floaty_size">Tamaño visual en reposo</string>
+    <string name="idle_floaty_delay">Reducir tras inactividad</string>
+    <string name="idle_floaty_seconds">%1$d s</string>
+    <string name="idle_floaty_preview">Previsualizar una interacción</string>
+</resources>

@@ -328,10 +328,11 @@ private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, s
 /** Render the actual native surface without editor ownership, grant, recorder or any action callbacks. */
 @Composable
 private fun FloatingSample(size: Int, width: Int, opacity: Int, recording: Boolean, scene: Scene,
-                           thickness:Int, textSize:Int, shape:FloatingRailShape, transition:Boolean,words:CompactWordsLook,controls:FloatingControlShape,live:Boolean) {
+                           thickness:Int, textSize:Int, shape:FloatingRailShape, transition:Boolean,words:CompactWordsLook,controls:FloatingControlShape,live:Boolean,idle:ly.anoma.hex.keyboard.IdleBubbleLook,pulse:Int) {
     val wanted = ly.anoma.hex.keyboard.FloatingLook.wanted(size, width, recording)
     val height = ly.anoma.hex.keyboard.FloatingLook.height(size, recording)
     val sample = stringResource(R.string.floating_preview_words)
+    val lastPulse=remember{intArrayOf(pulse)}
     val wordSamples=listOf(stringResource(R.string.own_live_sample_one),stringResource(R.string.own_live_sample_two),stringResource(R.string.own_live_sample_three),sample)
     var partial by remember{mutableStateOf(sample)}
     val context=LocalContext.current
@@ -347,7 +348,8 @@ private fun FloatingSample(size: Int, width: Int, opacity: Int, recording: Boole
     Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         androidx.compose.runtime.key(scene) {
             AndroidView(factory = { ly.anoma.hex.keyboard.FloatingSurface(it) }, modifier = Modifier.width(wanted.dp).height(height.dp),
-                update = { view -> view.setLook(size, opacity,thickness,textSize,shape,transition,words,controls); view.preview(recording, if(live)partial else "") })
+                update = { view -> view.setLook(size, opacity,thickness,textSize,shape,transition,words,controls,idle); view.preview(recording, if(live)partial else "")
+                    if(lastPulse[0]!=pulse){lastPulse[0]=pulse;view.previewIdleInteraction()} })
         }
     }
     Label(stringResource(R.string.floating_preview_note), size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
@@ -369,15 +371,20 @@ internal fun FloatingAppearancePage() {
     var railTransition by remember { mutableStateOf(moves.floatingRailTransition) }
     var controls by remember { mutableStateOf(moves.floatingControlShape) }
     var compactWords by remember { mutableStateOf(moves.compactWords) }
+    var idle by remember { mutableStateOf(moves.floatingIdleLook) }
+    var idleSize by remember { mutableIntStateOf(idle.size) }
+    var idleSeconds by remember { mutableIntStateOf(idle.seconds) }
+    var pulse by remember { mutableIntStateOf(0) }
     Card {
         Toggle(stringResource(R.string.floating_dictation), stringResource(R.string.floating_dictation_detail), floating, noteLines = Int.MAX_VALUE) { floating = it; moves.floatingVoice = it }
-        if (floating) {
+        run {
             Rule()
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label(stringResource(R.string.floating_preview), mod = Modifier.weight(1f))
                 ly.anoma.hex.Action(stringResource(if (previewRecording) R.string.floating_preview_idle else R.string.floating_preview_recording)) { previewRecording = !previewRecording }
             }
-            FloatingSample(floatingSize, floatingWidth, floatingOpacity, previewRecording, chosen,railHeight,railText,railShape,railTransition,compactWords,controls,moves.liveWords)
+            FloatingSample(floatingSize, floatingWidth, floatingOpacity, previewRecording, chosen,railHeight,railText,railShape,railTransition,compactWords,controls,moves.liveWords,idle,pulse)
+            if(idle.enabled&&!previewRecording)ly.anoma.hex.Action(stringResource(R.string.idle_floaty_preview)){pulse++}
         }
     }
     ly.anoma.hex.Fold(R.string.settings_group_floating_details, stringResource(R.string.settings_floating_appearance_note), initial = floating) {
@@ -385,6 +392,13 @@ internal fun FloatingAppearancePage() {
         Label(stringResource(R.string.floating_shared_appearance),size=13,muted=true,mod=Modifier.padding(horizontal=16.dp,vertical=6.dp))
         run {
             Rule(); Percent(R.string.floating_size, floatingSize, ly.anoma.hex.keyboard.FloatingLook.SIZE, { floatingSize = it }, default = ly.anoma.hex.keyboard.FloatingLook.DEFAULT_SIZE) { moves.floatingSize = floatingSize }
+            ly.anoma.hex.Needs(floating,R.string.floating_dictation){
+                Rule();Toggle(stringResource(R.string.idle_floaty),stringResource(R.string.idle_floaty_note),idle.enabled,default=false){moves.floatingTinyIdle=it;idle=idle.copy(enabled=it)}
+                ly.anoma.hex.Needs(idle.enabled,R.string.idle_floaty){
+                    Rule();Percent(R.string.idle_floaty_size,idle.size,ly.anoma.hex.keyboard.IdleBubbleLook.SIZE,{idleSize=it;idle=idle.copy(size=it)},default=ly.anoma.hex.keyboard.IdleBubbleLook.DEFAULT_SIZE){moves.floatingIdleSize=idleSize}
+                    Rule();Percent(R.string.idle_floaty_delay,idle.seconds,ly.anoma.hex.keyboard.IdleBubbleLook.SECONDS,{idleSeconds=it;idle=idle.copy(seconds=it)},unit=R.string.idle_floaty_seconds,default=ly.anoma.hex.keyboard.IdleBubbleLook.DEFAULT_SECONDS){moves.floatingIdleSeconds=idleSeconds}
+                }
+            }
             Rule(); Percent(R.string.floating_width, floatingWidth, ly.anoma.hex.keyboard.FloatingLook.WIDTH, { floatingWidth = it }) { moves.floatingWidth = floatingWidth }
             Rule(); Percent(R.string.floating_rail_height,railHeight,ly.anoma.hex.keyboard.FloatingLook.RAIL_HEIGHT,{railHeight=it},unit=R.string.floating_rail_dp,default=ly.anoma.hex.keyboard.FloatingLook.DEFAULT_RAIL_HEIGHT){moves.floatingRailHeight=railHeight}
             Rule(); Percent(R.string.floating_rail_text,railText,ly.anoma.hex.keyboard.FloatingLook.TEXT_SIZE,{railText=it}){moves.floatingRailText=railText}

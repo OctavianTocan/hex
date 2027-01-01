@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.util.AtomicFile
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.FloatingAnchor
+import ly.anoma.hex.keyboard.IdleBubbleLook
 import java.io.File
 
 internal enum class AnywhereAction(val title:Int,val icon:Int) {
@@ -28,6 +29,16 @@ internal class AnywhereLook(private val context:Context) {
     var opacity:Int
         get()=saved.getInt("opacity",100).coerceIn(OPACITY)
         set(value){saved.edit().putInt("opacity",value.coerceIn(OPACITY)).apply()}
+    var tinyIdle:Boolean
+        get()=saved.getBoolean("tinyIdle",false)
+        set(value){saved.edit().putBoolean("tinyIdle",value).apply()}
+    var idleSize:Int
+        get()=saved.getInt("idleSize",IdleBubbleLook.DEFAULT_SIZE).coerceIn(IdleBubbleLook.SIZE)
+        set(value){saved.edit().putInt("idleSize",value.coerceIn(IdleBubbleLook.SIZE)).apply()}
+    var idleSeconds:Int
+        get()=saved.getInt("idleSeconds",IdleBubbleLook.DEFAULT_SECONDS).coerceIn(IdleBubbleLook.SECONDS)
+        set(value){saved.edit().putInt("idleSeconds",value.coerceIn(IdleBubbleLook.SECONDS)).apply()}
+    val idleLook get()=IdleBubbleLook(tinyIdle,idleSize,idleSeconds)
     var shortcuts:List<AnywhereAction>
         get()=saved.getString("shortcuts",null)?.split(',')?.filterNot{it.startsWith('-')}?.mapNotNull{word->AnywhereAction.recorders.firstOrNull{it.name==word}}?.distinct()?.takeIf{it.isNotEmpty()}?:AnywhereAction.recorders
         set(value){saved.edit().putString("shortcuts",value.filter{it in AnywhereAction.recorders}.distinct().joinToString(","){it.name}).apply()}

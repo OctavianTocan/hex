@@ -142,7 +142,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         return true
     }
     private fun acknowledgeHold() { pressed?.isPressed = false; ButtonFeel.hold(context) }
-    private fun cancelGesture() { host.removeCallbacks(hold); pressed?.isPressed = false; pressed = null; drag.cancel() }
+    private fun cancelGesture() { host.removeCallbacks(hold); pressed?.isPressed = false;if(pressed!=null)content.retireIdleTouch();pressed = null; drag.cancel() }
     private fun resetPosition() { cancelGesture(); if(global())anywhere.reset()else moves.floatingPosition = FloatingPosition.DEFAULT; position() }
     private fun screenAnchor(): FloatingAnchor {
         val a = area ?: return savedPosition().anchor

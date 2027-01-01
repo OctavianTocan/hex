@@ -6,6 +6,7 @@ import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.FloatingAnchor
 import ly.anoma.hex.keyboard.FloatingPosition
 import ly.anoma.hex.keyboard.FloatingLook
+import ly.anoma.hex.keyboard.IdleBubbleLook
 
 /** What a key itself does under the finger, besides changing its colour. */
 internal enum class Press(val title: Int) {
@@ -98,6 +99,10 @@ internal class Moves private constructor(context: Context) {
     var fullKeys by switch("fullKeys", false)
     var slimVoice by switch("slimVoice", false)
     var floatingVoice by switch("floatingVoice", false)
+    var floatingTinyIdle by switch("floatingTinyIdle",false)
+    var floatingIdleSize by percent("floatingIdleSize",IdleBubbleLook.SIZE,IdleBubbleLook.DEFAULT_SIZE)
+    var floatingIdleSeconds by percent("floatingIdleSeconds",IdleBubbleLook.SECONDS,IdleBubbleLook.DEFAULT_SECONDS)
+    val floatingIdleLook get()=IdleBubbleLook(floatingTinyIdle,floatingIdleSize,floatingIdleSeconds)
     var floatingSize by percent("floatingSize", FloatingLook.SIZE, FloatingLook.DEFAULT_SIZE)
     var floatingWidth by percent("floatingWidth", FloatingLook.WIDTH, FloatingLook.DEFAULT_WIDTH)
     var floatingOpacity by percent("floatingOpacity", FloatingLook.OPACITY, FloatingLook.DEFAULT_OPACITY)

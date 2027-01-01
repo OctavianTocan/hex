@@ -10,6 +10,7 @@ import ly.anoma.hex.keyboard.HintColor
 import ly.anoma.hex.keyboard.HintMotion
 import ly.anoma.hex.keyboard.HintLook
 import ly.anoma.hex.keyboard.FloatingLook
+import ly.anoma.hex.keyboard.IdleBubbleLook
 import ly.anoma.hex.keyboard.HoldDelay
 import ly.anoma.hex.keyboard.HoldSpace
 import ly.anoma.hex.keyboard.KeyClick
@@ -259,6 +260,9 @@ internal object SettingsSchema {
         number("recorder.opacity", RecorderLook.FILE, "opacity", percent(RecorderLook.OPACITY), 100)
         number("anywhere.size", AnywhereLook.FILE, "size", percent(AnywhereLook.SIZE), AnywhereLook.DEFAULT)
         number("anywhere.opacity", AnywhereLook.FILE, "opacity", percent(AnywhereLook.OPACITY), 100)
+        flag("anywhere.tiny_idle", AnywhereLook.FILE, "tinyIdle", false)
+        number("anywhere.idle_size", AnywhereLook.FILE, "idleSize", percent(IdleBubbleLook.SIZE), IdleBubbleLook.DEFAULT_SIZE, "Visual scale only; the touch target stays the same")
+        number("anywhere.idle_seconds", AnywhereLook.FILE, "idleSeconds", Takes.Number(IdleBubbleLook.SECONDS,"seconds"), IdleBubbleLook.DEFAULT_SECONDS)
         add(Setting("anywhere.shortcuts", AnywhereLook.FILE, "shortcuts", Takes.Order(AnywhereAction.recorders.associate { plain(it.name) to it.name }, setOf("keyboard")), "", "Old keyboard shortcut is ignored; if no supported shortcuts remain, the four defaults are restored. Settings is always shown and is not a recording shortcut", now = { AnywhereLook(it).shortcuts.joinToString(",") { action -> action.name } }))
 
         // Looks
@@ -370,6 +374,9 @@ internal object SettingsSchema {
         number("voice.fall", MOVES, "sceneDecay", percent(35..200), 100)
         flag("voice.upside_down", MOVES, "sceneMirror", false)
         flag("voice.floating_control", MOVES, "floatingVoice", false, "Show one optional floating microphone instead of the idle bar mic; hold and drag to move")
+        flag("voice.floating_tiny_idle", MOVES, "floatingTinyIdle", false)
+        number("voice.floating_idle_size", MOVES, "floatingIdleSize", percent(IdleBubbleLook.SIZE), IdleBubbleLook.DEFAULT_SIZE, "Visual scale only; the touch target stays the same")
+        number("voice.floating_idle_seconds", MOVES, "floatingIdleSeconds", Takes.Number(IdleBubbleLook.SECONDS,"seconds"), IdleBubbleLook.DEFAULT_SECONDS)
         number("voice.floating_size", MOVES, "floatingSize", percent(FloatingLook.SIZE), FloatingLook.DEFAULT_SIZE, "Explicit floating body size; touch targets stay at least 48dp")
         number("voice.floating_width", MOVES, "floatingWidth", percent(FloatingLook.WIDTH), FloatingLook.DEFAULT_WIDTH, "Active floating dictation width; collapsed-bar pinch stays independent")
         number("voice.floating_rail_height", MOVES, "floatingRailHeight", Takes.Number(FloatingLook.RAIL_HEIGHT, "dp"), FloatingLook.DEFAULT_RAIL_HEIGHT, "Visual height inside independent 48dp touch targets")

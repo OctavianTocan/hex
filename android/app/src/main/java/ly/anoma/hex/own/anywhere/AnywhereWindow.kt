@@ -36,6 +36,7 @@ import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.FloatingAnchor
 import ly.anoma.hex.keyboard.ButtonFeel
 import ly.anoma.hex.keyboard.FloatingLook
+import ly.anoma.hex.keyboard.IdleBubble
 import ly.anoma.hex.keyboard.PillPlacement
 import ly.anoma.hex.overlayWindowContext
 import ly.anoma.hex.safeDisplay
@@ -89,10 +90,17 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     private val launcherGlyph=bodyGlyph(R.drawable.ic_own_anywhere)
     private val closeGlyph=bodyGlyph(R.drawable.ic_cancel)
     private val pressedMask=GradientDrawable().apply{setColor(android.graphics.Color.WHITE);cornerRadius=dp(60).toFloat()}
-    private val bodyView=FrameLayout(context).apply {
-        isFocusable=true;isClickable=true;elevation=dp(3).toFloat()
+    // The full-size body remains the same accessible input window. Only its painted child scales.
+    private val bodyFace=FrameLayout(context).apply{
+        isDuplicateParentStateEnabled=true;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS;elevation=dp(3).toFloat()
         addView(launcherGlyph,FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER))
         addView(closeGlyph,FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER));closeGlyph.alpha=0f
+    }
+    private val idleVisual by lazy {IdleBubble(root){scale->bodyFace.scaleX=scale;bodyFace.scaleY=scale}}
+    private val bodyView=FrameLayout(context).apply {
+        isFocusable=true;isClickable=true
+        addView(bodyFace,FrameLayout.LayoutParams(-1,-1))
+        setOnFocusChangeListener{_,focused->idleVisual.focus(focused)}
         setOnClickListener{if(expanded)collapse()else expand()}
         setOnTouchListener(::touch)
     }
@@ -106,7 +114,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         fun movement(id:Int,dx:Int,dy:Int){ViewCompat.addAccessibilityAction(bodyView,context.getString(id)){_,_->nudge(dx,dy)}}
         movement(R.string.pill_up,0,-32);movement(R.string.pill_down,0,32)
         movement(R.string.pill_left,-32,0);movement(R.string.pill_right,32,0)
-        ViewCompat.addAccessibilityAction(bodyView,context.getString(R.string.anywhere_reset_position)){_,_->cancel();dropMenu();look.reset();layout(false);true}
+        ViewCompat.addAccessibilityAction(bodyView,context.getString(R.string.anywhere_reset_position)){_,_->cancel();dropMenu();idleVisual.engage();look.reset();layout(false);idleVisual.release();true}
     }
     private var heldView:View?=null
     private val held=Runnable{if(gesture.hold(SystemClock.uptimeMillis(),wait))beginMarking()}
@@ -164,7 +172,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             if(selected!=null&&(gesture.mode==AnywhereGesture.Mode.Marking||closing)){
                 val x=cx+(selected.x+selected.w/2f-cx)*travel;val y=cy+(selected.y+selected.h/2f-cy)*travel
                 val dx=x-cx;val dy=y-cy;val length=hypot(dx,dy).coerceAtLeast(1f)
-                val start=minOf(b.w,b.h)*bodyScale(share)/2f;val finish=(length-minOf(selected.w,selected.h)/2f).coerceAtLeast(start)
+                val start=minOf(b.w,b.h)*bodyFace.scaleX/2f;val finish=(length-minOf(selected.w,selected.h)/2f).coerceAtLeast(start)
                 path.reset();path.moveTo(cx+dx*start/length,cy+dy*start/length);path.lineTo(cx+dx*finish/length,cy+dy*finish/length)
                 paint.style=Paint.Style.STROKE;paint.strokeWidth=dp(5).toFloat();paint.color=color(R.color.accent)
                 paint.alpha=(180*alpha*effect).roundToInt();canvas.drawPath(path,paint)
@@ -235,7 +243,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             val list=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL;actions.forEach{addView(tile(it,true),LinearLayout.LayoutParams(-1,dp(54)))}}
             target(ScrollView(context).apply{isFillViewport=true;addView(list,FrameLayout.LayoutParams(-1,-2))},panel)
         }else actions.zip(plan.tiles).forEach{(action,b)->target(tile(action),b)}
-        updateBody();paintMenu(plan,share,effect)
+        updateBody();paintMenu(plan,share,effect,if(share<1f)bodyFace.scaleX else bodyScale(1f))
         if(share<1f)root.postOnAnimation{if(expanded&&!closing&&lastPlan==plan&&menuMounted)animateTo(plan,1f){}}
     }
     private fun retireMenuWindows(){
@@ -248,8 +256,8 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         val paint=listOf(b.w,b.h,look.opacity,color(R.color.accent),color(R.color.rule),color(R.color.accent_ink))
         val changed=bodyPaint!=paint
         if(changed){
-            bodyPaint=paint;bodyView.background=surface()
-            bodyView.foreground=RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(color(R.color.accent_ink),45)),null,pressedMask)
+            bodyPaint=paint;bodyFace.background=surface()
+            bodyFace.foreground=RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(color(R.color.accent_ink),45)),null,pressedMask)
             val glyph=minOf(dp(23),b.w/2)
             for(icon in listOf(launcherGlyph,closeGlyph)){
                 icon.imageTintList=ColorStateList.valueOf(color(R.color.accent_ink))
@@ -260,7 +268,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         bodyView.contentDescription=context.getString(if(expanded)R.string.anywhere_close_menu else R.string.anywhere_title)
         bodyView.tooltipText=bodyView.contentDescription
         bodyView.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES
-        if(!expanded){bodyView.rotation=0f;bodyView.scaleX=1f;bodyView.scaleY=1f;(bodyView.background as? GradientDrawable)?.cornerRadius=dp(60).toFloat();pressedMask.cornerRadius=dp(60).toFloat()}
+        if(!expanded){bodyFace.rotation=0f;(bodyFace.background as? GradientDrawable)?.cornerRadius=dp(60).toFloat();pressedMask.cornerRadius=dp(60).toFloat()}
         return changed
     }
     private fun bodyScale(value:Float):Float {
@@ -275,7 +283,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         val p=((active-index*.025f)/(1f-(petals.size-1).coerceAtLeast(0)*.025f)).coerceIn(0f,1f)
         return AnywhereMotion.smooth(((minOf(share,p)-.30f)/.70f).coerceIn(0f,1f))
     }
-    private fun paintMenu(plan:AnywhereFan.Plan,spatial:Float,opacityProgress:Float){
+    private fun paintMenu(plan:AnywhereFan.Plan,spatial:Float,opacityProgress:Float,visualScale:Float){
         spatialShare=spatial;share=spatial.coerceIn(0f,1f);effect=opacityProgress.coerceIn(0f,1f)
         val b=plan.body;val cx=b.x+b.w/2f;val cy=b.y+b.h/2f
         cluster?.invalidate()
@@ -294,19 +302,20 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             }
         }
         paintGlyphs(effect)
-        bodyView.rotation=-12f*(1f-share)*effect
-        val scale=bodyScale(share);bodyView.scaleX=scale;bodyView.scaleY=scale
+        bodyFace.rotation=-12f*(1f-share)*effect
+        bodyFace.scaleX=visualScale;bodyFace.scaleY=visualScale
         val corner=dp(60).toFloat()+(dp(20)-dp(60))*share
-        (bodyView.background as? GradientDrawable)?.cornerRadius=corner;pressedMask.cornerRadius=corner
+        (bodyFace.background as? GradientDrawable)?.cornerRadius=corner;pressedMask.cornerRadius=corner
     }
     private fun animateTo(plan:AnywhereFan.Plan,target:Float,done:()->Unit){
-        stopAnimation();if(!motion()){paintMenu(plan,target,target);done();return}
-        val oldSpatial=spatialShare;val oldEffect=effect
+        stopAnimation();val endScale=bodyScale(target)
+        if(!motion()){paintMenu(plan,target,target,endScale);done();return}
+        val oldSpatial=spatialShare;val oldEffect=effect;val oldBody=bodyFace.scaleX
         val run=ValueAnimator.ofFloat(0f,1f).apply{
             duration=if(target>share)320L else 195L;interpolator=LinearInterpolator()
             addUpdateListener{v->val elapsed=(v.animatedValue as Float)*duration/1000f
-                paintMenu(plan,oldSpatial+(target-oldSpatial)*AnywhereMotion.spatial(elapsed),oldEffect+(target-oldEffect)*AnywhereMotion.effects(elapsed))}
-            addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(anim:Animator){if(animation===anim){animation=null;paintMenu(plan,target,target);done()}}})
+                paintMenu(plan,oldSpatial+(target-oldSpatial)*AnywhereMotion.spatial(elapsed),oldEffect+(target-oldEffect)*AnywhereMotion.effects(elapsed),oldBody+(endScale-oldBody)*AnywhereMotion.effects(elapsed))}
+            addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(anim:Animator){if(animation===anim){animation=null;paintMenu(plan,target,target,endScale);done()}}})
         }
         animation=run;run.start()
     }
@@ -317,7 +326,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     }
     fun open(){if(showing){layout(false);return};layout(true)}
     fun reload(){if(showing)layout(false)}
-    private fun expand(){if(!expanded){expanded=true;layout(true,true)}}
+    private fun expand(){if(!expanded){idleVisual.leave(reset=false);expanded=true;layout(true,true)}}
     fun collapse(){
         if(!expanded||closing)return
         select(null,false);closing=true
@@ -325,10 +334,12 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         if(plan==null)dropMenu()else animateTo(plan,0f,::dropMenu)
     }
     private fun dropMenu(){
+        val wasExpanded=expanded
         stopAnimation();expanded=false;closing=false;share=0f;effect=0f;spatialShare=0f;lastPlan=null;lastActions=emptyList();retireMenuWindows();updateBody()
+        if(wasExpanded&&mounted){idleVisual.appear(initial=false,fromScale=bodyFace.scaleX);if(bodyView.hasFocus())idleVisual.focus(true)}
     }
     fun hide(){
-        cancel();dropMenu();placed=null;bodyPaint=emptyList()
+        cancel();dropMenu();idleVisual.leave();placed=null;bodyPaint=emptyList()
         if(mounted){mounted=false;Themes.unwatch(themeChanged);runCatching{windows.removeViewImmediate(root)}}
     }
     private fun setFrame(p:WindowManager.LayoutParams,b:PillPlacement.Box){p.x=b.x;p.y=b.y;p.width=b.w;p.height=b.h}
@@ -338,11 +349,12 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         val size=FloatingLook.scale(48,look.size).let(::dp);val p=gesture.draft?:look.anchor();val idle=p.fit(a,size,size,size)?:return hide()
         if(placed!=null&&placed!=idle&&expanded)dropMenu()
         box=idle
+        idleVisual.configure(look.idleLook,FloatingLook.scale(48,look.size))
         changing=true
         try {
             // Expanding and collapsing never call updateViewLayout on this surface. Android cannot apply
             // a move animation to the real button as a side effect of showing another window.
-            if(!mounted||placed!=idle){setFrame(params,idle);if(mounted)windows.updateViewLayout(root,params)else{windows.addView(root,params);mounted=true;Themes.watch(themeChanged)};placed=idle}
+            if(!mounted||placed!=idle){setFrame(params,idle);if(mounted)windows.updateViewLayout(root,params)else{windows.addView(root,params);mounted=true;Themes.watch(themeChanged);idleVisual.appear(initial=true);if(bodyView.hasFocus())idleVisual.focus(true)};placed=idle}
             val recolored=updateBody()
             if(!expanded)return
             val actions=look.menuActions
@@ -359,10 +371,10 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             }
         }catch(_:RuntimeException){hide();failed()}finally{changing=false}
     }
-    private fun cancel(){root.removeCallbacks(held);heldView?.isPressed=false;heldView=null;gesture.cancel()}
+    private fun cancel(){root.removeCallbacks(held);heldView?.isPressed=false;heldView=null;gesture.cancel();if(!expanded)idleVisual.release()}
     private fun nudge(dx:Int,dy:Int):Boolean {
         val a=area?:return false;val b=box?:return false
-        cancel();dropMenu();look.anchor(FloatingAnchor.from(a,b,b.x+dp(dx).toFloat(),b.y+dp(dy).toFloat(),look.anchor()));layout(false);return true
+        cancel();dropMenu();idleVisual.engage();look.anchor(FloatingAnchor.from(a,b,b.x+dp(dx).toFloat(),b.y+dp(dy).toFloat(),look.anchor()));layout(false);idleVisual.release();return true
     }
     private fun beginMarking(){
         heldView?.isPressed=false;ButtonFeel.hold(context);expand()
@@ -406,7 +418,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         when(e.actionMasked){
             MotionEvent.ACTION_DOWN->{
                 if(closing)return true
-                cancel();heldView=v;gesture.down(box,e.rawX,e.rawY,e.eventTime,id);v.isPressed=true;root.postDelayed(held,wait)
+                cancel();idleVisual.engage();heldView=v;gesture.down(box,e.rawX,e.rawY,e.eventTime,id);v.isPressed=true;root.postDelayed(held,wait)
             }
             MotionEvent.ACTION_POINTER_DOWN->{val mark=gesture.mode==AnywhereGesture.Mode.Marking;cancel();if(mark)collapse()else layout(false)}
             MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP->{
@@ -414,7 +426,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
                 val next=gesture.move(area,e.rawX,e.rawY,e.eventTime,id,wait,slop,look.anchor())
                 if(next!=previous){
                     v.isPressed=false;root.removeCallbacks(held)
-                    when(next){AnywhereGesture.Mode.Moving->{ButtonFeel.hold(context);if(expanded)dropMenu()};AnywhereGesture.Mode.Marking->beginMarking();else->Unit}
+                    when(next){AnywhereGesture.Mode.Moving->{ButtonFeel.hold(context);if(expanded)dropMenu();idleVisual.engage()};AnywhereGesture.Mode.Marking->beginMarking();else->Unit}
                 }
                 if(next==AnywhereGesture.Mode.Moving&&gesture.draft!=null)layout(false)
                 if(next==AnywhereGesture.Mode.Marking)mark(e.rawX,e.rawY)

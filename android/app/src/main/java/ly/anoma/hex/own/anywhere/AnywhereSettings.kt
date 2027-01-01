@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ly.anoma.hex.*
 import ly.anoma.hex.R
+import ly.anoma.hex.keyboard.IdleBubbleLook
 
 /** Only an explicit tile or Settings action summons the bubble. This visible Activity obtains Android permissions. */
 class AnywherePermissionActivity:ComponentActivity(){
@@ -56,6 +57,7 @@ class AnywherePermissionActivity:ComponentActivity(){
     val context=LocalContext.current;val look=remember{AnywhereLook(context)}
     var on by remember{mutableStateOf(AnywhereLink.enabled)};var size by remember{mutableIntStateOf(look.size)};var opacity by remember{mutableIntStateOf(look.opacity)}
     var actions by remember{mutableStateOf(look.shortcuts)}
+    var tiny by remember{mutableStateOf(look.tinyIdle)};var idleSize by remember{mutableIntStateOf(look.idleSize)};var idleSeconds by remember{mutableIntStateOf(look.idleSeconds)}
     DisposableEffect(Unit){val update:()->Unit={on=AnywhereLink.enabled};AnywhereLink.heard+=update;onDispose{AnywhereLink.heard-=update}}
     Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
         Label(stringResource(R.string.anywhere_permissions_note),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=7.dp))
@@ -69,6 +71,11 @@ class AnywherePermissionActivity:ComponentActivity(){
         Card{
             Percent(R.string.anywhere_size,size,AnywhereLook.SIZE,{size=it},default=AnywhereLook.DEFAULT){look.size=size;AnywhereLink.tell()}
             Rule();Percent(R.string.floating_opacity,opacity,AnywhereLook.OPACITY,{opacity=it},default=100){look.opacity=opacity;AnywhereLink.tell()}
+            Rule();Toggle(stringResource(R.string.idle_floaty),stringResource(R.string.idle_floaty_note),tiny,default=false){tiny=it;look.tinyIdle=it;AnywhereLink.tell()}
+            Needs(tiny,R.string.idle_floaty){
+                Rule();Percent(R.string.idle_floaty_size,idleSize,IdleBubbleLook.SIZE,{idleSize=it},default=IdleBubbleLook.DEFAULT_SIZE){look.idleSize=idleSize;AnywhereLink.tell()}
+                Rule();Percent(R.string.idle_floaty_delay,idleSeconds,IdleBubbleLook.SECONDS,{idleSeconds=it},unit=R.string.idle_floaty_seconds,default=IdleBubbleLook.DEFAULT_SECONDS){look.idleSeconds=idleSeconds;AnywhereLink.tell()}
+            }
             Rule();Entry(stringResource(R.string.anywhere_reset_position),action={look.reset();AnywhereLink.tell()})
         }
         Label(stringResource(R.string.anywhere_shortcuts),size=17,mod=Modifier.padding(horizontal=7.dp))
