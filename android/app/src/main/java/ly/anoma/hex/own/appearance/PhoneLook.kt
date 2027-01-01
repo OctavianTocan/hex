@@ -49,9 +49,9 @@ internal object PhoneLook {
 }
 
 internal data class PhoneSample(val palette:PhonePalette=PhonePalette.Off,val uniform:Boolean=false,val compactRow:Boolean=false,
-    val equalSlots:Boolean=false,val cornerLanguage:Boolean=false,val roundedTop:Boolean=false,val emojiSearchFirst:Boolean=false) {
+    val equalSlots:Boolean=false,val cornerLanguage:Boolean=false,val roundedTop:Boolean=false,val emojiSearchFirst:Boolean=false,val icons:Boolean=false) {
     companion object {
         fun from(look:KeyLook)=PhoneSample(look.phonePalette,look.phoneUniformCaps,look.phoneCompactRow,look.phoneEqualSlots,
-            look.phoneCornerLanguage,look.phoneRoundedTop,look.phoneEmojiSearchFirst)
+            look.phoneCornerLanguage,look.phoneRoundedTop,look.phoneEmojiSearchFirst,look.phoneIcons)
     }
 }

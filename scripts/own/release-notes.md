@@ -1,4 +1,4 @@
-after: 29979619
-- Better: Floating annotation, meeting and audio controls use a slim visible timer and Stop pill. Annotation's optional captions now appear in their own short, translucent text line beside the recording control, instead of widening it or adding a large card. Expand the timer deliberately to open ink, subtitle and other recording tools.
-- Fixed: H4X Anywhere registers its floating menu window only once even when the first startup sends repeated state notifications. The Quick Settings tile and floating launcher have a recognizable radial icon; Settings labels and overlay errors describe the actual menu.
-- Fixed: Floating dictation keeps the ordinary suggestions and tools row on the keyboard. Only the duplicate live dictation visualization, mic and recording controls disappear while the floating surface owns them.
+after: 29979646
+- New: Dictation processing has optional on-device modes, editable ordered steps and prompts, local model selection, minimum length and deadline. Set a default or choose a mode for an app. Review the original and processed dictation before explicitly inserting either; private and protected fields do not use processing, and no transcript is sent to a cloud model.
+- Better: The iPhone-inspired appearance options now include an independent family of original rounded line icons. Both the toolbar and text editing bar follow the selected keyboard palette; the original H4X icons, key shapes and other independent appearance options remain available.
+- Better: Keyboard appearance and next-key previews now include both configured toolbar rails, realistic suggestions and selection states. Hold to compare also preserves the previous rail palette, shapes and icon choice.

@@ -100,6 +100,8 @@ internal class KeyLook(private val context: Context) {
         get() = PhonePalette.read(saved.getString("phonePalette", null))
         set(value) = change { putString("phonePalette", value.name) }
     var phoneUniformCaps by setting("phoneUniformCaps", false)
+    var phoneIcons by setting("phoneIcons", false)
+    val effectiveIcons get()=if(phoneUniformCaps)Icons.Hex else icons
     var phoneCompactRow by setting("phoneCompactRow", false)
     var phoneEqualSlots by setting("phoneEqualSlots", false)
     var phoneCornerLanguage by setting("phoneCornerLanguage", false)
@@ -171,7 +173,7 @@ internal class KeyLook(private val context: Context) {
 
     /** [drawable], which is Hex's, or what stands for it in the chosen [icons]. OpenCode draws no emoji, microphone or
      * backspace; there Hex's own lines, by the same people, fill in. */
-    fun icon(drawable: Int, set: Icons = icons) = when (set) {
+    fun icon(drawable: Int, set: Icons = effectiveIcons, phone:Boolean=phoneIcons) = (if(phone)PhoneIcons.get(drawable)else null) ?: when (set) {
         Icons.Google -> SOLID[drawable]
         Icons.Hex -> null
         Icons.OpenCode -> OPEN[drawable]
@@ -180,7 +182,7 @@ internal class KeyLook(private val context: Context) {
     /** How large, in dp, to draw a dictation control's [drawable] so that its ink is as large as Gboard's: 11 dp for ✕,
      * 13 for ✓ and Hide keys, 17 for the keyboard and the microphone. The other sets' lines have their own margins. */
     fun voiceIcon(drawable: Int): Float {
-        val google = icons == Icons.Google
+        val google = !phoneIcons && effectiveIcons == Icons.Google
         return when (drawable) {
             R.drawable.ic_cancel -> if (google) 18.6f else 19f
             R.drawable.ic_check -> if (google) 19.6f else 19f

@@ -63,13 +63,13 @@ import ly.anoma.hex.speech.Spoken
 /** The keyboard with the chosen colours and shapes, drawn small. */
 @Composable
 internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey, voice: VoiceKey, numberRow: Boolean, hand: Hand,
-                        typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, replay:Int, edit: (LookPart) -> Unit, showCompanionRail: Boolean = false) {
+                        typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, replay:Int, edit: (LookPart) -> Unit, showCompanionRail: Boolean = false, railState:RailState=RailState.Tools) {
     val phone = chosenSample.phone
     val sample = if (phone.uniform) chosenSample.copy(borders=true,round=false,corners=50,depth=Depth.Flat,
         icons=Icons.Hex,silhouette=Silhouette.Classic,detail=50,intensity=0) else chosenSample
     val (ground, veil, borders, round, keyFont, letters, corners, depth, icons, silhouette) = sample
     val amount = .3f + sample.intensity * .014f
-    fun symbol(drawable: Int) = look.icon(drawable, icons)
+    fun symbol(drawable: Int) = look.icon(drawable, icons, phone.icons)
     val context = LocalContext.current
     val shade = Themes.shade(context)
     val dark = shade == Shade.Dark || shade == Shade.Automatic && isSystemInDarkTheme()
@@ -107,16 +107,21 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     val side = painterResource(symbol(if (sideKey == SideKey.Switch) R.drawable.ic_own_globe else R.drawable.ic_emoji))
     val mic = painterResource(symbol(R.drawable.ic_mic))
     val rows = if (numberRow) 5 else 4
-    // The companion settings should not jump when Off becomes selected.
-    // On that page the normal suggestion/mic example stays put, with or without a buddy.
-    val buddyBand = if(sample.buddy!=TypingBuddy.Off||showCompanionRail)11.6f else 0f
-    val pictureHeight=rows*ROW+5f+buddyBand
     val landscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val normal = ly.anoma.hex.keyboard.KeySize.of(context.resources,typing.heightShare).rows
     val numbered = ly.anoma.hex.keyboard.KeyRows.withNumberRow(normal,landscape)
     val bottom = if (landscape) normal else ly.anoma.hex.keyboard.KeyRows.bottom(normal)
     val digitFraction = if (page.digits == null) 0f else numbered.digits.pitch /
         (numbered.digits.pitch + 3*numbered.letters.pitch + bottom.pitch)
+    val rails=sample.rails
+    // Explicit, physical row heights relative to the preview's key pitch, not a magic second rail size.
+    val units=ROW * context.resources.displayMetrics.density / normal.pitch.coerceAtLeast(1f)
+    val stripBand=(if(landscape)KeyboardMetrics.STRIP_LANDSCAPE else KeyboardMetrics.STRIP)*units
+    val editingBand=if(rails.editing.isEmpty())0f else 44f*rails.editHeight/100*units
+    val railBand=stripBand+editingBand
+    val pictureHeight=rows*ROW+5f+railBand
+    val painters=railPainters(look,rails,icons,phone.icons)
+    val hint=context.getString(R.string.keyboard_hint_hold)
     val photo = if (ground == Ground.Photo) Backdrop.photo(context)?.asImageBitmap() else null
     val backgroundPainter = remember(sample.scene, sample.sceneStrength, colours, borders, ink) {
         BackgroundPainter(sample.scene,if(borders)colours.keyboard else colours.bare,ink.toArgb(),colours.accent,sample.sceneStrength,!borders,vivid=borders)
@@ -168,20 +173,20 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     Canvas(Modifier.fillMaxWidth().semantics {
         contentDescription = description
         onClick { edit(LookPart.Keys); true }
-    }.pointerInput(rows,hand,motion,buddyBand) {
+    }.pointerInput(rows,hand,motion,railBand) {
         detectTapGestures(onPress={point->motion.pulse(point.x/size.width.coerceAtLeast(1),point.y/size.height.coerceAtLeast(1),android.os.SystemClock.uptimeMillis());tryAwaitRelease()},onTap={point->
             val share = if (hand == Hand.Both) 1f else 1f - FREE
             val start = .02f + if (hand == Hand.Right) .96f * FREE else 0f
             val x = (point.x / size.width - start) / (.96f * share)
-            val row = ((point.y / size.height * pictureHeight - 2.5f-buddyBand) / ROW).toInt()
+            val row = ((point.y / size.height * pictureHeight - 2.5f-railBand) / ROW).toInt()
             edit(when {
-                buddyBand>0&&point.y/size.height*pictureHeight<buddyBand -> LookPart.Buddies
+                railBand>0&&point.y/size.height*pictureHeight<railBand -> if(sample.buddy!=TypingBuddy.Off||showCompanionRail)LookPart.Buddies else LookPart.Phone
                 x !in 0f..1f || row == rows - 1 && x in .35f.. .75f -> LookPart.Background
                 row == rows - 1 || row == rows - 2 && (x < .15f || x > .85f) -> LookPart.Letters
                 else -> LookPart.Keys
             })
         })
-    }.aspectRatio(100f / pictureHeight).clip(RoundedCornerShape(14.dp))) {
+    }.aspectRatio(100f / pictureHeight).clip(if(phone.roundedTop)RoundedCornerShape(topStart=24.dp,topEnd=24.dp,bottomStart=14.dp,bottomEnd=14.dp)else RoundedCornerShape(14.dp))) {
         val base = Color(if (borders) colours.keyboard else colours.bare)
         when (ground) {
             Ground.Plain -> if (phone.palette == PhonePalette.Frost) drawRect(Brush.linearGradient(listOf(base,Color(ColorUtils.blendARGB(base.toArgb(),colours.sheet,.48f)),base))) else drawRect(base)
@@ -200,7 +205,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         val key = wide / 10f
         val high = ROW * whole
         val digitHigh = rows * high * digitFraction
-        val keysTop=(2.5f+buddyBand)*whole
+        val keysTop=(2.5f+railBand)*whole
         val honeyHigh = (rows * high - digitHigh) / 4f
         val gap = 0.6f * whole
 
@@ -265,39 +270,24 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         fun target(c:Char,place:Pair<Offset,Size>,shape:ly.anoma.hex.keyboard.KeyShape=ly.anoma.hex.keyboard.KeyShape.Plain){
             if(buddyLetter?.equals(c,ignoreCase=true)==true){buddyTarget=place;buddyShape=shape}
         }
-        fun drawCompanionRail(){if(buddyBand>0){
-            // A small but correctly placed example of the reserved strip cell, above the chosen
-            // key layout. Match the user's leading/trailing microphone placement and hand.
-            val band=buddyBand*whole;val end=left+wide;val micWidth=minOf(11.6f*whole,wide*.12f)
-            val micLeft=typing.hexKeyLeft
-            val micAt=if(micLeft)left else end-micWidth
-            val freeStart=if(micLeft)left+micWidth else left
-            val freeEnd=if(micLeft)end else end-micWidth
-            val perchWidth=if(sample.buddy==TypingBuddy.Off)0f else minOf(12.4f*whole,wide*.128f)
-            val perch=freeEnd-perchWidth*.5f
-            val glyphSide=5.0f*whole
-            icon(mic,Offset(micAt,0f) to Size(micWidth,band),glyphSide,soft)
-            val wordsWide=(freeEnd-perchWidth-freeStart).coerceAtLeast(1f)
-            val demoWords=BuddyPreviewSample.words(layout)
-            for((i,word) in demoWords.withIndex()){
-                val cell=wordsWide/3
-                written(word,Offset(freeStart+cell*i,0f) to Size(cell,band),3.7f,soft)
-                if(i>0)drawLine(soft.copy(alpha=.22f),Offset(freeStart+cell*i,band*.25f),Offset(freeStart+cell*i,band*.75f),strokeWidth=.5f*whole)
-            }
-            if(sample.buddy!=TypingBuddy.Off)drawIntoCanvas{canvas->
+        fun drawCompanionRail(){
+            val geometry=previewRails(rails,if(pressed!=null&&railState!=RailState.Selecting)RailState.Suggestions else railState,colours,painters,measurer,
+                units*whole,editingBand*whole,stripBand*whole,icons==Icons.Google,Themes.gboard(context),phone.icons,landscape,
+                sample.buddy!=TypingBuddy.Off,layout,hint)
+            if(sample.buddy!=TypingBuddy.Off&&geometry.perchWidth>0f)drawIntoCanvas{canvas->
                 val point=buddyTarget
                 val kind=sample.buddy.artwork?:return@drawIntoCanvas
-                val radius=BuddyArt.restRadius(kind,perchWidth,band)
-                val homeY=BuddyArt.restCenterY(kind,0f,band,radius)
+                val radius=BuddyArt.restRadius(kind,geometry.perchWidth,geometry.strip)
+                val homeY=BuddyArt.restCenterY(kind,geometry.top,geometry.strip,radius)
                 val center=point?.let{it.first+Offset(it.second.width*.5f,it.second.height*.5f)}
                 val contact=buddyContact(buddyShape,silhouette,borders,round)
                 val markY=point?.let{contact.markY(it.first.y,it.second.height,radius)}
                 val markRoom=point?.let{contact.halfWidth(it.second.width,it.second.height,radius)}
-                buddyPreview.keyboard(canvas.nativeCanvas,sample.buddy,left,end,size.height,keysTop,perchWidth,perch,homeY,radius,
+                buddyPreview.keyboard(canvas.nativeCanvas,sample.buddy,geometry.left,geometry.right,size.height,keysTop,geometry.perchWidth,geometry.perchCenter,homeY,radius,
                     center?.x,center?.y,markY,markRoom,buddyPulse,buddyPressedAt,buddyTime.longValue,buddyMoving,greeting,
                     buddyLetter=='\b'&&!typing.slideDelete,pressed=='\b')
             }
-        }}
+        }
         fun letter(row: Int, letterRow: Int, index: Float, span: Float, c: Char, digit: Char?) {
             val down = c == pressed
             val place = cap(row, index, span, if (down) pushed else keyFill)
@@ -422,7 +412,7 @@ private fun DrawScope.drawCovering(photo: ImageBitmap) {
         dstSize = IntSize(size.width.toInt(), size.height.toInt()))
 }
 
-private fun DrawScope.write(measurer: TextMeasurer, text: String, place: Pair<Offset, Size>, style: TextStyle) {
+internal fun DrawScope.write(measurer: TextMeasurer, text: String, place: Pair<Offset, Size>, style: TextStyle) {
     val (at, box) = place
     val centered = style.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     val measured = measurer.measure(text, centered, softWrap = false, maxLines = 2)
@@ -431,7 +421,7 @@ private fun DrawScope.write(measurer: TextMeasurer, text: String, place: Pair<Of
     drawText(laid, topLeft = Offset(at.x + (box.width - laid.size.width) / 2, at.y + (box.height - laid.size.height) / 2))
 }
 
-private fun DrawScope.icon(icon: Painter, place: Pair<Offset, Size>, side: Float, colour: Color) {
+internal fun DrawScope.icon(icon: Painter, place: Pair<Offset, Size>, side: Float, colour: Color) {
     val (at, box) = place
     translate(at.x + (box.width - side) / 2, at.y + (box.height - side) / 2) {
         with(icon) { draw(Size(side, side), colorFilter = ColorFilter.tint(colour)) }

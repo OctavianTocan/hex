@@ -25,7 +25,7 @@ internal enum class Page(val title: Int) {
     Backup(R.string.own_backup),
     SettingsFile(R.string.settings_file),
     Model(R.string.own_model),
-    Dictation(R.string.settings_dictation), Anywhere(R.string.anywhere_title),
+    Dictation(R.string.settings_dictation), DictationProcess(R.string.post_title), Anywhere(R.string.anywhere_title),
     Keyboard(R.string.settings_keyboard),
     Privacy(R.string.settings_privacy),
     Labs(R.string.settings_labs), Animations(R.string.own_animations), Audio(R.string.own_audio), Haptics(R.string.own_vibration),
@@ -48,7 +48,7 @@ internal enum class Page(val title: Int) {
         Holds, HardwareShortcuts -> Gestures
         Phrases, NextKey -> Suggestions
         Clipboard -> Privacy
-        VoiceBehavior, Voices -> Dictation
+        VoiceBehavior, Voices, DictationProcess -> Dictation
         Tonette, SoundMix, SoundPacks -> Audio
         Sounds -> SoundMix
         PredictionModel, GrammarModel, RewriteModel -> Writing

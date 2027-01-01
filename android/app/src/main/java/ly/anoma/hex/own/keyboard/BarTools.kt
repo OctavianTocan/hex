@@ -157,7 +157,7 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>,
     private fun paint(tool: BarTool, on: Boolean, name: Int) {
         val button = buttons.getValue(tool)
         fun tint(view: View) {
-            if (view is ImageView) view.imageTintList = ColorStateList.valueOf(context.hexColor(if (on) R.color.recording else R.color.ink))
+            if (view is ImageView) view.imageTintList = ColorStateList.valueOf(PhoneLook.color(context,if (on) R.color.recording else R.color.ink))
             if (view is ViewGroup) for (i in 0 until view.childCount) tint(view.getChildAt(i))
         }
         tint(button)
@@ -175,10 +175,8 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>,
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec); val height = MeasureSpec.getSize(heightMeasureSpec)
         val whole = before + width + after
-        val room = ((whole / (LEAST * density)).toInt() - 1).coerceAtLeast(1)
-        // Undo is there only for a moment, so it comes last, and takes the last place when there is no other.
-        val steady = tools - BarTool.Undo
-        val shown = if (BarTool.Undo in tools) steady.take(room - 1) + BarTool.Undo else steady.take(room)
+        // The settings snapshot uses the same order/capacity, including Undo's reserved last slot.
+        val shown = ToolbarSlots.fitting(tools,whole/density)
         this.shown = shown
         step = whole / (shown.size + 1)
         place = minOf(step, WIDEST * density).roundToInt()
@@ -192,7 +190,7 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>,
         if (at < 0) button.layout(0, 0, 0, 0) else (step * (at + 1) - before - place / 2f).roundToInt().let { button.layout(it, 0, it + place, b - t) }
     }
 
-    private companion object { const val LEAST = 44f; const val WIDEST = 64f; const val MENU = 44f }
+    private companion object { const val WIDEST = 64f; const val MENU = 44f }
 }
 
 /** The top bar's icons, in dp. */
@@ -203,7 +201,7 @@ internal const val BAR_ICON_SOLID = 21
 internal fun toolTile(context: Context, icon: Int, title: Int, on: Boolean = false): LinearLayout {
     val density = context.resources.displayMetrics.density
     fun dp(n: Int) = (n * density).roundToInt()
-    fun face(color: Int) = GradientDrawable().apply { cornerRadius = 16 * density; setColor(context.hexColor(color)) }
+    fun face(color: Int) = GradientDrawable().apply { cornerRadius = 16 * density; setColor(PhoneLook.color(context,color)) }
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(4), dp(4), dp(4), dp(4))
@@ -216,12 +214,12 @@ internal fun toolTile(context: Context, icon: Int, title: Int, on: Boolean = fal
             }
             addView(ImageView(context).apply {
                 setImageResource(KeyLook(context).icon(icon))
-                imageTintList = ColorStateList.valueOf(context.hexColor(if (on) R.color.accent_ink else R.color.ink))
+                imageTintList = ColorStateList.valueOf(PhoneLook.color(context,if (on) R.color.accent_ink else R.color.ink))
             }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }, LinearLayout.LayoutParams(-1, dp(48)))
         addView(TextView(context).apply {
             setText(title); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); useInter(500); includeFontPadding = false
-            setTextColor(context.hexColor(R.color.ink)); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setTextColor(PhoneLook.color(context,R.color.ink)); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(-1, dp(22)))
     }

@@ -161,7 +161,8 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    val modelId: String = "",
                                    val automaticLanguage: Boolean = false,
                                    /** The chosen vocabulary packs, and what the person decided that they may not touch. */
-                                   val packs: VocabularyPacks.Index? = null, val packsLeave: Set<String> = emptySet()) {
+                                   val packs: VocabularyPacks.Index? = null, val packsLeave: Set<String> = emptySet(),
+                                   val postPlan: ly.anoma.hex.own.DictationPlan? = null) {
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it

@@ -36,9 +36,10 @@ internal object Rewriter {
     @Volatile private var turn = 0
 
     /** [manner] goes with the fixed instructions and [longer] is how much the text may grow. [tell] gets the text so far, again and again, and [done] how it ended, both on the model's thread. */
-    fun start(context: Context, asks: String, text: String, grammar: Boolean = false, longer: Float = 1.3f, manner: String = "", tell: (String) -> Unit, done: (End) -> Unit): Int {
+    fun start(context: Context, asks: String, text: String, grammar: Boolean = false, longer: Float = 1.3f, manner: String = "", preferredWriter: String? = null, tell: (String) -> Unit, done: (End) -> Unit): Int {
         val app = context.applicationContext
-        val chosen = PhoneWriter.candidate(app, grammar)
+        val fixed=preferredWriter?.takeIf{it.isNotBlank()}
+        val chosen = if(fixed==null)PhoneWriter.candidate(app,grammar)else Writer.entries.firstOrNull{!it.grammarOnly&&it.model.name==fixed&&it.model.here(app)}
         val system = if (grammar) WritingPrompt.PROOFREAD else SYSTEM + manner
         val body = (chosen?.prompt ?: WritingPrompt.ChatML).body(if (grammar) WritingPrompt.CHECK else asks, text)
         val model = chosen?.model ?: Writer.Lfm.model
@@ -54,7 +55,7 @@ internal object Rewriter {
             var produced = false
             try {
                 if (mine != turn) { end = End.Stopped; return@run }
-                if (PhoneWriter.ready(app, grammar)) {
+                if (fixed==null&&PhoneWriter.ready(app, grammar)) {
                     source = "Gemini Nano"
                     val result = PhoneWriter.answer("$system\n\n$body") { mine == turn }
                     if (mine != turn) { end = End.Stopped; return@run }

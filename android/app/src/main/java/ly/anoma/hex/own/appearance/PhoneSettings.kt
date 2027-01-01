@@ -21,6 +21,7 @@ import ly.anoma.hex.Toggle
         Choice(PhonePalette.entries.map { it.title },sample.palette.ordinal) { look.phonePalette=PhonePalette.entries[it] }
         Card {
             Toggle(stringResource(R.string.phone_uniform_caps),stringResource(R.string.phone_uniform_caps_note),sample.uniform,default=false) { look.phoneUniformCaps=it }
+            Rule();Toggle(stringResource(R.string.phone_icons),stringResource(R.string.phone_icons_note),sample.icons,default=false) { look.phoneIcons=it }
             Rule();Toggle(stringResource(R.string.phone_compact_row),stringResource(R.string.phone_compact_row_note),sample.compactRow,default=false) { look.phoneCompactRow=it }
             Rule();Toggle(stringResource(R.string.phone_equal_slots),stringResource(R.string.phone_equal_slots_note),sample.equalSlots,default=false) { look.phoneEqualSlots=it }
             Rule();Toggle(stringResource(R.string.phone_corner_language),stringResource(R.string.phone_corner_language_note),sample.cornerLanguage,default=false) { look.phoneCornerLanguage=it }

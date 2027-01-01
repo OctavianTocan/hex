@@ -127,6 +127,7 @@ internal object SettingsSchema {
         "Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard" to "they connect h4x to other apps or to Android",
         "Word replacements" to "they come in a words file (.hexwords), opened in Vocabulary and replacements",
         "Vocabulary packs" to "they are picked in Vocabulary and replacements",
+        "Dictation processing modes, app rules and transformation instructions" to "they contain personal prompts, not reusable switches",
         "Thumb practice and profiles, your dictionary and imported words, rewriting samples, a background photo and single sounds" to "they are your data, not switches",
     )
 
@@ -275,6 +276,7 @@ internal object SettingsSchema {
         choice("look.background", LOOK, "ground", Takes.Choice(mapOf("plain" to Ground.Plain.ordinal, "gradient" to Ground.Gradient.ordinal), mapOf(Ground.Photo.ordinal to "photo")), Ground.Plain.ordinal)
         choice("look.phone_palette", LOOK, "phonePalette", named<PhonePalette>(), PhonePalette.Off.name, "Keyboard-local palette only; explicit key colours still win")
         flag("look.phone_uniform_caps", LOOK, "phoneUniformCaps", false)
+        flag("look.phone_icons", LOOK, "phoneIcons", false, "Independent original rounded icon set; keeps the selected key shape and palette")
         flag("look.phone_compact_row", LOOK, "phoneCompactRow", false, "Standard plain letters only; preserves dedicated voice and punctuation keys, split, secure and address fields")
         flag("look.phone_equal_slots", LOOK, "phoneEqualSlots", false)
         flag("look.phone_corner_language", LOOK, "phoneCornerLanguage", false, "Does not override Space shows language or translation")
@@ -329,6 +331,7 @@ internal object SettingsSchema {
         choice("dictation.style", SPEECH, "style", named<Style>(), Style.Polished.name)
         flag("dictation.clean_up", SPEECH, "clean", true)
         flag("dictation.voice_edits", SPEECH, "voiceEdits", true)
+        flag("dictation.processing", DictationProcess.FILE, "enabled", false, "Local review-only transforms take precedence over automatic spoken edits when a mode applies")
         flag("dictation.translate_spanish", SPEECH, "translation", false)
         flag("dictation.lowercase", SPEECH, "lowercase", false)
         flag("dictation.end_with_period", SPEECH, "endWithPeriod", true)

@@ -31,7 +31,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         NextDictation(R.string.keyboard_menu_next_dictation), Feedback(R.string.keyboard_menu_feedback),
         Accents(R.string.keyboard_menu_accents), Clipboard(R.string.keyboard_menu_clipboard),
         Grammar(R.string.grammar), Edit(R.string.own_edit), Rewrite(R.string.own_rewrite),
-        Arrange(R.string.arrange),
+        Arrange(R.string.arrange), PostReview(R.string.post_review),
     }
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var page = Page.Home
@@ -40,6 +40,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         pictures = { ime.pictures.recent() }, pastePicture = { close(); ime.pictures.paste(it) }, secureField = { ime.engine.secure })
     private val edit = ly.anoma.hex.own.EditPage(context, body, ime)
     private val rewrite = ly.anoma.hex.own.RewritePage(context, body, ime, redraw = { show(Page.Rewrite) }, close)
+    private val post=ly.anoma.hex.own.DictationReviewPage(context,body,ime::finishPostReview,ime::stopPostReview)
     private val arrange = ly.anoma.hex.own.ArrangePage(context, body, ime)
     private var direct = false
     private val prefs get() = ime.preferences
@@ -66,6 +67,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     }
     /** More characters came from a key, so going back leaves the menu. */
     fun back() {
+        if(page==Page.PostReview){close();return}
         if (page == Page.Rewrite && rewrite.back()) return
         if (page == Page.Home || page == Page.Accents || (page == Page.Clipboard || page == Page.Edit || page == Page.Rewrite || reviewing) && direct) close() else home()
     }
@@ -75,13 +77,16 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
 
     fun editPage(direct: Boolean) { this.direct = direct; edit.open(); show(Page.Edit) }
     val reviewing get() = page == Page.Grammar
-    val usesDraft get() = reviewing || page == Page.Rewrite || page == Page.Edit || page == Page.Clipboard
+    val usesDraft get() = reviewing || page == Page.PostReview || page == Page.Rewrite || page == Page.Edit || page == Page.Clipboard
     fun grammarPage(direct: Boolean) { this.direct = direct; grammar.open(); show(Page.Grammar) }
     fun rewritePage(direct: Boolean) { this.direct = direct; rewrite.open(); show(Page.Rewrite) }
     fun rewriteAsked(kept: ly.anoma.hex.own.Written?, versions: List<String>, what: String?) = rewrite.asked(kept, versions, what)
+    fun postReview(){direct=true;show(Page.PostReview)}
+    fun postUpdated(){if(page==Page.PostReview)post.draw(ime.postTake)}
     /** The menu is gone: nothing goes on behind it. */
     fun closed() {
         rewrite.leave(); grammar.leave(); arrange.leave()
+        if(page==Page.PostReview){ime.abandonPostReview();post.clear();body.removeAllViews();page=Page.Home}
         if (reviewing) body.removeAllViews()
     }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); closed() }
@@ -94,6 +99,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         if (reviewing && next != page) grammar.leave()
         if (page == Page.Rewrite && next != page) rewrite.leave()
         if (page == Page.Arrange && next != page) arrange.leave()
+        if(page==Page.PostReview&&next!=page){ime.abandonPostReview();post.clear()}
         page = next; title(s(next.title)); body.removeAllViews(); if (!again) scrollTo(0, 0)
         when (next) {
             Page.Home -> {
@@ -156,6 +162,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
             Page.Edit -> edit.fill()
             Page.Grammar -> grammar.fill(body, { show(Page.Grammar) }, close)
             Page.Rewrite -> rewrite.fill()
+            Page.PostReview -> post.draw(ime.postTake)
             Page.Arrange -> arrange.fill(::row) { show(Page.Arrange) }
         }
     }
