@@ -40,16 +40,25 @@ internal object WordReplacements {
         return if (WordsText.blank(entry.write)) Problem.Blank else null
     }
 
-    /** Keeps only entries that still pass [problem], in order, so a damaged preference never reaches a dictation. */
-    fun valid(entries: List<WordReplacement>): List<WordReplacement> {
+    private class ValidEntries {
         val kept = ArrayList<WordReplacement>()
-        val keys = HashSet<String>()
-        for (entry in entries) {
-            if (kept.size >= maxCount) break
+        private val keys = HashSet<String>()
+        val full get() = kept.size >= maxCount
+
+        fun accept(entry: WordReplacement) {
             val clean = cleaned(entry.heard, entry.write)
             if (intrinsicProblem(clean) == null && keys.add(WordsText.key(clean.heard))) kept += clean
         }
-        return kept
+    }
+
+    /** Keeps only entries that still pass [problem], in order, so a damaged preference never reaches a dictation. */
+    fun valid(entries: List<WordReplacement>): List<WordReplacement> {
+        val result = ValidEntries()
+        for (entry in entries) {
+            if (result.full) break
+            result.accept(entry)
+        }
+        return result.kept
     }
 
     /** One entry a line, heard and output tab-separated and escaped as [DictationFixes.encode] escapes. */
@@ -61,10 +70,22 @@ internal object WordReplacements {
         }
     }
 
-    fun decode(text: String): List<WordReplacement> = valid(text.split('\n').mapNotNull { line ->
-        val fields = line.split('\t')
-        if (fields.size != 2) null else WordReplacement(DictationFixes.unescape(fields[0]), DictationFixes.unescape(fields[1]))
-    })
+    fun decode(text: String): List<WordReplacement> {
+        val result = ValidEntries()
+        var start = 0
+        while (start < text.length && !result.full) {
+            val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+            val line = text.substring(start, end)
+            val split = line.indexOf('\t')
+            if (split >= 0 && line.indexOf('\t', split + 1) < 0) {
+                result.accept(WordReplacement(DictationFixes.unescape(line.substring(0, split)),
+                    DictationFixes.unescape(line.substring(split + 1))))
+            }
+            if (end == text.length) break
+            start = end + 1
+        }
+        return result.kept
+    }
 
     private val symbolChars = setOf('-', '_', '/', '\\', '@', '#', '&', '+', '=', '~', '*', '.', '$', '%')
     private class Span(val key: String, val start: Int, val end: Int)
