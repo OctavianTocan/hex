@@ -56,7 +56,7 @@ internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Com
     ly.anoma.hex.SettingsSection(stringResource(R.string.own_group_layout))
     layout()
     Card { SecondLanguageRow(revision) }
-    ly.anoma.hex.SettingsSection(stringResource(R.string.settings_keyboard_height))
+    ly.anoma.hex.SettingsSection(stringResource(R.string.settings_keyboard_size_group))
     height()
     ly.anoma.hex.SettingsSection(stringResource(R.string.settings_group_key_content))
     Card {
@@ -70,7 +70,7 @@ internal fun KeyArrangementPage(typing: TypingPreferences, revision: Int) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
     val profile = remember(revision) { ThumbProfiles(context).active }
-    ly.anoma.hex.SettingsSection(stringResource(R.string.settings_group_bar_look))
+    ly.anoma.hex.SettingsSection(stringResource(R.string.settings_key_arrangement_group))
     Card {
         HoneyOption(look, profile)
         Rule(); Toggle(stringResource(R.string.split_unfolded), stringResource(R.string.split_unfolded_detail),

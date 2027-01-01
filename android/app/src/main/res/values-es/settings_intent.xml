@@ -35,4 +35,6 @@
     <string name="settings_bar_tools_note">Elige qué accesos aparecen y en qué orden</string>
     <string name="settings_editing_row_note">Selección, flechas, portapapeles y edición</string>
     <string name="settings_local_data">Qué se guarda en este teléfono</string>
+    <string name="settings_keyboard_size_group">Tamaño del teclado</string>
+    <string name="settings_key_arrangement_group">Distribución de teclas</string>
 </resources>

@@ -35,4 +35,6 @@
     <string name="settings_bar_tools_note">Choose which shortcuts appear and put them in order</string>
     <string name="settings_editing_row_note">Selection, cursor arrows, clipboard and editing controls</string>
     <string name="settings_local_data">What stays on this phone</string>
+    <string name="settings_keyboard_size_group">Keyboard size</string>
+    <string name="settings_key_arrangement_group">Key layout</string>
 </resources>
