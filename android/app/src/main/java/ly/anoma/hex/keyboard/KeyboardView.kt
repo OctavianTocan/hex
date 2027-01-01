@@ -212,6 +212,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         val cell=strip.companionCell()?:return false
         out.set(0,0,cell.width,cell.height);offsetDescendantRectToMyCoords(cell,out);return true
     }
+    /** A companion and living background may share this large custom view.
+     * Keep the source's approximately 30fps acting when a scene also moves,
+     * leaving the ordinary immediate key-feedback path completely untouched. */
+    internal fun companionCadence(delay:Long)=if(sceneClock.moving&&delay in 0L..20L)25L else delay
     internal fun companionUnavailable(){post{if(isAttachedToWindow)strip.companionUnavailable()}}
     override fun dispatchDraw(canvas:android.graphics.Canvas){super.dispatchDraw(canvas);keys.drawBuddy(canvas)}
 

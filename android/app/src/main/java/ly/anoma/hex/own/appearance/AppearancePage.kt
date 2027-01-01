@@ -160,7 +160,11 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
         try {
             if(replay>0&&companion&&SceneMotionSetting.enabled(activity))delay(BuddyHabitat.FIRST_TOUCH_MS)
             if (replay > 0) for (c in sequence) {
-                pressed = c; delay(145); pressed = null; delay(60)
+                pressed = c
+                // A normal held Delete demonstrates the character's separate
+                // acting pose. A configured editing ruler keeps its own behavior.
+                delay(if(companion&&c=='\b'&&!typing.slideDelete)BuddyHabitat.PREVIEW_DELETE_HOLD_MS else 145L)
+                pressed = null; delay(60)
             }
         } finally {pressed=null}
     }

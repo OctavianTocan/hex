@@ -38,7 +38,7 @@ internal class BuddyPainter {
     fun greet(canvas:Canvas,buddy:TypingBuddy,left:Float,top:Float,right:Float,bottom:Float,homeX:Float,homeY:Float,radius:Float,progress:Float){
         val kind=buddy.artwork?:return
         val saved=adapter.begin(canvas)
-        try {adapter.clip(left,top,right,bottom);stage.wake(adapter,kind,homeX,homeY,radius,progress)}
+        try {stage.wakeKeyboard(adapter,kind,homeX,homeY,radius,progress,top,bottom,left,right)}
         finally {adapter.end(canvas,saved)}
     }
     fun habitat(canvas:Canvas,buddy:TypingBuddy,wide:Float,high:Float,time:Long,selected:Boolean,animate:Boolean,restSleep:Float,restBlink:Float,base:Int,quiet:Int,accent:Int) {

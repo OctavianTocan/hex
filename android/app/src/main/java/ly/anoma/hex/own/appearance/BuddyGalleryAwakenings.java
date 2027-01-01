@@ -6,6 +6,7 @@ package ly.anoma.hex.own;
 public final class BuddyGalleryAwakenings {
     private static final long AWAKE_MS=15500, MIN_GRACE_MS=3200;
     private static final long FIRST_BLINK_MS=3100,SECOND_BLINK_MS=8600,BLINK_HALF_MS=78;
+    private static final long SELECTED_FIRST=BuddyHabitat.DURATION+850,SELECTED_SECOND=BuddyHabitat.DURATION+4600;
     private static final long NONE=Long.MIN_VALUE/4;
     private static final BuddyArt.Kind[] KINDS=BuddyArt.Kind.values();
     private final long[] chosenAt=new long[KINDS.length];
@@ -19,6 +20,8 @@ public final class BuddyGalleryAwakenings {
         selected=next;
         if(next!=null){int i=next.ordinal();chosenAt[i]=now;sleepAt[i]=NONE;}
     }
+    /** Replay resets the brief selected idle acting after a fresh sample. */
+    public void replay(BuddyArt.Kind kind,long now){if(kind!=null&&kind==selected)chosenAt[kind.ordinal()]=now;}
     public float sleep(BuddyArt.Kind kind,long now){
         if(kind==selected)return 0;
         long at=sleepAt[kind.ordinal()];
@@ -30,7 +33,9 @@ public final class BuddyGalleryAwakenings {
     }
     private static float blink(long now,long centre){return 1-BuddyMath.smooth(Math.abs(now-centre)/(float)BLINK_HALF_MS);}
     public float blink(BuddyArt.Kind kind,long now){
-        if(kind==selected||sleep(kind,now)>0||chosenAt[kind.ordinal()]==NONE)return 0;
+        if(chosenAt[kind.ordinal()]==NONE)return 0;
+        if(kind==selected)return Math.max(blink(now,blinkAt(kind,SELECTED_FIRST)),blink(now,blinkAt(kind,SELECTED_SECOND)));
+        if(sleep(kind,now)>0)return 0;
         return Math.max(blink(now,blinkAt(kind,FIRST_BLINK_MS)),blink(now,blinkAt(kind,SECOND_BLINK_MS)));
     }
     /** Only wake on a finite blink transition or a sleep deadline. The selected tile has
@@ -38,8 +43,18 @@ public final class BuddyGalleryAwakenings {
     public long delay(long now){
         long next=Long.MAX_VALUE;
         for(BuddyArt.Kind kind:KINDS){
-            if(kind==selected)continue;
-            int i=kind.ordinal();long sleeping=sleepAt[i];
+            int i=kind.ordinal();
+            // A selected creature also has two small, finite post-show blinks.
+            // There is no permanent gallery animating in the background.
+            if(kind==selected){
+                for(int j=0;j<2;j++){
+                    long centre=blinkAt(kind,j==0?SELECTED_FIRST:SELECTED_SECOND),start=centre-BLINK_HALF_MS,end=centre+BLINK_HALF_MS;
+                    if(now>=start&&now<end)return 24;
+                    if(now<start)next=Math.min(next,start);
+                }
+                continue;
+            }
+            long sleeping=sleepAt[i];
             if(sleeping==NONE||now>=sleeping+BuddyHabitat.RETIRE_MS)continue;
             if(now>=sleeping)return 24;
             next=Math.min(next,sleeping);

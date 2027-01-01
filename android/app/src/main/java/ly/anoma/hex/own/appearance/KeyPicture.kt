@@ -149,7 +149,8 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     LaunchedEffect(buddyPulse,sample.buddy,buddyMoving){
         if(buddyPulse==0||sample.buddy==TypingBuddy.Off||!buddyMoving)return@LaunchedEffect
         val start=android.os.SystemClock.uptimeMillis()
-        while(android.os.SystemClock.uptimeMillis()-start<BuddyPainter.PREVIEW_MS&&SceneMotionSetting.enabled(context)){
+        val duration=BuddyPainter.PREVIEW_MS+if(buddyLetter=='\b'&&!typing.slideDelete)BuddyHabitat.PREVIEW_DELETE_HOLD_MS else 0L
+        while(android.os.SystemClock.uptimeMillis()-start<duration&&SceneMotionSetting.enabled(context)){
             androidx.compose.runtime.withFrameNanos{buddyTime.longValue=android.os.SystemClock.uptimeMillis()}
             delay(BuddyPainter.FRAME)
         }
@@ -287,7 +288,8 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                 val markY=point?.let{contact.markY(it.first.y,it.second.height,radius)}
                 val markRoom=point?.let{contact.halfWidth(it.second.width,it.second.height,radius)}
                 buddyPreview.keyboard(canvas.nativeCanvas,sample.buddy,left,end,size.height,keysTop,perchWidth,perch,homeY,radius,
-                    center?.x,center?.y,markY,markRoom,buddyPulse,buddyPressedAt,buddyTime.longValue,buddyMoving,greeting)
+                    center?.x,center?.y,markY,markRoom,buddyPulse,buddyPressedAt,buddyTime.longValue,buddyMoving,greeting,
+                    buddyLetter=='\b'&&!typing.slideDelete,pressed=='\b')
             }
         }}
         fun letter(row: Int, letterRow: Int, index: Float, span: Float, c: Char, digit: Char?) {

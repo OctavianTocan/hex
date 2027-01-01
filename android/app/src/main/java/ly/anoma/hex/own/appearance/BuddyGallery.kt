@@ -87,9 +87,9 @@ import ly.anoma.hex.own.hexColorResource as colorResource
     val restClock=remember{mutableLongStateOf(android.os.SystemClock.uptimeMillis())}
     // Remember awake companions while this gallery is open. The only ambient wake-ups
     // are individual blink/sleep deadlines; closing or backgrounding the page cancels them.
-    LaunchedEffect(selected,moving,galleryShown){
+    LaunchedEffect(selected,replay,moving,galleryShown){
         val start=android.os.SystemClock.uptimeMillis()
-        awakenings.choose(selected.artwork,start);restClock.longValue=start
+        awakenings.choose(selected.artwork,start);awakenings.replay(selected.artwork,start);restClock.longValue=start
         if(!moving||!galleryShown)return@LaunchedEffect
         while(SceneMotionSetting.enabled(context)){
             val next=awakenings.delay(android.os.SystemClock.uptimeMillis())
@@ -126,6 +126,11 @@ import ly.anoma.hex.own.hexColorResource as colorResource
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val columns=if(maxWidth<308.dp||LocalDensity.current.fontScale>1.3f)2 else 3
+            val cardWidth=(maxWidth-8.dp*(columns-1).toFloat())/columns.toFloat()
+            // Give the same full toy portrait a little more breathing room on
+            // unfolded/tablet cards, instead of leaving tiny figures stranded
+            // in a very wide shallow tile. Narrow cards still have room to act.
+            val stageHeight=(cardWidth*.80f).coerceIn(88.dp,128.dp)
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 for(row in TypingBuddy.entries.drop(1).chunked(columns))Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     for(buddy in row){
@@ -141,7 +146,7 @@ import ly.anoma.hex.own.hexColorResource as colorResource
                         Column(Modifier.weight(1f).clip(shape).background(tile).border(edge,outline,shape)
                             .selectable(on,role=Role.RadioButton){select(buddy)}.padding(vertical=9.dp),
                             horizontalAlignment=Alignment.CenterHorizontally){
-                            Canvas(Modifier.fillMaxWidth().height(94.dp).onGloballyPositioned { position->
+                            Canvas(Modifier.fillMaxWidth().height(stageHeight).onGloballyPositioned { position->
                                 val rect=position.boundsInWindow();val shown=rect.width>1f&&rect.height>1f
                                 if(visibleTiles[buddy]!=shown)visibleTiles[buddy]=shown
                             }){
@@ -150,7 +155,7 @@ import ly.anoma.hex.own.hexColorResource as colorResource
                                 val frame=if(on)elapsed.longValue else BuddyHabitat.DURATION
                                 val kind=buddy.artwork?:return@Canvas
                                 val rest=if(on)0f else awakenings.sleep(kind,restClock.longValue)
-                                val blink=if(on||!moving)0f else awakenings.blink(kind,restClock.longValue)
+                                val blink=if(!moving)0f else awakenings.blink(kind,restClock.longValue)
                                 drawIntoCanvas{canvas->
                                     demo.gallery(canvas.nativeCanvas,buddy,size.width,size.height,frame,on,moving,rest,blink,tile.toArgb(),muted.toArgb(),buddy.tint)
                                 }

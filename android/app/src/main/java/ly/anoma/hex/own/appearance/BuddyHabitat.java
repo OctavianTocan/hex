@@ -3,7 +3,7 @@ package ly.anoma.hex.own;
 /** The real companion gallery stage: its tiny key ledge, wake transition, three sample touches
  * and sleeping poses share the same drawing commands on Android and in the desktop design view. */
 public final class BuddyHabitat {
-    public static final long GREETING_MS=895L,FIRST_TOUCH_MS=940L,DURATION=5900L,RETIRE_MS=510L;
+    public static final long GREETING_MS=895L,FIRST_TOUCH_MS=940L,DURATION=5900L,RETIRE_MS=510L,PREVIEW_DELETE_HOLD_MS=680L;
     private static final long[] TAPS={FIRST_TOUCH_MS,1540L,2920L};
     private static final int[] SAMPLE_KEYS={0,2,0};
     private static final float[] CENTERS={.196f,.50f,.804f};
@@ -72,6 +72,7 @@ public final class BuddyHabitat {
             return;
         }
         if(!animate){stage.portrait(c,next,homeX,homeY,r,true);return;}
+        if(time>=DURATION){stage.rest(c,next,homeX,homeY,r,restBlink);return;}
         if(time<GREETING_MS){stage.wake(c,next,homeX,homeY,r,time/(float)GREETING_MS);return;}
         while(index<TAPS.length&&time>=TAPS[index]){
             int target=SAMPLE_KEYS[index];

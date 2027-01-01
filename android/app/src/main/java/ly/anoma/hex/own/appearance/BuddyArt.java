@@ -9,6 +9,7 @@ public final class BuddyArt {
     static float greetingEyes(float reveal){return GREETING_EYES+BuddyMath.clamp(reveal,0,1);}
     private static boolean asleep(float value){return value<=SLEEPING_EYES;}
     private static boolean greeting(float value){return value>=GREETING_EYES;}
+    private static float sleepBlend(float value){return BuddyMath.clamp(-value-1f,0f,1f);}
     private static float opening(float value){return greeting(value)?value-GREETING_EYES:value;}
     public enum Kind {
         RIPPLE(72,310,4900,350),
@@ -132,6 +133,7 @@ public final class BuddyArt {
     private static final Brush OCTOPUS_GLOWS=Brush.radial(-.38f,-.45f,.79f,0x77fff2dd,0x22fff1e0,0x00ffffff);
     private static final Brush OCTOPUS_RIM=Brush.radial(.45f,.13f,.98f,0x00e94362,0x14e94362,0x66cb3956);
     private static final Brush OCTOPUS_LOW_PAINT=Brush.linear(0,.35f,0,.81f,0x00ba355f,0x51b73b56);
+    private static final Brush OCTOPUS_STRAIN=Brush.radial(0,.21f,1.1f,0x52d94a61,0x21e94e63,0x00e94e63);
 
     private static final Vector CLOUD=p().m(-.88f,.30f).c(-.93f,.04f,-.79f,-.12f,-.59f,-.18f)
         .c(-.58f,-.50f,-.36f,-.70f,-.08f,-.69f).c(.10f,-.70f,.25f,-.62f,.33f,-.47f)
@@ -232,17 +234,34 @@ public final class BuddyArt {
             float w=.17f+open*.13f,h=.06f+open*.14f;
             detail.reset().m(-w,-.03f).q(0,-.11f,w,-.03f).c(w*.85f,h*1.1f,-w*.82f,h*1.16f,-w,-.03f).z();
             c.fill(detail,MOUTH,1);c.stroke(detail,lineColour,.024f,.75f);c.oval(0,h*.59f,w*.62f,h*.31f,TONGUE,1);
-        }else{
-            float h=.07f+smile*.04f;
-            if(mood>.28f)h=h*(1-mood)-.105f*mood;
-            detail.reset().m(-.115f,-.02f).q(0,h,.115f,-.02f);c.stroke(detail,lineColour,.043f,1);
+        }else smileCurve(c,smile,lineColour,1f);
+        c.restore();
+    }
+    private void smileCurve(Surface c,float smile,int colour,float alpha){
+        float h=.07f+smile*.04f;
+        if(mood>.28f)h=h*(1-mood)-.105f*mood;
+        detail.reset().m(-.115f,-.02f).q(0,h,.115f,-.02f);c.stroke(detail,colour,.043f,alpha);
+    }
+    /** The closed-eye greeting opens into the creature's own resting mouth.
+     * Its two tiny expression layers overlap only during that continuous eye
+     * reveal, not as an abrupt whole-face swap on the first key. */
+    private void happyMouth(Surface c,float x,float y,float reveal,float smile,boolean puckered){
+        float t=BuddyMath.smooth(reveal);
+        c.save();c.translate(x,y);
+        float w=.085f*(1-.18f*t),h=.095f*(1-.24f*t);
+        detail.reset().m(-w,-.025f).q(0,-.055f,w,-.025f).q(w*.65f,h,0,h).q(-w*.65f,h,-w,-.025f).z();
+        c.fill(detail,HAPPY_MOUTH,1-t);
+        if(t>.001f){
+            if(puckered)softPuckeredMouth(c,0,0,t);
+            else smileCurve(c,smile,INK,t);
         }
         c.restore();
     }
-    private void happyMouth(Surface c,float x,float y){
+    private void sleepingMouth(Surface c,float x,float y,float sleep,float smile){
         c.save();c.translate(x,y);
-        detail.reset().m(-.085f,-.025f).q(0,-.055f,.085f,-.025f).q(.055f,.085f,0,.095f).q(-.055f,.085f,-.085f,-.025f).z();
-        c.fill(detail,HAPPY_MOUTH,1);c.restore();
+        if(sleep<1)smileCurve(c,smile,INK,1-sleep);
+        if(sleep>0)c.dot(0,0,.036f,INK,.83f*sleep);
+        c.restore();
     }
     private void face(Surface c,float y,float separation,float rx,float ry,float open,float rightOpen,float lookX,float lookY,
                       float mouthOpen,float smile,int iris){
@@ -250,15 +269,17 @@ public final class BuddyArt {
         eye(c,separation,y,rx,ry,rightOpen,lookX,lookY,iris);
         cheek(c,-separation-rx*.97f,y+ry*.95f,.142f);
         cheek(c,separation+rx*.97f,y+ry*.95f,.142f);
-        if(asleep(open)&&asleep(rightOpen))c.dot(0,y+ry*1.35f,.036f,INK,.83f);
-        else if(greeting(open)&&greeting(rightOpen))happyMouth(c,0,y+ry*1.35f);
+        float sleep=Math.min(sleepBlend(open),sleepBlend(rightOpen));
+        if(sleep>0)sleepingMouth(c,0,y+ry*1.35f,sleep,smile);
+        else if(greeting(open)&&greeting(rightOpen))happyMouth(c,0,y+ry*1.35f,(opening(open)+opening(rightOpen))*.5f,smile,false);
         else mouth(c,0,y+ry*1.35f,mouthOpen,smile,INK);
     }
-    private void softPuckeredMouth(Surface c,float y,float exert){
+    private void softPuckeredMouth(Surface c,float y,float exert){softPuckeredMouth(c,y,exert,1f);}
+    private void softPuckeredMouth(Surface c,float y,float exert,float alpha){
         float r=.048f+exert*.065f;
-        c.ovalSolid(0,y,r,r*.91f,0xff78344e,1);
-        c.ovalSolid(0,y+r*.13f,r*.48f,r*.36f,0xffec8d9d,.94f);
-        c.dot(-r*.31f,y-r*.25f,r*.14f,0xfffac7bd,.76f);
+        c.ovalSolid(0,y,r,r*.91f,0xff78344e,alpha);
+        c.ovalSolid(0,y+r*.13f,r*.48f,r*.36f,0xffec8d9d,.94f*alpha);
+        c.dot(-r*.31f,y-r*.25f,r*.14f,0xfffac7bd,.76f*alpha);
     }
     private void shadow(Surface c,float y,float rx,float ry,float alpha){
         c.save();c.translate(0,y);c.scale(rx,ry);c.oval(0,0,1,1,SOFT_SHADOW,alpha);c.restore();
@@ -331,13 +352,15 @@ public final class BuddyArt {
     private void coral(Surface c,float open,float rightOpen,float lookX,float lookY,float exert){
         Vector body=coralPose(lookX,exert);
         shadow(c,.79f,.9f,.22f,1);c.fill(body,OCTOPUS_BODY,1);c.stroke(body,0xffd26c63,.026f,.81f);
-        c.fill(body,OCTOPUS_GLOWS,.82f);c.fill(body,OCTOPUS_RIM,1);c.fill(OCTOPUS_LOW,OCTOPUS_LOW_PAINT,1);c.fill(OCTOPUS_GLOSS,GLOSS,.31f);
+        c.fill(body,OCTOPUS_GLOWS,.82f);c.fill(body,OCTOPUS_RIM,1);c.fill(OCTOPUS_LOW,OCTOPUS_LOW_PAINT,1);
+        if(mood>.16f)c.fill(body,OCTOPUS_STRAIN,mood);
+        c.fill(OCTOPUS_GLOSS,GLOSS,.31f);
         c.oval(-.39f,-.57f,.093f,.072f,EYE_SHINE,.89f);c.oval(-.22f,-.68f,.040f,.031f,EYE_SHINE,.80f);c.oval(.06f,-.68f,.09f,.033f,EYE_SHINE,.32f);
         eye(c,-.255f,.015f,.145f,.171f,open,lookX,lookY,0xffa44267);
         eye(c,.255f,.015f,.145f,.171f,rightOpen,lookX,lookY,0xffa44267);
         cheek(c,-.445f,.195f,.12f);cheek(c,.445f,.195f,.12f);
         if(mood>.37f)mouth(c,0,.24f,0,.55f,0xff78344e);
-        else if(greeting(open)&&greeting(rightOpen))happyMouth(c,0,.24f);
+        else if(greeting(open)&&greeting(rightOpen))happyMouth(c,0,.25f,(opening(open)+opening(rightOpen))*.5f,.6f,true);
         else softPuckeredMouth(c,.26f,asleep(open)?0f:exert); 
         c.dot(.45f,-.47f,.056f,0xffc45165,.25f);c.dot(.54f,-.37f,.037f,0xffc45165,.27f);
         for(int i=-1;i<=1;i+=2){
@@ -386,8 +409,9 @@ public final class BuddyArt {
         c.oval(-.35f,-.48f,.065f,.035f,EYE_SHINE,.85f);
         eye(c,-.226f,-.073f,.130f,.166f,open,lookX,lookY,0xffaa7436);eye(c,.226f,-.073f,.130f,.166f,rightOpen,lookX,lookY,0xffaa7436);
         cheek(c,-.45f,.12f,.14f);cheek(c,.45f,.12f,.14f);
-        if(asleep(open)&&asleep(rightOpen))c.dot(0,.155f,.032f,INK,.83f);
-        else if(greeting(open)&&greeting(rightOpen))happyMouth(c,0,.155f);
+        float sleep=Math.min(sleepBlend(open),sleepBlend(rightOpen));
+        if(sleep>0)sleepingMouth(c,0,.155f,sleep,.78f);
+        else if(greeting(open)&&greeting(rightOpen))happyMouth(c,0,.155f,(opening(open)+opening(rightOpen))*.5f,.78f,false);
         else mouth(c,0,.155f,exert*.19f,.78f,INK);
         c.oval(0,.60f,.22f,.046f,EYE_SHINE,.10f);c.restore();
     }
@@ -429,7 +453,7 @@ public final class BuddyArt {
         switch(kind){
             case RIPPLE:wide=1.78f;tall=2.03f;break;
             case HOPS:wide=2.08f;tall=1.77f;break;
-            case CORAL:wide=2.02f;tall=1.85f;break;
+            case CORAL:wide=1.96f;tall=1.78f;break;
             case NIMBUS:wide=2.02f;tall=1.53f;break;
             case POLLEN:wide=2.15f;tall=2.28f;break;
             case GLIMMER:wide=1.91f;tall=2.04f;break;
@@ -439,7 +463,7 @@ public final class BuddyArt {
         // At a matched 390dp crop the source octopus is about 46px wide and
         // bee roughly 44px including wings. Keep them substantial, while the
         // small real strip cell still protects its adjacent microphone/words.
-        float room=kind==Kind.CORAL||kind==Kind.POLLEN?.94f:.90f;
+        float room=kind==Kind.CORAL?.99f:kind==Kind.POLLEN?.96f:.90f;
         return Math.max(0,Math.min(width*room/wide,height*room/tall));
     }
     public static float restCenterY(Kind kind,float top,float height,float radius){
@@ -468,5 +492,5 @@ public final class BuddyArt {
     public void portrait(Surface c,Kind kind,float x,float y,float radius,float openness,float lookX,float lookY,float exert,float tilt,float squash,float flap){
         portraitEyes(c,kind,x,y,radius,openness,openness,lookX,lookY,exert,tilt,squash,flap);
     }
-    public void portrait(Surface c,Kind kind,float x,float y,float r,boolean awake){portrait(c,kind,x,y,r,awake?1:0,0,0,0,0,0,0);}
+    public void portrait(Surface c,Kind kind,float x,float y,float r,boolean awake){portrait(c,kind,x,y,r,awake?1:SLEEPING_EYES,0,0,0,0,0,0);}
 }

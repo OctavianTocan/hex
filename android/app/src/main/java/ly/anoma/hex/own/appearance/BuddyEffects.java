@@ -10,10 +10,10 @@ final class BuddyEffects {
     private static final int CORAL=0xffea4f70, CORAL_SHADE=0xffc83658, CORAL_LIGHT=0xffffd6d3;
     private static final int INK=0xffa87add, INK_DARK=0xff7850b5, INK_LIGHT=0xffe7d4ff;
     private static final int WATER=0xff4aafea, WATER_DARK=0xff327fbf, WATER_LIGHT=0xffcbedff;
-    private static final int GREEN=0xff53c976, GREEN_DARK=0xff329657, GREEN_LIGHT=0xffd0f7a4;
-    private static final int THUNDER=0xffffcc53, THUNDER_DARK=0xffdca43e, THUNDER_LIGHT=0xfffff2b5;
+    private static final int GREEN=0xff53c976, GREEN_DARK=0xff237943, GREEN_LIGHT=0xffd0f7a4;
+    private static final int THUNDER=0xffffcc53, THUNDER_DARK=0xffb9812d, THUNDER_LIGHT=0xfffff2b5;
     private static final int HONEY=0xffffbd48, HONEY_DARK=0xffbd7624, HONEY_LIGHT=0xffffe8a1;
-    private static final int SPELL=0xffa58ae8, SPELL_DARK=0xff7c64b9, SPELL_LIGHT=0xffe8ddff;
+    private static final int SPELL=0xffa58ae8, SPELL_DARK=0xff6549a9, SPELL_LIGHT=0xffe8ddff;
     private static final BuddyArt.Brush PINK=BuddyArt.Brush.solid(0xffed6796);
     private static final BuddyArt.Brush TONGUE_BEAD=BuddyArt.Brush.radial(-.29f,-.27f,1.30f,0xffffbdd2,0xfff477a2,0xffcf3c76);
     private static final BuddyArt.Brush INK_FILL=BuddyArt.Brush.radial(-.28f,-.35f,1.3f,INK_LIGHT,INK,INK_DARK);
@@ -22,7 +22,7 @@ final class BuddyEffects {
     private static final BuddyArt.Brush WATER_BEAD=BuddyArt.Brush.radial(-.30f,-.28f,1.30f,0xffecfaff,0xff79d3fa,0xff2a99e0,0xff287ebd);
     private static final BuddyArt.Brush GREEN_FILL=BuddyArt.Brush.radial(-.21f,-.31f,1.3f,GREEN_LIGHT,GREEN,GREEN_DARK);
     private static final BuddyArt.Brush SPELL_FILL=BuddyArt.Brush.radial(-.23f,-.28f,1.3f,SPELL_LIGHT,SPELL,SPELL_DARK);
-    private static final BuddyArt.Brush SPELL_PUFF=BuddyArt.Brush.radial(-.13f,-.21f,1.3f,0xffdac7ff,0xffaa8bea,0x55a58ae8,0x00a58ae8);
+    private static final BuddyArt.Brush SPELL_PUFF=BuddyArt.Brush.radial(-.13f,-.21f,1.3f,0xffe6d5ff,0xffa788e5,0x55967ad7,0x00967ad7);
     private static final BuddyArt.Brush SPELL_HALO=BuddyArt.Brush.radial(0,0,1.0f,0x99eee4ff,0x44d9c6ff,0x00c5aaff);
     private static final BuddyArt.Brush HONEY_FILL=BuddyArt.Brush.radial(-.28f,-.35f,1.42f,0xffffefb0,HONEY,0xffe6a439);
 
@@ -139,9 +139,9 @@ final class BuddyEffects {
         c.save();c.translate(x,y);c.rotate(random(seed)*55-26);c.scale(r,r);
         // A little notched pond pad and pink flower bud, rather than a generic
         // green leaf. Its silhouette remains recognizable at keyboard scale.
-        c.fill(LILY_PAD,GREEN_FILL,alpha);c.stroke(LILY_PAD,GREEN_DARK,.14f,alpha*.87f);
+        c.fill(LILY_PAD,GREEN_FILL,alpha);c.stroke(LILY_PAD,GREEN_DARK,.15f,alpha*.92f);
         c.line(-.61f,.25f,-.06f,-.02f,GREEN_LIGHT,.12f,alpha*.74f);
-        c.ovalSolid(-.25f,-.06f,.23f,.32f,0xffe77e9f,alpha*.93f);
+        c.ovalSolid(-.25f,-.06f,.23f,.32f,0xffe86591,alpha*.97f);
         c.ovalSolid(-.30f,-.15f,.12f,.15f,0xffffc4d2,alpha*.94f);
         c.dot(.18f,.39f,.10f,GREEN_LIGHT,alpha*.78f);c.restore();
     }
@@ -152,7 +152,7 @@ final class BuddyEffects {
         float dy=(random(b.seed*7)-.5f)*b.markRadius*.42f;
         float x=b.markX+dx,y=b.markY+dy;
         switch(kind){
-            case CORAL:inkBloom(c,x,y,r,b.seed,a);break;
+            case CORAL:inkBloom(c,x,y,r*1.12f,b.seed,a);break;
             case RIPPLE:
                 c.ovalStroke(x,y,r*1.04f,r*.62f,0xff286da8,r*.16f,a*.94f);c.ovalStroke(x,y,r*.58f,r*.32f,WATER_LIGHT,r*.17f,a*.96f);
                 c.dot(x+r*.51f,y-r*.61f,r*.19f,WATER,a*.88f);break;
@@ -229,13 +229,28 @@ final class BuddyEffects {
     private static final BuddyArt.Brush CORAL_TIP=BuddyArt.Brush.radial(-.28f,-.27f,1.3f,0xffffc8ca,0xfff27d91,CORAL_SHADE);
     /** A swept tapered tentacle, with little suction rings along the actual curve. Unlike a line to the key,
      * the ribbon bends, stretches and coils back even during overlapping rapid taps. */
-    static float tentacleReach(long age){return age<0||age>=310?0:age<78?out(age/78f):age<180?1f:1f-smooth((age-180)/130f);}
+    static float tentacleReach(long age,boolean miniature,float shallowBias){
+        if(age<0||age>=310)return 0;
+        if(age<78){
+            float u=age/78f;
+            if(miniature)return out(u);
+            // Dense source frames show an initial elastic reach, a slower
+            // second stage, then contact. A single quadratic/cubic easing
+            // either arrives a frame too soon or lags the initial flick.
+            // These joined cubic segments have the same tangent at .28.
+            float base=u<.28f?cubic(0f,.43f,.60f,.63f,u/.28f):
+                cubic(.63f,.70714f,.94f,1f,(u-.28f)/.72f);
+            float v=1-u,fast=1-v*v*v*v*v*v;
+            return mix(base,fast,shallowBias);
+        }
+        return age<180?1f:1f-smooth((age-180)/130f);
+    }
     void tentacle(BuddyArt.Surface c,Beat b,float hx,float sx,float sy,float radius,long age,float keyTop,float perchLeft,float perchRight,float left,float right,float holdingWave,float forcedReach,float forcedAlpha){
         // Match the source's quick 2–3-frame reach, a visible contact hold and
         // four-frame curled return. The matched 30fps sheet revealed the arm
         // remained attached one frame longer than our first reconstruction.
         if(age<0||age>=310||forcedAlpha<.018f)return;
-        float reach=forcedReach>=0?forcedReach:tentacleReach(age);
+        float reach=forcedReach>=0?forcedReach:tentacleReach(age,keyTop<=0,b.reachBias);
         if(reach<.018f)return;
         // Each live arm starts on a different transformed lower scallop,
         // as supplied by the actual animated character pose.
@@ -249,8 +264,8 @@ final class BuddyEffects {
         // abruptly at the target. Preserve that soft late bend after the rail.
         float vertical=1-smooth(Math.abs(dx)/(radius*2.4f));
         float bow=naturalSide*radius*(.86f+.22f*random(b.seed))*vertical;
-        float c1x=sx+dx*.06f+naturalSide*radius*.12f*reach+bow*.35f,c1y=sy+radius*1.25f*reach;
-        float c2x=sx+dx*.58f+dy*.10f*turn+naturalSide*radius*.27f+bow*.92f,c2y=sy+dy*.83f-dx*.045f*turn;
+        float c1x=sx+dx*.10f+naturalSide*radius*.12f*reach+bow*.35f,c1y=sy+radius*.98f*reach;
+        float c2x=sx+dx*.58f+dy*.10f*turn+naturalSide*radius*.27f+bow*.92f,c2y=sy+dy*.70f-dx*.045f*turn;
         if(keyTop<=0){
             // The profile card shows a short U-shaped curl: descend from the
             // scallop before looping up into the cap. The real keyboard keeps
@@ -278,12 +293,17 @@ final class BuddyEffects {
             // The root exits its actual strip cell before coiling. The last curl gathers
             // around the perch instead of a long translucent arm sweeping across controls.
             float innerSide=hx>(left+right)*.5f?-1:1;
-            float sway=holdingWave==0?0:innerSide*radius*(.37f+.15f*Math.abs(holdingWave))*sin(route.beyond(u)*PI);
+            float holdPhase=holdingWave==0?0:clamp((holdingWave-.65f)/.35f,-1,1);
+            float holdEnvelope=holdingWave==0?0:sin(route.beyond(u)*PI);
+            // A planted tip stays exactly on the Delete cap. The middle of
+            // the elastic arm flexes as Coral strains, without sliding the
+            // real contact point or suggesting extra delete actions.
+            float sway=innerSide*radius*(.38f+.18f*holdPhase)*holdEnvelope;
             px[i]=route.x(u)+naturalSide*coil*sin(bend*PI*1.72f)*bend+sway;
-            py[i]=route.y(u)+coil*(1-cos(bend*PI*1.45f))*.64f*bend;
+            py[i]=route.y(u)+coil*(1-cos(bend*PI*1.45f))*.64f*bend+radius*.12f*holdPhase*holdEnvelope*sin(route.beyond(u)*PI*2);
         }
         normals(count);
-        float thickness=radius*(keyTop<=0?.158f+.045f*reach:.21f+.067f*reach),alpha=fading(age,265,310)*forcedAlpha;
+        float thickness=radius*(keyTop<=0?.158f+.045f*reach:.18f+.055f*reach),alpha=fading(age,265,310)*forcedAlpha;
         shapeRibbon(c,count,thickness,CORAL_FILL,CORAL_SHADE,alpha);
         ribbonLine(contour,count,thickness,-.60f);
         c.stroke(contour,CORAL_SHADE,radius*.076f,alpha*.29f);
@@ -299,12 +319,14 @@ final class BuddyEffects {
             float fx=mix(px[i-1],px[i],t),fy=mix(py[i-1],py[i],t);
             float sideX=mix(nx[i-1],nx[i],t),sideY=mix(ny[i-1],ny[i],t);
             float x=fx-sideX*w*.12f,y=fy-sideY*w*.12f,rr=w*.46f;
-            c.ovalSolid(x,y,rr,rr,0xffffbfce,alpha*.88f);c.ovalStroke(x,y,rr*.74f,rr*.74f,0xffcf5079,rr*.24f,alpha*.85f);
-            if(rr>=1f)c.dot(x-rr*.19f,y-rr*.24f,rr*.20f,WHITE,alpha*.79f);
+            c.ovalSolid(x,y,rr,rr,0xffffbfce,alpha*.84f);c.ovalStroke(x,y,rr*.74f,rr*.74f,0xffcf5079,rr*.24f,alpha*.82f);
+            if(rr>=1f)c.dot(x-rr*.19f,y-rr*.24f,rr*.20f,WHITE,alpha*.68f);
         }
         float tip=radius*(keyTop<=0?.22f:.158f);float ex=px[count-1],ey=py[count-1];
         c.save();c.translate(ex,ey);c.scale(tip,tip);
-        c.oval(0,0,.98f,.95f,CORAL_TIP,alpha);c.ovalStroke(0,0,.98f,.95f,CORAL_SHADE,.13f,alpha*.88f);
+        float tipTall=holdingWave==0?.95f:.84f+.04f*holdingWave;
+        c.oval(0,0,.98f,tipTall,CORAL_TIP,alpha);c.ovalStroke(0,0,.98f,tipTall,CORAL_SHADE,.13f,alpha*.88f);
+        if(holdingWave!=0)c.ovalStroke(0,.02f,.63f,.50f,CORAL_LIGHT,.13f,alpha*.83f);
         c.dot(-.21f,-.21f,.31f,CORAL_LIGHT,alpha*.93f);c.dot(.18f,.18f,.13f,CORAL,alpha*.88f);c.restore();
     }
     static final long FROG_START=5,FROG_STRIKE=66,FROG_HOLD=145,FROG_END=300;
@@ -437,7 +459,7 @@ final class BuddyEffects {
             }
         }
         // A warm broad halo, darker gold outline and white-hot centre are small and local.
-        c.stroke(contour,THUNDER_LIGHT,r*.39f,a*.42f);c.stroke(contour,THUNDER_DARK,r*.145f,a*.64f);
+        c.stroke(contour,THUNDER_LIGHT,r*.39f,a*.42f);c.stroke(contour,THUNDER_DARK,r*.145f,a*.71f);
         c.stroke(contour,THUNDER,r*.125f,a);c.stroke(contour,0xfffffae0,r*.048f,a*.98f);
         if(age>=BuddyArt.Kind.NIMBUS.strikeMs&&hasBranch&&len>r*3){
             float x=branchX+nX*r*.53f+dx*.055f,y=branchY+nY*r*.53f+dy*.055f;
@@ -486,7 +508,7 @@ final class BuddyEffects {
         route.set(sx,sy,ex,ey,sx+side*r*.74f,sy+r*.14f,
             ex-side*r*.05f,ey-r*.82f,keyTop,perchLeft,perchRight,r*.36f,r);
         float head=out(age/(float)strike),tail=out((age-112)/(float)strike);
-        float travel=length(ex-sx,ey-sy);
+        float travel=length(ex-sx,ey-sy),normalX=-dy/Math.max(1f,travel),normalY=dx/Math.max(1f,travel);
         int puffs=(int)clamp(travel/(r*.39f),5,17);
         float release=forcedAlpha*fading(age,86,252);
         if(head-tail>.005f&&release>.02f){
@@ -497,15 +519,26 @@ final class BuddyEffects {
                 float reveal=smooth((age+8-i*2.7f)/26f);
                 float radius=r*(.105f+.27f*slot)*reveal;
                 if(radius<.01f)continue;
-                float x=route.x(q),y=route.y(q);
+                // The little wisps drift off the trail by a few pixels as
+                // they dissipate; the hand and landing endpoints remain fixed.
+                float drift=r*.14f*sin(slot*PI*2f+age/82f)*sin(slot*PI)*smooth(age/70f);
+                float x=route.x(q)+normalX*drift,y=route.y(q)+normalY*drift;
                 float landingFade=1-smooth((age-strike)/62f);
                 float fade=release*(.55f+.40f*slot)*reveal*(1-slot*.85f*(1-landingFade));
                 if(i==puffs-1){
                     c.save();c.translate(x,y);c.scale(radius*1.22f,radius*1.22f);
-                    c.oval(0,0,1,1,SPELL_HALO,fade);c.ovalSolid(0,0,.68f,.65f,0xffd7c6f5,fade*.88f);c.restore();
+                    c.oval(0,0,1,1,SPELL_HALO,fade);c.ovalSolid(0,0,.68f,.65f,0xffdacaf9,fade*.90f);
+                    c.ovalStroke(0,0,.68f,.65f,SPELL_DARK,.072f,fade*.42f);c.restore();
                 }else{
                     c.save();c.translate(x,y);c.scale(radius,radius);
-                    c.oval(0,0,1,1,SPELL_PUFF,fade);c.ovalSolid(0,0,.62f,.60f,SPELL,fade*.58f);c.restore();
+                    // A slightly deeper violet core and pale edge remain legible on a
+                    // lavender glass/bare keyboard without a neutral backing plate.
+                    c.oval(0,0,1,1,SPELL_PUFF,fade);c.ovalSolid(0,0,.67f,.64f,0xff9776d7,fade*.88f);
+                    if(radius>=r*.20f){
+                        c.ovalStroke(0,0,.67f,.64f,SPELL_DARK,.075f,fade*.40f);
+                        c.ovalSolid(-.18f,-.21f,.19f,.13f,SPELL_LIGHT,fade*.72f);
+                    }
+                    c.restore();
                 }
             }
         }

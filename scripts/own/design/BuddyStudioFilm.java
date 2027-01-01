@@ -16,7 +16,7 @@ public final class BuddyStudioFilm {
     private static final int W=390,H=824,SCALE=2;
     private static final long SCENE=BuddyHabitat.DURATION;
     private static final String[] NAMES={"Ripple","Hops","Coral","Nimbus","Pollen","Glimmer"};
-    private static final String[] DESC={"Splashes keys with a water bead","Elastic tongue flick","Curling arms and little ink blooms","Lightning and little rain drops","Flies between keys","Little star lights"};
+    private static final String[] DESC={"A glossy water bead and little ripples","A quick tongue flick and lily pads","Curling arms and little ink blooms","Lightning and blue raindrops","Flies to keys and leaves honey grains","A spectral trail, then a tiny star"};
     private static final int[] TINT={0xff70d4ee,0xff88d6a5,0xfff4a19c,0xffc7d4ee,0xffffce64,0xffc7b3ff};
     private static final int[] SHADE={0xff347caf,0xff398754,0xffaa4d56,0xff6873a2,0xff976323,0xff7963bc};
     private static final long[] TIME={940,1145,1350,1555,1760,1965,2170};
@@ -29,10 +29,11 @@ public final class BuddyStudioFilm {
         final BuddyHabitat[] gallery=new BuddyHabitat[6];
         final BuddyMotion keyboard=new BuddyMotion();
         final boolean[] tapped=new boolean[TIME.length];
+        boolean deleteReleased;long nextRepeat;
         int selected=-1;
         final BuddyGalleryAwakenings awakenings=new BuddyGalleryAwakenings();
         State(){for(int i=0;i<6;i++)gallery[i]=new BuddyHabitat();}
-        void choose(int i,long now){if(i==selected)return;selected=i;awakenings.choose(KINDS[i],now);keyboard.clear();java.util.Arrays.fill(tapped,false);}
+        void choose(int i,long now){if(i==selected)return;selected=i;awakenings.choose(KINDS[i],now);keyboard.clear();java.util.Arrays.fill(tapped,false);deleteReleased=false;nextRepeat=TIME[TIME.length-1]+260L;}
     }
     private static int mix(int a,int b,float t){
         int r=(int)((a>>>16&255)*(1-t)+(b>>>16&255)*t),g=(int)((a>>>8&255)*(1-t)+(b>>>8&255)*t),v=(int)((a&255)*(1-t)+(b&255)*t);
@@ -60,7 +61,7 @@ public final class BuddyStudioFilm {
         }
         throw new IllegalArgumentException();
     }
-    private static boolean down(char key,long time){for(int i=0;i<TIME.length;i++)if(KEY[i]==key&&time>=TIME[i]&&time-TIME[i]<145)return true;return false;}
+    private static boolean down(char key,long time){for(int i=0;i<TIME.length;i++)if(KEY[i]==key&&time>=TIME[i]&&time-TIME[i]<(key=='⌫'?BuddyHabitat.PREVIEW_DELETE_HOLD_MS:145))return true;return false;}
     private static void cap(Graphics2D g,float[] p,String label,boolean down,int key,int pressed,int ink){
         rounded(g,down?pressed:key,p[0],p[1],p[2],p[3],7);
         center(g,label,p[0]+p[2]/2,p[1]+p[3]/2,label.length()>1?12:17,ink,false);
@@ -84,10 +85,19 @@ public final class BuddyStudioFilm {
         cap(g,new float[]{328,STRIP+4*ROW+4,37,KEY_H},"↵",false,key,pressed,ink);
         BuddyArt.Kind kind=KINDS[state.selected];float r=BuddyArt.restRadius(kind,PERCH_W,STRIP),hy=BuddyArt.restCenterY(kind,0,STRIP,r);
         for(int i=0;i<TIME.length;i++)if(!state.tapped[i]&&TIME[i]<=time){
-            float[] p=key(KEY[i]);state.keyboard.tapKey(kind,p[0]+p[2]/2,p[1]+p[3]/2,BuddyContact.Flat.markY(p[1],p[3],r),BuddyContact.Flat.halfWidth(p[2],p[3],r),PERCH_X,hy,r,TIME[i],STRIP);state.tapped[i]=true;
+            float[] p=key(KEY[i]);float x=p[0]+p[2]/2,y=p[1]+p[3]/2,my=BuddyContact.Flat.markY(p[1],p[3],r),room=BuddyContact.Flat.halfWidth(p[2],p[3],r);
+            if(KEY[i]=='⌫')state.keyboard.beginDelete(kind,x,y,my,room,PERCH_X,hy,r,TIME[i],STRIP);
+            else state.keyboard.tapKey(kind,x,y,my,room,PERCH_X,hy,r,TIME[i],STRIP);
+            state.tapped[i]=true;
+        }
+        long release=TIME[TIME.length-1]+BuddyHabitat.PREVIEW_DELETE_HOLD_MS;
+        if(state.tapped[TIME.length-1]&&!state.deleteReleased){
+            float[] p=key('⌫');float x=p[0]+p[2]/2,y=p[1]+p[3]/2,my=BuddyContact.Flat.markY(p[1],p[3],r),room=BuddyContact.Flat.halfWidth(p[2],p[3],r);
+            while(state.nextRepeat<=time&&state.nextRepeat<release){state.keyboard.repeatDelete(kind,x,y,my,room,PERCH_X,hy,r,state.nextRepeat,STRIP);state.nextRepeat+=185L;}
+            if(time>=release){state.keyboard.releaseDelete(release);state.deleteReleased=true;}
         }
         BuddyRender surface=new BuddyRender(g);
-        if(time<BuddyHabitat.GREETING_MS)state.keyboard.wake(surface,kind,PERCH_X,hy,r,Math.min(1,time/(float)BuddyHabitat.GREETING_MS));
+        if(time<BuddyHabitat.GREETING_MS)state.keyboard.wakeKeyboard(surface,kind,PERCH_X,hy,r,Math.min(1,time/(float)BuddyHabitat.GREETING_MS),0,STRIP,PERCH_X-PERCH_W/2,PERCH_X+PERCH_W/2);
         else state.keyboard.drawKeyboard(surface,kind,0,0,KW,KH,STRIP,PERCH_X-PERCH_W/2,PERCH_X+PERCH_W/2,PERCH_X,hy,r,time,true);
         g.dispose();
     }
