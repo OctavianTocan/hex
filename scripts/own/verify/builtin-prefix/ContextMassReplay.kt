@@ -6,7 +6,7 @@ import java.lang.management.ManagementFactory
 import java.util.Locale
 import kotlin.math.roundToLong
 
-private data class Probe(val prefix:String,val previous:Int)
+private data class ContextProbe(val prefix:String,val previous:Int)
 private val bean=ManagementFactory.getThreadMXBean() as? ThreadMXBean
 private val activeThread=Thread.currentThread().threadId()
 private var sink=0.0
@@ -24,12 +24,12 @@ private fun oldMass(model:TypingModelPrevious,prefix:String,context:Int,cancelle
     return mass
 }
 private fun same(a:DoubleArray?,b:DoubleArray?)=if(a==null)b==null else b!=null&&a.contentEquals(b)
-private fun round(f:(Probe)->DoubleArray?,probes:ListContextProbe,repeat:Int):Pair<Double,Double>{
+private fun round(f:(ContextProbe)->DoubleArray?,probes:ListContextProbe,repeat:Int):Pair<Double,Double>{
     val initial=allocated();val start=System.nanoTime();repeat(repeat){for(p in probes)sink+=f(p)?.sum()?:0.0}
     val time=System.nanoTime()-start;val end=allocated();val calls=(repeat*probes.size).toDouble()
     return time/calls to if(initial>=0&&end>=initial)(end-initial)/calls else -1.0
 }
-private fun measure(label:String,a:(Probe)->DoubleArray?,b:(Probe)->DoubleArray?,probes:ListContextProbe,target:Int){
+private fun measure(label:String,a:(ContextProbe)->DoubleArray?,b:(ContextProbe)->DoubleArray?,probes:ListContextProbe,target:Int){
     check(probes.all{same(a(it),b(it))});val repeat=(target/probes.size).coerceIn(1,100)
     repeat(3){round(a,probes,repeat);round(b,probes,repeat)}
     val x=ArrayList<Pair<Double,Double>>();val y=ArrayList<Pair<Double,Double>>()
@@ -52,10 +52,10 @@ fun main(args:Array<String>){
         }
         val common=if(lang=="en")listOf("the","i","a","is","you","there")else listOf("el","la","de","que","yo","y")
         val contexts=listOf(-1,-2)+common.map{old.index(it)}+(0 until old.words step (old.words/12).coerceAtLeast(1)).toList()
-        val a:(Probe)->DoubleArray?={oldMass(old,it.prefix,it.previous){false}}
-        val b:(Probe)->DoubleArray?={next.nextKeyMass(it.prefix,it.previous){false}}
+        val a:(ContextProbe)->DoubleArray?={oldMass(old,it.prefix,it.previous){false}}
+        val b:(ContextProbe)->DoubleArray?={next.nextKeyMass(it.prefix,it.previous){false}}
         var compared=0
-        for(prefix in prefixes){for(prior in listOf(-1,contexts[2],contexts[(compared+3)%contexts.size])){val p=Probe(prefix,prior);check(same(a(p),b(p)));compared++}}
+        for(prefix in prefixes){for(prior in listOf(-1,contexts[2],contexts[(compared+3)%contexts.size])){val p=ContextProbe(prefix,prior);check(same(a(p),b(p)));compared++}}
         var aborted=0
         for(prefix in prefixes.filterIndexed{i,_->i%31==0}.take(500))for(threshold in listOf(0,1,2,5,10000)){
             var x=0;var y=0;val prior=contexts[(aborted+4)%contexts.size]
@@ -63,8 +63,8 @@ fun main(args:Array<String>){
             check(same(m,n)&&x==y);aborted++
         }
         println("$lang actual ${old.words} words, ${prefixes.size} public/synthetic prefixes, $compared bit-exact contextual mass comparisons and $aborted exact cancellation/result/callback comparisons")
-        val broad=prefixes.filter{it.length==1}.flatMap{p->contexts.take(8).map{Probe(p,it)}}
-        val mixed=prefixes.filter{it.length in 2..8}.filterIndexed{i,_->i%3==0}.take(2500).mapIndexed{i,p->Probe(p,contexts[i%contexts.size])}
+        val broad=prefixes.filter{it.length==1}.flatMap{p->contexts.take(8).map{ContextProbe(p,it)}}
+        val mixed=prefixes.filter{it.length in 2..8}.filterIndexed{i,_->i%3==0}.take(2500).mapIndexed{i,p->ContextProbe(p,contexts[i%contexts.size])}
         measure("$lang broad next-key contextual mass",a,b,broad,2000)
         measure("$lang mixed next-key contextual mass",a,b,mixed,20000)
     }
