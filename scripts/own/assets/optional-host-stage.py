@@ -164,15 +164,41 @@ def preflight(create=False):
     return device, rates
 
 
+class Pacer:
+    def __init__(self, rate):
+        self.rate = rate
+        self.next = time.monotonic()
+        self.count = 0
+
+    def tick(self):
+        # Portable Seagate may be rotational. Avoid a 4,576-file metadata or
+        # random-seek burst even when the previous PSI sample was quiet.
+        self.next = max(self.next, time.monotonic()) + 1 / self.rate
+        time.sleep(max(0, self.next - time.monotonic()))
+        self.count += 1
+        if self.count % 16 == 0:
+            pressure()
+
+
+def files_under(base, rate):
+    pace = Pacer(rate)
+    def walk(directory):
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                pace.tick()
+                require(not entry.is_symlink(), 'unexpected symlink')
+                path = Path(entry.path)
+                if entry.is_dir(follow_symlinks=False):
+                    yield from walk(path)
+                elif entry.is_file(follow_symlinks=False):
+                    yield '/' + path.relative_to(base).as_posix(), path
+                else:
+                    raise ValueError('unexpected filesystem identity')
+    yield from walk(base)
+
+
 def exact_files(base):
-    paths = set()
-    for p in base.rglob('*'):
-        require(not p.is_symlink(), 'unexpected symlink')
-        if p.is_file():
-            paths.add('/' + p.relative_to(base).as_posix())
-        else:
-            require(p.is_dir(), 'unexpected filesystem identity')
-    return paths
+    return {name for name, _ in files_under(base, 64)}
 
 
 def verify_old():
@@ -181,15 +207,18 @@ def verify_old():
     require(sha(raw) == OLD_ROUTES and sha(index_raw) == OLD_INDEX, 'prior exact evidence')
     routes, index = json.loads(raw)['manifest'], json.loads(index_raw)
     require(len(routes) == 4576 and len(index) == 4571, 'old catalog count')
-    require(exact_files(TARGET / 'assets') == set(routes), 'old path set')
-    for i, (path, row) in enumerate(routes.items()):
-        if i % 64 == 0:
-            pressure()
-        p = TARGET / 'assets' / path[1:]
+    seen = set()
+    # One paced traversal/hash (16 files per second); no burst metadata walk
+    # followed by a second burst of small random data reads.
+    for path, p in files_under(TARGET / 'assets', 16):
+        require(path in routes and path not in seen, 'unexpected old path')
+        row = routes[path]
         d = p.read_bytes()
         entry = index[row['hash']]
         require(len(d) == row['size'] == entry['size'] and sha(d) == entry['sha256'] and
                 cfhash(d, path) == row['hash'], 'old asset changed: ' + path)
+        seen.add(path)
+    require(seen == set(routes), 'old path set')
     return routes
 
 
