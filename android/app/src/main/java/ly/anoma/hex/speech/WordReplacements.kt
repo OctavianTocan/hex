@@ -23,25 +23,31 @@ internal object WordReplacements {
     /** Why [entry] (already [cleaned]) can't join [list], or null. [replacing] is the index it would take the
      * place of, when it is an edit. Empty or blank outputs, which delete words, aren't allowed yet. */
     fun problem(entry: WordReplacement, list: List<WordReplacement>, replacing: Int = -1): Problem? {
-        when (WordsReader.replacementProblem(entry.heard, entry.write)) {
-            "hiddenCharacters" -> return Problem.Hidden
-            "noLetters" -> return Problem.NoLetters
-            "tooLong" -> return Problem.TooLong
-            "tooManyWords" -> return Problem.TooManyWords
-        }
-        if (WordsText.blank(entry.write)) return Problem.Blank
+        intrinsicProblem(entry)?.let { return it }
         val key = WordsText.key(entry.heard)
         if (list.withIndex().any { (i, it) -> i != replacing && WordsText.key(it.heard) == key }) return Problem.Duplicate
         if (replacing < 0 && list.size >= maxCount) return Problem.Full
         return null
     }
 
+    private fun intrinsicProblem(entry: WordReplacement): Problem? {
+        when (WordsReader.replacementProblem(entry.heard, entry.write)) {
+            "hiddenCharacters" -> return Problem.Hidden
+            "noLetters" -> return Problem.NoLetters
+            "tooLong" -> return Problem.TooLong
+            "tooManyWords" -> return Problem.TooManyWords
+        }
+        return if (WordsText.blank(entry.write)) Problem.Blank else null
+    }
+
     /** Keeps only entries that still pass [problem], in order, so a damaged preference never reaches a dictation. */
     fun valid(entries: List<WordReplacement>): List<WordReplacement> {
         val kept = ArrayList<WordReplacement>()
+        val keys = HashSet<String>()
         for (entry in entries) {
+            if (kept.size >= maxCount) break
             val clean = cleaned(entry.heard, entry.write)
-            if (problem(clean, kept) == null) kept += clean
+            if (intrinsicProblem(clean) == null && keys.add(WordsText.key(clean.heard))) kept += clean
         }
         return kept
     }
