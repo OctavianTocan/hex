@@ -27,27 +27,26 @@ internal object WordsWriter {
             val term = WordsText.line(raw)
             val problem = if (vocabulary.size >= WordsReader.MAX_TERMS) "overLimit"
                 else WordsReader.lineProblem(term, WordsReader.MAX_TERM_LENGTH, Int.MAX_VALUE)
-                    ?: if (WordsText.key(term) in termKeys) "duplicate" else null
             if (problem != null) { notExported += WordsSkip(path, problem); continue }
-            termKeys += WordsText.key(term)
+            if (!termKeys.add(WordsText.key(term))) { notExported += WordsSkip(path, "duplicate"); continue }
             vocabulary += term
-        }
-        val sources = ArrayList<Triple<String, WordReplacement, Boolean>>()
-        replacements.forEachIndexed { index, it -> sources += Triple("replacements[$index]", it, false) }
-        if (includeLearned) learned.forEachIndexed { index, fix ->
-            if (fix.inUse) sources += Triple("learnedFixes[$index]", WordReplacement(fix.heard, fix.meant), true)
         }
         val written = ArrayList<WordsReplacement>()
         val heardKeys = HashSet<String>()
-        for ((path, entry, isLearned) in sources) {
-            val heard = WordsText.line(entry.heard)
-            val write = WordsText.output(entry.write)
+
+        fun writeOne(path: String, rawHeard: String, rawWrite: String, isLearned: Boolean) {
+            val heard = WordsText.line(rawHeard)
+            val write = WordsText.output(rawWrite)
             val problem = if (written.size >= WordsReader.MAX_REPLACEMENTS) "overLimit"
                 else WordsReader.replacementProblem(heard, write)
-                    ?: if (WordsText.key(heard) in heardKeys) "duplicate" else null
-            if (problem != null) { notExported += WordsSkip(path, problem); continue }
-            heardKeys += WordsText.key(heard)
+            if (problem != null) { notExported += WordsSkip(path, problem); return }
+            if (!heardKeys.add(WordsText.key(heard))) { notExported += WordsSkip(path, "duplicate"); return }
             written += WordsReplacement(heard, write, isLearned)
+        }
+
+        replacements.forEachIndexed { index, entry -> writeOne("replacements[$index]", entry.heard, entry.write, false) }
+        if (includeLearned) learned.forEachIndexed { index, fix ->
+            if (fix.inUse) writeOne("learnedFixes[$index]", fix.heard, fix.meant, true)
         }
         val version = WordsText.line(appVersion).takeIf {
             it.isNotEmpty() && !WordsText.lineHidden(it) && WordsText.length(it) <= WordsReader.MAX_APP_VERSION_LENGTH
