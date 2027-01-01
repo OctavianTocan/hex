@@ -985,7 +985,10 @@ class HexKeyboard : InputMethodService() {
     private fun undoInBar() { if (voiceEdit.canUndo) voiceEdit.undo() else engine.undoDictation() }
 
     private fun insertSpoken(text: String, heard: String, options: SpeechOptions,recoveryText:String=text,recordHistory:Boolean=true,fromAnywhere:Boolean=false): Boolean {
-        if (editorPreview.active && !editorPreview.clear()) return false
+        if (editorPreview.active && !editorPreview.clear()) {
+            if(fromAnywhere&&!AnywhereService.recover(recoveryText,heard))recovery.keep(recoveryText,heard,options,currentInputEditorInfo?.packageName)
+            return false
+        }
         // Read now, so a toggle or text changed while it transcribed applies to this dictation. Hex's own
         // fields, such as Settings' practice box, never get the signature.
         val own = currentInputEditorInfo?.packageName == packageName
