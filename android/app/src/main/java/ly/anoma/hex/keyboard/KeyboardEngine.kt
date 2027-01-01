@@ -360,6 +360,21 @@ internal class KeyboardEngine(
         return true
     }
 
+    /** Decorative, local companion animation is not analytics or word learning.
+     * Ordinary message editors may use SHORT_MESSAGE/LONG_MESSAGE; they do not
+     * need to be the NORMAL variant required by the actual measurement gate.
+     * Keep every other protected-field/draft restriction. No editor text is read. */
+    internal fun companionField(): Boolean {
+        if (!correctingField || !learnsTyping || !fieldLearns || exerciseField ||
+            secure || exactField || keyEventEditor || privately() || !plainTextField() || !target.connected) return false
+        val input = editor ?: return false
+        if (input.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 || !input.privateImeOptions.isNullOrEmpty()) return false
+        return when (input.inputType and InputType.TYPE_MASK_VARIATION) {
+            InputType.TYPE_TEXT_VARIATION_NORMAL, InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE -> true
+            else -> false
+        }
+    }
+
     /** [typed] and [meant] only say what kind of slip it was ([Slip]); neither is kept. */
     private fun trace(reason: Reason, typed: String? = null, meant: String? = null, language: String? = null, episode:Long=0, origin:String?=null, details:Map<String,Int> = emptyMap()) {
         if ((!CorrectionTrace.active && !TypingStats.enabled) || !measureField()) return

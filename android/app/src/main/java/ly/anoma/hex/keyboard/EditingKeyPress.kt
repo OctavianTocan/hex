@@ -154,6 +154,8 @@ internal class DeletePress(private val plane: KeyPlaneView) {
      * so its late cursor reports cannot accidentally end or re-arm the other ruler. */
     val track get() = heldTrack?.takeIf { !drag.engaged || drag.axis == DeleteDrag.Axis.Side }
     val wipe get() = heldWipe?.takeIf { drag.axis == DeleteDrag.Axis.Up }
+    /** The decorative companion yields to any real selection/delete ruler, even a legacy one. */
+    val hasGesture get() = deleting && (drag.engaged || heldTrack != null || heldWipe != null || deleteSlide != null)
     private var held: KeyCap? = null
     private var trackDirection = -1
     private var startX = 0f
@@ -167,6 +169,7 @@ internal class DeletePress(private val plane: KeyPlaneView) {
             val first = !repeated
             if (first && openTrack()) return
             repeated = true
+            held?.let { plane.companionDeleteRepeat(it) }
             if (first || wordGap > 0) {
                 val removed = plane.ime.engine.deleteWord()
                 if (removed >= 0) {
@@ -207,6 +210,7 @@ internal class DeletePress(private val plane: KeyPlaneView) {
         val ours = heldTrack?.owns(start, end) ?: deleteSlide?.owns(start, end) ?: heldWipe?.owns(start, end) ?: true
         if (ours) return
         heldTrack = null; deleteSlide = null; heldWipe = null; deleting = false
+        plane.companionDeleteReleased()
         plane.removeCallbacks(repeatDelete); plane.invalidate()
     }
 
@@ -281,7 +285,8 @@ internal class DeletePress(private val plane: KeyPlaneView) {
                 typing && deleting && !repeated && !drag.engaged && deleteGesture.tap -> k.performClick()
             }
             if (typing && pressed && slide == null) k.typedOnLift()
-            deleting = false; deleteSlide = null; heldWipe = null; plane.invalidate()
+            deleting = false; deleteSlide = null; heldWipe = null
+            plane.companionDeleteReleased();plane.invalidate()
         }
         k.setOnTouchListener { v, e ->
             when (e.actionMasked) {
@@ -300,6 +305,7 @@ internal class DeletePress(private val plane: KeyPlaneView) {
                     repeated = false; deleting = true; v.isPressed = true; deleteSlide = null
                     heldTrack = null; heldWipe = null; drag = DeleteDrag(); preparedWipe = false
                     deleteGesture.down(startX)
+                    plane.companionDeleteDown(k)
                     plane.postDelayed(repeatDelete, KeyboardMetrics.DELETE_REPEAT_DELAY)
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -333,5 +339,6 @@ internal class DeletePress(private val plane: KeyPlaneView) {
         plane.removeCallbacks(repeatDelete)
         closeTrack(keep = false); heldWipe = null; plane.invalidate()
         deleteSlide?.select(0); deleteSlide = null; deleting = false
+        plane.companionDeleteReleased()
     }
 }

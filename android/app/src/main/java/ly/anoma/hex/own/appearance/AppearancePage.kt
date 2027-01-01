@@ -134,17 +134,41 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     var comparing by remember { mutableStateOf(false) }
     var replay by remember { mutableIntStateOf(0) }
     var pressed by remember { mutableStateOf<Char?>(null) }
+    LaunchedEffect(part) {
+        // Opening the companion habitat with an existing selection should show
+        // the same coordinated demonstration as tapping its card. Never force
+        // motion when Android has asked that this artwork stay still.
+        if(part==LookPart.Buddies&&buddy!=TypingBuddy.Off&&SceneMotionSetting.enabled(activity))replay++
+    }
     LaunchedEffect(replay) {
-        val language = typing.pinnedLayout ?: ly.anoma.hex.speech.SpeechPreferences(activity).spoken.layout
-        val sampleWord = when (language?.code) {
+        val language = typing.pinnedLayout ?: ly.anoma.hex.speech.SpeechPreferences(activity).spoken.layout ?: ly.anoma.hex.speech.Spoken.English
+        val companion=buddy!=TypingBuddy.Off
+        val sampleWord=if(companion){
+            val page=ly.anoma.hex.keyboard.KeyboardPage(language,false,false,false,false,ly.anoma.hex.keyboard.EnterKey.from(null),
+                numberRow=numberRow,swiftKey=typing.swiftKeyLayout,
+                currency=if(typing.localCurrency)ly.anoma.hex.keyboard.LocalCurrency.local()else null,
+                compactGerman=typing.compactGerman,hungarianQwerty=typing.hungarianQwerty)
+            BuddyPreviewSample.keys(language,page.lines)
+        }else when(language.code){
             "ru" -> "привет"
             "ar" -> "مرحبا"
             "ko" -> "ㅇㅏㄴㄴㅕㅇ"
             else -> "hello"
         }
-        if (replay > 0) for (c in sampleWord) {
-            pressed = c; delay(145); pressed = null; delay(60)
-        }
+        val sequence=if(companion)sampleWord+" \b" else sampleWord
+        // The gallery and the actual keyboard sample greet together, then perform their
+        // real animations. Do not have a second independent replay that misses the preview.
+        pressed=null
+        try {
+            if(replay>0&&companion&&SceneMotionSetting.enabled(activity))delay(BuddyHabitat.FIRST_TOUCH_MS)
+            if (replay > 0) for (c in sequence) {
+                pressed = c
+                // A normal held Delete demonstrates the character's separate
+                // acting pose. A configured editing ruler keeps its own behavior.
+                delay(if(companion&&c=='\b'&&!typing.slideDelete)BuddyHabitat.PREVIEW_DELETE_HOLD_MS else 145L)
+                pressed = null; delay(60)
+            }
+        } finally {pressed=null}
     }
     // Reserve room for the controls even with a large system font or a keyboard in front.
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -154,7 +178,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
             if (!tight) {
                 Box(Modifier.width(width)) {
                     KeyPicture(look, if (comparing) before else now, sideKey, voice, numberRow, hand,
-                        typing, pressed, edit)
+                        typing, pressed, replay, edit, showCompanionRail = part == LookPart.Buddies)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -235,7 +259,12 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 }
                         }
                         LookPart.Phone -> { PhoneSettings(look,phone); practice() }
-                        LookPart.Buddies -> BuddyGallery(buddy) { buddy = it; look.typingBuddy = it; if (it != TypingBuddy.Off) replay++ }
+                        LookPart.Buddies -> {
+                            BuddyGallery(buddy,replay,tight,{replay++}) {
+                                buddy=it;look.typingBuddy=it;replay=if(it==TypingBuddy.Off)0 else replay+1
+                            }
+                            practice()
+                        }
                         LookPart.Background -> {
                 Label(stringResource(R.string.own_background), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
                 Choice(listOf(R.string.own_background_plain, R.string.own_background_gradient, R.string.own_background_photo), ground.ordinal) {

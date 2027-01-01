@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.delay
@@ -62,7 +63,7 @@ import ly.anoma.hex.speech.Spoken
 /** The keyboard with the chosen colours and shapes, drawn small. */
 @Composable
 internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey, voice: VoiceKey, numberRow: Boolean, hand: Hand,
-                        typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, edit: (LookPart) -> Unit) {
+                        typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, replay:Int, edit: (LookPart) -> Unit, showCompanionRail: Boolean = false) {
     val phone = chosenSample.phone
     val sample = if (phone.uniform) chosenSample.copy(borders=true,round=false,corners=50,depth=Depth.Flat,
         icons=Icons.Hex,silhouette=Silhouette.Classic,detail=50,intensity=0) else chosenSample
@@ -106,6 +107,10 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     val side = painterResource(symbol(if (sideKey == SideKey.Switch) R.drawable.ic_own_globe else R.drawable.ic_emoji))
     val mic = painterResource(symbol(R.drawable.ic_mic))
     val rows = if (numberRow) 5 else 4
+    // The companion settings should not jump when Off becomes selected.
+    // On that page the normal suggestion/mic example stays put, with or without a buddy.
+    val buddyBand = if(sample.buddy!=TypingBuddy.Off||showCompanionRail)11.6f else 0f
+    val pictureHeight=rows*ROW+5f+buddyBand
     val landscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val normal = ly.anoma.hex.keyboard.KeySize.of(context.resources,typing.heightShare).rows
     val numbered = ly.anoma.hex.keyboard.KeyRows.withNumberRow(normal,landscape)
@@ -122,19 +127,40 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         val row=lines.indexOfFirst{it.contains(pressed,ignoreCase=true)}
         if(row>=0){val index=lines[row].indexOf(pressed,ignoreCase=true);motion.pulse((index+.5f)/lines[row].length,(row+.65f)/rows,android.os.SystemClock.uptimeMillis())}
     }}
-    val buddyPainter=remember { BuddyPainter() }
+    val buddyPreview=remember(sample.buddy){BuddyPreviewRun()}
     var buddyLetter by remember(sample.buddy){mutableStateOf<Char?>(null)}
     var buddyPulse by remember(sample.buddy){mutableIntStateOf(0)}
-    val buddyTime=remember(sample.buddy){mutableFloatStateOf(1f)}
-    LaunchedEffect(pressed,sample.buddy){ if(pressed!=null&&sample.buddy!=TypingBuddy.Off){buddyLetter=pressed;buddyPulse++} }
-    LaunchedEffect(buddyPulse,sample.buddy){
-        if(buddyPulse==0||sample.buddy==TypingBuddy.Off)return@LaunchedEffect
-        val start=android.os.SystemClock.uptimeMillis();var progress=0f
-        while(progress<1f&&SceneMotionSetting.enabled(context)){
-            androidx.compose.runtime.withFrameNanos{progress=((android.os.SystemClock.uptimeMillis()-start)/BuddyPainter.DURATION.toFloat()).coerceIn(0f,1f);buddyTime.floatValue=progress}
-            delay(BuddyPainter.FRAME)
+    var buddyPressedAt by remember(sample.buddy){mutableLongStateOf(0L)}
+    val buddyTime=remember(sample.buddy){mutableLongStateOf(android.os.SystemClock.uptimeMillis())}
+    val buddyMoving=if(sample.buddy!=TypingBuddy.Off)buddyMotionAllowed()else false
+    var greeting by remember(sample.buddy){mutableFloatStateOf(1f)}
+    LaunchedEffect(replay,sample.buddy,buddyMoving){
+        if(replay==0||sample.buddy==TypingBuddy.Off||!buddyMoving){greeting=1f;return@LaunchedEffect}
+        buddyPreview.reset(buddyPulse)
+        val start=android.os.SystemClock.uptimeMillis()
+        greeting=0f
+        while(android.os.SystemClock.uptimeMillis()-start<BuddyHabitat.GREETING_MS&&SceneMotionSetting.enabled(context)){
+            androidx.compose.runtime.withFrameNanos{greeting=((android.os.SystemClock.uptimeMillis()-start)/BuddyHabitat.GREETING_MS.toFloat()).coerceIn(0f,1f)}
+            delay(20L)
         }
-        buddyTime.floatValue=1f
+        greeting=1f
+    }
+    LaunchedEffect(pressed,sample.buddy){ if(pressed!=null&&sample.buddy!=TypingBuddy.Off){
+        buddyPressedAt=android.os.SystemClock.uptimeMillis();buddyTime.longValue=buddyPressedAt;buddyLetter=pressed;buddyPulse++
+    } }
+    LaunchedEffect(buddyPulse,sample.buddy,buddyMoving){
+        if(buddyPulse==0||sample.buddy==TypingBuddy.Off||!buddyMoving)return@LaunchedEffect
+        val start=android.os.SystemClock.uptimeMillis()
+        val hold=if(buddyLetter=='\b'&&!typing.slideDelete)BuddyHabitat.PREVIEW_DELETE_HOLD_MS else 0L
+        val duration=BuddyPainter.PREVIEW_MS+hold
+        while(android.os.SystemClock.uptimeMillis()-start<duration&&SceneMotionSetting.enabled(context)){
+            androidx.compose.runtime.withFrameNanos{buddyTime.longValue=android.os.SystemClock.uptimeMillis()}
+            // Fast for the whole cast/held key and body settle. Once only the
+            // little residual marks remain, keep the same quiet cadence as
+            // the actual keyboard rather than repainting the full preview.
+            delay(if(buddyTime.longValue-start<BuddyHabitat.ACTIVE_ACTION_MS+hold)BuddyPainter.FRAME else 54L)
+        }
+        buddyTime.longValue=android.os.SystemClock.uptimeMillis()
     }
     val contour = remember { android.graphics.Path() }
     val shape = remember { contour.asComposePath() }
@@ -142,19 +168,20 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     Canvas(Modifier.fillMaxWidth().semantics {
         contentDescription = description
         onClick { edit(LookPart.Keys); true }
-    }.pointerInput(rows,hand,motion) {
+    }.pointerInput(rows,hand,motion,buddyBand) {
         detectTapGestures(onPress={point->motion.pulse(point.x/size.width.coerceAtLeast(1),point.y/size.height.coerceAtLeast(1),android.os.SystemClock.uptimeMillis());tryAwaitRelease()},onTap={point->
             val share = if (hand == Hand.Both) 1f else 1f - FREE
             val start = .02f + if (hand == Hand.Right) .96f * FREE else 0f
             val x = (point.x / size.width - start) / (.96f * share)
-            val row = ((point.y / size.height * (rows * ROW + 5f) - 2.5f) / ROW).toInt()
+            val row = ((point.y / size.height * pictureHeight - 2.5f-buddyBand) / ROW).toInt()
             edit(when {
+                buddyBand>0&&point.y/size.height*pictureHeight<buddyBand -> LookPart.Buddies
                 x !in 0f..1f || row == rows - 1 && x in .35f.. .75f -> LookPart.Background
                 row == rows - 1 || row == rows - 2 && (x < .15f || x > .85f) -> LookPart.Letters
                 else -> LookPart.Keys
             })
         })
-    }.aspectRatio(100f / (rows * ROW + 5f)).clip(RoundedCornerShape(14.dp))) {
+    }.aspectRatio(100f / pictureHeight).clip(RoundedCornerShape(14.dp))) {
         val base = Color(if (borders) colours.keyboard else colours.bare)
         when (ground) {
             Ground.Plain -> if (phone.palette == PhonePalette.Frost) drawRect(Brush.linearGradient(listOf(base,Color(ColorUtils.blendARGB(base.toArgb(),colours.sheet,.48f)),base))) else drawRect(base)
@@ -173,6 +200,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         val key = wide / 10f
         val high = ROW * whole
         val digitHigh = rows * high * digitFraction
+        val keysTop=(2.5f+buddyBand)*whole
         val honeyHigh = (rows * high - digitHigh) / 4f
         val gap = 0.6f * whole
 
@@ -222,7 +250,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             }
         }
         fun cap(row: Int, from: Float, keys: Float, colour: Int, special: Boolean = false, space: Boolean = false): Pair<Offset, Size> {
-            val at = Offset(left + from * key + gap, 2.5f * whole + row * high + gap * 1.4f)
+            val at = Offset(left + from * key + gap, keysTop + row * high + gap * 1.4f)
             val box = Size(keys * key - 2 * gap, high - 2.8f * gap)
             surface(at, box, colour, special, space)
             return at to box
@@ -232,11 +260,43 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                 fontSize = (size * whole * letters / 100f).toSp()))
         fun drawn(icon: Painter, place: Pair<Offset, Size>, colour: Color = ink) = icon(icon, place, 5.4f * whole, colour)
 
-        var buddyTarget: Offset?=null
-        fun target(c:Char, place:Pair<Offset,Size>){if(c==buddyLetter)buddyTarget=place.first+Offset(place.second.width*.5f,place.second.height*.77f)}
-        fun drawBuddy(){if(sample.buddy!=TypingBuddy.Off)drawIntoCanvas{canvas->
-            val point=buddyTarget
-            buddyPainter.draw(canvas.nativeCanvas,sample.buddy,size.width,size.height,size.width*.033f,point?.x?:0f,point?.y?:0f,if(point==null)1f else buddyTime.floatValue)
+        var buddyTarget: Pair<Offset,Size>?=null
+        var buddyShape=ly.anoma.hex.keyboard.KeyShape.Plain
+        fun target(c:Char,place:Pair<Offset,Size>,shape:ly.anoma.hex.keyboard.KeyShape=ly.anoma.hex.keyboard.KeyShape.Plain){
+            if(buddyLetter?.equals(c,ignoreCase=true)==true){buddyTarget=place;buddyShape=shape}
+        }
+        fun drawCompanionRail(){if(buddyBand>0){
+            // A small but correctly placed example of the reserved strip cell, above the chosen
+            // key layout. Match the user's leading/trailing microphone placement and hand.
+            val band=buddyBand*whole;val end=left+wide;val micWidth=minOf(11.6f*whole,wide*.12f)
+            val micLeft=typing.hexKeyLeft
+            val micAt=if(micLeft)left else end-micWidth
+            val freeStart=if(micLeft)left+micWidth else left
+            val freeEnd=if(micLeft)end else end-micWidth
+            val perchWidth=if(sample.buddy==TypingBuddy.Off)0f else minOf(12.4f*whole,wide*.128f)
+            val perch=freeEnd-perchWidth*.5f
+            val glyphSide=5.0f*whole
+            icon(mic,Offset(micAt,0f) to Size(micWidth,band),glyphSide,soft)
+            val wordsWide=(freeEnd-perchWidth-freeStart).coerceAtLeast(1f)
+            val demoWords=BuddyPreviewSample.words(layout)
+            for((i,word) in demoWords.withIndex()){
+                val cell=wordsWide/3
+                written(word,Offset(freeStart+cell*i,0f) to Size(cell,band),3.7f,soft)
+                if(i>0)drawLine(soft.copy(alpha=.22f),Offset(freeStart+cell*i,band*.25f),Offset(freeStart+cell*i,band*.75f),strokeWidth=.5f*whole)
+            }
+            if(sample.buddy!=TypingBuddy.Off)drawIntoCanvas{canvas->
+                val point=buddyTarget
+                val kind=sample.buddy.artwork?:return@drawIntoCanvas
+                val radius=BuddyArt.restRadius(kind,perchWidth,band)
+                val homeY=BuddyArt.restCenterY(kind,0f,band,radius)
+                val center=point?.let{it.first+Offset(it.second.width*.5f,it.second.height*.5f)}
+                val contact=buddyContact(buddyShape,silhouette,borders,round)
+                val markY=point?.let{contact.markY(it.first.y,it.second.height,radius)}
+                val markRoom=point?.let{contact.halfWidth(it.second.width,it.second.height,radius)}
+                buddyPreview.keyboard(canvas.nativeCanvas,sample.buddy,left,end,size.height,keysTop,perchWidth,perch,homeY,radius,
+                    center?.x,center?.y,markY,markRoom,buddyPulse,buddyPressedAt,buddyTime.longValue,buddyMoving,greeting,
+                    buddyLetter=='\b'&&!typing.slideDelete,pressed=='\b')
+            }
         }}
         fun letter(row: Int, letterRow: Int, index: Float, span: Float, c: Char, digit: Char?) {
             val down = c == pressed
@@ -258,12 +318,12 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             digits.forEachIndexed { i, c ->
                 val place = if (!useHoney) cap(row, i.toFloat(), 1f, keyFill) else {
                     val cell = wide / digits.length
-                    val origin = Offset(left + cell*(i+.025f), 2.5f*whole + .025f*digitHigh)
+                    val origin = Offset(left + cell*(i+.025f), keysTop + .025f*digitHigh)
                     val bounds = Size(cell*.95f, digitHigh*.95f)
                     surface(origin,bounds,keyFill,honey = true)
                     origin to bounds
                 }
-                written("$c",place,4.4f)
+                target(c,place,if(useHoney)ly.anoma.hex.keyboard.KeyShape.Honey else ly.anoma.hex.keyboard.KeyShape.Plain);written("$c",place,4.4f)
             }
             row++
         }
@@ -272,11 +332,11 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             HoneyGrid.lines(alphabet).forEachIndexed { n, line ->
                 line.forEachIndexed { index, c ->
                     val x = left + HoneyGrid.center(n,index) * pitch
-                    val y = 2.5f * whole + digitHigh + (.5f + n*.75f) * honeyHigh
+                    val y = keysTop + digitHigh + (.5f + n*.75f) * honeyHigh
                     val w = pitch * HoneyGrid.span(n,index) * .95f; val h = honeyHigh * if (HoneyGrid.span(n,index) < 1f) .5f else .95f
                     val bounds = Offset(x-w/2, y-h/2) to Size(w,h)
-                    target(c,bounds)
-                    surface(bounds.first, bounds.second, if (c == pressed) pushed else if (c.isLetter()) keyFill else plain, honey = true)
+                    target(if(c=='<')'\b' else c,bounds,ly.anoma.hex.keyboard.KeyShape.Honey)
+                    surface(bounds.first, bounds.second, if (c == pressed||c=='<'&&pressed=='\b') pushed else if (c.isLetter()) keyFill else plain, honey = true)
                     when (c) {
                         '^' -> drawn(shift, bounds, filledSoft)
                         '<' -> drawn(delete, bounds, filledSoft)
@@ -288,7 +348,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                     }
                 }
             }
-            drawBuddy()
+            drawCompanionRail()
             return@Canvas
         } else {
             val columns = KeyboardMetrics.columns(lines)
@@ -297,7 +357,8 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             lines.forEachIndexed { n, line ->
                 if (n == 2) {
                     drawn(shift, cap(row, 0f, sideWidth, plain), soft)
-                    drawn(delete, cap(row, 10f - sideWidth, sideWidth, plain), soft)
+                    val remove=cap(row,10f-sideWidth,sideWidth,if(pressed=='\b')pushed else plain)
+                    target('\b',remove);drawn(delete,remove,soft)
                 }
                 val start = (columns - line.length) * span / 2f
                 line.forEachIndexed { i, c -> letter(row, n, start + i * span, span, c, page.hint(n, i)) }
@@ -315,9 +376,10 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         if (compact) {
             written("123",cap(row,0f,1.25f,plain,special=true),3.1f,filledSoft)
             drawn(side,cap(row,1.25f,1.1f,keyFill))
-            spaceLabel(cap(row,2.35f,5.15f,if(borders) keyFill else ink.toArgb() and 0xffffff or 0x1a000000,space=true))
+            val bar=cap(row,2.35f,5.15f,if(pressed==' ')pushed else if(borders)keyFill else ink.toArgb() and 0xffffff or 0x1a000000,space=true)
+            target(' ',bar,ly.anoma.hex.keyboard.KeyShape.Space);spaceLabel(bar)
             drawn(enter,cap(row,7.5f,2.5f,if(marked)colours.accent else plain,special=true),if(marked)Color(colours.accentInk)else filledSoft)
-            drawBuddy()
+            drawCompanionRail()
             return@Canvas
         }
         written(if (page.swiftKey) "123" else "?123", cap(row, 0f, 1.5f, plain, special = true), 3.1f, filledSoft)
@@ -341,15 +403,15 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             if (page.swiftKey || voice == VoiceKey.HoldComma) hint(comma, mic)
         }
         val space = if (beside) 3.5f else 2.5f
-        val bar = cap(row, space, 7.5f - space, if (borders) keyFill else ink.toArgb() and 0xffffff or 0x1a000000, space = true)
-        spaceLabel(bar)
+        val bar = cap(row, space, 7.5f - space, if(pressed==' ')pushed else if (borders) keyFill else ink.toArgb() and 0xffffff or 0x1a000000, space = true)
+        target(' ',bar,ly.anoma.hex.keyboard.KeyShape.Space);spaceLabel(bar)
         cap(row, 7.5f, 1f, plain).let { if (voice == VoiceKey.Period) drawn(mic, it, soft) else {
             written(page.periodText, it, 5.4f, soft)
             if (voice == VoiceKey.HoldPeriod) hint(it, mic)
         } }
         drawn(enter, cap(row, 8.5f, 1.5f, if (marked) colours.accent else plain, special = true),
             if (marked) Color(colours.accentInk) else filledSoft)
-        drawBuddy()
+        drawCompanionRail()
     }
 }
 
