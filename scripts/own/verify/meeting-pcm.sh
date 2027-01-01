@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Real MeetingSound.read and quietest-window on artificial PCM only.
-# Optional "quietest" uses the exact former loop extracted from MeetingWords.
+# Optional "quietest" uses the exact former loop extracted from MeetingWords;
+# "segment" compares the former production trim/pad expression.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd);root=$(cd "$here/../../.." && pwd)
 baseline=${1:?baseline required};out=${2:?fresh SSD-backed output required}
@@ -19,4 +20,9 @@ if [[ ${3:-} == quietest ]]; then
     grep -q 'var best = Long.MAX_VALUE' "$out/QuietestPrevious.kt"
     JAVA_OPTS="-Djava.io.tmpdir=$out/scratch" kotlinc -nowarn -language-version 2.1 -jvm-target 17 -d "$out/quietest" "$root/$src/MeetingRules.kt" "$out/QuietestPrevious.kt" "$here/meeting-pcm/QuietestReplay.kt"
     kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/quietest" ly.anoma.hex.own.QuietestReplayKt
+fi
+
+if [[ ${3:-} == segment ]]; then
+    JAVA_OPTS="-Djava.io.tmpdir=$out/scratch" kotlinc -nowarn -language-version 2.1 -jvm-target 17 -d "$out/segment" "$root/$src/MeetingRules.kt" "$root/android/app/src/main/java/ly/anoma/hex/speech/SpeechEdges.kt" "$here/meeting-pcm/SegmentReplay.kt"
+    kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/segment" ly.anoma.hex.own.SegmentReplayKt
 fi

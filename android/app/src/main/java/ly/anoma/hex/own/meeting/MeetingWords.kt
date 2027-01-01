@@ -30,7 +30,7 @@ internal class MeetingWords(context: Context) {
         for (at in 0 until pcm.size - 639 step 640) track.observe(pcm, at, 640)
         if (track.edges.first < 0) return null
         val span = speechSpan(track.edges.first, track.edges.last, pcm.size)
-        val part = pcm.copyOfRange(span.first, span.last + 1).let { if (it.size < RATE) it.copyOf(RATE) else it }
+        val part = MeetingRules.speechSamples(pcm,span.first,span.last+1)
         job = nextDecodeJob()
         val heard = speech.decode(part, part.size, options, job)
         return Said(from + span.first, from + span.last + 1, SpokenText.format(checkNotNull(heard.text), heard.spoken?.let(options::writtenIn) ?: options))

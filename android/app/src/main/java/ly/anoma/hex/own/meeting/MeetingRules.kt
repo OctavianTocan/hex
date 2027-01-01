@@ -68,6 +68,16 @@ internal object MeetingRules {
         return at+wide/2
     }
 
+    /** The caller owns [pcm] and does not use it after handing the segment
+     * to speech decoding. Use it unchanged if the complete sufficiently
+     * long segment is selected; otherwise allocate the padded range once. */
+    fun speechSamples(pcm:ShortArray,from:Int,to:Int):ShortArray {
+        require(from in 0..to&&to<=pcm.size)
+        val count=to-from
+        if(from==0&&to==pcm.size&&count>=RATE)return pcm
+        return ShortArray(maxOf(count,RATE)).also{pcm.copyInto(it,0,from,to)}
+    }
+
     fun header(bytes: Long): ByteArray {
         val size = bytes.coerceIn(0, 0xFFFF_FFFFL - 36)
         val out = java.nio.ByteBuffer.allocate(HEADER.toInt()).order(java.nio.ByteOrder.LITTLE_ENDIAN)
