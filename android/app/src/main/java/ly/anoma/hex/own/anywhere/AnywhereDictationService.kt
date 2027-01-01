@@ -37,16 +37,16 @@ class AnywhereDictationService:Service(){
         val locked=getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true
         val protected=AnywhereLink.focused?.anywhereProtected()==true
         if(phase==SpeechPhase.Opening||phase==SpeechPhase.Listening){
-            if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||!visible(this)||protected){fail(R.string.anywhere_dictation_stopped);return}
+            if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||!visible(this@AnywhereDictationService)||protected){fail(R.string.anywhere_dictation_stopped);return}
             // Losing the overlay or closing the launcher ends the microphone, but a completed take
             // remains explicitly copyable from its existing visible notification. No automatic copy.
-            if(locked||!Settings.canDrawOverlays(this)||!AnywhereLink.enabled){capture.finish();window?.close();window=null}
+            if(locked||!Settings.canDrawOverlays(this@AnywhereDictationService)||!AnywhereLink.enabled){capture.finish();window?.close();window=null}
         }
         if(locked||protected){window?.close();window=null}
-        if(!locked&&!protected&&phase==SpeechPhase.Transcribing&&window==null&&AnywhereLink.enabled&&Settings.canDrawOverlays(this)){
-            val dock=AnywhereSpeechWindow(this,{},::retire,{});dock.view.status(phase,false);if(dock.open())window=dock else dock.close()
+        if(!locked&&!protected&&phase==SpeechPhase.Transcribing&&window==null&&AnywhereLink.enabled&&Settings.canDrawOverlays(this@AnywhereDictationService)){
+            val dock=AnywhereSpeechWindow(this@AnywhereDictationService,{},::retire,{});dock.view.status(phase,false);if(dock.open())window=dock else dock.close()
         }
-        if(result.active){if(locked||protected)result.hide()else if(!result.display()&&!visible(this)){retire();return}}
+        if(result.active){if(locked||protected)result.hide()else if(!result.display()&&!visible(this@AnywhereDictationService)){retire();return}}
         if(running)main.postDelayed(this,450)
     }}
     override fun onBind(intent:Intent?):IBinder?=null
