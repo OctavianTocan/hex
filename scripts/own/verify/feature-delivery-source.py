@@ -25,7 +25,7 @@ checks=[
  'Intent(context,FeaturesInstalled::class.java)' in d and 'FeaturesInstalled" android:exported="false"' in manifest,
  'if(id==0||intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID,0)!=id)return' in d,
  'if(question!=null&&(visible||updating&&Updates.featurePromptOpen()))continueConfirmation(context)' in d,
- 'installed(context)==saved.getLong("version",-1)&&NativeFeatures.installed(context).map{it.split}.toSet()==expected' in d,
+ 'installed(context)==saved.getLong("version",-1)&&context.packageManager.getPackageInfo(context.packageName,0).splitNames.orEmpty().toSet()==expected' in d,
  'if(installer.getSessionInfo(id)!=null)installer.abandonSession(id)' in d and 'mySessions' not in d,
  'files.forEach{transport.release(it.first)}' in d,
  'if (new != null && !ly.anoma.hex.own.NativeFeatures.starter' in u,

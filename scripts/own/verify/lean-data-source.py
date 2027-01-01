@@ -49,8 +49,8 @@ checks=[
  'LeanTyping.available(context,language)?.let{join(context,it)}' in read('own/prediction/Habits.kt'),
  'LeanTyping.available(app,"en")?:return false' in read('speech/Whisper.kt'),
  'if(dictionary==null){response.complete(null);return@withContext}' in read('own/motion/TextMotionPage.kt'),
- 'withContext(Dispatchers.IO){LeanTyping.missing(context)}' in ui,
- 'if(absent.isEmpty())return' in ui and 'LeanTypingReadiness()' in read('MainActivity.kt') and 'LeanTypingReadiness()' in read('own/settings/WritingPage.kt'),
+ 'withContext(Dispatchers.IO)' in ui and 'val absent=LeanTyping.missing(context)' in ui,
+ 'if(absent.isEmpty())return' in ui and 'LeanSetupChoices()' in read('MainActivity.kt') and 'LeanTypingReadiness()' in read('own/settings/WritingPage.kt'),
 ]
 assert all(checks),[i+1 for i,c in enumerate(checks)if not c]
 for locale in ('values','values-es'):

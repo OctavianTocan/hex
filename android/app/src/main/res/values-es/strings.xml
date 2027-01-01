@@ -554,4 +554,6 @@
     <string name="feature_installing">Instalando con Android…</string>
     <string name="feature_confirm">Continuar instalación</string>
     <string name="feature_failed">No se pudo completar la instalación del componente</string>
+    <string name="lean_setup_primary">Distribución principal del teclado</string>
+    <string name="lean_typing_required_size">Archivos para estas opciones · %1$s</string>
 </resources>

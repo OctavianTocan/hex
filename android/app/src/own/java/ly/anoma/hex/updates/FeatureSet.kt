@@ -66,14 +66,19 @@ internal class FeatureSet private constructor(val packageName:String,val code:Lo
         require(code>installedCode)
         return listOf(base)+(installed+requested).sortedBy{it.ordinal}.map{features.getValue(it)}
     }
+    private fun installedGroups(context:Context):Set<NativeFeature>{
+        val names=context.packageManager.getPackageInfo(context.packageName,0).splitNames.orEmpty().toSet()
+        require(names.all{name->NativeFeature.entries.any{it.split==name}}){"Unknown installed package component; use compatible update"}
+        return NativeFeature.entries.filter{it.split in names}.toSet()
+    }
     fun additionPlan(context:Context,requested:Set<NativeFeature>):List<FeaturePart>{
         require(NativeFeatures.starter&&context.packageName==packageName&&installedCertificate(context)==certificate)
         val installed=context.packageManager.getPackageInfo(context.packageName,0).longVersionCode
-        return additions(installed,NativeFeatures.installed(context),requested)
+        return additions(installed,installedGroups(context),requested)
     }
     fun updatePlan(context:Context):List<FeaturePart>{
         require(NativeFeatures.starter&&context.packageName==packageName&&installedCertificate(context)==certificate)
         val installed=context.packageManager.getPackageInfo(context.packageName,0).longVersionCode
-        return update(installed,NativeFeatures.installed(context))
+        return update(installed,installedGroups(context))
     }
 }

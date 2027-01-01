@@ -109,7 +109,7 @@ internal object FeatureDelivery {
     }
     private fun success(context:Context):Boolean{
         val saved=kept(context);val expected=saved.getStringSet("features",emptySet()).orEmpty()
-        return installed(context)==saved.getLong("version",-1)&&NativeFeatures.installed(context).map{it.split}.toSet()==expected
+        return installed(context)==saved.getLong("version",-1)&&context.packageManager.getPackageInfo(context.packageName,0).splitNames.orEmpty().toSet()==expected
     }
     /** Restore actual OS result after process replacement. Do not retry or
      * launch any installer consent automatically from a background worker. */

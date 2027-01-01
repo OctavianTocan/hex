@@ -26,6 +26,12 @@ internal object LeanTyping {
     fun selectedGroups(context:Context):Set<String> = buildSet{
         val languages=selectedLanguages(context)
         languages.forEach{add("dictionary-$it")}
+        val speech=SpeechPreferences(context)
+        val layout=TypingPreferences(context).pinnedLayout?:speech.spoken.layout?:ly.anoma.hex.speech.Spoken.English
+        // The real engine uses a stand-in English geometry/personal lexicon
+        // when there is no primary dictionary but the effective keys are EN.
+        // A literal layout without a model does not need a downloaded dictionary.
+        if(languages.isEmpty()&&layout.hasModel){add("dictionary-${layout.layoutCode}");add("shared-swipe")}
         // These networks are used by actual typing even independently of the
         // inline phrase switch (context scores, sentence openings, swipe).
         languages.filter{it in Sentence.KNOWN}.forEach{add("phrase-$it")}
@@ -33,7 +39,6 @@ internal object LeanTyping {
         if("en" in languages)add("shared-sentence")
         // Dictation's language arbitration and English sentence casing also
         // consume dictionaries. Keep only the selected automatic candidates.
-        val speech=SpeechPreferences(context)
         val candidates=speech.candidates.ifEmpty{listOf(speech.spoken)}
         candidates.mapNotNull{it.layout?.takeIf{it.hasModel}?.layoutCode}.forEach{add("dictionary-$it")}
         if(candidates.any{it.code=="en"})add("dictionary-en")

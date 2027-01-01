@@ -266,8 +266,8 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                             HorizontalDivider(color = colors.outline)
                             ModelRow(model, rowAction)
                             HorizontalDivider(color = colors.outline)
-                            SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
-                            ly.anoma.hex.own.LeanTypingReadiness()
+                            if(!ly.anoma.hex.own.NativeFeatures.starter)SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
+                            ly.anoma.hex.own.LeanSetupChoices()
                             ly.anoma.hex.own.LeanSpeechReadiness()
                             ly.anoma.hex.updates.Updates.ComponentsCard()
                         }
