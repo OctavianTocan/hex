@@ -46,7 +46,11 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     private var expanded=false;private var lastSize=-1;private var lastOpacity=-1;private var lastActions=emptyList<AnywhereAction>()
     private var heldView:View?=null
     private val held=Runnable{if(drag.hold(SystemClock.uptimeMillis(),wait)){heldView?.isPressed=false;heldView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)}}
-    val showing get()=root.isAttachedToWindow
+    // addView has accepted ownership before the asynchronous View attachment callback. Repeated state
+    // notifications must update that same window, not attempt a second registration during first traversal.
+    private var mounted=false
+    private var changing=false
+    val showing get()=mounted
     private fun surface(accent:Boolean)=GradientDrawable().apply {
         shape=GradientDrawable.OVAL;setColor(context.hexColor(if(accent)R.color.accent else R.color.sheet));setStroke(dp(1),context.hexColor(R.color.rule))
     }
@@ -65,7 +69,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             scroll.addView(list);root.addView(scroll,FrameLayout.LayoutParams(-1,-1));return
         }
         val center=if(expanded)menu/2 else size/2
-        val body=button(if(expanded)R.drawable.ic_cancel else R.drawable.hex_mark,if(expanded)R.string.anywhere_close_menu else R.string.anywhere_title,true,size) { if(expanded)collapse()else{expanded=true;layout(true)} }
+        val body=button(if(expanded)R.drawable.ic_cancel else R.drawable.ic_own_anywhere,if(expanded)R.string.anywhere_close_menu else R.string.anywhere_title,true,size) { if(expanded)collapse()else{expanded=true;layout(true)} }
         root.addView(body,FrameLayout.LayoutParams(size,size).apply{leftMargin=center-size/2;topMargin=center-size/2})
         if(!expanded){body.setOnTouchListener(::touch);return}
         val actions=look.shortcuts;val orbit=(menu-size)/2f-dp(20);val target=dp(54)
@@ -92,15 +96,22 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     fun open(){if(showing){layout(false);return};layout(true)}
     fun reload(){if(showing)layout(false)}
     fun collapse(){if(expanded){expanded=false;layout(true)}}
-    fun hide(){cancel();expanded=false;if(showing)runCatching{windows.removeViewImmediate(root)}}
+    fun hide(){
+        cancel();expanded=false
+        if(mounted){mounted=false;runCatching{windows.removeViewImmediate(root)}}
+    }
     private fun layout(rebuild:Boolean) {
+        if(changing)return
         val a=viewport();if(area!=null&&area!=a)cancel();area=a
         val size=FloatingLook.scale(48,look.size).let(::dp);val p=drag.draft?:look.anchor();val idle=p.fit(a,size,size,size)?:return hide()
         val menu=minOf(dp(302),a.w,a.h)
         val current=if(!expanded)idle else PillPlacement.Box((idle.x+idle.w/2-menu/2).coerceIn(a.x,a.x+a.w-menu),(idle.y+idle.h/2-menu/2).coerceIn(a.y,a.y+a.h-menu),menu,menu)
         box=idle;params.x=current.x;params.y=current.y;params.width=current.w;params.height=current.h
         if(rebuild||lastSize!=size||lastOpacity!=look.opacity||lastActions!=look.shortcuts){build(size,menu);lastSize=size;lastOpacity=look.opacity;lastActions=look.shortcuts}
-        runCatching{if(showing)windows.updateViewLayout(root,params)else windows.addView(root,params)}.onFailure{hide();failed()}
+        changing=true
+        try {
+            if(mounted)windows.updateViewLayout(root,params)else {windows.addView(root,params);mounted=true}
+        }catch(_:RuntimeException){hide();failed()}finally{changing=false}
     }
     private fun cancel(){root.removeCallbacks(held);heldView?.isPressed=false;heldView=null;drag.cancel()}
     @SuppressLint("ClickableViewAccessibility") private fun touch(v:View,e:MotionEvent):Boolean {

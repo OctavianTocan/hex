@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.os.SystemClock
 import android.text.TextUtils
 import android.view.Gravity
@@ -57,8 +58,7 @@ internal class RecorderDock(context: Context, private val title: Int, private va
     }
     private val tick=object:Runnable {override fun run(){refresh();if(isAttachedToWindow)postDelayed(this,250)}}
     init {
-        gravity=Gravity.CENTER_VERTICAL;setPadding(dp(8),dp(3),dp(4),dp(3))
-        background=GradientDrawable().apply { setColor(context.hexColor(R.color.keyboard));cornerRadius=dp(27).toFloat();setStroke(dp(1),context.hexColor(R.color.rule)) }
+        gravity=Gravity.CENTER_VERTICAL;dress()
         addView(middle,LayoutParams(0,dp(48),1f))
         addView(pauseKey,LayoutParams(dp(48),dp(48)))
         addView(barKey(context,ImageView(context).apply {setImageResource(R.drawable.ic_own_stop)},VoiceShape.Square,stop).apply{contentDescription=context.getString(R.string.recording_stop)},LayoutParams(dp(48),dp(48)))
@@ -71,9 +71,15 @@ internal class RecorderDock(context: Context, private val title: Int, private va
     }
     private fun setExpanded(on:Boolean){
         if(!expandable||on==expanded)return
-        expanded=on;confirmingUntil=0
+        expanded=on;confirmingUntil=0;dress()
         label.visibility=if(on)VISIBLE else GONE;pauseKey.visibility=label.visibility;discardKey.visibility=label.visibility
         refresh();disclosure?.invoke(on)
+    }
+    private fun dress(){
+        val fill=GradientDrawable().apply{setColor(context.hexColor(R.color.keyboard));cornerRadius=dp(if(expanded)27 else 20).toFloat();setStroke(dp(1),context.hexColor(R.color.rule))}
+        background=if(expanded)fill else InsetDrawable(fill,0,dp(7),0,dp(7))
+        // The small painted face does not shrink the 48dp accessible timer/Stop targets.
+        setPadding(dp(8),dp(3),dp(4),dp(3))
     }
     fun collapse(){setExpanded(false)}
     fun indicator(icon:Int?){if(icon!=indicatorId){indicatorId=icon;indicator=icon?.let{context.getDrawable(it)?.mutate()};dot.invalidate()}}

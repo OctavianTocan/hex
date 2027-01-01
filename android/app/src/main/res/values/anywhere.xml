@@ -21,4 +21,8 @@
     <string name="anywhere_clear">Clear</string>
     <string name="anywhere_dictate_ready">Microphone ready. Tap Dictate to start.</string>
     <string name="anywhere_launch_failed">Could not open that shortcut. Try again from the floating menu.</string>
+    <string name="anywhere_size">Floating menu size</string>
+    <string name="anywhere_reset_position">Reset floating menu position</string>
+    <string name="anywhere_window_failed">Could not show the floating menu. Check the overlay and notification permissions, then try again.</string>
+    <string name="anywhere_annotation_saving">Saving your previous annotation. Try again in a moment.</string>
 </resources>

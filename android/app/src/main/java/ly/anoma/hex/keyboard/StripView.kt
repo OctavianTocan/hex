@@ -301,9 +301,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val check = ly.anoma.hex.own.FinishIcon(context)
 
     private var idle = true
+    private var renderedIdle = true
     private var floating = FloatingPresentation.Hidden
     private fun idleMicReplaced() = idle && floating.replaces(idle)
     private fun floatingRecording() = !idle && floating.replaces(idle)
+    private fun ordinaryRowVisible() = idle || floatingRecording()
     // Keep an existing native push-to-talk gesture attached to its own button through its release.
     val interactingMic get() = tracking || held
 
@@ -317,6 +319,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         if (idle) { update(); return }
         showIdle(false)
         recordingSurface()
+        update()
     }
     private fun recordingSurface() {
         val own = floatingRecording()
@@ -596,7 +599,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
 
     private fun placeVoiceControls() {
         val left = idle && hexKeyLeft
-        val idleHex = if (idleMicReplaced()) 0 else if (pixel) cancelWidth else hexWidth
+        val idleHex = if (floating.replaces(idle)) 0 else if (pixel) cancelWidth else hexWidth
         val hex = if (idle) idleHex else cancelWidth
         idleRow.layoutParams = (idleRow.layoutParams as LayoutParams).apply {
             marginStart = side + if (hexKeyLeft) idleHex else 0
@@ -849,6 +852,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         if(w!=oldw&&w>0&&look.typingBuddy!=ly.anoma.hex.own.TypingBuddy.Off)post{if(isAttachedToWindow)update()}
     }
     fun update() {
+        val normal=ordinaryRowVisible()
         updateDot?.visibility = if (idle && updateAvailable && !choosing) VISIBLE else GONE
         // A dictation's note wins over the notice (Hex Preview's update line), which returns with the idle hint:
         // after typing, a tap or the next dictation.
@@ -866,11 +870,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val fresh = JustCopied.offer(enabled = ime.feedback.offerCopied, history = ime.feedback.clipboardHistory,
             busy = !idle || choosing || spoken || chips || undo || noted || picture != null || !onlyNext,
             secure = { ime.engine.secure }, fresh = { ClipboardHistory.fresh(context) })
-        val line = idle && !choosing && !spoken && picture == null && !chips && !undo && !noted && fresh == null && offered.any { it != null }
+        val line = normal && !choosing && !spoken && picture == null && !chips && !undo && !noted && fresh == null && offered.any { it != null }
         val swap = line && ime.feedback.toolsBetweenWords && ime.feedback.keyboardTools && !ime.engine.secure && !compact
         val pinned = swap && toolsPinned
         val show = line && !pinned
-        val busy = !idle || choosing || spoken || show || chips || undo || noted || picture != null || hint != holdHint
+        val busy = !normal || choosing || spoken || show || chips || undo || noted || picture != null || (idle && hint != holdHint)
         showCopy(fresh)
         val tools = if (fresh != null) emptyList() else KeyboardTools.tools(enabled = ime.feedback.keyboardTools,
             busy = busy, secure = { ime.engine.secure },
@@ -882,7 +886,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // tools or the copy chip, nor squeezing a note, a notice or the password manager's chips; the strip without keys
         // has none.
         val clipKeys = ClipboardKeys.keys(enabled = ime.feedback.clipboardKeys && !compact && !show,
-            free = idle && !choosing && !spoken && !noted && !chips && picture == null && tools.isEmpty() && fresh == null,
+            free = normal && !choosing && !spoken && !noted && !chips && picture == null && tools.isEmpty() && fresh == null,
             secure = { ime.engine.secure }, history = { ime.feedback.clipboardHistory })
         clipKeysRow.visibility = if (clipKeys.isNotEmpty()) VISIBLE else GONE
         clipCopy.visibility = if (ClipKey.Copy in clipKeys) VISIBLE else GONE
@@ -923,7 +927,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // The companion inherits a slot, never eats a microphone, autofill or essential tool
         // target. Narrow/one-handed/large-type strips get a smaller cell; if unavailable the
         // existing controls win. A reserved cell is measured, not painted over the suggestions.
-        val voiceRoom=if(idleMicReplaced())0 else if(pixel)cancelWidth else hexWidth
+        val voiceRoom=if(floating.replaces(idle))0 else if(pixel)cancelWidth else hexWidth
         // Use the toolbar's current pin, rather than whether suggestions have
         // appeared, so an ordinary first letter keeps the same mascot home.
         val menuRoom=if(compact||lead&&!toolsPinned)0 else dp(62)
@@ -1042,7 +1046,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             val timeout = accessibility?.getRecommendedTimeoutMillis(3500, android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT) ?: 3500
             postDelayed(expireSpeechNote, timeout.toLong())
         }
-        val wasIdle = idleRow.visibility != GONE
+        val wasIdle = renderedIdle
         if (phase == SpeechPhase.Opening || (wasIdle && phase != SpeechPhase.Idle)) scope.clear()
         idle = phase == SpeechPhase.Idle
         updateDot?.visibility = if (idle && updateAvailable && !menuVisible && !choosing) VISIBLE else GONE
@@ -1150,7 +1154,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         reveal?.cancel(); reveal = null
         // The tools button is there at once in Cancel's place. The light uncovers the rest of the row, or it fades in without one.
         idleRow.animate().cancel(); idleRow.alpha = 1f
-        idleRow.visibility = if (idle) VISIBLE else GONE
+        renderedIdle=idle
+        idleRow.visibility = if (ordinaryRowVisible()) VISIBLE else GONE
         if (idle && scope.folding && toolsKey.visibility == VISIBLE && pixel) toolsFace.afterglow()
         if (idle && !scope.exiting && isShown) idleRow.fadeIn()
         mark.animate().cancel(); mark.alpha = 1f; mark.scaleX = 1f; mark.scaleY = 1f
