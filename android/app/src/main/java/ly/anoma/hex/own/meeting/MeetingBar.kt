@@ -33,7 +33,7 @@ internal object MeetingStart {
         if(live?.controlsVisible==true||live!=null&&AnywhereLink.ownsRecorder(AnywhereAction.Meeting)){
             Toast.makeText(ime,R.string.meeting_bar_tell,Toast.LENGTH_SHORT).show();return
         }
-        if(live!=null){if(live.stopping||!ime.showMeeting())open(ime,null);return}
+        if(live!=null){if(live.stopping||!ime.showMeeting())openLibrary(ime);return}
         // First actual participant disclosure and missing native permissions use the compact launcher.
         if(!MeetingStore(ime).told||!allowed(ime)||runCatching{ime.startForegroundService(Intent(ime,MeetingService::class.java).setAction(MeetingService.START))}.isFailure)
             return RecorderLauncher.open(ime,RecorderLauncher.Kind.Meeting)
@@ -48,7 +48,7 @@ internal object MeetingStart {
     }
     private fun allowed(context: Context) = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
         MeetingService.visible(context) && context.filesDir.usableSpace >= MeetingRules.START_ROOM
-    fun open(ime: HexKeyboard, action: String?) = ime.startActivity(Intent(ime, MeetingActivity::class.java).setAction(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    fun openLibrary(ime: HexKeyboard) = ime.startActivity(Intent(ime, MeetingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 /** The meeting that records, in the strip's place: Stop, for how long, and Pause. It goes by itself, or with the next key. */
@@ -85,7 +85,7 @@ internal class MeetingBar(private val ime: HexKeyboard, private val leave: () ->
             addView(time, LayoutParams(-2, -1).apply { marginStart = dp(8) })
             addView(line, LayoutParams(0, -1, 1f).apply { marginStart = dp(8) })
             isFocusable = true
-            setOnClickListener { leave(); MeetingStart.open(ime, null) }
+            setOnClickListener { leave(); MeetingStart.openLibrary(ime) }
         }, LayoutParams(0, -1, 1f).apply { topMargin = dp(5); bottomMargin = dp(5) })
         addView(pauseKey, LayoutParams(dp(50), -1))
         draw()
