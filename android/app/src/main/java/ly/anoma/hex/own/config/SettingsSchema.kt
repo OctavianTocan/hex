@@ -281,6 +281,7 @@ internal object SettingsSchema {
         choice("look.background", LOOK, "ground", Takes.Choice(mapOf("plain" to Ground.Plain.ordinal, "gradient" to Ground.Gradient.ordinal), mapOf(Ground.Photo.ordinal to "photo")), Ground.Plain.ordinal)
         choice("look.phone_palette", LOOK, "phonePalette", named<PhonePalette>(), PhonePalette.Off.name, "Keyboard-local palette only; explicit key colours still win")
         flag("look.phone_uniform_caps", LOOK, "phoneUniformCaps", false)
+        flag("look.phone_custom_finish", LOOK, "phoneCustomFinish", false, "Uses saved corners, depth and strength within uniform caps")
         flag("look.phone_icons", LOOK, "phoneIcons", false, "Independent original rounded icon set; keeps the selected key shape and palette")
         flag("look.phone_compact_row", LOOK, "phoneCompactRow", false, "Standard plain letters only; preserves dedicated voice and punctuation keys, split, secure and address fields")
         flag("look.phone_equal_slots", LOOK, "phoneEqualSlots", false)

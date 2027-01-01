@@ -103,6 +103,8 @@ internal class KeyLook(private val context: Context) {
         get() = PhonePalette.read(saved.getString("phonePalette", null))
         set(value) = change { putString("phonePalette", value.name) }
     var phoneUniformCaps by setting("phoneUniformCaps", false)
+    var phoneCustomFinish by setting("phoneCustomFinish", false)
+    val uniformCustomFinish get()=phoneUniformCaps&&phoneCustomFinish
     var phoneIcons by setting(PHONE_ICONS, false)
     val effectiveIcons get()=if(phoneUniformCaps)Icons.Hex else icons
     var phoneCompactRow by setting("phoneCompactRow", false)

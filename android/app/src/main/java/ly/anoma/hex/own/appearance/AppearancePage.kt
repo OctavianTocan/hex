@@ -238,7 +238,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                                 Entry(stringResource(R.string.key_color_link), stringResource(R.string.key_color_help), action = paint)
                             }
                             if(phone.uniform) Card {
-                                Entry(stringResource(R.string.phone_uniform_caps),stringResource(R.string.phone_uniform_saved_note),
+                                Entry(stringResource(R.string.phone_uniform_caps),stringResource(if(phone.customFinish)R.string.phone_custom_finish_active else R.string.phone_uniform_saved_note),
                                     value=stringResource(R.string.choice_on)+"  ›",action={edit(LookPart.Phone)})
                             }
                             KeyControls(look, phoneControls, borders, silhouette, round, corners, depth, detail, intensity,
@@ -354,11 +354,12 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, borders: 
             ly.anoma.hex.Available(phone.capStyle, stringResource(R.string.phone_uniform_borders_locked)) {
                 Toggle(stringResource(R.string.own_borders), stringResource(R.string.settings_borders_note), borders, default = true) { look.borders = it }
             }
-            // Standard caps have fixed corners, but the live editing keypad still reads this saved setting.
+            // The default uniform caps still fix corners. The opt-in custom finish
+            // uses the actual saved corners even if saved borders/shape are different.
             val cornerReason=if(phone.uniform)stringResource(R.string.phone_uniform_corners_unavailable)else stringResource(R.string.settings_need_classic)
-            ly.anoma.hex.Available(borders && silhouette == Silhouette.Classic,cornerReason) {
+            ly.anoma.hex.Available(phone.customFinish||(borders && silhouette == Silhouette.Classic),cornerReason) {
                 Rule()
-                if(phone.uniform)Label(stringResource(R.string.phone_uniform_corners_editing),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=16.dp,vertical=8.dp))
+                if(phone.uniform&&!phone.customFinish)Label(stringResource(R.string.phone_uniform_corners_editing),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=16.dp,vertical=8.dp))
                 Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners, default = KeyLook.CORNERS, done = saveCorners)
             }
             Rule()
@@ -387,9 +388,9 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, borders: 
             }
         }
     }
-    ly.anoma.hex.Available(phone.capStyle,stringResource(R.string.phone_uniform_depth_locked)) {
+    ly.anoma.hex.Available(phone.finish,stringResource(R.string.phone_uniform_depth_locked)) {
         ly.anoma.hex.Fold(R.string.own_depth, stringResource(depth.title)) {
-            ly.anoma.hex.Needs(borders,R.string.own_borders) {
+            ly.anoma.hex.Needs(borders||phone.customFinish,R.string.own_borders) {
                 Choice(Depth.entries.map { it.title }, depth.ordinal) { look.depth = Depth.entries[it] }
                 val finish = when (depth) {
                     Depth.Flat -> R.string.own_key_tint

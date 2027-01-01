@@ -114,6 +114,7 @@ look.space_shows_language	Appearance	Letters	Text labels and independent icon se
 look.background	Appearance	Background	Choose background, scene and motion independently, existing accessibility rules.
 look.phone_palette	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
 look.phone_uniform_caps	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
+look.phone_custom_finish	Appearance	Phone	Opt-in custom corners and depth within uniform phone caps; actual live renderer and preview.
 look.phone_icons	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
 look.phone_compact_row	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.
 look.phone_equal_slots	Appearance	Phone	Optional Apple-inspired visual changes and independent icons; live preview.

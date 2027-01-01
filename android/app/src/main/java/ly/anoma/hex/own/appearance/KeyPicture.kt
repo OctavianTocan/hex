@@ -66,8 +66,11 @@ import ly.anoma.hex.speech.Spoken
 internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey, voice: VoiceKey, numberRow: Boolean, hand: Hand,
                         typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, replay:Int, edit: (LookPart) -> Unit, showCompanionRail: Boolean = false, editor:PreviewEditor = PreviewEditor()) {
     val phone = chosenSample.phone
-    val sample = if (phone.uniform) chosenSample.copy(borders=true,round=false,corners=50,depth=Depth.Flat,
-        icons=Icons.Hex,silhouette=Silhouette.Classic,detail=50,intensity=0) else chosenSample
+    val sample = if (phone.uniform) chosenSample.copy(borders=true,round=false,
+        corners=if(phone.customFinish)chosenSample.corners else 50,
+        depth=if(phone.customFinish)chosenSample.depth else Depth.Flat,
+        icons=Icons.Hex,silhouette=Silhouette.Classic,detail=50,
+        intensity=if(phone.customFinish)chosenSample.intensity else 0) else chosenSample
     val (ground, veil, borders, round, keyFont, letters, corners, depth, icons, silhouette) = sample
     val amount = .3f + sample.intensity * .014f
     fun symbol(drawable: Int) = look.icon(drawable, icons, phone.icons)

@@ -187,7 +187,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                         R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys -> LookPart.Background
                         R.string.typing_buddies, R.string.buddy_microphone, R.string.buddy_typing_effects -> LookPart.Buddies
                         R.string.phone_style, R.string.phone_palette, R.string.phone_icons, R.string.phone_style_off, R.string.phone_style_frost,
-                        R.string.phone_style_porcelain, R.string.phone_style_mist, R.string.phone_uniform_caps, R.string.phone_compact_row,
+                        R.string.phone_style_porcelain, R.string.phone_style_mist, R.string.phone_uniform_caps, R.string.phone_custom_finish, R.string.phone_compact_row,
                         R.string.phone_equal_slots, R.string.phone_corner_language, R.string.phone_rounded_top, R.string.phone_emoji_search_first -> LookPart.Phone
                         else -> LookPart.Keys
                     }
@@ -277,7 +277,7 @@ private fun labels(dest: Page) = when (dest) {
         R.string.own_background_gradient, R.string.own_background_photo, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
         R.string.own_font, R.string.own_font_weight, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.key_strength, R.string.own_background,
             R.string.scene_gallery, R.string.scene_speed, R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys, R.string.typing_buddies, R.string.buddy_microphone, R.string.buddy_typing_effects, R.string.phone_style, R.string.phone_palette, R.string.phone_icons, R.string.phone_style_off,
-            R.string.phone_style_frost, R.string.phone_style_porcelain, R.string.phone_style_mist, R.string.phone_uniform_caps,
+            R.string.phone_style_frost, R.string.phone_style_porcelain, R.string.phone_style_mist, R.string.phone_uniform_caps, R.string.phone_custom_finish,
             R.string.phone_compact_row, R.string.phone_equal_slots, R.string.phone_corner_language, R.string.phone_rounded_top, R.string.phone_emoji_search_first)
     Page.Keyboard -> listOf(R.string.number_row, R.string.own_second, R.string.settings_keyboard_layout, R.string.settings_keyboard_height)
     Page.KeyArrangement -> ly.anoma.hex.own.VoiceKey.entries.map { it.title } +

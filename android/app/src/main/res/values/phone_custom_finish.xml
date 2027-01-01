@@ -1,0 +1,5 @@
+<resources>
+    <string name="phone_custom_finish">Customize uniform key finish</string>
+    <string name="phone_custom_finish_note">Use your saved corner radius, depth and strength while keeping the uniform key shape and colour. Only applies with Uniform rounded keys on.</string>
+    <string name="phone_custom_finish_active">Uniform key shape, fill and icons stay the same. Change corners, depth and strength in Keys.</string>
+</resources>

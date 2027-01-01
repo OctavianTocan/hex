@@ -23,9 +23,12 @@ import ly.anoma.hex.Toggle
         ly.anoma.hex.SettingsSection(stringResource(R.string.settings_group_key_look))
         Card {
             Toggle(stringResource(R.string.phone_uniform_caps),stringResource(R.string.phone_uniform_caps_note),sample.uniform,default=false) { look.phoneUniformCaps=it }
+            Rule()
+            Toggle(stringResource(R.string.phone_custom_finish),stringResource(R.string.phone_custom_finish_note),sample.customFinish,
+                enabled=sample.uniform,default=false) { look.phoneCustomFinish=it }
             Rule();Toggle(stringResource(R.string.phone_icons),stringResource(R.string.phone_icons_note),sample.icons,default=false) { look.phoneIcons=it }
         }
-        if(sample.uniform)Label(stringResource(R.string.phone_uniform_saved_note),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
+        if(sample.uniform)Label(stringResource(if(sample.customFinish)R.string.phone_custom_finish_active else R.string.phone_uniform_saved_note),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
         ly.anoma.hex.SettingsSection(stringResource(R.string.settings_group_bar_look))
         Card {
             Toggle(stringResource(R.string.phone_compact_row),stringResource(R.string.phone_compact_row_note),sample.compactRow,default=false) { look.phoneCompactRow=it }
