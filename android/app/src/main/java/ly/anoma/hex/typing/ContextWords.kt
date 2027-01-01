@@ -86,20 +86,31 @@ internal object ContextWords {
      * choice. French and Italian still let the next word revise one ("il à faim" -> "il a faim"). */
     fun keepsTypedAccent(language: String, typed: String) = language == "pt" && fold(typed) != typed
 
-    private fun cost(model: TypingModel, word: String, previous: String?, next: String?, startsSentence: Boolean): Double {
-        val expanded = if (model.language == "en") expansions[word.lowercase()] else null
-        var best = Double.POSITIVE_INFINITY
-        for (words in expanded ?: listOf(listOf(word.lowercase()))) {
-            var cost = model.cost(words[0], previous) ?: UNKNOWN
-            for (k in 1 until words.size) cost += model.cost(words[k], words[k - 1]) ?: UNKNOWN
-            if (next != null) {
-                val last = words.last()
-                cost += model.cost(next, last) ?: UNKNOWN
-                if (last in richFollowers && !model.hasPair(last, next)) cost += MISSING_FOLLOWER
-            }
-            best = minOf(best, cost)
+    private fun cost(model: TypingModel, lower: String, previous: Int, next: Int?, startsSentence: Boolean): Double {
+        fun score(before: Int, word: Int) = if (word < 0) UNKNOWN else model.languageCost(before, word)
+        fun follower(cost: Double, last: String, lastId: Int): Double {
+            if (next == null) return cost
+            var total = cost + score(lastId, next)
+            if (last in richFollowers && (lastId < 0 || next < 0 || model.pairCost(lastId, next) < 0)) total += MISSING_FOLLOWER
+            return total
         }
-        return if (expanded != null && startsSentence) best - SENTENCE_START else best
+        val expanded = if (model.language == "en") expansions[lower] else null
+        if (expanded == null) {
+            val id = model.index(lower)
+            return minOf(Double.POSITIVE_INFINITY, follower(score(previous, id), lower, id))
+        }
+        var best = Double.POSITIVE_INFINITY
+        for (words in expanded) {
+            var id = model.index(words[0])
+            var cost = score(previous, id)
+            for (k in 1 until words.size) {
+                val nextId = model.index(words[k])
+                cost += score(id, nextId)
+                id = nextId
+            }
+            best = minOf(best, follower(cost, words.last(), id))
+        }
+        return if (startsSentence) best - SENTENCE_START else best
     }
 
     /** The word of `word`'s group the words around it make clearly likelier, cased as `word`, or
@@ -108,12 +119,16 @@ internal object ContextWords {
         val lower = word.lowercase()
         val group = groupOf[model.language]?.get(lower) ?: return null
         if (keepsVerb(model.language, lower, previous)) return null
-        val own = cost(model, word, previous, next, startsSentence)
+        // The surrounding words are identical for every candidate in this immutable group.
+        val previousId = previous?.let(model::index) ?: -1
+        val nextId = next?.let(model::index)
+        val own = cost(model, lower, previousId, nextId, startsSentence)
         var best: String? = null
         var bestCost = Double.POSITIVE_INFINITY
         for (other in group) {
-            if (other.lowercase() == lower) continue
-            val c = cost(model, other, previous, next, startsSentence)
+            val otherLower = other.lowercase()
+            if (otherLower == lower) continue
+            val c = cost(model, otherLower, previousId, nextId, startsSentence)
             if (c < bestCost) { best = other; bestCost = c }
         }
         best ?: return null
