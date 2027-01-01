@@ -36,7 +36,7 @@ fun main(args:Array<String>){
         val contexts=listOf(-1,-2,old.index(if(lang=="en")"the" else "el"))+ (0 until old.words step (old.words/12).coerceAtLeast(1)).toList()
         fun candidates(n:Int)=List(n){i->if(i%5==1)0 else random.nextInt(old.words)}
         val cases=(0 until 2000).map{i->RankProbe(candidates(i%250),contexts[i%contexts.size],i%10)}
-        val a:(RankProbe)->List<Int>={old.likeliest(it.ids,it.previous,it.most)};val b:(RankProbe)->List<Int>={next.likeliest(it.ids,it.previous,it.most)}
+        val a:(RankProbe)->List<Int> = {old.likeliest(it.ids,it.previous,it.most)};val b:(RankProbe)->List<Int> = {next.likeliest(it.ids,it.previous,it.most)}
         check(cases.all{a(it)==b(it)})
         val invalid=RankProbe(listOf(0,1),-1,-1);check(runCatching{a(invalid)}.exceptionOrNull()!!.javaClass==runCatching{b(invalid)}.exceptionOrNull()!!.javaClass)
         var oldOrder=0L;var newOrder=0L;var oldCalls=0L;var newCalls=0L
