@@ -27,13 +27,18 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
                           private val title: (String) -> Unit, private val close: () -> Unit,
                           private val use: (BarTool) -> Unit) : ScrollView(context) {
     private enum class Page(val title: Int) {
-        Home(R.string.keyboard_menu), Style(R.string.keyboard_menu_style), Language(R.string.keyboard_menu_language),
+        Home(R.string.keyboard_menu), Tools(R.string.keyboard_menu_all_tools),
+        Style(R.string.keyboard_menu_style), Language(R.string.settings_dictation_language),
         NextDictation(R.string.keyboard_menu_next_dictation), Feedback(R.string.keyboard_menu_feedback),
         Accents(R.string.keyboard_menu_accents), Clipboard(R.string.keyboard_menu_clipboard),
         Grammar(R.string.grammar), Edit(R.string.own_edit), Rewrite(R.string.own_rewrite),
         Arrange(R.string.arrange), PostReview(R.string.post_review),
     }
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val surface = MenuSettingsSurface(context,body)
+    private var toolParent = Page.Home
+    private var toolParentScroll = 0
+    private var homeScroll = 0
     private var page = Page.Home
     /** Labs › Keyboard › Clipboard history's page; [direct]: opened from the strip's tool, so going back leaves the menu. */
     private val clipboard = ClipboardPage(context, body, paste = { close(); ime.pasteCopied(it) }, redraw = { show(Page.Clipboard) },
@@ -41,19 +46,22 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     private val edit = ly.anoma.hex.own.EditPage(context, body, ime)
     private val rewrite = ly.anoma.hex.own.RewritePage(context, body, ime, redraw = { show(Page.Rewrite) }, close)
     private val post=ly.anoma.hex.own.DictationReviewPage(context,body,ime::finishPostReview,ime::stopPostReview)
-    private val arrange = ly.anoma.hex.own.ArrangePage(context, body, ime)
+    private val arrange = ly.anoma.hex.own.ArrangePage(context,ime)
     private var direct = false
     private val prefs get() = ime.preferences
     init { addView(body); isFillViewport = true }
     private fun dp(n: Int) = (resources.displayMetrics.density * n).roundToInt()
     private fun s(id: Int) = context.getString(id)
-    private fun more(value: String) = context.getString(R.string.keyboard_menu_more_value, value)
     private fun onOff(on: Boolean) = s(if (on) R.string.keyboard_on else R.string.keyboard_off)
-    private val chosen get() = s(R.string.keyboard_menu_chosen)
     fun home() = show(Page.Home)
+    private fun dispatch(tool: BarTool) {
+        toolParent = if (page == Page.Tools) Page.Tools else Page.Home
+        toolParentScroll = scrollY
+        use(tool)
+    }
     fun language() = show(Page.Language)
     fun accents(values: List<String>, pick: (String) -> Unit) {
-        page = Page.Accents; title(s(page.title)); body.removeAllViews(); scrollTo(0, 0)
+        page = Page.Accents; title(s(page.title)); body.removeAllViews(); body.setPadding(0,0,0,0); scrollTo(0, 0)
         values.forEach { v -> row(v, "") { pick(v) } }
     }
     /** Automatic with the language it dictates in now, in that language's own name ("Automatic · English"): it
@@ -69,7 +77,12 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     fun back() {
         if(page==Page.PostReview){close();return}
         if (page == Page.Rewrite && rewrite.back()) return
-        if (page == Page.Home || page == Page.Accents || (page == Page.Clipboard || page == Page.Edit || page == Page.Rewrite || reviewing) && direct) close() else home()
+        when {
+            page == Page.Home || page == Page.Accents -> close()
+            page == Page.Clipboard || page == Page.Edit || page == Page.Rewrite || reviewing ->
+                if (direct) close() else showAt(toolParent,toolParentScroll)
+            else -> showAt(Page.Home,homeScroll)
+        }
     }
     fun clipboardPage(direct: Boolean) {
         this.direct = direct; clipboard.holding = null; show(Page.Clipboard)
@@ -85,7 +98,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     fun postUpdated(){if(page==Page.PostReview)post.draw(ime.postTake)}
     /** The menu is gone: nothing goes on behind it. */
     fun closed() {
-        rewrite.leave(); grammar.leave(); arrange.leave()
+        rewrite.leave(); grammar.leave(); arrange.leave(); toolParent = Page.Home; toolParentScroll = 0; homeScroll = 0
         if(page==Page.PostReview){ime.abandonPostReview();post.clear();body.removeAllViews();page=Page.Home}
         if (reviewing) body.removeAllViews()
     }
@@ -101,60 +114,97 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         if (page == Page.Arrange && next != page) arrange.leave()
         if(page==Page.PostReview&&next!=page){ime.abandonPostReview();post.clear()}
         page = next; title(s(next.title)); body.removeAllViews(); if (!again) scrollTo(0, 0)
+        val settings = next in setOf(Page.Home,Page.Tools,Page.Style,Page.Language,Page.NextDictation,Page.Feedback,Page.Arrange)
+        body.setPadding(0,if (settings) dp(4) else 0,0,if (settings) dp(8) else 0)
         when (next) {
             Page.Home -> {
-                body.addView(toolGrid(context, BarTool.now(ime, compact = false, all = true), use))
-                row(s(R.string.arrange), s(R.string.keyboard_menu_arrow)) { show(Page.Arrange) }
-                row(s(R.string.keyboard_menu_style), more(s(prefs.style.label))) { show(Page.Style) }
-                row(s(R.string.keyboard_menu_language), more(prefs.language?.label ?: automatic())) { show(Page.Language) }
-                if (prefs.translation && prefs.translatable)
-                    row(s(R.string.keyboard_menu_next_dictation),
-                        more(s(if (ime.nextEnglish != false) R.string.keyboard_paste_english else R.string.keyboard_paste_spoken))) {
-                        show(Page.NextDictation)
-                    }
-                row(s(R.string.keyboard_menu_feedback), s(R.string.keyboard_menu_arrow)) { show(Page.Feedback) }
-                // Cleanup repairs English, Spanish, German, Norwegian and Indonesian: another language says so rather
-                // than an On that would never run (SpokenCleanup.supports).
-                if ((prefs.language?.let { listOf(it) } ?: prefs.automaticCandidates).any { SpokenCleanup.supports(it.code) })
-                    row(s(R.string.keyboard_menu_clean), onOff(prefs.clean)) { prefs.clean = !prefs.clean; home() }
-                else row(s(R.string.keyboard_menu_clean), s(R.string.keyboard_menu_clean_unavailable)) {}
-                row(s(R.string.keyboard_menu_translate), onOff(prefs.translation)) {
-                    prefs.translation = !prefs.translation; ime.nextEnglish = null; home()
+                // User-defined order remains the source of truth. The first
+                // row is reachable immediately; a labelled complete list is
+                // one tap away instead of pushing every setting below four grids.
+                val tools = BarTool.now(ime, compact = false, all = true)
+                surface.section(R.string.keyboard_menu_shortcuts) {
+                    if (tools.isNotEmpty())
+                        custom(toolGrid(context,tools.take(4),::dispatch,multiline = true))
+                    entry(s(R.string.keyboard_menu_all_tools),resources.getQuantityString(R.plurals.keyboard_menu_tools_count,tools.size,tools.size)) { navigate(Page.Tools) }
                 }
-                // Labs › Keyboard › Volume in the Hex menu: Android's own volume panel, as a volume key shows it. The
-                // volume stays as it is until the person moves a slider; the keyboard and its field stay open.
-                if (ime.feedback.volumeInMenu) row(s(R.string.keyboard_menu_volume), "") { close(); showVolumePanel() }
-                // Labs › Keyboard › Voice bar from the Hex menu: the keys collapse into a dictation bar in this field.
-                if (ime.feedback.voiceBarFromMenu && !ime.engine.secure)
-                    row(s(R.string.voice_only), "") { close(); ime.collapseKeys() }
-                // The system's own switcher sits in the navigation bar; this reaches the next keyboard without it.
-                row(s(R.string.keyboard_next), "") { close(); ime.nextIme() }
+                surface.section(R.string.settings_dictation) {
+                    entry(s(R.string.settings_dictation_language),prefs.language?.label ?: automatic()) { navigate(Page.Language) }
+                    entry(s(R.string.keyboard_menu_style),s(prefs.style.label)) { navigate(Page.Style) }
+                    if (prefs.translation && prefs.translatable)
+                        entry(s(R.string.keyboard_menu_next_dictation),
+                            s(if (ime.nextEnglish != false) R.string.keyboard_paste_english else R.string.keyboard_paste_spoken)) {
+                            navigate(Page.NextDictation)
+                        }
+                    val cleanSupported = (prefs.language?.let { listOf(it) } ?: prefs.automaticCandidates)
+                        .any { SpokenCleanup.supports(it.code) }
+                    toggle(s(R.string.keyboard_menu_clean),prefs.clean,default = true,enabled = cleanSupported,
+                        note = if (cleanSupported) null else s(R.string.keyboard_menu_clean_unavailable)) {
+                        prefs.clean = !prefs.clean; refreshHome()
+                    }
+                    // Match the full Output and formatting page's availability:
+                    // a saved translation preference is not active outside Spanish.
+                    toggle(s(R.string.keyboard_menu_translate),prefs.translation,default = false,enabled = prefs.translatable,
+                        note = s(when {
+                            !prefs.translatable -> R.string.settings_translate_needs_spanish
+                            prefs.candidates.isNotEmpty() -> R.string.settings_translate_heard
+                            else -> R.string.settings_translate_detail
+                        })) {
+                        prefs.translation = !prefs.translation; ime.nextEnglish = null; refreshHome()
+                    }
+                }
+                surface.section(R.string.keyboard_menu_keyboard_controls) {
+                    entry(s(R.string.settings_bar_tools),note = s(R.string.settings_bar_tools_note)) { navigate(Page.Arrange) }
+                    entry(s(R.string.keyboard_menu_feedback),note = s(R.string.keyboard_menu_feedback_summary)) { navigate(Page.Feedback) }
+                    entry(s(R.string.keyboard_menu_full_settings),icon = R.drawable.ic_settings) { dispatch(BarTool.Settings) }
+                }
+                surface.section(R.string.keyboard_menu_system_actions) {
+                    // Android's own volume panel; no change before the person moves its slider.
+                    if (ime.feedback.volumeInMenu) entry(s(R.string.keyboard_menu_volume),navigate = false) { close(); showVolumePanel() }
+                    if (ime.feedback.voiceBarFromMenu && !ime.engine.secure)
+                        entry(s(R.string.voice_only),navigate = false) { close(); ime.collapseKeys() }
+                    entry(s(R.string.keyboard_next),navigate = false) { close(); ime.nextIme() }
+                }
+            }
+            Page.Tools -> {
+                val tools = BarTool.now(ime, compact = false, all = true)
+                surface.note(s(R.string.keyboard_menu_tools_note))
+                surface.card {
+                    tools.forEach { tool ->
+                        entry(s(tool.title),
+                            if (tool == BarTool.Private) onOff(ly.anoma.hex.own.PrivateTyping.on(ime)) else "",
+                            icon = tool.icon, navigate = false) { dispatch(tool) }
+                    }
+                }
             }
             Page.Feedback -> {
                 val f = ime.feedback
-                row(s(R.string.keyboard_menu_popups), onOff(f.popups)) { f.popups = !f.popups; show(next) }
-                row(s(R.string.keyboard_menu_haptics), onOff(f.haptics)) { f.haptics = !f.haptics; show(next) }
+                surface.section(R.string.keyboard_menu_feedback) {
+                    toggle(s(R.string.keyboard_menu_popups),f.popups,default = true) { f.popups = !f.popups; show(next) }
+                    toggle(s(R.string.keyboard_menu_haptics),f.haptics,default = true) { f.haptics = !f.haptics; show(next) }
+                }
             }
-            Page.Style -> Style.entries.forEach { value -> row(s(value.label), if (prefs.style == value) chosen else "") {
-                prefs.style = value; home()
-            } }
-            // Labs › Keyboard › Recent languages first: the last languages picked here lead, after Automatic. Off, the
-            // order is fixed and nothing is recorded.
+            Page.Style -> surface.card {
+                Style.entries.forEach { value -> choice(s(value.label),prefs.style == value) {
+                    prefs.style = value; showAt(Page.Home,homeScroll)
+                } }
+            }
             Page.Language -> {
+                // Recent-first is the existing opt-in order; selecting a
+                // language still applies to the actual preference and closes.
                 val recent = ime.feedback.recentLanguagesFirst
                 val languages = if (recent) DictationLanguage.recentFirst(prefs.recentLanguages) else DictationLanguage.entries
-                (listOf(null) + languages).forEach { value ->
-                    row(value?.label ?: automatic(choices = true), if (prefs.language == value) chosen else "") {
+                surface.card { (listOf(null) + languages).forEach { value ->
+                    choice(value?.label ?: automatic(choices = true),prefs.language == value) {
                         prefs.language = value; ime.nextEnglish = null
                         if (recent && value != null) prefs.recentLanguages = DictationLanguage.recorded(prefs.recentLanguages, value)
                         close()
                     }
-                }
+                } }
             }
-            Page.NextDictation -> listOf(true, false).forEach { english ->
-                row(s(if (english) R.string.keyboard_paste_english else R.string.keyboard_paste_spoken),
-                    if ((ime.nextEnglish ?: true) == english) chosen else "") {
-                    ime.nextEnglish = english; close()
+            Page.NextDictation -> surface.card {
+                listOf(true,false).forEach { english ->
+                    choice(s(if (english) R.string.keyboard_paste_english else R.string.keyboard_paste_spoken),
+                        (ime.nextEnglish ?: true) == english) { ime.nextEnglish = english; close() }
                 }
             }
             Page.Accents -> Unit
@@ -163,9 +213,19 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
             Page.Grammar -> grammar.fill(body, { show(Page.Grammar) }, close)
             Page.Rewrite -> rewrite.fill()
             Page.PostReview -> post.draw(ime.postTake)
-            Page.Arrange -> arrange.fill(::row) { show(Page.Arrange) }
+            Page.Arrange -> arrange.fill(surface) { show(Page.Arrange) }
         }
     }
+
+    private fun navigate(next: Page) {
+        homeScroll = scrollY
+        show(next)
+    }
+    private fun showAt(next: Page, offset: Int) {
+        show(next)
+        post { if (page == next && isShown) scrollTo(0,offset) }
+    }
+    private fun refreshHome() = showAt(Page.Home,scrollY)
 
     /** Android chooses the stream (media while something plays, else its default), as a volume key would; ADJUST_SAME
      * changes nothing, so it needs no permission or Do Not Disturb access. */

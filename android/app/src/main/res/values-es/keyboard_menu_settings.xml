@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keyboard_menu_shortcuts">Atajos</string>
+    <string name="keyboard_menu_all_tools">Todas las herramientas</string>
+    <string name="keyboard_menu_tools_note">Las herramientas siguen el orden que has elegido para la barra superior. Solo se muestran las disponibles en este campo.</string>
+    <string name="keyboard_menu_keyboard_controls">Controles del teclado</string>
+    <string name="keyboard_menu_feedback_summary">Ventanas emergentes y vibración de las teclas</string>
+    <string name="keyboard_menu_full_settings">Todos los ajustes</string>
+    <string name="keyboard_menu_system_actions">Acciones del dispositivo</string>
+    <string name="keyboard_menu_show_editing_row">Mostrar la fila de edición</string>
+    <string name="keyboard_menu_editing_dormant">El orden de tus herramientas se conserva mientras la fila está desactivada.</string>
+    <plurals name="keyboard_menu_tools_count">
+        <item quantity="one">%1$d herramienta</item>
+        <item quantity="other">%1$d herramientas</item>
+    </plurals>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keyboard_menu_shortcuts">Shortcuts</string>
+    <string name="keyboard_menu_all_tools">All tools</string>
+    <string name="keyboard_menu_tools_note">Tools follow the order you chose for the top bar. Only tools available in this field are shown.</string>
+    <string name="keyboard_menu_keyboard_controls">Keyboard controls</string>
+    <string name="keyboard_menu_feedback_summary">Key pop-ups and haptics</string>
+    <string name="keyboard_menu_full_settings">Full settings</string>
+    <string name="keyboard_menu_system_actions">Device actions</string>
+    <string name="keyboard_menu_show_editing_row">Show editing row</string>
+    <string name="keyboard_menu_editing_dormant">Your tool order stays saved while the row is off.</string>
+    <plurals name="keyboard_menu_tools_count">
+        <item quantity="one">%1$d tool</item>
+        <item quantity="other">%1$d tools</item>
+    </plurals>
+</resources>
