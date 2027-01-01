@@ -23,16 +23,17 @@ internal object TypingStats {
     data class Snapshot(val from:Long,val through:Long,val rows:List<Tally>) {
         // The snapshot is immutable to callers. Cache only metric totals, never
         // word names or a second copy of the word history. Export still uses rows.
+        private class Count(var value:Long=0L)
         private val totals by lazy {
-            val result=HashMap<String,Long>()
-            for(row in rows)result[row.kind]=(result[row.kind]?:0L)+row.count
+            val result=HashMap<String,Count>()
+            for(row in rows)result.getOrPut(row.kind){Count()}.value+=row.count
             result
         }
-        fun total(kind:String)=totals[kind]?:0L
+        fun total(kind:String)=totals[kind]?.value?:0L
         fun ranks(kind:String):List<Map.Entry<String,Long>> {
-            val result=LinkedHashMap<String,Long>()
-            for(row in rows)if(row.kind==kind)result[row.name]=(result[row.name]?:0L)+row.count
-            return result.entries.sortedByDescending{it.value}
+            val result=LinkedHashMap<String,Count>()
+            for(row in rows)if(row.kind==kind)result.getOrPut(row.name){Count()}.value+=row.count
+            return result.mapValues{it.value.value}.entries.sortedByDescending{it.value}
         }
         /** Only numerical/fixed-category counters are in an export. Opted-in local word strings are never included. */
         fun export()=JSONObject().put("format",1).put("fromDay",from).put("throughDay",through).put("rows",JSONArray().apply {
