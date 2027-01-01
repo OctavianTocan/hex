@@ -270,9 +270,8 @@ internal class PlaneTouch(private val plane: KeyPlaneView) {
                 MotionEvent.ACTION_CANCEL -> {
                     activePointer = MotionEvent.INVALID_POINTER_ID
                     if (talkingKey === k) {
-                        // As the Hex key's: the keyboard going away under the finger finishes, a cancel with it up discards.
+                        // The platform may cancel this pointer while hiding the keyboard. Continue the accepted take.
                         talkingKey = null; v.isPressed = false
-                        if (DictationField.cancelledHoldFinishes(ime.isInputViewShown && plane.isShown)) ime.finishSpeech() else ime.cancelSpeech()
                         done()
                     }
                     borrowed = null; tapConnection = null

@@ -29,7 +29,7 @@ internal object MeetingStart {
     /** The keyboard's meeting key: records, or shows the meeting that is recording already. */
     fun tap(ime: HexKeyboard) {
         val live=MeetingLink.live
-        if(live==null&&AnywhereLink.detachedRecording){Toast.makeText(ime,R.string.audio_busy,Toast.LENGTH_SHORT).show();return}
+        if(live==null&&(AnywhereLink.detachedRecording||AnywhereLink.keyboardRecording)){Toast.makeText(ime,R.string.audio_busy,Toast.LENGTH_SHORT).show();return}
         if(live?.controlsVisible==true||live!=null&&AnywhereLink.ownsRecorder(AnywhereAction.Meeting)){
             Toast.makeText(ime,R.string.meeting_bar_tell,Toast.LENGTH_SHORT).show();return
         }

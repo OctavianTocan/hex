@@ -87,14 +87,14 @@ internal class MicCapture(
      * also stops by itself once the speech ends (null: only ✓ or the 1-minute stop end it). [audio]: the context the
      * microphone is opened with, so Android counts it for the app that asked (null: Hex's own). */
     fun start(options: SpeechOptions, field: Int = 0, end: SpeechEnd? = null, audio: Context? = null, live: Boolean = false,
-              command: ((String, Int) -> Unit)? = null) {
-        if (active != null) return
+              command: ((String, Int) -> Unit)? = null):Boolean {
+        if (active != null) return false
         modelUnavailable = false
         val resolved = try { ly.anoma.hex.own.Models.resolve(context,options) }
         catch (error: ly.anoma.hex.own.SpeechUnavailable) {
             modelUnavailable = true
             publish(current(),error.reason)
-            return
+            return false
         }
         val ticket = CaptureTicket(resolved, field, end, audio, live && command == null, command)
         if (place == DictationPlace.Keyboard && options.mayLearn && command == null &&
@@ -130,9 +130,10 @@ internal class MicCapture(
                 complete(ticket, "Microphone unavailable. Try again.", failed = true)
             }
         }
+        return true
     }
 
-    /** ✓, a hold's release, or the keyboard hiding with its field still there: the microphone stops now and what
+    /** ✓ or a deliberate hold release: the microphone stops now and what
      * was heard is transcribed. */
     fun finish() = finishFrom(null)
 
@@ -193,14 +194,6 @@ internal class MicCapture(
             if (decoding === latest) recognizer.abort(latest.job)
             if (latest.sounds) DictationSounds.play(SoundCue.Cancel)
         }
-    }
-
-    /** The keyboard's field went away: a recording stops as with ✓ and is still transcribed, and nothing of it is shown
-     * in the next field; [insert] gets each text with its old field number, so the keyboard keeps it rather than type it. */
-    fun leave() {
-        queue.forEach { it.left = true }
-        active?.let { it.left = true; finish() }
-        if (phase != current()) publish(current())
     }
 
     /** Nothing recording or transcribing goes in: Next keyboard, Home or the Quick Settings sheet closing. A decode in progress stops too, or the next dictation's load and decode would wait for it. */

@@ -26,4 +26,6 @@
     <string name="anywhere_dictation_protected">Dictation is unavailable in this protected field.</string>
     <string name="anywhere_dictation_notification">Dictation is ready. Copy it from its notification.</string>
     <string name="anywhere_dictation_stopped">Dictation was stopped because its controls were no longer available.</string>
+    <string name="keyboard_continuation_unavailable">Dictation needs a visible microphone session and recording controls. Allow notifications or floating controls, then try again.</string>
+    <string name="keyboard_continuation_stopped">Dictation stopped because microphone access or safe recording controls were no longer available.</string>
 </resources>

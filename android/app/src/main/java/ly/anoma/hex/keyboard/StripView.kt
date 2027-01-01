@@ -303,13 +303,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private var idle = true
     private var renderedIdle = true
     private var floating = FloatingPresentation.Hidden
-    private fun idleMicReplaced() = idle && floating.replaces(idle)
+    private fun idleMicReplaced() = idle && (floating.replaces(idle)||ly.anoma.hex.own.AnywhereLink.keyboardExternalControls)
     private fun floatingRecording() = !idle && floating.replaces(idle)
     private fun ordinaryRowVisible() = idle || floatingRecording()
     // Keep an existing native push-to-talk gesture attached to its own button through its release.
     val interactingMic get() = tracking || held
 
     /** Only the matching, attached popup replaces native controls; disappearance restores the original route immediately. */
+    fun externalControlsChanged(){if(idle){placeVoiceControls();update()}}
     fun floatingPresentation(next: FloatingPresentation) {
         if (next == floating) return
         val before = floating.replaces(idle)
@@ -704,8 +705,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(hold); removeCallbacks(change)
-                // A cancelled hold that discards plays Labs › Dictation sounds' cancel sound, as ✕ does: it is a discard.
-                if (held) { if (DictationField.cancelledHoldFinishes(ime.isInputViewShown && isShown)) ime.finishSpeech() else ime.cancelSpeech() }
+                // A system touch cancellation relinquishes the held gesture, not the live recording.
                 held = false; tracking = false; v.isPressed = false
                 host.refreshFloating()
             }

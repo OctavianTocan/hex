@@ -9,7 +9,7 @@ import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.hexClip
 
 /** An in-memory result owned by the explicit dock, not a text editor. Copy is always a separate user action. */
-internal class AnywhereSpeechResult(private val context:Context,private val main:Handler,private val close:()->Unit){
+internal class AnywhereSpeechResult(private val context:Context,private val main:Handler,private val close:()->Unit,private val useAnywhereAnchor:Boolean=true,private val allowed:()->Boolean={AnywhereLink.enabled}){
     private var original="";private var raw="";private var processed:String?=null;private var choice=0
     private var pending=false;private var painted:Triple<String,String,Boolean>?=null
     private val expire=Runnable{close()}
@@ -26,8 +26,8 @@ internal class AnywhereSpeechResult(private val context:Context,private val main
     fun display():Boolean{
         if(!active)return false
         if(locked()||AnywhereLink.focused?.anywhereProtected()==true){hide();return true}
-        if(!AnywhereLink.enabled||!android.provider.Settings.canDrawOverlays(context)){hide();return false}
-        val control=window?:AnywhereSpeechWindow(context,::copy,close,::next).also{window=it}
+        if(!allowed()||!android.provider.Settings.canDrawOverlays(context)){hide();return false}
+        val control=window?:AnywhereSpeechWindow(context,::copy,close,::next,useAnywhereAnchor).also{window=it}
         val entries=selections();val (title,text)=entries[choice.coerceIn(entries.indices)]
         val status=when{pending->context.getString(R.string.post_review);else->context.getString(title)}
         val state=Triple(text,status,entries.size>1)

@@ -164,7 +164,9 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    val packs: VocabularyPacks.Index? = null, val packsLeave: Set<String> = emptySet(),
                                    val postPlan: ly.anoma.hex.own.DictationPlan? = null,
                                    /** Per-take delivery origin, never persisted or a permission to insert elsewhere. */
-                                   val anywhereOrigin: Boolean = false) {
+                                   val anywhereOrigin: Boolean = false,
+                                   /** Ephemeral keyboard capture identity, never persisted or an editor permission. */
+                                   val keyboardTakeId:Long=0) {
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it

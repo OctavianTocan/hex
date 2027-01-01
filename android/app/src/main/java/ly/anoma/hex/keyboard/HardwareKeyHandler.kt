@@ -104,7 +104,7 @@ internal class HardwareKeyHandler(
         if (keyCode == KeyEvent.KEYCODE_SPACE && shortcutDown) {
             shortcutDown = false
             // Hold the shortcut to talk: held past the hold delay, letting go finishes; a tap stays hands-free.
-            if (shortcutHolds && HardwareShortcut.held(event.eventTime - event.downTime,
+            if (!event.isCanceled && shortcutHolds && HardwareShortcut.held(event.eventTime - event.downTime,
                     ime.feedback.holdSpaceMillis(ViewConfiguration.getLongPressTimeout().toLong()))) ime.finishSpeech()
             shortcutHolds = false
         }

@@ -185,7 +185,10 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     fun leave(then: () -> Unit) { small?.leave(then) ?: then() }
     fun undo(offered: Boolean) { small?.undo(offered) }
 
+    private var spokenPhase=SpeechPhase.Idle
+    fun externalControlsChanged(){if(small!=null)small.externalControlsChanged()else doneKey.visibility=if(spokenPhase==SpeechPhase.Idle&&ly.anoma.hex.own.AnywhereLink.keyboardExternalControls)INVISIBLE else VISIBLE}
     fun status(phase: SpeechPhase, message: String) {
+        spokenPhase=phase
         if (small != null) return small.status(phase, message)
         if (phase == SpeechPhase.Idle || phase == SpeechPhase.Opening) {
             transcript = ""; scope.alpha = 1f
@@ -200,6 +203,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         scope.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         statusText.contentDescription = message
         recording = phase == SpeechPhase.Opening || phase == SpeechPhase.Listening
+        externalControlsChanged()
         if (phase == SpeechPhase.Idle) scope.dismiss(dockLight)
         scope.visibility = if (phase != SpeechPhase.Idle) VISIBLE else GONE
         if (phase == SpeechPhase.Idle || phase == SpeechPhase.Opening) scope.clear()

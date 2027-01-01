@@ -29,7 +29,7 @@ internal object AudioAttachmentLink {
 
     private fun tell(next: Take?) { current = next; heard.toList().forEach { it() } }
     fun begin(context: Context): String? {
-        if (AnywhereLink.detachedRecording || busy || current?.phase == Phase.Ready) return null
+        if (AnywhereLink.detachedRecording || AnywhereLink.keyboardRecording || busy || current?.phase == Phase.Ready) return null
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
             !AudioAttachmentService.visible(context)) return null
         val id = UUID.randomUUID().toString()

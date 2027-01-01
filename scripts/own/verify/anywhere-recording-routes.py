@@ -27,7 +27,7 @@ def check(launch,menu,service,result,ime,manifest):
     assert 'val valid=postAccepts(take)&&take.start==engine.selectionStart&&take.end==engine.selectionEnd' in ime
     assert 'field.takes(spokenIn, currentInputConnection != null, engine.secure)' in ime
     assert 'copy(anywhereOrigin=fromAnywhere&&command==null)' in ime and 'fromAnywhere:Boolean=options.anywhereOrigin' in ime
-    assert 'if(!fromAnywhere||!AnywhereService.recover(what,raw))recovery.keep' in ime
+    assert 'if(!capture.keepReview(what,raw,options)&&(!fromAnywhere||!AnywhereService.recover(what,raw)))recovery.keep' in ime
 
 args=[(base/'own/recording/RecorderLaunchActivity.kt').read_text(),(base/'own/anywhere/AnywhereService.kt').read_text(),
       (base/'own/anywhere/AnywhereDictationService.kt').read_text(),(base/'own/anywhere/AnywhereSpeechResult.kt').read_text(),
