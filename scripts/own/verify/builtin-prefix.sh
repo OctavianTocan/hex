@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Real immutable lexicon and never-suggest policy on public model assets.
-# Usage: builtin-prefix.sh <exact baseline commit> <fresh SSD-backed output>
+# Usage: builtin-prefix.sh <exact baseline commit> <fresh SSD-backed output> [continuation]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
@@ -19,3 +19,7 @@ JAVA_OPTS="-Djava.io.tmpdir=$out/scratch" kotlinc -nowarn -jvm-target 17 -cp "$a
   "$out/TypingModelPrevious.kt" "$out/NeverSuggestPrevious.kt" "$here/builtin-prefix/"*.kt
 kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/classes:$android" \
   ly.anoma.hex.typing.BuiltinReplayKt "$root/android/app/src/main/assets/typing"
+if [[ ${3:-} == continuation ]]; then
+    kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/classes:$android" \
+        ly.anoma.hex.typing.ContinuationReplayKt "$root/android/app/src/main/assets/typing"
+fi

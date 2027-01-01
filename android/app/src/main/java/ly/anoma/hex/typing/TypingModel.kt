@@ -227,16 +227,25 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         lastContinuation?.let { if (it.first == prefix) return it.second }
         val r = range(prefix)
         val mass = if (r == 0L) null else {
-            val depth = prefix.length
-            val out = DoubleArray(alphabet + 1)
-            var any = false
-            for (i in (r ushr 32).toInt() until r.toInt()) {
-                val code = byte(i, depth)
-                if (code <= 0 || code == apostrophe) continue
-                out[code] += frequency[u8(uni + i)]
-                any = true
+            val depth=prefix.length
+            val out=DoubleArray(alphabet+1)
+            val apostropheCode=apostrophe
+            var any=false
+            val lo=(r ushr 32).toInt()
+            // Neighboring words share the same adjacent offset. Traverse the
+            // mapped offsets once and don't look up the apostrophe every word.
+            var from=start(lo)
+            for(i in lo until r.toInt()){
+                val until=start(i+1)
+                val pos=from+depth
+                from=until
+                if(pos>=until)continue
+                val code=u8(blob+pos)
+                if(code<=0||code==apostropheCode)continue
+                out[code]+=frequency[u8(uni+i)]
+                any=true
             }
-            out.takeIf { any }
+            out.takeIf{any}
         }
         if (prefix.isEmpty()) wordStart = mass else lastContinuation = prefix to mass
         return mass
