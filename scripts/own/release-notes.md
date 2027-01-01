@@ -1,4 +1,4 @@
-after: 29979820
-- Better: Learned dictation fix records serialize and load with fewer temporary allocations while preserving exact stored format and malformed-record handling.
-- Better: Custom word replacements validate the first valid normalized occurrence in one pass, so loading a large list takes less work. Existing caps and editing diagnostics remain unchanged.
-- Better: Custom symbol-aware dictation replacements reuse matching windows, preserving punctuation, dotted entries, casing and the same exact output.
+after: 29979830
+- Better: Vocabulary validation and NFC cleaning avoid temporary stream and string copies while preserving exact Unicode and whitespace rules.
+- Better: Words-file imports use local indexes in file order instead of repeatedly scanning the saved lists. Existing choices, clashes, skip reasons, summaries and caps stay the same.
+- Better: Import Undo decodes its exact stored rows with fewer temporary allocations and still rejects malformed snapshots in full.
