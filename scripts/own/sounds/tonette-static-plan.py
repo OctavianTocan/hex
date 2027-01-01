@@ -13,7 +13,9 @@ import base64
 import io
 import tarfile
 
-ROOT=Path(__file__).resolve().parents[3]
+parents=Path(__file__).resolve().parents
+# verify-tree can be streamed via stdin to an external-only receiver; it never uses source assets.
+ROOT=parents[3] if len(parents)>3 else Path.cwd()
 ASSETS=ROOT/'android/app/src/main/assets'
 BANK_SHA='cc77eba32e7a1a7b9f30a5032df6c5f980e6702c1833a7b2399c470f92c4bbb0'
 LICENSE_SHA='5852b36e440ecee3148448235b4b518eff818bb7ce794fa714150f24d5a5ac3b'
