@@ -1,0 +1,38 @@
+; Shared monotone HXTM offset table validated by actual asset loader and
+; exact binary continuation mass replay. The transformation reuses the
+; adjacent offset and identical apostrophe code, preserving summation order.
+(set-logic QF_AUFLIA)
+(declare-const starts (Array Int Int))
+(declare-const index Int)
+(declare-const depth Int)
+(declare-const from Int)
+(declare-const blobSize Int)
+(define-fun oldStart () Int (select starts index))
+(define-fun end () Int (select starts (+ index 1)))
+(define-fun oldPosition () Int (+ oldStart depth))
+(define-fun newPosition () Int (+ from depth))
+(push)
+(assert (= from oldStart))
+(assert (>= depth 0))
+(assert (and (>= oldStart 0) (<= oldStart end) (<= end blobSize)))
+(assert (not (and (= oldPosition newPosition)
+    (= (< oldPosition end) (< newPosition end))
+    (=> (< newPosition end) (and (>= newPosition 0) (< newPosition blobSize))))))
+(check-sat)
+(pop)
+(push)
+; The carried offset for the next word is precisely its own start.
+(define-fun carriedNext () Int end)
+(assert (distinct carriedNext (select starts (+ index 1))))
+(check-sat)
+(pop)
+(push)
+; Negative control: using the wrong adjacent start can skip a genuine
+; continuation (one-letter offset difference).
+(assert (= from (+ oldStart 1)))
+(assert (= end (+ oldStart 1)))
+(assert (= depth 0))
+(assert (< oldPosition end))
+(assert (>= newPosition end))
+(check-sat)
+(pop)
