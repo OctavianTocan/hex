@@ -207,7 +207,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                     Page.Theme -> ly.anoma.hex.own.Themes.all(context).forEach { addLabel(it.name) }
                     Page.Appearance -> {
                         ly.anoma.hex.own.KeyFont.entries.mapNotNull { it.title }.forEach { addLabel(it, LookPart.Letters) }
-                        ly.anoma.hex.own.TypingBuddy.entries.drop(1).forEach { addLabel(it.title, LookPart.Buddies) }
+                        ly.anoma.hex.own.TypingBuddy.entries.drop(1).forEach { addLabel(context.getString(it.title), LookPart.Buddies) }
                     }
                     Page.Keyboard -> addLabel(context.getString(R.string.own_caps_hint) + " · " + context.getString(R.string.letter_symbols))
                     Page.Fit -> addLabel("Thumb fitting · " + context.getString(R.string.fit_off))
