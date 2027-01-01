@@ -1,0 +1,35 @@
+; Abstract immutable old map versus disjoint fixed Latin and sparse Unicode tables.
+; All actual supported model UTF16 queries are compared exhaustively in Kotlin replay.
+(set-logic QF_AUFLIA)
+(declare-const old (Array Int Int))
+(declare-const latin (Array Int Int))
+(declare-const other (Array Int Int))
+(declare-const c Int)
+(declare-const written Int)
+(declare-const code Int)
+(assert (and (>= c 0) (< c 65536) (>= written 1) (< written 65536) (> code 0)))
+(define-fun positiveLookup ((ch Int)) Int (ite (< ch 256) (select latin ch) (select other ch)))
+(define-fun oldNew ((ch Int)) Int (select (store old written code) ch))
+(define-fun partitionNew ((ch Int)) Int
+  (ite (< ch 256)
+     (select (ite (< written 256) (store latin written code) latin) ch)
+     (select (ite (>= written 256) (store other written code) other) ch)))
+; Identity at this queried code is preserved for arbitrary write (including a repeated character).
+(assert (= (select old c) (positiveLookup c)))
+(push)
+(assert (distinct (oldNew c) (partitionNew c)))
+(check-sat)
+(pop)
+; Both partitions start with the same missing-value zero.
+(push)
+(assert (distinct (select ((as const (Array Int Int)) 0) c)
+  (ite (< c 256) (select ((as const (Array Int Int)) 0) c) (select ((as const (Array Int Int)) 0) c))))
+(check-sat)
+(pop)
+; Negative: a write at the upper boundary must not be excluded from the sparse map.
+(push)
+(assert (= c written 256))
+(assert (distinct (select other c) code))
+(assert (distinct (oldNew c) (select other c)))
+(check-sat)
+(pop)
