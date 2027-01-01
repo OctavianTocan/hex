@@ -1,6 +1,3 @@
-after: 29979352
-- New: Annotate has persistent or fading ink, a laser pointer, numbered pins, adjustable colors and thickness, and optional live subtitles. Exported annotation marks retain their selected ink style.
-- Better: Annotation and meeting recordings have compact draggable recording controls, with pause, stop and confirmed discard; Android notifications remain available when overlays are hidden. Annotation pauses stop audio and screen acquisition, and an interrupted or changed capture scope never silently expands.
-- Fixed: Meeting pause and resume distinguish your manual pause from dictation. The saved recording marks all known reasons for each gap, instead of guessing the last reason or resuming while another hold remains.
-- New: A standalone audio attachment keeps recording when the keyboard closes. Use the compact control or Android notification to pause, resume or stop; review the private recording even if its original text field has gone. Explicit Attach still tries the original editor first, then native sharing.
-- Better: The native voice-only bar now shares the same waveform rail as the keyboard and floating recorder; only Tide and Radiance may extend behind its control faces.
+after: 29979375
+- New: H4X can install on Android 10 (arm64), with compatible display/inset handling, editor context, vibration, audio routing, microphone/recording service and native Blood STT builds.
+- Older Android: use the platform's standard autofill presentation; visual blur and advanced haptic capabilities that need newer Android remain available only on supported versions. Modern Android behavior is unchanged.
