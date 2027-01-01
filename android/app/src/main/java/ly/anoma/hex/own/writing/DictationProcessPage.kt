@@ -1,5 +1,6 @@
 package ly.anoma.hex.own
 
+import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
@@ -14,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ly.anoma.hex.*
 import ly.anoma.hex.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** A short mode list, not a maze of nested menus. A mode's + appends a transformation and the sequence is executable order. */
 @Composable internal fun DictationProcessPage(){
@@ -21,6 +24,16 @@ import ly.anoma.hex.R
     var enabled by remember{mutableStateOf(store.enabled)};var modes by remember{mutableStateOf(store.modes)}
     var selected by remember{mutableStateOf(store.selected)};var editing by remember{mutableStateOf(store.selected)}
     var opened by remember{mutableStateOf<String?>(null)};var add by remember{mutableStateOf(false)};var models by remember{mutableStateOf(false)}
+    var apps by remember{mutableStateOf(false)};var appSearch by remember{mutableStateOf("")};var appChoices by remember{mutableStateOf<List<Pair<String,String>>?>(null)}
+    var deadline by remember{mutableStateOf(false)};var minimum by remember{mutableStateOf(false)}
+    LaunchedEffect(apps){
+        if(!apps){appChoices=null;appSearch="";return@LaunchedEffect}
+        appChoices=withContext(Dispatchers.IO){runCatching{
+            val pm=context.packageManager
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
+                .map{it.activityInfo.packageName to it.loadLabel(pm).toString()}.distinctBy{it.first}.sortedBy{it.second.lowercase()}
+        }.getOrDefault(emptyList())}
+    }
     val mode=modes.firstOrNull{it.id==editing}?:modes.first()
     fun save(next:List<DictationPlan>){modes=next;store.modes=next}
     fun change(next:DictationPlan){save(modes.map{if(it.id==next.id)next else it})}
@@ -32,12 +45,23 @@ import ly.anoma.hex.R
         Label(stringResource(R.string.post_modes),size=18,mod=Modifier.padding(horizontal=7.dp))
         Card{
             modes.forEachIndexed{i,preset->if(i>0)Rule();Entry(preset.name.ifBlank{stringResource(R.string.post_untitled)},
-                preset.app.ifBlank{if(preset.id==selected)stringResource(R.string.post_default)else null},value=if(preset.id==mode.id)"✓"else "›",action={editing=preset.id;opened=null;add=false;models=false})}
-            if(modes.size<DictationProcess.MAX_MODES){Rule();Entry(stringResource(R.string.post_new_mode),value="+",action={val next=DictationProcess.mode(context.getString(R.string.post_untitled),listOf(DictationProcess.natural()));save(modes+next);editing=next.id;opened=null})}
+                preset.app.ifBlank{if(preset.id==selected)stringResource(R.string.post_default)else null},value=if(preset.id==mode.id)"✓"else "›",action={editing=preset.id;opened=null;add=false;models=false;apps=false;deadline=false;minimum=false})}
+            if(modes.size<DictationProcess.MAX_MODES){Rule();Entry(stringResource(R.string.post_new_mode),value="+",action={val next=DictationProcess.mode(context.getString(R.string.post_untitled),listOf(DictationProcess.natural()));save(modes+next);editing=next.id;opened=null;apps=false;deadline=false;minimum=false})}
         }
         Card{
             if(mode.id!=DictationProcess.GLOBAL){PostField(mode.name,stringResource(R.string.post_mode_name),1){change(mode.copy(name=it.take(48)))};Rule()
-                PostField(mode.app,stringResource(R.string.post_app),1){change(mode.copy(app=it.trim().take(180)))};Rule()
+                Entry(stringResource(R.string.post_select_app),value=mode.app.ifBlank{stringResource(R.string.post_any_app)},action={apps=!apps})
+                if(apps){PostField(appSearch,stringResource(R.string.post_search_apps),1){appSearch=it.take(80)};Rule()
+                    ChoiceRow(stringResource(R.string.post_any_app),selected=mode.app.isBlank()){change(mode.copy(app=""));apps=false}
+                    val available=appChoices
+                    if(available==null)Label(stringResource(R.string.post_loading_apps),muted=true,size=13,mod=Modifier.padding(16.dp))
+                    else available.filter{it.first.contains(appSearch,true)||it.second.contains(appSearch,true)}.take(35).forEach{(id,title)->
+                        val owner=modes.firstOrNull{it.id!=mode.id&&it.app==id}
+                        if(owner==null)ChoiceRow(title,note=id,selected=mode.app==id){change(mode.copy(app=id));apps=false}
+                        else Label("$title · ${owner.name}",muted=true,size=13,mod=Modifier.padding(horizontal=16.dp,vertical=10.dp))
+                    }
+                }
+                Rule();PostField(mode.app,stringResource(R.string.post_app),1){change(mode.copy(app=it.trim().take(180)))};Rule()
                 Label(stringResource(R.string.post_app_note),muted=true,size=12,mod=Modifier.padding(horizontal=16.dp,vertical=8.dp));Rule()}
             ChoiceRow(stringResource(R.string.post_use_default),selected=selected==mode.id){selected=mode.id;store.selected=selected}
             Rule();Entry(stringResource(R.string.post_model),value=mode.model?.let{stringResource(it.title)}?:stringResource(R.string.post_auto_model),action={models=!models})
@@ -46,8 +70,10 @@ import ly.anoma.hex.R
                     ChoiceRow(stringResource(writer.title),note=if(writer.model.here(context))stringResource(R.string.post_on_phone)else stringResource(R.string.post_not_installed),selected=writer.model.name==mode.writer){change(mode.copy(writer=writer.model.name));models=false}
                 }
                 Label(stringResource(R.string.post_model_note),muted=true,size=12,mod=Modifier.padding(16.dp))}
-            Rule();Entry(stringResource(R.string.post_deadline),value="${mode.deadline} s",action={val choices=listOf(5,15,30,45,60,90);change(mode.copy(deadline=choices[(choices.indexOf(mode.deadline)+1)%choices.size]))})
-            Rule();Entry(stringResource(R.string.post_minimum),value=mode.minimum.toString(),action={val choices=listOf(0,5,10,20,30,50,100);change(mode.copy(minimum=choices[(choices.indexOf(mode.minimum)+1)%choices.size]))})
+            Rule();Entry(stringResource(R.string.post_deadline),value="${mode.deadline} s",action={deadline=!deadline})
+            if(deadline)listOf(5,15,30,45,60,90).forEach{seconds->ChoiceRow("$seconds s",selected=mode.deadline==seconds){change(mode.copy(deadline=seconds));deadline=false}}
+            Rule();Entry(stringResource(R.string.post_minimum),value=mode.minimum.toString(),action={minimum=!minimum})
+            if(minimum)listOf(0,5,10,20,30,50,100).forEach{words->ChoiceRow(words.toString(),selected=mode.minimum==words){change(mode.copy(minimum=words));minimum=false}}
             if(mode.id!=DictationProcess.GLOBAL){Rule();Entry(stringResource(R.string.post_remove_mode),action={val next=modes.filterNot{it.id==mode.id};if(selected==mode.id){selected=DictationProcess.GLOBAL;store.selected=selected};save(next);editing=DictationProcess.GLOBAL;opened=null})}
         }
         Label(stringResource(R.string.post_steps),size=18,mod=Modifier.padding(horizontal=7.dp))

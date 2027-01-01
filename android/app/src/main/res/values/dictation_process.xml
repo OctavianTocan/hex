@@ -9,7 +9,11 @@
     <string name="post_new_mode">Add mode</string>
     <string name="post_mode_name">Mode name</string>
     <string name="post_app">App package (optional)</string>
-    <string name="post_app_note">Use an exact Android app package to override the default for that app. H4X cannot see website domains. Only the editor’s app is matched.</string>
+    <string name="post_app_note">Pick a visible app or enter an exact Android app package to override the default. H4X cannot see website domains. Only the editor’s app is matched; the first matching mode wins.</string>
+    <string name="post_select_app">App override</string>
+    <string name="post_any_app">No app override</string>
+    <string name="post_search_apps">Search visible apps</string>
+    <string name="post_loading_apps">Loading apps…</string>
     <string name="post_use_default">Use as default</string>
     <string name="post_model">Writing model</string>
     <string name="post_auto_model">Automatic · on device</string>
