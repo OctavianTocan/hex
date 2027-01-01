@@ -88,7 +88,15 @@ internal object VocabularyPacks {
             }
         }
         val size get()=entries.size
-        private fun around(context:String)=key(context.takeLast(250)).split(' ').toSet()
+        private fun around(context:String):Set<String>{
+            // Same normalized words, without making a joined string only to
+            // split it apart again. Preserve the empty-key case of split.
+            val words=HashSet<String>()
+            val matcher=TOKEN.toPattern().matcher(context.takeLast(250))
+            while(matcher.find())words.add(normalized(matcher.group()))
+            if(words.isEmpty())words.add("")
+            return words
+        }
         /** The old sort order, strictly better only; equal ranks retain the
          * earlier entry from the same ordered index. */
         private fun better(text:String,score:Int,other:String?,otherScore:Int):Boolean=when{
@@ -146,10 +154,20 @@ internal object VocabularyPacks {
 
     private class Need(val near: Set<String>, val least: Int)
     private class Token(val start: Int, val end: Int, val key: String)
+    private fun normalized(word: String) = Normalizer.normalize(word.lowercase(Locale.ROOT), Normalizer.Form.NFC).replace('’', '\'')
     private fun tokens(text: String) = TOKEN.findAll(text).map {
-        Token(it.range.first, it.range.last + 1, Normalizer.normalize(it.value.lowercase(Locale.ROOT), Normalizer.Form.NFC).replace('’', '\''))
+        Token(it.range.first, it.range.last + 1, normalized(it.value))
     }.toList()
-    fun key(text: String) = tokens(text).joinToString(" ") { it.key }
+    fun key(text: String):String {
+        // A key needs words only, not the ranges used by the dictation rewrite.
+        val matcher=TOKEN.toPattern().matcher(text)
+        if(!matcher.find())return ""
+        val first=normalized(matcher.group())
+        if(!matcher.find())return first
+        val out=StringBuilder(first)
+        do { out.append(' ').append(normalized(matcher.group())) } while(matcher.find())
+        return out.toString()
+    }
 
     /** Packs merged. Several may want the same words: the one whose subject is around wins, and where that doesn't settle it
      * nothing is changed. */
