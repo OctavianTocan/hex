@@ -51,6 +51,19 @@ val keyboardLabels by tasks.registering(KeyboardLabels::class) {
     resources.set(layout.buildDirectory.dir("generated/keyboardLabels/res"))
 }
 
+// A generated model copied from the exact previous builder is still checked
+// against the same immutable upstream pin. Reuse verified bytes, not a
+// second network download merely because the Gradle task history is new.
+fun exactCachedAsset(file: java.io.File, sha: String): Boolean {
+    if (!file.isFile) return false
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(65536)
+        while (true) { val n = input.read(buffer); if (n < 0) break; if (n > 0) digest.update(buffer, 0, n) }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) } == sha
+}
+
 // Resolved at build time only. A clean install works with airplane mode on.
 val modelAssets = layout.buildDirectory.dir("generated/whisper/assets")
 val modelRevision = "5359861c739e955e79d9a303bcbc70fb988958b1"
@@ -63,6 +76,7 @@ val prepareSpeechModel by tasks.registering {
     outputs.file(destination)
     doLast {
         val file = destination.get().asFile
+        if (exactCachedAsset(file, modelSha256)) return@doLast
         file.parentFile.mkdirs()
         val part = Files.createTempFile(file.parentFile.toPath(), "whisper", ".part")
         try {
@@ -104,12 +118,14 @@ val prepareSmallSpeech by tasks.registering {
     doLast {
         for ((name, from) in files) {
             val (url, sha256) = from
+            val file = smallAssets.get().asFile.resolve(name)
+            if (exactCachedAsset(file, sha256)) continue
             val connection = URI(url).toURL().openConnection().apply { connectTimeout = 30_000; readTimeout = 120_000 }
             val bytes = connection.getInputStream().use { it.readBytes() }
             check(MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) } == sha256) {
                 "Checksum mismatch: $name"
             }
-            smallAssets.get().asFile.resolve(name).also { it.parentFile.mkdirs() }.writeBytes(bytes)
+            file.also { it.parentFile.mkdirs() }.writeBytes(bytes)
         }
     }
 }
