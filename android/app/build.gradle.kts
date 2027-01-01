@@ -64,6 +64,23 @@ fun exactCachedAsset(file: java.io.File, sha: String): Boolean {
     return digest.digest().joinToString("") { "%02x".format(it) } == sha
 }
 
+// Gradle may clear a task's declared outputs before re-running the action.
+// This optional verified build-input cache is deliberately outside those
+// outputs, not in any APK source set. Both the cached input and copy must
+// match the exact build pin before the ordinary task considers it ready.
+val verifiedModelCache = layout.buildDirectory.dir("verified-model-cache")
+fun copyExactCachedAsset(cache: java.io.File, target: java.io.File, sha: String): Boolean {
+    if (!exactCachedAsset(cache, sha)) return false
+    target.parentFile.mkdirs()
+    val part = Files.createTempFile(target.parentFile.toPath(), "verified-model", ".part")
+    try {
+        Files.copy(cache.toPath(), part, StandardCopyOption.REPLACE_EXISTING)
+        check(exactCachedAsset(part.toFile(), sha)) { "Verified model copy checksum mismatch" }
+        Files.move(part, target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        return true
+    } finally { Files.deleteIfExists(part) }
+}
+
 // Resolved at build time only. A clean install works with airplane mode on.
 val modelAssets = layout.buildDirectory.dir("generated/whisper/assets")
 val modelRevision = "5359861c739e955e79d9a303bcbc70fb988958b1"
@@ -76,7 +93,7 @@ val prepareSpeechModel by tasks.registering {
     outputs.file(destination)
     doLast {
         val file = destination.get().asFile
-        if (exactCachedAsset(file, modelSha256)) return@doLast
+        if (exactCachedAsset(file, modelSha256) || copyExactCachedAsset(verifiedModelCache.get().asFile.resolve("whisper-tiny.bin"), file, modelSha256)) return@doLast
         file.parentFile.mkdirs()
         val part = Files.createTempFile(file.parentFile.toPath(), "whisper", ".part")
         try {
@@ -119,7 +136,7 @@ val prepareSmallSpeech by tasks.registering {
         for ((name, from) in files) {
             val (url, sha256) = from
             val file = smallAssets.get().asFile.resolve(name)
-            if (exactCachedAsset(file, sha256)) continue
+            if (exactCachedAsset(file, sha256) || copyExactCachedAsset(verifiedModelCache.get().asFile.resolve(name), file, sha256)) continue
             val connection = URI(url).toURL().openConnection().apply { connectTimeout = 30_000; readTimeout = 120_000 }
             val bytes = connection.getInputStream().use { it.readBytes() }
             check(MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) } == sha256) {
