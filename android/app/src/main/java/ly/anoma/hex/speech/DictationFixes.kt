@@ -207,9 +207,15 @@ internal object DictationFixes {
 
     /** One fix a line, tab-separated: heard, meant, count, contradictions, lastAt. Backslashes, tabs and newlines
      * in a word are escaped, so the list survives a SharedPreferences string. */
-    fun encode(records: List<DictationFix>) = records.joinToString("\n") {
-        listOf(it.heard, it.meant, it.count.toString(), it.contradictions.toString(), it.lastAt.toString())
-            .joinToString("\t") { value -> escape(value) }
+    fun encode(records: List<DictationFix>) = buildString {
+        for ((index, fix) in records.withIndex()) {
+            if (index != 0) append('\n')
+            appendEscaped(fix.heard); append('\t')
+            appendEscaped(fix.meant); append('\t')
+            append(fix.count); append('\t')
+            append(fix.contradictions); append('\t')
+            append(fix.lastAt)
+        }
     }
 
     fun decode(text: String): List<DictationFix> = text.split('\n').mapNotNull { line ->
@@ -285,12 +291,26 @@ internal object DictationFixes {
         return if (first?.isUpperCase() == true) meant.replaceFirstChar { it.uppercaseChar() } else meant
     }
 
-    fun escape(value: String) = value.replace("\\", "\\\\").replace("\n", "\\n")
-        .replace("\t", "\\t").replace("\r", "\\r")
+    private fun StringBuilder.appendEscaped(value: String) {
+        for (c in value) when (c) {
+            '\\' -> append("\\\\")
+            '\n' -> append("\\n")
+            '\t' -> append("\\t")
+            '\r' -> append("\\r")
+            else -> append(c)
+        }
+    }
+
+    fun escape(value: String): String {
+        if (value.none { it == '\\' || it == '\n' || it == '\t' || it == '\r' }) return value
+        return buildString(value.length) { appendEscaped(value) }
+    }
 
     fun unescape(value: String): String {
-        val out = StringBuilder(value.length)
-        var i = 0
+        val first = value.indexOf('\\')
+        if (first < 0 || first == value.lastIndex) return value
+        val out = StringBuilder(value.length).append(value, 0, first)
+        var i = first
         while (i < value.length) {
             val c = value[i]
             if (c != '\\' || i + 1 >= value.length) { out.append(c); i++; continue }
