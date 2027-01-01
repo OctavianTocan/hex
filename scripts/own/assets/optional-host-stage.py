@@ -325,6 +325,7 @@ class OldReceipt:
 
 
 def verify_old(device):
+    pause_guard()
     raw = (TARGET / 'evidence/cloudflare-manifest.json').read_bytes()
     index_raw = (TARGET / 'evidence/source-index.json').read_bytes()
     require(sha(raw) == OLD_ROUTES and sha(index_raw) == OLD_INDEX, 'prior exact evidence')
@@ -431,6 +432,7 @@ def receive():
     _, final = preflight()
     # Verify the exact no-clobber target while old tree remains unchanged.
     rename_noreplace(stage / 'v3', TARGET / 'assets/v3')
+    sync_directory(TARGET / 'assets')
     require(exact_files(TARGET / 'assets') == set(prior) | set(rows), 'combined path set')
     combined = dict(prior)
     combined.update({path: {'hash': row['cfhash'], 'size': row['bytes']} for path, row in rows.items()})
@@ -448,6 +450,7 @@ def receive():
         f.write(encoded(result))
         f.flush()
         os.fsync(f.fileno())
+    sync_directory(receipt_dir)
     stage.rmdir()  # only this exact empty staging directory; no recursive removal
     print(json.dumps(result, sort_keys=True))
 
