@@ -26,10 +26,11 @@ internal object LearnedWords {
     fun inspect(typed:String,before:String,spells:(Char)->Boolean,knows:(String)->Boolean,blocked:(String)->Boolean={false}):Decision {
         val word=typed.replace('\u2019','\'')
         if(word.length !in 2..TypingWord.MAX_LENGTH||word.any{!it.isLetter()&&it!='\''}||!word.first().isLetter()||!word.last().isLetter())return Decision(null,Reason.SHAPE)
-        if(word.lowercase().any{!spells(it)})return Decision(null,Reason.ALPHABET)
-        if(blocked(word.lowercase()))return Decision(null,Reason.BLOCKED)
+        val lower=word.lowercase()
+        if(lower.any{!spells(it)})return Decision(null,Reason.ALPHABET)
+        if(blocked(lower))return Decision(null,Reason.BLOCKED)
         if(knows(word))return Decision(null,Reason.KNOWN)
-        val onlyStart=word.first().isUpperCase()&&word.drop(1).none{it.isUpperCase()}&&TypingWord.startsSentence(before)
+        val onlyStart=word.first().isUpperCase()&&(1 until word.length).none{word[it].isUpperCase()}&&TypingWord.startsSentence(before)
         return Decision(if(onlyStart)word.replaceFirstChar{it.lowercaseChar()}else word,Reason.ELIGIBLE)
     }
     fun candidate(typed: String,before:String,spells:(Char)->Boolean,knows:(String)->Boolean,blocked:(String)->Boolean={false}):String? =
@@ -48,16 +49,19 @@ internal class PendingKeep {
     /** An autocorrection of [original] was undone, putting back [word] after [before]; [anchor] is the text before the
      * cursor right after it. Of two words a missed space joined, neither is a word the person kept. */
     fun undone(original: String, word: String, language: String, before: String, anchor: String) {
-        kept = if (' ' in original) null else Kept(word, language, before)
+        if (' ' in original) { drop(); return }
+        kept = Kept(word, language, before)
         this.anchor = anchor
     }
-    fun drop() { kept = null }
+    fun drop() { kept = null; anchor = "" }
     /** The word being typed ([token], read in [languages]) ends with [before] the text before the cursor: the kept word if it
      * is the one the undo put back, unchanged; either way nothing waits any more. */
     fun ended(before: String, token: String?, languages: List<String>): Kept? {
-        val k = kept ?: return null
-        kept = null
-        return k.takeIf { before == anchor && token == it.word && it.language in languages }
+        val k = kept
+        val expected = anchor
+        // Neither the word nor its editor anchor remains after resolution or cancellation.
+        drop()
+        return k?.takeIf { before == expected && token == it.word && it.language in languages }
     }
     fun ended(before: String, token: String?, language: String?) = ended(before, token, listOfNotNull(language))
 }
