@@ -636,4 +636,6 @@
     <string name="feature_failed">Component installation could not finish</string>
     <string name="lean_setup_primary">Primary keyboard layout</string>
     <string name="lean_typing_required_size">Files for these choices · %1$s</string>
+    <string name="lean_typing_downloading">Downloading selected files · %1$d%%</string>
+    <string name="lean_typing_download_failed">Could not finish the download. Verified files are kept; tap Download to retry.</string>
 </resources>

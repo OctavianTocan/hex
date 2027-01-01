@@ -83,6 +83,14 @@ internal object LeanData {
         val group=groups(context).getValue(key)
         group.files.all{verified(file(context,group,it),it,true)}
     }.getOrDefault(false)
+    /** Exact remaining network bytes for a selected missing group. Complete
+     * bundle/private groups need no download; retained partial originals are
+     * independently verified and skipped by the same installer. Worker only. */
+    fun missingBytes(context:Context,key:String):Long {
+        val group=groups(context)[key]?:return 0L
+        if(bundled(context,group))return 0L
+        return group.files.filterNot{verified(file(context,group,it),it,true)}.sumOf{it.bytes}
+    }
     /** Process-local generations are advanced only once a genuinely absent
      * bundled group has become wholly verified offline. Current keystrokes or
      * pending dictations are never interrupted simply by data arrival. */

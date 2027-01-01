@@ -556,4 +556,6 @@
     <string name="feature_failed">No se pudo completar la instalación del componente</string>
     <string name="lean_setup_primary">Distribución principal del teclado</string>
     <string name="lean_typing_required_size">Archivos para estas opciones · %1$s</string>
+    <string name="lean_typing_downloading">Descargando archivos seleccionados · %1$d%%</string>
+    <string name="lean_typing_download_failed">No se ha podido completar la descarga. Se conservan los archivos verificados; pulsa Descargar para reintentar.</string>
 </resources>
