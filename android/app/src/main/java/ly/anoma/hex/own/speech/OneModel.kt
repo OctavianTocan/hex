@@ -30,9 +30,12 @@ internal sealed class Task(val key: String) {
         override fun choose(context: Context, id: String) = Models.choose(context, id)
         /** Automatic has Hex's own two, the second only for those who turned it on. */
         override fun needs(context: Context, id: String) =
-            if (id.isEmpty()) listOfNotNull(ModelStore.small, ModelStore.english.takeIf { SpeechPreferences(context).fastEnglish })
-            else listOfNotNull(Models.all(context).firstOrNull { it.id == id }?.store)
-        override fun keeps(context: Context, id: String) = if (id.isEmpty()) listOf(ModelStore.small, ModelStore.english) else needs(context, id)
+            (if (id.isEmpty()) listOfNotNull(ModelStore.small, ModelStore.english.takeIf { SpeechPreferences(context).fastEnglish })
+            else listOfNotNull(Models.all(context).firstOrNull { it.id == id }?.store)) + LeanSpeechAssets.requiredDownloads(context,id)
+        override fun keeps(context: Context, id: String) = if (id.isEmpty()) listOf(ModelStore.small, ModelStore.english)+LeanSpeechAssets.requiredDownloads(context,id) else needs(context, id)
+        // Shared immutable support data may serve other models. A canceled
+        // pending model or old-model cleanup must not delete it.
+        override fun delete(context:Context,file:ModelStore){if(!LeanSpeechAssets.isDependency(file))super.delete(context,file)}
         override fun files(context: Context) = Models.all(context).map { it.name to listOf(it.store) } +
             listOf(context.getString(R.string.model_whisper) to listOf(ModelStore.small), context.getString(R.string.model_fast) to listOf(ModelStore.english))
         /** A meeting and an annotation keep the model that they began with. */

@@ -268,6 +268,7 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                             HorizontalDivider(color = colors.outline)
                             SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
                             ly.anoma.hex.own.LeanTypingReadiness()
+                            ly.anoma.hex.own.LeanSpeechReadiness()
                         }
                         // Said before Android's own warning, which every keyboard gets, so it isn't a surprise.
                         if (setup.next == Next.Keyboard) Detail(stringResource(R.string.setup_keyboard_warning))
@@ -322,6 +323,7 @@ private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choos
         if (windowFocused) { focus.requestFocus(); keyboard?.show() }
     }
     if (!setup.chosen) TextButton(onClick = choose) { Text(stringResource(R.string.setup_choose_hex)) }
+    ly.anoma.hex.own.LeanSpeechReadiness()
     // The keyboard and this page share Hex's process: a dictation the keyboard put in since the page opened.
     val before = remember { lastDictation.value }
     val last by lastDictation.collectAsState()
@@ -331,8 +333,10 @@ private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choos
     LaunchedEffect(last) {
         val dictation = last
         if (dictation != null && dictation !== before && dictation.place == DictationPlace.Keyboard && dictation.insertedMs != null)
-            builtIn = model != ModelStore.State.Ready
+            builtIn = dictation.used.startsWith("Whisper Tiny")
     }
+    val tinyState by ly.anoma.hex.own.LeanSpeechAssets.tiny.store.state.collectAsState()
+    val tinyPresent=ly.anoma.hex.own.LeanSpeechAssets.tiny.bundled(androidx.compose.ui.platform.LocalContext.current)||tinyState==ModelStore.State.Ready
     val note = when {
         builtIn == true -> when (model) {
             is ModelStore.State.Loading -> stringResource(R.string.setup_try_built_in_loading, model.percent)
@@ -340,7 +344,7 @@ private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choos
             else -> stringResource(R.string.setup_try_built_in)
         }
         builtIn == false -> null
-        model is ModelStore.State.Loading -> stringResource(R.string.setup_try_model_loading, model.percent)
+        model is ModelStore.State.Loading -> stringResource(if(tinyPresent)R.string.setup_try_model_loading else R.string.model_loading, model.percent)
         model is ModelStore.State.Retry || model == ModelStore.State.WaitingForWifi -> modelStatus(model)
         else -> null
     }
@@ -398,16 +402,21 @@ private fun SetupRow(title: String, note: String, ready: Boolean) {
 }
 
 /** The speech model's state in a few words, the same in setup and in Dictation. */
-@Composable internal fun modelStatus(state: ModelStore.State) = when (state) {
+@Composable internal fun modelStatus(state:ModelStore.State):String {
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val tinyState by ly.anoma.hex.own.LeanSpeechAssets.tiny.store.state.collectAsState()
+    val fallback=ly.anoma.hex.own.LeanSpeechAssets.tiny.bundled(context)||tinyState==ModelStore.State.Ready||ly.anoma.hex.own.LeanSpeechAssets.tiny.present(context)
+    return when (state) {
     ModelStore.State.Ready -> stringResource(R.string.model_ready)
-    ModelStore.State.Available -> stringResource(R.string.model_available)
+    ModelStore.State.Available -> stringResource(if(fallback)R.string.model_available else R.string.lean_speech_no_fallback)
     is ModelStore.State.Retry -> stringResource(when (state.problem) {
-        ModelStore.Problem.Connection -> R.string.model_no_connection
-        ModelStore.Problem.Space -> R.string.model_no_space
-        ModelStore.Problem.Server -> R.string.model_stopped
+        ModelStore.Problem.Connection -> if(fallback)R.string.model_no_connection else R.string.lean_speech_connection
+        ModelStore.Problem.Space -> if(fallback)R.string.model_no_space else R.string.lean_speech_space
+        ModelStore.Problem.Server -> if(fallback)R.string.model_stopped else R.string.lean_speech_stopped
     })
     is ModelStore.State.Loading -> stringResource(R.string.model_loading, state.percent)
     ModelStore.State.WaitingForWifi -> stringResource(R.string.model_waiting_wifi)
+    }
 }
 internal fun modelAction(state: ModelStore.State) = when (state) {
     ModelStore.State.Available -> R.string.model_download

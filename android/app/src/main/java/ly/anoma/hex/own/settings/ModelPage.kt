@@ -48,12 +48,13 @@ internal fun speechRoute(preferences: SpeechPreferences): SpeechRoute {
         preferences.fastEnglish,preferences.translation) { preferences.options(null) }
     val standard by ModelStore.small.state.collectAsState()
     val fast by ModelStore.english.state.collectAsState()
+    val dependencies=LeanSpeechAssets.needs(context,selected).map{it.store.state.collectAsState().value}
     if (selected.isNotEmpty()) {
         val model = Models.pinned(context,options)
         val state = model?.store?.state?.collectAsState()?.value
         // ModelStore starts at Available before its first refresh. Use the same
         // installed-file check as capture and observe subsequent download changes.
-        val problem = remember(model,options,state) { Models.problem(context,options) }
+        val problem = remember(model,options,state,dependencies) { Models.problem(context,options) }
         val reason = if (problem == null && model != null && !OwnSpeech.holds(model) && !OwnSpeech.fits(context, model))
             stringResource(R.string.voice_memory_check, size(OwnSpeech.needs(model))) else problem
         return SpeechRoute(model?.name ?: selected, reason)
@@ -62,10 +63,10 @@ internal fun speechRoute(preferences: SpeechPreferences): SpeechRoute {
     val active = stringResource(when {
         english && fast == State.Ready -> R.string.model_fast
         standard == State.Ready -> R.string.model_whisper
-        else -> R.string.model_bundled
+        else -> if(LeanSpeechAssets.tiny.bundled(context))R.string.model_bundled else R.string.lean_speech_tiny
     })
     val id=when{english&&fast==State.Ready->"parakeet-tdt_ctc-110m";standard==State.Ready->"whisper-small";else->"whisper-tiny.bin"}
-    return SpeechRoute(active, null,id)
+    return SpeechRoute(active, LeanSpeechAssets.problem(context,options),id)
 }
 
 /** A model can be selected before download. Only Automatic may substitute another engine. */
@@ -91,6 +92,7 @@ internal fun ModelPage(languageSettings: () -> Unit) {
             Action(stringResource(R.string.settings_dictation_language), languageSettings)
         }
     }
+    LeanSpeechReadiness()
     // Group by what the model can actually write. A compatible pin can
     // narrow Automatic, but that does not make it multilingual.
     fun covers(model: Model) = among.all(model::writes) && model.forSpeech(options)?.languages?.containsAll(among) == true

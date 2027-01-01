@@ -38,11 +38,11 @@
     <string name="setup_try_title">Try the keyboard</string>
     <string name="setup_try_detail">Hold the Hex key, say a few words, then let go.</string>
     <string name="setup_try_hint">Your words appear here</string>
-    <string name="setup_try_model_loading">Speech model %1$d%%. Until it’s done, Hex uses the smaller built-in one.</string>
+    <string name="setup_try_model_loading">Speech model %1$d%%. Until it’s done, Hex uses Whisper Tiny.</string>
     <string name="setup_try_done">That’s Hex. Hold the Hex key in any app.</string>
-    <string name="setup_try_built_in">This try used the smaller built-in model.</string>
-    <string name="setup_try_built_in_loading">This try used the smaller built-in model. The full one is %1$d%% downloaded.</string>
-    <string name="setup_try_built_in_ready">This try used the smaller built-in model. The full one is ready, so try once more.</string>
+    <string name="setup_try_built_in">This try used Whisper Tiny.</string>
+    <string name="setup_try_built_in_loading">This try used Whisper Tiny. The full one is %1$d%% downloaded.</string>
+    <string name="setup_try_built_in_ready">This try used Whisper Tiny. The full one is ready, so try once more.</string>
     <string name="setup_choose_hex">Choose Hex keyboard</string>
     <string name="setup_skip">Skip for now</string>
     <string name="setup_done">Done</string>
@@ -50,10 +50,10 @@
     <!-- The speech model, in setup and in Dictation -->
     <string name="model_title">Speech model</string>
     <string name="model_ready">Runs on this phone, even offline</string>
-    <string name="model_available">Using the smaller built-in model</string>
-    <string name="model_stopped">Download stopped. Using the smaller built-in model.</string>
-    <string name="model_no_connection">No connection. Using the smaller built-in model.</string>
-    <string name="model_no_space">Not enough storage. Using the smaller built-in model.</string>
+    <string name="model_available">Using Whisper Tiny</string>
+    <string name="model_stopped">Download stopped. Using Whisper Tiny.</string>
+    <string name="model_no_connection">No connection. Using Whisper Tiny.</string>
+    <string name="model_no_space">Not enough storage. Using Whisper Tiny.</string>
     <string name="model_loading">Downloading 190 MB · %1$d%%</string>
     <!-- On mobile data or a metered Wi-Fi: the download waits for Wi-Fi unless the person taps model_use_mobile_data. -->
     <string name="model_waiting_wifi">190 MB. Starts by itself on Wi-Fi.</string>
@@ -602,4 +602,15 @@
     <string name="phone_emoji_search_first_note">When searching for emoji, put the live results just above the letter keys.</string>
     <string name="lean_typing_missing">Offline typing files not installed</string>
     <string name="lean_typing_missing_detail">Basic typing works without these files. Predictions and corrections for these choices become available once the files are installed.</string>
+    <string name="lean_speech_tiny">Whisper Tiny</string>
+    <string name="lean_speech_silero">Silero voice detector</string>
+    <string name="lean_speech_lid">TinyASR language detection</string>
+    <string name="lean_speech_fire">FireRed voice detector</string>
+    <string name="lean_speech_pieces">Miskal vocabulary</string>
+    <string name="lean_speech_language">Miskal language model</string>
+    <string name="lean_speech_missing">Download the required recognition files: %1$s.</string>
+    <string name="lean_speech_no_fallback">No speech model is ready. Download the required files to dictate.</string>
+    <string name="lean_speech_connection">No connection. Retry the speech download when online.</string>
+    <string name="lean_speech_space">Not enough storage for the speech model.</string>
+    <string name="lean_speech_stopped">Speech model download stopped.</string>
 </resources>

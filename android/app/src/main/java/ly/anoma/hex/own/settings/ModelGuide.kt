@@ -139,7 +139,7 @@ internal fun FileStatus(state: ModelStore.State): String = when (state) {
 @Composable
 internal fun AutomaticFiles() {
     GuideDetails(R.string.guide_auto) {
-        Label(stringResource(R.string.guide_tiny), size = 14)
+        Label(stringResource(if(LeanSpeechAssets.tiny.bundled(LocalContext.current))R.string.guide_tiny else R.string.lean_speech_tiny), size = 14)
         Evidence(bundledWhisper)
         for ((id, store, title) in listOf(
             Triple("whisper-small", ModelStore.small, R.string.guide_small),

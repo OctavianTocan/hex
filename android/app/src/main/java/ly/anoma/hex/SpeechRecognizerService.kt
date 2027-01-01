@@ -54,6 +54,7 @@ class HexRecognitionService : RecognitionService() {
             if (Models.problem(this,options) != null) return emptyList()
             return DictationLanguage.entries.filter { selected.writes(it) }.map { it.code }
         }
+        if(Models.problem(this,options)!=null)return emptyList()
         return if (ModelStore.small.installed(this) != null) DictationLanguage.entries.map { it.code }
         else if (ModelStore.english.installed(this) != null && options.languages.all { it.code == "en" })
             listOf("en")

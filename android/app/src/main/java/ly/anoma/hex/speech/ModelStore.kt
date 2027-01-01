@@ -117,6 +117,26 @@ internal class ModelStore internal constructor(private val name: String, interna
         }
     }
 
+    /** Preserve one explicitly wanted bundled asset before an asset-light
+     * update. No networking, no changes to the chosen model, no interference
+     * with an existing user-requested transfer. Called off the main thread. */
+    @Synchronized internal fun retainBundled(context:Context,asset:String):Boolean {
+        if(verified(context)!=null)return true
+        if(running||waiting||context.noBackupFilesDir.usableSpace<=size+8_000_000L)return false
+        var temporary:File?=null
+        return try{
+            val file=File.createTempFile("retained-model-",".part",context.noBackupFilesDir);temporary=file
+            val digest=MessageDigest.getInstance("SHA-256");var total=0L
+            context.assets.open(asset).use{input->FileOutputStream(file).use{output->
+                pump(input){buffer,count->total+=count;if(total>size)throw IOException("Bundled asset length");digest.update(buffer,0,count);output.write(buffer,0,count)}
+                output.fd.sync()
+            }}
+            if(total!=size||digest.digest().joinToString(""){"%02x".format(it)}!=hash)return false
+            Files.move(file.toPath(),path(context).toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
+            checked=path(context);progress.value=State.Ready;true
+        }catch(_:IOException){false}catch(_:SecurityException){false}finally{temporary?.delete()}
+    }
+
     /** Removes the file and any partial download, stopping a transfer in progress; [state] is Available again. */
     @Synchronized fun delete(context: Context) {
         val app = context.applicationContext

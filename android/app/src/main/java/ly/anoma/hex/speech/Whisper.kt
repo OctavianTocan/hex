@@ -137,6 +137,8 @@ internal object SpeechModel {
     @Synchronized fun prepare(app: Context, engine: Engine): Boolean {
         val before = opened
         if (engine == Engine.Standard || openEnglish(app) != null) if (standardOnBlood(app) == null) { load(app); ensurePool() }
+        if(handle==0L&&blood==0L&&english==0L&&!ly.anoma.hex.own.LeanSpeechAssets.tiny.bundled(app))
+            throw ly.anoma.hex.own.SpeechUnavailable(app.getString(ly.anoma.hex.R.string.lean_speech_no_fallback))
         keep()
         return opened != before
     }
@@ -402,8 +404,11 @@ internal object SpeechModel {
 
     private fun open(app: Context, path: String?): Boolean {
         whisperUsed = true
-        handle = Whisper.load(app.assets, path)
+        val actual=if(path!=null)path else if(ly.anoma.hex.own.LeanSpeechAssets.tiny.bundled(app))null
+            else ly.anoma.hex.own.LeanSpeechAssets.tiny.local(app)?.absolutePath?:return false
+        handle = Whisper.load(app.assets, actual)
         opened++
+        // A private Tiny file is still Tiny, never Small because it has a path.
         loaded = if (handle != 0L) path ?: "" else null
         // One pool, reused by every decode: ggml otherwise starts and joins one for every graph, each encoder pass and
         // each decoded token, and those short-lived threads land on slow cores.

@@ -77,15 +77,21 @@ internal object Ears {
     /** A session, 0 when it can't run this file. */
     fun open(context: Context, file: File, threads: Int, mask: Long = SpeechModel.poolMask) = open(context, file.path, null, threads, mask)
     /** Whisper Tiny, which comes with the app. */
-    fun openBundled(context: Context, threads: Int, mask: Long = SpeechModel.poolMask) = open(context, "whisper-tiny.bin", context.assets, threads, mask)
+    fun openBundled(context:Context,threads:Int,mask:Long=SpeechModel.poolMask):Long {
+        if(LeanSpeechAssets.tiny.bundled(context))return open(context,"whisper-tiny.bin",context.assets,threads,mask)
+        val file=LeanSpeechAssets.tiny.local(context)?:return 0L
+        return open(context,file.path,null,threads,mask)
+    }
 
     /** [assets]: where the file [path] is, or null for one that isn't in the app. */
     private fun open(context: Context, path: String, assets: AssetManager?, threads: Int, mask: Long): Long = watched(context) {
-        fun unpacked(name: String) = context.assets.open("tinyasr/$name.gz.bin").use { from -> GZIPInputStream(from.buffered()).use { it.readBytes() } }
+        fun unpacked(asset:LeanSpeechAssets.Asset)=asset.open(context).use{from->GZIPInputStream(from.buffered()).use{it.readBytes()}}
         // TinyASR hears one language at a time, so it asks which one is spoken. The larger models ask whether it is a voice or music, for
         // which a Whisper makes words up.
-        val more = if (path.endsWith(TINY)) unpacked("tinylid.bin") else context.assets.open("ears/firered-vad.gguf").use { it.readBytes() }
-        Native.open(path.encodeToByteArray(), assets, unpacked("silero_vad.onnx"), more, threads, mask)
+        try {
+            val more=if(path.endsWith(TINY))unpacked(LeanSpeechAssets.lid) else LeanSpeechAssets.fire.open(context).use{it.readBytes()}
+            Native.open(path.encodeToByteArray(),assets,unpacked(LeanSpeechAssets.silero),more,threads,mask)
+        }catch(_:java.io.IOException){0L}
     }
 
     /** [among]: the languages to choose among when [language] is not given, the likeliest first. [english]: the one to write in
