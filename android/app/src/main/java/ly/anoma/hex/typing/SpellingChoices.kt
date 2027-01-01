@@ -40,14 +40,14 @@ internal object SpellingChoices {
     }
 
     // Swaps, neighboring keys and missed double letters are common on touchscreens.
-    private fun advance(token: String, c: Char, last: Char, old: IntArray, prior: IntArray?): IntArray {
+    private fun advance(token: String, c: Char, last: Char, old: IntArray, prior: IntArray?, substitutionCosts: IntArray): IntArray {
         val next = IntArray(old.size)
         next[0] = old[0]+10
         for (i in 1..token.length) {
             val skippedRepeat = last == c && token[i-1] == c
             val extraRepeat = i >= 2 && token[i-1] == c && token[i-2] == c
             var cost = minOf(old[i] + if (skippedRepeat) 5 else 10,
-                next[i-1] + if (extraRepeat) 5 else 10,old[i-1]+substitution(token[i-1],c))
+                next[i-1] + if (extraRepeat) 5 else 10,old[i-1]+substitutionCosts[i-1])
             if (prior != null && i >= 2 && token[i-2] == c && token[i-1] == last)
                 cost = minOf(cost,prior[i-2]+7)
             next[i] = cost
@@ -65,6 +65,10 @@ internal object SpellingChoices {
             in 6..8 -> 20
             else -> 32
         }
+        // A substitution row depends only on this token and the current letter, not the trie
+        // path or edit history. Reuse it for this search, including rare mapped suffix letters.
+        val substitutions = HashMap<Char,IntArray>()
+        fun costs(c: Char) = substitutions.getOrPut(c) { IntArray(token.length) { substitution(token[it], c) } }
         val candidates = mutableMapOf<String,Double>()
         fun offer(text: String, distance: Int, frequency: Double) {
             if (text == token || text.startsWith(token) || text.length < 3 || distance > limit || !text.all(Char::isLetter)) return
@@ -91,7 +95,7 @@ internal object SpellingChoices {
                     val end = model.bound(lo+1,node.hi,depth,code+1)
                     val c = model.character(code)
                     if (c.isLetter()) {
-                        val row = advance(token,c,node.last,node.costs,node.prior)
+                        val row = advance(token,c,node.last,node.costs,node.prior,costs(c))
                         val best = row.minOrNull() ?: break
                         if (best <= limit) {
                             val terminal = model.length(lo) == depth+1
@@ -120,7 +124,7 @@ internal object SpellingChoices {
                     var prior: IntArray? = null
                     var last = ' '
                     for (c in spelling) {
-                        val next = advance(token,c,last,row,prior)
+                        val next = advance(token,c,last,row,prior,costs(c))
                         prior = row; row = next; last = c
                     }
                     offer(spelling,row.last(),frequency)
