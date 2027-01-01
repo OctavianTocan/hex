@@ -11,6 +11,7 @@ internal object PhraseAssets {
         fun bytes(name:String)=actual.bytes("nets/$name")
         fun map(name:String)=actual.map("nets/$name")
     }
+    fun revision(language:String)=LeanData.epoch("phrase-$language") to LeanData.epoch("shared-sentence").takeIf{language=="en"}
     fun source(context:Context,language:String)=if(language in Sentence.KNOWN)LeanData.source(context,"phrase-$language")?.let(::Source)else null
     fun selected(context:Context)=LeanTyping.selectedLanguages(context).filter{it in Sentence.KNOWN}.toSet()
     fun readyForSlim(context:Context):Boolean{

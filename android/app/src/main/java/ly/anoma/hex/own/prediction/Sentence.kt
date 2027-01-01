@@ -12,7 +12,8 @@ import kotlin.math.ln
 /** What is likely next by the whole text so far, where the typing model knows only the word before. For English [SentenceNet]
  * works it out in a moment; a general language model ([Language.words]), once downloaded, knows far more, and other languages
  * too. Both are asked beside the typing, once for each word that ends; until they answer, the typing model speaks alone. */
-internal class Sentence(private val context: Context, private val net: SentenceNet?, vocabulary: List<String>, private val model: TypingModel) {
+internal class Sentence(private val context: Context, private val net: SentenceNet?, vocabulary: List<String>, private val model: TypingModel,
+                        private val dataEpoch:Pair<Long,Long?> = PhraseAssets.revision(model.language)) {
     /** [share] is how far this is believed over the word pairs. */
     private class Heard(val previous: Int, val chances: FloatArray, val likeliest: List<Int>, val share: Double)
     private val numbers = HashMap<String, Int>(vocabulary.size * 2).apply {
@@ -418,14 +419,17 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
         /** [model] knows the sentence from soon on, if there is a model for its language. */
         fun join(context: Context, model: TypingModel): TypingModel {
-            if (model.sentence != null) return model
+            val revision=PhraseAssets.revision(model.language)
+            if(model.sentence?.dataEpoch==revision)return model
             val app = context.applicationContext
-            if (model.language != "en") { model.sentence = Sentence(app, null, emptyList(), model); return model }
+            if (model.language != "en") { model.sentence?.forget();model.sentence = Sentence(app, null, emptyList(), model,revision); return model }
             worker.execute {
-                if (model.sentence == null) runCatching {
+                val wanted=PhraseAssets.revision(model.language)
+                if (model.sentence?.dataEpoch!=wanted) runCatching {
+                    model.sentence?.forget()
                     val source=LeanData.source(app,"shared-sentence")
-                    model.sentence = if(source==null)Sentence(app,null,emptyList(),model) else Sentence(app,SentenceNet(source.bytes("nets/sentence.f16")),
-                        source.open("nets/sentence.txt").bufferedReader().use{it.readLines().filter(String::isNotEmpty)},model)
+                    model.sentence = if(source==null)Sentence(app,null,emptyList(),model,wanted) else Sentence(app,SentenceNet(source.bytes("nets/sentence.f16")),
+                        source.open("nets/sentence.txt").bufferedReader().use{it.readLines().filter(String::isNotEmpty)},model,wanted)
                 }
             }
             return model

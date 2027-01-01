@@ -608,6 +608,10 @@ internal class KeyboardEngine(
     fun clipboardChanged() { surface?.toolsChanged() }
 
     /** Android's personal dictionary changed: every loaded language reads it again, off the main thread. */
+    /** New complete offline data may change a previously absent dictionary
+     * or lazy contextual model. Called only after startInput retired the
+     * old composition; never reset an active word or editor for a download. */
+    fun offlineDataChanged(){if(word==null)models.clear()}
     fun personalWordsChanged() { for (decoder in models.values) loadPersonal(decoder) }
     private fun loadPersonal(decoder: SpatialDecoder) {
         if(readPersonal==null&&readPacks==null)return

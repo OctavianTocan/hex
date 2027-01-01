@@ -83,22 +83,47 @@ internal object LeanData {
         val group=groups(context).getValue(key)
         group.files.all{verified(file(context,group,it),it,true)}
     }.getOrDefault(false)
-    /** Called off-main only before a slim install, for a current explicit
-     * selection. Does not rewrite settings, download or delete other assets. */
-    @Synchronized fun retain(context:Context,key:String,stillWanted:()->Boolean):Boolean {
+    /** Process-local generations are advanced only once a genuinely absent
+     * bundled group has become wholly verified offline. Current keystrokes or
+     * pending dictations are never interrupted simply by data arrival. */
+    private val arrivals=java.util.concurrent.ConcurrentHashMap<String,String>()
+    private val epochs=java.util.concurrent.ConcurrentHashMap<String,Long>()
+    private val sequence=java.util.concurrent.atomic.AtomicLong()
+    private val typingSequence=java.util.concurrent.atomic.AtomicLong()
+    fun epoch(key:String)=epochs[key]?:0L
+    fun typingEpoch()=typingSequence.get()
+    private fun announce(context:Context,group:Group){
+        if(bundled(context,group)||arrivals.put(group.key,group.identity)==group.identity)return
+        epochs[group.key]=sequence.incrementAndGet()
+        if(group.key.startsWith("dictionary-")||group.key.startsWith("phrase-")||group.key.startsWith("shared-"))typingSequence.incrementAndGet()
+    }
+    /** Local selected preservation; the existing full APK remains preferred. */
+    fun retain(context:Context,key:String,stillWanted:()->Boolean):Boolean {
         val group=runCatching{groups(context).getValue(key)}.getOrNull()?:return false
+        if(!bundled(context,group))return retained(context,key)&&stillWanted()
+        return install(context,group,stillWanted){context.assets.open(it.path)}
+    }
+    /** Local installation boundary for a future explicitly approved data
+     * provider. The provider cannot choose an arbitrary filename/hash; only
+     * one known signed group and its actual verified byte streams are allowed.
+     * No network implementation here; full original files are independently
+     * verified before the complete group becomes visible to consumers. */
+    fun installVerified(context:Context,key:String,stillWanted:()->Boolean,receive:(Pin)->InputStream):Boolean {
+        val group=runCatching{groups(context).getValue(key)}.getOrNull()?:return false
+        return install(context,group,stillWanted,receive)
+    }
+    @Synchronized private fun install(context:Context,group:Group,stillWanted:()->Boolean,receive:(Pin)->InputStream):Boolean {
         for(pin in group.files){
             if(!stillWanted())return false
             val target=file(context,group,pin)
             if(verified(target,pin,true))continue
-            if(!bundled(context,group))return false
             val parent=target.parentFile?:return false
             if(!parent.isDirectory&&!parent.mkdirs()||parent.usableSpace<pin.bytes+8_000_000L)return false
             var part:File?=null
             try{
                 val tmp=File.createTempFile("lean-",".part",parent);part=tmp
                 val buffer=ByteArray(65536);var written=0L
-                context.assets.open(pin.path).use{input->FileOutputStream(tmp).use{output->
+                receive(pin).use{input->FileOutputStream(tmp).use{output->
                     while(true){val n=input.read(buffer);if(n<0)break;if(n==0)continue;written+=n;if(written>pin.bytes||!stillWanted())return false;output.write(buffer,0,n)}
                     output.fd.sync()
                 }}
@@ -106,6 +131,8 @@ internal object LeanData {
                 Files.move(tmp.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
             }catch(_:Exception){return false}finally{part?.delete()}
         }
-        return stillWanted()&&retained(context,key)
+        val ready=stillWanted()&&retained(context,group.key)
+        if(ready)announce(context,group)
+        return ready
     }
 }
