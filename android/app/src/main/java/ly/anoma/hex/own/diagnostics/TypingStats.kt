@@ -70,7 +70,7 @@ internal object TypingStats {
         db?.let{return it}
         val opened=SQLiteDatabase.openOrCreateDatabase(file,null)
         opened.execSQL("CREATE TABLE IF NOT EXISTS daily(day INTEGER NOT NULL,kind TEXT NOT NULL,name TEXT NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(day,kind,name))")
-        opened.execSQL("PRAGMA secure_delete=ON")
+        opened.rawQuery("PRAGMA secure_delete=ON",null).use{check(it.moveToFirst()&&it.getInt(0)==1)}
         db=opened
         return opened
     }
@@ -88,7 +88,7 @@ internal object TypingStats {
         if(!scheduled){scheduled=true;worker.schedule({flush()},12,TimeUnit.SECONDS)}
     }
     fun key(token:Consent?,language:String?,intervalMs:Long) {
-        add("key",token=token);if(intervalMs in 1..2000)add("active_ms",count=intervalMs,token=token)
+        add("key",token=token);add("hour_key",java.time.LocalTime.now().hour.toString(),token=token);if(intervalMs in 1..2000)add("active_ms",count=intervalMs,token=token)
         if(!language.isNullOrBlank())add("language_key",category(language),token=token)
     }
     fun letter(token:Consent?)=add("committed_letter",token=token)
@@ -137,6 +137,17 @@ internal object TypingStats {
         add(if(success)"dictation_decoded" else "dictation_incomplete",modelTag,token=token)
         add("dictation_language",category(language),token=token)
     }
+    /** Existing consent-gated diagnostic outcomes, summarized only while the separate Stats switch is on. */
+    fun diagnostic(type:String,model:String,result:String,details:Map<String,Long>) {
+        val token=consent?:return
+        when(type){
+            "Typing habits","Typing dictionary","Typing learning eligibility","typing-learning" -> add("learning_signal",category("$type · $result"),token=token)
+            "Prediction","Choice","Refusal" -> add("model_signal",category("$model · $result"),token=token)
+            "Next key cue" -> for(key in listOf("requests","candidates","drawn","compared","matched","abstained","superseded"))
+                add("cue_"+key,count=details[key]?:0,token=token)
+        }
+    }
+    @Synchronized fun flushSoon() { if(pending.isNotEmpty())worker.execute{flush()} }
     private fun flush() {
         val batch=synchronized(this){scheduled=false;pending.also{pending=HashMap()}}
         if(batch.isEmpty())return

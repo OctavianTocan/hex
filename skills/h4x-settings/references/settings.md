@@ -12,7 +12,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 
 ## Only by hand
 
-- Private typing, clipboard history and local analytics: they decide what is kept.
+- Private typing, clipboard history, local analytics and usage stats (including word history): they decide what is kept.
 - Dictation’s words in the field, live words at the cursor and names from screenshots: they read what is on your screen.
 - Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard: they connect h4x to other apps or to Android.
 - Word replacements: they come in a words file (.hexwords), opened in Vocabulary and replacements.

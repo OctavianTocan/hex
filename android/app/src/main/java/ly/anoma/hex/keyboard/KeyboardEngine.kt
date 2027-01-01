@@ -395,6 +395,7 @@ internal class KeyboardEngine(
 
     fun startInput(attribute: EditorInfo) {
         statsKeyAt=0L;statsKeyToken=null
+        TypingStats.flushSoon()
         retireHints()
         offers.current = null
         lastPick = null
@@ -832,7 +833,7 @@ internal class KeyboardEngine(
         if(letter)TypingStats.letter(token)
     }
     private fun noteWord(value:String?) { if(value!=null&&TypingStats.enabled&&measureField())TypingStats.word(TypingStats.consent,value) }
-    private fun statsWord(w:TypingWord?,before:String):String? = if(TypingStats.enabled&&measureField()&&w!=null&&w.token.isNotEmpty()&&wordBeforeCursorMatches(w,before))w.token else null
+    private fun statsWord(w:TypingWord?,before:String):String? = if(TypingStats.enabled&&measureField()&&w!=null&&w.token.isNotEmpty()&&before.endsWith(w.token)&&wordBeforeCursorMatches(w,before))w.token else null
     private fun forgetSwipe() { swiped = null; takenBack = null }
     private fun cancelChip() { pendingChip?.let { main?.removeCallbacks(it) }; pendingChip = null }
     private fun newWord(language: String, standIn: Boolean) = oneWord(language, standIn).also { it.twin = other(it)?.let { second -> oneWord(second.model.language, false) } }
@@ -2916,6 +2917,7 @@ internal class KeyboardEngine(
     /** The editor or the keyboard went away: forget the word, never carry it to the next field. */
     fun leave() {
         statsKeyAt=0L;statsKeyToken=null
+        TypingStats.flushSoon()
         retireHints()
         honeySession++
         honeyRemoved = null

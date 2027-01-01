@@ -122,7 +122,7 @@ internal object SettingsSchema {
 
     /** What only a person may turn on, by hand, and why. */
     val byHand = listOf(
-        "Private typing, clipboard history and local analytics" to "they decide what is kept",
+        "Private typing, clipboard history, local analytics and usage stats (including word history)" to "they decide what is kept",
         "Dictation’s words in the field, live words at the cursor and names from screenshots" to "they read what is on your screen",
         "Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard" to "they connect h4x to other apps or to Android",
         "Word replacements" to "they come in a words file (.hexwords), opened in Vocabulary and replacements",

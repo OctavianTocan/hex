@@ -39,6 +39,7 @@ internal object KeyboardStats {
               language: String = "", id: Long = 0,
               details: Map<String, Long> = emptyMap(), settings: PredictionSettings? = null) {
         if (session == null || session !== consent) return
+        TypingStats.diagnostic(type,model,result,details)
         val time = System.currentTimeMillis()
         LocalHistory.append(LocalHistory.Kind.Performance) {
             val row = JSONObject().put("v", 1).put("time", time).put("task", type)
