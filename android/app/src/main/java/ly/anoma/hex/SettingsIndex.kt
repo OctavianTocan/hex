@@ -43,12 +43,11 @@ internal fun Fold(title: Int, summary: String? = null, initial: Boolean = false,
         if (target == header) { states[id] = true; parent() }
         discovering = false
     }
-    Card {
-        Entry(stringResource(title), if (open) null else summary, if (open) "⌃" else "⌄", action = {
-            discovering = false
-            states[id] = !open
-        })
-    }
+    val toggle = { discovering = false; states[id] = !open }
+    // Expanded group labels do not need a second large filled card above
+    // their actual controls. Closed groups retain their tappable card.
+    if (LocalSettingsSurface.current && open) SettingsOpenSection(header, toggle)
+    else Card { Entry(header, if (open) null else summary, if (open) "⌃" else "⌄", action = toggle) }
     if (open) CompositionLocalProvider(LocalRevealGroup provides {
         states[id] = true
         parent()
@@ -325,7 +324,7 @@ private fun labels(dest: Page) = when (dest) {
         R.string.own_motion_speed, R.string.own_motion_strength, R.string.effect_pressed, R.string.own_motion_size, R.string.own_release,
         R.string.own_motion_stay, R.string.own_trail_width, R.string.own_trail_length, R.string.own_trail_fade)
     Page.Anywhere -> listOf(R.string.anywhere_show,R.string.anywhere_hide,R.string.anywhere_tile,R.string.anywhere_shortcuts,R.string.floating_size,R.string.floating_opacity,R.string.floating_reset_position)
-    Page.Dictation -> listOf(R.string.recording_compact_width,R.string.recording_compact_opacity,R.string.field_words, R.string.settings_translate, R.string.voice_edit, R.string.settings_clean, R.string.listen_for_language, R.string.own_screen, R.string.dictation_lowercase, R.string.dictation_format_lists, R.string.dictation_end_with_period, R.string.dictation_spoken_punctuation)
+    Page.Dictation -> listOf(R.string.settings_group_format,R.string.recording_compact_width,R.string.recording_compact_opacity,R.string.field_words, R.string.settings_translate, R.string.voice_edit, R.string.settings_clean, R.string.listen_for_language, R.string.own_screen, R.string.dictation_lowercase, R.string.dictation_format_lists, R.string.dictation_end_with_period, R.string.dictation_spoken_punctuation)
     Page.Haptics -> listOf(R.string.settings_haptics, R.string.key_vibration, R.string.hold_click, R.string.slide_ticks,
         R.string.tap_press, R.string.tap_release, R.string.tap_start, R.string.tap_end, R.string.tap_word, R.string.tap_mute)
     Page.Audio -> listOf(R.string.silent_keys, R.string.dictation_sounds, R.string.key_click_volume)

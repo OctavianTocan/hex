@@ -1,0 +1,24 @@
+<resources>
+    <string name="settings_group_language">Idioma y estilo</string>
+    <string name="settings_group_format">Detalles de formato</string>
+    <string name="settings_group_voice_tools">Herramientas de voz</string>
+    <string name="settings_group_recognition">Modelo de reconocimiento</string>
+    <string name="settings_group_context">Contexto</string>
+    <string name="settings_group_recorders">Grabadoras flotantes</string>
+    <string name="settings_group_key_content">Contenido de las teclas</string>
+    <string name="settings_voice_language">Idioma</string>
+    <string name="settings_voice_current">Voz actual</string>
+    <string name="settings_voice_available">Voces disponibles</string>
+    <string name="settings_group_key_look">Teclas e iconos</string>
+    <string name="settings_group_bar_look">Barra de herramientas y diseño</string>
+    <string name="settings_group_emoji">Emoji</string>
+    <string name="settings_toolbar_order_help">Mantén pulsado el control de arrastre para cambiar el orden. Desactiva una acción para quitarla de la barra.</string>
+    <string name="settings_group_voice_open">Abrir y cambiar</string>
+    <string name="settings_group_voice_bar">Controles de la barra de voz</string>
+    <string name="settings_group_gestures">Gestos del teclado</string>
+    <string name="settings_group_delete_cursor">Borrado y cursor</string>
+    <string name="settings_voice_fallback">La voz seleccionada no está disponible. Escucha la voz del teléfono.</string>
+    <string name="settings_post_summary">Modos y pasos editables en el dispositivo.</string>
+    <string name="settings_live_summary">Previsualiza las palabras al hablar y ajusta cómo aparece el texto en directo.</string>
+    <string name="settings_voice_unsupported">Este dispositivo no admite voces descargadas.</string>
+</resources>

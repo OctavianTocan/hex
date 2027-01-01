@@ -17,16 +17,23 @@ import ly.anoma.hex.Toggle
 @Composable internal fun PhoneSettings(look:KeyLook, sample:PhoneSample) {
     Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Label(stringResource(R.string.phone_style_note),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
-        Label(stringResource(R.string.phone_palette),size=15,mod=Modifier.padding(horizontal=8.dp))
+        ly.anoma.hex.SettingsSection(stringResource(R.string.phone_palette))
         Choice(PhonePalette.entries.map { it.title },sample.palette.ordinal) { look.phonePalette=PhonePalette.entries[it] }
+        ly.anoma.hex.SettingsSection(stringResource(R.string.settings_group_key_look))
         Card {
             Toggle(stringResource(R.string.phone_uniform_caps),stringResource(R.string.phone_uniform_caps_note),sample.uniform,default=false) { look.phoneUniformCaps=it }
             Rule();Toggle(stringResource(R.string.phone_icons),stringResource(R.string.phone_icons_note),sample.icons,default=false) { look.phoneIcons=it }
-            Rule();Toggle(stringResource(R.string.phone_compact_row),stringResource(R.string.phone_compact_row_note),sample.compactRow,default=false) { look.phoneCompactRow=it }
+        }
+        ly.anoma.hex.SettingsSection(stringResource(R.string.settings_group_bar_look))
+        Card {
+            Toggle(stringResource(R.string.phone_compact_row),stringResource(R.string.phone_compact_row_note),sample.compactRow,default=false) { look.phoneCompactRow=it }
             Rule();Toggle(stringResource(R.string.phone_equal_slots),stringResource(R.string.phone_equal_slots_note),sample.equalSlots,default=false) { look.phoneEqualSlots=it }
             Rule();Toggle(stringResource(R.string.phone_corner_language),stringResource(R.string.phone_corner_language_note),sample.cornerLanguage,default=false) { look.phoneCornerLanguage=it }
             Rule();Toggle(stringResource(R.string.phone_rounded_top),null,sample.roundedTop,default=false) { look.phoneRoundedTop=it }
-            Rule();Toggle(stringResource(R.string.phone_emoji_search_first),stringResource(R.string.phone_emoji_search_first_note),sample.emojiSearchFirst,default=false) { look.phoneEmojiSearchFirst=it }
+        }
+        ly.anoma.hex.SettingsSection(stringResource(R.string.settings_group_emoji))
+        Card {
+            Toggle(stringResource(R.string.phone_emoji_search_first),stringResource(R.string.phone_emoji_search_first_note),sample.emojiSearchFirst,default=false) { look.phoneEmojiSearchFirst=it }
         }
     }
 }

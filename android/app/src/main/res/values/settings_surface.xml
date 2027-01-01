@@ -1,0 +1,24 @@
+<resources>
+    <string name="settings_group_language">Language and style</string>
+    <string name="settings_group_format">Formatting details</string>
+    <string name="settings_group_voice_tools">Voice tools</string>
+    <string name="settings_group_recognition">Recognition model</string>
+    <string name="settings_group_context">Context</string>
+    <string name="settings_group_recorders">Floating recorders</string>
+    <string name="settings_group_key_content">Key content</string>
+    <string name="settings_voice_language">Language</string>
+    <string name="settings_voice_current">Current voice</string>
+    <string name="settings_voice_available">Available voices</string>
+    <string name="settings_group_key_look">Key faces and icons</string>
+    <string name="settings_group_bar_look">Toolbar and layout</string>
+    <string name="settings_group_emoji">Emoji</string>
+    <string name="settings_toolbar_order_help">Hold the handle to rearrange controls. Turn an action off to keep it out of the bar.</string>
+    <string name="settings_group_voice_open">Opening and switching</string>
+    <string name="settings_group_voice_bar">Voice bar controls</string>
+    <string name="settings_group_gestures">Keyboard gestures</string>
+    <string name="settings_group_delete_cursor">Delete and cursor</string>
+    <string name="settings_voice_fallback">The selected voice is unavailable. Hear the phone’s voice instead.</string>
+    <string name="settings_post_summary">Editable on-device modes and steps.</string>
+    <string name="settings_live_summary">Preview words while speaking and adjust how live text appears.</string>
+    <string name="settings_voice_unsupported">Downloaded voices are not supported on this device.</string>
+</resources>

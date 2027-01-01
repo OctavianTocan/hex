@@ -114,8 +114,10 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     val digitFraction = if (page.digits == null) 0f else numbered.digits.pitch /
         (numbered.digits.pitch + 3*numbered.letters.pitch + bottom.pitch)
     val rails=sample.rails
-    // Explicit, physical row heights relative to the preview's key pitch, not a magic second rail size.
-    val units=ROW * context.resources.displayMetrics.density / normal.pitch.coerceAtLeast(1f)
+    // RowSize.pitch is already in dp. Convert dp to the normalized
+    // preview grid once; including Android pixel density here would enlarge
+    // both toolbar faces and rail height on high-density phones.
+    val units=ROW / normal.pitch.coerceAtLeast(1f)
     val stripBand=(if(landscape)KeyboardMetrics.STRIP_LANDSCAPE else KeyboardMetrics.STRIP)*units
     val editingBand=if(rails.editing.isEmpty())0f else 44f*rails.editHeight/100*units
     val railBand=stripBand+editingBand

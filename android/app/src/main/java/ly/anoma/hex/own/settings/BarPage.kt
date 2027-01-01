@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -124,6 +125,9 @@ private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> In
     fun moved(from: Int, to: Int) = tools.toMutableList().apply { add(to, removeAt(from)) }
     val up = stringResource(R.string.own_move_up)
     val down = stringResource(R.string.own_move_down)
+    if (ly.anoma.hex.LocalSettingsSurface.current) ly.anoma.hex.Label(
+        stringResource(R.string.settings_toolbar_order_help), size = 14, muted = true,
+        mod = Modifier.padding(horizontal = 4.dp))
     Card {
         Column {
             tools.forEachIndexed { at, (tool, on) ->
@@ -171,7 +175,7 @@ private fun <T : Any> ToolOrder(initial: List<Pair<T, Boolean>>, icon: (T) -> In
                                 is BarTool -> tool.standing
                                 else -> false
                             }
-                            Toggle(stringResource(title(tool)), "Include this action in the keyboard toolbar.", on, default = standard) { now ->
+                            Toggle(stringResource(title(tool)), if (ly.anoma.hex.LocalSettingsSurface.current) null else "Include this action in the keyboard toolbar.", on, default = standard) { now ->
                                 save(tools.map { if (it.first == tool) tool to now else it })
                             }
                         }

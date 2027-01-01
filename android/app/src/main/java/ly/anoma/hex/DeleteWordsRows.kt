@@ -73,23 +73,14 @@ internal fun StepSlider(name: String, shown: String, value: Int, min: Int, max: 
                        unit: Int = R.string.custom_height_percent) {
     val ink = colorResource(R.color.ink)
     val track = colorResource(R.color.modifier)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Label(name, size = 14)
-            Label(stringResource(R.string.choice_factory, stringResource(unit, default)), size = 13, muted = true)
-        }
-        ly.anoma.hex.own.ResetValue(name, value, default) { change(it); done() }
-    }
     val help = detail ?: when (name) {
         stringResource(R.string.settings_keyboard_height) -> stringResource(R.string.effect_height)
         stringResource(R.string.delete_words_delay) -> stringResource(R.string.effect_delete)
         stringResource(R.string.delete_words_speedup) -> stringResource(R.string.effect_acceleration)
         else -> stringResource(R.string.effect_hold)
     }
-    Label(help, size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp))
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val factory = stringResource(R.string.choice_factory, stringResource(unit, default))
+    val slider: @Composable (Modifier) -> Unit = { mod ->
         Slider(value = value.toFloat(), enabled = LocalAvailable.current,
             onValueChange = { v ->
                 val n = ((v - min) / step).roundToInt() * step + min
@@ -100,7 +91,36 @@ internal fun StepSlider(name: String, shown: String, value: Int, min: Int, max: 
             steps = (max - min) / step - 1,
             colors = SliderDefaults.colors(thumbColor = ink, activeTrackColor = ink, inactiveTrackColor = track,
                 activeTickColor = track, inactiveTickColor = ink),
-            modifier = Modifier.weight(1f).semantics { contentDescription = name })
+            modifier = mod.semantics { contentDescription = name })
+    }
+    if (LocalSettingsSurface.current) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Label(name, size = 16, weight = androidx.compose.ui.text.font.FontWeight.Medium)
+                    Label(factory, size = 12, muted = true)
+                }
+                Label(shown, size = 15, muted = true)
+                ly.anoma.hex.own.ResetValue(name, value, default) { change(it); done() }
+            }
+            Label(help, size = 14, muted = true, mod = Modifier.padding(top = 5.dp))
+            slider(Modifier.fillMaxWidth())
+        }
+        return
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Label(name, size = 14)
+            Label(factory, size = 13, muted = true)
+        }
+        ly.anoma.hex.own.ResetValue(name, value, default) { change(it); done() }
+    }
+    Label(help, size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp))
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        slider(Modifier.weight(1f))
         Label(shown, size = 14, mod = Modifier.widthIn(min = 64.dp))
     }
 }
