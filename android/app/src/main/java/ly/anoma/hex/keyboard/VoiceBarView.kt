@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import androidx.core.view.WindowInsetsCompat
 import ly.anoma.hex.compatInsets
 import android.content.Context
@@ -34,7 +36,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val look = ly.anoma.hex.own.KeyLook(context)
     private fun dp(value: Int) = (value * density).roundToInt()
     private fun px(value: Float) = (value * density).roundToInt()
-    private val ink = context.getColor(R.color.ink)
+    private val ink = context.hexColor(R.color.ink)
     private val pill = px(KeyboardMetrics.PILL)
     private val scope = DotScopeView(context)
     private val statusText = TextView(context)
@@ -49,7 +51,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         isSoundEffectsEnabled = false
         contentDescription = context.getString(R.string.voice_only_back)
         isFocusable = true
-        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, VoiceShape.Scallop, context.getColor(R.color.modifier)) },
+        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, VoiceShape.Scallop, context.hexColor(R.color.modifier)) },
             FrameLayout.LayoutParams(px(VoiceFace.FACE), px(VoiceFace.FACE), Gravity.CENTER))
         addView(cancelIcon,
             glyph(R.drawable.ic_cancel))
@@ -58,7 +60,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private val doneKey = FrameLayout(context).apply {
         isSoundEffectsEnabled = false
         contentDescription = context.getString(R.string.keyboard_finish_dictation); isFocusable = true
-        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, VoiceShape.Square, context.getColor(R.color.modifier), VoiceFace.STRONG) },
+        addView(View(context).apply { isDuplicateParentStateEnabled = true; background = VoiceFace(context, VoiceShape.Square, context.hexColor(R.color.modifier), VoiceFace.STRONG) },
             FrameLayout.LayoutParams(px(VoiceFace.FACE), px(VoiceFace.FACE), Gravity.CENTER))
         check.setImageResource(look.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
         addView(check, glyph(R.drawable.ic_check))
@@ -112,7 +114,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
             insets
         }
         statusText.apply {
-            useInter(500); setTextColor(context.getColor(R.color.quiet)); textSize = 14f
+            useInter(500); setTextColor(context.hexColor(R.color.quiet)); textSize = 14f
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(6), 0)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -215,7 +217,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
 
     private fun glyph(res: Int) = px(look.voiceIcon(res)).let { FrameLayout.LayoutParams(it, it, Gravity.CENTER) }
     private fun icon(res: Int) = ImageView(context).apply { setImageResource(look.icon(res)); imageTintList = ColorStateList.valueOf(ink) }
-    private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(context.getColor(fill)); cornerRadius = radius }
+    private fun shape(fill: Int, radius: Float) = GradientDrawable().apply { setColor(context.hexColor(fill)); cornerRadius = radius }
 
     private companion object {
         /** From the pill to the screen's edge: the gesture handle lies in the middle of it. */

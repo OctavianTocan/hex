@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.Manifest
 import android.animation.ValueAnimator
 import android.content.ClipData
@@ -48,18 +50,18 @@ internal class WalkiePanel(private val ime: HexKeyboard, private val leave: () -
     private fun strings(id: Int) = context.getString(id)
     private fun shape(color: Int, corners: Int) = GradientDrawable().apply { setColor(color);cornerRadius=dp(corners).toFloat() }
     private fun text(id: Int, size: Float, color: Int = R.color.ink) = TextView(context).apply {
-        useInter(500);textSize=size;setTextColor(context.getColor(color));includeFontPadding=false;text= strings(id)
+        useInter(500);textSize=size;setTextColor(context.hexColor(color));includeFontPadding=false;text= strings(id)
     }
     private fun button(id: Int, strong: Boolean = false, action: () -> Unit): TextView = text(id,if(strong)16f else 13f,
         if(strong) R.color.accent_ink else R.color.ink).apply {
         gravity=Gravity.CENTER;minHeight=dp(44);setPadding(dp(9),dp(6),dp(9),dp(6));isFocusable=true
-        background=shape(context.getColor(if(strong)R.color.accent else R.color.modifier),if(strong)24 else 16)
+        background=shape(context.hexColor(if(strong)R.color.accent else R.color.modifier),if(strong)24 else 16)
         setOnClickListener { action() }
     }
     private val header = text(R.string.walkie_mode, 17f)
     private val status = text(R.string.walkie_ready,14f).apply { setPadding(dp(8),dp(6),dp(8),dp(6));accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE;maxLines=1;ellipsize=TextUtils.TruncateAt.END }
     private val transcript = text(R.string.walkie_instruction,15f).apply { setPadding(dp(12),dp(9),dp(12),dp(9));isVerticalScrollBarEnabled=true }
-    private val paper = ScrollView(context).apply { background=shape(context.getColor(R.color.key),18);addView(transcript,android.widget.FrameLayout.LayoutParams(-1,-2)) }
+    private val paper = ScrollView(context).apply { background=shape(context.hexColor(R.color.key),18);addView(transcript,android.widget.FrameLayout.LayoutParams(-1,-2)) }
     private val signal = object : View(context) {
         private val heard = Heard();private val stage=Stage(resources.displayMetrics.density)
         private var phase=SpeechPhase.Idle
@@ -72,7 +74,7 @@ internal class WalkiePanel(private val ime: HexKeyboard, private val leave: () -
         override fun onDraw(canvas: Canvas) {
             if(phase==SpeechPhase.Idle)return
             heard.step(SystemClock.uptimeMillis());stage.wide=width.toFloat();stage.high=height.toFloat()
-            stage.ink=context.getColor(R.color.ink);stage.accent=context.getColor(if(moves.sceneAccent)R.color.accent else R.color.ink)
+            stage.ink=context.hexColor(R.color.ink);stage.accent=context.hexColor(if(moves.sceneAccent)R.color.accent else R.color.ink)
             moves.scene.render(canvas,stage,heard)
             if(isShown&&ValueAnimator.areAnimatorsEnabled())postInvalidateDelayed(32)
         }

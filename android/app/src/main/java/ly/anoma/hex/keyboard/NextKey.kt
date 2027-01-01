@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.RectF
@@ -17,8 +19,8 @@ internal class NextKey(private val plane: KeyPlaneView) {
     private val at = Rect()
     private val bounds = RectF()
     private val renderer = NextKeyRenderer()
-    private val accent = plane.context.getColor(R.color.accent)
-    private val keyboard = plane.context.getColor(R.color.keyboard)
+    private val accent = plane.context.hexColor(R.color.accent)
+    private val keyboard = plane.context.hexColor(R.color.keyboard)
     private var moving = false
     private val policy = SceneMotionSetting(plane.context) { moving = SceneMotionSetting.enabled(plane.context); plane.invalidate() }
 

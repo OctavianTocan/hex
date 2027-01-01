@@ -1,5 +1,9 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexLightBars
+
+import ly.anoma.hex.own.hexColor
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -290,11 +294,11 @@ class HexKeyboard : InputMethodService() {
         if (Build.VERSION.SDK_INT >= 36) w.insetsController?.run {
             if (barKind() == true) hide(android.view.WindowInsets.Type.captionBar()) else show(android.view.WindowInsets.Type.captionBar())
         }
-        androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightNavigationBars = resources.getBoolean(R.bool.light_bars)
+        androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightNavigationBars = hexLightBars()
     }
     /** The small bar floats: around it the app shows, not the keyboard's colour, which the window has in every other mode. */
     private fun clearWindow(clear: Boolean) {
-        val ground = android.graphics.drawable.ColorDrawable(if (clear) android.graphics.Color.TRANSPARENT else getColor(R.color.keyboard))
+        val ground = android.graphics.drawable.ColorDrawable(if (clear) android.graphics.Color.TRANSPARENT else hexColor(R.color.keyboard))
         // Behind the round corners the app shows too. The voice subtype's bar has none.
         val rise = if (barKind() == null) ly.anoma.hex.own.Shoulders.rise(this) else 0
         window?.window?.setBackgroundDrawable(if (rise == 0) ground else ly.anoma.hex.own.Shoulders(ground, rise))

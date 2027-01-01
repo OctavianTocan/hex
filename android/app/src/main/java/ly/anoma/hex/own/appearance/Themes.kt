@@ -5,14 +5,9 @@ import android.app.Application
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.Configuration
-import android.content.res.loader.ResourcesLoader
-import android.content.res.loader.ResourcesProvider
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
-import android.system.Os
-import android.view.WindowInsetsController
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -21,12 +16,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.res.booleanResource
-import androidx.compose.ui.res.colorResource
+import ly.anoma.hex.own.hexBooleanResource as booleanResource
+import ly.anoma.hex.own.hexColorResource as colorResource
 import androidx.core.content.edit
 import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.R
-import java.io.FileOutputStream
 
 /** A pair of palettes. Game themes also carry the inspiration for search and attribution. */
 internal class Theme(val id: String, val name: String, val day: Palette, val night: Palette, val game: String? = null)
@@ -77,7 +71,6 @@ internal enum class Shade { Automatic, Light, Dark }
 internal object Themes {
     private const val FILE = "own.theme"
     const val HEX = "hex"
-    private val loader = ResourcesLoader()
     private var known: List<Theme>? = null
     private var shown: Theme? = null
     /** What the colours in [loader] were made from. */
@@ -110,7 +103,7 @@ internal object Themes {
         }
     }.sortedBy { it.name.lowercase() }.also { known = it }
 
-    private fun palette(words: String) = Palette(words.split(' ').map { Color.parseColor("#$it") }.toIntArray())
+    internal fun palette(words: String) = Palette(words.split(' ').map { Color.parseColor("#$it") }.toIntArray())
 
     fun chosen(context: Context): String = saved(context).getString("id", GoogleThemes.PHONE) ?: GoogleThemes.PHONE
 
@@ -146,7 +139,7 @@ internal object Themes {
     }
 
     /** Has `context` look its colours up in the chosen theme. */
-    fun wear(context: Context) = context.resources.addLoaders(loader)
+    fun wear(context: Context) { if (android.os.Build.VERSION.SDK_INT >= 30) ThemeTables.wear(context) }
 
     fun choose(context: Context, id: String = chosen(context), shade: Shade = shade(context)) {
         if (id == chosen(context) && shade == shade(context)) return
@@ -172,37 +165,11 @@ internal object Themes {
         // Another set of colours makes Android build all of the app's resources anew, so only when they are others.
         val from = listOf(id, shade, theme?.day, theme?.night, KeyLook(context).borders)
         if (from == made) return
-        // The ones before are not closed: what is still being drawn may look into them. They go once nothing does.
-        loader.providers = if (theme == null || id == HEX && shade == Shade.Automatic && HEX !in Paint.painted(saved(context))) emptyList() else listOf(provider(context, theme, shade))
+        val platformDefault = theme == null || id == HEX && shade == Shade.Automatic && HEX !in Paint.painted(saved(context))
+        val selected = theme.takeUnless { platformDefault }
+        if (android.os.Build.VERSION.SDK_INT >= 30) ThemeTables.put(context,selected,shade,KeyLook(context).borders)
+        else LegacyThemeColors.put(selected,shade,KeyLook(context).borders)
         made = from
-    }
-
-    private fun provider(context: Context, theme: Theme, shade: Shade): ResourcesProvider {
-        val day = if (shade == Shade.Dark) theme.night else theme.day
-        val night = if (shade == Shade.Light) theme.day else theme.night
-        val borders = KeyLook(context).borders
-        val table = ThemeTable(context.resources.getResourcePackageName(R.color.page))
-        fun put(id: Int, name: String, colour: (Palette) -> Int) = table.colour(id, name, colour(day), colour(night))
-        put(R.color.page, "page") { it.page }
-        put(R.color.sheet, "sheet") { it.sheet }
-        put(R.color.ink, "ink") { it.ink }
-        put(R.color.quiet, "quiet") { it.quiet }
-        put(R.color.rule, "rule") { it.rule }
-        put(R.color.keyboard, "keyboard") { if (borders) it.keyboard else it.bare }
-        put(R.color.key, "key") { it.key }
-        put(R.color.modifier, "modifier") { it.modifier }
-        put(R.color.emoji_pressed, "emoji_pressed") { it.ink and 0xffffff or 0x38000000 }
-        put(R.color.pressed, "pressed") { it.pressed }
-        put(R.color.accent, "accent") { it.accent }
-        put(R.color.accent_ink, "accent_ink") { it.accentInk }
-        table.flag(R.bool.light_bars, "light_bars", day.light, night.light)
-        val file = Os.memfd_create("theme", 0)
-        try {
-            FileOutputStream(file).write(table.bytes())
-            return ParcelFileDescriptor.dup(file).use { ResourcesProvider.loadFromTable(it, null) }
-        } finally {
-            Os.close(file)
-        }
     }
 
     /** Puts the theme on every screen before it is made. */
@@ -233,6 +200,7 @@ internal fun DressWindow(activity: Activity) {
     LaunchedEffect(page, light) {
         val window = activity.window
         window.setBackgroundDrawable(ColorDrawable(page))
+        if (android.os.Build.VERSION.SDK_INT < 30) { window.statusBarColor=page; window.navigationBarColor=page }
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light
         }

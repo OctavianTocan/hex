@@ -11,7 +11,7 @@ import ly.anoma.hex.R
 /** One fixed-size glyph. Only the parent button owns clicks and accessibility. */
 internal class FinishIcon(context: Context) : ImageView(context) {
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.ink)
+        color = context.hexColor(R.color.ink)
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeWidth = resources.displayMetrics.density * 2f

@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 internal class PanelStatus(context: Context) : TextView(context) {
     private val dp = resources.displayMetrics.density
     private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent)
+        color = context.hexColor(R.color.accent)
         strokeCap = Paint.Cap.ROUND
         style = Paint.Style.STROKE
     }
@@ -33,7 +33,7 @@ internal class PanelStatus(context: Context) : TextView(context) {
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         includeFontPadding = false
         setPaddingRelative((36 * dp).roundToInt(), 0, (6 * dp).roundToInt(), 0)
-        setTextColor(context.getColor(R.color.ink))
+        setTextColor(context.hexColor(R.color.ink))
         useInter(550)
         setSingleLine()
         setAutoSizeTextTypeUniformWithConfiguration(10,15,1,TypedValue.COMPLEX_UNIT_SP)

@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.graphics.Canvas
 import android.graphics.Color
 import android.view.MotionEvent
@@ -33,7 +35,7 @@ internal class PlaneTouch(private val plane: KeyPlaneView) {
     private var stroke: SwipeStroke? = null
     private var strokeKey: KeyCap? = null
     private var swipe: KeyboardEngine.SwipeContext? = null
-    private val trail = SwipeTrail(plane, (plane.ink and 0xFFFFFF) or ((if (plane.ink.isLight()) 0x80 else 0x66) shl 24), context.getColor(R.color.accent), 6 * plane.metrics.density)
+    private val trail = SwipeTrail(plane, (plane.ink and 0xFFFFFF) or ((if (plane.ink.isLight()) 0x80 else 0x66) shl 24), context.hexColor(R.color.accent), 6 * plane.metrics.density)
     fun drawTrail(canvas: Canvas) = trail.draw(canvas)
     private val preview = SwipePreview { plane.post(it) }
 

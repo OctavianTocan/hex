@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.Manifest
 import android.content.ClipDescription
 import android.content.Intent
@@ -99,7 +101,7 @@ internal class AudioAttachmentBar(private val ime: HexKeyboard, private val leav
             }
         }
     }
-    private fun label(id: Int) { addView(TextView(context).apply { useInter(500); textSize = 14f; setText(id); maxLines = 1; gravity = Gravity.CENTER_VERTICAL; setTextColor(context.getColor(R.color.ink)) }, LayoutParams(0, -1, 1f)) }
+    private fun label(id: Int) { addView(TextView(context).apply { useInter(500); textSize = 14f; setText(id); maxLines = 1; gravity = Gravity.CENTER_VERTICAL; setTextColor(context.hexColor(R.color.ink)) }, LayoutParams(0, -1, 1f)) }
     private fun command(action: String) { owner?.let { AudioAttachmentLink.command(context, it, action) } }
     private var discardArmed = 0L
     private var discardForRestart = false

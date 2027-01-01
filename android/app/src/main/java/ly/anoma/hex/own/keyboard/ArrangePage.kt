@@ -38,7 +38,7 @@ internal class ArrangePage(private val context: Context, private val body: Linea
     private fun text(what: Int, size: Float, color: Int) {
         val density = context.resources.displayMetrics.density
         body.addView(TextView(context).apply {
-            setText(what); setTextSize(TypedValue.COMPLEX_UNIT_DIP, size); useInter(500); setTextColor(context.getColor(color))
+            setText(what); setTextSize(TypedValue.COMPLEX_UNIT_DIP, size); useInter(500); setTextColor(context.hexColor(color))
             setPadding((16 * density).roundToInt(), (6 * density).roundToInt(), (16 * density).roundToInt(), (4 * density).roundToInt())
         })
     }
@@ -67,7 +67,7 @@ private class ArrangeGrid<T : Any>(context: Context, tools: List<Pair<T, Boolean
     private val tiles = tools.associate { (tool, _) -> tool to toolTile(context, icon(tool), title(tool)) }
     private val divider = TextView(context).apply {
         setText(R.string.arrange_hidden); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f); useInter(500)
-        setTextColor(context.getColor(R.color.quiet)); setPadding(dp(8), dp(6), dp(8), dp(2))
+        setTextColor(context.hexColor(R.color.quiet)); setPadding(dp(8), dp(6), dp(8), dp(2))
     }
     private val tall = dp(78)
     private var held: T? = null

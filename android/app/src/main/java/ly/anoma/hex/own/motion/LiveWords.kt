@@ -33,7 +33,7 @@ internal class LiveWords(context: Context, private val keys: View, private val m
     }
     private val density = resources.displayMetrics.density
     private val paint = Paint(TextView(context).apply { useInter(500) }.paint).apply { isAntiAlias = true; textSize = 21 * density }
-    private val ink = context.getColor(R.color.ink)
+    private val ink = context.hexColor(R.color.ink)
     private val moves = Moves.of(context)
     private val signal = Heard()
     private val stage = Stage(density)
@@ -53,7 +53,7 @@ internal class LiveWords(context: Context, private val keys: View, private val m
         imageTintList = android.content.res.ColorStateList.valueOf(ink)
         contentDescription = context.getString(R.string.voice_show_keys)
         background = android.graphics.drawable.InsetDrawable(VoiceFace(context, VoiceShape.Scallop,
-            context.getColor(R.color.modifier)), (5 * density).toInt())
+            context.hexColor(R.color.modifier)), (5 * density).toInt())
         setPadding(0,0,0,0)
         scaleType = android.widget.ImageView.ScaleType.CENTER
         setOnClickListener {
@@ -101,7 +101,7 @@ internal class LiveWords(context: Context, private val keys: View, private val m
     private var pace = 1f
     private var fade = 1f
     private var glowOn = true
-    private var accent = context.getColor(R.color.accent)
+    private var accent = context.hexColor(R.color.accent)
     private val still get() = style == 5 || !ValueAnimator.areAnimatorsEnabled()
     private val words = ArrayList<Word>()
     private val leaving = ArrayList<Word>()
@@ -139,7 +139,7 @@ internal class LiveWords(context: Context, private val keys: View, private val m
         pace = moves.liveSpeed / 100f
         fade = moves.liveFade / 100f
         glowOn = moves.liveGlow
-        accent = ColorUtils.blendARGB(ink, context.getColor(R.color.accent), moves.liveTint / 100f)
+        accent = ColorUtils.blendARGB(ink, context.hexColor(R.color.accent), moves.liveTint / 100f)
         paint.textSize = 21 * density * moves.liveSize / 100f
         line = paint.textSize * 31 / 21
         space = paint.measureText(" ")
@@ -159,7 +159,7 @@ internal class LiveWords(context: Context, private val keys: View, private val m
             signal.scale = moves.sceneScale / 100f
             signal.mirror = moves.sceneMirror
             stage.ink = ink
-            stage.accent = if (moves.sceneAccent) context.getColor(R.color.accent) else ink
+            stage.accent = if (moves.sceneAccent) context.hexColor(R.color.accent) else ink
             contentDescription = context.getString(R.string.keyboard_recording)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
             visibility = VISIBLE; alpha = 1f; last = 0L

@@ -27,16 +27,16 @@ internal class RecorderDock(context: Context, private val title: Int, private va
     private val dot = object : View(context) {
         private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas: Canvas) {
-            paint.color=context.getColor(if (paused()) R.color.ink else R.color.recording)
+            paint.color=context.hexColor(if (paused()) R.color.ink else R.color.recording)
             paint.alpha=if (paused()) 130 else 255
             canvas.drawCircle(width / 2f,height / 2f,dp(4).toFloat(),paint)
         }
     }
     private val label = TextView(context).apply {
-        useInter(550);textSize=13f;includeFontPadding=false;setTextColor(context.getColor(R.color.ink));maxLines=1
+        useInter(550);textSize=13f;includeFontPadding=false;setTextColor(context.hexColor(R.color.ink));maxLines=1
     }
     private val time = TextView(context).apply {
-        useInter(450);textSize=12f;fontFeatureSettings="tnum";includeFontPadding=false;setTextColor(context.getColor(R.color.ink));maxLines=1
+        useInter(450);textSize=12f;fontFeatureSettings="tnum";includeFontPadding=false;setTextColor(context.hexColor(R.color.ink));maxLines=1
     }
     private val pauseIcon=ImageView(context)
     private val pauseKey=barKey(context,pauseIcon,VoiceShape.Square) {confirmingUntil=0;pause();refresh()}
@@ -48,7 +48,7 @@ internal class RecorderDock(context: Context, private val title: Int, private va
     private val tick=object:Runnable {override fun run(){refresh();if(isAttachedToWindow)postDelayed(this,250)}}
     init {
         gravity=Gravity.CENTER_VERTICAL;setPadding(dp(9),dp(3),dp(4),dp(3))
-        background=GradientDrawable().apply { setColor(context.getColor(R.color.keyboard));cornerRadius=dp(27).toFloat();setStroke(dp(1),context.getColor(R.color.rule)) }
+        background=GradientDrawable().apply { setColor(context.hexColor(R.color.keyboard));cornerRadius=dp(27).toFloat();setStroke(dp(1),context.hexColor(R.color.rule)) }
         addView(dot,LayoutParams(dp(14),dp(14)))
         addView(LinearLayout(context).apply {orientation=VERTICAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(5),0,dp(5),0);addView(label);addView(time)},LayoutParams(0,dp(48),1f))
         addView(pauseKey,LayoutParams(dp(48),dp(48)))

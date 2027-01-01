@@ -160,7 +160,7 @@ internal class BarRow(context: Context, private val buttons: Map<BarTool, View>,
     private fun paint(tool: BarTool, on: Boolean, name: Int) {
         val button = buttons.getValue(tool)
         fun tint(view: View) {
-            if (view is ImageView) view.imageTintList = ColorStateList.valueOf(context.getColor(if (on) R.color.recording else R.color.ink))
+            if (view is ImageView) view.imageTintList = ColorStateList.valueOf(context.hexColor(if (on) R.color.recording else R.color.ink))
             if (view is ViewGroup) for (i in 0 until view.childCount) tint(view.getChildAt(i))
         }
         tint(button)
@@ -206,7 +206,7 @@ internal const val BAR_ICON_SOLID = 21
 internal fun toolTile(context: Context, icon: Int, title: Int, on: Boolean = false): LinearLayout {
     val density = context.resources.displayMetrics.density
     fun dp(n: Int) = (n * density).roundToInt()
-    fun face(color: Int) = GradientDrawable().apply { cornerRadius = 16 * density; setColor(context.getColor(color)) }
+    fun face(color: Int) = GradientDrawable().apply { cornerRadius = 16 * density; setColor(context.hexColor(color)) }
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(4), dp(4), dp(4), dp(4))
@@ -219,12 +219,12 @@ internal fun toolTile(context: Context, icon: Int, title: Int, on: Boolean = fal
             }
             addView(ImageView(context).apply {
                 setImageResource(KeyLook(context).icon(icon))
-                imageTintList = ColorStateList.valueOf(context.getColor(if (on) R.color.accent_ink else R.color.ink))
+                imageTintList = ColorStateList.valueOf(context.hexColor(if (on) R.color.accent_ink else R.color.ink))
             }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }, LinearLayout.LayoutParams(-1, dp(48)))
         addView(TextView(context).apply {
             setText(title); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); useInter(500); includeFontPadding = false
-            setTextColor(context.getColor(R.color.ink)); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setTextColor(context.hexColor(R.color.ink)); gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(-1, dp(22)))
     }

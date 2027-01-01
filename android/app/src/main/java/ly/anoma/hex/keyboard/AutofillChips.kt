@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.util.Size
@@ -49,13 +51,13 @@ internal class AutofillChips(
         // tinted with the key colour: left out, the service draws its own white pill, and the
         // strip's light dark-mode text on it was unreadable (#2888).
         val chip = ViewStyle.Builder().setBackground(
-            Icon.createWithResource(ime, R.drawable.autofill_chip).setTint(ime.getColor(R.color.key)))
+            Icon.createWithResource(ime, R.drawable.autofill_chip).setTint(ime.hexColor(R.color.key)))
             .build()
         val style = InlineSuggestionUi.newStyleBuilder()
             .setChipStyle(chip)
-            .setTitleStyle(TextViewStyle.Builder().setTextColor(ime.getColor(R.color.ink))
+            .setTitleStyle(TextViewStyle.Builder().setTextColor(ime.hexColor(R.color.ink))
                 .setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f).build())
-            .setSubtitleStyle(TextViewStyle.Builder().setTextColor(ime.getColor(R.color.quiet))
+            .setSubtitleStyle(TextViewStyle.Builder().setTextColor(ime.hexColor(R.color.quiet))
                 .setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f).build())
             .build()
         val spec = InlinePresentationSpec.Builder(Size(widths.first, height), Size(widths.last, height))

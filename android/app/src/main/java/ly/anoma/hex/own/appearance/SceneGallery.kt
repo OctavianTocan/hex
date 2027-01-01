@@ -32,7 +32,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.colorResource
+import ly.anoma.hex.own.hexColorResource as colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -74,7 +74,7 @@ internal fun scenePreviewTime(scene:BackgroundScene,paused:Boolean,speed:Int,onS
 internal fun SceneGallery(selected:BackgroundScene,paused:Boolean,speed:Int,strength:Int,choose:(BackgroundScene)->Unit) {
     val base = colorResource(R.color.keyboard); val accent = colorResource(R.color.accent)
     val context = LocalContext.current
-    val baseInt = context.getColor(R.color.keyboard); val inkInt = context.getColor(R.color.ink); val accentInt = context.getColor(R.color.accent)
+    val baseInt = context.hexColor(R.color.keyboard); val inkInt = context.hexColor(R.color.ink); val accentInt = context.hexColor(R.color.accent)
     Label(stringResource(R.string.scene_gallery), size = 17, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
     Label(stringResource(R.string.scene_description),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
     val reason=SceneMotionSetting.reason(context)

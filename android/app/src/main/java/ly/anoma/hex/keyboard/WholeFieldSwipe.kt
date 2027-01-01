@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexLightBars
+
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
@@ -28,7 +30,7 @@ internal class WholeFieldSwipe(private val plane: KeyPlaneView, private val key:
     }
     fun draw(canvas: Canvas) {
         key.getDrawingRect(at); plane.offsetDescendantRectToMyCoords(key,at)
-        val red = if (plane.resources.getBoolean(R.bool.light_bars)) 0xffb3261e.toInt() else 0xfff2b8b5.toInt()
+        val red = if (plane.context.hexLightBars()) 0xffb3261e.toInt() else 0xfff2b8b5.toInt()
         val x = at.exactCenterX(); val y = at.exactCenterY(); val top = travel.top
         paint.style = Paint.Style.STROKE; paint.strokeCap = Paint.Cap.ROUND; paint.strokeWidth = 9*d
         paint.color = plane.caps.paints.popup; canvas.drawLine(x,top,x,y,paint)

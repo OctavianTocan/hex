@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -40,7 +42,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     }.apply { contentDescription = context.getString(R.string.keyboard_finish_dictation) }
     private val label = TextView(context).apply {
         useInter(500); textSize = 12f; includeFontPadding = false; gravity = Gravity.CENTER
-        setTextColor(context.getColor(R.color.ink)); isSingleLine = true; ellipsize = TextUtils.TruncateAt.START
+        setTextColor(context.hexColor(R.color.ink)); isSingleLine = true; ellipsize = TextUtils.TruncateAt.START
         setPadding(dp(6), 0, dp(6), 0)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
     }
@@ -54,7 +56,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         addView(done, LinearLayout.LayoutParams(dp(48), -1))
     }
     private val activeSurface = FrameLayout(context).apply {
-        background = GradientDrawable().apply { setColor(context.getColor(R.color.key)); cornerRadius = dp(26).toFloat() }
+        background = GradientDrawable().apply { setColor(context.hexColor(R.color.key)); cornerRadius = dp(26).toFloat() }
         clipToOutline = true
         scope.corner = dp(26).toFloat()
         addView(scope, LayoutParams(-1, -1))

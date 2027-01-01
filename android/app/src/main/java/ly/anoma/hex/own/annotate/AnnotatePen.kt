@@ -58,8 +58,8 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
     private val penIcon=ImageView(context).apply {setImageResource(R.drawable.ic_own_annotate)}
     private val pen=barKey(context,penIcon,VoiceShape.Scallop) {out(sheet.ink==null)}
     private fun label(action:()->Unit)=TextView(context).apply {
-        useInter(550);textSize=13f;includeFontPadding=false;setTextColor(context.getColor(R.color.ink));gravity=Gravity.CENTER;minHeight=dp(44)
-        background=GradientDrawable().apply{setColor(context.getColor(R.color.key));cornerRadius=dp(16).toFloat()}
+        useInter(550);textSize=13f;includeFontPadding=false;setTextColor(context.hexColor(R.color.ink));gravity=Gravity.CENTER;minHeight=dp(44)
+        background=GradientDrawable().apply{setColor(context.hexColor(R.color.key));cornerRadius=dp(16).toFloat()}
         setPadding(dp(6),0,dp(6),0);isFocusable=true;setOnClickListener{action()}
     }
     private val mode=label {val current=look.style;look.style=current.copy(mode=InkMode.entries[(current.mode.ordinal+1)%InkMode.entries.size]);choices()}
@@ -69,9 +69,9 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
     private val clear=barKey(context,ImageView(context).apply{setImageResource(R.drawable.ic_delete)},VoiceShape.Square){sheet.ink?.clear()}.apply{contentDescription=context.getString(R.string.annotate_clear_canvas)}
     private val subtitles=label { look.subtitles=!look.subtitles;told.subtitles(look.subtitles);caption("");choices() }
     private val caption=TextView(context).apply {
-        useInter(500);textSize=14f;includeFontPadding=false;setTextColor(context.getColor(R.color.ink));maxLines=3;ellipsize=TextUtils.TruncateAt.END
+        useInter(500);textSize=14f;includeFontPadding=false;setTextColor(context.hexColor(R.color.ink));maxLines=3;ellipsize=TextUtils.TruncateAt.END
         setPadding(dp(12),dp(8),dp(12),dp(8));accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
-        background=GradientDrawable().apply{setColor(context.getColor(R.color.key));cornerRadius=dp(16).toFloat()};visibility=View.GONE
+        background=GradientDrawable().apply{setColor(context.hexColor(R.color.key));cornerRadius=dp(16).toFloat()};visibility=View.GONE
     }
     private val options=LinearLayout(context).apply {
         gravity=Gravity.CENTER_VERTICAL;setPadding(dp(4),dp(2),dp(4),dp(2))
@@ -84,7 +84,7 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
         addView(subtitles,LinearLayout.LayoutParams(0,dp(44),1f).apply{marginStart=dp(4);marginEnd=dp(4)})
     }
     private val pill=RecordingHandle(context,::move).apply {
-        orientation=LinearLayout.VERTICAL;background=GradientDrawable().apply{setColor(context.getColor(R.color.keyboard));cornerRadius=dp(26).toFloat();setStroke(dp(1),context.getColor(R.color.rule))}
+        orientation=LinearLayout.VERTICAL;background=GradientDrawable().apply{setColor(context.hexColor(R.color.keyboard));cornerRadius=dp(26).toFloat();setStroke(dp(1),context.hexColor(R.color.rule))}
         addView(dock,LinearLayout.LayoutParams(-1,-2));addView(tools,LinearLayout.LayoutParams(-1,-2));addView(options,LinearLayout.LayoutParams(-1,-2))
         addView(caption,LinearLayout.LayoutParams(-1,-2).apply{setMargins(dp(5),dp(3),dp(5),dp(5))})
     }
@@ -128,7 +128,7 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
         widthPick.text="${style.thickness}dp";widthPick.contentDescription=context.getString(R.string.annotate_thickness)+": "+widthPick.text
         subtitles.setText(if(look.subtitles)R.string.annotate_subtitles_on else R.string.annotate_subtitles_off)
         pen.contentDescription=context.getString(if(sheet.ink!=null)R.string.annotate_pen_away else R.string.annotate_pen)
-        pen.isEnabled=!told.paused();pen.alpha=if(pen.isEnabled)1f else .45f;penIcon.imageTintList=ColorStateList.valueOf(if(sheet.ink!=null)context.getColor(R.color.recording)else context.getColor(R.color.ink))
+        pen.isEnabled=!told.paused();pen.alpha=if(pen.isEnabled)1f else .45f;penIcon.imageTintList=ColorStateList.valueOf(if(sheet.ink!=null)context.hexColor(R.color.recording)else context.hexColor(R.color.ink))
     }
     private fun out(now:Boolean){
         val keep=now&&!told.paused()

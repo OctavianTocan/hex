@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.own.hexColor
+
 import android.content.Context
 import android.graphics.Color
 import android.view.inputmethod.EditorInfo
@@ -85,23 +87,23 @@ internal class KeyPaints(context: Context, val color: KeyColor) {
     val intensity = look.intensity
     val google = look.icons == ly.anoma.hex.own.Icons.Google
     fun icon(drawable: Int) = look.icon(drawable)
-    val ink = set?.ink ?: context.getColor(R.color.ink)
-    val quiet = set?.quiet ?: context.getColor(R.color.quiet)
-    val key = Backdrop.cap(look, set?.keyFill ?: context.getColor(R.color.key), ink, quiet)
+    val ink = set?.ink ?: context.hexColor(R.color.ink)
+    val quiet = set?.quiet ?: context.hexColor(R.color.quiet)
+    val key = Backdrop.cap(look, set?.keyFill ?: context.hexColor(R.color.key), ink, quiet)
     /** Shift, delete, ?123, enter and the other special keys: one colour with the letters under a theme, as on iPhone. */
-    val modifier = Backdrop.cap(look, set?.keyFill ?: context.getColor(R.color.modifier), ink, quiet)
-    val pressed = set?.keyPressedFill ?: context.getColor(R.color.pressed)
+    val modifier = Backdrop.cap(look, set?.keyFill ?: context.hexColor(R.color.modifier), ink, quiet)
+    val pressed = set?.keyPressedFill ?: context.hexColor(R.color.pressed)
     /** What stands on a special key: Gboard draws it softer than its letters. */
     val modifierInk = if (gboard && modifier != key) quiet else ink
-    private val base = context.getColor(R.color.keyboard)
+    private val base = context.hexColor(R.color.keyboard)
     val letterInk = if (borders) ink else legibleOnKeyboard(base, ink)
     val hintInk = if (borders) quiet else legibleOnKeyboard(base, quiet)
     val plainModifierInk = if (borders) modifierInk else legibleOnKeyboard(base, modifierInk)
-    val popup = set?.bubbleFill ?: context.getColor(if (gboard) R.color.key else R.color.sheet)
-    val popupRim = set?.functionHeldFill ?: context.getColor(R.color.modifier)
+    val popup = set?.bubbleFill ?: context.hexColor(if (gboard) R.color.key else R.color.sheet)
+    val popupRim = set?.functionHeldFill ?: context.hexColor(R.color.modifier)
     /** A held key's chosen option: Automatic inverts it; a theme puts it on a lighter square, as on iPhone. */
-    val choice = set?.accentSelectFill ?: context.getColor(if (gboard) R.color.accent else R.color.ink)
-    val choiceInk = set?.ink ?: context.getColor(if (gboard) R.color.accent_ink else R.color.page)
+    val choice = set?.accentSelectFill ?: context.hexColor(if (gboard) R.color.accent else R.color.ink)
+    val choiceInk = set?.ink ?: context.hexColor(if (gboard) R.color.accent_ink else R.color.page)
     /** Enter in a field whose action is Send, Go, Search or Done (iPhone Hex's action keys): the theme's action
      * colour under a white symbol. Null for Automatic, whose enter key stays a special key. */
     fun action(editorAction: Int): Int? = when {
@@ -111,8 +113,8 @@ internal class KeyPaints(context: Context, val color: KeyColor) {
     }
     val actionPressed get() = set?.actionPressedFill ?: accent?.let { ColorUtils.blendARGB(it, ink, 0.18f) } ?: pressed
     /** With one of [Themes] on, Automatic's Enter key has its accent. */
-    private val accent = if (set == null && Themes.worn(context)) context.getColor(R.color.accent) else null
-    val actionInk = if (accent != null) context.getColor(R.color.accent_ink) else Color.WHITE
+    private val accent = if (set == null && Themes.worn(context)) context.hexColor(R.color.accent) else null
+    val actionInk = if (accent != null) context.hexColor(R.color.accent_ink) else Color.WHITE
     /** Without keycaps: a pressed letter, then the space bar and the space bar pressed. */
     val bareFill = floatArrayOf(0.12f, if (ColorUtils.calculateLuminance(letterInk) > 0.5) 0.16f else 0.10f, 0.3f)
         .map { ColorUtils.setAlphaComponent(letterInk, (it * 255).toInt()) }

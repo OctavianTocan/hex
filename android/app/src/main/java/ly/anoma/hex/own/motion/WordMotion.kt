@@ -334,7 +334,7 @@ internal class WordShow(context: Context) : LinearLayout(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         dress(); put(STEPS.last())
     }
-    fun dress() = words.forEach { it.setTextColor(context.getColor(R.color.ink)) }
+    fun dress() = words.forEach { it.setTextColor(context.hexColor(R.color.ink)) }
     private fun put(line: List<String>) { motion.before(); line.forEachIndexed { i, text -> words[i].text = text }; motion.after() }
     /** Only while its page is seen. A window that goes away hides first. */
     override fun onWindowVisibilityChanged(visibility: Int) {
