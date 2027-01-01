@@ -262,7 +262,7 @@ internal fun ThumbPage(typing: TypingPreferences, revision: Int) {
                 if (picking) Dialog(onDismissRequest = { picking = false }) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                         Card {
-                            for (letter in fit.layout.letters.sorted()) ChoiceRow(letter.uppercaseChar().toString(),selected = letter == selected) {
+                            for (letter in fit.layout.letters.toList().sorted()) ChoiceRow(letter.uppercaseChar().toString(),selected = letter == selected) {
                                 selected = letter
                                 picking = false
                             }

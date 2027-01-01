@@ -157,7 +157,7 @@ private fun ThemePreview(activity: Activity, typing: TypingPreferences,look:KeyL
             Action(stringResource(R.string.own_replay)) { replay++ }
             if(editor.text.isNotEmpty()) Action(stringResource(R.string.home_clear)) { replay=0;editor=PreviewEditor();pressed=null }
         }
-        Box(Modifier.width(previewWidth).padding(horizontal=6.dp,bottom=8.dp)) {
+        Box(Modifier.width(previewWidth).padding(start=6.dp,end=6.dp,bottom=8.dp)) {
             KeyPicture(look,sample,look.sideKey,look.voiceKey,typing.numberRow,look.hand,typing,pressed,replay,
                 appearance,editor=editor)
         }

@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import ly.anoma.hex.*
+import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.ReadBar
 
 /** Read-aloud uses its own appearance, and the sample is synthetic. Only an explicit
@@ -68,7 +69,7 @@ internal fun ReadAppearancePage(models: () -> Unit) {
         }
     }
     Card {
-        Percent(R.string.read_text_size,look.size,ReadLook.TEXT_SIZE,{set(look.copy(size=it))})
+        Percent(R.string.read_text_size,look.size,ReadLook.TEXT_SIZE,{set(look.copy(size=it))},done={})
     }
     Card {
         Entry(stringResource(R.string.read_models),stringResource(R.string.read_models_note),action=models)

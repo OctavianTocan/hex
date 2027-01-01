@@ -951,7 +951,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val availableRoom=(ordinaryRoom-extraRoom).coerceAtLeast(0)
         val cell=minOf(wanted,if(steadyRoom>=minCell)minOf(steadyRoom,availableRoom)else availableRoom)
         val companion=!companionSuppressed&&idle&&!compact&&!choosing&&!spoken&&!chips&&!undo&&!noted&&picture==null&&fresh==null&&
-            wide>=dp(260)&&cell>=minCell&&this.look.typingBuddy!=ly.anoma.hex.own.TypingBuddy.Off&&!look.buddyMicActive&&ime.engine.companionField()
+            wide>=dp(260)&&cell>=minCell&&this.look.typingBuddy!=ly.anoma.hex.own.TypingBuddy.Off&&!this.look.buddyMicActive&&ime.engine.companionField()
         if(companion&&buddyRest.layoutParams.width!=cell)buddyRest.layoutParams=buddyRest.layoutParams.apply{width=cell}
         buddyRest.visibility=if(companion)VISIBLE else GONE
         toolsKey.visibility = if (lead) VISIBLE else GONE

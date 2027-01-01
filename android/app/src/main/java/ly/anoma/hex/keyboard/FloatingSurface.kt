@@ -55,7 +55,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
             (this as ViewGroup).getChildAt(0).background=VoiceFace(context,shape,color(colorId),if(strong)VoiceFace.STRONG else VoiceFace.SOFT,color(R.color.ink))
             icon.imageTintList=ColorStateList.valueOf(color(R.color.ink))
         }
-    private val mic = control(PhoneGlyphView(context,R.drawable.ic_own_dictate), VoiceShape.Scallop, R.color.modifier) {
+    private val mic: View = control(PhoneGlyphView(context,R.drawable.ic_own_dictate), VoiceShape.Scallop, R.color.modifier) {
         idleVisual.engage();actions?.mic?.invoke();if(phase==SpeechPhase.Idle)idleVisual.release()
     }.apply { contentDescription = context.getString(R.string.floating_mic_action); tooltipText = contentDescription }
     private val cancel = control(PhoneGlyphView(context,R.drawable.ic_cancel), VoiceShape.Scallop, R.color.modifier) {
@@ -66,7 +66,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     }.apply{contentDescription=context.getString(R.string.own_hide_keys);visibility=View.GONE}
     private val micBuddy = ly.anoma.hex.own.BuddyMicrophoneView(context)
     private val finishBuddy = ly.anoma.hex.own.BuddyMicrophoneView(context)
-    private val idleVisual by lazy { IdleBubble(this){scale->
+    private val idleVisual: IdleBubble by lazy { IdleBubble(this){scale->
         val body=mic as ViewGroup
         for(i in 0 until body.childCount){body.getChildAt(i).scaleX=scale;body.getChildAt(i).scaleY=scale}
     } }

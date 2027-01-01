@@ -80,7 +80,7 @@ private fun cookie(size: Float) = Path().apply {
 internal class WaveButton(context: Context) : View(context) {
     private val high = dp(56f)
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = KeyLook(context).font.typeface(resources, 600)
+        typeface = KeyLook(context).font.typeface(context, 600)
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
         textAlign = Paint.Align.CENTER
     }
