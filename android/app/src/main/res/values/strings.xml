@@ -600,4 +600,6 @@
     <string name="phone_rounded_top">Rounded keyboard top</string>
     <string name="phone_emoji_search_first">Emoji search above results</string>
     <string name="phone_emoji_search_first_note">When searching for emoji, put the live results just above the letter keys.</string>
+    <string name="lean_typing_missing">Offline typing files not installed</string>
+    <string name="lean_typing_missing_detail">Basic typing works without these files. Predictions and corrections for these choices become available once the files are installed.</string>
 </resources>

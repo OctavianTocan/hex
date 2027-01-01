@@ -26,26 +26,26 @@ for name,digest in {
 }.items():assert hashlib.sha256((assets/'licenses'/name).read_bytes()).hexdigest()==digest
 src=root/'android/app/src/main/java/ly/anoma/hex'
 a=(src/'own/prediction/PhraseAssets.kt').read_text();s=(src/'own/prediction/Sentence.kt').read_text()
+d=(src/'own/prediction/LeanData.kt').read_text();t=(src/'own/prediction/LeanTyping.kt').read_text()
 checks=[
- 'val OPTIONAL=setOf("de","fr","pt")' in a and 'if(language in setOf("en","es"))return Source(context)' in a,
- 'if(group.all{it.name in bundled})Source(context)' in a and 'else privateGroup(context,language,group)?.let{Source(context,it)}' in a,
- 'members.all{pin->verified(files.getValue(pin.name),pin)}' in a,
- 'hash.digest().joinToString(""){"%02x".format(it)}==pin.sha' in a and 'file.length()!=pin.bytes' in a,
- 'stream.channel.map(FileChannel.MapMode.READ_ONLY,asset.startOffset,asset.length)' in a,
- 'it.channel.map(FileChannel.MapMode.READ_ONLY,0,file.length())' in a,
+ 'if(language in Sentence.KNOWN)LeanData.source(context,"phrase-$language")' in a,
+ 'if(bundled(app,group))Source(app,group,false)' in d and 'else if(group.files.all{verified(file(app,group,it),it,false)})Source(app,group,true) else null' in d,
+ 'group.files.all{verified(file(context,group,it),it,true)}' in d,
+ 'hex(digest.digest())==pin.sha' in d and 'file.length()!=pin.bytes' in d,
+ 'it.channel.map(FileChannel.MapMode.READ_ONLY,fd.startOffset,fd.declaredLength)' in d,
+ 'it.channel.map(FileChannel.MapMode.READ_ONLY,0,pin.bytes)' in d,
  'private val phraseAssets by lazy { PhraseAssets.source(context,model.language) }' in s,
  'source.map("dialog-${model.language}.bin")' in s and 'source.map("context-${model.language}.bin")' in s,
  all(x in s for x in ('it.bytes("phrases-${model.language}.dat")','source.bytes("rank-${model.language}.bin")',
   'source.bytes("wide-${model.language}.bin")','source.bytes("memory-${model.language}.bin")',
   'it.bytes("memory-${model.language}.bin")','it.open("start-${model.language}.tsv")')),
- 'val primary=typingLayout(TypingPreferences(context).pinnedLayout,SpeechPreferences(context).spoken)?.layoutCode' in a,
- 'val second=TwoLanguages.second(context,primary)' in a and 'listOfNotNull(primary,second).filter{it in OPTIONAL}' in a,
- 'chosen.all{language->privateGroup(context,language,pins(context).getValue(language))!=null}&&chosen==selected(context)' in a,
- 'if(language !in selected(context))return false' in a,
- 'written!=pin.bytes||!verified(part,pin)||language !in selected(context)' in a,
- 'Files.move(part.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)' in a,
- 'chosen==selected(context)&&readyForSlim(context)' in a,
- not any(x in a for x in ('URLConnection','https://','ModelStore(','download(')),
+ 'val primary=typingLayout(TypingPreferences(context).pinnedLayout,speech.spoken)?.layoutCode' in t,
+ 'TwoLanguages.second(context,primary)' in t and 'LeanTyping.selectedLanguages(context).filter{it in Sentence.KNOWN}' in a,
+ 'languages.all{LeanData.retained(context,"phrase-$it")}&&languages==selected(context)' in a,
+ 'language in selected(context)' in a and 'if(!stillWanted())return false' in d,
+ 'written!=pin.bytes||!verified(tmp,pin,true)||!stillWanted()' in d,
+ 'Files.move(tmp.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)' in d,
+ not any(x in (a+d) for x in ('URLConnection','https://','ModelStore(','download(')),
  'R.string.own_futo' in (src/'own/settings/TypingPages.kt').read_text(),
 ]
 assert all(checks),[i+1 for i,c in enumerate(checks)if not c]

@@ -26,7 +26,7 @@ class Thinker : Service() {
     private fun pair(handle: Long, language: String, prompt: ByteArray): IntArray? {
         if (language !in Sentence.KNOWN) return null
         val map = projection?.takeIf { it.first == language }?.second ?: run {
-            val model = TypingModel.sharedAsset(assets, language)
+            val model = LeanTyping.available(this, language) ?: return null
             WordProjection.build(model) { words ->
                 Language.Native.starts(handle, words.joinToString("\n").toByteArray())
             }?.also { projection = language to it }

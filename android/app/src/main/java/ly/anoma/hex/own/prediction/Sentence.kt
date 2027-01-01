@@ -421,11 +421,11 @@ internal class Sentence(private val context: Context, private val net: SentenceN
             if (model.sentence != null) return model
             val app = context.applicationContext
             if (model.language != "en") { model.sentence = Sentence(app, null, emptyList(), model); return model }
-            val assets = app.assets
             worker.execute {
                 if (model.sentence == null) runCatching {
-                    model.sentence = Sentence(app, SentenceNet(assets.open("nets/sentence.f16").use { it.readBytes() }),
-                        assets.open("nets/sentence.txt").bufferedReader().readLines().filter { it.isNotEmpty() }, model)
+                    val source=LeanData.source(app,"shared-sentence")
+                    model.sentence = if(source==null)Sentence(app,null,emptyList(),model) else Sentence(app,SentenceNet(source.bytes("nets/sentence.f16")),
+                        source.open("nets/sentence.txt").bufferedReader().use{it.readLines().filter(String::isNotEmpty)},model)
                 }
             }
             return model
@@ -439,11 +439,13 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         fun letterNet() = letters
         fun loadSwipeNet(context: Context) {
             if (swipe != null) return
-            val assets = context.applicationContext.assets
+            val app = context.applicationContext
             worker.execute {
                 if (swipe == null) runCatching {
-                    letters = LetterNet(assets.open("nets/letters.f16").use { it.readBytes() })
-                    swipe = SwipeNet(assets.open("nets/swipe.f16").use { it.readBytes() })
+                    val source=LeanData.source(app,"shared-swipe")?:return@runCatching
+                    val nextLetters=LetterNet(source.bytes("nets/letters.f16"))
+                    val nextSwipe=SwipeNet(source.bytes("nets/swipe.f16"))
+                    letters=nextLetters;swipe=nextSwipe
                 }
             }
         }

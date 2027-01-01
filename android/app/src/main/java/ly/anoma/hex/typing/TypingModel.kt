@@ -466,6 +466,13 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         /** Process-shared read-only asset model, so the keyboard and SpeechModel share one mapping of en.hextm. */
         @Synchronized fun sharedAsset(assets: AssetManager, language: String): TypingModel =
             sharedAssets.getOrPut(language) { asset(assets, language) }
+        /** The immutable downloaded group uses the same HXTM reader and
+         * safety list. A different group identity never reuses a stale mapping. */
+        @Synchronized fun sharedPrivate(language:String,identity:String,read:(String)->ByteBuffer,has:(String)->Boolean,list:()->Reader):TypingModel =
+            sharedAssets.getOrPut("$language:$identity") {
+                fun optional(suffix:String)= "$language.$suffix".takeIf(has)?.let(read)?.order(ByteOrder.LITTLE_ENDIAN)
+                list().use { open(read("$language.hextm").order(ByteOrder.LITTLE_ENDIAN),language,optional("valid"),it,optional("capitals"),optional("spellings")) }
+            }
         private fun mapped(channel: FileChannel, offset: Long, size: Long): ByteBuffer {
             require(size in 1L..32_000_000L)
             return channel.map(FileChannel.MapMode.READ_ONLY, offset, size).order(ByteOrder.LITTLE_ENDIAN)

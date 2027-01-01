@@ -79,6 +79,7 @@ internal fun WritingPage(speech: () -> Unit, predictions: () -> Unit, grammar: (
     else stringResource(R.string.using_model, usableVoice?.second?.name ?: phone)
     task(R.string.read_models, R.string.voices_note, readLanguageName + " · " + voiceStatus, reading)
     Heading(R.string.read_model_group_typing)
+    LeanTypingReadiness()
     val layout = ly.anoma.hex.speech.typingLayout(ly.anoma.hex.typing.TypingPreferences(context).pinnedLayout, preferences.spoken)
     val prediction = when {
         !Sentence.useDownload(context) || layout?.layoutCode !in Sentence.KNOWN || words != State.Ready ||

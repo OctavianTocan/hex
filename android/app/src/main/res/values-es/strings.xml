@@ -520,4 +520,6 @@
     <string name="words_used_theirs">se usaron las del archivo para %1$d</string>
     <string name="words_write_hint">Qué escribir</string>
     <string name="words_yours">Tuyas: %1$s</string>
+    <string name="lean_typing_missing">Archivos de escritura sin conexión sin instalar</string>
+    <string name="lean_typing_missing_detail">La escritura básica funciona sin estos archivos. Las predicciones y correcciones de estas opciones estarán disponibles cuando se instalen.</string>
 </resources>

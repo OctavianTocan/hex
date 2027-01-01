@@ -310,7 +310,9 @@ internal fun PhrasePage(downloads: () -> Unit, models: () -> Unit) {
         val response = kotlinx.coroutines.CompletableDeferred<String?>()
         try {
             withContext(Dispatchers.Default) {
-                val model = Sentence.join(context, TypingModel.sharedAsset(context.assets, "en"))
+                val dictionary=LeanTyping.available(context,"en")
+                if(dictionary==null){response.complete(null);return@withContext}
+                val model = Sentence.join(context, dictionary)
                 repeat(40) { if (model.sentence == null) delay(50) }
                 model.sentence?.predict(start, moves.phraseLength, moves.phraseThreshold, false, choice, { response.isActive }) {
                     response.complete(it)

@@ -262,7 +262,7 @@ internal object SpeechModel {
 
     /** English's typing model, shared with the keyboard when both run in the same process, for [SentenceEnds]. */
     private fun lowercaseEnglish(app: Context, word: String): Boolean {
-        val model = TypingModel.sharedAsset(app.assets, "en")
+        val model = ly.anoma.hex.own.LeanTyping.available(app,"en")?:return false
         return model.index(word) >= 0 && (model.capitals?.percent(word) ?: -1) < 0 && model.spellings?.of(word) == null
     }
 

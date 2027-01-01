@@ -361,7 +361,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
 
         /** The fixes the person asked for, read once what was saved is loaded. Not on the main thread. */
         fun always(context: Context): List<Pair<String, String>> {
-            for (language in Spelling.JUDGED) join(context, TypingModel.sharedAsset(context.assets, language))
+            for (language in Spelling.JUDGED) LeanTyping.available(context,language)?.let{join(context,it)}
             return writer.submit(java.util.concurrent.Callable {
                 models.values.flatMap { it.habits?.settled().orEmpty() }.distinct().sortedBy { it.first }
             }).get()

@@ -34,7 +34,10 @@ class SpellService : SpellCheckerService() {
                 val main = locale.orEmpty().substringBefore('_').substringBefore('-').lowercase()
                 if (main !in Spelling.JUDGED) return false
                 val second = TwoLanguages.second(context, main)?.takeIf { it in Spelling.JUDGED && it != main }
-                models = listOfNotNull(main, second).map { TypingModel.sharedAsset(context.assets, it) }
+                val chosen=listOfNotNull(main,second)
+                val available=chosen.mapNotNull{LeanTyping.available(context,it)}
+                if(available.size!=chosen.size)return false
+                models=available
             }
             val now = android.os.SystemClock.elapsedRealtime()
             if (words.isEmpty() || now - read > FRESH_MS) {
