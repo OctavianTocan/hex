@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Annotate (own/annotate): pictures of the screen, each time only after Android's own question and while its notification
          shows, and a pen over the other apps, which the person allows on Android's own page. -->
@@ -108,6 +109,15 @@
         </service>
         <!-- The language models run in a process of their own, there only while one is loaded (own/writing/Thinker.kt). -->
         <service android:name=".own.Thinker" android:exported="false" android:process=":models" />
+        <!-- A user-summoned, non-recording system-wide overlay with a visible Hide notification. -->
+        <service android:name=".own.AnywhereService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User explicitly summons a draggable keyboard shortcut menu with a visible hide action; no screen or microphone capture in this service." />
+        </service>
+        <service android:name=".own.AnywhereTile" android:exported="true" android:label="@string/anywhere_title" android:icon="@drawable/hex_mark" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <activity android:name=".own.AnywherePermissionActivity" android:exported="false" android:theme="@style/HexApp" android:excludeFromRecents="true" />
+        <activity android:name=".own.AnywhereScratchpadActivity" android:exported="false" android:theme="@style/HexSheet" android:taskAffinity="" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density|fontScale" />
         <!-- A visible editor reader uses a short-lived navigation-bound playback authorization, never recording. -->
         <service android:name=".own.PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".own.AudioAttachmentService" android:exported="false" android:foregroundServiceType="microphone" />

@@ -53,13 +53,15 @@ class AnnotateActivity : ComponentActivity() {
     private var over by mutableStateOf(false)
     private var refused by mutableIntStateOf(0)
     private var app: String? = null
+    private var anywhere=false
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ask(again = true) }
     private val screen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
         val consent = answer.data
         if (answer.resultCode != RESULT_OK || consent == null) { refused = R.string.annotate_no_screen; return@registerForActivityResult }
+        if(anywhere){AnywhereDock.mark(this,AnywhereAction.Annotate);AnywhereLink.pending()}
         runCatching {
             startForegroundService(Intent(this, AnnotateService::class.java).setAction(AnnotateService.START).putExtra(AnnotateService.CONSENT, consent).putExtra(AnnotateService.APP, app))
-        }.onSuccess { moveTaskToBack(true) }.onFailure { refused = R.string.meeting_not_started }
+        }.onSuccess { if(anywhere){anywhere=false;AnywhereLink.panel(this,false)};moveTaskToBack(true) }.onFailure { refused = R.string.meeting_not_started }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,17 +70,22 @@ class AnnotateActivity : ComponentActivity() {
         shown = savedInstanceState?.getString("shown")
         over = savedInstanceState?.getBoolean("over") == true
         app = savedInstanceState?.getString("app")
+        anywhere=savedInstanceState?.getBoolean("anywhere")==true
         setContent { HexTheme { Screen() } }
         if (savedInstanceState == null) act(intent)
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); act(intent) }
-    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("shown", shown); out.putBoolean("over", over); out.putString("app", app) }
+    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putString("shown", shown); out.putBoolean("over", over); out.putString("app", app);out.putBoolean("anywhere",anywhere) }
+    override fun onStart(){super.onStart();if(anywhere)AnywhereLink.panel(this,true)}
+    override fun onStop(){AnywhereLink.panel(this,false);super.onStop()}
+    override fun onDestroy(){AnywhereLink.panel(this,false);super.onDestroy()}
     override fun onResume() { super.onResume(); if (over && Settings.canDrawOverlays(this)) { over = false; ask() } }
 
     private fun act(intent: Intent) {
         when (intent.action) {
             // Coming back to this screen from the recent apps brings the old intent along: that is no tap.
             START -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+                anywhere=intent.getBooleanExtra(AnywhereService.FROM,false);if(anywhere)AnywhereLink.panel(this,true)
                 app = intent.getStringExtra(APP)?.let { name -> runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString() }.getOrNull() }
                 ask()
             }

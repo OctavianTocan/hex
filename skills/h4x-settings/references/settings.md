@@ -177,6 +177,14 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `recorder.compact_width` | 124 to 184 dp | `136` |  |
 | `recorder.opacity` | 65 to 100 percent | `100` |  |
 
+## [anywhere]
+
+| Setting | Takes | Usual | Notes |
+|---|---|---|---|
+| `anywhere.size` | 100 to 200 percent | `135` |  |
+| `anywhere.opacity` | 65 to 100 percent | `100` |  |
+| `anywhere.shortcuts` | a list, in order, of `"annotate"`, `"meeting"`, `"audio"`, `"dictate"`, `"keyboard"`. What is left out is hidden |  |  |
+
 ## [look]
 
 | Setting | Takes | Usual | Notes |

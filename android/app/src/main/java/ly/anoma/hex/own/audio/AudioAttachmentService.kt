@@ -36,6 +36,7 @@ class AudioAttachmentService : Service() {
     private var index = 0
     private val parts = mutableListOf<File>()
     private var dock: RecordingOverlay? = null
+    private var anywhereDock=false
     private var retryDockAt = 0L
     private var finishing = false
     private var began = 0L
@@ -86,10 +87,10 @@ class AudioAttachmentService : Service() {
         }
         if (dock?.showing == true || SystemClock.elapsedRealtime() < retryDockAt) return
         retryDockAt = SystemClock.elapsedRealtime() + 5000
-        dock = runCatching { RecordingOverlay(this) { context ->
+        dock = runCatching { RecordingOverlay(this,AnywhereAction.Audio,anywhereDock) { context ->
             RecorderDock(context, R.string.audio_attachment, ::elapsed, { clock?.state == CaptureClock.State.Paused },
                 { if (clock?.state == CaptureClock.State.Paused) resume() else pause() }, ::finish, ::discard)
-        }.also { it.open() } }.getOrNull()
+        }.also { it.open();anywhereDock=it.fromAnywhere } }.getOrNull()
     }
     private fun openPart(): Boolean {
         val owner = id ?: return false

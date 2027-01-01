@@ -483,6 +483,7 @@ class HexKeyboard : InputMethodService() {
     }
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        ly.anoma.hex.own.AnywhereLink.editor(this)
         view?.stand()
         annotated?.look()
         main.removeCallbacks(resumeTyping)
@@ -666,6 +667,9 @@ class HexKeyboard : InputMethodService() {
         // Typing or another notice since then means the keys are wanted.
         main.postDelayed({ if (view?.shownNotice === note) { view?.notice(null); giveBack() } else borrowed = false }, REWRITTEN_NOTICE_MS)
     }
+    internal fun anywhereReady()=isInputViewShown&&currentInputConnection!=null&&engine.mayReadAloud&&!engine.exerciseField&&capture.phase==SpeechPhase.Idle&&capture.canStart&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
+    internal fun anywhereRecording()=capture.phase!=SpeechPhase.Idle
+    internal fun anywhereRefresh(){view?.refreshFloating()}
     internal fun beginSpeech(command: ((String, Int) -> Unit)? = null): Boolean {
         if (ly.anoma.hex.own.AudioAttachmentLink.busy) {
             view?.status(capture.phase, getString(R.string.audio_busy), true); return false
@@ -814,6 +818,7 @@ class HexKeyboard : InputMethodService() {
     }
     private var feedbackPhase = SpeechPhase.Idle
     private fun showStatus(phase: SpeechPhase, note: String?) {
+        main.post{if(capture.phase==phase)ly.anoma.hex.own.AnywhereLink.phase(this,phase)}
         cue(feedbackPhase, phase)
         feedbackPhase = phase
         if (phase == SpeechPhase.Idle) instructing = false
@@ -970,6 +975,7 @@ class HexKeyboard : InputMethodService() {
      * kept to offer, never typed into another field. Either way the microphone closes now. A kept dictation the strip
      * already offered goes with this showing. */
     private fun leaveEditor(fieldGone: Boolean) {
+        ly.anoma.hex.own.AnywhereLink.leave(this)
         Updates.leftKeyboard()
         view?.updateOffer(null)
         view?.clearPreviews()
@@ -1006,6 +1012,7 @@ class HexKeyboard : InputMethodService() {
         if (level >= TRIM_MEMORY_BACKGROUND || level in TRIM_MEMORY_RUNNING_LOW until TRIM_MEMORY_UI_HIDDEN) ly.anoma.hex.own.Language.freeAll()
     }
     override fun onDestroy() {
+        ly.anoma.hex.own.AnywhereLink.leave(this)
         view?.retireReader()
         ly.anoma.hex.own.Crashes.recover = null
         annotated?.close()

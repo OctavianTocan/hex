@@ -503,6 +503,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.SettingsFile -> ly.anoma.hex.own.SettingsFilePage()
                     Page.Model -> ModelPage { open(Page.Language) }
                     Page.Voices -> ly.anoma.hex.own.VoicesPage()
+                    Page.Anywhere -> ly.anoma.hex.own.AnywhereSettings()
                     Page.Dictation -> {
                         ly.anoma.hex.own.RecorderLookRows(revision)
                         Card {

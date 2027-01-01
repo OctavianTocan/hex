@@ -30,6 +30,7 @@ internal object MeetingStart {
     /** The keyboard's meeting key: records, or shows the meeting that is recording already. */
     fun tap(ime: HexKeyboard) {
         val live = MeetingLink.live
+        if(live!=null&&AnywhereLink.ownsRecorder(AnywhereAction.Meeting)){Toast.makeText(ime,R.string.meeting_bar_tell,Toast.LENGTH_SHORT).show();return}
         if (live != null) { if (live.stopping || !ime.showMeeting()) open(ime, null); return }
         // Only Android itself can ask for the microphone or the notification, and only over a screen. That is once.
         if (!allowed(ime) || runCatching { ime.startForegroundService(Intent(ime, MeetingService::class.java).setAction(MeetingService.START)) }.isFailure)

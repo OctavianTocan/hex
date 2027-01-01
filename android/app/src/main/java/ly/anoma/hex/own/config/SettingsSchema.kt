@@ -255,6 +255,9 @@ internal object SettingsSchema {
 
         number("recorder.compact_width", RecorderLook.FILE, "width", Takes.Number(RecorderLook.WIDTH, "dp"), RecorderLook.DEFAULT)
         number("recorder.opacity", RecorderLook.FILE, "opacity", percent(RecorderLook.OPACITY), 100)
+        number("anywhere.size", AnywhereLook.FILE, "size", percent(AnywhereLook.SIZE), AnywhereLook.DEFAULT)
+        number("anywhere.opacity", AnywhereLook.FILE, "opacity", percent(AnywhereLook.OPACITY), 100)
+        add(Setting("anywhere.shortcuts", AnywhereLook.FILE, "shortcuts", Takes.Order(AnywhereAction.entries.associate { plain(it.name) to it.name }), "", now = { AnywhereLook(it).shortcuts.joinToString(",") { action -> action.name } }))
 
         // Looks
         choice("look.theme", "own.theme", "id", Takes.Choice(Themes.plain(c).associate { it.id to it.id }), GoogleThemes.PHONE)

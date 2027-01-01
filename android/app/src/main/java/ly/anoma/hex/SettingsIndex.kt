@@ -136,7 +136,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                            navigate: (Page, LookPart, String) -> Unit, feedback: Boolean) {
     val context = LocalContext.current
     val groups = listOf(
-        R.string.group_keys to listOf(Page.Keyboard, Page.Bar, Page.Dictation),
+        R.string.group_keys to listOf(Page.Keyboard, Page.Bar, Page.Dictation, Page.Anywhere),
         R.string.group_typing to listOf(Page.Typing, Page.Accuracy, Page.Fit, Page.Learning, Page.Suggestions, Page.Gestures),
         R.string.group_write to listOf(Page.Grammar, Page.Writing),
         R.string.group_device to listOf(Page.Appearance, Page.Animations, Page.Audio, Page.Haptics, Page.Templates),
@@ -319,6 +319,7 @@ private fun labels(dest: Page) = when (dest) {
         ly.anoma.hex.own.Trail.entries.map { it.title } + listOf(R.string.own_press, R.string.own_trail, R.string.settings_popups, R.string.popup_options,
         R.string.own_motion_speed, R.string.own_motion_strength, R.string.effect_pressed, R.string.own_motion_size, R.string.own_release,
         R.string.own_motion_stay, R.string.own_trail_width, R.string.own_trail_length, R.string.own_trail_fade)
+    Page.Anywhere -> listOf(R.string.anywhere_show,R.string.anywhere_hide,R.string.anywhere_tile,R.string.anywhere_shortcuts,R.string.floating_size,R.string.floating_opacity,R.string.floating_reset_position)
     Page.Dictation -> listOf(R.string.recording_compact_width,R.string.recording_compact_opacity,R.string.field_words, R.string.settings_translate, R.string.voice_edit, R.string.settings_clean, R.string.listen_for_language, R.string.own_screen, R.string.dictation_lowercase, R.string.dictation_format_lists, R.string.dictation_end_with_period, R.string.dictation_spoken_punctuation)
     Page.Haptics -> listOf(R.string.settings_haptics, R.string.key_vibration, R.string.hold_click, R.string.slide_ticks,
         R.string.tap_press, R.string.tap_release, R.string.tap_start, R.string.tap_end, R.string.tap_word, R.string.tap_mute)

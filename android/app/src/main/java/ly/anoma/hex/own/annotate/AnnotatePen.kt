@@ -51,6 +51,8 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
     val screen:Rect get()=windows.safeDisplay(context,null,maximum=true).bounds
     private val look=AnnotateLook(service)
     private val recorderLook=RecorderLook(service)
+    private val anywhereLook=AnywhereLook(service)
+    private var anywhere=false
     private var pinNumber=0
     private val sheet=AnnotateSheet(context)
     private var turned=Rect()
@@ -112,6 +114,7 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
                 else layoutInDisplayCutoutMode=LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 title="h4x annotate sheet"
             })
+            anywhere=AnywhereDock.claim(context,AnywhereAction.Annotate)
             turned=screen;place.x=turned.width()-dp(recorderLook.width+8);place.y=turned.height()/5;move(0,0)
             windows.addView(pill,place);opened=true;context.registerComponentCallbacks(turns);AnnotateLink.heard+=room
             told.subtitles(look.subtitles);caption("");choices();pill.post{move(0,0)}
@@ -151,10 +154,13 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
         val left=inset.left+dp(4);val right=all.width()-inset.right-dp(4);val top=inset.top+dp(4)
         val oldWidth=place.width;place.width=minOf(dp(if(caption.visibility==View.VISIBLE&&!dock.expanded)maxOf(dock.preferredWidth,222) else dock.preferredWidth),(right-left).coerceAtLeast(dp(1)))
         if(x==0&&oldWidth!=place.width&&place.x+oldWidth/2>(left+right)/2)place.x+=oldWidth-place.width
-        pill.alpha=recorderLook.opacity/100f
+        pill.alpha=(if(anywhere)anywhereLook.opacity else recorderLook.opacity)/100f
         place.x=(place.x+x).coerceIn(left,(right-place.width).coerceAtLeast(left))
         val bottom=all.height()-maxOf(inset.bottom,AnnotateLink.covered)-dp(4)
-        place.y=(place.y+y).coerceIn(top,(bottom-maxOf(dp(if(dock.expanded)98 else 54),pill.height)).coerceAtLeast(top))
+        val area=ly.anoma.hex.keyboard.PillPlacement.Area(left,top,right-left,bottom-top);val height=maxOf(dp(if(dock.expanded)98 else 54),pill.height)
+        if(anywhere&&x==0&&y==0)anywhereLook.anchor().fit(area,place.width,height,place.width)?.let{place.x=it.x;place.y=it.y}
+        place.y=(place.y+y).coerceIn(top,(bottom-height).coerceAtLeast(top))
+        if(anywhere&&(x!=0||y!=0))anywhereLook.anchor(ly.anoma.hex.keyboard.FloatingAnchor.from(area,ly.anoma.hex.keyboard.PillPlacement.Box(place.x,place.y,place.width,height),place.x.toFloat(),place.y.toFloat(),anywhereLook.anchor()))
         if(pill.isAttachedToWindow)runCatching{windows.updateViewLayout(pill,place)}.onFailure{close()}
     }
 }

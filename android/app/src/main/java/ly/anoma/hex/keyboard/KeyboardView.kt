@@ -85,8 +85,10 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         }
     }
     private fun floatStatus(next: SpeechPhase) {
-        if (!moves.floatingVoice) { floating?.dismiss(); floating = null; return }
-        val control = floating ?: FloatingDictation(this, ime, ::floatingChanged) {
+        val anywhere=ly.anoma.hex.own.AnywhereLink
+        val shared = anywhere.owns(ime) && next != SpeechPhase.Idle
+        if (!shared && (!moves.floatingVoice || anywhere.enabled)) { floating?.dismiss(); floating = null; return }
+        val control = floating ?: FloatingDictation(this, ime, ::floatingChanged, global={anywhere.owns(ime)&&phase!=SpeechPhase.Idle}) {
             !choosing && !searchingEmoji && !asking && !strip.interactingMic && audioAttachment == null &&
                 reading == null && meeting == null
         }.also { floating = it }

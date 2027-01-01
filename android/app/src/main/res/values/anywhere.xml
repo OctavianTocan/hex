@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="anywhere_title">H4X Anywhere</string>
+    <string name="anywhere_show">Show floating menu</string>
+    <string name="anywhere_hide">Hide floating menu</string>
+    <string name="anywhere_notification">Your floating shortcuts are available. Hide them whenever you want.</string>
+    <string name="anywhere_close_menu">Close shortcuts</string>
+    <string name="anywhere_permissions_note">A floating menu summoned by you, never opened automatically. Tap to choose a shortcut; recording starts only through that feature’s normal consent and controls.</string>
+    <string name="anywhere_overlay">Allow the floating menu</string>
+    <string name="anywhere_overlay_note">Android asks if H4X may draw its small control over other apps.</string>
+    <string name="anywhere_notifications">Allow visible notification</string>
+    <string name="anywhere_notifications_note">A notification keeps the menu under your control, including its Hide action.</string>
+    <string name="anywhere_tile">Add Quick Settings tile</string>
+    <string name="anywhere_tile_note">Use Quick Settings edit to add H4X Anywhere and show or hide the menu from any app.</string>
+    <string name="anywhere_shortcuts">Radial shortcuts</string>
+    <string name="anywhere_move_note">Hold the floating button, then drag. Tap it to open the shortcuts; tap outside to close. Recording controls keep the same position.</string>
+    <string name="anywhere_scratchpad">Scratchpad</string>
+    <string name="anywhere_scratchpad_note">Your private text here. Copy it explicitly when you’re ready.</string>
+    <string name="anywhere_write_hint">Type or dictate something…</string>
+    <string name="anywhere_copy">Copy</string>
+    <string name="anywhere_clear">Clear</string>
+    <string name="anywhere_dictate_ready">Microphone ready. Tap Dictate to start.</string>
+    <string name="anywhere_launch_failed">Could not open that shortcut. Try again from the floating menu.</string>
+</resources>
