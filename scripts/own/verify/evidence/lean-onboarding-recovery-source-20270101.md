@@ -1,0 +1,7 @@
+# Asset-light onboarding and returning-user recovery
+
+Source-only under owner-approved lean starter scope. Normal full setup and Android mic/input permissions stay unchanged. The asset-light setup no longer auto-advances immediately when permissions/default IME become ready: the user can choose actual writing languages, explicitly fetch needed data, open the exact existing model browser/OneModel coordinator (current and pending model status), and choose whether to try or finish setup. No forced Small download or automatic bulk data request. Separate scroll states and back action keep model browsing within real setup; old explicit selected values stay intact.
+
+For an already-setup old full install upgrading directly to an eventual lean build, Home on an idle screen now shows a compact recovery card only for actual missing selected typing, speech, voice, font/legacy smart and sound assets; each opens its existing real Settings destination. Required native components have the actual Components card in existing Updates, still visible after setup. No setup reset, forced recovery, remote query or preference write. On a normal full build the recovery card returns immediately and Components is absent by its existing native-feature guard.
+
+`lean-onboarding-recovery-source.py` (24 source bindings, 3 EN/ES labels) and existing `lean-setup-source.py` (16 bindings, 2 labels) pass. No Android compile, launch, install, rendering, network, package size or signed release verified. The v3 public download route remains disabled pending actual hosting and readback.

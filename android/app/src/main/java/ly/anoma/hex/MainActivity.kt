@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -224,13 +225,17 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                         model: ModelStore.State, download: () -> Unit, rowAction: () -> Unit,
                         language: PhoneLanguage) {
     val colors = MaterialTheme.colorScheme
+    val lean=ly.anoma.hex.own.LeanBootstrap.enabled
+    var modelPicker by rememberSaveable{mutableStateOf(false)}
+    val setupScroll=rememberScrollState();val modelScroll=rememberScrollState()
+    BackHandler(lean&&page==1&&modelPicker){modelPicker=false}
     var text by remember(page) { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
     Surface(Modifier.fillMaxSize()) {
         Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().fillMaxHeight().padding(horizontal = 24.dp)) {
                 Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (page == 2) IconButton(onClick = { go(1) }) {
+                    if (page == 2 || lean&&modelPicker) IconButton(onClick = { if(modelPicker)modelPicker=false else go(1) }) {
                         Icon(painterResource(ly.anoma.hex.own.KeyLook(androidx.compose.ui.platform.LocalContext.current).phoneIcon(R.drawable.ic_back)), stringResource(R.string.back), Modifier.size(22.dp))
                     } else {
                         Icon(painterResource(R.drawable.h4x_brand_mark), null, Modifier.size(24.dp))
@@ -238,14 +243,15 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(if(lean&&modelPicker&&page==1)modelScroll else setupScroll)) {
                     if (page == 2) Practice(text, { text = it }, setup, choose, model)
+                    else if(lean&&modelPicker)ly.anoma.hex.own.ModelPage { modelPicker=false }
                     else {
                         // Moves on by itself once the last step is done here, as iPhone Hex's setup does
                         // (not when Back returns to a page that was already done).
                         var wasReady by remember { mutableStateOf(setup.ready) }
                         LaunchedEffect(setup.ready) {
-                            if (setup.ready && !wasReady) { delay(800); go(2) }
+                            if (!lean&&setup.ready && !wasReady) { delay(800); go(2) }
                             wasReady = setup.ready
                         }
                         Spacer(Modifier.height(20.dp))
@@ -264,19 +270,37 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                                 else -> R.string.setup_keyboard_off
                             }), setup.chosen)
                             HorizontalDivider(color = colors.outline)
-                            ModelRow(model, rowAction)
-                            HorizontalDivider(color = colors.outline)
-                            if(!ly.anoma.hex.own.LeanBootstrap.enabled)SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
+                            if(!lean){
+                                ModelRow(model, rowAction)
+                                HorizontalDivider(color = colors.outline)
+                                SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
+                            }
                             ly.anoma.hex.own.LeanSetupChoices()
+                            if(lean){
+                                HorizontalDivider(color = colors.outline)
+                                val context=androidx.compose.ui.platform.LocalContext.current
+                                val speechPrefs=remember(context){SpeechPreferences(context)}
+                                val picked=ly.anoma.hex.own.Models.chosen(context)
+                                // Same real model hub and choice coordinator, never a second model setting.
+                                val route=ly.anoma.hex.own.speechRoute(speechPrefs)
+                                val nextModel=remember(ly.anoma.hex.own.OneModel.changes){ly.anoma.hex.own.OneModel.next(context,ly.anoma.hex.own.Task.Dictation)}
+                                val pendingName=nextModel?.let{id->if(id.isEmpty())stringResource(R.string.models_auto)else ly.anoma.hex.own.Models.all(context).firstOrNull{it.id==id}?.name}
+                                val note=listOfNotNull(route.reason?:stringResource(R.string.using_model,route.active),pendingName?.let{stringResource(R.string.one_next,it)}).joinToString("\n")
+                                Entry(stringResource(R.string.model_title),note,
+                                    value=if(picked.isEmpty())stringResource(R.string.models_auto)else ly.anoma.hex.own.Models.name(context),action={modelPicker=true},noteLines=Int.MAX_VALUE)
+                            }
                             ly.anoma.hex.own.LeanSpeechReadiness()
                             ly.anoma.hex.updates.Updates.ComponentsCard()
                         }
+                        if(lean)Detail(stringResource(R.string.lean_setup_download_later))
                         // Said before Android's own warning, which every keyboard gets, so it isn't a surprise.
                         if (setup.next == Next.Keyboard) Detail(stringResource(R.string.setup_keyboard_warning))
                         Spacer(Modifier.height(16.dp))
                     }
                 }
-                if (page == 2 && text.isBlank()) {
+                if(lean&&modelPicker&&page==1){
+                    TextButton(onClick={modelPicker=false},modifier=Modifier.align(Alignment.End)){Text(stringResource(R.string.back))}
+                }else if (page == 2 && text.isBlank()) {
                     TextButton(onClick = { keyboard?.hide(); go(3) }, modifier = Modifier.align(Alignment.End)) {
                         Text(stringResource(R.string.setup_skip))
                     }

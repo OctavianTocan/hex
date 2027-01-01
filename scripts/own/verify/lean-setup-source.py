@@ -14,7 +14,7 @@ checks=[
  '(actualSpeech.layout?:Spoken.English).label' in u,
  'val layout=TypingPreferences(context).pinnedLayout?:speech.spoken.layout?:ly.anoma.hex.speech.Spoken.English' in t,
  'if(languages.isEmpty()&&layout.hasModel){add("dictionary-${layout.layoutCode}");add("shared-swipe")}' in t,
- 'if(!ly.anoma.hex.own.LeanBootstrap.enabled)SetupRow' in main and 'LeanSetupChoices()' in main,
+ 'if(!lean){' in main and 'SetupRow(stringResource(R.string.setup_language)' in main and 'LeanSetupChoices()' in main,
  'absent to absent.sumOf{LeanData.missingBytes(context,it)}' in r,
  'R.string.lean_typing_required_size' in r,
  'val enabled get()=ly.anoma.hex.BuildConfig.OWN_LEAN_DATA' in read('own/prediction/LeanBootstrap.kt') and 'if(!ly.anoma.hex.own.LeanBootstrap.enabled)download()' in main,

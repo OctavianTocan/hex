@@ -563,4 +563,7 @@
     <string name="lean_cue_listen_start">Escuchar sonido de inicio</string>
     <string name="lean_cue_preparing_preview">Preparando sonido de inicio…</string>
     <string name="lean_cue_installing">Instalando esta familia de sonidos…</string>
+    <string name="lean_setup_download_later">Elige los archivos y modelos sin conexión que necesites. Puedes probar la escritura básica o terminar ahora y descargar el resto más tarde.</string>
+    <string name="lean_recovery_title">Termina de descargar tus opciones</string>
+    <string name="lean_recovery_note">Se han guardado tus opciones. Instala los archivos que faltan para usarlas sin conexión o sigue usando las funciones disponibles.</string>
 </resources>

@@ -295,6 +295,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             }
                         }
                         if (notice != null) Label(notice, muted = true, size = 14, lines = 3)
+                        if(phase==SpeechPhase.Idle)ly.anoma.hex.own.LeanRecoveryCard(speech,revision,{open(it)}){part=ly.anoma.hex.own.LookPart.Fonts;open(Page.Appearance)}
                         if (testOnHome) PracticeCard(practice, Modifier.onGloballyPositioned {
                             practiceCard = it.boundsInWindow()
                             practiceCut = practiceCard!!.height < it.size.height - 1 || practiceCard!!.width < it.size.width - 1
@@ -321,7 +322,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.SystemSettings, Page.Setup -> Unit
                     Page.Analytics -> ly.anoma.hex.own.AnalyticsPage()
                     Page.Stats -> ly.anoma.hex.own.TypingStatsPage()
-                    Page.Updates -> Updates.SettingsCard()
+                    Page.Updates -> { Updates.SettingsCard(); Updates.ComponentsCard() }
                     Page.Changelog -> ly.anoma.hex.own.ChangelogPage()
                     Page.Tonette -> ly.anoma.hex.own.TonettePage()
                     Page.SoundPacks -> ly.anoma.hex.own.SoundPacks(speech, revision)
