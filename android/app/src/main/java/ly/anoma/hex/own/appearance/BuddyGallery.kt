@@ -161,7 +161,9 @@ import ly.anoma.hex.own.hexColorResource as colorResource
                                 // the rest share sparse blink/sleep deadlines.
                                 val frame=if(on)elapsed.longValue else BuddyHabitat.DURATION
                                 val kind=buddy.artwork?:return@Canvas
-                                val rest=if(on)0f else awakenings.sleep(kind,restClock.longValue)
+                                // Under a static Android motion policy the selected card is awake
+                                // and every other portrait is settled, even immediately after Off.
+                                val rest=if(on)0f else if(!moving)1f else awakenings.sleep(kind,restClock.longValue)
                                 val blink=if(!moving)0f else awakenings.blink(kind,restClock.longValue)
                                 drawIntoCanvas{canvas->
                                     demo.gallery(canvas.nativeCanvas,buddy,size.width,size.height,frame,on,moving,rest,blink,tile.toArgb(),muted.toArgb(),buddy.tint)
