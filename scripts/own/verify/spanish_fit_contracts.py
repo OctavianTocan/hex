@@ -59,11 +59,17 @@ required = {
             'if (drawnHit) s.rawHits += delta', 'if (hit) s.hits += delta',
             's.rawHits += pendingScore.rawHits'],
     page: ['profiles.load(name,fitLayout)', 'val board = if (numeric) symbols else profile.rows',
-           'profiles.resetRefinement(name,fitLayout)', 'for (letter in fit.layout.letters.sorted())'],
+           'profiles.resetRefinement(name,fitLayout)', 'for (letter in fit.layout.letters.toList().sorted())'],
 }
 for source, tokens in required.items():
     for token in tokens:
         assert token in source, token
+# Accuracy-page reset is tied to the same actual physical layout and never
+# clears a different language's trained refinement on unsupported layouts.
+accuracy=(JAVA/'own/settings/TypingPages.kt').read_text()
+assert 'val layout = ThumbLayout.of(physical.layoutCode)' in accuracy
+assert 'profiles.load(name,layout).trained' in accuracy
+assert 'layout?.let{profiles.resetRefinement(name,it)}' in accuracy
 rows = {
     lang: re.search(r'"'+lang+r'" to listOf\("([^"]+)", "([^"]+)", "([^"]+)"\)', letters_source).groups()
     for lang in ('en', 'es')
