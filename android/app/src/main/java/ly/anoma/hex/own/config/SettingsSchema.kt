@@ -216,7 +216,7 @@ internal object SettingsSchema {
         flag("suggestions.emoji_search", TYPING, TypingPreferences.EMOJI_SEARCH, true)
         flag("suggestions.emoji_favourites", TYPING, TypingPreferences.EMOJI_FAVOURITES, false)
         flag("suggestions.copied_text", TYPING, TypingPreferences.OFFER_COPIED, true, "Needs clipboard history")
-        flag("suggestions.password_manager", TYPING, TypingPreferences.PASSWORD_MANAGER_SUGGESTIONS, true)
+        flag("suggestions.password_manager", TYPING, TypingPreferences.PASSWORD_MANAGER_SUGGESTIONS, true, "Inline chips require Android 11; older devices use system autofill")
         flag("suggestions.next_key", TYPING, TypingPreferences.NEXT_KEY, false, "Marks the letter that nearly always comes next")
         choice("suggestions.next_key_shape", TYPING, TypingPreferences.NEXT_KEY_SHAPE, named<HintShape>(), HintShape.Outline.name, "Visual cue only; needs next_key")
         choice("suggestions.next_key_color", TYPING, TypingPreferences.NEXT_KEY_COLOR, named<HintColor>(), HintColor.Accent.name, "Adaptive contrast; needs next_key")

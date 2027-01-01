@@ -5,8 +5,10 @@ assert 'isTouchable = true; isOutsideTouchable = false; isTouchModal = false' in
 assert 'animationStyle = 0; enterTransition = null; exitTransition = null' in view and 'target.animate().alpha(1f).setDuration(150)' in surface
 assert 'ime.isInputViewShown && !ime.isFullscreenMode && ime.currentInputConnection != null && ime.engine.mayReadAloud' in view
 assert 'session == ime.editorSession' in view and 'connection === ime.currentInputConnection' in view
-assert 'currentWindowMetrics' in view and 'WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()' in view
-assert 'WindowInsets.Type.mandatorySystemGestures()' in view and 'FloatingViewport.of(' in view
+assert 'safeDisplay(context, host, mask = mask)' in view and 'WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()' in view
+compat=(src/'PlatformCompat.kt').read_text()
+assert 'if (Build.VERSION.SDK_INT >= 30)' in compat and 'currentWindowMetrics' in compat and 'display.getRealSize(real)' in compat
+assert 'WindowInsetsCompat.Type.mandatorySystemGestures()' in view and 'FloatingViewport.of(' in view
 assert 'val screen = PillPlacement.Area(left, top, right - left, bottom - top)' in place
 assert 'if (position.fullScreen) position.anchor.fit(screen' in place and 'host.y - composerGap' in place
 assert 'area = viewport.screen' in view and 'viewport.fit(chosen, wanted, height, minimum) ?: return dismiss()' in view

@@ -1,5 +1,7 @@
 package ly.anoma.hex.own
 
+import ly.anoma.hex.overlayWindowContext
+import ly.anoma.hex.safeDisplay
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.ColorStateList
@@ -41,13 +43,12 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
         fun cancel()
         fun subtitles(on: Boolean)
     }
-    private val context=service.createDisplayContext(service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY))
-        .createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY,null)
+    private val context=service.overlayWindowContext()
     private val windows=context.getSystemService(WindowManager::class.java)
     private val density=context.resources.displayMetrics.density
     private fun dp(value:Int)=(value*density).roundToInt()
     val dpi get()=context.resources.configuration.densityDpi
-    val screen:Rect get()=windows.maximumWindowMetrics.bounds
+    val screen:Rect get()=windows.safeDisplay(context,null,maximum=true).bounds
     private val look=AnnotateLook(service)
     private var pinNumber=0
     private val sheet=AnnotateSheet(context)
@@ -136,7 +137,7 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
         AnnotateLink.draws(sheet.ink);options.visibility=if(keep)View.VISIBLE else View.GONE;choices();pill.post{move(0,0)}
     }
     private fun move(x:Int,y:Int){
-        val metrics=windows.maximumWindowMetrics;val all=metrics.bounds;val inset=metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        val metrics=windows.safeDisplay(context,pill,maximum=true);val all=metrics.bounds;val inset=metrics.insets
         val left=inset.left+dp(4);val right=all.width()-inset.right-dp(4);val top=inset.top+dp(4)
         place.width=minOf(dp(322),(right-left).coerceAtLeast(dp(180)))
         place.x=(place.x+x).coerceIn(left,(right-place.width).coerceAtLeast(left))

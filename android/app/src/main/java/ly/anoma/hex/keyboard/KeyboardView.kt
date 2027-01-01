@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import androidx.core.view.WindowInsetsCompat
+import ly.anoma.hex.compatInsets
 import android.content.Context
 import android.graphics.Rect
 import android.view.MotionEvent
@@ -171,7 +173,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         // as the caption bar inside systemBars (navigationBars alone is the 24 dp handle). Keys stay
         // above it. Where the window already ends above the navigation bar (Android 12) it is 0.
         setOnApplyWindowInsetsListener { _, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val bars = this.compatInsets(insets).getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val now = Rect(bars.left, 0, bars.right, bars.bottom)
             if (edges != now) {
                 edges = now; pad()

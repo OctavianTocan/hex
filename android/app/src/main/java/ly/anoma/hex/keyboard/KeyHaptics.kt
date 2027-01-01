@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import ly.anoma.hex.phoneVibrator
+import ly.anoma.hex.effectSupport
 import android.content.Context
 import android.media.AudioAttributes
 import android.os.Build
@@ -9,7 +11,6 @@ import android.view.View
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.os.VibratorManager
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Hex's taps, Android's own keyboard pair (HapticFeedbackVibrationProvider: a key press is EFFECT_CLICK, a
@@ -39,7 +40,7 @@ internal enum class Tap(private val predefined: Int, private val millis: Long, v
         }
     }
 
-    fun plays(vibrator: Vibrator) = plays(vibrator.areAllEffectsSupported(predefined) == Vibrator.VIBRATION_EFFECT_SUPPORT_YES)
+    fun plays(vibrator: Vibrator) = plays(vibrator.effectSupport(predefined) == Vibrator.VIBRATION_EFFECT_SUPPORT_YES)
 
     /** What this tap plays on a vibrator that does or doesn't offer its predefined effect; also what Labs › Diagnostics
      * names. */
@@ -80,12 +81,12 @@ internal fun tap(context: Context, haptics: Boolean, tap: Tap, strength: Int? = 
             if (tap == Tap.Release) HapticFeedbackConstants.KEYBOARD_RELEASE else HapticFeedbackConstants.KEYBOARD_PRESS)) {
         TapCounts.asked.incrementAndGet(); return
     }
-    val vibrator = context.getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return
+    val vibrator = context.phoneVibrator() ?: return
     if (!vibrator.hasVibrator()) return
     val primitive = if (style == 1) VibrationEffect.Composition.PRIMITIVE_TICK else VibrationEffect.Composition.PRIMITIVE_CLICK
     val effect = when {
         style == 0 -> tap.effect(vibrator, strength)
-        vibrator.areAllPrimitivesSupported(primitive) -> {
+        Build.VERSION.SDK_INT >= 31 && vibrator.areAllPrimitivesSupported(primitive) -> {
             val scale = (if (style == 1) .48f else if (style == 3) 1f else .78f) *
                 (if (tap.typing && strength != null) KeyVibration.clamp(strength) / 100f else 1f)
             val composition = VibrationEffect.startComposition().addPrimitive(primitive, scale)

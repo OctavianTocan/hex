@@ -1,5 +1,6 @@
 package ly.anoma.hex.own
 
+import ly.anoma.hex.keyboard.readWindow
 import ly.anoma.hex.keyboard.exchange
 import android.text.Spanned
 import android.text.style.SuggestionSpan
@@ -34,7 +35,7 @@ private data class Draft(val text: String, val offset: Int, val start: Int, val 
         fun read(input: InputConnection, start: Int, end: Int, preview: ly.anoma.hex.keyboard.EditorPreview? = null): Draft? {
             if (start < 0 || end < 0 || kotlin.math.abs(end - start) > LIMIT) return null
             val reach = if (start == end) LIMIT + 1 else 0
-            val window = input.getSurroundingText(reach, reach, 0) ?: return null
+            val window = input.readWindow(reach, reach, 0, start, end) ?: return null
             val left = minOf(window.selectionStart, window.selectionEnd)
             val right = maxOf(window.selectionStart, window.selectionEnd)
             val offset = if (window.offset >= 0) window.offset else minOf(start, end) - left
@@ -163,8 +164,8 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         if (found.none { it.by == By.Words }) return found
         val theirs = runCatching<List<IntRange>> {
             val from = minOf(source.start, source.end); val to = maxOf(source.start, source.end)
-            val window = ime.currentInputConnection?.getSurroundingText(from - source.offset,
-                (source.offset + source.text.length - to).coerceAtLeast(0), InputConnection.GET_TEXT_WITH_STYLES)
+            val window = ime.currentInputConnection?.readWindow(from - source.offset,
+                (source.offset + source.text.length - to).coerceAtLeast(0), InputConnection.GET_TEXT_WITH_STYLES, source.start, source.end)
                 ?: return@runCatching emptyList()
             val text = window.text as? Spanned ?: return@runCatching emptyList()
             val offset = (if (window.offset >= 0) window.offset else from - minOf(window.selectionStart, window.selectionEnd)) - source.offset

@@ -1,5 +1,7 @@
 package ly.anoma.hex
 
+import androidx.core.view.WindowInsetsCompat
+import ly.anoma.hex.compatInsets
 import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
@@ -86,7 +88,7 @@ class SpeechRequestActivity : Activity(), OfflineScreen {
         setResult(RESULT_CANCELED)
         // The lab turned off while a request was on its way: nothing to answer.
         if (!SpeechRequests.enabled(this)) { finish(); return }
-        window.setDecorFitsSystemWindows(false)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
         bar = VoiceBarView(this, ::primary, cancel = { close(sound = true) }).apply { isClickable = true }
         capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.SpeechRequest,
@@ -195,7 +197,7 @@ class SpeechRequestActivity : Activity(), OfflineScreen {
         handBackAt = SystemClock.uptimeMillis()
         val decor = window.decorView
         decor.setOnApplyWindowInsetsListener { view, insets ->
-            if (insets.isVisible(WindowInsets.Type.ime())) {
+            if (view.compatInsets(insets).isVisible(WindowInsetsCompat.Type.ime())) {
                 view.setOnApplyWindowInsetsListener(null)
                 view.postDelayed(::done, SpeechRequests.settleMs(SystemClock.uptimeMillis() - handBackAt))
             }

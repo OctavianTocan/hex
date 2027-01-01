@@ -19,7 +19,7 @@ internal class CursorUpdates {
         val filters = if (Build.VERSION.SDK_INT >= 34) geometry or
             InputConnection.CURSOR_UPDATE_FILTER_TEXT_APPEARANCE or InputConnection.CURSOR_UPDATE_FILTER_VISIBLE_LINE_BOUNDS
             else geometry
-        fun request(filter: Int) = runCatching { connection.requestCursorUpdates(mode, filter) }.getOrDefault(false)
+        fun request(filter: Int) = Build.VERSION.SDK_INT >= 33 && runCatching { connection.requestCursorUpdates(mode, filter) }.getOrDefault(false)
         val accepted = request(filters) || (filters != geometry && request(geometry)) ||
             runCatching { connection.requestCursorUpdates(mode) }.getOrDefault(false)
         if (accepted) listeners.add(owner)

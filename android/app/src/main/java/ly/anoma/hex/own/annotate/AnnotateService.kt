@@ -1,5 +1,7 @@
 package ly.anoma.hex.own
 
+import ly.anoma.hex.startTypedForeground
+import ly.anoma.hex.immediateForeground
 import android.Manifest
 import android.app.Activity
 import android.app.Notification
@@ -93,7 +95,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
         began = SystemClock.elapsedRealtime();runClock=CaptureClock(began);stopping=false;discarded=false;scopeChecking=false;captionEnabled=false
         synchronized(monitor) { committed = 0; heard = false; seen = false }
         // Android wants the notification before it hands out the screen.
-        try { startForeground(NOTE, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) }
+        try { startTypedForeground(NOTE, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) }
         catch (_: RuntimeException) { return }
         val consent = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(CONSENT, Intent::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra(CONSENT)
         if(consent==null||!allowed(this)||filesDir.usableSpace<MeetingRules.START_ROOM)return leave()
@@ -122,7 +124,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
     private fun complete(id: String) {
         began=SystemClock.elapsedRealtime();runClock=CaptureClock(began);runClock.stop(began);stopping=true;discarded=false
         try {
-            startForeground(NOTE, note(), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE)
+            startTypedForeground(NOTE, note(), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE)
         } catch (_: RuntimeException) { return }
         val old = store.open(id) ?: return leave()
         made = old
@@ -304,7 +306,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.annotate), NotificationManager.IMPORTANCE_LOW))
         fun ask(action: String) = PendingIntent.getService(this, 0, Intent(this, AnnotateService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_own_annotate).setOngoing(true).setOnlyAlertOnce(true)
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+            .immediateForeground()
             .setContentTitle(getString(if(stopping)R.string.annotate_writing else if(paused())R.string.annotate_paused else R.string.annotate_recording))
             .setContentText(getString(if(stopping)R.string.annotate_writing_note else if(paused())R.string.recording_paused else R.string.annotate_recording_note))
             .setContentIntent(PendingIntent.getActivity(this, 1, Intent(this, AnnotateActivity::class.java), PendingIntent.FLAG_IMMUTABLE))

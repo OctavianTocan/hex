@@ -17,6 +17,7 @@ import kotlin.math.roundToInt
 import ly.anoma.hex.R
 
 /** Only the current strip may receive views from asynchronous autofill inflation. */
+@androidx.annotation.RequiresApi(30)
 internal class AutofillChips(
     private val ime: HexKeyboard,
     private val enabled: () -> Boolean,

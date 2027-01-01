@@ -1,5 +1,8 @@
 package ly.anoma.hex.keyboard
 
+import androidx.core.view.WindowInsetsCompat
+import ly.anoma.hex.safeDisplay
+import ly.anoma.hex.safeInsets
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
@@ -153,12 +156,12 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
             val next = phase
             dismiss(); phase = next; content.status(next, animate = false)
         }
-        val metrics = ime.getSystemService(WindowManager::class.java)?.currentWindowMetrics ?: return dismiss()
+        val mask = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.mandatorySystemGestures()
+        val metrics = ime.getSystemService(WindowManager::class.java)?.safeDisplay(context, host, mask = mask) ?: return dismiss()
         val bounds = metrics.bounds
         host.getLocationOnScreen(where)
-        val mask = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.mandatorySystemGestures()
-        val bars = metrics.windowInsets.getInsetsIgnoringVisibility(mask)
-        val root = host.rootWindowInsets?.getInsetsIgnoringVisibility(mask)
+        val bars = metrics.insets
+        val root = host.safeInsets(mask)
         val viewport = FloatingViewport.of(PillPlacement.Area(bounds.left, bounds.top, bounds.width(), bounds.height()),
             FloatingInsets(maxOf(bars.left, root?.left ?: 0), maxOf(bars.top, root?.top ?: 0),
                 maxOf(bars.right, root?.right ?: 0), maxOf(bars.bottom, root?.bottom ?: 0)),

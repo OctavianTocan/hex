@@ -1,8 +1,8 @@
 package ly.anoma.hex.own
 
+import ly.anoma.hex.motionBlur
 import android.animation.ValueAnimator
 import android.graphics.Rect
-import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.SystemClock
 import android.view.Choreographer
@@ -126,7 +126,7 @@ internal object PopMotion : Choreographer.FrameCallback {
     /** [amount] in dp. */
     fun blur(view: View, amount: Float) {
         val by = amount * view.resources.displayMetrics.density
-        view.setRenderEffect(if (by < 0.5f) null else RenderEffect.createBlurEffect(by, by, Shader.TileMode.DECAL))
+        view.motionBlur(by)
     }
 
     private fun settle(view: View, alpha: Float) { put(view, pose.rest()); view.alpha = alpha }

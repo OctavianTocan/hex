@@ -233,7 +233,8 @@ internal fun DressWindow(activity: Activity) {
     LaunchedEffect(page, light) {
         val window = activity.window
         window.setBackgroundDrawable(ColorDrawable(page))
-        val both = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        window.insetsController?.setSystemBarsAppearance(if (light) both else 0, both)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light
+        }
     }
 }

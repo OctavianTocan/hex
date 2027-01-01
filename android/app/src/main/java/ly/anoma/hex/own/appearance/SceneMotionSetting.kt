@@ -20,7 +20,11 @@ internal class SceneMotionSetting(context:Context,private val changed:()->Unit) 
     private var observing=false
     fun start(){if(observing)return;observing=true
         runCatching{app.contentResolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),false,observer)}
-        runCatching{ContextCompat.registerReceiver(app,receiver,IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),ContextCompat.RECEIVER_NOT_EXPORTED)}
+        runCatching {
+            val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+            if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            else @Suppress("DEPRECATION") app.registerReceiver(receiver, filter)
+        }
         changed()
     }
     fun stop(){if(!observing)return;observing=false;runCatching{app.contentResolver.unregisterContentObserver(observer)};runCatching{app.unregisterReceiver(receiver)}}

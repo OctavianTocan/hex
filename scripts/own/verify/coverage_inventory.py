@@ -40,7 +40,7 @@ register("own/meeting/MeetingReasons.kt own/meeting/MeetingRules.kt own/meeting/
          "compiled source-bound independent pause-reason/epoch/file codec cases plus explicit status and manual control obligations", "app/Recording.kt; recording_contracts.py; meeting_boundaries.smt2")
 register("own/annotate/AnnotateService.kt own/annotate/AnnotateStills.kt own/annotate/AnnotatePen.kt own/annotate/AnnotateInk.kt own/recording/RecordingOverlay.kt own/recording/RecorderDock.kt own/meeting/MeetingService.kt",
          "recording lifecycle source bindings and finite visibility model", "recording_contracts.py; recording_visibility.smt2")
-register("keyboard/PillPlacement.kt keyboard/MovingPill.kt keyboard/HexKeyboard.kt keyboard/VoiceSubtype.kt",
+register("PlatformCompat.kt keyboard/PillPlacement.kt keyboard/MovingPill.kt keyboard/HexKeyboard.kt keyboard/VoiceSubtype.kt",
          "source bindings + integer geometry obligations", "floating_geometry.py")
 register("own/motion/Scene.kt keyboard/DotScopeView.kt keyboard/StripView.kt keyboard/VoiceBarView.kt keyboard/VoicePill.kt own/motion/MotionPage.kt",
          "source bindings + rail geometry obligations", "dictation_rails.py")

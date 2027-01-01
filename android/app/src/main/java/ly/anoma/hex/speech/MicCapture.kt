@@ -371,8 +371,9 @@ internal class MicCapture(
             .build()
         var hasFocus = false
         var routedBt = false
+        var legacySco = false
         val record = AudioRecord.Builder()
-            .apply { ticket.audio?.let { setContext(it) } }
+            .apply { if (android.os.Build.VERSION.SDK_INT >= 31) ticket.audio?.let { setContext(it) } }
             .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
             .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
@@ -392,17 +393,29 @@ internal class MicCapture(
                 hasFocus = runCatching {
                     audioManager?.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
                 }.getOrDefault(false)
-                val btComm = runCatching {
+                val btComm = if (android.os.Build.VERSION.SDK_INT >= 31) runCatching {
                     audioManager?.availableCommunicationDevices?.firstOrNull {
                         it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
                     }
-                }.getOrNull()
+                }.getOrNull() else null
                 if (btComm != null) {
                     routedBt = runCatching { audioManager?.setCommunicationDevice(btComm) == true }.getOrDefault(false)
                     runCatching {
                         audioManager?.getDevices(AudioManager.GET_DEVICES_INPUTS)?.firstOrNull {
                             it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
                         }?.let(record::setPreferredDevice)
+                    }
+                } else if (android.os.Build.VERSION.SDK_INT < 31) {
+                    // The older documented SCO route is requested only for a connected headset and this explicit take.
+                    // Retire only a SCO route that we started, never one already in use before dictation.
+                    @Suppress("DEPRECATION") runCatching {
+                        val headset = audioManager?.getDevices(AudioManager.GET_DEVICES_INPUTS)?.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+                        if (headset != null && audioManager != null) {
+                            if (!audioManager.isBluetoothScoOn && audioManager.isBluetoothScoAvailableOffCall) {
+                                audioManager.startBluetoothSco(); legacySco = true
+                            }
+                            record.setPreferredDevice(headset)
+                        }
                     }
                 }
                 // Bluetooth routing can finish after the user has already
@@ -499,7 +512,8 @@ internal class MicCapture(
             // Delivery may already be queued. A cleanup error must not post a second result.
             runCatching { if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop() }
             runCatching { record.release() }
-            if (routedBt) runCatching { audioManager?.clearCommunicationDevice() }
+            if (routedBt && android.os.Build.VERSION.SDK_INT >= 31) runCatching { audioManager?.clearCommunicationDevice() }
+            if (legacySco) @Suppress("DEPRECATION") runCatching { audioManager?.stopBluetoothSco() }
             if (hasFocus) runCatching { audioManager?.abandonAudioFocusRequest(focusRequest) }
         }
     }

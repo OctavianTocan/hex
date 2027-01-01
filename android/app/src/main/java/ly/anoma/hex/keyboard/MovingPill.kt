@@ -1,5 +1,8 @@
 package ly.anoma.hex.keyboard
 
+import androidx.core.view.WindowInsetsCompat
+import ly.anoma.hex.safeDisplay
+import ly.anoma.hex.safeInsets
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
@@ -103,11 +106,11 @@ internal class MovingPill(private val host: VoiceBarView, private val pill: Voic
     private fun area(): PillPlacement.Area? {
         cachedArea?.let { return it }
         val wm = context.getSystemService(WindowManager::class.java) ?: return null
-        val metrics = wm.currentWindowMetrics
+        val mask = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+        val metrics = wm.safeDisplay(host.context, host, mask = mask)
         val bounds = metrics.bounds
-        val mask = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
-        val bars = metrics.windowInsets.getInsetsIgnoringVisibility(mask)
-        val root = host.rootWindowInsets?.getInsetsIgnoringVisibility(mask)
+        val bars = metrics.insets
+        val root = host.safeInsets(mask)
         // The IME's own root can report zero status insets because it normally lives below the status bar.
         // Reserve a small safety margin on fullscreen/edge-to-edge hosts that report neither bar.
         val left = bounds.left + maxOf(bars.left, root?.left ?: 0) + dp(6)

@@ -139,7 +139,7 @@ class HexKeyboard : InputMethodService() {
     private val main = Handler(Looper.getMainLooper())
     private val dictionary = KeyboardDictionary(this, words, main, { viewing }, { view })
     private val hints = KeyboardHints(this, words, main)
-    private val chips = AutofillChips(this, { feedback.passwordManagerSuggestions && barKind() == null }, { view })
+    private val chips = if (Build.VERSION.SDK_INT >= 30) AutofillChips(this, { feedback.passwordManagerSuggestions && barKind() == null }, { view }) else null
     private val hardwareKeys = HardwareKeyHandler(this, { view }, { bar != null }, { capture.phase })
     internal val grammarWorker: java.util.concurrent.Executor get() = words
     internal val editorPreview = EditorPreview(this)
@@ -171,7 +171,7 @@ class HexKeyboard : InputMethodService() {
         if (key == TypingPreferences.VOICE_BAR_FROM_MENU || key == TypingPreferences.VOICE_BAR_FIRST) {
             collapsed = opensCollapsed(); modeChanged(keepDictation = true)
         }
-        if (key == TypingPreferences.PASSWORD_MANAGER_SUGGESTIONS) chips.clear()
+        if (key == TypingPreferences.PASSWORD_MANAGER_SUGGESTIONS) chips?.clear()
         if (key == TypingPreferences.HEIGHT || key == TypingPreferences.CUSTOM_HEIGHT ||
             key == TypingPreferences.CUSTOM_HEIGHT_PERCENT) resize()
         if (key == TypingPreferences.ADAPTIVE_TOUCH || key == TypingPreferences.IMPROVE_FIT ||
@@ -290,8 +290,7 @@ class HexKeyboard : InputMethodService() {
         if (Build.VERSION.SDK_INT >= 36) w.insetsController?.run {
             if (barKind() == true) hide(android.view.WindowInsets.Type.captionBar()) else show(android.view.WindowInsets.Type.captionBar())
         }
-        val light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        w.insetsController?.setSystemBarsAppearance(if (resources.getBoolean(R.bool.light_bars)) light else 0, light)
+        androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightNavigationBars = resources.getBoolean(R.bool.light_bars)
     }
     /** The small bar floats: around it the app shows, not the keyboard's colour, which the window has in every other mode. */
     private fun clearWindow(clear: Boolean) {
@@ -559,8 +558,10 @@ class HexKeyboard : InputMethodService() {
         view?.selectionMoved(newSelStart, newSelEnd, oldSelStart != newSelStart || oldSelEnd != newSelEnd)
     }
 
-    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle) = chips.request()
-    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse) = chips.show(response)
+    @androidx.annotation.RequiresApi(30)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle) = chips?.request()
+    @androidx.annotation.RequiresApi(30)
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse) = chips?.show(response) ?: false
 
     /** Hex opens on [page], or on Home. */
     internal fun openSettings(page: String?) = startActivity(Intent(this, MainActivity::class.java)
@@ -989,7 +990,7 @@ class HexKeyboard : InputMethodService() {
         bar?.removeCallbacks(pendingLeave)
         viewing = false; watchClipboard()
         hardwareKeys.reset()
-        chips.clear(); view?.reset(); view?.cancelGestures(); engine.leave(); nextEnglish = null
+        chips?.clear(); view?.reset(); view?.cancelGestures(); engine.leave(); nextEnglish = null
         if (fieldGone) capture.leave() else finishSpeech()
         if (recovery.current?.offered == true) { dropKept(); view?.notice(null) }
     }

@@ -1,5 +1,7 @@
 package ly.anoma.hex.own
 
+import ly.anoma.hex.phoneVibrator
+import ly.anoma.hex.effectSupport
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
@@ -114,7 +116,7 @@ internal fun AudioPage(typing: TypingPreferences, revision: Int) {
 
 @Composable
 internal fun HapticsPage(typing: TypingPreferences, revision: Int) {
-    val motor = LocalContext.current.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+    val motor = LocalContext.current.phoneVibrator()
     Available(motor?.hasVibrator() == true, stringResource(R.string.need_vibrator)) {
     Card {
         Switch(R.string.settings_haptics, R.string.settings_haptics_detail, remember(revision) { typing.haptics }) { typing.haptics = it }
@@ -247,7 +249,9 @@ internal fun ClipboardOptions(typing: TypingPreferences, revision: Int) {
                 else { asked = SystemClock.elapsedRealtime(); ask.launch(Pictures.PERMISSION) }
             })
         }
-        Rule(); Switch(R.string.password_manager_suggestions, R.string.password_manager_suggestions_detail,
+        Rule()
+        if (android.os.Build.VERSION.SDK_INT >= 30) Switch(R.string.password_manager_suggestions, R.string.password_manager_suggestions_detail,
             remember(revision) { typing.passwordManagerSuggestions }) { typing.passwordManagerSuggestions = it }
+        else Entry(stringResource(R.string.password_manager_suggestions), stringResource(R.string.android10_autofill_note))
     }
 }

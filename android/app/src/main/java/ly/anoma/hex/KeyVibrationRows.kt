@@ -1,6 +1,7 @@
 package ly.anoma.hex
 
-import android.os.VibratorManager
+import ly.anoma.hex.phoneVibrator
+import ly.anoma.hex.effectSupport
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -30,7 +31,7 @@ internal fun KeyVibrationRows(typing: TypingPreferences, revision: Int) {
     // Saved when the drag ends, so the settings listener doesn't recompose the page at every step.
     var percent by remember(revision) { mutableIntStateOf(typing.keyVibrationPercent) }
     val scales = remember {
-        context.getSystemService(VibratorManager::class.java)?.defaultVibrator?.hasAmplitudeControl() == true
+        context.phoneVibrator()?.hasAmplitudeControl() == true
     }
     Toggle(stringResource(R.string.key_vibration), stringResource(R.string.key_vibration_detail), on, enabled = scales) {
         typing.keyVibration = it

@@ -1,5 +1,7 @@
 package ly.anoma.hex.own
 
+import ly.anoma.hex.overlayWindowContext
+import ly.anoma.hex.safeDisplay
 import android.annotation.SuppressLint
 import android.content.ComponentCallbacks
 import android.content.Context
@@ -21,8 +23,7 @@ import kotlin.math.roundToInt
 /** A touch-sized, draggable recording bar. The rest of the screen receives its normal touches; this is never an input
  * monitor. Android can hide the overlay on sensitive surfaces, so its independent notification remains mandatory. */
 internal class RecordingOverlay(service: Context, make: (Context) -> View) {
-    private val context=service.createDisplayContext(service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY))
-        .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,null)
+    private val context=service.overlayWindowContext()
     private val windows=context.getSystemService(WindowManager::class.java)
     private fun dp(value:Int)=(value*context.resources.displayMetrics.density).roundToInt()
     private val panel=RecordingHandle(context,::move).apply { orientation=LinearLayout.VERTICAL; addView(make(context),LinearLayout.LayoutParams(-1,-2)) }
@@ -39,7 +40,7 @@ internal class RecordingOverlay(service: Context, make: (Context) -> View) {
         if(showing)return true
         if(!Settings.canDrawOverlays(context))return false
         return runCatching {
-            place.x=windows.maximumWindowMetrics.bounds.width()/2-dp(161)
+            place.x=windows.safeDisplay(context,panel,maximum=true).bounds.width()/2-dp(161)
             place.y=dp(80)
             move(0,0)
             windows.addView(panel,place);showing=true;context.registerComponentCallbacks(changes)
@@ -47,8 +48,8 @@ internal class RecordingOverlay(service: Context, make: (Context) -> View) {
         }.getOrElse {close();false}
     }
     private fun move(dx:Int,dy:Int) {
-        val metrics=windows.maximumWindowMetrics;val bounds=metrics.bounds
-        val insets=metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        val metrics=windows.safeDisplay(context,panel,maximum=true);val bounds=metrics.bounds
+        val insets=metrics.insets
         val left=insets.left+dp(4);val top=insets.top+dp(4);val right=bounds.width()-insets.right-dp(4);val bottom=bounds.height()-insets.bottom-dp(4)
         place.width=minOf(dp(322),(right-left).coerceAtLeast(dp(180)))
         place.x=(place.x+dx).coerceIn(left,(right-place.width).coerceAtLeast(left))

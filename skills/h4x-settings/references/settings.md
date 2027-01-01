@@ -118,7 +118,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `suggestions.emoji_search` | `true` or `false` | `true` |  |
 | `suggestions.emoji_favourites` | `true` or `false` | `false` |  |
 | `suggestions.copied_text` | `true` or `false` | `true` | Needs clipboard history |
-| `suggestions.password_manager` | `true` or `false` | `true` |  |
+| `suggestions.password_manager` | `true` or `false` | `true` | Inline chips require Android 11; older devices use system autofill |
 | `suggestions.next_key` | `true` or `false` | `false` | Marks the letter that nearly always comes next |
 | `suggestions.next_key_shape` | `"outline"`, `"tint"`, `"underline"`, `"corners"` | `"outline"` | Visual cue only; needs next_key |
 | `suggestions.next_key_color` | `"accent"`, `"ink"`, `"warm"`, `"cool"` | `"accent"` | Adaptive contrast; needs next_key |

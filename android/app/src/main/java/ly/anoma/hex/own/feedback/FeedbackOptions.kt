@@ -1,6 +1,7 @@
 package ly.anoma.hex.own
 
-import android.os.VibratorManager
+import ly.anoma.hex.phoneVibrator
+import ly.anoma.hex.effectSupport
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,10 +39,11 @@ internal fun CueLevels(enabled: Boolean, set: SoundSet) {
 internal fun HapticChoices(enabled: Boolean, strength: Int?) {
     val c = LocalContext.current
     val prefs = c.getSharedPreferences("own.haptics", 0)
-    val motor = c.getSystemService(VibratorManager::class.java)?.defaultVibrator
+    val motor = c.phoneVibrator()
     Entry(stringResource(if (motor?.hasAmplitudeControl() == true) R.string.tap_motor else R.string.tap_fallback),
         stringResource(R.string.tap_intro))
     Label(stringResource(R.string.help_feedback),size = 13, muted = true)
+    if (android.os.Build.VERSION.SDK_INT < 31) Label(stringResource(R.string.android10_haptic_note), size = 13, muted = true)
     val events = listOf(R.string.tap_press, R.string.tap_release, R.string.tap_start, R.string.tap_end, R.string.tap_word)
     val options = listOf(R.string.tap_default, R.string.tap_light, R.string.tap_click, R.string.tap_heavy, R.string.tap_double, R.string.tap_mute)
     for (event in listOf(Tap.Press, Tap.Release, Tap.Word, Tap.Start, Tap.End)) key(event) {

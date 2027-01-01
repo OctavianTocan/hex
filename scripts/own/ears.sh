@@ -23,7 +23,7 @@ compile() {
   grep -q "SDOT: bool = $use_dot" ears/cpu.blood || stop "Missing SDOT switch."
   BLOOD_CPU="$cpu" "$blood" build ears.door --emit cdylib --target android-arm64 -o "$libs/lib$engine.so" > "../build-$cpu.log" 2>&1 ||
     { cat "../build-$cpu.log" >&2; stop "Blood STT for $cpu didn't compile."; }
-  "$tools/aarch64-linux-android31-clang++" -std=c++17 -O2 -fPIC -shared -fvisibility=hidden -Wall -Werror -static-libstdc++ \
+  "$tools/aarch64-linux-android29-clang++" -std=c++17 -O2 -fPIC -shared -fvisibility=hidden -Wall -Werror -static-libstdc++ \
     -Wl,-z,max-page-size=16384 -Wl,--no-undefined -Wl,--version-script="$from/../only-jni.map" -Wl,-soname,"lib$door.so" \
     app/bridge.cpp -L"$libs" -l"$engine" -landroid -o "$libs/lib$door.so"
   "$tools/llvm-readelf" -d "$libs/lib$engine.so" | grep -qF "Library soname: [lib$engine.so]" || stop "Unexpected engine name ($engine)."

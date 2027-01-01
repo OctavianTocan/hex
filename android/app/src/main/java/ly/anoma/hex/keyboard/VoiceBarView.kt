@@ -1,5 +1,7 @@
 package ly.anoma.hex.keyboard
 
+import androidx.core.view.WindowInsetsCompat
+import ly.anoma.hex.compatInsets
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
@@ -79,10 +81,10 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
     private fun float(small: VoicePill) {
         clipChildren = false; clipToPadding = false
         setOnApplyWindowInsetsListener { _, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val bars = this.compatInsets(insets).getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             // Just above the gesture handle, as on a Pixel. Where Android still draws its keyboard buttons, or has
             // navigation buttons, the pill stands above them.
-            val buttons = maxOf(insets.getInsets(WindowInsets.Type.captionBar()).bottom, insets.getInsets(WindowInsets.Type.tappableElement()).bottom)
+            val buttons = maxOf(this.compatInsets(insets).getInsets(WindowInsetsCompat.Type.captionBar()).bottom, this.compatInsets(insets).getInsets(WindowInsetsCompat.Type.tappableElement()).bottom)
             val bottom = maxOf(dp(REST), if (buttons > 0) buttons + dp(6) else 0)
             if (paddingBottom != bottom || paddingLeft != dp(8) + bars.left || paddingRight != dp(8) + bars.right) {
                 setPadding(dp(8) + bars.left, dp(6), dp(8) + bars.right, bottom)
@@ -105,7 +107,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         setPadding(dp(8), dp(5), dp(8), dp(5))
         // The system's back and switcher buttons and gesture handle sit at the bottom of the IME window.
         setOnApplyWindowInsetsListener { _, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val bars = this.compatInsets(insets).getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             setPadding(dp(8) + bars.left, dp(5), dp(8) + bars.right, dp(5) + bars.bottom)
             insets
         }

@@ -94,6 +94,7 @@ internal fun MotionPage(typing: TypingPreferences, revision: Int, practice: @Com
     practice()
     Card { Toggle(stringResource(R.string.settings_popups), "Show the pressed character above your finger in fields that allow previews.", popups, default = true) { popups = it; typing.popups = it } }
     Heading(R.string.press_presets)
+    if (android.os.Build.VERSION.SDK_INT < 31) Label(stringResource(R.string.android10_blur_note), size = 13, muted = true, mod = Modifier.padding(horizontal = 8.dp))
     // Any control below that is moved away from a preset's value makes it the person's own.
     val preset = PressPreset.of(chosen, speed, strength, size, stay, press, force, release)
     Label(stringResource(preset?.detail ?: R.string.press_custom_note), size = 13, muted = true, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 8.dp))
@@ -311,7 +312,7 @@ private fun MotionTile(motion: Motion, on: Boolean, speed: Int, strength: Int, s
             rotationZ = pose.turn; rotationX = pose.lean; rotationY = pose.spin; cameraDistance = 12f
             transformOrigin = TransformOrigin(.5f, 1f)
             val blur = pose.blur * density
-            renderEffect = if (blur < .5f) null else BlurEffect(blur, blur, TileMode.Decal)
+            renderEffect = if (android.os.Build.VERSION.SDK_INT < 31 || blur < .5f) null else BlurEffect(blur, blur, TileMode.Decal)
         }.drawWithContent {
             if (picture > 0 && pose.cut > 0f) clipRect(top = -this.size.height, bottom = this.size.height * (1 - pose.cut)) { this@drawWithContent.drawContent() } else drawContent()
         }.background(colorResource(R.color.key), CircleShape), contentAlignment = Alignment.Center) {

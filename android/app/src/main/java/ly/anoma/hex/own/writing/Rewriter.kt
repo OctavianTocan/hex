@@ -1,5 +1,6 @@
 package ly.anoma.hex.own
 
+import ly.anoma.hex.keyboard.readWindow
 import android.content.Context
 import android.view.inputmethod.InputConnection
 import ly.anoma.hex.R
@@ -154,7 +155,7 @@ internal class Written private constructor(private val before: String, private v
         val back = maxOf(start, end)
         return {
             val cursorAfter = at + whole.length
-            val window = input.getSurroundingText(whole.length, 0, 0)
+            val window = input.readWindow(whole.length, 0, 0, cursorAfter, cursorAfter)
             window != null && window.selectionStart == window.selectionEnd && window.selectionStart == whole.length &&
                 (window.offset < 0 || window.offset == at) && window.text.toString() == whole &&
                 exchange(input, at, whole, all, cursorAfter, cursorAfter, back) == true

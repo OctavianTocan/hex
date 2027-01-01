@@ -85,7 +85,7 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
     override fun honeyContext(token: Any, caret: Int): Pair<String,String>? {
         val input = ic ?: return null
         if (input !== token) return null
-        val around = input.getSurroundingText(96,32,0) ?: return null
+        val around = input.readWindow(96,32,0,caret,caret) ?: return null
         if (around.offset < 0 || around.selectionStart !in 0..around.text.length || around.selectionStart != around.selectionEnd ||
             around.offset + around.selectionStart != caret || input !== ic) return null
         val value = around.text.toString()
@@ -126,7 +126,7 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
         val input = ic ?: return null
         // Android 12+ can answer all three questions in one round trip. Some
         // editors only implement the older before/after/selection protocol.
-        val near = input.getSurroundingText(length, 1, 0)
+        val near = if (android.os.Build.VERSION.SDK_INT >= 31) input.getSurroundingText(length, 1, 0) else null
         if (input !== ic) return null
         if (near == null) return super.draftAtEnd(length)?.takeIf { input === ic }
         if (near.selectionStart != near.selectionEnd || near.selectionEnd != near.text.length) return null

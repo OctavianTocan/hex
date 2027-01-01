@@ -1,5 +1,7 @@
 package ly.anoma.hex.diagnostics
 
+import ly.anoma.hex.phoneVibrator
+import ly.anoma.hex.effectSupport
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
@@ -14,7 +16,6 @@ import android.os.Process
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.os.VibratorManager
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -148,7 +149,7 @@ internal object Diagnostics {
     /** A plainly stronger pulse on the same touch channel, without Hex's gates: felt here but not with Test tick means the
      * tick arrives too weak, or Hex's switch stops it; felt with neither means the phone stops touch vibration itself. */
     fun strongPulse(context: Context) {
-        val vibrator = context.getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return
+        val vibrator = context.phoneVibrator() ?: return
         val effect = VibrationEffect.createOneShot(80, if (vibrator.hasAmplitudeControl()) 255 else VibrationEffect.DEFAULT_AMPLITUDE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
             vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
@@ -166,7 +167,7 @@ internal object Diagnostics {
 
     /** What each of Hex's taps plays on this phone, decided by KeyHaptics' own Tap.plays. */
     fun tapPlays(context: Context): List<Pair<Tap, TapPlay>> {
-        val vibrator = context.getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return emptyList()
+        val vibrator = context.phoneVibrator() ?: return emptyList()
         return Tap.entries.map { it to it.plays(vibrator) }
     }
 
@@ -230,12 +231,12 @@ internal object Diagnostics {
 
     private fun haptics(c: Context): List<String> {
         val haptics = TypingPreferences(c).haptics
-        val vibrator = c.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        val vibrator = c.phoneVibrator()
         fun system(name: String) = runCatching { Settings.System.getString(c.contentResolver, name) ?: "not set" }.getOrDefault("not readable")
         @SuppressLint("DiscouragedApi")
         val declared = Resources.getSystem().getIdentifier("config_keyboardVibrationSettingsSupported", "bool", "android")
             .let { if (it == 0) "not declared" else if (Resources.getSystem().getBoolean(it)) "yes" else "no" }
-        fun support(effect: Int) = when (vibrator?.areAllEffectsSupported(effect)) {
+        fun support(effect: Int) = when (vibrator?.effectSupport(effect)) {
             Vibrator.VIBRATION_EFFECT_SUPPORT_YES -> "yes"
             Vibrator.VIBRATION_EFFECT_SUPPORT_NO -> "no"
             else -> "unknown"

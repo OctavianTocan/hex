@@ -1,5 +1,7 @@
 package ly.anoma.hex.own
 
+import ly.anoma.hex.startTypedForeground
+import ly.anoma.hex.immediateForeground
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -81,7 +83,7 @@ class PlaybackService : Service() {
         // newer active service for a stale command. Notifications contain only the generic action and opaque ticket.
         if (!Playback.owns(wanted) && ticket != 0L && Playback.owns(ticket)) return START_NOT_STICKY
         ticket = wanted
-        try { startForeground(NOTE, note(wanted), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) }
+        try { startTypedForeground(NOTE, note(wanted), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) }
         catch (_: RuntimeException) { Playback.finish(wanted, true); retire(wanted, startId); return START_NOT_STICKY }
         if (Playback.owns(wanted)) Playback.ready(wanted, this) else retire(wanted, startId)
         return START_NOT_STICKY

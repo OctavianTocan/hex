@@ -1,5 +1,7 @@
 package ly.anoma.hex.own
 
+import ly.anoma.hex.startTypedForeground
+import ly.anoma.hex.immediateForeground
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -85,7 +87,7 @@ class MeetingService : Service() {
     private fun begin() {
         // Android closes the app when a foreground service doesn't say so at once, also one that then can't record.
         began = SystemClock.elapsedRealtime()
-        try { startForeground(NOTE, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) } catch (_: RuntimeException) { return }
+        try { startTypedForeground(NOTE, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) } catch (_: RuntimeException) { return }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
             !visible(this) || filesDir.usableSpace < MeetingRules.START_ROOM) return leave()
         lease=RecordingLease.take(this)?:return leave()
@@ -114,7 +116,7 @@ class MeetingService : Service() {
         control = Control(stopping = true)
         boundary.end()
         try {
-            startForeground(NOTE, note(), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE)
+            startTypedForeground(NOTE, note(), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE)
         } catch (_: RuntimeException) { return }
         held = store.lock()
         val old = store.read(id) ?: return leave()
@@ -353,7 +355,7 @@ class MeetingService : Service() {
         fun act(text: Int, intent: PendingIntent) = Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_mic), getString(text), intent).build()
         fun ask(action: String) = PendingIntent.getService(this, 0, Intent(this, MeetingService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_mic).setOngoing(true).setOnlyAlertOnce(true)
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+            .immediateForeground()
             .setContentTitle(getString(when {
                 now.stopping -> R.string.meeting_writing
                 else -> meetingTitle(now.holds)
