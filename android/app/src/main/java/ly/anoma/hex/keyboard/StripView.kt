@@ -565,9 +565,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             hexFace.isDuplicateParentStateEnabled = true
             hexFace.background = finishShape
             addView(hexFace, LayoutParams(face, face, Gravity.CENTER))
-            mark.setImageResource(if (pixel) host.paints.icon(R.drawable.ic_own_dictate) else R.drawable.hex_mark)
+            mark.setImageResource(if (pixel||look.phoneIcons) host.paints.icon(R.drawable.ic_own_dictate) else R.drawable.hex_mark)
             mark.imageTintList = ColorStateList.valueOf(ink)
-            val size = px(if (pixel) look.voiceIcon(R.drawable.ic_own_dictate) else KeyboardMetrics.MARK)
+            val size = px(if (pixel||look.phoneIcons) look.voiceIcon(R.drawable.ic_own_dictate) else KeyboardMetrics.MARK)
             addView(mark, LayoutParams(size, size, Gravity.CENTER))
             check.setImageResource(host.paints.icon(R.drawable.ic_check)); check.imageTintList = ColorStateList.valueOf(ink)
             addView(check, glyph(R.drawable.ic_check))
@@ -812,8 +812,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             addView(View(context).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(context.hexColor(R.color.accent))
-                    setStroke(dp(1), context.hexColor(R.color.page))
+                    setColor(color(R.color.accent))
+                    setStroke(dp(1), color(R.color.page))
                 }
             }, LayoutParams(dp(9), dp(9), Gravity.CENTER))
         }.also { updateDot = it; addView(it) }

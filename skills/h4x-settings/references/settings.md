@@ -205,6 +205,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `look.background` | `"plain"`, `"gradient"` | `"plain"` |  |
 | `look.phone_palette` | `"off"`, `"frost"`, `"porcelain"`, `"mist"` | `"off"` | Keyboard-local palette only; explicit key colours still win |
 | `look.phone_uniform_caps` | `true` or `false` | `false` |  |
+| `look.phone_icons` | `true` or `false` | `false` | Independent original rounded icon set; keeps the selected key shape and palette |
 | `look.phone_compact_row` | `true` or `false` | `false` | Standard plain letters only; preserves dedicated voice and punctuation keys, split, secure and address fields |
 | `look.phone_equal_slots` | `true` or `false` | `false` |  |
 | `look.phone_corner_language` | `true` or `false` | `false` | Does not override Space shows language or translation |

@@ -91,7 +91,7 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard,
     val rowHeight = dp(44f * look.editHeight / 100)
     init {
         orientation = HORIZONTAL
-        val ink = context.hexColor(R.color.ink)
+        val ink = PhoneLook.color(context,R.color.ink)
         val side = dp(if (floating) 10f else 2f)
         setPadding(side, dp(3f), side, dp(3f))
         val enabled = EditTool.order(look).filter { it.second }.map { it.first }
@@ -101,14 +101,14 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard,
                 contentDescription = context.getString(tool.title)
                 setImageResource(look.icon(tool.icon))
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
-                setColorFilter(context.hexColor(R.color.ink))
+                setColorFilter(PhoneLook.color(context,R.color.ink))
                 isFocusable = true
                 setPadding(iconInset, dp(6f), iconInset, dp(6f))
                 tooltipText = contentDescription
                 val fill = GradientDrawable().apply {
                     cornerRadius = dp(10f).toFloat()
                     setColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
-                        intArrayOf(context.hexColor(R.color.accent), android.graphics.Color.TRANSPARENT)))
+                        intArrayOf(PhoneLook.color(context,R.color.accent), android.graphics.Color.TRANSPARENT)))
                 }
                 background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 52)), fill,
                     GradientDrawable().apply { setColor(ink); cornerRadius = dp(10f).toFloat() })
@@ -144,18 +144,18 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard,
     fun sync() = moved(ime.engine.selectionStart, ime.engine.selectionEnd)
     private var dictating = false
     /** Its own colour, for the corners above it; null while it shows the keyboard's ground. */
-    val shade get() = Moves.of(context).topJoin.fill(context.hexColor(R.color.keyboard), context.hexColor(R.color.ink))
+    val shade get() = Moves.of(context).topJoin.fill(PhoneLook.color(context,R.color.keyboard), PhoneLook.color(context,R.color.ink))
         .takeIf { it != android.graphics.Color.TRANSPARENT }
-    private val line = android.graphics.Paint().apply { color = TopJoin.line(context.hexColor(R.color.ink)) }
+    private val line = android.graphics.Paint().apply { color = TopJoin.line(PhoneLook.color(context,R.color.ink)) }
     /** How the row meets the strip under it, and what it does during a dictation ([TopJoin]). */
     fun join(dictating: Boolean, emoji: Boolean = false) {
         if (floating) {
-            background = GradientDrawable().apply { setColor(context.hexColor(R.color.sheet)); cornerRadius = rowHeight / 2f }
+            background = GradientDrawable().apply { setColor(PhoneLook.color(context,R.color.sheet)); cornerRadius = rowHeight / 2f }
             clipToOutline = true; elevation = 3f * resources.displayMetrics.density
             return update()
         }
         val how = Moves.of(context).topJoin
-        setBackgroundColor(how.fill(context.hexColor(R.color.keyboard), context.hexColor(R.color.ink)))
+        setBackgroundColor(how.fill(PhoneLook.color(context,R.color.keyboard), PhoneLook.color(context,R.color.ink)))
         this.dictating = dictating
         if (!emoji) update()
         val shown = if (dictating && how == TopJoin.Fade) 0f else 1f
@@ -174,7 +174,7 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard,
         visibility = if (!ime.engine.secure && buttons.isNotEmpty() && !away) VISIBLE else GONE
         buttons[EditTool.Select]?.apply {
             isSelected = actions.selecting
-            setColorFilter(context.hexColor(if (isSelected) R.color.accent_ink else R.color.ink))
+            setColorFilter(PhoneLook.color(context,if (isSelected) R.color.accent_ink else R.color.ink))
         }
         buttons[EditTool.Copy]?.apply { isEnabled = actions.selected; alpha = if (isEnabled) 1f else .38f }
     }
