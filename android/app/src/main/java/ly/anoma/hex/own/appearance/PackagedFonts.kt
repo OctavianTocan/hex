@@ -92,6 +92,49 @@ internal object PackagedFonts {
         return (resources+listOfNotNull(mark)).distinctBy{it.pin.kind to it.pin.name}
     }
 
+    /** Exact missing faces for a newly chosen existing font family. A future
+     * verified provider downloads only these pins, never the whole catalogue. */
+    private fun missing(context:Context,font:KeyFont):List<Copy> = copies(context,font to font.smart).filter{copy->
+        !fontHeader(copy.open)&&verified(context,copy.pin,fresh=true)==null
+    }
+    fun missingBytes(context:Context,font:KeyFont):Long = runCatching{missing(context,font).sumOf{it.pin.bytes}}.getOrDefault(0L)
+
+    /** Explicit picker worker. Preserve every previous preference until the
+     * new actual font faces and smart markup are completely ready. */
+    @Synchronized fun installChosen(context:Context,font:KeyFont,stillWanted:()->Boolean,received:(Long)->Unit):Boolean {
+        if(!V3AssetTransfer.available||font.download!=null||!stillWanted())return false
+        val wanted=runCatching{missing(context,font)}.getOrNull()?:return false
+        for(copy in wanted){
+            if(!stillWanted())return false
+            val pin=copy.pin
+            if(verified(context,pin,fresh=true)!=null)continue
+            val target=privateFile(context,pin);val parent=target.parentFile?:return false
+            if(!parent.isDirectory&&!parent.mkdirs()&&!parent.isDirectory)return false
+            if(parent.usableSpace<pin.bytes+8_000_000L)return false
+            var temporary:File?=null
+            try{
+                val part=File.createTempFile("picked-font-",".part",parent);temporary=part
+                val digest=MessageDigest.getInstance("SHA-256");val buffer=ByteArray(65536);var written=0L
+                V3AssetTransfer.open(listOf(V3AssetTransfer.Part(0,0L,pin.bytes,pin.sha)),stillWanted,received).use{input->
+                    FileOutputStream(part).use{output->
+                        while(true){val n=input.read(buffer);if(n<0)break;if(n==0)continue
+                            written+=n;if(written>pin.bytes||!stillWanted())return false
+                            digest.update(buffer,0,n);output.write(buffer,0,n)
+                        }
+                        output.fd.sync()
+                    }
+                }
+                if(written!=pin.bytes||digest.digest().joinToString(""){"%02x".format(it)}!=pin.sha||!stillWanted())return false
+                if(!fontHeader{part.inputStream()})return false
+                Font.Builder(part).build() // real Android parse before accepting a new face
+                if(!stillWanted())return false
+                Files.move(part.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
+                checked[pin.sha]=target
+            }catch(_:Exception){return false}finally{temporary?.delete()}
+        }
+        return stillWanted()&&available(context,font)
+    }
+
     /** Explicit future upgrade preparation/readiness only. Core/system fonts
      * stay available; previously selected downloaded families must still be
      * real validated faces, not a fallback. Legacy independent SmartFont is included. */

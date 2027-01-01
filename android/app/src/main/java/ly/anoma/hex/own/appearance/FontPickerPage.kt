@@ -30,6 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import ly.anoma.hex.Label
 import ly.anoma.hex.LocalSearchTarget
@@ -45,6 +48,8 @@ private sealed interface FontStatus {
     data object Installed : FontStatus
     data object Unreadable : FontStatus
     data object Unavailable : FontStatus
+    data class PackagedAvailable(val bytes:Long):FontStatus
+    data class PackagedRetry(val bytes:Long):FontStatus
     data class Retry(val problem: ModelStore.Problem) : FontStatus
     data class Loading(val percent: Int) : FontStatus
 }
@@ -82,19 +87,35 @@ private fun fontStatus(download: FontDownload): FontStatus {
 /** A real type specimen, never a fallback masquerading as an uninstalled font.
  * Selection and download are distinct states. A late download cannot overwrite
  * another choice, and leaving this page cancels only the pending selection. */
+private data class PackagedRequest(val font:KeyFont,val prior:KeyFont,val bytes:Long,val serial:Int)
+
 @Composable
 internal fun FontPickerPage(modifier: Modifier, chosen: KeyFont, choose: (KeyFont) -> Unit) {
     val context = LocalContext.current
     // Observe at the screen, not at a lazy row that can disappear during a transfer.
     val states = FontDownload.entries.associateWith { fontStatus(it) }
-    val packaged by produceState<Map<KeyFont,FontStatus>>(emptyMap(),context) {
+    var packagedRevision by remember { mutableIntStateOf(0) }
+    var packagedRequest by remember { mutableStateOf<PackagedRequest?>(null) }
+    var packagedFailure by remember { mutableStateOf<Pair<KeyFont,Long>?>(null) }
+    val progress=remember(packagedRequest){MutableStateFlow(0L)}
+    val bytesReceived by progress.collectAsState()
+    val packaged by produceState<Map<KeyFont,FontStatus>>(emptyMap(),context,packagedRevision) {
         value=withContext(Dispatchers.IO){
-            KeyFont.entries.filter{it.download==null}.associateWith{
-                if(PackagedFonts.available(context,it))FontStatus.Installed else FontStatus.Unavailable
+            KeyFont.entries.filter{it.download==null}.associateWith{font->
+                if(PackagedFonts.available(context,font))FontStatus.Installed
+                else if(V3AssetTransfer.available)PackagedFonts.missingBytes(context,font).takeIf{it>0L}
+                    ?.let{FontStatus.PackagedAvailable(it)}?:FontStatus.Unavailable
+                else FontStatus.Unavailable
             }
         }
     }
-    fun status(font:KeyFont)=font.download?.let(states::get)?:packaged[font]?:FontStatus.Checking
+    fun status(font:KeyFont):FontStatus {
+        val pending=packagedRequest
+        if(pending!=null&&pending.font==font)return FontStatus.Loading((100L*bytesReceived/pending.bytes).toInt().coerceIn(0,99))
+        val failure=packagedFailure
+        if(failure!=null&&failure.first==font)return FontStatus.PackagedRetry(failure.second)
+        return font.download?.let(states::get)?:packaged[font]?:FontStatus.Checking
+    }
     var requested by remember { mutableStateOf<Pair<KeyFont, KeyFont>?>(null) }
     val pending = requested
     val pendingState = pending?.first?.download?.let(states::get)
@@ -103,17 +124,36 @@ internal fun FontPickerPage(modifier: Modifier, chosen: KeyFont, choose: (KeyFon
             if (chosen != pending.second) requested = null
             else if (pendingState == FontStatus.Installed) {
                 requested = null
+                packagedRequest=null
                 choose(pending.first)
             }
         }
     }
+    LaunchedEffect(packagedRequest,chosen){
+        val mine=packagedRequest?:return@LaunchedEffect
+        if(mine.prior!=chosen){packagedRequest=null;return@LaunchedEffect}
+        val (ok,remaining)=withContext(Dispatchers.IO){
+            val job=currentCoroutineContext()[Job]?:return@withContext false to mine.bytes
+            val done=PackagedFonts.installChosen(context,mine.font,{job.isActive&&KeyLook(context).font==mine.prior}){n->progress.value+=n}
+            done to (if(done)0L else PackagedFonts.missingBytes(context,mine.font).takeIf{it>0L}?:mine.bytes)
+        }
+        if(packagedRequest!=mine||chosen!=mine.prior)return@LaunchedEffect
+        packagedRequest=null;packagedRevision++
+        if(ok){packagedFailure=null;if(mine.font!=mine.prior)choose(mine.font)}else packagedFailure=mine.font to remaining
+    }
     val select: (KeyFont) -> Unit = { font ->
-        if (status(font) == FontStatus.Installed) {
-            requested = null
+        val found=status(font)
+        if (found == FontStatus.Installed) {
+            requested = null;packagedRequest=null;packagedFailure=null
             choose(font)
         } else if (font.download!=null&&(states[font.download] == FontStatus.Available || states[font.download] is FontStatus.Retry)) {
+            packagedRequest=null;packagedFailure=null
             requested = font to chosen
             font.download.download(context)
+        }else if(V3AssetTransfer.available&&(found is FontStatus.PackagedAvailable||found is FontStatus.PackagedRetry)){
+            requested=null;packagedFailure=null
+            val bytes=when(found){is FontStatus.PackagedAvailable->found.bytes;is FontStatus.PackagedRetry->found.bytes;else->0L}
+            if(bytes>0L){packagedRevision++;packagedRequest=PackagedRequest(font,chosen,bytes,packagedRevision)}
         }
     }
     val groups = listOf(
@@ -136,7 +176,8 @@ internal fun FontPickerPage(modifier: Modifier, chosen: KeyFont, choose: (KeyFon
     LazyColumn(modifier.selectableGroup(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingTitle(R.string.own_font, chosen, KeyFont.Google) { requested = null; choose(it) }
+                SettingTitle(R.string.own_font, chosen, KeyFont.Google) { requested = null; packagedRequest=null;packagedFailure=null;choose(it) }
+                if(packagedRequest!=null)androidx.compose.material3.TextButton(onClick={packagedRequest=null;packagedRevision++}){Text(stringResource(R.string.home_cancel))}
                 Label(stringResource(R.string.phone_fonts_note), size = 14, muted = true, mod = Modifier.padding(horizontal = 8.dp))
                 if (status(chosen)==FontStatus.Unavailable || chosen.download != null && states[chosen.download] != FontStatus.Installed)
                     Label(stringResource(R.string.fonts_saved_missing), size = 14, muted = true, mod = Modifier.padding(horizontal = 8.dp))
@@ -182,6 +223,8 @@ private fun FontRow(font: KeyFont, selected: Boolean, status: FontStatus, choose
     val state = when (status) {
         FontStatus.Installed -> stringResource(R.string.fonts_installed)
         FontStatus.Available -> stringResource(R.string.fonts_download_size, Formatter.formatShortFileSize(context,font.download!!.bytes))
+        is FontStatus.PackagedAvailable -> stringResource(R.string.fonts_download_size,Formatter.formatShortFileSize(context,status.bytes))
+        is FontStatus.PackagedRetry -> stringResource(R.string.lean_typing_download_failed)
         FontStatus.Checking -> stringResource(R.string.fonts_checking)
         FontStatus.Unreadable -> stringResource(R.string.fonts_unreadable)
         FontStatus.Unavailable -> stringResource(R.string.fonts_optional_unavailable)
@@ -194,7 +237,7 @@ private fun FontRow(font: KeyFont, selected: Boolean, status: FontStatus, choose
     }
     val click = when (status) {
         FontStatus.Installed -> Modifier.selectable(selected, role = Role.RadioButton, onClick = choose)
-        FontStatus.Available, is FontStatus.Retry -> Modifier.clickable(role = Role.Button, onClickLabel = state, onClick = choose)
+        FontStatus.Available, is FontStatus.Retry, is FontStatus.PackagedAvailable, is FontStatus.PackagedRetry -> Modifier.clickable(role = Role.Button, onClickLabel = state, onClick = choose)
         else -> Modifier
     }
     Row(Modifier.fillMaxWidth().then(click).semantics { stateDescription = state }
@@ -206,14 +249,14 @@ private fun FontRow(font: KeyFont, selected: Boolean, status: FontStatus, choose
                 Text("Aa",fontFamily = family,fontSize = 23.sp,color = glyph)
             } else if (status is FontStatus.Loading) {
                 CircularProgressIndicator(progress = {status.percent / 100f},modifier = Modifier.size(26.dp),color = glyph,strokeWidth = 3.dp)
-            } else if (status == FontStatus.Available || status is FontStatus.Retry) {
+            } else if (status == FontStatus.Available || status is FontStatus.Retry || status is FontStatus.PackagedAvailable || status is FontStatus.PackagedRetry) {
                 Image(painterResource(KeyLook(context).phoneIcon(R.drawable.ic_own_down)),null,Modifier.size(24.dp),colorFilter = ColorFilter.tint(glyph))
             } else Text("…",color = glyph,fontSize = 20.sp)
         }
         Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Label(label,size = 17,weight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
             Label(metadata,size = 13,muted = true,lines = 2)
-            if (font.download != null || selected || status==FontStatus.Unavailable)
+            if (font.download != null || selected || status!=FontStatus.Installed)
                 Label(state,size = 12,muted = true)
         }
         if (selected) Image(painterResource(KeyLook(context).phoneIcon(R.drawable.ic_check)),null,Modifier.size(22.dp),colorFilter = ColorFilter.tint(hexColorResource(R.color.accent)))
