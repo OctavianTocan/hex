@@ -34,44 +34,51 @@ internal object WordsMerge {
         val list = before.replacements.toMutableList()
         // Merging runs in file order: the vocabulary, then the file's replacements, then the spellings that become
         // replacements. On a phone the spellings belong to the Replacements part.
-        if (vocabulary) for ((index, entry) in incoming.vocabulary.withIndex()) {
-            val path = "vocabulary[$index]"
-            val key = WordsText.termKey(entry.term)
-            when {
-                WordsText.length(key) < 2 -> notApplied += WordsSkip(path, "tooShortForThisDevice")
-                terms.any { WordsText.termKey(it) == key } -> summary = summary.copy(alreadyHaveTerms = summary.alreadyHaveTerms + 1)
-                terms.size >= maxTerms -> notApplied += WordsSkip(path, "overDeviceLimit")
-                else -> { terms += entry.term; summary = summary.copy(addedTerms = summary.addedTerms + 1) }
+        if (vocabulary && incoming.vocabulary.isNotEmpty()) {
+            val termKeys = terms.mapTo(HashSet(), WordsText::termKey)
+            for ((index, entry) in incoming.vocabulary.withIndex()) {
+                val path = "vocabulary[$index]"
+                val key = WordsText.termKey(entry.term)
+                when {
+                    WordsText.length(key) < 2 -> notApplied += WordsSkip(path, "tooShortForThisDevice")
+                    key in termKeys -> summary = summary.copy(alreadyHaveTerms = summary.alreadyHaveTerms + 1)
+                    terms.size >= maxTerms -> notApplied += WordsSkip(path, "overDeviceLimit")
+                    else -> { terms += entry.term; termKeys += key; summary = summary.copy(addedTerms = summary.addedTerms + 1) }
+                }
             }
         }
-        if (replacements) {
-            val queue = ArrayList<Triple<String, String, String>>()
-            incoming.replacements.forEachIndexed { index, it -> queue += Triple("replacements[$index]", it.heard, it.write) }
-            incoming.vocabulary.forEachIndexed { index, entry ->
-                entry.soundsLike.forEachIndexed { at, spelling -> queue += Triple("vocabulary[$index].soundsLike[$at]", spelling, entry.term) }
-            }
+        if (replacements && (incoming.replacements.isNotEmpty() || incoming.vocabulary.any { it.soundsLike.isNotEmpty() })) {
             val seen = HashSet<String>()
-            for ((path, heard, write) in queue) {
+            val firstIndex = HashMap<String, Int>()
+            for ((index, entry) in list.withIndex()) firstIndex.putIfAbsent(WordsText.key(WordsText.line(entry.heard)), index)
+
+            fun applyOne(path: String, heard: String, write: String) {
                 val key = WordsText.key(WordsText.line(heard))
-                if (WordsText.blank(write)) { notApplied += WordsSkip(path, "deletionNotSupported"); continue }
-                if (!seen.add(key)) { notApplied += WordsSkip(path, "duplicate"); continue }
-                val index = list.indexOfFirst { WordsText.key(WordsText.line(it.heard)) == key }
+                if (WordsText.blank(write)) { notApplied += WordsSkip(path, "deletionNotSupported"); return }
+                if (!seen.add(key)) { notApplied += WordsSkip(path, "duplicate"); return }
+                val index = firstIndex[key] ?: -1
                 if (index >= 0) {
                     val yours = list[index]
                     if (Normalizer.normalize(yours.write, Normalizer.Form.NFC) == write) {
                         summary = summary.copy(alreadyHaveReplacements = summary.alreadyHaveReplacements + 1)
-                        continue
+                        return
                     }
                     clashes += WordsClash(path, yours.heard, yours.write, write)
                     if (path in useTheirs) {
                         list[index] = WordReplacement(yours.heard, write)
                         summary = summary.copy(changedReplacements = summary.changedReplacements + 1)
                     } else summary = summary.copy(keptYours = summary.keptYours + 1)
-                    continue
+                    return
                 }
-                if (list.size >= maxReplacements) { notApplied += WordsSkip(path, "overDeviceLimit"); continue }
+                if (list.size >= maxReplacements) { notApplied += WordsSkip(path, "overDeviceLimit"); return }
+                firstIndex[key] = list.size
                 list += WordReplacement(heard, write)
                 summary = summary.copy(addedReplacements = summary.addedReplacements + 1)
+            }
+
+            incoming.replacements.forEachIndexed { index, entry -> applyOne("replacements[$index]", entry.heard, entry.write) }
+            incoming.vocabulary.forEachIndexed { index, entry ->
+                entry.soundsLike.forEachIndexed { at, spelling -> applyOne("vocabulary[$index].soundsLike[$at]", spelling, entry.term) }
             }
         }
         return WordsMerged(WordsLists(terms, list), summary, notApplied, clashes)
