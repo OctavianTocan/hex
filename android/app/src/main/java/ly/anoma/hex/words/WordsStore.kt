@@ -18,17 +18,34 @@ internal data class WordsUndo(val lists: WordsLists, val customVocabulary: Boole
 
     companion object {
         fun decode(text: String): WordsUndo? {
-            val lines = text.split('\n')
-            val on = when (lines.first()) { "on" -> true; "off" -> false; else -> return null }
+            val first = text.indexOf('\n')
+            val header = if (first < 0) text else text.substring(0, first)
+            val on = when (header) { "on" -> true; "off" -> false; else -> return null }
             val terms = ArrayList<String>()
             val replacements = ArrayList<WordReplacement>()
-            for (line in lines.drop(1)) {
-                val fields = line.split('\t')
-                when {
-                    fields.size == 2 && fields[0] == "t" -> terms += DictationFixes.unescape(fields[1])
-                    fields.size == 3 && fields[0] == "r" ->
-                        replacements += WordReplacement(DictationFixes.unescape(fields[1]), DictationFixes.unescape(fields[2]))
-                    else -> return null
+            if (first >= 0) {
+                var start = first + 1
+                while (start <= text.length) {
+                    val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+                    // Search only inside this row. An empty row (including a
+                    // trailing newline) still invalidates the entire Undo.
+                    val line = text.substring(start, end)
+                    if (line.length < 2 || line[1] != '\t') return null
+                    val nextTab = line.indexOf('\t', 2)
+                    when (line[0]) {
+                        't' -> {
+                            if (nextTab >= 0) return null
+                            terms += DictationFixes.unescape(line.substring(2))
+                        }
+                        'r' -> {
+                            if (nextTab < 0 || line.indexOf('\t', nextTab + 1) >= 0) return null
+                            replacements += WordReplacement(DictationFixes.unescape(line.substring(2, nextTab)),
+                                DictationFixes.unescape(line.substring(nextTab + 1)))
+                        }
+                        else -> return null
+                    }
+                    if (end == text.length) break
+                    start = end + 1
                 }
             }
             return WordsUndo(WordsLists(terms, replacements), on)
