@@ -12,5 +12,5 @@ fixes(){ awk '/^internal class DictationFixStore/{exit} !/^import android.conten
 git -C "$root" show "$baseline:$src/DictationEdits.kt" | rename > "$out/DictationEditsPrevious.kt"
 git -C "$root" show "$baseline:$src/DictationFixes.kt" | fixes | rename > "$out/DictationFixesPrevious.kt"
 fixes < "$root/$src/DictationFixes.kt" > "$out/DictationFixes.kt"
-JAVA_OPTS="-Djava.io.tmpdir=$out/scratch" kotlinc -nowarn -jvm-target 17 -d "$out/classes" "$root/$src/DictationEdits.kt" "$out/DictationEditsPrevious.kt" "$out/DictationFixes.kt" "$out/DictationFixesPrevious.kt" "$here/dictation-word-count/WordCountReplay.kt"
+JAVA_OPTS="-Djava.io.tmpdir=$out/scratch" kotlinc -nowarn -jvm-target 17 -d "$out/classes" "$root/$src/DictationEdits.kt" "$root/$src/VocabularySpelling.kt" "$out/DictationEditsPrevious.kt" "$out/DictationFixes.kt" "$out/DictationFixesPrevious.kt" "$here/dictation-word-count/WordCountReplay.kt"
 kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/classes" ly.anoma.hex.speech.WordCountReplayKt
