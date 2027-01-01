@@ -1,3 +1,0 @@
-
-### Independent phone-inspired appearance
-The optional keyboard-local palette, uniform caps, compact bottom row, equal suggestion slots, language corner, rounded top and search-first emoji layout do not write the underlying theme, font, ordinary layout, microphone or animation choices. Compact text rows preserve the separate symbol page, and are not used in secure/address/search, split, custom voice-key, honeycomb or SwiftKey fields. Explicit key colours continue to win over alternate palette caps. The frost is a painted gradient, not a readback of a host application. The preview represents the same palette and cap/bottom-row choices; actual editor actions and platform emoji remain native.

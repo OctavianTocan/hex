@@ -234,7 +234,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                     }
                 }
                         }
-                        LookPart.Phone -> PhoneSettings(look,phone)
+                        LookPart.Phone -> { PhoneSettings(look,phone); practice() }
                         LookPart.Buddies -> BuddyGallery(buddy) { buddy = it; look.typingBuddy = it; if (it != TypingBuddy.Off) replay++ }
                         LookPart.Background -> {
                 Label(stringResource(R.string.own_background), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
