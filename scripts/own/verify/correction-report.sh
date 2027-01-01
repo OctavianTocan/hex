@@ -14,5 +14,5 @@ done
 javac --release 17 -nowarn -d "$out/java" "$out/json/"*.java
 git -C "$root" show "$baseline:$src" | sed -e 's/CorrectionTrace/CorrectionTracePrevious/g' -e 's/Slip/SlipPrevious/g' > "$out/CorrectionTracePrevious.kt"
 grep -q 'object CorrectionTracePrevious' "$out/CorrectionTracePrevious.kt"
-JAVA_OPTS="-Djava.io.tmpdir=$out/scratch" kotlinc -nowarn -jvm-target 17 -cp "$out/java" -d "$out/classes" "$out/CorrectionTracePrevious.kt" "$root/$src" "$here/correction-report/"*.kt
+JAVA_OPTS="-Djava.io.tmpdir=$out/scratch" kotlinc -nowarn -language-version 2.1 -jvm-target 17 -cp "$out/java" -d "$out/classes" "$out/CorrectionTracePrevious.kt" "$root/$src" "$here/correction-report/"*.kt
 kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/classes:$out/java" ly.anoma.hex.keyboard.ReportReplayKt
