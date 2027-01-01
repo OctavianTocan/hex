@@ -49,34 +49,71 @@ internal object CorrectionTrace {
 
     /** What happened most often in [rows], the commonest first. */
     fun report(rows: List<JSONObject>): String {
-        fun count(reason:Reason)=rows.count{it.optString("reason")==reason.name}
-        val eligible=count(Reason.DECODER_OPPORTUNITY);val candidates=count(Reason.DECODER_CANDIDATE)
-        val accepted=rows.filter{it.optString("reason") in setOf(Reason.CORRECTION_ON_SPACE.name,Reason.CORRECTION_ON_MARK.name)}
-        val ids=accepted.mapNotNull{it.optString("episode").takeIf(String::isNotEmpty)}.toSet()
-        val undone=rows.filter{it.optString("reason")==Reason.CORRECTION_UNDONE.name&&it.optString("episode") in ids}.map{it.optString("episode")}.distinct().size
-        val funnel=if(eligible>0)"Decoder opportunities: $eligible · candidates: $candidates · confirmed replacements: ${ids.size} · linked immediate undos: $undone. These are observed events, not ground-truth accuracy.\nPack selections: ${count(Reason.PACK_PICK)}.\n\n" else ""
-        val bySource=rows.mapNotNull{row->row.optString("source").takeIf(String::isNotEmpty)?.let{it+" · "+row.optString("reason").lowercase().replace('_',' ')}}.groupingBy{it}.eachCount().entries.sortedByDescending{it.value}
-            .joinToString("\n"){(source,n)->"$n × $source"}
-        val breakdown=rows.groupingBy {
-            listOf(it.optString("reason"), it.optString("slip"), it.optString("language")).filter(String::isNotEmpty)
-                .joinToString(" · ") { part -> part.lowercase().replace('_', ' ') }
-        }.eachCount().entries.sortedByDescending { it.value }.joinToString("\n") { (what, count) -> "$count × $what" }
-        val manualCandidates=rows.filter{it.optString("reason")==Reason.PICK_OPPORTUNITY.name}.mapNotNull{it.optString("episode").takeIf(String::isNotEmpty)}.toSet()
-        val manualAccepted=rows.filter{it.optString("reason")==Reason.PICK_ACCEPTED.name&&it.optString("episode") in manualCandidates}.map{it.optString("episode")}.distinct().size
-        val manualFix=rows.filter{it.optString("reason")==Reason.FIXED_BY_HAND.name&&it.optString("episode") in manualCandidates}.map{it.optString("episode")}.distinct().size
-        val picks=if(manualCandidates.isNotEmpty())"Displayed picks attempted: ${manualCandidates.size} · accepted: $manualAccepted · linked spelling fixes: $manualFix" else ""
-        val comparisons=rows.filter{it.optString("reason") in setOf(Reason.DECODER_OPPORTUNITY.name,Reason.DECODER_CANDIDATE.name,Reason.CORRECTION_ON_SPACE.name,Reason.CORRECTION_ON_MARK.name)}
-            .groupBy{row->val selected=Regex("(?:^| )packs=(\\d+)").find(row.optString("settings"))?.groupValues?.get(1)?:"unknown"
-                row.optString("language").ifEmpty{"unknown"}+" · "+selected+" packs"}
-            .map{(setup,events)->val n=events.count{it.optString("reason")==Reason.DECODER_OPPORTUNITY.name}
-                val c=events.count{it.optString("reason")==Reason.DECODER_CANDIDATE.name}
-                val a=events.count{it.optString("reason") in setOf(Reason.CORRECTION_ON_SPACE.name,Reason.CORRECTION_ON_MARK.name)}
-                "$setup: $n opportunities, $c candidates, $a replacements"}.joinToString("\n")
-        val days=rows.filter{it.optLong("time")>0&&it.optString("reason") in setOf(Reason.DECODER_OPPORTUNITY.name,Reason.CORRECTION_ON_SPACE.name,Reason.CORRECTION_ON_MARK.name)}
-            .groupBy{it.optLong("time")/86_400_000L}.toSortedMap().entries.toList().takeLast(7).joinToString("\n"){(day,events)->
-                val n=events.count{it.optString("reason")==Reason.DECODER_OPPORTUNITY.name};val a=events.size-n
-                "${java.time.LocalDate.ofEpochDay(day)} UTC: $n opportunities, $a replacements"}
-        return funnel+listOf(picks,comparisons,days,bySource,breakdown).filter(String::isNotBlank).joinToString("\n\n")
+        class Comparison(var opportunities:Int=0,var candidates:Int=0,var replacements:Int=0)
+        class Day(var opportunities:Int=0,var replacements:Int=0)
+        var eligible=0;var candidates=0;var packSelections=0
+        val accepted=HashSet<String>();val undone=HashSet<String>()
+        val manualCandidates=HashSet<String>();val manualAccepted=HashSet<String>();val manualFix=HashSet<String>()
+        val sources=LinkedHashMap<String,Int>();val groups=LinkedHashMap<String,Int>()
+        val comparisons=LinkedHashMap<String,Comparison>();val days=java.util.TreeMap<Long,Day>()
+        // Fixed diagnostic labels and settings repeat across the report. Keep
+        // these short-lived caches only while building that report.
+        val groupLabels=HashMap<Triple<String,String,String>,String>()
+        val labels=HashMap<String,String>();val packLabels=HashMap<String,String>()
+        fun label(raw:String)=labels.getOrPut(raw){raw.lowercase().replace('_',' ')}
+        val packCount=Regex("(?:^| )packs=(\\d+)")
+        for(row in rows){
+            val reason=row.optString("reason")
+            val language=row.optString("language")
+            val applied=reason==Reason.CORRECTION_ON_SPACE.name||reason==Reason.CORRECTION_ON_MARK.name
+            val opportunity=reason==Reason.DECODER_OPPORTUNITY.name
+            val candidate=reason==Reason.DECODER_CANDIDATE.name
+            if(opportunity)eligible++ else if(candidate)candidates++ else if(reason==Reason.PACK_PICK.name)packSelections++
+            val linked=when{
+                applied->accepted
+                reason==Reason.CORRECTION_UNDONE.name->undone
+                reason==Reason.PICK_OPPORTUNITY.name->manualCandidates
+                reason==Reason.PICK_ACCEPTED.name->manualAccepted
+                reason==Reason.FIXED_BY_HAND.name->manualFix
+                else->null
+            }
+            if(linked!=null)row.optString("episode").takeIf(String::isNotEmpty)?.let(linked::add)
+            val source=row.optString("source")
+            if(source.isNotEmpty()){
+                val key="$source · ${label(reason)}";sources[key]=(sources[key]?:0)+1
+            }
+            val slip=row.optString("slip")
+            val group=groupLabels.getOrPut(Triple(reason,slip,language)){
+                listOf(reason,slip,language).filter(String::isNotEmpty).joinToString(" · ",transform=::label)
+            }
+            groups[group]=(groups[group]?:0)+1
+            if(opportunity||candidate||applied){
+                val selected=packLabels.getOrPut(row.optString("settings")){
+                    packCount.find(row.optString("settings"))?.groupValues?.get(1)?:"unknown"
+                }
+                val setup=language.ifEmpty{"unknown"}+" · "+selected+" packs"
+                val count=comparisons.getOrPut(setup){Comparison()}
+                if(opportunity)count.opportunities++ else if(candidate)count.candidates++ else count.replacements++
+            }
+            if(opportunity||applied){
+                val time=row.optLong("time")
+                if(time>0){
+                    val count=days.getOrPut(time/86_400_000L){Day()}
+                    if(opportunity)count.opportunities++ else count.replacements++
+                }
+            }
+        }
+        val linkedUndos=undone.count{it in accepted}
+        val funnel=if(eligible>0)"Decoder opportunities: $eligible · candidates: $candidates · confirmed replacements: ${accepted.size} · linked immediate undos: $linkedUndos. These are observed events, not ground-truth accuracy.\nPack selections: $packSelections.\n\n" else ""
+        val bySource=sources.entries.sortedByDescending{it.value}.joinToString("\n"){(source,n)->"$n × $source"}
+        val breakdown=groups.entries.sortedByDescending{it.value}.joinToString("\n"){(what,n)->"$n × $what"}
+        val picked=manualAccepted.count{it in manualCandidates};val fixed=manualFix.count{it in manualCandidates}
+        val picks=if(manualCandidates.isNotEmpty())"Displayed picks attempted: ${manualCandidates.size} · accepted: $picked · linked spelling fixes: $fixed" else ""
+        val setups=comparisons.entries.joinToString("\n"){(setup,count)->
+            "$setup: ${count.opportunities} opportunities, ${count.candidates} candidates, ${count.replacements} replacements"}
+        val daily=days.entries.toList().takeLast(7).joinToString("\n"){(day,count)->
+            "${java.time.LocalDate.ofEpochDay(day)} UTC: ${count.opportunities} opportunities, ${count.replacements} replacements"}
+        return funnel+listOf(picks,setups,daily,bySource,breakdown).filter(String::isNotBlank).joinToString("\n\n")
     }
 }
 
