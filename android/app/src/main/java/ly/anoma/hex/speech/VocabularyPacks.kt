@@ -155,9 +155,12 @@ internal object VocabularyPacks {
     private class Need(val near: Set<String>, val least: Int)
     private class Token(val start: Int, val end: Int, val key: String)
     private fun normalized(word: String) = Normalizer.normalize(word.lowercase(Locale.ROOT), Normalizer.Form.NFC).replace('’', '\'')
-    private fun tokens(text: String) = TOKEN.findAll(text).map {
-        Token(it.range.first, it.range.last + 1, normalized(it.value))
-    }.toList()
+    private fun tokens(text:String):List<Token>{
+        val matcher=TOKEN.toPattern().matcher(text)
+        val out=ArrayList<Token>()
+        while(matcher.find())out.add(Token(matcher.start(),matcher.end(),normalized(matcher.group())))
+        return out
+    }
     fun key(text: String):String {
         // A key needs words only, not the ranges used by the dictation rewrite.
         val matcher=TOKEN.toPattern().matcher(text)
@@ -172,7 +175,8 @@ internal object VocabularyPacks {
     /** Packs merged. Several may want the same words: the one whose subject is around wins, and where that doesn't settle it
      * nothing is changed. */
     class Index(packs: List<Pack>) {
-        private val byLanguage = HashMap<String, Map<String, Map<String, List<Need>>>>()
+        private class Rules(val entries:Map<String,Map<String,List<Need>>>,val starts:Set<String>)
+        private val byLanguage = HashMap<String, Rules>()
         private val packs = packs.toList()
 
         private fun rules(language: String) = synchronized(byLanguage) {
@@ -182,7 +186,7 @@ internal object VocabularyPacks {
                 val right = packs.filter { it.lang == language }.flatMapTo(HashSet()) { pack -> pack.terms.map(::key) + pack.rules.map { key(it.written) } }
                 for (pack in packs) if (pack.speaks(language)) for (rule in pack.rules) if (pack.lang == language || rule.key !in right)
                     out.getOrPut(rule.key) { HashMap() }.getOrPut(rule.written) { ArrayList() } += Need(pack.near, rule.asks)
-                out
+                Rules(out,out.keys.mapTo(HashSet()){it.substringBefore(' ')})
             }
         }
 
@@ -205,23 +209,49 @@ internal object VocabularyPacks {
          * can be the subject another one asks for, so it goes on until nothing changes. */
         fun apply(text: String, language: String, own: Set<String> = emptySet()): String {
             var now = text
-            repeat(MOST) { val next = once(now, language, own); if (next == now) return now; now = next }
+            // Protection can itself consume a longer phrase even when it
+            // has no pack rule. Keep those starting tokens for this call.
+            val ownStarts=if(own.isEmpty())emptySet()else own.mapTo(HashSet()){it.substringBefore(' ')}
+            repeat(MOST) { val next = once(now, language, own, ownStarts); if (next == now) return now; now = next }
             return now
         }
-        private fun once(text: String, language: String, own: Set<String>): String {
-            val rules = rules(language)
+        private fun once(text: String, language: String, own: Set<String>, ownStarts:Set<String>): String {
+            val languageRules=rules(language)
+            val rules=languageRules.entries
             if (rules.isEmpty() || text.isBlank()) return text
             val tokens = tokens(text)
             val addresses = ADDRESS.findAll(text).map { it.range }.toList()
             val out = StringBuilder(text.length)
+            val phrase=StringBuilder()
+            val lengths=IntArray(MOST+1)
             var copied = 0
             var i = 0
             while (i < tokens.size) {
+                // No exact rule or explicitly owned phrase can begin here.
+                // A single possessive token may still match the old stem
+                // rule, so include its stem when checking the first word.
+                val first=tokens[i].key
+                if(first !in languageRules.starts&&first !in ownStarts&&
+                    !(first.endsWith("'s")&&first.removeSuffix("'s") in languageRules.starts)){
+                    i++;continue
+                }
                 var taken = 1
-                for (n in minOf(MOST, tokens.size - i) downTo 1) {
-                    if ((i until i + n - 1).any { !joined(text, tokens[it].end, tokens[it + 1].start) }) continue
+                // A failed gap makes every longer candidate ineligible. Walk
+                // the contiguous joining run once, and build the same space-
+                // joined keys in a reusable buffer instead of rejoining them.
+                val limit=minOf(MOST,tokens.size-i)
+                var run=1
+                while(run<limit&&joined(text,tokens[i+run-1].end,tokens[i+run].start))run++
+                if(run>1){
+                    phrase.setLength(0)
+                    for(k in 0 until run){
+                        if(k>0)phrase.append(' ')
+                        phrase.append(tokens[i+k].key);lengths[k+1]=phrase.length
+                    }
+                }
+                for(n in run downTo 1){
                     if (addresses.any { tokens[i].start <= it.last && tokens[i + n - 1].end > it.first }) continue
-                    val said = (i until i + n).joinToString(" ") { tokens[it].key }
+                    val said=if(n==1)first else phrase.substring(0,lengths[n])
                     if (own.isNotEmpty() && said in own) { taken = n; break }
                     val stem = said.removeSuffix("'s").takeIf { it.length < said.length }
                     val exact = rules[said]
@@ -249,8 +279,11 @@ internal object VocabularyPacks {
             return if (copied == 0) text else out.append(text, copied, text.length).toString()
         }
         private fun joined(text: String, from: Int, to: Int): Boolean {
-            val gap = text.substring(from, to)
-            return gap == "." || gap.trim(' ', '\t').let { it.isEmpty() || it == "-" }
+            if(to==from+1&&text[from]=='.')return true
+            var a=from;var b=to
+            while(a<b&&(text[a]==' '||text[a]=='\t'))a++
+            while(b>a&&(text[b-1]==' '||text[b-1]=='\t'))b--
+            return a==b||b==a+1&&text[a]=='-'
         }
     }
 

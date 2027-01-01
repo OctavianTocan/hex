@@ -94,14 +94,26 @@ internal enum class Slip {
             if (a == b) return CASE_OR_ACCENT
             if (a.replace("'", "") == b.replace("'", "")) return APOSTROPHE
             if (a.replace(" ", "") == b.replace(" ", "")) return if (b.length > a.length) MISSING_SPACE else EXTRA_SPACE
-            fun without(long: String, short: String) = long.length == short.length + 1 && long.indices.any { long.removeRange(it, it + 1) == short }
+            // The first mismatch is the only possible point at which to
+            // omit one UTF-16 code unit. Compare the remaining suffix once
+            // instead of allocating a trial string for every position.
+            fun without(long:String,short:String):Boolean{
+                if(long.length!=short.length+1)return false
+                var i=0
+                while(i<short.length&&long[i]==short[i])i++
+                while(i<short.length&&long[i+1]==short[i])i++
+                return i==short.length
+            }
             if (without(b, a)) return MISSING_LETTER
             if (without(a, b)) return EXTRA_LETTER
             if (a.length != b.length) return SEVERAL
-            val off = a.indices.filter { a[it] != b[it] }
+            var first=-1;var second=-1
+            for(i in a.indices)if(a[i]!=b[i]){
+                if(first<0)first=i else if(second<0)second=i else return SEVERAL
+            }
             return when {
-                off.size == 1 -> WRONG_LETTER
-                off.size == 2 && off[1] == off[0] + 1 && a[off[0]] == b[off[1]] && a[off[1]] == b[off[0]] -> SWAPPED_LETTERS
+                first>=0&&second<0 -> WRONG_LETTER
+                first>=0&&second==first+1&&a[first]==b[second]&&a[second]==b[first] -> SWAPPED_LETTERS
                 else -> SEVERAL
             }
         }
