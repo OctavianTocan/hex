@@ -1,3 +1,3 @@
-after: 29979691
-- Better: Vocabulary completions skip unnecessary context processing when no vocabulary matches and rank qualifying terms in one pass. This reduces temporary memory use and makes the pack suggestion component faster with every pack selected or none selected, while preserving the previous result order, relevant-topic promotion, learning and privacy rules.
-- Better: Shared vocabulary spelling normalization reads only the needed normalized words, avoiding redundant token ranges and temporary joined strings. This makes matching vocabulary prefixes and dictated technical words less memory-intensive while retaining the same accents, punctuation handling and protected terms.
+after: 29979706
+- Better: The built-in dictionary keeps the same ordered word completions but stops checking candidates that cannot reach the first three slots. This speeds up short-prefix scans without changing blocked words, swear preferences, contextual restrictions or user exclusions.
+- Better: Next-key prediction reads each adjacent lexicon offset only once and keeps the same exact letter-frequency scores. This reduces repeated work without changing which keys receive a cue or retaining more typing data.
