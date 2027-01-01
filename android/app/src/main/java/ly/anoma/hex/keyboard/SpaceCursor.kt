@@ -101,7 +101,7 @@ internal class CursorSlide(private val target: KeyboardTextTarget, start: Int, e
         fun boundaries(text: String, backwards: Boolean): IntArray {
             if (text.isEmpty()) return IntArray(0)
             val it = BreakIterator.getCharacterInstance().apply { setText(text) }
-            val out = ArrayList<Int>()
+            val out = BoundaryLengths(text.length)
             if (backwards) {
                 var p = it.last()
                 while (true) { p = it.previous(); if (p == BreakIterator.DONE) break; out.add(text.length - p) }
@@ -109,7 +109,7 @@ internal class CursorSlide(private val target: KeyboardTextTarget, start: Int, e
                 var p = it.first()
                 while (true) { p = it.next(); if (p == BreakIterator.DONE) break; out.add(p) }
             }
-            return out.toIntArray()
+            return out.toArray()
         }
     }
 }
