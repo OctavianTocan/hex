@@ -13,6 +13,6 @@ android=${ANDROID_HOME:?ANDROID_HOME required}/platforms/android-36/android.jar
 JAVA_OPTS="-Djava.io.tmpdir=$out/scratch" kotlinc -nowarn -jvm-target 17 -cp "$android" -d "$out/classes" \
   "$root/$src/TypingModel.kt" "$root/$src/NeverSuggest.kt" "$root/$src/Capitals.kt" "$root/$src/SpatialDecoder.kt" \
   "$root/$src/PersonalWords.kt" "$root/$src/ShiftedHand.kt" "$root/$src/AdaptiveTouchModel.kt" \
-  "$out/SpatialDecoderPrevious.kt" "$here/spatial-choice/"*.kt
+  "$out/SpatialDecoderPrevious.kt" "$here/spatial-choice/"{PackType,PredictionTypes,SpatialReplay,TypingTypes}.kt
 kotlin "-J-Djava.io.tmpdir=$out/scratch" -J-Xms128m -J-Xmx1g -classpath "$out/classes:$android" \
   ly.anoma.hex.typing.SpatialReplayKt "$root/android/app/src/main/assets/typing"

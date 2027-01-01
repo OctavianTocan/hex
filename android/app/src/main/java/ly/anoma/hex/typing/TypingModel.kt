@@ -23,6 +23,9 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     val alphabet = int(20)
     private val chars = CharArray(alphabet + 1)
     val bases = IntArray(alphabet + 1)
+    // Ordinary Latin letters and accents are read on virtually every tap. Keep their
+    // immutable codes directly indexed, and preserve the map for the rest of Unicode.
+    private val latinCodes = IntArray(256)
     private val codes = HashMap<Char, Int>()
     private val starts = 28 + 8 * alphabet
     private val uni = starts + 4 * (words + 1)
@@ -31,7 +34,7 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     private val bi = seconds + 4 * pairs
     private val blob = bi + pairs
     val apostrophe get() = code('\'')
-    fun code(c: Char) = codes[c] ?: 0
+    fun code(c: Char) = if (c.code < latinCodes.size) latinCodes[c.code] else codes[c] ?: 0
     fun character(code: Int) = chars[code]
     init {
         require(int(0) == 0x4d545848 && int(4) == 3 && words in 1..250000 && pairs in 0..2000000 &&
@@ -43,7 +46,10 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
             val p = 28 + i * 8
             val code = u8(p + 4)
             require(code in 1..alphabet && u8(p + 5) in 1..alphabet && int(p) in 1..65535)
-            chars[code] = int(p).toChar(); codes[chars[code]] = code; bases[code] = u8(p + 5)
+            val c = int(p).toChar()
+            chars[code] = c
+            if (c.code < latinCodes.size) latinCodes[c.code] = code else codes[c] = code
+            bases[code] = u8(p + 5)
         }
     }
     private fun start(word: Int) = int(starts + 4 * word)
