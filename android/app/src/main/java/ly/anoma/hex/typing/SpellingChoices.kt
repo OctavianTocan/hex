@@ -40,19 +40,48 @@ internal object SpellingChoices {
     }
 
     // Swaps, neighboring keys and missed double letters are common on touchscreens.
-    private fun advance(token: String, c: Char, last: Char, old: IntArray, prior: IntArray?): IntArray {
+    private fun advance(token: String, c: Char, last: Char, old: IntArray, prior: IntArray?, substitutionCosts: IntArray): IntArray {
         val next = IntArray(old.size)
         next[0] = old[0]+10
         for (i in 1..token.length) {
             val skippedRepeat = last == c && token[i-1] == c
             val extraRepeat = i >= 2 && token[i-1] == c && token[i-2] == c
             var cost = minOf(old[i] + if (skippedRepeat) 5 else 10,
-                next[i-1] + if (extraRepeat) 5 else 10,old[i-1]+substitution(token[i-1],c))
+                next[i-1] + if (extraRepeat) 5 else 10,old[i-1]+substitutionCosts[i-1])
             if (prior != null && i >= 2 && token[i-2] == c && token[i-1] == last)
                 cost = minOf(cost,prior[i-2]+7)
             next[i] = cost
         }
         return next
+    }
+
+    /** The edit beam uses small nonnegative integer ranks. Count their positions and retain
+     * at most 64 in stable encounter order, with the original sort for unexpected ranks. */
+    internal fun rankedBeamIndices(size: Int, counts: IntArray, rankAt: (Int) -> Int): IntArray {
+        val limit = minOf(size, 64)
+        if (limit == 0) return IntArray(0)
+        counts.fill(0)
+        for (i in 0 until size) {
+            val rank = rankAt(i)
+            if (rank !in counts.indices) return (0 until size).sortedBy { rankAt(it) }.take(limit).toIntArray()
+            counts[rank]++
+        }
+        var total = 0
+        var cutoff = 0
+        for (rank in counts.indices) {
+            val count = counts[rank]
+            counts[rank] = total
+            total += count
+            if (total >= limit) { cutoff = rank; break }
+        }
+        val result = IntArray(limit)
+        for (i in 0 until size) {
+            val rank = rankAt(i)
+            if (rank > cutoff) continue
+            val at = counts[rank]++
+            if (at < limit) result[at] = i
+        }
+        return result
     }
 
     fun find(model: TypingModel, token: String, previous: Int, swears: Boolean,
@@ -65,6 +94,10 @@ internal object SpellingChoices {
             in 6..8 -> 20
             else -> 32
         }
+        // A substitution row depends only on this token and the current letter, not the trie
+        // path or edit history. Reuse it for this search, including rare mapped suffix letters.
+        val substitutions = HashMap<Char,IntArray>()
+        fun costs(c: Char) = substitutions.getOrPut(c) { IntArray(token.length) { substitution(token[it], c) } }
         val candidates = mutableMapOf<String,Double>()
         fun offer(text: String, distance: Int, frequency: Double) {
             if (text == token || text.startsWith(token) || text.length < 3 || distance > limit || !text.all(Char::isLetter)) return
@@ -77,6 +110,7 @@ internal object SpellingChoices {
         }
         val first = IntArray(token.length+1) { it*10 }
         var beam = listOf(Node(0,model.size,first,null,' ',0))
+        val beamCounts = IntArray(512)
         var budget = 12000
         for (depth in 0 until token.length+minOf(3,limit/5)) {
             if (!current()) return emptyList()
@@ -91,7 +125,7 @@ internal object SpellingChoices {
                     val end = model.bound(lo+1,node.hi,depth,code+1)
                     val c = model.character(code)
                     if (c.isLetter()) {
-                        val row = advance(token,c,node.last,node.costs,node.prior)
+                        val row = advance(token,c,node.last,node.costs,node.prior,costs(c))
                         val best = row.minOrNull() ?: break
                         if (best <= limit) {
                             val terminal = model.length(lo) == depth+1
@@ -108,7 +142,8 @@ internal object SpellingChoices {
                     lo = end
                 }
             }
-            beam = next.sortedBy { it.rank }.take(64)
+            beam = if (next.size <= 64) { next.sortBy { it.rank }; next }
+                else rankedBeamIndices(next.size, beamCounts) { next[it].rank }.map { next[it] }
         }
         // Rare inflections and compounds can live only in the mapped spelling
         // list. A long common stem makes a small, bounded suffix search useful.
@@ -120,7 +155,7 @@ internal object SpellingChoices {
                     var prior: IntArray? = null
                     var last = ' '
                     for (c in spelling) {
-                        val next = advance(token,c,last,row,prior)
+                        val next = advance(token,c,last,row,prior,costs(c))
                         prior = row; row = next; last = c
                     }
                     offer(spelling,row.last(),frequency)
