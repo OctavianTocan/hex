@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
+import androidx.core.graphics.ColorUtils
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
@@ -74,18 +76,27 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     /** One shared painted cluster, not separate white labels and floating circles. The real tiles still own touches. */
     private fun backdrop(plan:AnywhereFan.Plan):View=object:View(context){
         private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
+        // Construct one outlined union once per geometry, including the stems. A solid surface is
+        // still distinguishable when the launcher is over an app using exactly the same sheet color.
+        private val shape=Path().apply{
+            val line=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=dp(18).toFloat();strokeCap=Paint.Cap.ROUND}
+            val b=plan.body;val x=b.x+b.w/2f;val y=b.y+b.h/2f
+            fun join(tile:PillPlacement.Box,radius:Int){
+                val stem=Path().apply{moveTo(x,y);lineTo(tile.x+tile.w/2f,tile.y+tile.h/2f)}
+                val thick=Path();line.getFillPath(stem,thick);op(thick,Path.Op.UNION)
+                val round=Path().apply{addRoundRect(tile.x.toFloat(),tile.y.toFloat(),(tile.x+tile.w).toFloat(),(tile.y+tile.h).toFloat(),dp(radius).toFloat(),dp(radius).toFloat(),Path.Direction.CW)}
+                op(round,Path.Op.UNION)
+            }
+            val panel=plan.panel
+            if(panel!=null)join(panel,18)else plan.tiles.forEach{join(it,17)}
+        }
         override fun onDraw(canvas:Canvas){
             super.onDraw(canvas)
-            paint.color=color(R.color.sheet);paint.alpha=(255*look.opacity/100f).roundToInt()
-            val b=plan.body;val x=b.x+b.w/2f;val y=b.y+b.h/2f
-            val panel=plan.panel
-            if(panel!=null){
-                paint.strokeWidth=dp(18).toFloat();canvas.drawLine(x,y,panel.x+panel.w/2f,panel.y+panel.h/2f,paint)
-                canvas.drawRoundRect(panel.x.toFloat(),panel.y.toFloat(),(panel.x+panel.w).toFloat(),(panel.y+panel.h).toFloat(),dp(18).toFloat(),dp(18).toFloat(),paint)
-            }else for(tile in plan.tiles){
-                paint.strokeWidth=dp(18).toFloat();canvas.drawLine(x,y,tile.x+tile.w/2f,tile.y+tile.h/2f,paint)
-                canvas.drawRoundRect(tile.x.toFloat(),tile.y.toFloat(),(tile.x+tile.w).toFloat(),(tile.y+tile.h).toFloat(),dp(17).toFloat(),dp(17).toFloat(),paint)
-            }
+            val sheet=color(R.color.sheet);val ink=color(R.color.ink)
+            paint.style=Paint.Style.FILL;paint.color=ColorUtils.blendARGB(sheet,ink,.09f);paint.alpha=(255*look.opacity/100f).roundToInt()
+            canvas.drawPath(shape,paint)
+            paint.style=Paint.Style.STROKE;paint.strokeWidth=dp(1).toFloat();paint.color=ColorUtils.blendARGB(sheet,ink,.24f);paint.alpha=(255*look.opacity.coerceAtLeast(70)/100f).roundToInt()
+            canvas.drawPath(shape,paint)
         }
     }.apply{importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO;isClickable=false;isFocusable=false}
 
@@ -187,7 +198,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         val a=viewport();if(area!=null&&area!=a){cancel();if(closing){expanded=false;closing=false;stopAnimation()}};area=a
         val size=FloatingLook.scale(48,look.size).let(::dp);val p=drag.draft?:look.anchor();val idle=p.fit(a,size,size,size)?:return hide()
         val actions=look.shortcuts
-        val plan=if(expanded)AnywhereFan.open(a,idle,actions.size,dp(74),dp(58),dp(4),dp(4),dp(115))else AnywhereFan.idle(idle)
+        val plan=if(expanded)AnywhereFan.open(a,idle,actions.size,dp(74),dp(58),dp(4),dp(4),dp(140))else AnywhereFan.idle(idle)
         if(expanded&&plan.tiles.isEmpty()&&!plan.scroll){expanded=false;closing=false}
         val current=plan.window
         val relative=AnywhereFan.Plan(PillPlacement.Box(0,0,current.w,current.h),plan.local(plan.body),plan.tiles.map(plan::local),plan.panel?.let(plan::local),plan.scroll)

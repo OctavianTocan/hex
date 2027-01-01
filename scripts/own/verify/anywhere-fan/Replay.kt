@@ -16,7 +16,7 @@ fun main(){
             fun dp(n:Int)=(n*density).roundToInt()
             val area=Area(-dp(12),dp(32),dp(w),dp(h));val bsize=dp(FloatingLook.scale(48,size));val anchor=FloatingAnchor(ax,ay)
             val body=anchor.fit(area,bsize,bsize,bsize)!!
-            val plan=AnywhereFan.open(area,body,count,dp(74),dp(58),dp(4),dp(4),dp(115));layouts++
+            val plan=AnywhereFan.open(area,body,count,dp(74),dp(58),dp(4),dp(4),dp(140));layouts++
             check(plan.body==body);check(inside(plan.window,area));check(inside(body,area));check(plan.local(body).x+plan.window.x==body.x&&plan.local(body).y+plan.window.y==body.y)
             val localArea=Area(0,0,plan.window.w,plan.window.h);check(inside(plan.local(body),localArea))
             if(plan.scroll){val panel=checkNotNull(plan.panel);check(inside(panel,area)&&!collides(panel,body)&&inside(plan.local(panel),localArea));check(plan.tiles.isEmpty());scroll++}
@@ -29,6 +29,12 @@ fun main(){
             }else {impossible++;check(w<230||h<300){"unexpected unreachable settings menu at $w x $h body=$bsize count=$count"}}
             check(AnywhereFan.idle(body).body==plan.body)
         }
+    // A standard right-edge anchor must be an actual inward fan, not the narrow-window grid fallback.
+    for (density in listOf(1f, 2.625f, 3.5f)) {
+        fun dp(n:Int)=(n*density).roundToInt()
+        val wide=Area(0,0,dp(360),dp(820));val size=dp(65);val bob=FloatingAnchor(1000,500).fit(wide,size,size,size)!!
+        val fan=AnywhereFan.open(wide,bob,4,dp(74),dp(58),dp(4),dp(4),dp(140));check(fan.panel==null&&fan.tiles.size==4&&fan.body==bob)
+    }
     val a=Area(12,32,500,680);val old=FloatingAnchor.DEFAULT;val body=old.fit(a,64,64,64)!!
     var traces=0
     fun down(t:FloatingDrag,tap:Boolean){t.down(body,body.x+32f,body.y+32f,0,tap)}

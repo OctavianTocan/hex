@@ -25,9 +25,10 @@ internal object AnywhereFan {
         val begin = maxOf(body.w,body.h) / 2 + minOf(tileW,tileH) / 2 + gap
         var best: Plan? = null; var bestScore = Double.MAX_VALUE
         val around = listOf(0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8)
-        for (radius in begin..maxOf(begin,maxRadius) step radiusStep.coerceAtLeast(1)) for (offset in around) {
+        val spreads=when(count){1->listOf(0);2->listOf(55,65,75);3->listOf(85,100,115,130);else->listOf(105,120,135,150)}
+        for (radius in begin..maxOf(begin,maxRadius) step radiusStep.coerceAtLeast(1)) for (offset in around) for(degrees in spreads) {
             val direction=preferred+offset*PI/8
-            val spread=when(count){1->0.0;2->PI/3;3->PI*2/3;else->PI*8/9}
+            val spread=degrees*PI/180
             val items=List(count){i->
                 val angle=direction+if(count==1)0.0 else spread*(i.toDouble()/(count-1)-.5)
                 Box((cx+cos(angle)*radius-tileW/2.0).roundToInt(),(cy+sin(angle)*radius-tileH/2.0).roundToInt(),tileW,tileH)
@@ -35,7 +36,7 @@ internal object AnywhereFan {
             if(items.any{!inside(it,area)||overlaps(it,body,gap)} || items.indices.any{i->(i+1 until items.size).any{j->overlaps(items[i],items[j],gap)}})continue
             val window=union(items+body)
             // Prefer a small total occupied rectangle, then the natural inward orientation and short orbit.
-            val score=window.w.toDouble()*window.h + abs(offset)*tileW*tileH*.035 + radius*tileW*.1
+            val score=window.w.toDouble()*window.h + abs(offset)*tileW*tileH*.09 + radius*tileW*.1
             if(score<bestScore){bestScore=score;best=Plan(window,body,items)}
         }
         if(best!=null)return best

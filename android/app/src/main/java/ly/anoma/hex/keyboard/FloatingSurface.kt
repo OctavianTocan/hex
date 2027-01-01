@@ -101,15 +101,20 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     }
     /** Same Cancel / Hide keys / Finish order as the full keyboard strip. Hide keys is visible only
      * when it is a valid action and the remaining movable centre is at least 72dp wide. */
-    private fun layControls(){
-        val show=phase!=SpeechPhase.Idle && width>=dp(48*3+72) && (actions==null||actions.canCollapse())
+    private fun layControls(availableWidth:Int=width){
+        val show=phase!=SpeechPhase.Idle && availableWidth>=dp(48*3+72) && (actions==null||actions.canCollapse())
         val state=if(show)View.VISIBLE else View.GONE
         if(collapse.visibility!=state){
             collapse.visibility=state
             scope.between(activeSurface, ((if(show)collapse else cancel) as ViewGroup).getChildAt(0), (done as ViewGroup).getChildAt(0))
         }
     }
-    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);layControls()}
+    // A compact preview changes its requested width when entering recording. Resolve visibility
+    // before measuring the children, not from stale idle bounds during the same traversal.
+    override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
+        layControls(MeasureSpec.getSize(widthMeasureSpec))
+        super.onMeasure(widthMeasureSpec,heightMeasureSpec)
+    }
 
     init {
         layoutDirection = View.LAYOUT_DIRECTION_LTR
