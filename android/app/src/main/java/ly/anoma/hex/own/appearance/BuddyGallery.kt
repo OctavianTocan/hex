@@ -16,6 +16,10 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +44,17 @@ internal fun BuddyGallery(selected:TypingBuddy, choose:(TypingBuddy)->Unit) {
     Card { Entry(stringResource(R.string.buddy_off),stringResource(R.string.buddy_off_help), value=if(selected==TypingBuddy.Off) "✓" else "",action={ choose(TypingBuddy.Off) }) }
     Label(stringResource(selected.description),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
     val painter=remember{BuddyPainter()}
+    val context=LocalContext.current
+    val pulse=remember(selected){mutableFloatStateOf(1f)}
+    LaunchedEffect(selected){
+        if(selected==TypingBuddy.Off)return@LaunchedEffect
+        val start=android.os.SystemClock.uptimeMillis();var progress=0f
+        while(progress<1f&&SceneMotionSetting.enabled(context)){
+            androidx.compose.runtime.withFrameNanos{progress=((android.os.SystemClock.uptimeMillis()-start)/BuddyPainter.DURATION.toFloat()).coerceIn(0f,1f);pulse.floatValue=progress}
+            delay(BuddyPainter.FRAME)
+        }
+        pulse.floatValue=1f
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
         val columns=if(maxWidth<320.dp||LocalDensity.current.fontScale>1.3f)2 else 3
         Column(verticalArrangement=Arrangement.spacedBy(7.dp)) {
@@ -51,7 +66,12 @@ internal fun BuddyGallery(selected:TypingBuddy, choose:(TypingBuddy)->Unit) {
                         .selectable(on,role=Role.RadioButton){choose(buddy)}.padding(9.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                         Canvas(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp))) {
                             drawRect(Color(buddy.tint).copy(alpha=.16f))
-                            drawIntoCanvas{painter.portrait(it.nativeCanvas,buddy,size.width/2,size.height/2,minOf(size.width,size.height)*.36f)}
+                            drawIntoCanvas{
+                                val t=if(on)pulse.floatValue else 1f
+                                val half=minOf(size.width,size.height)*.31f
+                                if(t<1f)painter.draw(it.nativeCanvas,buddy,size.width,size.height,half,size.width*.20f,size.height*.76f,t,size.width*.56f,size.height*.43f)
+                                else painter.portrait(it.nativeCanvas,buddy,size.width/2,size.height/2,half)
+                            }
                         }
                         Label(stringResource(buddy.title),size=14,weight=if(on)FontWeight.Bold else FontWeight.Medium,mod=Modifier.padding(top=6.dp,bottom=3.dp))
                     }

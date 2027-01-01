@@ -563,7 +563,7 @@
     <string name="buddy_ripple">Ripple</string>
     <string name="buddy_ripple_help">Splashes a little drop onto each key.</string>
     <string name="buddy_hops">Hops</string>
-    <string name="buddy_hops_help">Leaps over to the key and back.</string>
+    <string name="buddy_hops_help">Catches each key with a quick tongue flick.</string>
     <string name="buddy_coral">Coral</string>
     <string name="buddy_coral_help">Reaches each key with a curling arm.</string>
     <string name="buddy_nimbus">Nimbus</string>

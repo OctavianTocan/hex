@@ -82,9 +82,8 @@ internal class BuddyPainter {
     fun portrait(canvas:Canvas,buddy:TypingBuddy,x:Float,y:Float,half:Float) = body(canvas,buddy,x,y,half,true)
 
     /** The home perch at the upper-right margin stays out of the key's central letter. [progress] less than 1 is active. */
-    fun draw(canvas:Canvas,buddy:TypingBuddy,width:Float,height:Float,half:Float,targetX:Float,targetY:Float,progress:Float) {
+    fun draw(canvas:Canvas,buddy:TypingBuddy,width:Float,height:Float,half:Float,targetX:Float,targetY:Float,progress:Float,homeX:Float=width-half*1.2f,homeY:Float=half*1.08f) {
         if(buddy==TypingBuddy.Off||width<half*3||height<half*3)return
-        val homeX=width-half*1.2f;val homeY=half*1.08f
         val t=progress.coerceIn(0f,1f);val flight=sin(t*PI).toFloat().coerceAtLeast(0f)
         val x=targetX.coerceIn(half,width-half);val y=targetY.coerceIn(half,height-half)
         val arc=sin(t*PI).toFloat();val alpha=(1-t).coerceIn(0f,1f)
@@ -108,10 +107,19 @@ internal class BuddyPainter {
                     stroke(buddy.shade,half*.19f,alpha);canvas.drawPath(path,paint);stroke(0xffffef9a.toInt(),half*.09f,alpha);canvas.drawPath(path,paint)}
                 sparkle(canvas,x,y,half*.63f,buddy.tint,alpha)
             }
-            TypingBuddy.Hops,TypingBuddy.Pollen->{
-                val reach=(flight*1.15f).coerceAtMost(1f);val bx=homeX+(x-homeX)*reach;val by=homeY+(y-homeY)*reach-arc*half*(if(buddy==TypingBuddy.Hops)2f else .9f)
+            TypingBuddy.Hops->{
+                // A frog catches a key with a quick straight tongue flick, rather than a travelling body.
+                val reach=(sin(t*PI).toFloat()*1.75f).coerceIn(0f,1f)
+                val ex=homeX+(x-homeX)*reach;val ey=homeY+(y-homeY)*reach
+                stroke(0xffa74475.toInt(),half*.27f,.92f);canvas.drawLine(homeX,homeY+half*.20f,ex,ey,paint)
+                stroke(0xfff78aad.toInt(),half*.17f,.98f);canvas.drawLine(homeX,homeY+half*.20f,ex,ey,paint)
+                fill(0xfff78aad.toInt(),.95f);canvas.drawCircle(ex,ey,half*.25f,paint)
+                if(reach>=.98f)sparkle(canvas,x,y,half*.55f,buddy.tint,alpha)
+            }
+            TypingBuddy.Pollen->{
+                val reach=(flight*1.15f).coerceAtMost(1f);val bx=homeX+(x-homeX)*reach;val by=homeY+(y-homeY)*reach-arc*half*.9f
                 sparkle(canvas,x,y,half*.63f,buddy.tint,alpha*.8f)
-                body(canvas,buddy,bx.coerceIn(half,width-half),by.coerceIn(half,height-half),half,true,if(buddy==TypingBuddy.Pollen)arc*-14f else arc*10f)
+                body(canvas,buddy,bx.coerceIn(half,width-half),by.coerceIn(half,height-half),half,true,arc*-14f)
                 canvas.restore();return
             }
             TypingBuddy.Glimmer->{
