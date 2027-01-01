@@ -101,7 +101,11 @@ internal object SpellingChoices {
         val candidates = mutableMapOf<String,Double>()
         fun offer(text: String, distance: Int, frequency: Double) {
             if (text == token || text.startsWith(token) || text.length < 3 || distance > limit || !text.all(Char::isLetter)) return
-            val shared = token.commonPrefixWith(text).length
+            // Both strings were validated as letter-only Char sequences. Count the common
+            // prefix directly; no surrogate pair can be split and we need no substring.
+            var shared = 0
+            val common = minOf(token.length, text.length)
+            while (shared < common && token[shared] == text[shared]) shared++
             if (distance > 21 && shared < maxOf(5,token.length-4)) return
             if (distance > 14 && shared == 0 && token.length < 7) return
             if (model.neverSuggest.blocks(text,swears,previous)) return
@@ -163,6 +167,16 @@ internal object SpellingChoices {
             }
         }
         if (!current()) return emptyList()
-        return candidates.entries.sortedBy { it.value }.take(6).map { Choice(it.key,it.value) }
+        // A linked candidate map preserves encounter order. Retain the same stable six
+        // without sorting or boxing every score in a full result list.
+        val best = ArrayList<Map.Entry<String,Double>>(6)
+        for (entry in candidates.entries) {
+            if (best.size == 6 && entry.value.compareTo(best.last().value) >= 0) continue
+            var at = 0
+            while (at < best.size && best[at].value.compareTo(entry.value) <= 0) at++
+            if (best.size == 6) best.removeAt(5)
+            best.add(at, entry)
+        }
+        return best.map { Choice(it.key,it.value) }
     }
 }
