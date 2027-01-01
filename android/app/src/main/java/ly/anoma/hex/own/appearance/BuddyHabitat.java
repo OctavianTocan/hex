@@ -30,7 +30,7 @@ public final class BuddyHabitat {
         if(width<=1||height<=1)return;
         if(kind!=next||time<lastTime||selected!=wasSelected||(!animate&&index>0))reset(next);
         lastTime=time;wasSelected=selected;
-        float r=Math.min(width*.30f,height*.285f),homeX=width*.50f,homeY=height*.34f;
+        float r=Math.min(width*.27f,height*.27f),homeX=width*.50f,homeY=height*.34f;
         float top=height*.65f,high=height*.17f,keyWidth=width*.272f,corner=Math.min(high*.34f,keyWidth*.24f);
         int normal=mix(base,quiet,.115f),low=mix(base,quiet,.19f),pressed=mix(base,accent,.37f);
         // All cards have actual little key faces, not a featureless slab.

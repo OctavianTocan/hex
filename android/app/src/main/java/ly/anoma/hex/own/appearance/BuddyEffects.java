@@ -15,12 +15,15 @@ final class BuddyEffects {
     private static final int HONEY=0xffffbd48, HONEY_DARK=0xffd9922c, HONEY_LIGHT=0xffffe8a1;
     private static final int SPELL=0xffa58ae8, SPELL_DARK=0xff7c64b9, SPELL_LIGHT=0xffe8ddff;
     private static final BuddyArt.Brush PINK=BuddyArt.Brush.solid(0xffed6796);
+    private static final BuddyArt.Brush TONGUE_BEAD=BuddyArt.Brush.radial(-.29f,-.27f,1.30f,0xffffbdd2,0xfff477a2,0xffcf3c76);
     private static final BuddyArt.Brush INK_FILL=BuddyArt.Brush.radial(-.28f,-.35f,1.3f,INK_LIGHT,INK,INK_DARK);
     private static final BuddyArt.Brush WATER_FILL=BuddyArt.Brush.radial(-.31f,-.28f,1.4f,0xffa6e5ff,WATER,WATER_DARK);
     private static final BuddyArt.Brush WATER_TAIL=BuddyArt.Brush.solid(WATER);
     private static final BuddyArt.Brush WATER_BEAD=BuddyArt.Brush.radial(-.30f,-.28f,1.30f,0xffecfaff,0xff79d3fa,0xff2a99e0,0xff287ebd);
     private static final BuddyArt.Brush GREEN_FILL=BuddyArt.Brush.radial(-.21f,-.31f,1.3f,GREEN_LIGHT,GREEN,GREEN_DARK);
     private static final BuddyArt.Brush SPELL_FILL=BuddyArt.Brush.radial(-.23f,-.28f,1.3f,SPELL_LIGHT,SPELL,SPELL_DARK);
+    private static final BuddyArt.Brush SPELL_TAIL=BuddyArt.Brush.solid(SPELL);
+    private static final BuddyArt.Brush SPELL_CORE=BuddyArt.Brush.solid(SPELL_LIGHT);
     private static final BuddyArt.Brush THUNDER_FILL=BuddyArt.Brush.radial(-.23f,-.28f,1.3f,THUNDER_LIGHT,THUNDER,THUNDER_DARK);
 
     /** A trajectory through a small real strip slot. Its first part exits downward before
@@ -96,8 +99,10 @@ final class BuddyEffects {
     private static final BuddyArt.Vector STAR_SHAPE=starShape(),INK_SHAPE=inkShape();
     private static final BuddyArt.Vector WATER_SHAPE=new BuddyArt.Vector(64).m(0,-1).q(.90f,-.04f,.72f,.43f)
         .c(.46f,.96f,-.43f,.96f,-.72f,.43f).q(-.94f,-.03f,0,-1).z().freeze();
-    private static final BuddyArt.Vector LEAF_SHAPE=new BuddyArt.Vector(64).m(-.90f,0).q(-.22f,-.97f,.43f,-.63f)
-        .q(1.11f,-.40f,.71f,.22f).q(.31f,.87f,-.74f,.61f).q(-.99f,.35f,-.90f,0).z().freeze();
+    private static final BuddyArt.Vector LILY_PAD=new BuddyArt.Vector(96).m(.10f,-.04f).l(.89f,-.35f)
+        .c(.65f,-.77f,.18f,-.90f,-.34f,-.72f).c(-.82f,-.58f,-1.02f,-.22f,-.91f,.19f)
+        .c(-.83f,.54f,-.47f,.77f,.02f,.76f).c(.47f,.76f,.81f,.56f,.92f,.23f)
+        .q(.94f,.13f,.87f,.11f).l(.10f,-.04f).z().freeze();
     private static final float[] POLLEN_X={cos(-PI*.7f)*.56f,cos(-PI*.05f)*.56f,cos(PI*.60f)*.56f};
     private static final float[] POLLEN_Y={sin(-PI*.7f)*.56f,sin(-PI*.05f)*.56f,sin(PI*.60f)*.56f};
     private void star(BuddyArt.Surface c,float x,float y,float r,float angle,BuddyArt.Brush fill,int edge,float opacity){
@@ -122,9 +127,14 @@ final class BuddyEffects {
         c.dot(0,0,.29f,HONEY_DARK,alpha*.95f);c.dot(-.1f,-.13f,.10f,WHITE,alpha*.8f);c.restore();
     }
     private void greenMark(BuddyArt.Surface c,float x,float y,float r,int seed,float alpha){
-        c.save();c.translate(x,y);c.rotate(random(seed)*90);c.scale(r,r);
-        c.fill(LEAF_SHAPE,GREEN_FILL,alpha);c.stroke(LEAF_SHAPE,GREEN_DARK,.10f,alpha*.75f);c.line(-.52f,.34f,.46f,-.29f,GREEN_LIGHT,.16f,alpha*.85f);
-        c.dot(.83f,.48f,.19f,GREEN,alpha*.85f);c.restore();
+        c.save();c.translate(x,y);c.rotate(random(seed)*55-26);c.scale(r,r);
+        // A little notched pond pad and pink flower bud, rather than a generic
+        // green leaf. Its silhouette remains recognizable at keyboard scale.
+        c.fill(LILY_PAD,GREEN_FILL,alpha);c.stroke(LILY_PAD,GREEN_DARK,.10f,alpha*.78f);
+        c.line(-.61f,.25f,-.06f,-.02f,GREEN_LIGHT,.12f,alpha*.74f);
+        c.ovalSolid(-.25f,-.06f,.23f,.32f,0xffe77e9f,alpha*.93f);
+        c.ovalSolid(-.30f,-.15f,.12f,.15f,0xffffc4d2,alpha*.94f);
+        c.dot(.18f,.39f,.10f,GREEN_LIGHT,alpha*.78f);c.restore();
     }
     void marks(BuddyArt.Surface c,BuddyArt.Kind kind,Beat b,long now,float radius){
         long age=now-b.impact;if(age<0||age>=BuddyMotion.MARK_LIFE)return;
@@ -147,7 +157,7 @@ final class BuddyEffects {
                 break;
             case POLLEN:pollenMark(c,x,y,r,b.seed,a);break;
             case GLIMMER:
-                star(c,x,y,r,random(b.seed)*90,SPELL_FILL,SPELL_DARK,a);star(c,x+r*.85f,y-r*.55f,r*.42f,-17,SPELL_FILL,SPELL_DARK,a*.70f);c.dot(x-r*.67f,y+r*.53f,r*.13f,SPELL_LIGHT,a);break;
+                star(c,x,y,r*1.14f,random(b.seed)*47-23,SPELL_FILL,SPELL_DARK,a);break;
         }
     }
     void impact(BuddyArt.Surface c,BuddyArt.Kind kind,Beat b,long now,float radius){
@@ -282,8 +292,9 @@ final class BuddyEffects {
         shapeRibbon(c,count,thick,PINK,0xffad3867,1);
         ribbonLine(contour,count,thick,.40f);c.stroke(contour,0xffffb1c9,r*.052f,.90f);
         float tx=px[count-1],ty=py[count-1];
-        c.ovalSolid(tx,ty,r*.177f,r*.14f,0xffe95788,1);c.ovalStroke(tx,ty,r*.177f,r*.14f,0xffad3867,r*.028f,1);
-        c.ovalSolid(tx-r*.044f,ty-r*.043f,r*.072f,r*.034f,0xffffbacf,.95f);
+        c.save();c.translate(tx,ty);c.scale(r*.235f,r*.235f);
+        c.oval(0,0,.98f,.95f,TONGUE_BEAD,1);c.ovalStroke(0,0,.98f,.95f,0xffae3e6e,.096f,.85f);
+        c.ovalSolid(-.22f,-.27f,.25f,.19f,0xffffdfeb,.98f);c.dot(.21f,.31f,.10f,0xffffb0ce,.76f);c.restore();
     }
     private void waterBead(BuddyArt.Surface c,float x,float y,float r,float a){
         c.save();c.translate(x,y);c.scale(r,r);
@@ -297,9 +308,11 @@ final class BuddyEffects {
         // A watery rubber-hose curve ends in a glossy round bead, as in the actual reference.
         // Pull the root down first, then spring towards the target; after impact the visible
         // tail shrinks while a separate little splash plays on the pressed cap.
-        float side=Math.abs(dx)<r*.7f?(b.seed%2==0?-1:1):Math.signum(dx);
+        float side=Math.abs(dx)<r*.7f?-1:Math.signum(dx);
+        float len=Math.max(1,length(dx,dy)),bow=Math.min(r*2.35f,len*.20f);
         float c1x=sx+dx*.03f-side*r*.16f,c1y=sy+r*(.79f+Math.min(.6f,Math.abs(dx)/(r*12)));
-        float c2x=sx+dx*.59f,c2y=sy+dy*.70f-r*.33f;
+        float c2x=sx+dx*.56f+side*bow*.43f*Math.abs(dy)/len;
+        float c2y=sy+dy*.52f+bow*(.42f+.58f*Math.abs(dx)/len);
         route.set(sx,sy,b.x,b.y,c1x,c1y,c2x,c2y,keyTop,perchLeft,perchRight,r*.33f,r);
         if(age<196){
             float reach=age<120?out(age/120f):1-smooth((age-120)/76f);
@@ -308,13 +321,15 @@ final class BuddyEffects {
                 int n=(int)clamp(10+length(dx,dy)*reach/(r*1.35f),12,27);
                 for(int i=0;i<n;i++){
                     float q=i/(float)(n-1),t=q*reach;
-                    float wiggle=sin(route.beyond(t)*PI)*sin(reach*PI)*r*.31f;
-                    px[i]=route.x(t)+side*wiggle;
-                    py[i]=route.y(t);
+                    float bend=route.prefix==0?q:route.beyond(t);
+                    float wiggle=sin(bend*PI)*sin(reach*PI)*r*.38f;
+                    float curl=age>120?(1-reach)*r*1.12f*sin(bend*PI)*bend:0;
+                    px[i]=route.x(t)+side*(wiggle+curl);
+                    py[i]=route.y(t)+curl*.31f;
                 }
-                normals(n);float thick=r*.17f;
+                normals(n);float thick=r*(.20f+.035f*reach);
                 shapeRibbon(c,n,thick,WATER_TAIL,WATER_DARK,tailAlpha*.96f);
-                ribbonLine(contour,n,thick,.41f);c.stroke(contour,WATER_LIGHT,r*.09f,tailAlpha*.92f);
+                ribbonLine(contour,n,thick,.41f);c.stroke(contour,WATER_LIGHT,r*.095f,tailAlpha*.94f);
                 float ex=px[n-1],ey=py[n-1];
                 if(age<120)waterBead(c,ex,ey,r*(.27f+.055f*reach),.98f);
                 else waterBead(c,ex,ey,r*.16f,tailAlpha*.72f);
@@ -399,12 +414,47 @@ final class BuddyEffects {
         float rise=Math.min(r*.75f,Math.max(0,(b.y-sy)*.38f));
         route.set(sx,sy,b.x,b.y,mix(sx,b.x,.26f),sy+r*.50f,mix(sx,b.x,.72f),b.y-rise,
             keyTop,perchLeft,perchRight,r*.37f,r);
-        for(int j=3;j>=0;j--){float u=clamp((age-j*34)/138f,0,1);if(u<=0)continue;float t=out(u);
-            float x=route.x(t),y=route.y(t);
-            float alpha=fading(age-j*34,150,300);float size=r*(j==0?.33f:.15f+(.035f*(3-j)));
-            if(j==0&&t<.98f){float q=Math.max(0,t-.11f);float tx=route.x(q),ty=route.y(q);
-                contour.reset().m(tx,ty).q(mix(tx,x,.6f),mix(ty,y,.5f)-r*.12f,x,y);c.stroke(contour,SPELL_LIGHT,r*.20f,alpha*.42f);}
-            star(c,x,y,size,age*.34f+j*41f,SPELL_FILL,SPELL_DARK,alpha);if(j==0)c.dot(x-r*.22f,y+r*.08f,r*.06f,WHITE,alpha*.9f);
+        // A little spectral comet leaves the hand. Its taper runs from the faint
+        // disappearing tail to the brighter travelling head, not a row of separate stars.
+        float t=out(age/138f),tail=out((age-84)/138f);
+        float x=route.x(t),y=route.y(t),length=length(x-route.x(tail),y-route.y(tail));
+        float a=fading(age,126,262);
+        if(t-tail>.008f&&length>r*.08f){
+            int count=(int)clamp(7+length/(r*.28f),9,25);
+            for(int i=0;i<count;i++){
+                float u=i/(float)(count-1),q=mix(tail,t,u);
+                px[i]=route.x(q);py[i]=route.y(q);
+            }
+            normals(count);
+            for(int layer=0;layer<2;layer++){
+                float width=r*(layer==0?.40f:.19f);ribbon.reset();
+                for(int direction=0;direction<2;direction++){
+                    int first=direction==0?0:count-1,delta=direction==0?1:-1;
+                    for(int i=first;i>=0&&i<count;i+=delta){
+                        float u=i/(float)(count-1),w=width*(.05f+.95f*u*u)*delta;
+                        float xx=px[i]+nx[i]*w,yy=py[i]+ny[i]*w;
+                        if(direction==0&&i==0)ribbon.m(xx,yy);else ribbon.l(xx,yy);
+                    }
+                }
+                ribbon.z();c.fill(ribbon,layer==0?SPELL_TAIL:SPELL_CORE,a*(layer==0?.46f:.36f));
+            }
+        }
+        // Two tiny lavender puffs briefly trail the comet, then dissolve at the
+        // actual landing point. Only one rounded star remains as its key stamp.
+        for(int j=2;j>=1;j--){
+            float lag=j*36f,u=clamp((age-lag)/138f,0,1);if(u<=0||u>=1)continue;
+            float q=out(u),puffAlpha=fading(age-(long)lag,117,185)*a;
+            float xx=route.x(q),yy=route.y(q),rr=r*(j==2?.115f:.19f);
+            c.ovalSolid(xx,yy,rr,rr*.83f,SPELL,puffAlpha*.57f);
+            c.ovalSolid(xx-rr*.19f,yy-rr*.20f,rr*.67f,rr*.57f,SPELL_LIGHT,puffAlpha*.64f);
+        }
+        if(age<138){
+            float headRadius=r*(.25f+.14f*smooth(age/62f));
+            star(c,x,y,headRadius,(age/138f-.5f)*35f,SPELL_FILL,SPELL_DARK,a);
+        }else if(age<250){
+            float u=(age-138)/112f,settle=1-smooth(u);
+            c.ovalStroke(b.x,b.y,r*(.31f+.54f*out(u)),r*(.20f+.39f*out(u)),SPELL_LIGHT,r*.046f,settle*.67f);
+            star(c,b.x,b.y,r*(.40f+.16f*sin(u*PI)),21f+u*28f,SPELL_FILL,SPELL_DARK,settle*.85f);
         }
     }
 

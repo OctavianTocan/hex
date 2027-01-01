@@ -14,7 +14,7 @@ internal class BuddyPreviewRun {
         }
         if(!animate){painter.clear();seen=pulse}
         if(animate&&pulse>0&&pulse!=seen&&targetX!=null&&targetY!=null&&markY!=null&&halfWidth!=null){
-            seen=pulse;painter.tapKey(buddy,targetX,targetY,markY,halfWidth,homeX,homeY,radius,pressedAt)
+            seen=pulse;painter.tapKey(buddy,targetX,targetY,markY,halfWidth,homeX,homeY,radius,pressedAt,keyTop)
         }
         painter.drawKeyboard(canvas,buddy,left,0f,right,high,keyTop,homeX-perchWidth*.5f,homeX+perchWidth*.5f,homeX,homeY,radius,time,animate)
     }

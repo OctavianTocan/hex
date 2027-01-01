@@ -45,7 +45,7 @@ public final class BuddyFilm {
     }
     private static BufferedImage frame(BuddyMotion motion,BuddyArt.Kind kind,long time,boolean dark,boolean[] sent){
         float r=BuddyArt.restRadius(kind,48,44),hy=BuddyArt.restCenterY(kind,0,44,r);
-        for(int i=0;i<TIME.length;i++)if(!sent[i]&&TIME[i]<=time){Key k=key(KEY[i]);motion.tapKey(kind,k.x+k.w/2,k.y+k.h*.5f,k.y+k.h*.81f,k.w*.5f,HX,hy,r,TIME[i]);sent[i]=true;}
+        for(int i=0;i<TIME.length;i++)if(!sent[i]&&TIME[i]<=time){Key k=key(KEY[i]);motion.tapKey(kind,k.x+k.w/2,k.y+k.h*.5f,k.y+k.h*.81f,k.w*.5f,HX,hy,r,TIME[i],43);sent[i]=true;}
         BufferedImage image=new BufferedImage(W*SCALE,H*SCALE,BufferedImage.TYPE_INT_ARGB);Graphics2D g=image.createGraphics();g.scale(SCALE,SCALE);
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);background(g,dark,time,false);
         BuddyRender surface=new BuddyRender(g);motion.drawKeyboard(surface,kind,0,0,W,H-10,43,HX-24,HX+24,HX,hy,r,time,true);g.dispose();return image;
@@ -56,9 +56,9 @@ public final class BuddyFilm {
     private static BufferedImage heldFrame(HeldDesign state,BuddyArt.Kind kind,long time,boolean dark){
         float r=BuddyArt.restRadius(kind,48,44),hy=BuddyArt.restCenterY(kind,0,44,r);
         Key k=key('⌫');float x=k.x+k.w*.5f,y=k.y+k.h*.5f,my=k.y+k.h*.82f,half=k.w*.5f;
-        if(!state.began&&time>=200){state.motion.beginDelete(kind,x,y,my,half,HX,hy,r,200);state.began=true;}
+        if(!state.began&&time>=200){state.motion.beginDelete(kind,x,y,my,half,HX,hy,r,200,43);state.began=true;}
         while(state.nextRepeat<=time&&state.nextRepeat<1840){
-            state.motion.repeatDelete(kind,x,y,my,half,HX,hy,r,state.nextRepeat);state.nextRepeat+=85;
+            state.motion.repeatDelete(kind,x,y,my,half,HX,hy,r,state.nextRepeat,43);state.nextRepeat+=85;
         }
         if(!state.released&&time>=1840){state.motion.releaseDelete(1840);state.released=true;}
         BufferedImage im=new BufferedImage(W*SCALE,H*SCALE,BufferedImage.TYPE_INT_ARGB);Graphics2D g=im.createGraphics();g.scale(SCALE,SCALE);

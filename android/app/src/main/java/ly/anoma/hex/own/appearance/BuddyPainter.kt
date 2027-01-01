@@ -14,14 +14,14 @@ internal class BuddyPainter {
     private val stage by lazy(LazyThreadSafetyMode.NONE){BuddyMotion()}
     private val habitat by lazy(LazyThreadSafetyMode.NONE){BuddyHabitat()}
     private val adapter=AndroidBuddySurface()
-    fun tapKey(buddy:TypingBuddy,x:Float,y:Float,markY:Float,halfWidth:Float,homeX:Float,homeY:Float,radius:Float,now:Long) {
-        buddy.artwork?.let { stage.tapKey(it,x,y,markY,halfWidth,homeX,homeY,radius,now) }
+    fun tapKey(buddy:TypingBuddy,x:Float,y:Float,markY:Float,halfWidth:Float,homeX:Float,homeY:Float,radius:Float,now:Long,keyTop:Float) {
+        buddy.artwork?.let { stage.tapKey(it,x,y,markY,halfWidth,homeX,homeY,radius,now,keyTop) }
     }
-    fun beginDelete(buddy:TypingBuddy,x:Float,y:Float,markY:Float,halfWidth:Float,homeX:Float,homeY:Float,radius:Float,now:Long){
-        buddy.artwork?.let{stage.beginDelete(it,x,y,markY,halfWidth,homeX,homeY,radius,now)}
+    fun beginDelete(buddy:TypingBuddy,x:Float,y:Float,markY:Float,halfWidth:Float,homeX:Float,homeY:Float,radius:Float,now:Long,keyTop:Float){
+        buddy.artwork?.let{stage.beginDelete(it,x,y,markY,halfWidth,homeX,homeY,radius,now,keyTop)}
     }
-    fun repeatDelete(buddy:TypingBuddy,x:Float,y:Float,markY:Float,halfWidth:Float,homeX:Float,homeY:Float,radius:Float,now:Long)=
-        buddy.artwork?.let{stage.repeatDelete(it,x,y,markY,halfWidth,homeX,homeY,radius,now)}?:false
+    fun repeatDelete(buddy:TypingBuddy,x:Float,y:Float,markY:Float,halfWidth:Float,homeX:Float,homeY:Float,radius:Float,now:Long,keyTop:Float)=
+        buddy.artwork?.let{stage.repeatDelete(it,x,y,markY,halfWidth,homeX,homeY,radius,now,keyTop)}?:false
     fun releaseDelete(now:Long)=stage.releaseDelete(now)
     fun drawKeyboard(canvas:Canvas,buddy:TypingBuddy,left:Float,top:Float,right:Float,bottom:Float,keysTop:Float,perchLeft:Float,perchRight:Float,
                      homeX:Float,homeY:Float,radius:Float,now:Long,animate:Boolean,layer:BuddyMotion.Layer=BuddyMotion.Layer.ALL){

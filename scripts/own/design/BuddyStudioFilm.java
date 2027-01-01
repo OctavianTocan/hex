@@ -81,7 +81,7 @@ public final class BuddyStudioFilm {
         cap(g,new float[]{328,STRIP+4*ROW+4,37,KEY_H},"↵",false,key,pressed,ink);
         BuddyArt.Kind kind=KINDS[state.selected];float r=BuddyArt.restRadius(kind,PERCH_W,STRIP),hy=BuddyArt.restCenterY(kind,0,STRIP,r);
         for(int i=0;i<TIME.length;i++)if(!state.tapped[i]&&TIME[i]<=time){
-            float[] p=key(KEY[i]);state.keyboard.tapKey(kind,p[0]+p[2]/2,p[1]+p[3]/2,p[1]+p[3]*.82f,p[2]/2,PERCH_X,hy,r,TIME[i]);state.tapped[i]=true;
+            float[] p=key(KEY[i]);state.keyboard.tapKey(kind,p[0]+p[2]/2,p[1]+p[3]/2,p[1]+p[3]*.82f,p[2]/2,PERCH_X,hy,r,TIME[i],STRIP);state.tapped[i]=true;
         }
         BuddyRender surface=new BuddyRender(g);
         if(time<510)state.keyboard.wake(surface,kind,PERCH_X,hy,r,Math.min(1,time/510f));

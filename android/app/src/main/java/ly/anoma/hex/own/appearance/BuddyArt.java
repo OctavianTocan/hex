@@ -8,7 +8,7 @@ public final class BuddyArt {
         HOPS(80,290,5400,390),
         CORAL(78,285,4700,320),
         NIMBUS(76,225,6100,420),
-        POLLEN(100,570,5800,410),
+        POLLEN(100,650,5800,410),
         GLIMMER(138,440,6200,450);
         final int strikeMs,reactionMs,idlePeriodMs,idleWindowMs;
         Kind(int strikeMs,int reactionMs,int idlePeriodMs,int idleWindowMs){
@@ -102,6 +102,7 @@ public final class BuddyArt {
     private static final Brush FROG_BELLY_PAINT=grad(rgb(0xf2ffc5),rgb(0xc7ef8b),rgb(0xa6d877));
     private static final Brush FROG_FOOT=grad(rgb(0x84e480),rgb(0x40b65d),rgb(0x28944d));
     private static final Brush FROG_EYE=grad(rgb(0xfffff3),rgb(0xf2fbd6),rgb(0xbde69b));
+    private static final Brush FROG_LID=grad(rgb(0xc5f59d),rgb(0x87d969),rgb(0x5cbf55));
     private static final Brush FROG_RIM=Brush.radial(-.33f,-.37f,1.3f,0x77f6ffd4,0x14e4ffc1,0x005cab40);
     private static final Brush FROG_CHEEK_PAINT=Brush.radial(0,0,1f,0xccffa3a2,0x50ffa3a2,0x00ffa3a2);
     private static final Brush BELLY_GLOW=Brush.radial(-.11f,.36f,.59f,0x80fffbd5,0x10fffbd5,0x00ffffff);
@@ -171,6 +172,8 @@ public final class BuddyArt {
 
     private final Vector detail=new Vector(160);
     private final Vector movingGhost=new Vector(192);
+    private final Vector movingDrop=new Vector(128);
+    private final Vector movingCloud=new Vector(160);
     private float mood;
 
     /** A face is dimensional: coloured loweriris, gloss, little highlights and articulated eyelids. */
@@ -200,7 +203,9 @@ public final class BuddyArt {
         c.restore();
     }
     private void cheek(Surface c,float x,float y,float size){
-        c.save();c.translate(x,y);c.scale(size,size*.58f);c.oval(0,0,1,1,BLUSH,1);c.restore();
+        c.save();c.translate(x,y);c.scale(size,size*.58f);
+        // A small warm centre survives when the face is only a few dozen pixels.
+        c.ovalSolid(0,0,.68f,.64f,0xffff9bb8,.49f);c.oval(0,0,1,1,BLUSH,1);c.restore();
     }
     private void mouth(Surface c,float x,float y,float open,float smile,int lineColour){
         c.save();c.translate(x,y);
@@ -233,9 +238,22 @@ public final class BuddyArt {
     private void shadow(Surface c,float y,float rx,float ry,float alpha){
         c.save();c.translate(0,y);c.scale(rx,ry);c.oval(0,0,1,1,SOFT_SHADOW,alpha);c.restore();
     }
+    /** The water crest bends towards the physical key while the full droplet keeps
+     * its round lower volume. It springs back as the little bead retracts. */
+    private Vector dropPose(float bend){
+        if(Math.abs(bend)<.012f)return DROP;
+        return movingDrop.reset().m(-.02f+bend,-.96f+.035f*Math.abs(bend))
+            .c(.15f+bend*.66f,-.59f,.79f+bend*.12f,-.19f,.81f,.23f)
+            .c(.83f,.66f,.49f,.87f,.04f,.88f).c(-.42f,.90f,-.82f,.64f,-.80f,.24f)
+            .c(-.79f,-.16f,-.22f+bend*.63f,-.60f,-.02f+bend,-.96f+.035f*Math.abs(bend)).z();
+    }
     private void drop(Surface c,float open,float rightOpen,float lookX,float lookY,float exert){
-        shadow(c,.88f,.76f,.23f,.9f);c.fill(DROP,DROP_BODY,1);c.stroke(DROP,0xff3275ae,.028f,.73f);
-        c.fill(DROP,DROP_LIGHT,1);c.fill(DROP_INNER,GLOSS,.75f);c.fill(DROP_HIGHLIGHT,GLOSS,1);c.fill(DROP_BOTTOM,DROP_LOW,1);
+        float bend=lookX*exert*.34f;
+        Vector body=dropPose(bend);
+        shadow(c,.88f,.76f,.23f,.9f);c.fill(body,DROP_BODY,1);c.stroke(body,0xff3275ae,.028f,.73f);
+        c.fill(body,DROP_LIGHT,1);
+        c.save();c.translate(bend*.24f,0);c.fill(DROP_INNER,GLOSS,.75f);c.fill(DROP_HIGHLIGHT,GLOSS,1);c.restore();
+        c.fill(DROP_BOTTOM,DROP_LOW,1);
         // A little moving lower glint suggests a watery body without drawing another busy effect.
         if(exert>.08f){
             detail.reset().m(-.38f,.60f).q(-.12f,.70f+.035f*exert,.20f,.64f).q(.36f,.59f,.43f,.51f);
@@ -252,9 +270,14 @@ public final class BuddyArt {
         c.save();c.scale(-1,1);c.fill(FROG_LEFT_FOOT,FROG_FOOT,1);c.stroke(FROG_LEFT_FOOT,0xff33954e,.022f,.65f);c.restore();
         for(int i=-1;i<=1;i+=2){
             float x=i*.42f;
-            c.oval(x,-.39f,.217f,.244f,FROG_EYE,1);c.ovalStroke(x,-.39f,.217f,.244f,0xff5dad67,.023f,.8f);
-            eye(c,x,-.385f,.129f,.162f,i<0?open:rightOpen,lookX,lookY,0xff50a95b);
-            c.save();c.translate(x+i*.18f,.095f);c.scale(.145f,.078f);c.oval(0,0,1,1,FROG_CHEEK_PAINT,.85f);c.restore();
+            float eyeOpen=i<0?open:rightOpen;
+            // The sleeping frog's eyelids are green, not bright white eye sockets.
+            // Reveal the pale sclera only as the real eye opens.
+            c.oval(x,-.39f,.217f,.244f,FROG_LID,1);
+            if(eyeOpen>.2f)c.oval(x,-.39f,.217f,.244f,FROG_EYE,Math.min(1,(eyeOpen-.2f)/.46f));
+            c.ovalStroke(x,-.39f,.217f,.244f,0xff5dad67,.023f,.8f);
+            eye(c,x,-.385f,.129f,.162f,eyeOpen,lookX,lookY,0xff50a95b);
+            c.save();c.translate(x+i*.18f,.095f);c.scale(.145f,.078f);c.ovalSolid(0,0,.70f,.63f,0xffffb3ae,.48f);c.oval(0,0,1,1,FROG_CHEEK_PAINT,.85f);c.restore();
             for(int j=0;j<2;j++)c.dot(x+i*(.09f+j*.08f),-.02f+j*.045f,.030f,0xff2f9e53,.42f);
             c.oval(x+i*.14f,-.59f,.037f,.022f,EYE_SHINE,.74f);
         }
@@ -277,16 +300,29 @@ public final class BuddyArt {
         }
         for(int i=-2;i<=2;i++){c.ovalSolid(i*.25f,.64f,.068f,.026f,0xffffb3bc,.66f);}
     }
+    private Vector cloudPose(float charge,float lean){
+        if(charge<.02f)return CLOUD;
+        // The soft lobes gather, briefly puff with the charge, and release.
+        // Their shared flat belly remains stable above the actual strip.
+        float lift=charge*.08f,side=lean*charge*.07f;
+        return movingCloud.reset().m(-.88f,.30f).c(-.93f,.04f,-.79f,-.12f,-.59f,-.18f)
+            .c(-.58f,-.50f-lift,-.36f+side,-.70f-lift,-.08f+side,-.69f-lift)
+            .c(.10f+side,-.70f-lift,.25f+side,-.62f-lift,.33f+side,-.47f)
+            .c(.50f,-.51f-lift*.44f,.69f,-.38f-lift*.44f,.72f,-.17f)
+            .c(.89f,-.12f,.99f,.05f,.95f,.25f).c(.96f,.53f,.78f,.65f,.54f,.66f)
+            .l(-.54f,.66f).c(-.79f,.65f,-.92f,.51f,-.88f,.30f).z();
+    }
     private void cloud(Surface c,float open,float rightOpen,float lookX,float lookY,float exert){
-        shadow(c,.71f,.9f,.23f,.83f);c.fill(CLOUD,CLOUD_BODY,1);c.stroke(CLOUD,0xff97a4c6,.026f,.82f);
-        c.fill(CLOUD,CLOUD_LIGHT,1);c.fill(CLOUD,CLOUD_LOBE,.72f);c.fill(CLOUD_LOW,CLOUD_LOW_PAINT,1);
-        if(exert>.06f)c.fill(CLOUD,CLOUD_CHARGE,exert*.70f);
+        Vector body=cloudPose(exert,lookX);
+        shadow(c,.71f,.9f,.23f,.83f);c.fill(body,CLOUD_BODY,1);c.stroke(body,0xff97a4c6,.026f,.82f);
+        c.fill(body,CLOUD_LIGHT,1);c.fill(body,CLOUD_LOBE,.72f);c.fill(CLOUD_LOW,CLOUD_LOW_PAINT,1);
+        if(exert>.06f)c.fill(body,CLOUD_CHARGE,exert*.70f);
         c.fill(CLOUD_GLOSS,GLOSS,1);
         c.oval(.54f,-.27f,.086f,.032f,EYE_SHINE,.68f);c.oval(-.60f,.02f,.06f,.026f,EYE_SHINE,.75f);
         face(c,.27f,.214f,.122f,.142f,open,rightOpen,lookX,lookY,exert*.44f,.56f,0xff7c84c2);
     }
     private void wing(Surface c,int side,float flap){
-        c.save();c.scale(side,1);c.translate(-.35f,-.47f);c.rotate(26f+flap*24f);c.scale(.66f,.72f+.13f*flap);
+        c.save();c.scale(side,1);c.translate(-.35f,-.47f);c.rotate(26f+flap*27f);c.scale(.61f,.65f+.14f*flap);
         c.fill(WING,WING_PAINT,1);c.stroke(WING,0xff99c7df,.030f,.88f);c.stroke(WING_VEIN,0xffb7e5f7,.022f,.9f);
         c.oval(-.70f,-.32f,.08f,.035f,EYE_SHINE,.83f);c.restore();
     }
@@ -348,7 +384,10 @@ public final class BuddyArt {
             default:wide=tall=2;
         }
         // Leave small breathing room for eye/pose movement and the cast shadow.
-        return Math.max(0,Math.min(width*.94f/wide,height*.93f/tall));
+        // The reference creature is closer to one small key's width than a
+        // full-height toolbar button. Breathing room also lets its silhouette
+        // lean/expand without touching a neighboring control.
+        return Math.max(0,Math.min(width*.82f/wide,height*.83f/tall));
     }
     public static float restCenterY(Kind kind,float top,float height,float radius){
         float shift=kind==Kind.POLLEN?.08f:kind==Kind.NIMBUS?.025f:kind==Kind.RIPPLE?-.005f:-.018f;

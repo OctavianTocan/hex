@@ -82,17 +82,17 @@ internal class BuddyAnimation(private val plane:KeyPlaneView,private val host:Ke
     fun touch(key:KeyCap){
         if(!sampleKey(key))return
         // Like the reference, strike the actual cap; a small stamp appears lower on it.
-        painter.tapKey(buddy,capX(),capY(),markY(),keyBounds.width()*.5f,homeX,homeY,radius,SystemClock.uptimeMillis())
+        painter.tapKey(buddy,capX(),capY(),markY(),keyBounds.width()*.5f,homeX,homeY,radius,SystemClock.uptimeMillis(),plane.top.toFloat())
         change()
     }
     fun deleteDown(key:KeyCap){
         if(!sampleKey(key))return
-        painter.beginDelete(buddy,capX(),capY(),markY(),keyBounds.width()*.5f,homeX,homeY,radius,SystemClock.uptimeMillis())
+        painter.beginDelete(buddy,capX(),capY(),markY(),keyBounds.width()*.5f,homeX,homeY,radius,SystemClock.uptimeMillis(),plane.top.toFloat())
         change()
     }
     fun deleteRepeat(key:KeyCap){
         if(!sampleKey(key))return
-        if(painter.repeatDelete(buddy,capX(),capY(),markY(),keyBounds.width()*.5f,homeX,homeY,radius,SystemClock.uptimeMillis()))change()
+        if(painter.repeatDelete(buddy,capX(),capY(),markY(),keyBounds.width()*.5f,homeX,homeY,radius,SystemClock.uptimeMillis(),plane.top.toFloat()))change()
     }
     fun deleteReleased(){
         if(painter.releaseDelete(SystemClock.uptimeMillis()))change()
