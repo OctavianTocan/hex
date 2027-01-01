@@ -559,4 +559,8 @@
     <string name="lean_typing_downloading">Descargando archivos seleccionados · %1$d%%</string>
     <string name="lean_typing_download_failed">No se ha podido completar la descarga. Se conservan los archivos verificados; pulsa Descargar para reintentar.</string>
     <string name="lean_data_download_size">Descargar · %1$s</string>
+    <string name="lean_cue_listen">Escuchar</string>
+    <string name="lean_cue_listen_start">Escuchar sonido de inicio</string>
+    <string name="lean_cue_preparing_preview">Preparando sonido de inicio…</string>
+    <string name="lean_cue_installing">Instalando esta familia de sonidos…</string>
 </resources>

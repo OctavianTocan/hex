@@ -79,19 +79,27 @@ internal fun startMuteSamples(pending: Boolean, endsAtMs: Long, recordingStarted
 internal object DictationSounds {
     private val session = CuePlayer()
     private val picker = CuePlayer()
+    // Main-thread ownership of pending network previews. A newer preview,
+    // settings dismissal or actual recording makes an arriving sample stale.
+    private var previewEpoch=0L
     fun prepare(context: Context): Long? { endPreview(); return session.prepare(context) }
     fun play(cue: SoundCue, wanted: () -> Boolean = { true }, played: ((Long?) -> Unit)? = null) =
         session.play(cue,wanted,played)
     fun audition(context: Context, set: SoundSet, cue: SoundCue? = null,
-                 sample: ly.anoma.hex.own.Tonette.Effect? = null) = picker.audition(context,set,cue,sample)
-    fun endPreview() = picker.release()
+                 sample: ly.anoma.hex.own.Tonette.Effect? = null){previewEpoch++;picker.audition(context,set,cue,sample)}
+    fun beginPreviewRequest():Long {endPreview();return previewEpoch}
+    /** One exact disposable start sound, owned by the settings picker only. */
+    fun auditionPreview(context:Context,sample:ly.anoma.hex.own.LeanCues.Preview,ticket:Long){
+        if(ticket==previewEpoch)picker.auditionPreview(context,sample)else sample.close()
+    }
+    fun endPreview(){previewEpoch++;picker.release()}
     fun invalidateAssignments() {
         // A settings change applies at the next recording, never between the
         // start and stop cues of a recording that already owns the session.
-        picker.release()
+        endPreview()
         session.reloadOnPrepare = true
     }
-    fun release() { session.release(); picker.release() }
+    fun release() { session.release(); endPreview() }
 }
 
 // Settings must never replace a live ticket's sound bank or its start-mute guard.
@@ -144,6 +152,7 @@ private class CuePlayer {
     private val preview = Any()
     private var generation = 0
     private var auditionSample: ly.anoma.hex.own.Tonette.Effect? = null
+    private var remotePreview:ly.anoma.hex.own.LeanCues.Preview?=null
     private var previewing = false
     private val streams = mutableListOf<Int>()
     fun endPreview() {
@@ -184,10 +193,39 @@ private class CuePlayer {
         main.postAtTime({ if (token == generation) release() },preview,SystemClock.uptimeMillis()+6000)
     }
 
+    fun auditionPreview(context:Context,sample:ly.anoma.hex.own.LeanCues.Preview){
+        release()
+        if(!SpeechPreferences(context).dictationSounds){
+            sample.close()
+            android.widget.Toast.makeText(context,context.getString(ly.anoma.hex.R.string.need_option,
+                context.getString(ly.anoma.hex.R.string.dictation_sounds)),android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val problem=if(context.getSharedPreferences("own.cues",0).getInt(SoundCue.Start.file,100)==0)ly.anoma.hex.R.string.need_mix else 0
+        if(!Loudness.previewAllowed(context,problem)){sample.close();return}
+        app=context.applicationContext;remotePreview=sample
+        try{
+            val attributes=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            val next=SoundPool.Builder().setMaxStreams(1).setAudioAttributes(attributes).build()
+            pool=next;previewing=true;val token=generation
+            next.setOnLoadCompleteListener{loading,id,status->
+                if(loading===pool&&token==generation&&ids[SoundCue.Start]==id){
+                    if(status==0)sound(loading,id,SoundCue.Start) else release()
+                }
+            }
+            val id=next.load(sample.file.path,1)
+            if(id<=0){release();return}
+            ids[SoundCue.Start]=id
+            main.postAtTime({if(token==generation)release()},preview,SystemClock.uptimeMillis()+6000)
+        }catch(_:Exception){release()}
+    }
+
     fun release() {
         endPreview()
         main.removeCallbacksAndMessages(this)
         pool?.release()
+        remotePreview?.close();remotePreview=null
         pool = null; set = null; loadedFamily=null
         ids.clear(); loaded.clear()
         // Nothing still waiting will play now.

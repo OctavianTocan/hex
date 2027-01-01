@@ -17,7 +17,7 @@ checks=[
  'val local=source?.takeIf{it.has(path)}?.localFile(path)' in cue and 'ids[cue]=next.load(local.path,1)' in cue,
  'if (cue == SoundCue.Start) startGuardMs = (if(local==null)assets.open(path)else local.inputStream())' in cue,
  'if (sample != null) continue' in cue,
- 'if(available){if (chosen != it) choose(it); DictationSounds.audition(context, it)}' in read('DictationSoundRows.kt'),
+ 'if(available){request=null;failed=null;DictationSounds.endPreview();if(chosen!=it)chooseNow(it)}' in read('DictationSoundRows.kt') and 'if(available)DictationSounds.audition(context,it)' in read('DictationSoundRows.kt'),
  '(!model.spelled || phonemesReady(context))' in v,
  'val source=LeanData.source(context,"voice-phonemes")?:return false' in v,
  'File(part,"espeak-ng-data/"+path.removePrefix("espeak/"))' in v,
