@@ -75,8 +75,26 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     }
     /** The [most] likeliest of [some] after [previous]. Each cost is asked for once: the sentence may become known meanwhile,
      * and a sort whose costs change under it throws. */
-    fun likeliest(some: List<Int>, previous: Int, most: Int): List<Int> =
-        some.distinct().map { it to languageCost(previous, it) }.sortedBy { it.second }.take(most).map { it.first }
+    fun likeliest(some:List<Int>,previous:Int,most:Int):List<Int> {
+        // The suggestion strip and learned completions only need a handful
+        // of choices. Retain the former stable sorted prefix in bounded
+        // primitive arrays. Larger/invalid requests preserve the old path.
+        if(most<=0||most>8)return some.distinct().map{it to languageCost(previous,it)}.sortedBy{it.second}.take(most).map{it.first}
+        if(some.isEmpty())return emptyList()
+        val cap=minOf(most,some.size);val words=IntArray(cap);val costs=DoubleArray(cap)
+        val seen=HashSet<Int>();var count=0
+        for(id in some){
+            if(!seen.add(id))continue
+            val cost=languageCost(previous,id)
+            if(count==cap&&cost.compareTo(costs[count-1])>=0)continue
+            var at=if(count==cap)count-1 else count++
+            while(at>0&&cost.compareTo(costs[at-1])<0){
+                words[at]=words[at-1];costs[at]=costs[at-1];at--
+            }
+            words[at]=id;costs[at]=cost
+        }
+        return List(count){words[it]}
+    }
     /** How the person writes, and what the sentence so far calls for, where they are known (own/). */
     @Volatile var habits: ly.anoma.hex.own.Habits? = null
     @Volatile var sentence: ly.anoma.hex.own.Sentence? = null
@@ -250,6 +268,49 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         if (prefix.isEmpty()) wordStart = mass else lastContinuation = prefix to mass
         return mass
     }
+    /** Actual context-weighted next-key mass. Prefix IDs and the previous
+     * word's bigram row are both ordered; advance their shared cursor once
+     * rather than binary-searching the same row for every continuation.
+     * Preserve the same languageCost/told arithmetic, addition order and
+     * cooperative cancellation cadence. No new prefix or editor cache. */
+    fun nextKeyMass(prefix:String,previous:Int,cancelled:()->Boolean):DoubleArray? {
+        val mass=DoubleArray(alphabet+1)
+        val r=range(prefix)
+        if(r==0L)return mass
+        val lo=(r ushr 32).toInt();val hi=r.toInt()
+        var link=0;var end=0
+        if(previous>=0){
+            link=int(rows+4*previous);end=int(rows+4*(previous+1))
+            var upper=end
+            while(link<upper){val m=(link+upper) ushr 1;if(int(seconds+4*m)<lo)link=m+1 else upper=m}
+        }
+        var next=if(link<end)int(seconds+4*link)else hi
+        var offset=start(lo);var visited=0;val depth=prefix.length
+        for(id in lo until hi){
+            if((visited++ and 63)==0&&cancelled())return null
+            val until=start(id+1);val pos=offset+depth;offset=until
+            val code=if(pos<until)u8(blob+pos)else -1
+            val f=frequencyCost(id)
+            val backoff=.92+f*.125
+            var standardMass=backoffMass[f]
+            val cost=if(id==next){
+                val pairByte=u8(bi+link);val pairCost=pairByte*.125
+                val value=minOf(backoff,pairCost)
+                if(pairCost<backoff)standardMass=frequency[pairByte]
+                // Match pair()'s first equal entry even if a row contains an
+                // adjacent duplicate; don't strand the cursor on that ID.
+                do{link++}while(link<end&&int(seconds+4*link)==id)
+                next=if(link<end)int(seconds+4*link)else hi
+                value
+            }else backoff
+            val advised=told(previous,id,cost)
+            // Fixed byte costs have only 256 values. If the context/personal
+            // models alter the cost, still evaluate its real exponential.
+            mass[if(code<0)0 else bases[code]]+=if(advised==cost)standardMass else kotlin.math.exp(-advised)
+        }
+        return mass
+    }
+
     internal fun prefixIds(prefix: String): IntRange {
         val interval = range(prefix)
         return (interval ushr 32).toInt() until interval.toInt()
@@ -269,28 +330,34 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     // -1 when it isn't listed, its cost, or [UNCOUNTED].
     private fun validEntry(word: String): Int {
         val data = validWords ?: return -1
-        val bytes = word.encodeToByteArray()
-        var lo = 0; var hi = data.limit()
-        while (lo < hi) {
-            var at = (lo + hi) ushr 1
-            while (at > lo && data.get(at - 1) != 10.toByte()) at--
-            var end = at
-            while (data.get(end) != 10.toByte()) end++
-            var key = at
-            while (key < end && data.get(key) != 9.toByte()) key++
-            var cmp = 0
-            for (i in 0 until minOf(bytes.size, key - at)) {
-                cmp = (data.get(at + i).toInt() and 0xff) - (bytes[i].toInt() and 0xff)
-                if (cmp != 0) break
+        // ASCII spelling bytes are their Char values. Keep the existing
+        // UTF-8 encoding for every other spelling, while avoiding a key
+        // allocation on ordinary ASCII queries.
+        val bytes=if(word.all{it.code<128})null else word.encodeToByteArray()
+        val length=bytes?.size?:word.length
+        var lo=0;var hi=data.limit()
+        while(lo<hi){
+            var at=(lo+hi) ushr 1
+            while(at>lo&&data.get(at-1)!=10.toByte())at--
+            var pos=at;var i=0;var cmp=0
+            // Compare only as much of the mapped key as is needed. Stop at
+            // the same tab/newline boundary as the former full-line scan.
+            while(i<length){
+                val value=data.get(pos).toInt() and 255
+                if(value==9||value==10){cmp=-1;break}
+                val target=if(bytes==null)word[i].code else bytes[i].toInt() and 255
+                cmp=value-target
+                if(cmp!=0)break
+                pos++;i++
             }
-            if (cmp == 0) cmp = (key - at) - bytes.size
-            if (cmp == 0) {
-                if (key == end) return UNCOUNTED
-                var cost = 0
-                for (i in key + 1 until end) cost = cost * 10 + (data.get(i) - 48)
+            if(cmp==0){val value=data.get(pos).toInt() and 255;if(value!=9&&value!=10)cmp=1}
+            if(cmp==0){
+                if(data.get(pos)==10.toByte())return UNCOUNTED
+                var cost=0;pos++
+                while(data.get(pos)!=10.toByte()){cost=cost*10+(data.get(pos)-48);pos++}
                 return cost
             }
-            if (cmp < 0) lo = end + 1 else hi = at
+            if(cmp<0){while(data.get(pos)!=10.toByte())pos++;lo=pos+1}else hi=at
         }
         return -1
     }
@@ -388,6 +455,7 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     }
     companion object {
         private const val UNCOUNTED = 256
+        private val backoffMass = DoubleArray(256) { kotlin.math.exp(-(.92+it*.125)) }
         private val sharedAssets = HashMap<String, TypingModel>()
         /** Process-shared read-only asset model, so the keyboard and SpeechModel share one mapping of en.hextm. */
         @Synchronized fun sharedAsset(assets: AssetManager, language: String): TypingModel =

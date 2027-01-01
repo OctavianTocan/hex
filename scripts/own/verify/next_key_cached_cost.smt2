@@ -1,0 +1,36 @@
+; The cache domain is an immutable unsigned-byte cost. Abstract mass is
+; an uninterpreted deterministic function of the exact selected cost; the
+; JVM replay verifies exact floating-point values and adjusted callbacks.
+(set-logic QF_UFLRA)
+(declare-fun expmass (Real) Real)
+(declare-const frequency Real)
+(declare-const pair Real)
+(declare-const advised Real)
+(declare-const paired Bool)
+(assert (and (>= frequency 0) (<= frequency 255) (>= pair 0) (<= pair 255)))
+(define-fun backoff () Real (+ (/ 92 100) (/ frequency 8)))
+(define-fun paircost () Real (/ pair 8))
+(define-fun cost () Real (ite (and paired (< paircost backoff)) paircost backoff))
+(define-fun fixedmass () Real (ite (and paired (< paircost backoff)) (expmass paircost) (expmass backoff)))
+(define-fun computed () Real (ite (= advised cost) fixedmass (expmass advised)))
+(push)
+(assert (distinct fixedmass (expmass cost)))
+(check-sat)
+(pop)
+(push)
+(assert (distinct computed (expmass advised)))
+(check-sat)
+(pop)
+(push)
+; A changed contextual score never selects the fixed cached mass instead.
+(assert (distinct advised cost))
+(assert (distinct computed (expmass advised)))
+(check-sat)
+(pop)
+(push)
+; Negative: using unadjusted cost for a genuinely changed score could produce
+; a different contribution. Uninterpreted function supplies counterexample.
+(assert (distinct advised cost))
+(assert (distinct (expmass advised) fixedmass))
+(check-sat)
+(pop)
