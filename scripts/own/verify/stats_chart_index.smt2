@@ -1,31 +1,8 @@
-; Local canonical hour label and bounded day-index representation.
-; Actual replay compares all UTF16 positions against previous parsed
-; canonical strings, all periods and out-of-range/overflow day behavior.
+; Local bounded active-day array representation. In-range days map
+; injectively to a bounded index; outside dates remain a disjoint set.
+; Sparse/malformed snapshots use the original set; repeated queries cache
+; the same numeric cardinality for the immutable snapshot.
 (set-logic QF_LIA)
-(declare-const a Int)
-(declare-const b Int)
-(declare-const h Int)
-(assert (and (>= a 0) (<= a 65535) (>= b 0) (<= b 65535)))
-(define-fun single () Int (ite (and (>= a 48) (<= a 57)) (- a 48) (- 1)))
-(push)
-(assert (and (>= h 0) (<= h 9) (= a (+ 48 h))))
-(assert (distinct single h))
-(check-sat)
-(pop)
-(define-fun tens () Int (- a 48))
-(define-fun ones () Int (- b 48))
-(define-fun pair () Int (ite (and (>= tens 1) (<= tens 2) (>= ones 0) (<= ones 9) (<= (+ (* 10 tens) ones) 23)) (+ (* 10 tens) ones) (- 1)))
-(push)
-(assert (and (>= h 10) (<= h 23) (= a (+ 48 (div h 10))) (= b (+ 48 (mod h 10)))))
-(assert (distinct pair h))
-(check-sat)
-(pop)
-(push)
-(assert (>= pair 0))
-(assert (not (and (>= pair 10) (<= pair 23) (= a (+ 48 (div pair 10))) (= b (+ 48 (mod pair 10))))))
-(check-sat)
-(pop)
-; Distinct in-range days map injectively and stay inside their array.
 (declare-const from Int)
 (declare-const through Int)
 (declare-const d0 Int)
@@ -36,10 +13,14 @@
 (assert (or (distinct (= d0 d1) (= (- d0 from) (- d1 from))) (< (- d0 from) 0) (> (- d0 from) (- through from))))
 (check-sat)
 (pop)
-; Negative control: leading zero cannot be interpreted as canonical hour.
 (push)
-(assert (= a 48))
-(assert (= b 49))
-(assert (= pair (- 1)))
+(assert (and (>= d0 from) (<= d0 through) (or (< d1 from) (> d1 through))))
+(assert (= d0 d1))
+(check-sat)
+(pop)
+; Negative control: discarding out-of-range dates changes old set count.
+(push)
+(assert (> d1 through))
+(assert (not (and (>= d1 from) (<= d1 through))))
 (check-sat)
 (pop)

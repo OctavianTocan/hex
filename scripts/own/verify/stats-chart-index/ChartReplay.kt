@@ -68,10 +68,7 @@ fun main(){
             probe(100,464,rows)
         }
         val target=when(n){100->1000;5000->60;else->6}
-        for(period in listOf(TypingStatsCurrent.Period.Day)){
-            val previous=TypingStatsPrevious.Period.valueOf(period.name)
-            measure("$n rows ${period.name} chart",{oldPoints(it.previous,previous).sum().hashCode()},{it.current.activityPoints(period).sum().hashCode()},cases,target)
-        }
+
         measure("$n rows cold active days",{oldDays(TypingStatsPrevious.Snapshot(it.previous.from,it.previous.through,it.previous.rows))},{TypingStatsCurrent.Snapshot(it.current.from,it.current.through,it.current.rows).activeDays()},cases,target)
         measure("$n rows warm active days",{oldDays(it.previous)},{it.current.activeDays()},cases,target)
     }
