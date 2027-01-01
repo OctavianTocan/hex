@@ -33,11 +33,15 @@ internal object SpaceRules {
      * path or initials ("e.g.", "U.S."). */
     fun bringsSpace(mark: Char, before: String): Boolean {
         if (mark !in ",.!?;:") return false
-        val last = before.takeLastWhile { !it.isWhitespace() }
-        if (mark == ':' && last.lowercase() in schemes) return false
-        val word = last.trimEnd('"', '”', '’', '\'')
-        if (word.lastOrNull()?.isLetter() != true || word.any { it in "@/\\:._#=<>{}()[]&%$" || it.isDigit() }) return false
-        return mark != '.' || word.length > 1 && !word.startsWith("www", ignoreCase = true)
+        var start = before.length
+        while (start > 0 && !before[start - 1].isWhitespace()) start--
+        if (mark == ':' && before.substring(start).lowercase() in schemes) return false
+        var end = before.length
+        while (end > start && before[end - 1] in "\"”’'") end--
+        if (end == start || !before[end - 1].isLetter()) return false
+        for (i in start until end) if (before[i] in "@/\\:._#=<>{}()[]&%$" || before[i].isDigit()) return false
+        return mark != '.' || end - start > 1 &&
+            (end - start < 3 || !before.regionMatches(start, "www", 0, 3, ignoreCase = true))
     }
 
     /** How much text before the cursor Labs › Keyboard › Closing quotes take the space reads for its paragraph. */
@@ -52,8 +56,17 @@ internal object SpaceRules {
         if (before.length < 2 || before.last() != ' ') return false
         val last = before[before.length - 2]
         if (last.isWhitespace() || last == '"' || last == '“') return false
-        val paragraph = before.substring(before.lastIndexOf('\n') + 1, before.length - 1)
-        return paragraph.count { it == '"' } % 2 == 1 || paragraph.count { it == '“' } > paragraph.count { it == '”' }
+        var straight = false
+        var curly = 0
+        for (i in before.length - 2 downTo 0) {
+            when (before[i]) {
+                '\n' -> break
+                '"' -> straight = !straight
+                '“' -> curly++
+                '”' -> curly--
+            }
+        }
+        return straight || curly > 0
     }
 
     /** Whether ". " may replace the space that ends [before]: it follows a letter or a digit. */

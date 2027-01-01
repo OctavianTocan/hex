@@ -1,4 +1,4 @@
-after: 29979851
-- Better: Stats recaps reuse numeric metric totals and active-day counts for the same display snapshot, with no new word or editor data collected.
-- Better: Activity charts calculate daily, weekly, monthly and yearly buckets in one pass using the same displayed values.
-- Better: Performance report learning breakdowns reuse fixed predicates, preserving the same report text with lower temporary memory.
+after: 29979867
+- Better: Held delete finds only the nearest word without scanning and allocating every earlier word in the editor window; reversible slide behavior stays the same.
+- Better: Editor anchor matching and punctuation/quote decisions avoid intermediate text copies, preserving actual spacing behavior.
+- Better: Replacement suggestions retain the same bounded context and insertion decisions with less temporary allocation.

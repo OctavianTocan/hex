@@ -2900,7 +2900,8 @@ internal class KeyboardEngine(
     fun deleteWord(): Int {
         if (emojiQuery != null || !feedback.deleteWords || secure || keyEventEditor || selStart < 0 || selStart != selEnd || !target.connected) return -1
         val before = target.before(2000) ?: return -1
-        val length = DeleteSlide.wordLengths(before).firstOrNull() ?: return 0
+        val length = DeleteSlide.lastWordLength(before)
+        if (length == 0) return 0
         tracker.keyboardRemoved(); dropWord(before)
         edited(); adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList())
         if (!deleteBeforeTarget(length)) return -1

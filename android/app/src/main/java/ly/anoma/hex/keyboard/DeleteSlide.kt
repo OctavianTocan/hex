@@ -130,11 +130,19 @@ internal class DeleteSlide(private val target: KeyboardTextTarget, cursor: Int, 
             val out = ArrayList<Int>()
             var i = before.length
             while (i > 0) {
-                while (i > 0 && !isWordCharacter(before, i)) i = previous(before, i)
-                while (i > 0 && isWordCharacter(before, i)) i = previous(before, i)
+                i = wordStart(before, i)
                 out.add(before.length - i)
             }
             return out.toIntArray()
+        }
+        /** Held delete only needs the nearest word, not every boundary in the editor window. */
+        fun lastWordLength(before: String): Int = before.length - wordStart(before, before.length)
+
+        private fun wordStart(text: String, end: Int): Int {
+            var i = end
+            while (i > 0 && !isWordCharacter(text, i)) i = previous(text, i)
+            while (i > 0 && isWordCharacter(text, i)) i = previous(text, i)
+            return i
         }
         private fun previous(text: String, i: Int) = if (i >= 2 && Character.isLowSurrogate(text[i - 1]) && Character.isHighSurrogate(text[i - 2])) i - 2 else i - 1
         /** Letters, digits, emoji and the apostrophe inside "don't" belong to a word. */
