@@ -17,7 +17,7 @@ private fun round(f:(String)->Boolean,cases:List<String>,repeat:Int):Pair<Double
 }
 private fun measure(label:String,a:(String)->Boolean,b:(String)->Boolean,cases:List<String>){
     val repeat=(30000/cases.size).coerceIn(1,400)
-    repeat(5){round(a,cases,repeat);round(b,cases,repeat)}
+    repeat(15){round(a,cases,repeat);round(b,cases,repeat)}
     val x=ArrayList<Pair<Double,Double>>();val y=ArrayList<Pair<Double,Double>>()
     repeat(9){if(it%2==0){x+=round(a,cases,repeat);y+=round(b,cases,repeat)}else{y+=round(b,cases,repeat);x+=round(a,cases,repeat)}}
     fun med(values:List<Double>)=values.sorted()[values.size/2]
