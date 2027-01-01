@@ -64,7 +64,7 @@ class AnywherePermissionActivity:ComponentActivity(){
         Card{
             Entry(stringResource(if(on)R.string.anywhere_hide else R.string.anywhere_show),action={if(on)AnywhereService.hide(context)else context.startActivity(Intent(context,AnywherePermissionActivity::class.java).setAction(AnywherePermissionActivity.SHOW))})
             Rule();Entry(stringResource(R.string.anywhere_tile),stringResource(R.string.anywhere_tile_note),action={
-                if(Build.VERSION.SDK_INT>=33)runCatching{context.getSystemService(StatusBarManager::class.java)?.requestAddTileService(ComponentName(context,AnywhereTile::class.java),context.getString(R.string.anywhere_title),Icon.createWithResource(context,R.drawable.ic_own_anywhere),context.mainExecutor){}}
+                if(Build.VERSION.SDK_INT>=33)runCatching{context.getSystemService(StatusBarManager::class.java)?.requestAddTileService(ComponentName(context,AnywhereTile::class.java),context.getString(R.string.anywhere_title),Icon.createWithResource(context,R.drawable.ic_tile_anywhere),context.mainExecutor){}}
                 else android.widget.Toast.makeText(context,R.string.anywhere_tile_note,android.widget.Toast.LENGTH_LONG).show()
             })
         }

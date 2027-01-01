@@ -151,7 +151,7 @@ class AnywhereService:Service() {
 
 /** Android's real Quick Settings control: opening is a user's explicit action; nothing is restored at boot. */
 class AnywhereTile:TileService(){
-    override fun onStartListening(){super.onStartListening();qsTile?.apply{state=if(AnywhereLink.enabled)Tile.STATE_ACTIVE else Tile.STATE_INACTIVE;label=getString(R.string.anywhere_title);icon=Icon.createWithResource(this@AnywhereTile,R.drawable.ic_own_anywhere);updateTile()}}
+    override fun onStartListening(){super.onStartListening();qsTile?.apply{state=if(AnywhereLink.enabled)Tile.STATE_ACTIVE else Tile.STATE_INACTIVE;label=getString(R.string.anywhere_title);icon=Icon.createWithResource(this@AnywhereTile,R.drawable.ic_tile_anywhere);updateTile()}}
     override fun onClick(){super.onClick();if(isLocked)unlockAndRun(::toggle)else toggle()}
     private fun toggle(){
         if(AnywhereLink.enabled){AnywhereService.hide(this);return}
