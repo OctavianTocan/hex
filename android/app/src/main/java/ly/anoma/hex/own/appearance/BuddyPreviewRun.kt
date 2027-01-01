@@ -18,7 +18,7 @@ internal class BuddyPreviewRun {
         }
         painter.drawKeyboard(canvas,buddy,left,0f,right,high,keyTop,homeX-perchWidth*.5f,homeX+perchWidth*.5f,homeX,homeY,radius,time,animate)
     }
-    fun gallery(canvas:Canvas,buddy:TypingBuddy,wide:Float,high:Float,time:Long,selected:Boolean,animate:Boolean,retiring:Boolean,base:Int,quiet:Int,accent:Int){
-        painter.habitat(canvas,buddy,wide,high,time,selected,animate,retiring,base,quiet,accent)
+    fun gallery(canvas:Canvas,buddy:TypingBuddy,wide:Float,high:Float,time:Long,selected:Boolean,animate:Boolean,restSleep:Float,restBlink:Float,base:Int,quiet:Int,accent:Int){
+        painter.habitat(canvas,buddy,wide,high,time,selected,animate,restSleep,restBlink,base,quiet,accent)
     }
 }

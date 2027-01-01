@@ -1,4 +1,5 @@
 import ly.anoma.hex.own.BuddyArt;
+import ly.anoma.hex.own.BuddyContact;
 import ly.anoma.hex.own.BuddyHabitat;
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
@@ -38,7 +39,9 @@ public final class BuddyGalleryFilm {
         int tint=selected<0?base:mix(base,TINTS[selected],dark?.17f:.34f);
         BufferedImage im=new BufferedImage(width*scale,height*scale,BufferedImage.TYPE_INT_ARGB);
         Graphics2D g=im.createGraphics();g.scale(scale,scale);g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-        rounded(g,page,0,0,width,height,0);rounded(g,tint,10,10,width-20,height-68,24);
+        rounded(g,page,0,0,width,height,0);
+        g.setPaint(new GradientPaint(0,10,c(tint),0,height-58,c(mix(tint,base,dark?.28f:.43f))));
+        g.fill(new RoundRectangle2D.Float(10,10,width-20,height-68,48,48));
         text(g,"Typing buddies",26,40,20,ink,true);text(g,selected<0?"No typing companion":DESCRIPTIONS[selected],26,60,13,quiet,false);
         if(selected>=0)text(g,"Replay",width-79,43,14,ink,true);
         float tileWidth=(width-40-(columns-1)*8)/(float)columns;
@@ -49,8 +52,8 @@ public final class BuddyGalleryFilm {
             int tile=on?mix(base,TINTS[i],dark?.08f:.04f):base;
             rounded(g,tile,x,y,tileWidth,tileHeight,21);edge(g,on?(dark?TINTS[i]:SHADES[i]):mix(base,quiet,.20f),x,y,tileWidth,tileHeight,21,on?2:1);
             Graphics2D card=(Graphics2D)g.create();card.translate(x+9,y+9);
-            states[i].draw(new BuddyRender(card),BuddyArt.Kind.values()[i],tileWidth-18,94,time,on,true,false,tile,quiet,TINTS[i]);card.dispose();
-            center(g,NAMES[i],x+tileWidth/2,y+119,14,ink,on);
+            states[i].draw(new BuddyRender(card),BuddyArt.Kind.values()[i],tileWidth-18,94,time,on,true,on?0f:1f,0f,tile,quiet,TINTS[i]);card.dispose();
+            center(g,NAMES[i],x+tileWidth/2,y+119,14,on?ink:quiet,on);
         }
         float bottom=77+rows*141;
         rounded(g,base,20,bottom,width-40,47,18);text(g,"Off",36,bottom+29,15,ink,true);
@@ -64,7 +67,7 @@ public final class BuddyGalleryFilm {
     public static void main(String[] args)throws Exception{
         File out=new File(args[0]);out.mkdirs();
         int[] widths={390,360,320,570};int[] columns={3,3,2,3};boolean[] darks={false,true,false,true};
-        int[] picks={2,4,1,5};long[] time={0,230,490,685,1320,1910,2480,4930};
+        int[] picks={2,4,1,5};long[] time={0,230,800,1020,1600,2950,3450,5750};
         for(int layout=0;layout<widths.length;layout++){
             BuddyHabitat[] state=states();BufferedImage[] images=new BufferedImage[time.length];
             for(int i=0;i<time.length;i++)images[i]=panel(widths[layout],columns[layout],darks[layout],picks[layout],time[i],state,2);

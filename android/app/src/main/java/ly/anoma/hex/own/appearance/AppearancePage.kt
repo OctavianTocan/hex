@@ -135,20 +135,24 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     var replay by remember { mutableIntStateOf(0) }
     var pressed by remember { mutableStateOf<Char?>(null) }
     LaunchedEffect(replay) {
-        val language = typing.pinnedLayout ?: ly.anoma.hex.speech.SpeechPreferences(activity).spoken.layout
-        val sampleWord = when (language?.code) {
+        val language = typing.pinnedLayout ?: ly.anoma.hex.speech.SpeechPreferences(activity).spoken.layout ?: ly.anoma.hex.speech.Spoken.English
+        val companion=buddy!=TypingBuddy.Off
+        val sampleWord=if(companion){
+            val page=ly.anoma.hex.keyboard.KeyboardPage(language,false,false,false,false,ly.anoma.hex.keyboard.EnterKey.from(null),
+                compactGerman=typing.compactGerman,hungarianQwerty=typing.hungarianQwerty)
+            BuddyPreviewSample.keys(language,page.lines)
+        }else when(language.code){
             "ru" -> "привет"
             "ar" -> "مرحبا"
             "ko" -> "ㅇㅏㄴㄴㅕㅇ"
             else -> "hello"
         }
-        val companion=buddy!=TypingBuddy.Off
         val sequence=if(companion)sampleWord+" \b" else sampleWord
         // The gallery and the actual keyboard sample greet together, then perform their
         // real animations. Do not have a second independent replay that misses the preview.
         pressed=null
         try {
-            if(replay>0&&companion&&SceneMotionSetting.enabled(activity))delay(630L)
+            if(replay>0&&companion&&SceneMotionSetting.enabled(activity))delay(BuddyHabitat.FIRST_TOUCH_MS)
             if (replay > 0) for (c in sequence) {
                 pressed = c; delay(145); pressed = null; delay(60)
             }

@@ -3,9 +3,9 @@ package ly.anoma.hex.own;
 /** The real companion gallery stage: its tiny key ledge, wake transition, three sample touches
  * and sleeping poses share the same drawing commands on Android and in the desktop design view. */
 public final class BuddyHabitat {
-    public static final long DURATION=5050L, RETIRE_MS=510L;
-    private static final long[] TAPS={630L,1240L,1850L};
-    private static final int[] SAMPLE_KEYS={0,2,1};
+    public static final long GREETING_MS=850L,FIRST_TOUCH_MS=940L,DURATION=5900L,RETIRE_MS=510L;
+    private static final long[] TAPS={FIRST_TOUCH_MS,1540L,2920L};
+    private static final int[] SAMPLE_KEYS={0,2,0};
     private static final float[] CENTERS={.19f,.50f,.81f};
     private final BuddyMotion stage=new BuddyMotion();
     private long lastTime=-1;
@@ -26,7 +26,7 @@ public final class BuddyHabitat {
         c.line(x-size*.32f,y+size*.34f,x+size*.32f,y+size*.34f,colour,size*.16f,alpha);
     }
     public void draw(BuddyArt.Surface c,BuddyArt.Kind next,float width,float height,long time,
-                     boolean selected,boolean animate,boolean retiring,int base,int quiet,int accent){
+                     boolean selected,boolean animate,float restSleep,float restBlink,int base,int quiet,int accent){
         if(width<=1||height<=1)return;
         if(kind!=next||time<lastTime||selected!=wasSelected||(!animate&&index>0))reset(next);
         lastTime=time;wasSelected=selected;
@@ -43,8 +43,9 @@ public final class BuddyHabitat {
             c.rounded(x,top,x+keyWidth,top+high,corner,down?pressed:normal,1);
         }
         if(!selected){
-            float sleep=retiring&&animate?smooth(time/(float)RETIRE_MS):1f;
-            if(sleep<1)stage.sleep(c,next,homeX,homeY,r,sleep);
+            float sleep=animate?smooth(restSleep):restSleep>=1?1f:0f;
+            if(sleep<=0)stage.rest(c,next,homeX,homeY,r,animate?restBlink:0f);
+            else if(sleep<1)stage.sleep(c,next,homeX,homeY,r,sleep);
             else stage.portrait(c,next,homeX,homeY,r,false);
             int sleepInk=mix(accent,quiet,.25f);
             float zAlpha=smooth((sleep-.45f)/.55f);
@@ -55,7 +56,7 @@ public final class BuddyHabitat {
             return;
         }
         if(!animate){stage.portrait(c,next,homeX,homeY,r,true);return;}
-        if(time<510){stage.wake(c,next,homeX,homeY,r,smooth(time/510f));return;}
+        if(time<GREETING_MS){stage.wake(c,next,homeX,homeY,r,time/(float)GREETING_MS);return;}
         while(index<TAPS.length&&time>=TAPS[index]){
             float x=width*CENTERS[SAMPLE_KEYS[index]],y=top+high*.5f;
             stage.tapKey(next,x,y,top+high*.82f,keyWidth*.5f,homeX,homeY,r,TAPS[index]);index++;

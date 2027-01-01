@@ -1,4 +1,5 @@
 import ly.anoma.hex.own.BuddyArt;
+import ly.anoma.hex.own.BuddyContact;
 import ly.anoma.hex.own.BuddyMotion;
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
@@ -66,7 +67,7 @@ public final class BuddyViewportFilm {
         int background=dark?0xff302a37:0xffe6e2eb,caps=dark?0xff544b5c:0xfffcf9fe,quiet=dark?0xfff0e7f7:0xff463d4c,pressed=dark?0xff805f7d:0xffe9b9cf;
         float r=BuddyArt.restRadius(kind,l.cellWidth,l.strip),hy=BuddyArt.restCenterY(kind,0,l.strip,r);
         for(int i=0;i<KEYS.length;i++)if(!sent[i]&&TIMES[i]<=now){
-            Cap k=l.target(KEYS[i]);motion.tapKey(kind,k.x+k.w*.5f,k.y+k.h*.5f,k.y+k.h*.81f,k.w*.5f,l.homeX,hy,r,TIMES[i],l.keysTop);sent[i]=true;
+            Cap k=l.target(KEYS[i]);motion.tapKey(kind,k.x+k.w*.5f,k.y+k.h*.5f,BuddyContact.Flat.markY(k.y,k.h,r),BuddyContact.Flat.halfWidth(k.w,k.h,r),l.homeX,hy,r,TIMES[i],l.keysTop);sent[i]=true;
         }
         BufferedImage im=new BufferedImage(l.width*scale,l.height*scale,BufferedImage.TYPE_INT_ARGB);
         Graphics2D g=im.createGraphics();g.scale(scale,scale);g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);

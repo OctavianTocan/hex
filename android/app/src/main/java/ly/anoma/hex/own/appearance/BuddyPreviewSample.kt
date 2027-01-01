@@ -1,0 +1,45 @@
+package ly.anoma.hex.own
+
+import ly.anoma.hex.speech.Spoken
+
+/** A synthetic greeting whose actual key positions exist in that layout. Nothing
+ * from a real editor or personal vocabulary is used by the appearance preview. */
+internal object BuddyPreviewSample {
+    fun words(language:Spoken):List<String> = when(language){
+        Spoken.English -> listOf("Hello","there","you")
+        Spoken.Spanish -> listOf("Hola","mundo","sí")
+        Spoken.German -> listOf("Hallo","hier","ja")
+        Spoken.Norwegian -> listOf("Hei","der","du")
+        Spoken.French -> listOf("Salut","ici","oui")
+        Spoken.Italian -> listOf("Ciao","qui","sì")
+        Spoken.Portuguese -> listOf("Olá","aqui","sim")
+        Spoken.Russian -> listOf("Привет","там","да")
+        Spoken.Hungarian -> listOf("Szia","itt","igen")
+        Spoken.Swedish -> listOf("Hej","här","ja")
+        Spoken.Turkish -> listOf("Merhaba","burada","evet")
+        Spoken.Greek -> listOf("Γεια","εδώ","ναι")
+        Spoken.Arabic -> listOf("مرحبا","هنا","نعم")
+        Spoken.Korean -> listOf("안녕","여기","네")
+    }
+    fun keys(language:Spoken,actualRows:List<String>):String {
+        val sample=when(language){
+            Spoken.Portuguese -> "ola" // the accent is on a held key
+            Spoken.Russian -> "привет"
+            Spoken.Arabic -> "مرحبا"
+            Spoken.Korean -> "ㅇㅏㄴㄴㅕㅇ"
+            Spoken.Greek -> "γεια"
+            else -> words(language).first().lowercase(java.util.Locale.ROOT)
+        }
+        val alphabet=actualRows.joinToString("")
+        if(sample.all{alphabet.contains(it,ignoreCase=true)})return sample
+        // For a future alternate layout, choose actual, well-separated visible caps
+        // instead of silently playing a greeting with no character reactions.
+        val rows=actualRows.filter{it.isNotEmpty()}
+        return buildString {
+            for((i,row) in rows.withIndex()){
+                append(row[if(i%2==0)row.length/2 else row.length/4])
+                if(i==rows.lastIndex&&row.length>1)append(row.last())
+            }
+        }
+    }
+}

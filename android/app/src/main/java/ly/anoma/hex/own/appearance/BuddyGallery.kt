@@ -22,6 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,10 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -40,6 +44,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import ly.anoma.hex.Action
 import ly.anoma.hex.ChoiceRow
 import ly.anoma.hex.Label
@@ -49,13 +56,19 @@ import ly.anoma.hex.own.hexColorResource as colorResource
 /** Unlike a once-sampled preference, this tracks actual system motion/battery changes while
  * the settings page remains visible. Animation never silently overrides the Android policy. */
 @Composable internal fun buddyMotionAllowed():Boolean {
-    val context=LocalContext.current
+    val context=LocalContext.current;val lifecycle=LocalLifecycleOwner.current.lifecycle
+    var visible by remember(lifecycle){mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))}
     var allowed by remember(context){mutableStateOf(SceneMotionSetting.enabled(context))}
-    DisposableEffect(context){
+    DisposableEffect(context,lifecycle){
         val setting=SceneMotionSetting(context){allowed=SceneMotionSetting.enabled(context)}
-        setting.start();onDispose{setting.stop()}
+        val observer=LifecycleEventObserver{_,_->
+            visible=lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            if(visible){allowed=SceneMotionSetting.enabled(context);setting.start()}else setting.stop()
+        }
+        lifecycle.addObserver(observer);if(visible)setting.start()
+        onDispose{lifecycle.removeObserver(observer);setting.stop()}
     }
-    return allowed
+    return visible&&allowed
 }
 
 /** A little collection, not a settings list with generic icons. The real gallery renderer draws
@@ -67,26 +80,43 @@ import ly.anoma.hex.own.hexColorResource as colorResource
     val light=context.hexLightBars()
     val tint=if(selected==TypingBuddy.Off)base else lerp(base,Color(selected.tint),if(light) .34f else .17f)
     val backdrop by animateColorAsState(targetValue=tint,animationSpec=tween(if(moving)260 else 0),label="buddy habitat")
-    var retiring by remember{mutableStateOf<TypingBuddy?>(null)}
+    val awakenings=remember{BuddyGalleryAwakenings()}
+    val visibleTiles=remember{mutableStateMapOf<TypingBuddy,Boolean>()}
+    val galleryShown=visibleTiles.values.any{it}
+    val selectedShown=visibleTiles[selected]==true
+    val restClock=remember{mutableLongStateOf(android.os.SystemClock.uptimeMillis())}
+    // Remember awake companions while this gallery is open. The only ambient wake-ups
+    // are individual blink/sleep deadlines; closing or backgrounding the page cancels them.
+    LaunchedEffect(selected,moving,galleryShown){
+        val start=android.os.SystemClock.uptimeMillis()
+        awakenings.choose(selected.artwork,start);restClock.longValue=start
+        if(!moving||!galleryShown)return@LaunchedEffect
+        while(SceneMotionSetting.enabled(context)){
+            val next=awakenings.delay(android.os.SystemClock.uptimeMillis())
+            if(next<0)break
+            delay(next)
+            androidx.compose.runtime.withFrameNanos{restClock.longValue=android.os.SystemClock.uptimeMillis()}
+        }
+    }
     fun select(next:TypingBuddy){
         if(next==selected){if(next!=TypingBuddy.Off)replayBoth();return}
-        retiring=selected.takeUnless{it==TypingBuddy.Off}
         choose(next)
     }
     val elapsed=remember(selected,replay){mutableLongStateOf(0L)}
-    LaunchedEffect(selected,replay,moving){
-        if(!moving){retiring=null;elapsed.longValue=BuddyHabitat.DURATION;return@LaunchedEffect}
-        val duration=if(selected==TypingBuddy.Off){if(retiring!=null)BuddyHabitat.RETIRE_MS else 0L}else BuddyHabitat.DURATION
-        if(duration==0L){elapsed.longValue=BuddyHabitat.DURATION;return@LaunchedEffect}
+    LaunchedEffect(selected,replay,moving,selectedShown){
+        if(!moving||!selectedShown||selected==TypingBuddy.Off){elapsed.longValue=BuddyHabitat.DURATION;return@LaunchedEffect}
+        val duration=BuddyHabitat.DURATION
         val start=android.os.SystemClock.uptimeMillis()
         while(android.os.SystemClock.uptimeMillis()-start<duration&&SceneMotionSetting.enabled(context)){
             androidx.compose.runtime.withFrameNanos{elapsed.longValue=android.os.SystemClock.uptimeMillis()-start}
-            if(elapsed.longValue>=BuddyHabitat.RETIRE_MS)retiring=null
-            delay(if(elapsed.longValue<2360L)20 else 48L)
+            delay(if(elapsed.longValue<3380L)20 else 48L)
         }
-        retiring=null;elapsed.longValue=BuddyHabitat.DURATION
+        elapsed.longValue=BuddyHabitat.DURATION
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(backdrop).padding(10.dp).selectableGroup(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    // A little species-coloured habitat that fades back to the app's sheet.
+    // The cards remain quiet, solid reading surfaces in both palettes.
+    val wash=Brush.verticalGradient(listOf(backdrop,lerp(backdrop,base,if(light).16f else .09f),lerp(backdrop,base,if(light).43f else .28f)))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(wash).padding(10.dp).selectableGroup(),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
                 Label(stringResource(R.string.typing_buddies),size=20,weight=FontWeight.SemiBold)
@@ -100,8 +130,7 @@ import ly.anoma.hex.own.hexColorResource as colorResource
                 for(row in TypingBuddy.entries.drop(1).chunked(columns))Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     for(buddy in row){
                         val on=buddy==selected
-                        val hibernating=retiring==buddy
-                        val outline by animateColorAsState(if(on)Color(if(light)buddy.shade else buddy.tint)else rule.copy(alpha=if(light)0f else .36f),
+                        val outline by animateColorAsState(if(on)if(light)lerp(Color(buddy.shade),Color(buddy.tint),.22f)else Color(buddy.tint)else rule.copy(alpha=if(light)0f else .36f),
                             animationSpec=tween(if(moving)220 else 0),label="companion outline")
                         val corner by animateDpAsState(if(on)24.dp else 21.dp,animationSpec=tween(if(moving)240 else 0),label="companion corner")
                         val edge by animateDpAsState(if(on)2.dp else 1.dp,animationSpec=tween(if(moving)220 else 0),label="companion border")
@@ -112,15 +141,21 @@ import ly.anoma.hex.own.hexColorResource as colorResource
                         Column(Modifier.weight(1f).clip(shape).background(tile).border(edge,outline,shape)
                             .selectable(on,role=Role.RadioButton){select(buddy)}.padding(9.dp),
                             horizontalAlignment=Alignment.CenterHorizontally){
-                            Canvas(Modifier.fillMaxWidth().height(94.dp)){
-                                // Only the active card reads the animation clock; the sleeping
-                                // cards do not continuously redraw while one companion performs.
-                                val frame=if(on||hibernating)elapsed.longValue else BuddyHabitat.DURATION
+                            Canvas(Modifier.fillMaxWidth().height(94.dp).onGloballyPositioned { position->
+                                val rect=position.boundsInWindow();val shown=rect.width>1f&&rect.height>1f
+                                if(visibleTiles[buddy]!=shown)visibleTiles[buddy]=shown
+                            }){
+                                // Only the active visible card follows the demonstration clock;
+                                // the rest share sparse blink/sleep deadlines.
+                                val frame=if(on)elapsed.longValue else BuddyHabitat.DURATION
+                                val kind=buddy.artwork?:return@Canvas
+                                val rest=if(on)0f else awakenings.sleep(kind,restClock.longValue)
+                                val blink=if(on||!moving)0f else awakenings.blink(kind,restClock.longValue)
                                 drawIntoCanvas{canvas->
-                                    demo.gallery(canvas.nativeCanvas,buddy,size.width,size.height,frame,on,moving,hibernating,tile.toArgb(),muted.toArgb(),buddy.tint)
+                                    demo.gallery(canvas.nativeCanvas,buddy,size.width,size.height,frame,on,moving,rest,blink,tile.toArgb(),muted.toArgb(),buddy.tint)
                                 }
                             }
-                            Label(stringResource(buddy.title),size=14,weight=if(on)FontWeight.SemiBold else FontWeight.Medium,
+                            Label(stringResource(buddy.title),size=14,weight=if(on)FontWeight.SemiBold else FontWeight.Medium,muted=!on,
                                 mod=Modifier.padding(top=2.dp,bottom=4.dp))
                         }
                     }

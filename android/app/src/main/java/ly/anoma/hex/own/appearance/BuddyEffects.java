@@ -12,7 +12,7 @@ final class BuddyEffects {
     private static final int WATER=0xff4aafea, WATER_DARK=0xff327fbf, WATER_LIGHT=0xffcbedff;
     private static final int GREEN=0xff53c976, GREEN_DARK=0xff329657, GREEN_LIGHT=0xffd0f7a4;
     private static final int THUNDER=0xffffcc53, THUNDER_DARK=0xffdca43e, THUNDER_LIGHT=0xfffff2b5;
-    private static final int HONEY=0xffffbd48, HONEY_DARK=0xffd9922c, HONEY_LIGHT=0xffffe8a1;
+    private static final int HONEY=0xffffbd48, HONEY_DARK=0xffbd7624, HONEY_LIGHT=0xffffe8a1;
     private static final int SPELL=0xffa58ae8, SPELL_DARK=0xff7c64b9, SPELL_LIGHT=0xffe8ddff;
     private static final BuddyArt.Brush PINK=BuddyArt.Brush.solid(0xffed6796);
     private static final BuddyArt.Brush TONGUE_BEAD=BuddyArt.Brush.radial(-.29f,-.27f,1.30f,0xffffbdd2,0xfff477a2,0xffcf3c76);
@@ -24,7 +24,7 @@ final class BuddyEffects {
     private static final BuddyArt.Brush SPELL_FILL=BuddyArt.Brush.radial(-.23f,-.28f,1.3f,SPELL_LIGHT,SPELL,SPELL_DARK);
     private static final BuddyArt.Brush SPELL_TAIL=BuddyArt.Brush.solid(SPELL);
     private static final BuddyArt.Brush SPELL_CORE=BuddyArt.Brush.solid(SPELL_LIGHT);
-    private static final BuddyArt.Brush THUNDER_FILL=BuddyArt.Brush.radial(-.23f,-.28f,1.3f,THUNDER_LIGHT,THUNDER,THUNDER_DARK);
+    private static final BuddyArt.Brush HONEY_FILL=BuddyArt.Brush.radial(-.28f,-.35f,1.42f,0xffffefb0,HONEY,0xffe6a439);
 
     /** A trajectory through a small real strip slot. Its first part exits downward before
      * bending toward another key; in a gallery the same motion is simply the full curve. */
@@ -107,30 +107,33 @@ final class BuddyEffects {
     private static final float[] POLLEN_Y={sin(-PI*.7f)*.56f,sin(-PI*.05f)*.56f,sin(PI*.60f)*.56f};
     private void star(BuddyArt.Surface c,float x,float y,float r,float angle,BuddyArt.Brush fill,int edge,float opacity){
         c.save();c.translate(x,y);c.rotate(angle);c.scale(r,r);
-        c.fill(STAR_SHAPE,fill,opacity);c.stroke(STAR_SHAPE,edge,.10f,opacity*.72f);c.dot(-.14f,-.23f,.13f,WHITE,opacity*.83f);c.restore();
+        c.fill(STAR_SHAPE,fill,opacity);c.stroke(STAR_SHAPE,edge,.145f,opacity*.88f);c.dot(-.14f,-.23f,.14f,WHITE,opacity*.88f);c.restore();
     }
     private void inkBloom(BuddyArt.Surface c,float x,float y,float r,int seed,float opacity){
         // Rounded petal-shaped ink splashes accumulate on the lower half of pressed caps.
         c.save();c.translate(x,y);c.rotate(random(seed)*50);c.scale(r,r);
-        c.fill(INK_SHAPE,INK_FILL,opacity);c.stroke(INK_SHAPE,INK_DARK,.10f,opacity*.75f);c.dot(0,0,.26f,INK_DARK,opacity*.85f);
+        c.fill(INK_SHAPE,INK_FILL,opacity);c.stroke(INK_SHAPE,INK_DARK,.132f,opacity*.84f);c.dot(0,0,.26f,INK_DARK,opacity*.85f);
         c.dot(-.22f,-.26f,.12f,INK_LIGHT,opacity*.95f);c.dot(.81f,-.56f,.18f,INK,opacity*.72f);c.dot(-.94f,.35f,.12f,INK_LIGHT,opacity*.86f);c.restore();
     }
     private void waterDrop(BuddyArt.Surface c,float x,float y,float r,float angle,float opacity){
         c.save();c.translate(x,y);c.rotate(angle);c.scale(r,r);
-        c.fill(WATER_SHAPE,WATER_FILL,opacity);c.stroke(WATER_SHAPE,WATER_DARK,.095f,opacity*.78f);c.ovalSolid(-.23f,-.05f,.14f,.26f,WHITE,opacity*.84f);c.restore();
+        c.fill(WATER_SHAPE,WATER_FILL,opacity);c.stroke(WATER_SHAPE,WATER_DARK,.13f,opacity*.89f);c.ovalSolid(-.23f,-.05f,.14f,.26f,WHITE,opacity*.84f);c.restore();
     }
     private void pollenMark(BuddyArt.Surface c,float x,float y,float r,int seed,float alpha){
         c.save();c.translate(x,y);c.rotate((random(seed)-.5f)*40);c.scale(r,r);
         for(int i=0;i<3;i++){float cx=POLLEN_X[i],cy=POLLEN_Y[i];
-            c.ovalSolid(cx,cy,.48f,.43f,HONEY,alpha*.94f);c.ovalStroke(cx,cy,.48f,.43f,HONEY_DARK,.075f,alpha*.70f);
-            c.dot(cx-.11f,cy-.16f,.11f,HONEY_LIGHT,alpha);}
-        c.dot(0,0,.29f,HONEY_DARK,alpha*.95f);c.dot(-.1f,-.13f,.10f,WHITE,alpha*.8f);c.restore();
+            c.oval(cx,cy,.48f,.43f,HONEY_FILL,alpha*.98f);
+            // A warm darker rim keeps the little honey stamp visible even on a
+            // gold keyboard theme, without putting a neutral plate over the key.
+            c.ovalStroke(cx,cy,.48f,.43f,HONEY_DARK,.15f,alpha*.94f);
+            c.dot(cx-.11f,cy-.16f,.12f,HONEY_LIGHT,alpha);}
+        c.dot(0,0,.29f,0xffb76b22,alpha*.96f);c.dot(-.1f,-.13f,.11f,WHITE,alpha*.86f);c.restore();
     }
     private void greenMark(BuddyArt.Surface c,float x,float y,float r,int seed,float alpha){
         c.save();c.translate(x,y);c.rotate(random(seed)*55-26);c.scale(r,r);
         // A little notched pond pad and pink flower bud, rather than a generic
         // green leaf. Its silhouette remains recognizable at keyboard scale.
-        c.fill(LILY_PAD,GREEN_FILL,alpha);c.stroke(LILY_PAD,GREEN_DARK,.10f,alpha*.78f);
+        c.fill(LILY_PAD,GREEN_FILL,alpha);c.stroke(LILY_PAD,GREEN_DARK,.14f,alpha*.87f);
         c.line(-.61f,.25f,-.06f,-.02f,GREEN_LIGHT,.12f,alpha*.74f);
         c.ovalSolid(-.25f,-.06f,.23f,.32f,0xffe77e9f,alpha*.93f);
         c.ovalSolid(-.30f,-.15f,.12f,.15f,0xffffc4d2,alpha*.94f);
@@ -138,14 +141,14 @@ final class BuddyEffects {
     }
     void marks(BuddyArt.Surface c,BuddyArt.Kind kind,Beat b,long now,float radius){
         long age=now-b.impact;if(age<0||age>=BuddyMotion.MARK_LIFE)return;
-        float a=fading(age,BuddyMotion.MARK_HOLD,BuddyMotion.MARK_LIFE);if(a<.018f)return;float grow=.68f+.32f*out(age/105f);float r=radius*.31f*grow;
-        float dx=(random(b.seed*3)-.5f)*radius*.13f;
-        float dy=(random(b.seed*7)-.5f)*radius*.14f;
+        float a=fading(age,BuddyMotion.MARK_HOLD,BuddyMotion.MARK_LIFE);if(a<.018f||b.markRadius<=.01f)return;float grow=.68f+.32f*out(age/105f);float r=b.markRadius*grow;
+        float dx=(random(b.seed*3)-.5f)*b.markRadius*.38f;
+        float dy=(random(b.seed*7)-.5f)*b.markRadius*.42f;
         float x=b.markX+dx,y=b.markY+dy;
         switch(kind){
             case CORAL:inkBloom(c,x,y,r,b.seed,a);break;
             case RIPPLE:
-                c.ovalStroke(x,y,r*1.04f,r*.62f,WATER_DARK,r*.11f,a*.82f);c.ovalStroke(x,y,r*.58f,r*.32f,WATER_LIGHT,r*.14f,a*.92f);
+                c.ovalStroke(x,y,r*1.04f,r*.62f,0xff286da8,r*.16f,a*.94f);c.ovalStroke(x,y,r*.58f,r*.32f,WATER_LIGHT,r*.17f,a*.96f);
                 c.dot(x+r*.51f,y-r*.61f,r*.19f,WATER,a*.88f);break;
             case HOPS:greenMark(c,x,y,r,b.seed,a);break;
             case NIMBUS:
@@ -164,9 +167,9 @@ final class BuddyEffects {
         long age=now-b.impact;if(age<0||age>=260)return;
         // The small impact burst rises and settles into its lasting mark, never a screen flash.
         float u=age/260f;float fade=1-u;
-        float r=radius*.31f*(.68f+.32f*out(age/105f));
-        float x=b.markX+(random(b.seed*3)-.5f)*radius*.13f;
-        float y=b.markY+(random(b.seed*7)-.5f)*radius*.14f;
+        float r=b.markRadius*(.68f+.32f*out(age/105f));
+        float x=b.markX+(random(b.seed*3)-.5f)*b.markRadius*.38f;
+        float y=b.markY+(random(b.seed*7)-.5f)*b.markRadius*.42f;
         int color=kind==BuddyArt.Kind.CORAL?INK:kind==BuddyArt.Kind.RIPPLE?WATER:kind==BuddyArt.Kind.HOPS?GREEN:
             kind==BuddyArt.Kind.NIMBUS?THUNDER:kind==BuddyArt.Kind.POLLEN?HONEY:SPELL;
         for(int j=0;j<4;j++){
@@ -391,7 +394,20 @@ final class BuddyEffects {
             stamp.reset().m(branchX,branchY).l(x,y).l(tx,ty);
             c.stroke(stamp,THUNDER_LIGHT,r*.12f,a*.80f);c.stroke(stamp,THUNDER,r*.062f,a*.96f);
         }
-        if(age>=76){float q=out((age-76)/149f);star(c,b.x,b.y,r*(.31f+.17f*q),b.seed*17,THUNDER_FILL,THUNDER_DARK,a);}
+        if(age>=76){
+            // A short jagged spark at impact, then only the cloud's blue rain marks.
+            // The one lasting star belongs to Glimmer, not to the thunder cloud.
+            float u=(age-76)/149f,q=out(u);float sparkAlpha=a*(1-q*.34f);
+            for(int j=0;j<4;j++){
+                float angle=-PI*.82f+j*PI*.52f+(random(b.seed+j)-.5f)*.33f;
+                float near=r*(.16f+.33f*q),far=near+r*(.26f-.12f*u);
+                float x1=b.x+cos(angle)*near,y1=b.y+sin(angle)*near;
+                float x2=b.x+cos(angle+.14f)*far,y2=b.y+sin(angle+.14f)*far;
+                c.line(x1,y1,x2,y2,THUNDER_LIGHT,r*.105f,sparkAlpha*.80f);
+                c.line(x1,y1,x2,y2,THUNDER,r*.046f,sparkAlpha);
+            }
+            c.dot(b.x,b.y,r*(.14f+.065f*sin(u*PI)),0xfffffae0,sparkAlpha*.84f);
+        }
     }
     /** Under very rapid typing, the bee can turn before its previous landing. The tiny pollen
      * bead completes that prior key's visual reaction from the bee's actual turning point. */

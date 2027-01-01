@@ -924,14 +924,20 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // target. Narrow/one-handed/large-type strips get a smaller cell; if unavailable the
         // existing controls win. A reserved cell is measured, not painted over the suggestions.
         val voiceRoom=if(idleMicReplaced())0 else if(pixel)cancelWidth else hexWidth
-        val menuRoom=if(compact||lead&&(!swap||show))0 else dp(if(show||shared||chips||clipKeys.isNotEmpty())40 else 62)
+        // Keep the same home/size as ordinary suggestions, hints and tools trade
+        // places. Otherwise a first letter could move the perch and cut an active
+        // tentacle/flight. Reserve the normal worst-case menu and word room once.
+        val menuRoom=if(compact||lead&&!pinned)0 else dp(62)
         val controlRoom=2*side+voiceRoom+if(lead)dp(44)else 0
-        val needed=controlRoom+menuRoom+dp(clipKeys.size*36)+if(review.visibility==VISIBLE)dp(42)else 0
-        val contentRoom=dp(if(show)135 else if(tools.isNotEmpty())132 else 58)
+        val ordinaryRoom=wide-controlRoom-menuRoom-dp(135)
         val wanted=dp(when{landscape->36;wide>=dp(380)->48;wide>=dp(320)->44;else->34})
-        val cell=minOf(wanted,(wide-needed-contentRoom).coerceAtLeast(0))
+        val cell=minOf(wanted,ordinaryRoom.coerceAtLeast(0))
+        // Temporary essential clipboard/review controls win if the stable cell
+        // cannot coexist with them. Don't repeatedly resize the buddy mid-motion.
+        val extraRoom=dp(clipKeys.size*36)+if(review.visibility==VISIBLE)dp(42)else 0
         val companion=!companionSuppressed&&idle&&!compact&&!choosing&&!spoken&&!chips&&!undo&&!noted&&picture==null&&fresh==null&&
-            wide>=dp(260)&&cell>=dp(28)&&this.look.typingBuddy!=ly.anoma.hex.own.TypingBuddy.Off&&ime.engine.measureField()
+            wide>=dp(260)&&cell>=dp(28)&&ordinaryRoom-extraRoom>=cell&&
+            this.look.typingBuddy!=ly.anoma.hex.own.TypingBuddy.Off&&ime.engine.measureField()
         if(companion&&buddyRest.layoutParams.width!=cell)buddyRest.layoutParams=buddyRest.layoutParams.apply{width=cell}
         buddyRest.visibility=if(companion)VISIBLE else GONE
         toolsKey.visibility = if (lead) VISIBLE else GONE

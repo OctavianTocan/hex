@@ -41,10 +41,10 @@ internal class BuddyPainter {
         try {adapter.clip(left,top,right,bottom);stage.wake(adapter,kind,homeX,homeY,radius,progress)}
         finally {adapter.end(canvas,saved)}
     }
-    fun habitat(canvas:Canvas,buddy:TypingBuddy,wide:Float,high:Float,time:Long,selected:Boolean,animate:Boolean,retiring:Boolean,base:Int,quiet:Int,accent:Int) {
+    fun habitat(canvas:Canvas,buddy:TypingBuddy,wide:Float,high:Float,time:Long,selected:Boolean,animate:Boolean,restSleep:Float,restBlink:Float,base:Int,quiet:Int,accent:Int) {
         val kind=buddy.artwork?:return
         val saved=adapter.begin(canvas)
-        try {habitat.draw(adapter,kind,wide,high,time,selected,animate,retiring,base,quiet,accent)}
+        try {habitat.draw(adapter,kind,wide,high,time,selected,animate,restSleep,restBlink,base,quiet,accent)}
         finally {adapter.end(canvas,saved)}
     }
     fun markRevision(now:Long,moving:Boolean)=stage.markRevision(now,moving)

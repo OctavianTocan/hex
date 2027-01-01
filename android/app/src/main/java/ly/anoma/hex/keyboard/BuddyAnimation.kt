@@ -6,6 +6,8 @@ import android.graphics.RenderNode
 import android.os.SystemClock
 import ly.anoma.hex.own.BuddyArt
 import ly.anoma.hex.own.BuddyMotion
+import ly.anoma.hex.own.BuddyContact
+import ly.anoma.hex.own.buddyContact
 import ly.anoma.hex.own.BuddyPainter
 import ly.anoma.hex.own.SceneMotionSetting
 import ly.anoma.hex.own.TypingBuddy
@@ -16,6 +18,7 @@ internal class BuddyAnimation(private val plane:KeyPlaneView,private val host:Ke
     private val painter=BuddyPainter()
     private val perch=Rect();private val keyBounds=Rect();private val stage=Rect();private val previous=Rect();private val previousPerch=Rect()
     private var radius=0f;private var homeX=0f;private var homeY=0f;private var session=-1
+    private var contact=BuddyContact.Flat
     private var previousHomeX=0f;private var previousHomeY=0f;private var previousRadius=0f;private var previousKeysTop=0
     private var requestedAt=Long.MAX_VALUE
     private var actorNode:RenderNode?=null
@@ -73,26 +76,28 @@ internal class BuddyAnimation(private val plane:KeyPlaneView,private val host:Ke
         keyBounds.set(key.paddingLeft,key.paddingTop,key.width-key.paddingRight,key.height-key.paddingBottom)
         if(keyBounds.width()<=0||keyBounds.height()<=0)return false
         host.offsetDescendantRectToMyCoords(key,keyBounds)
+        contact=buddyContact(key.shape,host.paints.silhouette,host.paints.borders,host.paints.round)
         return true
     }
     private fun capX()=keyBounds.exactCenterX().coerceIn(stage.left+radius*.24f,stage.right-radius*.24f)
     private fun capY()=keyBounds.exactCenterY().coerceIn(stage.top+radius*.30f,stage.bottom-radius*.35f)
-    private fun markY()=(keyBounds.top+keyBounds.height()*.82f).coerceIn(stage.top+radius*.3f,stage.bottom-radius*.35f)
+    private fun markY()=contact.markY(keyBounds.top.toFloat(),keyBounds.height().toFloat(),radius).coerceIn(stage.top+radius*.3f,stage.bottom-radius*.35f)
+    private fun markRoom()=contact.halfWidth(keyBounds.width().toFloat(),keyBounds.height().toFloat(),radius)
     private fun change(){dirty=true;host.invalidate();schedule(20L)}
     fun touch(key:KeyCap){
         if(!sampleKey(key))return
         // Like the reference, strike the actual cap; a small stamp appears lower on it.
-        painter.tapKey(buddy,capX(),capY(),markY(),keyBounds.width()*.5f,homeX,homeY,radius,SystemClock.uptimeMillis(),plane.top.toFloat())
+        painter.tapKey(buddy,capX(),capY(),markY(),markRoom(),homeX,homeY,radius,SystemClock.uptimeMillis(),plane.top.toFloat())
         change()
     }
     fun deleteDown(key:KeyCap){
         if(!sampleKey(key))return
-        painter.beginDelete(buddy,capX(),capY(),markY(),keyBounds.width()*.5f,homeX,homeY,radius,SystemClock.uptimeMillis(),plane.top.toFloat())
+        painter.beginDelete(buddy,capX(),capY(),markY(),markRoom(),homeX,homeY,radius,SystemClock.uptimeMillis(),plane.top.toFloat())
         change()
     }
     fun deleteRepeat(key:KeyCap){
         if(!sampleKey(key))return
-        if(painter.repeatDelete(buddy,capX(),capY(),markY(),keyBounds.width()*.5f,homeX,homeY,radius,SystemClock.uptimeMillis(),plane.top.toFloat()))change()
+        if(painter.repeatDelete(buddy,capX(),capY(),markY(),markRoom(),homeX,homeY,radius,SystemClock.uptimeMillis(),plane.top.toFloat()))change()
     }
     fun deleteReleased(){
         if(painter.releaseDelete(SystemClock.uptimeMillis()))change()

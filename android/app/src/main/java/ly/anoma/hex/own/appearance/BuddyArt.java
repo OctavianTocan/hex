@@ -3,6 +3,13 @@ package ly.anoma.hex.own;
 /** Original, resolution-independent character artwork, shared by Android and the design renderer.
  * Coordinates are in mascot radii. All static paths and brushes are built just once. */
 public final class BuddyArt {
+    // Eye expressions share the one floating openness parameter in the small rig.
+    // Ordinary blinking stays in [0,1]; a sleep or delighted opening is distinct.
+    static final float SLEEPING_EYES=-2f,GREETING_EYES=2f;
+    static float greetingEyes(float reveal){return GREETING_EYES+BuddyMath.clamp(reveal,0,1);}
+    private static boolean asleep(float value){return value<=SLEEPING_EYES;}
+    private static boolean greeting(float value){return value>=GREETING_EYES;}
+    private static float opening(float value){return greeting(value)?value-GREETING_EYES:value;}
     public enum Kind {
         RIPPLE(120,310,4900,350),
         HOPS(80,290,5400,390),
@@ -177,23 +184,33 @@ public final class BuddyArt {
     private float mood;
 
     /** A face is dimensional: coloured loweriris, gloss, little highlights and articulated eyelids. */
+    private void eyelid(Surface c,float rx,float ry,boolean happy,float alpha){
+        float bend=happy?-ry*.88f:ry*.65f;
+        detail.reset().m(-rx*1.03f,-.02f).q(0,bend,rx*1.03f,-.02f);
+        c.stroke(detail,INK,.048f,alpha);
+    }
     private void eye(Surface c,float x,float y,float rx,float ry,float openness,float lookX,float lookY,int iris){
         c.save();c.translate(x,y);
-        if(openness<.2f){
-            // A sleeping eyelid is a little U; an excited welcome is an inverted smile.
-            float bend=openness<0?-ry*.88f:ry*.65f;
-            detail.reset().m(-rx*1.03f,-.02f).q(0,bend,rx*1.03f,-.02f);
-            c.stroke(detail,INK,.048f,1);c.restore();return;
-        }
+        // A delighted greeting opens straight out of its inverted smile, rather
+        // than snapping through the ordinary sleeping lid on the way to open.
+        // A brief ordinary blink retains the creature's mouth expression.
+        boolean happy=greeting(openness);
+        if(asleep(openness)){eyelid(c,rx,ry,false,1);c.restore();return;}
+        float opening=BuddyMath.smooth((opening(openness)-.08f)/.92f);
+        if(opening<.016f){eyelid(c,rx,ry,happy,1);c.restore();return;}
         if(mood>.40f)c.rotate((x<0?1f:-1f)*mood*8f);
-        float vertical=ry*(.28f+.72f*openness);
-        c.ovalSolid(0,.018f,rx*1.10f,vertical*1.10f,WHITE,.35f);
-        c.oval(0,0,rx,vertical,EYE_BODY,1);
-        c.ovalSolid(0,vertical*.38f,rx*.74f,vertical*.47f,iris,.85f);
-        c.ovalSolid(lookX*rx*.30f,lookY*vertical*.19f,rx*.70f,vertical*.74f,EYE,1);
-        c.oval(-rx*.28f+lookX*rx*.15f,-vertical*.34f,rx*.35f,vertical*.34f,EYE_SHINE,1);
-        c.dot(rx*.35f,vertical*.35f,rx*.16f,WHITE,.85f);
-        c.ovalStroke(0,0,rx,vertical,0xff372843,.016f,.65f);
+        float vertical=ry*(.10f+.90f*opening);
+        float pupil=BuddyMath.smooth((opening-.07f)/.41f);
+        c.ovalSolid(0,.018f,rx*1.10f,vertical*1.10f,WHITE,.35f*pupil);
+        c.oval(0,0,rx,vertical,EYE_BODY,Math.min(1,.46f+opening*1.3f));
+        if(pupil>.02f){
+            c.ovalSolid(0,vertical*.38f,rx*.74f,vertical*.47f,iris,.85f*pupil);
+            c.ovalSolid(lookX*rx*.30f,lookY*vertical*.19f,rx*.70f,vertical*.74f,EYE,pupil);
+            c.oval(-rx*.28f+lookX*rx*.15f,-vertical*.34f,rx*.35f,vertical*.34f,EYE_SHINE,pupil);
+            c.dot(rx*.35f,vertical*.35f,rx*.16f,WHITE,.85f*pupil);
+        }
+        c.ovalStroke(0,0,rx,vertical,0xff372843,.016f,.65f*opening);
+        if(opening<.40f)eyelid(c,rx,ry,happy,1-BuddyMath.smooth(opening/.40f));
         if(mood>.16f){
             // Brows tilt down toward the centre only for a deliberate Delete press.
             float inside=x<0?1f:-1f;
@@ -226,7 +243,7 @@ public final class BuddyArt {
         eye(c,separation,y,rx,ry,rightOpen,lookX,lookY,iris);
         cheek(c,-separation-rx*.97f,y+ry*.95f,.142f);
         cheek(c,separation+rx*.97f,y+ry*.95f,.142f);
-        if(open>=0&&rightOpen>=0&&open<.2f&&rightOpen<.2f)c.dot(0,y+ry*1.35f,.036f,INK,.83f);
+        if(asleep(open)&&asleep(rightOpen))c.dot(0,y+ry*1.35f,.036f,INK,.83f);
         else mouth(c,0,y+ry*1.35f,mouthOpen,smile,INK);
     }
     private void softPuckeredMouth(Surface c,float y,float exert){
@@ -270,11 +287,11 @@ public final class BuddyArt {
         c.save();c.scale(-1,1);c.fill(FROG_LEFT_FOOT,FROG_FOOT,1);c.stroke(FROG_LEFT_FOOT,0xff33954e,.022f,.65f);c.restore();
         for(int i=-1;i<=1;i+=2){
             float x=i*.42f;
-            float eyeOpen=i<0?open:rightOpen;
+            float eyeOpen=i<0?open:rightOpen,sclera=opening(eyeOpen);
             // The sleeping frog's eyelids are green, not bright white eye sockets.
             // Reveal the pale sclera only as the real eye opens.
             c.oval(x,-.39f,.217f,.244f,FROG_LID,1);
-            if(eyeOpen>.2f)c.oval(x,-.39f,.217f,.244f,FROG_EYE,Math.min(1,(eyeOpen-.2f)/.46f));
+            if(sclera>.2f)c.oval(x,-.39f,.217f,.244f,FROG_EYE,Math.min(1,(sclera-.2f)/.46f));
             c.ovalStroke(x,-.39f,.217f,.244f,0xff5dad67,.023f,.8f);
             eye(c,x,-.385f,.129f,.162f,eyeOpen,lookX,lookY,0xff50a95b);
             c.save();c.translate(x+i*.18f,.095f);c.scale(.145f,.078f);c.ovalSolid(0,0,.70f,.63f,0xffffb3ae,.48f);c.oval(0,0,1,1,FROG_CHEEK_PAINT,.85f);c.restore();
@@ -293,7 +310,8 @@ public final class BuddyArt {
         eye(c,-.24f,.015f,.132f,.167f,open,lookX,lookY,0xffa44267);
         eye(c,.24f,.015f,.132f,.167f,rightOpen,lookX,lookY,0xffa44267);
         cheek(c,-.445f,.195f,.12f);cheek(c,.445f,.195f,.12f);
-        if(mood>.37f||open<.2f&&rightOpen<.2f)mouth(c,0,.24f,0,.55f,0xff78344e);else softPuckeredMouth(c,.26f,exert); 
+        if(mood>.37f||(greeting(open)&&greeting(rightOpen)))mouth(c,0,.24f,0,.55f,0xff78344e);
+        else softPuckeredMouth(c,.26f,asleep(open)?0f:exert); 
         c.dot(.45f,-.47f,.056f,0xffc45165,.25f);c.dot(.54f,-.37f,.037f,0xffc45165,.27f);
         for(int i=-1;i<=1;i+=2){
             c.dot(i*.58f,.24f,.041f,0xffffd6c5,.65f);c.dot(i*.66f,.16f,.028f,0xffffeed6,.70f);
@@ -338,7 +356,7 @@ public final class BuddyArt {
         c.oval(-.35f,-.48f,.065f,.035f,EYE_SHINE,.85f);
         eye(c,-.226f,-.073f,.130f,.166f,open,lookX,lookY,0xffaa7436);eye(c,.226f,-.073f,.130f,.166f,rightOpen,lookX,lookY,0xffaa7436);
         cheek(c,-.45f,.12f,.14f);cheek(c,.45f,.12f,.14f);
-        if(open>=0&&rightOpen>=0&&open<.2f&&rightOpen<.2f)c.dot(0,.155f,.032f,INK,.83f);else mouth(c,0,.155f,exert*.44f,.78f,INK);
+        if(asleep(open)&&asleep(rightOpen))c.dot(0,.155f,.032f,INK,.83f);else mouth(c,0,.155f,exert*.44f,.78f,INK);
         c.oval(0,.60f,.22f,.046f,EYE_SHINE,.10f);
     }
     /** The ghost's little hands lift toward its target and its hem rolls like a soft fabric.

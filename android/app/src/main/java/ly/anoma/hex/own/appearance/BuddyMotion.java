@@ -13,7 +13,7 @@ public final class BuddyMotion {
     private static final int MAX_LIMBS=3;
     private static final long BEE_LINGER=430,BEE_RETURN=215;
     static final class Beat {
-        float x,y,markX,markY,spillX,spillY;
+        float x,y,markX,markY,markRadius,spillX,spillY;
         long at=NEVER,impact,skipAt;
         int seed;
         boolean skipped,erase;
@@ -35,9 +35,9 @@ public final class BuddyMotion {
 
     public BuddyMotion(){for(int i=0;i<CAPACITY;i++)beats[i]=new Beat();}
     public void clear(){
-        for(Beat b:beats){b.at=NEVER;b.impact=b.skipAt=0;b.seed=0;b.skipped=b.erase=false;b.x=b.y=b.markX=b.markY=b.spillX=b.spillY=0f;}
+        for(Beat b:beats){b.at=NEVER;b.impact=b.skipAt=0;b.seed=0;b.skipped=b.erase=false;b.x=b.y=b.markX=b.markY=b.markRadius=b.spillX=b.spillY=0f;}
         heldDelete.at=NEVER;heldDelete.impact=heldDelete.skipAt=0;heldDelete.seed=0;heldDelete.skipped=heldDelete.erase=false;
-        heldDelete.x=heldDelete.y=heldDelete.markX=heldDelete.markY=heldDelete.spillX=heldDelete.spillY=0f;
+        heldDelete.x=heldDelete.y=heldDelete.markX=heldDelete.markY=heldDelete.markRadius=heldDelete.spillX=heldDelete.spillY=0f;
         deleteStarted=deleteReleased=lastDeletePulse=NEVER;
         next=serial=0;lastAt=started=flightAt=NEVER;
         fromX=fromY=toX=toY=startVx=startVy=0f;
@@ -68,8 +68,9 @@ public final class BuddyMotion {
         Beat prior=latest();
         Beat b=beats[next];next=(next+1)%CAPACITY;
         int slot=repeated%5;float offset=(slot==0?-.18f:slot==1?.28f:slot==2?-.58f:slot==3?.62f:0f)*radius;
-        float bounded=Math.max(0,markHalfWidth-radius*.38f);
-        b.at=now;b.seed=++serial;b.x=x;b.y=y;b.markX=x+clamp(offset,-bounded,bounded);b.markY=markY;
+        float stamp=Math.min(radius*.31f,Math.max(0,markHalfWidth*.50f));
+        float bounded=Math.max(0,markHalfWidth-stamp*1.45f);
+        b.at=now;b.seed=++serial;b.x=x;b.y=y;b.markX=x+clamp(offset,-bounded,bounded);b.markY=markY;b.markRadius=stamp;
         b.skipped=false;b.erase=erase;b.skipAt=0;b.spillX=b.spillY=0f;
         b.impact=now+kind.strikeMs+(kind==BuddyArt.Kind.CORAL?16:0);
         if(kind==BuddyArt.Kind.POLLEN){
@@ -99,7 +100,7 @@ public final class BuddyMotion {
         Beat b=latest();
         deleteStarted=lastDeletePulse=now;deleteReleased=NEVER;
         heldDelete.at=now;heldDelete.impact=b==null?now:b.impact;heldDelete.seed=b==null?serial:b.seed;
-        heldDelete.x=x;heldDelete.y=y;heldDelete.markX=b==null?x:b.markX;heldDelete.markY=markY;heldDelete.erase=true;
+        heldDelete.x=x;heldDelete.y=y;heldDelete.markX=b==null?x:b.markX;heldDelete.markY=markY;heldDelete.markRadius=b==null?0:b.markRadius;heldDelete.erase=true;
     }
     public boolean repeatDelete(BuddyArt.Kind kind,float x,float y,float markY,float halfWidth,float hx,float hy,float r,long now,float keyTop){
         if(deleteStarted==NEVER){beginDelete(kind,x,y,markY,halfWidth,hx,hy,r,now,keyTop);return true;}
@@ -406,13 +407,16 @@ public final class BuddyMotion {
     /** The gallery may render the exact same artwork asleep or awake without creating a typing reaction. */
     public void portrait(BuddyArt.Surface c,BuddyArt.Kind kind,float x,float y,float r,boolean awake){art.portrait(c,kind,x,y,r,awake);}
     public void wake(BuddyArt.Surface c,BuddyArt.Kind kind,float x,float y,float r,float progress){
-        float t=clamp(progress,0,1),bounce=sin(t*PI);
-        float eyes=t<.55f?-.70f:smooth((t-.55f)/.45f);
+        float t=clamp(progress,0,1),bounce=sin(clamp(t/.46f,0,1)*PI);
+        float eyes=BuddyArt.greetingEyes(smooth((t-.72f)/.28f));
         float flap=kind==BuddyArt.Kind.POLLEN?sin(t*PI*6)*bounce:kind==BuddyArt.Kind.GLIMMER?sin(t*PI*2)*bounce:0;
         art.portraitEyes(c,kind,x,y-r*.105f*bounce,r,eyes,eyes,0,0,.33f*bounce,2f*sin(t*PI*2)*bounce,-.36f*bounce,flap);
     }
+    public void rest(BuddyArt.Surface c,BuddyArt.Kind kind,float x,float y,float r,float blink){
+        art.portrait(c,kind,x,y,r,1-.94f*clamp(blink,0,1),0,0,0,0,0,0);
+    }
     public void sleep(BuddyArt.Surface c,BuddyArt.Kind kind,float x,float y,float r,float progress){
-        float t=clamp(progress,0,1),closed=1-smooth(clamp((t-.26f)/.74f,0,1));
+        float t=clamp(progress,0,1),closed=t>=.999f?BuddyArt.SLEEPING_EYES:1-smooth(clamp((t-.26f)/.74f,0,1));
         art.portrait(c,kind,x,y+r*.045f*sin(t*PI),r,closed,0,0,0,0,.12f*sin(t*PI),0);
     }
 }
