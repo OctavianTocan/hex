@@ -54,36 +54,62 @@ internal object KeyboardStats {
     }
 
     fun report(records: List<JSONObject>): String {
-        val configurations = records.mapNotNull { it.optString("settings").takeIf(String::isNotEmpty) }.distinct()
-        val key = configurations.mapIndexed { i, value -> "Setup ${i + 1} · $value" }.joinToString("\n\n")
-        val report = records.groupBy {
-            val index = configurations.indexOf(it.optString("settings"))
-            val setup = if (index >= 0) "Setup ${index + 1} · " else ""
-            setup + it.optString("task") + " · " + it.optString("model")
+        class Group {
+            val times=ArrayList<Long>()
+            val results=LinkedHashMap<String,Int>()
         }
-            .map { (title, items) ->
-                val times = items.filter { it.has("ms") }.map { it.optLong("ms") }.sorted()
-                val breakdown = items.groupingBy { it.optString("result") }.eachCount().entries.joinToString(" · ") { (k,n) -> "$n $k" }
-                val latency = if (times.isEmpty()) "" else {
-                    val middle = times[(times.size - 1) / 2]
-                    val slow = times[(times.size * 95 - 1) / 100]
-                    "\nMedian $middle ms · p95 $slow ms"
-                }
-                "$title\n$breakdown$latency"
-            }.joinToString("\n\n")
-        val hints = records.filter { it.optString("task") == "Next key cue" }
-        val hintSummary = if (hints.isEmpty()) "" else {
-            fun sum(key: String) = hints.sumOf { it.optLong(key) }
-            val compared = sum("compared"); val matches = sum("matched"); val candidates = sum("candidates"); val drawn = sum("drawn")
-            val hit = if (compared == 0L) "no compared cues" else "$matches of $compared compared cues matched"
-            val latency = if (drawn == 0L) "no drawn cues" else "${sum("drawWithin32ms")} ≤32ms · ${sum("drawWithin100ms")} 33–100ms · ${sum("drawOver100ms")} >100ms"
+        val configurations=LinkedHashMap<String,Int>()
+        val groups=LinkedHashMap<String,Group>()
+        val hintKeys=listOf("compared","matched","candidates","drawn","drawWithin32ms","drawWithin100ms","drawOver100ms","requests","abstained","superseded")
+        val hintTotals=LongArray(hintKeys.size)
+        var hasHints=false
+        for(row in records) {
+            val settings=row.optString("settings")
+            val setup=if(settings.isEmpty())"" else "Setup ${configurations.getOrPut(settings){configurations.size+1}} · "
+            val task=row.optString("task")
+            val title=setup+task+" · "+row.optString("model")
+            val group=groups.getOrPut(title){Group()}
+            if(row.has("ms"))group.times+=row.optLong("ms")
+            val result=row.optString("result")
+            group.results[result]=(group.results[result]?:0)+1
+            if(task=="Next key cue") {
+                hasHints=true
+                for(i in hintKeys.indices)hintTotals[i]+=row.optLong(hintKeys[i])
+            }
+        }
+        val key=configurations.entries.joinToString("\n\n"){(value,index)->"Setup $index · $value"}
+        val report=groups.entries.joinToString("\n\n"){(title,group)->
+            group.times.sort()
+            val breakdown=group.results.entries.joinToString(" · "){(result,n)->"$n $result"}
+            val times=group.times
+            val latency=if(times.isEmpty())"" else {
+                val middle=times[(times.size-1)/2]
+                val slow=times[(times.size*95-1)/100]
+                "\nMedian $middle ms · p95 $slow ms"
+            }
+            "$title\n$breakdown$latency"
+        }
+        val hintSummary=if(!hasHints)"" else {
+            fun sum(key:String)=hintTotals[hintKeys.indexOf(key)]
+            val compared=sum("compared");val matches=sum("matched");val candidates=sum("candidates");val drawn=sum("drawn")
+            val hit=if(compared==0L)"no compared cues" else "$matches of $compared compared cues matched"
+            val latency=if(drawn==0L)"no drawn cues" else "${sum("drawWithin32ms")} ≤32ms · ${sum("drawWithin100ms")} 33–100ms · ${sum("drawOver100ms")} >100ms"
             "Next-key cue · ${sum("requests")} opportunities · $candidates candidates · $drawn drawn · ${sum("abstained")} abstained · ${sum("superseded")} superseded · $hit\n$latency (request to actual draw; not typing accuracy)"
         }
-        val learning=records.filter{it.optString("task") in setOf("Typing habits","Typing dictionary","Typing learning eligibility","typing-learning")}
-        val counts=learning.asReversed().distinctBy{it.optString("task")+":"+it.optString("language")}.mapNotNull{row->
-            val fields=listOf("words","pairs","pending","fixes","providerEntries","packCandidates","javaHeapMiB").filter{row.has(it)}
-            if(fields.isEmpty())null else row.optString("language")+" · "+row.optString("task")+" · "+fields.joinToString(" · "){"$it ${row.optLong(it)}"}
-        }.joinToString("\n")
-        return listOf(hintSummary,counts,report,key).filter(String::isNotBlank).joinToString("\n\n")
+        val learningTasks=setOf("Typing habits","Typing dictionary","Typing learning eligibility","typing-learning")
+        val learningFields=listOf("words","pairs","pending","fixes","providerEntries","packCandidates","javaHeapMiB")
+        val seen=HashSet<String>()
+        val counts=ArrayList<String>()
+        for(i in records.indices.reversed()) {
+            val row=records[i]
+            val task=row.optString("task")
+            if(task !in learningTasks)continue
+            val language=row.optString("language")
+            if(!seen.add("$task:$language"))continue
+            val fields=learningFields.filter{row.has(it)}
+            if(fields.isNotEmpty())counts+=language+" · "+task+" · "+fields.joinToString(" · "){"$it ${row.optLong(it)}"}
+        }
+        return listOf(hintSummary,counts.joinToString("\n"),report,key).filter(String::isNotBlank).joinToString("\n\n")
     }
+
 }
