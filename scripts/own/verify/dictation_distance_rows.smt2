@@ -1,7 +1,7 @@
 ; Each reused distance row overwrites its starting cell and subsequent cells
 ; before reading them. The previous row is distinct; same recurrence implies
 ; identical result under arbitrary input character equality and prior cells.
-(set-logic QF_LIA)
+(set-logic QF_AUFLIA)
 (declare-const prevHere Int)
 (declare-const prevLeft Int)
 (declare-const curLeft Int)
@@ -16,6 +16,21 @@
 (define-fun reused () Int (minimum (minimum (+ prevHere 1) (+ curLeft 1)) (+ prevLeft (ite eq 0 1))))
 (push)
 (assert (distinct old reused))
+(check-sat)
+(pop)
+; Carry invariant: after updating row[j], left and diagonal identify the exact
+; cells needed at j+1. Both arrays are distinct logical values in this row.
+(declare-const prevRow (Array Int Int))
+(declare-const curRow (Array Int Int))
+(declare-const j Int)
+(assert (> j 0))
+(assert (= prevHere (select prevRow j)))
+(assert (= prevLeft (select prevRow (- j 1))))
+(assert (= curLeft (select curRow (- j 1))))
+(define-fun written () (Array Int Int) (store curRow j reused))
+(push)
+(assert (or (distinct reused (select written (- (+ j 1) 1)))
+ (distinct prevHere (select prevRow (- (+ j 1) 1)))))
 (check-sat)
 (pop)
 ; Negative: reading stale current-row cell instead of already-written left changes recurrence.
