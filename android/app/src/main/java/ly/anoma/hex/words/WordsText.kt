@@ -81,12 +81,7 @@ internal object WordsText {
     fun termKey(text: String): String {
         val lowered = key(Normalizer.normalize(text, Normalizer.Form.NFC))
         val out = StringBuilder(lowered.length)
-        var index = 0
-        while (index < lowered.length) {
-            val cp = lowered.codePointAt(index)
-            if (letterOrDigit(cp)) out.appendCodePoint(cp)
-            index += Character.charCount(cp)
-        }
+        lowered.codePoints().forEach { if (letterOrDigit(it)) out.appendCodePoint(it) }
         return out.toString()
     }
 
