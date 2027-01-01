@@ -18,7 +18,7 @@ public final class BuddyGalleryMatchedFilm {
         int w=160,h=184,base=0xfffffcff,quiet=0xff746d77,ink=0xff312a38;float scale=w/118f;
         BufferedImage im=new BufferedImage(w*2,h*2,BufferedImage.TYPE_INT_RGB);
         Graphics2D g=im.createGraphics();g.scale(2*scale,2*scale);g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(new Color(base,true));g.fillRect(0,0,118,(int)(h/scale));g.setColor(new Color(SHADE[kind.ordinal()],true));g.setStroke(new BasicStroke(1.7f));
+        g.setColor(new Color(base,true));g.fill(new java.awt.geom.Rectangle2D.Float(0,0,118,h/scale+.5f));g.setColor(new Color(SHADE[kind.ordinal()],true));g.setStroke(new BasicStroke(1.7f));
         g.draw(new RoundRectangle2D.Float(1,1,116,h/scale-2,46,46));
         Graphics2D card=(Graphics2D)g.create();card.translate(1,9);
         stage.draw(new BuddyRender(card),kind,116,94,time,true,true,0f,0f,base,quiet,TINT[kind.ordinal()]);card.dispose();
