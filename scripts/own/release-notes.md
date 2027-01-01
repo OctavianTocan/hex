@@ -1,4 +1,4 @@
-after: 29979839
-- Better: Words-file exports write the same exact JSON with fewer temporary strings and one-pass entry validation, preserving metadata, skip reasons, order and learned entries.
-- Better: Custom word replacement and import Undo preference encoding reuse the same escaped-field writer, keeping the exact persisted format.
-- Better: Loading custom replacements validates rows directly, keeping the first valid normalized occurrence and existing caps, without allocating temporary split lists.
+after: 29979851
+- Better: Stats recaps reuse numeric metric totals and active-day counts for the same display snapshot, with no new word or editor data collected.
+- Better: Activity charts calculate daily, weekly, monthly and yearly buckets in one pass using the same displayed values.
+- Better: Performance report learning breakdowns reuse fixed predicates, preserving the same report text with lower temporary memory.
