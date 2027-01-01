@@ -30,7 +30,7 @@ public final class BuddyMotion {
     private static final class Pose {float x,y,vx,vy,tilt,travel,scale=1;}
     private static final class PerchFit {float radius,y;}
     private static final class Expression {float y,tilt,squash,exert,gazeX,gazeY,eyes,rightEye,flap,mood;float portXX,portXY,portYX,portYY;}
-    private final BuddyArt art=new BuddyArt();
+    private final BuddyArt art;
     private final boolean fullPortrait;
     private final Beat[] beats=new Beat[CAPACITY];
     private final BuddyEffects effects=new BuddyEffects();
@@ -50,7 +50,7 @@ public final class BuddyMotion {
     private int travelMs=110;
 
     public BuddyMotion(){this(false);}
-    BuddyMotion(boolean fullPortrait){this.fullPortrait=fullPortrait;for(int i=0;i<CAPACITY;i++)beats[i]=new Beat();}
+    BuddyMotion(boolean fullPortrait){this.fullPortrait=fullPortrait;art=new BuddyArt(fullPortrait);for(int i=0;i<CAPACITY;i++)beats[i]=new Beat();}
     private float galleryWidth(BuddyArt.Kind kind){
         if(!fullPortrait)return 1f;
         switch(kind){case CORAL:return 1.12f;case RIPPLE:return 1.16f;case HOPS:return 1.09f;case NIMBUS:return 1.21f;case GLIMMER:return 1.08f;case POLLEN:return 1.08f;default:return 1f;}
@@ -631,7 +631,12 @@ public final class BuddyMotion {
             float lookY=flying.travel>0?clamp(.42f+flying.vy/(r*.07f),-1,1):p.gazeY;
             float beeRadius=r*flying.scale,beeTilt=flying.tilt+p.tilt;
             if(keyTop>top&&flying.travel==0){fitPerch(kind,beeRadius,y,beeTilt,p.squash,p.exert,top,keyTop,perchLeft,perchRight);beeRadius=fitted.radius;y=fitted.y;}
-            paintPortrait(c,kind,x,y,beeRadius,p.eyes,p.rightEye,lookX,lookY,p.exert,beeTilt,p.squash,flap,p.mood);
+            // The reference's tiny flying bee becomes a plumper horizontal
+            // oval as it leaves the card perch. Share the flight scale curve
+            // so that the squash releases gradually on its way home. Keep
+            // the already matched real-keyboard travel geometry unchanged.
+            float billow=fullPortrait?smooth((1-flying.scale)/Math.max(.05f,1-flightScale))*.34f:0f;
+            paintPortrait(c,kind,x,y,beeRadius,p.eyes,p.rightEye,lookX,lookY,p.exert,beeTilt,p.squash+billow,flap,p.mood);
         }else{
             paintPortrait(c,kind,hx,p.y,bodyRadius,p.eyes,p.rightEye,p.gazeX,p.gazeY,p.exert,p.tilt,p.squash,p.flap,p.mood);
             // Put the tongue on the front of the frog's articulated mouth, not behind its belly.

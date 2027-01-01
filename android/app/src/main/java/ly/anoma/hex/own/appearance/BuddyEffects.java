@@ -25,7 +25,7 @@ final class BuddyEffects {
     private static final BuddyArt.Brush SPELL_PUFF=BuddyArt.Brush.radial(-.12f,-.17f,1.12f,0xffbda7ed,0xff9672dc,0xf08e67d4,0x80916bd3,0x00916bd3);
     private static final BuddyArt.Brush SPELL_HEAD=BuddyArt.Brush.radial(-.12f,-.18f,1.08f,0xfff0e7ff,0xffd5c3f6,0xa69b83d8,0x389b83d8,0x009b83d8);
     private static final BuddyArt.Brush SPELL_HALO=BuddyArt.Brush.radial(0,0,1.0f,0x99eee4ff,0x44d9c6ff,0x00c5aaff);
-    private static final BuddyArt.Brush HONEY_FILL=BuddyArt.Brush.radial(-.28f,-.35f,1.42f,0xffffefb0,HONEY,0xffe6a439);
+    private static final BuddyArt.Brush HONEY_FILL=BuddyArt.Brush.radial(-.28f,-.35f,1.42f,0xffffe38b,HONEY,0xffe6a439);
 
     /** A trajectory through a small real strip slot. Its first part exits downward before
      * bending toward another key; in a gallery the same motion is simply the full curve. */

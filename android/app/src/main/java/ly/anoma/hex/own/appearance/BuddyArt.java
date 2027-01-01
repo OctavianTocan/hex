@@ -186,6 +186,9 @@ public final class BuddyArt {
     private final Vector movingDrop=new Vector(128);
     private final Vector movingCloud=new Vector(160);
     private float mood;
+    private final boolean spacious;
+    public BuddyArt(){this(false);}
+    BuddyArt(boolean spacious){this.spacious=spacious;}
 
     /** A face is dimensional: coloured loweriris, gloss, little highlights and articulated eyelids. */
     private void eyelid(Surface c,float rx,float ry,boolean happy,float alpha){
@@ -397,7 +400,9 @@ public final class BuddyArt {
         face(c,.22f,.247f,.140f,.155f,open,rightOpen,lookX,lookY,exert*.16f,.56f,0xff7c84c2);
     }
     private void wing(Surface c,int side,float flap){
-        c.save();c.scale(side,1);c.translate(-.46f,-.56f);c.rotate(20f+flap*25f);c.scale(.69f,.72f+.14f*flap);
+        c.save();c.scale(side,1);c.translate(-.46f,-.56f);// The larger gallery lets both little wings spread their full
+        // translucent shape; the compact rail folds them slightly inward.
+        c.rotate((spacious?11f:20f)+flap*(spacious?22f:25f));c.scale(spacious?.71f:.69f,(spacious?.70f:.72f)+.14f*flap);
         c.fill(WING,WING_PAINT,1);c.stroke(WING,0xff99c7df,.030f,.88f);c.stroke(WING_VEIN,0xffb7e5f7,.022f,.9f);
         c.oval(-.70f,-.32f,.08f,.035f,EYE_SHINE,.83f);c.restore();
     }
