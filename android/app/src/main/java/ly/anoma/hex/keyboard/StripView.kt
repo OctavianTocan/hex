@@ -924,20 +924,25 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // target. Narrow/one-handed/large-type strips get a smaller cell; if unavailable the
         // existing controls win. A reserved cell is measured, not painted over the suggestions.
         val voiceRoom=if(idleMicReplaced())0 else if(pixel)cancelWidth else hexWidth
-        // Keep the same home/size as ordinary suggestions, hints and tools trade
-        // places. Otherwise a first letter could move the perch and cut an active
-        // tentacle/flight. Reserve the normal worst-case menu and word room once.
-        val menuRoom=if(compact||lead&&!pinned)0 else dp(62)
-        val controlRoom=2*side+voiceRoom+if(lead)dp(44)else 0
+        // Use the toolbar's current pin, rather than whether suggestions have
+        // appeared, so an ordinary first letter keeps the same mascot home.
+        val menuRoom=if(compact||lead&&!toolsPinned)0 else dp(62)
+        val leadRoom=if(!lead)0 else if(pixel)cancelWidth else dp(44)
+        val controlRoom=2*side+voiceRoom+leadRoom
         val ordinaryRoom=wide-controlRoom-menuRoom-dp(135)
         val wanted=dp(when{landscape->36;wide>=dp(380)->48;wide>=dp(320)->44;else->34})
-        val cell=minOf(wanted,ordinaryRoom.coerceAtLeast(0))
-        // Temporary essential clipboard/review controls win if the stable cell
-        // cannot coexist with them. Don't repeatedly resize the buddy mid-motion.
+        val minCell=dp(28)
+        // Clipboard buttons and the grammar review button never share the same
+        // row. If the configured controls leave enough room, reserve one stable
+        // width for both idle and suggested words. On a particularly narrow
+        // keyboard, use the smaller currently free cell or yield to real tools.
         val extraRoom=dp(clipKeys.size*36)+if(review.visibility==VISIBLE)dp(42)else 0
+        val configuredRoom=maxOf(if(ime.feedback.clipboardKeys)dp(108)else 0,if(ime.engine.grammarAllowed)dp(42)else 0)
+        val steadyRoom=ordinaryRoom-configuredRoom
+        val availableRoom=(ordinaryRoom-extraRoom).coerceAtLeast(0)
+        val cell=minOf(wanted,if(steadyRoom>=minCell)minOf(steadyRoom,availableRoom)else availableRoom)
         val companion=!companionSuppressed&&idle&&!compact&&!choosing&&!spoken&&!chips&&!undo&&!noted&&picture==null&&fresh==null&&
-            wide>=dp(260)&&cell>=dp(28)&&ordinaryRoom-extraRoom>=cell&&
-            this.look.typingBuddy!=ly.anoma.hex.own.TypingBuddy.Off&&ime.engine.measureField()
+            wide>=dp(260)&&cell>=minCell&&this.look.typingBuddy!=ly.anoma.hex.own.TypingBuddy.Off&&ime.engine.companionField()
         if(companion&&buddyRest.layoutParams.width!=cell)buddyRest.layoutParams=buddyRest.layoutParams.apply{width=cell}
         buddyRest.visibility=if(companion)VISIBLE else GONE
         toolsKey.visibility = if (lead) VISIBLE else GONE

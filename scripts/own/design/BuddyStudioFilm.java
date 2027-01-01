@@ -104,21 +104,21 @@ public final class BuddyStudioFilm {
             int tile=on?mix(base,TINT[i],dark?.08f:.04f):base;
             rounded(g,tile,x,y,tileWidth,tileHeight,on?24:21);
             if(on||dark)edge(g,on?(dark?TINT[i]:SHADE[i]):mix(base,quiet,.20f),x,y,tileWidth,tileHeight,on?24:21,on?2:1);
-            Graphics2D card=(Graphics2D)g.create();card.translate(x+9,y+9);
-            state.gallery[i].draw(new BuddyRender(card),KINDS[i],tileWidth-18,94,time,on,true,state.awakenings.sleep(KINDS[i],realTime),state.awakenings.blink(KINDS[i],realTime),tile,quiet,TINT[i]);
+            Graphics2D card=(Graphics2D)g.create();card.translate(x+1,y+9);
+            state.gallery[i].draw(new BuddyRender(card),KINDS[i],tileWidth-2,94,time,on,true,state.awakenings.sleep(KINDS[i],realTime),state.awakenings.blink(KINDS[i],realTime),tile,quiet,TINT[i]);
             card.dispose();center(g,NAMES[i],x+tileWidth/2,y+117,14,on?ink:quiet,on);
         }
         rounded(g,base,20,751,W-40,41,17);text(g,"Off",36,778,15,ink,true);
         g.setColor(c(quiet));g.setStroke(new BasicStroke(1.7f));g.drawOval(W-53,762,17,17);
         text(g,"Hidden in protected fields · follows Android motion",16,816,12,quiet,false);
     }
-    private static BufferedImage frame(State state,long time){
+    private static BufferedImage frame(State state,long time,int scale){
         int selected=(int)Math.min(5,time/SCENE),local=(int)(time%SCENE);
         state.choose(selected,time);
         boolean dark=selected>=3;
         int background=dark?0xff201c25:0xfff5f0f7,ink=dark?0xfff5eff9:0xff322a38,quiet=dark?0xffb6a9c1:0xff786d7e;
-        BufferedImage im=new BufferedImage(W*SCALE,H*SCALE,BufferedImage.TYPE_INT_RGB);
-        Graphics2D g=im.createGraphics();g.scale(SCALE,SCALE);g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        BufferedImage im=new BufferedImage(W*scale,H*scale,BufferedImage.TYPE_INT_RGB);
+        Graphics2D g=im.createGraphics();g.scale(scale,scale);g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
         rounded(g,background,0,0,W,H,0);text(g,"Appearance",20,39,23,ink,true);text(g,"Typing Buddies",20,62,13,quiet,false);
         keyboard(g,state,local,dark);center(g,"Replay",100,384,15,ink,true);center(g,"Hold to compare",263,384,15,ink,false);
         gallery(g,state,local,time,dark);g.dispose();return im;
@@ -129,16 +129,16 @@ public final class BuddyStudioFilm {
             File out=new File(args[1]);out.mkdirs();long[] times={0,350,995,1610,2980,5750};
             for(int i=0;i<6;i++){
                 BufferedImage sheet=new BufferedImage(W*3,H*2,BufferedImage.TYPE_INT_RGB);Graphics2D g=sheet.createGraphics();
-                for(int j=0;j<times.length;j++)g.drawImage(frame(state,i*SCENE+times[j]),j%3*W,j/3*H,W,H,null);
+                for(int j=0;j<times.length;j++)g.drawImage(frame(state,i*SCENE+times[j],SCALE),j%3*W,j/3*H,W,H,null);
                 g.dispose();ImageIO.write(sheet,"png",new File(out,NAMES[i].toLowerCase()+"-studio.png"));
             }
             return;
         }
         // Stream raw RGB to ffmpeg so a 30-second design iteration requires no pile of images.
         BufferedOutputStream output=new BufferedOutputStream(System.out,1024*1024);
-        byte[] line=new byte[W*SCALE*3];int[] pixels=new int[W*SCALE];
+        byte[] line=new byte[W*3];int[] pixels=new int[W];
         for(int i=0;i<(int)(6*SCENE*30/1000);i++){
-            BufferedImage im=frame(state,i*1000L/30);
+            BufferedImage im=frame(state,i*1000L/30,1);
             for(int y=0;y<im.getHeight();y++){
                 im.getRGB(0,y,im.getWidth(),1,pixels,0,im.getWidth());
                 for(int x=0;x<pixels.length;x++){int value=pixels[x];line[x*3]=(byte)(value>>>16);line[x*3+1]=(byte)(value>>>8);line[x*3+2]=(byte)value;}

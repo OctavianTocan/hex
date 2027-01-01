@@ -44,7 +44,7 @@ internal class BuddyAnimation(private val plane:KeyPlaneView,private val host:Ke
     fun attach(){policy.start()}
     fun detach(){policy.stop();clear()}
     private fun allowed()=!renderFailed&&host.isShown&&host.isAttachedToWindow&&plane.isShown&&plane.isAttachedToWindow&&
-        plane.ime.engine.measureField()&&!plane.emojiOpen&&!plane.searching&&host.buddyPerch(perch)
+        plane.ime.engine.companionField()&&!plane.emojiOpen&&!plane.searching&&host.buddyPerch(perch)
     private fun geometry():Boolean {
         if(!allowed())return false
         // The anchor is an actual reserved strip cell. Clip limbs to the visible keyboard plane; never to the host app.

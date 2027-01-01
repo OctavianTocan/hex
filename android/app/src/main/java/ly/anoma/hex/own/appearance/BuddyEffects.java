@@ -229,17 +229,20 @@ final class BuddyEffects {
     private static final BuddyArt.Brush CORAL_TIP=BuddyArt.Brush.radial(-.28f,-.27f,1.3f,0xffffc8ca,0xfff27d91,CORAL_SHADE);
     /** A swept tapered tentacle, with little suction rings along the actual curve. Unlike a line to the key,
      * the ribbon bends, stretches and coils back even during overlapping rapid taps. */
-    void tentacle(BuddyArt.Surface c,Beat b,float hx,float sx,float sy,float radius,long age,float keyTop,float perchLeft,float perchRight,float left,float right,float holdingWave){
+    static float tentacleReach(long age){return age<0||age>=310?0:age<78?out(age/78f):age<180?1f:1f-smooth((age-180)/130f);}
+    void tentacle(BuddyArt.Surface c,Beat b,float hx,float sx,float sy,float radius,long age,float keyTop,float perchLeft,float perchRight,float left,float right,float holdingWave,float forcedReach,float forcedAlpha){
         // Match the source's quick 2–3-frame reach, a visible contact hold and
         // four-frame curled return. The matched 30fps sheet revealed the arm
         // remained attached one frame longer than our first reconstruction.
-        if(age<0||age>=310)return;
-        float reach=age<78?out(age/78f):age<180?1f:1f-smooth((age-180)/130f);
+        if(age<0||age>=310||forcedAlpha<.018f)return;
+        float reach=forcedReach>=0?forcedReach:tentacleReach(age);
         if(reach<.018f)return;
         // Each live arm starts on a different transformed lower scallop,
         // as supplied by the actual animated character pose.
         float dx=b.x-sx,dy=b.y-sy,dist=length(dx,dy);
-        float turn=(b.seed%3-1)*.28f, curl=age>180?(1-reach)*radius*(2.18f+random(b.seed)):0;
+        float turn=(b.seed%3-1)*.28f;
+        float curlWeight=age>180?1f:forcedReach>=0?1-forcedAlpha:0f;
+        float curl=curlWeight*(1-reach)*radius*(2.18f+random(b.seed));
         float naturalSide=Math.abs(dx)<radius*.85f?(b.seed%2==0?1f:-1f):Math.signum(dx);
         // In the actual reference the middle-row arm descends near the creature
         // and sweeps sideways into the cap, not a shallow line that turns down
@@ -252,8 +255,8 @@ final class BuddyEffects {
             // The profile card shows a short U-shaped curl: descend from the
             // scallop before looping up into the cap. The real keyboard keeps
             // its long sweeping arc and protected suggestion-slot exit.
-            c1x=sx-naturalSide*radius*.07f;c1y=sy+radius*1.24f;
-            c2x=b.x-naturalSide*radius*.22f;c2y=b.y+radius*.68f;
+            c1x=sx-naturalSide*radius*.07f;c1y=sy+radius*.96f;
+            c2x=b.x-naturalSide*radius*.20f;c2y=b.y+radius*.45f;
         }else {
             c2x=clamp(c2x,left+radius*.34f,right-radius*.34f);
             // Across a wide fold/landscape, an elastic long arm makes a
@@ -280,7 +283,7 @@ final class BuddyEffects {
             py[i]=route.y(u)+coil*(1-cos(bend*PI*1.45f))*.64f*bend;
         }
         normals(count);
-        float thickness=radius*(keyTop<=0?.158f+.045f*reach:.21f+.067f*reach),alpha=fading(age,265,310);
+        float thickness=radius*(keyTop<=0?.158f+.045f*reach:.21f+.067f*reach),alpha=fading(age,265,310)*forcedAlpha;
         shapeRibbon(c,count,thickness,CORAL_FILL,CORAL_SHADE,alpha);
         ribbonLine(contour,count,thickness,-.60f);
         c.stroke(contour,CORAL_SHADE,radius*.076f,alpha*.29f);
@@ -311,15 +314,15 @@ final class BuddyEffects {
         if(age<FROG_HOLD)return 1;
         return 1-smooth((age-FROG_HOLD)/(float)(FROG_END-FROG_HOLD));
     }
-    void frogTongue(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight){
-        float reach=frogReach(age);if(reach<.02f)return;
+    void frogTongue(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight,float forcedReach,float curlWeight){
+        float reach=forcedReach>=0?forcedReach:frogReach(age);if(reach<.02f)return;
         float ex=b.x,ey=b.y,dx=ex-sx,dy=ey-sy,len=Math.max(1,length(dx,dy));
         float bend=(b.seed%2==0?1:-1)*r*(.32f+.40f*sin(reach*PI));
         float c1x=mix(sx,ex,.08f),c1y=sy+r*.79f;
         float c2x=mix(sx,ex,.57f)-dy/len*bend,c2y=mix(sy,ey,.64f)+dx/len*bend;
         // Curl only below the mouth, then shrink into it. The paired source
         // showed our previous recoil could lift the pink tip over an eye.
-        float curl=age>FROG_HOLD?(1-reach)*reach*r*1.55f:0f;
+        float curl=age>FROG_HOLD||forcedReach>=0?curlWeight*(1-reach)*reach*r*1.55f:0f;
         float side=dx<0?-1:1,swallow=smooth(reach/.24f);
         route.set(sx,sy,ex,ey,c1x,c1y,c2x,c2y,keyTop,perchLeft,perchRight,r*.20f,r);
         int count=23;
@@ -343,8 +346,14 @@ final class BuddyEffects {
         c.ovalSolid(-.25f,-.29f,.22f,.19f,WHITE,a*.92f);c.dot(.24f,.37f,.09f,0xffbdedff,a*.72f);
         c.restore();
     }
-    void splash(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight){
-        if(age<0||age>=310)return;
+    private static final long WATER_HOLD=132,WATER_RETRACT=215;
+    static float waterReach(long age){
+        if(age<0||age>=WATER_RETRACT)return 0f;
+        return age<BuddyArt.Kind.RIPPLE.strikeMs?out(age/(float)BuddyArt.Kind.RIPPLE.strikeMs):
+            age<WATER_HOLD?1f:1-smooth((age-WATER_HOLD)/(float)(WATER_RETRACT-WATER_HOLD));
+    }
+    void splash(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight,float forcedReach,float forcedAlpha){
+        if(age<0||age>=310||forcedAlpha<.018f)return;
         float dx=b.x-sx,dy=b.y-sy,side=dx<0?-1:1;
         // A watery rubber-hose curve ends in a glossy round bead, as in the actual reference.
         // Pull the root down first, then spring towards the target; after impact the visible
@@ -354,17 +363,18 @@ final class BuddyEffects {
         float c2x=sx+dx*.49f+side*bow*.34f*Math.abs(dy)/len;
         float c2y=sy+dy*.85f+bow*(.35f+.42f*Math.abs(dx)/len);
         route.set(sx,sy,b.x,b.y,c1x,c1y,c2x,c2y,keyTop,perchLeft,perchRight,r*.33f,r);
-        long strike=BuddyArt.Kind.RIPPLE.strikeMs,hold=132,retract=215;
+        long strike=BuddyArt.Kind.RIPPLE.strikeMs,hold=WATER_HOLD,retract=WATER_RETRACT;
         if(age<retract){
-            float reach=age<strike?out(age/(float)strike):age<hold?1f:1-smooth((age-hold)/(float)(retract-hold));
-            float tailAlpha=age<hold?1:1-smooth((age-hold)/(float)(retract-hold));
+            float reach=forcedReach>=0?forcedReach:waterReach(age);
+            float tailAlpha=forcedAlpha*(age<hold?1:1-smooth((age-hold)/(float)(retract-hold)));
             if(reach>0.02f){
                 int n=(int)clamp(10+length(dx,dy)*reach/(r*1.35f),12,27);
                 for(int i=0;i<n;i++){
                     float q=i/(float)(n-1),t=q*reach;
                     float bend=route.prefix==0?q:route.beyond(t);
                     float wiggle=sin(bend*PI)*sin(reach*PI)*r*.38f;
-                    float curl=age>hold?(1-reach)*r*.90f*sin(bend*PI)*bend:0;
+                    float curlWeight=age>hold?1f:forcedReach>=0?1-forcedAlpha:0f;
+                    float curl=curlWeight*(1-reach)*r*.90f*sin(bend*PI)*bend;
                     px[i]=route.x(t)+side*(wiggle+curl);
                     py[i]=route.y(t)+curl*.31f;
                 }
@@ -372,7 +382,7 @@ final class BuddyEffects {
                 shapeRibbon(c,n,thick,WATER_TAIL,WATER_DARK,tailAlpha*.96f);
                 ribbonLine(contour,n,thick,.41f);c.stroke(contour,WATER_LIGHT,r*.095f,tailAlpha*.94f);
                 float ex=px[n-1],ey=py[n-1];
-                if(age<hold)waterBead(c,ex,ey,r*(.27f+.055f*reach),.98f);
+                if(age<hold&&forcedReach<0)waterBead(c,ex,ey,r*(.27f+.055f*reach),.98f);
                 else waterBead(c,ex,ey,r*(.16f+.15f*reach),tailAlpha*.92f);
                 if(age>30&&age<strike){
                     float t=Math.max(0,reach-.15f);waterDrop(c,route.x(t),route.y(t)-r*.14f,r*.105f,side*27f,.74f);
@@ -380,7 +390,7 @@ final class BuddyEffects {
             }
         }
         if(age>=hold){
-            float u=(age-hold)/(float)(310-hold);float a=1-smooth(u);
+            float u=(age-hold)/(float)(310-hold);float a=forcedAlpha*(1-smooth(u));
             // The supplied water buddy leaves a small ripple, not a huge
             // exploding bubble over neighboring keys. Keep the impact local
             // and let the little lower ring remain as its separate stamp.
@@ -393,9 +403,9 @@ final class BuddyEffects {
             }
         }
     }
-    void lightning(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight){
-        if(age<0||age>=BuddyArt.Kind.NIMBUS.reactionMs)return;
-        float reach=out(age/(float)BuddyArt.Kind.NIMBUS.strikeMs),a=fading(age,96,BuddyArt.Kind.NIMBUS.reactionMs);
+    void lightning(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight,float forcedAlpha){
+        if(age<0||age>=BuddyArt.Kind.NIMBUS.reactionMs||forcedAlpha<.018f)return;
+        float reach=out(age/(float)BuddyArt.Kind.NIMBUS.strikeMs),a=forcedAlpha*fading(age,96,BuddyArt.Kind.NIMBUS.reactionMs);
         float dx=b.x-sx,dy=b.y-sy,len=Math.max(1,length(dx,dy));
         float nX=-dy/len,nY=dx/len;
         route.set(sx,sy,b.x,b.y,sx,sy+r*.70f,mix(sx,b.x,.68f),mix(sy,b.y,.68f),
@@ -465,9 +475,9 @@ final class BuddyEffects {
         c.ovalSolid(x,y,r*.15f,r*.13f,HONEY,.95f);c.ovalStroke(x,y,r*.15f,r*.13f,HONEY_DARK,r*.026f,.85f);
         c.dot(x-r*.04f,y-r*.05f,r*.042f,HONEY_LIGHT,.95f);
     }
-    void wisp(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight){
+    void wisp(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight,float forcedAlpha){
         long strike=BuddyArt.Kind.GLIMMER.strikeMs;
-        if(age<0||age>=BuddyArt.Kind.GLIMMER.reactionMs||b.markRadius<=.01f)return;
+        if(age<0||age>=BuddyArt.Kind.GLIMMER.reactionMs||b.markRadius<=.01f||forcedAlpha<.018f)return;
         // A wave of soft spectral puffs descends from the lifted hand. The
         // reference does not fling an outlined star across the keys: one star
         // is born at the foot of the fading trail and becomes the lasting mark.
@@ -478,7 +488,7 @@ final class BuddyEffects {
         float head=out(age/(float)strike),tail=out((age-112)/(float)strike);
         float travel=length(ex-sx,ey-sy);
         int puffs=(int)clamp(travel/(r*.39f),5,17);
-        float release=fading(age,86,252);
+        float release=forcedAlpha*fading(age,86,252);
         if(head-tail>.005f&&release>.02f){
             // Draw the pale rounded head last. Earlier puffs grow down the
             // trajectory, then independently vanish from the hand forward.
@@ -500,7 +510,7 @@ final class BuddyEffects {
             }
         }
         if(age>=strike&&age<strike+140){
-            float u=(age-strike)/140f,settle=1-smooth(u);
+            float u=(age-strike)/140f,settle=forcedAlpha*(1-smooth(u));
             float radius=b.markRadius*(1.3f+.58f*out(u));
             c.save();c.translate(ex,ey);c.scale(radius,radius);
             c.oval(0,0,1,1,SPELL_HALO,settle*.34f);c.restore();

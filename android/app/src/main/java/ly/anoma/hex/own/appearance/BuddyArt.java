@@ -142,8 +142,8 @@ public final class BuddyArt {
         .q(-.43f,-.06f,-.51f,-.14f).z().freeze();
     private static final Vector CLOUD_LOW=p().m(-.83f,.37f).c(-.57f,.54f,.56f,.61f,.92f,.31f)
         .c(.91f,.52f,.74f,.65f,.54f,.66f).l(-.54f,.66f).q(-.85f,.64f,-.83f,.37f).z().freeze();
-    private static final Brush CLOUD_BODY=grad(rgb(0xffffff),rgb(0xf5f6ff),rgb(0xdce9fc),rgb(0xbcc9ed));
-    private static final Brush CLOUD_LIGHT=Brush.radial(-.18f,-.27f,.88f,0xaaffffff,0x33ffffff,0x00ffffff);
+    private static final Brush CLOUD_BODY=grad(rgb(0xf0f6ff),rgb(0xe5edff),rgb(0xcfddf7),rgb(0xaabbe6));
+    private static final Brush CLOUD_LIGHT=Brush.radial(-.18f,-.27f,.88f,0x88ffffff,0x22ffffff,0x00ffffff);
     private static final Brush CLOUD_LOBE=Brush.radial(-.28f,-.41f,.84f,0xc0ffffff,0x35ffffff,0x00ffffff);
     private static final Brush CLOUD_CHARGE=Brush.linear(0,.02f,0,.70f,0x00646ad5,0x257777c1,0x556b74c8);
     private static final Brush CLOUD_LOW_PAINT=Brush.linear(0,.38f,0,.68f,0x00b8a8e4,0x55908bd0);
@@ -174,7 +174,7 @@ public final class BuddyArt {
     private static final Vector GHOST_GLOSS=p().m(-.57f,-.31f).c(-.47f,-.56f,-.26f,-.70f,-.04f,-.70f)
         .q(.08f,-.70f,.10f,-.61f).c(-.15f,-.56f,-.28f,-.42f,-.37f,-.23f)
         .q(-.50f,-.07f,-.57f,-.31f).z().freeze();
-    private static final Brush GHOST_BODY=grad(rgb(0xfff9ff),rgb(0xede2ff),rgb(0xc2a8f3),rgb(0xa38adb));
+    private static final Brush GHOST_BODY=grad(rgb(0xfaf5ff),rgb(0xe7dafb),rgb(0xbfa6ef),rgb(0xa18ada));
     private static final Brush GHOST_LOW_PAINT=Brush.linear(0,.36f,0,.85f,0x009879ce,0x778776cc);
     private static final Brush GHOST_GLOW=Brush.radial(-.22f,-.32f,.74f,0xaaffffff,0x24ffffff,0x00ffffff);
 
@@ -360,7 +360,7 @@ public final class BuddyArt {
     private void cloud(Surface c,float open,float rightOpen,float lookX,float lookY,float exert){
         Vector body=cloudPose(exert,lookX);
         shadow(c,.71f,.9f,.23f,.83f);c.fill(body,CLOUD_BODY,1);c.stroke(body,0xff97a4c6,.026f,.82f);
-        c.fill(body,CLOUD_LIGHT,1);c.fill(body,CLOUD_LOBE,.72f);c.fill(CLOUD_LOW,CLOUD_LOW_PAINT,1);
+        c.fill(body,CLOUD_LIGHT,.82f);c.fill(body,CLOUD_LOBE,.63f);c.fill(CLOUD_LOW,CLOUD_LOW_PAINT,1);
         if(exert>.06f)c.fill(body,CLOUD_CHARGE,exert*.70f);
         c.fill(CLOUD_GLOSS,GLOSS,1);
         c.oval(.54f,-.27f,.086f,.032f,EYE_SHINE,.68f);c.oval(-.60f,.02f,.06f,.026f,EYE_SHINE,.75f);
@@ -412,7 +412,7 @@ public final class BuddyArt {
         // to the same body transform as the original ghost-like character.
         c.save();c.scale(1f,GHOST_STRETCH);
         c.fill(shape,GHOST_BODY,1);c.stroke(shape,0xffa58bc7,.024f,.79f);
-        c.fill(shape,GHOST_GLOW,1);c.fill(shape,GHOST_LOW_PAINT,1);c.fill(GHOST_GLOSS,GLOSS,.9f);
+        c.fill(shape,GHOST_GLOW,.83f);c.fill(shape,GHOST_LOW_PAINT,1);c.fill(GHOST_GLOSS,GLOSS,.9f);
         face(c,-.05f,.247f,.145f,.168f,open,rightOpen,lookX,lookY,exert*.19f,.72f,0xff8068b5);
         c.oval(-.53f,.49f,.075f,.030f,EYE_SHINE,.36f);c.oval(.48f,.51f,.069f,.027f,EYE_SHINE,.31f);
         if(exert>.30f){

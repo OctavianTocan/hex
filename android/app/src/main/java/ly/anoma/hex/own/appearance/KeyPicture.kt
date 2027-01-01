@@ -315,7 +315,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                     surface(origin,bounds,keyFill,honey = true)
                     origin to bounds
                 }
-                target(c,place);written("$c",place,4.4f)
+                target(c,place,if(useHoney)ly.anoma.hex.keyboard.KeyShape.Honey else ly.anoma.hex.keyboard.KeyShape.Plain);written("$c",place,4.4f)
             }
             row++
         }

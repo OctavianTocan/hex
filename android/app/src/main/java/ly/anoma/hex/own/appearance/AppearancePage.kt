@@ -134,6 +134,12 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     var comparing by remember { mutableStateOf(false) }
     var replay by remember { mutableIntStateOf(0) }
     var pressed by remember { mutableStateOf<Char?>(null) }
+    LaunchedEffect(part) {
+        // Opening the companion habitat with an existing selection should show
+        // the same coordinated demonstration as tapping its card. Never force
+        // motion when Android has asked that this artwork stay still.
+        if(part==LookPart.Buddies&&buddy!=TypingBuddy.Off&&SceneMotionSetting.enabled(activity))replay++
+    }
     LaunchedEffect(replay) {
         val language = typing.pinnedLayout ?: ly.anoma.hex.speech.SpeechPreferences(activity).spoken.layout ?: ly.anoma.hex.speech.Spoken.English
         val companion=buddy!=TypingBuddy.Off
