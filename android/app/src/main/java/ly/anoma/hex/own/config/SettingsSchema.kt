@@ -267,6 +267,7 @@ internal object SettingsSchema {
         choice("look.key_finish", LOOK, "depth", numbered<Depth>(), Depth.Flat.ordinal)
         flag("look.space_shows_language", LOOK, "spaceName", true)
         choice("look.background", LOOK, "ground", Takes.Choice(mapOf("plain" to Ground.Plain.ordinal, "gradient" to Ground.Gradient.ordinal), mapOf(Ground.Photo.ordinal to "photo")), Ground.Plain.ordinal)
+        choice("look.typing_buddy", LOOK, "typingBuddy", named<TypingBuddy>(), TypingBuddy.Off.name, "Decorative reactions only; off in protected fields")
         choice("look.background_scene", LOOK, "backgroundScene", named<BackgroundScene>(), BackgroundScene.Off.name)
         number("look.scene_speed", LOOK, "sceneSpeed", percent(25..200), 100)
         number("look.scene_strength", LOOK, "sceneStrength", percent(0..100), 75)

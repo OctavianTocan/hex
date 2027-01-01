@@ -187,6 +187,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `look.key_finish` | `"flat"`, `"edge"`, `"shadow"`, `"outline"`, `"neon"`, `"double_line"`, `"glass"`, `"arcade"` | `"flat"` |  |
 | `look.space_shows_language` | `true` or `false` | `true` |  |
 | `look.background` | `"plain"`, `"gradient"` | `"plain"` |  |
+| `look.typing_buddy` | `"off"`, `"ripple"`, `"hops"`, `"coral"`, `"nimbus"`, `"pollen"`, `"glimmer"` | `"off"` | Decorative reactions only; off in protected fields |
 | `look.background_scene` | `"off"`, `"koi"`, `"aurora"`, `"rain"`, `"fireflies"`, `"ink"`, `"ocean"`, `"orbit"`, `"petals"`, `"dunes"`, `"stars"`, `"bubbles"`, `"embers"`, `"circuit"`, `"snow"`, `"clouds"` | `"off"` |  |
 | `look.scene_speed` | 25 to 200 percent | `100` |  |
 | `look.scene_strength` | 0 to 100 percent | `75` |  |

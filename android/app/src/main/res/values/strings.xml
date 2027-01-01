@@ -556,4 +556,20 @@
     <string name="scene_motion_system">Still because Android animations are disabled.</string>
     <string name="scene_motion_saver">Still while battery saver is on.</string>
     <string name="scene_motion_live">Live preview · tap or type to stir the scene.</string>
+    <string name="typing_buddies">Typing buddies</string>
+    <string name="typing_buddies_help">A little companion perches on the keyboard and reacts to your taps. It never keeps your typing and stays hidden in protected fields. Movement follows Android animations and battery saver.</string>
+    <string name="buddy_off">Off</string>
+    <string name="buddy_off_help">No typing companion.</string>
+    <string name="buddy_ripple">Ripple</string>
+    <string name="buddy_ripple_help">Splashes a little drop onto each key.</string>
+    <string name="buddy_hops">Hops</string>
+    <string name="buddy_hops_help">Leaps over to the key and back.</string>
+    <string name="buddy_coral">Coral</string>
+    <string name="buddy_coral_help">Reaches each key with a curling arm.</string>
+    <string name="buddy_nimbus">Nimbus</string>
+    <string name="buddy_nimbus_help">Sends tiny lightning bolts.</string>
+    <string name="buddy_pollen">Pollen</string>
+    <string name="buddy_pollen_help">Flies from its perch to your key.</string>
+    <string name="buddy_glimmer">Glimmer</string>
+    <string name="buddy_glimmer_help">Tosses little points of light.</string>
 </resources>

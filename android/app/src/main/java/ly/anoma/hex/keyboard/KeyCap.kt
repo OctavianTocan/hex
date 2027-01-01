@@ -43,6 +43,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     var textEntry = true
     /** What TalkBack names the key's long press, when it has one. */
     var longClickLabel: String? = null
+    var visualDown: ((KeyCap) -> Unit)? = null
     private var downAt = 0L
     private var liftAt = 0L
     private var colour = fill
@@ -89,6 +90,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
             isHapticFeedbackEnabled = haptics()
+            visualDown?.invoke(this)
             downAt = event.eventTime; touchX = event.getX(event.actionIndex); touchY = event.getY(event.actionIndex)
             tap(context, haptics(), Tap.Press, vibrationPercent(), this)
             KeyClick.play(context, sound, clickPercent(), if (textEntry || sound != AudioManager.FX_KEYPRESS_STANDARD)
@@ -233,7 +235,7 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
 /** Builds keys with the keyboard's colours and haptics setting. */
 internal class KeyCaps(private val context: Context, val paints: KeyPaints, private val labelBase: Float,
                        private val haptics: () -> Boolean, private val clickPercent: () -> Int? = { null },
-                       private val vibrationPercent: () -> Int? = { null }) {
+                       private val vibrationPercent: () -> Int? = { null }, private val visualDown: ((KeyCap) -> Unit)? = null) {
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
     companion object {
         /** Gboard 18's letters and digits; its earlier ones were 26. */
@@ -249,7 +251,7 @@ internal class KeyCaps(private val context: Context, val paints: KeyPaints, priv
     /** Letters are Gboard's size (19.4 dp capitals) on its Pixel 8 keycap; labels such as ?123 are smaller. [size]
      * is in dp at that keycap: the drawn size follows each key's own ([KeyLabels]). */
     fun cap(s: String, desc: String, fill: Int = key, size: Float = LETTER, click: () -> Unit): KeyCap {
-        val c = KeyCap(context, fill, paints, desc, haptics, clickPercent, vibrationPercent, click)
+        val c = KeyCap(context, fill, paints, desc, haptics, clickPercent, vibrationPercent, click).apply { this.visualDown = this@KeyCaps.visualDown }
         c.labelSize = size; c.labelBase = labelBase
         c.label = TextView(context).apply {
             text = s; useInter(if (size >= 20f) 400 else 500)
@@ -260,7 +262,7 @@ internal class KeyCaps(private val context: Context, val paints: KeyPaints, priv
         return c
     }
     fun icon(res: Int, desc: String, fill: Int, click: () -> Unit, tint: Int = on(fill), size: Int = 24): KeyCap {
-        val c = KeyCap(context, fill, paints, desc, haptics, clickPercent, vibrationPercent, click)
+        val c = KeyCap(context, fill, paints, desc, haptics, clickPercent, vibrationPercent, click).apply { this.visualDown = this@KeyCaps.visualDown }
         val image = ImageView(context).apply {
             setImageResource(paints.icon(res)); imageTintList = ColorStateList.valueOf(tint)
         }
