@@ -31,6 +31,35 @@ internal object TypingStats {
         }
         fun total(kind:String)=totals[kind]?.value?:0L
         fun ranks(kind:String)=rows.filter{it.kind==kind}.groupingBy{it.name}.fold(0L){n,row->n+row.count}.entries.sortedByDescending{it.value}
+        fun activeDays():Int {
+            val days=HashSet<Long>()
+            for(row in rows)if(row.kind=="key"&&row.count>0)days+=row.day
+            return days.size
+        }
+        /** The Activity chart's existing bucket boundaries, calculated in one pass. */
+        fun activityPoints(period:Period):List<Long> {
+            if(period==Period.Day) {
+                val hours=LongArray(24)
+                for(row in rows)if(row.kind=="hour_key") {
+                    val hour=row.name.toIntOrNull()?:continue
+                    if(hour in hours.indices&&row.name==hour.toString())hours[hour]+=row.count
+                }
+                return hours.toList()
+            }
+            val step=if(period==Period.Year)31 else 1
+            val points=LongArray((period.days+step-1)/step)
+            val width=points.size.toLong()*step
+            // LocalDate epoch days cannot overflow this range. Preserve the
+            // original bucket comparisons for a malformed/synthetic snapshot.
+            if(from>Long.MAX_VALUE-width)return (0 until period.days step step).map{i->
+                rows.filter{it.kind=="key"&&it.day>=from+i&&it.day<from+i+step}.sumOf{it.count}
+            }
+            val end=from+width
+            for(row in rows)if(row.kind=="key"&&row.day>=from&&row.day<end) {
+                points[((row.day-from)/step).toInt()]+=row.count
+            }
+            return points.toList()
+        }
         /** Only numerical/fixed-category counters are in an export. Opted-in local word strings are never included. */
         fun export()=JSONObject().put("format",1).put("fromDay",from).put("throughDay",through).put("rows",JSONArray().apply {
             rows.filterNot{wordKind(it.kind)}.forEach{put(JSONObject().put("day",it.day).put("metric",it.kind).put("category",it.name).put("count",it.count))}

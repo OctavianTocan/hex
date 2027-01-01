@@ -64,7 +64,7 @@ import java.text.NumberFormat
             Action(stringResource(R.string.refresh_log)){refresh++}
         }
         val keys=tally.total("key");val active=tally.total("active_ms");val letters=tally.total("committed_letter")
-        val wordsEnded=tally.total("word_ended");val takes=tally.total("dictation");val days=tally.rows.filter{it.kind=="key"&&it.count>0}.map{it.day}.distinct().size
+        val wordsEnded=tally.total("word_ended");val takes=tally.total("dictation");val days=tally.activeDays()
         if(keys==0L&&takes==0L&&tally.total("correction_opportunity")==0L)Card {
             EmptyStats(enabled)
         }else{
@@ -127,10 +127,7 @@ private fun duration(ms:Long):String {
     Card {
         StatsTitle(stringResource(R.string.stats_activity),stringResource(R.string.stats_activity_note))
         Row(Modifier.fillMaxWidth()) {Figure(number(keys),stringResource(R.string.stats_actions),Modifier.weight(1f));Figure(duration(active),stringResource(R.string.stats_active_time),Modifier.weight(1f))}
-        val points=remember(tally,period){if(period==TypingStats.Period.Day)List(24){h->tally.rows.filter{it.kind=="hour_key"&&it.name==h.toString()}.sumOf{it.count}}else{
-            val step=if(period==TypingStats.Period.Year)31 else 1
-            (0 until period.days step step).map{i->tally.rows.filter{it.kind=="key"&&it.day>=tally.from+i&&it.day<tally.from+i+step}.sumOf{it.count}}
-        }}
+        val points=remember(tally,period){tally.activityPoints(period)}
         ActivityChart(points,period)
         Rule()
         Row(Modifier.fillMaxWidth()){
