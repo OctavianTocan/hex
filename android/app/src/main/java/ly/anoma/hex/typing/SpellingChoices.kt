@@ -167,6 +167,8 @@ internal object SpellingChoices {
             }
         }
         if (!current()) return emptyList()
+        // For a list already within the visible cap, keep the direct stable sort.
+        if (candidates.size <= 6) return candidates.entries.sortedBy { it.value }.map { Choice(it.key,it.value) }
         // A linked candidate map preserves encounter order. Retain the same stable six
         // without sorting or boxing every score in a full result list.
         val best = ArrayList<Map.Entry<String,Double>>(6)
