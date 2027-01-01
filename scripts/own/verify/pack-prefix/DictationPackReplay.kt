@@ -66,5 +66,12 @@ fun main(args:Array<String>){
             check(a.apply(text,"en",own)==b.apply(text,"en",own))
         }
     }
-    println("Adversarial own phrase, possessive, chain, address and punctuation fixtures passed; sink=$outputSink")
+    val gaps=listOf("", " ", "  ", "\t", " \t ", "-", " - \t", ".", " . ", "\n", "\r", ",", "://", "@", "\u00a0", "–", "--", "\u200d")
+    for(gap in gaps)for(tail in gaps){
+        val text="marker${gap}next${tail}leaf; https://example.test/leaf  next${gap}leaf"
+        for(own in listOf(emptySet(),setOf("marker next"),setOf("unknown leaf"),setOf("leafy"))){
+            check(a.apply(text,"en",own)==b.apply(text,"en",own))
+        }
+    }
+    println("Adversarial own phrase, possessive, chain, address and punctuation fixtures passed, ${gaps.size*gaps.size*4} additional gap pairs; sink=$outputSink")
 }
