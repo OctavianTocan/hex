@@ -6,6 +6,7 @@
     <string name="floating_width">Compact recording width</string>
     <string name="floating_opacity">Floating opacity</string>
     <string name="floating_opacity_detail">Changes the surface behind controls in the floating microphone and undocked collapsed bar. Icons and text stay opaque. Pinch the collapsed bar to change its width.</string>
+    <string name="floating_shared_appearance">These choices also style the compact recording control when the keyboard closes or you dictate from Anywhere, even when the keyboard’s floating microphone is off.</string>
     <string name="floating_reset_position">Reset floating microphone position</string>
     <string name="floating_preview">Floating preview</string>
     <string name="floating_preview_idle">Preview idle</string>

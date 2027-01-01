@@ -525,6 +525,8 @@
     <string name="scene_snow">Snow</string>
     <string name="scene_clouds">Cloud drift</string>
     <string name="scene_speed">Scene speed</string>
+    <string name="scene_strength_required">Increase scene strength to make the background visible first.</string>
+    <string name="scene_resume_required">Resume the scene to change its live speed.</string>
     <string name="scene_strength">Scene intensity</string>
     <string name="scene_paused">Still scene</string>
     <string name="scene_paused_help">Show a still image without animation.</string>

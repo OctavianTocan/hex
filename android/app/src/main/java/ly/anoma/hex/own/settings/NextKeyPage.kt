@@ -68,6 +68,7 @@ internal fun NextKeyPage(typing: TypingPreferences, revision: Int) {
         NextKeySample(typing, look, replay, revision)
         Label(stringResource(R.string.next_key_sample), size = 13, muted = true, mod = Modifier.padding(16.dp))
     }
+    ly.anoma.hex.Needs(remember(revision){typing.nextKey},R.string.next_key){
     Heading(R.string.next_key_shape)
     Card {
         for ((i, value) in HintShape.entries.withIndex()) {
@@ -94,6 +95,7 @@ internal fun NextKeyPage(typing: TypingPreferences, revision: Int) {
             if (i != 0) Rule()
             ChoiceRow(stringResource(value.title), selected = value == motion, factory = value == HintMotion.Expand) { typing.nextKeyMotion = value }
         }
+    }
     }
 }
 

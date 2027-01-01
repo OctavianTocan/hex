@@ -36,10 +36,12 @@ internal fun SpellingSettings(on: Boolean, turn: (Boolean) -> Unit) {
     var offered by remember { mutableStateOf(SpellService.offered(context)) }
     var ask by remember { mutableStateOf(SystemSpelling.on(context)) }
     var chosen by remember { mutableStateOf(SpellService.chosen(context)) }
+    var alternateChecker by remember { mutableStateOf(SystemSpelling.name(context)) }
+    fun refreshChecker(){chosen=SpellService.chosen(context);alternateChecker=SystemSpelling.name(context)}
     // The choice is made in Android's settings: look again on the way back.
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) chosen = SpellService.chosen(context) }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refreshChecker() }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
@@ -57,7 +59,7 @@ internal fun SpellingSettings(on: Boolean, turn: (Boolean) -> Unit) {
     }
     Card {
         Toggle(stringResource(R.string.spelling_everywhere), stringResource(R.string.spelling_everywhere_note), offered) {
-            offered = it; SpellService.offer(context, it)
+            offered = it; SpellService.offer(context, it);refreshChecker()
         }
         if (offered) {
             Rule()
@@ -67,8 +69,10 @@ internal fun SpellingSettings(on: Boolean, turn: (Boolean) -> Unit) {
                 })
         }
         Rule()
-        Toggle(stringResource(R.string.spelling_ask), stringResource(R.string.spelling_ask_note), ask) {
-            ask = it; SystemSpelling.turn(context, it)
+        ly.anoma.hex.Available(alternateChecker!=null,stringResource(if(chosen)R.string.spelling_ask_self else R.string.spelling_ask_unavailable)) {
+            Toggle(stringResource(R.string.spelling_ask), stringResource(R.string.spelling_ask_note), ask) {
+                ask = it; SystemSpelling.turn(context, it)
+            }
         }
     }
     Fold(R.string.spelling_automatic, stringResource(if (fixes.isEmpty()) R.string.spelling_automatic_none else R.string.spelling_automatic_some)) {

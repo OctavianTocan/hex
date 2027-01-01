@@ -326,9 +326,13 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                 SceneGallery(scene,scenePaused,sceneSpeed,sceneStrength){scene=it;look.backgroundScene=it}
                 if (scene != BackgroundScene.Off) Card {
                     Percent(R.string.scene_strength, sceneStrength, 0..100, { sceneStrength = it }, default = 75) { look.sceneStrength = sceneStrength }
-                    Rule(); Percent(R.string.scene_speed, sceneSpeed, 25..200, { sceneSpeed = it }, default = 100) { look.sceneSpeed = sceneSpeed }
-                    Rule(); Toggle(stringResource(R.string.scene_paused), stringResource(R.string.scene_paused_help), scenePaused, default = false) {scenePaused=it;look.scenePaused=it}
-                    Rule(); Toggle(stringResource(R.string.scene_through_keys), stringResource(R.string.scene_through_help), sceneThrough, default = true) {sceneThrough=it;look.sceneThroughKeys=it}
+                    Rule(); ly.anoma.hex.Available(sceneStrength>0&& !scenePaused,stringResource(if(sceneStrength==0)R.string.scene_strength_required else R.string.scene_resume_required)) {
+                        Percent(R.string.scene_speed, sceneSpeed, 25..200, { sceneSpeed = it }, default = 100) { look.sceneSpeed = sceneSpeed }
+                    }
+                    Rule(); ly.anoma.hex.Available(sceneStrength>0,stringResource(R.string.scene_strength_required)) {
+                        Toggle(stringResource(R.string.scene_paused), stringResource(R.string.scene_paused_help), scenePaused, default = false) {scenePaused=it;look.scenePaused=it}
+                        Rule(); Toggle(stringResource(R.string.scene_through_keys), stringResource(R.string.scene_through_help), sceneThrough, default = true) {sceneThrough=it;look.sceneThroughKeys=it}
+                    }
                 }
 
                         }

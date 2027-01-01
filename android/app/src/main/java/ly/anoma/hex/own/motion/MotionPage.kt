@@ -369,7 +369,8 @@ internal fun FloatingAppearancePage() {
     }
     ly.anoma.hex.Fold(R.string.settings_group_floating_details, stringResource(R.string.settings_floating_appearance_note), initial = floating) {
     Card {
-        ly.anoma.hex.Needs(floating, R.string.floating_dictation) {
+        Label(stringResource(R.string.floating_shared_appearance),size=13,muted=true,mod=Modifier.padding(horizontal=16.dp,vertical=6.dp))
+        run {
             Rule(); Percent(R.string.floating_size, floatingSize, ly.anoma.hex.keyboard.FloatingLook.SIZE, { floatingSize = it }, default = ly.anoma.hex.keyboard.FloatingLook.DEFAULT_SIZE) { moves.floatingSize = floatingSize }
             Rule(); Percent(R.string.floating_width, floatingWidth, ly.anoma.hex.keyboard.FloatingLook.WIDTH, { floatingWidth = it }) { moves.floatingWidth = floatingWidth }
             Rule(); Percent(R.string.floating_rail_height,railHeight,ly.anoma.hex.keyboard.FloatingLook.RAIL_HEIGHT,{railHeight=it},unit=R.string.floating_rail_dp,default=ly.anoma.hex.keyboard.FloatingLook.DEFAULT_RAIL_HEIGHT){moves.floatingRailHeight=railHeight}
