@@ -1,4 +1,5 @@
-after: 29979943
-- Better: Settings are organized around the decision being made, not the underlying implementation. Dictation has its model, text formatting and live appearance together; Read aloud and recorder controls have their own direct destinations.
-- Better: Detailed keyboard layout, toolbar arrangement and learning/reset decisions each have a focused page. Related links and search follow the same hierarchy; the previous top-level groups remain recognizable.
-- Better: Find optional iPhone-inspired icons directly in Settings search. Privacy and learned-data controls keep their existing local-only ownership and explicit confirmations.
+
+after: 29979995
+- Better: Tap Anywhere to open its compact floating shortcuts, or hold, move to an action and release to select it. Early deliberate movement drags the launcher instead. The controls animate together from the actual bubble with a connected shape, glyph transition and selection feedback.
+- Better: Dictating without an editor uses the same thin floating dictation rail rather than opening a Scratchpad. Finish keeps the local transcript in a compact copy-or-close review; a different editor is never filled automatically.
+- Fixed: Record meeting and Annotate start their actual recording flow directly from the keyboard, floating menu or their Quick Settings tiles. Existing required permission and screen-consent prompts still apply, and an active recorder retains its compact controls instead of opening a library first.

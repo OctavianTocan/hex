@@ -87,6 +87,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     }
     private val launcherGlyph=bodyGlyph(R.drawable.ic_own_anywhere)
     private val closeGlyph=bodyGlyph(R.drawable.ic_cancel)
+    private val pressedMask=GradientDrawable().apply{setColor(android.graphics.Color.WHITE);cornerRadius=dp(60).toFloat()}
     private val bodyView=FrameLayout(context).apply {
         isFocusable=true;isClickable=true;elevation=dp(3).toFloat()
         addView(launcherGlyph,FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER))
@@ -159,8 +160,8 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             }
             // A single short curved highlight leads from the source toward the current choice, only while marking.
             val selected=hovered?.let{plan.tiles.getOrNull(it)}
-            if(selected!=null&&gesture.mode==AnywhereGesture.Mode.Marking){
-                val x=selected.x+selected.w/2f;val y=selected.y+selected.h/2f
+            if(selected!=null&&(gesture.mode==AnywhereGesture.Mode.Marking||closing)){
+                val x=cx+(selected.x+selected.w/2f-cx)*travel;val y=cy+(selected.y+selected.h/2f-cy)*travel
                 val dx=x-cx;val dy=y-cy;val length=hypot(dx,dy).coerceAtLeast(1f)
                 val start=minOf(b.w,b.h)*bodyScale(share)/2f;val finish=(length-minOf(selected.w,selected.h)/2f).coerceAtLeast(start)
                 path.reset();path.moveTo(cx+dx*start/length,cy+dy*start/length);path.lineTo(cx+dx*finish/length,cy+dy*finish/length)
@@ -247,6 +248,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         val changed=bodyPaint!=paint
         if(changed){
             bodyPaint=paint;bodyView.background=surface()
+            bodyView.foreground=RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(color(R.color.accent_ink),45)),null,pressedMask)
             val glyph=minOf(dp(23),b.w/2)
             for(icon in listOf(launcherGlyph,closeGlyph)){
                 icon.imageTintList=ColorStateList.valueOf(color(R.color.accent_ink))
@@ -257,7 +259,7 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         bodyView.contentDescription=context.getString(if(expanded)R.string.anywhere_close_menu else R.string.anywhere_title)
         bodyView.tooltipText=bodyView.contentDescription
         bodyView.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES
-        if(!expanded){bodyView.rotation=0f;bodyView.scaleX=1f;bodyView.scaleY=1f;(bodyView.background as? GradientDrawable)?.cornerRadius=dp(60).toFloat()}
+        if(!expanded){bodyView.rotation=0f;bodyView.scaleX=1f;bodyView.scaleY=1f;(bodyView.background as? GradientDrawable)?.cornerRadius=dp(60).toFloat();pressedMask.cornerRadius=dp(60).toFloat()}
         return changed
     }
     private fun bodyScale(value:Float):Float {
@@ -268,7 +270,8 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     private fun motion()=ValueAnimator.areAnimatorsEnabled()&&context.getSystemService(PowerManager::class.java)?.isPowerSaveMode!=true
     private fun stopAnimation(){val old=animation;animation=null;old?.cancel()}
     private fun targetProgress(index:Int):Float {
-        val p=((effect-index*.025f)/(1f-(petals.size-1).coerceAtLeast(0)*.025f)).coerceIn(0f,1f)
+        val active=if(closing&&hovered==index)effect+.24f*effect*(1-effect)else effect
+        val p=((active-index*.025f)/(1f-(petals.size-1).coerceAtLeast(0)*.025f)).coerceIn(0f,1f)
         return AnywhereMotion.smooth(((minOf(share,p)-.30f)/.70f).coerceIn(0f,1f))
     }
     private fun paintMenu(plan:AnywhereFan.Plan,spatial:Float,opacityProgress:Float){
@@ -292,7 +295,8 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         paintGlyphs(effect)
         bodyView.rotation=-12f*(1f-share)*effect
         val scale=bodyScale(share);bodyView.scaleX=scale;bodyView.scaleY=scale
-        (bodyView.background as? GradientDrawable)?.cornerRadius=dp(60).toFloat()+(dp(20)-dp(60))*share
+        val corner=dp(60).toFloat()+(dp(20)-dp(60))*share
+        (bodyView.background as? GradientDrawable)?.cornerRadius=corner;pressedMask.cornerRadius=corner
     }
     private fun animateTo(plan:AnywhereFan.Plan,target:Float,done:()->Unit){
         stopAnimation();if(!motion()){paintMenu(plan,target,target);done();return}
