@@ -75,8 +75,26 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     }
     /** The [most] likeliest of [some] after [previous]. Each cost is asked for once: the sentence may become known meanwhile,
      * and a sort whose costs change under it throws. */
-    fun likeliest(some: List<Int>, previous: Int, most: Int): List<Int> =
-        some.distinct().map { it to languageCost(previous, it) }.sortedBy { it.second }.take(most).map { it.first }
+    fun likeliest(some:List<Int>,previous:Int,most:Int):List<Int> {
+        // The suggestion strip and learned completions only need a handful
+        // of choices. Retain the former stable sorted prefix in bounded
+        // primitive arrays. Larger/invalid requests preserve the old path.
+        if(most<=0||most>8)return some.distinct().map{it to languageCost(previous,it)}.sortedBy{it.second}.take(most).map{it.first}
+        if(some.isEmpty())return emptyList()
+        val cap=minOf(most,some.size);val words=IntArray(cap);val costs=DoubleArray(cap)
+        val seen=HashSet<Int>();var count=0
+        for(id in some){
+            if(!seen.add(id))continue
+            val cost=languageCost(previous,id)
+            if(count==cap&&cost.compareTo(costs[count-1])>=0)continue
+            var at=if(count==cap)count-1 else count++
+            while(at>0&&cost.compareTo(costs[at-1])<0){
+                words[at]=words[at-1];costs[at]=costs[at-1];at--
+            }
+            words[at]=id;costs[at]=cost
+        }
+        return List(count){words[it]}
+    }
     /** How the person writes, and what the sentence so far calls for, where they are known (own/). */
     @Volatile var habits: ly.anoma.hex.own.Habits? = null
     @Volatile var sentence: ly.anoma.hex.own.Sentence? = null
