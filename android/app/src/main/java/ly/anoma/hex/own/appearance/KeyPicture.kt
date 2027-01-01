@@ -64,7 +64,7 @@ import ly.anoma.hex.speech.Spoken
 /** The keyboard with the chosen colours and shapes, drawn small. */
 @Composable
 internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey, voice: VoiceKey, numberRow: Boolean, hand: Hand,
-                        typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, replay:Int, edit: (LookPart) -> Unit, showCompanionRail: Boolean = false, railState:RailState=RailState.Tools) {
+                        typing: ly.anoma.hex.typing.TypingPreferences, pressed: Char?, replay:Int, edit: (LookPart) -> Unit, showCompanionRail: Boolean = false, editor:PreviewEditor = PreviewEditor()) {
     val phone = chosenSample.phone
     val sample = if (phone.uniform) chosenSample.copy(borders=true,round=false,corners=50,depth=Depth.Flat,
         icons=Icons.Hex,silhouette=Silhouette.Classic,detail=50,intensity=0) else chosenSample
@@ -78,7 +78,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     val theme = Themes.all(context).firstOrNull { it.id == chosen } ?: return
     val colours = phone.palette.colors(dark) ?: if (dark) theme.night else theme.day
     val layout = typing.pinnedLayout ?: SpeechPreferences(context).spoken.layout ?: Spoken.English
-    val page = ly.anoma.hex.keyboard.KeyboardPage(layout, false, false, false, false, EnterKey.from(null),
+    val page = ly.anoma.hex.keyboard.KeyboardPage(layout, false, false, editor.shifted(typing,layout), false, EnterKey.from(null),
         numberRow = numberRow, swiftKey = typing.swiftKeyLayout,
         currency = if (typing.localCurrency) ly.anoma.hex.keyboard.LocalCurrency.local() else null, compactGerman = typing.compactGerman, hungarianQwerty = typing.hungarianQwerty)
     val lines = page.lines
@@ -103,7 +103,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     val fontRevision = if (keyFont.download != null) FontAvailability.revision.collectAsState().value else 0
     val font = remember(keyFont, sample.weight, fontRevision) { keyFont.family(context, sample.weight) }
     val hintFont = remember(keyFont, sample.weight, fontRevision) { keyFont.family(context, 500 + sample.weight - KeyLook.REGULAR) }
-    val shift = painterResource(symbol(R.drawable.ic_shift))
+    val shift = painterResource(symbol(if(page.shifted)R.drawable.ic_shift_on else R.drawable.ic_shift))
     val delete = painterResource(symbol(R.drawable.ic_delete))
     val enter = painterResource(symbol(R.drawable.ic_enter))
     val side = painterResource(symbol(if (sideKey == SideKey.Switch) R.drawable.ic_own_globe else R.drawable.ic_emoji))
@@ -277,9 +277,9 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             if(buddyLetter?.equals(c,ignoreCase=true)==true){buddyTarget=place;buddyShape=shape}
         }
         fun drawCompanionRail(){
-            val geometry=previewRails(rails,if(pressed!=null&&railState!=RailState.Selecting)RailState.Suggestions else railState,colours,painters,measurer,
+            val geometry=previewRails(rails,editor.rail(rails,layout),colours,painters,measurer,
                 units*whole,editingBand*whole,stripBand*whole,icons==Icons.Google,Themes.gboard(context),phone.icons,landscape,
-                sample.buddy!=TypingBuddy.Off&&!buddyMic,layout,hint,buddyMic=buddyMic)
+                sample.buddy!=TypingBuddy.Off&&!buddyMic,layout,hint,buddyMic=buddyMic,sampleWords=editor.words(layout))
             if(buddyMic)drawIntoCanvas{canvas->
                 val elapsed=buddyTime.longValue-buddyPressedAt
                 val pulse=if(buddyMoving&&sample.buddyTypingEffects&&buddyPulse>0&&elapsed in 0L..210L)kotlin.math.sin(elapsed/210f*Math.PI).toFloat() else 0f
@@ -305,6 +305,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             val place = cap(row, index, span, if (down) pushed else keyFill)
             target(c,place)
             val tone = ink
+            val glyph = if(page.shifted)ly.anoma.hex.speech.LetterCase.upper(c,page.letterLayout) else c
             val hint = digit ?: page.symbolHint(c, letterRow, sample.hints)
             if (hint != null) {
                 val (at, bounds) = place
@@ -312,8 +313,8 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                 val hintAt = Offset(at.x + bounds.width - 3.35f * whole - inset, at.y + .45f * whole)
                 write(measurer, hint.toString(), hintAt to Size(2.6f * whole, 2.8f * whole),
                     TextStyle(color = hintInk, fontFamily = hintFont, fontSize = (2.1f * whole).toSp()))
-                written("$c", at.copy(y = at.y + .55f * whole) to bounds, minOf(5f, 615f / letters), tone)
-            } else written("$c", place, 5f, tone)
+                written("$glyph", at.copy(y = at.y + .55f * whole) to bounds, minOf(5f, 615f / letters), tone)
+            } else written("$glyph", place, 5f, tone)
         }
         var row = 0
         page.digits?.let { digits ->
@@ -346,7 +347,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                         '#' -> written("☺\n123", bounds, 2.6f, filledSoft)
                         '.' -> written(",\n.", bounds, 3f, filledSoft)
                         '?' -> written("!\n?", bounds, 3f, filledSoft)
-                        else -> written(c.toString(), bounds, 5f, filledInk)
+                        else -> written((if(page.shifted)ly.anoma.hex.speech.LetterCase.upper(c,page.letterLayout) else c).toString(), bounds, 5f, filledInk)
                     }
                 }
             }

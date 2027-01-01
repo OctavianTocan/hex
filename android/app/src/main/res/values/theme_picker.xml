@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_options">Theme options</string>
+    <string name="theme_preview_sample">Preview text · replay to type a sample</string>
+    <string name="theme_search_games">Games</string>
+</resources>

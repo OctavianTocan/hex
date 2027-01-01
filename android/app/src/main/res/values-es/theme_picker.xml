@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_options">Opciones del tema</string>
+    <string name="theme_preview_sample">Vista previa · reproduce un ejemplo de escritura</string>
+    <string name="theme_search_games">Juegos</string>
+</resources>

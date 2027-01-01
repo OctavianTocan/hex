@@ -256,7 +256,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     SearchSettings(find) { find = it }
                     LaunchedEffect(find) { if (find.isNotBlank()) positions[Page.Home]?.scrollTo(0) }
                 }
-                val selfScroll = page in setOf(Page.Words, Page.Live, Page.Appearance, Page.Tonette)
+                val selfScroll = page in setOf(Page.Words, Page.Live, Page.Appearance, Page.Tonette, Page.Theme)
                 Column(Modifier.fillMaxWidth().weight(1f)
                     .then(if (selfScroll) Modifier else Modifier.verticalScroll(positions.getOrPut(page) { androidx.compose.foundation.ScrollState(0) }))
                     .padding(bottom = if (selfScroll) 0.dp else 24.dp),
@@ -363,7 +363,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     Page.Appearance -> AppearancePage(typing, revision, part, { part = it }, { open(Page.Theme) }, { open(Page.Paint) }) {
                         PracticeCard(practice) { practice = it }
                     }
-                    Page.Theme -> {
+                    Page.Theme -> ThemePage(typing,revision,{open(Page.Paint)},{next -> part=next;open(Page.Appearance)}) {
                         Card {
                             Toggle(stringResource(R.string.key_colors), stringResource(R.string.settings_key_color_note), keyColors) { typing.keyColors = it }
                             Needs(keyColors,R.string.key_colors) {
@@ -372,7 +372,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     keyColor, KeyColor.Automatic, { open(Page.KeyColors) }, stringResource(KeyColor.Automatic.label)) { typing.keyColor = it }
                             }
                         }
-                        ThemePage { open(Page.Paint) }
                     }
                     Page.Paint -> ly.anoma.hex.own.PaintPage()
                     Page.Motion -> ly.anoma.hex.own.MotionPage(typing, revision) { PracticeCard(practice) { practice = it } }

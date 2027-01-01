@@ -24,7 +24,8 @@ internal enum class RailState(val title:Int){ Tools(R.string.preview_tools),Sugg
 
 /** Snapshot of the live row's actual preferences, including the settings that can be held for comparison. No editor or clipboard is read. */
 internal data class RailSample(val editing:List<EditTool> = emptyList(),val editHeight:Int=100,val join:TopJoin=TopJoin.Line,
-                              val tools:List<BarTool> = emptyList(),val toolRow:Boolean=true,val hexLeft:Boolean=false){
+                              val tools:List<BarTool> = emptyList(),val toolRow:Boolean=true,val hexLeft:Boolean=false,
+                              val toolsBetweenWords:Boolean=false,val privateTyping:Boolean=false){
     companion object{
         fun from(context:Context,typing:TypingPreferences,look:KeyLook)=RailSample(
             if(look.editing)EditTool.order(look).filter{it.second}.map{it.first}else emptyList(),look.editHeight,Moves.of(context).topJoin,
@@ -34,7 +35,7 @@ internal data class RailSample(val editing:List<EditTool> = emptyList(),val edit
                 BarTool.Paste,BarTool.Undo,BarTool.Names->false
                 BarTool.Rewrite->Language.able||PhoneWriter.ready(context)
                 else->true
-            }},typing.keyboardTools,typing.hexKeyLeft)
+            }},typing.keyboardTools,typing.hexKeyLeft,typing.toolsBetweenWords,PrivateTyping.on(context))
     }
 }
 internal data class RailPicture(val top:Float,val strip:Float,val left:Float,val right:Float,val perchWidth:Float,val perchCenter:Float,
@@ -50,15 +51,16 @@ internal object ToolbarSlots{
 
 @Composable internal fun railPainters(look:KeyLook,rails:RailSample,icons:Icons,phone:Boolean):Map<Int,Painter>{
     val resources=(rails.editing.map{it.icon}+rails.tools.map{it.icon}+
-        listOf(R.drawable.ic_tools,R.drawable.ic_own_show_tools,R.drawable.ic_own_show_words,R.drawable.ic_own_dictate,R.drawable.hex_mark)).distinct()
+        listOf(R.drawable.ic_tools,R.drawable.ic_own_show_tools,R.drawable.ic_own_show_words,R.drawable.ic_own_private,R.drawable.ic_own_dictate,R.drawable.hex_mark)).distinct()
     return resources.associateWith{id->painterResource(if(id==R.drawable.hex_mark)id else look.icon(id,icons,phone))}
 }
 
-/** Same configured rows and palette in every appearance preview, in three synthetic editor states. The companion gets a
+/** Same configured rows and palette in every appearance preview, in the synthetic editor’s effective state. The companion gets a
  * reserved strip cell exactly as the live toolbar does; the parent paints the actor there, never over a tool. */
 internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Palette,painters:Map<Int,Painter>,measurer:TextMeasurer,
                                     unitsPerDp:Float,editHigh:Float,stripHigh:Float,google:Boolean,gboard:Boolean,phoneIcons:Boolean,
-                                    landscape:Boolean,hasBuddy:Boolean,language:Spoken,hint:String,buddyMic:Boolean=false):RailPicture{
+                                    landscape:Boolean,hasBuddy:Boolean,language:Spoken,hint:String,buddyMic:Boolean=false,
+                                    sampleWords:List<String>?=null):RailPicture{
     val width=size.width;val ink=Color(colours.ink);val accent=Color(colours.accent);val key=Color(colours.key)
     val dp=unitsPerDp;val side=KeyboardMetrics.SIDE*dp;val left=side;val right=width-side
     val glyph=if(landscape)18*dp else 21*dp
@@ -98,13 +100,17 @@ internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Pal
     if(!buddyMic)painters[mark]?.let{icon(it,Offset(micAt,editHigh) to Size(micWidth,stripHigh),glyph.coerceAtMost(face*.83f),ink)}
     if(rails.toolRow){
         if(google)buttonFace(menuAt,menuWidth)
-        val symbol=if(state==RailState.Suggestions)R.drawable.ic_own_show_tools else R.drawable.ic_tools
+        val symbol=when {
+            rails.privateTyping -> R.drawable.ic_own_private
+            showSuggestions && rails.toolsBetweenWords -> R.drawable.ic_own_show_tools
+            else -> R.drawable.ic_tools
+        }
         painters[symbol]?.let{icon(it,Offset(menuAt,editHigh) to Size(menuWidth,stripHigh),glyph.coerceAtMost(menuWidth*.75f),ink)}
     }else write(measurer,if(showSuggestions)"⋯"else "Hex",Offset(menuAt,editHigh) to Size(menuWidth,stripHigh),
         TextStyle(color=ink,fontFamily=inter,fontWeight=FontWeight.Medium,fontSize=(13f*dp).toSp()))
     val available=(contentEnd-freeStart).coerceAtLeast(1f)
     if(showSuggestions){
-        val words=BuddyPreviewSample.words(language);val cell=available/3
+        val words=sampleWords ?: BuddyPreviewSample.words(language);val cell=available/3
         for((i,word) in words.withIndex()){
             write(measurer,word,Offset(freeStart+cell*i,editHigh) to Size(cell,stripHigh),TextStyle(color=ink,fontFamily=inter,fontWeight=FontWeight.Medium,fontSize=(14f*dp).toSp()))
             if(i>0)drawLine(Color(colours.rule),Offset(freeStart+cell*i,editHigh+stripHigh*.25f),Offset(freeStart+cell*i,editHigh+stripHigh*.75f),dp.coerceAtLeast(1f))

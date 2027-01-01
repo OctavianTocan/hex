@@ -350,7 +350,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.KeyColors -> ly.anoma.hex.keyboard.KeyColor.entries.map { it.label }
     Page.Styles -> ly.anoma.hex.speech.Style.entries.map { it.label }
     Page.Dictionary -> listOf(R.string.own_dictionary_add, R.string.own_unwanted)
-    Page.Theme -> listOf(R.string.key_colors)
+    Page.Theme -> listOf(R.string.key_colors,R.string.theme_options,R.string.own_paint,R.string.key_color)
     Page.Paint -> listOf(R.string.own_paint_tint, R.string.own_paint_vivid, R.string.own_paint_reset)
     Page.Words -> ly.anoma.hex.own.WordMove.entries.map { it.title } + listOf(R.string.own_motion_speed,
         R.string.own_incoming, R.string.own_word_curve, R.string.own_word_direction, R.string.own_word_exit,
