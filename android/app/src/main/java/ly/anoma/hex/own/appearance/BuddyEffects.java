@@ -289,7 +289,7 @@ final class BuddyEffects {
         }
         // A short gallery action coils immediately below its full portrait;
         // don't let the retracting tip make a huge loop over the card label.
-        float coil=route.prefix==0?curl*.58f*clamp(reach*2.2f,0,1):curl*clamp((reach-route.prefix)*3.7f,0,1);
+        float coil=route.prefix==0?curl*(keyTop<=0?.32f:.58f)*clamp(reach*2.2f,0,1):curl*clamp((reach-route.prefix)*3.7f,0,1);
         int count=(int)clamp(14+dist*reach/(radius*1.04f),age>CORAL_HOLD_MS?22:14,33);for(int i=0;i<count;i++){
             float p=i/(float)(count-1),u=p*reach;
             float bend=route.prefix==0?p:clamp((u-route.prefix)/Math.max(.001f,reach-route.prefix),0,1);
@@ -333,14 +333,16 @@ final class BuddyEffects {
         c.dot(-.21f,-.21f,.31f,CORAL_LIGHT,alpha*.93f);c.dot(.18f,.18f,.13f,CORAL,alpha*.88f);c.restore();
     }
     static final long FROG_START=5,FROG_STRIKE=BuddyArt.Kind.HOPS.strikeMs,FROG_HOLD=145,FROG_END=BuddyArt.Kind.HOPS.reactionMs;
-    static float frogReach(long age){
+    static long frogHold(boolean miniature){return miniature?185L:FROG_HOLD;}
+    static float frogReach(long age,boolean miniature){
+        long hold=frogHold(miniature);
         if(age<FROG_START||age>=FROG_END)return 0;
         if(age<FROG_STRIKE)return out((age-FROG_START)/(float)(FROG_STRIKE-FROG_START));
-        if(age<FROG_HOLD)return 1;
-        return 1-smooth((age-FROG_HOLD)/(float)(FROG_END-FROG_HOLD));
+        if(age<hold)return 1;
+        return 1-smooth((age-hold)/(float)(FROG_END-hold));
     }
     void frogTongue(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight,float forcedReach,float curlWeight){
-        float reach=forcedReach>=0?forcedReach:frogReach(age);if(reach<.02f)return;
+        float reach=forcedReach>=0?forcedReach:frogReach(age,keyTop<=0);if(reach<.02f)return;
         float ex=b.x,ey=b.y,dx=ex-sx,dy=ey-sy,len=Math.max(1,length(dx,dy));
         // On the tiny demonstration card the tongue really travels
         // diagonally from the mouth, with a much smaller bowed middle.
@@ -351,7 +353,7 @@ final class BuddyEffects {
         float c2x=mix(sx,ex,miniature?.68f:.57f)-dy/len*bend,c2y=mix(sy,ey,.64f)+dx/len*bend;
         // Curl only below the mouth, then shrink into it. The paired source
         // showed our previous recoil could lift the pink tip over an eye.
-        float curl=age>FROG_HOLD||forcedReach>=0?curlWeight*(1-reach)*reach*r*1.55f:0f;
+        float curl=age>frogHold(miniature)||forcedReach>=0?curlWeight*(1-reach)*reach*r*1.55f:0f;
         float side=dx<0?-1:1,swallow=smooth(reach/.24f);
         route.set(sx,sy,ex,ey,c1x,c1y,c2x,c2y,keyTop,perchLeft,perchRight,r*.20f,r);
         int count=23;
@@ -376,10 +378,13 @@ final class BuddyEffects {
         c.restore();
     }
     private static final long WATER_HOLD=132,WATER_RETRACT=215;
-    static float waterReach(long age){
-        if(age<0||age>=WATER_RETRACT)return 0f;
+    static long waterHold(boolean miniature){return miniature?175L:WATER_HOLD;}
+    static long waterRetract(boolean miniature){return miniature?275L:WATER_RETRACT;}
+    static float waterReach(long age,boolean miniature){
+        long hold=waterHold(miniature),retract=waterRetract(miniature);
+        if(age<0||age>=retract)return 0f;
         return age<BuddyArt.Kind.RIPPLE.strikeMs?out(age/(float)BuddyArt.Kind.RIPPLE.strikeMs):
-            age<WATER_HOLD?1f:1-smooth((age-WATER_HOLD)/(float)(WATER_RETRACT-WATER_HOLD));
+            age<hold?1f:1-smooth((age-hold)/(float)(retract-hold));
     }
     void splash(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight,float forcedReach,float forcedAlpha){
         if(age<0||age>=BuddyArt.Kind.RIPPLE.reactionMs||forcedAlpha<.018f)return;
@@ -392,9 +397,9 @@ final class BuddyEffects {
         float c2x=sx+dx*.49f+side*bow*.34f*Math.abs(dy)/len;
         float c2y=sy+dy*.85f+bow*(.35f+.42f*Math.abs(dx)/len);
         route.set(sx,sy,b.x,b.y,c1x,c1y,c2x,c2y,keyTop,perchLeft,perchRight,r*.33f,r);
-        long strike=BuddyArt.Kind.RIPPLE.strikeMs,hold=WATER_HOLD,retract=WATER_RETRACT;
+        boolean miniature=keyTop<=0;long strike=BuddyArt.Kind.RIPPLE.strikeMs,hold=waterHold(miniature),retract=waterRetract(miniature);
         if(age<retract){
-            float reach=forcedReach>=0?forcedReach:waterReach(age);
+            float reach=forcedReach>=0?forcedReach:waterReach(age,miniature);
             float tailAlpha=forcedAlpha*(age<hold?1:1-smooth((age-hold)/(float)(retract-hold)));
             if(reach>0.02f){
                 int n=(int)clamp(10+length(dx,dy)*reach/(r*1.35f),12,27);
@@ -434,7 +439,7 @@ final class BuddyEffects {
     }
     void lightning(BuddyArt.Surface c,Beat b,float sx,float sy,float r,long age,float keyTop,float perchLeft,float perchRight,float forcedAlpha){
         if(age<0||age>=BuddyArt.Kind.NIMBUS.reactionMs||forcedAlpha<.018f)return;
-        float reach=out(age/(float)BuddyArt.Kind.NIMBUS.strikeMs),a=forcedAlpha*fading(age,96,BuddyArt.Kind.NIMBUS.reactionMs);
+        float reach=out(age/(float)BuddyArt.Kind.NIMBUS.strikeMs),a=forcedAlpha*fading(age,keyTop<=0?125:96,BuddyArt.Kind.NIMBUS.reactionMs);
         float dx=b.x-sx,dy=b.y-sy,len=Math.max(1,length(dx,dy));
         float nX=-dy/len,nY=dx/len;
         route.set(sx,sy,b.x,b.y,sx,sy+r*.70f,mix(sx,b.x,.68f),mix(sy,b.y,.68f),
@@ -514,10 +519,10 @@ final class BuddyEffects {
         float side=dx<0?-1:1;
         route.set(sx,sy,ex,ey,sx+side*r*.74f,sy+r*.14f,
             ex-side*r*.05f,ey-r*.82f,keyTop,perchLeft,perchRight,r*.36f,r);
-        float head=out(age/(float)strike),tail=out((age-112)/(float)strike);
+        float head=out(age/(float)strike),tail=out((age-(keyTop<=0?160:112))/(float)strike);
         float travel=length(ex-sx,ey-sy),normalX=-dy/Math.max(1f,travel),normalY=dx/Math.max(1f,travel);
         int puffs=(int)clamp(travel/(r*.39f),5,17);
-        float release=forcedAlpha*fading(age,86,252);
+        float release=forcedAlpha*fading(age,86,keyTop<=0?276:252);
         if(head-tail>.005f&&release>.02f){
             // Draw the pale rounded head last. Earlier puffs grow down the
             // trajectory, then independently vanish from the hand forward.
