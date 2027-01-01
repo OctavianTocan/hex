@@ -346,7 +346,7 @@ internal object SettingsSchema {
             kept.joinToString("\n")
         }, "", "Needs custom_vocabulary"))
         flag("dictation.learn_from_fixes", SPEECH, "learnFixes", false)
-        flag("dictation.faster_english", SPEECH, "fastEnglish", false, "Used once its model is downloaded in Labs, and only with listen_for_language = false or English as the language")
+        flag("dictation.faster_english", SPEECH, "fastEnglish", false, "Used once its model is downloaded in Advanced recognition, and only with listen_for_language = false or English as the language")
         flag("dictation.pick_english_model", SPEECH, "pickModel", false)
         flag("dictation.signature", SPEECH, "signature", false)
         add(Setting("dictation.signature_text", SPEECH, "signatureText", Takes.Own("one line of text", { Toml.write(it ?: "") }) { value ->

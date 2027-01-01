@@ -124,7 +124,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val signatureSameLine = remember(revision) { speech.signatureSameLine }
     val fastEnglish = remember(revision) { speech.fastEnglish }
     val pickModel = remember(revision) { speech.pickModel }
-    // Labs › Pick the English model for this phone chose faster English dictation, and nobody turned it off since.
+    // Dictation › Model › Advanced recognition chose faster English dictation, and nobody turned it off since.
     val chosenForPhone = remember(revision) { pickModel && !speech.fastEnglishOffByHand && ModelChoiceStore(context).state.decided }
     val fieldWords = remember(revision) { speech.fieldWords }
     val english = ModelStore.english.state.collectAsState().value
@@ -155,8 +155,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val keyColor = remember(revision) { typing.keyColor }
     val holdDelay = remember(revision) { typing.holdDelay }
     val testOnHome = remember(revision) { typing.testKeyboardOnHome }
-    // A hidden field or leaving Labs shows the saved line again, never an unsaved draft.
-    LaunchedEffect(page, signature) { if (page != Page.Labs || !signature) signatureDraft = speech.signatureText }
+    // A hidden field or leaving Output and formatting shows the saved line again, never an unsaved draft.
+    LaunchedEffect(page, signature) { if (page != Page.DictationOutput || !signature) signatureDraft = speech.signatureText }
     var copied by remember(transcript) { mutableStateOf(false) }
     var history by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val positions = remember { mutableMapOf<Page, androidx.compose.foundation.ScrollState>() }
@@ -375,7 +375,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Paint -> ly.anoma.hex.own.PaintPage()
                     Page.Motion -> ly.anoma.hex.own.MotionPage(typing, revision) { PracticeCard(practice) { practice = it } }
-                    Page.Scene -> ly.anoma.hex.own.ScenePage { open(Page.Live) }
+                    Page.Scene -> ly.anoma.hex.own.ScenePage({ open(Page.Live) }, { open(Page.FloatingAppearance) })
+                    Page.FloatingAppearance -> ly.anoma.hex.own.FloatingAppearancePage()
+                    Page.Recorders -> ly.anoma.hex.own.RecorderLookRows(revision)
                     Page.Live -> Available(setup.mic,stringResource(R.string.need_microphone)) { ly.anoma.hex.own.LivePage() }
                     Page.Phrases -> ly.anoma.hex.own.PhrasePage({ open(Page.PredictionModel) }, { open(Page.Writing) })
                     Page.Words -> ly.anoma.hex.own.WordsPage()
@@ -399,8 +401,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Toggle(stringResource(R.string.volume_in_menu), stringResource(R.string.volume_in_menu_detail),
                                 volumeInMenu) { typing.volumeInMenu = it }
                         }
-                        BarPage(typing.keyboardTools, revision) { open(Page.Editing) }
+                        BarPage(typing.keyboardTools, revision, { open(Page.Editing) }, { open(Page.BarTools) })
+                        Card { Entry(stringResource(Page.Clipboard.title), stringResource(R.string.clipboard_note), action = { open(Page.Clipboard) }) }
                     }
+                    Page.BarTools -> ly.anoma.hex.own.BarToolsPage(typing.keyboardTools,revision)
                     Page.Clipboard -> ly.anoma.hex.own.ClipboardOptions(typing, revision)
                     Page.Gestures -> {
                         SettingsSection(stringResource(R.string.settings_group_gestures))
@@ -461,6 +465,20 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 SpeechRequests.setEnabled(context, it); speechRequests = it
                             }
                         }
+                        SettingsSection(stringResource(R.string.settings_integrations))
+                            Card {
+                                Toggle(stringResource(R.string.quick_dictation), stringResource(R.string.quick_dictation_detail),
+                                    quickDictation, noteLines = Int.MAX_VALUE) {
+                                    QuickDictation.setEnabled(context, it); quickDictation = it
+                                }
+                                Rule()
+                                var speechRecognizer by remember { mutableStateOf(SpeechRecognizerLab.enabled(context)) }
+                                Toggle(stringResource(R.string.speech_recognizer),
+                                    stringResource(R.string.speech_recognizer_detail),
+                                    speechRecognizer, noteLines = Int.MAX_VALUE, default = SpeechRecognizerLab.enabledByDefault(context)) {
+                                    SpeechRecognizerLab.setEnabled(context, it); speechRecognizer = it
+                                }
+                            }
                         SettingsSection(stringResource(R.string.settings_group_voice_bar))
                         Card {
                             Toggle(stringResource(R.string.voice_bar_editing), stringResource(R.string.voice_bar_editing_detail),
@@ -496,23 +514,47 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                     }
                     Page.Grammar -> ly.anoma.hex.own.GrammarSettingsPage { open(Page.GrammarModel) }
-                    Page.Suggestions -> ly.anoma.hex.own.SuggestionsPage(typing, revision, { open(Page.Phrases) }, { open(Page.NextKey) })
+                    Page.Suggestions -> {
+                        ly.anoma.hex.own.SuggestionsPage(typing, revision, { open(Page.Phrases) }, { open(Page.NextKey) })
+                        SettingsSection(stringResource(R.string.settings_group_related))
+                        Card {
+                            Entry(stringResource(R.string.models_predict), action = { open(Page.PredictionModel) })
+                            Rule(); Entry(stringResource(Page.Words.title), stringResource(R.string.settings_suggestion_motion_note), action = { open(Page.Words) })
+                            Rule(); Entry(stringResource(Page.Clipboard.title), stringResource(R.string.clipboard_note), action = { open(Page.Clipboard) })
+                        }
+                    }
                     Page.NextKey -> ly.anoma.hex.own.NextKeyPage(typing, revision)
                     Page.Typing -> ly.anoma.hex.own.CorrectionsPage(typing, revision)
-                    Page.Accuracy -> ly.anoma.hex.own.AccuracyPage(typing, revision)
+                    Page.Accuracy -> {
+                        ly.anoma.hex.own.AccuracyPage(typing, revision)
+                        SettingsSection(stringResource(R.string.settings_group_related))
+                        Card { Entry(stringResource(Page.Fit.title), stringResource(R.string.fit_page_note), action = { open(Page.Fit) })
+                            Rule(); Entry(stringResource(Page.Learning.title), stringResource(R.string.settings_learning_manage_note), action = { open(Page.Learning) }) }
+                    }
                     Page.Fit -> {
                         ly.anoma.hex.own.ThumbPage(typing, revision)
+                        Card { Entry(stringResource(Page.Learning.title), stringResource(R.string.settings_learning_manage_note), action = { open(Page.Learning) }) }
                         if (!testOnHome) PracticeCard(practice) { practice = it }
                     }
                     Page.Learning -> ly.anoma.hex.own.LearningPage(typing, revision)
-                    Page.Vocabulary -> ly.anoma.hex.own.VocabularyPage(speech, typing, words, revision) { open(it) }
+                    Page.Vocabulary -> {
+                        ly.anoma.hex.own.VocabularyPage(speech, typing, words, revision) { open(it) }
+                        Card { Entry(stringResource(Page.Learning.title), stringResource(R.string.settings_learning_manage_note), action = { open(Page.Learning) }) }
+                    }
                     Page.Templates -> ly.anoma.hex.own.TemplatePage()
                     Page.Crashes -> ly.anoma.hex.own.CrashPage()
                     Page.Backup -> ly.anoma.hex.own.BackupPage()
                     Page.SettingsFile -> ly.anoma.hex.own.SettingsFilePage()
-                    Page.Model -> ModelPage { open(Page.Language) }
+                    Page.Model -> {
+                        Card { Entry(stringResource(R.string.settings_recognition_advanced), stringResource(R.string.settings_recognition_advanced_note),
+                            value = if (fastEnglish || pickModel) stringResource(R.string.choice_on) else stringResource(R.string.choice_off), action = { open(Page.RecognitionAdvanced) }) }
+                        ModelPage { open(Page.Language) }
+                    }
                     Page.Voices -> ly.anoma.hex.own.VoicesPage()
-                    Page.Anywhere -> ly.anoma.hex.own.AnywhereSettings()
+                    Page.Anywhere -> {
+                        ly.anoma.hex.own.AnywhereSettings()
+                        Card { Entry(stringResource(R.string.settings_recorders), stringResource(R.string.settings_recorders_note), action = { open(Page.Recorders) }) }
+                    }
                     Page.DictationProcess -> ly.anoma.hex.own.DictationProcessPage()
                     Page.Dictation -> {
                         SettingsSection(stringResource(R.string.settings_group_language))
@@ -525,10 +567,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             }
                         }
                         Card {
-                            ly.anoma.hex.own.ResetEntry(R.string.settings_style, null, stringResource(style.label),
-                                style, Style.Polished, { open(Page.Styles) }, stringResource(Style.Polished.label)) { speech.style = it }
-                        }
-                        Card {
                             Toggle(stringResource(R.string.listen_for_language), stringResource(R.string.listen_for_language_detail),
                                 listenForLanguage, noteLines = Int.MAX_VALUE, default = !fastEnglish) { speech.listenForLanguage = it }
                             Rule()
@@ -539,37 +577,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 else -> R.string.settings_translate_detail
                             }), translate, enabled = translatable) { speech.translation = it }
                         }
-                        Fold(R.string.settings_group_format) {
-                            Card {
-                                Toggle(stringResource(R.string.dictation_lowercase), stringResource(R.string.dictation_lowercase_detail),
-                                    lowercase) { speech.lowercase = it }
-                                Rule(); Toggle(stringResource(R.string.dictation_format_lists), stringResource(R.string.dictation_format_lists_detail),
-                                    formatLists, default = true) { speech.formatLists = it }
-                                Rule(); Toggle(stringResource(R.string.dictation_spoken_punctuation), stringResource(R.string.dictation_spoken_punctuation_detail),
-                                    spokenPunctuation, default = true) { speech.spokenPunctuation = it }
-                                Rule(); Toggle(stringResource(R.string.dictation_end_with_period), stringResource(R.string.dictation_end_with_period_detail),
-                                    endWithPeriod, default = true) { speech.endWithPeriod = it }
-                            }
-                        }
-                        SettingsSection(stringResource(R.string.settings_group_voice_tools))
-                        Card {
-                            val enabled = remember(context, revision) { ly.anoma.hex.own.DictationProcess(context).enabled }
-                            Entry(stringResource(R.string.post_title), stringResource(R.string.settings_post_summary),
-                                value = stringResource(if (enabled) R.string.choice_on else R.string.choice_off),
-                                defaultLabel = stringResource(R.string.choice_off), action = { open(Page.DictationProcess) })
-                        }
-                        Card {
-                            var voiceEdits by remember(revision) { mutableStateOf(speech.voiceEdits) }
-                            Toggle(stringResource(R.string.voice_edit), stringResource(R.string.voice_edit_detail), voiceEdits,
-                                default = true, noteLines = Int.MAX_VALUE) { voiceEdits = it; speech.voiceEdits = it }
-                            Rule(); Toggle(stringResource(R.string.settings_clean),
-                                stringResource(if (cleanAvailable) R.string.settings_clean_detail else R.string.settings_clean_unavailable),
-                                clean, enabled = cleanAvailable, default = true) { speech.clean = it }
-                        }
-                        Card { Entry(stringResource(R.string.voice_behavior), action = { open(Page.VoiceBehavior) }) }
-                        Card { Entry(stringResource(R.string.own_live_style), stringResource(R.string.settings_live_summary), action = { open(Page.Live) }) }
-                        Card { Entry(stringResource(R.string.read_aloud), stringResource(R.string.voices_note), action = { open(Page.Voices) }) }
-                        SettingsSection(stringResource(R.string.settings_group_recognition))
+                        SettingsSection(stringResource(R.string.settings_writing_processing))
                         Card {
                             Entry(stringResource(R.string.own_model), value = own(Page.Model), action = { open(Page.Model) },
                                 defaultLabel = stringResource(R.string.models_auto))
@@ -580,7 +588,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     if (action != null) download else null)
                             }
                             // Not while Automatic chooses among several languages: those dictations all use today's model.
-                            // Chosen for this phone (Labs › Pick the English model for this phone), the line says what is
+                            // Chosen for this phone (Dictation › Model › Advanced recognition), the line says what is
                             // true now: waiting for Wi-Fi, downloading, stopped, or in use.
                             val size = ModelStore.english.megabytes
                             val fastInUse = ly.anoma.hex.own.speechRoute(speech).active == stringResource(R.string.model_fast)
@@ -591,16 +599,92 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 is ModelStore.State.Retry -> stringResource(R.string.fast_english_chosen_problem, stringResource(fastEnglishProblem(english.problem)))
                                 ModelStore.State.Available -> null
                             } else if (english == ModelStore.State.Ready) stringResource(R.string.fast_english_in_use) else null
-                            if (line != null) { Rule(); Entry(line, action = { open(Page.Labs) }, titleLines = 3) }
+                            if (line != null) { Rule(); Entry(line, action = { open(Page.RecognitionAdvanced) }, titleLines = 3) }
                         }
-                        SettingsSection(stringResource(R.string.settings_group_context))
+                        Card {
+                            Entry(stringResource(R.string.settings_output), stringResource(R.string.settings_output_note),
+                                value = stringResource(style.label), action = { open(Page.DictationOutput) })
+                            Rule()
+                            val enabled = remember(context,revision) { ly.anoma.hex.own.DictationProcess(context).enabled }
+                            Entry(stringResource(R.string.post_title), stringResource(R.string.settings_post_summary),
+                                value = stringResource(if(enabled) R.string.choice_on else R.string.choice_off), action = { open(Page.DictationProcess) })
+                        }
+                        SettingsSection(stringResource(R.string.settings_recording_presence))
+                        Card {
+                            val moves = ly.anoma.hex.own.Moves.of(context)
+                            val layout = if(moves.slimVoice) R.string.voice_compact else if(moves.expandedVoice) R.string.voice_expanded else R.string.voice_standard
+                            Entry(stringResource(R.string.settings_voice_appearance), stringResource(R.string.settings_voice_appearance_note), value = stringResource(layout), action = { open(Page.Scene) })
+                            Rule(); Entry(stringResource(R.string.settings_floating_appearance), stringResource(R.string.settings_floating_appearance_note),
+                                value = stringResource(if(moves.floatingVoice) R.string.choice_on else R.string.choice_off), action = { open(Page.FloatingAppearance) })
+                            Rule(); Entry(stringResource(R.string.voice_behavior), action = { open(Page.VoiceBehavior) })
+                        }
+                        SettingsSection(stringResource(R.string.settings_group_related))
+                        Card {
+                            Entry(stringResource(R.string.settings_context), stringResource(R.string.settings_context_note), action = { open(Page.DictationContext) })
+                            Rule(); Entry(stringResource(R.string.read_aloud), stringResource(R.string.voices_note), action = { open(Page.Voices) })
+                            Rule(); Entry(stringResource(R.string.settings_recorders), stringResource(R.string.settings_recorders_note), action = { open(Page.Recorders) })
+                        }
+                    }
+                    Page.DictationOutput -> {
+                        SettingsSection(stringResource(R.string.settings_group_output_text))
+                        Card {
+                            ly.anoma.hex.own.ResetEntry(R.string.settings_style, null, stringResource(style.label),
+                                style, Style.Polished, { open(Page.Styles) }, stringResource(Style.Polished.label)) { speech.style = it }
+                        }
+                        Card {
+                            var voiceEdits by remember(revision) { mutableStateOf(speech.voiceEdits) }
+                            Toggle(stringResource(R.string.voice_edit), stringResource(R.string.voice_edit_detail), voiceEdits,
+                                default = true, noteLines = Int.MAX_VALUE) { voiceEdits = it; speech.voiceEdits = it }
+                            Rule(); Toggle(stringResource(R.string.settings_clean),
+                                stringResource(if (cleanAvailable) R.string.settings_clean_detail else R.string.settings_clean_unavailable),
+                                clean, enabled = cleanAvailable, default = true) { speech.clean = it }
+                        }
+                        Card {
+                            Toggle(stringResource(R.string.dictation_lowercase), stringResource(R.string.dictation_lowercase_detail),
+                                lowercase) { speech.lowercase = it }
+                            Rule(); Toggle(stringResource(R.string.dictation_format_lists), stringResource(R.string.dictation_format_lists_detail),
+                                formatLists, default = true) { speech.formatLists = it }
+                            Rule(); Toggle(stringResource(R.string.dictation_spoken_punctuation), stringResource(R.string.dictation_spoken_punctuation_detail),
+                                spokenPunctuation, default = true) { speech.spokenPunctuation = it }
+                            Rule(); Toggle(stringResource(R.string.dictation_end_with_period), stringResource(R.string.dictation_end_with_period_detail),
+                                endWithPeriod, default = true) { speech.endWithPeriod = it }
+                        }
+                        SettingsSection(stringResource(R.string.settings_group_output_signature))
+                        Card {
+                                Toggle(stringResource(R.string.signature), stringResource(R.string.signature_detail),
+                                    signature) { speech.signature = it }
+                                if (signature) {
+                                    Rule()
+                                    val ink = colorResource(R.color.ink)
+                                    val problem = Signature.textProblem(signatureDraft)
+                                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        BasicTextField(value = signatureDraft, onValueChange = {
+                                            signatureDraft = it
+                                            // An invalid draft never replaces the saved line.
+                                            if (Signature.textProblem(it) == null) speech.signatureText = it.trim()
+                                        }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                                            textStyle = TextStyle(color = ink, fontFamily = inter, fontSize = 16.sp),
+                                            cursorBrush = SolidColor(ink), decorationBox = { field ->
+                                                Box { if (signatureDraft.isEmpty()) Label(Signature.DEFAULT_TEXT, muted = true); field() }
+                                            })
+                                        if (problem != null) Label(stringResource(when (problem) {
+                                            Signature.Problem.Line -> R.string.signature_one_line
+                                            Signature.Problem.Length -> R.string.signature_too_long
+                                        }), size = 13, muted = true)
+                                    }
+                                    Rule()
+                                    Toggle(stringResource(R.string.signature_same_line), "Append the signature after the last word instead of starting a new line.",
+                                        signatureSameLine) { speech.signatureSameLine = it }
+                                }
+                            }
+                    }
+                    Page.DictationContext -> {
                         Card {
                             ly.anoma.hex.own.ScreenRows()
                             Rule(); Toggle(stringResource(R.string.field_words), stringResource(R.string.field_words_detail),
                                 fieldWords, noteLines = Int.MAX_VALUE, default = false) { speech.fieldWords = it }
                         }
-                        SettingsSection(stringResource(R.string.settings_group_recorders))
-                        ly.anoma.hex.own.RecorderLookRows(revision)
                     }
                     Page.Keyboard -> {
                         ly.anoma.hex.own.KeyboardPage(typing, revision, layout = {
@@ -611,6 +695,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     trailing = { ly.anoma.hex.own.ResetValue(stringResource(R.string.settings_keyboard_layout),
                                         savedLayout?.layoutCode.orEmpty(), "") { typing.layout = Spoken.matching(it.ifEmpty { null }) } })
                             }
+                        }, height = {
                             Card {
                                 Entry(stringResource(R.string.settings_keyboard_height),
                                     note = stringResource(R.string.height_purpose),
@@ -623,9 +708,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         if (percent != null) typing.customHeightPercent = percent
                                     } })
                             }
-                        })
+                        }, arrangement = { open(Page.KeyArrangement) })
                         if (!testOnHome) PracticeCard(practice) { practice = it }
                     }
+                    Page.KeyArrangement -> ly.anoma.hex.own.KeyArrangementPage(typing, revision)
                     Page.Privacy -> {
                         Card {
                             Toggle(stringResource(R.string.own_private), stringResource(R.string.private_note),
@@ -634,6 +720,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             }
                             Rule()
                             Entry(stringResource(R.string.keyboard_menu_clipboard), stringResource(R.string.clipboard_note), action = { open(Page.Clipboard) })
+                            Rule(); Entry(stringResource(R.string.settings_context), stringResource(R.string.settings_context_note), action = { open(Page.DictationContext) })
                         }
                         // A statement, not rows that look tappable.
                         // The promise is never cut short: it wraps, with the lock beside its first line.
@@ -644,7 +731,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         Label(stringResource(R.string.settings_privacy_detail), muted = true, size = 14, lines = Int.MAX_VALUE)
                         // What each lab keeps, one row per lab under its own name: rows with no arrow, so they read as a
                         // list, not as links. The policy, one tap below, keeps the long form.
-                        Label(stringResource(R.string.own_privacy_keeps), muted = true, size = 14, lines = Int.MAX_VALUE)
+                        Fold(R.string.settings_local_data, stringResource(R.string.own_privacy_keeps)) {
                         Card {
                             listOf(R.string.learn_fixes to R.string.settings_privacy_lab_fixes,
                                 R.string.adaptive_touch to R.string.settings_privacy_lab_touch,
@@ -659,6 +746,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Entry(stringResource(name), stringResource(keeps), titleLines = Int.MAX_VALUE, noteLines = Int.MAX_VALUE)
                             }
                         }
+                        }
                         Label(stringResource(R.string.settings_privacy_speech_requests), muted = true, size = 14, lines = Int.MAX_VALUE)
                         Label(stringResource(R.string.settings_privacy_speech_recognizer), muted = true, size = 14, lines = Int.MAX_VALUE)
                         Label(stringResource(R.string.settings_privacy_feedback), muted = true, size = 14, lines = Int.MAX_VALUE)
@@ -667,7 +755,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Label(it, muted = true, size = 14, lines = Int.MAX_VALUE)
                         }
                         Card {
-                            Entry(stringResource(R.string.settings_privacy_policy), action = { open(Page.Policy) })
+                            Entry(stringResource(Page.Learning.title), stringResource(R.string.settings_learning_manage_note), action = { open(Page.Learning) })
+                            Rule(); Entry(stringResource(R.string.settings_privacy_policy), action = { open(Page.Policy) })
                             Rule(); Entry(stringResource(R.string.settings_licences), action = { open(Page.Licences) })
                         }
                     }
@@ -682,17 +771,14 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         } else WordReplacementsPage(speech, words, revision)
                     }
                     Page.WordsFile -> WordsFilePage(speech, words, revision)
-                    Page.Labs -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Label(stringResource(R.string.labs_dictation), muted = true, size = 14,
-                                mod = Modifier.padding(start = 16.dp))
+                    Page.RecognitionAdvanced -> {
                             Card {
                                 val size = ModelStore.english.megabytes
                                                 // Its line says what the download is and what stays as it was, and is never cut off, however
                                 // large the font.
                                 fun toggleEnglish(it: Boolean) {
                                     speech.fastEnglish = it
-                                    // Off is the person's choice: Labs › Pick the English model for this phone never turns it
+                                    // Off is the person's choice: Dictation › Model › Advanced recognition never turns it
                                     // on again.
                                     speech.fastEnglishOffByHand = ModelChoice.offByHandWhenFasterEnglishTurned(it, speech.fastEnglishOffByHand)
                                     // Off stops a download under way and drops its partial file; a finished one stays
@@ -740,49 +826,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 if (!pickModel) ly.anoma.hex.own.ConfirmAction(stringResource(R.string.forget_timings)) {
                                     ModelChoiceStore(context).clear()
                                 }
-                                Rule()
-                                Toggle(stringResource(R.string.quick_dictation), stringResource(R.string.quick_dictation_detail),
-                                    quickDictation, noteLines = Int.MAX_VALUE) {
-                                    QuickDictation.setEnabled(context, it); quickDictation = it
-                                }
-                                Rule()
-                                var speechRecognizer by remember { mutableStateOf(SpeechRecognizerLab.enabled(context)) }
-                                Toggle(stringResource(R.string.speech_recognizer),
-                                    stringResource(R.string.speech_recognizer_detail),
-                                    speechRecognizer, noteLines = Int.MAX_VALUE, default = SpeechRecognizerLab.enabledByDefault(context)) {
-                                    SpeechRecognizerLab.setEnabled(context, it); speechRecognizer = it
-                                }
                             }
-                            Label(stringResource(R.string.labs_output), muted = true, size = 14,
-                                mod = Modifier.padding(start = 16.dp))
-                            Card {
-                                Toggle(stringResource(R.string.signature), stringResource(R.string.signature_detail),
-                                    signature) { speech.signature = it }
-                                if (signature) {
-                                    Rule()
-                                    val ink = colorResource(R.color.ink)
-                                    val problem = Signature.textProblem(signatureDraft)
-                                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        BasicTextField(value = signatureDraft, onValueChange = {
-                                            signatureDraft = it
-                                            // An invalid draft never replaces the saved line.
-                                            if (Signature.textProblem(it) == null) speech.signatureText = it.trim()
-                                        }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                                            textStyle = TextStyle(color = ink, fontFamily = inter, fontSize = 16.sp),
-                                            cursorBrush = SolidColor(ink), decorationBox = { field ->
-                                                Box { if (signatureDraft.isEmpty()) Label(Signature.DEFAULT_TEXT, muted = true); field() }
-                                            })
-                                        if (problem != null) Label(stringResource(when (problem) {
-                                            Signature.Problem.Line -> R.string.signature_one_line
-                                            Signature.Problem.Length -> R.string.signature_too_long
-                                        }), size = 13, muted = true)
-                                    }
-                                    Rule()
-                                    Toggle(stringResource(R.string.signature_same_line), "Append the signature after the last word instead of starting a new line.",
-                                        signatureSameLine) { speech.signatureSameLine = it }
-                                }
-                            }
+                    }
+                    Page.Labs -> {
                             Card {
                                 Toggle(stringResource(R.string.test_keyboard_on_home), stringResource(R.string.test_keyboard_on_home_detail),
                                     testOnHome) { typing.testKeyboardOnHome = it }
@@ -796,11 +842,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                         action = { open(Page.Diagnostics) })
                                 }
                             }
-                        }
                     }
-                    // Gboard's list of heights, Normal in the middle; the keyboard changes the next time it opens. With Labs ›
-                    // Keyboard › Custom height on, a step moves its slider there, and the step at its percent is ticked.
-                    Page.Height -> Card {
+                    // Gboard's list of heights, Normal in the middle; the keyboard changes the next time it opens. With
+                    // Keyboard › Height › Custom height on, a step moves its slider there, and the step at its percent is ticked.
+                    Page.Height -> {
+                      Card {
                         if (customHeight != null) {
                             Entry(stringResource(R.string.custom_height),stringResource(R.string.custom_height_percent,customHeight))
                             Rule()
@@ -814,6 +860,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 back()
                             })
                         }
+                    }
+                      Card { CustomHeightRows(typing, revision) }
                     }
                     Page.KeyColors -> Needs(keyColors,R.string.key_colors) { Card {
                         KeyColor.entries.forEachIndexed { i, it ->

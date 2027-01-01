@@ -252,6 +252,8 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                         LookPart.Letters -> {
                 Label(stringResource(R.string.own_icons), size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 7.dp, top = 8.dp))
                 Choice(listOf(R.string.own_icons_google, R.string.app_name, R.string.own_icons_opencode), icons.ordinal) { look.icons = Icons.entries[it] }
+                Card { Entry(stringResource(R.string.phone_icons), stringResource(R.string.phone_icons_note),
+                    value = stringResource(if(phone.icons) R.string.choice_on else R.string.choice_off), action = { edit(LookPart.Phone) }) }
                 ly.anoma.hex.Fold(R.string.own_font, font.title ?: stringResource(R.string.own_phone_font)) {
                 val pick = { it: KeyFont -> SmartFont.forget(activity); look.font = it }
                 SettingTitle(R.string.own_font, font, KeyFont.Google, pick)

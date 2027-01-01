@@ -45,7 +45,7 @@ private val ROW = 56.dp
 
 /** Settings › Keyboard › Top bar: which tools stand there and in which order. The others stay in the Hex menu. */
 @Composable
-internal fun BarPage(enabled: Boolean, revision: Int, editing: () -> Unit) {
+internal fun BarPage(enabled: Boolean, revision: Int, editing: () -> Unit, arrange: () -> Unit) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
     var shoulders by remember { mutableStateOf(look.shoulders) }
@@ -54,8 +54,15 @@ internal fun BarPage(enabled: Boolean, revision: Int, editing: () -> Unit) {
             shoulders = it; look.shoulders = it
         }
         ly.anoma.hex.Rule()
-        ly.anoma.hex.Entry(stringResource(R.string.own_editing_row), action = editing)
+        ly.anoma.hex.Entry(stringResource(R.string.own_editing_row), stringResource(R.string.settings_editing_row_note),
+            value = stringResource(if(look.editing) R.string.choice_on else R.string.choice_off), action = editing)
     }
+    Card { ly.anoma.hex.Entry(stringResource(R.string.settings_bar_tools), stringResource(R.string.settings_bar_tools_note), action = arrange) }
+}
+
+@Composable
+internal fun BarToolsPage(enabled:Boolean,revision:Int) {
+    val context=LocalContext.current
     // They can be arranged in the keyboard too, also while it stands over this page.
     var tools by remember(revision) { mutableStateOf(BarTool.arranged(context)) }
     val factory = BarTool.entries.map { it to it.standing }

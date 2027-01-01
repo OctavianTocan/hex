@@ -140,8 +140,8 @@
     <!-- Hex Preview has its own copy, with its update check (src/preview/res/values): edit both. -->
     <string name="settings_privacy_detail">Hex processes speech and typing on this phone. With clipboard history on, up to five recent dictations are available in memory for one hour. Use Clear in Clipboard to remove them sooner.</string>
     <string name="settings_privacy_labs">Some labs keep something on this phone, only once you turn them on, and never send it:</string>
-    <string name="settings_privacy_lab_fixes">The word pairs you corrected after dictating. Delete what Hex learned in Reset learning removes them.</string>
-    <string name="settings_privacy_lab_touch">An average of where you tap each key. Delete what Hex learned in Reset learning removes it.</string>
+    <string name="settings_privacy_lab_fixes">The word pairs you corrected after dictating. Delete what Hex learned in Vocabulary and replacements → Reset learned data removes them.</string>
+    <string name="settings_privacy_lab_touch">An average of where you tap each key. Delete what Hex learned in Vocabulary and replacements → Reset learned data removes it.</string>
     <string name="settings_privacy_lab_fast_taps">One number for how much looser fast taps are read, tuned from the autocorrections you undo and the fixes you pick. Turn it off to pause. Tap reset and confirm to erase its tuning.</string>
     <string name="settings_privacy_lab_model">Only how long your recent dictations took to transcribe against how long you spoke, and a few counts, never words or audio. Turn it off to pause. Tap delete and confirm to erase the timings.</string>
     <string name="settings_privacy_lab_clipboard">Reads what you copy and keeps the last 20 texts, each for an hour unless you pin it, skipping text an app marks as sensitive and anything copied while a password field is open. Turning it off erases every saved clip, including pinned ones.</string>

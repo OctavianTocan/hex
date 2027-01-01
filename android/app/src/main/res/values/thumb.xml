@@ -7,6 +7,6 @@
     <string name="fit_paused">%1$s\nPaused · %2$s</string>
     <string name="fit_reset_refinement">Reset refinements</string>
     <string name="fit_reset_centres">Reset Adaptive touch</string>
-    <string name="fit_privacy">Practice and refinements stay on this phone. Turning fitting off keeps your profiles. Reset refinements keeps your practice. Delete what Hex learned in Reset learning clears practice and refinements for all profiles.</string>
+    <string name="fit_privacy">Practice and refinements stay on this phone. Turning fitting off keeps your profiles. Reset refinements keeps your practice. Delete what Hex learned in Vocabulary and replacements → Reset learned data clears practice and refinements for all profiles.</string>
     <string name="fit_delete_all">Erase learned dictation fixes, Adaptive touch, fast tap tuning, and all thumb practice and refinements? Profiles and manual layouts stay.</string>
 </resources>

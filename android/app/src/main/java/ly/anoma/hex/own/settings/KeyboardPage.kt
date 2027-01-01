@@ -51,48 +51,55 @@ import ly.anoma.hex.typing.TypingPreferences
  * (TypingPages.kt). How it looks is in Appearance, and Hex's own trials, which are off until somebody wants them, stay in Labs.
  * [layout] is Hex's rows for the layout and the height. */
 @Composable
-internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Composable () -> Unit) {
+internal fun KeyboardPage(typing: TypingPreferences, revision: Int, layout: @Composable () -> Unit,
+                          height: @Composable () -> Unit, arrangement: () -> Unit) {
+    ly.anoma.hex.SettingsSection(stringResource(R.string.own_group_layout))
+    layout()
+    Card { SecondLanguageRow(revision) }
+    ly.anoma.hex.SettingsSection(stringResource(R.string.settings_keyboard_height))
+    height()
+    ly.anoma.hex.SettingsSection(stringResource(R.string.settings_group_key_content))
+    Card {
+        Switch(R.string.number_row, R.string.number_row_detail, remember(revision) { typing.numberRow }) { typing.numberRow = it }
+        Rule(); Entry(stringResource(R.string.settings_keyboard_arrangement), stringResource(R.string.settings_keyboard_arrangement_note), action = arrangement)
+    }
+}
+
+@Composable
+internal fun KeyArrangementPage(typing: TypingPreferences, revision: Int) {
     val context = LocalContext.current
     val look = remember { KeyLook(context) }
     val profile = remember(revision) { ThumbProfiles(context).active }
-    Fold(R.string.own_group_layout, stringResource(R.string.settings_keyboard_layout), initial = true) {
-    layout()
-    Card { SecondLanguageRow(revision) }
+    ly.anoma.hex.SettingsSection(stringResource(R.string.settings_group_bar_look))
     Card {
         HoneyOption(look, profile)
         Rule(); Toggle(stringResource(R.string.split_unfolded), stringResource(R.string.split_unfolded_detail),
             typing.splitUnfolded, noteLines = Int.MAX_VALUE, default = false) { typing.splitUnfolded = it }
-        Rule(); CustomHeightRows(typing, revision)
     }
     ly.anoma.hex.SettingsSection(stringResource(R.string.settings_group_key_content))
     Card {
-        Switch(R.string.number_row, R.string.number_row_detail, remember(revision) { typing.numberRow }) { typing.numberRow = it }
-        Rule()
         Available(!look.honeycomb, stringResource(R.string.need_standard_keys)) {
             Switch(R.string.letter_symbols, R.string.letter_symbols_detail, remember(revision) { typing.letterSymbols }) { typing.letterSymbols = it }
         }
         Rule(); Switch(R.string.local_currency, R.string.local_currency_detail, remember(revision) { typing.localCurrency }) { typing.localCurrency = it }
     }
-    }
-    Fold(R.string.own_side_key, stringResource(R.string.help_side)) {
+    ly.anoma.hex.SettingsSection(stringResource(R.string.own_side_key))
     Available(!look.honeycomb, stringResource(R.string.need_standard_keys)) {
-    Label(stringResource(R.string.help_side), size = 13, muted = true)
-    val sides = listOf(SideKey.Comma, SideKey.Emoji, SideKey.Switch, SideKey.None)
-    Choice(listOf(R.string.own_side_comma, R.string.own_side_emoji, R.string.own_side_switch, R.string.own_side_none),
-        sides.indexOf(remember(revision) { look.sideKey })) { look.sideKey = sides[it] }
-    SettingTitle(R.string.own_voice_key, remember(revision) { look.voiceKey }, VoiceKey.None) { look.voiceKey = it }
-    val voice = remember(revision) { look.voiceKey }
-    Label(stringResource(R.string.help_voice), size = 13, muted = true)
-    Card { VoiceKey.entries.forEachIndexed { i, one -> if (i > 0) Rule(); Pick(stringResource(one.title), one == voice, one == VoiceKey.None) { look.voiceKey = one } } }
-    } }
-    Fold(R.string.own_one_handed, stringResource(R.string.help_hand)) {
-    Label(stringResource(R.string.help_hand),size = 13, muted = true)
-    Available(HandColumn.reachable(context), stringResource(R.string.need_small_screen)) {
-    val hands = listOf(Hand.Left, Hand.Both, Hand.Right)
-    Choice(listOf(R.string.own_hand_left, R.string.own_hand_off, R.string.own_hand_right),
-        hands.indexOf(remember(revision) { look.hand }), default = 1) { look.hand = hands[it] }
+        Label(stringResource(R.string.help_side), size = 13, muted = true)
+        val sides = listOf(SideKey.Comma, SideKey.Emoji, SideKey.Switch, SideKey.None)
+        Choice(listOf(R.string.own_side_comma, R.string.own_side_emoji, R.string.own_side_switch, R.string.own_side_none),
+            sides.indexOf(remember(revision) { look.sideKey })) { look.sideKey = sides[it] }
+        SettingTitle(R.string.own_voice_key, remember(revision) { look.voiceKey }, VoiceKey.None) { look.voiceKey = it }
+        val voice = remember(revision) { look.voiceKey }
+        Label(stringResource(R.string.help_voice), size = 13, muted = true)
+        Card { VoiceKey.entries.forEachIndexed { i, one -> if (i > 0) Rule(); Pick(stringResource(one.title), one == voice, one == VoiceKey.None) { look.voiceKey = one } } }
     }
-
+    ly.anoma.hex.SettingsSection(stringResource(R.string.own_one_handed))
+    Label(stringResource(R.string.help_hand), size = 13, muted = true)
+    Available(HandColumn.reachable(context), stringResource(R.string.need_small_screen)) {
+        val hands = listOf(Hand.Left, Hand.Both, Hand.Right)
+        Choice(listOf(R.string.own_hand_left, R.string.own_hand_off, R.string.own_hand_right),
+            hands.indexOf(remember(revision) { look.hand }), default = 1) { look.hand = hands[it] }
     }
 }
 
