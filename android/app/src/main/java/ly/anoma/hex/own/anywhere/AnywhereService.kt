@@ -95,6 +95,8 @@ class AnywhereService:Service() {
         if(action==AnywhereAction.Dictate){
             if(AnywhereLink.focused?.anywhereProtected()==true){Toast.makeText(this,R.string.anywhere_dictation_protected,Toast.LENGTH_SHORT).show();return}
             if(AnywhereLink.begin())return
+            // A present, eligible field that declined to start must not silently become detached dictation.
+            if(AnywhereLink.focused?.anywhereHasField()==true&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)return
         }
         window?.open()
         val launch=when(action){

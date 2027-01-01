@@ -674,7 +674,8 @@ class HexKeyboard : InputMethodService() {
         main.postDelayed({ if (view?.shownNotice === note) { view?.notice(null); giveBack() } else borrowed = false }, REWRITTEN_NOTICE_MS)
     }
     internal fun anywhereReady()=isInputViewShown&&currentInputConnection!=null&&engine.mayReadAloud&&!engine.exerciseField&&capture.phase==SpeechPhase.Idle&&capture.canStart&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
-    internal fun anywhereProtected()=isInputViewShown&&currentInputConnection!=null&&(!engine.mayReadAloud||engine.exerciseField)
+    internal fun anywhereHasField()=isInputViewShown&&currentInputConnection!=null
+    internal fun anywhereProtected()=anywhereHasField()&&(!engine.mayReadAloud||engine.exerciseField)
     internal fun anywhereRecording()=capture.phase!=SpeechPhase.Idle
     internal fun anywhereRefresh(){view?.refreshFloating()}
     internal fun beginSpeech(fromAnywhere:Boolean=false,command: ((String, Int) -> Unit)? = null): Boolean {

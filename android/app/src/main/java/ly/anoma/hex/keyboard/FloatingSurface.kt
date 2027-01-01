@@ -215,6 +215,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         if(textSize!=railText) {
             railText=textSize
             CompactSpeechText.apply(label,color(R.color.ink),color(R.color.sheet),textSize)
+            if(resultMode)label.ellipsize=TextUtils.TruncateAt.END
         }
         if (selected != size) {
             size = selected

@@ -7,7 +7,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import ly.anoma.hex.R
 
-/** Quick Settings: starts a meeting, and stops the one that records. Both happen in [MeetingActivity], in sight. */
+/** Quick Settings: starts a meeting, and stops the one that records. Uses the direct recorder launch when native consent is required. */
 class MeetingTile : TileService() {
     override fun onStartListening() {
         super.onStartListening()

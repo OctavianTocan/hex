@@ -11,7 +11,7 @@ import ly.anoma.hex.keyboard.hexClip
 /** An in-memory result owned by the explicit dock, not a text editor. Copy is always a separate user action. */
 internal class AnywhereSpeechResult(private val context:Context,private val main:Handler,private val close:()->Unit){
     private var original="";private var raw="";private var processed:String?=null;private var choice=0
-    private var pending=false;private var caption:Int?=null;private var painted:Triple<String,String,Boolean>?=null
+    private var pending=false;private var painted:Triple<String,String,Boolean>?=null
     private val expire=Runnable{close()}
     private var window:AnywhereSpeechWindow?=null
     val active get()=original.isNotBlank()
@@ -21,7 +21,7 @@ internal class AnywhereSpeechResult(private val context:Context,private val main
         this.original=original;this.raw=raw;pending=processing
         main.postDelayed(expire,120_000L);return !showNow||display()
     }
-    fun processed(value:String?,reason:Int?=null){pending=false;processed=value?.takeIf{it.isNotBlank()};caption=reason;choice=0;if(reason!=null)Toast.makeText(context,reason,Toast.LENGTH_LONG).show();display()}
+    fun processed(value:String?,reason:Int?=null){pending=false;processed=value?.takeIf{it.isNotBlank()};choice=0;if(reason!=null)Toast.makeText(context,reason,Toast.LENGTH_LONG).show();display()}
     private fun selections()=buildList{add(R.string.post_original to original);processed?.let{add(R.string.post_result to it)};if(raw.isNotBlank()&&raw!=original)add(R.string.post_recognized to raw)}
     fun display():Boolean{
         if(!active)return false
@@ -34,7 +34,7 @@ internal class AnywhereSpeechResult(private val context:Context,private val main
         if(state!=painted||!control.showing){control.view.result(text,status,entries.size>1);painted=state}
         return control.showing||control.open()
     }
-    private fun next(){if(!active)return;choice=(choice+1)%selections().size;caption=null;display()}
+    private fun next(){if(!active)return;choice=(choice+1)%selections().size;display()}
     fun copy(){
         if(!active||locked())return
         val text=selections()[choice.coerceIn(selections().indices)].second
@@ -44,5 +44,5 @@ internal class AnywhereSpeechResult(private val context:Context,private val main
     }
     fun hide(){window?.close();window=null;painted=null}
     fun reload(){window?.reload();display()}
-    fun retire(){main.removeCallbacks(expire);window?.close();window=null;original="";raw="";processed=null;choice=0;pending=false;caption=null;painted=null}
+    fun retire(){main.removeCallbacks(expire);window?.close();window=null;original="";raw="";processed=null;choice=0;pending=false;painted=null}
 }

@@ -7,7 +7,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import ly.anoma.hex.R
 
-/** Quick Settings: starts an annotation from any app, also where no keyboard is open, and stops it. Both happen in [AnnotateActivity]. */
+/** Quick Settings: starts an annotation from any app, also where no keyboard is open, and stops it. Uses the direct recorder launch when native consent is required. */
 class AnnotateTile : TileService() {
     override fun onStartListening() {
         super.onStartListening()
