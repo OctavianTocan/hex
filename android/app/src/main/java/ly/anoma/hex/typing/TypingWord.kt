@@ -1018,7 +1018,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             "zum zur vom beim ins ans").split(' ').toSet()
         // Hosts give a window of the text: compare its last 64 characters once both are that long.
         private fun sameText(a: String, b: String) =
-            if (a.length >= 64 && b.length >= 64) a.takeLast(64) == b.takeLast(64) else a == b
+            if (a.length >= 64 && b.length >= 64) a.regionMatches(a.length - 64, b, b.length - 64, 64) else a == b
         // `target` cased as `typed` was: all capitals, or a capital first letter unless `target` has internal capitals ("iPhone").
         private fun matchCase(typed: String, target: String) = when {
             typed.length >= 2 && typed.all { it.isUpperCase() } -> target.uppercase(Locale.ROOT)
@@ -1033,8 +1033,17 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
          * a word typed with ’ completes and corrects as the same word typed with '. */
         internal fun lookup(text: String) = text.replace('\u2019', '\'')
         // The word before the cursor, lowercase; an elided one without its apostrophe ("l'" as "l").
-        fun previousWord(before: String) = before.trimEnd().takeLastWhile { it.isLetter() || it == '\'' || it == '\u2019' }
-            .lowercase(Locale.ROOT).replace('\u2019', '\'').trimEnd('\'')
+        fun previousWord(before: String): String {
+            var end = before.length
+            while (end > 0 && before[end - 1].isWhitespace()) end--
+            var start = end
+            while (start > 0) {
+                val c = before[start - 1]
+                if (!c.isLetter() && c != '\'' && c != '\u2019') break
+                start--
+            }
+            return before.substring(start, end).lowercase(Locale.ROOT).replace('\u2019', '\'').trimEnd('\'')
+        }
         // The remainder of an elision must be one of the model's reasonably common words: its unigram
         // cost in eighths of a nat at most this. "uva" (93) and "insalata" (98) fit; the junk report's
         // "om" (99), "ae" (100), "ol" (104) and the rest (114 to 120) do not.
