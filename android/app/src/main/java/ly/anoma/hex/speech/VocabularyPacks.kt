@@ -75,7 +75,7 @@ internal object VocabularyPacks {
      * can offer a technical term, more strongly when the preceding text names that subject. No pack term is made
      * an automatic typing replacement; an explicitly saved personal word still takes precedence. */
     class TypingTerms(packs: List<Pack>, known: (String)->Boolean = { false }) {
-        private class Term(val text:String,val near:Set<String>)
+        private class Term(val text:String,val near:Set<String>,val packId:String)
         private val entries = java.util.TreeMap<String,MutableList<Term>>()
         init {
             for(pack in packs.sortedBy { it.id }) for(term in pack.terms){
@@ -84,10 +84,13 @@ internal object VocabularyPacks {
                     term.any { !it.isLetter() && it!='\'' }) continue
                 val lower=key(term)
                 if(known(lower))continue
-                entries.getOrPut(lower){ArrayList()}.add(Term(term,pack.near))
+                entries.getOrPut(lower){ArrayList()}.add(Term(term,pack.near,pack.id))
             }
         }
         val size get()=entries.size
+        /** Fixed pack IDs for an actually displayed pack term. Multiple packs can contain it;
+         * attribution is membership, never a guess at which subject caused a correction. */
+        fun sourcePacks(term:String):List<String> = entries[key(term)].orEmpty().filter{it.text.equals(term,true)}.map{it.packId}.distinct().take(12)
         private fun around(context:String):Set<String>{
             // Same normalized words, without making a joined string only to
             // split it apart again. Preserve the empty-key case of split.

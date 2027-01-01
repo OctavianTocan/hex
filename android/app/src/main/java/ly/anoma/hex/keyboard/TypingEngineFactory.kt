@@ -19,7 +19,7 @@ import ly.anoma.hex.typing.TypingModel
 /** Wire the engine once per IME. Preference and language callbacks read current values on each use. */
 internal fun HexKeyboard.createTypingEngine(
     words: Executor,
-    learnWord: (String, String) -> Unit,
+    learnWord: (String, String, ly.anoma.hex.own.TypingStats.LearnOrigin?) -> Unit,
     swipeUnavailable: () -> Unit,
 ): KeyboardEngine {
     /** Labs › Learn from my fixes: the word pairs, their counts and when each was last made, and the
@@ -45,7 +45,7 @@ internal fun HexKeyboard.createTypingEngine(
         },
         fastTaps = { if (feedback.fastTaps) FastTaps(feedback.fastTapsGain) { feedback.fastTapsGain = it } else null },
         swipeUnavailable = swipeUnavailable,
-        learnWord = learnWord,
+        learnMeasured = learnWord,
         secondLanguage = { TwoLanguages.second(this, typingLanguage) },
         privately = { PrivateTyping.on(this) },
         wholeSentence = { SentenceCheck.on(this) },

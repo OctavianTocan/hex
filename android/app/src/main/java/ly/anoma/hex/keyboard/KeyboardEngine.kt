@@ -65,6 +65,7 @@ internal class KeyboardEngine(
     private val fastTaps: () -> FastTaps? = { null },
     /** Labs › Keyboard › Learn new words: adds a spelling (and its model's language) to Android's personal dictionary. */
     private val learnWord: ((String, String) -> Unit)? = null,
+    private val learnMeasured: ((String, String, TypingStats.LearnOrigin?) -> Unit)? = null,
     /** The other language these keys type, or null (own/keyboard/TwoLanguages.kt). */
     private val secondLanguage: () -> String? = { null },
     /** Nothing may be learned now, whatever the field says (own/keyboard/Typing.kt). */
@@ -192,6 +193,8 @@ internal class KeyboardEngine(
         val trailing: String = " ",
         val caret: Int = -1,
         val episode:Long=ly.anoma.hex.own.KeyboardStats.id(),
+        val traceSource:String?=null,
+        val detailToken:TypingStats.DetailConsent?=null,
     ) {
         val committed get() = replacement + trailing
     }
@@ -375,16 +378,30 @@ internal class KeyboardEngine(
         }
     }
 
-    /** [typed] and [meant] only say what kind of slip it was ([Slip]); neither is kept. */
-    private fun trace(reason: Reason, typed: String? = null, meant: String? = null, language: String? = null, episode:Long=0, origin:String?=null, details:Map<String,Int> = emptyMap()) {
+    /** Ordinary diagnostic history remains text-free. Only the distinct, explicitly enabled local
+     * detail history receives a bounded correction span or the actual displayed candidates. */
+    private fun packSources(item:Suggestion):List<String> {
+        if(!item.pack)return emptyList()
+        val w=word
+        return listOfNotNull(w,w?.twin).flatMap{it.decoder.packTerms?.sourcePacks(item.text).orEmpty()}.distinct().take(12)
+    }
+    private fun diagnosticShown() = if(lastShown.isNotEmpty())lastShown else diagnosticStrip
+    private fun shownForDetail():List<TypingStats.Offered> = diagnosticShown().mapIndexedNotNull{index,item->
+        if(item==null||item.kind==Suggestion.Kind.Emoji||item.kind==Suggestion.Kind.Fix&&(word?.shortcut==true||word?.twin?.shortcut==true))null else TypingStats.Offered(index+1,item.kind.name,item.pack,item.text,
+            lastProposal.indexOfFirst{it.kind==item.kind&&sameSpelling(it.text,item.text)}.takeIf{it>=0}?.plus(1),packSources(item))
+    }
+    private fun trace(reason: Reason, typed: String? = null, meant: String? = null, language: String? = null, episode:Long=0, origin:String?=null, details:Map<String,Int> = emptyMap(),showCandidates:Boolean=false,
+        detailToken:TypingStats.DetailConsent?=TypingStats.detailConsent,detailSource:String?=origin) {
         if ((!CorrectionTrace.active && !TypingStats.enabled) || !measureField()) return
         val settings = predictionSettings()
         if (CorrectionTrace.active) CorrectionTrace.record(reason, settings,
             if (typed != null && meant != null) Slip.of(typed, meant) else null, language,episode,origin,details)
-        TypingStats.correction(reason,language,origin,settings.packCount,typed,meant)
+        TypingStats.correction(reason,language,origin,settings.packCount,typed,meant,details)
+        if(detailToken!=null&&episode>0)TypingStats.detail(detailToken,reason.name,language,detailSource,settings.packCount,KeyboardStats.episode(episode),
+            typed,meant,if(showCandidates)shownForDetail()else emptyList(),details)
     }
 
-    private fun opportunity(language:String, candidate:Boolean, source:String):Long {
+    private fun opportunity(language:String, original:String, candidate:Correction?, source:String):Long {
         if((!CorrectionTrace.active&&!TypingStats.enabled)||!measureField())return 0
         val id=ly.anoma.hex.own.KeyboardStats.id()
         val gap=word?.let{w->w.twin?.let{twin->kotlin.math.abs(w.fit(false,false)-twin.fit(false,false))}}
@@ -396,8 +413,8 @@ internal class KeyboardEngine(
             "visibleOptions" to lastShown.count{it!=null&&it.kind!=Suggestion.Kind.Typed&&it.kind!=Suggestion.Kind.Emoji},
             "visiblePackOptions" to lastShown.count{it?.pack==true},"languageConfidence" to confidence,"wordScoreBucket" to scoreBucket,
             "providerEntries" to (word?.decoder?.personal?.providerCount?:-1))
-        trace(Reason.DECODER_OPPORTUNITY,language=language,episode=id,origin=source,details=counts)
-        if(candidate)trace(Reason.DECODER_CANDIDATE,language=language,episode=id,origin=source,details=counts)
+        trace(Reason.DECODER_OPPORTUNITY,typed=original,language=language,episode=id,origin=source,details=counts,showCandidates=true)
+        if(candidate!=null)trace(Reason.DECODER_CANDIDATE,candidate.original,candidate.replacement,language,id,source,counts)
         return id
     }
 
@@ -594,14 +611,16 @@ internal class KeyboardEngine(
     fun personalWordsChanged() { for (decoder in models.values) loadPersonal(decoder) }
     private fun loadPersonal(decoder: SpatialDecoder) {
         if(readPersonal==null&&readPacks==null)return
-        val session=ly.anoma.hex.own.KeyboardStats.consent.takeIf{measureField()}
+        val eligible=measureField()
+        val session=ly.anoma.hex.own.KeyboardStats.consent.takeIf{eligible}
+        val stats=TypingStats.consent.takeIf{eligible}
         val began=ly.anoma.hex.own.KeyboardStats.now()
         background.execute { guard("dictionary", Unit) {
             decoder.personal = readPersonal?.invoke(decoder.model)
             decoder.packTerms = readPacks?.invoke(decoder.model)
             val heap=Runtime.getRuntime().let{(it.totalMemory()-it.freeMemory())/1048576}
             ly.anoma.hex.own.KeyboardStats.event(session,"Typing dictionary","lexicon",if((decoder.personal?.providerCount?:-1)>=0)"loaded" else "provider_unavailable",
-                ly.anoma.hex.own.KeyboardStats.now()-began,decoder.model.language,details=mapOf("providerEntries" to (decoder.personal?.providerCount?.toLong()?:-1),"packCandidates" to (decoder.packTerms?.size?.toLong()?:0),"javaHeapMiB" to heap))
+                ly.anoma.hex.own.KeyboardStats.now()-began,decoder.model.language,details=mapOf("providerEntries" to (decoder.personal?.providerCount?.toLong()?:-1),"packCandidates" to (decoder.packTerms?.size?.toLong()?:0),"javaHeapMiB" to heap),statsToken=stats)
         } }
     }
 
@@ -995,12 +1014,16 @@ internal class KeyboardEngine(
 
     /** The word being typed's strip, its words kept in their slots ([SteadyStrip]). */
     private var lastShown:List<Suggestion?> = emptyList()
+    private var lastProposal:List<Suggestion> = emptyList()
+    private var diagnosticStrip:List<Suggestion?> = emptyList()
     private fun showWord(token: String, slots: List<Suggestion>, typed: Suggestion?, early: Boolean = false) {
         instead = null
         if (!correctingField || secure || keyEventEditor || exactField) { showStrip(emptyList()); return }
         offers.current = null
         showNextKey()
         lastShown=steady.arrange(token,slots,typed,early)
+        diagnosticStrip=emptyList()
+        lastProposal=if(TypingStats.detailsEnabled&&measureField())slots else emptyList()
         surface?.shown(lastShown,token)
     }
     // A word often publishes several suggestion passes. Those passes are not new keystrokes.
@@ -1091,7 +1114,13 @@ internal class KeyboardEngine(
     }
     /** Any other strip (next words, a swipe's, nothing): the next word's strip is laid out afresh. */
     private fun showStrip(slots: List<Suggestion>, measurement: StripMeasurement? = null) {
-        lastShown=emptyList()
+        lastShown=emptyList();lastProposal=emptyList();diagnosticStrip=emptyList()
+        // This is the same placement KeyboardSurface.suggestions draws; do not alter the
+        // actual steady strip or retain a second copy in fields where measurement is forbidden.
+        if(slots.isNotEmpty()&&(TypingStats.enabled||CorrectionTrace.active)&&measureField()){
+            diagnosticStrip=Suggestion.place(slots)
+            if(TypingStats.detailsEnabled)lastProposal=slots
+        }
         forgetNextKey()
         liveSpelling = null
         offers.current = measurement
@@ -1444,7 +1473,7 @@ internal class KeyboardEngine(
             val next = found.getOrNull(i + 1)?.takeIf { text.substring(one.range.last + 1, it.range.first).isBlank() }?.value
             val (language, fix) = mend(w, one.value, text.substring(0, one.range.first), next) ?: continue
             fixes += one.range to fix
-            undos += Undo(language, one.value, fix, trailing = "")
+            undos += Undo(language, one.value, fix, trailing = "",traceSource="sentence",detailToken=TypingStats.detailConsent?.takeIf{measureField()})
         }
         if (fixes.isEmpty()) return
         val start = fixes.first().first.first
@@ -1462,7 +1491,7 @@ internal class KeyboardEngine(
             append(text, at, text.length)
         }
         if (!swap(old, new)) return
-        for (fix in undos) trace(Reason.SENTENCE_CORRECTED, fix.original, fix.replacement, fix.language,fix.episode,"sentence")
+        for (fix in undos) trace(Reason.SENTENCE_CORRECTED, fix.original, fix.replacement, fix.language,fix.episode,"sentence",detailToken=fix.detailToken)
         val base = if (selStart >= 0 && selStart == selEnd) selStart - new.length else -1
         if (learnsTyping) for ((i, fix) in undos.withIndex()) {
             fixed(fix, text.substring(0, start) + new.substring(0, places[i].first))
@@ -1524,7 +1553,7 @@ internal class KeyboardEngine(
         for (fix in last.fixes) {
             // Once, as after any correction: the full stop may have been the mistake.
             if (learnsTyping) feedback.undo(fix.language, fix.original, fix.replacement)
-            trace(Reason.SENTENCE_UNDONE, fix.original, fix.replacement, fix.language,fix.episode)
+            trace(Reason.SENTENCE_UNDONE, fix.original, fix.replacement, fix.language,fix.episode,fix.traceSource,detailToken=fix.detailToken)
             leaveAlone(fix.original); corrected.removeAll { it.first == fix }
             habitsOf(fix.replacement)?.unslipped(plain(fix.original), plain(fix.replacement))
         }
@@ -2246,12 +2275,14 @@ internal class KeyboardEngine(
         }
         val w = word ?: return false
         if (pickSwiped(text)) return false
-        val rank=lastShown.indexOfFirst{it!=null&&sameSpelling(it.text,text)}
-        val displayed=lastShown.getOrNull(rank)
+        val visible=diagnosticShown()
+        val rank=visible.indexOfFirst{it!=null&&sameSpelling(it.text,text)}
+        val displayed=visible.getOrNull(rank)
         val pickEpisode=if(displayed!=null&&(CorrectionTrace.active||TypingStats.enabled)&&measureField())ly.anoma.hex.own.KeyboardStats.id()else 0L
-        val pickSource=when{displayed?.pack==true->"pack";displayed?.kind==Suggestion.Kind.Typed->"literal";displayed?.kind==Suggestion.Kind.Fix->"decoder_fix";else->"suggestion"}
-        val pickDetails=if(rank>=0)mapOf("rank" to rank+1,"visibleOptions" to lastShown.count{it!=null})else emptyMap()
-        if(pickEpisode>0)trace(Reason.PICK_OPPORTUNITY,language=w.decoder.model.language,episode=pickEpisode,origin=pickSource,details=pickDetails)
+        val pickSource=when{displayed?.pack==true->"pack";displayed?.kind==Suggestion.Kind.Typed->"literal";displayed?.kind==Suggestion.Kind.Fix->"decoder_fix";displayed?.kind==Suggestion.Kind.Next->"next_word";else->"suggestion"}
+        val exactPickSource=if(displayed?.kind==Suggestion.Kind.Fix&&(w.shortcut||w.twin?.shortcut==true))"shortcut" else pickSource
+        val pickDetails=if(rank>=0)mapOf("rank" to rank+1,"visibleOptions" to visible.count{it!=null})else emptyMap()
+        if(pickEpisode>0)trace(Reason.PICK_OPPORTUNITY,w.token,text,w.decoder.model.language,pickEpisode,pickSource,pickDetails,showCandidates=true,detailSource=exactPickSource)
         edited()
         if (secure || (symbols && w.token.isEmpty())) return false
         val old = w.token
@@ -2289,8 +2320,11 @@ internal class KeyboardEngine(
         } else if (!replace(old, inserted)) return false
         noteWord(committed)
         if(pickEpisode>0){
-            trace(Reason.PICK_ACCEPTED,language=w.decoder.model.language,episode=pickEpisode,origin=pickSource,details=pickDetails)
-            if(displayed?.pack==true)trace(Reason.PACK_PICK,language=w.decoder.model.language,episode=pickEpisode,origin="pack",details=pickDetails)
+            trace(Reason.PICK_ACCEPTED,old,committed,w.decoder.model.language,pickEpisode,pickSource,pickDetails,detailSource=exactPickSource)
+            if(displayed?.pack==true){
+                trace(Reason.PACK_PICK,old,committed,w.decoder.model.language,pickEpisode,"pack",pickDetails)
+                if(measureField()&&TypingStats.enabled)TypingStats.packSelection(packSources(displayed),TypingStats.consent)
+            }
         }
         // Adaptive touch: a pick of the same length teaches the letters it changed, and tapping what was typed over the
         // fix space would make teaches all of them.
@@ -2349,13 +2383,27 @@ internal class KeyboardEngine(
      * password, URL or incognito field, nor a stand-in's keys. */
     private fun learn(w: TypingWord, typed: String, before: String) {
         val wanted = feedback.learnWords
-        val add = learnWord ?: return
-        if (!LearnedWords.allowed(wanted, secure, exactField, keyEventEditor, learnsTyping, w.standIn)) return
+        if(learnWord==null&&learnMeasured==null)return
+        if (!LearnedWords.allowed(wanted, secure, exactField, keyEventEditor, learnsTyping, w.standIn)) {
+            // In an eligible normal field only, explain why the preference/layout did not learn.
+            // Never record an event when the field itself disallows measurement.
+            if(!wanted||w.standIn)measureLearning(w.decoder.model.language,if(!wanted)"disabled" else "stand_in",null,null)
+            return
+        }
         val decision=LearnedWords.inspect(typed,before,{w.decoder.model.code(it)!=0},{w.knows(it)||w.twin?.knows(it)==true},
             blocked={w.decoder.model.neverSuggest.blocks(it,false,-1)})
-        if(measureField())ly.anoma.hex.own.KeyboardStats.event(ly.anoma.hex.own.KeyboardStats.consent,"Typing learning eligibility","kept word",decision.reason.name.lowercase(),language=w.decoder.model.language)
+        val measure=measureLearning(w.decoder.model.language,decision.reason.name.lowercase(),typed,decision.spelling)
         val spelling=decision.spelling?:return
-        add(spelling,w.decoder.model.language)
+        if(learnMeasured!=null)learnMeasured.invoke(spelling,w.decoder.model.language,measure) else learnWord?.invoke(spelling,w.decoder.model.language)
+    }
+
+    private fun measureLearning(language:String,outcome:String,typed:String?,spelling:String?):TypingStats.LearnOrigin? {
+        if(!measureField()||!TypingStats.enabled&&KeyboardStats.consent==null)return null
+        val stats=TypingStats.consent;val detail=TypingStats.detailConsent
+        val episode=KeyboardStats.id();val packs=if(detail!=null)predictionSettings().packCount else 0
+        KeyboardStats.event(KeyboardStats.consent,"Typing learning eligibility","kept word",outcome,language=language,id=episode,statsToken=stats)
+        if(detail!=null)TypingStats.detail(detail,"learning_$outcome",language,"kept_word",packs,KeyboardStats.episode(episode),typed,spelling)
+        return TypingStats.LearnOrigin(stats,detail,episode,packs)
     }
 
     /** A word a pick, autocorrection or swipe commits: with Labs › Keyboard › Smart quotes on, its
@@ -2467,15 +2515,15 @@ internal class KeyboardEngine(
                 val late = if (tapped == null) lateFix(w, b) else null
                 val fix = tapped ?: late?.second
                 val source=if(late!=null)"late_context" else by.correctionSource
-                val episode=opportunity(late?.first?:lang,fix!=null,source)
+                val episode=opportunity(late?.first?:lang,w.token,fix,source)
                 if (fix != null && replace(fix.original, fix.replacement + " ")) {
                     cancelChip()
                     val tongue = late?.first ?: lang
-                    undo = Undo(tongue, fix.original, fix.replacement, speed, caret = selStart,episode=episode).also { fixed(it, b.dropLast(fix.original.length)) }
+                    undo = Undo(tongue, fix.original, fix.replacement, speed, caret = selStart,episode=episode,traceSource=source,detailToken=TypingStats.detailConsent?.takeIf{measureField()}).also { fixed(it, b.dropLast(fix.original.length)) }
                     if (expectedCaret >= 0) recordExpectedCaret(expectedCaret + fix.replacement.length + 1 - fix.original.length)
                     if (late == null) teachEnd(b, fix) else adaptive?.forget()
                     w.reset()
-                    trace(Reason.CORRECTION_ON_SPACE, fix.original, fix.replacement, tongue,undo?.episode?:0,source)
+                    trace(Reason.CORRECTION_ON_SPACE, fix.original, fix.replacement, tongue,undo?.episode?:0,source,detailToken=undo?.detailToken)
                     afterSpace(now, deliberate, advanceBefore(b, fix.original.length, fix.replacement + " "),fix.replacement)
                     undo?.let(::underline)
                     if (feedback.marksTakeFixSpace) anchors.fixedAnchor = anchors.spaceAnchor
@@ -2643,18 +2691,18 @@ internal class KeyboardEngine(
                 val late = if (tapped == null && value[0] !in ".!?") lateFix(w, text) else null
                 val fix = tapped ?: late?.second
                 val source=if(late!=null)"late_context" else by.correctionSource
-                val episode=opportunity(late?.first?:lang,fix!=null,source)
+                val episode=opportunity(late?.first?:lang,w.token,fix,source)
                 if (fix != null && replace(fix.original, fix.replacement + put)) {
                     cancelChip()
                     val caretBase = if (expectedCaret >= 0) expectedCaret else selStart
                     if (late == null) teachEnd(text, fix) else adaptive?.forget()
                     w.reset()
                     val tongue = late?.first ?: lang
-                    undo = Undo(tongue, fix.original, fix.replacement, speed, trailing = put, caret = selStart,episode=episode).also { fixed(it, text.dropLast(fix.original.length)) }
+                    undo = Undo(tongue, fix.original, fix.replacement, speed, trailing = put, caret = selStart,episode=episode,traceSource=source,detailToken=TypingStats.detailConsent?.takeIf{measureField()}).also { fixed(it, text.dropLast(fix.original.length)) }
                     if (caretBase >= 0) recordExpectedCaret(caretBase + fix.replacement.length + put.length - fix.original.length)
                     val after = advanceBefore(text, fix.original.length, fix.replacement + put)
                     noteTypingKey();noteWord(fix.replacement)
-                    trace(Reason.CORRECTION_ON_MARK, fix.original, fix.replacement, tongue,undo?.episode?:0,source)
+                    trace(Reason.CORRECTION_ON_MARK, fix.original, fix.replacement, tongue,undo?.episode?:0,source,detailToken=undo?.detailToken)
                     rememberMark(after)
                     wordEnded(after)
                     showPredictions(after)
@@ -3108,7 +3156,7 @@ internal class KeyboardEngine(
     private fun revert(last: Undo): Boolean {
         val b = before()
         if (last.caret < 0 || last.caret != selStart || !endsWith(last.committed) || !replace(last.committed, last.original)) return false
-        trace(Reason.CORRECTION_UNDONE, last.original, last.replacement, last.language,last.episode)
+        trace(Reason.CORRECTION_UNDONE, last.original, last.replacement, last.language,last.episode,last.traceSource,detailToken=last.detailToken)
         // A no-learning field still takes the undo; only the rejection is not remembered for next time.
         if (learnsTyping) {
             feedback.undo(last.language, last.original, last.replacement)

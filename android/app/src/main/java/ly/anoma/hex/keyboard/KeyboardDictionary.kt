@@ -30,12 +30,17 @@ internal class KeyboardDictionary(
     private val added = HashSet<String>()
     /** Labs › Keyboard › Learn new words: [word] joins Android's personal dictionary off the main thread (the content
      * observer then reads it back), and the strip says so until typing starts; a tap on the line takes it out again. */
-    fun learnWord(word: String, language: String) {
+    fun learnWord(word: String, language: String, measure:ly.anoma.hex.own.TypingStats.LearnOrigin?) {
         val owner = ime.editorSession
         val session=ly.anoma.hex.own.KeyboardStats.consent.takeIf{ime.engine.measureField()}
-        val episode=ly.anoma.hex.own.KeyboardStats.id()
+        val episode=measure?.episode?:ly.anoma.hex.own.KeyboardStats.id()
         words.execute {
-            fun report(outcome:String)=ly.anoma.hex.own.KeyboardStats.event(session,"typing-learning","Personal dictionary",outcome,language=language,id=episode)
+            fun report(outcome:String) {
+                ly.anoma.hex.own.KeyboardStats.event(session,"typing-learning","Personal dictionary",outcome,language=language,id=episode,statsToken=measure?.stats)
+                // A field switch may finish a previously eligible write. Its outcome is useful, but
+                // never record text from the now-current (possibly protected) editor.
+                measure?.detail?.let{ly.anoma.hex.own.TypingStats.detail(it,"dictionary_$outcome",language,"personal_dictionary",measure.packs,ly.anoma.hex.own.KeyboardStats.episode(episode))}
+            }
             if (!ime.feedback.learnWords || PrivateTyping.on(ime) || !ime.acceptsPaste(owner) || !ime.engine.learnsTyping) {report("field_changed");return@execute}
             // The same word kept twice before the dictionary is read back (its chip tapped again) is added once.
             val key = "$language:${word.lowercase()}"

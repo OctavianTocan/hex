@@ -34,6 +34,10 @@ import java.text.NumberFormat
     val scope=rememberCoroutineScope()
     var enabled by remember{mutableStateOf(TypingStats.enabled)}
     var words by remember{mutableStateOf(TypingStats.words)}
+    var details by remember{mutableStateOf(TypingStats.detailsEnabled)}
+    var showDetails by remember{mutableStateOf(false)}
+    var confirmExactExport by remember{mutableStateOf(false)}
+    var exactPeriod by remember{mutableStateOf<TypingStats.Period?>(null)}
     var period by remember{mutableStateOf(TypingStats.Period.Week)}
     var refresh by remember{mutableIntStateOf(0)}
     var notice by remember{mutableStateOf("")}
@@ -48,10 +52,27 @@ import java.text.NumberFormat
             notice=context.getString(if(ok)R.string.stats_exported else R.string.storage_error_log)
         }
     }
+    val exactExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        val selected=exactPeriod;exactPeriod=null
+        if(uri!=null&&selected!=null)scope.launch {
+            val rows=TypingStats.exactExportSnapshot(selected)
+            val ok=!TypingStats.failed&&withContext(Dispatchers.IO){runCatching{
+                context.contentResolver.openOutputStream(uri,"wt")?.use{it.write(TypingStats.exportDetails(rows).toByteArray(Charsets.UTF_8))}!=null
+            }.getOrDefault(false)}
+            notice=context.getString(if(ok)R.string.stats_exact_exported else R.string.storage_error_log)
+        }
+    }
+    val recentDetails by produceState<List<TypingStats.Detail>?>(null,period,refresh,showDetails){
+        value=if(showDetails)TypingStats.detailSnapshot(period,12)else null
+    }
+    if(confirmExactExport)ConfirmDialog(stringResource(R.string.stats_exact_export),{confirmExactExport=false},stringResource(R.string.stats_exact_export_warning)){
+        confirmExactExport=false;exactPeriod=period
+        try{exactExport.launch("h4x-correction-details.json")}catch(_:RuntimeException){exactPeriod=null;notice=context.getString(R.string.storage_error_log)}
+    }
     Label(stringResource(R.string.stats_intro),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=12.dp))
     Card {
         Toggle(stringResource(R.string.stats_enable),stringResource(R.string.stats_enable_note),enabled,default=false){ on->
-            if(TypingStats.configure(on)){enabled=TypingStats.enabled;words=TypingStats.words;refresh++}
+            if(TypingStats.configure(on)){enabled=TypingStats.enabled;words=TypingStats.words;details=TypingStats.detailsEnabled;refresh++}
             else notice=context.getString(R.string.storage_error_log)
         }
     }
@@ -75,13 +96,27 @@ import java.text.NumberFormat
         }
         Card {
             Toggle(stringResource(R.string.stats_words),stringResource(R.string.stats_words_note),words,enabled=enabled,default=false){ on->
-                if(TypingStats.configureWords(on)){words=TypingStats.words;refresh++}else notice=context.getString(R.string.storage_error_log)
+                if(TypingStats.configureWords(on)){words=TypingStats.words;details=TypingStats.detailsEnabled;refresh++}else notice=context.getString(R.string.storage_error_log)
             }
             Rule();StatsTitle(stringResource(R.string.stats_top_words))
             Ranking(tally.ranks("word").take(8),stringResource(R.string.stats_words_empty))
             Rule();StatsTitle(stringResource(R.string.stats_changed_spelling))
             Ranking(tally.ranks("changed_spelling").take(8),stringResource(R.string.stats_spelling_empty))
             Label(stringResource(R.string.stats_word_note),size=13,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(12.dp))
+            Rule();Toggle(stringResource(R.string.stats_exact_history),stringResource(R.string.stats_exact_history_note),details,enabled=enabled&&words,default=false){on->
+                if(TypingStats.configureDetails(on)){details=TypingStats.detailsEnabled;refresh++}else notice=context.getString(R.string.storage_error_log)
+            }
+            Rule();Entry(stringResource(R.string.stats_exact_show),stringResource(R.string.stats_exact_show_note),value=if(showDetails)"⌃" else "⌄",expanded=showDetails,action={showDetails=!showDetails})
+            if(showDetails){
+                StatsTitle(stringResource(R.string.stats_exact_words),stringResource(R.string.stats_exact_words_note))
+                Ranking(tally.ranks("exact_word").take(8),stringResource(R.string.stats_words_empty))
+                val recent=recentDetails
+                if(recent==null)Label(stringResource(R.string.stats_loading),size=13,mod=Modifier.padding(12.dp))
+                else if(recent.isEmpty())Label(stringResource(R.string.stats_exact_empty),size=13,muted=true,mod=Modifier.padding(12.dp))
+                else for(event in recent)DetailRow(event)
+            }
+            Rule();Entry(stringResource(R.string.stats_exact_export),stringResource(R.string.stats_exact_export_note),action={if(exactPeriod==null)confirmExactExport=true})
+            Rule();ConfirmAction(stringResource(R.string.stats_exact_clear)){scope.launch{val ok=TypingStats.clearDetails();notice=context.getString(if(ok)R.string.history_deleted else R.string.storage_error_log);refresh++}}
             Rule();ConfirmAction(stringResource(R.string.stats_clear_words)){scope.launch{val ok=TypingStats.clear(true);notice=context.getString(if(ok)R.string.history_deleted else R.string.storage_error_log);refresh++}}
         }
         Card {
@@ -95,6 +130,36 @@ import java.text.NumberFormat
     if(TypingStats.failed)Label(stringResource(R.string.storage_error_log),size=14,mod=Modifier.padding(12.dp))
 }
 
+@Composable private fun DetailRow(event:TypingStats.Detail) {
+    val row=remember(event){runCatching{org.json.JSONObject(event.payload)}.getOrDefault(org.json.JSONObject())}
+    val typed=row.optString("typed");val candidate=row.optString("candidate")
+    val label=listOf(stringResource(when(event.reason){
+        "DECODER_OPPORTUNITY"->R.string.stats_detail_opportunity
+        "DECODER_CANDIDATE"->R.string.stats_detail_candidate
+        "CORRECTION_ON_SPACE","CORRECTION_ON_MARK","SENTENCE_CORRECTED"->R.string.stats_detail_applied
+        "CORRECTION_UNDONE","SENTENCE_UNDONE"->R.string.stats_detail_undo
+        "PICK_OPPORTUNITY"->R.string.stats_detail_pick_attempt
+        "PICK_ACCEPTED","PACK_PICK"->R.string.stats_detail_pick_accepted
+        "TYPED_KEPT"->R.string.stats_detail_kept
+        "FIXED_BY_HAND"->R.string.stats_detail_manual
+        "learning_eligible"->R.string.stats_detail_learn_eligible
+        "learning_shape","learning_alphabet","learning_blocked","learning_known","learning_disabled","learning_stand_in"->R.string.stats_detail_learn_skipped
+        "dictionary_attempt"->R.string.stats_detail_learn_attempt
+        "dictionary_persisted"->R.string.stats_detail_learn_saved
+        "dictionary_already_present","dictionary_duplicate"->R.string.stats_detail_learn_existing
+        "dictionary_field_changed","dictionary_unavailable"->R.string.stats_detail_learn_unavailable
+        else->R.string.stats_detail_other
+    }),row.optString("language"),row.optString("source")).filter{it.isNotBlank()&&it!="Other"}.joinToString(" · ")
+    val offered=row.optJSONArray("shown")
+    Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=7.dp)){
+        if(typed.isNotEmpty()||candidate.isNotEmpty())Label(listOf(typed,candidate).filter(String::isNotEmpty).joinToString(" → "),weight=FontWeight.Medium,lines=Int.MAX_VALUE)
+        Label(label,size=13,muted=true,lines=Int.MAX_VALUE)
+        if(offered!=null&&offered.length()>0){
+            val words=(0 until offered.length()).mapNotNull{offered.optJSONObject(it)?.let{one->"${one.optInt("slot")}. ${one.optString("word")}"}}
+            Label(stringResource(R.string.stats_exact_candidates,words.joinToString(" · ")),size=13,muted=true,lines=Int.MAX_VALUE)
+        }
+    }
+}
 @Composable private fun StatsTitle(title:String,subtitle:String?=null) {
     Column(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,top=16.dp,bottom=8.dp)) {
         Label(title,size=20,weight=FontWeight.SemiBold)
@@ -175,8 +240,17 @@ private fun duration(ms:Long):String {
         Row(Modifier.fillMaxWidth()){Figure(number(tally.total("correction_opportunity")),stringResource(R.string.stats_opportunity),Modifier.weight(1f));Figure(number(tally.total("correction_manual")),stringResource(R.string.stats_manual),Modifier.weight(1f))}
         Row(Modifier.fillMaxWidth()){Figure(number(tally.total("correction_candidate")),stringResource(R.string.stats_candidates),Modifier.weight(1f));Figure(number(tally.total("correction_kept")),stringResource(R.string.stats_own_spelling),Modifier.weight(1f))}
         Row(Modifier.fillMaxWidth()){Figure(number(tally.total("pick_accepted")),stringResource(R.string.stats_chosen),Modifier.weight(1f));Figure(number(tally.total("pack_accepted")),stringResource(R.string.stats_pack_picks),Modifier.weight(1f))}
+        Rule();StatsTitle(stringResource(R.string.stats_observed_funnel),stringResource(R.string.stats_observed_funnel_note))
+        val opportunitiesTotal=tally.total("correction_opportunity");val candidatesTotal=tally.total("correction_candidate")
+        val rate:(Long, Long) -> String = {a,b->if(b>0)NumberFormat.getPercentInstance().apply{maximumFractionDigits=1}.format(a.toDouble()/b)else "–"}
+        Row(Modifier.fillMaxWidth()){Figure(rate(candidatesTotal,opportunitiesTotal),stringResource(R.string.stats_candidate_rate),Modifier.weight(1f));Figure(rate(applied,candidatesTotal),stringResource(R.string.stats_apply_rate),Modifier.weight(1f))}
+        Row(Modifier.fillMaxWidth()){Figure(rate(tally.total("pick_accepted"),tally.total("pick_attempt")),stringResource(R.string.stats_pick_rate),Modifier.weight(1f));Figure(number(tally.total("detail_dropped")),stringResource(R.string.stats_exact_dropped),Modifier.weight(1f))}
         Rule();StatsTitle(stringResource(R.string.stats_sources))
         Ranking(tally.ranks("correction_applied_source").take(6),stringResource(R.string.stats_no_breakdown))
+        val selectedPacks=tally.ranks("pack_source_accepted")
+        if(selectedPacks.isNotEmpty()){Rule();StatsTitle(stringResource(R.string.stats_pack_sources),stringResource(R.string.stats_pack_sources_note));Ranking(selectedPacks.take(8),stringResource(R.string.stats_no_breakdown))}
+        val slots=tally.ranks("pick_accepted_slot")
+        if(slots.isNotEmpty()){Rule();StatsTitle(stringResource(R.string.stats_pick_slots));Ranking(slots,stringResource(R.string.stats_no_breakdown))}
         Rule();StatsTitle(stringResource(R.string.stats_languages))
         Ranking(tally.ranks("language_key").take(6),stringResource(R.string.stats_no_breakdown))
         Rule();StatsTitle(stringResource(R.string.stats_pack_setup),stringResource(R.string.stats_pack_setup_note))
@@ -203,6 +277,34 @@ private fun duration(ms:Long):String {
     Card {
         StatsTitle(stringResource(R.string.stats_learning),stringResource(R.string.stats_learning_note))
         Ranking(tally.ranks("learning_signal").take(6),stringResource(R.string.stats_no_breakdown))
+        val gauges=listOf("providerEntries" to R.string.stats_gauge_dictionary,"packCandidates" to R.string.stats_gauge_packs,"words" to R.string.stats_gauge_words,"pairs" to R.string.stats_gauge_pairs,"pending" to R.string.stats_gauge_pending,"fixes" to R.string.stats_gauge_fixes,"javaHeapMiB" to R.string.stats_gauge_heap)
+        if(gauges.any{tally.latest(it.first).isNotEmpty()}){
+            Rule();StatsTitle(stringResource(R.string.stats_latest_counts),stringResource(R.string.stats_latest_counts_note))
+            for((kind,title)in gauges)for(value in tally.latest(kind))Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=5.dp)){
+                Label(stringResource(title)+" · "+value.name,size=14,mod=Modifier.weight(1f));Label(number(value.count),size=14,weight=FontWeight.Medium)
+            }
+        }
+        if(tally.total("learning_used")>0){Rule();StatsTitle(stringResource(R.string.stats_learning_used));Ranking(tally.ranks("learning_used"),stringResource(R.string.stats_no_breakdown))}
+        val samples=tally.ranks("diagnostic_latency_count");val times=tally.ranks("diagnostic_latency_ms").associate{it.key to it.value}
+        if(samples.isNotEmpty()){
+            Rule();StatsTitle(stringResource(R.string.stats_latency_observed))
+            for((name,n)in samples.take(8))Column(Modifier.padding(horizontal=16.dp,vertical=6.dp)){
+                Label(name,size=14);Label(stringResource(R.string.stats_latency_sample,number(n),duration((times[name]?:0)/n.coerceAtLeast(1))),size=13,muted=true)
+            }
+        }
+        val reused=tally.ranks("scene_reusedFrames").associate{it.key to it.value}
+        val recorded=tally.ranks("scene_recordedFrames").associate{it.key to it.value}
+        val draw=tally.ranks("scene_drawUs").associate{it.key to it.value}
+        val software=tally.ranks("scene_softwareFrames").associate{it.key to it.value}
+        if(reused.isNotEmpty()||recorded.isNotEmpty()){
+            Rule();StatsTitle(stringResource(R.string.stats_scene_cache),stringResource(R.string.stats_scene_cache_note))
+            for(scene in (reused.keys+recorded.keys).take(8)){
+                val hit=reused[scene]?:0;val rebuild=recorded[scene]?:0
+                Column(Modifier.padding(horizontal=16.dp,vertical=6.dp)){
+                    Label(scene,size=14);Label(stringResource(R.string.stats_scene_cache_row,number(hit),number(rebuild),number(software[scene]?:0),number((draw[scene]?:0)/(hit+rebuild).coerceAtLeast(1))),size=13,muted=true,lines=Int.MAX_VALUE)
+                }
+            }
+        }
         val compared=tally.total("cue_compared")
         if(compared>0){Rule();Row(Modifier.fillMaxWidth()){Figure(number(tally.total("cue_matched")),stringResource(R.string.stats_cue_matched),Modifier.weight(1f));Figure(number(compared),stringResource(R.string.stats_cue_compared),Modifier.weight(1f))}}
         Rule();StatsTitle(stringResource(R.string.stats_model_signals));Ranking(tally.ranks("model_signal").take(6),stringResource(R.string.stats_no_breakdown))
