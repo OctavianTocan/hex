@@ -82,10 +82,22 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
     private var share=0f;private var effect=0f;private var spatialShare=0f
     private var hovered:Int?=null
     private var mounted=false;private var menuMounted=false
-    private val bodyView=PhoneGlyphView(context,R.drawable.ic_own_anywhere).apply {
-        scaleType=ImageView.ScaleType.CENTER_INSIDE;isFocusable=true;isClickable=true;elevation=dp(3).toFloat()
+    private fun bodyGlyph(semantic:Int)=PhoneGlyphView(context,semantic).apply{
+        scaleType=ImageView.ScaleType.CENTER_INSIDE;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val launcherGlyph=bodyGlyph(R.drawable.ic_own_anywhere)
+    private val closeGlyph=bodyGlyph(R.drawable.ic_cancel)
+    private val bodyView=FrameLayout(context).apply {
+        isFocusable=true;isClickable=true;elevation=dp(3).toFloat()
+        addView(launcherGlyph,FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER))
+        addView(closeGlyph,FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER));closeGlyph.alpha=0f
         setOnClickListener{if(expanded)collapse()else expand()}
         setOnTouchListener(::touch)
+    }
+    private fun paintGlyphs(progress:Float){
+        val p=AnywhereMotion.smooth(progress);launcherGlyph.alpha=1-p;closeGlyph.alpha=p
+        launcherGlyph.rotation=90*p;launcherGlyph.scaleX=1-.32f*p;launcherGlyph.scaleY=launcherGlyph.scaleX
+        closeGlyph.rotation=-45*(1-p);closeGlyph.scaleX=.68f+.32f*p;closeGlyph.scaleY=closeGlyph.scaleX
     }
     init{
         root.addView(bodyView,FrameLayout.LayoutParams(-1,-1));root.setOnClickListener{if(expanded)collapse()}
@@ -121,6 +133,19 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
             val grown=(1f+.24f*(spatialShare-1f).coerceIn(0f,.16f))
             val alpha=look.opacity/100f
             // Separate spatial and effect progress: opacity never overshoots, the silhouette can gently spring.
+            // A quiet, connected contour joins the lobes; transparent spaces beyond this thin arc remain clear.
+            if(plan.tiles.size>1&&!plan.scroll){
+                path.reset();plan.tiles.forEachIndexed{i,v->
+                    val x=cx+(v.x+v.w/2f-cx)*travel;val y=cy+(v.y+v.h/2f-cy)*travel
+                    if(i==0)path.moveTo(x,y)else{
+                        val prev=plan.tiles[i-1];val px=cx+(prev.x+prev.w/2f-cx)*travel;val py=cy+(prev.y+prev.h/2f-cy)*travel
+                        val midX=(px+x)/2f;val midY=(py+y)/2f
+                        path.quadTo(midX+(cx-midX)*.12f,midY+(cy-midY)*.12f,x,y)
+                    }
+                }
+                paint.style=Paint.Style.STROKE;paint.strokeWidth=dp(27).toFloat()*travel;paint.color=neutral()
+                paint.alpha=(230*alpha*effect).roundToInt();canvas.drawPath(path,paint)
+            }
             val points=plan.panel?.let{listOf(it)}?:plan.tiles
             for((i,one) in points.withIndex()){
                 val tx=one.x+one.w/2f;val ty=one.y+one.h/2f
@@ -131,19 +156,6 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
                 paint.alpha=(255*alpha*effect*(1f-handoff)).roundToInt().coerceIn(0,255)
                 rect.set(x-one.w*size/2,y-one.h*size/2,x+one.w*size/2,y+one.h*size/2)
                 canvas.drawRoundRect(rect,dp(22)*size,dp(22)*size,paint)
-            }
-            // A slim orbit joins the petals without filling the underlying app's usable space.
-            if(plan.tiles.size>1&&!plan.scroll){
-                path.reset();plan.tiles.forEachIndexed{i,v->
-                    val x=cx+(v.x+v.w/2f-cx)*travel;val y=cy+(v.y+v.h/2f-cy)*travel
-                    if(i==0)path.moveTo(x,y)else{
-                        val prev=plan.tiles[i-1];val px=cx+(prev.x+prev.w/2f-cx)*travel;val py=cy+(prev.y+prev.h/2f-cy)*travel
-                        val midX=(px+x)/2f;val midY=(py+y)/2f
-                        path.quadTo(midX+(cx-midX)*.12f,midY+(cy-midY)*.12f,x,y)
-                    }
-                }
-                paint.style=Paint.Style.STROKE;paint.strokeWidth=dp(3).toFloat();paint.color=color(R.color.accent)
-                paint.alpha=(90*alpha*effect).roundToInt();canvas.drawPath(path,paint)
             }
             // A single short curved highlight leads from the source toward the current choice, only while marking.
             val selected=hovered?.let{plan.tiles.getOrNull(it)}
@@ -234,11 +246,14 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
         val paint=listOf(b.w,b.h,look.opacity,color(R.color.accent),color(R.color.rule),color(R.color.accent_ink))
         val changed=bodyPaint!=paint
         if(changed){
-            bodyPaint=paint;bodyView.background=surface();bodyView.imageTintList=ColorStateList.valueOf(color(R.color.accent_ink))
-            val glyph=minOf(dp(23),b.w/2);val x=(b.w-glyph)/2;val y=(b.h-glyph)/2
-            bodyView.setPadding(x,y,x,y)
+            bodyPaint=paint;bodyView.background=surface()
+            val glyph=minOf(dp(23),b.w/2)
+            for(icon in listOf(launcherGlyph,closeGlyph)){
+                icon.imageTintList=ColorStateList.valueOf(color(R.color.accent_ink))
+                icon.layoutParams=FrameLayout.LayoutParams(glyph,glyph,Gravity.CENTER)
+            }
         }
-        bodyView.show(if(expanded)R.drawable.ic_cancel else R.drawable.ic_own_anywhere)
+        paintGlyphs(effect)
         bodyView.contentDescription=context.getString(if(expanded)R.string.anywhere_close_menu else R.string.anywhere_title)
         bodyView.tooltipText=bodyView.contentDescription
         bodyView.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -274,7 +289,8 @@ internal class AnywhereWindow(service:Context,private val choose:(AnywhereAction
                 try{windows.updateViewLayout(v,target.frame)}catch(_:RuntimeException){hide();failed();return}
             }
         }
-        bodyView.rotation=-22f*(1f-share)*effect
+        paintGlyphs(effect)
+        bodyView.rotation=-12f*(1f-share)*effect
         val scale=bodyScale(share);bodyView.scaleX=scale;bodyView.scaleY=scale
         (bodyView.background as? GradientDrawable)?.cornerRadius=dp(60).toFloat()+(dp(20)-dp(60))*share
     }
