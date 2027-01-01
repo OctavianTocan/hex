@@ -81,4 +81,17 @@ internal class FeatureSet private constructor(val packageName:String,val code:Lo
         val installed=context.packageManager.getPackageInfo(context.packageName,0).longVersionCode
         return update(installed,installedGroups(context))
     }
+    /** Explicit full-to-starter conversion. All native capabilities of the
+     * monolithic install are kept in one simultaneous replacement; same-code
+     * conversion is not a downgrade and is allowed only with identical name. */
+    fun migration(installedCode:Long,installedName:String,monolithic:Boolean):List<FeaturePart>{
+        require(monolithic&&code>=installedCode&&(code>installedCode||name==installedName))
+        return listOf(base)+NativeFeature.entries.map{features.getValue(it)}
+    }
+    fun migrationPlan(context:Context):List<FeaturePart>{
+        require(!NativeFeatures.starter&&context.packageName==packageName&&installedCertificate(context)==certificate)
+        val installed=context.packageManager.getPackageInfo(context.packageName,0)
+        return migration(installed.longVersionCode,installed.versionName.orEmpty(),installed.splitNames.isNullOrEmpty())
+    }
+
 }

@@ -21,7 +21,7 @@ internal object LeanSpeechAssets {
         fun present(context:Context)=bundled(context)||store.installed(context)!=null
         fun local(context:Context):File?=if(bundled(context))null else store.verified(context)
         fun open(context:Context):InputStream=if(bundled(context))context.assets.open(path)else store.verified(context)?.inputStream()?:throw IOException("Speech support file is not installed")
-        fun retain(context:Context)=store.retainBundled(context,path)
+        fun retain(context:Context,wanted:()->Boolean={true})=store.retainBundled(context,path,wanted)
     }
     private const val WHISPER="https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1"
     private const val TINYASR="https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models"
@@ -53,6 +53,15 @@ internal object LeanSpeechAssets {
         val missing=required.filterNot{it.present(context)}.filterNot{it===tiny&&
             (ModelStore.small.installed(context)!=null||ly.anoma.hex.speech.engineFor(options)==ly.anoma.hex.speech.Engine.English&&ModelStore.english.installed(context)!=null)}
         return if(missing.isEmpty())null else context.getString(R.string.lean_speech_missing,missing.joinToString{context.getString(it.name)})
+    }
+    /** Full bridge snapshots the actual installed bundle, not only the active
+     * engine. All six pinned support files can be reused without network. */
+    fun bundledAssets(context:Context)=all.filter{it.bundled(context)}
+    fun missingRetentionBytes(context:Context,assets:List<Asset>)=assets.filterNot{it.store.retainedVerified(context)}.sumOf{it.store.size}
+    fun retained(context:Context,assets:List<Asset>)=assets.all{it.store.retainedVerified(context)}
+    fun prepareBundledOffline(context:Context,assets:List<Asset>,wanted:()->Boolean,accepted:()->Unit):Boolean {
+        for(asset in assets){if(!wanted()||!asset.retain(context,wanted)||!wanted())return false;accepted()}
+        return wanted()
     }
     fun chosen(context:Context)=needs(context,Models.selection(context))
     fun readyForSlim(context:Context):Boolean{

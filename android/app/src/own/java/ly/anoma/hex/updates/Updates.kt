@@ -38,6 +38,9 @@ internal object Updates {
     enum class Check { None, Running, Current, Available, Unknown }
 
     val offer = MutableStateFlow<Release?>(null)
+    /** Independent explicit compact offer, including the same installed full
+     * version. Legacy full clients still see only the ordinary newer APK. */
+    val compactOffer = MutableStateFlow<Release?>(null)
     val choice = MutableStateFlow(UpdateChoice())
     val phase = MutableStateFlow(Phase.Ready)
     val check = MutableStateFlow(Check.None)
@@ -57,6 +60,7 @@ internal object Updates {
     private var keyboard: ((StripNotice?) -> Unit)? = null
     @Volatile private var session = 0
     @Volatile private var scheduled = false
+    @Volatile private var fullFallbackWork=false
     /** Android's question for the first installation shows only over an open app. */
     @Volatile private var open = false
 
@@ -71,6 +75,10 @@ internal object Updates {
     fun setAutomatic(c: Context, on: Boolean) { kept(c).edit().putBoolean("automatic", on).apply(); plan(c) }
     fun allowed(c: Context) = c.packageManager.canRequestPackageInstalls()
     private fun fits(c: Context, r: Release) = r.takeIf { it.code > installed(c) && it.minSdk <= Build.VERSION.SDK_INT }
+    private fun compactFits(c:Context,r:Release)=r.takeIf{
+        !ly.anoma.hex.own.NativeFeatures.starter&&ly.anoma.hex.own.V3AssetTransfer.available&&it.starter!=null&&
+            it.code>=installed(c)&&it.minSdk<=Build.VERSION.SDK_INT
+    }
 
     /** What the server said last, so a newer version is known from the first moment and without a connection. */
     @Synchronized private fun load(c: Context) {
@@ -79,6 +87,7 @@ internal object Updates {
         choice.value = UpdateChoice(skipped = kept(c).getString("skipped", null))
         val said = runCatching { Release(org.json.JSONObject(kept(c).getString("release", null)!!)) }.getOrNull()
         offer.value = said?.let { fits(c, it) }
+        compactOffer.value=said?.let{compactFits(c,it)}
         if (offer.value == null) Server(c).clear()
         val before = kept(c).getLong("seen", 0)
         // From this package itself: the server's last answer can be older than what is installed, or missing, and then the
@@ -126,7 +135,8 @@ internal object Updates {
             context.addContentView(ComposeView(context).apply { id = R.id.own_update; setContent { HexTheme { UpdateOver(context) } } },
                 LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         FeatureDelivery.reconcile(c)
-        if (phase.value == Phase.Asking && allowed(c)) install(c) else lookIfDue(c)
+        FeatureDelivery.resumePermission(c)
+        if (phase.value == Phase.Asking && allowed(c)) install(c,fullFallbackWork) else lookIfDue(c)
     }
 
     /** The last try ended for want of room, not at Android. */
@@ -167,14 +177,15 @@ internal object Updates {
             val new = try { ask(c) } catch (_: Exception) { check.value = Check.Unknown; null }
             c.mainExecutor.execute { keyboard?.invoke(notice(c)) }
             // Already here when the person taps Update. On mobile data only that tap downloads it.
-            if (new != null && !ly.anoma.hex.own.NativeFeatures.starter && choice.value.automatic(new.key) && !c.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
-                try { Server(c).download(new) { percent.value = it } } catch (_: Exception) {}
+            if (new != null && !ly.anoma.hex.own.NativeFeatures.starter && compactOffer.value?.key!=new.key && !FeatureDelivery.active(c) && choice.value.automatic(new.key) && !c.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
+                try { Server(c).download(new) { if(FeatureDelivery.active(c))throw java.util.concurrent.CancellationException();percent.value = it } } catch (_: Exception) {}
         }
     }
 
     private fun ask(c: Context): Release? {
         val said = Server(c).latest()
         kept(c).edit().putString("release", said.toString()).putLong("checked", System.currentTimeMillis()).apply()
+        compactOffer.value=compactFits(c,said)
         return fits(c, said).also {
             offer.value = it
             check.value = if (it == null) Check.Current else Check.Available
@@ -185,9 +196,15 @@ internal object Updates {
     private fun recording(c: Context) = MeetingStore(c).running() || AnnotateLink.live != null
 
     /** The person tapped Update. Android wants this app allowed to install once. */
-    fun install(context: Context) {
+    fun install(context: Context)=install(context,false)
+    /** A starter may explicitly choose the ordinary full fallback. It must
+     * not automatically replace the user’s split choice or silently install. */
+    fun installFullFallback(context:Context){if(ly.anoma.hex.own.NativeFeatures.starter)install(context,true)}
+    private fun install(context: Context,forceFull:Boolean) {
         if (phase.value == Phase.Loading) return
         val c = context.applicationContext
+        if(FeatureDelivery.active(c))return
+        fullFallbackWork=forceFull
         if (recording(c)) { why.value = c.getString(R.string.own_update_recording); phase.value = Phase.Failed; return }
         if (!allowed(c)) {
             phase.value = Phase.Asking
@@ -198,15 +215,15 @@ internal object Updates {
         }
         percent.value = 0
         phase.value = Phase.Loading
-        worker.execute { put(c) }
+        worker.execute { put(c,forceFull=forceFull) }
     }
 
     /** Installs the newest version. The server keeps only the last few, so it is asked again first. */
-    private fun put(c: Context, hinted: Boolean = true, permitted: (() -> Boolean)? = null) {
+    private fun put(c: Context, hinted: Boolean = true, permitted: (() -> Boolean)? = null,forceFull:Boolean=false) {
         fun proceed() {
             if (permitted?.invoke() == false) throw java.util.concurrent.CancellationException()
         }
-        if(ly.anoma.hex.own.NativeFeatures.starter){
+        if(ly.anoma.hex.own.NativeFeatures.starter&&!forceFull){
             // No whole monolithic download or silent version change for a
             // starter. Manual update replaces all currently installed splits.
             if(permitted!=null){ready();return}
@@ -214,15 +231,20 @@ internal object Updates {
             catch(e:Exception){featureFinished(false,e.message)}
             return
         }
+        fun fullProceed(){
+            proceed()
+            if(FeatureDelivery.active(c))throw java.util.concurrent.CancellationException()
+            if(forceFull&&!featureUpdateAllowed(c))throw IOException(c.getString(R.string.own_update_recording))
+        }
         var pending = 0
         try {
-            proceed()
+            fullProceed()
             val server = Server(c)
             full = false
             try {
                 val new = try { ask(c) ?: return ready() } catch (e: IOException) { offer.value?.takeIf(server::here) ?: throw e }
-                proceed()
-                server.download(new) { proceed(); percent.value = it }
+                fullProceed()
+                server.download(new) { fullProceed(); percent.value = it }
             } catch (_: IOException) {
                 // Nobody asked for the nightly one.
                 if (permitted != null) return ready()
@@ -230,7 +252,7 @@ internal object Updates {
                 else phase.value = Phase.Offline
                 return
             }
-            proceed()
+            fullProceed()
             if (!hinted) server.hints.delete()
             phase.value = Phase.Installing
             val installer = c.packageManager.packageInstaller
@@ -239,7 +261,7 @@ internal object Updates {
                 setAppPackageName(c.packageName)
                 setSize(server.file.length())
                 setInstallReason(PackageManager.INSTALL_REASON_USER)
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                if(Build.VERSION.SDK_INT>=31)setRequireUserAction(if(forceFull)PackageInstaller.SessionParams.USER_ACTION_REQUIRED else PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             })
             scheduled = permitted != null
             pending = session
@@ -248,7 +270,7 @@ internal object Updates {
                     new.openWrite(name, 0, from.length()).use { to -> from.inputStream().use { it.copyTo(to) }; new.fsync(to) }
                 put(server.file, "h4x.apk")
                 if (server.hints.exists()) put(server.hints, "h4x.dm")
-                proceed()
+                fullProceed()
                 new.commit(PendingIntent.getBroadcast(c, 0, Intent(c, Installed::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE).intentSender)
                 pending = 0
@@ -266,7 +288,7 @@ internal object Updates {
 
     /** Tries once more without the hints, in case they were the reason. */
     private fun failed(c: Context, reason: String?) {
-        if (Server(c).hints.exists()) return worker.execute { put(c, hinted = false) }
+        if (Server(c).hints.exists()) return worker.execute { put(c, hinted = false,forceFull=fullFallbackWork) }
         why.value = reason.orEmpty()
         phase.value = Phase.Failed
     }
@@ -274,6 +296,7 @@ internal object Updates {
     private fun ready() { phase.value = Phase.Ready }
     internal fun featurePromptOpen()=open||panel
     internal fun featureUpdateAllowed(c:Context)=!recording(c)&&!ly.anoma.hex.own.AnywhereLink.captureActive()
+    internal fun componentActionAllowed(c:Context)=featureUpdateAllowed(c)&&phase.value in listOf(Phase.Ready,Phase.Offline,Phase.Failed)
     internal fun featureProgress(value:Int){percent.value=value;phase.value=Phase.Loading}
     internal fun featureInstalling(){phase.value=Phase.Installing}
     internal fun featureFinished(ok:Boolean,error:String?){if(ok||error==null)ready()else{why.value=error;phase.value=Phase.Failed}}
@@ -286,7 +309,7 @@ internal object Updates {
         worker.execute {
             try {
                 fun idle() = active() && automatic(c) && !c.getSystemService(android.os.PowerManager::class.java).isInteractive && !recording(c)
-                fun available() = phase.value in listOf(Phase.Ready, Phase.Offline, Phase.Failed)
+                fun available() = !FeatureDelivery.active(c)&&phase.value in listOf(Phase.Ready, Phase.Offline, Phase.Failed)
                 if (!idle() || !available()) return@execute
                 val new = ask(c)
                 fun notSkipped() = offer.value?.let { choice.value.automatic(it.key) } == true

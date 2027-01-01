@@ -35,7 +35,7 @@ internal class TonetteRequests(context:Context,private val scope:CoroutineScope)
             if(unchanged())commit(downloaded) else note=R.string.tonette_choice_changed
         }
         // Bundled release, or already installed: the exact old local flow.
-        if(needed.isEmpty()||TonetteAssets.hasBank(app)||needed.all{TonetteAssets.installed(app,it)!=null}) {
+        if(needed.isEmpty()||needed.all{TonetteAssets.availableLocally(app,it)}) {
             finish(false);return
         }
         val mine=ticket;busy=true;note=R.string.tonette_downloading
@@ -55,7 +55,7 @@ internal class TonetteRequests(context:Context,private val scope:CoroutineScope)
      * removed even if a coroutine is cancelled between IO and main delivery. */
     fun preview(effect:Tonette.Effect,play:(Tonette.Effect)->Unit) {
         cancel()
-        if(TonetteAssets.hasBank(app)||TonetteAssets.installed(app,effect)!=null){play(effect);return}
+        if(TonetteAssets.availableLocally(app,effect)){play(effect);return}
         val mine=ticket;busy=true;note=R.string.tonette_downloading
         job=scope.launch {
             var pending:java.io.File?=null

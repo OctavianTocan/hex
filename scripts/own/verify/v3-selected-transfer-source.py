@@ -29,7 +29,7 @@ for key,pin in data.items():
  if len(rows)>1:assert not valid(pin,rows[::-1])
 transfer=(src/'prediction/V3AssetTransfer.kt').read_text();store=(src/'prediction/LeanData.kt').read_text();ui=(src/'settings/LeanTypingReadiness.kt').read_text()
 checks=[
- 'const val available = false' in transfer,
+ 'const val available = true' in transfer and 'v3-public-continuity-20270101.md' in transfer and all(x in (root/'scripts/own/verify/evidence/v3-public-continuity-20270101.md').read_text() for x in ('4,802/4,802','79667cee-f56c-49c1-9470-27b788d0d3ac','86d6eb7c4ce033d4b68c8868608a7cbc8b96e5dc2c1585a530779be25692a862','Zero mismatches')),
  'if(!available)throw IOException' in transfer and 'if(!available||!stillWanted())return false' in transfer,
  'private const val ORIGIN = "https://h4x-assets.octa-i.workers.dev/v3/data/chunks/"' in transfer,
  'context.assets.open("lean-chunks.tsv")' in transfer and 'require(rows.keys==pins.keys)' in transfer,
@@ -59,4 +59,4 @@ checks=[
 assert all(checks),[i+1 for i,c in enumerate(checks)if not c]
 for loc in ('values','values-es'):
  names={n.get('name') for n in ET.parse(root/f'android/app/src/main/res/{loc}/strings.xml').getroot()};assert {'lean_typing_downloading','lean_typing_download_failed'}<=names
-print(f'{len(checks)} source bindings; {len(data)} originals / {sum(map(len,parts.values()))} pinned parts / {len({k[0] for k in data})} complete groups; {4*len(data)+sum(len(r)>1 for r in parts.values())} malformed metadata negatives; 2 EN/ES labels; route disabled, no network/Android build.')
+print(f'{len(checks)} source bindings; {len(data)} originals / {sum(map(len,parts.values()))} pinned parts / {len({k[0] for k in data})} complete groups; {4*len(data)+sum(len(r)>1 for r in parts.values())} malformed metadata negatives; 2 EN/ES labels; route bound to complete host readback; no Android runtime/build.')

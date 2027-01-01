@@ -12,6 +12,10 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
+/** Optional immutable separately verified starter package-set publication.
+ * The ordinary full APK fields remain unchanged and usable by older apps. */
+internal data class StarterPublication(val file:String,val bytes:Long,val sha:String)
+
 /** A version on our server. Its number counts the minutes since 1970. */
 internal class Release(private val said: JSONObject) {
     val code = said.getLong("versionCode")
@@ -21,6 +25,13 @@ internal class Release(private val said: JSONObject) {
     val hash: String = said.getString("sha256")
     val key: String get() = "$code:$hash"
     val file: String = said.getString("file").also { if (!it.matches(Regex("[a-z0-9.-]+\\.apk"))) throw JSONException("file") }
+    // A missing/malformed optional route must not remove the ordinary full fallback.
+    val starter:StarterPublication?=runCatching{
+        val entry=said.getJSONObject("starter")
+        val filename=entry.getString("file");val bytes=entry.getLong("size");val sha=entry.getString("sha256")
+        require(filename=="hex-$code-features.json"&&bytes in 1..100_000L&&sha.matches(Regex("[a-f0-9]{64}")))
+        StarterPublication(filename,bytes,sha)
+    }.getOrNull()
 
     /** What came after one version, up to this one or an [upTo] before it, newest first. */
     fun news(after: Long, upTo: Long = code): List<News> {

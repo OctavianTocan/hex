@@ -11,7 +11,7 @@ multi={p:r for p,r in parts.items() if len(r)>1};assert set(multi)=={('phrase-en
 assert all(len(p)==2 and p[0][2]==20*1024*1024 for p in multi.values())
 transfer=(src/'prediction/V3AssetTransfer.kt').read_text();store=(src/'prediction/LeanData.kt').read_text();ui=(src/'settings/LeanTypingReadiness.kt').read_text()
 checks=[
- 'const val available = false' in transfer,
+ 'const val available = true' in transfer and 'v3-public-continuity-20270101.md' in transfer and all(x in (root/'scripts/own/verify/evidence/v3-public-continuity-20270101.md').read_text() for x in ('4,802/4,802','79667cee-f56c-49c1-9470-27b788d0d3ac','86d6eb7c4ce033d4b68c8868608a7cbc8b96e5dc2c1585a530779be25692a862','Zero mismatches')),
  'setRequestProperty("Range"' not in transfer and 'link.responseCode!=200' in transfer,
  'context.assets.open("lean-chunks.tsv")' in transfer and 'private const val ORIGIN' in transfer and 'manifest.json' not in transfer,
  'private fun cache(context:Context,part:Part)' in transfer and 'part.sha+".bin"' in transfer,

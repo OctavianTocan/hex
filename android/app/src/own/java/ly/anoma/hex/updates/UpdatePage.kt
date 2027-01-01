@@ -72,7 +72,7 @@ internal fun UpdateOver(activity: ComponentActivity) {
  * over the button; while [act] is null the button is the wave that shows how far the phone [got]. A second action can leave it. */
 @Composable
 private fun Page(title: String, says: String?, news: List<News>, act: String?, got: Float, back: () -> Unit,
-                 earlier: List<News> = emptyList(), leave: String? = null, tap: () -> Unit) {
+                 earlier: List<News> = emptyList(), leave: String? = null, alternative:String?=null, alternativeTap:()->Unit={}, tap: () -> Unit) {
     val page = colorResource(R.color.page); val accent = colorResource(R.color.accent)
     val ink = Ink(accent.toArgb(), colorResource(R.color.accent_ink).toArgb(), blend(accent.toArgb(), page.toArgb(), 0.22f),
         blend(page.toArgb(), accent.toArgb(), 0.2f))
@@ -116,6 +116,7 @@ private fun Page(title: String, says: String?, news: List<News>, act: String?, g
                 if (says != null) BasicText(says, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     TextStyle(colorResource(R.color.quiet), 16.sp, lineHeight = 24.sp, fontFamily = inter, textAlign = TextAlign.Center))
                 AndroidView({ c -> WaveButton(c).apply { setOnClickListener { now() } } }, Modifier.fillMaxWidth().height(56.dp)) { it.show(act, got, ink) }
+                if(alternative!=null)Action(alternative,alternativeTap)
                 if (leave != null) Action(leave, back)
             }
         }
@@ -144,7 +145,14 @@ private fun UpdatePage(release: Release, away: () -> Unit) {
     var slow by remember(phase) { mutableStateOf(false) }
     if (phase == Phase.Installing && !slow) LaunchedEffect(Unit) { delay(30_000); slow = true }
     val why = Updates.why.collectAsState().value
+    val compact by Updates.compactOffer.collectAsState()
+    val migration=compact?.takeIf{it.key==release.key}
+    val component by FeatureDelivery.state.collectAsState()
+    val migrating=migration!=null&&FeatureDelivery.active(c)
     val says = when {
+        migrating&&component.phase==FeatureDelivery.Phase.Preserving->stringResource(R.string.feature_migration_preserving,component.percent)
+        migrating&&component.phase==FeatureDelivery.Phase.Checking->stringResource(R.string.feature_checking)
+        migrating&&component.phase==FeatureDelivery.Phase.Confirm->stringResource(R.string.feature_installing)
         phase == Phase.Asking -> stringResource(R.string.own_update_allow)
         phase == Phase.Loading -> stringResource(R.string.own_update_downloading)
         phase == Phase.Offline -> stringResource(R.string.own_update_offline)
@@ -155,15 +163,21 @@ private fun UpdatePage(release: Release, away: () -> Unit) {
         else -> null
     }
     val act = when {
+        migrating&&component.phase==FeatureDelivery.Phase.Confirm->stringResource(R.string.feature_confirm)
+        migrating->null
         phase == Phase.Offline || phase == Phase.Failed || slow -> stringResource(R.string.own_update_again)
         phase == Phase.Asking -> stringResource(R.string.own_update_let)
         phase == Phase.Ready -> stringResource(R.string.own_update_do)
         else -> null
     }
     Page(stringResource(R.string.own_update_title), says, remember(release) { runCatching { release.news(Updates.installed(c)) }.getOrDefault(emptyList()) }, act,
-        if (phase == Phase.Loading) percent / 100f else 1f, away,
-        leave = stringResource(if (phase == Phase.Loading || phase == Phase.Installing) R.string.own_update_go_on else R.string.own_update_later)) {
-        slow = false; Updates.install(c)
+        if(migrating&&component.phase==FeatureDelivery.Phase.Preserving)component.percent/100f else if (phase == Phase.Loading) percent / 100f else 1f, away,
+        leave = stringResource(if (migrating||phase == Phase.Loading || phase == Phase.Installing) R.string.own_update_go_on else R.string.own_update_later),
+        alternative=when{migrating->stringResource(R.string.home_cancel);migration!=null&&Updates.componentActionAllowed(c)->stringResource(R.string.feature_migration_action);
+            ly.anoma.hex.own.NativeFeatures.starter&&Updates.componentActionAllowed(c)&&!FeatureDelivery.active(c)->stringResource(R.string.feature_full_fallback);else->null},
+        alternativeTap={if(migrating)FeatureDelivery.cancel(c)else if(migration!=null)requestCompactMigration(c,migration)else Updates.installFullFallback(c)}) {
+        if(migrating){if(component.phase==FeatureDelivery.Phase.Confirm)FeatureDelivery.continueConfirmation(c)}
+        else{slow = false; Updates.install(c)}
     }
 }
 
@@ -197,5 +211,9 @@ internal fun UpdateSettings() {
             Check.Available -> stringResource(R.string.own_update_available)
             Check.Unknown -> stringResource(R.string.own_update_unknown)
         }, { Updates.look(c, manual = true) })
+        if(ly.anoma.hex.own.NativeFeatures.starter&&offer!=null&&Updates.componentActionAllowed(c)&&!FeatureDelivery.active(c)){
+            Rule();Action(stringResource(R.string.feature_full_fallback)){Updates.installFullFallback(c)}
+        }
     }
+    CompactMigrationCard()
 }
