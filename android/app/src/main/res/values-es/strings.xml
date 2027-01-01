@@ -533,4 +533,6 @@
     <string name="lean_speech_connection">Sin conexión. Reintenta la descarga cuando tengas conexión.</string>
     <string name="lean_speech_space">No hay suficiente almacenamiento para el modelo de voz.</string>
     <string name="lean_speech_stopped">Descarga del modelo de voz detenida.</string>
+    <string name="lean_cue_missing">Este conjunto de sonidos necesita sus archivos sin conexión.</string>
+    <string name="lean_phonemes_missing">Esta voz necesita los archivos de pronunciación sin conexión.</string>
 </resources>

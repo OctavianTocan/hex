@@ -34,6 +34,8 @@ for p in sorted((root/'resources/audio/sounds').glob('*/*.wav')):
   add('cue-'+p.parent.name,'sounds/'+p.parent.name+'/'+p.name,p)
 for p in sorted((assets/'sounds').glob('*/*.wav')):
  add('cue-'+p.parent.name,'sounds/'+p.parent.name+'/'+p.name,p)
+for p in sorted((assets/"espeak").rglob("*")):
+ if p.is_file():add("voice-phonemes",p.relative_to(assets).as_posix(),p)
 assert len({r[1] for r in rows})==len(rows)
 assert all(int(c[4])<=chunk_size for c in chunks)
 for name,data in [('lean-data.tsv',rows),('lean-chunks.tsv',chunks)]:

@@ -99,6 +99,7 @@ private class CuePlayer {
     var reloadOnPrepare = false
     private var pool: SoundPool? = null
     private var set: SoundSet? = null
+    private var loadedFamily: String?=null
     private val ids = HashMap<SoundCue, Int>()
     private val loaded = HashSet<Int>()
     /** Sounds asked for before they loaded, by sample id: told when one plays (its uptime) or is dropped (null), and
@@ -165,6 +166,10 @@ private class CuePlayer {
             else -> 0
         }
         if (!Loudness.previewAllowed(context,problem)) return
+        if(sample==null&&!ly.anoma.hex.own.LeanCues.available(context,set)){
+            android.widget.Toast.makeText(context,ly.anoma.hex.R.string.lean_cue_missing,android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         load(context,set,sample)
         val token = generation
         previewing = true
@@ -183,7 +188,7 @@ private class CuePlayer {
         endPreview()
         main.removeCallbacksAndMessages(this)
         pool?.release()
-        pool = null; set = null
+        pool = null; set = null; loadedFamily=null
         ids.clear(); loaded.clear()
         // Nothing still waiting will play now.
         val dropped = waiting.values.toList()
@@ -212,7 +217,10 @@ private class CuePlayer {
 
     private fun load(context: Context, chosen: SoundSet, sample: ly.anoma.hex.own.Tonette.Effect? = null) {
         app = context.applicationContext
-        if (pool != null && set == chosen && auditionSample == sample) return
+        val actual=if(ly.anoma.hex.own.LeanCues.available(context,chosen))chosen else SoundSet.Classic
+        val source=ly.anoma.hex.own.LeanCues.source(context,actual)
+        val family=source?.identity?:actual.folder
+        if (pool != null && set == chosen && auditionSample == sample && loadedFamily==family) return
         release()
         val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -226,8 +234,10 @@ private class CuePlayer {
                 val time = ids.entries.firstOrNull { entry -> entry.value == id }?.let { entry -> sound(loading, id, entry.key) }; it.played?.invoke(time)
             }
         }
-        pool = next; set = chosen; auditionSample = sample
+        pool = next; set = chosen; auditionSample = sample;loadedFamily=family
         val assets = context.applicationContext.assets
+        // The persisted selected ID is not altered. Real Classic is the
+        // ordinary fallback only for a normal session, never a fake audition.
         for (cue in SoundCue.entries) {
             val custom = sample ?: ly.anoma.hex.own.Tonette.assigned(context, cue.file)
             if (custom != null) {
@@ -245,10 +255,12 @@ private class CuePlayer {
                 if (sample != null) continue
                 // An unavailable saved override retains its ID but uses the base family.
             }
-            val path = soundAsset(chosen, cue) ?: continue
+            val path = soundAsset(actual, cue) ?: continue
             try {
-                assets.openFd(path).use { ids[cue] = next.load(it, 1) }
-                if (cue == SoundCue.Start) startGuardMs = assets.open(path).use { wavDurationMs(it.readBytes()) } ?: 0
+                val local=source?.takeIf{it.has(path)}?.localFile(path)
+                if(local==null)assets.openFd(path).use { ids[cue] = next.load(it, 1) }
+                else ids[cue]=next.load(local.path,1)
+                if (cue == SoundCue.Start) startGuardMs = (if(local==null)assets.open(path)else local.inputStream()).use { wavDurationMs(it.readBytes()) } ?: 0
             } catch (_: Exception) {}
         }
     }

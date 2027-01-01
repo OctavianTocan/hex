@@ -613,4 +613,6 @@
     <string name="lean_speech_connection">No connection. Retry the speech download when online.</string>
     <string name="lean_speech_space">Not enough storage for the speech model.</string>
     <string name="lean_speech_stopped">Speech model download stopped.</string>
+    <string name="lean_cue_missing">Sound set needs its offline files.</string>
+    <string name="lean_phonemes_missing">This voice needs the offline pronunciation files.</string>
 </resources>

@@ -220,7 +220,8 @@ private fun SpeakerRow(model: VoiceModel, speaker: Speaker, on: Boolean, next: B
     val context = LocalContext.current
     val files = model.files + listOfNotNull(speaker.store)
     val states = files.map { it.state.collectAsState().value }
-    val here = remember(states) { Voices.here(context, model, speaker) }
+    val phonemes=!model.spelled||Voices.phonemesReady(context)
+    val here = remember(states,phonemes) { Voices.here(context, model, speaker) }
     val busy = files.zip(states).firstOrNull { (_, state) -> state != State.Ready && state != State.Available }
     val missing = files.filter { it.installed(context) == null }
     val note = when (val now = busy?.second) {
@@ -231,9 +232,9 @@ private fun SpeakerRow(model: VoiceModel, speaker: Speaker, on: Boolean, next: B
             ModelStore.Problem.Space -> R.string.own_model_space
             ModelStore.Problem.Server -> R.string.own_model_stopped
         }, size(model.bytes))
-        else -> if (here) null else stringResource(R.string.voices_download)
+        else -> if(!phonemes)stringResource(R.string.lean_phonemes_missing) else if (here) null else stringResource(R.string.voices_download)
     }
-    ChoiceRow(speaker.name, note, on, action = choose)
+    ChoiceRow(speaker.name, note, on, action = {if(phonemes)choose()})
     if (here) AuditionAction(active, auditionState, preview)
     else {
         val missingBytes = missing.sumOf { it.size }

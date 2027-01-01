@@ -2,23 +2,23 @@
 """Bounded source/manifest and selected complete-group contracts, not Android execution."""
 from pathlib import Path
 from collections import defaultdict
-import subprocess,sys,xml.etree.ElementTree as ET
+import subprocess,sys,re,xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[3];assets=root/'android/app/src/main/assets';src=root/'android/app/src/main/java/ly/anoma/hex'
 subprocess.check_call([sys.executable,str(root/'scripts/own/assets/lean-data-pins.py')])
 groups=defaultdict(list); chunks=defaultdict(list)
 for row in (assets/'lean-data.tsv').read_text().splitlines():
- group,path,n,sha,count=row.split('\t');groups[group].append((path,int(n),sha,int(count)))
+ group,path,n,sha,count=row.split('\t');assert re.fullmatch(r'[a-z-]+',group) and re.fullmatch(r'(?:typing|nets|sounds|espeak)/[A-Za-z0-9._/-]+',path) and '..' not in path;groups[group].append((path,int(n),sha,int(count)))
 for row in (assets/'lean-chunks.tsv').read_text().splitlines():
  group,path,i,at,n,sha=row.split('\t');chunks[(group,path)].append((int(i),int(at),int(n),sha))
-assert set(groups)=={'dictionary-'+l for l in ['en','es','de','fr','pt','it','nb']}|{'phrase-'+l for l in ['en','es','de','fr','pt']}|{'shared-sentence','shared-swipe'}|{'cue-'+l for l in ['signature','click','soft','wood','analog','thock','chip','laser','switch','forge','mana','bubblejet','glitch','radar','astro','rune']}
+assert set(groups)=={'dictionary-'+l for l in ['en','es','de','fr','pt','it','nb']}|{'phrase-'+l for l in ['en','es','de','fr','pt']}|{'shared-sentence','shared-swipe','voice-phonemes'}|{'cue-'+l for l in ['signature','click','soft','wood','analog','thock','chip','laser','switch','forge','mana','bubblejet','glitch','radar','astro','rune']}
 for group,rows in groups.items():
  for path,n,sha,count in rows:
   cc=chunks[group,path];assert len(cc)==count;offset=0
   for i,at,size,h in cc:assert i==offset//(20*1024*1024) and at==offset and size<=20*1024*1024;offset+=size
   assert offset==n
   if count==1:assert cc[0][3]==sha
-assert sum(len(rows) for rows in groups.values())==138 and sum(len(v) for v in chunks.values())==140
-assert sum(sum(row[1] for row in rows) for rows in groups.values())==210713098
+assert sum(len(rows) for rows in groups.values())==166 and sum(len(v) for v in chunks.values())==168
+assert sum(sum(row[1] for row in rows) for rows in groups.values())==212180727
 assert {p for rows in groups.values() for p,n,h,c in rows if c>1}=={'nets/context-en.bin','nets/dialog-en.bin'}
 read=lambda p:(src/p).read_text()
 d=read('own/prediction/LeanData.kt');t=read('own/prediction/LeanTyping.kt');m=read('typing/TypingModel.kt');s=read('own/prediction/Sentence.kt');ui=read('own/settings/LeanTypingReadiness.kt')
@@ -26,7 +26,7 @@ checks=[
  'if(bundled(app,group))Source(app,group,false)' in d,
  'else if(group.files.all{verified(file(app,group,it),it,false)})' in d,
  'group.files.all{verified(file(context,group,it),it,true)}' in d,
- 'file.length()!=pin.bytes' in d and 'hex(digest.digest())==pin.sha' in d,
+ 'file.length()!=pin.bytes' in d and 'hex(digest.digest())==pin.sha' in d and '[A-Za-z0-9._/-]+' in d,
  'group.identity),pin.path' in d and 'File.createTempFile("lean-"' in d,
  'output.fd.sync()' in d and 'StandardCopyOption.ATOMIC_MOVE' in d,
  'written!=pin.bytes||!verified(tmp,pin,true)||!stillWanted()' in d,

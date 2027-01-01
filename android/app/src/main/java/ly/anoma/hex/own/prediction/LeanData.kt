@@ -28,7 +28,7 @@ internal object LeanData {
         catalog?:context.assets.open("lean-data.tsv").bufferedReader().useLines{lines->
             lines.map{line->
                 val (group,path,bytes,sha,chunks)=line.split('\t')
-                require(group.matches(Regex("[a-z-]+"))&&path.matches(Regex("(?:typing|nets|sounds)/[a-z0-9._/-]+"))&& !path.contains(".."))
+                require(group.matches(Regex("[a-z-]+"))&&path.matches(Regex("(?:typing|nets|sounds|espeak)/[A-Za-z0-9._/-]+"))&& !path.contains(".."))
                 val n=bytes.toLong();val count=chunks.toInt()
                 require(n in 1..40_000_000L&&sha.matches(Regex("[a-f0-9]{64}"))&&count.toLong()==(n+20*1024*1024-1)/(20*1024*1024))
                 group to Pin(path,n,sha,count)
@@ -40,9 +40,9 @@ internal object LeanData {
     private fun file(context:Context,group:Group,pin:Pin)=File(File(File(context.noBackupFilesDir,"lean-data-v1"),group.identity),pin.path)
     private val checked=HashMap<String,Pair<Long,Long>>()
     private fun verified(file:File,pin:Pin,fresh:Boolean):Boolean = runCatching{
-        if(!file.isFile||file.length()!=pin.bytes)return false
+        if(!file.isFile||file.length()!=pin.bytes)return@runCatching false
         val stamp=file.length() to file.lastModified()
-        if(!fresh&&synchronized(checked){checked[file.path]==stamp})return true
+        if(!fresh&&synchronized(checked){checked[file.path]==stamp})return@runCatching true
         val digest=MessageDigest.getInstance("SHA-256");val buffer=ByteArray(65536)
         file.inputStream().use{input->while(true){val n=input.read(buffer);if(n<0)break;if(n>0)digest.update(buffer,0,n)}}
         val ok=hex(digest.digest())==pin.sha&&file.length()==stamp.first&&file.lastModified()==stamp.second
@@ -70,10 +70,12 @@ internal object LeanData {
             return context.assets.openFd(pin.path).use{fd->FileInputStream(fd.fileDescriptor).use{it.channel.map(FileChannel.MapMode.READ_ONLY,fd.startOffset,fd.declaredLength)}}
         }
         fun has(path:String)=group.files.any{it.path==path}
+        fun paths()=group.files.map{it.path}
+        fun localFile(path:String):File?=if(local)file(context,group,pin(path))else null
     }
     /** Group is entirely available offline; no mixed table/weight generations. */
     fun source(context:Context,key:String):Source? = runCatching{
-        val app=context.applicationContext;val group=groups(app)[key]?:return null
+        val app=context.applicationContext;val group=groups(app)[key]?:return@runCatching null
         if(bundled(app,group))Source(app,group,false)
         else if(group.files.all{verified(file(app,group,it),it,false)})Source(app,group,true) else null
     }.getOrNull()

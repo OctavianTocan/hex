@@ -70,8 +70,9 @@ private val SoundSet.character get() = when (this) {
     Card {
         SoundSet.entries.forEachIndexed { i, it ->
             if (i != 0) Rule()
-            ChoiceRow(stringResource(it.label), stringResource(it.character), it == chosen, it == SoundSet.Classic,
-                action = { if (chosen != it) choose(it); DictationSounds.audition(context, it) })
+            val available=ly.anoma.hex.own.LeanCues.available(context,it)
+            ChoiceRow(stringResource(it.label), if(available)stringResource(it.character)else stringResource(R.string.lean_cue_missing), it == chosen, it == SoundSet.Classic,
+                action = { if(available){if (chosen != it) choose(it); DictationSounds.audition(context, it)} })
         }
     }
 }
