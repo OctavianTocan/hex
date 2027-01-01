@@ -151,10 +151,14 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     LaunchedEffect(buddyPulse,sample.buddy,buddyMoving){
         if(buddyPulse==0||sample.buddy==TypingBuddy.Off||!buddyMoving)return@LaunchedEffect
         val start=android.os.SystemClock.uptimeMillis()
-        val duration=BuddyPainter.PREVIEW_MS+if(buddyLetter=='\b'&&!typing.slideDelete)BuddyHabitat.PREVIEW_DELETE_HOLD_MS else 0L
+        val hold=if(buddyLetter=='\b'&&!typing.slideDelete)BuddyHabitat.PREVIEW_DELETE_HOLD_MS else 0L
+        val duration=BuddyPainter.PREVIEW_MS+hold
         while(android.os.SystemClock.uptimeMillis()-start<duration&&SceneMotionSetting.enabled(context)){
             androidx.compose.runtime.withFrameNanos{buddyTime.longValue=android.os.SystemClock.uptimeMillis()}
-            delay(BuddyPainter.FRAME)
+            // Fast for the whole cast/held key and body settle. Once only the
+            // little residual marks remain, keep the same quiet cadence as
+            // the actual keyboard rather than repainting the full preview.
+            delay(if(buddyTime.longValue-start<BuddyHabitat.ACTIVE_ACTION_MS+hold)BuddyPainter.FRAME else 54L)
         }
         buddyTime.longValue=android.os.SystemClock.uptimeMillis()
     }
