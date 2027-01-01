@@ -330,28 +330,34 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
     // -1 when it isn't listed, its cost, or [UNCOUNTED].
     private fun validEntry(word: String): Int {
         val data = validWords ?: return -1
-        val bytes = word.encodeToByteArray()
-        var lo = 0; var hi = data.limit()
-        while (lo < hi) {
-            var at = (lo + hi) ushr 1
-            while (at > lo && data.get(at - 1) != 10.toByte()) at--
-            var end = at
-            while (data.get(end) != 10.toByte()) end++
-            var key = at
-            while (key < end && data.get(key) != 9.toByte()) key++
-            var cmp = 0
-            for (i in 0 until minOf(bytes.size, key - at)) {
-                cmp = (data.get(at + i).toInt() and 0xff) - (bytes[i].toInt() and 0xff)
-                if (cmp != 0) break
+        // ASCII spelling bytes are their Char values. Keep the existing
+        // UTF-8 encoding for every other spelling, while avoiding a key
+        // allocation on ordinary ASCII queries.
+        val bytes=if(word.all{it.code<128})null else word.encodeToByteArray()
+        val length=bytes?.size?:word.length
+        var lo=0;var hi=data.limit()
+        while(lo<hi){
+            var at=(lo+hi) ushr 1
+            while(at>lo&&data.get(at-1)!=10.toByte())at--
+            var pos=at;var i=0;var cmp=0
+            // Compare only as much of the mapped key as is needed. Stop at
+            // the same tab/newline boundary as the former full-line scan.
+            while(i<length){
+                val value=data.get(pos).toInt() and 255
+                if(value==9||value==10){cmp=-1;break}
+                val target=if(bytes==null)word[i].code else bytes[i].toInt() and 255
+                cmp=value-target
+                if(cmp!=0)break
+                pos++;i++
             }
-            if (cmp == 0) cmp = (key - at) - bytes.size
-            if (cmp == 0) {
-                if (key == end) return UNCOUNTED
-                var cost = 0
-                for (i in key + 1 until end) cost = cost * 10 + (data.get(i) - 48)
+            if(cmp==0){val value=data.get(pos).toInt() and 255;if(value!=9&&value!=10)cmp=1}
+            if(cmp==0){
+                if(data.get(pos)==10.toByte())return UNCOUNTED
+                var cost=0;pos++
+                while(data.get(pos)!=10.toByte()){cost=cost*10+(data.get(pos)-48);pos++}
                 return cost
             }
-            if (cmp < 0) lo = end + 1 else hi = at
+            if(cmp<0){while(data.get(pos)!=10.toByte())pos++;lo=pos+1}else hi=at
         }
         return -1
     }
