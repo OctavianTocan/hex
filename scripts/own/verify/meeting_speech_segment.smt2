@@ -1,0 +1,35 @@
+; Valid spans are produced by actual speechSpan/VoiceTrack; new local helper
+; owns the PCM buffer and it is not read again after decoding. Models sample
+; indices, result length and zero-padding, not speech-model execution.
+(set-logic QF_LIA)
+(declare-const size Int)
+(declare-const from Int)
+(declare-const to Int)
+(declare-const i Int)
+(assert (and (>= size 0) (>= from 0) (>= to from) (<= to size)))
+(define-fun count () Int (- to from))
+(define-fun padded () Int (ite (< count 16000) 16000 count))
+(define-fun reuse () Bool (and (= from 0) (= to size) (>= count 16000)))
+(push)
+(assert reuse)
+(assert (or (distinct padded size) (distinct (+ from i) i)))
+(check-sat)
+(pop)
+(push)
+(assert (and (>= i 0) (< i count)))
+(assert (not (and (>= (+ from i) 0) (< (+ from i) size) (< i padded))))
+(check-sat)
+(pop)
+(push)
+(assert (and (>= i count) (< i padded)))
+; A padded sample is outside the copied source range, and therefore is the
+; new ShortArray's zero-initialized value in both old and new implementations.
+(assert (< (+ from i) to))
+(check-sat)
+(pop)
+(push)
+; Negative: reusing an incomplete input would expose unselected samples.
+(assert (> from 0))
+(assert (distinct padded size))
+(check-sat)
+(pop)
