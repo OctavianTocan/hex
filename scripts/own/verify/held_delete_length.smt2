@@ -1,0 +1,17 @@
+; Scoped first scan projection: same decreasing wordStart yields first cumulative length, zero iff empty.
+(set-logic QF_LIA)
+(declare-const n Int)(declare-const start Int)
+(assert (>= n 0))(assert (>= start 0))(assert (<= start n))
+(assert (=> (> n 0) (< start n)))
+(define-fun oldFirst () Int (ite (= n 0) 0 (- n start)))
+(define-fun nearest () Int (- n start))
+(push)
+(assert (or (distinct oldFirst nearest) (< nearest 0) (> nearest n) (distinct (= nearest 0) (= n 0))))
+(check-sat)
+(pop)
+; Negative: scanning through a previous word instead of stopping at first boundary changes deletion count.
+(declare-const farther Int)(assert (and (>= farther 0) (< farther start)))
+(push)
+(assert (distinct (- n farther) nearest))
+(check-sat)
+(pop)

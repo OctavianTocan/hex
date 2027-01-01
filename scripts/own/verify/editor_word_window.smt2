@@ -1,0 +1,17 @@
+; Direct substring boundaries equal previous take/drop+take across arbitrary valid index lengths.
+(set-logic QF_LIA)
+(declare-const n Int)(declare-const begin Int)(declare-const end Int)
+(assert (and (>= n 0) (>= begin 0) (>= end begin) (<= end n)))
+(define-fun oldLeftLength () Int (ite (< begin 48) begin 48))
+(define-fun oldRightLength () Int (ite (< (- n end) 48) (- n end) 48))
+(define-fun newLeftStart () Int (ite (< (- begin 48) 0) 0 (- begin 48)))
+(define-fun newRightEnd () Int (+ end (ite (< (- n end) 48) (- n end) 48)))
+(push)
+(assert (or (distinct (- begin newLeftStart) oldLeftLength) (distinct (- newRightEnd end) oldRightLength) (< newLeftStart 0) (> newRightEnd n)))
+(check-sat)
+(pop)
+; Negative: omitting right boundary clamp misses safety at the end of a field.
+(push)
+(assert (> (+ end 48) n))
+(check-sat)
+(pop)
