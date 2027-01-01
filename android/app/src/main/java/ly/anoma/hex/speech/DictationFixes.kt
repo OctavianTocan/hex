@@ -37,15 +37,33 @@ internal object DictationFixes {
      * are switched off in Settings and take no contradiction, so untouched dictations never retire them. */
     fun merge(records: List<DictationFix>, edit: DictationEdit, at: Long, disabled: Set<String> = emptySet()): List<DictationFix> {
         val out = records.toMutableList()
+        if (edit.pairs.isEmpty()) {
+            if (edit.keptHeard.isNotEmpty()) for (index in out.indices) {
+                val fix = out[index]
+                val heard = DictationText.phraseKey(fix.heard)
+                val meant = DictationText.phraseKey(fix.meant)
+                if (heard != meant && (disabled.isEmpty() || heard + " → " + meant !in disabled) &&
+                    keptContains(edit.keptHeard, heard)) out[index] = fix.copy(contradictions = fix.contradictions + 1)
+            }
+        } else mergePairs(out, edit, at, disabled)
+        if (out.size > maxRecords) {
+            val drop = out.indices.sortedWith(compareBy({ out[it].count }, { out[it].lastAt }))
+                .take(out.size - maxRecords).sortedDescending()
+            for (index in drop) out.removeAt(index)
+        }
+        return out
+    }
+
+    private fun mergePairs(out: MutableList<DictationFix>, edit: DictationEdit, at: Long, disabled: Set<String>) {
         val pairKeys = edit.pairs.map(::PairKeys)
-        val recordKeys = ArrayList<FixKeys>(if (pairKeys.isEmpty()) 0 else records.size)
-        if (pairKeys.isNotEmpty()) for (record in records) recordKeys += keys(record)
+        val recordKeys = ArrayList<FixKeys>(out.size)
+        for (record in out) recordKeys += keys(record)
         val firstIndex = HashMap<FixKeys, Int>()
         fun indexRecords() {
             firstIndex.clear()
             for (index in recordKeys.indices) firstIndex.putIfAbsent(recordKeys[index], index)
         }
-        if (pairKeys.isNotEmpty()) indexRecords()
+        indexRecords()
         for (signal in pairKeys) {
             val pair = signal.pair
             val heardKey = signal.heard
@@ -80,18 +98,12 @@ internal object DictationFixes {
                 out += added
             }
         }
-        if (edit.keptHeard.isNotEmpty() || pairKeys.isNotEmpty()) for (index in out.indices) {
+        for (index in out.indices) {
             val fix = out[index]
-            val key = if (pairKeys.isEmpty()) keys(fix) else recordKeys[index]
+            val key = recordKeys[index]
             if (disabled.isNotEmpty() && key.id in disabled) continue
             if (contradicts(edit.keptHeard, pairKeys, fix, key)) out[index] = DictationFix(fix.heard, fix.meant, fix.count, fix.contradictions + 1, fix.lastAt)
         }
-        if (out.size > maxRecords) {
-            val drop = out.indices.sortedWith(compareBy({ out[it].count }, { out[it].lastAt }))
-                .take(out.size - maxRecords).sortedDescending()
-            for (index in drop) out.removeAt(index)
-        }
-        return out
     }
 
     /** Fixes seen at least twice, never contradicted, and the only meaning for those heard words. */
@@ -197,14 +209,7 @@ internal object DictationFixes {
     }
 
     private fun contradicts(kept: List<List<String>>, pairs: List<PairKeys>, fix: DictationFix, key: FixKeys): Boolean {
-        if (key.heard != key.meant && kept.isNotEmpty()) {
-            if (' ' !in key.heard) {
-                if (kept.any { key.heard in it }) return true
-            } else {
-                val heardRun = key.heard.split(' ')
-                if (kept.any { containsRun(it, heardRun) }) return true
-            }
-        }
+        if (key.heard != key.meant && kept.isNotEmpty() && keptContains(kept, key.heard)) return true
         for (signal in pairs) {
             if (signal.meant == key.heard && signal.meant != key.meant &&
                 (signal.inserted == key.meant || signal.heard == key.meant)) return true
@@ -216,6 +221,12 @@ internal object DictationFixes {
             }
         }
         return false
+    }
+
+    private fun keptContains(kept: List<List<String>>, heard: String): Boolean {
+        if (' ' !in heard) return kept.any { heard in it }
+        val run = heard.split(' ')
+        return kept.any { containsRun(it, run) }
     }
 
     private fun containsRun(run: List<String>, phrase: List<String>): Boolean {
