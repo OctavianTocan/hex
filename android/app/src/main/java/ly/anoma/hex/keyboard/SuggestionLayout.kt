@@ -13,6 +13,7 @@ internal class SuggestionLayout(
     private val slotRow: LinearLayout,
     private val slotViews: List<View>,
     private val minimumWidth: Float,
+    private val equalSlots: Boolean = false,
 ) {
     val words: List<TextView> = List(slotViews.size) { Word(slotRow.context) }
     private val measurePaint = TextPaint()
@@ -36,7 +37,7 @@ internal class SuggestionLayout(
         // Equal shares, as Gboard's, while every word fits its own.
         val filled = words.filter { it.text.isNotEmpty() }
         val share = if (filled.isEmpty()) 0f else slotRow.width.toFloat() / filled.size
-        val equal = slotRow.width == 0 || filled.all { naturalWidth(it) + it.paddingLeft + it.paddingRight <= share }
+        val equal = equalSlots || slotRow.width == 0 || filled.all { naturalWidth(it) + it.paddingLeft + it.paddingRight <= share }
         for (i in words.indices) {
             val word = words[i]
             val params = slotViews[i].layoutParams as LinearLayout.LayoutParams

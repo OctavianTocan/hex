@@ -34,25 +34,27 @@ internal object Backdrop {
 
     fun of(context: Context, motion: BackgroundTouch? = null, clock: BackgroundFrameClock = BackgroundFrameClock(),
            measure: () -> Boolean = { false }): Drawable {
-        val colour = context.hexColor(R.color.keyboard)
+        val colour = PhoneLook.color(context,R.color.keyboard)
         val look = KeyLook(context)
+        val accent = PhoneLook.color(context,R.color.accent)
         if (look.ground != Ground.Photo) held = null
         val still = when (look.ground) {
-            Ground.Plain -> ColorDrawable(colour)
+            Ground.Plain -> if (look.phonePalette == PhonePalette.Frost) GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(colour,ColorUtils.blendARGB(colour,PhoneLook.color(context,R.color.sheet),.48f),colour)) else ColorDrawable(colour)
             Ground.Gradient -> GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(colour, ColorUtils.blendARGB(colour, context.hexColor(R.color.accent), look.gradient / 100f)))
+                intArrayOf(colour, ColorUtils.blendARGB(colour, accent, look.gradient / 100f)))
             Ground.Photo -> photo(context)?.let { Picture(it, ColorUtils.setAlphaComponent(colour, look.veil * 255 / 100)) } ?: ColorDrawable(colour)
         }
         if (look.backgroundScene == BackgroundScene.Off || look.sceneStrength == 0) return still
-        val ink = ly.anoma.hex.keyboard.legibleOnKeyboard(colour, context.hexColor(R.color.ink))
-        return Living(still, look.backgroundScene, colour, ink, context.hexColor(R.color.accent), look.sceneStrength,!look.borders,look.sceneSpeed,motion,clock,measure)
+        val ink = ly.anoma.hex.keyboard.legibleOnKeyboard(colour, PhoneLook.color(context,R.color.ink))
+        return Living(still, look.backgroundScene, colour, ink, accent, look.sceneStrength,!(look.borders||look.phoneUniformCaps),look.sceneSpeed,motion,clock,measure)
     }
 
     /** Beneath Android's own buttons. From Android 15 the keyboard itself reaches there; before, the bar is a strip of one colour. */
     fun bar(context: Context): Int = when {
-        KeyLook(context).ground == Ground.Plain && (KeyLook(context).backgroundScene == BackgroundScene.Off || KeyLook(context).sceneStrength == 0) -> context.hexColor(R.color.keyboard)
+        KeyLook(context).ground == Ground.Plain && (KeyLook(context).backgroundScene == BackgroundScene.Off || KeyLook(context).sceneStrength == 0) -> PhoneLook.color(context,R.color.keyboard)
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM -> Color.TRANSPARENT
-        else -> context.hexColor(R.color.keyboard)
+        else -> PhoneLook.color(context,R.color.keyboard)
     }
 
     /** The keycaps let a little of a photo through. */

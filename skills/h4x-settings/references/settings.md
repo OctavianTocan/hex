@@ -202,6 +202,13 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `look.key_finish` | `"flat"`, `"edge"`, `"shadow"`, `"outline"`, `"neon"`, `"double_line"`, `"glass"`, `"arcade"` | `"flat"` |  |
 | `look.space_shows_language` | `true` or `false` | `true` |  |
 | `look.background` | `"plain"`, `"gradient"` | `"plain"` |  |
+| `look.phone_palette` | `"off"`, `"frost"`, `"porcelain"`, `"mist"` | `"off"` | Keyboard-local palette only; explicit key colours still win |
+| `look.phone_uniform_caps` | `true` or `false` | `false` |  |
+| `look.phone_compact_row` | `true` or `false` | `false` | Standard plain letters only; preserves dedicated voice and punctuation keys, split, secure and address fields |
+| `look.phone_equal_slots` | `true` or `false` | `false` |  |
+| `look.phone_corner_language` | `true` or `false` | `false` | Does not override Space shows language or translation |
+| `look.phone_rounded_top` | `true` or `false` | `false` |  |
+| `look.phone_emoji_search_first` | `true` or `false` | `false` |  |
 | `look.typing_buddy` | `"off"`, `"ripple"`, `"hops"`, `"coral"`, `"nimbus"`, `"pollen"`, `"glimmer"` | `"off"` | Decorative reactions only; off in protected fields |
 | `look.background_scene` | `"off"`, `"koi"`, `"aurora"`, `"rain"`, `"fireflies"`, `"ink"`, `"ocean"`, `"orbit"`, `"petals"`, `"dunes"`, `"stars"`, `"bubbles"`, `"embers"`, `"circuit"`, `"snow"`, `"clouds"` | `"off"` |  |
 | `look.scene_speed` | 25 to 200 percent | `100` |  |

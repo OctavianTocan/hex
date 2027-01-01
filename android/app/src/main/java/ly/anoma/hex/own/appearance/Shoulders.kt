@@ -48,6 +48,24 @@ internal class Shoulders(private val ground: Drawable, private val rise: Int, pr
         /** Gboard's curve, measured on a Pixel-style theme: a circle this large. */
         private const val RADIUS_DP = 32
         /** How far the corners rise over the keyboard's first row in pixels, 0 with them off. */
-        fun rise(context: Context) = if (KeyLook(context).shoulders) (RADIUS_DP * context.resources.displayMetrics.density).roundToInt() else 0
+        fun rise(context: Context) = if (KeyLook(context).shoulders && !KeyLook(context).phoneRoundedTop) (RADIUS_DP * context.resources.displayMetrics.density).roundToInt() else 0
     }
+}
+
+/** A rounded keyboard surface rather than a curve cut into the application above it. */
+internal class PhoneTop(private val ground: Drawable, private val radius: Float): Drawable() {
+    private val shape = Path()
+    override fun onBoundsChange(bounds: Rect) {
+        ground.bounds = bounds
+        shape.rewind()
+        val r = radius.coerceAtMost(bounds.width()/2f).coerceAtMost(bounds.height()/2f)
+        shape.addRoundRect(android.graphics.RectF(bounds),floatArrayOf(r,r,r,r,0f,0f,0f,0f),Path.Direction.CW)
+    }
+    override fun draw(canvas: Canvas) {
+        val saved = canvas.save()
+        try { canvas.clipPath(shape); ground.draw(canvas) } finally { canvas.restoreToCount(saved) }
+    }
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(filter: ColorFilter?) = Unit
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }

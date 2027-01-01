@@ -148,7 +148,7 @@ internal class EmojiSearchView(context: Context, ink: Int, quiet: Int, fill: Int
     /** The results' height (the panel's extra height) and the field's band (the strip's height). */
     fun size(results: Int, strip: Int) {
         resultsHeight = results
-        if (field.parent == null) addView(field, LayoutParams(-1, dp(40f)).apply {
+        if (field.parent == null) addView(field, if (look.phoneEmojiSearchFirst) 0 else childCount, LayoutParams(-1, dp(40f)).apply {
             leftMargin = dp(8f); rightMargin = dp(8f); topMargin = (strip - dp(40f)) / 2; bottomMargin = strip - dp(40f) - (strip - dp(40f)) / 2
         }) else (field.layoutParams as LayoutParams).apply { topMargin = (strip - dp(40f)) / 2; bottomMargin = strip - dp(40f) - topMargin }
         layoutParams = (layoutParams ?: LayoutParams(-1, 0)).also { it.height = results + strip }

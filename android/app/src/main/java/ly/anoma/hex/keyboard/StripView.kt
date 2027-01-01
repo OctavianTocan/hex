@@ -51,7 +51,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val density = resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
     private fun px(value: Float) = (value * density).roundToInt()
-    private fun color(id: Int) = context.hexColor(id)
+    private fun color(id: Int) = ly.anoma.hex.own.PhoneLook.color(context,id)
     private val ink = color(R.color.ink)
     private val quiet = color(R.color.quiet)
     private val key = color(R.color.key)
@@ -117,7 +117,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                            val generation: Long,val connection: Any?,val range: EditorWord?)
     private var deferred: Deferred? = null
     private val slotViews: List<SuggestionSlot> = List(3) { SuggestionSlot(it) }
-    private val suggestionLayout = SuggestionLayout(slotRow, slotViews, dp(56).toFloat())
+    private val suggestionLayout = SuggestionLayout(slotRow, slotViews, dp(56).toFloat(), look.phoneEqualSlots)
     private val words = suggestionLayout.words
     private val wordMotion = WordMotion(slotRow, words)
     // While somebody types fast the words on show stay as they are until a pause (Moves.wordsWait). They are only a picture then:

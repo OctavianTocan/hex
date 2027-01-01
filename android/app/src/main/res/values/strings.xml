@@ -549,4 +549,22 @@
     <string name="buddy_pollen_help">Flies from its perch to your key.</string>
     <string name="buddy_glimmer">Glimmer</string>
     <string name="buddy_glimmer_help">Tosses little points of light.</string>
+    <string name="phone_style">iPhone-inspired style</string>
+    <string name="phone_style_note">Choose the parts you like independently. Your H4X theme, fonts, background art and other appearance choices are kept. Frost is painted by H4X; it does not sample the app behind it.</string>
+    <string name="phone_palette">Keyboard palette</string>
+    <string name="phone_style_off">Use my theme</string>
+    <string name="phone_style_frost">Frost</string>
+    <string name="phone_style_porcelain">Porcelain</string>
+    <string name="phone_style_mist">Mist</string>
+    <string name="phone_uniform_caps">Uniform rounded keys</string>
+    <string name="phone_uniform_caps_note">Flat rounded caps and H4X line icons, keeping your chosen lettering and explicit key colours.</string>
+    <string name="phone_compact_row">Compact bottom row</string>
+    <string name="phone_compact_row_note">123, emoji, wide space and action. Comma and period stay on Symbols. Standard letters only; fields requiring marks, split and dedicated voice-key layouts keep their keys.</string>
+    <string name="phone_equal_slots">Equal suggestion slots</string>
+    <string name="phone_equal_slots_note">Give visible suggestions the same width, with smaller type for long words.</string>
+    <string name="phone_corner_language">Language in space bar corner</string>
+    <string name="phone_corner_language_note">A small language code instead of the full language name; translation still has its original label.</string>
+    <string name="phone_rounded_top">Rounded keyboard top</string>
+    <string name="phone_emoji_search_first">Emoji search above results</string>
+    <string name="phone_emoji_search_first_note">When searching for emoji, put the live results just above the letter keys.</string>
 </resources>
