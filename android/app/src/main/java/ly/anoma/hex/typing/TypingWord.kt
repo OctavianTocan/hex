@@ -680,13 +680,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         val prefix = lookup(token.lowercase(Locale.ROOT)); val context = previous
         val minimum = if (token.length == 1) .78 else .58
         return predict@{
-            val mass = DoubleArray(model.alphabet + 1)
-            var visited = 0
-            for (id in model.prefixIds(prefix)) {
-                if ((visited++ and 63) == 0 && cancelled()) return@predict null
-                val code = model.byte(id, prefix.length)
-                mass[if (code < 0) 0 else model.bases[code]] += kotlin.math.exp(-model.languageCost(context,id))
-            }
+            val mass=model.nextKeyMass(prefix,context,cancelled)?:return@predict null
             var first = 0; var second = 0.0; var total = 0.0
             for (i in mass.indices) {
                 total += mass[i]

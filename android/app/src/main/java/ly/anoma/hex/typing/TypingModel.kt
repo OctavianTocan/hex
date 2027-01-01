@@ -250,6 +250,42 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         if (prefix.isEmpty()) wordStart = mass else lastContinuation = prefix to mass
         return mass
     }
+    /** Actual context-weighted next-key mass. Prefix IDs and the previous
+     * word's bigram row are both ordered; advance their shared cursor once
+     * rather than binary-searching the same row for every continuation.
+     * Preserve the same languageCost/told arithmetic, addition order and
+     * cooperative cancellation cadence. No new prefix or editor cache. */
+    fun nextKeyMass(prefix:String,previous:Int,cancelled:()->Boolean):DoubleArray? {
+        val mass=DoubleArray(alphabet+1)
+        val r=range(prefix)
+        if(r==0L)return mass
+        val lo=(r ushr 32).toInt();val hi=r.toInt()
+        var link=0;var end=0
+        if(previous>=0){
+            link=int(rows+4*previous);end=int(rows+4*(previous+1))
+            var upper=end
+            while(link<upper){val m=(link+upper) ushr 1;if(int(seconds+4*m)<lo)link=m+1 else upper=m}
+        }
+        var next=if(link<end)int(seconds+4*link)else hi
+        var offset=start(lo);var visited=0;val depth=prefix.length
+        for(id in lo until hi){
+            if((visited++ and 63)==0&&cancelled())return null
+            val until=start(id+1);val pos=offset+depth;offset=until
+            val code=if(pos<until)u8(blob+pos)else -1
+            val backoff=.92+frequencyCost(id)*.125
+            val cost=if(id==next){
+                val value=minOf(backoff,u8(bi+link)*.125)
+                // Match pair()'s first equal entry even if a row contains an
+                // adjacent duplicate; don't strand the cursor on that ID.
+                do{link++}while(link<end&&int(seconds+4*link)==id)
+                next=if(link<end)int(seconds+4*link)else hi
+                value
+            }else backoff
+            mass[if(code<0)0 else bases[code]]+=kotlin.math.exp(-told(previous,id,cost))
+        }
+        return mass
+    }
+
     internal fun prefixIds(prefix: String): IntRange {
         val interval = range(prefix)
         return (interval ushr 32).toInt() until interval.toInt()
