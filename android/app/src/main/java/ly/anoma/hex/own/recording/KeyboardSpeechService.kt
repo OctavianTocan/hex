@@ -132,9 +132,9 @@ class KeyboardSpeechService:Service(){
     private fun hideDock(){window?.close();window=null;surfacePhase=SpeechPhase.Idle;AnywhereLink.keyboardControls(false)}
     internal fun words(words:String){window?.view?.heard(words)}
     internal fun level(level:Float){window?.view?.level(level)}
-    internal fun keep(text:String,raw:String,options:SpeechOptions){
-        if(!running||text.isBlank())return
-        waiting.addLast(Completion(text,raw,options));refresh()
+    internal fun keep(text:String,raw:String,options:SpeechOptions):Boolean{
+        if(!running||text.isBlank())return false
+        waiting.addLast(Completion(text,raw,options));refresh();return true
     }
     private fun showNext(){
         val completion=waiting.removeFirstOrNull()?:return

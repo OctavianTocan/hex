@@ -996,7 +996,7 @@ class HexKeyboard : InputMethodService() {
 
     private fun insertSpoken(text: String, heard: String, options: SpeechOptions,recoveryText:String=text,recordHistory:Boolean=true,fromAnywhere:Boolean=false): Boolean {
         if (editorPreview.active && !editorPreview.clear()) {
-            if(fromAnywhere&&!AnywhereService.recover(recoveryText,heard))recovery.keep(recoveryText,heard,options,currentInputEditorInfo?.packageName)
+            if(!capture.keepReview(recoveryText,heard,options)&&(!fromAnywhere||!AnywhereService.recover(recoveryText,heard)))recovery.keep(recoveryText,heard,options,currentInputEditorInfo?.packageName)
             return false
         }
         // Read now, so a toggle or text changed while it transcribed applies to this dictation. Hex's own
@@ -1013,7 +1013,7 @@ class HexKeyboard : InputMethodService() {
             heard, options.learnFixes && preferences.learnFixes && !options.translate)
         if (!inserted) {
             android.widget.Toast.makeText(this, R.string.speech_edit_refused, android.widget.Toast.LENGTH_SHORT).show()
-            if(!fromAnywhere||!AnywhereService.recover(recoveryText,heard))recovery.keep(recoveryText, heard, options, currentInputEditorInfo?.packageName)
+            if(!capture.keepReview(recoveryText,heard,options)&&(!fromAnywhere||!AnywhereService.recover(recoveryText,heard)))recovery.keep(recoveryText, heard, options, currentInputEditorInfo?.packageName)
         }
         return inserted
     }

@@ -155,7 +155,8 @@ internal class KeyboardCapture(ime:HexKeyboard){
     fun keepReview(original:String,raw:String,options:SpeechOptions):Boolean{
         val foreground=service?:return false
         // Publish the retained result first; the service cannot retire between abandoning review and keeping text.
-        foreground.keep(original,raw,options.copy(postPlan=null,mayLearn=false,learnFixes=false));reviewPending=false;foreground.refresh();return true
+        if(!foreground.keep(original,raw,options.copy(postPlan=null,mayLearn=false,learnFixes=false)))return false
+        reviewPending=false;foreground.refresh();return true
     }
     fun serviceEnded(foreground:KeyboardSpeechService){
         if(service!==foreground)return
