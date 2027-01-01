@@ -25,6 +25,8 @@ internal class RecorderDock(context: Context, private val title: Int, private va
                            private val canPause: () -> Boolean = { true }) : LinearLayout(context) {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private var confirmingUntil = 0L
+    private var indicatorId:Int?=null
+    private var indicator:android.graphics.drawable.Drawable?=null
     private var disclosure: ((Boolean)->Unit)?=null
     val expandable get()=disclosure!=null
     var expanded=true;private set
@@ -33,7 +35,8 @@ internal class RecorderDock(context: Context, private val title: Int, private va
         override fun onDraw(canvas: Canvas) {
             paint.color=context.hexColor(if (paused()) R.color.ink else R.color.recording)
             paint.alpha=if (paused()) 130 else 255
-            canvas.drawCircle(width / 2f,height / 2f,dp(4).toFloat(),paint)
+            val icon=indicator
+            if(icon==null)canvas.drawCircle(width / 2f,height / 2f,dp(4).toFloat(),paint)else {icon.setTint(paint.color);icon.setBounds(0,0,width,height);icon.draw(canvas)}
         }
     }
     private val label = TextView(context).apply {
@@ -73,6 +76,7 @@ internal class RecorderDock(context: Context, private val title: Int, private va
         refresh();disclosure?.invoke(on)
     }
     fun collapse(){setExpanded(false)}
+    fun indicator(icon:Int?){if(icon!=indicatorId){indicatorId=icon;indicator=icon?.let{context.getDrawable(it)?.mutate()};dot.invalidate()}}
     val preferredWidth get()=if(expanded)RecorderLook.EXPANDED else RecorderLook(context).width
     fun refresh() {
         val held=paused();val confirm=confirmingUntil>SystemClock.elapsedRealtime();val clock=MeetingRules.clock(elapsed())

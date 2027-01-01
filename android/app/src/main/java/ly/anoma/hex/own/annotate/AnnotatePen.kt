@@ -55,7 +55,7 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
     private val sheet=AnnotateSheet(context)
     private var turned=Rect()
     private var opened=false
-    private val dock=RecorderDock(context,R.string.annotate_recording,clock,told::paused,told::pause,told::stop,told::cancel)
+    private val dock=RecorderDock(context,R.string.annotate_recording,clock,told::paused,told::pause,told::stop,told::cancel,statusTitle={if(sheet.ink!=null)R.string.annotate_pen_away else R.string.annotate_recording})
     private val penIcon=ImageView(context).apply {setImageResource(R.drawable.ic_own_annotate)}
     private val pen=barKey(context,penIcon,VoiceShape.Scallop) {out(sheet.ink==null);dock.collapse()}
     private fun label(action:()->Unit)=TextView(context).apply {
@@ -131,6 +131,7 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
     }
     private fun choices(){
         val style=look.style
+        dock.indicator(if(sheet.ink!=null)R.drawable.ic_own_annotate else null)
         mode.setText(when(style.mode){InkMode.Permanent->R.string.annotate_ink_permanent;InkMode.Fade->R.string.annotate_ink_fade;InkMode.Laser->R.string.annotate_ink_laser;InkMode.Pin->R.string.annotate_ink_pin})
         mode.maxLines=2;mode.contentDescription=mode.text
         color.text="●";color.setTextColor(style.color);color.textSize=23f;color.contentDescription=context.getString(R.string.annotate_color)+" #"+String.format(java.util.Locale.ROOT,"%06X",style.color and 0xffffff)
