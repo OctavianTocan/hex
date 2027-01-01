@@ -40,6 +40,7 @@ class AnywherePermissionActivity:ComponentActivity(){
             Card{
                 if(!Settings.canDrawOverlays(this@AnywherePermissionActivity))Entry(stringResource(R.string.anywhere_overlay),stringResource(R.string.anywhere_overlay_note),action={requested=true;startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))})
                 else if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)Entry(stringResource(R.string.anywhere_notifications),stringResource(R.string.anywhere_notifications_note),action={requested=true;notifications.launch(Manifest.permission.POST_NOTIFICATIONS)})
+                else if(!AnywhereService.canShow(this@AnywherePermissionActivity))Entry(stringResource(R.string.anywhere_notifications),stringResource(R.string.anywhere_notifications_note),action={requested=true;startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,packageName))})
                 else Entry(stringResource(R.string.anywhere_show),action={requested=true;resumeShow()})
             }
             Action(stringResource(R.string.quick_close)){finish()}

@@ -40,7 +40,7 @@ class AnywhereService:Service() {
             val note=note()
             try{startTypedForeground(NOTE,note,if(Build.VERSION.SDK_INT>=34)ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)}catch(_:RuntimeException){stopSelf();return START_NOT_STICKY}
             running=true
-            window=AnywhereWindow(this,::choose){stopSelf()}
+            window=AnywhereWindow(this,::choose){Toast.makeText(this,R.string.anywhere_launch_failed,Toast.LENGTH_SHORT).show();stopSelf()}
             AnywhereLink.heard+=heard;MeetingLink.heard+=heard;AnnotateLink.heard+=heard;AudioAttachmentLink.heard+=heard
             runCatching{val filter=IntentFilter().apply{addAction(Intent.ACTION_SCREEN_OFF);addAction(Intent.ACTION_SCREEN_ON);addAction(Intent.ACTION_USER_PRESENT)};if(Build.VERSION.SDK_INT>=33)registerReceiver(screens,filter,Context.RECEIVER_NOT_EXPORTED)else @Suppress("DEPRECATION") registerReceiver(screens,filter);listening=true}
             AnywhereLink.enabled(true);guard.run();updateTile()
