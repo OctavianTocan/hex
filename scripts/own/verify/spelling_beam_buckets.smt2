@@ -1,0 +1,46 @@
+; Stable integer bucket rank: base is count of lower-rank entries, ordinal is
+; the entry's original order within its bucket. Actual helper and full trie
+; replay check concrete counts, ordering, fallback and cancellation.
+(set-logic QF_LIA)
+(declare-const baseLow Int)
+(declare-const baseHigh Int)
+(declare-const countLow Int)
+(declare-const countHigh Int)
+(declare-const ordLow Int)
+(declare-const ordHigh Int)
+(declare-const ordOther Int)
+(declare-const limit Int)
+(assert (and (>= baseLow 0) (> countLow 0) (> countHigh 0)
+ (>= baseHigh (+ baseLow countLow)) (>= ordLow 0) (< ordLow countLow)
+ (>= ordHigh 0) (< ordHigh countHigh) (> limit 0) (<= limit 64)))
+(define-fun lowSlot () Int (+ baseLow ordLow))
+(define-fun highSlot () Int (+ baseHigh ordHigh))
+; Lower rank precedes all higher-rank entries, irrespective of interleaving input.
+(push)
+(assert (>= lowSlot highSlot))
+(check-sat)
+(pop)
+; Same-rank earlier encounter retains earlier slot, no duplicate write positions.
+(push)
+(assert (and (>= ordOther 0) (< ordOther countLow) (< ordOther ordLow)))
+(assert (>= (+ baseLow ordOther) lowSlot))
+(check-sat)
+(pop)
+; A bucket fully below the cutoff is retained exactly.
+(push)
+(assert (<= (+ baseLow countLow) limit))
+(assert (>= lowSlot limit))
+(check-sat)
+(pop)
+; Partially retained cutoff bucket contains earlier entries first.
+(push)
+(assert (and (>= ordOther 0) (< ordOther ordLow) (< ordOther countLow) (< lowSlot limit)))
+(assert (>= (+ baseLow ordOther) limit))
+(check-sat)
+(pop)
+; Negative: reverse tie order could exclude an earlier entry at the cutoff.
+(push)
+(assert (and (= baseLow 0) (= limit 1) (= countLow 2) (= ordLow 0) (= ordOther 1)))
+(assert (and (< lowSlot limit) (>= (+ baseLow ordOther) limit)))
+(check-sat)
+(pop)
