@@ -35,6 +35,9 @@ internal class RewritePage(private val context: Context, private val body: Linea
     private val steps = ArrayDeque<String>()
     private val base get() = steps.lastOrNull() ?: written?.text.orEmpty()
     private var noSamples = false
+    private var translationPicking = false
+    private var translationSourcePicking = false
+    private var translationSource: String? = null
     private var text = ""
     private var end: Rewriter.End? = null
     private var provider = ""
@@ -57,11 +60,14 @@ internal class RewritePage(private val context: Context, private val body: Linea
         if (asks != null && end == null) Rewriter.stop()
         Language.leaveWriters()
         asks = null; end = null; text = ""; shown = null; written = null; turn = 0; steps.clear(); noSamples = false
+        translationPicking=false;translationSourcePicking=false;translationSource=null
     }
 
     /** One step back: from a result or a missing model to the choices, then to the version before. False on the first page. */
     fun back(): Boolean {
         when {
+            translationSourcePicking -> translationSourcePicking=false
+            translationPicking -> translationPicking=false
             noSamples -> noSamples = false
             asks != null -> { if (end == null) Rewriter.stop(); turn = 0; asks = null; end = null; text = "" }
             // The version that was to be changed again, as it was shown.
@@ -92,6 +98,7 @@ internal class RewritePage(private val context: Context, private val body: Linea
             now == null || now.text.isEmpty() -> tells(page, R.string.own_rewrite_empty)
             now.long -> tells(page, if (now.selected) R.string.own_rewrite_long_selected else R.string.own_rewrite_long)
             noSamples -> tells(page, R.string.rewrite_mine_empty, R.string.rewrite_mine_add) { close(); ime.openSettings(MainActivity.PAGE_WRITING) }
+            translationPicking && PhoneWriter.reachable(context) -> translationLanguages(page)
             // An exact change needs no model, so its result comes before asking for one.
             asks != null && (text.isNotEmpty() || end == null || PhoneWriter.reachable(context)) -> result(page)
             !PhoneWriter.reachable(context) -> { tells(page,
@@ -128,8 +135,34 @@ internal class RewritePage(private val context: Context, private val body: Linea
         val language = other(ime.typingLanguage ?: ime.preferences.spoken.code)
         val name = Locale.forLanguageTag(language).getDisplayLanguage(here)
         keys += key(context.getString(R.string.own_rewrite_translate, name), false) { start(Rewriter.translate(language)) }
+        keys += key(context.getString(R.string.own_translate_choose), false) {
+            translationPicking=true;translationSourcePicking=false;translationSource=null;redraw()
+        }
         keys.addAll(asking())
         keys.chunked(3).forEach { three -> page.addView(line(three), LinearLayout.LayoutParams(-1, 0, 1f)) }
+    }
+
+    /** Local-model translation, using the existing rewrite/result/Replace route. The
+     * ordinary inferred quick-translate tile above remains exactly one tap. */
+    private fun translationLanguages(page:LinearLayout){
+        val locale=context.resources.configuration.locales[0]
+        fun name(code:String)=Locale.forLanguageTag(code).getDisplayLanguage(locale)
+        val here=ime.typingLanguage?:ime.preferences.spoken.code
+        val suggested=other(here)
+        val source=translationSource
+        page.addView(label(context.getString(R.string.own_translate_model_note),12f,R.color.quiet).apply{
+            maxLines=3;setPadding(dp(8f),dp(4f),dp(8f),dp(4f))
+        },LinearLayout.LayoutParams(-1,-2))
+        val sourceLabel=context.getString(R.string.own_translate_from,source?.let(::name)?:context.getString(R.string.settings_automatic))
+        if(!translationSourcePicking)page.addView(key(sourceLabel,false){translationSourcePicking=true;redraw()},LinearLayout.LayoutParams(-1,dp(44f)))
+        val choices=TranslationChoices.languages(locale,source=if(translationSourcePicking)null else source,preferred=if(translationSourcePicking)here else suggested)
+        val rows=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL}
+        if(translationSourcePicking)rows.addView(key(context.getString(R.string.settings_automatic),source==null){translationSource=null;translationSourcePicking=false;redraw()},LinearLayout.LayoutParams(-1,dp(44f)))
+        choices.map{code->key(name(code),if(translationSourcePicking)code==source else code==suggested){
+            if(translationSourcePicking){translationSource=code;translationSourcePicking=false;redraw()}
+            else {translationPicking=false;translationSourcePicking=false;start(Rewriter.translate(code,source))}
+        }}.chunked(2).forEach{rows.addView(line(it),LinearLayout.LayoutParams(-1,dp(44f)))}
+        page.addView(ScrollView(context).apply{addView(rows);isVerticalFadingEdgeEnabled=true;setFadingEdgeLength(dp(9f));setOnTouchListener{view,_->view.parent.requestDisallowInterceptTouchEvent(true);false}},LinearLayout.LayoutParams(-1,0,1f))
     }
 
     /** The two ways to ask in one's own words. Closing the page forgets it, so both take along what they are about. */

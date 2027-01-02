@@ -293,6 +293,9 @@
     <string name="own_rewrite_selected">Seleccionado: %1$s</string>
     <string name="own_rewrite_shorter">Más corto</string>
     <string name="own_rewrite_stop">Detener</string>
+    <string name="own_translate_choose">Elegir idioma de traducción</string>
+    <string name="own_translate_from">De: %1$s</string>
+    <string name="own_translate_model_note">Usa el modelo de escritura de este teléfono. La calidad depende del modelo y del idioma; no se descarga nada nuevo.</string>
     <string name="own_rewrite_translate">Traducir a %1$s</string>
     <string name="own_rewrite_unable">Este dispositivo no puede ejecutar los modelos descargables opcionales.</string>
     <string name="own_rewrite_whole">Todo: %1$s</string>
