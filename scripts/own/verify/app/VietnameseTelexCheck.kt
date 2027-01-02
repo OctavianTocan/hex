@@ -34,7 +34,7 @@ internal object VietnameseTelexCheck {
         }
         val allOptions="aăâeêioôơuưy".map{base->listOf(base.toString())+"\u0301\u0300\u0309\u0303\u0323".map{Normalizer.normalize("$base$it",Normalizer.Form.NFC)}}.flatten()+"đ"
         val possible="aeiouyd".flatMap{LetterFeedback.options(it,"vi")}
-        check(possible.toSet()==allOptions.toSet()&&possible.size==73)
+        check(possible.toSet()==(allOptions+"d").toSet()&&possible.size==74){"held options must contain all 73 native vowel/đ forms plus the base d"}
         check(VietnameseTelex.holdRows('A').size==3&&VietnameseTelex.holdRows('A').all{it.size==6}&&"Ấ" in VietnameseTelex.holdRows('A').flatten())
         val back=run();type(back,"aas");back.engine.delete();check(back.field.text=="â");back.engine.delete();check(back.field.text=="a");back.engine.delete();check(back.field.text.isEmpty())
         val moved=run();type(moved,"as");check(moved.take(Typing.Go("move to start"){0 to 0})==null);type(moved,"f");check(moved.field.text=="fá")
