@@ -732,10 +732,7 @@ internal class KeyboardEngine(
     internal val editRevision get() = edits
     /** Whether the field asks for a capital here (with Auto-capitalisation on), or caps lock is on: what shift would show.
      * [known] is the text before the cursor where it was just read. */
-    private fun hasAutomaticCase():Boolean {
-        val layout=layoutLanguage()
-        return layout!=Spoken.Korean&&layout!=Spoken.Japanese&&!ExpandedIndic.applies(layout.layoutCode)
-    }
+    private fun hasAutomaticCase()=LetterCase.hasAutomaticCase(layoutLanguage().layoutCode)
     private fun capsWanted(known: String? = null): Boolean {
         if (shift.locked) return true
         // Korean has no capitals: its shift doubles a consonant, so it never comes on by itself.

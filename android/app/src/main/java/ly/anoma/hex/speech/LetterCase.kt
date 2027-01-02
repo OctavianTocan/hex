@@ -12,6 +12,9 @@ internal object LetterCase {
     fun turkish(language: String?) =
         language?.substringBefore('-')?.substringBefore('_')?.lowercase(Locale.ROOT) == "tr"
 
+    /** Script alternate layers are deliberate, not automatic sentence capitals. */
+    fun hasAutomaticCase(language:String?)=language!="ko"&&language!="ja"&&!ExpandedIndic.applies(language)
+
     /** The locale whole words are cased in. */
     fun locale(language: String?): Locale = if (turkish(language)) turkishLocale else Locale.ROOT
 

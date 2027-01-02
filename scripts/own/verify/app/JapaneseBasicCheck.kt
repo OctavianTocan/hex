@@ -19,6 +19,12 @@ internal object JapaneseBasicCheck {
         Build.VERSION.SDK_INT=36
         val typing=Typing(File(args[0]))
         val layout=Spoken.Japanese;check(!layout.hasModel&&layout in Spoken.available())
+        val typingPrefs=ly.anoma.hex.typing.TypingPreferences(Memory()).also{it.autoCapitalize=true}
+        val preview=ly.anoma.hex.own.PreviewEditor()
+        for(code in listOf("ja","ko","hi","mr","ne","bn","gu","pa","ta","te","kn","ml")){
+            val native=checkNotNull(Spoken.matching(code));check(!preview.shifted(typingPrefs,native)){"preview must not apply $code alternate layer automatically"}
+        }
+        check(preview.shifted(typingPrefs,Spoken.English)&&preview.shifted(typingPrefs,Spoken.Vietnamese))
         check(KeyboardLetters.rows("ja")==listOf("qwertyuiop","asdfghjkl","zxcvbnm'"))
         val page=KeyboardPage(layout,false,false,false,false,EnterKey(null,EnterKey.RETURN));check(page.commaText=="、"&&page.periodText=="。")
         fun run(primary:String="ja",kind:Int=Typing.SENTENCES,opts:Int=0)=typing.Run(Typing.Way("basic-kana-$primary",true,false,36,null,emptyList(),primary),"",0,kind,opts){autocorrect=true;autoCapitalize=true;swipe=true;localCurrency=false}.also{it.engine.japaneseInput(primary=="ja")}
