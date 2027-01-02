@@ -59,7 +59,7 @@ class TtsService : TextToSpeechService() {
     override fun onSynthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
         val job = Job().also { current = it }
         val offer = offers().firstOrNull { it.name == request.voiceName } ?: usual(request.language)
-            ?: return callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET)
+            ?: return fail(callback, TextToSpeech.ERROR_NOT_INSTALLED_YET)
         val text = request.charSequenceText.toString()
         val made = LinkedBlockingQueue<Part>()
         Voices.run({ made.put(Part.End(true)) }) { make(job, offer, text, request.speechRate / 100f, made) }
@@ -71,18 +71,18 @@ class TtsService : TextToSpeechService() {
             if (part == null) {
                 // The voice's one thread can be held by h4x's own paused reading: don't keep the caller forever.
                 waited += WAIT_MS
-                if (!job.begun && waited >= BUSY_MS) { job.stopped = true; return callback.error(TextToSpeech.ERROR_SERVICE) }
+                if (!job.begun && waited >= BUSY_MS) { job.stopped = true; return fail(callback, TextToSpeech.ERROR_SERVICE) }
                 continue
             }
             if (part is Part.End) {
-                if (part.failed) return callback.error(TextToSpeech.ERROR_SYNTHESIS)
+                if (part.failed) return fail(callback, TextToSpeech.ERROR_SYNTHESIS)
                 break
             }
             part as Part.Sound
             if (rate == 0) {
                 rate = part.rate
                 if (callback.start(rate, AudioFormat.ENCODING_PCM_16BIT, 1) != TextToSpeech.SUCCESS) break
-            } else if (rate != part.rate) return callback.error(TextToSpeech.ERROR_SYNTHESIS)
+            } else if (rate != part.rate) return fail(callback, TextToSpeech.ERROR_SYNTHESIS)
             // These voices don't say where they are, so a word's time is its share of the letters, as in h4x's own reading.
             for (word in WORD.findAll(text.substring(part.from, part.to))) {
                 val at = frames + (part.samples.size.toLong() * word.range.first / (part.to - part.from)).toInt()
@@ -97,6 +97,9 @@ class TtsService : TextToSpeechService() {
         if (rate == 0 && !stopped) callback.start(SILENT_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
         callback.done()
     }
+
+    /** Android tells the caller of an error only once the request is also done. */
+    private fun fail(callback: SynthesisCallback, error: Int) { callback.error(error); callback.done() }
 
     private fun send(samples: ShortArray, callback: SynthesisCallback): Boolean {
         val bytes = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN).also { it.asShortBuffer().put(samples) }.array()
