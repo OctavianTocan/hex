@@ -13,6 +13,7 @@ import java.util.IdentityHashMap
 internal class BuddyPainter {
     private val stage by lazy(LazyThreadSafetyMode.NONE){BuddyMotion()}
     private val habitat by lazy(LazyThreadSafetyMode.NONE){BuddyHabitat()}
+    private val mic by lazy(LazyThreadSafetyMode.NONE){BuddyMicArt()}
     private val adapter=AndroidBuddySurface()
     fun tapKey(buddy:TypingBuddy,x:Float,y:Float,markY:Float,halfWidth:Float,homeX:Float,homeY:Float,radius:Float,now:Long,keyTop:Float) {
         buddy.artwork?.let { stage.tapKey(it,x,y,markY,halfWidth,homeX,homeY,radius,now,keyTop) }
@@ -33,6 +34,11 @@ internal class BuddyPainter {
     fun perch(canvas:Canvas,buddy:TypingBuddy,left:Float,top:Float,right:Float,bottom:Float,homeX:Float,homeY:Float,radius:Float,mood:Float){
         val kind=buddy.artwork?:return;val saved=adapter.begin(canvas)
         try {adapter.clip(left,top,right,bottom);stage.perch(adapter,kind,homeX,homeY,radius,mood)}
+        finally {adapter.end(canvas,saved)}
+    }
+    fun microphone(canvas:Canvas,buddy:TypingBuddy,x:Float,y:Float,side:Float,ink:Int,sheet:Int,listening:Boolean,reaction:Float,blink:Float,phase:Float){
+        val kind=buddy.artwork?:return;val saved=adapter.begin(canvas)
+        try {mic.draw(adapter,kind,x,y,side,ink,sheet,listening,reaction,blink,phase)}
         finally {adapter.end(canvas,saved)}
     }
     fun greet(canvas:Canvas,buddy:TypingBuddy,left:Float,top:Float,right:Float,bottom:Float,homeX:Float,homeY:Float,radius:Float,progress:Float){
@@ -73,8 +79,11 @@ private class AndroidBuddySurface:BuddyArt.Surface {
     override fun clip(l:Float,t:Float,r:Float,b:Float){canvas.clipRect(l,t,r,b)}
     override fun clipKeyboard(l:Float,top:Float,r:Float,bottom:Float,keyTop:Float,perchLeft:Float,perchRight:Float){
         keyboardClip.rewind()
-        keyboardClip.addRect(perchLeft,top,perchRight,keyTop,Path.Direction.CW)
-        keyboardClip.addRect(l,keyTop,r,bottom,Path.Direction.CW)
+        // One contiguous contour: no internal clip edge where the tiny perch meets the key plane.
+        keyboardClip.moveTo(perchLeft,top);keyboardClip.lineTo(perchRight,top)
+        keyboardClip.lineTo(perchRight,keyTop);keyboardClip.lineTo(r,keyTop)
+        keyboardClip.lineTo(r,bottom);keyboardClip.lineTo(l,bottom)
+        keyboardClip.lineTo(l,keyTop);keyboardClip.lineTo(perchLeft,keyTop);keyboardClip.close()
         canvas.clipPath(keyboardClip)
     }
     private fun path(vector:BuddyArt.Vector):Path {

@@ -611,9 +611,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     internal fun companionUnavailable(){companionSuppressed=true;buddyRest.visibility=GONE}
     internal fun companionCell():View?=buddyRest.takeIf{it.visibility==VISIBLE&&idleRow.isShown&&it.width>0&&it.height>0&&idle}
 
+    /** Keep the optional mascot mic on the same real target as Finish, including its centre inset. */
+    private fun idleVoiceWidth() = if (pixel || look.buddyMicActive) cancelWidth else hexWidth
+
     private fun placeVoiceControls() {
         val left = idle && hexKeyLeft
-        val idleHex = if (floating.replaces(idle)) 0 else if (pixel) cancelWidth else hexWidth
+        val idleHex = if (floating.replaces(idle)) 0 else idleVoiceWidth()
         val hex = if (idle) idleHex else cancelWidth
         idleRow.layoutParams = (idleRow.layoutParams as LayoutParams).apply {
             marginStart = side + if (hexKeyLeft) idleHex else 0
@@ -661,10 +664,10 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             else -> finishShape.become(ly.anoma.hex.own.VoiceShape.Round, androidx.core.graphics.ColorUtils.setAlphaComponent(modifier, 0))
         }
         for (i in 0 until cancelKey.childCount) cancelKey.getChildAt(i).translationX = shift
-        val inset = when { idle && !pixel -> 0f; idle && hexKeyLeft -> shift; else -> -shift }
+        val inset = when { idle && !pixel && !look.buddyMicActive -> 0f; idle && hexKeyLeft -> shift; else -> -shift }
         for (i in 0 until hexKey.childCount) hexKey.getChildAt(i).translationX = inset
         val size = if (landscape) .82f else 1f
-        for (face in listOf(cancelFace, collapseFace, hexFace)) { face.scaleX = size; face.scaleY = size }
+        for (face in listOf(cancelFace, collapseFace, hexFace, buddyMic)) { face.scaleX = size; face.scaleY = size }
     }
 
     private var lastCancelX = -1
@@ -858,7 +861,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val menu = if (lead == 0 && !compact) dp(44) else 0
         // Keep the system's chip capacity conservative even while the actual strip gains room: a rejected or hidden
         // popup can restore its mic immediately, and existing pinned logins must still fit without a new OS request.
-        return whole - 2 * side - lead - menu - if (pixel) cancelWidth else hexWidth
+        return whole - 2 * side - lead - menu - idleVoiceWidth()
     }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){
         super.onSizeChanged(w,h,oldw,oldh)
@@ -940,7 +943,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // The companion inherits a slot, never eats a microphone, autofill or essential tool
         // target. Narrow/one-handed/large-type strips get a smaller cell; if unavailable the
         // existing controls win. A reserved cell is measured, not painted over the suggestions.
-        val voiceRoom=if(floating.replaces(idle))0 else if(pixel)cancelWidth else hexWidth
+        val voiceRoom=if(floating.replaces(idle))0 else idleVoiceWidth()
         // Use the toolbar's current pin, rather than whether suggestions have
         // appeared, so an ordinary first letter keeps the same mascot home.
         val menuRoom=if(compact||lead&&!toolsPinned)0 else dp(62)

@@ -549,6 +549,9 @@
     <string name="buddy_off_help">No typing companion.</string>
     <string name="buddy_microphone">Become the microphone</string>
     <string name="buddy_microphone_help">Your companion takes the place of the dictation icon and reacts when you speak. The same button still starts and finishes dictation.</string>
+    <string name="buddy_microphone_motion">Animate microphone companion</string>
+    <string name="buddy_microphone_motion_help">Keep the same microphone face still, or let it blink, react to keys and respond to speech. Separate from the normal typing companion.</string>
+    <string name="buddy_microphone_motion_needs_mic">Available when your companion becomes the microphone.</string>
     <string name="buddy_typing_effects">React to typing</string>
     <string name="buddy_typing_effects_help">Turn off key-press reactions without hiding your companion or its dictation reactions.</string>
     <string name="buddy_choose_first">Choose a companion to customize it.</string>

@@ -87,7 +87,7 @@ internal data class KeySample(
     val scene: BackgroundScene = BackgroundScene.Off, val sceneSpeed: Int = 100, val sceneStrength: Int = 75,
     val scenePaused: Boolean = false, val sceneThrough: Boolean = true, val buddy: TypingBuddy = TypingBuddy.Off,
     val phone: PhoneSample = PhoneSample(),val rails:RailSample=RailSample(),
-    val buddyMicrophone:Boolean=false,val buddyTypingEffects:Boolean=true
+    val buddyMicrophone:Boolean=false,val buddyTypingEffects:Boolean=true,val buddyMicrophoneMotion:Boolean=true
 )
 
 /** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
@@ -120,6 +120,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     var buddy by remember(revision) { mutableStateOf(look.typingBuddy) }
     var buddyMicrophone by remember(revision){mutableStateOf(look.buddyMicrophone)}
     var buddyTypingEffects by remember(revision){mutableStateOf(look.buddyTypingEffects)}
+    var buddyMicrophoneMotion by remember(revision){mutableStateOf(look.buddyMicrophoneMotion)}
     var scene by remember(revision){mutableStateOf(look.backgroundScene)}
     var sceneSpeed by remember(revision) { mutableIntStateOf(look.sceneSpeed) }
     var sceneStrength by remember(revision) { mutableIntStateOf(look.sceneStrength) }
@@ -137,7 +138,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val rails=remember(revision){RailSample.from(activity,typing,look)}
     val now = appearanceSample(activity,typing,look).copy(letters=letters,corners=corners,detail=detail,intensity=intensity,
         gradient=gradient,veil=veil,scene=scene,sceneSpeed=sceneSpeed,sceneStrength=sceneStrength,scenePaused=scenePaused,
-        sceneThrough=sceneThrough,buddy=buddy,phone=phone,rails=rails,buddyMicrophone=buddyMicrophone,buddyTypingEffects=buddyTypingEffects)
+        sceneThrough=sceneThrough,buddy=buddy,phone=phone,rails=rails,buddyMicrophone=buddyMicrophone,buddyTypingEffects=buddyTypingEffects,buddyMicrophoneMotion=buddyMicrophoneMotion)
     val before = remember { now }
     var comparing by remember { mutableStateOf(false) }
     var editor by remember { mutableStateOf(PreviewEditor()) }
@@ -277,6 +278,12 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                             ly.anoma.hex.Available(buddy!=TypingBuddy.Off,stringResource(R.string.buddy_choose_first)){Card{
                                 Toggle(stringResource(R.string.buddy_microphone),stringResource(R.string.buddy_microphone_help),buddyMicrophone){
                                     buddyMicrophone=it;look.buddyMicrophone=it
+                                }
+                                Rule()
+                                ly.anoma.hex.Available(buddyMicrophone,stringResource(R.string.buddy_microphone_motion_needs_mic)){
+                                    Toggle(stringResource(R.string.buddy_microphone_motion),stringResource(R.string.buddy_microphone_motion_help),buddyMicrophoneMotion,default=true){
+                                        buddyMicrophoneMotion=it;look.buddyMicrophoneMotion=it
+                                    }
                                 }
                                 Rule()
                                 Toggle(stringResource(R.string.buddy_typing_effects),stringResource(R.string.buddy_typing_effects_help),buddyTypingEffects,default=true){

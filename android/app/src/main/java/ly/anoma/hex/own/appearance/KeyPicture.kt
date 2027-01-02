@@ -146,7 +146,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     var buddyPulse by remember(sample.buddy,sample.buddyTypingEffects,sample.buddyMicrophone){mutableIntStateOf(0)}
     var buddyPressedAt by remember(sample.buddy){mutableLongStateOf(0L)}
     val buddyTime=remember(sample.buddy){mutableLongStateOf(android.os.SystemClock.uptimeMillis())}
-    val buddyMoving=if(sample.buddy!=TypingBuddy.Off)buddyMotionAllowed()else false
+    val buddyMoving=if(sample.buddy!=TypingBuddy.Off)buddyMotionAllowed()&&(!buddyMic||sample.buddyMicrophoneMotion)else false
     var greeting by remember(sample.buddy){mutableFloatStateOf(1f)}
     LaunchedEffect(replay,sample.buddy,buddyMoving,buddyMic){
         if(replay==0||sample.buddy==TypingBuddy.Off||!buddyMoving){greeting=1f;return@LaunchedEffect}
@@ -159,14 +159,14 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         }
         greeting=1f
     }
-    LaunchedEffect(pressed,sample.buddy,sample.buddyTypingEffects,sample.buddyMicrophone){ if(pressed!=null&&sample.buddy!=TypingBuddy.Off&&sample.buddyTypingEffects){
+    LaunchedEffect(pressed,sample.buddy,sample.buddyTypingEffects,sample.buddyMicrophone,sample.buddyMicrophoneMotion){ if(pressed!=null&&sample.buddy!=TypingBuddy.Off&&sample.buddyTypingEffects&&(!buddyMic||sample.buddyMicrophoneMotion)){
         buddyPressedAt=android.os.SystemClock.uptimeMillis();buddyTime.longValue=buddyPressedAt;buddyLetter=if(buddyMic)null else pressed;buddyPulse++
     } }
     LaunchedEffect(buddyPulse,sample.buddy,buddyMoving,sample.buddyTypingEffects,sample.buddyMicrophone){
         if(buddyPulse==0||sample.buddy==TypingBuddy.Off||!buddyMoving||!sample.buddyTypingEffects)return@LaunchedEffect
         val start=android.os.SystemClock.uptimeMillis()
         val hold=if(buddyLetter=='\b'&&!typing.slideDelete)BuddyHabitat.PREVIEW_DELETE_HOLD_MS else 0L
-        val duration=if(buddyMic)210L else BuddyPainter.PREVIEW_MS+hold
+        val duration=if(buddyMic)sample.buddy.artwork?.let(BuddyMicArt::typingMillis)?:260L else BuddyPainter.PREVIEW_MS+hold
         while(android.os.SystemClock.uptimeMillis()-start<duration&&SceneMotionSetting.enabled(context)){
             androidx.compose.runtime.withFrameNanos{buddyTime.longValue=android.os.SystemClock.uptimeMillis()}
             // Fast for the whole cast/held key and body settle. Once only the
@@ -285,9 +285,11 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                 sample.buddy!=TypingBuddy.Off&&!buddyMic,layout,hint,buddyMic=buddyMic,sampleWords=editor.words(layout))
             if(buddyMic)drawIntoCanvas{canvas->
                 val elapsed=buddyTime.longValue-buddyPressedAt
-                val pulse=if(buddyMoving&&sample.buddyTypingEffects&&buddyPulse>0&&elapsed in 0L..210L)kotlin.math.sin(elapsed/210f*Math.PI).toFloat() else 0f
+                val duration=sample.buddy.artwork?.let(BuddyMicArt::typingMillis)?:260L
+                val pulse=if(buddyMoving&&sample.buddyTypingEffects&&buddyPulse>0)BuddyMicArt.pulse(0f,elapsed,duration) else 0f
                 buddyMicPainter.draw(canvas.nativeCanvas,sample.buddy,geometry.micCenter,geometry.top+geometry.strip/2,geometry.micFace*.94f,
-                    colours.ink,colours.sheet,reaction=maxOf(pulse,kotlin.math.sin(greeting*Math.PI).toFloat().coerceAtLeast(0f)*.40f),mood=pulse*.4f)
+                    colours.ink,colours.sheet,reaction=maxOf(pulse,if(buddyMoving)kotlin.math.sin(greeting*Math.PI).toFloat().coerceAtLeast(0f)*.40f else 0f),
+                    phase=(elapsed.toFloat()/duration).coerceIn(0f,1f))
             }
             if(!buddyMic&&sample.buddy!=TypingBuddy.Off&&geometry.perchWidth>0f)drawIntoCanvas{canvas->
                 val point=buddyTarget
