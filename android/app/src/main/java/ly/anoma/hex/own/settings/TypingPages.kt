@@ -151,6 +151,7 @@ internal fun SuggestionsPage(typing: TypingPreferences, revision: Int, phrases: 
         Rule(); Switch(R.string.expanded_suggestions, R.string.expanded_suggestions_detail,
             remember(revision) { typing.expandedSuggestions }) { typing.expandedSuggestions = it }
     }
+    SuggestionTypographySettings(typing,revision)
     Heading(R.string.suggestions_emoji)
     Card {
         Switch(R.string.emoji_suggestions, R.string.emoji_suggestions_detail,

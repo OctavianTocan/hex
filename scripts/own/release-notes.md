@@ -1,2 +1,2 @@
-after: 29981547
-- New: An optional More suggestions arrow opens a bounded list of additional ranked words over the keys. Choose it in Settings › Suggestions. The normal three-word strip remains as before. The chooser uses the current local dictionaries and editor, and closes without applying a stale choice when the text or selection changes.
+after: 29981562
+- New: Customize the suggestion strip's text size, space around words and how long words fit (shrink, narrow, both orders or cut off). Minimum text size and letter width are adjustable where they apply; bigger words stay within the existing strip, and the usual settings stay the same. The live sample and keyboard appearance previews use the selected font and the same fitting rules, including the optional More suggestions arrow.

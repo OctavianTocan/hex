@@ -9,6 +9,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
+import android.text.TextUtils
+import ly.anoma.hex.keyboard.StripText
+import ly.anoma.hex.keyboard.StripTypography
+import kotlin.math.floor
+
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextMeasurer
@@ -25,7 +38,9 @@ internal enum class RailState(val title:Int){ Tools(R.string.preview_tools),Sugg
 /** Snapshot of the live row's actual preferences, including the settings that can be held for comparison. No editor or clipboard is read. */
 internal data class RailSample(val editing:List<EditTool> = emptyList(),val editHeight:Int=100,val join:TopJoin=TopJoin.Line,
                               val tools:List<BarTool> = emptyList(),val toolRow:Boolean=true,val hexLeft:Boolean=false,
-                              val toolsBetweenWords:Boolean=false,val privateTyping:Boolean=false){
+                              val toolsBetweenWords:Boolean=false,val privateTyping:Boolean=false,
+                              val typography:StripTypography=StripTypography(),val equalSuggestions:Boolean=false,
+                              val expandedSuggestions:Boolean=false){
     companion object{
         fun from(context:Context,typing:TypingPreferences,look:KeyLook)=RailSample(
             if(look.editing)EditTool.order(look).filter{it.second}.map{it.first}else emptyList(),look.editHeight,Moves.of(context).topJoin,
@@ -35,7 +50,8 @@ internal data class RailSample(val editing:List<EditTool> = emptyList(),val edit
                 BarTool.Paste,BarTool.Undo,BarTool.Names->false
                 BarTool.Rewrite->Language.able||PhoneWriter.ready(context)
                 else->true
-            }},typing.keyboardTools,typing.hexKeyLeft,typing.toolsBetweenWords,PrivateTyping.on(context))
+            }},typing.keyboardTools,typing.hexKeyLeft,typing.toolsBetweenWords,PrivateTyping.on(context),
+            look.suggestionTypography,look.phoneEqualSlots,typing.expandedSuggestions)
     }
 }
 internal data class RailPicture(val top:Float,val strip:Float,val left:Float,val right:Float,val perchWidth:Float,val perchCenter:Float,
@@ -51,7 +67,7 @@ internal object ToolbarSlots{
 
 @Composable internal fun railPainters(look:KeyLook,rails:RailSample,icons:Icons,phone:Boolean):Map<Int,Painter>{
     val resources=(rails.editing.map{it.icon}+rails.tools.map{it.icon}+
-        listOf(R.drawable.ic_tools,R.drawable.ic_own_show_tools,R.drawable.ic_own_show_words,R.drawable.ic_own_private,R.drawable.ic_own_dictate,R.drawable.hex_mark)).distinct()
+        listOf(R.drawable.ic_tools,R.drawable.ic_own_show_tools,R.drawable.ic_own_show_words,R.drawable.ic_own_private,R.drawable.ic_own_dictate,R.drawable.hex_mark,R.drawable.ic_own_down)).distinct()
     return resources.associateWith{id->painterResource(if(id==R.drawable.hex_mark)id else look.icon(id,icons,phone))}
 }
 
@@ -60,7 +76,7 @@ internal object ToolbarSlots{
 internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Palette,painters:Map<Int,Painter>,measurer:TextMeasurer,
                                     unitsPerDp:Float,editHigh:Float,stripHigh:Float,google:Boolean,gboard:Boolean,phoneIcons:Boolean,
                                     landscape:Boolean,hasBuddy:Boolean,language:Spoken,hint:String,buddyMic:Boolean=false,
-                                    sampleWords:List<String>?=null):RailPicture{
+                                    sampleWords:List<String>?=null,sideFont:Typeface,centerFont:Typeface,wordsPreview:SuggestionWordsPreview):RailPicture{
     val width=size.width;val ink=Color(colours.ink);val accent=Color(colours.accent);val key=Color(colours.key)
     val dp=unitsPerDp;val side=KeyboardMetrics.SIDE*dp;val left=side;val right=width-side
     val glyph=if(landscape)18*dp else 21*dp
@@ -83,11 +99,14 @@ internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Pal
     val menuAt=if(rails.hexLeft)right-menuWidth else left
     val freeStart=if(rails.hexLeft)left+micWidth else left+menuWidth
     val freeEnd=if(rails.hexLeft)right-menuWidth else right-micWidth
-    val perchRoom=(freeEnd-freeStart-135f*dp).coerceAtLeast(0f)
+    val showSuggestions=state==RailState.Suggestions
+    // Same optional reserved arrow width as the running ordinary suggestion row.
+    val expandedWidth=if(showSuggestions&&rails.expandedSuggestions&&!rails.privateTyping&&language.hasModel)
+        minOf(StripText.EXPANDED_WIDTH*dp,(freeEnd-freeStart).coerceAtLeast(0f))else 0f
+    val perchRoom=(freeEnd-freeStart-expandedWidth-135f*dp).coerceAtLeast(0f)
     val perchWidth=if(hasBuddy&&perchRoom>=28f*dp)minOf((if(landscape)36f else 44f)*dp,perchRoom)else 0f
     val perchCenter=freeEnd-perchWidth*.5f
-    val contentEnd=(freeEnd-perchWidth).coerceAtLeast(freeStart)
-    val showSuggestions=state==RailState.Suggestions
+    val contentEnd=(freeEnd-perchWidth-expandedWidth).coerceAtLeast(freeStart)
     // The sample uses the same icons and slots as a real ordinary editor. Only the text and selection are synthetic.
     val face=minOf(VoiceFace.FACE*dp,micWidth,stripHigh*.88f)*(if(buddyMic&&landscape).82f else 1f)
     val micCenter=if(buddyMic){
@@ -113,10 +132,11 @@ internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Pal
         TextStyle(color=ink,fontFamily=inter,fontWeight=FontWeight.Medium,fontSize=(13f*dp).toSp()))
     val available=(contentEnd-freeStart).coerceAtLeast(1f)
     if(showSuggestions){
-        val words=sampleWords ?: BuddyPreviewSample.words(language);val cell=available/3
-        for((i,word) in words.withIndex()){
-            write(measurer,word,Offset(freeStart+cell*i,editHigh) to Size(cell,stripHigh),TextStyle(color=ink,fontFamily=inter,fontWeight=FontWeight.Medium,fontSize=(14f*dp).toSp()))
-            if(i>0)drawLine(Color(colours.rule),Offset(freeStart+cell*i,editHigh+stripHigh*.25f),Offset(freeStart+cell*i,editHigh+stripHigh*.75f),dp.coerceAtLeast(1f))
+        val words=sampleWords?:BuddyPreviewSample.words(language)
+        drawSuggestionWords(words,Offset(freeStart,editHigh),Size(available,stripHigh),dp,rails.typography,
+            rails.equalSuggestions,sideFont,centerFont,ink,Color(colours.rule),wordsPreview)
+        if(expandedWidth>0f)painters[R.drawable.ic_own_down]?.let{
+            icon(it,Offset(contentEnd,editHigh) to Size(expandedWidth,stripHigh),minOf(glyph,expandedWidth*.65f),ink)
         }
     }else{
         val shown=ToolbarSlots.fitting(if(rails.toolRow)rails.tools else emptyList(),(available+(micWidth+menuWidth)*.5f)/dp.coerceAtLeast(.01f))
@@ -127,4 +147,79 @@ internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Pal
         }
     }
     return RailPicture(editHigh,stripHigh,left,right,perchWidth,perchCenter,micCenter,face)
+}
+
+/** Cache only the three synthetic labels' native layouts. Animated key
+ * previews do not repeat font shaping every frame. Each preview has its own
+ * instance and replaces its single snapshot on a changed word, style or size. */
+internal class SuggestionWordsPreview {
+    internal data class Key(val text:List<String>,val width:Float,val height:Float,val dp:Float,val typography:StripTypography,
+                            val equal:Boolean,val side:Typeface,val center:Typeface,val ink:Int)
+    internal data class Cell(val x:Float,val width:Float,val layout:StaticLayout?)
+    internal data class Frame(val cells:List<Cell>,val separators:List<Float>,val divider:Float,val labelHeight:Float,val padding:Float)
+    private var key:Key?=null
+    private var frame:Frame?=null
+    internal fun layout(input:Key):Frame{
+        if(key==input)frame?.let{return it}
+        val (text,width,height,dp,typography,equal,sideFont,centerFont,ink)=input
+        val paints=List(3){i->TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{
+            typeface=if(i==1)centerFont else sideFont;color=ink
+            textSize=typography.nominal*dp;textScaleX=1f;fontFeatureSettings="tnum"
+        }}
+        val filled=text.map{it.isNotEmpty()}
+        val padding=typography.spacing*dp
+        val natural=text.mapIndexed{i,w->if(w.isEmpty())0f else paints[i].measureText(w)+2*padding}
+        val weights=StripText.weights(width,natural,filled,equal,56f*dp)
+        val total=weights.sum()
+        val divider=StripText.dividerPixels(dp).toFloat()
+        val separators=(1..2).count{filled[it-1]&&filled[it]}
+        val room=(width-separators*divider).coerceAtLeast(0f)
+        val high=typography.labelHeight(height/dp)*dp
+        val cells=ArrayList<Cell>(3);val marks=ArrayList<Float>(2)
+        var x=0f
+        if(total>0f)for(i in 0..2){
+            if(i>0&&filled[i-1]&&filled[i]){marks.add(x+divider*.5f);x+=divider}
+            val span=room*weights[i]/total
+            val paint=paints[i];val word=text[i]
+            val available=floor(span-2*padding).toInt()
+            val layout=if(available>0&&word.isNotEmpty()){
+                val fitted=typography.fit(available.toFloat(),high,{s->paint.textSize=s*dp;paint.measureText(word)},
+                    {s->paint.textSize=s*dp;val m=paint.fontMetrics;m.descent-m.ascent})
+                paint.textSize=fitted.size*dp;paint.textScaleX=fitted.scaleX
+                StaticLayout.Builder.obtain(word,0,word.length,paint,available)
+                    .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false)
+                    .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+                    .setMaxLines(1).setEllipsize(TextUtils.TruncateAt.END).setEllipsizedWidth(available).build()
+            }else null
+            // KeyboardView explicitly keeps its key/strip layout LTR even
+            // in an RTL locale. Text itself still uses its natural bidi run.
+            cells.add(Cell(x,span,layout))
+            x+=span
+        }
+        val out=Frame(cells,marks,divider,high,padding)
+        key=input;frame=out;return out
+    }
+}
+
+/** The appearance rail and the live typography setting sample use the same
+ * slot weights, text-size/narrowing policy, selected actual Android typefaces,
+ * and native one-line ellipsis as SuggestionLayout. No editor text is read.
+ * Coordinates are scaled to the sample's actual logical dp. */
+internal fun DrawScope.drawSuggestionWords(words:List<String>,at:Offset,box:Size,dp:Float,typography:StripTypography,
+                                          equal:Boolean,sideFont:Typeface,centerFont:Typeface,ink:Color,rule:Color,
+                                          preview:SuggestionWordsPreview){
+    if(box.width<=0f||box.height<=0f||dp<=0f)return
+    val frame=preview.layout(SuggestionWordsPreview.Key(List(3){words.getOrNull(it).orEmpty()},box.width,box.height,dp,typography,equal,
+        sideFont,centerFont,ink.toArgb()))
+    val lineHeight=minOf(box.height,20f*dp)
+    for(x in frame.separators)drawLine(rule,Offset(at.x+x,at.y+(box.height-lineHeight)/2),Offset(at.x+x,at.y+(box.height+lineHeight)/2),frame.divider)
+    for(cell in frame.cells)cell.layout?.let{layout->
+        val x=at.x+cell.x
+        drawIntoCanvas{canvas->
+            val native=canvas.nativeCanvas;val save=native.save()
+            native.clipRect(x,at.y+(box.height-frame.labelHeight)/2,x+cell.width,at.y+(box.height+frame.labelHeight)/2)
+            native.translate(x+frame.padding,at.y+(box.height-layout.height)/2)
+            layout.draw(native);native.restoreToCount(save)
+        }
+    }
 }

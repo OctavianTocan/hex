@@ -375,4 +375,19 @@
     <string name="expanded_suggestions_detail">Show a dedicated arrow beside the strip to choose from more ranked words. The normal three suggestions stay the same.</string>
     <string name="expanded_suggestions_empty">No more suggestions</string>
     <string name="expanded_suggestions_back">Back to keys</string>
+    <string name="strip_typography">Suggestion text</string>
+    <string name="strip_typography_note">Choose the text size, space around each word and how long words fit. A larger size stays within the existing strip height. The preview uses your actual keyboard font.</string>
+    <string name="strip_text_size">Text size</string>
+    <string name="strip_text_spacing">Space on each side</string>
+    <string name="strip_long_words">Long words</string>
+    <string name="strip_fit_shrink">Shrink</string>
+    <string name="strip_fit_narrow_shrink">Narrow, then shrink</string>
+    <string name="strip_fit_shrink_narrow">Shrink, then narrow</string>
+    <string name="strip_fit_narrow">Narrow only</string>
+    <string name="strip_fit_cutoff">Cut off</string>
+    <string name="strip_smallest_text">Smallest text size</string>
+    <string name="strip_narrowest_letters">Narrowest letters</string>
+    <string name="strip_shrink_required">Choose a fitting mode that shrinks text to use this setting.</string>
+    <string name="strip_narrow_required">Choose a fitting mode that narrows letters to use this setting.</string>
+    <string name="strip_typography_preview">Suggestion text preview: %1$s</string>
 </resources>

@@ -7,15 +7,15 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import kotlin.math.ceil
 
 internal class SuggestionLayout(
     private val slotRow: LinearLayout,
     private val slotViews: List<View>,
     private val minimumWidth: Float,
     private val equalSlots: Boolean = false,
+    private val typography: StripTypography = StripTypography()
 ) {
-    val words: List<TextView> = List(slotViews.size) { Word(slotRow.context) }
+    val words: List<TextView> = List(slotViews.size) { Word(slotRow.context,typography) }
     private val measurePaint = TextPaint()
 
     /** How many letters [word] has in common with what was typed, from the start: without regard for capitals and accents,
@@ -35,14 +35,12 @@ internal class SuggestionLayout(
      * never falls below a tappable width. */
     fun weigh() {
         // Equal shares, as Gboard's, while every word fits its own.
-        val filled = words.filter { it.text.isNotEmpty() }
-        val share = if (filled.isEmpty()) 0f else slotRow.width.toFloat() / filled.size
-        val equal = equalSlots || slotRow.width == 0 || filled.all { naturalWidth(it) + it.paddingLeft + it.paddingRight <= share }
-        for (i in words.indices) {
-            val word = words[i]
-            val params = slotViews[i].layoutParams as LinearLayout.LayoutParams
-            val weight = if (word.text.isEmpty()) 0f else if (equal) 1f else maxOf(
-                naturalWidth(word) + word.paddingLeft + word.paddingRight, minimumWidth)
+        val filled=words.map{it.text.isNotEmpty()}
+        val natural=words.map{if(it.text.isEmpty()||equalSlots||slotRow.width==0)0f else naturalWidth(it)+it.paddingLeft+it.paddingRight}
+        val weights=StripText.weights(slotRow.width.toFloat(),natural,filled,equalSlots,minimumWidth)
+        for(i in words.indices){
+            val params=slotViews[i].layoutParams as LinearLayout.LayoutParams
+            val weight=weights[i]
             if (params.weight == weight) continue
             params.weight = weight; slotViews[i].layoutParams = params
         }
@@ -50,25 +48,28 @@ internal class SuggestionLayout(
     /** [word]'s width at the strip's own size, whatever size it shrank to for its last slot. */
     private fun naturalWidth(word: TextView): Float {
         measurePaint.set(word.paint)
-        measurePaint.textSize = dpToPx(StripText.SIZE, slotRow.resources.displayMetrics)
+        measurePaint.textSize = dpToPx(typography.nominal,slotRow.resources.displayMetrics)
+        measurePaint.textScaleX=1f
         return measurePaint.measureText(word.text, 0, word.text.length)
     }
-    /** A slot's word: [StripText.SIZE] when it fits, smaller (down to [StripText.MIN]) before the
-     * strip ellipsizes it. The slot's width arrives as the measure spec, so nothing waits for layout. */
-    private class Word(context: Context) : TextView(context) {
-        private val measure = TextPaint()
-
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
-                val available = MeasureSpec.getSize(widthMeasureSpec) - compoundPaddingLeft - compoundPaddingRight
-                measure.set(paint)
-                val fitted = fitTextSize(available.toFloat(), StripText.SIZE, StripText.MIN) { sp ->
-                    measure.textSize = dpToPx(sp, resources.displayMetrics)
-                    ceil(measure.measureText(text, 0, text.length))
-                }
-                setTextSize(TypedValue.COMPLEX_UNIT_DIP, fitted)
-            }
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    /** The slot receives real Android measure specs. Use the same policy
+     * as the settings preview, with the live selected typeface and metrics. */
+    private class Word(context:Context,private val typography:StripTypography):TextView(context){
+        private val measure=TextPaint()
+        override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
+            val available=if(MeasureSpec.getMode(widthMeasureSpec)==MeasureSpec.UNSPECIFIED)Float.MAX_VALUE else
+                (MeasureSpec.getSize(widthMeasureSpec)-compoundPaddingLeft-compoundPaddingRight).toFloat()
+            val high=if(MeasureSpec.getMode(heightMeasureSpec)==MeasureSpec.UNSPECIFIED)0f else
+                (MeasureSpec.getSize(heightMeasureSpec)-compoundPaddingTop-compoundPaddingBottom).toFloat()
+            measure.set(paint);measure.textScaleX=1f
+            val fitted=typography.fit(available,high,{size->
+                measure.textSize=dpToPx(size,resources.displayMetrics);measure.measureText(text,0,text.length)
+            },{size->
+                measure.textSize=dpToPx(size,resources.displayMetrics);val m=measure.fontMetrics;m.descent-m.ascent
+            })
+            if(kotlin.math.abs(textSize-dpToPx(fitted.size,resources.displayMetrics))>.01f)setTextSize(TypedValue.COMPLEX_UNIT_DIP,fitted.size)
+            if(kotlin.math.abs(textScaleX-fitted.scaleX)>.0001f)textScaleX=fitted.scaleX
+            super.onMeasure(widthMeasureSpec,heightMeasureSpec)
         }
     }
 }

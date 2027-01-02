@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -122,6 +123,10 @@ private fun NextKeySample(typing: TypingPreferences, look: HintLook, replay: Int
     val palette=keyLook.phonePalette.colors(context)?:Themes.all(context).firstOrNull{it.id==Themes.chosen(context)}?.let{if(context.hexLightBars())it.day else it.night}?:return
     val painters=railPainters(keyLook,rails,keyLook.effectiveIcons,keyLook.phoneIcons)
     val words=rememberTextMeasurer(16)
+    val suggestionPreview=remember{SuggestionWordsPreview()}
+    val suggestionFontRevision=if(keyLook.font.download!=null)FontAvailability.revision.collectAsState().value else 0
+    val sideFont=remember(revision,suggestionFontRevision){keyLook.font.typeface(context,keyLook.weigh(450))}
+    val centerFont=remember(revision,suggestionFontRevision){keyLook.font.typeface(context,keyLook.weigh(700))}
     val landscape=context.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val editDp=if(rails.editing.isEmpty())0f else 44f*rails.editHeight/100
     val stripDp=if(landscape)KeyboardMetrics.STRIP_LANDSCAPE else KeyboardMetrics.STRIP
@@ -148,7 +153,8 @@ private fun NextKeySample(typing: TypingPreferences, look: HintLook, replay: Int
     Canvas(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height((104f+editDp+stripDp).dp).clip(RoundedCornerShape(16.dp))
         .background(Color(palette.keyboard)).semantics { contentDescription = description }) {
         val edit=editDp.dp.toPx();val strip=stripDp.dp.toPx()
-        previewRails(rails,RailState.Suggestions,palette,painters,words,density,edit,strip,paints.google,Themes.gboard(context),keyLook.phoneIcons,landscape,false,example,hint)
+        previewRails(rails,RailState.Suggestions,palette,painters,words,density,edit,strip,paints.google,Themes.gboard(context),keyLook.phoneIcons,landscape,false,example,hint,
+            sideFont=sideFont,centerFont=centerFont,wordsPreview=suggestionPreview)
         val bars=edit+strip
         val gap = 5.dp.toPx(); val width = (size.width - 6 * gap) / 5; val height = minOf(62.dp.toPx(), size.height - bars - 2 * gap)
         val top = bars+(size.height - bars-height) / 2f

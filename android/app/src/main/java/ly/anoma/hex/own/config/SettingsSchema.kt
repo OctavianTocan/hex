@@ -19,6 +19,8 @@ import ly.anoma.hex.keyboard.KeyVibration
 import ly.anoma.hex.keyboard.KeyboardHeight
 import ly.anoma.hex.keyboard.Tap
 import ly.anoma.hex.keyboard.TrackScale
+import ly.anoma.hex.keyboard.StripText
+import ly.anoma.hex.keyboard.StripFit
 import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.Signature
 import ly.anoma.hex.speech.SoundCue
@@ -218,6 +220,11 @@ internal object SettingsSchema {
         flag("learning.new_words", TYPING, TypingPreferences.LEARN_WORDS, true)
         flag("suggestions.swear_words", TYPING, TypingPreferences.SUGGEST_SWEAR_WORDS, false)
         flag("suggestions.expanded_chooser", TYPING, TypingPreferences.EXPANDED_SUGGESTIONS, false)
+        number("suggestions.text_size", LOOK, "suggestionSize", percent(StripText.SIZES), StripText.DEFAULT_SIZE, "Height is capped to the existing strip")
+        number("suggestions.text_spacing", LOOK, "suggestionPadding", Takes.Number(StripText.GAPS,"dp"), StripText.PADDING, "Padding on each side")
+        choice("suggestions.long_words", LOOK, "suggestionFit", named<StripFit>(), StripFit.Shrink.name)
+        number("suggestions.smallest_text", LOOK, "suggestionSmallest", percent(StripText.SMALLEST), StripText.DEFAULT_SMALLEST, "Used by modes that shrink text")
+        number("suggestions.narrowest_letters", LOOK, "suggestionNarrowest", percent(StripText.NARROWEST), StripText.DEFAULT_NARROWEST, "Used by modes that narrow text")
         flag("suggestions.emoji", TYPING, TypingPreferences.EMOJI_SUGGESTIONS, true)
         flag("suggestions.emoji_search", TYPING, TypingPreferences.EMOJI_SEARCH, true)
         flag("suggestions.emoji_favourites", TYPING, TypingPreferences.EMOJI_FAVOURITES, false)

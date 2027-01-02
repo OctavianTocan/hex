@@ -133,7 +133,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                            val generation: Long,val connection: Any?,val range: EditorWord?)
     private var deferred: Deferred? = null
     private val slotViews: List<SuggestionSlot> = List(3) { SuggestionSlot(it) }
-    private val suggestionLayout = SuggestionLayout(slotRow, slotViews, dp(56).toFloat(), look.phoneEqualSlots)
+    private val stripTypography=look.suggestionTypography
+    private val suggestionLayout = SuggestionLayout(slotRow,slotViews,dp(56).toFloat(),look.phoneEqualSlots,stripTypography)
     private val words = suggestionLayout.words
     private val wordMotion = WordMotion(slotRow, words)
     // While somebody types fast the words on show stay as they are until a pause (Moves.wordsWait). They are only a picture then:
@@ -445,11 +446,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         idleRow.addView(noticeRow, LinearLayout.LayoutParams(0, -1, 1f))
         for (i in 0..2) {
             if (i > 0) slotRow.addView(dividers[i - 1].apply { setBackgroundColor(color(R.color.rule)) },
-                LinearLayout.LayoutParams(maxOf(1, dp(1) / 2 + 1), dp(20)).apply { gravity = Gravity.CENTER_VERTICAL })
+                LinearLayout.LayoutParams(StripText.dividerPixels(density),dp(20)).apply { gravity = Gravity.CENTER_VERTICAL })
             words[i].apply {
-                useInter(450); gravity = Gravity.CENTER; setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_DIP, StripText.SIZE)
+                useInter(450); gravity = Gravity.CENTER; setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_DIP,stripTypography.nominal)
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false
-                setPadding(dp(10), 0, dp(10), 0); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                setPadding(dp(stripTypography.spacing),0,dp(stripTypography.spacing),0);importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             slotViews[i].apply {
                 isFocusable = true
@@ -473,12 +474,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                         true
                     }
                 }
-                addView(words[i], LayoutParams(LayoutParams.WRAP_CONTENT, dp(30), Gravity.CENTER))
+                addView(words[i],LayoutParams(LayoutParams.WRAP_CONTENT,px(stripTypography.labelHeight(stripHeight/density)),Gravity.CENTER))
             }
             slotRow.addView(slotViews[i], LinearLayout.LayoutParams(0, -1, 1f))
         }
         idleRow.addView(slotRow, LinearLayout.LayoutParams(0, -1, 1f))
-        idleRow.addView(expandedKey,LinearLayout.LayoutParams(dp(44),-1))
+        idleRow.addView(expandedKey,LinearLayout.LayoutParams(dp(StripText.EXPANDED_WIDTH),-1))
         inlineArea.visibility = GONE
         idleRow.addView(inlineArea, LinearLayout.LayoutParams(0, -1, 1f))
         toolsRow.visibility = GONE
@@ -995,7 +996,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         expandedKey.isEnabled=expand&&(host.expandedShowing||expandedLeading().isNotEmpty())
         expandedKey.alpha=if(expandedKey.isEnabled)1f else .4f
         expandedKey.contentDescription=context.getString(if(host.expandedShowing)R.string.expanded_suggestions_back else R.string.expanded_suggestions)
-        val controlRoom=2*side+voiceRoom+leadRoom+if(expand)dp(44)else 0
+        val controlRoom=2*side+voiceRoom+leadRoom+if(expand)dp(StripText.EXPANDED_WIDTH)else 0
         val ordinaryRoom=wide-controlRoom-menuRoom-dp(135)
         val wanted=dp(when{landscape->36;wide>=dp(380)->48;wide>=dp(320)->44;else->34})
         val minCell=dp(28)
