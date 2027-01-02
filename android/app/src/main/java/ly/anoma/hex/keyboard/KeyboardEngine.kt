@@ -934,7 +934,7 @@ internal class KeyboardEngine(
         invalidateChoices()
         tapOwner = null
         endComposing()
-        steady.forget()
+        steady.forget();nextWordAnchor=null
         cancelChip(); word?.reset(); undo = null; expectedCaret = -1; pendingCarets.clear(); prefix = ""; kept.drop()
     }
 
@@ -1123,7 +1123,8 @@ internal class KeyboardEngine(
         val measure=if(w===word)packMeasurement() else null
         val pass=if(nearWords)"settled" else "early"
         val report:((String,Map<String,Long>)->Unit)?=measure?.let{seen->{language,counts->seen.query(language,pass,counts)}}
-        return JointStrip.prepare(w,autocorrect,nearWords,carried,report) { one,text ->
+        return JointStrip.prepare(w,autocorrect,nearWords,carried,report,
+            nextCarried=if(w===word&&nextCarryAllowed())steady.nextPredictions(w.token)else{if(w===word)steady.clearPredictions();emptyList()},keepPrefix=w===word&&nextCarryAllowed()) { one,text ->
             one === fixer && (one.shortcut || !keeps(one.decoder.model.language,one.token,text))
         }
     }
@@ -1313,7 +1314,7 @@ internal class KeyboardEngine(
         forgetNextKey()
         liveSpelling = null
         if(measurement==null)offers.retire("terminal not offered")
-        steady.forget(); offered = false; instead = null
+        steady.forget();nextWordAnchor=null; offered = false; instead = null
         surface?.suggestions(slots)
     }
     /** The current word's emoji when Labs › Keyboard › Emoji suggestions is on and the word names
@@ -1359,6 +1360,9 @@ internal class KeyboardEngine(
         } else null
         showStrip(next, measurement)
         offered = next.isNotEmpty()
+        if(offered&&before!=null&&nextCarryAllowed()&&selStart>=0&&selStart==selEnd){
+            target.connectionToken?.let{own->nextWordAnchor=NextWordAnchor(own,edits,carryCaret(),before.takeLast(96))}
+        }
     }
 
     /** The sentence model hears what now stands before the cursor, and the next words come again once it knows better ones
@@ -1379,6 +1383,24 @@ internal class KeyboardEngine(
         }
     }
 
+    /** Same-field, same-caret, transient until the next deliberate key. No saved history, no new
+     * editor reads, no dependency on analytics. The actual painted strip supplies the words. */
+    private data class NextWordAnchor(val owner:Any,val revision:Int,val caret:Int,val before:String)
+    private data class NextWordSeed(val anchor:NextWordAnchor,val visible:List<String>)
+    private var nextWordAnchor:NextWordAnchor?=null
+    private fun carryCaret()=if(expectedCaret>=0)expectedCaret else selStart
+    private fun nextCarryAllowed()=wordField&&correctingField&&learnsTyping&&!privately()&&!secure&&!exactField&&
+        !keyEventEditor&&!symbols&&!literalLayout&&!japanese&&!swiping&&!exerciseField&&plainTextField()
+    private fun nextWordSeed():NextWordSeed?{
+        val anchor=nextWordAnchor?:return null
+        if(word?.token?.isNotEmpty()!=false||!nextCarryAllowed()||selStart<0||selStart!=selEnd||
+            anchor.owner!==target.connectionToken||anchor.revision!=edits||anchor.caret!=carryCaret())return null
+        val visible=surface?.drawnNextWords().orEmpty()
+        return NextWordSeed(anchor,visible).takeIf{visible.isNotEmpty()}
+    }
+    private fun nextSeedMatches(seed:NextWordSeed?,before:String,afterSpace:String)=seed!=null&&
+        seed.anchor.owner===target.connectionToken&&edits==seed.anchor.revision+1&&
+        seed.anchor.before==before.takeLast(96)&&before==afterSpace
     /** The strip offers next words now. */
     private val offers = StripOffers()
     private var lastPick: StripMeasurement? = null
@@ -2189,14 +2211,18 @@ internal class KeyboardEngine(
             if (!explicit) finishHint(text[0])
             surface?.beforePredictionKey(text)
         }
+        val nextSeed=if(text.length==1&&text[0].isLetter())nextWordSeed()else null
+        var carry=false
         edited(); kept.drop()
         val w = word
         if (w == null || symbols || !text.single().isLetter()) { type(text); return }
         undo = null
         if (w.token.isEmpty()) {
-            val b = takeHeldSpace(before())
+            val raw=before();val b=takeHeldSpace(raw)
             prefix = b.takeLast(40); w.reset(b)
-            if (!canEndWord() || !starts(w, b) && !resume(w, b)) { type(text); return }
+            val boundary=starts(w,b)
+            if (!canEndWord() || !boundary && !resume(w, b)) { type(text); return }
+            carry=boundary&&nextSeedMatches(nextSeed,raw,b)
         }
         clearSpaces()
         if (w.token.length >= TypingWord.MAX_LENGTH) { type(text); return }
@@ -2211,6 +2237,7 @@ internal class KeyboardEngine(
                 teacher?.typed(text.single(), x, y, grid, aimed && !calibrated,
                     comparison?.takeIf { canStudyFit })
             }
+            if(carry&&nextSeed!=null&&nextCarryAllowed())steady.seedPredictions(w.token,nextSeed.visible)
             showSuggestions(w)
         } else resetTyping()
         inputDone()
@@ -2229,6 +2256,7 @@ internal class KeyboardEngine(
     fun hardwareLetter(text: String): Boolean {
         if (!hardwareTyping || text.length != 1 || !text[0].isLetter()) return false
         val w = word ?: return false
+        val nextSeed=nextWordSeed();var carry=false
         var b = ""
         if (w.token.isEmpty()) {
             b = before()
@@ -2238,7 +2266,8 @@ internal class KeyboardEngine(
         }
         edited(); kept.drop(); undo = null
         if (w.token.isEmpty()) {
-            b = takeHeldSpace(b)
+            val raw=b;b=takeHeldSpace(b)
+            carry=nextSeedMatches(nextSeed,raw,b)
             prefix = b.takeLast(40); w.reset(b)
         }
         clearSpaces()
@@ -2263,6 +2292,7 @@ internal class KeyboardEngine(
             resetTyping(); return false
         }
         w.hardwareLetter(text)
+        if(carry&&nextSeed!=null&&nextCarryAllowed())steady.seedPredictions(w.token,nextSeed.visible)
         showSuggestions(w)
         inputDone()
         return true
@@ -3473,6 +3503,7 @@ internal class KeyboardEngine(
     /** Any edit through the keys ends the Undo dictation offer, a signed dictation's effect on the next, and the
      * last key press's read of the text after the cursor. */
     private fun edited() {
+        nextWordAnchor=null
         forgetNextKey()
         priorPackEpisode=retirePack("edited")
         offers.retire("terminal edited")

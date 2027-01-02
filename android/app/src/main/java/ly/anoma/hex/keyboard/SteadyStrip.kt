@@ -12,10 +12,27 @@ import ly.anoma.hex.typing.Suggestion
 internal class SteadyStrip {
     private var shown: List<Suggestion?>? = null
     private var token = ""
+    private var nextPrefix=""
+    private var predictions:List<String> = emptyList()
 
     /** Another strip took the line (next words, a swipe's readings, nothing): the next word starts afresh. */
-    fun forget() { shown = null; token = "" }
+    fun forget() { shown = null; token = ""; clearPredictions() }
+    fun clearPredictions(){nextPrefix="";predictions=emptyList()}
 
+    /** The engine has verified the same owner, actual editor boundary and a painted prior chip.
+     * This is display continuity for the ongoing word, never a new correction or learning signal. */
+    fun seedPredictions(first:String,shown:List<String>){
+        nextPrefix=first
+        predictions=shown.take(Suggestion.SLOTS).filter{continues(it,first)}.distinctBy{it.lowercase(java.util.Locale.ROOT)}
+    }
+    fun nextPredictions(prefix:String):List<String>{
+        if(nextPrefix.isEmpty()||prefix.isEmpty()||!prefix.startsWith(nextPrefix,true)){clearPredictions();return predictions}
+        nextPrefix=prefix
+        predictions=predictions.filter{continues(it,prefix)}
+        return predictions
+    }
+    private fun continues(word:String,prefix:String)=prefix.isNotEmpty()&&word.length>prefix.length&&
+        word.replace('’','\'').startsWith(prefix.replace('’','\''),true)
     /** Both the immediate and delayed passes use the same incumbent. Clear
      * it on deletion, a new word, a caret move or a changed prefix. */
     fun completion(next: String): String? {

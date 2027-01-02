@@ -29,7 +29,9 @@ internal class JointStrip private constructor(
         private const val MAX_PENALTY = 6.0
 
         fun prepare(word: TypingWord, autocorrect: Boolean, nearWords: Boolean,
-                    carried: String? = null, packTrace: ((String,Map<String,Long>)->Unit)? = null, allowFix: (TypingWord,String) -> Boolean): JointStrip {
+                    carried: String? = null, packTrace: ((String,Map<String,Long>)->Unit)? = null,
+                    nextCarried:List<String> = emptyList(),keepPrefix:Boolean=false,
+                    allowFix: (TypingWord,String) -> Boolean): JointStrip {
             val twin = word.twin?.takeIf { it.token == word.token }
             val both = listOfNotNull(word,twin)
             val costs = if (twin == null) listOf(0.0) else listOf(
@@ -47,7 +49,8 @@ internal class JointStrip private constructor(
                 Source(one,penalty)
             }
             val ranked = sources.flatMap { source ->
-                source.word.rankedStrip(autocorrect,nearWords,carried,packTrace?.let{report->{counts->report(source.word.decoder.model.language,counts)}}) { allowFix(source.word,it) }
+                source.word.rankedStrip(autocorrect,nearWords,carried,packTrace?.let{report->{counts->report(source.word.decoder.model.language,counts)}},
+                    nextCarried,keepPrefix) { allowFix(source.word,it) }
                     .map { it.copy(cost = it.cost+source.penalty) }
             }
             val literal = ranked.firstOrNull { it.slot.kind == Suggestion.Kind.Typed }?.slot
@@ -70,6 +73,7 @@ internal class JointStrip private constructor(
             val keys = ArrayList<String>(limit)
             var firstFix: Suggestion? = null
             for (entry in entries) {
+                if(entry.reserveOnly)continue
                 // The fix actually chosen by Space remains the first fix in encounter order,
                 // regardless of the visible shortlist's ranking.
                 if (firstFix == null && entry.slot.kind == Suggestion.Kind.Fix) firstFix = entry.slot
@@ -98,8 +102,37 @@ internal class JointStrip private constructor(
                     result.add(0,fixed)
                 }
             }
+            preserveContinuation(result,entries,limit)
             if (typed != null) result.add(0, typed)
             return result
+        }
+
+        /** Preserve one actually offered prediction continuing the letters, or one real
+         * prefix match if correction alternatives otherwise crowd them all out. Only use
+         * an ordinary spare word slot. Never replace the actual Space fix, a personal
+         * or pack option, or the literal typed word. The first two candidates are the
+         * ones that also survive the immediate display's literal reservation. */
+        private fun preserveContinuation(result:MutableList<Suggestion>,entries:List<TypingWord.Ranked>,limit:Int){
+            val candidates=entries.filter{it.completion&&it.slot.kind==Suggestion.Kind.Word}
+            if(candidates.isEmpty())return
+            fun same(a:Suggestion,b:Suggestion)=TypingWord.lookup(a.text).equals(TypingWord.lookup(b.text),true)
+            fun match(slot:Suggestion,entry:TypingWord.Ranked)=same(slot,entry.slot)
+            val carried=candidates.filter{it.carryRank!=Int.MAX_VALUE}
+                .minWithOrNull(compareBy<TypingWord.Ranked>{it.carryRank}.thenBy{it.cost})
+            val wanted=carried?:candidates.minByOrNull{it.cost}?:return
+            val visible=minOf(2,limit)
+            val earlier=result.take(visible)
+            val hasWanted=if(carried!=null)earlier.any{s->candidates.any{it.carryRank!=Int.MAX_VALUE&&match(s,it)}}else
+                earlier.any{s->candidates.any{match(s,it)}}
+            if(hasWanted)return
+            if(result.size<visible){result.add(wanted.slot);return}
+            val at=(minOf(visible,result.size)-1 downTo 0).firstOrNull{i->
+                val slot=result[i]
+                slot.kind==Suggestion.Kind.Word&&!slot.pack&&entries.none{it.protectedChoice&&match(slot,it)}
+            }?:return
+            val existing=result.indexOfFirst{match(it,wanted)}
+            if(existing>=0){val prior=result[at];result[at]=result[existing];result[existing]=prior}
+            else result[at]=wanted.slot
         }
     }
 }

@@ -58,11 +58,20 @@ internal class Typing(private val assets: File) {
     internal class Strip : KeyboardSurface {
         var bind: (String, Int) -> KeyboardEngine.SlotAction? = { _, _ -> null }
         var slots = arrayOfNulls<KeyboardEngine.SlotAction>(3)
+        var items:List<Suggestion?> = emptyList();private set
+        private var paintedNext:List<KeyboardEngine.SlotAction> = emptyList()
+        /** A disposable synthetic surface. Fixtures opt in to an explicit paint witness. */
+        fun paintNext(){
+            paintedNext=listOf(1,0,2).mapNotNull{at->slots[at]?.takeIf{items.getOrNull(at)?.kind==Suggestion.Kind.Next&&it.valid()}}
+        }
+        override fun drawnNextWords()=paintedNext.filter{it in slots&&it.valid()}.map{it.text}
+
         /** The key that is ringed as the likely next one. */
         var next: Char? = null
         override fun nextLetter(letter: Char?) { next = letter }
         override fun showPage(page: KeyboardPage) {}
         override fun shown(slots: List<Suggestion?>, typed: String) {
+            items=slots;paintedNext=emptyList()
             this.slots = Array(3) { i -> slots.getOrNull(i)?.let { bind(it.text, i + 1) } }
         }
         override fun undoDictation(shown: Boolean) {}

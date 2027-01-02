@@ -107,8 +107,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         override fun dispatchDraw(canvas:Canvas){
             super.dispatchDraw(canvas)
             val action=actions[index]
-            if(action?.pendingImpression==true&&isShown&&isEnabled&&alpha>0f&&windowVisibility==VISIBLE&&
-                width>0&&height>0&&getGlobalVisibleRect(impressionBounds)&&!impressionBounds.isEmpty&&!canvas.clipBounds.isEmpty)action.drawn()
+            val carry=action!=null&&onlyNext&&shownToken.isEmpty()&&drawnNext[index]!==action
+            if((carry||action?.pendingImpression==true)&&isShown&&isEnabled&&alpha>0f&&windowVisibility==VISIBLE&&
+                width>0&&height>0&&getGlobalVisibleRect(impressionBounds)&&!impressionBounds.isEmpty&&!canvas.clipBounds.isEmpty){
+                if(carry&&action?.valid()==true&&words[index].isShown&&words[index].alpha>0f)drawnNext[index]=action
+                if(action?.pendingImpression==true)action.drawn()
+            }
         }
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -154,6 +158,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
     private val dividers = List(2) { View(context) }
     private var offered = arrayOfNulls<String>(3)
+    private val drawnNext=arrayOfNulls<KeyboardEngine.SlotAction>(Suggestion.SLOTS)
     private val actions = arrayOfNulls<KeyboardEngine.SlotAction>(3)
     private val refusable = BooleanArray(3)
     private val menuKey = TextView(context)
@@ -781,6 +786,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // New suggestions (a letter typed, a word picked, another field) bring them back from the tools key's swap.
         if (!next.contentEquals(offered)) toolsPinned = false
         offered = next
+        drawnNext.fill(null)
         for (i in actions.indices) actions[i] = next[i]?.let { ime.engine.bindSuggestion(it, i + 1,shown[i]) }
         wordMotion.before()
         for (i in 0..2) {
@@ -815,6 +821,15 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         suggestionLayout.weigh()
         wordMotion.after()
         update()
+    }
+    /** A waiting/reranked list that never reached a frame does not become an incumbent.
+     * Nor can the tools, dictation, password manager or a stale editor's chip leave one behind. */
+    fun drawnNextWords():List<String>{
+        if(!onlyNext||shownToken.isNotEmpty()||!slotRow.isShown||windowVisibility!=VISIBLE||
+            shownEditor!=ime.editorSession||shownRevision!=ime.engine.editRevision||ime.engine.secure)return emptyList()
+        return listOf(1,0,2).mapNotNull{i->
+            drawnNext[i]?.takeIf{it===actions[i]&&it.valid()&&slotViews[i].isShown&&slotViews[i].isEnabled}?.text
+        }
     }
     /** Whether [view] is one of the suggestions. */
     fun suggests(view: View) = slotViews.any { it === view }
