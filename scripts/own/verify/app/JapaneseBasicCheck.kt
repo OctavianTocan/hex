@@ -27,7 +27,7 @@ internal object JapaneseBasicCheck {
         check(preview.shifted(typingPrefs,Spoken.English)&&preview.shifted(typingPrefs,Spoken.Vietnamese))
         check(KeyboardLetters.rows("ja")==listOf("qwertyuiop","asdfghjkl","zxcvbnm'"))
         val page=KeyboardPage(layout,false,false,false,false,EnterKey(null,EnterKey.RETURN));check(page.commaText=="、"&&page.periodText=="。")
-        fun run(primary:String="ja",kind:Int=Typing.SENTENCES,opts:Int=0)=typing.Run(Typing.Way("basic-kana-$primary",true,false,36,null,emptyList(),primary),"",0,kind,opts){autocorrect=true;autoCapitalize=true;swipe=true;localCurrency=false}.also{it.engine.japaneseInput(primary=="ja")}
+        fun run(primary:String="ja",kind:Int=Typing.SENTENCES,opts:Int=0)=typing.Run(Typing.Way("basic-kana-$primary",true,false,36,null,emptyList(),primary),"",0,kind,opts){autocorrect=true;autoCapitalize=primary=="ja";swipe=true;localCurrency=false}.also{it.engine.japaneseInput(primary=="ja")}
         fun type(r:Typing.Run,s:String){s.forEach(r::qualityLiteralKey)}
         for((raw,expected)in words){
             val r=run();check(r.engine.explicitKanaAvailable&&!r.engine.uppercase)
