@@ -72,13 +72,22 @@ object ExpandedSuggestionsReplay {
             val r=run(t,"en",null,context,true,options,kind);check(r.engine.openExpanded(leading(r))==null)
             check(r.field.text==context);println("DENIED $name")
         }
-        for(change in listOf(Typing.Go("caret move"){0 to 0},Typing.App("app replaced same-length context"){"we were going "},
+        for(change in listOf(Typing.Go("caret move"){0 to 0},Typing.App("app replaced same-length context"){"we are doing "},
             Typing.Go("selection"){0 to 2})){
             val r=run(t,"en",null,context);val offer=r.engine.openExpanded(leading(r))?:error("Missing actual initial offer")
             check(offer.choices.isNotEmpty());r.take(change);val changed=r.field.text
             check(!offer.pick(offer.choices.last())&&r.field.text==changed){"Stale chooser after $change"}
             println("STALE-REFUSED $change")
         }
+        // The host can alter text without sending a selection event. The
+        // exact before-cursor re-read, not a notification, must refuse this.
+        val silent=run(t,"en",null,context)
+        val pending=silent.engine.openExpanded(leading(silent))?:error("Missing actual initial offer")
+        val edited="we are doing ";check(edited.length==context.length)
+        silent.field.rewrite(edited)
+        check(pending.valid()){"The test must leave the original editor revision/caret active"}
+        check(!pending.pick(pending.choices.last())&&silent.field.text==edited)
+        println("STALE-REFUSED unreported same-length app mutation")
         println("Actual expanded replay: $neutral normal-strip parity, $next next-word and $typed in-word extra picks, $extraCount extra candidates across actual picks; repeat/selection/owner safety.")
     }
 }
