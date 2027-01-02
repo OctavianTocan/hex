@@ -293,7 +293,7 @@ internal object TypingStats {
                 "readbackChecks","unavailableChecks","coverageMs","maxObservedChangedWords","audioMs","videoMs","segments","stills","segmentFailed",
                 "fullWindow","verifiedUndo","changeBefore2s","change2to5s","change5to10s","change10to20s","videoRequested","videoSaved",
                 "videoHasAudio","shareWords","shareAudio","shareZip","shareStills","detachedResultWords","captureMs","signaturePresent",
-                "gapCount","stopGuard","stopLimit","stopFailure","stopTimeout","stopDiscard")
+                "gapCount","micInterrupted","privateDeliveryUnobserved","stopGuard","stopLimit","stopFailure","stopTimeout","stopDiscard")
             val stage=result.substringAfter(' ')
             for((key,value)in details)if((key in fields||key.startsWith("stop_"))&&value>0)add("dictation_outcome_${stage}_$key",tag,value,token)
             if(ms>=0){add("dictation_outcome_${stage}_elapsed_ms",tag,ms,token);add("dictation_outcome_${stage}_elapsed_samples",tag,token=token)}

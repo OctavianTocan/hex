@@ -1029,7 +1029,13 @@ class HexKeyboard : InputMethodService() {
             preferences.signatureSameLine)
         val kind = currentInputEditorInfo?.inputType ?: 0
         val address = if (FieldKind.of(kind) == FieldKind.Email) SaidAddress.of(text) else null
-        if (!options.mayLearn) {options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.Protected);engine.protectDraft()}
+        if (!options.mayLearn) {
+            // An accepted post-process choice can be measured while the original editor is still eligible,
+            // but its intentionally private replacement is never followed or inspected by these analytics.
+            options.measurement?.outcome?.finish(if(engine.measureField())SpeechOutcomeMetrics.End.Unknown else SpeechOutcomeMetrics.End.Protected,
+                mapOf("privateDeliveryUnobserved" to 1L))
+            engine.protectDraft()
+        }
         if (recordHistory&&feedback.clipboardHistory && engine.learnsTyping && !engine.secure && !PrivateTyping.on(this)) SaidLately.said(address ?: text)
         val inserted = if (address != null) engine.typeAddress(address)
         else engine.insertDictation(signed ?: text, if (options.translate) "en" else options.spoken.code, signed != null,

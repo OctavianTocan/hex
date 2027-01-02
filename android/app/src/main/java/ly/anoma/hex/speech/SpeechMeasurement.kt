@@ -30,7 +30,8 @@ internal class SpeechMeasurement(private val session:KeyboardStats.Session?,val 
         when(result){
             "failed"->outcome?.finish(SpeechOutcomeMetrics.End.Failed)
             "no speech"->outcome?.finish(SpeechOutcomeMetrics.End.Empty)
-            "canceled","canceled pending decode","service interrupted"->outcome?.finish(SpeechOutcomeMetrics.End.Canceled)
+            "canceled","canceled pending decode"->outcome?.finish(SpeechOutcomeMetrics.End.Canceled)
+            "service interrupted"->outcome?.finish(SpeechOutcomeMetrics.End.RecordingInterrupted)
         }
         event("capture terminal $result",details+("stop_${stop.name}" to 1L)+Work.entries.associate{"work_${it.name}" to work[it.ordinal]})
     }

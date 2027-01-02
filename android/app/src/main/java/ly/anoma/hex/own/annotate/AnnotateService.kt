@@ -418,8 +418,8 @@ class AnnotateService : Service(), AnnotatePen.Told {
                 }
                 open.finish()
                 captureReceipt(open,"finished");analytics(open,"saved")
-                outcome()?.finish(if(why!=null||videoIncomplete)SpeechOutcomeMetrics.End.RecordingPartial else SpeechOutcomeMetrics.End.RecordingSaved,
-                    mapOf("audioMs" to committed*1000/RATE,"stills" to open.stillCount.toLong(),"transcriptEditable" to 0L)+open.videoOutcomeCounts())
+                outcome()?.finish(if(why!=null||videoIncomplete||micInterrupted)SpeechOutcomeMetrics.End.RecordingPartial else SpeechOutcomeMetrics.End.RecordingSaved,
+                    mapOf("audioMs" to committed*1000/RATE,"stills" to open.stillCount.toLong(),"transcriptEditable" to 0L,"micInterrupted" to if(micInterrupted)1L else 0L)+open.videoOutcomeCounts())
                 runCatching{AnnotateShare.enqueue(this,open.id)}.onFailure{Crashes.note("annotate-share",it)}
             }
         } catch (fault: Exception) {
