@@ -24,13 +24,22 @@ internal class JointStrip private constructor(
         return merge(typed,candidates + added)
     }
 
+    /** Existing leading chips are supplied separately by the actual painted strip.
+     * This is the ranked pool of the same words, ordered and deduplicated across languages. */
+    fun expanded(limit:Int=24):List<Suggestion>{
+        val firstFix=candidates.firstOrNull{!it.reserveOnly&&it.slot.kind==Suggestion.Kind.Fix}?.slot
+        val ordered=listOfNotNull(typed,firstFix)+candidates.filterNot{it.reserveOnly}.sortedBy{it.cost}.map{
+            if(it.slot.kind==Suggestion.Kind.Fix&&it.slot!=firstFix)it.slot.copy(kind=Suggestion.Kind.Word)else it.slot
+        }
+        return ordered.distinctBy{TypingWord.lookup(it.text.lowercase())}.take(limit.coerceIn(1,24))
+    }
     companion object {
         const val OTHER = 3.0
         private const val MAX_PENALTY = 6.0
 
         fun prepare(word: TypingWord, autocorrect: Boolean, nearWords: Boolean,
                     carried: String? = null, packTrace: ((String,Map<String,Long>)->Unit)? = null,
-                    nextCarried:List<String> = emptyList(),keepPrefix:Boolean=false,
+                    nextCarried:List<String> = emptyList(),keepPrefix:Boolean=false,expanded:Boolean=false,
                     allowFix: (TypingWord,String) -> Boolean): JointStrip {
             val twin = word.twin?.takeIf { it.token == word.token }
             val both = listOfNotNull(word,twin)
@@ -50,7 +59,7 @@ internal class JointStrip private constructor(
             }
             val ranked = sources.flatMap { source ->
                 source.word.rankedStrip(autocorrect,nearWords,carried,packTrace?.let{report->{counts->report(source.word.decoder.model.language,counts)}},
-                    nextCarried,keepPrefix) { allowFix(source.word,it) }
+                    nextCarried,keepPrefix,expanded) { allowFix(source.word,it) }
                     .map { it.copy(cost = it.cost+source.penalty) }
             }
             val literal = ranked.firstOrNull { it.slot.kind == Suggestion.Kind.Typed }?.slot

@@ -371,4 +371,8 @@
     <string name="layout_basic_telex">Composición Telex local y letras nativas manteniendo pulsado. Sin vocabulario ordenado ni modelo de deslizamiento.</string>
     <string name="own_photo_contrast">Mantener legible el texto sobre la foto</string>
     <string name="own_photo_contrast_help">Solo usa la foto local seleccionada. Aumenta lo mínimo necesario el fundido del tema y la opacidad de las teclas; el fundido guardado sigue siendo el mínimo.</string>
+    <string name="expanded_suggestions">Más sugerencias</string>
+    <string name="expanded_suggestions_detail">Muestra una flecha junto a las sugerencias para elegir entre más palabras. Las tres sugerencias habituales no cambian.</string>
+    <string name="expanded_suggestions_empty">No hay más sugerencias</string>
+    <string name="expanded_suggestions_back">Volver al teclado</string>
 </resources>

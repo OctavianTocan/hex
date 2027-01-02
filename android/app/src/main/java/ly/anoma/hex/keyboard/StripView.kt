@@ -158,6 +158,20 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
     private val dividers = List(2) { View(context) }
     private var offered = arrayOfNulls<String>(3)
+    private var displayedSlots:List<Suggestion?> = emptyList()
+    private val expandedKey=toolButton(R.drawable.ic_own_down,R.string.expanded_suggestions,barIcon){
+        if(host.expandedShowing)host.backInMenu()
+        else host.openExpanded(expandedLeading())
+    }.apply{visibility=GONE}
+    /** Actual still-bound chips lead the chooser. Emoji and older-word offers
+     * retain their existing surfaces rather than becoming arbitrary picks. */
+    private fun expandedLeading()=listOf(1,0,2).mapNotNull{i->
+        val slot=displayedSlots.getOrNull(i)
+        val action=actions[i]
+        if(slot!=null&&slot.kind!=Suggestion.Kind.Emoji&&action!=null&&action.valid()&&slotViews[i].isShown)
+            KeyboardEngine.ExpandedChoice(slot,action)else null
+    }
+
     private val drawnNext=arrayOfNulls<KeyboardEngine.SlotAction>(Suggestion.SLOTS)
     private val actions = arrayOfNulls<KeyboardEngine.SlotAction>(3)
     private val refusable = BooleanArray(3)
@@ -464,6 +478,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             slotRow.addView(slotViews[i], LinearLayout.LayoutParams(0, -1, 1f))
         }
         idleRow.addView(slotRow, LinearLayout.LayoutParams(0, -1, 1f))
+        idleRow.addView(expandedKey,LinearLayout.LayoutParams(dp(44),-1))
         inlineArea.visibility = GONE
         idleRow.addView(inlineArea, LinearLayout.LayoutParams(0, -1, 1f))
         toolsRow.visibility = GONE
@@ -780,6 +795,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // back in the next field.
         if (slots.any { it?.kind == Suggestion.Kind.Typed } || ime.engine.swiping) { notice = null; ime.pictures.done() }
         val shown = List(Suggestion.SLOTS) { slots.getOrNull(it) }
+        displayedSlots=shown
         // Other words for one the cursor was put in are no typing either.
         onlyNext = ime.engine.wordOffer == null && shown.all { it == null || it.kind == Suggestion.Kind.Next } && !ime.engine.swiping
         val next = Array(Suggestion.SLOTS) { shown[it]?.text }
@@ -974,7 +990,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // appeared, so an ordinary first letter keeps the same mascot home.
         val menuRoom=if(compact||lead&&!toolsPinned)0 else dp(62)
         val leadRoom=if(!lead)0 else if(pixel)cancelWidth else dp(44)
-        val controlRoom=2*side+voiceRoom+leadRoom
+        val expand=!compact&&ime.feedback.expandedSuggestions&&((show&&ime.engine.expandedAllowed())||host.expandedShowing)
+        expandedKey.visibility=if(expand)VISIBLE else GONE
+        expandedKey.isEnabled=expand&&(host.expandedShowing||expandedLeading().isNotEmpty())
+        expandedKey.alpha=if(expandedKey.isEnabled)1f else .4f
+        expandedKey.contentDescription=context.getString(if(host.expandedShowing)R.string.expanded_suggestions_back else R.string.expanded_suggestions)
+        val controlRoom=2*side+voiceRoom+leadRoom+if(expand)dp(44)else 0
         val ordinaryRoom=wide-controlRoom-menuRoom-dp(135)
         val wanted=dp(when{landscape->36;wide>=dp(380)->48;wide>=dp(320)->44;else->34})
         val minCell=dp(28)
@@ -1013,6 +1034,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             else -> R.string.keyboard_menu
         })
         slotRow.appear(show)
+        if(expand){expandedKey.isEnabled=host.expandedShowing||expandedLeading().isNotEmpty();expandedKey.alpha=if(expandedKey.isEnabled)1f else .4f}
         if (tools.isNotEmpty()) toolsRow.show(BarTool.now(ime, compact))
         toolsRow.appear(tools.isNotEmpty())
         statusText.appear(idle && !show && !chips && (!undo || spoken) && !noted && picture == null && tools.isEmpty() && fresh == null)

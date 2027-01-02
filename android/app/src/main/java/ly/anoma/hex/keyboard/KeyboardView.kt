@@ -51,6 +51,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private val keys = KeyPlaneView(context, ime, this, feedback, size)
     private val grammar = ly.anoma.hex.own.GrammarReview(ime, this, ime.grammarWorker, strip::issueCount, cursorUpdates)
     private val menu: SpeechMenu
+    private var expanded:KeyboardEngine.ExpandedSession?=null
+    internal val expandedShowing get()=expanded!=null
+
     private var phase = SpeechPhase.Idle
     private var floating: FloatingDictation? = null
     private var floatingPresentation = FloatingPresentation.Hidden
@@ -312,6 +315,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     override fun drawnNextWords()=if(isShown&&ime.isInputViewShown&&!ime.engine.exerciseField)strip.drawnNextWords()else emptyList()
     override fun shown(slots: List<Suggestion?>, typed: String) {
+        if(expanded?.valid?.invoke()==false)closeMenu(configure=false)
         if (ime.engine.exerciseField) return phrases.clear()
         if (meeting != null && typed.isNotEmpty()) freeStrip() // Somebody types on.
         strip.suggestions(slots, typed)
@@ -440,9 +444,25 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         menu.layoutParams = params
     }
     fun openMenu() = showMenu(false)
+    /** Inside the same IME window. Capture the old action before opening and
+     * close without reconfiguring the engine before making an explicit choice. */
+    fun openExpanded(leading:List<KeyboardEngine.ExpandedChoice>){
+        if(compact||strip.recording||asking||strip.choosing||keys.emojiOpen)return
+        val choice=ime.engine.openExpanded(leading)?:return
+        showMenu(false)
+        if(menu.visibility!=VISIBLE||!choice.valid()){if(menu.visibility==VISIBLE)closeMenu(configure=false);return}
+        expanded=choice
+        menu.expandedPage(choice.choices){selected->
+            if(expanded!==choice)return@expandedPage
+            closeMenu(configure=false)
+            choice.pick(selected)
+        }
+        strip.update()
+    }
     // A hardware strip stays short during checks. Expand only on an explicit review tap.
     private fun showMenu(review: Boolean) {
         if ((compact && !review) || strip.recording) return
+        expanded=null
         dropAsk(); freeStrip()
         grammar.cancel(); clearPreviews(); closeEmoji()
         resizeMenu()
@@ -574,6 +594,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
             } else draft.moved(start, end)
         }
         if (!keys.emojiOpen && !asking) edit?.moved(start, end)
+        if(expanded?.valid?.invoke()==false)closeMenu(configure=false)
         if (menu.visibility == VISIBLE) menu.selectionMoved(start, end)
     }
     fun openAccents(accents: List<String>, from: View) {
@@ -585,6 +606,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** [configure] false: the caller sets typing up next (a new field), so the keys are drawn once. */
     fun closeMenu(configure: Boolean = true) {
         if (menu.visibility != VISIBLE) return
+        expanded=null
         menu.appear(false); menu.closed(); if (!compact) keys.appear()
         strip.choosing = false; strip.menuClosed(); keys.refreshSpace()
         if (configure) ime.engine.configureTyping(keepWord = true)

@@ -704,6 +704,7 @@ internal class KeyboardEngine(
     /** Labs › Keyboard › Emoji suggestions changed: the current word's strip follows at once,
      * reading the bundled list then if it was never read. */
     fun emojiSuggestionsChanged() { word?.let { showSuggestions(it) } }
+    fun expandedSuggestionsChanged() { word?.let{showSuggestions(it)} }
 
     /** Labs › Keyboard › Keyboard tools (or Keyboard tools between words) changed: the strip's tools follow at once,
      * and a field with nothing before the cursor or a sentence's end before it asks for its predictions again
@@ -1401,6 +1402,57 @@ internal class KeyboardEngine(
     private fun nextSeedMatches(seed:NextWordSeed?,before:String,afterSpace:String)=seed!=null&&
         seed.anchor.owner===target.connectionToken&&edits==seed.anchor.revision+1&&
         seed.anchor.before==before.takeLast(96)&&before==afterSpace
+    /** An explicit expanded chooser uses this exact input owner's existing rank. Keep the
+     * temporary before-cursor text only for this open chooser, never in settings/history. */
+    internal class ExpandedChoice(val slot:Suggestion,val action:SlotAction)
+    internal class ExpandedSession(val choices:List<ExpandedChoice>,val valid:()->Boolean,
+                                   val pick:(ExpandedChoice)->Boolean)
+    internal fun expandedAllowed()=feedback.expandedSuggestions&&nextCarryAllowed()&&
+        word?.standIn==false&&wordOffer==null&&swiped==null&&takenBack==null&&emojiQuery==null&&!surfaceHasDraft()&&
+        target.connected&&selStart>=0&&selStart==selEnd
+    /** Call only on the visible arrow; the leading entries are actual bound actions,
+     * not diagnostic candidates. No extra rank or editor reads on ordinary keystrokes. */
+    internal fun openExpanded(leading:List<ExpandedChoice>):ExpandedSession?{
+        if(!expandedAllowed()||leading.isEmpty()||leading.any{!it.action.valid()})return null
+        val w=word?:return null
+        val start=selStart;val revision=edits;val generation=spelling.generation
+        val connection=target.connectionToken?:return null;val session=honeySession;val token=w.token
+        val context=target.before(96)?:return null
+        if(token.isEmpty()){
+            val anchor=nextWordAnchor?:return null
+            if(anchor.owner!==connection||anchor.revision!=revision||anchor.caret!=carryCaret()||
+                anchor.before!=context.takeLast(96)||leading.any{it.slot.kind!=Suggestion.Kind.Next})return null
+        }else if(!wordBeforeCursorMatches(w,context)||leading.any{it.slot.kind==Suggestion.Kind.Next||it.slot.kind==Suggestion.Kind.Emoji})return null
+        fun valid()=expandedAllowed()&&target.connectionToken===connection&&honeySession==session&&
+            edits==revision&&spelling.generation==generation&&selStart==start&&selEnd==start&&word===w&&w.token==token
+        val proposed=guard("expanded suggestions",emptyList<Suggestion>()){
+            if(token.isEmpty())w.morePredictions(context,capsWanted(context)).map{shown(Suggestion(it,Suggestion.Kind.Next))}
+            else{
+                val fixes=feedback.autocorrect
+                val fixer=if(fixes)corrector(w)else w.twin?.takeIf{!w.shortcut&&it.shortcut&&it.token==token}?:w
+                val carry=leading.firstOrNull{it.slot.kind==Suggestion.Kind.Word&&it.slot.text.startsWith(token,true)}?.slot?.text
+                JointStrip.prepare(w,fixes,true,carried=carry,expanded=true){one,text->
+                    one===fixer&&(one.shortcut||!keeps(one.decoder.model.language,one.token,text))
+                }.expanded().map(::shown)
+            }
+        }
+        if(!valid())return null
+        val actual=leading.distinctBy{TypingWord.lookup(it.slot.text.lowercase(java.util.Locale.ROOT))}
+        val extras=proposed.filter{p->actual.none{TypingWord.lookup(it.slot.text).equals(TypingWord.lookup(p.text),true)}}
+            .take((24-actual.size).coerceAtLeast(0)).map{p->
+                // Only an actual leading Fix can be offered as a Fix. Additional
+                // spelling candidates are an explicit pick, never an automatic correction.
+                val slot=if(p.kind==Suggestion.Kind.Fix)p.copy(kind=Suggestion.Kind.Word)else p
+                ExpandedChoice(slot,bindSuggestion(slot.text,0,slot))
+            }
+        if(extras.isEmpty())return ExpandedSession(emptyList(),::valid,{false})
+        val all=actual+extras
+        return ExpandedSession(all,::valid){choice->
+            if(choice !in all||!valid()||!choice.action.valid()||target.before(96)!=context||!valid())false
+            else{choice.action.pick();true}
+        }
+    }
+
     /** The strip offers next words now. */
     private val offers = StripOffers()
     private var lastPick: StripMeasurement? = null

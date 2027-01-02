@@ -200,6 +200,24 @@ internal class TypingModel private constructor(private val data: ByteBuffer, val
         if (fill && result.size < 3) for (i in completions("", swears, previous)) { val w = text(i); if (w !in result) result.add(w); if (result.size == 3) break }
         return result
     }
+    /** User-opened chooser only. The ordinary top-three path and its local/deep
+     * blend are untouched. Bound the raw pair shortlist, then use the existing
+     * language cost with the same local context and learned candidates. */
+    fun moreNextWords(previous:Int,swears:Boolean,limit:Int):List<String>{
+        val cap=limit.coerceIn(1,24)
+        if(previous<0)return completions("",swears,previous).take(cap).map(::text)
+        val best=ArrayList<Int>(cap)
+        for(at in int(rows+4*previous) until int(rows+4*(previous+1))){
+            val id=int(seconds+4*at)
+            if(neverSuggest.blocks(id,swears,previous))continue
+            val cost=u8(bi+at)
+            val i=best.indexOfFirst{u8(bi+it)>cost}
+            if(i>=0)best.add(i,at)else if(best.size<cap)best.add(at)
+            if(best.size>cap)best.removeAt(cap)
+        }
+        val ids=best.map{int(seconds+4*it)}+habits?.next(previous).orEmpty()+sentence?.next(previous).orEmpty()
+        return likeliest(ids.distinct().filter{!neverSuggest.blocks(it,swears,previous)},previous,cap).map(::text)
+    }
     /** The two likeliest words that complete a `prefix` after `previous` (a word index, or
      * -1), by the word pairs with the unigram backoff, at most 8 letters longer (iOS
      * TypingDecoderModel.completions(of:after:), #2125). Walks only the prefix's range and the previous

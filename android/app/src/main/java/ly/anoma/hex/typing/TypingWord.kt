@@ -210,6 +210,31 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         return out
     }
 
+    /** Additional next candidates on explicit chooser open, not another per-key rank.
+     * The editor supplies the exact current front; this uses the same language,
+     * existing word pairs, local context and exclusion policy. */
+    fun morePredictions(before:String,capitalize:Boolean,limit:Int=24):List<String>{
+        if(standIn)return emptyList()
+        val text=if(endsBareWord(before))"$before " else before
+        val words=when{
+            startsSentence(text)->sentenceStarters[model.language].orEmpty()+commonWords[model.language].orEmpty()
+            !text.last().isWhitespace()->return emptyList()
+            text.dropLast(1).lastOrNull()?.let{it in midSentenceMarks}==true->
+                clauseStarters[model.language].orEmpty()+commonWords[model.language].orEmpty()
+            else->{
+                val finished=currentToken(text.dropLast(1))?:return emptyList()
+                val previous=lookup(finished.lowercase())
+                val index=model.context(previous)
+                (model.moreNextWords(index,suggestSwearWords,limit)+commonWords[model.language].orEmpty()).filter{
+                    !it.equals(previous,true)&&!model.neverSuggest.blocks(it.lowercase(),suggestSwearWords,index)
+                }
+            }
+        }
+        val upper=addsCapitals&&capitalize
+        return words.map{if(upper)it.replaceFirstChar{c->c.uppercase()}else if(addsCapitals)displayed(it)else it.lowercase()}
+            .distinctBy{lookup(it.lowercase(Locale.ROOT))}.take(limit)
+    }
+
     // A model word as the strip shows it: English "i" and its contractions with their capital, own
     // spellings ("ChatGPT", "iPhone"), and a name the books nearly always capitalise ("monday" -> "Monday").
     private fun displayed(word: String): String = modelCased(word, allowDeterminer = false) ?: word
@@ -340,7 +365,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
 
     internal fun rankedStrip(autocorrect: Boolean, nearWords: Boolean, carried: String?,
                              packTrace: ((Map<String,Long>)->Unit)? = null,nextCarried:List<String> = emptyList(),
-                             keepPrefix:Boolean=false,allowFix: (String) -> Boolean): List<Ranked> {
+                             keepPrefix:Boolean=false,expanded:Boolean=false,allowFix: (String) -> Boolean): List<Ranked> {
         if (token.length !in 1..MAX_LENGTH) {packTrace?.invoke(mapOf("ineligibleLength" to 1L));return emptyList()}
         val typed = Ranked(Suggestion(token,Suggestion.Kind.Typed),0.0)
         decoder.personal?.shortcut(lookup(token))?.let {
@@ -485,6 +510,9 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             packTrace?.invoke(evidence)
         }
         val selected=if(reserve)listOf(typed)+top else top
+        // Explicit chooser only: return the already ranked bounded pool, not
+        // a second model or a larger ordinary strip. Space's actual fix is unchanged.
+        if(expanded)return listOf(typed)+words
         if(!continuationAllowed)return selected
         // Keep at most two reserve-only witnesses; ordinary rank and the Space fix
         // remain exactly the old shortlist. The joint visible strip chooses a safe slot.

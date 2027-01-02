@@ -68,6 +68,10 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var emojiSuggestions: Boolean
         get() = prefs.getBoolean(EMOJI_SUGGESTIONS, true)
         set(value) { prefs.edit().putBoolean(EMOJI_SUGGESTIONS, value).apply() }
+    /** Optional separate chooser for the same ranked suggestions. The normal three slots remain unchanged. */
+    var expandedSuggestions: Boolean
+        get() = prefs.getBoolean(EXPANDED_SUGGESTIONS, false)
+        set(value) { prefs.edit().putBoolean(EXPANDED_SUGGESTIONS, value).apply() }
     /** Labs › Keyboard › Emoji search: a search bar atop the emoji panel, the keys typing into it. On by default in our Hex. */
     var emojiSearch: Boolean
         get() = prefs.getBoolean(EMOJI_SEARCH, true)
@@ -465,6 +469,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val NUMBER_ROW = "numberRow"
         const val LOCAL_CURRENCY = "localCurrency"
         const val EMOJI_SUGGESTIONS = "emojiSuggestions"
+        const val EXPANDED_SUGGESTIONS = "expandedSuggestions"
         const val EMOJI_SEARCH = "emojiSearch"
         const val EMOJI_FAVOURITES = "emojiFavourites"
         const val PINNED_EMOJI = "pinnedEmoji"

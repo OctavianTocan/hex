@@ -33,6 +33,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         Accents(R.string.keyboard_menu_accents), Clipboard(R.string.keyboard_menu_clipboard),
         Grammar(R.string.grammar), Edit(R.string.own_edit), Rewrite(R.string.own_rewrite),
         Arrange(R.string.arrange), PostReview(R.string.post_review),
+        Expanded(R.string.expanded_suggestions),
     }
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val surface = MenuSettingsSurface(context,body)
@@ -54,6 +55,43 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     private fun s(id: Int) = context.getString(id)
     private fun onOff(on: Boolean) = s(if (on) R.string.keyboard_on else R.string.keyboard_off)
     fun home() = show(Page.Home)
+    /** A bounded scrollable grid in the existing IME menu, with adaptive
+     * columns and wrapping words. No floating window or new editor. */
+    fun expandedPage(choices:List<KeyboardEngine.ExpandedChoice>,pick:(KeyboardEngine.ExpandedChoice)->Unit){
+        show(Page.Expanded)
+        val width=resources.configuration.screenWidthDp
+        val columns=if(width>=540&&resources.configuration.fontScale<=1.2f)3 else if(width>=280&&resources.configuration.fontScale<=1.5f)2 else 1
+        body.setPadding(dp(6),dp(4),dp(6),dp(6))
+        if(choices.isEmpty()){
+            row(s(R.string.expanded_suggestions_empty),""){close()}
+            return
+        }
+        for(entries in choices.chunked(columns)){
+            val line=LinearLayout(context).apply{orientation=LinearLayout.HORIZONTAL}
+            for(choice in entries){
+                val slot=choice.slot
+                val label=TextView(context).apply{
+                    text=slot.text
+                    contentDescription=when(slot.kind){
+                        ly.anoma.hex.typing.Suggestion.Kind.Fix->context.getString(R.string.keyboard_correction,slot.text)
+                        ly.anoma.hex.typing.Suggestion.Kind.Typed->context.getString(R.string.keyboard_keep,slot.text)
+                        else->context.getString(R.string.keyboard_suggest,slot.text)
+                    }
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP,16f);useInter(500)
+                    setTextColor(context.hexColor(R.color.ink));gravity=Gravity.CENTER
+                    minimumHeight=dp(48);setPadding(dp(8),dp(8),dp(8),dp(8));isFocusable=true
+                    background=android.graphics.drawable.RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(context.hexColor(R.color.pressed)),
+                        android.graphics.drawable.GradientDrawable().apply{setColor(context.hexColor(R.color.key));cornerRadius=dp(14).toFloat()},null)
+                    setOnClickListener{pick(choice)}
+                }
+                line.addView(label,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
+            }
+            repeat(columns-entries.size){line.addView(android.view.View(context).apply{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO},LinearLayout.LayoutParams(0,-2,1f))}
+            body.addView(line,LinearLayout.LayoutParams(-1,-2))
+        }
+    }
+
     private fun dispatch(tool: BarTool) {
         toolParent = if (page == Page.Tools) Page.Tools else Page.Home
         toolParentScroll = scrollY
@@ -78,7 +116,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         if(page==Page.PostReview){close();return}
         if (page == Page.Rewrite && rewrite.back()) return
         when {
-            page == Page.Home || page == Page.Accents -> close()
+            page == Page.Home || page == Page.Accents || page == Page.Expanded -> close()
             page == Page.Clipboard || page == Page.Edit || page == Page.Rewrite || reviewing ->
                 if (direct) close() else showAt(toolParent,toolParentScroll)
             else -> showAt(Page.Home,homeScroll)
@@ -100,6 +138,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     fun closed() {
         rewrite.leave(); grammar.leave(); arrange.leave(); toolParent = Page.Home; toolParentScroll = 0; homeScroll = 0
         if(page==Page.PostReview){ime.abandonPostReview();post.clear();body.removeAllViews();page=Page.Home}
+        if(page==Page.Expanded){body.removeAllViews();page=Page.Home}
         if (reviewing) body.removeAllViews()
     }
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); closed() }
@@ -207,7 +246,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
                         (ime.nextEnglish ?: true) == english) { ime.nextEnglish = english; close() }
                 }
             }
-            Page.Accents -> Unit
+            Page.Accents,Page.Expanded -> Unit
             Page.Clipboard -> clipboard.fill()
             Page.Edit -> edit.fill()
             Page.Grammar -> grammar.fill(body, { show(Page.Grammar) }, close)
