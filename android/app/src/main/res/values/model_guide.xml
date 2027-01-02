@@ -77,7 +77,10 @@
     <string name="use_gigaamv3">Russian only. Smallest optional speech pin.</string>
     <string name="use_nbwhispermedium">Norwegian dictation with a language hint.</string>
     <string name="use_kbwhispermedium">Swedish dictation with a language hint.</string>
-    <string name="use_granitespeech5">Smallest selectable file covering English and Spanish.</string>
+    <string name="use_granitespeech5">Higher-precision multilingual Granite variant covering English and Spanish.</string>
+    <string name="use_granitespeech5q4">Smaller multilingual Granite variant; requires Blood STT. The converter reported 5.39% English word error versus 5.30% for Q8 on the same confirmation set. H4X verified synthetic English and Spanish on a computer, not phone accuracy or mixed-language speech. This model does not report the detected language.</string>
+    <string name="granite_q4_no_hint">Recognizes supported languages without a hint; does not report a detected language.</string>
+    <string name="granite_q4_ears_required">This model needs Blood STT. Enable Blood STT under Models, or choose another model if the engine is unavailable.</string>
     <string name="use_kirinki110m">Dedicated English recognition. Small download, writes fillers as spoken.</string>
     <string name="use_miskalenglish">English only, and the smallest there is. Writes no commas or question marks, and makes more mistakes when it is noisy.</string>
     <string name="example_fast" formatted="false">Upstream v2.0 · English LibriSpeech test-clean 2.4%. Exact conversion unverified.</string>

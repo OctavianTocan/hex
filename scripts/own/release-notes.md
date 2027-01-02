@@ -1,2 +1,2 @@
-after: 29981681
-- Better: Find temporary Annotate upload enrollment directly in Recording controls, before starting an annotation. The same upload choice and fixed 24-hour link lifetime are also shown in the Annotations list.
+after: 29981690
+- New: An optional 279 MB Granite Speech 5.0 Q4 model for multilingual dictation, about 45% smaller than the existing Q8 file. Requires Blood STT, with model-specific English benchmark and memory estimate in Models. Existing choices and downloads are unchanged.

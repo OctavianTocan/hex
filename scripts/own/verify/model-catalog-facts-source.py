@@ -4,7 +4,7 @@ import json, math, collections, re, xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[3];src=root/'android/app/src/main/java/ly/anoma/hex';assets=root/'android/app/src/main/assets/models'
 read=lambda p:(src/p).read_text()
 facts=json.loads((assets/'catalog-metadata.json').read_text());speech=facts['speech'];voices=facts['voices'];repos=facts['repos'];auto=facts['automatic'];rows=[l.split('\t')for l in (assets/'own.txt').read_text().splitlines()if l.strip()];voice_rows=[l.split('\t')for l in (assets/'voices.txt').read_text().splitlines()if l.strip()and not l.startswith('>')]
-assert len(rows)==len(speech)==61 and {r[0]for r in rows}==set(speech)
+assert len(rows)==len(speech)==62 and {r[0]for r in rows}==set(speech)
 assert len(voice_rows)==len(voices)==33 and {r[0]for r in voice_rows}==set(voices)
 for r in rows:
  one=speech[r[0]];assert (one['sha'],one['bytes'],one['revision'],one['filename'])==(r[3],int(r[2]),r[4].split('/resolve/')[1].split('/')[0],r[4].rsplit('/',1)[1])
@@ -18,7 +18,7 @@ for row in voice_rows:
 store=read('speech/ModelStore.kt')
 for ident,size,sha,path in re.findall(r'val (?:small|english) = ModelStore\("([^"]+)", (\d+)L, "([a-f0-9]{64})",\s*"https://huggingface.co/([^"]+)"',store):
  one=auto[ident];assert one['pinVerified'] and one['sha']==sha and one['bytes']==int(size)and one['revision']==path.split('/resolve/')[1].split('/')[0]
-assert len(repos)==89 and all(x['repo']==k and all(isinstance(x.get(v),int)and x[v]>=0 for v in ('likes','downloads','downloadsAllTime')if v in x)for k,x in repos.items())
+assert len(repos)==90 and all(x['repo']==k and all(isinstance(x.get(v),int)and x[v]>=0 for v in ('likes','downloads','downloadsAllTime')if v in x)for k,x in repos.items())
 assert facts['completedAtUtc'].startswith('2027-01-01T') and facts['completedAtUtc'].endswith('Z')
 rank=read('own/settings/ModelRanking.kt');ui=read('own/settings/ModelPage.kt');guide=read('own/settings/ModelGuide.kt');lookup=read('own/settings/ModelCatalogFacts.kt')
 checks=[
@@ -57,6 +57,9 @@ for ident,(size,sha,wer,room) in expected.items():
  assert (250000000+size*11//10)//1048576+1==room
  assert ('benchmarkSchema' not in entry) if ident.endswith('Mixed') else entry['benchmarkSchema']==2
  assert (entry['repo']=='Haki0x/cohere-transcribe-2.0-GGUF') if ident.endswith('Mixed') else entry['revision']=='c5ee570b152bafdede71a08da15a10526d889209'
+g=speech['GraniteSpeech5Q4KM']; full=speech['GraniteSpeech5'];assert g['sha']=='959646de88d43100a82459da1c0c9d3a2b1a7536b54338b9c4fc9535bdb30970' and g['bytes']==279170720 and g['revision']=='88845afaa7beadca4b9ec545df0dd7332349ab88' and g['repo']=='vladers/granite-speech-5.0-470m-turboctc-GGUF' and g['architecture']==full['architecture']=='granite_speech5_ctc' and g['params']==full['params']==473014752 and g['license']=='apache-2.0' and not g['lang_detect']
+assert {b['percent'] for b in g['benchmarks']}=={5.39,1.33,2.76} and 'benchmarkSchema' not in g and full['bytes']-g['bytes']==226492416
+assert 'val requiresBlood get() = id == "GraniteSpeech5Q4KM"' in read('own/speech/Models.kt') and 'if(model.requiresBlood)return blood()' in read('own/speech/OwnSpeech.kt') and 'model.requiresBlood || !holds(model)' in read('own/speech/OwnSpeech.kt') and 'model?.requiresBlood==true&&!Ears.runs' in read('own/bootstrap/NativeFeatures.kt') and 'unavailable==null' in ui
 assert 'CohereVariants.full(all)' in ui and 'all.filterNot{CohereVariants.additional(it.id)}' in ui
 assert 'CohereFamily(family,chosen,now,next,route,ranking,query)' in ui
 # ModelCard evaluator identity, not a bare dataset name; verify actual exact variant and reference examples.

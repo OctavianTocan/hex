@@ -54,7 +54,8 @@ internal fun speechRoute(preferences: SpeechPreferences): SpeechRoute {
         val state = model?.store?.state?.collectAsState()?.value
         // ModelStore starts at Available before its first refresh. Use the same
         // installed-file check as capture and observe subsequent download changes.
-        val problem = remember(model,options,state,dependencies) { Models.problem(context,options) }
+        val bloodReady=model?.requiresBlood!=true||Ears.runs(context,model.id)
+        val problem = remember(model,options,state,dependencies,bloodReady) { Models.problem(context,options) }
         val reason = if (problem == null && model != null && !OwnSpeech.holds(model) && !OwnSpeech.fits(context, model))
             stringResource(R.string.voice_memory_check, size(OwnSpeech.needs(model))) else problem
         return SpeechRoute(model?.name ?: selected, reason)
@@ -178,7 +179,7 @@ internal fun ModelPage(languageSettings: () -> Unit) {
 /** Said of a model that Blood STT leaves to the engine before it. */
 @Composable
 private fun engine(context: android.content.Context, model: Model): String? {
-    if (!Ears.offered || model.engine != Engine.Transcribe) return null
+    if (!Ears.offered || model.engine != Engine.Transcribe || model.requiresBlood) return null
     return when (Ears.instead(context, model.id)) {
         Instead.Failed -> stringResource(R.string.ears_failed)
         else -> null
@@ -260,7 +261,9 @@ private fun CohereFamily(family:List<Model>,chosen:String,now:String,next:String
 @Composable
 private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, /** What it takes over from, when it is next. */ after: String?, route: SpeechRoute,displayName:String=model.name,extra:String?=null) {
     val context = LocalContext.current
-    val take = { OneModel.take(context, Task.Dictation, model.id) }
+    val unavailable=if(model.requiresBlood&&!Ears.runs(context,model.id))stringResource(R.string.granite_q4_ears_required)else null
+    val available=ly.anoma.hex.LocalAvailable.current&&unavailable==null
+    val take = { if(unavailable==null)OneModel.take(context, Task.Dictation, model.id) }
     val observed by model.store.state.collectAsState()
     val state = remember(model,observed) {
         when (val current = observed) {
@@ -293,13 +296,13 @@ private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, /** What i
         val shared=state==State.Ready&&OneModel.usedByOther(context,Task.Dictation,model.store)
         val info = if(extra!=null)listOfNotNull(note,extra,memory(context,model),engine(context,model),status).joinToString("\n")
         else listOfNotNull(note + " · " + languages(model), facts?.summary()?.takeIf(String::isNotBlank),
-            stringResource(R.string.model_facts_ram,size(OwnSpeech.needs(model))),memory(context, model), engine(context, model), status).joinToString("\n")
+            stringResource(R.string.model_facts_ram,size(OwnSpeech.needs(model))),memory(context, model), engine(context, model), status,unavailable).joinToString("\n")
         if (state == State.Ready) InstalledModel(model.name, if(shared)R.string.cohere_remove_shared else if (on) R.string.guide_remove_pin else R.string.guide_remove_file,
-            { remove(context, model) }) { Line(displayName, info, on, take) }
-        else Line(displayName, info, on, take)
+            { remove(context, model) }) { androidx.compose.runtime.CompositionLocalProvider(ly.anoma.hex.LocalAvailable provides available){Line(displayName, info, on, take)} }
+        else androidx.compose.runtime.CompositionLocalProvider(ly.anoma.hex.LocalAvailable provides available){Line(displayName, info, on, take)}
         if (ranking != null) ModelMeasures(ranking, model)
         SpeechDetails(model, record,ranking?.language)
-        if (state == State.Available) Action(stringResource(R.string.one_download, size), take)
+        if (state == State.Available) androidx.compose.runtime.CompositionLocalProvider(ly.anoma.hex.LocalAvailable provides available){Action(stringResource(R.string.one_download, size), take)}
         Downloading(model.store, state, model.name) {
             if (after != null) OneModel.leave(context, Task.Dictation) else remove(context, model)
         }

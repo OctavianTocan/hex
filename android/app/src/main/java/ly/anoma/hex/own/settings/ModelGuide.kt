@@ -57,7 +57,7 @@ internal fun Comparisons(all: List<Model>) {
 private fun Evidence(record: Review?, comparisons: List<Study> = emptyList(),hasPublished:Boolean=false) {
     val releaseLabel = when (record?.id) {
         "WhisperLargeV3Turbo" -> R.string.guide_announcement
-        "GraniteSpeech5" -> R.string.guide_revision
+        "GraniteSpeech5", "GraniteSpeech5Q4KM" -> R.string.guide_revision
         else -> R.string.guide_release
     }
     Label(record?.release?.let { stringResource(releaseLabel, it) }
@@ -101,7 +101,7 @@ internal fun SpeechDetails(model: Model, record: Review?,language:DictationLangu
         val languages = if ("*" in model.languages) DictationLanguage.entries.joinToString { it.label }
             else model.languages.joinToString { Locale.forLanguageTag(it).getDisplayLanguage(locale).ifBlank { it } }
         Label(languages, size = 14)
-        Label(stringResource(if (model.hint) R.string.guide_hint else R.string.guide_detect), size = 14)
+        Label(stringResource(when { model.requiresBlood -> R.string.granite_q4_no_hint; model.hint -> R.string.guide_hint; else -> R.string.guide_detect }), size = 14)
         if ("*" in model.languages || model.languages.containsAll(listOf("en", "es")))
             Label(stringResource(R.string.guide_mixed), size = 14)
         Label(stringResource(R.string.guide_pin), size = 14)
