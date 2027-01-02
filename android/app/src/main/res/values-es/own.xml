@@ -94,6 +94,9 @@
     <string name="own_edit_cut">Cortar</string>
     <string name="own_edit_delete">Borrar</string>
     <string name="own_edit_down">Abajo</string>
+    <string name="own_edit_lookup">Buscar significado de la palabra seleccionada</string>
+    <string name="own_lookup_one_word">Selecciona una sola palabra y vuelve a intentarlo.</string>
+    <string name="own_lookup_unavailable">No hay ninguna aplicación de búsqueda disponible.</string>
     <string name="own_edit_end">Fin</string>
     <string name="own_edit_height">Altura de la fila</string>
     <string name="own_edit_left">Izquierda</string>

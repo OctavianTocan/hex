@@ -350,7 +350,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Updates -> ly.anoma.hex.updates.Updates.keywords + listOf(R.string.update_corner, R.string.dot_right, R.string.dot_left, R.string.dot_none)
     Page.Stats -> listOf(R.string.stats_enable,R.string.stats_words,R.string.stats_correction,R.string.stats_activity,R.string.stats_dictation,R.string.stats_top_words,R.string.stats_changed_spelling,R.string.stats_export)
     Page.Analytics -> listOf(R.string.share_analytics, R.string.trace_name, R.string.log_speed, R.string.trace_preview, R.string.trace_clear, R.string.copy_log, R.string.erase_log)
-    Page.Editing -> listOf(R.string.own_edit_height, R.string.own_edit_order, R.string.own_edit_repeat)
+    Page.Editing -> listOf(R.string.own_edit_height, R.string.own_edit_order, R.string.own_edit_repeat,R.string.own_edit_lookup)
     Page.Height -> listOf(R.string.custom_height) + ly.anoma.hex.keyboard.KeyboardHeight.entries.map { it.label }
     Page.KeyColors -> ly.anoma.hex.keyboard.KeyColor.entries.map { it.label }
     Page.Styles -> ly.anoma.hex.speech.Style.entries.map { it.label }

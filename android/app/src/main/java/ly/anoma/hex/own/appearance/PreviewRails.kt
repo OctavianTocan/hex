@@ -70,7 +70,7 @@ internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Pal
         val editSide=2*dp;val cell=(width-2*editSide)/rails.editing.size
         rails.editing.forEachIndexed{i,tool->
             val x=editSide+i*cell;val chosen=state==RailState.Selecting&&tool==EditTool.Select
-            val enabled=state==RailState.Selecting||tool!=EditTool.Copy
+            val enabled=state==RailState.Selecting||(tool!=EditTool.Copy&&tool!=EditTool.Lookup)
             if(chosen)drawRoundRect(accent,Offset(x+dp*2,dp*3),Size((cell-4*dp).coerceAtLeast(1f),(editHigh-6*dp).coerceAtLeast(1f)),CornerRadius(10*dp))
             painters[tool.icon]?.let{icon(it,Offset(x,0f) to Size(cell,editHigh),minOf(glyph,cell-4*dp,editHigh-8*dp).coerceAtLeast(1f),
                 if(chosen)Color(colours.accentInk)else ink.copy(alpha=if(enabled)1f else .38f))}

@@ -67,7 +67,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
 | `editing_toolbar.enabled` | `true` or `false` | `false` |  |
-| `editing_toolbar.order` | a list, in order, of `"start"`, `"all"`, `"up"`, `"left"`, `"select"`, `"right"`, `"down"`, `"copy"`, `"paste"`, `"end"`, `"undo"`, `"redo"`, `"delete"`. What is left out is hidden |  |  |
+| `editing_toolbar.order` | a list, in order, of `"start"`, `"all"`, `"up"`, `"left"`, `"select"`, `"right"`, `"down"`, `"copy"`, `"paste"`, `"end"`, `"undo"`, `"redo"`, `"delete"`, `"lookup"`. What is left out is hidden |  |  |
 | `editing_toolbar.height` | 100 to 150 percent | `100` |  |
 | `editing_toolbar.repeat_arrows` | `true` or `false` | `true` |  |
 | `editing_toolbar.join` | `"line"`, `"blend"`, `"fade"`, `"hide"`, `"tinted"` | `"line"` | How it meets the bar under it, and what it does while you dictate |
