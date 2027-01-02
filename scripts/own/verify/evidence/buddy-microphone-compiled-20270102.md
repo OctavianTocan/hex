@@ -1,0 +1,12 @@
+# Microphone Buddy / Coral exact ordinary Android QA
+
+## Exact candidate
+
+`8a6a38bf5610002f3d60f718d337995b1d2cad0e`, ordinary `own` build 29980832 / `0.2.4-2027.01.02-0032`, based on actual published `0db28f60f39bd7c340a8ba8f4360ad11cf5ea9f2` build29980825. Scope only the owner-requested optional Buddy mic art, stable rail geometry, independent motion, and non-mic tentacle clip. No device or live capture test requested; normal full updater only.
+
+## Production checks
+
+- Exact cached ordinary `assembleOwn` passed 2m28s: Java/Kotlin, resources, R8, lintVital, package, actual `com.octaviantocan.hex`, minSdk29, target36, all48 JNI/callback obligations, 16KB ZIP alignment. Unsigned APK **335,374,973 bytes** SHA256 `f721571edd18fe201ec37b864e9d522f79df65934f816c86bdd02633840c48dd`. Original 14 tracked inputs and one initially absent candidate path, prior unsigned build/changelog, and permanent signer link restored/read back. This is unsigned QA, not the signed live artifact.
+- Actual exact Kotlin app class jar SHA256 `01882d7ad8e2caf84db3a58573e270a35e1788a445801c1133af02e066504021`, candidate R and Java actual classes plus six exact APK monotonic catalog assets, independently enumerated **311 concrete settings**, matched all written paths/types/choices/ranges/defaults, one retired mapping, ten manual exclusions, 230 supported themes and58 supported speech choices (including Automatic; not installed status). Inventory SHA `403dcf51e74d11e4b72e430ca0666c6a109f23fb0eff55617db941db6d0c503b`, comparison `2e33c2b55ef2ed9ba388f342374f21334f7e78cd3398d67e8a98ee01b55f88a6`; 265 generated guide rows checked.
+- Actual shared pure Java vector and stage were compiled and visualized: six species, four idle/typing/listening/blink states, light/dark, 38px and 76px, 48 time-separated regular/one-hand/fold-sized/landscape clip frames using the actual clip contour over schematic keys; no microphone, editor data or Android device. See `buddy-microphone-source-20270102.md` for precise geometry, policy and visual scope; screenshots are not physical Android UI evidence. Existing Android recording controls and the selected left-to-right recording layout are preserved.
+- Existing normal source-bound exact receipt and release/publisher gates must still pass against the actual merged source; normal repository checks must be green. No compact descriptor, no annotation endpoint deployment, no other project or permission change. Signed exact artifact, certificate and served latest remain separate required checks.
