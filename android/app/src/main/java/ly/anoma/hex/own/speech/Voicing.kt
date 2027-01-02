@@ -127,7 +127,7 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
         this.hears = hears
         Voices.run(::fail) {
             if (closed) return@run
-            val open = Voices.open(app, model)
+            val open = Voices.open(app,model,current={!closed})
             main.post { if (!closed) if (open) hears.ready() else hears.failed(false) }
         }
     }
@@ -140,7 +140,7 @@ internal class MadeVoicing(context: Context, private val pieces: List<String>, p
     /** The voice's thread. */
     private fun make(first: Int, letter: Int) {
         // Another reading may have opened its own voice since.
-        if (closed || !Voices.open(app, model)) return fail()
+        if (closed || !Voices.open(app,model,current={!closed})) return fail()
         for (i in first until pieces.size) {
             val from = if (i == first) letter.coerceIn(0, pieces[i].length) else 0
             val text = pieces[i].substring(from).replace(Regex("\\s+"), " ").trim()

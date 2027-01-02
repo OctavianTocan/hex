@@ -19,6 +19,7 @@ internal class Language internal constructor(val name: String, val bytes: Long, 
                                             /** With this much memory in the phone it may take twice its size to be quicker. */
                                             private val roomy: Long) {
     val store = ModelStore(name, bytes, hash, "https://huggingface.co/$path", "gguf", wifiFirst = true)
+    private val work=ModelWork()
     private val thread = Executors.newSingleThreadScheduledExecutor { Thread(it, "h4x $name").apply { isDaemon = true } }
     /** Where it is loaded: the process it lives in and its number there. */
     private class Place(val far: IBinder, val handle: Long)
@@ -32,30 +33,51 @@ internal class Language internal constructor(val name: String, val bytes: Long, 
     /** It is loaded and answers at once. */
     val awake get() = place != null
 
-    fun run(work: () -> Unit) { thread.execute { Crashes.guard(name, Unit) { work() } } }
+    fun run(work: () -> Unit) {
+        val lease=this.work.enter()
+        try{thread.execute{try{Crashes.guard(name, Unit){work()}}finally{lease.close()}}}
+        catch(error:java.util.concurrent.RejectedExecutionException){lease.close();throw error}
+    }
+    fun requestIdleReclaim(deadline:Long,wanted:()->Boolean)=if(!awake)null else work.request(thread,deadline,wanted=wanted){let()}
 
     /** Whether it is on this phone and this phone can run it. */
     fun here(context: Context) = able && NativeFeatures.has(context,NativeFeature.Language) && store.installed(context) != null && !broken(context)
 
     /** Loads it if need be. Only on its own thread, as everything below but [stop]. */
-    fun ready(context: Context): Boolean {
+    fun ready(context: Context,current:()->Boolean={true},consent:KeyboardStats.Session?=null): Boolean {
         used = System.nanoTime()
         left = false
         place?.let { if (it.far.isBinderAlive) return true else lost() }
-        if (!here(context) || !fits(context)) return false
+        if (!current()||!here(context)) return false
+        val kind=if(this===words)ModelMemory.Kind.Prediction else ModelMemory.Kind.Writer
+        if(!ModelMemory.room(context,kind,requiredMemory,current=current,consent=consent))return false
         val file = store.verified(context) ?: return false
+        if(!current())return false
         app = context.applicationContext
-        val far = Thinking.open(context, name) ?: return false
+        var far = Thinking.open(context, name) ?: return false
         // The process ends if the phone can't do it after all. After two such ends it is left alone.
         val kept = kept(context)
         kept.edit(commit = true) { putInt(name, kept.getInt(name, 0) + 1) }
-        val made = Thinking.call(far, Thinker.LOAD, {
-            writeByteArray(file.absolutePath.toByteArray()); writeInt(threads); writeInt(room)
-            writeInt(if (memory(context).totalMem > roomy) 1 else 0)
-            writeInt(if (this@Language === words) 1 else 0)
-        }) { readLong() }
-        if (made == null) { Thinking.close(context, name); return false }
-        if (made == 0L) { kept.edit { remove(name) }; Thinking.close(context, name); return false }
+        fun load(quick:Boolean)=Thinking.call(far,Thinker.LOAD,{
+            writeByteArray(file.absolutePath.toByteArray());writeInt(threads);writeInt(room)
+            writeInt(if(quick)1 else 0);writeInt(if(this@Language===words)1 else 0)
+        }){readLong()}
+        // Extra fast buffers can nearly double the weights. Use them only with actual current headroom.
+        val first=memory(context)
+        val quick=first.totalMem>roomy&&!first.lowMemory&&first.availMem>requiredMemory+bytes
+        var made=load(quick)
+        if(made==-2L||made==0L&&!fits(context)){
+            kept.edit { remove(name) };Thinking.close(context,name)
+            // Fast layout can be the allocation culprit. A lean retry on the exact same
+            // model with confirmed headroom is meaningful even if there is no other idle handle.
+            if(!current()||!ModelMemory.room(context,kind,requiredMemory,force=!quick,current=current,consent=consent))return false
+            far=Thinking.open(context,name)?:return false
+            kept.edit(commit=true){putInt(name,kept.getInt(name,0)+1)}
+            made=load(false)
+        }
+        // A dead binder is the original crash marker; never repeat that load automatically.
+        if(made==null){Thinking.close(context,name);return false}
+        if(made<=0L){kept.edit{remove(name)};Thinking.close(context,name);return false}
         place = Place(far, made)
         rest()
         return true
@@ -110,15 +132,16 @@ internal class Language internal constructor(val name: String, val bytes: Long, 
 
     /** Gives its memory back. */
     fun free() = thread.execute { let() }
-    private fun let() {
-        val old = place ?: return
+    private fun let():Boolean {
+        val old = place ?: return false
         place = null
-        Thinking.call(old.far, Thinker.FREE, { writeLong(old.handle) }) { }
+        val freed=Thinking.call(old.far, Thinker.FREE, { writeLong(old.handle) }) { readInt()==1 }==true
         app?.let {
             // Given back by a process that is still there: whatever it was starting didn't end it.
             if (old.far.isBinderAlive) worked(it)
             Thinking.close(it, name)
         }
+        return freed
     }
     /** Its process is gone, and everything it had with it. */
     private fun lost() { place = null; app?.let { Thinking.close(it, name) } }
@@ -172,6 +195,10 @@ internal class Language internal constructor(val name: String, val bytes: Long, 
         fun refresh(context: Context) {
             words.store.refresh(context)
             Writer.entries.forEach { it.model.store.refresh(context) }
+        }
+        fun requestIdleReclaims(deadline:Long,wanted:()->Boolean)=buildList {
+            words.requestIdleReclaim(deadline,wanted)?.let(::add)
+            Writer.entries.map{it.model}.distinct().forEach{it.requestIdleReclaim(deadline,wanted)?.let(::add)}
         }
         fun freeOthers(keep: Language?) { Writer.entries.forEach { if (it.model !== keep && it.model.awake) it.model.free() } }
         /** The phone is short of memory. */

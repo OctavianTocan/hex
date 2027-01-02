@@ -383,7 +383,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
             val runnerUp: Float
             if (downloaded && cached == null) {
                 val words = Language.words
-                if (!words.ready(this.context)) break
+                if (!words.ready(this.context,current=current)) break
                 val prompt = if (output.isEmpty()) base else base + " " + output.joinToString(" ")
                 val packed = words.pair(this.context, prompt, model.language) ?: break
                 id = packed[0]
@@ -416,7 +416,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     private fun deep(prompt:String,current:()->Boolean,phases:MutableMap<String,Long>?):FloatArray? {
         if(!current())return null
         val started=System.nanoTime();val warm=Language.words.awake
-        val ready=Language.words.ready(context)
+        val ready=Language.words.ready(context,current=current)
         phases?.put("readyMs",(System.nanoTime()-started)/1_000_000L);phases?.put("warm",if(warm)1L else 0L)
         if(!ready||!current())return null
         val projecting=System.nanoTime()

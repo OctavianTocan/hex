@@ -124,13 +124,21 @@ internal object Voices {
     enum class Said { Done, Stopped, Failed }
 
     // One voice is in memory at a time, and one thread uses it.
+    private val work=ModelWork()
     private val worker = Executors.newSingleThreadScheduledExecutor { Thread(it, "h4x voice") }
-    private var handle = 0L
+    @Volatile private var handle = 0L
     private var held: String? = null
     private var uses = 0
 
     /** Runs [work] on the voice's thread, after whatever it is doing. [failed] hears of anything that went wrong in it. */
-    fun run(failed: () -> Unit = {}, work: () -> Unit) { worker.execute { try { work() } catch (_: Throwable) { failed() } } }
+    fun run(failed: () -> Unit = {}, work: () -> Unit) {
+        val lease=this.work.enter()
+        try{worker.execute{try{work()}catch(_:Throwable){failed()}finally{lease.close()}}}
+        catch(error:java.util.concurrent.RejectedExecutionException){lease.close();throw error}
+    }
+    fun requestIdleReclaim(deadline:Long,wanted:()->Boolean)=if(handle==0L)null else work.request(worker,deadline,wanted=wanted){
+        if(handle==0L)false else{drop();true}
+    }
 
     /** The file to open. sanoTTS and ZONOS3 look for their others next to it, under their makers' names. */
     private fun placed(context: Context, model: VoiceModel): File? {
@@ -168,19 +176,27 @@ internal object Voices {
     }
 
     /** Only on the voice's thread. */
-    fun open(context: Context, model: VoiceModel): Boolean {
-        if(!NativeFeatures.has(context,NativeFeature.Voice))return false
+    fun open(context: Context, model: VoiceModel,current:()->Boolean={true}): Boolean {
+        if(!current()||!NativeFeatures.has(context,NativeFeature.Voice))return false
         uses++
         if (handle != 0L && held == model.id) return true
         drop()
         val file = try { placed(context, model) } catch (_: ErrnoException) { null } ?: return false
-        fun room() = OwnSpeech.roomFor(context, model.bytes + model.room)
-        if (!room()) { SpeechModel.releaseNow(); if (!room()) return false }
+        val required=model.bytes+model.room
+        if(!ModelMemory.room(context,ModelMemory.Kind.Voice,required,current=current))return false
         if (model.spelled && !sounds(context)) return false
-        handle = try { Native.open(file.path.encodeToByteArray(), model.family.encodeToByteArray(), model.tongue.encodeToByteArray(), SpeechModel.threads) }
-            catch (_: LinkageError) { 0L }
-        held = model.id.takeIf { handle != 0L }
-        return handle != 0L
+        fun loadExact()=try{Native.open(file.path.encodeToByteArray(),model.family.encodeToByteArray(),model.tongue.encodeToByteArray(),SpeechModel.threads)}
+            catch(_:LinkageError){0L}catch(_:OutOfMemoryError){-2L}
+        if(!current())return false
+        var opened=loadExact()
+        if(opened==-2L||opened==0L&&!OwnSpeech.roomFor(context,required)){
+            if(!ModelMemory.room(context,ModelMemory.Kind.Voice,required,force=true,current=current))return false
+            opened=loadExact()
+        }
+        // Never store or free a native error code as if it were a handle.
+        handle=opened.takeIf{it>0L}?:0L
+        held=model.id.takeIf{handle!=0L}
+        return handle!=0L
     }
     fun say(context: Context, text: String, language: String, speaker: Speaker, speed: Float = 0f, to: Sound): Said {
         if (handle == 0L) return Said.Failed

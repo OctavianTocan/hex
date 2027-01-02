@@ -352,7 +352,7 @@
     <string name="voice_no_language">%1$s cannot transcribe %2$s. Choose another dictation language or model.</string>
     <string name="voice_load_error">Couldn’t load %1$s. Check the download or choose another model.</string>
     <string name="voice_decode_error">%1$s couldn’t transcribe this recording. Try again or choose another model.</string>
-    <string name="voice_memory_check">Needs %1$s. Memory is checked after the previous model closes.</string>
+    <string name="voice_memory_check">Needs %1$s. h4x can release its idle models and recheck available memory before loading. Active recordings and other apps are left alone.</string>
     <string name="fit_comparing">Comparing your fit with standard keys when you confirm or correct a spelling.</string>
     <string name="fit_evidence">When the layouts disagreed, your fit matched %1$d confirmed letters and standard matched %2$d.</string>
     <string name="fit_refined">Some touch targets have been refined. Your saved practice results are unchanged.</string>

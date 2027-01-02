@@ -117,13 +117,14 @@ internal class MicCapture(
             ticket.measurement?.event("capture request")
         }
         DictationSounds.prepare(context)?.let { ticket.sounds = true; ticket.guardMs = it; ticket.startPending = true }
+        if(recognizer is LocalSpeech)ticket.memoryLease=SpeechModel.protectCapture()
         active = ticket
         publish(SpeechPhase.Opening)
         // The model loads while the person speaks, not after they let go.
         ticket.prepareQueuedAt=System.nanoTime()
         transcriber.execute {
             try {
-                if (!ticket.cancelled) { ticket.prepareStartedAt=System.nanoTime();ticket.prepareLoaded = recognizer.prepare(ticket.options); ticket.preparedAt = System.nanoTime()
+                if (!ticket.cancelled) { ticket.prepareStartedAt=System.nanoTime();ticket.prepareLoaded = if(recognizer is LocalSpeech)recognizer.prepare(ticket.recognitionOptions){!ticket.cancelled}else recognizer.prepare(ticket.options); ticket.preparedAt = System.nanoTime()
                     ticket.measurement?.event("model prepare complete",mapOf("prepareQueueMs" to (ticket.prepareStartedAt-ticket.prepareQueuedAt)/1_000_000L,
                         "prepareWorkMs" to (ticket.preparedAt-ticket.prepareStartedAt)/1_000_000L,"ready" to if(ticket.prepareLoaded)1L else 0L)) }
             } catch (error: ly.anoma.hex.own.SpeechUnavailable) {
@@ -267,6 +268,7 @@ internal class MicCapture(
     /** A dictation ends: recording stopped with nothing to transcribe, or its text is ready. */
     private fun complete(ticket: CaptureTicket, note: String? = null, text: String? = null, heard: String? = null,
                          written: SpeechOptions? = null, failed: Boolean = false) = main.post {
+        ticket.releaseMemoryLease()
         if (active === ticket) active = null
         if (ticket.cancelled || ticket.done) return@post
         ticket.done = true; ticket.note = note; ticket.text = text; ticket.heard = heard; ticket.written = written

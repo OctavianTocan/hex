@@ -3,6 +3,10 @@ package ly.anoma.hex.speech
 import ly.anoma.hex.own.Ears
 import ly.anoma.hex.own.Models
 import ly.anoma.hex.own.OwnSpeech
+import ly.anoma.hex.own.ModelMemory
+import ly.anoma.hex.own.ModelWork
+import ly.anoma.hex.own.KeyboardStats
+import ly.anoma.hex.own.AnnotateLink
 import android.app.ActivityManager
 import android.content.Context
 import android.content.res.AssetManager
@@ -39,9 +43,11 @@ internal interface Recognizer {
 internal const val LOW_MEMORY_NOTE = "Low on memory: used standard dictation."
 
 internal class LocalSpeech(private val app: Context) : Recognizer {
-    override fun prepare(options: SpeechOptions):Boolean {
+    override fun prepare(options: SpeechOptions):Boolean=prepare(options){true}
+    fun prepare(options:SpeechOptions,current:()->Boolean):Boolean {
+        if(!current())return false
         ly.anoma.hex.own.NativeFeatures.speechProblem(app,options)?.let{throw ly.anoma.hex.own.SpeechUnavailable(it)}
-        return if (options.modelId.isEmpty()) SpeechModel.prepare(app,engineFor(options)) else SpeechModel.prepareOwn(app,options)
+        return if (options.modelId.isEmpty()) SpeechModel.prepare(app,engineFor(options),options.measurement?.memoryConsent(),current) else SpeechModel.prepareOwn(app,options,current)
     }
     override fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Heard {
         ly.anoma.hex.own.NativeFeatures.speechProblem(app,options)?.let{throw ly.anoma.hex.own.SpeechUnavailable(it)}
@@ -74,6 +80,17 @@ internal class LocalSpeech(private val app: Context) : Recognizer {
 internal object SpeechModel {
     private const val KEEP_MS = 120_000L
     private val timer = Executors.newSingleThreadScheduledExecutor { Thread(it, "Hex speech model").apply { isDaemon = true } }
+    private val captures=ModelWork()
+    fun protectCapture()=captures.enter()
+    fun requestIdleReclaim(deadline:Long,wanted:()->Boolean)=if(AnnotateLink.memoryCaptureActive)null else captures.request(timer,deadline,wanted=wanted){
+        synchronized(this){
+            // A different worker could have held this monitor until the deadline.
+            // Never execute stale reclaim work, nor free a capture that just acquired its lease.
+            if(System.nanoTime()>=deadline||!wanted()||AnnotateLink.memoryCaptureActive||captures.hasUsers())false
+            else if(handle==0L&&english==0L&&blood==0L&&!OwnSpeech.isLoaded)false
+            else{release();true}
+        }
+    }
     private var pending: ScheduledFuture<*>? = null
     private var handle = 0L
     /** The loaded model: the downloaded file's path, "" for the bundled one, null for none. */
@@ -136,10 +153,11 @@ internal object SpeechModel {
     /** Models opened since the process started (today's or the faster one), so a caller can tell whether a load read one. */
     private var opened = 0L
 
-    @Synchronized fun prepare(app: Context, engine: Engine): Boolean {
+    @Synchronized fun prepare(app: Context, engine: Engine,consent:KeyboardStats.Session?=null,current:()->Boolean={true}): Boolean {
         if(!ly.anoma.hex.own.NativeFeatures.has(app,ly.anoma.hex.own.NativeFeature.Speech))return false
         val before = opened
-        if (engine == Engine.Standard || openEnglish(app) != null) if (standardOnBlood(app) == null) { load(app); ensurePool() }
+        if (engine == Engine.Standard || openEnglish(app,consent,current) != null) if(current()&&standardOnBlood(app)==null){load(app);ensurePool()}
+        if(!current())return false
         if(handle==0L&&blood==0L&&english==0L&&!ly.anoma.hex.own.LeanSpeechAssets.tiny.bundled(app))
             throw ly.anoma.hex.own.SpeechUnavailable(app.getString(ly.anoma.hex.R.string.lean_speech_no_fallback))
         keep()
@@ -177,7 +195,7 @@ internal object SpeechModel {
         // fixed even if the user changes Settings while this take queues.
         val decoded = if (options.modelId.isNotEmpty()) decodeOwn(app,pcm,count,options,job)
             else transcribe(engineFor(options), pcm, count, { job in abandoned },
-            english = { audio, n -> openEnglish(app) ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
+            english = { audio, n -> openEnglish(app,options.measurement?.memoryConsent()){job !in abandoned} ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
             standard = { audio, n -> decodeOnBlood(app, audio, n, options, job) ?: if (job in abandoned) null else
                 decodeStandard(app, audio, n, options.languages.joinToString(",") { it.code }, options.translate,
                     whisperPrompt(options.recognitionHints), job) })
@@ -206,15 +224,23 @@ internal object SpeechModel {
         Models.pinned(app,options) ?: throw ly.anoma.hex.own.SpeechUnavailable(
             app.getString(ly.anoma.hex.R.string.voice_missing_choice))
 
-    @Synchronized fun prepareOwn(app: Context, options: SpeechOptions): Boolean {
+    @Synchronized fun prepareOwn(app: Context, options: SpeechOptions,current:()->Boolean={true}): Boolean {
+        if(!current())return false
         val model = requireModel(app,options)
         val loads = !OwnSpeech.holds(model)
         if (loads) {
-            unload()
-            freeEnglish()
-            OwnSpeech.requireRoom(app, model)
-            if (!OwnSpeech.open(app,model,threads)) throw ly.anoma.hex.own.SpeechUnavailable(
-                app.getString(ly.anoma.hex.R.string.voice_load_error,model.name))
+            release()
+            val required=OwnSpeech.needs(model)
+            val consent=options.measurement?.memoryConsent()
+            if(!ModelMemory.room(app,ModelMemory.Kind.Speech,required,current=current,consent=consent)){if(!current())return false;OwnSpeech.requireRoom(app,model)}
+            if(!current())return false
+            fun loadExact()=OwnSpeech.open(app,model,threads)
+            val loaded=try{loadExact()}catch(error:ly.anoma.hex.own.SpeechUnavailable){
+                if((!error.allocation&&!error.pressure)||!ModelMemory.room(app,ModelMemory.Kind.Speech,required,force=true,current=current,consent=consent))throw error
+                if(!current())return false
+                loadExact()
+            }
+            if(!loaded)throw ly.anoma.hex.own.SpeechUnavailable(app.getString(ly.anoma.hex.R.string.voice_load_error,model.name))
             opened++
         }
         keep()
@@ -223,13 +249,13 @@ internal object SpeechModel {
 
     private fun decodeOwn(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Decoded {
         val model = requireModel(app,options)
-        prepareOwn(app,options)
+        prepareOwn(app,options){job !in abandoned}
         if (job in abandoned) return Decoded(null)
         decodeStarts()
         fun heard() = OwnSpeech.decode(app,pcm,count,model.language(options),model.among(options),options.recognitionHints,job)
         modelUsed = OwnSpeech.name(app,model)
         var text = heard()
-        if (text == null && job !in abandoned && OwnSpeech.otherwise(app,model)) { prepareOwn(app,options); modelUsed = OwnSpeech.name(app,model); text = heard() }
+        if(text==null&&job !in abandoned&&OwnSpeech.otherwise(app,model)){prepareOwn(app,options){job !in abandoned};if(job in abandoned)return Decoded(null);modelUsed=OwnSpeech.name(app,model);text=heard()}
         if (text == null && job !in abandoned) throw ly.anoma.hex.own.SpeechUnavailable(
             app.getString(ly.anoma.hex.R.string.voice_decode_error,model.name))
         bloodLanguage = text?.language
@@ -244,7 +270,7 @@ internal object SpeechModel {
             else Parakeet.decode(english, pcm, count, vocabulary.takeIf { it.isNotEmpty() }?.toTypedArray(), job)?.decodeToString()
         if (written == null && onBlood && job !in abandoned) {
             Ears.refuse(app, ENGLISH); unload()
-            if (openEnglish(app) == null) return decodeEnglish(app, pcm, count, vocabulary, job)
+            if (openEnglish(app,current={job !in abandoned}) == null) return decodeEnglish(app, pcm, count, vocabulary, job)
         }
         return written?.let { decoded ->
                 // A formatting step never costs a dictation: if it fails, the model's text goes out as it came.
@@ -466,19 +492,33 @@ internal object SpeechModel {
 
     /** Opens Faster English dictation's model, freeing today's; null when it is ready, else why it can't run. Its file is
      * hashed once per process ([ModelStore.verified]): one that is missing or fails goes unused, silently. */
-    private fun openEnglish(app: Context): EnglishResult.Unavailable? {
+    private fun openEnglish(app: Context,consent:KeyboardStats.Session?=null,current:()->Boolean={true}): EnglishResult.Unavailable? {
+        if(!current())return EnglishResult.Unavailable(Unready.LoadFailed)
         if (english != 0L) return null
         val file = ModelStore.english.verified(app) ?: return EnglishResult.Unavailable(Unready.NoFile)
         if (blood != 0L && bloodFor == ENGLISH && Ears.runs(app, ENGLISH)) return null
-        if (shortOfMemory(app)) return EnglishResult.Unavailable(Unready.LowMemory)
+        if(shortOfMemory(app)){
+            // Keep the debug forced-low-memory witness and genuine fallback.
+            if(BuildConfig.DEBUG&&Log.isLoggable("HexLowMemory",Log.DEBUG))return EnglishResult.Unavailable(Unready.LowMemory)
+            // The previous standard session is not the selected fast session. Drop
+            // it once under the same serialized handoff as any ordinary model switch.
+            if(handle!=0L||blood!=0L||OwnSpeech.isLoaded)release()
+            if(!ModelMemory.room(app,ModelMemory.Kind.Speech,SHORT_OF_MEMORY,current=current,consent=consent))return EnglishResult.Unavailable(Unready.LowMemory)
+        }
+        if(!current())return EnglishResult.Unavailable(Unready.LoadFailed)
         if (onBlood(app, ModelStore.english, ENGLISH)) return null
         unload()
-        val loadedSession = try {
-            Parakeet.load(file.absolutePath, threads)
-        } catch (_: UnsatisfiedLinkError) {
-            return EnglishResult.Unavailable(Unready.LoadFailed)
-        }
+        fun loadExact()=try{Parakeet.load(file.absolutePath,threads)}catch(_:OutOfMemoryError){-2L}
+        var loadedSession=try{loadExact()}catch(_:UnsatisfiedLinkError){return EnglishResult.Unavailable(Unready.LoadFailed)}
         opened++
+        if(loadedSession==-2L||loadedSession==0L&&Parakeet.outOfMemory()){
+            if(!ModelMemory.room(app,ModelMemory.Kind.Speech,SHORT_OF_MEMORY,force=true,current=current,consent=consent))
+                return EnglishResult.Unavailable(Unready.LowMemory)
+            if(!current())return EnglishResult.Unavailable(Unready.LoadFailed)
+            loadedSession=try{loadExact()}catch(_:UnsatisfiedLinkError){return EnglishResult.Unavailable(Unready.LoadFailed)}
+            opened++
+        }
+        if(loadedSession==-2L)return EnglishResult.Unavailable(Unready.LowMemory)
         if (loadedSession == 0L) {
             return EnglishResult.Unavailable(if (Parakeet.outOfMemory()) Unready.LowMemory else Unready.LoadFailed)
         }

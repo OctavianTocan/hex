@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 internal object AnnotateLink {
     /** [began] is on [android.os.SystemClock.elapsedRealtime]; once [writing] nothing is recorded any more. */
     class Live(val id: String, val began: Long, val writing: Boolean, val paused:Boolean=false,val micMuted:Boolean=false)
+    @Volatile var memoryCaptureActive=false;private set
     var live by mutableStateOf<Live?>(null)
         private set
     /** There while the pen is out. */
@@ -38,6 +39,7 @@ internal object AnnotateLink {
     }
 
     fun tell(context: Context, now: Live?) {
+        memoryCaptureActive=now!=null
         live = now
         call()
         runCatching { TileService.requestListeningState(context, ComponentName(context, AnnotateTile::class.java)) }

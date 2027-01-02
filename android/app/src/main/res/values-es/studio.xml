@@ -354,7 +354,7 @@
     <string name="voice_latest">Último</string>
     <string name="voice_layout">Vista de grabación</string>
     <string name="voice_load_error">No se pudo cargar %1$s. Comprueba la descarga o elige otro modelo.</string>
-    <string name="voice_memory_check">Necesita %1$s. Se comprueba la memoria después de cerrar el modelo anterior.</string>
+    <string name="voice_memory_check">Necesita %1$s. h4x puede liberar sus modelos inactivos y volver a comprobar la memoria disponible antes de cargarlo. No interrumpe las grabaciones activas ni otras aplicaciones.</string>
     <string name="voice_missing_choice">Tu modelo de voz elegido no está disponible. Elige un modelo en Dictado.</string>
     <string name="voice_no_language">%1$s no puede transcribir %2$s. Elige otro idioma de dictado u otro modelo.</string>
     <string name="voice_no_translate">%1$s no puede traducir la voz. Desactiva la traducción o elige Automático.</string>
