@@ -104,6 +104,19 @@ fun main(args:Array<String>){
     var oldCalls=0;var newCalls=0;var eventCount=0
     repeat(1200){seed->val result=episodes(seed,term,listOf(ox,oy),nx,ny);oldCalls+=result.oldCalls;newCalls+=result.newCalls;eventCount+=result.events.size}
     check(newCalls<oldCalls)
+    // The existing eager source builder could observe consent revocation
+    // before publish. The candidate must recheck after evaluating a genuinely
+    // changed source builder, without publishing anything for that session.
+    val revokeSession=KeyboardStats.Session()
+    var oldConsent:KeyboardStats.Session?=revokeSession;var newConsent:KeyboardStats.Session?=revokeSession
+    val beforeRevoke=PackStripMeasurementPrevious(1,revokeSession,null,1,100,{101},{oldConsent}){_,_,_,_,_->error("revoked old emit")}
+    val afterRevoke=PackStripMeasurement(1,revokeSession,null,1,100,{101},{newConsent}){_,_,_,_,_->error("revoked new emit")}
+    val oldValue=listOf(PackStripMeasurementPrevious.Source("Word",true,listOf("lab"),listOf("group")))
+    oldConsent=null;beforeRevoke.publish(oldValue,true)
+    afterRevoke.publish(true){newConsent=null;listOf(PackStripMeasurement.Source("Word",true,listOf("lab"),listOf("group")))}
+    check(beforeRevoke.offeredCount()==0&&afterRevoke.offeredCount()==0)
+    beforeRevoke.finish("edited");afterRevoke.finish("edited")
+    println("Revoke during attribution: old/new zero offered slots and no emitted events.")
     println("Exact production attribution parity $cases public/synthetic language-form cases; 10000 merge/cap cases; 1200 diagnostic episodes / $eventCount exact emitted events, old/new source builds $oldCalls/$newCalls. All event maps and terminal/drawn/consent states identical.")
     val sample=forms.filter{enOld.sourcePacks(it).isNotEmpty()||esOld.sourcePacks(it).isNotEmpty()}.filterIndexed{i,_->i%3==0}.take(1800)
     val missing=List(1800){"xxzzmissing"+it}

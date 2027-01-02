@@ -45,8 +45,12 @@ internal class PackStripMeasurement(
     }
     fun publish(changed:Boolean,sources:()->List<Source?>){
         if(!eligible()||current.isNotEmpty()&&!changed)return
+        val offered=sources()
+        // The old eager caller resolved sources before checking consent.
+        // Preserve that final check even though unchanged/revoked offers now skip it.
+        if(!eligible()||current.isNotEmpty()&&!changed)return
         publication++
-        current=sources().take(3).mapIndexed{index,source->source?.let{
+        current=offered.take(3).mapIndexed{index,source->source?.let{
             add("offeredSlots");if(it.pack)add("offeredPackSlots")
             add("offered_${it.kind}");pack(it,"offered_slot")
             Slot(this,index+1,publication,it)
