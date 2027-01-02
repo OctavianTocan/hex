@@ -77,10 +77,16 @@ internal class MeetingBar(private val ime: HexKeyboard, private val leave: () ->
         gravity = Gravity.CENTER_VERTICAL
         stopKey.contentDescription = context.getString(R.string.meeting_stop)
         addView(stopKey, LayoutParams(dp(50), -1))
-        addView(LinearLayout(context).apply {
+        addView(object:LinearLayout(context) {
+            override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
+                val painted=View.MeasureSpec.getSize(heightMeasureSpec)
+                val space=ConcentricPill.labeled(painted,dp(8),dp(12))
+                if(paddingStart!=space.leading||paddingEnd!=space.trailing)setPaddingRelative(space.leading,0,space.trailing,0)
+                super.onMeasure(widthMeasureSpec,heightMeasureSpec)
+            }
+        }.apply {
             gravity = Gravity.CENTER_VERTICAL
             background = android.graphics.drawable.GradientDrawable().apply { setColor(context.hexColor(R.color.key)); cornerRadius = dp(100).toFloat() }
-            setPadding(dp(12), 0, dp(16), 0)
             addView(dot, LayoutParams(dp(8), dp(8)))
             addView(time, LayoutParams(-2, -1).apply { marginStart = dp(8) })
             addView(line, LayoutParams(0, -1, 1f).apply { marginStart = dp(8) })

@@ -10,6 +10,7 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
+import ly.anoma.hex.own.ConcentricPill
 import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
@@ -466,10 +467,15 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             undoChip.apply {
                 text = context.getString(R.string.keyboard_undo); contentDescription = context.getString(R.string.keyboard_undo_dictation); useInter(500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
                 gravity = Gravity.CENTER; includeFontPadding = false; isFocusable = true
-                background = shape(key, dp(15).toFloat()); setPadding(dp(12), 0, dp(14), 0)
+                background = shape(key, dp(30)/2f)
+                val undoMark = context.getDrawable(host.paints.icon(R.drawable.ic_undo))?.mutate()
+                val markWidth = undoMark?.intrinsicWidth?.coerceAtLeast(0) ?: dp(16)
+                val spacing = ConcentricPill.labeled(dp(30), markWidth, dp(12))
+                minimumWidth = markWidth + 2 * dp(13)
+                setPaddingRelative(spacing.leading, 0, spacing.trailing, 0)
                 compoundDrawablePadding = dp(6)
-                setCompoundDrawablesRelativeWithIntrinsicBounds(context.getDrawable(host.paints.icon(R.drawable.ic_undo))?.mutate()?.apply {
-                    setTint(ink); setBounds(0, 0, dp(16), dp(16))
+                setCompoundDrawablesRelativeWithIntrinsicBounds(undoMark?.apply {
+                    setTint(ink)
                 }, null, null, null)
                 setOnClickListener { host.flushRollover(); ime.engine.undoDictation() }
             }
@@ -480,16 +486,17 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         copyChips.forEachIndexed { i, chip -> chip.apply {
             useInter(500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false; isFocusable = true
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START; includeFontPadding = false; isFocusable = true
             // As tall as the line to the finger, a pill to the eye.
-            fun capsule(fill: Int) = android.graphics.drawable.LayerDrawable(arrayOf(shape(fill, dp(16).toFloat()))).apply {
+            fun capsule(fill: Int) = android.graphics.drawable.LayerDrawable(arrayOf(shape(fill, dp(32)/2f))).apply {
                 setLayerHeight(0, dp(32)); setLayerGravity(0, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL)
             }
             background = android.graphics.drawable.StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), capsule(color(R.color.pressed)))
                 addState(intArrayOf(), capsule(key))
             }
-            setPadding(dp(12), 0, dp(14), 0)
+            val spacing = ConcentricPill.labeled(dp(32), dp(16), dp(12))
+            setPaddingRelative(spacing.leading, 0, spacing.trailing, 0)
             compoundDrawablePadding = dp(6)
             setOnClickListener {
                 host.flushRollover()
@@ -924,7 +931,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         if (undoChip.text.isEmpty() == look.label) {
             undoChip.text = if (look.label) context.getString(R.string.keyboard_undo) else ""
             undoChip.compoundDrawablePadding = if (look.label) dp(6) else 0
-            undoChip.setPadding(dp(if (look.label) 12 else 13), 0, dp(if (look.label) 14 else 13), 0)
+            val mark = undoChip.compoundDrawablesRelative[0]?.bounds?.width() ?: dp(16)
+            val spacing = ConcentricPill.labeled(dp(30), mark, dp(12))
+            // Icon-only mode remains centred in the existing touch width.
+            undoChip.setPaddingRelative(if (look.label) spacing.leading else dp(13), 0,
+                if (look.label) spacing.trailing else dp(13), 0)
         }
         if (statusText.maxLines != look.noteLines) {
             // Two lines of 14 dp fit the strip's 44 dp only set close together, and Chinese's taller lines only a little
