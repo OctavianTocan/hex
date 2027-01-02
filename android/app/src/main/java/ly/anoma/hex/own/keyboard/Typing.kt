@@ -30,3 +30,22 @@ internal object Unwanted {
         typingSettings(context).edit { putStringSet(KEY, next) }
     }
 }
+
+/** Only words deliberately selected through suggestion feedback. No exposure counts or editor
+ * context are persisted; the old hard-blocked set remains independent. */
+internal object LessOften {
+    private const val KEY="lessOften"
+    private const val LIMIT=256
+    @Volatile private var known:Set<String>?=null
+    fun all(context:Context):Set<String> = known?:typingSettings(context).getStringSet(KEY,null).orEmpty().toSet().also{known=it}
+    fun reread(){known=null}
+    @Synchronized fun change(context:Context,word:String,on:Boolean):Boolean{
+        val key=ly.anoma.hex.keyboard.SuggestionFeedback.key(word)
+        if(!ly.anoma.hex.keyboard.SuggestionFeedback.valid(key))return false
+        val old=all(context)
+        if(on&&key !in old&&old.size>=LIMIT)return false
+        val next=if(on)old+key else old-key
+        if(next!=old){known=next;typingSettings(context).edit{putStringSet(KEY,next)}}
+        return true
+    }
+}

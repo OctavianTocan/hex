@@ -77,7 +77,8 @@ internal class KeyboardEngine(
     private val wholeSentence: () -> Boolean = { false },
     private val predictionSettings: () -> PredictionSettings,
     private val underlineCorrections: () -> Boolean = { true },
-    private val readPacks: ((TypingModel) -> ly.anoma.hex.speech.VocabularyPacks.TypingLookup)? = null
+    private val readPacks: ((TypingModel) -> ly.anoma.hex.speech.VocabularyPacks.TypingLookup)? = null,
+    private val lessOftenWords:()->Set<String> = {emptySet()}
 ) {
     private companion object {
         /** The fix and the decoder's readings wait for this pause in typing: working them out costs a
@@ -1183,19 +1184,29 @@ internal class KeyboardEngine(
     private var lastShown:List<Suggestion?> = emptyList()
     private var lastProposal:List<Suggestion> = emptyList()
     private var diagnosticStrip:List<Suggestion?> = emptyList()
+    private val suggestionFeedback=SuggestionFeedback()
+    internal fun mayReduceSuggestions()=wordField&&correctingField&&learnsTyping&&!privately()&&!secure&&!exactField&&!keyEventEditor&&
+        !exerciseField&&!symbols&&!literalLayout&&!swiping&&wordOffer==null&&word?.standIn==false&&plainTextField()
+    private fun lessOften(slots:List<Suggestion>,token:String)=if(mayReduceSuggestions())suggestionFeedback.display(slots,token,edits,lessOftenWords())else slots
+    /** Explicit feedback changes only this strip. It never writes to the editor or changes Space's correction. */
+    internal fun lessOftenChanged(text:String){
+        suggestionFeedback.forget(text)
+        if(mayReduceSuggestions())word?.let{if(it.token.isNotEmpty())showSuggestions(it)else showPredictions(before())}
+    }
     private fun showWord(token: String, slots: List<Suggestion>, typed: Suggestion?, early: Boolean = false) {
         instead = null
         if (!correctingField || secure || keyEventEditor || exactField) { showStrip(emptyList()); return }
         offers.retire("terminal prefix began")
         showNextKey()
-        val next=steady.arrange(token,slots,typed,early)
+        val candidates=lessOften(slots,token)
+        val next=steady.arrange(token,candidates,typed,early)
         val changed=lastShown!=next
         lastShown=next
         packStrip?.takeIf{it.revision==edits&&it.session===KeyboardStats.consent&&measureField()}?.publish(changed){
             next.map{item->item?.let(::packAttribution)}
         }
         diagnosticStrip=emptyList()
-        lastProposal=if(TypingStats.detailsEnabled&&measureField())slots else emptyList()
+        lastProposal=if(TypingStats.detailsEnabled&&measureField())candidates else emptyList()
         surface?.shown(lastShown,token)
     }
     // A word often publishes several suggestion passes. Those passes are not new keystrokes.
@@ -1350,10 +1361,11 @@ internal class KeyboardEngine(
         if (w != null && before != null) listen(before,request)
         var source = "Built-in"
         val rankStarted=if(request!=null)KeyboardStats.now()else 0L
-        val next = if (w != null && before != null && !symbols && canEndWord() &&
+        val proposed = if (w != null && before != null && !symbols && canEndWord() &&
             !KeyboardTools.showsInEmptyField(feedback.keyboardTools, before) { afterOnce() } &&
             !KeyboardTools.showsAfterSentence(feedback.keyboardTools && feedback.toolsBetweenWords, before))
             guard("next words", emptyList()) { w.predictions(before, capitalize = capsWanted(before)) { source = it } }.map { shown(Suggestion(it, Suggestion.Kind.Next)) } else emptyList()
+        val next=lessOften(proposed,"")
         request?.stage(source,if(next.isEmpty())"no strip candidates" else "strip calculated",w?.decoder?.model?.language.orEmpty(),KeyboardStats.now()-rankStarted, mapOf("candidates" to next.size.toLong(),"requestMs" to request.elapsed()))
         val measurement = if(request!=null&&next.isNotEmpty()) {
             val placed=Suggestion.place(next)

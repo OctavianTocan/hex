@@ -619,6 +619,7 @@ class HexKeyboard : InputMethodService() {
         else -> getString(R.string.keyboard_hint_hold)
     }
     internal fun leaveOut(word: String) = dictionary.leaveOut(word)
+    internal fun suggestLessOften(word:String)=dictionary.suggestLessOften(word)
     internal fun addSpelling(word: String, language: String) = dictionary.addWord(word, language)
     internal fun offerSpelling(word: String, language: String) = dictionary.offerWord(word, language)
     internal fun askAlways(typed: String, meant: String) = dictionary.askAlways(typed, meant)

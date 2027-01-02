@@ -1,2 +1,2 @@
-after: 29981579
-- Fixed: A temporary memory shortage while opening a chosen dictation model no longer immediately discards the recording. Keep speaking; when you finish, H4X can try the same selected model once using freshly measured memory. Active recordings protect their prepared model from idle/hidden-window eviction, and replacing an old model allows Android's memory accounting to settle. If your device still cannot load it, you get the actual memory error rather than a silent substitute.
+after: 29981599
+- Better: Hold a suggestion to lift it into a clean, themed drag view. Release on the round Suggest less often target to see that optional word less frequently, or release outside to cancel. Ordinary taps still choose the original suggestion. Undo or restore the preference in the dictionary; existing Never suggest choices and actual autocorrection stay separate.

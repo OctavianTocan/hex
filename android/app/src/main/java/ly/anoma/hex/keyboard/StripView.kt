@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Rect
+import android.graphics.Color
 import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
 import ly.anoma.hex.own.ConcentricPill
@@ -23,6 +24,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import ly.anoma.hex.R
+import ly.anoma.hex.safeDisplay
 import ly.anoma.hex.own.BAR_ICON
 import ly.anoma.hex.own.BAR_ICON_SOLID
 import ly.anoma.hex.own.BarRow
@@ -86,7 +88,39 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     // finger, including long presses, even if a delayed refresh arrives meanwhile.
     private inner class SuggestionSlot(val index: Int) : FrameLayout(this@StripView.context) {
         private var held: (() -> KeyboardEngine.SlotAction?)? = null
+        private var pointer=-1
+        private var rawX=0f;private var rawY=0f
+        private var consumed=false
+        private var removal:SuggestionDrag?=null
         val locked get() = held != null
+        private fun feedbackValid(action:KeyboardEngine.SlotAction)=choice()===action&&refusable[index]&&action.valid()&&
+            !ime.engine.secure&&isShown&&isEnabled&&idle&&!choosing
+        private fun soft(action:KeyboardEngine.SlotAction):Boolean{
+            val kind=displayedSlots.getOrNull(index)?.kind
+            return ime.engine.mayReduceSuggestions()&&SuggestionFeedback.valid(action.text)&&(kind==Suggestion.Kind.Word||kind==Suggestion.Kind.Next)
+        }
+        private fun commit(action:KeyboardEngine.SlotAction,less:Boolean){
+            if(!feedbackValid(action))return
+            host.flushRollover()
+            if(!feedbackValid(action))return
+            if(less){if(soft(action))ime.suggestLessOften(action.text)}else ime.leaveOut(action.text)
+        }
+        fun startFeedback():Boolean{
+            val action=choice()?.takeIf{feedbackValid(it)}?:return false
+            val less=soft(action)
+            if(pointer<0||held==null){feedbackMenu(this,action,less,{feedbackValid(action)}){commit(action,it)};return true}
+            consumed=true;isPressed=false
+            val popup=SuggestionDrag(host,this,action.text,if(less)R.string.suggestion_feedback_title else R.string.suggestion_feedback_never,
+                words[index].typeface,words[index].textSize,pointer,{feedbackValid(action)&&(!less||soft(action))}){commit(action,less)}
+            if(popup.show(rawX,rawY))removal=popup
+            else feedbackMenu(this,action,less,{feedbackValid(action)}){commit(action,it)}
+            return true
+        }
+        fun cancelFeedback(){removal?.close();removal=null;isPressed=false}
+        private fun cancelFramework(event:MotionEvent){
+            val cancel=MotionEvent.obtain(event);cancel.action=MotionEvent.ACTION_CANCEL
+            try{super.dispatchTouchEvent(cancel)}finally{cancel.recycle()}
+        }
         fun choice(): KeyboardEngine.SlotAction? {
             val action = held?.let { it() } ?: if (held == null) actions[index] else null
             return action?.takeIf { isShown && it.valid() && it.text == offered[index] }
@@ -115,17 +149,38 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }
         }
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            val kind=event.actionMasked
+            if (kind == MotionEvent.ACTION_DOWN) {
+                cancelFeedback();dismissFeedbackMenu();consumed=false;pointer=event.getPointerId(0)
+                rawX=event.rawX;rawY=event.rawY
                 val action = actions[index]
                 // Capture even a null action: a later frame must never supply
                 // a replacement for the choice that was under this finger.
                 held = { action }
             }
+            if(kind==MotionEvent.ACTION_POINTER_DOWN){
+                // No second finger may complete the original held suggestion.
+                cancelFeedback();dismissFeedbackMenu();cancelFramework(event);consumed=true;pointer=-1;unlock();return true
+            }
+            if(consumed){
+                when(kind){
+                    MotionEvent.ACTION_MOVE->{if(event.pointerCount!=1||event.getPointerId(0)!=pointer||removal?.move(pointer,event.rawX,event.rawY)==false)cancelFeedback()}
+                    MotionEvent.ACTION_UP->{
+                        val drag=removal;removal=null
+                        if(event.pointerCount==1&&event.getPointerId(0)==pointer)drag?.release(pointer,event.rawX,event.rawY)else drag?.close()
+                        cancelFramework(event);pointer=-1;consumed=false;unlock()
+                    }
+                    MotionEvent.ACTION_CANCEL->{cancelFeedback();cancelFramework(event);pointer=-1;consumed=false;unlock()}
+                }
+                return true
+            }
+            if(kind==MotionEvent.ACTION_MOVE&&event.pointerCount==1){rawX=event.rawX;rawY=event.rawY}
             val handled = super.dispatchTouchEvent(event)
-            if (event.actionMasked == MotionEvent.ACTION_UP) {
+            if (kind == MotionEvent.ACTION_UP) {
+                pointer=-1
                 val action = held
                 post { if (held === action) unlock() }
-            } else if (event.actionMasked == MotionEvent.ACTION_CANCEL || !handled) unlock()
+            } else if (kind == MotionEvent.ACTION_CANCEL || !handled) {pointer=-1;unlock()}
             return handled
         }
     }
@@ -460,19 +515,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                     host.flushRollover()
                     original?.pick?.invoke()
                 }
-                // A normal tap still chooses the word. Holding opens a question without changing the dictionary.
-                // Android supplies one long-press tick after a handled long click.
+                // A tap is still the exact captured editor action. A hold merely lifts
+                // the visual chip; only release on its labeled target changes feedback.
+                // TalkBack's long click opens the same explicit choices without a drag.
                 setOnLongClickListener {
                     isHapticFeedbackEnabled = ime.feedback.haptics
-                    val word = choice()?.text
-                    if (word == null || !refusable[i]) false
-                    else {
-                        val owner = ime.editorSession
-                        confirmInKeyboard(context.getString(R.string.block_word, word), context.getString(R.string.stop_suggestion)) {
-                            if (ime.editorSession == owner && !ime.engine.secure) ime.leaveOut(word)
-                        }
-                        true
-                    }
+                    startFeedback()
                 }
                 addView(words[i],LayoutParams(LayoutParams.WRAP_CONTENT,px(stripTypography.labelHeight(stripHeight/density)),Gravity.CENTER))
             }
@@ -757,6 +805,43 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         return true
     }
 
+    private var feedbackPopup:android.widget.PopupWindow?=null
+    private fun dismissFeedbackMenu(){feedbackPopup?.let{if(it.isShowing)it.dismiss()};feedbackPopup=null}
+    private fun feedbackMenu(anchor:View,action:KeyboardEngine.SlotAction,less:Boolean,valid:()->Boolean,commit:(Boolean)->Unit){
+        dismissFeedbackMenu();if(!valid()||!anchor.isAttachedToWindow)return
+        val screen=context.getSystemService(android.view.WindowManager::class.java)?.let{it.safeDisplay(context,host)}?:return
+        val bounds=screen.bounds;val bars=screen.insets
+        val left=bounds.left+bars.left+dp(6);val right=bounds.right-bars.right-dp(6);val top=bounds.top+bars.top+dp(6);val bottom=bounds.bottom-bars.bottom-dp(6)
+        if(right-left<dp(120)||bottom-top<dp(90))return
+        val width=minOf(dp(308),right-left)
+        lateinit var window:android.widget.PopupWindow
+        val body=LinearLayout(context).apply{
+            orientation=LinearLayout.VERTICAL;setPadding(dp(8),dp(8),dp(8),dp(8));background=shape(key,dp(22).toFloat())
+            addView(TextView(context).apply{useInter(650);text=action.text;setTextColor(ink);setTextSize(TypedValue.COMPLEX_UNIT_SP,16f);maxLines=2;ellipsize=TextUtils.TruncateAt.END;gravity=Gravity.CENTER;setPadding(dp(10),dp(8),dp(10),dp(8))},LinearLayout.LayoutParams(-1,-2))
+            fun choice(label:Int,clicked:()->Unit){addView(TextView(context).apply{
+                useInter(550);text=context.getString(label);setTextColor(ink);setTextSize(TypedValue.COMPLEX_UNIT_SP,14f);gravity=Gravity.CENTER_VERTICAL;minHeight=dp(48)
+                setPadding(dp(14),dp(8),dp(14),dp(8));background=pressable(Color.TRANSPARENT);isFocusable=true
+                setOnClickListener{dismissFeedbackMenu();if(valid())clicked()}
+            },LinearLayout.LayoutParams(-1,-2))}
+            if(less)choice(R.string.suggestion_feedback_title){commit(true)}
+            choice(R.string.suggestion_feedback_never){commit(false)}
+            choice(R.string.home_cancel){}
+        }
+        body.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
+        val height=body.measuredHeight.coerceAtMost(bottom-top)
+        val scroll=android.widget.ScrollView(context).apply{background=shape(key,dp(22).toFloat());addView(body);isFillViewport=true}
+        window=android.widget.PopupWindow(scroll,width,height,true).apply{
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));isOutsideTouchable=true;inputMethodMode=android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED
+            elevation=dp(6).toFloat();setIsLaidOutInScreen(true);setIsClippedToScreen(true);animationStyle=0
+            setOnDismissListener{if(feedbackPopup===this)feedbackPopup=null}
+        }
+        val at=IntArray(2);anchor.getLocationOnScreen(at)
+        val x=(at[0]+anchor.width/2-width/2).coerceIn(left,right-width)
+        val y=(at[1]-height-dp(8)).coerceIn(top,bottom-height)
+        feedbackPopup=window
+        try{window.showAtLocation(host,Gravity.TOP or Gravity.LEFT,x,y)}catch(_:RuntimeException){dismissFeedbackMenu()}
+    }
+
     /** The slots left to right, as placed ([Suggestion.place], [SteadyStrip]): with what was typed among
      * them, typed in quotes on the left then the fix (in a chip) or the likeliest word in the middle;
      * otherwise the likeliest word in the middle and the next on the left, as Gboard and iPhone place
@@ -779,6 +864,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         } else showSuggestions(slots, token)
     }
     private fun showSuggestions(slots: List<Suggestion?>, token: String) {
+        if(shownEditor!=ime.editorSession||shownRevision!=ime.engine.editRevision||ime.engine.secure){slotViews.forEach{it.cancelFeedback()};dismissFeedbackMenu()}
         waiting = null; removeCallbacks(showWaiting)
         // Android may post the actual click after ACTION_UP. Hold the visible
         // choices through that click, then apply only a still-current update.
@@ -830,6 +916,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
                 else -> context.getString(R.string.keyboard_suggest, s)
             }
             slotViews[i].isEnabled = s.isNotEmpty()
+            slotViews[i].isLongClickable=refusable[i]&&!ime.engine.secure
         }
         // A divider only between two filled slots.
         val filled = (0..2).map { words[it].text.isNotEmpty() }
@@ -904,6 +991,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){
         super.onSizeChanged(w,h,oldw,oldh)
+        if(oldw>0&&oldh>0&&(w!=oldw||h!=oldh)){slotViews.forEach{it.cancelFeedback()};dismissFeedbackMenu()}
         if(w!=oldw&&w>0&&look.typingBuddy!=ly.anoma.hex.own.TypingBuddy.Off)post{if(isAttachedToWindow)update()}
     }
     fun update() {
@@ -929,6 +1017,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val swap = line && ime.feedback.toolsBetweenWords && ime.feedback.keyboardTools && !ime.engine.secure && !compact
         val pinned = swap && toolsPinned
         val show = line && !pinned
+        if(!show){slotViews.forEach{it.cancelFeedback()};dismissFeedbackMenu()}
         val busy = !normal || choosing || spoken || show || chips || undo || noted || picture != null || (idle && hint != holdHint)
         showCopy(fresh)
         val tools = if (fresh != null) emptyList() else KeyboardTools.tools(enabled = ime.feedback.keyboardTools,
@@ -1265,6 +1354,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
 
     fun cancelGestures() {
+        slotViews.forEach{it.cancelFeedback()};dismissFeedbackMenu()
         removeCallbacks(hold); removeCallbacks(change)
         held = false; tracking = false
         hexKey.isPressed = false

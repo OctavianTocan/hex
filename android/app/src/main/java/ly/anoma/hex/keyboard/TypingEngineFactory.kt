@@ -54,5 +54,6 @@ internal fun HexKeyboard.createTypingEngine(
                 typingLanguage, TwoLanguages.second(this, typingLanguage))
         },
         underlineCorrections = { ly.anoma.hex.own.GrammarSettings.underlineFixes(this) },
+        lessOftenWords = { ly.anoma.hex.own.LessOften.all(this) },
         emojiNamed = { name -> emojiSearchIndex.load {}; emojiSearchIndex.index?.search(name, 3).orEmpty() })
 }
