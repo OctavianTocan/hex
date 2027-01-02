@@ -1,2 +1,2 @@
-after: 29981459
-- Better: Optional local dictation analytics now separate recognition/formatting, verified inserted words and observed later word changes over a bounded 20-second window. Annotate and Meeting record actual saved segments and capture outcomes, not invented editor changes. Unknown, interrupted, recovery and partial outcomes remain distinct; no speech or editor text is stored in these measurements.
+after: 29981489
+- Better: If a downloaded dictation, reading voice or local writing model needs more memory, h4x can release its own idle models in the background, recheck Android's actual reported memory, and retry a memory-related load failure once. Active recordings and model work keep their ownership; selected models and downloaded files are preserved. An unavailable model still reports when the phone cannot load it.

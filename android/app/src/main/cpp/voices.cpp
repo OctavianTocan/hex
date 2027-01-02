@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <new>
+#include <malloc.h>
 #include <vector>
 
 #include "jnitext.h"
@@ -17,12 +19,12 @@ Java_ly_anoma_hex_own_Voices_00024Native_open(JNIEnv *env, jobject, jbyteArray f
         audiocpp_log_set([](audiocpp_log_level, const char *, void *) {}, nullptr);
         return reinterpret_cast<jlong>(
             Voice::open(text(env, file), text(env, family), text(env, language), std::clamp<int>(threads, 1, 4)).release());
-    } catch (...) { return 0; }
+    } catch (const std::bad_alloc&) { return -2; } catch (...) { return 0; }
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_ly_anoma_hex_own_Voices_00024Native_free(JNIEnv *, jobject, jlong voice) {
-    try { delete reinterpret_cast<Voice *>(voice); } catch (...) {}
+    try { delete reinterpret_cast<Voice *>(voice); mallopt(M_PURGE, 0); } catch (...) {}
 }
 
 /** 0 when all of it was said, 1 when [to] stopped it, 2 when it failed. [to] gets 16-bit sound as soon as there is some. */

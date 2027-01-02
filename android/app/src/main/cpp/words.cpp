@@ -4,6 +4,8 @@
 #include <atomic>
 #include <cmath>
 #include <memory>
+#include <new>
+#include <malloc.h>
 #include <string>
 #include <vector>
 
@@ -121,12 +123,12 @@ Java_ly_anoma_hex_own_Language_00024Native_load(JNIEnv *env, jobject, jbyteArray
         if (!made->context) return 0;
         made->batch = llama_batch_ext_init(made->context);
         return reinterpret_cast<jlong>(made.release());
-    } catch (...) { return 0; }
+    } catch (const std::bad_alloc&) { return -2; } catch (...) { return 0; }
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_ly_anoma_hex_own_Language_00024Native_free(JNIEnv *, jobject, jlong handle) {
-    try { delete reinterpret_cast<Language *>(handle); } catch (...) {}
+    try { delete reinterpret_cast<Language *>(handle); mallopt(M_PURGE, 0); } catch (...) {}
 }
 
 extern "C" JNIEXPORT void JNICALL

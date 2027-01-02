@@ -41,14 +41,14 @@ class Thinker : Service() {
                 val made = if(!NativeFeatures.has(this@Thinker,NativeFeature.Language))0L else try {
                     Language.Native.load(data.createByteArray()!!, data.readInt(), data.readInt(), data.readInt() == 1, data.readInt() == 1)
                 } catch (_: LinkageError) { 0L }
-                if (made != 0L) synchronized(loaded) { loaded.add(made) }
+                if (made > 0L) synchronized(loaded) { loaded.add(made) }
                 reply.writeLong(made)
                 return true
             }
             val handle = data.readLong()
             when (code) {
                 STOP -> synchronized(loaded) { if (handle in loaded) Language.Native.stop(handle, data.readInt() == 1) }
-                FREE -> if (synchronized(loaded) { loaded.remove(handle) }) Language.Native.free(handle)
+                FREE -> {val removed=synchronized(loaded){loaded.remove(handle)};if(removed)Language.Native.free(handle);reply.writeInt(if(removed)1 else 0)}
                 STARTS -> reply.writeIntArray(Language.Native.starts(handle, data.createByteArray()!!))
                 NEXT -> reply.writeFloatArray(Language.Native.next(handle, data.createByteArray()!!, false))
                 PAIR -> reply.writeIntArray(pair(handle, data.readString()!!, data.createByteArray()!!))

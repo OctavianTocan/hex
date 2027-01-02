@@ -49,7 +49,7 @@ internal object OwnSpeech {
         if (admits(info, model)) return
         val reason = if (info.lowMemory) ly.anoma.hex.R.string.voice_system_pressure
             else ly.anoma.hex.R.string.model_voice_memory
-        throw SpeechUnavailable(context.getString(reason, model.name, info.availMem / 1_048_576, required / 1_048_576 + 1))
+        throw SpeechUnavailable(context.getString(reason, model.name, info.availMem / 1_048_576, required / 1_048_576 + 1),pressure=true)
     }
 
     fun open(context: Context, model: Model, threads: Int): Boolean {
@@ -57,26 +57,33 @@ internal object OwnSpeech {
         if (holds(model)) return true
         free()
         val file = model.store.verified(context) ?: return false
-        fun blood() = keep(model, opened(context, model) { Ears.open(context, file, threads) }, Engine.Blood)
-        if (model.engine == Engine.Freya) return keep(model, opened(context, model) { Freya.open(context, file) })
+        fun pressure(opened:Boolean):Boolean {
+            if(!opened)requireRoom(context,model)
+            return opened
+        }
+        fun blood() = pressure(keep(model, opened(context, model) { Ears.open(context, file, threads) }, Engine.Blood))
+        if (model.engine == Engine.Freya) return pressure(keep(model, opened(context, model) { Freya.open(context, file) }))
         if (model.engine == Engine.Blood) return blood()
         if (Ears.runs(context, model.id)) {
             if (blood()) return true
+            // A generic failure observed while under pressure is retryable above,
+            // not a persistent model/engine refusal. Other failure handling is unchanged.
             Ears.refuse(context, model.id)
         }
         val result = try { Native.load(file.absolutePath, threads) } catch (_: UnsatisfiedLinkError) { 0L }
+        catch (_: OutOfMemoryError) { -2L }
         val reason = when (result) {
             -1L -> ly.anoma.hex.R.string.voice_architecture
             -2L -> ly.anoma.hex.R.string.voice_allocation
             -3L -> ly.anoma.hex.R.string.voice_invalid_file
             else -> null
         }
-        if (reason != null) throw SpeechUnavailable(context.getString(reason, model.name))
-        return keep(model, result)
+        if (reason != null) throw SpeechUnavailable(context.getString(reason, model.name),allocation=result==-2L)
+        return pressure(keep(model, result))
     }
 
     private fun opened(context: Context, model: Model, open: () -> Long) = try { open() } catch (_: UnsatisfiedLinkError) { 0L } catch (_: OutOfMemoryError) {
-        throw SpeechUnavailable(context.getString(ly.anoma.hex.R.string.voice_allocation, model.name))
+        throw SpeechUnavailable(context.getString(ly.anoma.hex.R.string.voice_allocation, model.name),allocation=true)
     }
 
     private fun keep(model: Model, opened: Long, by: Engine = model.engine): Boolean {

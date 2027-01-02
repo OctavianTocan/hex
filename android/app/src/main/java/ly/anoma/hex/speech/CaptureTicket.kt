@@ -22,18 +22,23 @@ internal class CaptureTicket(val options: SpeechOptions, val field: Int, val end
     // Apply the same engine limit to previews, settled phrases and final audio.
     val partLimit = 16_000 * ly.anoma.hex.own.Models.seconds(options.modelId)
     var measure: ly.anoma.hex.own.KeyboardStats.Session? = null
+    private var measuredOptions:SpeechOptions?=null
     var measurement:SpeechMeasurement?=null
+        set(value){field=value;measuredOptions=value?.let{options.copy(measurement=it)}}
+    val recognitionOptions get()=measuredOptions?:options
     var prepareQueuedAt=0L
     @Volatile var prepareStartedAt=0L
     var stats: ly.anoma.hex.own.TypingStats.Consent? = null
     var reused = false
     val job = nextDecodeJob()
+    var memoryLease:AutoCloseable?=null
+    fun releaseMemoryLease(){memoryLease?.close();memoryLease=null}
     val signal = CaptureSignal()
     val finish get() = signal.stopped
     @Volatile var cancelled = false
         set(value) {
             field = value
-            if (value) signal.stop()
+            if (value) { signal.stop();releaseMemoryLease() }
         }
     /** The keyboard's field went away: its notes aren't shown in the next one. */
     var left = false

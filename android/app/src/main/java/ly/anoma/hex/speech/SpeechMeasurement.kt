@@ -15,6 +15,7 @@ internal class SpeechMeasurement(private val session:KeyboardStats.Session?,val 
     @Volatile var stop=Stop.Unspecified
         private set
     @Synchronized fun stopped(reason:Stop){if(stop==Stop.Unspecified)stop=reason}
+    fun memoryConsent()=session.takeIf{keyboard&&it===KeyboardStats.consent}
     fun event(result:String,details:Map<String,Long> = emptyMap()){
         if(keyboard&&session!=null&&session===KeyboardStats.consent)KeyboardStats.event(session,"Dictation lineage","Keyboard",result,
             (System.nanoTime()-began)/1_000_000L,id=id,details=details)

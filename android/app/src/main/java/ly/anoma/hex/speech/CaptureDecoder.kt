@@ -121,7 +121,7 @@ internal class CaptureDecoder(
                 if (obsolete()) {ticket.measurement?.note(SpeechMeasurement.Work.PreviewObsolete);return@execute}
                 ticket.measurement?.note(SpeechMeasurement.Work.PreviewStarted)
                 val began = SystemClock.elapsedRealtime()
-                val heard = recognizer.decode(part, part.size, ticket.options, job)
+                val heard = recognizer.decode(part, part.size, ticket.recognitionOptions, job)
                 val took = SystemClock.elapsedRealtime() - began
                 ticket.measurement?.note(SpeechMeasurement.Work.PreviewComputeMs,took)
                 ticket.early = ticket.early ?: heard.note
@@ -194,7 +194,7 @@ internal class CaptureDecoder(
      * short one and no word is cut. */
     private fun decode(ticket: CaptureTicket, pcm: ShortArray, count: Int): Heard {
         val limit = ticket.partLimit
-        if (count <= limit) return recognizer.decode(pcm, count, ticket.options, ticket.job)
+        if (count <= limit) return recognizer.decode(pcm, count, ticket.recognitionOptions, ticket.job)
         val texts = ArrayList<String>()
         var first: Heard? = null; var from = 0
         while (from < count && !ticket.cancelled) {
@@ -202,7 +202,7 @@ internal class CaptureDecoder(
             if (count - from > limit) to = quietest(pcm, from + limit * 2 / 3, minOf(from + limit,count - SHORTEST))
             // The rest may be too short to be read alone: silence fills it up.
             val part = pcm.copyOfRange(from, to).let { if (it.size < SHORTEST) it.copyOf(SHORTEST) else it }
-            val heard = recognizer.decode(part, part.size, ticket.options, ticket.job)
+            val heard = recognizer.decode(part, part.size, ticket.recognitionOptions, ticket.job)
             // Do not publish a prefix as a complete recording on a failed part.
             val text = heard.text ?: return heard
             if (first == null) first = heard

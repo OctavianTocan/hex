@@ -118,7 +118,7 @@ class TtsService : TextToSpeechService() {
         if (job.stopped) return
         try {
             val model = offer.model
-            if (!Voices.open(applicationContext, model)) { made.put(Part.End(true)); return }
+            if (!Voices.open(applicationContext,model,current={!job.stopped})) { made.put(Part.End(true)); return }
             // Only these families can be told how fast to talk. Supertonic's own pace is 1.05.
             val pace = if (speed == 1f || model.family !in PACED) 0f else if (model.family == "supertonic") speed * 1.05f else speed
             for (piece in ReadAloud.pieces(text)) {

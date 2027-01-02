@@ -5,7 +5,6 @@ import android.content.Context
 import android.view.inputmethod.InputConnection
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.exchange
-import ly.anoma.hex.speech.SpeechModel
 import java.util.Locale
 
 /** What rewriting can do, in the order the page shows it. */
@@ -81,11 +80,10 @@ internal object Rewriter {
                 if (chosen == null) return@run
                 source = chosen.name
                 phase = WritingTrace.Phase.Load
-                Language.freeOthers(model)
-                // Recover the dictation model's memory before loading a local writer.
-                SpeechModel.releaseNow()
-                // Android counts memory given back a moment later.
-                if (!model.ready(app) && !(model.here(app) && !model.canLoad(app) && settle() && model.ready(app))) {
+                // The worker attempts bounded idle-only recovery, never a synchronous handoff
+                // of a recording still in progress. Superseded rewrites do not retry.
+                if (!model.ready(app,current={mine==turn},consent=session)) {
+                    if(mine!=turn){end=End.Stopped;return@run}
                     end = if (model.here(app) && !model.canLoad(app)) End.NoRoom else End.Failed
                     return@run
                 }
@@ -134,7 +132,6 @@ internal object Rewriter {
         return mine
     }
 
-    private fun settle(): Boolean { Thread.sleep(250); return true }
 
     /** Ends the text being written. */
     fun cancelIfCurrent(id: Int) = cancelIfCurrent(id,WritingTrace.Cancel.Other)
