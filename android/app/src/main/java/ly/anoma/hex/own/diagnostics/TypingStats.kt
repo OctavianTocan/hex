@@ -282,6 +282,26 @@ internal object TypingStats {
     @Synchronized fun diagnostic(type:String,model:String,result:String,details:Map<String,Long>,ms:Long=-1,
         language:String="",token:Consent?=consent) {
         if(token==null||token!==consent)return
+        if(type=="Dictation outcome"){
+            val route=details.keys.firstOrNull{it.startsWith("route_")}?.removePrefix("route_")?:return
+            val tag=category("$route · $model")
+            add("dictation_outcome_event",category("$route · $result"),token=token)
+            val fields=setOf("recognizedWords","formattedWords","committedWords","verifiedCommit","recordedMs","keptMs",
+                "decodeMs","reviewWords","copiedWords","afterRemovedWords","afterReplacedWords","afterAddedWords","afterRetainedWords",
+                "afterTextChanged","formatRemovedWords","formatReplacedWords","formatAddedWords","immediateRemovedWords",
+                "immediateReplacedWords","immediateAddedWords","reviewRemovedWords","reviewReplacedWords","reviewAddedWords",
+                "readbackChecks","unavailableChecks","coverageMs","maxObservedChangedWords","audioMs","videoMs","segments","stills","segmentFailed",
+                "fullWindow","verifiedUndo","changeBefore2s","change2to5s","change5to10s","change10to20s","videoRequested","videoSaved",
+                "videoHasAudio","shareWords","shareAudio","shareZip","shareStills","detachedResultWords","captureMs","signaturePresent",
+                "gapCount","micInterrupted","privateDeliveryUnobserved","stopGuard","stopLimit","stopFailure","stopTimeout","stopDiscard")
+            val stage=result.substringAfter(' ')
+            for((key,value)in details)if((key in fields||key.startsWith("stop_"))&&value>0)add("dictation_outcome_${stage}_$key",tag,value,token)
+            if(ms>=0){add("dictation_outcome_${stage}_elapsed_ms",tag,ms,token);add("dictation_outcome_${stage}_elapsed_samples",tag,token=token)}
+            (details["captureProcessHeapMiB"]?:details["javaHeapMiB"])?.let{heap->
+                val bucket=when{heap<=64->"64";heap<=128->"128";heap<=256->"256";else->"above256"}
+                add("dictation_outcome_${stage}_heap_$bucket",tag,token=token)
+            }
+        }
         val learning=type in setOf("Typing habits","Typing dictionary","Typing learning eligibility","typing-learning")
         val prediction=type in setOf("Prediction","Choice","Refusal","Next-word strip","Next word","Time to preview","Correction")
         if(learning)add("learning_signal",category("$type · $result"),token=token)

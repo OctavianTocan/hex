@@ -128,6 +128,7 @@
         <activity android:name=".own.AudioAttachmentActivity" android:exported="false" android:label="@string/audio_attachment"
             android:theme="@style/HexApp" android:launchMode="singleTask" android:taskAffinity="${applicationId}.audio" />
         <!-- A meeting records in a process of its own, so that a keyboard that crashes doesn't end it. -->
+        <receiver android:name=".own.MeetingOutcomeReceiver" android:exported="false" />
         <service android:name=".own.MeetingService" android:exported="false" android:process=":meeting"
             android:foregroundServiceType="microphone|shortService" />
         <activity android:name=".own.MeetingActivity" android:exported="false" android:label="@string/meetings"

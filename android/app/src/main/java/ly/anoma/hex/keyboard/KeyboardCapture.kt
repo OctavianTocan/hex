@@ -32,7 +32,7 @@ internal class KeyboardCapture(ime:HexKeyboard){
     private val owner=WeakReference(ime)
     val id=KeyboardCaptureLink.token()
     private class Take(val id:Long,val field:Int,val connection:WeakReference<InputConnection>,val options:SpeechOptions,
-                       val live:Boolean,val command:((String,Int)->Unit)?){
+                       val live:Boolean,val command:((String,Int)->Unit)?,val outcome:SpeechOutcomeMetrics?){
         @Volatile var contextAllowed=true
         var fallbackTried=false
     }
@@ -75,7 +75,8 @@ internal class KeyboardCapture(ime:HexKeyboard){
         val input=ime.currentInputConnection?:return
         if(!canStart||!ime.acceptsSpeech(field,input)||!KeyboardCaptureLink.claim(this))return
         val token=KeyboardCaptureLink.token()
-        val origin=Take(token,field,WeakReference(input),options.copy(keyboardTakeId=token),live,command)
+        val outcome=if(command==null&&options.mayLearn&&ime.canLogSpeech())SpeechOutcomeMetrics.start(options.outcomeRoute)else null
+        val origin=Take(token,field,WeakReference(input),options.copy(keyboardTakeId=token),live,command,outcome)
         pending=origin;currentAnywhere=options.anywhereOrigin;lastWords="";lastLevel=0f
         changed(SpeechPhase.Opening,null)
         val foreground=service
@@ -87,8 +88,8 @@ internal class KeyboardCapture(ime:HexKeyboard){
         if(closed||KeyboardCaptureLink.current!==this)return false
         service=foreground;pending=null;takes[take.id]=take
         val options=take.options.copy(nearby={if(take.contextAllowed)take.options.nearby()else emptyList()})
-        val accepted=runCatching{actual.start(options,take.field,live=take.live,command=take.command?.let{command(take,it)})}.getOrDefault(false)
-        if(!accepted){takes.remove(take.id);changed(actual.phase,context.getString(R.string.keyboard_note_microphone))}
+        val accepted=runCatching{actual.start(options,take.field,live=take.live,command=take.command?.let{command(take,it)},originOutcome=take.outcome)}.getOrDefault(false)
+        if(!accepted){take.outcome?.finish(SpeechOutcomeMetrics.End.Failed);takes.remove(take.id);changed(actual.phase,context.getString(R.string.keyboard_note_microphone))}
         return accepted
     }
     /** Android checks while-in-use permission separately from a background-start exemption. If the direct
@@ -102,18 +103,19 @@ internal class KeyboardCapture(ime:HexKeyboard){
         }
         reject(context.getString(R.string.keyboard_continuation_unavailable))
     }
-    fun reject(note:String){
-        if(pending==null)return
+    fun reject(note:String,end:SpeechOutcomeMetrics.End=SpeechOutcomeMetrics.End.Failed){
+        val take=pending?:return
+        take.outcome?.finish(end)
         pending=null;changed(actual.phase,note)
         if(!actual.hasNewerRecording&&service==null){KeyboardCaptureLink.release(this);if(destroyed)closeActual()}
     }
     fun finishFrom(panel:View?){
-        if(pending!=null){reject(context.getString(R.string.keyboard_note_no_speech));return}
+        if(pending!=null){reject(context.getString(R.string.keyboard_note_no_speech),SpeechOutcomeMetrics.End.Empty);return}
         actual.finishFrom(panel)
     }
     fun finishAs(panel:View?,next:(String,Int)->Unit){
         val take=latest()?:return
-        if(pending!=null){reject(context.getString(R.string.keyboard_note_no_speech));return}
+        if(pending!=null){reject(context.getString(R.string.keyboard_note_no_speech),SpeechOutcomeMetrics.End.Empty);return}
         actual.finishAs(panel,command(take,next))
     }
     private fun command(take:Take,action:(String,Int)->Unit):(String,Int)->Unit={text,field->
@@ -130,10 +132,10 @@ internal class KeyboardCapture(ime:HexKeyboard){
         }
     }
     fun cancelLatest(){
-        if(pending!=null){reject(context.getString(R.string.keyboard_note_no_speech));return}
+        if(pending!=null){reject(context.getString(R.string.keyboard_note_no_speech),SpeechOutcomeMetrics.End.Canceled);return}
         latest()?.let{takes.remove(it.id)};actual.cancelLatest()
     }
-    fun cancel(){pending=null;takes.clear();actual.cancel()}
+    fun cancel(){pending?.outcome?.finish(SpeechOutcomeMetrics.End.Canceled);pending=null;takes.clear();actual.cancel()}
 
     /** These transitions intentionally do not call MicCapture.start, leave, finish, cancel or close. */
     fun show(){shown=true;service?.refresh()}
@@ -161,7 +163,7 @@ internal class KeyboardCapture(ime:HexKeyboard){
     fun serviceEnded(foreground:KeyboardSpeechService){
         if(service!==foreground)return
         service=null;reviewPending=false
-        if(hasNewerRecording){pending=null;takes.clear();actual.cancel(interrupted=true)
+        if(hasNewerRecording){pending?.outcome?.finish(SpeechOutcomeMetrics.End.RecordingInterrupted);pending=null;takes.clear();actual.cancel(interrupted=true)
             Toast.makeText(context,R.string.keyboard_continuation_stopped,Toast.LENGTH_LONG).show()}
         KeyboardCaptureLink.release(this)
         if(destroyed)closeActual()
@@ -186,13 +188,14 @@ internal class KeyboardCapture(ime:HexKeyboard){
     }
     private fun level(value:Float){lastLevel=value;if(shown&&valid(latest()))owner.get()?.speechLevel(value);service?.level(value)}
     private fun delivered(text:String,raw:String,options:SpeechOptions,field:Int){
-        val take=takes[options.keyboardTakeId]?:run{options.measurement?.event("delivery original unavailable");return}
+        val take=takes[options.keyboardTakeId]?:run{options.measurement?.event("delivery original unavailable");options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.RecoveryUnavailable);return}
         val ime=owner.get()
         // Valid hidden field may receive the explicit Finish, but an optional rewrite must be reviewed visibly.
         if(valid(take,ime)&&(shown&&ime?.isInputViewShown==true||options.postPlan==null))ime?.speechDelivered(text,raw,options,field)
         else {
             val kept=service?.keep(text,raw,options.copy(mayLearn=false,learnFixes=false,measurement=null))==true
             options.measurement?.event(if(kept)"retained for explicit recovery" else "recovery unavailable")
+            options.measurement?.outcome?.finish(if(kept)SpeechOutcomeMetrics.End.RecoveryRetained else SpeechOutcomeMetrics.End.RecoveryUnavailable)
         }
         takes.remove(take.id)
     }

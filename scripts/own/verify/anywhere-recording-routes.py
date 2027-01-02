@@ -15,7 +15,7 @@ def check(launch,menu,service,result,ime,manifest):
     assert 'manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())' in launch
     assert 'result.resultCode!=RESULT_OK||result.data==null' in launch
     assert 'val grant=projection' in launch and 'projection=null;startAnnotation(grant)' in launch
-    assert 'startForegroundService(Intent(this,MeetingService::class.java).setAction(MeetingService.START))' in launch
+    assert 'startForegroundService(RecordingOutcomes.offer(this,Intent(this,MeetingService::class.java).setAction(MeetingService.START)))' in launch
     assert 'startForegroundService(Intent(this,AnywhereDictationService::class.java).setAction(AnywhereDictationService.START))' in launch
     assert 'startTypedForeground(NOTE,note(false),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)' in service
     assert service.index('if(!dock.open())')<service.index('capture.start(options')
@@ -26,8 +26,9 @@ def check(launch,menu,service,result,ime,manifest):
     assert 'if(!active||locked()||AnywhereLink.focused?.anywhereProtected()==true)return' in result
     assert 'val valid=postAccepts(take)&&take.start==engine.selectionStart&&take.end==engine.selectionEnd' in ime
     assert 'field.takes(spokenIn, currentInputConnection != null, engine.secure)' in ime
-    assert 'copy(anywhereOrigin=fromAnywhere&&command==null)' in ime and 'fromAnywhere:Boolean=options.anywhereOrigin' in ime
-    assert 'if(!capture.keepReview(what,raw,options)&&(!fromAnywhere||!AnywhereService.recover(what,raw)))recovery.keep' in ime
+    assert 'copy(anywhereOrigin=fromAnywhere&&command==null,' in ime and 'fromAnywhere:Boolean=options.anywhereOrigin' in ime
+    assert 'if(capture.keepReview(what,raw,safeOptions)||fromAnywhere&&AnywhereService.recover(what,raw))' in ime
+    assert 'val safeOptions=options.copy(measurement=null)' in ime and 'else {recovery.keep(what,raw,safeOptions,field.appOf(spokenIn))' in ime
 
 args=[(base/'own/recording/RecorderLaunchActivity.kt').read_text(),(base/'own/anywhere/AnywhereService.kt').read_text(),
       (base/'own/anywhere/AnywhereDictationService.kt').read_text(),(base/'own/anywhere/AnywhereSpeechResult.kt').read_text(),

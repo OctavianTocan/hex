@@ -153,7 +153,7 @@ class RecorderLaunchActivity:ComponentActivity(),OfflineScreen {
         if(submitted||MeetingLink.live!=null)return finish()
         submitted=true;handoff(AnywhereAction.Meeting)
         message(R.string.meeting,R.string.recorder_starting,null)
-        runCatching{startForegroundService(Intent(this,MeetingService::class.java).setAction(MeetingService.START))}
+        runCatching{startForegroundService(RecordingOutcomes.offer(this,Intent(this,MeetingService::class.java).setAction(MeetingService.START)))}
             .onSuccess{root.postDelayed(meetingTimeout,4500)}.onFailure{submitted=false;AnywhereDock.clear(this);failure(R.string.meeting_not_started)}
     }
     private fun startAnnotation(consent:Intent){

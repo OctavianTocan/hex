@@ -11,7 +11,7 @@ internal object PrivateTyping {
     fun on(context: Context) = typingSettings(context).getBoolean(KEY, false)
     fun turn(context: Context, on: Boolean) {
         Pictures.excludeThrough(System.currentTimeMillis())
-        if (on) SaidLately.forget()
+        if (on) {SaidLately.forget();ly.anoma.hex.speech.SpeechOutcomeMetrics.privacyChanged()}
         typingSettings(context).edit { putBoolean(KEY, on) }
     }
 }

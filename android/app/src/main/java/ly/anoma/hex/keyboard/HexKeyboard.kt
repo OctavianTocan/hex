@@ -47,6 +47,7 @@ import ly.anoma.hex.own.PrivateTyping
 import ly.anoma.hex.own.SaidAddress
 import ly.anoma.hex.own.SaidLately
 import ly.anoma.hex.own.Themes
+import ly.anoma.hex.speech.SpeechOutcomeMetrics
 import ly.anoma.hex.speech.LOW_MEMORY_NOTE
 import ly.anoma.hex.speech.MIC_MUTED_NOTE
 import ly.anoma.hex.speech.Signature
@@ -707,7 +708,8 @@ class HexKeyboard : InputMethodService() {
         voiceEdit.stop()
         emojiSearchIndex.load {}
         instructing = command != null
-        val base = hints.dictationOptions(command != null).copy(anywhereOrigin=fromAnywhere&&command==null)
+        val base = hints.dictationOptions(command != null).copy(anywhereOrigin=fromAnywhere&&command==null,
+            outcomeRoute=if(fromAnywhere)SpeechOutcomeMetrics.Route.Anywhere else view?.dictationOutcomeRoute?:SpeechOutcomeMetrics.Route.VoiceBar)
         val options=if(command==null&&base.mayLearn&&engine.companionField()&&currentInputEditorInfo?.packageName!=packageName&&base.style!=ly.anoma.hex.speech.Style.Verbatim)
             base.copy(postPlan=DictationProcess(this).plan(currentInputEditorInfo?.packageName))else base
         liveEdits = command == null && options.postPlan==null && editsByVoice(options)
@@ -752,7 +754,7 @@ class HexKeyboard : InputMethodService() {
         engine.clearForDictation()
         voiceEdit.stop()
         emojiSearchIndex.load {}
-        val options = hints.dictationOptions(false)
+        val options = hints.dictationOptions(false).copy(outcomeRoute=SpeechOutcomeMetrics.Route.VoiceBar)
         liveEdits = editsByVoice(options)
         capture.start(options, field.current, live = Moves.of(this).liveWords)
         nextEnglish = null
@@ -915,7 +917,9 @@ class HexKeyboard : InputMethodService() {
     internal fun abandonPostReview(offerNow:Boolean=true){
         val take=postReview.retire()?:return
         ly.anoma.hex.own.AnywhereLink.panel(postReview,false)
-        if(!capture.keepReview(take.original,take.raw,take.options)&&(!take.anywhere||!AnywhereService.recover(take.original,take.raw)))recovery.keep(take.original,take.raw,take.options,take.app,offerNow)
+        val retained=capture.keepReview(take.original,take.raw,take.options)||take.anywhere&&AnywhereService.recover(take.original,take.raw)
+        if(!retained)recovery.keep(take.original,take.raw,take.options,take.app,offerNow)
+        take.options.measurement?.outcome?.finish(if(retained)SpeechOutcomeMetrics.End.RecoveryRetained else SpeechOutcomeMetrics.End.RecoveryRequested)
         capture.postReview(false)
     }
     internal fun finishPostReview(processed:Boolean?,text:String?){
@@ -925,21 +929,29 @@ class HexKeyboard : InputMethodService() {
         val selected=if(processed==true)take.result else take.original
         postReview.retire();ly.anoma.hex.own.AnywhereLink.panel(postReview,false)
         view?.closeMenu()
-        if(processed==null){take.options.measurement?.event("post-processing review canceled");capture.postReview(false);giveBack();return}
-        if(!valid||selected==null){if(!capture.keepReview(take.original,take.raw,take.options)&&(!take.anywhere||!AnywhereService.recover(take.original,take.raw)))recovery.keep(take.original,take.raw,take.options,take.app);capture.postReview(false);return}
+        if(processed==null){take.options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.ReviewCanceled);take.options.measurement?.event("post-processing review canceled");capture.postReview(false);giveBack();return}
+        if(!valid||selected==null){
+            val retained=capture.keepReview(take.original,take.raw,take.options)||take.anywhere&&AnywhereService.recover(take.original,take.raw)
+            if(!retained)recovery.keep(take.original,take.raw,take.options,take.app)
+            take.options.measurement?.outcome?.finish(if(retained)SpeechOutcomeMetrics.End.RecoveryRetained else SpeechOutcomeMetrics.End.RecoveryRequested)
+            capture.postReview(false);return
+        }
+        if(processed&&engine.measureField())take.options.measurement?.outcome?.stage(SpeechOutcomeMetrics.Stage.Review,
+            mapOf("reviewAccepted" to 1L,"reviewWords" to ly.anoma.hex.speech.OutcomeWords.count(selected))+
+                ly.anoma.hex.speech.OutcomeWords.compare(take.original,selected)?.fields("review").orEmpty())
         val options=if(processed)take.options.copy(mayLearn=false,learnFixes=false)else take.options
         deliverSpeech(selected,take.raw,options,take.owner,allowVoiceEdits=false,recoveryText=take.original,recordHistory=!processed,fromAnywhere=take.anywhere)
         capture.postReview(false)
     }
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
-        if(offerPostReview(text,heard,options,spokenIn)){options.measurement?.event("awaiting explicit post-processing review");return}
+        if(offerPostReview(text,heard,options,spokenIn)){options.measurement?.event("awaiting explicit post-processing review");options.measurement?.outcome?.stage(SpeechOutcomeMetrics.Stage.Review);return}
         deliverSpeech(text,heard,options,spokenIn,allowVoiceEdits=options.postPlan==null)
     }
     private fun deliverSpeech(text: String,heard:String,options:SpeechOptions,spokenIn:Int,allowVoiceEdits:Boolean=true,recoveryText:String=text,recordHistory:Boolean=true,fromAnywhere:Boolean=options.anywhereOrigin) {
         fun keep(what:String,raw:String){
             val safeOptions=options.copy(measurement=null)
-            if(capture.keepReview(what,raw,safeOptions)||fromAnywhere&&AnywhereService.recover(what,raw))options.measurement?.event("retained for explicit recovery")
-            else {recovery.keep(what,raw,safeOptions,field.appOf(spokenIn));options.measurement?.event("local recovery requested")}
+            if(capture.keepReview(what,raw,safeOptions)||fromAnywhere&&AnywhereService.recover(what,raw)){options.measurement?.event("retained for explicit recovery");options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.RecoveryRetained)}
+            else {recovery.keep(what,raw,safeOptions,field.appOf(spokenIn));options.measurement?.event("local recovery requested");options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.RecoveryRequested)}
         }
         val voice=allowVoiceEdits&&editsByVoice(options)
         val outcome = delivery.finish(spokenIn,
@@ -948,7 +960,7 @@ class HexKeyboard : InputMethodService() {
             recover = { keep(recoveryText,heard) },
             insert = {
                 val command=voice&&voiceEdit.take(text, lost = { keep(it,it) }) { insertSpoken(it,it,options,fromAnywhere=fromAnywhere) }
-                if(command){options.measurement?.event("voice edit dispatched");true}else insertSpoken(text, heard, options,recoveryText,recordHistory,fromAnywhere)
+                if(command){options.measurement?.event("voice edit dispatched");options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.VoiceEditDispatched);true}else insertSpoken(text, heard, options,recoveryText,recordHistory,fromAnywhere)
             })
         if (outcome == SpeechDelivery.Result.Deferred) {options.measurement?.event("delivery deferred");return}
         if (outcome == SpeechDelivery.Result.Inserted && !capture.hasNewerRecording) {
@@ -1006,8 +1018,8 @@ class HexKeyboard : InputMethodService() {
         if (editorPreview.active && !editorPreview.clear()) {
             val safeOptions=options.copy(measurement=null)
             options.measurement?.event("preview retirement refused")
-            if(capture.keepReview(recoveryText,heard,safeOptions)||fromAnywhere&&AnywhereService.recover(recoveryText,heard))options.measurement?.event("retained for explicit recovery")
-            else {recovery.keep(recoveryText,heard,safeOptions,currentInputEditorInfo?.packageName);options.measurement?.event("local recovery requested")}
+            if(capture.keepReview(recoveryText,heard,safeOptions)||fromAnywhere&&AnywhereService.recover(recoveryText,heard)){options.measurement?.event("retained for explicit recovery");options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.RecoveryRetained)}
+            else {recovery.keep(recoveryText,heard,safeOptions,currentInputEditorInfo?.packageName);options.measurement?.event("local recovery requested");options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.RecoveryRequested)}
             return false
         }
         // Read now, so a toggle or text changed while it transcribed applies to this dictation. Hex's own
@@ -1017,7 +1029,13 @@ class HexKeyboard : InputMethodService() {
             preferences.signatureSameLine)
         val kind = currentInputEditorInfo?.inputType ?: 0
         val address = if (FieldKind.of(kind) == FieldKind.Email) SaidAddress.of(text) else null
-        if (!options.mayLearn) engine.protectDraft()
+        if (!options.mayLearn) {
+            // An accepted post-process choice can be measured while the original editor is still eligible,
+            // but its intentionally private replacement is never followed or inspected by these analytics.
+            options.measurement?.outcome?.finish(if(engine.measureField())SpeechOutcomeMetrics.End.Unknown else SpeechOutcomeMetrics.End.Protected,
+                mapOf("privateDeliveryUnobserved" to 1L))
+            engine.protectDraft()
+        }
         if (recordHistory&&feedback.clipboardHistory && engine.learnsTyping && !engine.secure && !PrivateTyping.on(this)) SaidLately.said(address ?: text)
         val inserted = if (address != null) engine.typeAddress(address)
         else engine.insertDictation(signed ?: text, if (options.translate) "en" else options.spoken.code, signed != null,
@@ -1026,8 +1044,8 @@ class HexKeyboard : InputMethodService() {
             options.measurement?.event("editor refused")
             android.widget.Toast.makeText(this, R.string.speech_edit_refused, android.widget.Toast.LENGTH_SHORT).show()
             val safeOptions=options.copy(measurement=null)
-            if(capture.keepReview(recoveryText,heard,safeOptions)||fromAnywhere&&AnywhereService.recover(recoveryText,heard))options.measurement?.event("retained for explicit recovery")
-            else {recovery.keep(recoveryText,heard,safeOptions,currentInputEditorInfo?.packageName);options.measurement?.event("local recovery requested")}
+            if(capture.keepReview(recoveryText,heard,safeOptions)||fromAnywhere&&AnywhereService.recover(recoveryText,heard)){options.measurement?.event("retained for explicit recovery");options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.RecoveryRetained)}
+            else {recovery.keep(recoveryText,heard,safeOptions,currentInputEditorInfo?.packageName);options.measurement?.event("local recovery requested");options.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.RecoveryRequested)}
         }
         return inserted
     }

@@ -45,6 +45,7 @@ internal class MicCapture(
     private val speaking: () -> Unit = {},
     private val mayMeasure: () -> Boolean = { false },
     private val mayLogHistory: () -> Boolean = { false },
+    private val measureDetached: () -> Boolean = { false },
     /** What was understood so far, while a recording started with `live` goes on. Only the finished text counts. */
     partly: (String, Int) -> Unit = { _, _ -> },
 ) {
@@ -87,22 +88,32 @@ internal class MicCapture(
      * also stops by itself once the speech ends (null: only ✓ or the 1-minute stop end it). [audio]: the context the
      * microphone is opened with, so Android counts it for the app that asked (null: Hex's own). */
     fun start(options: SpeechOptions, field: Int = 0, end: SpeechEnd? = null, audio: Context? = null, live: Boolean = false,
-              command: ((String, Int) -> Unit)? = null):Boolean {
+              command: ((String, Int) -> Unit)? = null,originOutcome:SpeechOutcomeMetrics?=null):Boolean {
         if (active != null) return false
         modelUnavailable = false
+        val eligibleKeyboard=place==DictationPlace.Keyboard&&options.mayLearn&&command==null&&mayLogHistory()
+        val eligibleDetached=place==DictationPlace.QuickSettings&&command==null&&measureDetached()
+        val outcome=when{
+            place==DictationPlace.Keyboard&&command==null->originOutcome?.takeIf{it.active}
+            eligibleDetached->SpeechOutcomeMetrics.start(SpeechOutcomeMetrics.Route.Detached)
+            else->null
+        }
         val resolved = try { ly.anoma.hex.own.Models.resolve(context,options) }
         catch (error: ly.anoma.hex.own.SpeechUnavailable) {
+            outcome?.finish(SpeechOutcomeMetrics.End.Failed,mapOf("stop_ModelUnavailable" to 1L))
             modelUnavailable = true
             publish(current(),error.reason)
             return false
         }
         val ticket = CaptureTicket(resolved, field, end, audio, live && command == null, command)
-        if (place == DictationPlace.Keyboard && options.mayLearn && command == null &&
-            mayMeasure() && mayLogHistory()) {
-            ticket.measure = ly.anoma.hex.own.KeyboardStats.consent
-            ticket.stats = ly.anoma.hex.own.TypingStats.consent
-            ticket.measurement=ticket.measure?.let{SpeechMeasurement(it)}
-            ticket.eventId=ticket.measurement?.id?:0L
+        if(eligibleKeyboard&&mayMeasure()){
+            ticket.measure=ly.anoma.hex.own.KeyboardStats.consent
+            ticket.stats=ly.anoma.hex.own.TypingStats.consent
+        }
+        if(ticket.measure!=null||outcome!=null){
+            val id=outcome?.id?:ly.anoma.hex.own.KeyboardStats.id()
+            ticket.measurement=SpeechMeasurement(ticket.measure,id,outcome,keyboard=eligibleKeyboard)
+            ticket.eventId=id
             ticket.measurement?.event("capture request")
         }
         DictationSounds.prepare(context)?.let { ticket.sounds = true; ticket.guardMs = it; ticket.startPending = true }
@@ -185,6 +196,9 @@ internal class MicCapture(
         panel.invalidate()
     }
 
+    /** Privacy changed while this explicit recording was active. Do not retain analytics for the take. */
+    fun retireOutcome() { (listOfNotNull(active)+queue).forEach{it.measurement?.outcome?.finish(SpeechOutcomeMetrics.End.Protected)} }
+
     /** Cancel the newest take only, including after the microphone has closed.
      * Earlier accepted takes still arrive in order. */
     fun cancelLatest() {
@@ -266,12 +280,25 @@ internal class MicCapture(
                 modelUnavailable = next.unavailable != null
             }
             val editorAt = System.nanoTime()
+            val outcome=next.measurement?.outcome
+            outcome?.model(next.spent?.modelUsed.orEmpty(),(next.written?:next.options).spoken.code)
+            if(ly.anoma.hex.own.PrivateTyping.on(context))outcome?.finish(SpeechOutcomeMetrics.End.Protected)
+            next.measurement?.outcomeStop(mapOf("recordedMs" to next.recorded.toLong()/16L,"keptMs" to next.kept.toLong()/16L,
+                "hadCapture" to if(next.listeningBegan)1L else 0L))
+            if(outcome?.active==true)next.text?.let{text->
+                val raw=next.heard?:text
+                outcome.stage(SpeechOutcomeMetrics.Stage.Decoded,mapOf("recognizedWords" to OutcomeWords.count(raw),
+                    "formattedWords" to OutcomeWords.count(text),"recordedMs" to next.recorded.toLong()/16L,
+                    "decodeMs" to (next.spent?.let{(it.endedAt-it.startedAt)/1_000_000L}?:-1L))+
+                    OutcomeWords.compare(raw,text)?.fields("format").orEmpty())
+            }
             next.text?.let { text ->
                 // A spoken instruction belongs only to its own recording. Never type it
                 // as a transcript, including after its original editor has gone away.
                 val command = next.command
                 if (command == null) insert(text, next.heard ?: text, (next.written ?: next.options).let{if(next.measurement==null)it else it.copy(measurement=next.measurement)}, next.field)
-                else if (!next.left) {next.measurement?.event("voice command callback");command(text, next.field)}
+                else if (!next.left) {next.measurement?.event("voice command callback");command(text, next.field);outcome?.finish(SpeechOutcomeMetrics.End.VoiceEditDispatched)}
+                else outcome?.finish(SpeechOutcomeMetrics.End.RecoveryUnavailable)
             }
             val returnedAt = System.nanoTime()
             next.measurement?.terminal(if(next.failed)"failed" else if(next.text==null)"no speech" else "decoded",

@@ -123,6 +123,13 @@ internal class Annotating(val folder: File, private val all: JSONObject) {
     fun lasted(ms: Long) = change { all.put("durationMs", ms) }
     fun videoRequested()=change{all.put("videoRequested",true)}
     fun videoFailed()=change{all.put("videoIncomplete",true)}
+    /** Existing verified movie metadata only; no file scan or transcript read for diagnostics. */
+    fun videoOutcomeCounts():Map<String,Long> = synchronized(this){
+        mapOf("videoRequested" to if(all.optBoolean("videoRequested"))1L else 0L,
+            "videoSaved" to if(all.optString("video")=="recording.mp4")1L else 0L,
+            "videoMs" to (all.optLong("videoEndMs")-all.optLong("videoOffsetMs")).coerceAtLeast(0),
+            "videoHasAudio" to if(all.optBoolean("videoHasAudio"))1L else 0L)
+    }
     /** Retain only real completed video segments. A failed join is not a
      * failed annotation; expose the parts with exact time ranges, and let the
      * separate existing WAV and transcription remain available. */

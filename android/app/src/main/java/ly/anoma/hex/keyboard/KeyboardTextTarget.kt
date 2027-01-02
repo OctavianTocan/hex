@@ -22,6 +22,7 @@ internal interface KeyboardTextTarget {
     fun selected(): String?
     /** Whether the live selection lies at these absolute bounds; null means the editor cannot say. */
     fun selectionAt(token: Any, start: Int, end: Int): Boolean? = null
+    fun dictationOutcomeWindow(token:Any,caret:Int,reach:Int):EditorWindow? = null
 
     /** Read one consistent draft, only at the end of an unselected field. */
     fun draftAtEnd(length: Int): String? =
@@ -121,6 +122,14 @@ internal class InputConnectionTarget(private val ime: InputMethodService) : Keyb
         return full?.takeIf { it.startOffset == 0 && it.partialStartOffset < 0 }?.let {
             minOf(it.selectionStart, it.selectionEnd) == start && maxOf(it.selectionStart, it.selectionEnd) == end
         }
+    }
+    override fun dictationOutcomeWindow(token:Any,caret:Int,reach:Int):EditorWindow? {
+        val input=ic?.takeIf{it===token}?:return null
+        if(caret<0||reach !in 1..4096)return null
+        val window=runCatching{input.readWindow(reach,reach,0,caret,caret,legacyPrefixLimit=reach+1)}.getOrNull()?:return null
+        return window.takeIf{input===ic&&it.offset>=0&&it.selectionStart==it.selectionEnd&&
+            it.selectionStart in 0..it.text.length&&it.offset.toLong()+it.selectionStart==caret.toLong()&&
+            it.text.length<=2*reach}
     }
     override fun draftAtEnd(length: Int): String? {
         val input = ic ?: return null

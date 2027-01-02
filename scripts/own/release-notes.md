@@ -1,2 +1,2 @@
-after: 29981338
-- Better: Share local analytics now includes enabled typing statistics, retained word counts and exact correction history in one reviewed ZIP. Its preview and manifest state which switches are on and whether actual words are included. Individual aggregate diagnostics stay text-free.
+after: 29981459
+- Better: Optional local dictation analytics now separate recognition/formatting, verified inserted words and observed later word changes over a bounded 20-second window. Annotate and Meeting record actual saved segments and capture outcomes, not invented editor changes. Unknown, interrupted, recovery and partial outcomes remain distinct; no speech or editor text is stored in these measurements.
