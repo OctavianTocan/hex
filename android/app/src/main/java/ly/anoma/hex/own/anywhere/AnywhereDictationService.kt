@@ -88,10 +88,12 @@ class AnywhereDictationService:Service(){
         if(next==SpeechPhase.Idle){
             window?.close();window=null;lease?.close();lease=null
             if(!result.active){speechNote(why)?.let{Toast.makeText(this,it,Toast.LENGTH_LONG).show()};retire();return}
+            // The explicit backup note belongs to this result, even without a focused editor.
+            speechNote(why)?.let{Toast.makeText(this,it,Toast.LENGTH_LONG).show()}
             // No microphone remains. Android 14+ limits this short, local review to its normal foreground deadline.
             if(Build.VERSION.SDK_INT>=34){runCatching{startTypedForeground(NOTE,note(true),ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)}.onFailure{retire();return}}
             else {stopForeground(STOP_FOREGROUND_REMOVE);if(visible(this))getSystemService(NotificationManager::class.java).notify(NOTE,note(true))}
-        }else window?.view?.status(next)
+        }else {window?.view?.status(next);speechNote(why)?.let{Toast.makeText(this,it,Toast.LENGTH_LONG).show()}}
     }
     private fun received(text:String,raw:String,options:SpeechOptions,field:Int){
         if(!running||closing)return

@@ -187,7 +187,9 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    val keyboardTakeId:Long=0,
                                    /** Local outcome measurement attached only to delivery, never model input or persistence. */
                                    val measurement:SpeechMeasurement?=null,
-                                   val outcomeRoute:SpeechOutcomeMetrics.Route=SpeechOutcomeMetrics.Route.Keyboard) {
+                                   val outcomeRoute:SpeechOutcomeMetrics.Route=SpeechOutcomeMetrics.Route.Keyboard,
+                                   /** Explicit backup selection as it was when this take began; empty means none. */
+                                   val backupModelId:String="") {
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it
@@ -353,7 +355,7 @@ internal class SpeechPreferences(private val context: Context) {
         return SpeechOptions(style, spoken, clean, translated, lowercase, endWithPeriod, formatLists, spokenPunctuation,
             vocabulary, fastEnglish, learned, learnFixes, recognitionHints(terms, learned, learnFixes, translated),
             if (customVocabulary) wordReplacements else emptyList(), candidates,
-            modelId = ly.anoma.hex.own.Models.selection(context), automaticLanguage = language == null, packs = packs,
+            modelId = ly.anoma.hex.own.Models.selection(context),backupModelId=ly.anoma.hex.own.Models.backupSelection(context), automaticLanguage = language == null, packs = packs,
             packsLeave = if (packs == null) emptySet() else VocabularyPacks.own(terms, if (customVocabulary) wordReplacements else emptyList(), learned))
     }
 }

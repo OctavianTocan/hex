@@ -299,6 +299,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `dictation.language` | `"automatic"`, `"en"`, `"es"`, `"de"`, `"no"`, `"fr"`, `"it"`, `"nl"`, `"pt"`, `"pl"`, `"ru"`, `"hu"`, `"sv"`, `"tr"`, `"zh"`, `"id"`, `"ar"`, `"he"`, `"el"` | `"automatic"` |  |
 | `dictation.listen_for_language` | `true` or `false` |  | Used while language is automatic |
 | `dictation.model` | `"automatic"` or a speech model’s id. The guide shared from the app lists them |  | Download it in the app if it isn’t there yet |
+| `dictation.backup_model` | `"none"`, `"automatic"` or a speech model’s id. The guide shared from the app lists them | `"none"` | Optional. Only used if the primary fails, and only if a different installed model is available |
 | `dictation.style` | `"polished"`, `"casual"`, `"notes"`, `"verbatim"` | `"polished"` |  |
 | `dictation.clean_up` | `true` or `false` | `true` |  |
 | `dictation.voice_edits` | `true` or `false` | `true` |  |

@@ -16,16 +16,26 @@ internal class PreparedPreview(val window: FinishWindow, val ready: PreparedSpee
     val completedAt = System.nanoTime()
 }
 
-internal class CaptureTicket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?, val live: Boolean, command: ((String, Int) -> Unit)?) {
+internal class CaptureTicket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?, val live: Boolean, command: ((String, Int) -> Unit)?,
+                             val backup:CaptureBackup=CaptureBackup(null)) {
     /** Where its text goes instead of into the field. Finishing may still make it one ([MicCapture.finishAs]). */
     @Volatile var command = command
     // Apply the same engine limit to previews, settled phrases and final audio.
-    val partLimit = 16_000 * ly.anoma.hex.own.Models.seconds(options.modelId)
+    @Volatile var activeOptions=options;private set
+    val partLimit get()=16_000 * ly.anoma.hex.own.Models.seconds(activeOptions.modelId)
     var measure: ly.anoma.hex.own.KeyboardStats.Session? = null
     private var measuredOptions:SpeechOptions?=null
     var measurement:SpeechMeasurement?=null
-        set(value){field=value;measuredOptions=value?.let{options.copy(measurement=it)}}
-    val recognitionOptions get()=measuredOptions?:options
+        set(value){field=value;measuredOptions=value?.let{activeOptions.copy(measurement=it)}}
+    val recognitionOptions get()=measuredOptions?:activeOptions
+    /** The backup must read the entire unchanged final PCM, never a partial primary prefix. */
+    fun useBackup(resolved:SpeechOptions):Boolean{
+        if(cancelled||!backup.activate())return false
+        activeOptions=resolved;measuredOptions=measurement?.let{resolved.copy(measurement=it)}
+        memoryRetry.close();unavailable=null;preview=null;prefix=null;origin=-1;settled=-1;early=null
+        preparedAtStop=false;reused=false;spent=null
+        return !cancelled
+    }
     var prepareQueuedAt=0L
     @Volatile var prepareStartedAt=0L
     var stats: ly.anoma.hex.own.TypingStats.Consent? = null
@@ -39,7 +49,7 @@ internal class CaptureTicket(val options: SpeechOptions, val field: Int, val end
     @Volatile var cancelled = false
         set(value) {
             field = value
-            if (value) { signal.stop();memoryRetry.close();releaseMemoryLease() }
+            if (value) { signal.stop();memoryRetry.close();backup.close();releaseMemoryLease() }
         }
     /** The keyboard's field went away: its notes aren't shown in the next one. */
     var left = false

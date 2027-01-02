@@ -19,6 +19,7 @@ internal sealed class Task(val key: String) {
     abstract fun needs(context: Context, id: String): List<ModelStore>
     /** What stays while it is the choice. */
     open fun keeps(context: Context, id: String) = needs(context, id)
+    open fun readyWithoutFiles(id:String)=id.isEmpty()
     /** Everything that could be downloaded for this, by name. */
     abstract fun files(context: Context): List<Pair<String, List<ModelStore>>>
     open fun delete(context: Context, file: ModelStore) = file.delete(context)
@@ -39,7 +40,26 @@ internal sealed class Task(val key: String) {
         override fun files(context: Context) = Models.all(context).map { it.name to listOf(it.store) } +
             listOf(context.getString(R.string.model_whisper) to listOf(ModelStore.small), context.getString(R.string.model_fast) to listOf(ModelStore.english))
         /** A meeting and an annotation keep the model that they began with. */
-        override val busy get() = MeetingLink.live != null || AnnotateLink.live != null
+        override val busy get() = MeetingLink.live != null || AnnotateLink.live != null || ly.anoma.hex.speech.SpeechModel.captureInUse
+    }
+
+    /** Explicit optional second pin. Choosing None does not delete the user's previously
+     * downloaded backup; ordinary primary spare-file management is still available. */
+    object BackupDictation:Task("dictation.backup") {
+        override fun chosen(context:Context)=Models.backupSelection(context)
+        override fun choose(context:Context,id:String)=Models.chooseBackup(context,id)
+        override fun needs(context:Context,id:String):List<ModelStore>{
+            val model=Models.backupModelId(id)?:return emptyList()
+            return if(model.isEmpty())LeanSpeechAssets.requiredDownloads(context,model) else Dictation.needs(context,model)
+        }
+        override fun keeps(context:Context,id:String):List<ModelStore>{
+            val model=Models.backupModelId(id)?:return emptyList()
+            return Dictation.keeps(context,model)
+        }
+        override fun readyWithoutFiles(id:String)=id.isEmpty()||id==Models.AUTOMATIC_BACKUP
+        override fun files(context:Context):List<Pair<String,List<ModelStore>>> = emptyList()
+        override fun delete(context:Context,file:ModelStore){if(!LeanSpeechAssets.isDependency(file))super.delete(context,file)}
+        override val busy get()=Dictation.busy
     }
 
     /** Correcting or rewriting. Both take their models from the same ones. */
@@ -73,7 +93,7 @@ internal sealed class Task(val key: String) {
     companion object {
         val grammar = Writing(true)
         val rewrite = Writing(false)
-        fun all(context: Context) = listOf(Dictation, grammar, rewrite) + Voices.all(context).flatMap { it.languages }.distinct().map(::Reading)
+        fun all(context: Context) = listOf(Dictation, BackupDictation, grammar, rewrite) + Voices.all(context).flatMap { it.languages }.distinct().map(::Reading)
     }
 }
 
@@ -94,7 +114,7 @@ internal object OneModel {
     private fun next(context: Context, task: Task, id: String?) = kept(context).edit { putString(NEXT + task.key, id) }
 
     private fun whole(context: Context, task: Task, id: String) =
-        task.needs(context, id).let { files -> (id.isEmpty() || files.isNotEmpty()) && files.all { it.installed(context) != null } }
+        task.needs(context, id).let { files -> (task.readyWithoutFiles(id) || files.isNotEmpty()) && files.all { it.installed(context) != null } }
 
     /** Changes to [id], downloading what it needs first. Until it is there the one before goes on, if that works. */
     fun take(context: Context, task: Task, id: String) {
@@ -151,6 +171,13 @@ internal object OneModel {
     private fun used(context: Context) = Task.all(context).flatMap { task ->
         task.keeps(context, task.chosen(context)) + next(context, task)?.let { task.needs(context, it) }.orEmpty()
     }.toSet()
+    fun usedByOther(context:Context,owner:Task,file:ModelStore)=Task.all(context).any{task->
+        task.key!=owner.key&&(file in task.keeps(context,task.chosen(context))||file in next(context,task)?.let{task.needs(context,it)}.orEmpty())
+    }
+    /** Explicitly cancel only an unready backup transfer that no other task uses. */
+    fun stopBackupDownload(context:Context,file:ModelStore){
+        if(file.installed(context)==null&&!usedByOther(context,Task.BackupDictation,file)){file.delete(context);changes++}
+    }
     private fun clear(context: Context, task: Task, files: List<ModelStore>) {
         val used = used(context)
         files.filter { it !in used && it.there(context) && !(task.busy && it.installed(context) != null) }.forEach { task.delete(context, it) }

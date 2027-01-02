@@ -63,7 +63,8 @@ internal object LeanSpeechAssets {
         for(asset in assets){if(!wanted()||!asset.retain(context,wanted)||!wanted())return false;accepted()}
         return wanted()
     }
-    fun chosen(context:Context)=needs(context,Models.selection(context))
+    fun chosen(context:Context)=(needs(context,Models.selection(context))+
+        Models.backupModelId(Models.backupSelection(context))?.let{needs(context,it)}.orEmpty()).distinct()
     fun readyForSlim(context:Context):Boolean{
         val snapshot=chosen(context)
         return snapshot.all{it.store.verified(context)!=null}&&snapshot==chosen(context)

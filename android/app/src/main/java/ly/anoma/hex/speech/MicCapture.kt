@@ -54,9 +54,17 @@ internal class MicCapture(
         ticket.formattedAt = System.nanoTime()
         val heard = ready.heard
         when (val text = ready.text) {
-            null -> complete(ticket, "Couldn’t transcribe. Try again.", failed = true)
-            "" -> complete(ticket, "No speech heard")
-            else -> complete(ticket, dictationNote(note, heard.note ?: ticket.early), text, heard.text, ready.options)
+            null -> complete(ticket,if(ticket.backup.used&&ticket.backup.initialReason!=null)
+                backupFailed(ticket.backup.initialReason,ticket.activeOptions.modelId,context.getString(ly.anoma.hex.R.string.backup_runtime_failed))else "Couldn’t transcribe. Try again.",failed=true)
+            "" -> if(ticket.backup.used&&ticket.backup.initialReason!=null)complete(ticket,
+                backupFailed(ticket.backup.initialReason,ticket.activeOptions.modelId,context.getString(ly.anoma.hex.R.string.backup_no_words)),failed=true) else complete(ticket, "No speech heard")
+            else -> {
+                val backupNote=if(ticket.backup.used)context.getString(ly.anoma.hex.R.string.backup_used,
+                    ticket.spent?.modelUsed?.takeIf{it.isNotBlank()}?:ly.anoma.hex.own.Models.nameFor(context,ticket.activeOptions.modelId))else null
+                val ordinary=dictationNote(note,heard.note?:ticket.early)
+                val status=if(backupNote==null)ordinary else listOfNotNull(backupNote,ordinary).joinToString("\n")
+                complete(ticket,status,text,heard.text,ready.options)
+            }
         }
     }
     private val main = Handler(Looper.getMainLooper())
@@ -77,7 +85,7 @@ internal class MicCapture(
         private set
     /** Whether a new dictation can start: nothing holds the microphone. */
     val canStart get() = active == null
-    val spokenLanguage get() = active?.options?.spoken
+    val spokenLanguage get() = active?.activeOptions?.spoken
     var modelUnavailable = false
         private set
     // Called while delivering a result, immediately after its ticket has left the queue.
@@ -98,14 +106,24 @@ internal class MicCapture(
             eligibleDetached->SpeechOutcomeMetrics.start(SpeechOutcomeMetrics.Route.Detached)
             else->null
         }
+        // The third-party streaming recognizer has separate partial-buffer semantics.
+        // H4X-owned explicit captures alone may use this immutable user-selected backup.
+        val backup=if(recognizer is LocalSpeech&&place!=DictationPlace.Recognizer)ly.anoma.hex.own.Models.backupOptions(options)else null
+        var firstFailure:String?=null
+        var initialBackup=false
         val resolved = try { ly.anoma.hex.own.Models.resolve(context,options) }
         catch (error: ly.anoma.hex.own.SpeechUnavailable) {
-            outcome?.finish(SpeechOutcomeMetrics.End.Failed,mapOf("stop_ModelUnavailable" to 1L))
-            modelUnavailable = true
-            publish(current(),error.reason)
-            return false
+            firstFailure=error.reason
+            if(backup==null){
+                outcome?.finish(SpeechOutcomeMetrics.End.Failed,mapOf("stop_ModelUnavailable" to 1L));modelUnavailable=true;publish(current(),error.reason);return false
+            }
+            try{ly.anoma.hex.own.Models.resolve(context,backup).also{initialBackup=true}}
+            catch(other:ly.anoma.hex.own.SpeechUnavailable){
+                outcome?.finish(SpeechOutcomeMetrics.End.Failed,mapOf("stop_ModelUnavailable" to 1L));modelUnavailable=true
+                publish(current(),backupFailed(error.reason,backup.modelId,other.reason));return false
+            }
         }
-        val ticket = CaptureTicket(resolved, field, end, audio, live && command == null, command)
+        val ticket = CaptureTicket(resolved, field, end, audio, live && command == null, command,CaptureBackup(backup,initialBackup,firstFailure))
         if(eligibleKeyboard&&mayMeasure()){
             ticket.measure=ly.anoma.hex.own.KeyboardStats.consent
             ticket.stats=ly.anoma.hex.own.TypingStats.consent
@@ -119,37 +137,25 @@ internal class MicCapture(
         DictationSounds.prepare(context)?.let { ticket.sounds = true; ticket.guardMs = it; ticket.startPending = true }
         if(recognizer is LocalSpeech)ticket.memoryLease=SpeechModel.protectCapture()
         active = ticket
-        publish(SpeechPhase.Opening)
+        publish(SpeechPhase.Opening,if(initialBackup)context.getString(ly.anoma.hex.R.string.backup_start,firstFailure,
+            ly.anoma.hex.own.Models.nameFor(context,resolved.modelId))else null)
         // The model loads while the person speaks, not after they let go.
         ticket.prepareQueuedAt=System.nanoTime()
         transcriber.execute {
             try {
-                if (!ticket.cancelled) { ticket.prepareStartedAt=System.nanoTime();ticket.prepareLoaded = if(recognizer is LocalSpeech)recognizer.prepare(ticket.recognitionOptions){!ticket.cancelled}else recognizer.prepare(ticket.options); ticket.preparedAt = System.nanoTime()
+                if (!ticket.cancelled) { ticket.prepareStartedAt=System.nanoTime();ticket.prepareLoaded = if(recognizer is LocalSpeech){if(ticket.backup.used)recognizer.prepareBackup(ticket.recognitionOptions){!ticket.cancelled}else recognizer.prepare(ticket.recognitionOptions){!ticket.cancelled}}else recognizer.prepare(ticket.options); ticket.preparedAt = System.nanoTime()
                     ticket.measurement?.event("model prepare complete",mapOf("prepareQueueMs" to (ticket.prepareStartedAt-ticket.prepareQueuedAt)/1_000_000L,
                         "prepareWorkMs" to (ticket.preparedAt-ticket.prepareStartedAt)/1_000_000L,"ready" to if(ticket.prepareLoaded)1L else 0L)) }
             } catch (error: ly.anoma.hex.own.SpeechUnavailable) {
                 if(ticket.cancelled)return@execute
-                val failure=(recognizer as? LocalSpeech)?.memoryFailure(error,ticket.recognitionOptions)
+                val failure=if(ticket.backup.used)null else (recognizer as? LocalSpeech)?.memoryFailure(error,ticket.recognitionOptions)
                 val retry=failure!=null&&ticket.memoryRetry.defer(failure)
-                ticket.unavailable = error.reason
-                ticket.measurement?.event("model prepare failed")
-                if(retry){
-                    // Keep the original user-started recording. The same serial worker
-                    // may retry this exact pin once after Stop, not while the user speaks.
-                    main.post{if(active===ticket&&!ticket.cancelled&&!ticket.finish)
-                        publish(current(),context.getString(ly.anoma.hex.R.string.voice_memory_retry_on_finish))}
-                }else{
-                    ticket.measurement?.stopped(SpeechMeasurement.Stop.ModelUnavailable)
-                    ticket.signal.stop()
-                }
+                preloadFailed(ticket,error.reason,retry)
             } catch (_: Throwable) {
-                if (ticket.options.modelId.isNotEmpty()) {
-                    val model = ly.anoma.hex.own.Models.pinned(context,ticket.options)
-                    ticket.unavailable = context.getString(ly.anoma.hex.R.string.voice_load_error,
-                        model?.name ?: ticket.options.modelId)
-                    ticket.measurement?.stopped(SpeechMeasurement.Stop.ModelUnavailable)
-                    ticket.measurement?.event("model prepare failed")
-                    ticket.signal.stop()
+                if (ticket.activeOptions.modelId.isNotEmpty()&&!ticket.cancelled) {
+                    val model = ly.anoma.hex.own.Models.pinned(context,ticket.activeOptions)
+                    preloadFailed(ticket,context.getString(ly.anoma.hex.R.string.voice_load_error,
+                        model?.name ?: ticket.activeOptions.modelId),false)
                 }
             }
         }
@@ -165,6 +171,27 @@ internal class MicCapture(
             }
         }
         return true
+    }
+
+    private fun backupFailed(primary:String,id:String,reason:String)=context.getString(ly.anoma.hex.R.string.backup_failed,primary,
+        ly.anoma.hex.own.Models.nameFor(context,id),reason)
+    private fun preloadFailed(ticket:CaptureTicket,reason:String,retry:Boolean){
+        if(ticket.cancelled)return
+        val candidate=ticket.backup.choice
+        val backupProblem=candidate?.let{ly.anoma.hex.own.Models.problem(context,it)}
+        val backupReady=candidate!=null&&backupProblem==null
+        ticket.unavailable=if(ticket.backup.used&&ticket.backup.initialReason!=null)backupFailed(ticket.backup.initialReason,ticket.activeOptions.modelId,reason)
+            else if(!retry&&candidate!=null&&backupProblem!=null)backupFailed(reason,candidate.modelId,backupProblem)else reason
+        ticket.measurement?.event("model prepare failed")
+        if(retry||backupReady){
+            // Neither a transient primary refusal nor a selected available backup ends this
+            // explicit capture. The worker decides after Stop, on its existing PCM window.
+            main.post{if(active===ticket&&!ticket.cancelled&&!ticket.finish)publish(current(),context.getString(
+                if(retry)ly.anoma.hex.R.string.voice_memory_retry_on_finish else ly.anoma.hex.R.string.backup_on_finish))}
+        }else{
+            if(!ticket.backup.used)ticket.backup.close()
+            ticket.measurement?.stopped(SpeechMeasurement.Stop.ModelUnavailable);ticket.signal.stop()
+        }
     }
 
     /** ✓ or a deliberate hold release: the microphone stops now and what
@@ -279,6 +306,7 @@ internal class MicCapture(
     private fun complete(ticket: CaptureTicket, note: String? = null, text: String? = null, heard: String? = null,
                          written: SpeechOptions? = null, failed: Boolean = false) = main.post {
         ticket.memoryRetry.close()
+        ticket.backup.close()
         ticket.releaseMemoryLease()
         if (active === ticket) active = null
         if (ticket.cancelled || ticket.done) return@post
@@ -373,6 +401,29 @@ internal class MicCapture(
         ticket.startPending = false
     }
 
+    /** The serial worker can attempt only the original explicit backup, and only on the exact
+     * existing full final window. No primary-prefix splice, recapture or second fallback. */
+    private fun attemptBackup(ticket:CaptureTicket,pcm:ShortArray,window:FinishWindow,note:String?,primaryReason:String):Boolean{
+        if(ticket.cancelled)return true
+        val local=recognizer as? LocalSpeech?:return false
+        val candidate=ticket.backup.claim(ticket.activeOptions.modelId)?:return false
+        fun failed(reason:String){if(!ticket.cancelled){ticket.unavailable=backupFailed(primaryReason,candidate.modelId,reason);complete(ticket,ticket.unavailable,failed=true)}}
+        try{
+            val resolved=ly.anoma.hex.own.Models.resolve(context,candidate)
+            if(!ticket.useBackup(resolved))return true
+            val name=ly.anoma.hex.own.Models.nameFor(context,resolved.modelId)
+            main.post{if(!ticket.cancelled&&!ticket.done&&active==null&&ticket in queue)
+                publish(current(),primaryReason+"\n"+context.getString(ly.anoma.hex.R.string.backup_try,name))}
+            val ready=local.exclusiveBackup(ticket.recognitionOptions,{!ticket.cancelled}){decoder.finalResult(ticket,pcm,window)}
+            if(ticket.cancelled)return true
+            if(ready?.text.isNullOrBlank())failed(context.getString(ly.anoma.hex.R.string.backup_no_words))
+            else deliver(ticket,checkNotNull(ready),note)
+        }catch(error:ly.anoma.hex.own.SpeechUnavailable){failed(error.reason)}
+        catch(_:UnsatisfiedLinkError){failed(context.getString(ly.anoma.hex.R.string.voice_load_error,ly.anoma.hex.own.Models.nameFor(context,candidate.modelId)))}
+        catch(_:Throwable){failed(context.getString(ly.anoma.hex.R.string.backup_runtime_failed))}
+        return true
+    }
+
     /** Recording stopped with audio to transcribe: queue it behind earlier dictations. [note] goes with its text. */
     private fun transcribe(ticket: CaptureTicket, pcm: ShortArray, window: FinishWindow, note: String?) {
         ticket.queuedAt = System.nanoTime()
@@ -398,18 +449,24 @@ internal class MicCapture(
                         local.prepareAfterPressure(ticket.recognitionOptions,failure){!ticket.cancelled}
                     }
                     if(!recovered){
-                        if(!ticket.cancelled)complete(ticket,reason,failed = true)
+                        if(ticket.cancelled)return@execute
+                        if(!attemptBackup(ticket,pcm,window,note,reason))complete(ticket,reason,failed=true)
                         return@execute
                     }
                     ticket.unavailable=null
                 }
                 val ready = decoder.finalResult(ticket, pcm, window) ?: return@execute
+                if(ready.text==null&&attemptBackup(ticket,pcm,window,note,context.getString(ly.anoma.hex.R.string.voice_decode_error,
+                    ly.anoma.hex.own.Models.nameFor(context,ticket.activeOptions.modelId))))return@execute
                 deliver(ticket, ready, note)
             } catch (error: ly.anoma.hex.own.SpeechUnavailable) {
-                ticket.unavailable = error.reason
-                complete(ticket,error.reason,failed = true)
+                if(!attemptBackup(ticket,pcm,window,note,error.reason)){
+                    ticket.unavailable=if(ticket.backup.used&&ticket.backup.initialReason!=null)backupFailed(ticket.backup.initialReason,ticket.activeOptions.modelId,error.reason)else error.reason
+                    complete(ticket,ticket.unavailable,failed=true)
+                }
             } catch (_: UnsatisfiedLinkError) {
-                complete(ticket, "Speech model unavailable", failed = true)
+                val reason=context.getString(ly.anoma.hex.R.string.voice_load_error,ly.anoma.hex.own.Models.nameFor(context,ticket.activeOptions.modelId))
+                if(!attemptBackup(ticket,pcm,window,note,reason))complete(ticket,if(ticket.backup.used&&ticket.backup.initialReason!=null)backupFailed(ticket.backup.initialReason,ticket.activeOptions.modelId,reason)else "Speech model unavailable",failed=true)
             } catch (_: Throwable) {
                 complete(ticket, "Couldn’t transcribe. Try again.", failed = true)
             } finally {
@@ -566,7 +623,7 @@ internal class MicCapture(
             ticket.stoppedAt = System.nanoTime()
             ticket.measurement?.event("microphone closed",mapOf("recordedMs" to count.toLong()/16L))
             if (ticket.cancelled) return
-            ticket.unavailable?.let { if(!ticket.memoryRetry.pending){complete(ticket,it,failed = true); return} }
+            ticket.unavailable?.let { if(!ticket.memoryRetry.pending&&!ticket.backup.pending){complete(ticket,it,failed = true); return} }
             val edges = monitor.edges
             val window = FinishWindow.final(edges.first, edges.last, count)
             ticket.finalWindow = window
