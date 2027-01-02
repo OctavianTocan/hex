@@ -336,7 +336,7 @@ internal class KeyboardEngine(
         if(telex.isEmpty){
             // Never reopen or accent a pre-existing word beyond this keyboard's
             // newly owned composing region (including a deliberate held letter).
-            if(key==null||target.before(1)?.lastOrNull()?.isLetter()==true)return false
+            if(key==null||(selStart>0&&target.before(1)?.lastOrNull()?.isLetter()!=false))return false
             endComposing();composing=true;composingStart=selStart;telexOwner=owner
         }else if(telexOwner!==owner||!composing||composingStart<0||composingStart+telex.visible.length!=selStart||
             (toldCaret==selStart&&(hostStart!=composingStart||hostEnd!=selStart))){
