@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floating_start_gesture">Floating microphone gesture</string>
+    <string name="floating_gesture_move">Tap and move</string>
+    <string name="floating_gesture_move_note">Tap to dictate. Hold the whole bubble to move it.</string>
+    <string name="floating_gesture_tap_hold">Tap or hold to record</string>
+    <string name="floating_gesture_tap_hold_note">Tap for hands-free dictation, or hold still to record until you release. Drag before the hold to move.</string>
+    <string name="floating_gesture_slide_cancel">Hold, slide to cancel</string>
+    <string name="floating_gesture_slide_cancel_note">Hold still to dictate, then release to finish. Slide toward the indicated side and release to cancel; return to finish instead. Tap still works. Drag early to move.</string>
+    <string name="floating_release_finish">Release to finish</string>
+    <string name="floating_release_cancel">Release to cancel</string>
+    <string name="floating_slide_cancel_left">Slide left to cancel</string>
+    <string name="floating_slide_cancel_right">Slide right to cancel</string>
+    <string name="floating_gesture_preview_note">Try the real controls with simulated words. This preview never records. The gesture applies to the floating microphone, not the Anywhere shortcut launcher.</string>
+    <string name="floating_gesture_demo_words">This is just a preview.</string>
+    <string name="floating_gesture_demo_started">Preview recording</string>
+    <string name="floating_gesture_demo_finished">Preview finished</string>
+    <string name="floating_gesture_demo_canceled">Preview canceled</string>
+    <string name="floating_gesture_demo_moved">Preview moved</string>
+</resources>

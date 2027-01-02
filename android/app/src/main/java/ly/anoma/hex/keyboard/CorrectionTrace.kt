@@ -11,7 +11,7 @@ internal object CorrectionTrace {
     enum class Reason {
         PICK_ADVANCE, PICK_INSERT, PICK_HOLD, PICK_UNVERIFIED, PICK_OPPORTUNITY, PICK_ACCEPTED,
         ACCEPTED_SPACE_CONSUMED, MANUAL_PERIOD, MARK_HOLD, MARK_PAD, MARK_UNCHANGED,
-        DECODER_OPPORTUNITY, DECODER_CANDIDATE, PACK_PICK,
+        DECODER_OPPORTUNITY, DECODER_CANDIDATE, DECODER_DISPATCHED, DECODER_EDITOR_OBSERVED, DECODER_TERMINAL, PACK_PICK,
         CORRECTION_ON_SPACE, CORRECTION_ON_MARK,
         /** A correction taken back, and what was typed chosen over one: it was wrong. */
         CORRECTION_UNDONE, TYPED_KEPT,
@@ -22,17 +22,19 @@ internal object CorrectionTrace {
     @Volatile var active = false
         private set
     private var configured = false
+    @Volatile private var generation=0L
+    fun epoch()=generation.takeIf{active}
 
     /** The saved switch, unless it was already changed in this process. True when it turned recording on. */
     @Synchronized fun restore(value: String): Boolean {
         if (configured || value != "timings") return false
-        active = true
+        active = true;generation++
         return true
     }
     /** [LocalHistory.configure] calls this and remembers the choice. */
-    @Synchronized fun configure(enabled: Boolean) { configured = true; active = enabled }
+    @Synchronized fun configure(enabled: Boolean) { configured = true; active = enabled;generation++ }
 
-    fun record(reason: Reason, settings: PredictionSettings, slip: Slip? = null, language: String? = null, episode:Long=0, origin:String?=null, details:Map<String,Int> = emptyMap()) {
+    fun record(reason: Reason, settings: PredictionSettings, slip: Slip? = null, language: String? = null, episode:Long=0, origin:String?=null, details:Map<String,Int> = emptyMap(),offerEpisode:Long=0) {
         if (!active) return
         // To the minute: enough to see when it happened, too coarse to show how somebody types.
         val time = System.currentTimeMillis() / 60_000 * 60_000
@@ -41,6 +43,7 @@ internal object CorrectionTrace {
                 if (slip != null) put("slip", slip.name)
                 if (!language.isNullOrEmpty()) put("language", language)
                 ly.anoma.hex.own.KeyboardStats.episode(episode)?.let{put("episode",it)}
+                ly.anoma.hex.own.KeyboardStats.episode(offerEpisode)?.let{put("offerEpisode",it);put("v",3)}
                 if(origin!=null)put("source",origin)
                 details.forEach{(key,value)->if(value>=0)put(key,value)}
             }.put("settings", settings.summary)
@@ -54,6 +57,7 @@ internal object CorrectionTrace {
         var eligible=0;var candidates=0;var packSelections=0
         val accepted=HashSet<String>();val undone=HashSet<String>()
         val manualCandidates=HashSet<String>();val manualAccepted=HashSet<String>();val manualFix=HashSet<String>()
+        val boundaryTerminals=LinkedHashMap<String,String>();val editorObserved=HashSet<String>()
         val sources=LinkedHashMap<String,Int>();val groups=LinkedHashMap<String,Int>()
         val comparisons=LinkedHashMap<String,Comparison>();val days=java.util.TreeMap<Long,Day>()
         // Fixed diagnostic labels and settings repeat across the report. Keep
@@ -79,6 +83,9 @@ internal object CorrectionTrace {
             }
             if(linked!=null)row.optString("episode").takeIf(String::isNotEmpty)?.let(linked::add)
             val source=row.optString("source")
+            val episode=row.optString("episode")
+            if(episode.isNotEmpty()&&reason==Reason.DECODER_TERMINAL.name)boundaryTerminals.putIfAbsent(episode,source)
+            if(episode.isNotEmpty()&&reason==Reason.DECODER_EDITOR_OBSERVED.name)editorObserved.add(episode)
             if(source.isNotEmpty()){
                 val key="$source · ${label(reason)}";sources[key]=(sources[key]?:0)+1
             }
@@ -104,7 +111,11 @@ internal object CorrectionTrace {
             }
         }
         val linkedUndos=undone.count{it in accepted}
-        val funnel=if(eligible>0)"Decoder opportunities: $eligible · candidates: $candidates · confirmed replacements: ${accepted.size} · linked immediate undos: $linkedUndos. These are observed events, not ground-truth accuracy.\nPack selections: $packSelections.\n\n" else ""
+        val funnel=if(eligible>0)"Decoder opportunities: $eligible · candidates: $candidates · reported replacement dispatches: ${accepted.size} · linked immediate undos: $linkedUndos. These are observed events, not ground-truth accuracy.\nPack selections: $packSelections.\n\n" else ""
+        val observed=if(boundaryTerminals.isEmpty())"" else {
+            val counts=boundaryTerminals.values.groupingBy{it}.eachCount().entries.joinToString(" · "){"${it.key}: ${it.value}"}
+            "Decoder terminal outcomes: $counts. Actual editor suffix observed in ${editorObserved.size} linked episodes; retained is not spelling accuracy.\n\n"
+        }
         val bySource=sources.entries.sortedByDescending{it.value}.joinToString("\n"){(source,n)->"$n × $source"}
         val breakdown=groups.entries.sortedByDescending{it.value}.joinToString("\n"){(what,n)->"$n × $what"}
         val picked=manualAccepted.count{it in manualCandidates};val fixed=manualFix.count{it in manualCandidates}
@@ -113,7 +124,7 @@ internal object CorrectionTrace {
             "$setup: ${count.opportunities} opportunities, ${count.candidates} candidates, ${count.replacements} replacements"}
         val daily=days.entries.toList().takeLast(7).joinToString("\n"){(day,count)->
             "${java.time.LocalDate.ofEpochDay(day)} UTC: ${count.opportunities} opportunities, ${count.replacements} replacements"}
-        return funnel+listOf(picks,setups,daily,bySource,breakdown).filter(String::isNotBlank).joinToString("\n\n")
+        return funnel+observed+listOf(picks,setups,daily,bySource,breakdown).filter(String::isNotBlank).joinToString("\n\n")
     }
 }
 

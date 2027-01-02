@@ -89,7 +89,8 @@ class AudioAttachmentService : Service() {
         retryDockAt = SystemClock.elapsedRealtime() + 5000
         dock = runCatching { RecordingOverlay(this,AnywhereAction.Audio,anywhereDock) { context ->
             RecorderDock(context, R.string.audio_attachment, ::elapsed, { clock?.state == CaptureClock.State.Paused },
-                { if (clock?.state == CaptureClock.State.Paused) resume() else pause() }, ::finish, ::discard)
+                { if (clock?.state == CaptureClock.State.Paused) resume() else pause() }, ::finish, ::discard,
+                level={if(finishing||clock?.state!=CaptureClock.State.Recording)null else runCatching{recorder?.maxAmplitude?.let{RecorderMeter.normalized(it)}}.getOrNull()})
         }.also { it.open();anywhereDock=it.fromAnywhere } }.getOrNull()
     }
     private fun openPart(): Boolean {

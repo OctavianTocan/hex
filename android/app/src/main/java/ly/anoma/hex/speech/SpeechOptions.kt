@@ -23,7 +23,17 @@ internal enum class Spoken(val code: String, val label: String, val hasModel: Bo
     // Arabic writes without capitals, so shift types the same letters, and its digits are Eastern Arabic.
     Arabic("ar", "العربية", hasModel = false, labs = true),
     // Apple's Korean 두벌식 rows, as iPhone Hex draws them (#2339): shift doubles ㅂㅈㄷㄱㅅ and gives ㅒ ㅖ.
-    Korean("ko", "한국어", hasModel = false, labs = true);
+    Korean("ko", "한국어", hasModel = false, labs = true),
+    // Explicit, literal layouts: these add real native letters/holds without
+    // promising a dictionary or changing existing automatic layout defaults.
+    Dutch("nl", "Nederlands", hasModel = false), Polish("pl", "Polski", hasModel = false),
+    Romanian("ro", "Română", hasModel = false), Catalan("ca", "Català", hasModel = false),
+    Czech("cs", "Čeština", hasModel = false), Slovak("sk", "Slovenčina", hasModel = false),
+    Croatian("hr", "Hrvatski", hasModel = false), Slovenian("sl", "Slovenščina", hasModel = false),
+    Lithuanian("lt", "Lietuvių", hasModel = false), Latvian("lv", "Latviešu", hasModel = false),
+    Danish("da", "Dansk", hasModel = false), Finnish("fi", "Suomi", hasModel = false),
+    Icelandic("is", "Íslenska", hasModel = false), Indonesian("id", "Indonesia", hasModel = false),
+    Malay("ms", "Bahasa Melayu", hasModel = false), Filipino("fil", "Filipino", hasModel = false);
 
     // Whisper calls Bokmål "no"; the keyboard and its model use BCP 47 "nb".
     val layoutCode get() = if (this == Norwegian) "nb" else code
@@ -166,7 +176,9 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    /** Per-take delivery origin, never persisted or a permission to insert elsewhere. */
                                    val anywhereOrigin: Boolean = false,
                                    /** Ephemeral keyboard capture identity, never persisted or an editor permission. */
-                                   val keyboardTakeId:Long=0) {
+                                   val keyboardTakeId:Long=0,
+                                   /** Local outcome measurement attached only to delivery, never model input or persistence. */
+                                   val measurement:SpeechMeasurement?=null) {
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it

@@ -59,7 +59,7 @@ internal object KeyboardLetters {
     /** The number row's digits, in the order Gboard's row 1 holds them. */
     const val DIGITS = "1234567890"
 
-    fun rows(layoutCode: String) = rows[layoutCode] ?: rows.getValue("en")
+    fun rows(layoutCode: String) = rows[layoutCode] ?: ExpandedLatin.rows(layoutCode) ?: rows.getValue("en")
 
     /** Row 1's digits, 1 to 0 on its first ten keys, as Gboard draws and holds them. [digits] is the layout's
      * own set ([digits]), so Arabic's keys hold ٧ where English's hold 7. */

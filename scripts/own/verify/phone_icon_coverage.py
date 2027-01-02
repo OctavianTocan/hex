@@ -12,6 +12,10 @@ DRAW = ROOT / 'android/app/src/main/res/drawable'
 ANDROID = '{http://schemas.android.com/apk/res/android}'
 MAPPING = BASE / 'own/appearance/PhoneIcons.kt'
 OWN_FAMILIES = ('ic_phone_', 'ic_open_', 'ic_solid_')
+# These exact OS Quick Settings tile resources are deliberately monochrome
+# semantic action glyphs, not keyboard icon-family candidates. Verify their
+# actual OS-only use below, not an arbitrary prefix exclusion.
+SYSTEM_TILES = {'ic_tile_anywhere','ic_tile_annotate','ic_tile_dictate','ic_tile_meeting'}
 
 
 def associations(source):
@@ -29,7 +33,11 @@ def inventory():
         for name in re.findall(r'R\.drawable\.(ic_[a-z0-9_]+)', path.read_text()):
             if not name.startswith(OWN_FAMILIES):
                 owned.add(name)
-    return owned
+    for name in SYSTEM_TILES:
+        assert (DRAW / (name + '.xml')).is_file()
+        calls=[line for path in BASE.rglob('*.kt') for line in path.read_text().splitlines() if 'R.drawable.'+name in line]
+        assert calls and all('Icon.createWithResource' in line for line in calls),(name,calls)
+    return owned-SYSTEM_TILES
 
 
 def check_map(mapping, owned):

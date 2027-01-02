@@ -23,18 +23,20 @@ internal class AnywhereGesture {
     private var y0 = 0f
     private var downAt = 0L
     private var pointer = -1
-    fun down(box: PillPlacement.Box?, x: Float, y: Float, at: Long, id: Int) {
+    private var mayMark=true
+    fun down(box: PillPlacement.Box?, x: Float, y: Float, at: Long, id: Int, markOnHold:Boolean=true) {
         cancel()
         if (box == null || !x.isFinite() || !y.isFinite() || id < 0) return
-        body = box; x0 = x; y0 = y; downAt = at; pointer = id; mode = Mode.Pressed
+        body = box; x0 = x; y0 = y; downAt = at; pointer = id; mayMark=markOnHold; mode = Mode.Pressed
     }
     fun owns(id: Int) = mode != Mode.Idle && pointer == id
     fun hold(at: Long, wait: Long): Boolean {
         if (mode != Mode.Pressed || at < downAt || at - downAt < wait) return false
-        mode = Mode.Marking; return true
+        mode = if(mayMark)Mode.Marking else Mode.Moving; return true
     }
-    /** Motion before the long-press threshold is exclusively a move, even if the pointer later pauses.
-     * After a stationary hold, all motion is exclusively marking, including crossing axis/backtracking. */
+    /** Early motion exclusively moves. In Move-first a stationary collapsed
+     * hold also arms movement, never capture. Marking is possible only from
+     * an already open menu or explicit quick-select preference. */
     fun move(area: PillPlacement.Area?, x: Float, y: Float, at: Long, id: Int, wait: Long, slop: Int, prior: FloatingAnchor): Mode {
         val first = body
         if (!owns(id) || first == null || area == null || at < downAt || !x.isFinite() || !y.isFinite()) { cancel(); return mode }

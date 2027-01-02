@@ -882,6 +882,8 @@ pub(crate) mod tests {
             ink_color: None,
             ink_width: None,
             ink_fades: false,
+            ink_pressure: Vec::new(),
+            ink_widths: Vec::new(),
             pts,
         }
     }

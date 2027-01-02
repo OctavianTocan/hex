@@ -2,7 +2,7 @@
     <string name="annotate">Anotar</string>
     <string name="annotate_clear_canvas">Borrar la tinta visible (conserva las marcas grabadas)</string>
     <string name="annotate_color">Cambiar color de la tinta</string>
-    <string name="annotate_copy">Copiar las palabras</string>
+
     <string name="annotate_cut_off">Se interrumpió antes de poder preparar el resultado.</string>
     <string name="annotate_delete">Borrar</string>
     <string name="annotate_finish">Finalizar</string>
@@ -26,8 +26,8 @@
     <string name="annotate_scope_changed">El área capturada ya no coincide con la pantalla. Inicia una nueva anotación para volver a elegir toda la pantalla.</string>
     <string name="annotate_share">Compartir imágenes y palabras</string>
     <string name="annotate_share_note">Para un chat: las imágenes y tus palabras como mensaje.</string>
-    <string name="annotate_share_zip">Compartir como archivo ZIP</string>
-    <string name="annotate_share_zip_note">Para un agente de programación: las imágenes, tus palabras y dónde dibujaste, sin el sonido.</string>
+
+
     <string name="annotate_sheet">Todas las imágenes de un vistazo</string>
     <string name="annotate_start">Anotar la pantalla</string>
     <string name="annotate_start_note">Habla sobre cualquier aplicación y dibuja en ella. Obtendrás imágenes con tus dibujos y tus palabras. Hasta 10 minutos.</string>
@@ -52,4 +52,39 @@
     <string name="annotate_mic_unavailable">El micrófono sigue silenciado. La anotación de pantalla continúa.</string>
     <string name="annotate_subtitles_paused">Subtítulos en pausa (micrófono apagado)</string>
     <string name="annotate_continue_screen_only">Continuar solo con la pantalla</string>
+    <string name="annotate_temporary_link">Enlace temporal de anotación</string>
+    <string name="annotate_link_unavailable">No se ha configurado la compartición en línea en esta versión. Puedes compartir el ZIP local completo.</string>
+    <string name="annotate_auto_upload">Subir automáticamente las anotaciones finalizadas</string>
+    <string name="annotate_auto_upload_note">Crea un enlace público temporal para el ZIP completo al finalizar. Cualquier persona con el enlace puede descargarlo hasta que caduque. La anotación original se conserva en este teléfono.</string>
+    <string name="annotate_link_expiry">Duración del enlace</string>
+    <string name="annotate_link_expiry_note">Se aplica a los enlaces nuevos. Los enlaces existentes conservan su caducidad original.</string>
+    <string name="annotate_expiry_hour">1 hora</string>
+    <string name="annotate_expiry_six_hours">6 horas</string>
+    <string name="annotate_expiry_day">24 horas</string>
+    <string name="annotate_expiry_three_days">3 días</string>
+    <string name="annotate_expiry_week">7 días</string>
+    <string name="annotate_copy_link">Copiar</string>
+    <string name="annotate_link_expires_at">Listo para enviar · caduca el %1$s</string>
+    <string name="annotate_link_queued">Esperando para subir el ZIP completo.</string>
+    <string name="annotate_link_uploading">Subiendo el ZIP completo · %1$d%%</string>
+    <string name="annotate_link_expired">Este enlace ha caducado. Crea uno nuevo.</string>
+    <string name="annotate_link_busy">El servicio temporal está ocupado. Tu ZIP local está a salvo; inténtalo de nuevo.</string>
+    <string name="annotate_link_space">El servicio temporal ha alcanzado su límite de almacenamiento. Tu ZIP local está a salvo.</string>
+    <string name="annotate_link_size">Este ZIP es demasiado grande para compartirlo en línea. Comparte el ZIP local.</string>
+    <string name="annotate_zip_failed">No se ha podido preparar el ZIP completo. Tu anotación sigue en este teléfono.</string>
+    <string name="annotate_link_paused">Se ha pausado la subida automática. Tu anotación es local; vuelve a intentarlo si quieres un enlace.</string>
+    <string name="annotate_link_failed">No se ha podido crear el enlace temporal. Tu grabación está a salvo en el teléfono; inténtalo de nuevo.</string>
+    <string name="annotate_link_not_ready">Crea un enlace temporal para el ZIP completo de la anotación.</string>
+    <string name="annotate_link_retry">Reintentar subida</string>
+    <string name="annotate_link_create">Crear enlace temporal</string>
+    <string name="annotate_agent_message">Revisa esta grabación anotada y aborda los comentarios. El ZIP contiene la transcripción, las capturas y anotaciones ordenadas y el audio o vídeo grabado, si lo hay:\n%1$s</string>
+    <string name="annotate_share_local_zip">Compartir ZIP local</string>
+    <string name="annotate_zip_preparing">Preparando el ZIP completo…</string>
+    <string name="annotate_share_local_zip_note">Transcripción, capturas, metadatos de anotación y audio o vídeo grabado, cuando estén disponibles.</string>
+    <string name="annotate_video">Grabar vídeo continuo de la pantalla</string>
+    <string name="annotate_video_note">Incluye un vídeo real de la pantalla en la anotación y el ZIP, con sonido solo cuando graba el micrófono. Ocupa más espacio. Se aplica a las nuevas anotaciones.</string>
+    <string name="annotate_video_interrupted">El vídeo de pantalla está incompleto</string>
+    <string name="annotate_video_fallback">Se conservan las capturas y el audio disponible. El vídeo completado o los fragmentos reproducibles se guardan en la anotación y el ZIP.</string>
+    <string name="annotate_video_saved">Vídeo de pantalla guardado</string>
+    <string name="annotate_video_saved_note">El ZIP incluye el vídeo de la pantalla, sincronizado con la anotación, y el audio del micrófono si se ha grabado.</string>
 </resources>

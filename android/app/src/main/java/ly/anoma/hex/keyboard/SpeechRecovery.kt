@@ -22,7 +22,7 @@ internal class SpeechRecovery(private val main: Handler, private val offer: () -
         if (app == null) return
         val earlier = current?.takeIf { it.app == app }
         current = Kept(earlier?.let { it.text + " " + text } ?: text, earlier?.let { it.heard + " " + heard } ?: heard,
-            options.copy(mayLearn = options.mayLearn && earlier?.options?.mayLearn != false), app)
+            options.copy(mayLearn = options.mayLearn && earlier?.options?.mayLearn != false,measurement=null), app)
         main.removeCallbacks(forgetKept)
         main.postDelayed(forgetKept, KEPT_MS)
         if(offerNow)offer()

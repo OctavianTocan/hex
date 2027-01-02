@@ -63,21 +63,63 @@ class AnnotateService : Service(), AnnotatePen.Told {
     private var stills: AnnotateStills? = null
     private var pen: AnnotatePen? = null
     private var lease:RecordingLease?=null
-    private val over = Runnable { stop(showReview=false) }
+    private var captureEpisode=0L
+    private var lastHeartbeat=0L
+    private var lastAnalytics=0L
+    private var lastNotificationCheck=0L
+    private var missingNotificationAt=0L
+    private var stopReason:AnnotateEnd?=null
+    private var micInterrupted=false
+    private val meter=RecorderMeter()
+    private fun captureReceipt(open:Annotating,phase:String,reason:AnnotateEnd?=stopReason,issue:AnnotateEnd?=null){
+        runCatching{AnnotateCaptureStatus.save(open.folder,phase,clock(),synchronized(monitor){committed},
+            open.stillCount,reason,micInterrupted,issue)}
+    }
+    private fun analytics(open:Annotating,result:String){
+        KeyboardStats.event(KeyboardStats.consent,"Annotate recording","capture",result,id=captureEpisode,
+            details=mapOf("durationMs" to clock(),"audioSamples" to synchronized(monitor){committed},"stills" to open.stillCount.toLong()))
+    }
+    private fun heartbeat(now:Long){
+        val open=made?:return
+        if(now-lastHeartbeat>=HEARTBEAT_MS){
+            lastHeartbeat=now;captureReceipt(open,if(paused())"paused"else"recording")
+        }
+        if(now-lastAnalytics>=ANALYTICS_MS){lastAnalytics=now;analytics(open,"heartbeat")}
+    }
+    /** The notification remains an independent way to see/stop a capture.
+     * Android may dismiss an ongoing card. Repost it while actually recording,
+     * but never bypass an unavailable/disabled notification permission. */
+    private fun notificationPresent(now:Long):Boolean{
+        if(now-lastNotificationCheck<NOTIFICATION_CHECK_MS)return true
+        lastNotificationCheck=now
+        val manager=getSystemService(NotificationManager::class.java)
+        val active=runCatching{manager.activeNotifications.any{it.id==NOTE}}.getOrDefault(false)
+        if(active){missingNotificationAt=0;return true}
+        if(missingNotificationAt==0L)missingNotificationAt=now
+        if(now-missingNotificationAt>=NOTIFICATION_GRACE_MS)return false
+        notifyAgain();return true
+    }
     private val guard=object:Runnable {
         override fun run(){
             if(stopping||made==null)return
-            if(!allowed(this@AnnotateService)||pen?.present()!=true||filesDir.usableSpace<MeetingRules.STOP_ROOM)return stop(showReview=false)
+            val now=SystemClock.elapsedRealtime()
+            if(!Settings.canDrawOverlays(this@AnnotateService))return stop(AnnotateEnd.Overlay)
+            if(!visible(this@AnnotateService)||!notificationPresent(now))return stop(AnnotateEnd.Notification)
+            if(pen?.present()!=true)return stop(AnnotateEnd.Indicator)
+            if(stills?.working()!=true)return stop(AnnotateEnd.Screen)
+            if(filesDir.usableSpace<MeetingRules.STOP_ROOM)return stop(AnnotateEnd.Storage)
             if(!muted&&!micPermission(this@AnnotateService))mute(unavailable=true)
+            heartbeat(now)
             main.postDelayed(this,250)
         }
     }
     private fun clock()=runClock.elapsed(SystemClock.elapsedRealtime())
     override fun paused()=runClock.state==CaptureClock.State.Paused
     override fun micMuted()=muted
+    override fun level()=if(canListen())meter.current()else null
     private fun canListen()=!muted&&!voiceBroken&&!stopping&&!paused()&&!scopeChecking&&micPermission(this)
     /** monitor must be held; invalidate first, then unblock the owned read. */
-    private fun breakListening(){micEpoch++;stopMicrophone();monitor.notifyAll()}
+    private fun breakListening(){micEpoch++;meter.clear();stopMicrophone();monitor.notifyAll()}
     private fun stopMicrophone(){runCatching{microphone?.stop()}}
     private fun changed(){
         val open=made?:return
@@ -103,6 +145,8 @@ class AnnotateService : Service(), AnnotatePen.Told {
 
     private fun begin(intent: Intent) {
         began = SystemClock.elapsedRealtime();runClock=CaptureClock(began);stopping=false;discarded=false;scopeChecking=false;captionEnabled=false;voiceBroken=false
+        captureEpisode=KeyboardStats.id();lastHeartbeat=began;lastAnalytics=began
+        lastNotificationCheck=began;missingNotificationAt=0;stopReason=null;micInterrupted=false
         val requestedMuted=intent.getBooleanExtra(MIC_MUTED,!AnnotateLook(this).microphone)
         muted=requestedMuted||!micPermission(this)
         synchronized(monitor) { committed=0;heard=false;seen=false;micEpoch++ }
@@ -110,27 +154,35 @@ class AnnotateService : Service(), AnnotatePen.Told {
         // Android wants the notification before it hands out the screen.
         try { startTypedForeground(NOTE,note(),captureTypes(!muted)) }
         catch (_: RuntimeException) {
-            if(muted)return
+            if(muted){startupFailure();return}
             muted=true
-            try{startTypedForeground(NOTE,note(),captureTypes(false))}catch(_:RuntimeException){return}
+            try{startTypedForeground(NOTE,note(),captureTypes(false))}catch(_:RuntimeException){startupFailure();return}
         }
         val consent = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(CONSENT, Intent::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra(CONSENT)
-        if(consent==null||!allowed(this)||filesDir.usableSpace<MeetingRules.START_ROOM)return leave()
-        lease=RecordingLease.take(this)?:return leave()
-        val screen = try { getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, consent) } catch (_: RuntimeException) { null } ?: return leave()
+        if(consent==null||!allowed(this)||filesDir.usableSpace<MeetingRules.START_ROOM){startupFailure();return leave()}
+        lease=RecordingLease.take(this)?:run{startupFailure();return leave()}
+        val screen = try { getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, consent) } catch (_: RuntimeException) { null } ?: run{startupFailure();return leave()}
         screen.registerCallback(object : MediaProjection.Callback() {
             // Somebody stopped it in Android's own sign, or the phone was locked.
-            override fun onStop() = stop(showReview=false)
+            override fun onStop() = stop(AnnotateEnd.Projection)
             override fun onCapturedContentResize(width: Int, height: Int) { scope(width,height) }
         }, main)
         projection = screen
         val lying = AnnotatePen(this, ::clock, this)
         val size = lying.screen
-        val new = store.create(System.currentTimeMillis(), size.width(), size.height(), resources.displayMetrics.density, null, intent.getStringExtra(APP))
+        val new = runCatching{store.create(System.currentTimeMillis(), size.width(), size.height(), resources.displayMetrics.density, null, intent.getStringExtra(APP))}
+            .getOrElse{startupFailure();release();return leave()}
         made = new
-        try { new.micChanged(0,muted) } catch (_:IOException) { store.delete(new.id);made=null;screen.stop();return leave() }
-        try { lying.open(); pen = lying } catch (_: RuntimeException) { store.delete(new.id); made = null; screen.stop(); return leave() }
-        stills = AnnotateStills(screen,new,lying.dpi,::clock,{main.post{stop(showReview=false)}}).also{it.start(size.width(),size.height())}
+        captureReceipt(new,"recording");analytics(new,"start")
+        try { new.micChanged(0,muted) } catch (_:IOException) { store.delete(new.id);made=null;screen.stop();startupFailure();return leave() }
+        try { lying.open(); pen = lying } catch (_: RuntimeException) { store.delete(new.id); made = null; screen.stop(); startupFailure();return leave() }
+        val withVideo=AnnotateLook(this).video
+        if(withVideo)runCatching{new.videoRequested()}.onFailure{Crashes.note("annotate-video",it)}
+        stills = AnnotateStills(screen,new,lying.dpi,::clock,{main.post{stop(AnnotateEnd.Screen)}},withVideo,{
+            runCatching{new.videoFailed()};main.post{if(made===new&&!discarded){
+                analytics(new,"video-unavailable");alert(new.id,R.string.annotate_video_interrupted,R.string.annotate_video_fallback,AnnotateAlerts.VIDEO)
+            }}
+        }).also{it.start(size.width(),size.height())}
         AnnotateLink.tell(this, AnnotateLink.Live(new.id, began, writing=false,micMuted=muted))
         AnnotateLink.microphone(new.id,::unmuteVisible)
         notifyAgain() // the exact session's notification now includes Mute/Unmute
@@ -138,7 +190,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
         // No audio file or AudioRecord until a permitted, current mic block.
         Thread({ listen(new) }, "h4x annotate").start()
         write(new)
-        main.postDelayed(over,MOST_MS);main.post(guard)
+        main.post(guard)
     }
 
     /** One that was cut off, by a crash or by the phone. The microphone stays closed. */
@@ -149,8 +201,12 @@ class AnnotateService : Service(), AnnotatePen.Told {
         } catch (_: RuntimeException) { return }
         val old = store.open(id) ?: return leave()
         made = old
+        captureEpisode=KeyboardStats.id()
+        val previous=AnnotateCaptureStatus.read(old.folder)
+        stopReason=previous?.reason;micInterrupted=previous?.micUnavailable==true
         committed = MeetingRules.repair(old.sound); heard = true; seen = true
-        try { old.cutOff(committed * 1000 / RATE) } catch (_: IOException) {}
+        captureReceipt(old,"finalizing");analytics(old,"recovery-finish")
+        try { old.cutOff(committed * 1000 / RATE,previous?.elapsedMs?:0L) } catch (_: IOException) {}
         AnnotateLink.tell(this, AnnotateLink.Live(id, began, writing=true,micMuted=true))
         write(old)
     }
@@ -168,7 +224,12 @@ class AnnotateService : Service(), AnnotatePen.Told {
     }
     private fun captureTypes(withMic:Boolean)=ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
         (if(withMic)ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
-    private fun micUnavailable(){android.widget.Toast.makeText(this,R.string.annotate_mic_unavailable,android.widget.Toast.LENGTH_LONG).show()}
+    private fun startupFailure(){android.widget.Toast.makeText(this,R.string.annotate_start_failed,android.widget.Toast.LENGTH_LONG).show()}
+    private fun micUnavailable(){
+        micInterrupted=true
+        made?.let{captureReceipt(it,if(paused())"paused"else"recording");analytics(it,"microphone-unavailable")}
+        alert(made?.id,R.string.annotate_mic_interrupted,R.string.annotate_mic_unavailable,AnnotateAlerts.MIC)
+    }
     private fun mute(unavailable:Boolean=false){
         if(stopping||made==null||muted)return
         synchronized(monitor){muted=true;breakListening();runCatching{made?.micChanged(clock(),true)}}
@@ -198,6 +259,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
             breakListening()
         }
         if(paused())stills?.pause()else if(!scopeChecking)stills?.resume()
+        made?.let{captureReceipt(it,if(paused())"paused"else"recording");analytics(it,if(paused())"pause"else"resume")}
         changed()
     }
     /** A window-only or changed scope cannot silently become a full-screen annotation. Delay only for a normal rotation,
@@ -215,21 +277,24 @@ class AnnotateService : Service(), AnnotatePen.Told {
         main.postDelayed({
             if(generation!=scopeGeneration||stopping)return@postDelayed
             val matches=pen?.screen?.let{it.width()==w&&it.height()==h}==true
-            if(!matches){android.widget.Toast.makeText(this,R.string.annotate_scope_changed,android.widget.Toast.LENGTH_LONG).show();return@postDelayed stop(showReview=false)}
+            if(!matches)return@postDelayed stop(AnnotateEnd.Scope)
             synchronized(monitor){if(scopeChecking){scopeChecking=false;breakListening()}}
             stills?.size(w,h);if(!paused())stills?.resume()
         },250)
     }
 
-    override fun stop()=stop(showReview=true)
-    override fun cancel(){if(made==null||stopping)return;discarded=true;words?.stop();stop(showReview=false)}
-    private fun stop(showReview:Boolean) {
+    override fun stop()=stop(AnnotateEnd.User)
+    override fun cancel(){if(made==null||stopping)return;discarded=true;words?.stop();stop(AnnotateEnd.Discard)}
+    private fun stop(reason:AnnotateEnd) {
         val open = made ?: return
         if (stopping) return
         val lasted=synchronized(monitor){stopping=true;val at=runClock.stop(SystemClock.elapsedRealtime());breakListening();at}
-        main.removeCallbacks(over);main.removeCallbacks(guard)
-        // Only a deliberate stop may open its review; permission loss/interruption merely stops capture.
-        if(showReview&&!discarded)runCatching {startActivity(Intent(this,AnnotateActivity::class.java).setAction(AnnotateActivity.LOOK).putExtra(ID,open.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
+        main.removeCallbacks(guard)
+        stopReason=reason;captureReceipt(open,"finalizing",reason);analytics(open,"stop:"+reason.wire)
+        if(reason.unexpected)alert(open.id,R.string.annotate_interrupted,reason.label,AnnotateAlerts.STOP)
+        // Only a deliberate stop may open its review; interruption saves and
+        // leaves both an actionable notification and durable local reason.
+        if(reason==AnnotateEnd.User&&!discarded)runCatching {startActivity(Intent(this,AnnotateActivity::class.java).setAction(AnnotateActivity.LOOK).putExtra(ID,open.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
         val pictures = stills; stills = null
         val done = { try { open.lasted(lasted) } catch (_: IOException) {}; synchronized(monitor) { seen = true; monitor.notifyAll() } }
         // The last still comes before the pill goes, and the screen is let go right after it.
@@ -298,6 +363,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
                         val target=file?:RandomAccessFile(open.sound,"rw").also{it.write(MeetingRules.header(0));file=it}
                         fresh=false;bytes.clear();bytes.asShortBuffer().put(block,0,n)
                         target.seek(MeetingRules.HEADER+from*2);target.write(bytes.array(),0,n*2)
+                        meter.accepted(block,n)
                         written=from+n;committed=written;monitor.notifyAll()
                     }
                 }
@@ -305,6 +371,7 @@ class AnnotateService : Service(), AnnotatePen.Told {
             }
         }catch(_:IOException){voiceBroken=true;main.post{if(made===open&&!stopping&&!muted)mute(unavailable=true)}}
         catch(_:SecurityException){voiceBroken=true;main.post{if(made===open&&!stopping&&!muted)mute(unavailable=true)}}
+        catch(fault:RuntimeException){Crashes.note("annotate-mic",fault);voiceBroken=true;main.post{if(made===open&&!stopping&&!muted)mute(unavailable=true)}}
         finally {
             block.fill(0)
             val old=record;record=null
@@ -319,10 +386,27 @@ class AnnotateService : Service(), AnnotatePen.Told {
 
     private fun write(open: Annotating) = Thread({
         // The words may fail; the pictures and the drawing are worth having without them.
-        val why=if(discarded)null else try{words(open)}catch(_:IOException){getString(R.string.meeting_no_words)}
+        val why=if(discarded)null else try{words(open)}
+            catch(_:IOException){getString(R.string.meeting_no_words)}
+            catch(fault:RuntimeException){Crashes.note("annotate-words",fault);getString(R.string.meeting_no_words)}
+            catch(fault:LinkageError){Crashes.note("annotate-words",fault);getString(R.string.meeting_no_words)}
         synchronized(monitor) { while (made === open && (!heard || !seen)) monitor.wait() }
         if (made !== open) return@Thread
-        try { if(discarded)store.delete(open.id)else{open.missing(why);open.finishAudio(committed);open.finish()} } catch (fault: Exception) { Crashes.note("annotate", fault) } catch (fault: LinkageError) { Crashes.note("annotate", fault) }
+        try {
+            if(discarded)store.delete(open.id)else{
+                open.missing(why);open.finishAudio(committed)
+                if(open.finishVideo(committed)){
+                    analytics(open,"video-incomplete");alert(open.id,R.string.annotate_video_interrupted,R.string.annotate_video_fallback,AnnotateAlerts.VIDEO)
+                }
+                open.finish()
+                captureReceipt(open,"finished");analytics(open,"saved")
+                runCatching{AnnotateShare.enqueue(this,open.id)}.onFailure{Crashes.note("annotate-share",it)}
+            }
+        } catch (fault: Exception) {
+            Crashes.note("annotate",fault);finalizationFailed(open)
+        } catch (fault: LinkageError) {
+            Crashes.note("annotate",fault);finalizationFailed(open)
+        }
         main.post { if (made === open) leave() }
     }, "h4x annotate words").start()
 
@@ -374,8 +458,18 @@ class AnnotateService : Service(), AnnotatePen.Told {
         return why
     }
 
-    /** Android's limit for one that is only finished. It stays as it is and can be finished again. */
-    override fun onTimeout(startId: Int) = leave()
+    private fun finalizationFailed(open:Annotating,issue:AnnotateEnd=AnnotateEnd.Packaging){
+        captureReceipt(open,"interrupted",stopReason?:issue,issue);analytics(open,"finalization-failed:"+issue.wire)
+        val show={alert(open.id,R.string.annotate_interrupted,issue.label,AnnotateAlerts.STOP)}
+        if(Looper.myLooper()==Looper.getMainLooper())show()else main.post{show()}
+    }
+    /** Android's short-service finalization limit is not a capture-duration
+     * limit. Keep the existing draft and explicitly report incomplete packing. */
+    override fun onTimeout(startId: Int) {
+        if(!stopping&&made!=null){stop(AnnotateEnd.PlatformTimeout);return}
+        made?.let{finalizationFailed(it,AnnotateEnd.Timeout)}
+        leave()
+    }
 
     /** Whoever still writes words for it stops: only what [made] says is worked on. */
     private fun drop() {
@@ -394,14 +488,25 @@ class AnnotateService : Service(), AnnotatePen.Told {
     }
     override fun onDestroy() {
         super.onDestroy()
+        val open=made;val unexpected=open!=null&&!discarded&&!stopping
+        val unfinishedPacking=open!=null&&!discarded&&stopping&&AnnotateCaptureStatus.read(open.folder)?.phase!="finished"
         synchronized(monitor){stopping=true;runClock.stop(SystemClock.elapsedRealtime());breakListening()}
+        if(unexpected&&open!=null){
+            stopReason=AnnotateEnd.Service;captureReceipt(open,"interrupted",stopReason);analytics(open,"stop:service")
+            runCatching{open.lasted(clock())};alert(open.id,R.string.annotate_interrupted,AnnotateEnd.Service.label,AnnotateAlerts.STOP)
+        }else if(unfinishedPacking&&open!=null){
+            captureReceipt(open,"interrupted",stopReason?:AnnotateEnd.Service,AnnotateEnd.Service)
+            analytics(open,"finalization-interrupted:service")
+            alert(open.id,R.string.annotate_interrupted,R.string.annotate_finish_failed,AnnotateAlerts.STOP)
+        }
         main.removeCallbacksAndMessages(null)
         stills?.close {}; stills = null
         release()
         drop()
     }
 
-    private fun notifyAgain() = getSystemService(NotificationManager::class.java).notify(NOTE, note())
+    private fun notifyAgain(){runCatching{getSystemService(NotificationManager::class.java).notify(NOTE,note())}}
+    private fun alert(id:String?,title:Int,reason:Int,number:Int)=AnnotateAlerts.show(this,id,title,reason,number)
     private fun note(): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.annotate), NotificationManager.IMPORTANCE_LOW))
@@ -443,8 +548,10 @@ class AnnotateService : Service(), AnnotatePen.Told {
         internal const val ID = "id"
         private const val CHANNEL = "annotate"
         private const val NOTE = 42
-        /** It stops by itself after this long. */
-        private const val MOST_MS = 10 * 60_000L
+        private const val HEARTBEAT_MS=10_000L
+        private const val ANALYTICS_MS=60_000L
+        private const val NOTIFICATION_CHECK_MS=1_000L
+        private const val NOTIFICATION_GRACE_MS=3_000L
         /** So long after a piece failed it is tried again, sooner when the recording ends. */
         private const val AGAIN_MS = 15_000L
 

@@ -34,16 +34,17 @@ internal object Rewriter {
     enum class End { Done, Stopped, Failed, NoRoom, TooLong }
     /** Which text is being written: one that isn't the newest any more ends. */
     @Volatile private var turn = 0
+    private var activeTrace: WritingTrace? = null
 
     /** [manner] goes with the fixed instructions and [longer] is how much the text may grow. [tell] gets the text so far, again and again, and [done] how it ended, both on the model's thread. */
-    fun start(context: Context, asks: String, text: String, grammar: Boolean = false, longer: Float = 1.3f, manner: String = "", preferredWriter: String? = null, tell: (String) -> Unit, done: (End) -> Unit): Int {
+    fun start(context: Context, asks: String, text: String, grammar: Boolean = false, longer: Float = 1.3f, manner: String = "", preferredWriter: String? = null, grammarTrace: WritingTrace? = null, tell: (String) -> Unit, done: (End) -> Unit): Int {
         val app = context.applicationContext
         val fixed=preferredWriter?.takeIf{it.isNotBlank()}
         val chosen = if(fixed==null)PhoneWriter.candidate(app,grammar)else Writer.entries.firstOrNull{!it.grammarOnly&&it.model.name==fixed&&it.model.here(app)}
         val system = if (grammar) WritingPrompt.PROOFREAD else SYSTEM + manner
         val body = (chosen?.prompt ?: WritingPrompt.ChatML).body(if (grammar) WritingPrompt.CHECK else asks, text)
         val model = chosen?.model ?: Writer.Lfm.model
-        val mine = stop()
+        val mine = advance(WritingTrace.Cancel.NewRequest, grammarTrace)
         val session = KeyboardStats.consent?.takeIf {
             context is ly.anoma.hex.keyboard.HexKeyboard && context.engine.grammarAllowed && context.engine.measureField()
         }
@@ -53,10 +54,14 @@ internal object Rewriter {
             var source = "Unavailable"
             var fallback = false
             var produced = false
+            var phase = WritingTrace.Phase.Queued
+            val workerStart = KeyboardStats.now()
+            grammarTrace?.event("worker started",mapOf("queueMs" to workerStart-began))
             try {
                 if (mine != turn) { end = End.Stopped; return@run }
                 if (fixed==null&&PhoneWriter.ready(app, grammar)) {
                     source = "Gemini Nano"
+                    phase = WritingTrace.Phase.Nano
                     val result = PhoneWriter.answer("$system\n\n$body") { mine == turn }
                     if (mine != turn) { end = End.Stopped; return@run }
                     if (result != null) {
@@ -71,6 +76,7 @@ internal object Rewriter {
                 }
                 if (chosen == null) return@run
                 source = chosen.name
+                phase = WritingTrace.Phase.Load
                 Language.freeOthers(model)
                 // Recover the dictation model's memory before loading a local writer.
                 SpeechModel.releaseNow()
@@ -82,9 +88,11 @@ internal object Rewriter {
                 model.stop(false)
                 if (mine != turn) { end = End.Stopped; return@run }
                 val format = chosen.prompt
+                phase = WritingTrace.Phase.Prefill
                 val read = model.ask(app, format.head(system), body, format.tail, longer)
                 if (read < 0) end = End.TooLong
                 if (read > 0) {
+                    phase = WritingTrace.Phase.Decode
                     var bytes = ByteArray(0)
                     while (mine == turn) {
                         val piece = model.more(app)
@@ -108,7 +116,14 @@ internal object Rewriter {
                         else -> source
                     }
                 }
-                KeyboardStats.event(session, if (grammar) "Grammar" else "Rewrite", source, end.name, KeyboardStats.now() - began)
+                val elapsed=KeyboardStats.now()-began
+                if(grammarTrace!=null){
+                    grammarTrace.event("model ${end.name}",mapOf("modelMs" to elapsed,"queueMs" to workerStart-began,
+                        "phase_${if(end==End.Done)WritingTrace.Phase.Complete.name else phase.name}" to 1L,
+                        "fallback" to if(fallback)1L else 0L,"completeOutput" to if(end==End.Done&&produced)1L else 0L)+
+                        (if(end==End.Stopped)mapOf("cancel_${(grammarTrace.canceled?:WritingTrace.Cancel.Other).name}" to 1L)else emptyMap()),source,elapsed)
+                }else KeyboardStats.event(session, if (grammar) "Grammar" else "Rewrite", source, end.name,elapsed)
+                synchronized(this@Rewriter){if(turn==mine)activeTrace=null}
                 done(end)
             }
         }
@@ -118,9 +133,13 @@ internal object Rewriter {
     private fun settle(): Boolean { Thread.sleep(250); return true }
 
     /** Ends the text being written. */
-    @Synchronized fun cancelIfCurrent(id: Int) { if (turn == id) stop() }
+    fun cancelIfCurrent(id: Int) = cancelIfCurrent(id,WritingTrace.Cancel.Other)
+    @Synchronized fun cancelIfCurrent(id: Int, reason: WritingTrace.Cancel) { if (turn == id) stop(reason) }
 
-    fun stop(): Int = synchronized(this) { ++turn }.also { PhoneWriter.stop(); Writer.entries.forEach { it.model.stop(true) } }
+    fun stop(reason: WritingTrace.Cancel = WritingTrace.Cancel.Other): Int = advance(reason,null)
+    private fun advance(reason:WritingTrace.Cancel,next:WritingTrace?):Int = synchronized(this) {
+        activeTrace?.cancel(reason); activeTrace=next; ++turn
+    }.also { PhoneWriter.stop(); Writer.entries.forEach { it.model.stop(true) } }
 
     /** What was written, without a letter that has only half arrived, a thought, or quotes that [asked] did not have. */
     private fun clean(bytes: ByteArray, asked: String, gemma: Boolean = false): String {

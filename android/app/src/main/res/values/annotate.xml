@@ -26,9 +26,9 @@
     <string name="annotate_sheet">All pictures at a glance</string>
     <string name="annotate_share">Share pictures and words</string>
     <string name="annotate_share_note">For a chat: the pictures, with your words as the message.</string>
-    <string name="annotate_share_zip">Share as a ZIP file</string>
-    <string name="annotate_share_zip_note">For a coding agent: the pictures, your words and where you drew, without the sound.</string>
-    <string name="annotate_copy">Copy the words</string>
+
+
+
     <string name="annotate_delete">Delete</string>
     <plurals name="annotate_pictures">
         <item quantity="one">%d picture</item>
@@ -56,4 +56,39 @@
     <string name="annotate_mic_unavailable">Microphone stays muted. Screen annotation continues.</string>
     <string name="annotate_subtitles_paused">Subtitles paused (mic off)</string>
     <string name="annotate_continue_screen_only">Continue with screen only</string>
+    <string name="annotate_temporary_link">Temporary annotation link</string>
+    <string name="annotate_link_unavailable">Online sharing is not configured in this build. You can still share the complete local ZIP.</string>
+    <string name="annotate_auto_upload">Upload finished annotations automatically</string>
+    <string name="annotate_auto_upload_note">Make an expiring public link for the complete ZIP when you finish. Anyone with the link can download it until it expires. The original annotation remains on this phone.</string>
+    <string name="annotate_link_expiry">Link lifetime</string>
+    <string name="annotate_link_expiry_note">For new links. Existing links keep their original expiry.</string>
+    <string name="annotate_expiry_hour">1 hour</string>
+    <string name="annotate_expiry_six_hours">6 hours</string>
+    <string name="annotate_expiry_day">24 hours</string>
+    <string name="annotate_expiry_three_days">3 days</string>
+    <string name="annotate_expiry_week">7 days</string>
+    <string name="annotate_copy_link">Copy</string>
+    <string name="annotate_link_expires_at">Ready to send · expires %1$s</string>
+    <string name="annotate_link_queued">Waiting to upload the complete ZIP.</string>
+    <string name="annotate_link_uploading">Uploading the complete ZIP · %1$d%%</string>
+    <string name="annotate_link_expired">This link has expired. Create a new one.</string>
+    <string name="annotate_link_busy">The temporary sharing service is busy. Your local ZIP is safe; try again.</string>
+    <string name="annotate_link_space">The temporary sharing service has reached its storage limit. Your local ZIP is safe.</string>
+    <string name="annotate_link_size">This ZIP is too large for online sharing. Share the local ZIP instead.</string>
+    <string name="annotate_zip_failed">Could not prepare the complete ZIP. Your annotation remains on this phone.</string>
+    <string name="annotate_link_paused">Automatic upload was paused. Your annotation is local; retry if you want a link.</string>
+    <string name="annotate_link_failed">The temporary link could not be created. Your recording is safe locally; try again.</string>
+    <string name="annotate_link_not_ready">Create a temporary link for the complete annotation ZIP.</string>
+    <string name="annotate_link_retry">Retry upload</string>
+    <string name="annotate_link_create">Create temporary link</string>
+    <string name="annotate_agent_message">Please review this annotated recording and address the feedback. The ZIP contains the transcript, ordered screenshots and annotations, and any recorded audio or video:\n%1$s</string>
+    <string name="annotate_share_local_zip">Share local ZIP</string>
+    <string name="annotate_zip_preparing">Preparing the complete ZIP…</string>
+    <string name="annotate_share_local_zip_note">Transcript, screenshots, annotation metadata and recorded audio or video, when available.</string>
+    <string name="annotate_video">Record continuous screen video</string>
+    <string name="annotate_video_note">Include a real screen movie in the annotation and ZIP, with sound only when the mic actually records. Uses more storage. Applies to new annotations.</string>
+    <string name="annotate_video_interrupted">Screen video is incomplete</string>
+    <string name="annotate_video_fallback">Your screenshots and available audio are kept. Any completed video or playable video parts are kept in the annotation and ZIP.</string>
+    <string name="annotate_video_saved">Screen video saved</string>
+    <string name="annotate_video_saved_note">The ZIP includes the screen movie, aligned to the annotation timeline, with microphone audio if recorded.</string>
 </resources>

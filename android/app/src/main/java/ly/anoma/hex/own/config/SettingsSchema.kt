@@ -128,7 +128,9 @@ internal object SettingsSchema {
         "Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard" to "they connect h4x to other apps or to Android",
         "Word replacements" to "they come in a words file (.hexwords), opened in Vocabulary and replacements",
         "Vocabulary packs" to "they are picked in Vocabulary and replacements",
+        "Annotation screen video at start" to "it chooses whether a new explicitly started screen annotation includes a continuous local movie; the person changes it in Recorders",
         "Annotation microphone at start" to "it chooses whether a new explicitly started screen annotation includes voice; the person changes it in Recorders",
+        "Automatic temporary annotation uploads and share expiry" to "they choose whether completed screen annotations are uploaded as public expiring links; the person changes them in the annotation settings",
         "Dictation processing modes, app rules and transformation instructions" to "they contain personal prompts, not reusable switches",
         "Thumb practice and profiles, your dictionary and imported words, rewriting samples, a background photo and single sounds" to "they are your data, not switches",
     )
@@ -158,7 +160,7 @@ internal object SettingsSchema {
 
         // Keyboard
         choice("keyboard.layout", TYPING, "layout", Takes.Choice(mapOf<String, Any?>("automatic" to null) + Spoken.entries.associate { it.layoutCode to it.layoutCode }), null,
-            "The letters. ar and ko also need arabic_layout or korean_layout")
+            "Letter layout; choices without a typing model type literally, ar and ko also need arabic_layout or korean_layout")
         choice("keyboard.second_language", OWN, "second", Takes.Choice(mapOf<String, Any?>("automatic" to null, "none" to "none") + TwoLanguages.all.associateWith { it }), null, "Typed on the same keys")
         choice("keyboard.height", TYPING, TypingPreferences.HEIGHT, Takes.Choice(KeyboardHeight.entries.associate { it.key to it.key }), KeyboardHeight.Normal.key)
         flag("keyboard.custom_height", TYPING, TypingPreferences.CUSTOM_HEIGHT, false, "Uses custom_height_percent in place of height")
@@ -246,6 +248,7 @@ internal object SettingsSchema {
         flag("gestures.slide_delete", TYPING, TypingPreferences.SLIDE_DELETE, false, "Slide away from Delete to mark text, lift to delete it")
         flag("gestures.word_snap", TYPING, TypingPreferences.SLIDE_WORD_SNAP, true, "Select a whole Latin word per mark; turn off for the precise character ruler")
         number("gestures.slide_delete_step", TYPING, TypingPreferences.SLIDE_DELETE_STEP, Takes.Number(TrackScale.MIN..TrackScale.MAX, "dp"), TrackScale.DEFAULT, "How far the finger goes for one letter")
+        flag("gestures.cursor_nub", TYPING, TypingPreferences.CURSOR_NUB, false, "Optional G/H/B cursor nub: pause then nudge, available on ordinary joined letter layouts")
         flag("gestures.cursor_ruler", TYPING, TypingPreferences.CURSOR_RULER, false, "Shows a ruler while the cursor follows the space bar")
         number("gestures.cursor_ruler_step", TYPING, TypingPreferences.CURSOR_RULER_STEP, Takes.Number(CursorRuler.MIN..CursorRuler.MAX, "dp"), CursorRuler.DEFAULT, "How far the finger goes for one character")
         choice("gestures.hold_delay", TYPING, TypingPreferences.HOLD_DELAY, Takes.Choice(HoldDelay.entries.associate { it.key to it.key }), HoldDelay.Default.key)
@@ -256,8 +259,15 @@ internal object SettingsSchema {
         flag("hardware_keyboard.keep_keys", MOVES, "fullKeys", false, "Shows the whole keyboard beside a physical one")
         flag("hardware_keyboard.hold_to_talk", TYPING, TypingPreferences.HARDWARE_SHORTCUT_HOLD, false)
 
+        choice("recorder.style", RecorderLook.FILE, "style", named<RecorderStyle>(), RecorderStyle.Classic.name)
         number("recorder.compact_width", RecorderLook.FILE, "width", Takes.Number(RecorderLook.WIDTH, "dp"), RecorderLook.DEFAULT)
         number("recorder.opacity", RecorderLook.FILE, "opacity", percent(RecorderLook.OPACITY), 100)
+        choice("anywhere.menu_style", AnywhereLook.FILE, "menuStyle", named<AnywhereMenuStyle>(), AnywhereMenuStyle.Bloom.name)
+        choice("anywhere.motion_style", AnywhereLook.FILE, "motionStyle", named<AnywhereMotionStyle>(), AnywhereMotionStyle.Expressive.name)
+        choice("anywhere.close_motion", AnywhereLook.FILE, "closeMotion", named<AnywhereMotionOverride>(), AnywhereMotionOverride.Follow.name)
+        choice("anywhere.select_motion", AnywhereLook.FILE, "selectMotion", named<AnywhereMotionOverride>(), AnywhereMotionOverride.Follow.name)
+        choice("anywhere.morph_style", AnywhereLook.FILE, "morphStyle", named<AnywhereMorphStyle>(), AnywhereMorphStyle.Follow.name)
+        choice("anywhere.hold_style", AnywhereLook.FILE, "holdStyle", named<AnywhereHoldStyle>(), AnywhereHoldStyle.Move.name, "Move-first holds move the closed bubble; hold-select is available from the open menu")
         number("anywhere.size", AnywhereLook.FILE, "size", percent(AnywhereLook.SIZE), AnywhereLook.DEFAULT)
         number("anywhere.opacity", AnywhereLook.FILE, "opacity", percent(AnywhereLook.OPACITY), 100)
         flag("anywhere.tiny_idle", AnywhereLook.FILE, "tinyIdle", false)
@@ -378,6 +388,7 @@ internal object SettingsSchema {
         flag("voice.floating_tiny_idle", MOVES, "floatingTinyIdle", false)
         number("voice.floating_idle_size", MOVES, "floatingIdleSize", percent(IdleBubbleLook.SIZE), IdleBubbleLook.DEFAULT_SIZE, "Visual scale only; the touch target stays the same")
         number("voice.floating_idle_seconds", MOVES, "floatingIdleSeconds", Takes.Number(IdleBubbleLook.SECONDS,"seconds"), IdleBubbleLook.DEFAULT_SECONDS)
+        choice("voice.floating_start_gesture", MOVES, "floatingStartGesture", named<FloatingStartGesture>(), FloatingStartGesture.Move.name)
         number("voice.floating_size", MOVES, "floatingSize", percent(FloatingLook.SIZE), FloatingLook.DEFAULT_SIZE, "Explicit floating body size; touch targets stay at least 48dp")
         number("voice.floating_width", MOVES, "floatingWidth", percent(FloatingLook.WIDTH), FloatingLook.DEFAULT_WIDTH, "Active floating dictation width; collapsed-bar pinch stays independent")
         number("voice.floating_rail_height", MOVES, "floatingRailHeight", Takes.Number(FloatingLook.RAIL_HEIGHT, "dp"), FloatingLook.DEFAULT_RAIL_HEIGHT, "Visual height inside independent 48dp touch targets")

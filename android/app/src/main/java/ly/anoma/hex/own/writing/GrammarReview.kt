@@ -71,6 +71,17 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     val muted get() = paused
     @Volatile private var generation = 0
     private var automaticTurn: Int? = null
+    private var liveTrace:WritingTrace?=null
+    private var reviewTrace:WritingTrace?=null
+    private var lastDrawn:Issue?=null
+    private data class Scheduled(val edit:Int,val start:Int,val end:Int)
+    private var scheduled:Scheduled?=null
+    private var pendingCheck=false
+    private var checkingLive=false
+    private var scheduleBegan=0L
+    private var scheduleConsent:KeyboardStats.Session?=null
+    private var schedulesCoalesced=0L
+    private var schedulesRestarted=0L
     private var saved: Draft? = null
     private var additions = emptyList<Issue>()
     private var later: Runnable? = null
@@ -145,10 +156,12 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     private fun display(at: Int, source: Draft, found: List<Issue>) {
         if (!active(at)) return
         count(found.size)
+        val trace=liveTrace?.takeIf{ime.engine.measureField()}
+        trace?.event("proposal",mapOf("issues" to found.size.toLong())+found.groupingBy{it.by}.eachCount().mapKeys{"source_${it.key.name}"}.mapValues{it.value.toLong()})
         again?.let(host::removeCallbacks); again = null
         if (found.isEmpty()) return marks.clear()
         val shown = unmarked(source, found)
-        marks.show(source.offset, shown) { active(at) && read() == source }
+        marks.show(source.offset, shown, drawn = { trace?.event("first underline draw") }) { active(at) && read() == source }
         // An app's own spell checker answers a little later than this one: look once more, and step back where it marked.
         if (shown.any { it.by == By.Words }) again = Runnable {
             again = null
@@ -190,15 +203,18 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         val sentence = text.substring(start, end)
         if (sentence.count(Char::isLetter) < 3) return
         var answer = ""
-        automaticTurn = Rewriter.start(ime, Way.Fix.asks, sentence, true, tell = { answer = it }) { result ->
+        val trace=liveTrace
+        trace?.event("automatic model started",mapOf("configuredDelayMs" to GrammarSettings.pause(ime).toLong(),"extraDelayMs" to 350L))
+        automaticTurn = Rewriter.start(ime, Way.Fix.asks, sentence, true, grammarTrace=trace,tell = { answer = it }) { result ->
             val edits = if (result == Rewriter.End.Done) GrammarEdits.compare(sentence, answer) else null
             host.post {
-                if (!active(at)) return@post
+                if (!active(at)) {trace?.event("model proposal discarded",mapOf("stale" to 1L));return@post}
                 automaticTurn = null
                 Language.leaveWriters()
-                if (edits == null || !GrammarSettings.automatic(ime) || read() != source) return@post
+                if (edits == null || !GrammarSettings.automatic(ime) || read() != source) {trace?.event("model proposal unavailable");return@post}
                 saved = source
                 additions = edits.map { it.copy(start = it.start + start) }
+                trace?.event("model proposal available",mapOf("issues" to additions.size.toLong()))
                 display(at, source, combine(quick, additions))
             }
         }
@@ -206,6 +222,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
 
     private val check = Runnable {
         val at = generation
+        pendingCheck=false
         if (!active(at)) return@Runnable
         val input = ime.currentInputConnection ?: return@Runnable
         val start = ime.engine.selectionStart
@@ -215,8 +232,13 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         val left = kept.toSet()
         val mine = personal()
         val mixups = Spelling.mixups(ime)
+        checkingLive=true
+        val trace=if(scheduleConsent!=null&&scheduleConsent===KeyboardStats.consent)WritingTrace.begin(ime,WritingTrace.Trigger.Live,mapOf("debounceWaitMs" to KeyboardStats.now()-scheduleBegan,
+            "coalescedSuggestionRefreshes" to schedulesCoalesced,"restartedChecks" to schedulesRestarted))else null
+        liveTrace=trace;schedulesCoalesced=0;schedulesRestarted=0
         worker.execute {
-            if (at != generation) return@execute
+            if (at != generation) {trace?.event("local check discarded",mapOf("stale" to 1L));return@execute}
+            val workBegan=KeyboardStats.now()
             val source = runCatching { Draft.read(input, start, end, ime.editorPreview) }.getOrNull()
             val rules = if (!quick || source == null || source.text.length > Draft.LIMIT) emptyList()
                 else runCatching { ruled(source.text, mine) }.getOrDefault(emptyList())
@@ -225,8 +247,11 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
                 else runCatching {
                     spell(source.text, words, left, if (words.typing) source.start - source.offset else -1) { at == generation }
                 }.getOrNull()
+            val workMs=KeyboardStats.now()-workBegan
             host.post {
-                if (!active(at) || ime.currentInputConnection !== input) return@post
+                if (at==generation)checkingLive=false
+                if (!active(at) || ime.currentInputConnection !== input) {trace?.event("local check discarded",mapOf("workMs" to workMs,"stale" to 1L));return@post}
+                trace?.event("local check complete",mapOf("workMs" to workMs,"ruleIssues" to rules.size.toLong(),"spellingIssues" to (own?.size?.toLong()?:0L),"spellingChecked" to if(own!=null)1L else 0L))
                 if (source == null || source.text.isBlank() || source.text.length > Draft.LIMIT) {
                     count(0); saved = null; additions = emptyList(); spelled = null; return@post
                 }
@@ -238,7 +263,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
                     saved = null; additions = emptyList()
                     display(at, source, found)
                     if (GrammarSettings.automatic(ime)) {
-                        later = Runnable { automatic(at, source, found) }.also { host.postDelayed(it, 350) }
+                        later = Runnable { later=null;automatic(at, source, found) }.also { host.postDelayed(it, 350) }
                     }
                 }
             }
@@ -248,29 +273,47 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         /** The most edits one Fix all makes. */
         const val ALL = 25
     }
-    private fun stopLive() {
+    private fun stopLive(reason:WritingTrace.Cancel) {
+        if(scheduleConsent!=null&&scheduleConsent===KeyboardStats.consent&&ime.engine.measureField()&&(pendingCheck||checkingLive||later!=null||automaticTurn!=null))schedulesRestarted++
+        pendingCheck=false;checkingLive=false;scheduled=null
         again?.let(host::removeCallbacks); again = null
         marks.clear()
         generation++
         host.removeCallbacks(check)
         later?.let(host::removeCallbacks)
         later = null
-        automaticTurn?.let(Rewriter::cancelIfCurrent)
+        automaticTurn?.let{Rewriter.cancelIfCurrent(it,reason)}
         automaticTurn = null
+        liveTrace=null
     }
     /** The number on the strip stays until the next check knows better: it would blink with every letter. It is only a way in,
      * and [open] reads the text anew, so it never leads to an old place. */
-    fun schedule() {
-        stopLive()
-        if (!paused && ime.engine.grammarAllowed && enabled()) host.postDelayed(check, GrammarSettings.pause(ime).toLong()) else count(0)
+    fun schedule(suggestionRefresh:Boolean=false) {
+        val eligible=!paused&&ime.engine.grammarAllowed&&enabled()
+        val next=Scheduled(ime.engine.editRevision,ime.engine.selectionStart,ime.engine.selectionEnd)
+        val session=KeyboardStats.consent?.takeIf{eligible&&ime.engine.measureField()}
+        if(session!==scheduleConsent){schedulesCoalesced=0;schedulesRestarted=0;scheduleConsent=null}
+        // Multiple asynchronous suggestion/refinement publications for a single edit
+        // must not postpone or cancel the live check already running for that edit.
+        // Editor/caret changes and other UI transitions travel through schedule(false).
+        if(eligible&&suggestionRefresh&&next==scheduled&&(pendingCheck||checkingLive||later!=null||automaticTurn!=null)){
+            if(session!=null&&session===scheduleConsent)schedulesCoalesced++
+            return
+        }
+        stopLive(WritingTrace.Cancel.NewEdit)
+        if (eligible) {
+            scheduleBegan=KeyboardStats.now();scheduleConsent=session;scheduled=next;pendingCheck=true
+            host.postDelayed(check, GrammarSettings.pause(ime).toLong())
+        }else count(0)
     }
     fun cancel() {
-        stopLive()
+        stopLive(WritingTrace.Cancel.SurfaceHidden)
         count(0)
     }
     fun reset() {
         saved = null; additions = emptyList(); spelled = null
-        cancel()
+        stopLive(WritingTrace.Cancel.FieldEnded);count(0)
+        schedulesCoalesced=0;schedulesRestarted=0;scheduleConsent=null
         leave()
         ignored = emptySet()
         kept.clear(); memo.clear()
@@ -292,7 +335,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         val system = asked
         asked = null
         system?.cancel()
-        if (checking && system == null) Rewriter.stop()
+        if (checking && system == null) Rewriter.stop(WritingTrace.Cancel.ReviewClosed)
         checking = false
         feedback = null
     }
@@ -308,16 +351,18 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         feedback = null
         redraw()
         var answer = ""
-        Rewriter.start(ime, Way.Fix.asks, before.text, true, tell = { answer = it }) { end ->
+        val trace=WritingTrace.begin(ime,WritingTrace.Trigger.ManualModel)
+        Rewriter.start(ime, Way.Fix.asks, before.text, true,grammarTrace=trace,tell = { answer = it }) { end ->
             val provider = PhoneWriter.grammar.value
             val extra = if (end == Rewriter.End.Done) GrammarEdits.compare(before.text, answer) else null
             host.post {
-                if (id != reviewId || !checking) return@post
+                if (id != reviewId || !checking) {trace?.event("model proposal discarded",mapOf("stale" to 1L));return@post}
                 checking = false
                 Language.leaveWriters()
                 if (read() != before) { leave(); state = State.Changed; redraw(); return@post }
                 reviewProvider = provider.takeIf { extra != null && it.isNotBlank() }
                 val accepted = adds(extra)
+                trace?.event(if(extra==null)"model proposal unavailable" else "model proposal available",mapOf("issues" to accepted.size.toLong()))
                 feedback = if (end == Rewriter.End.NoRoom) PhoneWriter.shortage(ime, true) else ime.getString(when {
                     end == Rewriter.End.TooLong -> R.string.grammar_shorter
                     extra == null -> R.string.grammar_model_failed
@@ -344,6 +389,8 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
     fun leave() {
         marks.clear()
         stopReview()
+        reviewTrace?.event("review closed",mapOf("remaining" to issues.size.toLong()))
+        reviewTrace=null;lastDrawn=null
         spellingId++; spelling = false; unspelled = false
         always = null
         draft = null
@@ -376,12 +423,17 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
             unspelled = own == null
             issues = combine(rules, own.orEmpty().filterNot { PersonalFixes.plain(it.original) in kept })
             if (now == saved && GrammarSettings.automatic(ime)) issues = combine(issues, additions)
+            reviewTrace=WritingTrace.begin(ime,WritingTrace.Trigger.ManualReview,mapOf("issues" to issues.size.toLong()))
         }
+    }
+    fun actuallyDrawn(one:Issue){
+        if(ime.engine.measureField()&&one===current&&one!==lastDrawn){lastDrawn=one;reviewTrace?.event("first issue draw",mapOf("source_${one.by.name}" to 1L))}
     }
     fun next() { if (issues.isNotEmpty()) index = (index + 1) % issues.size }
     /** Not an issue here. A spelling left alone once is left alone everywhere in this field. */
     fun ignore() {
         val one = current ?: return
+        reviewTrace?.event("ignored",mapOf("source_${one.by.name}" to 1L))
         ignored = ignored + one
         issues = issues - one
         if (one.by == By.Words || one.by == By.Context || one.spells) {
@@ -553,7 +605,8 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         val one = current ?: return
         stopReview()
         always = null
-        if (!put(one, false)) return
+        if (!put(one, false)) {reviewTrace?.event("apply unavailable");return}
+        reviewTrace?.event("applied",mapOf("source_${one.by.name}" to 1L,"verifiedEdits" to 1L))
         undo.addLast(listOf(reversed(one)))
         recheck(one.start)
         state = State.Applied
@@ -569,6 +622,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         val done = ArrayList<Issue>()
         for (one in all) {
             if (!put(one, done.isNotEmpty())) break
+            reviewTrace?.event("applied in group",mapOf("source_${one.by.name}" to 1L,"verifiedEdits" to 1L))
             done += reversed(one)
         }
         // After a change from outside nothing is left to undo safely.
@@ -583,7 +637,7 @@ internal class GrammarReview(private val ime: HexKeyboard, private val host: Vie
         stopReview()
         always = null
         for ((made, one) in step.asReversed().withIndex()) {
-            if (put(one, made > 0)) continue
+            if (put(one, made > 0)) {reviewTrace?.event("undo verified",mapOf("source_${one.by.name}" to 1L,"verifiedEdits" to 1L));continue}
             // What the app refused can still be tried again.
             if (draft != null) { undo.addLast(step.dropLast(made)); recheck(0) }
             return

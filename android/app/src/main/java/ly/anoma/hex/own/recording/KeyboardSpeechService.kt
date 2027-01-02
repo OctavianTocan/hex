@@ -134,7 +134,7 @@ class KeyboardSpeechService:Service(){
     internal fun level(level:Float){window?.view?.level(level)}
     internal fun keep(text:String,raw:String,options:SpeechOptions):Boolean{
         if(!running||text.isBlank())return false
-        waiting.addLast(Completion(text,raw,options));refresh();return true
+        waiting.addLast(Completion(text,raw,options.copy(measurement=null)));refresh();return true
     }
     private fun showNext(){
         val completion=waiting.removeFirstOrNull()?:return

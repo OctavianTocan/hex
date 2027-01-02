@@ -23,6 +23,24 @@ internal enum class AnywhereAction(val title:Int,val icon:Int) {
 /** Appearance is kept, but the overlay itself never starts from a stored preference. */
 internal class AnywhereLook(private val context:Context) {
     private val saved=context.getSharedPreferences(FILE,Context.MODE_PRIVATE)
+    var menuStyle:AnywhereMenuStyle
+        get()=AnywhereMenuStyle.entries.firstOrNull{it.name==saved.getString("menuStyle",null)}?:AnywhereMenuStyle.Bloom
+        set(value){saved.edit().putString("menuStyle",value.name).apply()}
+    var motionStyle:AnywhereMotionStyle
+        get()=AnywhereMotionStyle.entries.firstOrNull{it.name==saved.getString("motionStyle",null)}?:AnywhereMotionStyle.Expressive
+        set(value){saved.edit().putString("motionStyle",value.name).apply()}
+    var closeMotion:AnywhereMotionOverride
+        get()=AnywhereMotionOverride.entries.firstOrNull{it.name==saved.getString("closeMotion",null)}?:AnywhereMotionOverride.Follow
+        set(value){saved.edit().putString("closeMotion",value.name).apply()}
+    var selectMotion:AnywhereMotionOverride
+        get()=AnywhereMotionOverride.entries.firstOrNull{it.name==saved.getString("selectMotion",null)}?:AnywhereMotionOverride.Follow
+        set(value){saved.edit().putString("selectMotion",value.name).apply()}
+    var morphStyle:AnywhereMorphStyle
+        get()=AnywhereMorphStyle.entries.firstOrNull{it.name==saved.getString("morphStyle",null)}?:AnywhereMorphStyle.Follow
+        set(value){saved.edit().putString("morphStyle",value.name).apply()}
+    var holdStyle:AnywhereHoldStyle
+        get()=AnywhereHoldStyle.entries.firstOrNull{it.name==saved.getString("holdStyle",null)}?:AnywhereHoldStyle.Move
+        set(value){saved.edit().putString("holdStyle",value.name).apply()}
     var size:Int
         get()=saved.getInt("size",DEFAULT).coerceIn(SIZE)
         set(value){saved.edit().putInt("size",value.coerceIn(SIZE)).apply()}

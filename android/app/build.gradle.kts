@@ -276,6 +276,10 @@ val previewChannel = providers.gradleProperty("hexPreviewChannel").orNull
     ?: "https://raw.githubusercontent.com/anomalyco/hex/android-preview/latest.json"
 // Send feedback's Bellhop report key (gradle.properties, or -PhexFeedbackKey=…): publishable, it can only send feedback
 // to Hex's inbox, and kept out of the source so it can be rotated. Empty: the build has no Send feedback.
+// Temporary annotation sharing is absent in normal builds until the exact
+// reviewed owned endpoint is available. Never embed a private upload key.
+val annotationShareOrigin=providers.gradleProperty("ownAnnotationShareOrigin").orNull.orEmpty()
+check(annotationShareOrigin.isEmpty()||annotationShareOrigin=="https://159-195-246-182.sslip.io/annotation-share/"){"Use the exact reviewed own annotation share endpoint."}
 val feedbackKey = providers.gradleProperty("hexFeedbackKey").orNull?.trim().orEmpty()
 check(feedbackKey.isEmpty() || Regex("bh_pub_[0-9a-f]{64}").matches(feedbackKey)) { "hexFeedbackKey must be a Bellhop report key (bh_pub_…)" }
 
@@ -295,6 +299,7 @@ android {
         buildConfigField("String", "FEEDBACK_KEY", "\"$feedbackKey\"")
         // Labs › Diagnostics: Hex Preview and debug builds (below), never the Play release.
         buildConfigField("boolean", "DIAGNOSTICS", "false")
+        buildConfigField("String","ANNOTATION_SHARE_ORIGIN","\"\"")
         buildConfigField("boolean", "EARS", "${providers.gradleProperty("ownEars").isPresent}")
         buildConfigField("boolean", "OWN_FEATURE_STARTER", "${ownFeatureStarter.get()}")
         buildConfigField("boolean", "OWN_LEAN_DATA", "${ownLeanData.get()}")
@@ -356,6 +361,7 @@ android {
             matchingFallbacks += "release"
             buildConfigField("String", "APP_TITLE", "\"$forkName\"")
             resValue("string", "own_update_server", providers.gradleProperty("ownServer").orNull ?: "https://localhost/")
+            buildConfigField("String","ANNOTATION_SHARE_ORIGIN","\"$annotationShareOrigin\"")
         }
     }
     sourceSets["debug"].java.srcDir("src/play/java")

@@ -40,6 +40,10 @@ internal class AnnotateLook(context: Context) {
     var microphone: Boolean
         get() = saved.getBoolean("microphone",true)
         set(value) { saved.edit().putBoolean("microphone",value).apply() }
+    /** Optional actual screen video uses the same explicit projection session. */
+    var video:Boolean
+        get()=saved.getBoolean("video",false)
+        set(value){saved.edit().putBoolean("video",value).apply()}
     var subtitles: Boolean
         get() = saved.getBoolean("subtitles",false)
         set(value) { saved.edit().putBoolean("subtitles",value).apply() }

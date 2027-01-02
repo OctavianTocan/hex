@@ -156,6 +156,7 @@
     <string name="need_touch">Activa los sonidos táctiles en los ajustes de sonido de Android.</string>
     <string name="need_vibrator">Este teléfono no tiene motor de vibración.</string>
     <string name="need_volume">Sube el volumen del teléfono y sal del modo silencio para escuchar las vistas previas.</string>
+    <string name="layout_literal_no_model">Solo teclas y letras con tilde o diacríticos. Aún no hay modelo de escritura para sugerencias, correcciones o deslizamiento.</string>
     <string name="no_prediction_layout">Las predicciones no están disponibles en esta distribución. Se conserva tu elección.</string>
     <string name="notice_bar">Subrayar palabras corregidas</string>
     <string name="notice_bar_note">Subraya brevemente las correcciones en campos compatibles. Pulsa Retroceso para deshacer.</string>

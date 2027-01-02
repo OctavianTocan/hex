@@ -36,7 +36,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     data class Actions(val mic: () -> Unit, val cancel: () -> Unit, val finish: () -> Unit, val touch: (View, MotionEvent, Boolean) -> Boolean,
                        val canMove: () -> Boolean, val reset: () -> Unit, val nudge: (Int, Int) -> Unit,
                        val canFinish: () -> Boolean, val finishChange: () -> Unit,
-                       val canCollapse: () -> Boolean, val collapse: () -> Unit, val chooseResult:(()->Unit)?=null)
+                       val canCollapse: () -> Boolean, val collapse: () -> Unit, val chooseResult:(()->Unit)?=null,val retainMic:()->Boolean={false})
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private val scope = DotScopeView(context)
     private val look = KeyLook(context)
@@ -45,6 +45,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
     private var size = -1; private var opacity = -1; private var phase = SpeechPhase.Idle
     private var railHeight = -1; private var railText = -1; private var railShape: FloatingRailShape? = null
     private var resultMode = false
+    private var retainedMic=false
     private var wordsLook:CompactWordsLook?=null
     private var controlShape:FloatingControlShape?=null
     private var palette:List<Int> = emptyList()
@@ -79,8 +80,37 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         setPadding(dp(3), 0, dp(3), 0)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
     }
+    private val holdCue=TextView(context).apply{
+        useInter(600);textSize=13f;gravity=Gravity.CENTER;maxLines=2;includeFontPadding=false
+        setPadding(dp(3),0,dp(3),0);visibility=View.GONE;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
     private val well = FrameLayout(context).apply {
         addView(label, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER_VERTICAL))
+        addView(holdCue, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+    }
+    fun heldCue(message:Int?,cancel:Boolean=false){
+        val shown=message!=null&&phase!=SpeechPhase.Idle&&!resultMode
+        if(shown){holdCue.setText(checkNotNull(message));holdCue.setTextColor(color(if(cancel)R.color.recording else R.color.ink))}
+        holdCue.visibility=if(shown)View.VISIBLE else View.GONE;label.visibility=if(shown)View.INVISIBLE else View.VISIBLE
+    }
+    /** The root retains the original opt-in mic stream while its *one* face
+     * morphs from mic to recording controls. No extra overlay or hidden
+     * hit target; active ordinary taps still use the real controls below. */
+    override fun dispatchTouchEvent(event:MotionEvent):Boolean {
+        val act=actions
+        if(act!=null&&event.actionMasked==MotionEvent.ACTION_DOWN&&phase==SpeechPhase.Idle&&act.retainMic()){
+            retainedMic=act.touch(mic,event,true)
+            if(retainedMic){idleVisual.engage();return true}
+        }
+        if(act!=null&&retainedMic){
+            act.touch(mic,event,true)
+            if(event.actionMasked in setOf(MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_POINTER_UP)){
+                retainedMic=false;if(phase==SpeechPhase.Idle)idleVisual.release()
+            }
+            return true
+        }
+        return super.dispatchTouchEvent(event)
     }
     private val active = LinearLayout(context).apply {
         layoutDirection = View.LAYOUT_DIRECTION_LTR; gravity = Gravity.CENTER_VERTICAL
@@ -163,6 +193,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         val opening = phase == SpeechPhase.Idle && next != SpeechPhase.Idle || next == SpeechPhase.Opening
         if (opening || next == SpeechPhase.Idle) { scope.animate().cancel(); scope.clear(); label.animate().cancel();label.alpha=1f;label.translationY=0f;label.text = ""; scope.alpha = 1f }
         phase = next
+        if(next==SpeechPhase.Idle||next==SpeechPhase.Transcribing)heldCue(null)
         val idle = next == SpeechPhase.Idle
         if(switched){if(idle&&isAttachedToWindow)idleVisual.appear(initial=false)else if(!idle)idleVisual.leave()}
         mic.visibility = if (idle) View.VISIBLE else View.GONE
@@ -186,7 +217,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
 
     /** Completed detached speech is not an editable field: no microphone, no moving scene and no automatic copy. */
     fun result(words:String, caption:String, choices:Boolean) {
-        resultMode=true;idleVisual.leave();retireFinishHold?.invoke();scope.animate().cancel();scope.clear();scope.alpha=0f
+        resultMode=true;heldCue(null);idleVisual.leave();retireFinishHold?.invoke();scope.animate().cancel();scope.clear();scope.alpha=0f
         mic.visibility=View.GONE;activeSurface.visibility=View.VISIBLE;activeSurface.alpha=1f
         layControls();finishIcon.processing(false);finishIcon.show(R.drawable.ic_copy)
         done.isEnabled=true;done.alpha=1f;done.contentDescription=context.getString(R.string.anywhere_copy)
@@ -222,6 +253,7 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
         }else if(phase!=SpeechPhase.Idle)clear()
     }
     fun clear() {
+        retainedMic=false;heldCue(null)
         retireFinishHold?.invoke(); cancel.isPressed = false
         status(SpeechPhase.Idle, animate = false); mic.animate().cancel(); activeSurface.animate().cancel()
         mic.alpha = 1f; activeSurface.alpha = 1f

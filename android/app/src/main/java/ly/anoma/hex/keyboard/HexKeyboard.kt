@@ -205,6 +205,7 @@ class HexKeyboard : InputMethodService() {
         if (key == TypingPreferences.LETTER_SPACES) engine.letterSpacesChanged()
         if (key == TypingPreferences.SHIFTED_WORDS) engine.shiftedWordsChanged()
         if (key == TypingPreferences.HEX_KEY_LEFT) view?.hexKeySideChanged()
+        if (key == TypingPreferences.CURSOR_NUB) view?.cursorNubChanged()
         if (key == TypingPreferences.USE_IMPORTED_WORDS || key == TypingPreferences.IMPORTED_WORDS) engine.personalWordsChanged()
         if (key == TypingPreferences.CLIPBOARD_HISTORY) clips.sync()
         if (key == TypingPreferences.OFFER_COPIED || key == TypingPreferences.CLIPBOARD_HISTORY ||
@@ -924,28 +925,32 @@ class HexKeyboard : InputMethodService() {
         val selected=if(processed==true)take.result else take.original
         postReview.retire();ly.anoma.hex.own.AnywhereLink.panel(postReview,false)
         view?.closeMenu()
-        if(processed==null){capture.postReview(false);giveBack();return}
+        if(processed==null){take.options.measurement?.event("post-processing review canceled");capture.postReview(false);giveBack();return}
         if(!valid||selected==null){if(!capture.keepReview(take.original,take.raw,take.options)&&(!take.anywhere||!AnywhereService.recover(take.original,take.raw)))recovery.keep(take.original,take.raw,take.options,take.app);capture.postReview(false);return}
         val options=if(processed)take.options.copy(mayLearn=false,learnFixes=false)else take.options
         deliverSpeech(selected,take.raw,options,take.owner,allowVoiceEdits=false,recoveryText=take.original,recordHistory=!processed,fromAnywhere=take.anywhere)
         capture.postReview(false)
     }
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
-        if(offerPostReview(text,heard,options,spokenIn))return
+        if(offerPostReview(text,heard,options,spokenIn)){options.measurement?.event("awaiting explicit post-processing review");return}
         deliverSpeech(text,heard,options,spokenIn,allowVoiceEdits=options.postPlan==null)
     }
     private fun deliverSpeech(text: String,heard:String,options:SpeechOptions,spokenIn:Int,allowVoiceEdits:Boolean=true,recoveryText:String=text,recordHistory:Boolean=true,fromAnywhere:Boolean=options.anywhereOrigin) {
-        fun keep(what:String,raw:String){if(!capture.keepReview(what,raw,options)&&(!fromAnywhere||!AnywhereService.recover(what,raw)))recovery.keep(what,raw,options,field.appOf(spokenIn))}
+        fun keep(what:String,raw:String){
+            val safeOptions=options.copy(measurement=null)
+            if(capture.keepReview(what,raw,safeOptions)||fromAnywhere&&AnywhereService.recover(what,raw))options.measurement?.event("retained for explicit recovery")
+            else {recovery.keep(what,raw,safeOptions,field.appOf(spokenIn));options.measurement?.event("local recovery requested")}
+        }
         val voice=allowVoiceEdits&&editsByVoice(options)
         val outcome = delivery.finish(spokenIn,
             accepts = { !engine.exerciseField && field.takes(spokenIn, currentInputConnection != null, engine.secure) },
             retirePreview = { !editorPreview.uncertainSpeech && (!editorPreview.active || editorPreview.clear()) },
             recover = { keep(recoveryText,heard) },
             insert = {
-                voice &&
-                    voiceEdit.take(text, lost = { keep(it,it) }) { insertSpoken(it,it,options,fromAnywhere=fromAnywhere) } || insertSpoken(text, heard, options,recoveryText,recordHistory,fromAnywhere)
+                val command=voice&&voiceEdit.take(text, lost = { keep(it,it) }) { insertSpoken(it,it,options,fromAnywhere=fromAnywhere) }
+                if(command){options.measurement?.event("voice edit dispatched");true}else insertSpoken(text, heard, options,recoveryText,recordHistory,fromAnywhere)
             })
-        if (outcome == SpeechDelivery.Result.Deferred) return
+        if (outcome == SpeechDelivery.Result.Deferred) {options.measurement?.event("delivery deferred");return}
         if (outcome == SpeechDelivery.Result.Inserted && !capture.hasNewerRecording) {
             view?.settle(if (voice) voiceEdit.live(text) else text)
             bar?.completed() ?: view?.completed()
@@ -999,7 +1004,10 @@ class HexKeyboard : InputMethodService() {
 
     private fun insertSpoken(text: String, heard: String, options: SpeechOptions,recoveryText:String=text,recordHistory:Boolean=true,fromAnywhere:Boolean=false): Boolean {
         if (editorPreview.active && !editorPreview.clear()) {
-            if(!capture.keepReview(recoveryText,heard,options)&&(!fromAnywhere||!AnywhereService.recover(recoveryText,heard)))recovery.keep(recoveryText,heard,options,currentInputEditorInfo?.packageName)
+            val safeOptions=options.copy(measurement=null)
+            options.measurement?.event("preview retirement refused")
+            if(capture.keepReview(recoveryText,heard,safeOptions)||fromAnywhere&&AnywhereService.recover(recoveryText,heard))options.measurement?.event("retained for explicit recovery")
+            else {recovery.keep(recoveryText,heard,safeOptions,currentInputEditorInfo?.packageName);options.measurement?.event("local recovery requested")}
             return false
         }
         // Read now, so a toggle or text changed while it transcribed applies to this dictation. Hex's own
@@ -1013,10 +1021,13 @@ class HexKeyboard : InputMethodService() {
         if (recordHistory&&feedback.clipboardHistory && engine.learnsTyping && !engine.secure && !PrivateTyping.on(this)) SaidLately.said(address ?: text)
         val inserted = if (address != null) engine.typeAddress(address)
         else engine.insertDictation(signed ?: text, if (options.translate) "en" else options.spoken.code, signed != null,
-            heard, options.learnFixes && preferences.learnFixes && !options.translate)
+            heard, options.learnFixes && preferences.learnFixes && !options.translate, options.measurement)
         if (!inserted) {
+            options.measurement?.event("editor refused")
             android.widget.Toast.makeText(this, R.string.speech_edit_refused, android.widget.Toast.LENGTH_SHORT).show()
-            if(!capture.keepReview(recoveryText,heard,options)&&(!fromAnywhere||!AnywhereService.recover(recoveryText,heard)))recovery.keep(recoveryText, heard, options, currentInputEditorInfo?.packageName)
+            val safeOptions=options.copy(measurement=null)
+            if(capture.keepReview(recoveryText,heard,safeOptions)||fromAnywhere&&AnywhereService.recover(recoveryText,heard))options.measurement?.event("retained for explicit recovery")
+            else {recovery.keep(recoveryText,heard,safeOptions,currentInputEditorInfo?.packageName);options.measurement?.event("local recovery requested")}
         }
         return inserted
     }

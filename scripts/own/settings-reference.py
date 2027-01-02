@@ -56,7 +56,7 @@ def number(text):
     owner, name = text.split('.')
     for source in files.values():
         for start in re.finditer(r'(?:object|class) ' + owner + r'\b', source):
-            found = re.search(r'val ' + name + r'(?:: \w+)? = ([\w.\-]+)', source[start.start():])
+            found = re.search(r'val ' + name + r'(?::\s*\w+)?\s*=\s*([\w.\-]+)', source[start.start():])
             if found: return number(found[1].removesuffix('L'))
     sys.exit('No constant ' + text)
 
@@ -65,7 +65,7 @@ def takes(text):
     """What a value may be, in words, and its names in the order they are stored."""
     if (m := re.match(r'(percent|millis)\((.*)\)$', text)):
         low, high = number(m[2]); return f'{low} to {high} ' + ('percent' if m[1] == 'percent' else 'milliseconds'), None
-    if (m := re.match(r'Takes\.Number\((.*), "(.*)"\)$', text)):
+    if (m := re.match(r'Takes\.Number\((.*),\s*"(.*)"\)$', text)):
         low, high = number(m[1]); return f'{low} to {high}' + (' ' + m[2] if m[2] else ''), None
     if (m := re.match(r'(?:named|numbered)<(\w+)>\(\)$', text)): return None, names(m[1])
     if (m := re.match(r'options\((.*)\)$', text)): return None, [t.strip('"') for t in split(m[1])]

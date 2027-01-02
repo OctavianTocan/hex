@@ -19,13 +19,13 @@ assert 'movable(mic, true)' in surface and 'movable(well, false)' in surface and
 assert 'setOnTouchListener { view, event ->' in surface and 'val consumed=act.touch(view,event,micBody)' in surface and 'consumed&&micBody&&phase==SpeechPhase.Idle&&event.actionMasked==MotionEvent.ACTION_DOWN' in surface and 'touch = ::moveBody' in view and 'if (!owns()) { cancelGesture(); return false }' in view
 assert 'FloatingLook.holdWait(ViewConfiguration.getLongPressTimeout().toLong())' in view and 'host.postDelayed(hold, wait)' in view and 'if (crossed) tap = false' in place and 'wait <= 300L && at - downAt >= minOf(90L, wait)' in place
 assert 'ACTION_POINTER_DOWN -> { cancelGesture(); position() }' in view and 'ACTION_CANCEL -> { cancelGesture(); position() }' in view
-assert 'is FloatingDrag.Release.Save -> if (owns()) { savePosition(FloatingPosition(release.anchor, fullScreen = true)); position() }' in view and 'if (switched) cancelGesture()' in view
+assert 'is FloatingDrag.Release.Save -> if (owns()) { savePosition(FloatingPosition(release.anchor, fullScreen = true)); position() }' in view and 'if(switched&&!(phase==SpeechPhase.Idle&&next!=SpeechPhase.Idle&&voiceHold.inFlight))cancelGesture()' in view and 'if(next==SpeechPhase.Transcribing&&voiceHold.inFlight)cancelGesture()' in view
 assert 'FloatingDrag.Release.Tap -> if (micBody && owns() && phase == SpeechPhase.Idle) view.performClick()' in view and 'if (start != null && !held && tap) Release.Tap' in place
 assert 'area = null; actualBox = null' in view and 'host.removeCallbacks(hold)' in view and 'ViewCompat.addAccessibilityAction' in surface and 'act.reset()' in surface
 assert 'putInt("x", value.anchor.x.coerceIn(0, 1000))' in moves and 'putInt("y", value.anchor.y.coerceIn(0, 1000))' in moves
 assert 'floatingLayout.getBoolean("screenAnchor", false)' in moves and 'putBoolean("screenAnchor", value.fullScreen)' in moves
 assert 'moves.floatingPosition = FloatingPosition.DEFAULT' in view and 'FloatingPosition.DEFAULT' in preview
-assert 'if (owns() && phase == SpeechPhase.Idle) ime.beginSpeech()' in view and view.count('ime.beginSpeech()') == 1
+assert 'if (owns() && phase == SpeechPhase.Idle) ime.beginSpeech()' in view and view.count('ime.beginSpeech()') == 2 and 'if(!owns()||phase!=SpeechPhase.Idle){voiceHold.started(false);return}' in view and 'voiceHold.started(ime.beginSpeech())' in view
 assert 'getChildAt(0).alpha = alpha' in surface and 'rail.background.alpha' in surface
 assert 'pill.floatingOpacity(if (placement != null) moves.floatingOpacity else 100)' in collapsed and 'background?.alpha' in pill
 assert 'FloatingSurface(context, FloatingSurface.Actions(' in view and 'FloatingSurface(it)' in preview and 'check(actions == null)' in surface and 'scope.between(this, (cancel as ViewGroup).getChildAt(0), (done as ViewGroup).getChildAt(0))' in surface

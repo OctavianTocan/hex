@@ -62,6 +62,7 @@ import kotlinx.coroutines.delay
 import ly.anoma.hex.Card
 import ly.anoma.hex.Entry
 import ly.anoma.hex.Fold
+import ly.anoma.hex.ChoiceRow
 import ly.anoma.hex.Label
 import ly.anoma.hex.R
 import ly.anoma.hex.Rule
@@ -421,7 +422,24 @@ internal fun FloatingAppearancePage() {
         Label(stringResource(R.string.floating_opacity_detail), size = 13, muted = true, mod = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
     }
     }
+    FloatingGestureControls()
     CompactWordsControls(moves,compactWords,moves.liveWords){compactWords=it}
+}
+
+/** Actual interactive sample of both hold-record interactions, never a live
+ * editor, permission request or capture. Also reachable from Anywhere. */
+@Composable internal fun FloatingGestureControls(){
+    val context=LocalContext.current;val moves=Moves.of(context)
+    var style by remember{mutableStateOf(moves.floatingStartGesture)}
+    var outcome by remember{mutableStateOf<Int?>(null)}
+    val preview=remember(context){ly.anoma.hex.keyboard.FloatingGesturePreviewHost(context){outcome=it}}
+    Fold(R.string.floating_start_gesture,stringResource(R.string.floating_gesture_preview_note)){
+        Card{
+            AndroidView(factory={preview},update={it.refresh(style)},modifier=Modifier.fillMaxWidth().height(116.dp))
+            Label(stringResource(outcome?:R.string.floating_gesture_preview_note),size=13,muted=true,mod=Modifier.padding(12.dp))
+            FloatingStartGesture.entries.forEach{item->Rule();ChoiceRow(stringResource(item.title),stringResource(item.note),selected=style==item,factory=item==FloatingStartGesture.Move){style=item;moves.floatingStartGesture=item;outcome=null;preview.refresh(item)}}
+        }
+    }
 }
 
 /** Actual shared style values. Both settings entry points edit the same saved choices. */

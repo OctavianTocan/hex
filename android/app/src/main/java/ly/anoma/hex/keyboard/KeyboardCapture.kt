@@ -155,13 +155,13 @@ internal class KeyboardCapture(ime:HexKeyboard){
     fun keepReview(original:String,raw:String,options:SpeechOptions):Boolean{
         val foreground=service?:return false
         // Publish the retained result first; the service cannot retire between abandoning review and keeping text.
-        if(!foreground.keep(original,raw,options.copy(postPlan=null,mayLearn=false,learnFixes=false)))return false
+        if(!foreground.keep(original,raw,options.copy(postPlan=null,mayLearn=false,learnFixes=false,measurement=null)))return false
         reviewPending=false;foreground.refresh();return true
     }
     fun serviceEnded(foreground:KeyboardSpeechService){
         if(service!==foreground)return
         service=null;reviewPending=false
-        if(hasNewerRecording){pending=null;takes.clear();actual.cancel()
+        if(hasNewerRecording){pending=null;takes.clear();actual.cancel(interrupted=true)
             Toast.makeText(context,R.string.keyboard_continuation_stopped,Toast.LENGTH_LONG).show()}
         KeyboardCaptureLink.release(this)
         if(destroyed)closeActual()
@@ -186,11 +186,14 @@ internal class KeyboardCapture(ime:HexKeyboard){
     }
     private fun level(value:Float){lastLevel=value;if(shown&&valid(latest()))owner.get()?.speechLevel(value);service?.level(value)}
     private fun delivered(text:String,raw:String,options:SpeechOptions,field:Int){
-        val take=takes[options.keyboardTakeId]?:return
+        val take=takes[options.keyboardTakeId]?:run{options.measurement?.event("delivery original unavailable");return}
         val ime=owner.get()
         // Valid hidden field may receive the explicit Finish, but an optional rewrite must be reviewed visibly.
         if(valid(take,ime)&&(shown&&ime?.isInputViewShown==true||options.postPlan==null))ime?.speechDelivered(text,raw,options,field)
-        else service?.keep(text,raw,options.copy(mayLearn=false,learnFixes=false))
+        else {
+            val kept=service?.keep(text,raw,options.copy(mayLearn=false,learnFixes=false,measurement=null))==true
+            options.measurement?.event(if(kept)"retained for explicit recovery" else "recovery unavailable")
+        }
         takes.remove(take.id)
     }
 }

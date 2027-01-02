@@ -56,11 +56,17 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     private val wide by draftModel
 
-    private fun local(text: String, token: String, limit: Int, level: Int, swears: Boolean): String? {
-        val choices = conversation?.alternatives(text, token, limit).orEmpty()
-        val short = conversation?.suggest(gate, text.takeLast(280), token, limit, level, swears, choices)
-        val ranker = wide ?: return short
-        return ranker.suggest(gate, text, token, limit, level, swears, short, choices)
+    private fun local(text: String, token: String, limit: Int, level: Int, swears: Boolean,current:()->Boolean={true},probe:PhraseProbe?=null): String? {
+        if(!current()){probe?.note(PhraseProbe.Step.Cancelled);return null}
+        val model=conversation
+        if(model==null)probe?.note(PhraseProbe.Step.ConversationUnavailable)
+        val choices = model?.alternatives(text, token, limit).orEmpty()
+        probe?.note(PhraseProbe.Step.ConversationCandidates,choices.size)
+        if(!current()){probe?.note(PhraseProbe.Step.Cancelled);return null}
+        val short = model?.suggest(gate, text.takeLast(280), token, limit, level, swears, choices,current,probe)
+        if(!current()){probe?.note(PhraseProbe.Step.Cancelled);return null}
+        val ranker = wide ?: run{probe?.note(PhraseProbe.Step.ContextUnavailable);return short}
+        return ranker.suggest(gate, text, token, limit, level, swears, short, choices,current,probe)
     }
 
     private val firstWords by lazy {
@@ -69,31 +75,35 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         }.getOrNull()
     }
 
-    fun suffix(before: String, typed: String, limit: Int, threshold: Int, swears: Boolean, carry: String?): String? {
+    fun suffix(before: String, typed: String, limit: Int, threshold: Int, swears: Boolean, carry: String?,current:()->Boolean={true},probe:PhraseProbe?=null): String? {
+        if(!current()){probe?.note(PhraseProbe.Step.Cancelled);return null}
         // Keep a visible prediction steady while the next letter agrees. Recheck all safety
         // rules on the worker, including changes to the dictionary and adjacent words.
         if (carry != null && carry.startsWith(typed, ignoreCase = true) && carry.length - typed.length >= 4) {
             val words = carry.lowercase().replace('’', '\'').split(' ')
-            gate.validate(before, words, swears, allowSingle = true)?.let { return it.drop(typed.length) }
+            gate.validate(before, words, swears, allowSingle = true)?.let { probe?.note(PhraseProbe.Step.CarryAccepted);return it.drop(typed.length) }
         }
         if (before.isBlank() || before.endsWith('\n') || before.trimEnd().lastOrNull() in listOf('.', '!', '?')) {
             val short = firstWords?.complete(gate, before, typed, threshold, swears)
             // The first-word tables are strongest at a cold start. A previous sentence
             // gives the context model a reason to choose a different continuation.
-            if (before.isBlank() && short != null) return short
-            val ranker = wide ?: return short
-            return ranker.suggest(gate, before, typed, limit, threshold, swears, short)
+            if (before.isBlank() && short != null) {probe?.note(PhraseProbe.Step.FirstWordsAccepted);return short}
+            val ranker = wide ?: run{probe?.note(PhraseProbe.Step.ContextUnavailable);return short}
+            return ranker.suggest(gate, before, typed, limit, threshold, swears, short,current=current,probe=probe)
         }
-        return local(before, typed, limit, threshold, swears)
+        return local(before, typed, limit, threshold, swears,current,probe)
     }
 
     /** There is no single good opener after every sentence. Use the preceding draft. */
-    fun opening(text: String, limit: Int, level: Int, swears: Boolean): String? =
-        wide?.suggest(gate, text, "", limit, level, swears, null)
+    fun opening(text: String, limit: Int, level: Int, swears: Boolean,current:()->Boolean={true},probe:PhraseProbe?=null): String? =
+        wide?.suggest(gate, text, "", limit, level, swears, null,current=current,probe=probe)
 
     @Volatile private var heard: Heard? = null
-    private class Request(val text: String, val prompt: String, val general: Boolean) {
+    private class Request(val text: String, val prompt: String, val general: Boolean,val trace:NextWordTrace?) {
         val started = System.nanoTime()
+        private val modelTerminal=AtomicBoolean()
+        fun elapsedMs()=(System.nanoTime()-started)/1_000_000L
+        fun finish(reason:String,language:String){if(modelTerminal.compareAndSet(false,true))trace?.stage("request",reason,language,elapsedMs(),mapOf("requestMs" to elapsedMs()))}
         var delivered = false
         var deepReady = false
         @Volatile var quick: FloatArray? = null
@@ -104,6 +114,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     /** Called even when the next field happens to have exactly the same text. */
     @Synchronized fun forget() {
         if (draftModel.isInitialized()) wide?.forget()
+        asked?.finish("field retired",model.language)
         if (asked != null) Language.words.discardContext()
         asked = null
         heard = null
@@ -151,69 +162,95 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     /** [text] now stands before the cursor and [previous] is its last word. [ready] is called, on another thread, once what
      * comes next is known, unless it already was or the text went on meanwhile. */
-    @Synchronized fun follow(text: String, previous: Int, settings: PredictionSettings? = null, ready: () -> Unit) {
+    @Synchronized fun follow(text: String, previous: Int, trace:NextWordTrace? = null, ready: () -> Unit) {
         val said = text.trimEnd()
-        if (previous < 0 || said.isEmpty()) { forget(); return }
+        if (previous < 0 || said.isEmpty()) { trace?.stage("request","context ineligible",model.language);forget(); return }
         val general = useDownload(context) && model.language in KNOWN && Language.words.here(context)
-        if (said == asked?.text && asked?.general == general) return
-        // What it knew was about another text.
-        val request = Request(said, PredictionWindow.next(asked?.prompt, said), general)
+        if (said == asked?.text && asked?.general == general) {trace?.stage("request","existing context reused",model.language);return}
+        // What it knew was about another text. End the old model episode even
+        // if its worker has not started yet; late stage metrics remain literal.
+        asked?.finish("superseded",model.language)
+        val request = Request(said, PredictionWindow.next(asked?.prompt, said), general,trace)
         asked = request; heard = null; published = null
-        if (net == null && !general) return
-        val measurement = if (settings != null) KeyboardStats.consent else null
-        val sent = if (measurement == null) 0L else KeyboardStats.now()
+        if (net == null && !general) {request.finish("no optional ranker",model.language);return}
+        val sent = System.nanoTime()
+        trace?.stage("request","queued",model.language,details=mapOf("downloadEligible" to if(general)1L else 0L,"requestMs" to trace.elapsed(),"budgetMs" to SOON/1_000_000L))
+        fun current()=asked===request
+        fun skipped(stage:String){trace?.stage("request",stage,model.language,details=mapOf("requestMs" to request.elapsedMs()));request.finish("superseded",model.language)}
         worker.execute {
-            if (asked !== request) return@execute
+            if (!current()) {skipped("superseded before local worker");return@execute}
+            var handedOff=false
             Crashes.guard("sentence", Unit) {
-                val started = if (measurement == null) 0L else KeyboardStats.now()
+                val started = System.nanoTime()
                 val near = net?.let { quick(it, said) }
-                if (measurement != null && net != null) KeyboardStats.event(measurement, "Next word", "Built-in",
-                    if (near != null) "ranked" else "miss", KeyboardStats.now() - started, model.language,
-                    settings = settings, details = mapOf("queueMs" to started - sent))
+                if (net != null) trace?.stage("Built-in",if(!current())"superseded after compute" else if(near!=null)"ranked" else "miss", model.language,
+                    (System.nanoTime()-started)/1_000_000L,details=mapOf("queueMs" to (started-sent)/1_000_000L,"requestMs" to request.elapsedMs()))
+                if(!current()){skipped("superseded after local rank");return@guard}
                 request.quick = near
-                // The strip changes once, not twice, while the language model keeps up.
+                // Wait no longer than the original 90ms budget. In particular,
+                // local queue time must not give a new full 90ms to the fallback.
                 if (near != null) {
-                    if (general && keepsUp && Language.words.awake) {
-                        worker.schedule({ tell(request, previous, near, QUICK_SHARE, ready) }, SOON, TimeUnit.NANOSECONDS)
+                    val remaining=(SOON-(System.nanoTime()-request.started)).coerceAtLeast(0L)
+                    if (general && keepsUp && Language.words.awake && remaining>0L) {
+                        worker.schedule({ tell(request, previous, near, QUICK_SHARE, ready) }, remaining, TimeUnit.NANOSECONDS)
                     } else tell(request, previous, near, QUICK_SHARE, ready)
                 }
-                val local = if (general) conversationWords?.let {
+                if(!general){request.finish("local ranker completed",model.language);return@guard}
+                if(!current()){skipped("superseded before context blend");return@guard}
+                val localStarted=System.nanoTime()
+                val local = conversationWords?.let {
                     try { it.read(said).choice("") } finally { it.forget() }
-                } else null
-                if (general) Language.words.run {
-                    if (asked !== request) return@run
-                    val from = System.nanoTime()
-                    val far = if (useDownload(context)) deep(request.prompt) else null
-                    val duration = System.nanoTime() - from
-                    if (asked !== request || !useDownload(context)) return@run
-                    keepsUp = far != null && System.nanoTime() - request.started < SOON
-                    if (measurement != null) KeyboardStats.event(measurement, "Next word", "LFM2.5",
-                        when { far == null -> "miss"; keepsUp -> "ranked"; else -> "ranked late" }, duration / 1_000_000L, model.language,
-                        settings = settings, details = mapOf("totalMs" to KeyboardStats.now() - sent, "computeUs" to duration / 1000L))
-                    request.downloaded = far
-                    val ranked = if (far != null && near != null) FloatArray(far.size) { DEEP * far[it] + (1 - DEEP) * near[it] } else far
-                    if (ranked != null && far != null) {
-                        tell(request, previous, ranked, DEEP_SHARE, ready, WordBlend.rank(model, near, far, local))
-                    } else if (near != null) tell(request, previous, near, QUICK_SHARE, ready)
                 }
+                trace?.stage("h4x context blend",if(local==null)"miss" else "ready",model.language,(System.nanoTime()-localStarted)/1_000_000L,
+                    mapOf("requestMs" to request.elapsedMs()))
+                if(!current()){skipped("superseded after context blend");return@guard}
+                val enqueued=System.nanoTime()
+                Language.words.run {
+                    if(!current()){skipped("superseded before download worker");return@run}
+                    val from=System.nanoTime()
+                    val phases=if(trace!=null)LinkedHashMap<String,Long>()else null
+                    try {
+                        val far=if(useDownload(context))deep(request.prompt,::current,phases)else null
+                        val duration=System.nanoTime()-from
+                        val active=current()&&useDownload(context)
+                        if(active)keepsUp=far!=null&&System.nanoTime()-request.started<SOON
+                        trace?.stage("LFM2.5",when{!current()->"superseded during compute";!active->"disabled";far==null->"miss";keepsUp->"ranked";else->"ranked late"},
+                            model.language,duration/1_000_000L,details=mapOf("queueMs" to (from-enqueued)/1_000_000L,"totalMs" to trace.elapsed(),"requestMs" to request.elapsedMs(),"computeUs" to duration/1000L)+(phases?:emptyMap()))
+                        if(!current()){request.finish("superseded",model.language);return@run}
+                        if(!active){request.finish("disabled",model.language);return@run}
+                        request.downloaded=far
+                        val ranked=if(far!=null&&near!=null)FloatArray(far.size){DEEP*far[it]+(1-DEEP)*near[it]}else far
+                        if(!current()){skipped("superseded before blend rank");return@run}
+                        if(ranked!=null&&far!=null)tell(request,previous,ranked,DEEP_SHARE,ready,WordBlend.rank(model,near,far,local))
+                        else if(near!=null)tell(request,previous,near,QUICK_SHARE,ready)
+                        request.finish(if(far==null)"download ranker miss" else "download ranker completed",model.language)
+                    }finally{request.finish(if(current())"download worker ended" else "superseded",model.language)}
+                }
+                handedOff=true
             }
+            if(!handedOff)request.finish(if(current())"local worker ended" else "superseded",model.language)
         }
     }
 
     private fun tell(request: Request, previous: Int, chances: FloatArray, share: Double, ready: () -> Unit, strip: WordBlend.Ranking? = null) {
-        if (asked !== request) return
+        if (asked !== request) {request.trace?.stage("blend","stale publication rejected",model.language);return}
+        val began=System.nanoTime()
         val result = Heard(previous, chances, best(chances, LIKELIEST, chances.indices), share)
         val offer = if (strip == null) Strip(previous, result.likeliest, WordBlend.Ranking(chances, share, "Built-in"))
             else Strip(previous, best(strip.scores, LIKELIEST, strip.scores.indices), strip,
                 strip.baseline?.scores?.let { best(it, LIKELIEST, it.indices) }.orEmpty())
+        val source=strip?.source?:"Built-in"
         synchronized(this) {
-            if (asked !== request || request.delivered && strip == null) return
+            if (asked !== request || request.delivered && strip == null){request.trace?.stage(source,"publication stale or already delivered",model.language);return}
             if (strip != null || !request.deepReady) heard = result
             if (strip != null) request.deepReady = true
-            if (request.delivered || strip != null && System.nanoTime() - request.started > SOON) return
+            if (request.delivered || strip != null && System.nanoTime() - request.started > SOON){
+                request.trace?.stage(source,"score only; strip unchanged",model.language,(System.nanoTime()-began)/1_000_000L,mapOf("requestMs" to request.elapsedMs()));return
+            }
             published = offer
             request.delivered = true
         }
+        request.trace?.stage(source,"strip rank published",model.language,(System.nanoTime()-began)/1_000_000L,mapOf("requestMs" to request.elapsedMs()))
         ready()
     }
 
@@ -233,7 +270,7 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     /** Only reuse scores for this exact input. Never feed an imagined continuation to learning. */
     fun predict(text: String, limit: Int, threshold: Int, swears: Boolean, choice: Int,
-                current: () -> Boolean, source: (String, Boolean) -> Unit = { _, _ -> }, refused: (String) -> Unit = {}, receive: (String?) -> Unit) {
+                current: () -> Boolean, source: (String, Boolean) -> Unit = { _, _ -> }, refused: (String) -> Unit = {}, probe:PhraseProbe?=null, receive: (String?) -> Unit) {
         if (!current()) return
         val request = asked?.takeIf { it.text == text.trimEnd() }
         val answered = AtomicBoolean()
@@ -248,10 +285,11 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         fun bundled(level: Int): String? {
             if (!pending()) return null
             if (choice != CLASSIC && (wide != null || conversation != null))
-                return local(text, "", limit, level, swears)
+                return local(text, "", limit, level, swears,::pending,probe)
             val confidence = if (choice == 0 && level > 0) level + 1 else level
-            val words = phrases?.predict(text, limit, confidence) ?: return null
-            return gate.validate(text, words, swears)
+            val classic=phrases?:run{probe?.note(PhraseProbe.Step.ClassicUnavailable);return null}
+            val words = classic.predict(text, limit, confidence) ?: run{probe?.note(PhraseProbe.Step.ClassicNoCandidate);return null}
+            return gate.validate(text, words, swears).also{if(it==null)probe?.note(PhraseProbe.Step.ClassicGateRejected)}
         }
         fun deliver(candidate: String?, from: String) {
             if (!pending()) return
@@ -386,14 +424,24 @@ internal class Sentence(private val context: Context, private val net: SentenceN
     @Volatile private var keepsUp = false
 
     /** Word correction needs probabilities everywhere. Ghost text only needs the winner and margin. */
-    private fun deep(prompt: String): FloatArray? {
-        if (!Language.words.ready(context)) return null
-        val projection = projection ?: WordProjection.build(model, Language.words::starts)?.also {
-            projection = it
-        } ?: return null
-        val scores = Language.words.next(context, prompt)
-            ?: if (prompt.length > REACH) Language.words.next(context, PredictionWindow.recent(prompt)) else null
-        return scores?.let(projection::all)
+    private fun deep(prompt:String,current:()->Boolean,phases:MutableMap<String,Long>?):FloatArray? {
+        if(!current())return null
+        val started=System.nanoTime();val warm=Language.words.awake
+        val ready=Language.words.ready(context)
+        phases?.put("readyMs",(System.nanoTime()-started)/1_000_000L);phases?.put("warm",if(warm)1L else 0L)
+        if(!ready||!current())return null
+        val projecting=System.nanoTime()
+        val projection=projection?:WordProjection.build(model,Language.words::starts)?.also{projection=it}?:return null
+        phases?.put("projectionMs",(System.nanoTime()-projecting)/1_000_000L)
+        if(!current())return null
+        val infer=System.nanoTime()
+        var scores=Language.words.next(context,prompt)
+        if(scores==null&&current()&&prompt.length>REACH){phases?.put("retryShorter",1L);scores=Language.words.next(context,PredictionWindow.recent(prompt))}
+        phases?.put("inferenceMs",(System.nanoTime()-infer)/1_000_000L)
+        if(!current())return null
+        val rank=System.nanoTime();val result=scores?.let(projection::all)
+        phases?.put("projectionApplyMs",(System.nanoTime()-rank)/1_000_000L)
+        return result.takeIf{current()}
     }
 
     fun windowSize() = PredictionWindow.DRAFT

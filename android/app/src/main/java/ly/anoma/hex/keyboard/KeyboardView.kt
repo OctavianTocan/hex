@@ -309,7 +309,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (ime.engine.exerciseField) return phrases.clear()
         if (meeting != null && typed.isNotEmpty()) freeStrip() // Somebody types on.
         strip.suggestions(slots, typed)
-        checkGrammar()
+        checkGrammar(suggestionRefresh = true)
         if (strip.recording || strip.choosing || asking || keys.emojiOpen || ime.engine.revisiting || ime.engine.checkingWord || ime.engine.wordOffer != null) return phrases.clear()
         if (typed.isEmpty()) {
             if (slots.any { it?.kind == Suggestion.Kind.Next } ||
@@ -353,9 +353,9 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         grammar.anchor(info)
     }
     fun stopGrammar() = grammar.cancel()
-    private fun checkGrammar() {
+    private fun checkGrammar(suggestionRefresh: Boolean = false) {
         if (menu.visibility == VISIBLE && menu.reviewing) grammar.highlight()
-        else if (!strip.recording && !strip.choosing && !asking && !keys.emojiOpen && !ime.voiceEdit.working) grammar.schedule()
+        else if (!strip.recording && !strip.choosing && !asking && !keys.emojiOpen && !ime.voiceEdit.working) grammar.schedule(suggestionRefresh)
         else grammar.cancel()
     }
     fun newGrammarField() {
@@ -652,6 +652,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     /** Labs › Keyboard › Hex key on the left changed: the strip moves its Hex key to that end. */
     fun hexKeySideChanged() = strip.placeHexKey()
+    fun cursorNubChanged()=keys.cursorNubChanged()
     /** What was understood so far, and the finished text. */
     fun heard(text: String) {
         if (!moves.liveWords || session != ime.editorSession || input == null || input !== ime.currentInputConnection) return

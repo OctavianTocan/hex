@@ -482,6 +482,26 @@ pub fn annotate_keyframe_marks_in_place(
             if let Some(&point) = points.first() {
                 draw_pin(frame, point, number, pin_scale, color);
             }
+        } else if let Some(widths) = stroke.pressure_widths() {
+            // Android's live pressure sweep: per-point circles joined by a
+            // tapered quadrilateral, scaled from the recorded logical screen.
+            let radius =
+                |i: usize| (widths[i] * w / stroke.fw.max(1) as f32 * 0.5).clamp(0.375, 60.0);
+            let points: Vec<_> = stroke
+                .timed_points()
+                .into_iter()
+                .enumerate()
+                .filter(|&(_, (_, _, t))| belongs || t <= keyframe.t)
+                .map(|(index, (x, y, _))| (index, [x * w, y * h]))
+                .collect();
+            if let Some(&(i, point)) = points.first() {
+                circle(frame, point, radius(i), color);
+            }
+            for segment in points.windows(2) {
+                let (i, a) = segment[0];
+                let (j, b) = segment[1];
+                line(frame, a, b, radius(i), radius(j), color);
+            }
         } else if !points.is_empty() {
             let outline = freehand_outline(
                 &points,
@@ -687,6 +707,54 @@ fn draw_pin(frame: &mut RgbaFrame, point: [f32; 2], number: u32, scale: f32, col
 fn draw_laser(frame: &mut RgbaFrame, stroke: &Stroke, time: u64) {
     let fw = frame.width as f32;
     let fh = frame.height as f32;
+    if let Some(widths) = stroke.pressure_widths() {
+        // Match the Android pressure laser's visible time window, glow,
+        // actual measured width and bright inner core. Legacy laser below is unchanged.
+        let points: Vec<_> = stroke
+            .timed_points()
+            .into_iter()
+            .enumerate()
+            .filter(|&(_, (_, _, t))| t <= time && time - t < LASER_MS)
+            .map(|(i, (x, y, t))| {
+                (
+                    [x * fw, y * fh],
+                    (1.0 - (time - t) as f32 / LASER_MS as f32)
+                        .clamp(0.0, 1.0)
+                        .powi(2),
+                    widths[i] * fw / stroke.fw.max(1) as f32,
+                )
+            })
+            .collect();
+        let beam = stroke
+            .ink_color
+            .map(|[r, g, b]| [r, g, b, 255])
+            .unwrap_or(RED);
+        for (factor, alpha, color) in [(2.2, 64.0, beam), (0.85, 220.0, beam), (0.25, 250.0, WHITE)]
+        {
+            if let Some(&(p, age, width)) = points.first() {
+                circle(
+                    frame,
+                    p,
+                    (width * age * factor * 0.5).max(0.25),
+                    opacity(color, alpha / 255.0 * age),
+                );
+            }
+            for pair in points.windows(2) {
+                let (a, _wa, ra) = pair[0];
+                let (b, wb, rb) = pair[1];
+                let radius = ((ra + rb) * 0.25 * wb * factor).max(0.25);
+                line(
+                    frame,
+                    a,
+                    b,
+                    radius,
+                    radius,
+                    opacity(color, alpha / 255.0 * wb),
+                );
+            }
+        }
+        return;
+    }
     let raw_points = slice_laser_window(&stroke.timed_points(), time, LASER_MS, |x, y| {
         [x * fw, y * fh]
     });
@@ -1692,6 +1760,8 @@ mod tests {
             ink_color: None,
             ink_width: None,
             ink_fades: false,
+            ink_pressure: Vec::new(),
+            ink_widths: Vec::new(),
             pts: vec![1500, 6000, 0, 5000, 6000, 200, 8500, 6000, 400],
         };
         let result =
@@ -1725,6 +1795,54 @@ mod tests {
     }
 
     #[test]
+    fn android_pressure_sweep_is_visibly_variable_and_invalid_series_stays_legacy() {
+        let base = solid(320, 200, [20, 20, 20, 255]);
+        let mut stroke = Stroke {
+            t0: 3500,
+            t1: 3900,
+            fw: 320,
+            fh: 200,
+            on: None,
+            pin: None,
+            laser: false,
+            ink_color: Some([48, 210, 80]),
+            ink_width: Some(5.0),
+            ink_fades: false,
+            ink_pressure: vec![20, 20, 950, 950],
+            ink_widths: vec![2.0, 2.0, 10.0, 10.0],
+            pts: vec![
+                1000, 6000, 0, 3500, 6000, 100, 6500, 6000, 300, 9000, 6000, 400,
+            ],
+        };
+        let parsed: Stroke = serde_json::from_slice(&serde_json::to_vec(&stroke).unwrap()).unwrap();
+        assert_eq!(parsed, stroke);
+        let actual =
+            render_annotated_keyframe(&base, &key(1), std::slice::from_ref(&stroke), &[], &[]);
+        let thickness = |x: usize| {
+            (80..160)
+                .filter(|&y| {
+                    let at = (y * 320 + x) * 4;
+                    actual.rgba[at + 1] > 170 && actual.rgba[at] < 100
+                })
+                .count()
+        };
+        assert!(
+            thickness(60) >= 1 && thickness(260) >= thickness(60) * 3,
+            "light={} firm={}",
+            thickness(60),
+            thickness(260)
+        );
+        stroke.ink_widths.pop();
+        assert!(stroke.pressure_widths().is_none());
+        let malformed =
+            render_annotated_keyframe(&base, &key(1), std::slice::from_ref(&stroke), &[], &[]);
+        stroke.ink_widths.clear();
+        stroke.ink_pressure.clear();
+        let legacy = render_annotated_keyframe(&base, &key(1), &[stroke], &[], &[]);
+        assert_eq!(malformed.rgba, legacy.rgba);
+    }
+
+    #[test]
     fn styled_android_ink_roundtrips_and_uses_its_color_and_width() {
         let base = solid(320, 200, [20, 20, 20, 255]);
         let mut stroke = Stroke {
@@ -1738,6 +1856,8 @@ mod tests {
             ink_color: Some([48, 210, 80]),
             ink_width: Some(3.0),
             ink_fades: true,
+            ink_pressure: Vec::new(),
+            ink_widths: Vec::new(),
             pts: vec![1500, 6000, 0, 5000, 6000, 200, 8500, 6000, 400],
         };
         let parsed: Stroke = serde_json::from_slice(&serde_json::to_vec(&stroke).unwrap()).unwrap();
@@ -1797,6 +1917,8 @@ mod tests {
             ink_color: None,
             ink_width: None,
             ink_fades: false,
+            ink_pressure: Vec::new(),
+            ink_widths: Vec::new(),
             pts: vec![1500, y, 0, 5000, y, 100, 8500, y, 200],
         };
         let strokes = [stroke(6000), stroke(7500), stroke(9000)];

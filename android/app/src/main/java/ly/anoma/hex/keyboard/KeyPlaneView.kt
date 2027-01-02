@@ -112,6 +112,13 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     private val secondSpace = SpacePress(this)
     internal val deletePress = DeletePress(this)
     internal val touches = PlaneTouch(this)
+    private var cursorNub=if(ime.feedback.cursorNub)CursorNub(this,::cancelNubChild)else null
+    private fun cancelNubChild(event:MotionEvent){super.dispatchTouchEvent(event)}
+    fun cursorNubChanged(){
+        if(ime.feedback.cursorNub){if(cursorNub==null)cursorNub=CursorNub(this,::cancelNubChild);cursorNub?.layout()}
+        else{cursorNub?.cancel();cursorNub=null}
+        invalidate()
+    }
     internal val next = NextKey(this)
 
     /** Labs › Keyboard › Tick while sliding: a release tick for each step of a space bar or Delete slide, with Haptics on. */
@@ -623,6 +630,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
+        cursorNub?.draw(canvas)
         next.draw(canvas)
         touches.drawTrail(canvas)
         deletePress.track?.draw(canvas)
@@ -723,8 +731,10 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
         return TouchPlane(signature, keys.map { it.key }.toCharArray(), caps.toTypedArray(), cells.toTypedArray(),
             keys.map { (c, _) -> lines.indexOfFirst { c in it } }.toIntArray(), pitchX, pitchY, prior)
     }
+    override fun dispatchTouchEvent(event:MotionEvent):Boolean = if(cursorNub?.touch(event)==true)true else super.dispatchTouchEvent(event)
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        cursorNub?.layout()
         if (changed) grid = null
         if (activeProfile && learned != null && revision == profiles.revision && (changed || evidenceGeometry == null) && width > 0) {
             val geometry = listOf((width/(metrics.density*10)).roundToInt(),(metrics.rowSize.pitch*10).roundToInt(),
@@ -779,6 +789,7 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
     }
 
     fun cancelGestures() {
+        cursorNub?.cancel()
         touches.cancelSwipe()
         primarySpace.reset(); secondSpace.reset()
         clearCallout(); touches.endSlide(); roll.clear()

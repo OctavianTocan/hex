@@ -41,6 +41,7 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
         fun cancel()
         fun subtitles(on: Boolean)
         fun micMuted(): Boolean
+        fun level():Float?=null
         fun mic()
     }
     private val context=service.overlayWindowContext()
@@ -61,7 +62,7 @@ internal class AnnotatePen(service: Context, private val clock: () -> Long, priv
     private var pillAdded=false
     private var captionArea:Rect?=null
     private var captionDock:Rect?=null
-    private val dock=RecorderDock(context,R.string.annotate_recording,clock,told::paused,told::pause,told::stop,told::cancel,statusTitle={if(told.micMuted())R.string.annotate_screen_only else if(sheet.ink!=null)R.string.annotate_pen_away else R.string.annotate_recording})
+    private val dock=RecorderDock(context,R.string.annotate_recording,clock,told::paused,told::pause,told::stop,told::cancel,statusTitle={if(told.micMuted())R.string.annotate_screen_only else if(sheet.ink!=null)R.string.annotate_pen_away else R.string.annotate_recording},level=told::level)
     private val penIcon=PhoneGlyphView(context,R.drawable.ic_own_annotate)
     private val pen=barKey(context,penIcon,VoiceShape.Scallop) {out(sheet.ink==null);dock.collapse()}
     private fun label(action:()->Unit)=TextView(context).apply {

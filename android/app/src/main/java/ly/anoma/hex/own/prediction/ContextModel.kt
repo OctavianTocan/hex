@@ -133,14 +133,21 @@ class Candidate(val suffix: String, val features: FloatArray)
      * Partial words condition the entire distribution, not just its most popular continuation. */
     @Synchronized
     fun options(gate: PhraseGate, context: String, typed: String, limit: Int, swears: Boolean,
-                legacy: String?, alternatives: List<Conversation.Option> = emptyList()): List<Candidate> {
+                legacy: String?, alternatives: List<Conversation.Option> = emptyList(), current:()->Boolean={true}, probe:PhraseProbe?=null): List<Candidate> {
         val token = typed.lowercase().replace('’', '\'')
-        if (token.length > 16 || token.any { !it.isLetter() && it != '\'' }) return emptyList()
-        if (token.isNotEmpty() && (model.index(token) >= 0 || model.known(token))) return emptyList()
+        fun obsolete():Boolean{if(current())return false;probe?.note(PhraseProbe.Step.Cancelled);return true}
+        if(obsolete())return emptyList()
+        if (token.length > 16 || token.any { !it.isLetter() && it != '\'' }) {probe?.note(PhraseProbe.Step.ContextUnsupportedToken);return emptyList()}
+        if (token.isNotEmpty() && (model.index(token) >= 0 || model.known(token))) {probe?.note(PhraseProbe.Step.ContextKnownToken);return emptyList()}
         val history = history(context)
         val rows = lookup(history, token)
+        probe?.note(PhraseProbe.Step.ContextRows,rows.size)
+        if(obsolete())return emptyList()
         val recalled = DraftRecall.find(context, token, limit)
+        probe?.note(PhraseProbe.Step.ContextRecall,recalled.size)
+        if(obsolete())return emptyList()
         val reading = network.read(context)
+        if(obsolete())return emptyList()
         val neural = reading.choice(token)
         val candidates = ArrayList<Candidate>(6)
         val prior = legacy?.let { (token + it).lowercase().replace('’', '\'') }
@@ -154,7 +161,7 @@ class Candidate(val suffix: String, val features: FloatArray)
             if (remaining < 3 || remaining > 72) return
             val key = parts.joinToString(" ")
             if (!key.startsWith(token) || !seen.add(key)) return
-            val safe = gate.validate(context, parts, swears, allowSingle = true) ?: return
+            val safe = gate.validate(context, parts, swears, allowSingle = true) ?: run{probe?.note(PhraseProbe.Step.ContextGateRejected);return}
             if (safe.length != key.length || !safe.startsWith(token, true)) return
             val first = words.binarySearch(parts.first())
             val agree = rows.filter { it.id == first }
@@ -221,6 +228,7 @@ class Candidate(val suffix: String, val features: FloatArray)
             beginnings.add(prior.substringBefore(' '))
         }
         for (first in rows.asReversed().distinctBy { it.id }.take(3)) {
+            if(obsolete())return emptyList()
             val parts = mutableListOf(words[first.id])
             beginnings.add(parts.first())
             add(parts, 1f)
@@ -229,6 +237,7 @@ class Candidate(val suffix: String, val features: FloatArray)
             var next = first
             var joint = 1f
             while (parts.size < limit) {
+                if(obsolete())return emptyList()
                 prefix = History(intArrayOf(next.id) + prefix.ids, minOf(prefix.depth + 1, 24))
                 next = lookup(prefix, "").maxByOrNull { it.strength * (1f + it.depth * .15f) } ?: break
                 joint *= next.share
@@ -237,18 +246,21 @@ class Candidate(val suffix: String, val features: FloatArray)
                 add(parts, joint)
             }
         }
-        for (alternate in alternatives) add(alternate.words, 0f)
+        for (alternate in alternatives) {if(obsolete())return emptyList();add(alternate.words,0f)}
         if (neural.word.length > token.length && neural.share > .085f) beginnings.add(neural.word)
         for (match in recalled) {
+            if(obsolete())return emptyList()
             for (n in 1..match.words.size) add(match.words.take(n), 0f)
         }
         for (word in beginnings) {
+            if(obsolete())return emptyList()
             if (word.length <= token.length) continue
             val parts = mutableListOf(word)
             add(parts, 0f)
             var state = reading
             var joint = 1f
             while (parts.size < limit) {
+                if(obsolete())return emptyList()
                 state = state.after(parts.last())
                 val next = state.choice("")
                 joint *= next.best
@@ -257,21 +269,24 @@ class Candidate(val suffix: String, val features: FloatArray)
                 add(parts, 0f)
             }
         }
+        probe?.note(PhraseProbe.Step.ContextCandidates,candidates.size)
         return candidates
     }
 
     fun suggest(gate: PhraseGate, context: String, typed: String, limit: Int, threshold: Int,
-                swears: Boolean, legacy: String?, alternatives: List<Conversation.Option> = emptyList()): String? {
-        if (forest == null) return legacy
-        return choose(options(gate, context, typed, limit, swears, legacy, alternatives), threshold)
+                swears: Boolean, legacy: String?, alternatives: List<Conversation.Option> = emptyList(), current:()->Boolean={true}, probe:PhraseProbe?=null): String? {
+        if(!current()){probe?.note(PhraseProbe.Step.Cancelled);return null}
+        if (forest == null){probe?.note(PhraseProbe.Step.ContextRankerUnavailable);return legacy}
+        return choose(options(gate, context, typed, limit, swears, legacy, alternatives,current,probe), threshold,current,probe).also{if(it!=null)probe?.note(PhraseProbe.Step.ContextModelAccepted)}
     }
 
     /** The offline replay also inspects unchosen alternatives to bound the possible savings. */
-    fun choose(candidates: List<Candidate>, threshold: Int): String? {
+    fun choose(candidates: List<Candidate>, threshold: Int,current:()->Boolean={true},probe:PhraseProbe?=null): String? {
         val ranker = forest ?: return null
         var best = 0.0
         var result: String? = null
         for (candidate in candidates) {
+            if(!current()){probe?.note(PhraseProbe.Step.Cancelled);return null}
             val f = candidate.features
             val phrase = f[3] > 1f
             val draft = f[26] == 0f
@@ -287,7 +302,7 @@ class Candidate(val suffix: String, val features: FloatArray)
             }
             val probability = ranker.probability(f)
             val n = candidate.suffix.length
-            if (probability * minOf(1000, 720 + 40 * n) < minimum) continue
+            if (probability * minOf(1000, 720 + 40 * n) < minimum) {probe?.note(PhraseProbe.Step.ContextBelowFloor);continue}
             val saving = probability * (n - 1) * if (phrase) 1.16 else 1.0
             if (saving > best) { result = candidate.suffix; best = saving }
         }

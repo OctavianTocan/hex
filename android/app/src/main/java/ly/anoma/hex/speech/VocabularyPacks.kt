@@ -76,7 +76,22 @@ internal object VocabularyPacks {
      * an automatic typing replacement; an explicitly saved personal word still takes precedence. */
     class TypingTerms(packs: List<Pack>, known: (String)->Boolean = { false }) {
         private class Term(val text:String,val near:Set<String>,val packId:String)
+        /** Only immutable shipped pack IDs/categories; term text and surrounding text never enter evidence. */
+        data class PrefixEvidence(val counts: Map<String,Long>)
+        data class Offer(val text:String,val contextHits:Int,val prefixLength:Int) {
+            /** A relevant exact completion may compete in the strip, never as an autocorrection.
+             * Long literal prefixes provide weaker evidence without subject context. Personal completions
+             * and the chosen decoder fix retain their existing priority. */
+            fun priority(personalCompletion:Boolean):Double = when {
+                personalCompletion -> 0.0
+                contextHits>0 -> (2.5+contextHits.coerceAtMost(3)*.75 + if(prefixLength>=6) .5 else 0.0).coerceAtMost(5.25)
+                prefixLength>=8 -> 1.0
+                else -> 0.0
+            }
+        }
+        private val shippedIds=packs.associate { it.id to Normalizer.normalize(it.group.lowercase(Locale.ROOT),Normalizer.Form.NFD).replace(Regex("\\p{M}+"),"").replace(Regex("[^a-z0-9_]+"),"_").trim('_') }
         private val entries = java.util.TreeMap<String,MutableList<Term>>()
+        private val indexedPacks=HashMap<String,Int>()
         init {
             for(pack in packs.sortedBy { it.id }) for(term in pack.terms){
                 // Do not split technical phrases, identifiers with punctuation, or hyphenated words into unrelated words.
@@ -84,10 +99,18 @@ internal object VocabularyPacks {
                     term.any { !it.isLetter() && it!='\'' }) continue
                 val lower=key(term)
                 if(known(lower))continue
-                entries.getOrPut(lower){ArrayList()}.add(Term(term,pack.near,pack.id))
+                val list=entries.getOrPut(lower){ArrayList()}
+                if(list.none{it.packId==pack.id})indexedPacks[pack.id]=(indexedPacks[pack.id]?:0)+1
+                list.add(Term(term,pack.near,pack.id))
             }
         }
         val size get()=entries.size
+        private val safeTag=Regex("[a-z0-9_]{1,48}")
+        fun sourceGroups(term:String):List<String> = sourcePacks(term).mapNotNull{shippedIds[it]}.filter(safeTag::matches).distinct()
+        fun indexEvidence():Map<String,Long> = buildMap {
+            put("compatiblePacks",shippedIds.size.toLong());put("indexedPacks",indexedPacks.size.toLong())
+            for((id,count)in indexedPacks)if(safeTag.matches(id))put("pack_${id}_indexed",count.toLong())
+        }
         /** Fixed pack IDs for an actually displayed pack term. Multiple packs can contain it;
          * attribution is membership, never a guess at which subject caused a correction. */
         fun sourcePacks(term:String):List<String> = entries[key(term)].orEmpty().filter{it.text.equals(term,true)}.map{it.packId}.distinct().take(12)
@@ -108,9 +131,29 @@ internal object VocabularyPacks {
             text.length!=other.length -> text.length<other.length
             else -> text.lowercase(Locale.ROOT)<other.lowercase(Locale.ROOT)
         }
-        fun completions(prefix:String,context:String):List<String>{
-            if(entries.isEmpty())return emptyList()
-            val p=key(prefix);if(p.length<4||p.contains(' '))return emptyList()
+        fun completions(prefix:String,context:String):List<String> = offers(prefix,context).map { it.text }
+        fun offers(prefix:String,context:String,evidence:((PrefixEvidence)->Unit)?=null):List<Offer>{
+            if(evidence==null&&entries.isEmpty())return emptyList()
+            val p=key(prefix)
+            val observed=if(evidence!=null)LinkedHashMap<String,Long>()else null
+            fun count(name:String,n:Long=1){if(observed!=null)observed[name]=(observed[name]?:0)+n}
+            fun grouped(id:String,stage:String){
+                if(observed==null||!safeTag.matches(id))return
+                count("pack_${id}_$stage")
+                shippedIds[id]?.takeIf(safeTag::matches)?.let{count("group_${it}_$stage")}
+            }
+            fun done(result:List<Offer>):List<Offer>{
+                if(observed!=null){
+                    count("indexedTerms",entries.size.toLong());count("compatiblePacks",shippedIds.size.toLong())
+                    count("indexedPacks",indexedPacks.size.toLong());count("prefixLengthBucket",p.length.coerceAtMost(8).toLong())
+                    count("queryEligible",if(entries.isNotEmpty()&&p.length>=4&&!p.contains(' '))1 else 0)
+                    count("offered",result.size.toLong())
+                    for(offer in result)for(id in sourcePacks(offer.text))grouped(id,"offered")
+                    evidence?.invoke(PrefixEvidence(observed))
+                }
+                return result
+            }
+            if(entries.isEmpty()||p.length<4||p.contains(' '))return done(emptyList())
             var contextWords:Set<String>?=null
             var first:String?=null;var firstScore=0
             var second:String?=null;var secondScore=0
@@ -119,29 +162,32 @@ internal object VocabularyPacks {
             // editor's context in this shared, language-specific index.
             for((lower,terms) in entries.tailMap(p,false)){
                 if(!lower.startsWith(p))break
+                if(observed!=null) { count("prefixMatches");for(id in terms.map{it.packId}.distinct())grouped(id,"matched") }
                 val near=contextWords?:around(context).also{contextWords=it}
                 var text:String?=null;var score=-1
+                // Membership evidence counts the actual per-pack context qualification, separately from the winning spelling.
+                val qualified=if(observed!=null)HashSet<String>()else null
                 for(one in terms){
                     val hit=near.count{it in one.near}
+                    if(qualified!=null&&(hit>0||p.length>=6))qualified.add(one.packId)
                     val previous=text
                     if(hit>score||hit==score&&(previous==null||one.text<previous)){
                         text=one.text;score=hit
                     }
                 }
                 val best=text?:continue
-                // Short ambiguous prefixes need a relevant subject; a long
-                // literal prefix is useful on its own. Preserve the cap on
-                // eligible matches (not scanned matches) and exact ranking.
-                if(score==0&&p.length<6)continue
+                if(score==0&&p.length<6){count("contextRejected");continue}
+                if(observed!=null){count("qualified");if(score>0)count("contextSupported");qualified?.forEach{grouped(it,"qualified")}}
                 if(better(best,score,first,firstScore)){
                     second=first;secondScore=firstScore
                     first=best;firstScore=score
                 }else if(better(best,score,second,secondScore)){
                     second=best;secondScore=score
                 }
-                if(++eligible>=96)break
+                if(++eligible>=96){count("scanCapped");break}
             }
-            return listOfNotNull(first,second)
+            if(first==null)return done(emptyList())
+            return done(listOfNotNull(first?.let{Offer(it,firstScore,p.length)},second?.let{Offer(it,secondScore,p.length)}))
         }
     }
 

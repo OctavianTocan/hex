@@ -121,6 +121,10 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
     var slideDeleteStep: Int
         get() = TrackScale.clamp(prefs.getInt(SLIDE_DELETE_STEP, TrackScale.DEFAULT))
         set(value) { prefs.edit().putInt(SLIDE_DELETE_STEP, TrackScale.clamp(value)).apply() }
+    /** Optional in-keyboard cursor nub, off by default. */
+    var cursorNub: Boolean
+        get() = prefs.getBoolean(CURSOR_NUB, false)
+        set(value) { prefs.edit().putBoolean(CURSOR_NUB, value).apply() }
     /** Gestures › Cursor ruler ([ly.anoma.hex.keyboard.CursorRuler]). Off by default: the slide itself is always there. */
     var cursorRuler: Boolean
         get() = prefs.getBoolean(CURSOR_RULER, false)
@@ -468,6 +472,7 @@ internal class TypingPreferences(private val prefs: SharedPreferences) {
         const val TOOLS_BETWEEN_WORDS = "toolsBetweenWords"
         const val SMART_QUOTES = "smartQuotes"
         const val SWIPE_DELETE_LETTERS = "swipeDeleteLetters"
+        const val CURSOR_NUB = "cursorNub"
         const val CURSOR_RULER = "cursorRuler"
         const val CURSOR_RULER_STEP = "cursorRulerStep"
         const val SLIDE_WORD_SNAP = "slideWordSnap"

@@ -9,12 +9,14 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
+import android.os.Build
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.WindowManager
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,8 +25,10 @@ import org.json.JSONObject
  * annotation's own time. */
 internal class AnnotateInk(private val screen: Rect, private val density: Float, private val clock: () -> Long,
                            private val told: AnnotatePen.Told, private val look: () -> InkStyle, private val nextPin: () -> Int) {
-    private data class Point(val x: Float,val y: Float,val at: Long)
-    private data class Line(val style: InkStyle,val path: Path,val samples: ArrayList<Point>,val pin: Int?,var ended: Long = Long.MAX_VALUE)
+    private data class Point(val x: Float,val y: Float,val at: Long,val width:Float)
+    private data class Line(val style: InkStyle,val path: Path,val samples: ArrayList<Point>,val pin: Int?,
+                            val pressure:InkPressure?,val inkPressure:JSONArray=JSONArray(),val inkWidths:JSONArray=JSONArray(),
+                            val outline:Path=Path(),var last:Point?=null,var ended: Long = Long.MAX_VALUE)
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
     val sheets=LinkedHashSet<View>()
     private val drawn=ArrayList<Line>()
@@ -72,13 +76,15 @@ internal class AnnotateInk(private val screen: Rect, private val density: Float,
                         val here=trail[i];val last=trail[maxOf(start,i-1)]
                         val weight=InkMotion.opacity(InkMode.Laser,now-here.at)
                         paint.alpha=((if(layer==0)64 else if(layer==1)220 else 250)*weight).roundToInt()
-                        paint.strokeWidth=maxOf(.5f,width*weight*(if(layer==0)2.2f else if(layer==1).85f else .25f))
+                        paint.strokeWidth=maxOf(.5f,(if(one.pressure==null)width else (last.width+here.width)*.5f*density)*weight*(if(layer==0)2.2f else if(layer==1).85f else .25f))
                         canvas.drawLine(last.x,last.y,here.x,here.y,paint)
                         if(i==trail.lastIndex)canvas.drawPoint(here.x,here.y,paint)
                     }
                 }
             }
-            else -> canvas.drawPath(one.path,paint)
+            else -> if(one.pressure==null)canvas.drawPath(one.path,paint)else{
+                paint.style=Paint.Style.FILL;canvas.drawPath(one.outline,paint)
+            }
         }
     }
 
@@ -88,19 +94,25 @@ internal class AnnotateInk(private val screen: Rect, private val density: Float,
             MotionEvent.ACTION_DOWN -> {
                 cancelStroke();finger=event.getPointerId(event.actionIndex);points=JSONArray();began=time(event.eventTime)
                 x=event.rawX;y=event.rawY;val style=look()
-                line=Line(style,Path().apply{moveTo(x,y);lineTo(x+.1f,y)},ArrayList(),if(style.mode==InkMode.Pin)nextPin()else null)
-                put(event.eventTime);told.drawing(true)
+                val pressure=if(style.mode==InkMode.Pin)null else InkPressure.forPointer(event,event.actionIndex,style.thickness.toFloat())
+                line=Line(style,Path().apply{moveTo(x,y);lineTo(x+.1f,y)},ArrayList(),if(style.mode==InkMode.Pin)nextPin()else null,pressure)
+                put(event.eventTime,pressure?.read(event.getPressure(event.actionIndex),event.eventTime));told.drawing(true)
             }
             MotionEvent.ACTION_MOVE -> {
                 val index=event.findPointerIndex(finger)
                 if(line!=null&&index>=0&&line?.style?.mode!=InkMode.Pin){
-                    for(i in 0 until event.historySize)to(event.getHistoricalX(index,i)+left,event.getHistoricalY(index,i)+top,event.getHistoricalEventTime(i))
-                    to(event.getX(index)+left,event.getY(index)+top,event.eventTime)
+                    for(i in 0 until event.historySize)to(event.getHistoricalX(index,i)+left,event.getHistoricalY(index,i)+top,event.getHistoricalEventTime(i),event.getHistoricalPressure(index,i))
+                    to(event.getX(index)+left,event.getY(index)+top,event.eventTime,event.getPressure(index))
                 }
             }
             MotionEvent.ACTION_UP,MotionEvent.ACTION_POINTER_UP -> if(event.getPointerId(event.actionIndex)==finger) {
                 val done=line?:return
-                if(done.style.mode!=InkMode.Pin)to(event.getX(event.actionIndex)+left,event.getY(event.actionIndex)+top,event.eventTime)
+                if(done.pressure!=null&&Build.VERSION.SDK_INT>=33&&event.flags and MotionEvent.FLAG_CANCELED!=0){cancelStroke();return}
+                if(done.style.mode!=InkMode.Pin){
+                    val index=event.actionIndex
+                    for(i in 0 until event.historySize)to(event.getHistoricalX(index,i)+left,event.getHistoricalY(index,i)+top,event.getHistoricalEventTime(i),event.getHistoricalPressure(index,i))
+                    to(event.getX(index)+left,event.getY(index)+top,event.eventTime,event.getPressure(index),released=true)
+                }
                 done.ended=maxOf(began,time(event.eventTime));drawn+=done;line=null;finger=-1
                 // Lifting faded ink/laser changes only visibility. The normalized path stays in the annotation bundle.
                 val style=done.style
@@ -108,6 +120,7 @@ internal class AnnotateInk(private val screen: Rect, private val density: Float,
                     .put("fh",(screen.height()/density).roundToInt()).put("pts",points)
                     .put("inkColor",JSONArray(listOf(Color.red(style.color),Color.green(style.color),Color.blue(style.color))))
                     .put("inkWidth",style.thickness).put("inkFades",style.mode==InkMode.Fade)
+                if(done.pressure!=null)record.put("inkPressure",done.inkPressure).put("inkWidths",done.inkWidths)
                 if(style.mode==InkMode.Laser)record.put("laser",true)
                 done.pin?.let{record.put("pin",it)}
                 told.stroke(record)
@@ -116,20 +129,38 @@ internal class AnnotateInk(private val screen: Rect, private val density: Float,
         }
         show()
     }
-    private fun to(nextX:Float,nextY:Float,at:Long) {
-        if(abs(nextX-x)<1&&abs(nextY-y)<1)return
-        line?.takeIf{it.style.mode!=InkMode.Laser}?.path?.quadTo(x,y,(x+nextX)/2,(y+nextY)/2)
-        x=nextX;y=nextY;put(at)
+    private fun to(nextX:Float,nextY:Float,at:Long,rawPressure:Float,released:Boolean=false) {
+        val drawing=line?:return;val sample=drawing.pressure?.read(rawPressure,at,released)
+        val moved=abs(nextX-x)>=1||abs(nextY-y)>=1
+        val changed=sample!=null&&abs(sample.width-(drawing.last?.width?:sample.width))>=.04f
+        if(!moved&&!changed)return
+        if(drawing.pressure==null&&drawing.style.mode!=InkMode.Laser)drawing.path.quadTo(x,y,(x+nextX)/2,(y+nextY)/2)
+        x=nextX;y=nextY;put(at,sample)
     }
-    private fun put(at:Long) {
+    private fun put(at:Long,sample:InkPressure.Sample?) {
         val whenAt=time(at)
         fun part(of:Float,all:Int)=(of/all.coerceAtLeast(1)*10_000).roundToInt().coerceIn(0,10_000)
         points.put(part(x,screen.width())).put(part(y,screen.height())).put((whenAt-began).coerceAtLeast(0L))
         val now=line?:return
+        val here=Point(x,y,whenAt,sample?.width?:now.style.thickness.toFloat())
+        if(sample!=null){now.inkPressure.put(sample.pressure);now.inkWidths.put(sample.width.toDouble())}
         if(now.style.mode==InkMode.Laser){
-            now.samples.removeAll {whenAt-it.at>InkMotion.LASER_MS+40}
-            now.samples.add(Point(x,y,whenAt))
-        }else if(now.style.mode==InkMode.Pin&&now.samples.isEmpty())now.samples.add(Point(x,y,whenAt))
+            now.samples.removeAll {whenAt-it.at>InkMotion.LASER_MS+40};now.samples.add(here)
+        }else if(now.style.mode==InkMode.Pin&&now.samples.isEmpty())now.samples.add(here)
+        else if(now.pressure!=null){
+            // Rounded variable-width swept outline is also reconstructed from
+            // these exact points and widths by the native contact sheet.
+            val r=here.width*density*.5f
+            now.last?.let{a->
+                val dx=here.x-a.x;val dy=here.y-a.y;val length=hypot(dx,dy)
+                if(length>.001f){val nx=-dy/length;val ny=dx/length;val before=a.width*density*.5f
+                    now.outline.moveTo(a.x-nx*before,a.y-ny*before);now.outline.lineTo(here.x-nx*r,here.y-ny*r)
+                    now.outline.lineTo(here.x+nx*r,here.y+ny*r);now.outline.lineTo(a.x+nx*before,a.y+ny*before);now.outline.close()
+                }
+            }
+            now.outline.addCircle(here.x,here.y,r,Path.Direction.CW)
+        }
+        now.last=here
     }
     /** Touches come with the time since the phone started, without its sleep. */
     private fun time(at:Long)=(clock()-(SystemClock.uptimeMillis()-at)).coerceAtLeast(0L)

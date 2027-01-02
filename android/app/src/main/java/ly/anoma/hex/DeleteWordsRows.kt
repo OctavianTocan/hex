@@ -59,6 +59,9 @@ internal fun DeleteWordsRows(typing: TypingPreferences, revision: Int) {
 @Composable
 internal fun CursorRulerRows(typing: TypingPreferences, revision: Int) {
     val on = remember(revision) { typing.cursorRuler }
+    val nub=remember(revision){typing.cursorNub}
+    Toggle(stringResource(R.string.cursor_nub),stringResource(R.string.cursor_nub_detail),nub,noteLines=Int.MAX_VALUE){typing.cursorNub=it}
+    Rule()
     var step by remember(revision) { mutableIntStateOf(typing.cursorRulerStep) }
     Toggle(stringResource(R.string.cursor_ruler), stringResource(R.string.cursor_ruler_detail), on, noteLines = Int.MAX_VALUE) { typing.cursorRuler = it }
     Needs(on, R.string.cursor_ruler) { StepSlider(stringResource(R.string.cursor_ruler_step), stringResource(R.string.slide_delete_step_dp, step), step,

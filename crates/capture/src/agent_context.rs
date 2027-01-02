@@ -826,6 +826,8 @@ mod tests {
             ink_color: None,
             ink_width: None,
             ink_fades: false,
+            ink_pressure: Vec::new(),
+            ink_widths: Vec::new(),
             pts: vec![p(x), p(y), 0, p(x + 0.05), p(y), 200, p(x + 0.1), p(y), 400],
         }
     }

@@ -18,6 +18,7 @@ internal class NextKey(private val plane: KeyPlaneView) {
     private var seen = false
     private val at = Rect()
     private val bounds = RectF()
+    private var firstEdgeAlpha=0
     private val renderer = NextKeyRenderer()
     private val accent = plane.context.hexColor(R.color.accent)
     private val keyboard = plane.context.hexColor(R.color.keyboard)
@@ -39,10 +40,11 @@ internal class NextKey(private val plane: KeyPlaneView) {
         val next = letter ?: return
         if (!plane.ime.feedback.nextKey || !plane.isShown || plane.emojiOpen || plane.searching || plane.current?.symbols != false) return
         val frame = HintFrame.at(look.motion, SystemClock.uptimeMillis() - since, moving)
+        if(!seen)firstEdgeAlpha=0
         val first = paint(canvas, if (next == ' ') plane.spaceKey else plane.letters[next], frame)
         val twin = if (next == ' ') paint(canvas, plane.spaceTwin, frame) else false
         if (!first && !twin) return
-        if (!seen) { seen = true; plane.ime.engine.nextKeyDrawn(next) }
+        if (!seen) { seen = true; plane.ime.engine.nextKeyDrawn(next,look.strength,firstEdgeAlpha,frame.reveal) }
         if (!frame.done) plane.postInvalidateDelayed(HintLook.FRAME_MS)
     }
 
@@ -56,6 +58,7 @@ internal class NextKey(private val plane: KeyPlaneView) {
             val center = bounds.centerY(); bounds.top = center - 18f * density; bounds.bottom = center + 18f * density
         }
         if (bounds.width() <= 0f || bounds.height() <= 0f) return false
+        if(!seen){val clip=canvas.clipBounds;if(bounds.right<=clip.left||bounds.left>=clip.right||bounds.bottom<=clip.top||bounds.top>=clip.bottom)return false}
         val shape = when {
             key.shape == KeyShape.Honey -> Silhouette.Hexagon
             key.shape == KeyShape.Round && paints.round || key.shape == KeyShape.Space && !paints.borders -> Silhouette.Capsule
@@ -63,8 +66,9 @@ internal class NextKey(private val plane: KeyPlaneView) {
             else -> Silhouette.Classic
         }
         val detail = if (key.shape == KeyShape.Honey) -1 else if (shape == Silhouette.Capsule) 100 else paints.detail
-        renderer.draw(canvas, bounds, density, shape, detail, if (paints.borders) paints.corner * density else 10f * density,
+        val edgeAlpha=renderer.draw(canvas, bounds, density, shape, detail, if (paints.borders) paints.corner * density else 10f * density,
             look, frame, accent, key.hintFill, key.label?.currentTextColor ?: paints.letterInk, keyboard)
+        if(!seen)firstEdgeAlpha=maxOf(firstEdgeAlpha,edgeAlpha)
         return true
     }
 }

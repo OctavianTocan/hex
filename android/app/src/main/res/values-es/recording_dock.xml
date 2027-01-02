@@ -14,4 +14,12 @@
     <string name="recording_resume">Reanudar grabación</string>
     <string name="recording_stop">Detener y guardar grabación</string>
     <string name="recording_width_dp">%1$d dp</string>
+    <string name="recorder_style">Aspecto de la pastilla de grabación</string>
+    <string name="recorder_style_classic">Temporizador clásico</string>
+    <string name="recorder_style_classic_note">El indicador de grabación, temporizador y botón de detener habituales.</string>
+    <string name="recorder_style_signal">Señal en directo</string>
+    <string name="recorder_style_signal_note">Onda compacta del nivel real del micrófono, temporizador y botón de detener. Solo pantalla, micrófono silenciado o pausa conservan su indicador habitual.</string>
+    <string name="recording_preview_title">Grabación de prueba</string>
+    <string name="recorder_preview_note">Niveles y temporizador simulados. Toca el temporizador para ver los controles o detén la prueba. No se graba audio.</string>
+    <string name="recorder_preview_replay">Repetir prueba</string>
 </resources>

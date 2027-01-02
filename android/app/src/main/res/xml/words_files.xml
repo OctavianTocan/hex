@@ -9,6 +9,8 @@
     <cache-path name="meetings" path="meetings-out/" />
     <!-- An annotation, only the copy made when somebody shares it (own/annotate/AnnotateStore.kt). -->
     <cache-path name="annotations" path="annotations-out/" />
+    <!-- Only the completed organized ZIP, explicitly shared by its owner. -->
+    <files-path name="annotation-exports" path="annotation-exports/" />
     <!-- The guide to settings files, made when somebody shares it (own/config/SettingsFilePage.kt). -->
     <cache-path name="settings" path="settings-out/" />
     <cache-path name="pictures" path="pictures/" />
