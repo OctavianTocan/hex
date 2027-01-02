@@ -1,2 +1,2 @@
-after: 29980862
-- New: Vietnamese Telex input, including native tonal and vowel-shape typing, visible grouped held letters, and reversible composition. Choose Tiếng Việt (Telex) explicitly; no new correction model or global language changes.
+after: 29980876
+- New: choose native Hindi, Marathi and Nepali keyboard layouts, with direct Devanagari vowel signs, consonants and native digits, explicit alternate keys and held conjuncts. These are native literal layouts without a correction or phonetic model.
