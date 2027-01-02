@@ -11,6 +11,7 @@ import java.util.concurrent.Executor
 import ly.anoma.hex.own.Models as DictationModels
 import ly.anoma.hex.own.*
 import ly.anoma.hex.speech.*
+import ly.anoma.hex.speech.Heard
 
 /** Real compiled catalog, preference/file ownership and decoder transaction paths.
  * A synthetic recognizer checks the actual sample input; no microphone, native model weights or network. */
