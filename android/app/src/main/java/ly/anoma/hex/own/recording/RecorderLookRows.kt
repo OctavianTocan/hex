@@ -32,7 +32,7 @@ import ly.anoma.hex.Toggle
         Rule();Percent(R.string.recording_compact_opacity,opacity,RecorderLook.OPACITY,{opacity=it},default=100){look.opacity=opacity}
     }
     RecorderStyleControls(revision,width,opacity)
-    Card {AnnotationMicSetting(revision);Rule();AnnotationVideoSetting(revision)}
+    Card {AnnotationMicSetting(revision);Rule();AnnotationVideoSetting(revision);Rule();Label(stringResource(R.string.annotate_pen_how),size=13,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=16.dp,vertical=10.dp))}
 }
 
 @Composable internal fun AnnotationMicSetting(revision:Int=0){

@@ -87,4 +87,8 @@
     <string name="annotate_video_fallback">Se conservan las capturas y el audio disponible. El vídeo completado o los fragmentos reproducibles se guardan en la anotación y el ZIP.</string>
     <string name="annotate_video_saved">Vídeo de pantalla guardado</string>
     <string name="annotate_video_saved_note">El ZIP incluye el vídeo de la pantalla, sincronizado con la anotación, y el audio del micrófono si se ha grabado.</string>
+    <string name="annotate_pen_hold">Lápiz: toca para mantenerlo activo o mantén pulsado y suelta para volver a la aplicación.</string>
+    <string name="annotate_pen_away_hold">Lápiz activo. Toca para guardarlo o mantén pulsado para dibujar y suelta para volver a la aplicación.</string>
+    <string name="annotate_pen_holding">Dibujando mientras mantienes pulsado. Suelta para volver a la aplicación.</string>
+    <string name="annotate_pen_how">Abre los controles de anotación. Toca el lápiz para mantenerlo activo; mantenlo pulsado para dibujar y suelta para volver a la aplicación. Los subtítulos se desvanecen cuando no llegan palabras nuevas.</string>
 </resources>

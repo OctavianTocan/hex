@@ -51,7 +51,7 @@ checks=[
     'RingtoneManager.TYPE_NOTIFICATION' in alerts and 'manager.areNotificationsEnabled()' in alerts,
     'Vibrator' not in alerts and 'ToneGenerator' not in alerts,
     'return START_NOT_STICKY' in s and 'getMediaProjection(Activity.RESULT_OK, consent)' in s,
-    'if(discarded)store.delete(open.id)else' in s and s.index('open.finishAudio(committed)')<s.index('open.finishVideo(committed)')<s.index('open.finish()'),
+    'if(discarded){store.delete(open.id);outcome()?.finish(SpeechOutcomeMetrics.End.RecordingDiscarded)}else{' in s and s.index('open.finishAudio(committed)')<s.index('open.finishVideo(committed)')<s.index('open.finish()')<s.index('AnnotateShare.enqueue(this,open.id)'),
 ]
 assert all(checks),[i+1 for i,c in enumerate(checks)if not c]
 labels=set(re.findall(r"R\.string\.(annotate_(?:stop_[A-Za-z_]+|interrupted|mic_interrupted|mic_history|finish_failed|start_failed|alerts|recovered))",s+status+alerts+ui))

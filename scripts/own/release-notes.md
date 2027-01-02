@@ -1,2 +1,2 @@
-after: 29981636
-- New: Open Cohere Transcribe 2 in Models to choose the full 2.15B Q4, Q5, Q6, original Q8 or selective mixed Q8/Q4 model. Compare download sizes, conservative free-memory requirements and clearly identified upstream English word-error tests. Your existing Q8 choice stays the same, and only the model you select downloads.
+after: 29981648
+- Better: In Annotate, open the small recorder's controls, then hold the pen to draw and release to return to the app. A normal tap still toggles persistent ink. Live subtitles now fade after the words stop changing, without hiding the saved transcription.
