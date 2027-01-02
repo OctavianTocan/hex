@@ -31,7 +31,7 @@ def req(method,path,body=None,auth=None,at=NOW,headers=None,digest=False):
 def ok(result,status):
     assert result[0]==status,(result[0],status,result[2] if isinstance(result[2],dict)else "non-json")
     return result[2]
-def body_parts(path,offset,length): 
+def body_parts(path,offset,length):
     with path.open("rb") as f:
         f.seek(offset)
         while length:
