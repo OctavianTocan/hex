@@ -7,7 +7,7 @@ read=lambda p:(root/p).read_text()
 engine=read('keyboard/KeyboardEngine.kt');factory=read('keyboard/TypingEngineFactory.kt');dictio=read('keyboard/KeyboardDictionary.kt');pack=read('speech/VocabularyPacks.kt');word=read('typing/TypingWord.kt');learn=read('typing/LearnedWords.kt');habits=read('own/prediction/Habits.kt');stats=read('own/diagnostics/KeyboardStats.kt');trace=read('keyboard/CorrectionTrace.kt');settings=read('own/diagnostics/PredictionSettings.kt')
 # Pack choices cannot become personal ownership or a direct auto-correction path.
 assert 'readPacks = ' in factory and 'VocabularyPacks.words(' not in factory
-assert 'decoder.packTerms = readPacks?.invoke' in engine and 'decoder.personal = readPersonal?.invoke' in engine
+assert 'val lookup=readPacks?.invoke(decoder.model)' in engine and 'decoder.packTerms = lookup?.terms' in engine and 'decoder.personal = readPersonal?.invoke' in engine
 assert 'val packIndex=decoder.packTerms' in word and 'packIndex.offers(lower,before,report)' in word and word.count('decoder.packTerms')==1
 assert 'near.count{it in one.near}' in pack and 'need.least' in pack
 # The hot path must preserve the eligible cap, rank order, and avoid reading

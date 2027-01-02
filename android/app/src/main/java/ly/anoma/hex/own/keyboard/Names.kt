@@ -2,7 +2,6 @@ package ly.anoma.hex.own
 
 import android.content.Context
 import android.content.Intent
-import ly.anoma.hex.typing.TypingModel
 import java.util.Locale
 import java.util.TimeZone
 
@@ -17,6 +16,7 @@ internal object Names {
         "PlayStation Reddit Revolut Samsung Shopify Signal Slack Snapchat Spotify Strava Telegram TikTok Tinder Trello Twitch Uber Ubuntu " +
         "Vinted Vodafone WhatsApp Wikipedia Windows Xbox Xiaomi YouTube Zalando").split(' ')
 
+    /** PersonalWords.read applies the immutable model filter once to these and imported words together. */
     fun all(context: Context, language: String): List<String> {
         val words = LinkedHashMap<String, String>()
         fun add(name: String, shortest: Int) {
@@ -35,6 +35,4 @@ internal object Names {
         return words.values.toList()
     }
 
-    /** The ones [model] doesn't have. */
-    fun missing(context: Context, model: TypingModel) = all(context, model.language).filter { model.index(it.lowercase()) < 0 }
 }

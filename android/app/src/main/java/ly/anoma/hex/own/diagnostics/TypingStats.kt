@@ -301,6 +301,18 @@ internal object TypingStats {
         if(type=="Next word"&&model=="local"&&result=="request")add("next_request",token=token)
         if(type=="Next-word strip"&&result=="first actual draw")add("next_drawn_publication",category(model),token=token)
         if(type=="Next-word strip"&&result.startsWith("terminal "))add("next_terminal",category(result),token=token)
+        if(type=="Typing dictionary"){
+            // Aggregate samples, not a last-value gauge: historical records
+            // without a phase remain absent rather than counting a zero.
+            for(phase in DictionaryLoadPhase.entries)phase.value(details)?.let{value->
+                add(phase.metric+"_ms",category(language),value.coerceAtMost(600_000L),token)
+                add(phase.metric+"_count",category(language),token=token)
+            }
+            details["packCacheHit"]?.takeIf{it in 0L..1L}?.let{hit->
+                add("dictionary_pack_lookup_count",category(language),token=token)
+                if(hit==1L)add("dictionary_pack_cache_hits",category(language),token=token)
+            }
+        }
         if(type=="Typing dictionary")for((key,value)in details)if(key.startsWith("pack_")&&key.endsWith("_indexed")&&value>=0){
             val id=key.removePrefix("pack_").removeSuffix("_indexed")
             val cell=Cell(day(),"gauge_pack_indexed",category("$language · $id"))

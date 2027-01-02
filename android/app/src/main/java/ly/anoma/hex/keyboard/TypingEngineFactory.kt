@@ -31,7 +31,7 @@ internal fun HexKeyboard.createTypingEngine(
     return KeyboardEngine(InputConnectionTarget(this), feedback, { layoutLanguage }, { typingLanguage },
         { SpatialDecoder(Sentence.join(this, Habits.join(this, ly.anoma.hex.own.LeanTyping.model(this, it))).also { model -> model.leaveOut(Unwanted.all(this)) })
             .also { Sentence.loadSwipeNet(this) } },
-        readPersonal = { PersonalWords.read(contentResolver, it, (if (feedback.importedWords) ImportedWords.read(this) else emptyList()) + Names.missing(this, it)) },
+        readPersonal = { PersonalWords.read(contentResolver, it, (if (feedback.importedWords) ImportedWords.read(this) else emptyList()) + Names.all(this, it.language)) },
         readPacks = { model -> ly.anoma.hex.speech.VocabularyPacks.typing(this, model.language) { model.index(it) >= 0 || model.known(it) } },
         background = words,
         emoji = EmojiWords(assets, words),

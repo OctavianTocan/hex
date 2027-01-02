@@ -46,7 +46,7 @@ internal object KeyboardStats {
             val row = JSONObject().put("v", 1).put("time", time).put("task", type)
                 .put("model", model).put("result", result)
             if (settings != null) row.put("settings", settings.summary).put("v", 2)
-            if(type=="Dictation lineage"||type=="Phrase lineage"||type=="Grammar lineage"||type=="Vocabulary prefix"||type=="Vocabulary strip"||type=="Next word"&&id>0||type=="Next-word strip"&&id>0||type=="Typing habits"&&"revision" in details||type=="Next key cue"&&details.keys.any{it.startsWith("terminal")})row.put("v",3)
+            if(type=="Dictation lineage"||type=="Phrase lineage"||type=="Grammar lineage"||type=="Vocabulary prefix"||type=="Vocabulary strip"||type=="Next word"&&id>0||type=="Next-word strip"&&id>0||type=="Typing habits"&&"revision" in details||type=="Typing dictionary"&&"dictionaryQueueMs" in details||type=="Next key cue"&&details.keys.any{it.startsWith("terminal")})row.put("v",3)
             episode(id)?.let { row.put("episode",it) }
             if (ms >= 0) row.put("ms", ms)
             if (language.isNotEmpty()) row.put("language", language)

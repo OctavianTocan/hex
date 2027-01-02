@@ -77,7 +77,7 @@ internal class KeyboardEngine(
     private val wholeSentence: () -> Boolean = { false },
     private val predictionSettings: () -> PredictionSettings,
     private val underlineCorrections: () -> Boolean = { true },
-    private val readPacks: ((TypingModel) -> ly.anoma.hex.speech.VocabularyPacks.TypingTerms)? = null
+    private val readPacks: ((TypingModel) -> ly.anoma.hex.speech.VocabularyPacks.TypingLookup)? = null
 ) {
     private companion object {
         /** The fix and the decoder's readings wait for this pause in typing: working them out costs a
@@ -722,13 +722,23 @@ internal class KeyboardEngine(
         val eligible=measureField()
         val session=ly.anoma.hex.own.KeyboardStats.consent.takeIf{eligible}
         val stats=TypingStats.consent.takeIf{eligible}
-        val began=ly.anoma.hex.own.KeyboardStats.now()
+        val measured=session!=null||stats!=null
+        val began=if(measured)ly.anoma.hex.own.KeyboardStats.now()else 0L
         background.execute { guard("dictionary", Unit) {
+            val started=if(measured)ly.anoma.hex.own.KeyboardStats.now()else 0L
             decoder.personal = readPersonal?.invoke(decoder.model)
-            decoder.packTerms = readPacks?.invoke(decoder.model)
+            val personalDone=if(measured)ly.anoma.hex.own.KeyboardStats.now()else 0L
+            val lookup=readPacks?.invoke(decoder.model)
+            decoder.packTerms = lookup?.terms
+            if(!measured)return@guard
+            val packDone=ly.anoma.hex.own.KeyboardStats.now()
             val heap=Runtime.getRuntime().let{(it.totalMemory()-it.freeMemory())/1048576}
+            val ended=ly.anoma.hex.own.KeyboardStats.now()
+            // The old total starts at submission and ends after the heap sample.
+            // These fixed numeric phases partition that same observed interval.
+            val timing=ly.anoma.hex.own.DictionaryLoadTiming(began,started,personalDone,packDone,ended)
             ly.anoma.hex.own.KeyboardStats.event(session,"Typing dictionary","lexicon",if((decoder.personal?.providerCount?:-1)>=0)"loaded" else "provider_unavailable",
-                ly.anoma.hex.own.KeyboardStats.now()-began,decoder.model.language,details=mapOf("providerEntries" to (decoder.personal?.providerCount?.toLong()?:-1),"packCandidates" to (decoder.packTerms?.size?.toLong()?:0),"javaHeapMiB" to heap)+(if(session!=null||stats!=null)decoder.packTerms?.indexEvidence().orEmpty() else emptyMap()),statsToken=stats)
+                timing.total,decoder.model.language,details=mapOf("providerEntries" to (decoder.personal?.providerCount?.toLong()?:-1),"packCandidates" to (decoder.packTerms?.size?.toLong()?:0),"javaHeapMiB" to heap)+timing.details(readPersonal!=null,lookup?.cacheHit)+decoder.packTerms?.indexEvidence().orEmpty(),statsToken=stats)
         } }
     }
 

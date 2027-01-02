@@ -43,7 +43,7 @@ class SpellService : SpellCheckerService() {
             if (words.isEmpty() || now - read > FRESH_MS) {
                 read = now
                 val imported = if (TypingPreferences(context).importedWords) ImportedWords.read(context) else emptyList()
-                words = models.map { PersonalWords.read(context.contentResolver, it, imported + Names.missing(context, it)) }
+                words = models.map { PersonalWords.read(context.contentResolver, it, imported + Names.all(context, it.language)) }
             }
             return true
         }
