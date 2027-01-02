@@ -11,6 +11,8 @@ internal interface KeyboardSurface {
     /** The strip's slots as shown, left to right ([Suggestion.SLOTS], null for an empty one). [typed] is the word so far,
      * whose letters are underlined in them. */
     fun shown(slots: List<Suggestion?>, typed: String = "")
+    /** Only the current next-word chips that have actually been painted, best first. */
+    fun drawnNextWords():List<String> = emptyList()
     /** The letter that likely comes next, or none. */
     fun nextLetter(letter: Char?) {}
     /** Offer Undo dictation, or stop offering it. */

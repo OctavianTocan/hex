@@ -274,7 +274,9 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
 
     /** Each entry gets exactly one snapshot of the mutable sentence model.
      * Both the single-language and bilingual strips sort these same scores. */
-    internal data class Ranked(val slot: Suggestion, val cost: Double, val alternative: Boolean = false)
+    internal data class Ranked(val slot: Suggestion, val cost: Double, val alternative: Boolean = false,
+                               val completion:Boolean=false,val carryRank:Int=Int.MAX_VALUE,
+                               val protectedChoice:Boolean=false,val reserveOnly:Boolean=false)
 
     /** A main-dictionary word, name, personal entry or shortcut is protected
      * in either language. An uncommon validation-only form may have a much
@@ -337,13 +339,14 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     }
 
     internal fun rankedStrip(autocorrect: Boolean, nearWords: Boolean, carried: String?,
-                             packTrace: ((Map<String,Long>)->Unit)? = null, allowFix: (String) -> Boolean): List<Ranked> {
+                             packTrace: ((Map<String,Long>)->Unit)? = null,nextCarried:List<String> = emptyList(),
+                             keepPrefix:Boolean=false,allowFix: (String) -> Boolean): List<Ranked> {
         if (token.length !in 1..MAX_LENGTH) {packTrace?.invoke(mapOf("ineligibleLength" to 1L));return emptyList()}
         val typed = Ranked(Suggestion(token,Suggestion.Kind.Typed),0.0)
         decoder.personal?.shortcut(lookup(token))?.let {
             packTrace?.invoke(mapOf("personalShortcut" to 1L))
             val kind = if (allowFix(it)) Suggestion.Kind.Fix else Suggestion.Kind.Word
-            return listOf(typed,Ranked(Suggestion(it,kind),if (kind == Suggestion.Kind.Fix) -40.0 else 0.0))
+            return listOf(typed,Ranked(Suggestion(it,kind),if (kind == Suggestion.Kind.Fix) -40.0 else 0.0,protectedChoice=keepPrefix))
         }
         val fix = if (autocorrect && !standIn) replacement() else null
         val near = if (!autocorrect && nearWords && !standIn) replacement() else null
@@ -354,15 +357,18 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         // to compete with an early spelling guess on either language pass.
         val size = 14
         val lowered = !addsCapitals && token.none { it.isUpperCase() }
-        fun add(word: String) {
-            val personal = decoder.personal?.owns(word) == true
-            val s = when {
+        fun displayCandidate(word:String):String {
+            val personal=decoder.personal?.owns(word)==true
+            return when {
                 personal -> word
                 lowered -> word.lowercase(Locale.ROOT)
                 !sentenceStart && token.none(Char::isUpperCase) && word.firstOrNull()?.isUpperCase() == true ->
                     displayed(word.lowercase(Locale.ROOT))
                 else -> word
             }
+        }
+        fun add(word: String) {
+            val s=displayCandidate(word)
             if (pool.size < size && !s.equals(token, ignoreCase = true) && pool.none { it.equals(s, ignoreCase = true) } &&
                 !blocked(s)) pool.add(s)
         }
@@ -401,6 +407,12 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         // Keep a still-valid completion eligible even if it just slipped out
         // of a small dictionary shortlist. Never bring a removed word back.
         if (!standIn && carried != null && completesToken(carried) && knows(carried) && !blocked(carried)) add(carried)
+        // A displayed next word may not be in the model's small prefix shortlist.
+        // Confirm it against this language's *current* dictionary and prefix before it may be carried.
+        val continuationAllowed=keepPrefix&&!standIn&&!slipped&&!literalOnly&&!protected()
+        val previousOffers=if(continuationAllowed)nextCarried.take(Suggestion.SLOTS).filter{
+            completesToken(it)&&knows(it)&&!blocked(it)
+        }else emptyList()
         if (fix == null) short.firstOrNull { s -> pool.none { it.equals(s, ignoreCase = true) } }?.let(::add)
         // Most ordinary prefixes have no technical match. Avoid a candidate
         // map allocation entirely on that common path, including no packs.
@@ -455,7 +467,10 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             val slot = Suggestion(text,kind,pack=offer!=null)
             // Never make an optional pack a correction or outrank protected personal completions by a new bonus.
             val priority=if(kind==Suggestion.Kind.Word)offer?.priority(personalCompletion)?:0.0 else 0.0
-            Ranked(slot,rank(slot,carried)-priority,text == near || key in alternatives)
+            val completion=continuationAllowed&&completesToken(text)&&knows(text)&&!blocked(text)
+            val carryRank=if(completion)previousOffers.indexOfFirst{lookup(it).equals(lookup(text),true)}.takeIf{it>=0}?:Int.MAX_VALUE else Int.MAX_VALUE
+            Ranked(slot,rank(slot,carried)-priority,text == near || key in alternatives,completion,carryRank,
+                protectedChoice=keepPrefix&&(decoder.personal?.owns(text)==true||slot.pack))
         }.sortedBy { it.cost }
         // Reserve a literal only for a neighboring reading that actually made
         // the shortlist. A third-place possibility cannot evict itself.
@@ -469,7 +484,21 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             for(entry in words)if(entry.slot.pack)packStage(entry.slot.text,if(entry in top)"local_ranked" else "rank_dropped")
             packTrace?.invoke(evidence)
         }
-        return if (reserve) listOf(typed) + top else top
+        val selected=if(reserve)listOf(typed)+top else top
+        if(!continuationAllowed)return selected
+        // Keep at most two reserve-only witnesses; ordinary rank and the Space fix
+        // remain exactly the old shortlist. The joint visible strip chooses a safe slot.
+        val extra=(previousOffers+short.take(1)).mapNotNull{offer->
+            val text=displayCandidate(offer)
+            if(!completesToken(text)||!knows(text)||blocked(text)||words.any{lookup(it.slot.text).equals(lookup(text),true)})return@mapNotNull null
+            val rank=previousOffers.indexOfFirst{lookup(it).equals(lookup(text),true)}.takeIf{it>=0}?:Int.MAX_VALUE
+            val slot=Suggestion(text,Suggestion.Kind.Word)
+            Ranked(slot,this.rank(slot,carried),completion=true,carryRank=rank,protectedChoice=decoder.personal?.owns(text)==true)
+        }.distinctBy{lookup(it.slot.text.lowercase(Locale.ROOT))}
+        val choices=words+extra
+        val remembered=choices.filter{it.completion&&it.carryRank!=Int.MAX_VALUE}.minByOrNull{it.carryRank}
+        val prefix=choices.filter{it.completion}.minByOrNull{it.cost}
+        return selected+listOfNotNull(remembered,prefix).distinct().filter{it !in selected}.map{it.copy(reserveOnly=true)}
     }
 
     private fun completesToken(text: String) = text.length > token.length &&

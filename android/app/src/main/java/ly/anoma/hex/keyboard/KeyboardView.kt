@@ -310,6 +310,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         removeCallbacks(resting)
         if (moves.phrases && moves.idlePredictions && !ime.engine.checkingWord && ime.engine.wordOffer == null) postDelayed(resting, 80L)
     }
+    override fun drawnNextWords()=if(isShown&&ime.isInputViewShown&&!ime.engine.exerciseField)strip.drawnNextWords()else emptyList()
     override fun shown(slots: List<Suggestion?>, typed: String) {
         if (ime.engine.exerciseField) return phrases.clear()
         if (meeting != null && typed.isNotEmpty()) freeStrip() // Somebody types on.

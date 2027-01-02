@@ -1,2 +1,2 @@
-after: 29981489
-- Better: If a downloaded dictation, reading voice or local writing model needs more memory, h4x can release its own idle models in the background, recheck Android's actual reported memory, and retry a memory-related load failure once. Active recordings and model work keep their ownership; selected models and downloaded files are preserved. An unavailable model still reports when the phone cannot load it.
+after: 29981521
+- Better: As you start typing a suggested next word, h4x can keep that word available for the letters you actually type instead of letting it disappear immediately. A real prefix completion can also keep a spare ordinary suggestion slot when alternatives would otherwise crowd it out. Existing correction, personal-word and vocabulary-pack priority, editor ownership, and privacy choices remain in force.
