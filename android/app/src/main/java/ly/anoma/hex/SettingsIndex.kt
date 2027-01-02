@@ -340,7 +340,8 @@ private fun labels(dest: Page) = when (dest) {
     Page.VoiceModels -> listOf(R.string.settings_voice_language,R.string.settings_voice_current,R.string.voices_phone,R.string.voices_try)
     Page.Voices -> listOf(R.string.read_appearance_title,R.string.read_motion,R.string.read_rail_shape,R.string.read_text_size,R.string.read_progress_color,R.string.read_appearance_note,R.string.read_models)
     Page.DictationProcess -> listOf(R.string.post_enable,R.string.post_modes,R.string.post_model,R.string.post_steps,R.string.post_default,R.string.post_app,R.string.post_deadline,R.string.post_minimum)
-    Page.Recorders -> listOf(R.string.recording_compact_width,R.string.recording_compact_opacity,R.string.annotate_start_microphone)
+    Page.Recorders -> listOf(R.string.recording_compact_width,R.string.recording_compact_opacity,R.string.annotate_start_microphone,
+        R.string.annotate_temporary_link,R.string.annotate_upload_credential,R.string.annotate_invitation,R.string.annotate_auto_upload,R.string.annotate_link_expiry)
     Page.RecognitionAdvanced -> listOf(R.string.pick_model,R.string.fast_english)
     Page.Haptics -> listOf(R.string.settings_haptics, R.string.key_vibration, R.string.hold_click, R.string.slide_ticks,
         R.string.tap_press, R.string.tap_release, R.string.tap_start, R.string.tap_end, R.string.tap_word, R.string.tap_mute)

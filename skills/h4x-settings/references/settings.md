@@ -19,7 +19,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 - Vocabulary packs: they are picked in Vocabulary and replacements.
 - Annotation screen video at start: it chooses whether a new explicitly started screen annotation includes a continuous local movie; the person changes it in Recorders.
 - Annotation microphone at start: it chooses whether a new explicitly started screen annotation includes voice; the person changes it in Recorders.
-- Automatic temporary annotation uploads and share expiry: they choose whether completed screen annotations are uploaded as public expiring links; the person changes them in the annotation settings.
+- Temporary annotation upload access and automatic sharing: the device enrolls with a private credential and the person chooses whether completed screen annotations are uploaded as fixed 24-hour public links, in Recording controls or annotation settings.
 - Dictation processing modes, app rules and transformation instructions: they contain personal prompts, not reusable switches.
 - Thumb practice and profiles, your dictionary and imported words, rewriting samples, a background photo and single sounds: they are your data, not switches.
 
