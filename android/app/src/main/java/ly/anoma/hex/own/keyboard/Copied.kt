@@ -17,18 +17,22 @@ internal object Copied {
     /** Longer copies are looked through only this far. */
     private const val REACH = 4_000
     private val LINK = Regex("""(?:https?://|www\.)[^\s<>"“”]+""", RegexOption.IGNORE_CASE)
-    private val CODE = Regex("""(?<![\w.,:/+-])\d{4,8}(?![\w:/-]|[.,]\d)""")
-    private val CODE_WORDS = Regex("""\b(code|c[oó]digo|codice|kode|pin|otp|passcode|verification|verify)\b""", RegexOption.IGNORE_CASE)
 
     /** The whole text first, then what is inside it. */
     fun parts(text: String): List<Part> {
         val whole = text.trim(); val seen = whole.take(REACH)
         val inside = ArrayList<Part>()
         fun add(found: String, kind: Kind) { if (inside.none { found in it.text }) inside.add(Part(found, kind)) }
-        LINK.findAll(seen).forEach { add(closed(it.value), Kind.Link) }
-        found(Patterns.EMAIL_ADDRESS.matcher(seen)).forEach { add(it, Kind.Mail) }
-        if (CODE_WORDS.containsMatchIn(seen)) CODE.findAll(seen).forEach { add(it.value, Kind.Code) }
-        found(Patterns.PHONE.matcher(seen)).map(String::trim).filter { it.count(Char::isDigit) in 9..15 }.forEach { add(it, Kind.Phone) }
+        val links=LINK.findAll(seen).toList()
+        val mail=found(Patterns.EMAIL_ADDRESS.matcher(seen))
+        val phones=found(Patterns.PHONE.matcher(seen)).filter{it.first.count(Char::isDigit) in 9..15}
+        // A clearly labelled number is more immediately useful than a second
+        // incidental URL. Keep the whole copy and all existing part types.
+        val blocked=links.map{it.range}+mail.map{it.second}+phones.map{it.second}
+        CopyCode.candidates(seen,blocked).forEach{add(it,Kind.Code)}
+        links.forEach { add(closed(it.value), Kind.Link) }
+        mail.forEach { add(it.first, Kind.Mail) }
+        phones.forEach { add(it.first.trim(), Kind.Phone) }
         val only = inside.singleOrNull()?.takeIf { it.text == whole }
         return listOf(Part(whole, only?.kind ?: Kind.Text)) + if (only != null) emptyList() else inside.take(MOST)
     }
@@ -44,7 +48,7 @@ internal object Copied {
         return link.substring(0, end)
     }
 
-    private fun found(matcher: java.util.regex.Matcher) = ArrayList<String>().apply { while (matcher.find()) add(matcher.group()) }
+    private fun found(matcher: java.util.regex.Matcher) = ArrayList<Pair<String,IntRange>>().apply { while (matcher.find()) add(matcher.group() to (matcher.start() until matcher.end())) }
 
     /** The text of what was copied: some apps copy a link as an address alone. */
     fun text(clip: ClipData): String? {

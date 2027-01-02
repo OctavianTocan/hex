@@ -245,8 +245,34 @@ private fun duration(ms:Long):String {
         val rate:(Long, Long) -> String = {a,b->if(b>0)NumberFormat.getPercentInstance().apply{maximumFractionDigits=1}.format(a.toDouble()/b)else "–"}
         Row(Modifier.fillMaxWidth()){Figure(rate(candidatesTotal,opportunitiesTotal),stringResource(R.string.stats_candidate_rate),Modifier.weight(1f));Figure(rate(applied,candidatesTotal),stringResource(R.string.stats_apply_rate),Modifier.weight(1f))}
         Row(Modifier.fillMaxWidth()){Figure(rate(tally.total("pick_accepted"),tally.total("pick_attempt")),stringResource(R.string.stats_pick_rate),Modifier.weight(1f));Figure(number(tally.total("detail_dropped")),stringResource(R.string.stats_exact_dropped),Modifier.weight(1f))}
+        val boundary=tally.ranks("decoder_terminal")
+        if(boundary.isNotEmpty()){
+            Rule();StatsTitle(stringResource(R.string.stats_decoder_observed),stringResource(R.string.stats_decoder_observed_note))
+            Row(Modifier.fillMaxWidth()){Figure(number(tally.total("decoder_dispatch")),stringResource(R.string.stats_decoder_dispatch),Modifier.weight(1f));Figure(number(tally.total("decoder_observed")),stringResource(R.string.stats_decoder_suffix),Modifier.weight(1f))}
+            // Several distinct unknown terminal reasons share one reader-facing category.
+            val grouped=boundary.map{(key,value)->
+                val name=if(key.endsWith("later outcome unknown"))stringResource(R.string.stats_decoder_unknown)else when(key){
+                    "no candidate"->stringResource(R.string.stats_decoder_no_candidate)
+                    "replacement dispatch failed"->stringResource(R.string.stats_decoder_failed)
+                    "retained through subsequent edit"->stringResource(R.string.stats_decoder_retained)
+                    "undo dispatched"->stringResource(R.string.stats_decoder_undone)
+                    "changed or relocated after observation"->stringResource(R.string.stats_decoder_changed)
+                    else->key
+                };name to value
+            }.groupingBy{it.first}.fold(0L){n,row->n+row.second}.entries.sortedByDescending{it.value}
+            Ranking(grouped,stringResource(R.string.stats_no_breakdown))
+        }
         Rule();StatsTitle(stringResource(R.string.stats_sources))
         Ranking(tally.ranks("correction_applied_source").take(6),stringResource(R.string.stats_no_breakdown))
+        if(tally.total("vocab_query_pass")>0||tally.total("vocab_terminal")>0){
+            Rule();StatsTitle(stringResource(R.string.stats_vocab_funnel),stringResource(R.string.stats_vocab_funnel_note))
+            Row(Modifier.fillMaxWidth()){Figure(number(tally.total("vocab_queryEligible")),stringResource(R.string.stats_vocab_eligible),Modifier.weight(1f));Figure(number(tally.total("vocab_prefixMatches")),stringResource(R.string.stats_vocab_matches),Modifier.weight(1f))}
+            Row(Modifier.fillMaxWidth()){Figure(number(tally.total("vocab_qualified")),stringResource(R.string.stats_vocab_qualified),Modifier.weight(1f));Figure(number(tally.total("vocab_rankDroppedPack")),stringResource(R.string.stats_vocab_rank_dropped),Modifier.weight(1f))}
+            Row(Modifier.fillMaxWidth()){Figure(number(tally.total("vocab_offeredPackSlots")),stringResource(R.string.stats_vocab_published),Modifier.weight(1f));Figure(number(tally.total("vocab_drawnPackSlots")),stringResource(R.string.stats_vocab_drawn),Modifier.weight(1f))}
+            Row(Modifier.fillMaxWidth()){Figure(number(tally.total("vocab_acceptedPackSlots")),stringResource(R.string.stats_vocab_accepted),Modifier.weight(1f));Figure(number(tally.total("vocab_contextRejected")),stringResource(R.string.stats_vocab_context_rejected),Modifier.weight(1f))}
+            StatsTitle(stringResource(R.string.stats_vocab_drawn_sources),stringResource(R.string.stats_pack_sources_note))
+            Ranking(tally.ranks("vocab_pack_drawn_slot").take(8),stringResource(R.string.stats_no_breakdown))
+        }
         val selectedPacks=tally.ranks("pack_source_accepted")
         if(selectedPacks.isNotEmpty()){Rule();StatsTitle(stringResource(R.string.stats_pack_sources),stringResource(R.string.stats_pack_sources_note));Ranking(selectedPacks.take(8),stringResource(R.string.stats_no_breakdown))}
         val slots=tally.ranks("pick_accepted_slot")
@@ -277,7 +303,11 @@ private fun duration(ms:Long):String {
     Card {
         StatsTitle(stringResource(R.string.stats_learning),stringResource(R.string.stats_learning_note))
         Ranking(tally.ranks("learning_signal").take(6),stringResource(R.string.stats_no_breakdown))
-        val gauges=listOf("providerEntries" to R.string.stats_gauge_dictionary,"packCandidates" to R.string.stats_gauge_packs,"words" to R.string.stats_gauge_words,"pairs" to R.string.stats_gauge_pairs,"pending" to R.string.stats_gauge_pending,"fixes" to R.string.stats_gauge_fixes,"javaHeapMiB" to R.string.stats_gauge_heap)
+        val gauges=listOf("providerEntries" to R.string.stats_gauge_dictionary,"packCandidates" to R.string.stats_gauge_packs,"words" to R.string.stats_gauge_words,"pairs" to R.string.stats_gauge_pairs,"pending" to R.string.stats_gauge_pending,"fixes" to R.string.stats_gauge_fixes,"javaHeapMiB" to R.string.stats_gauge_heap,
+            "revision" to R.string.stats_habit_revision,"persistedRevision" to R.string.stats_habit_persisted,"dirtyRevisionDelta" to R.string.stats_habit_dirty,
+            "parseRejected" to R.string.stats_habit_rejected,"parseAccepted" to R.string.stats_habit_accepted,"writeVerified" to R.string.stats_habit_verified,
+            "mutation_knownWordRecorded" to R.string.stats_habit_known,"mutation_pendingUnknownAttempt" to R.string.stats_habit_unknown,"mutation_thresholdEligible" to R.string.stats_habit_threshold,
+            "mutation_retractionFound" to R.string.stats_habit_retracted,"mutation_manualFixRecorded" to R.string.stats_habit_fix_recorded)
         if(gauges.any{tally.latest(it.first).isNotEmpty()}){
             Rule();StatsTitle(stringResource(R.string.stats_latest_counts),stringResource(R.string.stats_latest_counts_note))
             for((kind,title)in gauges)for(value in tally.latest(kind))Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=5.dp)){

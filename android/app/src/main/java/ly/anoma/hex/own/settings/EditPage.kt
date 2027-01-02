@@ -246,12 +246,17 @@ internal open class EditActions(protected val ime: HexKeyboard) {
         val owner=ime.editorSession
         val window=window(input,direction)
         if (!owns(owner,input)) return
-        val to=when {
-            window==null -> null
-            direction==SelectionDirection.Start && window.completeStart -> window.offset
-            direction==SelectionDirection.End && window.completeEnd -> window.offset+window.text.length
-            else -> null
+        if(direction==SelectionDirection.End){
+            // Keep the existing native key route for incompatible hosts. When a
+            // modern editor cannot provide full extracted text, a bounded real
+            // caret + suffix can still reach its end without typing or selecting
+            // the entire field. Don't replay an unverified accepted dispatch.
+            val collapsed=ime.engine.selectionStart>=0&&ime.engine.selectionStart==ime.engine.selectionEnd&&!selected
+            val result=EditorEndNavigation.move(input,window,collapsed){owns(owner,input)}
+            if(result==EditorEndNavigation.Outcome.Native&&owns(owner,input))sendOn(input,code,EDGE)
+            return
         }
+        val to=window?.takeIf{it.completeStart}?.offset
         if((to==null || !runCatching{input.setSelection(to,to)}.getOrDefault(false))&&owns(owner,input))sendOn(input,code,EDGE)
     }
 

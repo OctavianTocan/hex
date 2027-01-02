@@ -14,7 +14,7 @@ assert 'AnywhereAction.recorders.firstOrNull' in look and 'value.filter{it in An
 assert 'AnywhereAction.recorders.forEachIndexed' in settings and 'if(next.isNotEmpty())' in settings
 schema=(base.parent/'config/SettingsSchema.kt').read_text()
 assert 'Takes.Order(AnywhereAction.recorders.associate' in schema
-assert 'val actions=look.menuActions' in window and 'lastActions=actions;buildMenu(relative,current,actions,opening)' in window
+assert 'val actions=look.menuActions' in window and 'lastActions=actions;' in window and 'buildMenu(relative,current,actions,opening)' in window
 assert 'actions.zip(plan.tiles)' in window and 'actions.forEach{addView(tile(it,true)' in window
 assert 'count !in 1..5' in fan
 assert '4->listOf(105,120,135,150);else->listOf(130,145,160,175,190,205)' in fan

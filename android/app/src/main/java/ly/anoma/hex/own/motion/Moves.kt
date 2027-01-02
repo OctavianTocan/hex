@@ -26,6 +26,12 @@ internal enum class WordMove(val title: Int) {
     Spring(R.string.own_word_spring), Fan(R.string.own_word_fan), Stretch(R.string.own_word_stretch), Arc(R.string.own_word_arc)
 }
 
+internal enum class FloatingStartGesture(val title:Int,val note:Int){
+    Move(R.string.floating_gesture_move,R.string.floating_gesture_move_note),
+    TapHold(R.string.floating_gesture_tap_hold,R.string.floating_gesture_tap_hold_note),
+    SlideCancel(R.string.floating_gesture_slide_cancel,R.string.floating_gesture_slide_cancel_note);
+}
+
 internal enum class FloatingRailShape(val title: Int) {
     Capsule(R.string.floating_rail_capsule), Soft(R.string.floating_rail_soft), Rounded(R.string.floating_rail_rounded)
 }
@@ -99,6 +105,9 @@ internal class Moves private constructor(context: Context) {
     var fullKeys by switch("fullKeys", false)
     var slimVoice by switch("slimVoice", false)
     var floatingVoice by switch("floatingVoice", false)
+    var floatingStartGesture:FloatingStartGesture
+        get()=FloatingStartGesture.entries.firstOrNull{it.name==saved.getString("floatingStartGesture",null)}?:FloatingStartGesture.Move
+        set(value){saved.edit{putString("floatingStartGesture",value.name)}}
     var floatingTinyIdle by switch("floatingTinyIdle",false)
     var floatingIdleSize by percent("floatingIdleSize",IdleBubbleLook.SIZE,IdleBubbleLook.DEFAULT_SIZE)
     var floatingIdleSeconds by percent("floatingIdleSeconds",IdleBubbleLook.SECONDS,IdleBubbleLook.DEFAULT_SECONDS)

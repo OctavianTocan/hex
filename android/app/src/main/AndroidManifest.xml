@@ -141,6 +141,7 @@
         </service>
         <activity android:name=".own.AnnotateMicActivity" android:exported="false" android:theme="@style/HexSheet" android:taskAffinity="" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density|fontScale" />
         <service android:name=".own.AnnotateService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone|shortService" />
+        <service android:name=".own.AnnotationUploadJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity android:name=".own.AnnotateActivity" android:exported="false" android:label="@string/annotations"
             android:theme="@style/HexApp" android:launchMode="singleTask" android:taskAffinity="${applicationId}.annotations" />
         <service android:name=".own.AnnotateTile" android:exported="true" android:label="@string/annotate" android:icon="@drawable/ic_tile_annotate"

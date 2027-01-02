@@ -8,16 +8,16 @@ engine=read('keyboard/KeyboardEngine.kt');factory=read('keyboard/TypingEngineFac
 # Pack choices cannot become personal ownership or a direct auto-correction path.
 assert 'readPacks = ' in factory and 'VocabularyPacks.words(' not in factory
 assert 'decoder.packTerms = readPacks?.invoke' in engine and 'decoder.personal = readPersonal?.invoke' in engine
-assert 'decoder.packTerms?.completions' in word and word.count('decoder.packTerms')==1
+assert 'val packIndex=decoder.packTerms' in word and 'packIndex.offers(lower,before,report)' in word and word.count('decoder.packTerms')==1
 assert 'near.count{it in one.near}' in pack and 'need.least' in pack
 # The hot path must preserve the eligible cap, rank order, and avoid reading
 # surrounding context at all before a matching prefix. Neither context nor
 # ranking state survives this invocation in the shared dictionary object.
 completion=pack[pack.index('fun completions(prefix:String,context:String)'):pack.index('private var made: Index?')]
-assert completion.index('if(entries.isEmpty())return emptyList()') < completion.index('val p=key(prefix)')
+assert completion.index('if(evidence==null&&entries.isEmpty())return emptyList()') < completion.index('val p=key(prefix)')
 assert completion.index('if(!lower.startsWith(p))break') < completion.index('around(context)')
-assert 'entries.tailMap(p,false)' in completion and 'if(++eligible>=96)break' in completion
-assert 'return listOfNotNull(first,second)' in completion and 'var contextWords:Set<String>?=null' in completion
+assert 'entries.tailMap(p,false)' in completion and 'if(++eligible>=96){count("scanCapped");break}' in completion
+assert 'return done(listOfNotNull(first?.let{Offer(it,firstScore,p.length)},second?.let{Offer(it,secondScore,p.length)}))' in completion and 'var contextWords:Set<String>?=null' in completion
 assert 'else if(better(best,score,second,secondScore))' in completion
 assert 'text.lowercase(Locale.ROOT)<other.lowercase(Locale.ROOT)' in pack
 # Learning is only accepted after actual provider verification. The UI cannot report success on a failed or duplicate insert.

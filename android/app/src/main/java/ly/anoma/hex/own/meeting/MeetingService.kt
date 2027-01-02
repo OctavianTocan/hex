@@ -39,6 +39,7 @@ class MeetingService : Service() {
     private val monitor = Object()
     // Guarded by [monitor].
     private var control = Control()
+    private val meter=RecorderMeter()
     private val boundary = MeetingBoundary()
     private var committed = 0L
     private var finished = false
@@ -101,7 +102,7 @@ class MeetingService : Service() {
                 {change{it.stop()}},::discard,
                 manualPaused={synchronized(monitor){Hold.Person in control.holds}},
                 statusTitle={synchronized(monitor){meetingTitle(control.holds)}},
-                canPause={synchronized(monitor){Hold.Unknown !in control.holds}})}}.getOrNull()
+                canPause={synchronized(monitor){Hold.Unknown !in control.holds}},level={if(synchronized(monitor){control.open})meter.current()else null})}}.getOrNull()
             overlayWasShown=overlay?.open()==true
         }
         tell()
@@ -138,6 +139,7 @@ class MeetingService : Service() {
             val next = by(control)
             if (next == control) return
             boundary.changed(control, next)
+            if(next.open!=control.open||next.stopping)meter.clear()
             control = next
             monitor.notifyAll()
             // Persist an explicit pause even if the process dies before the next audio block reopens the file.
@@ -211,6 +213,7 @@ class MeetingService : Service() {
                         bytes.clear(); bytes.asShortBuffer().put(block, 0, n)
                         file.seek(MeetingRules.HEADER + written * 2)
                         file.write(bytes.array(), 0, n * 2)
+                        synchronized(monitor){if(control.open&&boundary.epoch==ticket)meter.accepted(block,n)}
                         written += n
                         synchronized(monitor) { committed = written; monitor.notifyAll() }
                         val time = SystemClock.elapsedRealtime()

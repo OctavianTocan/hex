@@ -17,18 +17,19 @@ internal class ConversationRank(table: ByteBuffer, weights: ByteBuffer, private 
     }
 
     fun suggest(gate: PhraseGate, context: String, typed: String, limit: Int, threshold: Int,
-                swears: Boolean, candidates: List<Conversation.Option> = alternatives(context, typed, limit)): String? {
+                swears: Boolean, candidates: List<Conversation.Option> = alternatives(context, typed, limit),current:()->Boolean={true},probe:PhraseProbe?=null): String? {
         val token = typed.lowercase().replace('’', '\'')
         val minimum = when (threshold) { 0 -> normal * .72; 1 -> normal.toDouble(); else -> normal + 170.0 }
         var best = 0.0
         var offer: String? = null
         for (c in candidates) {
+            if(!current()){probe?.note(PhraseProbe.Step.Cancelled);return null}
             val probability = ranker.probability(c.features)
             val length = c.features[4].toInt()
-            if (probability * minOf(1000, 720 + 40 * length) < minimum) continue
+            if (probability * minOf(1000, 720 + 40 * length) < minimum) {probe?.note(PhraseProbe.Step.ConversationBelowFloor);continue}
             val saving = probability * (length - 1)
             if (saving <= best) continue
-            val full = gate.validate(context, c.words, swears) ?: continue
+            val full = gate.validate(context, c.words, swears) ?: run{probe?.note(PhraseProbe.Step.ConversationGateRejected);null} ?: continue
             if (full.length - typed.length != length || !full.replace('’', '\'').startsWith(token, true)) continue
             best = saving
             offer = full.drop(typed.length)

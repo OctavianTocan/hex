@@ -337,10 +337,11 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     }
 
     internal fun rankedStrip(autocorrect: Boolean, nearWords: Boolean, carried: String?,
-                             allowFix: (String) -> Boolean): List<Ranked> {
-        if (token.length !in 1..MAX_LENGTH) return emptyList()
+                             packTrace: ((Map<String,Long>)->Unit)? = null, allowFix: (String) -> Boolean): List<Ranked> {
+        if (token.length !in 1..MAX_LENGTH) {packTrace?.invoke(mapOf("ineligibleLength" to 1L));return emptyList()}
         val typed = Ranked(Suggestion(token,Suggestion.Kind.Typed),0.0)
         decoder.personal?.shortcut(lookup(token))?.let {
+            packTrace?.invoke(mapOf("personalShortcut" to 1L))
             val kind = if (allowFix(it)) Suggestion.Kind.Fix else Suggestion.Kind.Word
             return listOf(typed,Ranked(Suggestion(it,kind),if (kind == Suggestion.Kind.Fix) -40.0 else 0.0))
         }
@@ -401,10 +402,30 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         // of a small dictionary shortlist. Never bring a removed word back.
         if (!standIn && carried != null && completesToken(carried) && knows(carried) && !blocked(carried)) add(carried)
         if (fix == null) short.firstOrNull { s -> pool.none { it.equals(s, ignoreCase = true) } }?.let(::add)
-        val packOffers=HashSet<String>()
-        if(!standIn&&!literalOnly&&token.length>=4)decoder.packTerms?.completions(lower,before)?.forEach{term->
-            val count=pool.size;add(term);if(pool.size>count)packOffers.add(pool.last().lowercase(Locale.ROOT))
+        // Most ordinary prefixes have no technical match. Avoid a candidate
+        // map allocation entirely on that common path, including no packs.
+        var packOffers:HashMap<String,ly.anoma.hex.speech.VocabularyPacks.TypingTerms.Offer>?=null
+        val evidence=if(packTrace!=null)LinkedHashMap<String,Long>()else null
+        fun measured(name:String,n:Long=1){if(evidence!=null)evidence[name]=(evidence[name]?:0)+n}
+        val packIndex=decoder.packTerms
+        fun packStage(text:String,stage:String){
+            if(evidence!=null)packIndex?.sourcePacks(text)?.forEach{ id->
+                // All production IDs are from the immutable, built-in pack asset.
+                if(PACK_ID.matches(id))measured("pack_${id}_$stage")
+            }
+            if(evidence!=null)packIndex?.sourceGroups(text)?.forEach{group->measured("group_${group}_$stage")}
         }
+        if(standIn||literalOnly)measured(if(standIn)"standIn" else "literalOnly")
+        else if(packIndex==null)measured("indexUnavailable")
+        else if(token.length>=4||evidence!=null){
+            val report:((ly.anoma.hex.speech.VocabularyPacks.TypingTerms.PrefixEvidence)->Unit)?=evidence?.let{seen->{query->seen.putAll(query.counts)}}
+            packIndex.offers(lower,before,report).forEach{offer->
+            val term=offer.text;val count=pool.size;add(term)
+            if(pool.size>count){val accepted=packOffers?:HashMap<String,ly.anoma.hex.speech.VocabularyPacks.TypingTerms.Offer>(2).also{packOffers=it};accepted[pool.last().lowercase(Locale.ROOT)]=offer;measured("poolAccepted");packStage(term,"pooled")}
+            else if(evidence!=null){measured("poolRejected");measured(if(count>=size)"poolFull" else if(pool.any{it.equals(term,true)})"poolDuplicate" else "poolFiltered");packStage(term,"pool_rejected")}
+            }
+        }
+        val personalCompletion=personalCompletions.isNotEmpty()
         val readings = nearWords && !standIn && spatial && token.length >= 2 && !protected()
         fun reading(text: String) = if (decoder.personal?.owns(text) == true) yours(text) else shown(text)
         // Keep the literal token available beside a neighboring reading even
@@ -426,12 +447,15 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         for (w in personalCompletions) add(yours(w))
         if (!standIn) for (w in model.completions(lower, suggestSwearWords, previous,retainContext)) add(shown(model.text(w)))
         if (readings && token.length < 3) read()
-        if (pool.isEmpty()) return listOf(typed)
+        if (pool.isEmpty()) {if(evidence!=null)packTrace?.invoke(evidence);return listOf(typed)}
         val words = pool.map { text ->
             val kind = if (text == fix && allowFix(text)) Suggestion.Kind.Fix else Suggestion.Kind.Word
             val key = text.lowercase(Locale.ROOT)
-            val slot = Suggestion(text,kind,pack=key in packOffers)
-            Ranked(slot,rank(slot,carried),text == near || key in alternatives)
+            val offer=packOffers?.get(key)
+            val slot = Suggestion(text,kind,pack=offer!=null)
+            // Never make an optional pack a correction or outrank protected personal completions by a new bonus.
+            val priority=if(kind==Suggestion.Kind.Word)offer?.priority(personalCompletion)?:0.0 else 0.0
+            Ranked(slot,rank(slot,carried)-priority,text == near || key in alternatives)
         }.sortedBy { it.cost }
         // Reserve a literal only for a neighboring reading that actually made
         // the shortlist. A third-place possibility cannot evict itself.
@@ -439,6 +463,12 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         val top = words.take(if (reserve) 2 else 3).toMutableList()
         val correction = words.firstOrNull { it.slot.kind == Suggestion.Kind.Fix }
         if (correction != null && correction !in top) top[top.lastIndex] = correction
+        if(evidence!=null){
+            measured("rankedCandidates",words.size.toLong());measured("localRankedPack",top.count{it.slot.pack}.toLong())
+            measured("rankDroppedPack",(words.count{it.slot.pack}-top.count{it.slot.pack}).toLong())
+            for(entry in words)if(entry.slot.pack)packStage(entry.slot.text,if(entry in top)"local_ranked" else "rank_dropped")
+            packTrace?.invoke(evidence)
+        }
         return if (reserve) listOf(typed) + top else top
     }
 
@@ -675,12 +705,15 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
     /** Probability mass across actual continuations. A short common prefix may have no useful hint.
      * Capture every mutable input before the worker starts; no text is saved or sent. */
     data class KeyHint(val letter: Char, val confidence: Double)
-    fun nextKey(cancelled: () -> Boolean = { false }): (() -> KeyHint?)? {
+    enum class KeyHintReason { NoMass, LowConfidence, WeakMargin, Unsupported, Cancelled, Candidate }
+    fun nextKey(cancelled:()->Boolean={false}): (()->KeyHint?)? = nextKeyMeasured(cancelled,null)
+    fun nextKeyMeasured(cancelled:()->Boolean,observe:((KeyHintReason,Double?)->Unit)?): (()->KeyHint?)? {
         if (standIn || token.length !in 1 until MAX_LENGTH || !token.all { it.isLetter() }) return null
         val prefix = lookup(token.lowercase(Locale.ROOT)); val context = previous
         val minimum = if (token.length == 1) .78 else .58
         return predict@{
-            val mass=model.nextKeyMass(prefix,context,cancelled)?:return@predict null
+            val mass=model.nextKeyMass(prefix,context,cancelled)?:run{observe?.invoke(KeyHintReason.Cancelled,null);return@predict null}
+            if(cancelled()){observe?.invoke(KeyHintReason.Cancelled,null);return@predict null}
             var first = 0; var second = 0.0; var total = 0.0
             for (i in mass.indices) {
                 total += mass[i]
@@ -688,8 +721,11 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
                 else if (i != first) second = maxOf(second,mass[i])
             }
             val confidence = if (total > 0) mass[first] / total else 0.0
-            if (confidence < minimum || mass[first] < second * 1.8) null
-            else (if (first == 0) ' ' else model.character(first).takeIf { it.isLetter() })?.let { KeyHint(it,confidence) }
+            if(total<=0){observe?.invoke(KeyHintReason.NoMass,confidence);null}
+            else if(confidence<minimum){observe?.invoke(KeyHintReason.LowConfidence,confidence);null}
+            else if(mass[first] < second * 1.8){observe?.invoke(KeyHintReason.WeakMargin,confidence);null}
+            else (if(first==0)' ' else model.character(first).takeIf{it.isLetter()})?.let{observe?.invoke(KeyHintReason.Candidate,confidence);KeyHint(it,confidence)}
+                ?:run{observe?.invoke(KeyHintReason.Unsupported,confidence);null}
         }
     }
     // [token] is the word right before the cursor, or null; [rest] is the text before it.
@@ -949,6 +985,7 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
             .take(3).map { cased(it.key) }
     }
     companion object {
+        private val PACK_ID=Regex("[a-z0-9_]{1,48}")
         const val MAX_LENGTH = 32
         /** What a digit costs as a letter nowhere near it, and as no letter at all, in nats. */
         private const val FAR = 8.0

@@ -52,6 +52,18 @@ struct Kept {
     missing: Option<String>,
     audio_stopped_at_ms: Option<u64>,
     #[serde(default)]
+    video: Option<String>,
+    #[serde(default)]
+    video_offset_ms: u64,
+    #[serde(default)]
+    video_end_ms: Option<u64>,
+    #[serde(default)]
+    video_has_audio: Option<bool>,
+    #[serde(default)]
+    video_incomplete: bool,
+    #[serde(default)]
+    video_parts: Vec<serde_json::Value>,
+    #[serde(default)]
     context: std::collections::BTreeMap<String, String>,
     strokes: Vec<Stroke>,
     /// When the pen was taken up.
@@ -171,6 +183,22 @@ pub fn pack(folder: &Path, kept: &str) -> Result<String> {
     let no_screen = pictures
         .is_empty()
         .then(|| "Android gave no picture".to_owned());
+    let video = kept
+        .video
+        .filter(|name| name == "recording.mp4" && folder.join(name).is_file());
+    let mut extra = std::collections::BTreeMap::new();
+    if let Some(end) = kept.video_end_ms {
+        extra.insert("videoEndMs".into(), serde_json::json!(end));
+    }
+    if let Some(audio) = kept.video_has_audio {
+        extra.insert("videoHasAudio".into(), serde_json::json!(audio));
+    }
+    if kept.video_incomplete {
+        extra.insert("videoIncomplete".into(), serde_json::json!(true));
+    }
+    if !kept.video_parts.is_empty() {
+        extra.insert("videoParts".into(), serde_json::json!(kept.video_parts));
+    }
     let bundle = ScrawlBundle {
         version: 1,
         id: folder
@@ -188,8 +216,8 @@ pub fn pack(folder: &Path, kept: &str) -> Result<String> {
         events: Vec::new(),
         keyframes: pictures.into_iter().map(|(keyframe, _)| keyframe).collect(),
         contact_sheet: "contact-sheet.webp".into(),
-        video: None,
-        video_offset_ms: 0,
+        video,
+        video_offset_ms: kept.video_offset_ms,
         audio: folder
             .join("audio.wav")
             .exists()
@@ -206,7 +234,7 @@ pub fn pack(folder: &Path, kept: &str) -> Result<String> {
         clean_frames: None,
         destination: None,
         no_screen,
-        extra: Default::default(),
+        extra,
     };
     if !bundle.keyframes.is_empty() {
         contact_sheet::save(&sheet, &folder.join(&bundle.contact_sheet))?;

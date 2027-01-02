@@ -921,7 +921,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             // Automatic dictates in one language it picks, never the one spoken: its entry says which, now.
                             // With Labs › Automatic listens for the language, it lists the ones it chooses among.
                             ChoiceRow(label ?: stringResource(R.string.settings_automatic),
-                                if (label != null) null else if (layout) stringResource(R.string.settings_layout_follows,(automatic.layout ?: Spoken.English).label)
+                                if (label != null) {
+                                    if(layout&&Spoken.entries.any{it.label==label&&!it.hasModel})stringResource(R.string.layout_literal_no_model)else null
+                                } else if (layout) stringResource(R.string.settings_layout_follows,(automatic.layout ?: Spoken.English).label)
                                 else if (automaticChoices.size > 1) languageList
                                 else languageList + " · " + stringResource(R.string.dictation_language_automatic_detail),
                                 chosen, label == null) { pick(); back() }

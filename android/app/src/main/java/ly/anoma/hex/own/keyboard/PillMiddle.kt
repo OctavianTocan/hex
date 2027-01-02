@@ -2,6 +2,8 @@ package ly.anoma.hex.own
 
 import android.annotation.SuppressLint
 import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Rect
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -41,7 +43,15 @@ internal class PillMiddle(private val ime: HexKeyboard, private val tools: Boole
     private val row = BarRow(ime, BarTool.entries.associateWith { tool -> icon(tool.icon, tool.title) { use(tool) } }, edge = 4f)
     private val swap = icon(R.drawable.ic_own_show_tools, R.string.keyboard_tools_show) { pinned = !pinned; arrange() }
     private val slots = List(Suggestion.SLOTS) { at ->
-        TextView(ime).apply {
+        object:TextView(ime){
+            private val impressionBounds=Rect()
+            override fun onDraw(canvas:Canvas){
+                super.onDraw(canvas)
+                val action=offered[at]
+                if(action?.pendingImpression==true&&isShown&&alpha>0f&&windowVisibility==VISIBLE&&width>0&&height>0&&
+                    getGlobalVisibleRect(impressionBounds)&&!impressionBounds.isEmpty&&!canvas.clipBounds.isEmpty)action.drawn()
+            }
+        }.apply {
             gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false
             useInter(if (at == 1) 700 else 450); setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
             setPadding(dp(6), 0, dp(6), 0); isFocusable = true
@@ -77,7 +87,7 @@ internal class PillMiddle(private val ime: HexKeyboard, private val tools: Boole
         val before = offered.map { it?.text }
         for (i in offered.indices) {
             val one = slots.getOrNull(i)?.takeIf { it.text.isNotEmpty() }
-            offered[i] = one?.let { ime.engine.bindSuggestion(it.text, i + 1) }
+            offered[i] = one?.let { ime.engine.bindSuggestion(it.text, i + 1,it) }
             this.slots[i].text = one?.text.orEmpty()
             this.slots[i].contentDescription = one?.let {
                 ime.getString(if (it.kind == Suggestion.Kind.Typed) R.string.keyboard_keep else R.string.keyboard_suggest, it.text)

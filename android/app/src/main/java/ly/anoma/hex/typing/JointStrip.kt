@@ -29,7 +29,7 @@ internal class JointStrip private constructor(
         private const val MAX_PENALTY = 6.0
 
         fun prepare(word: TypingWord, autocorrect: Boolean, nearWords: Boolean,
-                    carried: String? = null, allowFix: (TypingWord,String) -> Boolean): JointStrip {
+                    carried: String? = null, packTrace: ((String,Map<String,Long>)->Unit)? = null, allowFix: (TypingWord,String) -> Boolean): JointStrip {
             val twin = word.twin?.takeIf { it.token == word.token }
             val both = listOfNotNull(word,twin)
             val costs = if (twin == null) listOf(0.0) else listOf(
@@ -47,7 +47,7 @@ internal class JointStrip private constructor(
                 Source(one,penalty)
             }
             val ranked = sources.flatMap { source ->
-                source.word.rankedStrip(autocorrect,nearWords,carried) { allowFix(source.word,it) }
+                source.word.rankedStrip(autocorrect,nearWords,carried,packTrace?.let{report->{counts->report(source.word.decoder.model.language,counts)}}) { allowFix(source.word,it) }
                     .map { it.copy(cost = it.cost+source.penalty) }
             }
             val literal = ranked.firstOrNull { it.slot.kind == Suggestion.Kind.Typed }?.slot

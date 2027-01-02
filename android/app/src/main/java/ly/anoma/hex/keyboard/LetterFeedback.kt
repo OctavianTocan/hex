@@ -241,9 +241,12 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
                     'υ' -> if (c.isUpperCase()) "υύϋ" else "υύϋΰ"
                     else -> null
                 }
-                else -> accents[lower]
+                else -> ExpandedLatin.holds(language,lower,accents[lower])
             }
-            return raw.orEmpty().map { (if (c.isUpperCase()) (if (it == 'ß') 'ẞ' else LetterCase.upper(it, language)) else it).toString() }
+            val choices=raw.orEmpty().map { (if (c.isUpperCase()) (if (it == 'ß') 'ẞ' else LetterCase.upper(it, language)) else it).toString() }
+            // Catalan's geminate can be entered directly as a held text alternate.
+            if(language=="ca"&&lower=='l')return (listOf(c.toString(),if(c.isUpperCase())"L·L" else "l·l")+choices).distinct()
+            return choices
         }
 
         /** What a held letter offers: on row 1 its digit first, under the finger (Gboard types the digit

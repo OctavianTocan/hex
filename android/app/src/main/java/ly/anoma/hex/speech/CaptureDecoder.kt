@@ -37,6 +37,7 @@ internal class CaptureDecoder(
         // finished after Stop. Only allocate a second PCM buffer on a miss.
         val preview = ticket.preview?.takeIf { it.window == window }
         ticket.preview = null
+        if(preview!=null)ticket.measurement?.note(SpeechMeasurement.Work.ExactPreviewReused)
         val ready = preview?.ready ?: run {
             // Only final-quality, disjoint PCM ranges on this serial worker can be joined.
             val prefix = ticket.prefix?.takeIf { ticket.origin == window.from && ticket.settled in (window.from+1) until window.end }
@@ -47,12 +48,13 @@ internal class CaptureDecoder(
             }
             // A failed tail must never turn a valid prefix into a truncated
             // insertion. Retry the original exact range before reporting failure.
-            val result = if (prefix == null) read(window) else {
+            val result = if (prefix == null) {ticket.measurement?.note(SpeechMeasurement.Work.FinalFullDecode);read(window)} else {
+                ticket.measurement?.note(SpeechMeasurement.Work.FinalTailDecode)
                 val last = runCatching { read(tail) }.getOrNull()
                 if (ticket.cancelled) return null
                 if (last == null || last.text.isNullOrBlank() ||
                     !compatible(prefix,last) || last.text.trim().replace(LEADING_NOISE,"").isBlank())
-                    read(window) else join(prefix,last)
+                    {ticket.measurement?.note(SpeechMeasurement.Work.FinalTailRejected);ticket.measurement?.note(SpeechMeasurement.Work.FinalFullDecode);read(window)} else join(prefix,last)
             }
             format(ticket,result)
         }
@@ -110,24 +112,28 @@ internal class CaptureDecoder(
         ticket.lastAttempt = range
         val part = range.audio(pcm)
         fun obsolete() = ticket.cancelled || ticket.unavailable != null || ticket.finish && !reusable || ticket.finalWindow?.let { !reusable || it != window } == true
+        ticket.measurement?.note(SpeechMeasurement.Work.PreviewQueued)
         transcriber.execute {
             try {
                 val job = nextDecodeJob()
                 ticket.glance = job
                 // Set before the check: whoever stops the recording either sees it, or is seen here.
-                if (obsolete()) return@execute
+                if (obsolete()) {ticket.measurement?.note(SpeechMeasurement.Work.PreviewObsolete);return@execute}
+                ticket.measurement?.note(SpeechMeasurement.Work.PreviewStarted)
                 val began = SystemClock.elapsedRealtime()
                 val heard = recognizer.decode(part, part.size, ticket.options, job)
                 val took = SystemClock.elapsedRealtime() - began
+                ticket.measurement?.note(SpeechMeasurement.Work.PreviewComputeMs,took)
                 ticket.early = ticket.early ?: heard.note
                 ticket.retry = 0L
                 if (prepare != null) ticket.nextPreparation = SystemClock.elapsedRealtime() +
                     (took / 2).coerceIn(250L, 1600L)
                 ticket.nextLook = SystemClock.elapsedRealtime() + if (parts) 0L else (took / 3).coerceIn(300L, 1600L)
-                if (obsolete()) return@execute
+                if (obsolete()) {ticket.measurement?.note(SpeechMeasurement.Work.PreviewObsolete);return@execute}
                 // Noises are named in brackets.
                 val said = heard.text.orEmpty().trim().replace(LEADING_NOISE, "").trim()
                 if (said.isEmpty()) {
+                    ticket.measurement?.note(SpeechMeasurement.Work.PreviewEmpty)
                     if (parts) ticket.scanFrom = to + 1600
                     ticket.nextLook = SystemClock.elapsedRealtime() + 1200
                     return@execute
@@ -148,6 +154,7 @@ internal class CaptureDecoder(
                     ticket.origin = origin
                     ticket.prefix = combined
                     ticket.settled = to
+                    ticket.measurement?.note(SpeechMeasurement.Work.PrefixSettled)
                     ticket.attemptedEnd = -1
                     ticket.nextPreparation = 0L
                     ticket.scanFrom = 0
@@ -156,6 +163,7 @@ internal class CaptureDecoder(
                     val ready = format(ticket, combined)
                     if (obsolete()) return@execute
                     ticket.preview = PreparedPreview(window, ready, recognizer.spent(job))
+                    ticket.measurement?.note(SpeechMeasurement.Work.ExactPreviewPrepared)
                 }
                 if (!ticket.live) return@execute
                 val all = (if (rolling) "… " else "") + combined.text.orEmpty().trim()
@@ -168,6 +176,7 @@ internal class CaptureDecoder(
                     }
                 }
             } catch (_: Throwable) {
+                ticket.measurement?.note(SpeechMeasurement.Work.PreviewFailed)
                 if (parts) ticket.scanFrom = to + 1600
                 ticket.retry = (ticket.retry * 2).coerceIn(600L, 4000L)
                 ticket.nextLook = SystemClock.elapsedRealtime() + ticket.retry

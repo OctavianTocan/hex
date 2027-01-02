@@ -14,6 +14,8 @@ class App : Application() {
         Crashes.guard("settings-file", Unit) { SettingsFile.recover(this) }
         KeyboardStats.attach(noBackupFilesDir)
         TypingStats.attach(this)
+        AnnotateRecovery.start(this)
+        AnnotateShare.resume(this)
         MeetingLink.start(this)
         KeyLook(this).retireTools()
         TonetteAssets.start(this)

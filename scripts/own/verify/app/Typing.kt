@@ -79,7 +79,8 @@ internal class Typing(private val assets: File) {
             if (way.plain) { it.autocorrect = false; it.marksTakeFixSpace = false; it.marksKeepSpace = false; it.closingQuoteTakesSpace = false }
         }
         private var composed = false
-        val engine = KeyboardEngine(InputConnectionTarget(ime), prefs, { if (way.primary == "es") Spoken.Spanish else Spoken.English }, { way.primary }, ::decoder, clock = { later.now }, main = later,
+        private val selectedLayout=Spoken.matching(way.primary) ?: Spoken.English
+        val engine = KeyboardEngine(InputConnectionTarget(ime), prefs, { selectedLayout }, { selectedLayout.takeIf{it.hasModel}?.layoutCode }, ::decoder, clock = { later.now }, main = later,
             secondLanguage = { way.second }, wholeSentence = { !way.plain }, learnWord=learning,
             predictionSettings = { measured();error("Nothing is measured here") })
         /** Every text the field had so far, split at the cursor: what an undo may bring back. */
@@ -108,6 +109,29 @@ internal class Typing(private val assets: File) {
             if (was && !composed && one.oldFrom == one.from && one.oldTo == one.to) engine.compositionEnded()
         }
         private fun settle() { while (way.prompt && field.late.isNotEmpty()) hear(); later.pass(later.now); while (way.prompt && field.late.isNotEmpty()) hear() }
+
+        /** Actual host-fixture contact and swipe route for the independent fixed quality corpus.
+         * Geometry is synthetic; it is not a physical touch or measured phone latency. */
+        internal fun qualityTap(letter:Char, point:KeyPoint, keys:KeyGrid, held:Boolean=false){
+            if(held){later.pass(later.now+prefs.holdKeysMillis);settle()}
+            val shown=if(engine.uppercase)letter.uppercase()else letter.toString()
+            if(letter=='\'')engine.quote(letter) else engine.letter(shown,point.x,point.y,keys,explicit=held)
+            settle();later.pass(later.now+95L);settle()
+        }
+        internal fun qualityExplicit(text:String){
+            // Same engine route as PlaneRows' held option; the literal layout does not use a model grid.
+            engine.letter(text,0.0,0.0,grid,explicit=true);settle();later.pass(later.now+95L);settle()
+        }
+        internal fun qualityBoundary(mark:Boolean,keys:KeyGrid){
+            if(mark)engine.type(".")else engine.space(grid=keys)
+            settle();later.pass(later.now+180L);settle()
+        }
+        internal fun qualityGlide(xs:DoubleArray,ys:DoubleArray,ts:DoubleArray,keys:KeyGrid):List<String>{
+            val swipe=engine.beginSwipe()?:return emptyList()
+            val readings=swipe.read(xs,ys,ts,xs.size,keys,8)
+            engine.endSwipe(readings);settle();later.pass(later.now+180L);settle()
+            return readings
+        }
 
         /** Takes [step]. Returns what is wrong with the outcome, null when nothing is, or "" when the step makes no sense here. */
         fun take(step: Step): String? {

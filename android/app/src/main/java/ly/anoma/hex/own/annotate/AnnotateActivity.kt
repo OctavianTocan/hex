@@ -79,6 +79,7 @@ class AnnotateActivity : ComponentActivity() {
                 when {
                     live == null -> {
                         AnnotationMicSetting()
+                        Rule();AnnotationVideoSetting()
                         Rule()
                         Entry(stringResource(R.string.annotate_start),stringResource(R.string.annotate_start_note), action = { RecorderLauncher.open(this@AnnotateActivity,RecorderLauncher.Kind.Annotate) })
                     }
@@ -96,6 +97,7 @@ class AnnotateActivity : ComponentActivity() {
                     }
                 }
             }
+            if(live==null)AnnotationShareSettings()
             val rest = all.filter { it.id != live?.id && it.id != during }
             if (rest.isNotEmpty()) Card {
                 rest.forEachIndexed { i, one ->
@@ -111,6 +113,8 @@ class AnnotateActivity : ComponentActivity() {
 
     @Composable private fun Unfinished(one: Annotation, changed: () -> Unit) {
         Entry(store.date(one), stringResource(R.string.annotate_cut_off), value = "")
+        one.capture?.reason?.takeIf{it.unexpected}?.let{Label(stringResource(it.label),muted=true,lines=Int.MAX_VALUE)}
+        one.capture?.finalizationIssue?.let{if(it!=one.capture?.reason)Label(stringResource(it.label),muted=true,lines=Int.MAX_VALUE)}
         Row {
             Action(stringResource(R.string.annotate_finish)) {
                 runCatching { startForegroundService(Intent(this@AnnotateActivity, AnnotateService::class.java).setAction(AnnotateService.FINISH).putExtra(AnnotateService.ID, one.id)) }
@@ -124,10 +128,33 @@ class AnnotateActivity : ComponentActivity() {
         val scope = rememberCoroutineScope()
         var sheet by remember(one.id) { mutableStateOf<ImageBitmap?>(null) }
         var sure by remember(one.id) { mutableStateOf(false) }
-        LaunchedEffect(one.id) { sheet = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(one.sheet.path)?.asImageBitmap() } }
+        val linkStates by AnnotateShare.states.collectAsState()
+        val delivery=linkStates[one.id]?:AnnotateShare.State()
+        var linkClock by remember(one.id){mutableLongStateOf(System.currentTimeMillis())}
+        var localPacking by remember(one.id){mutableStateOf(false)}
+        LaunchedEffect(one.id) {
+            sheet=withContext(Dispatchers.IO){BitmapFactory.decodeFile(one.sheet.path)?.asImageBitmap()}
+            withContext(Dispatchers.IO){AnnotateShare.load(this@AnnotateActivity,one.id)}
+        }
+        LaunchedEffect(delivery.expiresAt){
+            linkClock=System.currentTimeMillis()
+            if(delivery.expiresAt>linkClock){kotlinx.coroutines.delay(delivery.expiresAt-linkClock);linkClock=System.currentTimeMillis()}
+        }
+        val linkLive=AnnotateShare.available&&delivery.phase==AnnotateShare.Phase.Ready&&delivery.expiresAt>linkClock
         // The line about the folder only helps whoever gets the folder.
         val words = remember(one.id) { one.summary.orEmpty().lines().filterNot { it.startsWith("Open contact-sheet") }.joinToString("\n").trim() }
         Label(store.date(one), size = 24, weight = FontWeight.SemiBold)
+        one.capture?.let{capture->
+            if(capture.interrupted||capture.micUnavailable||capture.finalizationIssue!=null)Card{
+                capture.reason?.takeIf{it.unexpected}?.let{Entry(stringResource(R.string.annotate_interrupted),stringResource(it.label),noteLines=Int.MAX_VALUE)}
+                if(capture.micUnavailable)Entry(stringResource(R.string.annotate_mic_interrupted),stringResource(R.string.annotate_mic_history),noteLines=Int.MAX_VALUE)
+                capture.finalizationIssue?.let{Entry(stringResource(R.string.annotate_recovered),stringResource(it.label),noteLines=Int.MAX_VALUE)}
+            }
+        }
+        if(one.video||one.videoIncomplete)Card{
+            Entry(stringResource(if(one.videoIncomplete)R.string.annotate_video_interrupted else R.string.annotate_video_saved),
+                stringResource(if(one.videoIncomplete)R.string.annotate_video_fallback else R.string.annotate_video_saved_note),noteLines=Int.MAX_VALUE)
+        }
         Label(MeetingRules.clock(one.durationMs) + " · " + resources.getQuantityString(R.plurals.annotate_pictures, one.pictures.size, one.pictures.size), muted = true, size = 14)
         sheet?.let { Image(it, stringResource(R.string.annotate_sheet), Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.FillWidth) }
         Card {
@@ -136,13 +163,55 @@ class AnnotateActivity : ComponentActivity() {
                 offer(Intent(if (files.isEmpty()) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).setType(if (files.isEmpty()) "text/plain" else "image/png").putExtra(Intent.EXTRA_TEXT, words), files)
             } })
             Rule()
-            Entry(stringResource(R.string.annotate_share_zip), stringResource(R.string.annotate_share_zip_note), action = { scope.launch {
-                offer(Intent(Intent.ACTION_SEND).setType("application/zip"), listOf(withContext(Dispatchers.IO) { store.light(one) }))
-            } })
+            val linkNote=when{
+                !AnnotateShare.available->stringResource(R.string.annotate_link_unavailable)
+                linkLive->stringResource(R.string.annotate_link_expires_at,java.text.DateFormat.getDateTimeInstance().format(java.util.Date(delivery.expiresAt)))
+                delivery.phase==AnnotateShare.Phase.Queued->stringResource(R.string.annotate_link_queued)
+                delivery.phase==AnnotateShare.Phase.Uploading->stringResource(R.string.annotate_link_uploading,delivery.progress)
+                delivery.phase==AnnotateShare.Phase.Ready->stringResource(R.string.annotate_link_expired)
+                delivery.phase==AnnotateShare.Phase.Failed->stringResource(when(delivery.failure){
+                    AnnotateShare.Failure.Busy->R.string.annotate_link_busy
+                    AnnotateShare.Failure.Space->R.string.annotate_link_space
+                    AnnotateShare.Failure.Size->R.string.annotate_link_size
+                    AnnotateShare.Failure.Package->R.string.annotate_zip_failed
+                    AnnotateShare.Failure.Paused->R.string.annotate_link_paused
+                    else->R.string.annotate_link_failed
+                })
+                else->stringResource(R.string.annotate_link_not_ready)
+            }
+            val copyAction:(()->Unit)?=if(linkLive){
+                {
+                    scope.launch{
+                        val url=withContext(Dispatchers.IO){AnnotateShare.readyLink(this@AnnotateActivity,one.id)}
+                        if(url==null)android.widget.Toast.makeText(this@AnnotateActivity,R.string.annotate_link_expired,android.widget.Toast.LENGTH_LONG).show()
+                        else getSystemService(ClipboardManager::class.java)?.setPrimaryClip(hexClip(getString(R.string.annotate),getString(R.string.annotate_agent_message,url)))
+                    }
+                }
+            }else null
+            Entry(stringResource(R.string.annotate_copy_link),linkNote,value=if(linkLive)"›"else"",action=copyAction)
+            if(AnnotateShare.available&&!linkLive&&delivery.phase !in setOf(AnnotateShare.Phase.Queued,AnnotateShare.Phase.Uploading)){
+                Action(stringResource(if(delivery.phase==AnnotateShare.Phase.Failed)R.string.annotate_link_retry else R.string.annotate_link_create)){
+                    scope.launch{
+                        val queued=runCatching{withContext(Dispatchers.IO){AnnotateShare.enqueue(this@AnnotateActivity,one.id,explicit=true)}}.isSuccess
+                        if(!queued)android.widget.Toast.makeText(this@AnnotateActivity,R.string.annotate_link_failed,android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
             Rule()
-            Entry(stringResource(R.string.annotate_copy), action = { getSystemService(ClipboardManager::class.java)?.setPrimaryClip(hexClip(getString(R.string.annotate), words)) })
+            val localShareAction:(()->Unit)?=if(localPacking)null else {
+                {
+                    scope.launch{
+                        localPacking=true
+                        val archive=runCatching{withContext(Dispatchers.IO){store.organized(one)}}.getOrNull()
+                        localPacking=false
+                        if(archive!=null)offer(Intent(Intent.ACTION_SEND).setType("application/zip"),listOf(archive.file))
+                        else android.widget.Toast.makeText(this@AnnotateActivity,R.string.annotate_zip_failed,android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            Entry(stringResource(R.string.annotate_share_local_zip),stringResource(if(localPacking)R.string.annotate_zip_preparing else R.string.annotate_share_local_zip_note),action=localShareAction)
             Rule()
-            Entry(stringResource(if (sure) R.string.meeting_delete_sure else R.string.annotate_delete), value = "", action = { if (!sure) sure = true else { store.delete(one.id); gone() } })
+            Entry(stringResource(if (sure) R.string.meeting_delete_sure else R.string.annotate_delete), value = "", action = { if (!sure) sure = true else scope.launch{withContext(Dispatchers.IO){store.delete(one.id)};gone()} })
         }
         SelectionContainer { Label(words, size = 14) }
     }

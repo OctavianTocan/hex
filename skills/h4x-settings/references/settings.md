@@ -17,7 +17,9 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 - Android’s spell checker and h4x as Android’s spell checker, speech service or voice keyboard: they connect h4x to other apps or to Android.
 - Word replacements: they come in a words file (.hexwords), opened in Vocabulary and replacements.
 - Vocabulary packs: they are picked in Vocabulary and replacements.
+- Annotation screen video at start: it chooses whether a new explicitly started screen annotation includes a continuous local movie; the person changes it in Recorders.
 - Annotation microphone at start: it chooses whether a new explicitly started screen annotation includes voice; the person changes it in Recorders.
+- Automatic temporary annotation uploads and share expiry: they choose whether completed screen annotations are uploaded as public expiring links; the person changes them in the annotation settings.
 - Dictation processing modes, app rules and transformation instructions: they contain personal prompts, not reusable switches.
 - Thumb practice and profiles, your dictionary and imported words, rewriting samples, a background photo and single sounds: they are your data, not switches.
 
@@ -29,7 +31,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
-| `keyboard.layout` | `"automatic"`, `"en"`, `"es"`, `"de"`, `"nb"`, `"fr"`, `"it"`, `"pt"`, `"ru"`, `"hu"`, `"sv"`, `"tr"`, `"el"`, `"ar"`, `"ko"` | `"automatic"` | The letters. ar and ko also need arabic_layout or korean_layout |
+| `keyboard.layout` | `"automatic"`, `"en"`, `"es"`, `"de"`, `"nb"`, `"fr"`, `"it"`, `"pt"`, `"ru"`, `"hu"`, `"sv"`, `"tr"`, `"el"`, `"ar"`, `"ko"`, `"nl"`, `"pl"`, `"ro"`, `"ca"`, `"cs"`, `"sk"`, `"hr"`, `"sl"`, `"lt"`, `"lv"`, `"da"`, `"fi"`, `"is"`, `"id"`, `"ms"`, `"fil"` | `"automatic"` | Letter layout; choices without a typing model type literally, ar and ko also need arabic_layout or korean_layout |
 | `keyboard.second_language` | `"automatic"`, `"none"`, `"en"`, `"es"`, `"de"`, `"fr"`, `"it"`, `"nb"`, `"pt"` | `"automatic"` | Typed on the same keys |
 | `keyboard.height` | `"extra_short"`, `"short"`, `"mid_short"`, `"normal"`, `"mid_tall"`, `"tall"`, `"extra_tall"` | `"normal"` |  |
 | `keyboard.custom_height` | `true` or `false` | `false` | Uses custom_height_percent in place of height |
@@ -157,6 +159,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `gestures.slide_delete` | `true` or `false` | `false` | Slide away from Delete to mark text, lift to delete it |
 | `gestures.word_snap` | `true` or `false` | `true` | Select a whole Latin word per mark; turn off for the precise character ruler |
 | `gestures.slide_delete_step` | 5 to 16 dp | `9` | How far the finger goes for one letter |
+| `gestures.cursor_nub` | `true` or `false` | `false` | Optional G/H/B cursor nub: pause then nudge, available on ordinary joined letter layouts |
 | `gestures.cursor_ruler` | `true` or `false` | `false` | Shows a ruler while the cursor follows the space bar |
 | `gestures.cursor_ruler_step` | 6 to 20 dp | `10` | How far the finger goes for one character |
 | `gestures.hold_delay` | `"very_short"`, `"short"`, `"default"`, `"long"`, `"custom"` | `"default"` |  |
@@ -176,6 +179,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
+| `recorder.style` | `"classic"`, `"signal"` | `"classic"` |  |
 | `recorder.compact_width` | 124 to 184 dp | `136` |  |
 | `recorder.opacity` | 65 to 100 percent | `100` |  |
 
@@ -183,6 +187,12 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
+| `anywhere.menu_style` | `"bloom"`, `"arc"`, `"dial"` | `"bloom"` |  |
+| `anywhere.motion_style` | `"expressive"`, `"swift"`, `"cascade"`, `"elastic"`, `"fade"` | `"expressive"` |  |
+| `anywhere.close_motion` | `"follow"`, `"expressive"`, `"swift"`, `"cascade"`, `"elastic"`, `"fade"` | `"follow"` |  |
+| `anywhere.select_motion` | `"follow"`, `"expressive"`, `"swift"`, `"cascade"`, `"elastic"`, `"fade"` | `"follow"` |  |
+| `anywhere.morph_style` | `"follow"`, `"crossfade"`, `"turn"`, `"spring"` | `"follow"` |  |
+| `anywhere.hold_style` | `"move"`, `"quick_select"` | `"move"` | Move-first holds move the closed bubble; hold-select is available from the open menu |
 | `anywhere.size` | 100 to 200 percent | `135` |  |
 | `anywhere.opacity` | 65 to 100 percent | `100` |  |
 | `anywhere.tiny_idle` | `true` or `false` | `false` |  |
@@ -316,6 +326,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `voice.floating_tiny_idle` | `true` or `false` | `false` |  |
 | `voice.floating_idle_size` | 25 to 70 percent | `40` | Visual scale only; the touch target stays the same |
 | `voice.floating_idle_seconds` | 1 to 10 seconds | `3` |  |
+| `voice.floating_start_gesture` | `"move"`, `"tap_hold"`, `"slide_cancel"` | `"move"` |  |
 | `voice.floating_size` | 100 to 200 percent | `155` | Explicit floating body size; touch targets stay at least 48dp |
 | `voice.floating_width` | 80 to 140 percent | `100` | Active floating dictation width; collapsed-bar pinch stays independent |
 | `voice.floating_rail_height` | 32 to 44 dp | `36` | Visual height inside independent 48dp touch targets |
@@ -336,10 +347,10 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
-| `read_aloud.motion` | `"glow"`, `"beads"`, `"line"`, `"still"` | `"glow"` | |
-| `read_aloud.shape` | `"capsule"`, `"soft"` | `"capsule"` | |
-| `read_aloud.color` | `"accent"`, `"ink"` | `"accent"` | |
-| `read_aloud.text_size` | 85 to 130 percent | `100` | |
+| `read_aloud.motion` | `"glow"`, `"beads"`, `"line"`, `"still"` | `"glow"` |  |
+| `read_aloud.shape` | `"capsule"`, `"soft"` | `"capsule"` |  |
+| `read_aloud.color` | `"accent"`, `"ink"` | `"accent"` |  |
+| `read_aloud.text_size` | 85 to 130 percent | `100` |  |
 
 ## [live_text]
 

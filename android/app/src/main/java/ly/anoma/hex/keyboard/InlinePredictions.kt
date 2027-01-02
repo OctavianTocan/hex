@@ -129,7 +129,7 @@ internal class InlinePredictions(private val host: View, private val ime: HexKey
         acceptVisible = accept
         waitingForSpace = rest.startsWith(" ")
         run = ime.engine.predictions.measurePrediction()
-        run?.start()
+        run?.start("Continuation")
         run?.response("Continuation", "candidate")
         show(rest)
         if (waitingForSpace) {

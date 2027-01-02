@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Rect
+import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.text.TextUtils
@@ -101,6 +102,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             }
         }
 
+        private val impressionBounds=Rect()
+        override fun dispatchDraw(canvas:Canvas){
+            super.dispatchDraw(canvas)
+            val action=actions[index]
+            if(action?.pendingImpression==true&&isShown&&isEnabled&&alpha>0f&&windowVisibility==VISIBLE&&
+                width>0&&height>0&&getGlobalVisibleRect(impressionBounds)&&!impressionBounds.isEmpty&&!canvas.clipBounds.isEmpty)action.drawn()
+        }
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                 val action = actions[index]
@@ -763,7 +771,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // New suggestions (a letter typed, a word picked, another field) bring them back from the tools key's swap.
         if (!next.contentEquals(offered)) toolsPinned = false
         offered = next
-        for (i in actions.indices) actions[i] = next[i]?.let { ime.engine.bindSuggestion(it, i + 1) }
+        for (i in actions.indices) actions[i] = next[i]?.let { ime.engine.bindSuggestion(it, i + 1,shown[i]) }
         wordMotion.before()
         for (i in 0..2) {
             val slot = shown[i]

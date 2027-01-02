@@ -113,6 +113,7 @@ internal object TypingStats {
     private const val DETAIL_PENDING=256
     private const val DETAIL_BYTES=2048
     private val safeCategory=Regex("[\\p{L}\\p{N} ._+:/·-]{1,100}")
+    private val VOCAB_STAGE=Regex("(pack|group)_([a-z0-9_]{1,48})_(matched|qualified|offered|pooled|pool_rejected|local_ranked|rank_dropped|offered_slot|drawn_slot|accepted_slot)")
     private val safeWord=Regex("[\\p{L}\\p{M}]+(?:['’][\\p{L}\\p{M}]+)*")
     private fun day()=LocalDate.now().toEpochDay()
     private fun wordKind(kind:String)=kind=="word"||kind=="changed_spelling"||kind=="exact_word"
@@ -255,6 +256,11 @@ internal object TypingStats {
             if(a!=null&&b!=null&&a!=b)add("changed_spelling","$a → $b",token=token)
         }
     }
+    fun boundaryOutcome(token:Consent?,language:String,stage:String,result:String){
+        if(token==null||token!==consent)return
+        add("decoder_$stage",category(result),token=token)
+        add("decoder_${stage}_language",category("$language · $result"),token=token)
+    }
     fun packSelection(ids:List<String>,token:Consent?) {
         for(id in ids.distinct().take(12))add("pack_source_accepted",category(id),token=token)
     }
@@ -281,19 +287,44 @@ internal object TypingStats {
             add("diagnostic_latency_ms",key,ms.coerceAtMost(600_000L),token)
             add("diagnostic_latency_count",key,token=token)
         }
-        if(learning)for(key in listOf("providerEntries","packCandidates","javaHeapMiB","words","pairs","pending","fixes")){
+        if(learning)for(key in listOf("providerEntries","packCandidates","javaHeapMiB","words","pairs","pending","fixes","revision","persistedRevision","dirtyRevisionDelta","dirtyBatch","parseRejected","parseAccepted","writeVerified")+
+            details.keys.filter{it in setOf("mutation_knownWordRecorded","mutation_pendingUnknownAttempt","mutation_thresholdEligible","mutation_retractionAttempt","mutation_retractionFound","mutation_manualFixRecorded","mutation_manualFixRemoved","mutation_explicitAlwaysRecorded","mutation_fadedWords","mutation_fadedPairs")}){
             val value=details[key]?.takeIf{it>=0}?:continue
             val cell=Cell(day(),"gauge_$key",category(language))
             if(pending.size<LIMIT||cell in pending){pending[cell]=value;scheduleFlush()}
         }
-        if(prediction)for(key in listOf("queueMs","visibleMs","totalMs","computeUs"))details[key]?.takeIf{it>=0}?.let{value->
+        if(prediction)for(key in listOf("queueMs","visibleMs","totalMs","computeUs","requestMs","readyMs","projectionMs","inferenceMs","projectionApplyMs"))details[key]?.takeIf{it>=0}?.let{value->
             add("diagnostic_$key",category(model),value.coerceAtMost(600_000_000L),token)
             add("diagnostic_${key}_count",category(model),token=token)
         }
+        if(type=="Next word"&&model=="request"&&result=="superseded")add("next_request_superseded",token=token)
+        if(type=="Next word"&&model=="local"&&result=="request")add("next_request",token=token)
+        if(type=="Next-word strip"&&result=="first actual draw")add("next_drawn_publication",category(model),token=token)
+        if(type=="Next-word strip"&&result.startsWith("terminal "))add("next_terminal",category(result),token=token)
+        if(type=="Typing dictionary")for((key,value)in details)if(key.startsWith("pack_")&&key.endsWith("_indexed")&&value>=0){
+            val id=key.removePrefix("pack_").removeSuffix("_indexed")
+            val cell=Cell(day(),"gauge_pack_indexed",category("$language · $id"))
+            if(pending.size<LIMIT||cell in pending){pending[cell]=value;scheduleFlush()}
+        }
+        if(type=="Vocabulary prefix"||type=="Vocabulary strip") {
+            // Fixed numeric counters only; a pack may contribute memberships
+            // to several categories but the overall funnel uses distinct terms/slots.
+            val setup=category(language.ifEmpty{"all active languages"})
+            val fields=if(type=="Vocabulary prefix")listOf("queryEligible","prefixMatches","contextRejected","qualified","contextSupported","offered","poolAccepted","poolRejected","localRankedPack","rankDroppedPack","scanCapped")
+                else listOf("publications","offeredSlots","offeredPackSlots","drawnSlots","drawnPackSlots","pickedSlots","acceptedSlots","acceptedPackSlots","unconfirmedSlots")
+            for(key in fields)details[key]?.takeIf{it>0}?.let{add("vocab_$key",setup,it,token)}
+            if(type=="Vocabulary prefix")add("vocab_query_pass",category("$setup · $result"),token=token)
+            else add("vocab_terminal",category(result),token=token)
+            for((key,value)in details)if(value>0){
+                val match=VOCAB_STAGE.matchEntire(key)?:continue
+                val (scope,id,stage)=match.destructured
+                add("vocab_${scope}_$stage",category(id),value,token)
+            }
+        }
         if(type=="Background scene")for(key in listOf("recordedFrames","reusedFrames","softwareFrames","drawUs","windowMs"))
             add("scene_$key",category(model),details[key]?:0,token)
-        if(type=="Next key cue")for(key in listOf("requests","candidates","drawn","compared","matched","abstained","superseded"))
-            add("cue_"+key,count=details[key]?:0,token=token)
+        if(type=="Next key cue")for((key,value)in details)if(key in setOf("requests","candidates","drawn","compared","matched","abstained","superseded","notDrawn","notCompared","leadNone","leadUnder17ms","lead17to32ms","leadOver32ms","visibleLeadMs","comparedIntervalMs")||key.startsWith("decision_")||key.startsWith("terminal")||key.startsWith("strength")||key.startsWith("edgeAlpha")||key.startsWith("firstReveal")||key.startsWith("confidence"))
+            add("cue_"+key,count=value,token=token)
     }
     @Synchronized fun flushSoon() { if(pending.isNotEmpty()||detailPending.isNotEmpty())worker.execute{flush()} }
     private fun flush() {

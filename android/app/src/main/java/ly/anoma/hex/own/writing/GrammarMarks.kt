@@ -42,13 +42,15 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
         marks.clear()
     }
 
-    fun show(offset: Int, issues: List<Grammar.Issue>, matches: () -> Boolean) {
+    fun show(offset: Int, issues: List<Grammar.Issue>, drawn: () -> Unit = {}, matches: () -> Boolean) {
         clear()
         if (Build.VERSION.SDK_INT < 34 || issues.isEmpty() || !GrammarSettings.prefs(ime).getBoolean("underlines", true)) return
         val input = ime.currentInputConnection ?: return
         val ranges = issues.map { offset + it.start until offset + it.end }.filter { it.count() in 1..96 }
         if (ranges.isEmpty()) return
         val id = revision
+        var firstDraw=false
+        val visibleDraw={if(id==revision&&!firstDraw){firstDraw=true;drawn()}}
         fun valid() = id == revision && host.isShown && ime.isInputViewShown && ime.engine.grammarAllowed && ime.currentInputConnection === input
         var last: CursorAnchorInfo? = null
         anchor = receive@{ cursor ->
@@ -61,7 +63,7 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
             // the same text but an earlier viewport must never put the marks back there.
             val at = ++position
             refresh?.let(host::removeCallbacks)
-            display(emptyList())
+            display(emptyList(),visibleDraw)
             val origin = IntArray(2)
             host.getLocationOnScreen(origin)
             val screen = RectF(0f, 0f, host.resources.displayMetrics.widthPixels.toFloat(), (origin[1] + host.paddingTop).toFloat())
@@ -88,7 +90,7 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
                         else { previous = box; lines.add(box) }
                     }
                 }
-                display(lines.take(8))
+                display(lines.take(8),visibleDraw)
             }
             fun fromCursor() = draw { i ->
                 if (cursor.getCharacterBoundsFlags(i) and CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION == 0) null
@@ -130,7 +132,7 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
         if (!updates.watch(this, input)) clear()
     }
 
-    private fun display(lines: List<RectF>) {
+    private fun display(lines: List<RectF>, drawn: () -> Unit) {
         while (marks.size > lines.size) marks.removeAt(marks.lastIndex).dismiss()
         for ((i, line) in lines.withIndex()) {
             val x = line.left.roundToInt()
@@ -149,6 +151,7 @@ internal class GrammarMarks(private val ime: HexKeyboard, private val host: View
                             canvas.drawLine(at, height/2f, minOf(at + 2.4f*dp, width.toFloat()), height/2f, pen)
                             at += 4.9f*dp
                         }
+                        if(isShown&&width>dp&&height>0&&!canvas.clipBounds.isEmpty)drawn()
                     }
                 }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
                 val window = PopupWindow(view, w, h, false).apply {

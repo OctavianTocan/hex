@@ -74,7 +74,7 @@
     <string name="stats_exact_exported">Historial exacto de correcciones guardado.</string>
     <string name="stats_exact_candidates">Mostradas: %1$s</string>
     <string name="stats_observed_funnel">Decisiones de corrección observadas</string>
-    <string name="stats_observed_funnel_note">Las proporciones de candidatos/oportunidades, aplicadas/candidatos y aceptadas/intentos son acciones observadas, no precisión ortográfica real. El intervalo puede comenzar o acabar dentro de un episodio.</string>
+    <string name="stats_observed_funnel_note">Las proporciones entre candidatos, reemplazos enviados y selecciones aceptadas describen acciones, no la precisión ortográfica real. Las observaciones del editor y los resultados finales se cuentan aparte. El período puede empezar o terminar en mitad de un episodio.</string>
     <string name="stats_candidate_rate">Candidatos / oportunidades</string>
     <string name="stats_apply_rate">Aplicadas / candidatos</string>
     <string name="stats_pick_rate">Sugerencias aceptadas / intentos</string>
@@ -115,4 +115,36 @@
     <string name="stats_scene_cache">Caché de animación</string>
     <string name="stats_scene_cache_note">Recuentos observados de renderizado de análisis de rendimiento locales, no latencia total del teclado ni consumo de batería.</string>
     <string name="stats_scene_cache_row">%1$s reutilizados · %2$s reconstruidos · %3$s por software · %4$s µs de dibujo de media</string>
+    <string name="stats_vocab_funnel">Visibilidad de los vocabularios</string>
+    <string name="stats_vocab_funnel_note">Las consultas iniciales y definitivas de cada idioma pueden examinar el mismo término. Las propuestas y las sugerencias que se han dibujado se cuentan por separado; aceptar una sugerencia no demuestra que sea correcta.</string>
+    <string name="stats_vocab_eligible">Consultas válidas</string>
+    <string name="stats_vocab_matches">Coincidencias de prefijo</string>
+    <string name="stats_vocab_qualified">Válidas por contexto</string>
+    <string name="stats_vocab_rank_dropped">Descartadas al ordenar</string>
+    <string name="stats_vocab_published">Propuestas de vocabulario</string>
+    <string name="stats_vocab_drawn">Mostradas en pantalla</string>
+    <string name="stats_vocab_accepted">Sugerencias aceptadas</string>
+    <string name="stats_vocab_context_rejected">Descartadas por contexto</string>
+    <string name="stats_vocab_drawn_sources">Vocabularios de sugerencias mostradas</string>
+    <string name="stats_decoder_observed">Resultados observados en el editor</string>
+    <string name="stats_decoder_observed_note">Enviar un reemplazo y comprobar el texto del editor no son lo mismo. Conservar o deshacer un cambio no demuestra su corrección; los resultados desconocidos se indican como tales.</string>
+    <string name="stats_decoder_dispatch">Reemplazos enviados</string>
+    <string name="stats_decoder_suffix">Comprobados en el editor</string>
+    <string name="stats_decoder_no_candidate">Sin candidato de corrección</string>
+    <string name="stats_decoder_failed">No se pudo enviar el reemplazo</string>
+    <string name="stats_decoder_retained">Conservado tras otra edición</string>
+    <string name="stats_decoder_undone">Se envió la orden de deshacer</string>
+    <string name="stats_decoder_changed">Texto cambiado o desplazado</string>
+    <string name="stats_decoder_unknown">Resultado posterior desconocido</string>
+    <string name="stats_habit_revision">Revisión de hábitos</string>
+    <string name="stats_habit_persisted">Revisión guardada y comprobada</string>
+    <string name="stats_habit_dirty">Revisiones pendientes al guardar</string>
+    <string name="stats_habit_rejected">Filas descartadas al cargar</string>
+    <string name="stats_habit_accepted">Filas aceptadas al cargar</string>
+    <string name="stats_habit_verified">Última escritura comprobada (1=sí)</string>
+    <string name="stats_habit_known">Palabras conocidas registradas (sesión)</string>
+    <string name="stats_habit_unknown">Intentos de palabras desconocidas (sesión)</string>
+    <string name="stats_habit_threshold">Umbral alcanzado (sesión)</string>
+    <string name="stats_habit_retracted">Registros retirados (sesión)</string>
+    <string name="stats_habit_fix_recorded">Correcciones manuales registradas (sesión)</string>
 </resources>

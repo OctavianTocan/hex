@@ -56,17 +56,34 @@ internal class Habits private constructor(private val model: TypingModel, privat
     /** One bit for each word of the model that was ever used, as this is asked thousands of times for one tap. */
     private val used = LongArray((model.words + 63) / 64)
     private var unsaved = 0
+    // Durable per-language revision. The header has no tabs, so earlier
+    // readers ignore it; every existing habit row remains the same format.
+    private var revision=0L
+    private var persistedRevision=0L
+    private var mutationSession:KeyboardStats.Session?=null
+    private var mutationStats:TypingStats.Consent?=null
+    private val mutations=LinkedHashMap<String,Long>()
+    private fun resetMeasurement(){
+        val performance=KeyboardStats.consent;val stats=TypingStats.consent
+        if(performance!==mutationSession||stats!==mutationStats){mutations.clear();mutationSession=performance;mutationStats=stats}
+    }
+    private fun mutation(kind:String,count:Long=1){
+        resetMeasurement();if(mutationSession!=null||mutationStats!=null)mutations[kind]=(mutations[kind]?:0)+count
+    }
     private var scheduled=false
     @Volatile private var retired=false
     /** All mutations, including unknown words, undo and manual fixes, participate in the save threshold. */
     private fun dirty(){
         if(retired)return
+        if(revision<Long.MAX_VALUE)revision++
         unsaved=(unsaved+1).coerceAtMost(SAVE_EVERY)
         if(unsaved>=SAVE_EVERY&&!scheduled){scheduled=true;writer.execute(this::save)}
     }
     @Synchronized private fun retire(){retired=true;unsaved=0}
     data class Counts(val words:Int,val pairs:Int,val pending:Int,val fixes:Int)
     @Synchronized fun counts()=Counts(words.size,pairs.size,strange.size,slips.size)
+    data class StoreState(val counts:Counts,val revision:Long,val persisted:Long,val dirty:Long)
+    @Synchronized fun state()=StoreState(counts(),revision,persistedRevision,(revision-persistedRevision).coerceAtLeast(0L))
 
     /** What [word] costs after [previous] when the model alone says [cost], in nats. Never more. */
     fun cost(previous: Int, word: Int, cost: Double): Double {
@@ -127,6 +144,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
         if (id < 0) {
             if (strange.size > MOST_STRANGE) strange.clear()
             val seen=strange.merge(word,1){a,b->(a+b).coerceAtMost(OFTEN)}?:0
+            mutation("pendingUnknownAttempt");if(seen>=OFTEN)mutation("thresholdEligible")
             dirty()
             // Retry an eligible unknown word if Android denied or failed its previous dictionary write.
             return seen>=OFTEN
@@ -138,6 +156,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
         lately.addLast(id); fresh.merge(id, 1, Int::plus)
         if (lately.size > LATELY) lessRecent(lately.removeFirst())
         if (total > MOST) fade()
+        mutation("knownWordRecorded")
         dirty()
         return false
     }
@@ -149,6 +168,8 @@ internal class Habits private constructor(private val model: TypingModel, privat
     /** A word that was counted was deleted or changed after all. */
     @Synchronized fun unwrote(earlier: String?, previous: String?, word: String) {
         val id = model.index(word)
+        mutation("retractionAttempt")
+        if(if(id<0)strange.containsKey(word) else words.containsKey(id))mutation("retractionFound")
         dirty()
         if (id < 0) { strange.computeIfPresent(word) { _, times -> (times - 1).takeIf { it > 0 } }; return }
         fun less(now: Float) = (now - 1f).takeIf { it >= FAINT }
@@ -175,17 +196,17 @@ internal class Habits private constructor(private val model: TypingModel, privat
         if (slips.size > MOST_STRANGE) slips.entries.removeIf { slip -> slip.value.values.none { it >= ALWAYS } }
         slips.getOrPut(typed) { ConcurrentHashMap() }.merge(meant, 1f, Float::plus)
         strange.remove(typed)
-        dirty()
+        mutation("manualFixRecorded");dirty()
     }
     /** [typed] was what was meant after all. */
     @Synchronized fun unslipped(typed: String, meant: String) {
-        if (slips[typed]?.remove(meant) != null) dirty()
+        if (slips[typed]?.remove(meant) != null) {mutation("manualFixRemoved");dirty()}
     }
     /** From now on [typed] becomes [meant] by itself: the person said so. */
     @Synchronized fun always(typed: String, meant: String) {
         slips[typed] = ConcurrentHashMap<String, Float>().also { it[meant] = ALWAYS }
         strange.remove(typed)
-        dirty()
+        mutation("explicitAlwaysRecorded");dirty()
     }
     private fun settled() = slips.mapNotNull { (typed, all) ->
         all.entries.firstOrNull { it.value >= ALWAYS }?.let { typed to it.key }
@@ -218,14 +239,33 @@ internal class Habits private constructor(private val model: TypingModel, privat
         for ((id, times) in oldWords) if (times / 2 >= FAINT) put(-1, id, times / 2)
         for ((both, times) in oldPairs) if (times / 2 >= FAINT) pair((both ushr 32).toInt(), both.toInt(), times / 2)
         for ((both, seen) in oldThirds) for ((id, times) in seen) if (times / 2 >= FAINT) third((both ushr 32).toInt(), both.toInt(), id, times / 2)
+        mutation("fadedWords",(oldWords.size-words.size).toLong());mutation("fadedPairs",(oldPairs.size-pairs.size).toLong())
+    }
+
+    /** AtomicFile can log, rather than throw, on rename failure. Verify the
+     * actual complete bytes on the existing writer before claiming persistence.
+     * No text or digest ever leaves this private comparison. */
+    private fun writeVerified(text:String):LongArray {
+        val bytes=text.toByteArray();val store=AtomicFile(file);val started=KeyboardStats.now()
+        val out=store.startWrite()
+        try{out.write(bytes);store.finishWrite(out)}catch(error:Exception){store.failWrite(out);throw error}
+        val verifying=KeyboardStats.now();var at=0
+        store.openRead().use{input->
+            val buffer=ByteArray(8192)
+            while(at<bytes.size){val n=input.read(buffer,0,minOf(buffer.size,bytes.size-at));check(n>0)
+                for(i in 0 until n)check(buffer[i]==bytes[at+i]);at+=n}
+            check(input.read()==-1)
+        }
+        return longArrayOf(verifying-started,KeyboardStats.now()-verifying)
     }
 
     @Synchronized fun save() {
         scheduled=false
         if (retired||unsaved == 0) return
-        val changes=unsaved
+        val changes=unsaved;val snapshotRevision=revision;val lastPersisted=persistedRevision
         unsaved = 0
         val text = buildString {
+            append(REVISION_HEADER).append(snapshotRevision).append('\n')
             for ((id, times) in words) append(model.text(id)).append('\t').append(times).append('\n')
             for ((both, times) in pairs) append(model.text((both ushr 32).toInt())).append('\t').append(model.text(both.toInt()))
                 .append('\t').append(times).append('\n')
@@ -237,43 +277,69 @@ internal class Habits private constructor(private val model: TypingModel, privat
         val count=counts()
         val measurement=KeyboardStats.consent
         val stats=TypingStats.consent
+        resetMeasurement();val recorded=mutations.toMap()
         writer.execute {
             if(retired)return@execute
             val began=KeyboardStats.now()
-            val written=runCatching { AtomicFile(file).put(text) }.isSuccess
-            if(!written)synchronized(this){
-                // The next event or field close retries. A failed disk write must not become a clean state.
-                if(!retired)unsaved=(unsaved+changes).coerceAtMost(SAVE_EVERY)
+            val actual=runCatching { writeVerified(text) }.getOrNull()
+            val written=actual!=null
+            val durable=synchronized(this){
+                if(written){if(!retired)persistedRevision=maxOf(persistedRevision,snapshotRevision)}
+                else {
+                    // The next event or field close retries. A failed disk write must not become a clean state.
+                    if(!retired)unsaved=(unsaved+changes).coerceAtMost(SAVE_EVERY)
+                }
+                persistedRevision
             }
             KeyboardStats.event(measurement,"Typing habits","local store",if(written)"persisted" else "write_failed",KeyboardStats.now()-began,model.language,
-                details=mapOf("words" to count.words.toLong(),"pairs" to count.pairs.toLong(),"pending" to count.pending.toLong(),"fixes" to count.fixes.toLong()),statsToken=stats)
+                details=mapOf("words" to count.words.toLong(),"pairs" to count.pairs.toLong(),"pending" to count.pending.toLong(),"fixes" to count.fixes.toLong(),
+                    "revision" to snapshotRevision,"persistedRevision" to durable,"dirtyRevisionDelta" to (snapshotRevision-lastPersisted).coerceAtLeast(0),"dirtyBatch" to changes.toLong(),"writeVerified" to if(written)1L else 0L)+
+                    (actual?.let{mapOf("writeMs" to it[0],"verifyMs" to it[1])}?:emptyMap())+recorded.mapKeys{"mutation_${it.key}"},statsToken=stats)
         }
     }
 
     @Synchronized private fun load() {
-        if (!file.exists()) return
         val measurement=KeyboardStats.consent;val stats=TypingStats.consent;val began=KeyboardStats.now()
+        if(!file.exists()){
+            KeyboardStats.event(measurement,"Typing habits","local store","new_store",0,model.language,details=mapOf("words" to 0L,"pairs" to 0L,"pending" to 0L,"fixes" to 0L,"revision" to 0L,"persistedRevision" to 0L),statsToken=stats)
+            return
+        }
+        var savedRevision=0L;var rows=0L;var accepted=0L;var rejected=0L;var legacy=true
         val loaded=runCatching {
             AtomicFile(file).openRead().bufferedReader().useLines { lines ->
                 for (line in lines) {
-                    val parts = line.split('\t')
-                    val times = parts.last().toFloatOrNull() ?: continue
-                    if (parts.size < 2) continue
-                    if (parts[0] == "?") { strange.merge(parts[1],times.toInt()){a,b->(a+b).coerceAtMost(OFTEN)}; continue }
-                    if (parts[0] == "!" && parts.size == 4) { slips.getOrPut(parts[1]) { ConcurrentHashMap() }.merge(parts[2],times,Float::plus); continue }
-                    val id = model.index(parts[parts.size - 2])
-                    if (id < 0) continue
-                    when (parts.size) {
-                        2 -> put(-1, id, times)
-                        3 -> model.index(parts[0]).let { if (it >= 0) pair(it, id, times) }
-                        4 -> { val one = model.index(parts[0]); val two = model.index(parts[1]); if (one >= 0 && two >= 0) third(one, two, id, times) }
+                    if(rows==0L&&line.startsWith(REVISION_HEADER)){
+                        val number=line.removePrefix(REVISION_HEADER).toLongOrNull()?.takeIf{it>=0}
+                        if(number==null)rejected++ else {savedRevision=number;legacy=false}
+                        rows++;continue
+                    }
+                    rows++
+                    val parts=line.split('\t')
+                    val times=parts.last().toFloatOrNull()?.takeIf{it.isFinite()&&it>0f}
+                    if(parts.size<2||times==null){rejected++;continue}
+                    if(parts[0]=="?"){strange.merge(parts[1],times.toInt()){a,b->(a+b).coerceAtMost(OFTEN)};accepted++;continue}
+                    if(parts[0]=="!"&&parts.size==4){slips.getOrPut(parts[1]){ConcurrentHashMap()}.merge(parts[2],times,Float::plus);accepted++;continue}
+                    val id=model.index(parts[parts.size-2]);if(id<0){rejected++;continue}
+                    when(parts.size){
+                        2->{put(-1,id,times);accepted++}
+                        3->{val before=model.index(parts[0]);if(before>=0){pair(before,id,times);accepted++}else rejected++}
+                        4->{val one=model.index(parts[0]);val two=model.index(parts[1]);if(one>=0&&two>=0){third(one,two,id,times);accepted++}else rejected++}
+                        else->rejected++
                     }
                 }
             }
         }.isSuccess
+        if(loaded){
+            // A word may have reached this newly attached model before its
+            // asynchronous load. Keep that in-memory mutation revision too.
+            val already=(revision-persistedRevision).coerceAtLeast(0L)
+            persistedRevision=savedRevision
+            revision=savedRevision+already.coerceAtMost(Long.MAX_VALUE-savedRevision)
+        }
         val count=counts()
         KeyboardStats.event(measurement,"Typing habits","local store",if(loaded)"reloaded" else "read_failed",KeyboardStats.now()-began,model.language,
-            details=mapOf("words" to count.words.toLong(),"pairs" to count.pairs.toLong(),"pending" to count.pending.toLong(),"fixes" to count.fixes.toLong()),statsToken=stats)
+            details=mapOf("words" to count.words.toLong(),"pairs" to count.pairs.toLong(),"pending" to count.pending.toLong(),"fixes" to count.fixes.toLong(),
+                "revision" to revision,"persistedRevision" to persistedRevision,"parseRows" to rows,"headerRows" to if(legacy)0L else 1L,"parseAccepted" to accepted,"parseRejected" to rejected,"legacyStore" to if(legacy)1L else 0L),statsToken=stats)
     }
 
     companion object {
@@ -298,6 +364,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
         private const val MOST_STRANGE = 2_000
         private const val OFTEN = 3
         private const val SAVE_EVERY = 25
+        private const val REVISION_HEADER="# h4x-habits-v1 revision="
         private const val PREFERENCES = "own.typing"
         private val writer = Executors.newSingleThreadExecutor { Thread(it, "Hex habits").apply { isDaemon = true } }
         private val models = ConcurrentHashMap<String, TypingModel>()
@@ -306,6 +373,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
         private fun file(context: Context, language: String) = File(context.noBackupFilesDir, "habits-$language.tsv")
         private fun saved(context: Context) = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         fun wanted(context: Context) = saved(context).getBoolean("habits", true)
+        fun languageStates():Map<String,StoreState> = models.entries.mapNotNull{(language,model)->model.habits?.state()?.let{language to it}}.toMap()
         fun counts():Counts = models.values.mapNotNull{it.habits?.counts()}.fold(Counts(0,0,0,0)){a,b->
             Counts(a.words+b.words,a.pairs+b.pairs,a.pending+b.pending,a.fixes+b.fixes)
         }
@@ -392,7 +460,7 @@ internal class Habits private constructor(private val model: TypingModel, privat
                 val clean=files.map{it.delete()||!it.exists()}.all{it}
                 KeyboardStats.event(measurement,"Typing habits","local store",if(clean)"forgotten" else "forget_failed",statsToken=stats)
                 if(clean)for(language in languages)TypingStats.diagnostic("Typing habits","local store","forgotten_counts",
-                    mapOf("words" to 0L,"pairs" to 0L,"pending" to 0L,"fixes" to 0L),language=language,token=stats)
+                    mapOf("words" to 0L,"pairs" to 0L,"pending" to 0L,"fixes" to 0L,"revision" to 0L,"persistedRevision" to 0L),language=language,token=stats)
             }
             if (wanted(context)) for (model in models.values) model.habits = Habits(model, file(context, model.language))
         }
@@ -467,10 +535,15 @@ internal fun HabitRow() {
     var on by remember { mutableStateOf(Habits.wanted(context)) }
     var counts by remember { mutableStateOf(Habits.counts()) }
     var stored by remember { mutableStateOf(Habits.Counts(0,0,0,0)) }
-    LaunchedEffect(on){if(on){stored=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Habits.savedUnloaded(context)};while(true){counts=Habits.counts();kotlinx.coroutines.delay(2000)}}}
+    var languages by remember { mutableStateOf(Habits.languageStates()) }
+    LaunchedEffect(on){if(on){stored=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){Habits.savedUnloaded(context)};while(true){counts=Habits.counts();languages=Habits.languageStates();kotlinx.coroutines.delay(2000)}}}
     Toggle(stringResource(R.string.own_habits), stringResource(R.string.own_habits_detail), on, default = true, noteLines = Int.MAX_VALUE) { on = it; Habits.want(context, it) }
     if(on){
         Entry(stringResource(R.string.typing_habits_counts),stringResource(R.string.typing_habits_counts_detail,counts.words,counts.pairs,counts.pending,counts.fixes),value="",titleLines=2)
+        for((language,state)in languages.toSortedMap()){
+            val name=java.util.Locale.forLanguageTag(language).getDisplayLanguage(java.util.Locale.getDefault()).ifEmpty{language};val one=state.counts
+            Entry(name,stringResource(R.string.typing_habits_counts_detail,one.words,one.pairs,one.pending,one.fixes),value="",titleLines=2)
+        }
         if(stored!=Habits.Counts(0,0,0,0))Entry(stringResource(R.string.typing_habits_saved),stringResource(R.string.typing_habits_counts_detail,stored.words,stored.pairs,stored.pending,stored.fixes),value="",titleLines=2)
     }
 }

@@ -6,12 +6,12 @@ def has(name,*pieces):
     for p in pieces: assert p in body, (name,p)
     return body
 annotate=has('annotate/AnnotateService.kt','captureTypes(!muted)','captureTypes(false)','(if(withMic)ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)',
-    'lease=RecordingLease.take(this)?:return leave()', 'override fun onStop() = stop(showReview=false)',
+    'lease=RecordingLease.take(this)?:run{startupFailure();return leave()}', 'override fun onStop() = stop(AnnotateEnd.Projection)',
     'private fun canListen()=!muted&&!voiceBroken&&!stopping&&!paused()&&!scopeChecking&&micPermission(this)',
     'scopeChecking=true;breakListening()', 'stills?.pause()', 'if(!matches)',
     'if(canListen()&&micEpoch==epoch&&recordEpoch==epoch&&microphone===mic)', 'words?.stop()', 'if(discarded)store.delete(open.id)',
     'pen?.present()!=true', 'if(captionEnabled)CAPTION_PIECE', '!muted&&captionEnabled&&synchronized(monitor){micEpoch==epoch}',
-    'private fun breakListening(){micEpoch++;stopMicrophone();monitor.notifyAll()}',
+    'private fun breakListening(){micEpoch++;meter.clear();stopMicrophone();monitor.notifyAll()}',
     'muted=true;breakListening()', 'startTypedForeground(NOTE,note(),captureTypes(true))',
     'if(canListen()&&micEpoch==epoch)runCatching{MeetingWords.listen()}',
     'open.openAudioSpan(from,Models.name(this))','open.closeAudioSpan(written)',
@@ -24,7 +24,7 @@ has('annotate/AnnotateMicActivity.kt','ActivityResultContracts.RequestPermission
 has('annotate/AnnotateLink.kt','now.id!=id||now.writing||!now.micMuted','enableMic?.takeIf{it.first==id}')
 has('annotate/AnnotateStore.kt','if(spans==null)return@synchronized if(committed>0)listOf(AudioRange(0,committed,ending))',
     'all.put("model",JSONObject.NULL)','if(available==0L&&sound.isFile&&sound.length()<=MeetingRules.HEADER)sound.delete()')
-has('annotate/AnnotateStills.kt','collecting=false;generation++','display?.surface=null','if(!collecting||attachedGeneration!=epoch)return','if(!collecting||generation!=epoch)return','there.resize(w,h,density);there.surface=next.surface','fun close(save:Boolean=true','(!closing&&(!collecting||generation!=epoch))','if(save&&wasCollecting&&attachedGeneration==epoch&&!drawing)','next.setOnImageAvailableListener','StillBudget.allowed(t,reason,count,bytes)','frame.t','made.promoteStill(keptAt,reason.wire,at)')
+has('annotate/AnnotateStills.kt','collecting=false;generation++','display?.surface=null','if(!collecting||attachedGeneration!=epoch)return','if(!collecting||generation!=epoch)return','there.resize(w,h,density);there.surface=output','fun close(save:Boolean=true','(!closing&&(!collecting||generation!=epoch))','if(save&&wasCollecting&&attachedGeneration==epoch&&!drawing)','next.setOnImageAvailableListener','StillBudget.allowed(t,reason,count,bytes)','frame.t','made.promoteStill(keptAt,reason.wire,at)')
 has('annotate/AnnotatePen.kt','RecorderDock(context','RecordingHandle(context','out(sheet.ink==null)','if(told.paused())out(false)','if(expanded)View.VISIBLE else View.GONE','dock.indicator(if(told.micMuted())R.drawable.ic_own_mic_off','!told.micMuted()')
 has('annotate/AnnotateInk.kt','InkMotion.opacity','put("laser",true)','put("pin",it)','put("inkColor"','put("inkWidth"','postInvalidateDelayed(200)','Clear the visible canvas')
 has('meeting/MeetingService.kt','lease=RecordingLease.take(this)?:return leave()','RecordingOverlay(this,AnywhereAction.Meeting)','Hold.Person','while(discarding&&!finished)monitor.wait()','if(discard){runCatching{store.delete(id)}','!visible(this@MeetingService)')

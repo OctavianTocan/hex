@@ -1,0 +1,22 @@
+# Additional independent paired-word omission holdout, frozen before measurement.
+# lang	context (no trailing space)	target	boundary
+en	Could you tell me	how are	space
+en	I hope to see you	very soon	mark
+en	Please call me	when you	space
+en	We will go there	tomorrow morning	mark
+en	That was a	nice day	mark
+en	It would be great	if you	space
+en	We can meet	next week	mark
+en	I need to get	some water	mark
+en	The appointment has been moved	to Monday	mark
+en	Would you like to come	with me	mark
+es	Quiero decirte	muchas gracias	mark
+es	No sé	qué hacer	mark
+es	Me gustaría verte	muy pronto	mark
+es	Te escribo	por favor	space
+es	Vamos a salir	esta tarde	mark
+es	Nos vemos	mañana temprano	mark
+es	Tengo que comprar	un libro	mark
+es	Es una	buena idea	mark
+es	Me puedes ayudar	con esto	mark
+es	Quiero ir	al parque	mark

@@ -56,7 +56,7 @@
     <string name="stats_exact_exported">Exact correction history saved.</string>
     <string name="stats_exact_candidates">Shown: %1$s</string>
     <string name="stats_observed_funnel">Observed correction decisions</string>
-    <string name="stats_observed_funnel_note">Candidate/opportunity, applied/candidate and accepted/attempted ratios are observed actions, not true spelling accuracy. The retained range can begin or end inside an episode.</string>
+    <string name="stats_observed_funnel_note">Candidate/opportunity, replacement dispatch/candidate and accepted/attempted ratios are observed actions, not true spelling accuracy. Actual editor observations and terminal outcomes are separate. The retained range can begin or end inside an episode.</string>
     <string name="stats_candidate_rate">Candidates / opportunities</string>
     <string name="stats_apply_rate">Applied / candidates</string>
     <string name="stats_pick_rate">Accepted / attempted picks</string>
@@ -97,4 +97,36 @@
     <string name="stats_scene_cache">Animation cache</string>
     <string name="stats_scene_cache_note">Observed render-window counters from local performance analytics, not total keyboard latency or battery usage.</string>
     <string name="stats_scene_cache_row">%1$s reused · %2$s rebuilt · %3$s software · %4$s mean µs draw</string>
+    <string name="stats_vocab_funnel">Vocabulary pack visibility</string>
+    <string name="stats_vocab_funnel_note">Early and settled language passes can examine the same term. Published and actually drawn slots are separate; an accepted pack suggestion is not proof of correct spelling.</string>
+    <string name="stats_vocab_eligible">Eligible passes</string>
+    <string name="stats_vocab_matches">Prefix matches</string>
+    <string name="stats_vocab_qualified">Context-qualified</string>
+    <string name="stats_vocab_rank_dropped">Local rank drops</string>
+    <string name="stats_vocab_published">Published pack slots</string>
+    <string name="stats_vocab_drawn">Actually drawn</string>
+    <string name="stats_vocab_accepted">Accepted pack picks</string>
+    <string name="stats_vocab_context_rejected">Context rejected</string>
+    <string name="stats_vocab_drawn_sources">Actually drawn pack memberships</string>
+    <string name="stats_decoder_observed">Observed editor outcomes</string>
+    <string name="stats_decoder_observed_note">A replacement request and an observed editor suffix are different. Retention and undo are observable actions, not correctness; unknown outcomes stay unknown.</string>
+    <string name="stats_decoder_dispatch">Replacements sent</string>
+    <string name="stats_decoder_suffix">Read back from editor</string>
+    <string name="stats_decoder_no_candidate">No correction candidate</string>
+    <string name="stats_decoder_failed">Replacement not dispatched</string>
+    <string name="stats_decoder_retained">Retained through a later edit</string>
+    <string name="stats_decoder_undone">Undo sent</string>
+    <string name="stats_decoder_changed">Changed or relocated</string>
+    <string name="stats_decoder_unknown">Later outcome unknown</string>
+    <string name="stats_habit_revision">Habit revision</string>
+    <string name="stats_habit_persisted">Verified persisted revision</string>
+    <string name="stats_habit_dirty">Pending revision delta at save</string>
+    <string name="stats_habit_rejected">Rows rejected at reload</string>
+    <string name="stats_habit_accepted">Rows accepted at reload</string>
+    <string name="stats_habit_verified">Latest verified write (1=yes)</string>
+    <string name="stats_habit_known">Known words recorded (session)</string>
+    <string name="stats_habit_unknown">Unknown-word attempts (session)</string>
+    <string name="stats_habit_threshold">Threshold reached (session)</string>
+    <string name="stats_habit_retracted">Previously counted retractions (session)</string>
+    <string name="stats_habit_fix_recorded">Manual fixes recorded (session)</string>
 </resources>

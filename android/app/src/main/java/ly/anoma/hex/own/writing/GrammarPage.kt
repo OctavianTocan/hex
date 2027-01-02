@@ -38,7 +38,12 @@ internal fun GrammarReview.fill(body: LinearLayout, redraw: () -> Unit, close: (
     if (heading.childCount > 0) page.addView(heading)
     if (one != null) {
         val (left, right) = this.context(one)
-        val card = LinearLayout(context).apply {
+        val card = object:LinearLayout(context){
+            override fun dispatchDraw(canvas:android.graphics.Canvas){
+                super.dispatchDraw(canvas)
+                if(isShown&&width>0&&height>0&&!canvas.clipBounds.isEmpty)actuallyDrawn(one)
+            }
+        }.apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(9), dp(8), dp(9), dp(9))
             background = GradientDrawable().apply {

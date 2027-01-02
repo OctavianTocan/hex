@@ -20,9 +20,26 @@ internal object BuddyPreviewSample {
         Spoken.Greek -> listOf("Γεια","εδώ","ναι")
         Spoken.Arabic -> listOf("مرحبا","هنا","نعم")
         Spoken.Korean -> listOf("안녕","여기","네")
+        Spoken.Dutch -> listOf("Hallo","hier","ja")
+        Spoken.Polish -> listOf("Hej","tutaj","tak")
+        Spoken.Romanian -> listOf("Salut","aici","da")
+        Spoken.Catalan -> listOf("Hola","aquí","sí")
+        Spoken.Czech -> listOf("Ahoj","tady","ano")
+        Spoken.Slovak -> listOf("Ahoj","tu","áno")
+        Spoken.Croatian -> listOf("Bok","ovdje","da")
+        Spoken.Slovenian -> listOf("Zdravo","tukaj","da")
+        Spoken.Lithuanian -> listOf("Labas","čia","taip")
+        Spoken.Latvian -> listOf("Sveiki","šeit","jā")
+        Spoken.Danish -> listOf("Hej","her","ja")
+        Spoken.Finnish -> listOf("Hei","täällä","kyllä")
+        Spoken.Icelandic -> listOf("Halló","hér","já")
+        Spoken.Indonesian -> listOf("Halo","sini","ya")
+        Spoken.Malay -> listOf("Hai","sini","ya")
+        Spoken.Filipino -> listOf("Kumusta","dito","oo")
     }
     fun keys(language:Spoken,actualRows:List<String>):String {
         val sample=when(language){
+            Spoken.Icelandic -> "hallo" // the accent is on a held key
             Spoken.Portuguese -> "ola" // the accent is on a held key
             Spoken.Russian -> "привет"
             Spoken.Arabic -> "مرحبا"

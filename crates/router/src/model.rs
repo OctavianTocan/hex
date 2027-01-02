@@ -435,6 +435,13 @@ pub struct Stroke {
     pub ink_width: Option<f32>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ink_fades: bool,
+    /// Optional per-point actual normalized stylus pressure (0..1000) and
+    /// smoothed logical ink width in dp, aligned with the legacy pts triples.
+    /// Empty arrays preserve the exact historical constant/default ink.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ink_pressure: Vec<u16>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ink_widths: Vec<f32>,
     /// Flat triples `[x, y, dt_ms, ...]` where `x, y` are in `0..=SCALE` and `dt_ms` is ms since `t0`.
     pub pts: Vec<i32>,
 }
@@ -446,6 +453,8 @@ impl Stroke {
     pub fn rebase(&mut self, ms: u64) -> bool {
         if self.t1 < ms {
             self.pts.clear();
+            self.ink_pressure.clear();
+            self.ink_widths.clear();
             return false;
         }
         let lost = ms.saturating_sub(self.t0) as i64;
@@ -453,15 +462,40 @@ impl Stroke {
         self.t1 = self.t1.saturating_sub(ms);
         if lost > 0 {
             let mut kept = Vec::with_capacity(self.pts.len());
-            for chunk in self.pts.as_chunks::<3>().0 {
+            let pressure = self.pressure_widths().is_some();
+            let mut pressures = Vec::new();
+            let mut widths = Vec::new();
+            for (index, chunk) in self.pts.as_chunks::<3>().0.iter().enumerate() {
                 let dt = i64::from(chunk[2]) - lost;
                 if dt >= 0 {
                     kept.extend_from_slice(&[chunk[0], chunk[1], dt as i32]);
+                    if pressure {
+                        pressures.push(self.ink_pressure[index]);
+                        widths.push(self.ink_widths[index]);
+                    }
                 }
             }
             self.pts = kept;
+            self.ink_pressure = pressures;
+            self.ink_widths = widths;
         }
         !self.pts.is_empty()
+    }
+
+    /// Only a complete, aligned, bounded pressure series changes rendering.
+    /// Handwritten/legacy/malformed packages still render as before.
+    pub fn pressure_widths(&self) -> Option<&[f32]> {
+        let count = self.pts.len() / 3;
+        (count > 0
+            && self.pts.len() % 3 == 0
+            && self.ink_pressure.len() == count
+            && self.ink_widths.len() == count
+            && self.ink_pressure.iter().all(|&p| p <= 1000)
+            && self
+                .ink_widths
+                .iter()
+                .all(|&w| w.is_finite() && (0.75..=24.0).contains(&w)))
+        .then_some(self.ink_widths.as_slice())
     }
 
     /// Returns normalized `(x, y)` points in `0.0..=1.0`.
@@ -819,6 +853,35 @@ mod tests {
     }
 
     #[test]
+    fn pressure_roundtrip_and_rebase_keep_each_width_with_its_actual_point() {
+        let mut stroke: Stroke = serde_json::from_value(serde_json::json!({
+            "t0": 300, "t1": 700, "fw": 100, "fh": 100,
+            "pts": [10,20,0,20,30,150,30,40,200,50,60,400],
+            "inkWidth": 4, "inkPressure": [50,200,600,950], "inkWidths": [1.9,2.4,4.8,7.8]
+        }))
+        .unwrap();
+        assert_eq!(
+            stroke.pressure_widths(),
+            Some([1.9, 2.4, 4.8, 7.8].as_slice())
+        );
+        assert!(stroke.rebase(500));
+        assert_eq!(stroke.pts, vec![30, 40, 0, 50, 60, 200]);
+        assert_eq!(stroke.ink_pressure, vec![600, 950]);
+        assert_eq!(stroke.ink_widths, vec![4.8, 7.8]);
+        let serialized = serde_json::to_value(&stroke).unwrap();
+        assert_eq!(
+            serde_json::from_value::<Stroke>(serialized).unwrap(),
+            stroke
+        );
+        let legacy: Stroke =
+            serde_json::from_value(serde_json::json!({"t0":0,"t1":1,"fw":1,"fh":1,"pts":[1,2,0]}))
+                .unwrap();
+        assert!(legacy.pressure_widths().is_none());
+        let wire = serde_json::to_value(legacy).unwrap();
+        assert!(wire.get("inkPressure").is_none() && wire.get("inkWidths").is_none());
+    }
+
+    #[test]
     fn stroke_and_event_rebase_shift_dt_and_drop_pre_offset_items() {
         let mut before = Stroke {
             t0: 100,
@@ -831,6 +894,8 @@ mod tests {
             ink_color: None,
             ink_width: None,
             ink_fades: false,
+            ink_pressure: Vec::new(),
+            ink_widths: Vec::new(),
             pts: vec![10, 20, 0, 30, 40, 300],
         };
         assert!(!before.rebase(500));
@@ -846,6 +911,8 @@ mod tests {
             ink_color: None,
             ink_width: None,
             ink_fades: false,
+            ink_pressure: Vec::new(),
+            ink_widths: Vec::new(),
             pts: vec![10, 20, 0, 20, 30, 150, 30, 40, 200, 50, 60, 400],
         };
         assert!(spanning.rebase(500));
@@ -864,6 +931,8 @@ mod tests {
             ink_color: None,
             ink_width: None,
             ink_fades: false,
+            ink_pressure: Vec::new(),
+            ink_widths: Vec::new(),
             pts: vec![10, 20, 0, 50, 60, 200],
         };
         assert!(after.rebase(500));

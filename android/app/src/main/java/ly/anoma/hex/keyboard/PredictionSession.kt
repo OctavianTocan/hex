@@ -53,18 +53,19 @@ internal class PredictionSession(private val main: Handler?, private val editor:
     /** A partial phrase only appends the remaining text. Never replace or learn the typed prefix. */
     internal fun predictSuffix(run: PredictionRun?, starters: Boolean, typed: String, limit: Int, threshold: Int, showAfter: Long, carry: String?, current: () -> Boolean,
                                ready: (String, () -> Boolean) -> Unit): Boolean {
-        val w = editor.word ?: return false
-        if (!editor.hardwareTyping || typed != w.token || typed.length !in 1..16 || editor.swiping ||
-            w.knows(typed) || w.twin?.knows(typed) == true) return false
+        fun reject(reason:String):Boolean{run?.ineligible(reason);return false}
+        val w = editor.word ?: return reject("no word")
+        if (!editor.hardwareTyping || typed != w.token || typed.length !in 1..16 || editor.swiping) return reject("prefix unavailable")
+        if(w.knows(typed)||w.twin?.knows(typed)==true)return reject("already known")
         val model = w.decoder.model
-        val net = model.sentence ?: return false
-        if (model.language !in ly.anoma.hex.own.Sentence.KNOWN) return false
-        val start = editor.predictionDraft() ?: return false
-        if (!start.endsWith(typed)) return false
-        run?.start()
+        val net = model.sentence ?: return reject("model unavailable")
+        if (model.language !in ly.anoma.hex.own.Sentence.KNOWN) return reject("unsupported language")
+        val start = editor.predictionDraft() ?: return reject("editor draft unavailable")
+        if (!start.endsWith(typed)) return reject("editor moved")
         val prefix = start.dropLast(typed.length)
         val opener = prefix.isBlank() || prefix.endsWith('\n') || prefix.trimEnd().lastOrNull() in listOf('.', '!', '?')
-        if (opener && !starters || prefix.isNotEmpty() && !prefix.last().isWhitespace()) return false
+        if (opener && !starters || prefix.isNotEmpty() && !prefix.last().isWhitespace()) return reject("sentence boundary")
+        run?.start(if(opener)"First words" else "h4x Context")
         val generation = editor.edits
         val swears = w.suggestSwearWords
         fun valid() = editor.edits == generation && editor.word === w && w.token == typed && editor.hardwareTyping &&
@@ -73,7 +74,8 @@ internal class PredictionSession(private val main: Handler?, private val editor:
         net.enqueue {
             if (editor.edits != generation || !current()) return@enqueue
             val queued = android.os.SystemClock.elapsedRealtime()
-            val suffix = guard("phrase suffix", null) { net.suffix(prefix, typed, limit, threshold, swears, carry) }
+            val suffix = guard("phrase suffix", null) { net.suffix(prefix, typed, limit, threshold, swears, carry,{editor.edits==generation&&current()},run?.phraseProbe) }
+            if(!current()||editor.edits!=generation)return@enqueue
             run?.response(if (opener) "First words" else "h4x Context", if (suffix == null) "miss" else "candidate", queued - sent)
             main?.postAtTime({
                 if (current() && valid()) {
@@ -108,13 +110,14 @@ internal class PredictionSession(private val main: Handler?, private val editor:
         private set
     internal fun predictPhrase(run: PredictionRun?, limit: Int, threshold: Int, choice: Int, starters: Boolean,
                                showAfter: Long, completed: String, current: () -> Boolean, ready: (String, () -> Boolean) -> Unit) {
-        val w = editor.word ?: return
+        fun reject(reason:String){run?.ineligible(reason)}
+        val w = editor.word ?: return reject("no word")
         val model = w.decoder.model
-        if (!editor.hardwareTyping || !editor.previewsAllowed || w.token != completed || editor.swiping ||
-            model.language !in ly.anoma.hex.own.Sentence.KNOWN) return
+        if (!editor.hardwareTyping || !editor.previewsAllowed || w.token != completed || editor.swiping) return reject("editor unavailable")
+        if(model.language !in ly.anoma.hex.own.Sentence.KNOWN)return reject("unsupported language")
         val net = model.sentence
         val reach = net?.windowSize() ?: ly.anoma.hex.own.PredictionWindow.DRAFT
-        val start = editor.predictionDraft(reach) ?: return
+        val start = editor.predictionDraft(reach) ?: return reject("editor draft unavailable")
         val generation = editor.edits
         val swears = w.suggestSwearWords
         fun valid() = generation == editor.edits && w === editor.word && editor.attached && editor.hardwareTyping && !editor.swiping &&
@@ -123,25 +126,28 @@ internal class PredictionSession(private val main: Handler?, private val editor:
         val opening = trim.isEmpty() || start.endsWith('\n') || trim.last() in ".!?"
         // An existing draft can end in a completed word without a trailing space.
         val bare = !opening && start.last().isLetter()
-        if (completed.isNotEmpty() && (!bare || !start.endsWith(completed) || !completedToken(completed))) return
-        if (!opening && (!bare && !start.last().isWhitespace() || start.none(Char::isLetter) || net == null)) return
-        if (bare && (!editor.canPreviewInEditor || !TypingWord.endsBareWord(start))) return
+        if (completed.isNotEmpty() && (!bare || !start.endsWith(completed) || !completedToken(completed))) return reject("completed token unavailable")
+        if (!opening && (!bare && !start.last().isWhitespace() || start.none(Char::isLetter) || net == null)) return reject("context unavailable")
+        if (bare && (!editor.canPreviewInEditor || !TypingWord.endsBareWord(start))) return reject("bare word unavailable")
         // A reopened draft has no live typing token. A partial word at its end
         // should be completed in place, without inventing a leading space.
         if (bare && completed.isEmpty() && choice == 0 && net != null) {
             val partial = TypingWord.previousWord(start)
             if (partial.length in 1..16 && !w.knows(partial) && w.twin?.knows(partial) != true) {
                 val before = start.dropLast(partial.length)
-                if (before.isNotEmpty() && !before.last().isWhitespace()) return
+                if (before.isNotEmpty() && !before.last().isWhitespace()) return reject("word boundary")
                 val initial = before.isBlank() || before.endsWith('\n') || before.trimEnd().lastOrNull() in listOf('.', '!', '?')
-                if (initial && !starters) return
-                run?.start()
+                if (initial && !starters) return reject("starters disabled")
+                run?.start("h4x Context")
+                val sent=android.os.SystemClock.elapsedRealtime()
                 net.enqueue {
                     if (!current() || editor.edits != generation) return@enqueue
+                    val waited=android.os.SystemClock.elapsedRealtime()-sent
                     val rest = guard("resting word", null) {
-                        net.suffix(before, partial, limit, threshold, swears, null)
+                        net.suffix(before, partial, limit, threshold, swears, null,{editor.edits==generation&&current()},run?.phraseProbe)
                     }
-                    run?.response("h4x Context", if (rest == null) "miss" else "candidate")
+                    if(!current()||editor.edits!=generation)return@enqueue
+                    run?.response("h4x Context", if (rest == null) "miss" else "candidate",waited)
                     if (!rest.isNullOrBlank()) main?.postAtTime({
                         if (current() && valid()) {
                             val text = editor.smartWord(if (w.addsCapitals) rest else rest.lowercase())
@@ -154,10 +160,10 @@ internal class PredictionSession(private val main: Handler?, private val editor:
             }
         }
         if (opening) {
-            if (!starters || !editor.canPreviewInEditor || trim.endsWith("...")) return
+            if (!starters || !editor.canPreviewInEditor || trim.endsWith("...")) return reject("starters unavailable")
             val lead = if (start.isNotEmpty() && !start.last().isWhitespace()) " " else ""
             val deadline = maxOf(showAfter, android.os.SystemClock.uptimeMillis() + 390L)
-            run?.start()
+            run?.start("Sentence start")
             fun deliver(starter: String?) {
                 if (!current()) return
                 run?.response("Sentence start", if (starter == null) "miss" else "candidate")
@@ -180,12 +186,12 @@ internal class PredictionSession(private val main: Handler?, private val editor:
                 })
             } else net?.enqueue {
                 if (current() && editor.edits == generation) deliver(guard("sentence opening", null) {
-                    net.opening(start, limit, threshold, swears)
+                    net.opening(start, limit, threshold, swears,{editor.edits==generation&&current()},run?.phraseProbe)
                 })
             }
             return
         }
-        run?.start()
+        run?.start(if(choice==0)"h4x Context" else "selected phrase model")
         val sent = android.os.SystemClock.elapsedRealtime()
         net?.enqueue {
             if (!current() || editor.edits != generation) return@enqueue
@@ -196,7 +202,7 @@ internal class PredictionSession(private val main: Handler?, private val editor:
                     { name, found ->
                         provider = if (choice == 2 && name != "Gemini Nano") "$name · local alternative to Nano" else name
                         run?.response(name, if (found) "candidate" else "miss", waited)
-                    }, { reason -> run?.refused("Gemini Nano", reason) }) { phrase ->
+                    }, { reason -> run?.refused("Gemini Nano", reason) },run?.phraseProbe) { phrase ->
                     if (phrase != null) main?.postAtTime({
                         if (current() && valid()) {
                             phraseProvider = provider

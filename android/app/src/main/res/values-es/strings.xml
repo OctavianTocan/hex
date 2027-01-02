@@ -113,6 +113,8 @@
     <string name="hold_space">Mantener pulsado Espacio</string>
     <string name="hold_space_cursor_choice">Mover el cursor</string>
     <string name="hold_space_cursor_detail_choice">La tecla actúa como un panel táctil mientras la mantienes pulsada. Cambia de idioma en el menú Hex</string>
+    <string name="cursor_nub">Punto de control del cursor</string>
+    <string name="cursor_nub_detail">Haz una breve pausa en el punto entre G, H y B y empuja suavemente para mover el cursor. Empuja más lejos para avanzar más rápido. Disponible en teclados de letras sin dividir; la escritura, el deslizamiento y el control con Espacio no cambian.</string>
     <string name="hold_space_detail">Elige qué ocurre al mantener pulsado Espacio. Desliza para mover el cursor.</string>
     <string name="hold_space_dictation">Dictar</string>
     <string name="hold_space_dictation_detail">H4X escucha mientras mantienes pulsada la tecla y escribe al soltarla</string>
@@ -578,4 +580,27 @@
     <string name="lean_recovery_note">Se han guardado tus opciones. Instala los archivos que faltan para usarlas sin conexión o sigue usando las funciones disponibles.</string>
     <string name="lean_data_install_cached">Instalar archivos guardados</string>
     <string name="lean_data_installing_cached">Instalando archivos guardados verificados…</string>
+    <string name="annotate_stop_user">Has detenido la anotación.</string>
+    <string name="annotate_stop_discard">Has descartado la anotación.</string>
+    <string name="annotate_stop_projection">Android ha finalizado la compartición de pantalla. Se ha conservado lo que ya se había capturado.</string>
+    <string name="annotate_stop_notification">La notificación de grabación ha dejado de estar disponible. Se ha detenido la captura y se ha conservado el material capturado.</string>
+    <string name="annotate_stop_overlay">Se ha perdido el permiso de superposición. Se ha detenido la captura y se ha conservado el material capturado.</string>
+    <string name="annotate_stop_indicator">El control de grabación visible ha desaparecido. Se ha detenido la captura y se ha conservado el material capturado.</string>
+    <string name="annotate_stop_storage">No hay espacio suficiente para seguir grabando. Se ha conservado el material capturado en la medida de lo posible.</string>
+    <string name="annotate_stop_scope">Ha cambiado la pantalla o ventana compartida. Se ha detenido la captura para evitar grabar fuera de la pantalla autorizada.</string>
+    <string name="annotate_stop_screen">Se ha interrumpido la captura de pantalla. Se ha conservado el material capturado en la medida de lo posible.</string>
+    <string name="annotate_stop_service">Android ha detenido el servicio de grabación. Puedes recuperar el material capturado.</string>
+    <string name="annotate_stop_timeout">Android ha interrumpido la finalización de la anotación. Puedes volver a finalizar el borrador guardado.</string>
+    <string name="annotate_finish_failed">No se ha podido finalizar la anotación. El borrador capturado sigue disponible para volver a intentarlo.</string>
+    <string name="annotate_stop_crash">La aplicación se ha cerrado inesperadamente durante la grabación. Puedes recuperar el material capturado.</string>
+    <string name="annotate_stop_memory">Android ha detenido la aplicación por falta de memoria. Puedes recuperar el material capturado.</string>
+    <string name="annotate_stop_anr">Android ha detenido la aplicación porque no respondía. Puedes recuperar el material capturado.</string>
+    <string name="annotate_stop_process">La grabación anterior terminó al detenerse la aplicación. Android no ha proporcionado una causa confirmada; puedes recuperar el material guardado.</string>
+    <string name="annotate_start_failed">No se ha podido iniciar la anotación. No hay ninguna grabación nueva en curso.</string>
+    <string name="annotate_alerts">Interrupciones de anotaciones</string>
+    <string name="annotate_interrupted">Anotación interrumpida</string>
+    <string name="annotate_recovered">Recuperación de anotación</string>
+    <string name="annotate_mic_interrupted">Micrófono interrumpido</string>
+    <string name="annotate_mic_history">El micrófono dejó de estar disponible durante esta anotación. Se mantuvo la captura de pantalla en la medida de lo posible.</string>
+    <string name="annotate_stop_platform_timeout">Android ha impuesto un límite al servicio de grabación. Se ha detenido la captura y puedes recuperar el material capturado.</string>
 </resources>

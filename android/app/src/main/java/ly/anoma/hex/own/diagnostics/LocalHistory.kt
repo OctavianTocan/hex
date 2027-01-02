@@ -11,6 +11,7 @@ import java.io.OutputStream
 import java.io.Writer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLongArray
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -32,6 +33,10 @@ internal object LocalHistory {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "h4x local measurements") }
     private val io = worker.asCoroutineDispatcher()
     private val pending = AtomicInteger()
+    private val dropped=AtomicLongArray(Kind.entries.size)
+    private val failedWrites=AtomicLongArray(Kind.entries.size)
+    /** Process-lifetime aggregate diagnostics only, not a count for the selected export range. */
+    fun writeCoverage(kind:Kind)=dropped.get(kind.code) to failedWrites.get(kind.code)
     private lateinit var directory: File
     private var opened: SQLiteDatabase? = null
     private val generation = LongArray(Kind.entries.size)
@@ -132,11 +137,12 @@ internal object LocalHistory {
         // Bound in-flight work during a storage stall, never evict saved history.
         if (pending.incrementAndGet() > 256) {
             pending.decrementAndGet()
+            dropped.incrementAndGet(kind.code)
             error = true
             return
         }
         enqueue {
-            try { insert(database(), kind, row()) } finally { pending.decrementAndGet() }
+            try { insert(database(), kind, row()) } catch(failure:Exception){failedWrites.incrementAndGet(kind.code);throw failure} finally { pending.decrementAndGet() }
         }
     }
 

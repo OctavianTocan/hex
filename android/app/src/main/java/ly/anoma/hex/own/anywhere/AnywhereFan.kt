@@ -66,6 +66,32 @@ internal object AnywhereFan {
         return Plan(union(listOf(panel,body)),body,emptyList(),panel,true)
     }
 
+    /** Labeled speed-dial rows remain inside one adjacent strip, never a
+     * relocated launcher. Fit a full stack on the best inward side; otherwise
+     * a real scrollable list offers the same actions. */
+    fun dial(area:Area,body:Box,count:Int,tileW:Int,tileH:Int,gap:Int):Plan {
+        if(count !in 1..5||tileW<=0||tileH<=0||!inside(body,area))return idle(body)
+        val cx=body.x+body.w/2;val cy=body.y+body.h/2
+        val wanted=count*tileH+(count-1)*gap
+        val spaces=listOf(
+            Box(area.x,area.y,body.x-area.x-gap,area.h),
+            Box(body.x+body.w+gap,area.y,area.x+area.w-body.x-body.w-gap,area.h),
+            Box(area.x,area.y,area.w,body.y-area.y-gap),
+            Box(area.x,body.y+body.h+gap,area.w,area.y+area.h-body.y-body.h-gap)
+        ).filter{it.w>=tileW&&it.h>=tileH}
+        val room=spaces.minByOrNull{space->
+            val h=minOf(space.h,wanted);val w=tileW
+            val x=(cx-w/2).coerceIn(space.x,space.x+space.w-w)
+            val y=(cy-h/2).coerceIn(space.y,space.y+space.h-h)
+            val distance=abs(cx-(x+w/2))+abs(cy-(y+h/2))
+            distance.toLong()+(wanted-h)*1000L
+        }?:return open(area,body,count,minOf(tileW,tileH+tileH/4),tileH,gap,maxOf(1,gap),tileH*3)
+        val height=minOf(room.h,wanted);val width=tileW
+        val panel=Box((cx-width/2).coerceIn(room.x,room.x+room.w-width),(cy-height/2).coerceIn(room.y,room.y+room.h-height),width,height)
+        val cells=if(height>=wanted)List(count){i->Box(panel.x,panel.y+i*(tileH+gap),tileW,tileH)}else emptyList()
+        return Plan(union(listOf(panel,body)),body,cells,panel,cells.isEmpty())
+    }
+
     private fun inside(b:Box,a:Area)=b.w>0&&b.h>0&&b.x>=a.x&&b.y>=a.y&&b.x+b.w<=a.x+a.w&&b.y+b.h<=a.y+a.h
     private fun overlaps(a:Box,b:Box,gap:Int)=a.x<b.x+b.w+gap&&b.x<a.x+a.w+gap&&a.y<b.y+b.h+gap&&b.y<a.y+a.h+gap
     private fun union(items:List<Box>):Box {

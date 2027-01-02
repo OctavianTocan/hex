@@ -226,6 +226,8 @@
     <string name="swipe_delete_letters_detail">Delete after a swipe removes one letter, not the word</string>
     <!-- Labs › Keyboard › Hold space: one choice for what a still hold of the space bar does. -->
     <string name="hold_space">Hold space</string>
+    <string name="cursor_nub">Cursor dot</string>
+    <string name="cursor_nub_detail">Pause briefly on the dot between G, H and B, then gently push to move the cursor. Push farther to move faster. Available on joined letter layouts; ordinary typing, swiping and the Space trackpad stay the same.</string>
     <string name="hold_space_detail">Choose what happens when you hold Space. Slide to move the cursor.</string>
     <string name="hold_space_languages">Change language</string>
     <string name="hold_space_languages_detail">Open the dictation language list.</string>
@@ -658,4 +660,27 @@
     <string name="lean_recovery_note">Your choices are saved. Install the missing files to use them offline, or keep using the available features.</string>
     <string name="lean_data_install_cached">Install saved files</string>
     <string name="lean_data_installing_cached">Installing verified saved files…</string>
+    <string name="annotate_stop_user">You stopped the annotation.</string>
+    <string name="annotate_stop_discard">You discarded the annotation.</string>
+    <string name="annotate_stop_projection">Android ended screen sharing. What was already captured has been kept.</string>
+    <string name="annotate_stop_notification">The recording notification became unavailable. Capture stopped; the captured material has been kept.</string>
+    <string name="annotate_stop_overlay">The screen overlay permission was lost. Capture stopped; the captured material has been kept.</string>
+    <string name="annotate_stop_indicator">The visible recording control disappeared. Capture stopped; the captured material has been kept.</string>
+    <string name="annotate_stop_storage">Not enough storage to continue recording. The captured material has been kept where possible.</string>
+    <string name="annotate_stop_scope">The shared screen or window changed. Capture stopped rather than recording outside the approved screen.</string>
+    <string name="annotate_stop_screen">Screen capture was interrupted. The captured material has been kept where possible.</string>
+    <string name="annotate_stop_service">Android stopped the recording service. The captured material is available for recovery.</string>
+    <string name="annotate_stop_timeout">Android interrupted finishing the annotation. You can finish the saved draft again.</string>
+    <string name="annotate_finish_failed">The annotation could not be finished. The captured draft is still available to retry.</string>
+    <string name="annotate_stop_crash">The app crashed during recording. You can recover the material already captured.</string>
+    <string name="annotate_stop_memory">Android stopped the app under memory pressure. You can recover the material already captured.</string>
+    <string name="annotate_stop_anr">Android stopped the app after it became unresponsive. You can recover the material already captured.</string>
+    <string name="annotate_stop_process">The previous recording ended when the app stopped. Android did not provide a confirmed cause; the saved material can be recovered.</string>
+    <string name="annotate_start_failed">Annotation could not start. No new recording is running.</string>
+    <string name="annotate_alerts">Annotation interruptions</string>
+    <string name="annotate_interrupted">Annotation interrupted</string>
+    <string name="annotate_recovered">Annotation recovery</string>
+    <string name="annotate_mic_interrupted">Microphone interrupted</string>
+    <string name="annotate_mic_history">The microphone became unavailable during this annotation. Screen capture stayed active where possible.</string>
+    <string name="annotate_stop_platform_timeout">Android imposed a recording-service limit. Capture stopped; the captured material is available for recovery.</string>
 </resources>

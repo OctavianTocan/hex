@@ -35,7 +35,7 @@ import ly.anoma.hex.typing.TypingPreferences
         Card{
             ChoiceRow(automatic,selected=primary==null,factory=true){typing.layout=null;revision++}
             Spoken.available(typing.arabicLayout,typing.koreanLayout).forEach{layout->
-                Rule();ChoiceRow(layout.label,selected=primary==layout){typing.layout=layout;revision++}
+                Rule();ChoiceRow(layout.label,if(layout.hasModel)null else stringResource(R.string.layout_literal_no_model),selected=primary==layout){typing.layout=layout;revision++}
             }
         }
     }

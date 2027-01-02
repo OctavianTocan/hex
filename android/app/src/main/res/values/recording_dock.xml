@@ -14,4 +14,12 @@
     <string name="recording_compact_opacity">Floating recorder opacity</string>
     <string name="recording_compact_note">The floating recorder starts with a small timer and Stop. Tap the timer for the other controls, or hold the body to move it.</string>
     <string name="recording_width_dp">%1$d dp</string>
+    <string name="recorder_style">Recorder pill appearance</string>
+    <string name="recorder_style_classic">Classic timer</string>
+    <string name="recorder_style_classic_note">The familiar small recording indicator, timer and Stop.</string>
+    <string name="recorder_style_signal">Live signal</string>
+    <string name="recorder_style_signal_note">A compact waveform from actual microphone levels, timer and Stop. Screen-only, muted or paused recordings keep their normal indicator.</string>
+    <string name="recording_preview_title">Preview recording</string>
+    <string name="recorder_preview_note">Simulated levels and timer. Tap the timer for the real controls, or Stop. No audio is recorded.</string>
+    <string name="recorder_preview_replay">Replay sample</string>
 </resources>

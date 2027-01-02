@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="floating_start_gesture">Gesto del micrófono flotante</string>
+    <string name="floating_gesture_move">Tocar y mover</string>
+    <string name="floating_gesture_move_note">Toca para dictar. Mantén pulsada toda la burbuja para moverla.</string>
+    <string name="floating_gesture_tap_hold">Tocar o mantener para grabar</string>
+    <string name="floating_gesture_tap_hold_note">Toca para dictar sin manos o mantén pulsado sin mover para grabar hasta soltar. Arrastra antes de mantener pulsado para mover la burbuja.</string>
+    <string name="floating_gesture_slide_cancel">Mantener y deslizar para cancelar</string>
+    <string name="floating_gesture_slide_cancel_note">Mantén pulsado sin mover para dictar y suelta para terminar. Desliza hacia el lado indicado y suelta para cancelar; vuelve para terminar. También puedes tocar. Arrastra antes para mover.</string>
+    <string name="floating_release_finish">Suelta para terminar</string>
+    <string name="floating_release_cancel">Suelta para cancelar</string>
+    <string name="floating_slide_cancel_left">Desliza a la izquierda para cancelar</string>
+    <string name="floating_slide_cancel_right">Desliza a la derecha para cancelar</string>
+    <string name="floating_gesture_preview_note">Prueba los controles reales con palabras simuladas. Esta vista previa nunca graba. El gesto se aplica al micrófono flotante, no al menú de accesos Anywhere.</string>
+    <string name="floating_gesture_demo_words">Esto es solo una vista previa.</string>
+    <string name="floating_gesture_demo_started">Grabación de prueba</string>
+    <string name="floating_gesture_demo_finished">Prueba terminada</string>
+    <string name="floating_gesture_demo_canceled">Prueba cancelada</string>
+    <string name="floating_gesture_demo_moved">Vista previa desplazada</string>
+</resources>

@@ -1,0 +1,80 @@
+# Independent synthetic contexts and targets authored 2027-01-02. Frozen before comparison/tuning.
+# lang	context (no trailing space)	target	boundary
+en	We need to send the	invoice	space
+en	Please keep the	change	space
+en	I met a friend at the	station	space
+en	The next train leaves	before	space
+en	I tried to make it work but	failed	mark
+en	Could you explain the	reason	space
+en	We are staying at a small	hotel	space
+en	I can bring the extra	cable	space
+en	This meeting begins at	seven	mark
+en	She wants to study	biology	space
+en	The computer is running	slowly	mark
+en	He asked me to return	tomorrow	mark
+en	Please leave the door	open	space
+en	The package arrived on	Friday	mark
+en	I paid for the ticket	already	mark
+en	We walked through the	garden	space
+en	Remember to charge your	phone	mark
+en	The weather changed quite	suddenly	mark
+en	I read the article about	language	space
+en	That is an important	question	space
+en	I will check the	address	space
+en	They travelled by	bicycle	mark
+en	I need to buy some	bread	space
+en	It would be easier with a	keyboard	space
+en	The little dog was	asleep	mark
+en	Could you pass the	water	space
+en	The letter reached the wrong	person	mark
+en	I cannot find the correct	button	mark
+en	She did not open the	window	mark
+en	We should wait for the	answer	mark
+en	Tell me how to pronounce	Zorvikel	space
+en	The sample label is	Quelmiraq	mark
+en	This test nickname is	Vandrixo	mark
+en	I really	don't	space
+en	Tomorrow	we'll	space
+es	Necesito enviar la	factura	space
+es	Por favor guarda el	cambio	space
+es	Vi a una amiga en la	estación	space
+es	El próximo tren sale	antes	space
+es	Intenté hacerlo pero	fallé	mark
+es	Puedes explicar la	razón	space
+es	Nos alojamos en un	hotel	space
+es	Puedo traer otro	cable	space
+es	La reunión empieza a las	siete	mark
+es	Ella quiere estudiar	biología	space
+es	El ordenador funciona	despacio	mark
+es	Me pidió volver	mañana	mark
+es	Por favor deja la puerta	abierta	space
+es	El paquete llegó el	viernes	mark
+es	Ya he pagado la	entrada	mark
+es	Paseamos por el	parque	space
+es	Acuérdate de cargar el	móvil	mark
+es	El tiempo cambió de forma	repentina	mark
+es	Leí un artículo sobre el	lenguaje	space
+es	Es una buena	pregunta	mark
+es	Voy a comprobar la	dirección	space
+es	Viajaron en	bicicleta	mark
+es	Tengo que comprar	pan	space
+es	Sería más fácil con un	teclado	space
+es	El perro estaba	dormido	mark
+es	Me puedes pasar el	agua	space
+es	La carta llegó a otra	persona	mark
+es	No encuentro el	botón	mark
+es	Ella no abrió la	ventana	mark
+es	Deberíamos esperar la	respuesta	mark
+es	El próximo ensayo se llama	Zorvikel	space
+es	La etiqueta de prueba es	Quelmiraq	mark
+es	Este apodo inventado es	Vandrixo	mark
+es	El niño lee un	cuento	space
+es	Necesito un poco de	azúcar	mark
+mix-es	Mañana tengo una reunión con el	manager	space
+mix-es	Por favor envíame el	feedback	mark
+mix-es	El equipo needs more	time	space
+mix-es	Estoy preparando el next	release	mark
+mix-en	For dinner we ordered some	paella	space
+mix-en	Can you bring me some	agua	mark
+mix-en	The sign on the door says	mañana	mark
+mix-en	Remember to bring the Spanish	libro	space

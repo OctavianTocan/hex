@@ -316,6 +316,7 @@
     <string name="ghost_download">Manage the shared LFM2.5 download. Word suggestions have their own switch.</string>
     <string name="role_ghost">Offers a short continuation at the cursor.</string>
     <string name="ghost_example">English preview</string>
+    <string name="layout_literal_no_model">Letter keys and accents only. No typing model for suggestions, corrections or glide yet.</string>
     <string name="no_prediction_layout">Predictions are unavailable for this layout. Your choice is saved.</string>
     <string name="preview_composing">The last preview used the app’s text layout.</string>
     <string name="preview_expand">Let the message box grow</string>

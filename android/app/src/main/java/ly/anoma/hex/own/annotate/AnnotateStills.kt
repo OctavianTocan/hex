@@ -2,6 +2,7 @@ package ly.anoma.hex.own
 
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.Image
@@ -10,17 +11,26 @@ import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import java.io.File
 import java.io.IOException
 
 /** Captures the already-consented display only. Image arrival is our signal:
  * coalesce to a bounded 80 ms sample and retain color/local changes, a short
  * settling candidate, explicit marks, and periodic motion coverage. No global
  * touch observer, content/permission expansion or constant full-frame copies. */
-internal class AnnotateStills(private val projection:MediaProjection,private val made:Annotating,private val density:Int,private val clock:()->Long,private val failed:()->Unit) {
+internal class AnnotateStills(private val projection:MediaProjection,private val made:Annotating,private val density:Int,private val clock:()->Long,private val failed:()->Unit,private val withVideo:Boolean=false,private val videoFailed:()->Unit={}) {
     private val thread=HandlerThread("h4x stills").apply{start()}
     private val on=Handler(thread.looper)
+    fun working()=thread.isAlive
     private var reader:ImageReader?=null
     private var display:VirtualDisplay?=null
+    private var video:AnnotateVideoCapture?=null
+    private var videoLost=false
+    private val videoTick=object:Runnable{override fun run(){
+        if(collecting&&video!=null&&attachedGeneration==generation){
+            recordVideo(null);if(collecting&&video!=null)on.postDelayed(this,250)
+        }
+    }}
     private var width=0;private var height=0
     private var wantedWidth=0;private var wantedHeight=0
     private data class Snapshot(val t:Long,val signature:IntArray,val bitmap:Bitmap,val width:Int,val height:Int,val reason:StillReason)
@@ -41,6 +51,7 @@ internal class AnnotateStills(private val projection:MediaProjection,private val
     private var lastSample=Long.MIN_VALUE/2
     private var queued=false
     private var hasClosed=false
+    private val attachLater=Runnable{if(collecting)attach(wantedWidth,wantedHeight,generation)}
     private val looking=Runnable{queued=false;look()}
     private val settling=Runnable{settle()}
     private val safety=object:Runnable{override fun run(){if(collecting){scheduleLook();on.postDelayed(this,SAFETY_MS)}}}
@@ -56,6 +67,11 @@ internal class AnnotateStills(private val projection:MediaProjection,private val
     }
     private fun attach(wide:Int,high:Int,epoch:Long){
         if(!collecting||epoch!=generation||wide<=0||high<=0)return
+        // The video source must be attached only after the consent UI has
+        // gone; a truly static display then still supplies an initial frame
+        // without promoting a stale pre-consent image from a texture queue.
+        val now=SystemClock.elapsedRealtime()
+        if(withVideo&&display==null&&now<readyAt){on.removeCallbacks(attachLater);on.postDelayed(attachLater,readyAt-now);return}
         val scale=minOf(1f,LONGEST/maxOf(wide,high));val w=(wide*scale).toInt();val h=(high*scale).toInt()
         if(w<=0||h<=0)return
         if(reader!=null&&w==width&&h==height&&attachedGeneration==epoch)return
@@ -66,14 +82,40 @@ internal class AnnotateStills(private val projection:MediaProjection,private val
         val old=reader;reader=next
         val opened=runCatching{
             val there=display
-            if(there!=null){there.resize(w,h,density);there.surface=next.surface}
-            else display=projection.createVirtualDisplay("h4x annotate",w,h,density,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,next.surface,null,on)
+            if(there!=null)there.surface=null
+            if(withVideo&&!videoLost&&video==null){
+                video=runCatching{AnnotateVideoCapture(File(made.folder,"video-parts"),w,h)}.getOrElse{loseVideo();null}
+            }
+            val output=video?.let{encoder->
+                runCatching{encoder.attach(w,h,next.surface,on){frame->recordVideo(frame)}}.getOrElse{loseVideo();next.surface}
+            }?:next.surface
+            if(there!=null){there.resize(w,h,density);there.surface=output}
+            else display=projection.createVirtualDisplay("h4x annotate",w,h,density,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,output,null,on)
             display!=null
         }.getOrDefault(false)
         old?.setOnImageAvailableListener(null,null);old?.close();attachedGeneration=epoch
         if(!opened){next.close();reader=null;failed();return}
         next.setOnImageAvailableListener({source->if(source===reader&&collecting&&attachedGeneration==generation)scheduleLook()},on)
+        on.removeCallbacks(videoTick);if(video!=null)on.postDelayed(videoTick,250)
         scheduleLook()
+    }
+    private fun loseVideo(){
+        val old=video;video=null
+        if(!videoLost){videoLost=true;videoFailed()}
+        runCatching{old?.close(save=true,timeUs=clock()*1000L)}
+    }
+    private fun recordVideo(frame:SurfaceTexture?){
+        val epoch=generation
+        if(!collecting||attachedGeneration!=epoch||SystemClock.elapsedRealtime()<readyAt)return
+        val encoder=video?:return
+        runCatching{encoder.frame(frame,clock()*1000L,requested!=null){collecting&&generation==epoch}}.onFailure{
+            // Preserve screen stills and the audio session when only optional
+            // video fails. The same projection returns to its normal reader.
+            on.removeCallbacks(videoTick)
+            runCatching{display?.surface=null}
+            loseVideo()
+            if(collecting&&epoch==generation&&runCatching{display?.surface=reader?.surface;display!=null}.getOrDefault(false).not())failed()
+        }
     }
     private fun scheduleLook(immediate:Boolean=false){
         if(!collecting||attachedGeneration!=generation)return
@@ -90,15 +132,16 @@ internal class AnnotateStills(private val projection:MediaProjection,private val
         if(!collecting)return
         collecting=false;generation++
         on.post{
-            on.removeCallbacks(looking);on.removeCallbacks(safety);queued=false;drawing=false;requested=null
+            on.removeCallbacks(attachLater);on.removeCallbacks(looking);on.removeCallbacks(safety);on.removeCallbacks(videoTick);queued=false;drawing=false;requested=null
             discardCandidate();movingSince=-1
-            runCatching{display?.surface=null};reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null;shown=null
+            runCatching{display?.surface=null};runCatching{video?.detach()}.onFailure{loseVideo()}
+            reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null;shown=null
         }
     }
     fun resume(){
         if(collecting)return
         collecting=true;val epoch=++generation
-        on.post{if(!collecting||generation!=epoch)return@post;readyAt=SystemClock.elapsedRealtime();attach(wantedWidth,wantedHeight,epoch);on.removeCallbacks(safety);on.postDelayed(safety,SAFETY_MS);scheduleLook(true)}
+        on.post{if(!collecting||generation!=epoch)return@post;readyAt=maxOf(readyAt,SystemClock.elapsedRealtime());attach(wantedWidth,wantedHeight,epoch);on.removeCallbacks(safety);on.postDelayed(safety,SAFETY_MS);scheduleLook(true)}
     }
 
     fun pen(t:Long)=on.post{if(!collecting)return@post;tell{made.pen(t)};request(StillReason.Pen,t,true)}
@@ -162,6 +205,7 @@ internal class AnnotateStills(private val projection:MediaProjection,private val
         val image=runCatching{reader?.acquireLatestImage()}.getOrNull()
         if(image==null){if((candidate!=null||requested!=null)&&!on.hasCallbacks(settling))on.postDelayed(settling,SETTLE_MS);return}
         image.use{
+            video?.stillConsumed()
             if(!collecting||generation!=epoch)return
             if(drawing&&requested==null)return
             val sig=runCatching{sample(it)}.getOrNull()?:return
@@ -280,7 +324,9 @@ internal class AnnotateStills(private val projection:MediaProjection,private val
                 else if(explicit!=null)missed(explicit.first,explicit.second)
             }
             discardCandidate();requested=null
-            reader?.setOnImageAvailableListener(null,null);runCatching{display?.release()};display=null;reader?.close();reader=null
+            reader?.setOnImageAvailableListener(null,null);runCatching{display?.release()};display=null
+            runCatching{video?.close(save,clock()*1000L)}.onFailure{if(save&&!videoLost){videoLost=true;videoFailed()}}
+            video=null;reader?.close();reader=null
             done();thread.quitSafely()
         }
     }

@@ -1,6 +1,7 @@
 package ly.anoma.hex.keyboard
 
 import androidx.core.view.WindowInsetsCompat
+import ly.anoma.hex.R
 import ly.anoma.hex.safeDisplay
 import ly.anoma.hex.safeInsets
 import android.graphics.Color
@@ -33,11 +34,18 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
     private var area: PillPlacement.Area? = null
     private var actualBox: PillPlacement.Box? = null
     private val drag = FloatingDrag()
+    private val voiceHold=FloatingVoiceHold()
+    private val voiceWait=maxOf(350L,ViewConfiguration.getLongPressTimeout().toLong().takeIf{it>500L}?:350L)
     private var dragOrigin = FloatingAnchor.DEFAULT
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val wait = FloatingLook.holdWait(ViewConfiguration.getLongPressTimeout().toLong())
     private var pressed: View? = null
-    private val hold = Runnable { if (owns() && drag.hold(SystemClock.uptimeMillis(), wait)) acknowledgeHold() }
+    private val hold = Runnable {
+        if(owns()){
+            if(voiceHold.active){if(voiceHold.due(SystemClock.uptimeMillis(),voiceWait))startHeldSpeech()}
+            else if(drag.hold(SystemClock.uptimeMillis(),wait))acknowledgeHold()
+        }
+    }
     private var presentation = FloatingPresentation.Hidden
     private fun report(next: FloatingPresentation) {
         if (next != presentation) { presentation = next; presentationChanged(next) }
@@ -59,6 +67,7 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         touch = ::moveBody, canMove = ::owns, reset = ::resetPosition, nudge = ::nudge,
         canFinish = ::canFinish, finishChange = { if (canFinish()) ime.finishAsChange() },
         canCollapse = ::canCollapse, collapse = { if (canCollapse()) ime.collapseKeys(stays = true) },
+        retainMic={moves.floatingStartGesture!=ly.anoma.hex.own.FloatingStartGesture.Move},
     ), buddyAllowed={ime.engine.companionField()})
     private val popup = PopupWindow(content, dp(48), dp(52), false).apply {
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -90,8 +99,10 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         val switched = (phase == SpeechPhase.Idle) != (next == SpeechPhase.Idle)
         val changed = next != phase
         phase = next
-        if (switched) cancelGesture()
+        if(switched&&!(phase==SpeechPhase.Idle&&next!=SpeechPhase.Idle&&voiceHold.inFlight))cancelGesture()
+        if(next==SpeechPhase.Transcribing&&voiceHold.inFlight)cancelGesture()
         if (changed) content.status(next)
+        if(voiceHold.inFlight&&next!=SpeechPhase.Idle&&next!=SpeechPhase.Transcribing)heldFeedback()
         // Change an already owned face and its actual geometry on this event.
         // On first placement keep the keyboard fallback until the popup is attached.
         if (popup.isShowing && owns()) position() else arrange()
@@ -112,6 +123,8 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
      * During a recording the whole centre is movable; Cancel, Hide keys and Finish never become a drag. */
     private fun moveBody(view: View, event: MotionEvent, micBody: Boolean): Boolean {
         if (!owns()) { cancelGesture(); return false }
+        if(voiceHold.active||micBody&&phase==SpeechPhase.Idle&&moves.floatingStartGesture!=ly.anoma.hex.own.FloatingStartGesture.Move&&event.actionMasked==MotionEvent.ACTION_DOWN)
+            return voiceBody(view,event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 cancelGesture()
@@ -141,8 +154,55 @@ internal class FloatingDictation(private val host: KeyboardView, private val ime
         }
         return true
     }
+    private fun startHeldSpeech(){
+        // Starting is marked before beginSpeech: its real phase callback may
+        // be synchronous while the original root pointer is still held.
+        if(!owns()||phase!=SpeechPhase.Idle){voiceHold.started(false);return}
+        drag.cancel();acknowledgeHold()
+        voiceHold.started(ime.beginSpeech());heldFeedback()
+    }
+    private fun heldFeedback(){
+        if(!voiceHold.inFlight){content.heldCue(null);return}
+        val hint=if(voiceHold.armed)R.string.floating_release_cancel else if(voiceHold.style==ly.anoma.hex.own.FloatingStartGesture.SlideCancel)
+            if(voiceHold.direction<0)R.string.floating_slide_cancel_left else R.string.floating_slide_cancel_right else R.string.floating_release_finish
+        content.heldCue(hint,voiceHold.armed)
+    }
+    private fun voiceBody(view:View,event:MotionEvent):Boolean {
+        val id=event.getPointerId(event.actionIndex)
+        when(event.actionMasked){
+            MotionEvent.ACTION_DOWN->{
+                cancelGesture();dragOrigin=screenAnchor();val current=area?:return true
+                voiceHold.down(moves.floatingStartGesture,event.rawX,event.rawY,event.eventTime,id,if(event.rawX-current.x>=dp(64))-1 else 1)
+                drag.down(actualBox,event.rawX,event.rawY,event.eventTime,true);pressed=view;view.isPressed=true;host.postDelayed(hold,voiceWait)
+            }
+            MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP->{
+                val up=event.actionMasked==MotionEvent.ACTION_UP;val before=voiceHold.armed
+                if(voiceHold.motion(event.rawX,event.rawY,event.eventTime,id,voiceWait,slop,dp(56),allowStart=!up))startHeldSpeech()
+                if(voiceHold.state==FloatingVoiceHold.State.Moving){host.removeCallbacks(hold);view.isPressed=false
+                    if(drag.move(area,event.rawX,event.rawY,event.eventTime,wait,slop,dragOrigin))acknowledgeHold()
+                    if(drag.draft!=null)position()
+                }
+                if(before!=voiceHold.armed){ButtonFeel.hold(context);heldFeedback()}
+                if(up){
+                    val result=voiceHold.release(event.eventTime,id,voiceWait);val moved=if(result==FloatingVoiceHold.Release.Move)drag.up(event.eventTime,wait)else FloatingDrag.Release.None
+                    cancelGesture()
+                    when(result){
+                        FloatingVoiceHold.Release.Tap->if(owns()&&phase==SpeechPhase.Idle)view.performClick()
+                        FloatingVoiceHold.Release.Move->if(moved is FloatingDrag.Release.Save&&owns()){savePosition(FloatingPosition(moved.anchor,true));position()}
+                        FloatingVoiceHold.Release.Finish->if(canFinish())ime.finishSpeech()
+                        FloatingVoiceHold.Release.Cancel->if(canFinish())ime.cancelSpeech()
+                        FloatingVoiceHold.Release.None->position()
+                    }
+                }
+            }
+            MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_POINTER_UP->{
+                val cancelOwned=voiceHold.inFlight&&canFinish();cancelGesture();if(cancelOwned)ime.cancelSpeech()else position()
+            }
+        }
+        return true
+    }
     private fun acknowledgeHold() { pressed?.isPressed = false; ButtonFeel.hold(context) }
-    private fun cancelGesture() { host.removeCallbacks(hold); pressed?.isPressed = false;if(pressed!=null)content.retireIdleTouch();pressed = null; drag.cancel() }
+    private fun cancelGesture() { host.removeCallbacks(hold); pressed?.isPressed = false;if(pressed!=null)content.retireIdleTouch();pressed = null; drag.cancel();voiceHold.clear();content.heldCue(null) }
     private fun resetPosition() { cancelGesture(); if(global())anywhere.reset()else moves.floatingPosition = FloatingPosition.DEFAULT; position() }
     private fun screenAnchor(): FloatingAnchor {
         val a = area ?: return savedPosition().anchor
