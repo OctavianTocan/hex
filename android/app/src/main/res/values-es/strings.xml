@@ -26,6 +26,9 @@
     <string name="buddy_pollen_help">Vuela entre las teclas dejando pequeños granos de miel.</string>
     <string name="buddy_ripple">Ripple</string>
     <string name="buddy_ripple_help">Una gota de agua brillante y pequeñas ondas.</string>
+    <string name="buddy_microphone_motion">Animar al compañero micrófono</string>
+    <string name="buddy_microphone_motion_help">Mantén el micrófono inmóvil o deja que parpadee y reaccione al escribir y al hablar. Es independiente del compañero de escritura.</string>
+    <string name="buddy_microphone_motion_needs_mic">Disponible cuando tu compañero se convierte en el micrófono.</string>
     <string name="buddy_typing_effects">Reaccionar al escribir</string>
     <string name="buddy_typing_effects_help">Desactiva las reacciones a las pulsaciones sin ocultar a tu compañero ni sus reacciones al dictado.</string>
     <string name="clipboard_history">Historial del portapapeles</string>
