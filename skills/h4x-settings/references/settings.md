@@ -31,7 +31,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
-| `keyboard.layout` | `"automatic"`, `"en"`, `"es"`, `"de"`, `"nb"`, `"fr"`, `"it"`, `"pt"`, `"ru"`, `"hu"`, `"sv"`, `"tr"`, `"el"`, `"ar"`, `"ko"`, `"nl"`, `"pl"`, `"ro"`, `"ca"`, `"cs"`, `"sk"`, `"hr"`, `"sl"`, `"lt"`, `"lv"`, `"da"`, `"fi"`, `"is"`, `"id"`, `"ms"`, `"fil"` | `"automatic"` | Letter layout; choices without a typing model type literally, ar and ko also need arabic_layout or korean_layout |
+| `keyboard.layout` | `"automatic"`, `"en"`, `"es"`, `"de"`, `"nb"`, `"fr"`, `"it"`, `"pt"`, `"ru"`, `"hu"`, `"sv"`, `"tr"`, `"el"`, `"ar"`, `"ko"`, `"nl"`, `"pl"`, `"ro"`, `"ca"`, `"cs"`, `"sk"`, `"hr"`, `"sl"`, `"lt"`, `"lv"`, `"da"`, `"fi"`, `"is"`, `"id"`, `"ms"`, `"fil"`, `"uk"`, `"bg"`, `"mk"`, `"sr"`, `"he"` | `"automatic"` | Letter layout; choices without a typing model type literally, ar and ko also need arabic_layout or korean_layout |
 | `keyboard.second_language` | `"automatic"`, `"none"`, `"en"`, `"es"`, `"de"`, `"fr"`, `"it"`, `"nb"`, `"pt"` | `"automatic"` | Typed on the same keys |
 | `keyboard.height` | `"extra_short"`, `"short"`, `"mid_short"`, `"normal"`, `"mid_tall"`, `"tall"`, `"extra_tall"` | `"normal"` |  |
 | `keyboard.custom_height` | `true` or `false` | `false` | Uses custom_height_percent in place of height |
@@ -67,7 +67,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
 | `editing_toolbar.enabled` | `true` or `false` | `false` |  |
-| `editing_toolbar.order` | a list, in order, of `"start"`, `"all"`, `"up"`, `"left"`, `"select"`, `"right"`, `"down"`, `"copy"`, `"paste"`, `"end"`, `"undo"`, `"redo"`, `"delete"`. What is left out is hidden |  |  |
+| `editing_toolbar.order` | a list, in order, of `"start"`, `"all"`, `"up"`, `"left"`, `"select"`, `"right"`, `"down"`, `"copy"`, `"paste"`, `"end"`, `"undo"`, `"redo"`, `"delete"`, `"lookup"`. What is left out is hidden |  |  |
 | `editing_toolbar.height` | 100 to 150 percent | `100` |  |
 | `editing_toolbar.repeat_arrows` | `true` or `false` | `true` |  |
 | `editing_toolbar.join` | `"line"`, `"blend"`, `"fade"`, `"hide"`, `"tinted"` | `"line"` | How it meets the bar under it, and what it does while you dictate |

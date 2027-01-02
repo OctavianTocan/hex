@@ -72,6 +72,9 @@
     <string name="own_edit_left">Left</string>
     <string name="own_edit_right">Right</string>
     <string name="own_edit_start">Start</string>
+    <string name="own_edit_lookup">Look up selected word in search</string>
+    <string name="own_lookup_one_word">Select one word, then try again.</string>
+    <string name="own_lookup_unavailable">No search app is available.</string>
     <string name="own_edit_end">End</string>
     <string name="own_model">Dictation model</string>
     <string name="own_model_hex">Uses the default speech engine for your language and translates with Whisper.</string>

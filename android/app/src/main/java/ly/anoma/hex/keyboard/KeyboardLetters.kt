@@ -19,6 +19,15 @@ internal object KeyboardLetters {
         // ЙЦУКЕН, as iPhone Hex and Gboard draw it: 11, 11 and 9 letters, so shift and delete are one
         // letter wide. ё is held on е and ъ on ь.
         "ru" to listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю"),
+        // Independent literal mobile rows based on AOSP East/South Slavic layout facts.
+        // The Ukrainian і and г offer ї and ґ respectively. Serbian's 30-letter
+        // Cyrillic alphabet omits the template's Macedonian-only ѕ.
+        "uk" to listOf("йцукенгшщзх", "фівапролджє", "ячсмитьбю"),
+        "bg" to listOf("явертъуиопч", "асдфгхйклшщ", "зьцжбнмю"),
+        "mk" to listOf("љњертѕуиопш", "асдфгхјклчќ", "зџцвбнмѓж"),
+        "sr" to listOf("љњертзуиопш", "асдфгхјклчћ", "џцвбнмђж"),
+        // Hebrew mobile letter keys include all five final forms, as on Android.
+        "he" to listOf("'-קראטוןםפ", "שדגכעיחלךף", "זסבהנמצתץ"),
         // The standard Hungarian QWERTZ as iPhone Hex draws it: ten keys on rows 1 and 2 and no keys for the
         // accented vowels, all nine held on a, e, i, o and u (LetterFeedback).
         "hu" to listOf("qwertzuiop", "asdfghjkl", "yxcvbnm"),

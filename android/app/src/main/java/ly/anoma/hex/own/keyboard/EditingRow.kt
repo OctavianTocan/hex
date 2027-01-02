@@ -26,7 +26,8 @@ internal enum class EditTool(val icon: Int, val title: Int, val direction: Int? 
     End(R.drawable.ic_own_end, R.string.own_edit_end),
     Undo(R.drawable.ic_undo, R.string.own_tool_undo),
     Redo(R.drawable.ic_own_redo, R.string.own_redo),
-    Delete(R.drawable.ic_delete, R.string.own_edit_delete);
+    Delete(R.drawable.ic_delete, R.string.own_edit_delete),
+    Lookup(R.drawable.ic_action_search, R.string.own_edit_lookup);
 
     /** In the row until the person says otherwise. */
     val standing get() = ordinal <= End.ordinal
@@ -65,6 +66,10 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard,
     private val actions = object : EditActions(ime) {
         fun run(tool: EditTool) {
             if (ime.engine.secure) return
+            if (tool == EditTool.Lookup) {
+                SelectedWordLookup.open(ime)
+                return // Do not change the editor, composing text or explicit Select mode.
+            }
             if (tool == EditTool.Delete) {
                 selecting = false
                 ime.engine.delete()
@@ -177,5 +182,6 @@ internal class EditingRow(context: Context, private val ime: HexKeyboard,
             setColorFilter(PhoneLook.color(context,if (isSelected) R.color.accent_ink else R.color.ink))
         }
         buttons[EditTool.Copy]?.apply { isEnabled = actions.selected; alpha = if (isEnabled) 1f else .38f }
+        buttons[EditTool.Lookup]?.apply { isEnabled = SelectedWordLookup.available(ime); alpha = if (isEnabled) 1f else .38f }
     }
 }
