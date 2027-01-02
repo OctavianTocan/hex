@@ -2,6 +2,7 @@ package ly.anoma.hex.speech
 
 import java.util.Locale
 import ly.anoma.hex.keyboard.HangulComposer
+import ly.anoma.hex.keyboard.ExpandedIndic
 
 /** Letter case for a language: Turkish's own for "tr", else the root locale's. Turkish has two i's, each with its
  * own capital (i and İ, ı and I), where root rules capitalize i as I, lowercase I as i and İ as i plus U+0307. */
@@ -19,6 +20,7 @@ internal object LetterCase {
     fun upper(c: Char, language: String?): Char = when {
         c == 'i' && turkish(language) -> 'İ'
         language == "ko" -> HangulComposer.shifted(c)
+        ExpandedIndic.applies(language) -> ExpandedIndic.shifted(c)
         else -> c.uppercaseChar()
     }
 

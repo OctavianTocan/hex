@@ -67,7 +67,7 @@ internal data class KeyboardPage(
     val lines: List<String> get() = when {
         !symbols -> KeyboardLetters.rows(letterLayout)
         swiftKey && more -> KeyboardLetters.swiftKeySymbols(currency)
-        swiftKey -> KeyboardLetters.swiftKeyNumbers(currency).let{if(ExpandedArabic.applies(letterLayout))listOf(digitSet)+it.drop(1)else it}
+        swiftKey -> KeyboardLetters.swiftKeyNumbers(currency).let{if(ExpandedArabic.applies(letterLayout)||ExpandedIndic.applies(letterLayout))listOf(digitSet)+it.drop(1)else it}
         more -> KeyboardLetters.symbols(currency)
         else -> KeyboardLetters.numbers(currency, digitSet, arabic)
     }
@@ -94,7 +94,7 @@ internal data class KeyboardPage(
     }
 
     /** What the bottom row's period key types: . on the letters and ?123, and =<'s >. */
-    val periodText: String get() = if (symbols && more && !swiftKey) ">" else if(letterLayout=="ur") "۔" else "."
+    val periodText: String get() = if (symbols && more && !swiftKey) ">" else if(letterLayout=="ur") "۔" else if(!symbols&&kind==FieldKind.Text&&ExpandedIndic.applies(letterLayout)) "।" else "."
 
     /** The ten digits above the letter rows while the number row shows; ?123 and the pads keep their own. */
     val digits: String? get() = if (numberRow && !symbols && pad == null) digitSet else null

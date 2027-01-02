@@ -118,6 +118,10 @@ internal class Typing(private val assets: File) {
             if(letter=='\'')engine.quote(letter) else engine.letter(shown,point.x,point.y,keys,explicit=held)
             settle();later.pass(later.now+95L);settle()
         }
+        internal fun qualityLiteralKey(key:Char){
+            val shown=(if(engine.uppercase)ly.anoma.hex.speech.LetterCase.upper(key,selectedLayout.layoutCode)else key).toString()
+            engine.letter(shown,0.0,0.0,grid);settle();later.pass(later.now+95L);settle()
+        }
         internal fun qualityExplicit(text:String){
             // Same engine route as PlaneRows' held option; the literal layout does not use a model grid.
             engine.letter(text,0.0,0.0,grid,explicit=true);settle();later.pass(later.now+95L);settle()

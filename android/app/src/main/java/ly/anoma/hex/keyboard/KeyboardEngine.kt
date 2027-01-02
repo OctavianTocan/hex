@@ -735,7 +735,7 @@ internal class KeyboardEngine(
     private fun capsWanted(known: String? = null): Boolean {
         if (shift.locked) return true
         // Korean has no capitals: its shift doubles a consonant, so it never comes on by itself.
-        if (!feedback.autoCapitalize || layoutLanguage() == Spoken.Korean) return false
+        if (!feedback.autoCapitalize || layoutLanguage() == Spoken.Korean || ExpandedIndic.applies(layoutLanguage().layoutCode)) return false
         val mask = capsMask()
         if (emojiQuery != null || secure || mask == 0) return false
         // Right after Enter an app may still answer for the line before. What was just typed is known better here.
@@ -1782,7 +1782,7 @@ internal class KeyboardEngine(
         if (was != shift.uppercase) showPlane()
     }
     private fun opensHere(now: String): Boolean {
-        if (!feedback.autoCapitalize || layoutLanguage() == Spoken.Korean || emojiQuery != null || secure) return false
+        if (!feedback.autoCapitalize || layoutLanguage() == Spoken.Korean || ExpandedIndic.applies(layoutLanguage().layoutCode) || emojiQuery != null || secure) return false
         val mask = capsMask()
         // As the app itself will say, which also looks past an opening quote. A text cut off at its start isn't one that begins there.
         val text = if (now.length < 96) now else "x$now"

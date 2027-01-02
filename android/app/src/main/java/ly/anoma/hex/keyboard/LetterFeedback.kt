@@ -107,7 +107,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         }
         for (line in rows.asReversed()) bar.addView(LinearLayout(context).apply {
             for (s in line) addView(TextView(context).apply {
-                text = ExpandedArabic.display(s); gravity = Gravity.CENTER; setTextColor(paints.ink)
+                text = ExpandedIndic.display(ExpandedArabic.display(s)); gravity = Gravity.CENTER; setTextColor(paints.ink)
                 if(s==ExpandedArabic.HALF_SPACE)contentDescription=context.getString(R.string.keyboard_half_space)
                 useInter(500); textSize = if (hold) 21f else 26f * scale; includeFontPadding = false
             }, LinearLayout.LayoutParams(cell, -1))
@@ -180,6 +180,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
             if (language == "ar") return arabicHolds[lower].orEmpty()
             if(ExpandedArabic.applies(language))return ExpandedArabic.options(language,lower)
             if(language=="vi")return VietnameseTelex.holdRows(c).flatten()
+            if(ExpandedIndic.applies(language))return ExpandedIndic.options(c)
             // Hebrew geresh is a *single explicit alternate* with its consonant,
             // never two separately offered character fragments.
             if(language=="he")return when(lower){
