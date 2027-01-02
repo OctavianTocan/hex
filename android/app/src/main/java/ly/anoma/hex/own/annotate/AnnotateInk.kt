@@ -36,12 +36,13 @@ internal class AnnotateInk(private val screen: Rect, private val density: Float,
     private var points=JSONArray()
     private var began=0L
     private var finger=-1
+    private var fromHold=false
     private var x=0f;private var y=0f
 
     fun undo() {if(drawn.isEmpty())return;drawn.removeAt(drawn.lastIndex);show();told.undo()}
     /** Clear the visible canvas, not the previously recorded marks in the handoff. */
     fun clear(){cancelStroke();drawn.clear();show()}
-    fun cancelStroke(){if(line!=null){line=null;finger=-1;told.drawing(false);show()}}
+    fun cancelStroke(){if(line!=null){line=null;finger=-1;fromHold=false;told.drawing(false);show()}}
     private fun show()=sheets.forEach {it.invalidate()}
 
     /** Returns true only while a visible fade or laser tail needs another frame. */
@@ -88,46 +89,78 @@ internal class AnnotateInk(private val screen: Rect, private val density: Float,
         }
     }
 
+    /** The on-screen sheet receives its own real pointer stream. A pen-button
+     * hold may also trace its original pointer; neither may steal the other's stroke. */
     fun touch(event:MotionEvent) {
-        val left=event.rawX-event.x;val top=event.rawY-event.y
+        if(fromHold)return
         when(event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                cancelStroke();finger=event.getPointerId(event.actionIndex);points=JSONArray();began=time(event.eventTime)
-                x=event.rawX;y=event.rawY;val style=look()
-                val pressure=if(style.mode==InkMode.Pin)null else InkPressure.forPointer(event,event.actionIndex,style.thickness.toFloat())
-                line=Line(style,Path().apply{moveTo(x,y);lineTo(x+.1f,y)},ArrayList(),if(style.mode==InkMode.Pin)nextPin()else null,pressure)
-                put(event.eventTime,pressure?.read(event.getPressure(event.actionIndex),event.eventTime));told.drawing(true)
+                cancelStroke()
+                val i=event.actionIndex
+                start(event,i,event.getRawX(i),event.getRawY(i),event.eventTime,event.getPressure(i),false)
             }
             MotionEvent.ACTION_MOVE -> {
                 val index=event.findPointerIndex(finger)
-                if(line!=null&&index>=0&&line?.style?.mode!=InkMode.Pin){
-                    for(i in 0 until event.historySize)to(event.getHistoricalX(index,i)+left,event.getHistoricalY(index,i)+top,event.getHistoricalEventTime(i),event.getHistoricalPressure(index,i))
-                    to(event.getX(index)+left,event.getY(index)+top,event.eventTime,event.getPressure(index))
-                }
+                if(line!=null&&index>=0&&line?.style?.mode!=InkMode.Pin) samples(event,index,false){px,py,at,pressure,release->to(px,py,at,pressure,release)}
             }
             MotionEvent.ACTION_UP,MotionEvent.ACTION_POINTER_UP -> if(event.getPointerId(event.actionIndex)==finger) {
                 val done=line?:return
                 if(done.pressure!=null&&Build.VERSION.SDK_INT>=33&&event.flags and MotionEvent.FLAG_CANCELED!=0){cancelStroke();return}
-                if(done.style.mode!=InkMode.Pin){
-                    val index=event.actionIndex
-                    for(i in 0 until event.historySize)to(event.getHistoricalX(index,i)+left,event.getHistoricalY(index,i)+top,event.getHistoricalEventTime(i),event.getHistoricalPressure(index,i))
-                    to(event.getX(index)+left,event.getY(index)+top,event.eventTime,event.getPressure(index),released=true)
-                }
-                done.ended=maxOf(began,time(event.eventTime));drawn+=done;line=null;finger=-1
-                // Lifting faded ink/laser changes only visibility. The normalized path stays in the annotation bundle.
-                val style=done.style
-                val record=JSONObject().put("t0",began).put("t1",done.ended).put("fw",(screen.width()/density).roundToInt())
-                    .put("fh",(screen.height()/density).roundToInt()).put("pts",points)
-                    .put("inkColor",JSONArray(listOf(Color.red(style.color),Color.green(style.color),Color.blue(style.color))))
-                    .put("inkWidth",style.thickness).put("inkFades",style.mode==InkMode.Fade)
-                if(done.pressure!=null)record.put("inkPressure",done.inkPressure).put("inkWidths",done.inkWidths)
-                if(style.mode==InkMode.Laser)record.put("laser",true)
-                done.pin?.let{record.put("pin",it)}
-                told.stroke(record)
+                if(done.style.mode!=InkMode.Pin)samples(event,event.actionIndex,true){px,py,at,pressure,release->to(px,py,at,pressure,release)}
+                finishStroke(time(event.eventTime))
             }
             MotionEvent.ACTION_CANCEL -> cancelStroke()
         }
         show()
+    }
+
+    private fun start(event:MotionEvent,index:Int,px:Float,py:Float,at:Long,rawPressure:Float,held:Boolean){
+        if(line!=null)return
+        finger=event.getPointerId(index);fromHold=held;points=JSONArray();began=time(at)
+        x=px;y=py;val style=look()
+        val pressure=if(style.mode==InkMode.Pin)null else InkPressure.forPointer(event,index,style.thickness.toFloat())
+        line=Line(style,Path().apply{moveTo(x,y);lineTo(x+.1f,y)},ArrayList(),if(style.mode==InkMode.Pin)nextPin()else null,pressure)
+        put(at,pressure?.read(rawPressure,at));told.drawing(true)
+    }
+    private inline fun samples(event:MotionEvent,index:Int,released:Boolean,one:(Float,Float,Long,Float,Boolean)->Unit){
+        val left=event.getRawX(index)-event.getX(index);val top=event.getRawY(index)-event.getY(index)
+        for(i in 0 until event.historySize)one(event.getHistoricalX(index,i)+left,event.getHistoricalY(index,i)+top,event.getHistoricalEventTime(i),event.getHistoricalPressure(index,i),false)
+        one(event.getRawX(index),event.getRawY(index),event.eventTime,event.getPressure(index),released)
+    }
+    private fun finishStroke(at:Long){
+        val done=line?:return
+        done.ended=maxOf(began,done.last?.at?:began,at);drawn+=done;line=null;finger=-1;fromHold=false
+        // Recorded marks remain in the annotation bundle when the visible pen is put away.
+        val style=done.style
+        val record=JSONObject().put("t0",began).put("t1",done.ended).put("fw",(screen.width()/density).roundToInt())
+            .put("fh",(screen.height()/density).roundToInt()).put("pts",points)
+            .put("inkColor",JSONArray(listOf(Color.red(style.color),Color.green(style.color),Color.blue(style.color))))
+            .put("inkWidth",style.thickness).put("inkFades",style.mode==InkMode.Fade)
+        if(done.pressure!=null)record.put("inkPressure",done.inkPressure).put("inkWidths",done.inkWidths)
+        if(style.mode==InkMode.Laser)record.put("laser",true)
+        done.pin?.let{record.put("pin",it)}
+        told.stroke(record);show()
+    }
+
+    /** Follow only actual samples of the held control pointer after it leaves
+     * the recorder; never draw a synthetic line across its controls or system edges.
+     * A separately delivered sheet pointer (for example an S Pen) may draw first. */
+    fun heldMove(event:MotionEvent,index:Int,allowed:(Float,Float)->Boolean,released:Boolean=false){
+        if(line!=null&&(!fromHold||finger!=event.getPointerId(index)))return
+        if(released&&Build.VERSION.SDK_INT>=33&&event.flags and MotionEvent.FLAG_CANCELED!=0){cancelStroke();return}
+        samples(event,index,released){px,py,at,pressure,release->
+            if(!allowed(px,py)){
+                if(fromHold)finishStroke(line?.last?.at?:began)
+            }else if(line==null&&!released){
+                start(event,index,px,py,at,pressure,true)
+            }else if(fromHold&&line?.style?.mode!=InkMode.Pin)to(px,py,at,pressure,release)
+        }
+        show()
+    }
+    /** An ordinary owner release commits only the already observed line, even
+     * when another pointer is still down. Cancel never commits an unfinished line. */
+    fun finishHeld(){
+        if(line!=null)finishStroke(line?.last?.at?:began)
     }
     private fun to(nextX:Float,nextY:Float,at:Long,rawPressure:Float,released:Boolean=false) {
         val drawing=line?:return;val sample=drawing.pressure?.read(rawPressure,at,released)

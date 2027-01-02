@@ -13,7 +13,7 @@ checks=[
  'prior+(next-prior)*alpha' in pressure and 'smooth.pow(1.25f)' in pressure,
  'coerceIn(.75f,24f)' in pressure and 'released&&raw<=min' in pressure,
  'getHistoricalPressure(index,i)' in ink and 'getHistoricalEventTime(i)' in ink,
- 'getPressure(event.actionIndex)' in ink and 'released=true' in ink,
+ 'samples(event,event.actionIndex,true)' in ink and 'event.getPressure(index),released' in ink and 'to(px,py,at,pressure,release)' in ink,
  'event.findPointerIndex(finger)' in ink and 'event.getPointerId(event.actionIndex)==finger' in ink,
  'MotionEvent.FLAG_CANCELED' in ink and 'MotionEvent.ACTION_CANCEL -> cancelStroke()' in ink,
  'if(style.mode==InkMode.Pin)null else InkPressure.forPointer' in ink,

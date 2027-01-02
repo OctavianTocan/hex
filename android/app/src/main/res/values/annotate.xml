@@ -91,4 +91,8 @@
     <string name="annotate_video_fallback">Your screenshots and available audio are kept. Any completed video or playable video parts are kept in the annotation and ZIP.</string>
     <string name="annotate_video_saved">Screen video saved</string>
     <string name="annotate_video_saved_note">The ZIP includes the screen movie, aligned to the annotation timeline, with microphone audio if recorded.</string>
+    <string name="annotate_pen_hold">Pen: tap to keep drawing, or hold and release to return to the app.</string>
+    <string name="annotate_pen_away_hold">Pen is out. Tap to put it away, or hold to draw and release to return to the app.</string>
+    <string name="annotate_pen_holding">Drawing while held. Release to return to the app.</string>
+    <string name="annotate_pen_how">Open the annotation controls. Tap the pen to keep it active; hold it and draw, then release to return to the app. Live captions fade when no new words arrive.</string>
 </resources>
