@@ -28,6 +28,10 @@ internal object KeyboardLetters {
         "sr" to listOf("љњертзуиопш", "асдфгхјклчћ", "џцвбнмђж"),
         // Hebrew mobile letter keys include all five final forms, as on Android.
         "he" to listOf("'-קראטוןםפ", "שדגכעיחלךף", "זסבהנמצתץ"),
+        // Persian-ISIRI letter identities and Urdu phonetic base, adapted into
+        // H4X's three mobile rows. Native variants/half-space use held letters.
+        "fa" to listOf("ضصثقفغعهخحجچ", "شسیبلاتنمکگ", "ظطزرذدپوژ"),
+        "ur" to listOf("قوعرتےئیہپٹ", "اسدفگھجکلحخ", "زشچطبنمںڑڈ"),
         // The standard Hungarian QWERTZ as iPhone Hex draws it: ten keys on rows 1 and 2 and no keys for the
         // accented vowels, all nine held on a, e, i, o and u (LetterFeedback).
         "hu" to listOf("qwertzuiop", "asdfghjkl", "yxcvbnm"),
@@ -56,7 +60,7 @@ internal object KeyboardLetters {
     const val ARABIC_DIGITS = "١٢٣٤٥٦٧٨٩٠"
 
     /** The digits a layout's ?123 page and number row draw and type: Arabic's own for العربية, else 1 to 0. */
-    fun digits(layoutCode: String) = if (layoutCode == "ar") ARABIC_DIGITS else DIGITS
+    fun digits(layoutCode: String) = when { layoutCode == "ar" -> ARABIC_DIGITS; ExpandedArabic.applies(layoutCode) -> ExpandedArabic.DIGITS; else -> DIGITS }
 
     /** The letters' key for Labs › Keyboard › Compact German layout. Only the keys and their holds use it; the
      * typing model, suggestions and autocorrect stay German's ("de"). */

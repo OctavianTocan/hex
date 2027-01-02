@@ -108,4 +108,6 @@
     <string name="voice_only_hint">Di lo que quieres escribir</string>
     <string name="voice_only_listening">Escuchando…</string>
     <string name="voice_only_unavailable">El dictado no puede iniciarse aquí</string>
+    <string name="keyboard_half_space">Semiespacio (sin unión)</string>
+    <string name="keyboard_half_space_options">Más caracteres y semiespacio</string>
 </resources>

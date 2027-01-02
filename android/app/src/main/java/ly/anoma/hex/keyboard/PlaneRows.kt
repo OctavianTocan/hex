@@ -67,7 +67,7 @@ internal fun KeyPlaneView.buildRows(page: KeyboardPage, personal: ThumbFit?, let
         if (index == 2) {
             // Gboard labels the page switch =< going out and ?123 coming back.
             // SwiftKey layout's are {&= and 123.
-            val switch = if (symbols) caps.cap(context.getString(when {
+            val switch = if (symbols) caps.cap(if (page.more && ExpandedArabic.applies(page.letterLayout) && !page.swiftKey) page.digitSet.take(3) else context.getString(when {
                     page.swiftKey -> if (page.more) R.string.keyboard_page_numbers else R.string.keyboard_page_swiftkey_symbols
                     page.more && page.arabic -> R.string.keyboard_numbers_label_arabic
                     page.more -> R.string.keyboard_numbers_label
@@ -136,13 +136,13 @@ internal fun KeyPlaneView.buildRows(page: KeyboardPage, personal: ThumbFit?, let
                 // symbol of its own (AZERTY a and z keep @ and *); rows 2 and 3 always keep Gboard's,
                 // wherever a layout draws their letters. A local currency takes $'s place on d.
                 val symbol = page.symbolHint(c, index, letterHolds)
-                k.hint(if (personal?.hidden == true) null else digit?.toString() ?: symbol?.toString())
+                k.hint(if (personal?.hidden == true) null else digit?.toString() ?: symbol?.toString() ?: ExpandedArabic.halfSpaceHint(page.letterLayout,c)?.toString())
                 fun holds() = if (symbols) LetterFeedback.symbolHolds(c, currency)
                     else LetterFeedback.holds(cased(c).single(), page.letterLayout, digit, letterHolds,
                         topRow = index == 0, currency = currency, swiftKey = swift)
                 if (holds().isNotEmpty()) {
                     k.setOnLongClickListener { host.openAccents(holds(), it); true }
-                    k.longClickLabel = context.getString(R.string.keyboard_more_characters)
+                    k.longClickLabel = context.getString(if(ExpandedArabic.halfSpaceHint(page.letterLayout,c)!=null)R.string.keyboard_half_space_options else R.string.keyboard_more_characters)
                 }
                 slides[k] = { p ->
                     val g = if (symbols) null else geometry()
@@ -203,8 +203,8 @@ internal fun KeyPlaneView.buildRows(page: KeyboardPage, personal: ThumbFit?, let
     emojiKey.contentDescription = context.getString(if (symbols) R.string.keyboard_pad else sideName)
     modeKey.label?.text = if (phoneRow(page)) "123" else context.getString(if (symbols) R.string.keyboard_letters_label else R.string.keyboard_numbers_label)
     // العربية (Labs › Keyboard › Arabic layout) labels the two pages as Apple's Arabic keyboard does.
-    if (page.arabic) modeKey.label?.text = context.getString(
-        if (symbols) R.string.keyboard_letters_label_arabic else R.string.keyboard_numbers_label_arabic)
+    if (page.arabic) modeKey.label?.text = if(!symbols&&ExpandedArabic.applies(page.letterLayout))page.digitSet.take(3) else context.getString(
+        if(symbols)R.string.keyboard_letters_label_arabic else R.string.keyboard_numbers_label_arabic)
     modeKey.contentDescription = context.getString(if (symbols) R.string.keyboard_letters else R.string.keyboard_numbers)
     updatePunctuation(page)
     // An app's own label, else Gboard's symbol for the editor's action.
