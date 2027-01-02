@@ -99,6 +99,9 @@ internal class KeyLook(private val context: Context) {
     var ground: Ground
         get() = Ground.entries[saved.getInt("ground", 0).coerceIn(Ground.entries.indices)]
         set(value) = change { putInt("ground", value.ordinal) }
+    var knobPalette: KnobPalette
+        get()=KnobPalette.read(saved.getString("knobPalette",null))
+        set(value)=change { putString("knobPalette",value.name) }
     var phonePalette: PhonePalette
         get() = PhonePalette.read(saved.getString("phonePalette", null))
         set(value) = change { putString("phonePalette", value.name) }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="knob_style">Teclas mecánicas</string>
+    <string name="knob_off">Desactivado · estilo original</string>
+    <string name="knob_stone">Stone · Piedra</string>
+    <string name="knob_ink">Ink · Tinta</string>
+    <string name="knob_ember">Ember · Brasa</string>
+    <string name="knob_moss">Moss · Musgo</string>
+    <string name="knob_frost">Frost · Escarcha</string>
+    <string name="knob_note">Teclas con relieve, superficie hundida, recorrido táctil y una barra de herramientas y sugerencias integrada. Elige una de cinco paletas. Se conservan la distribución, las letras, los iconos, el sonido y la vibración.</string>
+    <string name="knob_saved_finish">Las teclas mecánicas usan su propia forma, acabado y colores opacos. Se guardan tus colores y acabado habituales y se recuperan al desactivar este estilo. El fondo sigue viéndose entre las teclas.</string>
+    <string name="knob_saved_colors">La paleta mecánica sustituye estos colores solo en el teclado. Se conservan tus preferencias.</string>
+</resources>

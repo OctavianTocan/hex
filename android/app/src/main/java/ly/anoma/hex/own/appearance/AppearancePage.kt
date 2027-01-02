@@ -77,7 +77,7 @@ import kotlin.math.roundToInt
 
 internal enum class LookPart(val title: Int) {
     Start(R.string.own_appearance), Keys(R.string.own_key_style), Letters(R.string.own_lettering),
-    Background(R.string.own_background), Buddies(R.string.typing_buddies), Phone(R.string.phone_style), Fonts(R.string.own_font)
+    Background(R.string.own_background), Buddies(R.string.typing_buddies), Phone(R.string.phone_style), Fonts(R.string.own_font), Knob(R.string.knob_style)
 }
 
 internal data class KeySample(
@@ -88,7 +88,7 @@ internal data class KeySample(
     val scenePaused: Boolean = false, val sceneThrough: Boolean = true, val buddy: TypingBuddy = TypingBuddy.Off,
     val phone: PhoneSample = PhoneSample(),val rails:RailSample=RailSample(),
     val buddyMicrophone:Boolean=false,val buddyTypingEffects:Boolean=true,val buddyMicrophoneMotion:Boolean=true,
-    val photoContrast:Boolean=false
+    val photoContrast:Boolean=false,val knob:KnobPalette=KnobPalette.Off
 )
 
 /** Settings › Appearance: how the keyboard looks, under a picture of it that follows every change.
@@ -144,6 +144,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     val phone = remember(revision) { PhoneSample.from(look) }
+    val knob=remember(revision){look.knobPalette}
     val phoneControls = remember(revision) { PhoneControlAvailability.from(look) }
     val rails=remember(revision){RailSample.from(activity,typing,look)}
     val now = appearanceSample(activity,typing,look).copy(letters=letters,corners=corners,detail=detail,intensity=intensity,
@@ -221,14 +222,14 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                     when (part) {
                         LookPart.Start -> {
                             Card { Entry(stringResource(R.string.own_theme),
-                                note=if(phone.palette!=PhonePalette.Off)stringResource(R.string.phone_palette_overrides_theme)else null,
+                                note=if(knob!=KnobPalette.Off)stringResource(R.string.knob_saved_colors)else if(phone.palette!=PhonePalette.Off)stringResource(R.string.phone_palette_overrides_theme)else null,
                                 value = Themes.name(activity) + "  ›", action = theme) }
                             for (item in LookPart.entries.drop(1).filterNot { it == LookPart.Fonts }) {
                                 Card {
                                     val value = when (item) {
                                         LookPart.Keys -> {
                                             val savedStyle=if (borders) stringResource(silhouette.title) else stringResource(R.string.own_bare)
-                                            if(phone.uniform)stringResource(R.string.phone_uniform_saved_style,savedStyle)else savedStyle
+                                            if(knob!=KnobPalette.Off)stringResource(R.string.knob_style)else if(phone.uniform)stringResource(R.string.phone_uniform_saved_style,savedStyle)else savedStyle
                                         }
                                         LookPart.Letters -> font.title ?: stringResource(R.string.own_phone_font)
                                         LookPart.Background -> stringResource(listOf(R.string.own_background_plain,
@@ -236,6 +237,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                                             if (scene == BackgroundScene.Off) "" else " · " + stringResource(scene.title)
                                         LookPart.Buddies -> stringResource(buddy.title)
                                         LookPart.Phone -> stringResource(phone.palette.title)
+                                        LookPart.Knob -> stringResource(knob.title)
                                         else -> ""
                                     }
                                     Entry(stringResource(item.title), value = if (value.isEmpty()) "›" else "$value  ›", action = { edit(item) })
@@ -246,13 +248,16 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                         }
                         LookPart.Keys -> {
                             Card {
-                                Entry(stringResource(R.string.key_color_link), stringResource(R.string.key_color_help), action = paint)
+                                ly.anoma.hex.Available(knob==KnobPalette.Off,stringResource(R.string.knob_saved_colors)){
+                                    Entry(stringResource(R.string.key_color_link), stringResource(R.string.key_color_help), action = paint)
+                                }
+                                Rule();Entry(stringResource(R.string.knob_style),value=stringResource(knob.title)+"  ›",action={edit(LookPart.Knob)})
                             }
                             if(phone.uniform) Card {
                                 Entry(stringResource(R.string.phone_uniform_caps),stringResource(if(phone.customFinish)R.string.phone_custom_finish_active else R.string.phone_uniform_saved_note),
                                     value=stringResource(R.string.choice_on)+"  ›",action={edit(LookPart.Phone)})
                             }
-                            KeyControls(look, phoneControls, borders, silhouette, round, corners, depth, detail, intensity,
+                            KeyControls(look, phoneControls, knob!=KnobPalette.Off, borders, silhouette, round, corners, depth, detail, intensity,
                             { corners = it }, { detail = it }, { intensity = it },
                             { look.corners = corners }, { look.detail = detail }, { look.intensity = intensity })
                         }
@@ -281,6 +286,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                         }
                         LookPart.Fonts -> Unit // its bounded lazy list is hosted above
                         LookPart.Phone -> { PhoneSettings(look,phone); practice() }
+                        LookPart.Knob -> { KnobSettings(look,knob); practice() }
                         LookPart.Buddies -> {
                             BuddyGallery(buddy,replay,tight,{replay++}) {
                                 buddy=it;look.typingBuddy=it;replay=if(it==TypingBuddy.Off)0 else replay+1
@@ -338,12 +344,13 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
 }
 
 @Composable
-private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, borders: Boolean, silhouette: Silhouette, round: Boolean, corners: Int,
+private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, knob:Boolean, borders: Boolean, silhouette: Silhouette, round: Boolean, corners: Int,
                         depth: Depth, detail: Int, intensity: Int, setCorners: (Int) -> Unit, setDetail: (Int) -> Unit,
                         setIntensity: (Int) -> Unit, saveCorners: () -> Unit, saveDetail: () -> Unit,
                         saveIntensity: () -> Unit) {
+    val capReason=stringResource(if(knob)R.string.knob_saved_finish else R.string.phone_uniform_shape_locked)
     ly.anoma.hex.Available(!look.honeycomb,stringResource(R.string.need_standard_keys)) {
-        ly.anoma.hex.Available(phone.capStyle,stringResource(R.string.phone_uniform_shape_locked)) {
+        ly.anoma.hex.Available(!knob&&phone.capStyle,capReason) {
             ly.anoma.hex.Needs(borders,R.string.own_borders) {
                 SettingTitle(R.string.own_shape, silhouette, Silhouette.Classic) { look.silhouette = it }
                 Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -369,7 +376,7 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, borders: 
             }
         }
         Card {
-            ly.anoma.hex.Available(phone.capStyle, stringResource(R.string.phone_uniform_borders_locked)) {
+            ly.anoma.hex.Available(!knob&&phone.capStyle, stringResource(if(knob)R.string.knob_saved_finish else R.string.phone_uniform_borders_locked)) {
                 Toggle(stringResource(R.string.own_borders), stringResource(R.string.settings_borders_note), borders, default = true) { look.borders = it }
             }
             // The default uniform caps still fix corners. The opt-in custom finish
@@ -398,7 +405,7 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, borders: 
                     Silhouette.Hexagon -> R.string.own_shape_hex_side
                     else -> R.string.own_style_size
                 }
-                ly.anoma.hex.Available(phone.capStyle,stringResource(R.string.phone_uniform_shape_locked)) {
+                ly.anoma.hex.Available(!knob&&phone.capStyle,capReason) {
                     key(silhouette) {
                         Percent(name, detail, KeyLook.SHARES, setDetail, default = if (silhouette == Silhouette.Capsule) 100 else 50, done = saveDetail)
                     }
@@ -406,7 +413,7 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, borders: 
             }
         }
     }
-    ly.anoma.hex.Available(phone.finish,stringResource(R.string.phone_uniform_depth_locked)) {
+    ly.anoma.hex.Available(!knob&&phone.finish,stringResource(if(knob)R.string.knob_saved_finish else R.string.phone_uniform_depth_locked)) {
         ly.anoma.hex.Fold(R.string.own_depth, stringResource(depth.title)) {
             ly.anoma.hex.Needs(borders||phone.customFinish,R.string.own_borders) {
                 Choice(Depth.entries.map { it.title }, depth.ordinal) { look.depth = Depth.entries[it] }

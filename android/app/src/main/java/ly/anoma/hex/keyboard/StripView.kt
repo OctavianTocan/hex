@@ -55,7 +55,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val density = resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
     private fun px(value: Float) = (value * density).roundToInt()
-    private fun color(id: Int) = ly.anoma.hex.own.PhoneLook.color(context,id)
+    private fun color(id: Int) = ly.anoma.hex.own.PhoneLook.keyboardColor(context,id)
     private val ink = color(R.color.ink)
     private val quiet = color(R.color.quiet)
     private val key = color(R.color.key)
@@ -339,7 +339,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     }
 
     // The retiring scene lives in the host overlay, above the idle row, and uncovers it. A new take can interrupt the exit.
-    private val scope = DotScopeView(context, idleRow.veil)
+    private val scope = DotScopeView(context,idleRow.veil,keyboardPalette=true)
     private val panelState = ly.anoma.hex.own.PanelStatus(context).apply {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO // Announced by the live region on the strip.
         visibility = GONE
@@ -597,6 +597,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         clipKeysRow.visibility = GONE
         idleRow.addView(clipKeysRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, -1))
         idleRow.addView(buddyRest,LinearLayout.LayoutParams(dp(if(landscape)36 else 44),-1))
+        if(!compact)look.knobPalette.colors?.let{idleRow.background=ly.anoma.hex.own.KnobDisplay(it,density)}
         addView(idleRow, LayoutParams(-1, -1))
 
         well.background = shape(color(R.color.sheet), pill / 2f)

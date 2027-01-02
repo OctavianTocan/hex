@@ -224,13 +224,13 @@ internal class KeyPlaneView(context: Context, internal val ime: HexKeyboard, int
             ordered = { swiftKeyLetters(current) }, flicks = { swiftKeyLetters(current) },
             type = { option -> if (option != null) ime.engine.type(option) else period.performClick() })
         bottomSlides[period] = { ime.engine.type(periodText(current)) }
-        enterKey = caps.cap("", context.getString(R.string.keyboard_return), modifier, 17f, ime.engine::enter)
+        enterKey = caps.cap("", context.getString(R.string.keyboard_return), caps.paints.delete, 17f, ime.engine::enter)
         enterKey.shape = KeyShape.Round
         enterKey.sound = AudioManager.FX_KEYPRESS_RETURN
         enterKey.textEntry = false
         touches.typesOnLift(enterKey, preview = { null }, holds = { emptyList() }, type = { enterKey.performClick() })
         enterIcon.setImageResource(caps.paints.icon(R.drawable.ic_enter))
-        enterIcon.imageTintList = ColorStateList.valueOf(caps.paints.modifierInk)
+        enterIcon.imageTintList = ColorStateList.valueOf(caps.paints.knob?.accentInk?:caps.paints.modifierInk)
         enterKey.face.addView(enterIcon, FrameLayout.LayoutParams(metrics.dp(24), metrics.dp(24), Gravity.CENTER))
         repeat(KeyboardLetters.SWIFTKEY_BOTTOM.length) { i ->
             val mark = KeyboardLetters.SWIFTKEY_BOTTOM[i].toString()

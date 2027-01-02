@@ -79,56 +79,60 @@ internal fun legibleOnKeyboard(background: Int, preferred: Int): Int {
 
 /** What the keys are drawn with: a theme's colours, or Automatic's own (the resources, light or dark with the phone). */
 internal class KeyPaints(private val context: Context, val color: KeyColor) {
-    private val set = color.keys
     private val look = KeyLook(context)
+    val knob=look.knobPalette.colors
+    private val set = if(knob==null)color.keys else null
     private val phone = look.phonePalette != PhonePalette.Off
     private val uniform = look.phoneUniformCaps
     private val customFinish = look.uniformCustomFinish
-    private val gboard = set == null && !phone && !uniform && Themes.gboard(context)
-    val borders = look.borders || uniform
-    val round = look.round && !uniform
+    private val gboard = knob==null && set == null && !phone && !uniform && Themes.gboard(context)
+    val borders = knob!=null || look.borders || uniform
+    val round = knob==null && look.round && !uniform
     val letters = look.letters / 100f
-    val corner = if (uniform&&!customFinish) 10f else look.corner
-    val silhouette = if (uniform) Silhouette.Classic else look.silhouette
-    val depth = if (uniform&&!customFinish) Depth.Flat else look.depth
-    val detail = if (uniform) 50 else look.detail
-    val intensity = if (uniform&&!customFinish) 0 else look.intensity
+    val corner = if(knob!=null)4f else if (uniform&&!customFinish) 10f else look.corner
+    val silhouette = if (uniform||knob!=null) Silhouette.Classic else look.silhouette
+    val depth = if (knob!=null||uniform&&!customFinish) Depth.Flat else look.depth
+    val detail = if (uniform||knob!=null) 50 else look.detail
+    val intensity = if (knob!=null||uniform&&!customFinish) 0 else look.intensity
     val google = look.effectiveIcons == Icons.Google
     fun icon(drawable: Int) = look.icon(drawable)
-    private fun tone(id: Int) = PhoneLook.color(context,id)
-    val ink = set?.ink ?: tone(R.color.ink)
-    val quiet = set?.quiet ?: tone(R.color.quiet)
+    private fun tone(id: Int) = PhoneLook.keyboardColor(context,id)
+    val ink = knob?.ink ?: set?.ink ?: tone(R.color.ink)
+    val quiet = knob?.quiet ?: set?.quiet ?: tone(R.color.quiet)
     private val base = tone(R.color.keyboard)
-    private val photoBacking=Backdrop.photoDecision(context,look,base,ink,quiet)?.backing
-    val key = Backdrop.cap(look, set?.keyFill ?: tone(R.color.key), ink, quiet,photoBacking)
+    private val photoBacking=if(knob==null)Backdrop.photoDecision(context,look,base,ink,quiet)?.backing else null
+    val key = knob?.cap ?: Backdrop.cap(look, set?.keyFill ?: tone(R.color.key), ink, quiet,photoBacking)
     /** Shift, delete, ?123, enter and the other special keys: one colour with the letters under a theme, as on iPhone. */
-    val modifier = Backdrop.cap(look, set?.keyFill ?: tone(if (uniform) R.color.key else R.color.modifier), ink, quiet,photoBacking)
-    val pressed = set?.keyPressedFill ?: tone(R.color.pressed)
+    val modifier = knob?.modifier ?: Backdrop.cap(look, set?.keyFill ?: tone(if (uniform) R.color.key else R.color.modifier), ink, quiet,photoBacking)
+    val pressed = knob?.cap ?: set?.keyPressedFill ?: tone(R.color.pressed)
     /** What stands on a special key: Gboard draws it softer than its letters. */
-    val modifierInk = if (gboard && modifier != key) quiet else ink
+    val modifierInk = knob?.modifierInk ?: if (gboard && modifier != key) quiet else ink
     val letterInk = if (borders) ink else legibleOnKeyboard(base, ink)
     val hintInk = if (borders) quiet else legibleOnKeyboard(base, quiet)
     val plainModifierInk = if (borders) modifierInk else legibleOnKeyboard(base, modifierInk)
-    val popup = set?.bubbleFill ?: tone(if (gboard) R.color.key else R.color.sheet)
-    val popupRim = set?.functionHeldFill ?: tone(R.color.modifier)
+    val popup = knob?.cap ?: set?.bubbleFill ?: tone(if (gboard) R.color.key else R.color.sheet)
+    val popupRim = knob?.modifier ?: set?.functionHeldFill ?: tone(R.color.modifier)
     /** A held key's chosen option: Automatic inverts it; a theme puts it on a lighter square, as on iPhone. */
-    val choice = set?.accentSelectFill ?: tone(if (gboard) R.color.accent else R.color.ink)
-    val choiceInk = set?.ink ?: tone(if (gboard) R.color.accent_ink else R.color.page)
+    val choice = knob?.accent ?: set?.accentSelectFill ?: tone(if (gboard) R.color.accent else R.color.ink)
+    val choiceInk = knob?.accentInk ?: set?.ink ?: tone(if (gboard) R.color.accent_ink else R.color.page)
     /** Enter in a field whose action is Send, Go, Search or Done (iPhone Hex's action keys): the theme's action
      * colour under a white symbol. Null for Automatic, whose enter key stays a special key. */
     fun action(editorAction: Int): Int? = when {
+        knob!=null -> knob.accent
         // Gboard's Enter is one of its function keys among keycaps, and the one coloured key without them.
         gboard -> accent.takeIf { !borders }
         else -> (set?.actionFill ?: accent)?.takeIf { isAction(editorAction) }
     }
-    val actionPressed get() = set?.actionPressedFill ?: accent?.let { ColorUtils.blendARGB(it, ink, 0.18f) } ?: pressed
+    val actionPressed get() = knob?.accent ?: set?.actionPressedFill ?: accent?.let { ColorUtils.blendARGB(it, ink, 0.18f) } ?: pressed
     /** With one of [Themes] on, Automatic's Enter key has its accent. */
     private val accent = if (set == null && (phone || Themes.worn(context))) tone(R.color.accent) else null
-    val actionInk = if (accent != null) tone(R.color.accent_ink) else Color.WHITE
+    val actionInk = knob?.accentInk ?: if (accent != null) tone(R.color.accent_ink) else Color.WHITE
+    val delete = knob?.accent ?: modifier
+    val deleteInk = knob?.accentInk ?: plainModifierInk
     /** Without keycaps: a pressed letter, then the space bar and the space bar pressed. */
     val bareFill = floatArrayOf(0.12f, if (ColorUtils.calculateLuminance(letterInk) > 0.5) 0.16f else 0.10f, 0.3f)
         .map { ColorUtils.setAlphaComponent(letterInk, (it * 255).toInt()) }
-    val actions get() = set != null || accent != null
+    val actions get() = knob!=null || set != null || accent != null
 
     companion object {
         fun isAction(editorAction: Int) = editorAction == EditorInfo.IME_ACTION_SEND || editorAction == EditorInfo.IME_ACTION_GO ||

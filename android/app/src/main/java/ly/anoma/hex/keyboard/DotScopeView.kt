@@ -15,7 +15,7 @@ import ly.anoma.hex.own.Stage
 
 /** The recording bar's picture of what is heard, in the chosen [Scene]. It moves only while a dictation runs. */
 internal class DotScopeView(context: Context, /** Uncovers what comes after it as it leaves. */ private val veil: ly.anoma.hex.own.Unveil? = null,
-                            private val onExitEnd: () -> Unit = {}) : View(context) {
+                            private val keyboardPalette:Boolean=false,private val onExitEnd: () -> Unit = {}) : View(context) {
     private val moves = Moves.of(context)
     private val heard = Heard()
     private val stage = Stage(resources.displayMetrics.density)
@@ -72,8 +72,9 @@ internal class DotScopeView(context: Context, /** Uncovers what comes after it a
     }
     /** A recording theme/scene may change without resetting the incoming speech or scene history. */
     fun appearance() {
-        val next=moves.scene;val ink=ly.anoma.hex.own.PhoneLook.color(context,R.color.ink)
-        val accent=if(moves.sceneAccent)ly.anoma.hex.own.PhoneLook.color(context,R.color.accent) else ink
+        fun tone(id:Int)=if(keyboardPalette)ly.anoma.hex.own.PhoneLook.keyboardColor(context,id)else ly.anoma.hex.own.PhoneLook.color(context,id)
+        val next=moves.scene;val ink=tone(R.color.ink)
+        val accent=if(moves.sceneAccent)tone(R.color.accent) else ink
         val themeChanged=next!=scene||stage.ink!=ink||stage.accent!=accent
         scene = next; gain = moves.sceneGain / 100f
         heard.speed = moves.sceneSpeed / 100f; heard.decay = moves.sceneDecay / 100f

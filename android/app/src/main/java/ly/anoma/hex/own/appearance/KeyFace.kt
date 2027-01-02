@@ -147,7 +147,8 @@ internal class KeyFace private constructor(private val pressed: Drawable, privat
         private const val FADE = 90L
         private const val PILL = 36f
 
-        fun of(paints: KeyPaints, shape: KeyShape, colour: Int, pressed: Int, density: Float): KeyFace {
+        fun of(paints: KeyPaints, shape: KeyShape, colour: Int, pressed: Int, density: Float): Drawable {
+            paints.knob?.let{if(Color.alpha(colour)>0)return KnobFace(colour,it,shape==KeyShape.Honey)}
             val own = paints.borders || shape == KeyShape.Round || shape == KeyShape.Honey
             val (letter, space, spacePressed) = paints.bareFill
             fun drawn(colour: Int) = when {

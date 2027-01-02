@@ -25,8 +25,13 @@ private fun palette(base: Int, cap: Int, ink: Int, quiet: Int, rule: Int, presse
     return Palette(rgb(base),rgb(cap),rgb(ink),rgb(quiet),rgb(rule),rgb(base),rgb(cap),rgb(cap),rgb(pressed),rgb(action),Color.WHITE)
 }
 internal object PhoneLook {
+    /** The new mechanical palette is local to the keyboard, never Anywhere/floating recording or app settings. */
+    fun keyboardColor(context:Context,id:Int):Int = KeyLook(context).knobPalette.colors?.rail?.let{color(context,id,it)}?:color(context,id)
     fun color(context: Context, id: Int): Int {
         val palette = KeyLook(context).phonePalette.colors(context) ?: return context.hexColor(id)
+        return color(context,id,palette)
+    }
+    private fun color(context:Context,id:Int,palette:Palette):Int {
         return when(id) {
             R.color.keyboard, R.color.page -> palette.keyboard
             R.color.sheet -> palette.sheet

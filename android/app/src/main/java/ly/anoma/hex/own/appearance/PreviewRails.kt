@@ -76,7 +76,7 @@ internal object ToolbarSlots{
 internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Palette,painters:Map<Int,Painter>,measurer:TextMeasurer,
                                     unitsPerDp:Float,editHigh:Float,stripHigh:Float,google:Boolean,gboard:Boolean,phoneIcons:Boolean,
                                     landscape:Boolean,hasBuddy:Boolean,language:Spoken,hint:String,buddyMic:Boolean=false,
-                                    sampleWords:List<String>?=null,sideFont:Typeface,centerFont:Typeface,wordsPreview:SuggestionWordsPreview):RailPicture{
+                                    sampleWords:List<String>?=null,sideFont:Typeface,centerFont:Typeface,wordsPreview:SuggestionWordsPreview,knob:KnobColors?=null):RailPicture{
     val width=size.width;val ink=Color(colours.ink);val accent=Color(colours.accent);val key=Color(colours.key)
     val dp=unitsPerDp;val side=KeyboardMetrics.SIDE*dp;val left=side;val right=width-side
     val glyph=if(landscape)18*dp else 21*dp
@@ -97,6 +97,11 @@ internal fun DrawScope.previewRails(rails:RailSample,state:RailState,colours:Pal
     val menuWidth=minOf((if(rails.toolRow){if(google)54f else 44f}else 62f)*dp,(right-left)*.18f)
     val micAt=if(rails.hexLeft)left else right-micWidth
     val menuAt=if(rails.hexLeft)right-menuWidth else left
+    if(knob!=null)drawIntoCanvas{canvas->
+        val start=if(rails.hexLeft)left+micWidth else left
+        val end=if(rails.hexLeft)right else right-micWidth
+        KnobPainter().display(canvas.nativeCanvas,KnobBox(start,editHigh,end,editHigh+stripHigh),knob,dp)
+    }
     val freeStart=if(rails.hexLeft)left+micWidth else left+menuWidth
     val freeEnd=if(rails.hexLeft)right-menuWidth else right-micWidth
     val showSuggestions=state==RailState.Suggestions

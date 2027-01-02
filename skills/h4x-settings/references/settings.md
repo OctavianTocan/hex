@@ -224,6 +224,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `look.space_shows_language` | `true` or `false` | `true` |  |
 | `look.background` | `"plain"`, `"gradient"` | `"plain"` |  |
 | `look.phone_palette` | `"off"`, `"frost"`, `"porcelain"`, `"mist"` | `"off"` | Keyboard-local palette only; explicit key colours still win |
+| `look.knob_palette` | `"off"`, `"stone"`, `"ink"`, `"ember"`, `"moss"`, `"frost"` | `"off"` | Optional keyboard-local mechanical look; other settings retained |
 | `look.phone_uniform_caps` | `true` or `false` | `false` |  |
 | `look.phone_custom_finish` | `true` or `false` | `false` | Uses saved corners, depth and strength within uniform caps |
 | `look.phone_icons` | `true` or `false` | `false` | Independent original rounded icon set; keeps the selected key shape and palette |
