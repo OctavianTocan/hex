@@ -77,6 +77,8 @@ internal fun ModelPage(languageSettings: () -> Unit) {
     val next = remember(OneModel.changes) { OneModel.next(context, Task.Dictation) }
     val take = { id: String -> OneModel.take(context, Task.Dictation, id) }
     val all = Models.all(context)
+    val family=CohereVariants.full(all)
+    val primaryRows=all.filterNot{CohereVariants.additional(it.id)}
     val speech = remember { SpeechPreferences(context) }
     val options = remember(chosen, speech.language, speech.spoken, speech.candidates, speech.translation) { speech.options(null) }
     val among = Models.pinned(context,options)?.forSpeech(options)?.languages ?: options.languages
@@ -118,15 +120,17 @@ internal fun ModelPage(languageSettings: () -> Unit) {
     var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     OutlinedTextField(query,{query=it},singleLine=true,label={Label(stringResource(R.string.model_facts_search))},modifier=Modifier.fillMaxWidth().padding(horizontal=8.dp))
     Label(stringResource(R.string.model_facts_snapshot,ModelCatalogFacts.snapshot(context)),size=12,muted=true,mod=Modifier.padding(horizontal=16.dp))
-    val (compatible, incompatible) = all.partition(::covers)
-    val writes=compatible.filter{ModelCatalogFacts.matches(context,it,query)}
-    val others=incompatible.filter{ModelCatalogFacts.matches(context,it,query)}
+    val (compatible, incompatible) = primaryRows.partition(::covers)
+    fun matches(model:Model)=ModelCatalogFacts.matches(context,model,query)||
+        model.id==CohereVariants.original&&family.any{ModelCatalogFacts.matches(context,it,query)}
+    val writes=compatible.filter(::matches)
+    val others=incompatible.filter(::matches)
     val name = among.joinToString { it.label }
     var place by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     var by by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(ModelOrder.Accuracy) }
     val shown = place.coerceIn(among.indices)
     val language = among[shown]
-    val ranking = remember(language, all, among,chosen,compatible,route.automaticId) { ModelRanking(context,language,all,compatible,route.automaticId,route.active) }
+    val ranking = remember(language, primaryRows, among,chosen,compatible,route.automaticId) { ModelRanking(context,language,primaryRows,compatible,route.automaticId,route.active) }
     if(chosen.isEmpty()&&ModelCatalogFacts.automatic(context,route.automaticId.orEmpty())?.forLanguage(language.code).orEmpty().none{it.group!=null})
         Label(stringResource(R.string.model_facts_default_not_comparable,route.active),size=13,muted=true,mod=Modifier.padding(horizontal=16.dp))
     if(query.isNotBlank()&&writes.isEmpty()&&others.isEmpty())Label(stringResource(R.string.model_facts_no_matches),size=14,muted=true,mod=Modifier.padding(16.dp))
@@ -135,7 +139,7 @@ internal fun ModelPage(languageSettings: () -> Unit) {
         Card(Modifier.selectableGroup()) {
             ranking.picks.groupBy({ it.second }, { it.first }).entries.forEachIndexed { i, (model, best) ->
                 if (i != 0) Rule()
-                ly.anoma.hex.ChoiceRow(best.map { stringResource(it) }.joinToString(" · "), model.name + " · " + size(model.bytes), model.id == chosen) { take(model.id) }
+                ly.anoma.hex.ChoiceRow(best.map { stringResource(it) }.joinToString(" · "), model.name + (if(model.id==CohereVariants.original)" · Q8_0"else"") + " · " + size(model.bytes), model.id == chosen) { take(model.id) }
             }
         }
     }
@@ -153,13 +157,13 @@ internal fun ModelPage(languageSettings: () -> Unit) {
     val sorted = ranking.sorted(writes, by)
     // Said once above them instead of on each.
     val (tested, untested) = if (by == ModelOrder.Accuracy && ranking.measured) sorted.partition { ranking.errors(it) != null } else sorted to emptyList()
-    Group(stringResource(R.string.guide_group, name), tested, chosen, now, next, route, ranking)
-    Group(stringResource(R.string.model_untested, ranking.name), untested, chosen, now, next, route, ranking)
+    Group(stringResource(R.string.guide_group, name), tested, chosen, now, next, route, ranking,family,query)
+    Group(stringResource(R.string.model_untested, ranking.name), untested, chosen, now, next, route, ranking,family,query)
     // They write this language and not the others in use, so choosing one gives those up.
     val (some, rest) = if (options.translate) emptyList<Model>() to others else others.partition { it.writes(language) }
-    Group(stringResource(R.string.model_only, ranking.name), ranking.sorted(some, by), chosen, now, next, route, ranking)
-    if (rest.isNotEmpty()) ly.anoma.hex.Fold(R.string.own_model_not, rest.size.toString(), initial = query.isNotBlank()||rest.any { it.id == chosen }) {
-        Group(null, ranking.sorted(rest, by), chosen, now, next, route, null)
+    Group(stringResource(R.string.model_only, ranking.name), ranking.sorted(some, by), chosen, now, next, route, ranking,family,query)
+    if (rest.isNotEmpty()) ly.anoma.hex.Fold(R.string.own_model_not, rest.size.toString(), initial = query.isNotBlank()||rest.any { it.id == chosen||it.id==CohereVariants.original&&CohereVariants.member(chosen)!=null }) {
+        Group(null, ranking.sorted(rest, by), chosen, now, next, route, null,family,query)
     }
     if (Ears.offered) Card {
         val used = ly.anoma.hex.speech.SpeechModel.modelUsed
@@ -168,7 +172,7 @@ internal fun ModelPage(languageSettings: () -> Unit) {
             else -> R.string.ears_broken
         }), used.ifEmpty { null }?.let { stringResource(R.string.ears_last, it) }).joinToString("\n"), Ears.on(context), default = true) { on -> Ears.choose(context, on); ly.anoma.hex.speech.SpeechModel.releaseSoon() }
     }
-    Comparisons(all)
+    Comparisons(primaryRows)
 }
 
 /** Said of a model that Blood STT leaves to the engine before it. */
@@ -201,19 +205,60 @@ internal fun Tabs(names: List<String>, at: Int, choose: (Int) -> Unit) {
 }
 
 @Composable
-private fun Group(title: String?, models: List<Model>, chosen: String, now: String, next: String?, route: SpeechRoute, ranking: ModelRanking?) {
+private fun Group(title: String?, models: List<Model>, chosen: String, now: String, next: String?, route: SpeechRoute, ranking: ModelRanking?,family:List<Model>,query:String) {
     if (models.isEmpty()) return
     if (title != null) Label(title, size = 15, weight = FontWeight.Medium, mod = Modifier.padding(start = 16.dp, top = 8.dp))
     Card(Modifier.selectableGroup()) {
         models.forEachIndexed { i, model ->
             if (i != 0) Rule()
-            key(model.id) { Choice(model, ranking, model.id == chosen, now.takeIf { model.id == next }, route) }
+            key(model.id) {
+                if(model.id==CohereVariants.original&&family.size>1) CohereFamily(family,chosen,now,next,route,ranking,query)
+                else Choice(model, ranking, model.id == chosen, now.takeIf { model.id == next }, route)
+            }
         }
     }
 }
 
 @Composable
-private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, /** What it takes over from, when it is next. */ after: String?, route: SpeechRoute) {
+private fun CohereFamily(family:List<Model>,chosen:String,now:String,next:String?,route:SpeechRoute,ranking:ModelRanking?,query:String){
+    val context=LocalContext.current
+    val current=CohereVariants.member(chosen)
+    val pending=next?.let(CohereVariants::member)
+    var opened by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(query.isNotBlank()||pending!=null) }
+    LaunchedEffect(query,pending?.id){if(query.isNotBlank()||pending!=null)opened=true}
+    val show=opened
+    val badges=ranking?.picks.orEmpty().filter{it.second.id==CohereVariants.original}.map{stringResource(it.first)}
+    val summary=listOfNotNull(
+        stringResource(R.string.cohere_full_family_detail),
+        current?.let{stringResource(R.string.cohere_variant_current,it.quant)},
+        pending?.let{stringResource(R.string.cohere_variant_pending,it.quant)},
+        badges.takeIf{it.isNotEmpty()}?.joinToString(" · ")
+    ).joinToString("\n")
+    ly.anoma.hex.Entry(stringResource(R.string.cohere_full_family),summary,if(show)"⌃"else"⌄",noteLines=Int.MAX_VALUE,action={opened=!opened})
+    if(show){
+        Label(stringResource(R.string.cohere_quant_comparison),size=13,muted=true,mod=Modifier.padding(horizontal=16.dp,vertical=6.dp))
+        for(model in family)key(model.id){
+            val quant=checkNotNull(CohereVariants.member(model.id)).quant
+            val special=when(model.id){
+                "CohereTranscribe2Mixed"->R.string.cohere_quant_mixed
+                "CohereTranscribe2Q4KM"->R.string.cohere_quant_small
+                CohereVariants.original->R.string.cohere_quant_original
+                else->null
+            }
+            val facts=ModelCatalogFacts.speech(context,model)
+            val score=facts?.benchmarks?.firstOrNull{it.language=="en"&&it.metric=="WER"&&it.key in setOf("wer_librispeech_test_clean","haki0x_librispeech_test_clean_200")}
+            val number=java.text.NumberFormat.getNumberInstance().apply{minimumFractionDigits=2;maximumFractionDigits=2}
+            val test=score?.let{stringResource(R.string.model_facts_test_row,it.metric,number.format(it.percent),it.dataset,"EN")}
+            val required=OwnSpeech.needs(model)/1_048_576+1
+            val extra=listOfNotNull(stringResource(R.string.cohere_quant_admission,required.toString()),test,special?.let{stringResource(it)}).joinToString("\n")
+            Rule()
+            Choice(model,null,model.id==chosen,now.takeIf{model.id==next},route,quant,extra)
+        }
+    }
+}
+
+@Composable
+private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, /** What it takes over from, when it is next. */ after: String?, route: SpeechRoute,displayName:String=model.name,extra:String?=null) {
     val context = LocalContext.current
     val take = { OneModel.take(context, Task.Dictation, model.id) }
     val observed by model.store.state.collectAsState()
@@ -245,11 +290,13 @@ private fun Choice(model: Model, ranking: ModelRanking?, on: Boolean, /** What i
             on && state == State.Available -> stringResource(R.string.voice_chosen_pending)
             else -> null
         }
-        val info = listOfNotNull(note + " · " + languages(model), facts?.summary()?.takeIf(String::isNotBlank),
+        val shared=state==State.Ready&&OneModel.usedByOther(context,Task.Dictation,model.store)
+        val info = if(extra!=null)listOfNotNull(note,extra,memory(context,model),engine(context,model),status).joinToString("\n")
+        else listOfNotNull(note + " · " + languages(model), facts?.summary()?.takeIf(String::isNotBlank),
             stringResource(R.string.model_facts_ram,size(OwnSpeech.needs(model))),memory(context, model), engine(context, model), status).joinToString("\n")
-        if (state == State.Ready) InstalledModel(model.name, if (on) R.string.guide_remove_pin else R.string.guide_remove_file,
-            { remove(context, model) }) { Line(model.name, info, on, take) }
-        else Line(model.name, info, on, take)
+        if (state == State.Ready) InstalledModel(model.name, if(shared)R.string.cohere_remove_shared else if (on) R.string.guide_remove_pin else R.string.guide_remove_file,
+            { remove(context, model) }) { Line(displayName, info, on, take) }
+        else Line(displayName, info, on, take)
         if (ranking != null) ModelMeasures(ranking, model)
         SpeechDetails(model, record,ranking?.language)
         if (state == State.Available) Action(stringResource(R.string.one_download, size), take)

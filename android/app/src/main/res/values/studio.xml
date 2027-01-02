@@ -408,4 +408,14 @@
     <string name="strip_shrink_required">Choose a fitting mode that shrinks text to use this setting.</string>
     <string name="strip_narrow_required">Choose a fitting mode that narrows letters to use this setting.</string>
     <string name="strip_typography_preview">Suggestion text preview: %1$s</string>
+    <string name="cohere_full_family">Cohere Transcribe 2</string>
+    <string name="cohere_full_family_detail">Full 2.15B model · 14 languages · 5 quantizations</string>
+    <string name="cohere_variant_current">Selected: %1$s</string>
+    <string name="cohere_variant_pending">Downloading %1$s; previous model stays in use until ready.</string>
+    <string name="cohere_quant_comparison">English WER: Q4, Q5, Q6 and Q8 use the same 2,620-clip CUDA test. Mixed uses a separate 200-clip test; do not compare directly. Not Android measurements. Spanish accuracy and word timing may differ.</string>
+    <string name="cohere_quant_admission">Needs %1$s MiB free to load (H4X estimate, not guaranteed).</string>
+    <string name="cohere_quant_small">Smallest full-model file; less memory pressure.</string>
+    <string name="cohere_quant_mixed">Selective Q4 encoder feed-forward layers, Q8 elsewhere; F32 alignment heads retained.</string>
+    <string name="cohere_quant_original">Original H4X variant (higher precision; existing selections unchanged).</string>
+    <string name="cohere_remove_shared">This file is also used by a selected or pending backup. Removing it can leave that choice unavailable; both preferences stay saved.</string>
 </resources>

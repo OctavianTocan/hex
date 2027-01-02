@@ -1,5 +1,5 @@
 <resources>
-    <string name="one_dictation">Your phone keeps one model for dictation. Pick another and it downloads first. Then it takes over and the old one is deleted.</string>
+    <string name="one_dictation">Your phone keeps one primary model for dictation and an optional chosen backup. Pick another primary and it downloads first; then it takes over and the unused old one is deleted.</string>
     <string name="one_writing">Your phone keeps one model for %1$s. Pick another and it downloads first. Then it takes over and the old one is deleted, unless %2$s uses it too.</string>
     <string name="one_reading">Each language keeps one voice. Pick another and it downloads first. Then it takes over and the old one is deleted, unless another language uses it.</string>
     <string name="one_next">Takes over when it is ready. Until then: %1$s</string>

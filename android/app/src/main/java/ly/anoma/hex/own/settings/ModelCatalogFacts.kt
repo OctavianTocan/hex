@@ -14,7 +14,7 @@ import java.util.Locale
 
 /** Small, offline public API fact snapshot. No app-side lookup/download or model choice occurs here. */
 internal object ModelCatalogFacts {
-    data class Repository(val id:String,val publisher:String?,val created:String?,val likes:Long?,val downloads:Long?,val allTime:Long?) {
+    data class Repository(val id:String,val publisher:String?,val created:String?,val likes:Long?,val downloads:Long?,val allTime:Long?,val snapshot:String?=null) {
         val url get()="https://huggingface.co/$id"
     }
     data class Benchmark(val language:String,val dataset:String,val metric:String,val percent:Double,val key:String,
@@ -43,7 +43,7 @@ internal object ModelCatalogFacts {
     private fun repo(root:JSONObject,id:String?):Repository? {
         if(id==null)return null
         val one=root.optJSONObject("repos")?.optJSONObject(id)?:return null
-        return Repository(id,one.text("publisher"),one.text("created"),one.count("likes"),one.count("downloads"),one.count("downloadsAllTime"))
+        return Repository(id,one.text("publisher"),one.text("created"),one.count("likes"),one.count("downloads"),one.count("downloadsAllTime"),one.text("asOf"))
     }
     private fun artifact(root:JSONObject,kind:String,id:String):Artifact? {
         val row=root.optJSONObject(kind)?.optJSONObject(id)?:return null
@@ -61,7 +61,7 @@ internal object ModelCatalogFacts {
             val value=one.optDouble("reported",Double.NaN).takeIf{it.isFinite()&&it>=0}?:return@mapNotNull null
             ReportedRtf(one.optString("hardware"),one.optString("backend"),value)
         }
-        return Artifact(source,originals,row.optString("sha"),row.optString("revision"),row.optString("filename"),row.optString("format"),row.text("quant"),row.count("params"),row.text("architecture"),row.text("license"),row.optBoolean("pinVerified"),tests,rtf,root.optString("completedAtUtc",root.optString("asOf")))
+        return Artifact(source,originals,row.optString("sha"),row.optString("revision"),row.optString("filename"),row.optString("format"),row.text("quant"),row.count("params"),row.text("architecture"),row.text("license"),row.optBoolean("pinVerified"),tests,rtf,row.text("verifiedAt")?:root.optString("completedAtUtc",root.optString("asOf")))
     }
     fun snapshot(context:Context)=data(context).optString("completedAtUtc",data(context).optString("asOf"))
     @Synchronized fun speech(context:Context,model:Model):Artifact? {
@@ -100,7 +100,7 @@ internal object ModelCatalogFacts {
     val uri=LocalUriHandler.current
     val title=stringResource(if(upstream)R.string.model_facts_upstream else R.string.model_facts_artifact_repo)
     val figures=listOfNotNull(repo.likes?.let{stringResource(R.string.model_facts_likes,exactNumber(it))},repo.downloads?.let{stringResource(R.string.model_facts_downloads,exactNumber(it))},repo.allTime?.let{stringResource(R.string.model_facts_all_time,exactNumber(it))}).joinToString(" · ")
-    val note=listOfNotNull(repo.id,repo.created?.let{stringResource(R.string.model_facts_repo_created,it)},figures.takeIf(String::isNotBlank)).joinToString("\n")
+    val note=listOfNotNull(repo.id,repo.created?.let{stringResource(R.string.model_facts_repo_created,it)},repo.snapshot?.let{stringResource(R.string.model_facts_snapshot,it)},figures.takeIf(String::isNotBlank)).joinToString("\n")
     Entry(title,note,value="↗",action={runCatching{uri.openUri(repo.url)}})
 }
 

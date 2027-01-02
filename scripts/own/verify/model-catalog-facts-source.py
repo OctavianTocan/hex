@@ -4,7 +4,7 @@ import json, math, collections, re, xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[3];src=root/'android/app/src/main/java/ly/anoma/hex';assets=root/'android/app/src/main/assets/models'
 read=lambda p:(src/p).read_text()
 facts=json.loads((assets/'catalog-metadata.json').read_text());speech=facts['speech'];voices=facts['voices'];repos=facts['repos'];auto=facts['automatic'];rows=[l.split('\t')for l in (assets/'own.txt').read_text().splitlines()if l.strip()];voice_rows=[l.split('\t')for l in (assets/'voices.txt').read_text().splitlines()if l.strip()and not l.startswith('>')]
-assert len(rows)==len(speech)==57 and {r[0]for r in rows}==set(speech)
+assert len(rows)==len(speech)==61 and {r[0]for r in rows}==set(speech)
 assert len(voice_rows)==len(voices)==33 and {r[0]for r in voice_rows}==set(voices)
 for r in rows:
  one=speech[r[0]];assert (one['sha'],one['bytes'],one['revision'],one['filename'])==(r[3],int(r[2]),r[4].split('/resolve/')[1].split('/')[0],r[4].rsplit('/',1)[1])
@@ -18,7 +18,7 @@ for row in voice_rows:
 store=read('speech/ModelStore.kt')
 for ident,size,sha,path in re.findall(r'val (?:small|english) = ModelStore\("([^"]+)", (\d+)L, "([a-f0-9]{64})",\s*"https://huggingface.co/([^"]+)"',store):
  one=auto[ident];assert one['pinVerified'] and one['sha']==sha and one['bytes']==int(size)and one['revision']==path.split('/resolve/')[1].split('/')[0]
-assert len(repos)==88 and all(x['repo']==k and all(isinstance(x.get(v),int)and x[v]>=0 for v in ('likes','downloads','downloadsAllTime')if v in x)for k,x in repos.items())
+assert len(repos)==89 and all(x['repo']==k and all(isinstance(x.get(v),int)and x[v]>=0 for v in ('likes','downloads','downloadsAllTime')if v in x)for k,x in repos.items())
 assert facts['completedAtUtc'].startswith('2027-01-01T') and facts['completedAtUtc'].endswith('Z')
 rank=read('own/settings/ModelRanking.kt');ui=read('own/settings/ModelPage.kt');guide=read('own/settings/ModelGuide.kt');lookup=read('own/settings/ModelCatalogFacts.kt')
 checks=[
@@ -43,6 +43,22 @@ checks=[
  '// Historical catalog values without an identical named evaluation source' in rank,
 ]
 assert all(checks),[i+1 for i,c in enumerate(checks)if not c]
+# Exact full Cohere variant pins, same-family test, separate mixed subset.
+expected={
+ 'CohereTranscribe2Q4KM':(1404711296,'27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890',1.38,1713),
+ 'CohereTranscribe2Q5KM':(1660023168,'dc4636fdfaee6f073eedc9f596277571b0d8ae978d5cb350aea1b68f9b1d6c72',1.36,1980),
+ 'CohereTranscribe2Q6K':(1838045568,'917dce43b6fa76512bb33d1beb80b67e626e578b0fb7791639bf3de2ffb08f09',1.37,2167),
+ 'CohereTranscribe2':(2352361856,'5541edf296d1c2eac72aa299d653ad750dc1161c8986e1a3df560c3f1507d9ca',1.37,2707),
+ 'CohereTranscribe2Mixed':(1644573056,'9b35f7df94743346619d7af2b80ef3475e0b446ba600a197f3c3ec48564a59b3',1.32,1964)}
+for ident,(size,sha,wer,room) in expected.items():
+ entry=speech[ident]
+ assert entry['bytes']==size and entry['sha']==sha and entry['architecture']=='cohere_v2' and entry['params']==2147302279 and entry['license']=='apache-2.0'
+ assert next(x for x in entry['benchmarks'] if x['language']=='en' and 'test-clean' in x['dataset'])['percent']==wer
+ assert (250000000+size*11//10)//1048576+1==room
+ assert ('benchmarkSchema' not in entry) if ident.endswith('Mixed') else entry['benchmarkSchema']==2
+ assert (entry['repo']=='Haki0x/cohere-transcribe-2.0-GGUF') if ident.endswith('Mixed') else entry['revision']=='c5ee570b152bafdede71a08da15a10526d889209'
+assert 'CohereVariants.full(all)' in ui and 'all.filterNot{CohereVariants.additional(it.id)}' in ui
+assert 'CohereFamily(family,chosen,now,next,route,ranking,query)' in ui
 # ModelCard evaluator identity, not a bare dataset name; verify actual exact variant and reference examples.
 def group(m,b):
  p=repos.get(m.get('repo'),{}).get('publisher');s=m.get('benchmarkSchema');return (p,s,b['language'],b['metric'],b['key'])if p and s else None
