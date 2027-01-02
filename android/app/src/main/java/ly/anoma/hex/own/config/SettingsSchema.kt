@@ -356,6 +356,7 @@ internal object SettingsSchema {
         choice("dictation.language", SPEECH, "spoken", Takes.Choice(mapOf<String, Any?>("automatic" to null) + DictationLanguage.entries.associate { it.code to it.code }), null)
         add(Setting("dictation.listen_for_language", SPEECH, "listenForLanguage", Takes.Flag, true, "Used while language is automatic", now = { SpeechPreferences(it).listenForLanguage }))
         choice("dictation.model", "own", "model", Takes.Choice(mapOf<String, Any?>("automatic" to "") + Models.all(c).associate { it.id to it.id }), "", "Download it in the app if it isn’t there yet")
+        choice("dictation.backup_model", "own", "backupModel", Takes.Choice(mapOf<String, Any?>("none" to "", "automatic" to Models.AUTOMATIC_BACKUP) + Models.all(c).associate { it.id to it.id }), "", "Optional. Only used if the primary fails, and only if a different installed model is available")
         choice("dictation.style", SPEECH, "style", named<Style>(), Style.Polished.name)
         flag("dictation.clean_up", SPEECH, "clean", true)
         flag("dictation.voice_edits", SPEECH, "voiceEdits", true)

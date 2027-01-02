@@ -89,7 +89,10 @@ internal class KeyboardCapture(ime:HexKeyboard){
         service=foreground;pending=null;takes[take.id]=take
         val options=take.options.copy(nearby={if(take.contextAllowed)take.options.nearby()else emptyList()})
         val accepted=runCatching{actual.start(options,take.field,live=take.live,command=take.command?.let{command(take,it)},originOutcome=take.outcome)}.getOrDefault(false)
-        if(!accepted){take.outcome?.finish(SpeechOutcomeMetrics.End.Failed);takes.remove(take.id);changed(actual.phase,context.getString(R.string.keyboard_note_microphone))}
+        if(!accepted){take.outcome?.finish(SpeechOutcomeMetrics.End.Failed);takes.remove(take.id)
+            // MicCapture already published the precise primary/backup refusal.
+            if(!actual.modelUnavailable)changed(actual.phase,context.getString(R.string.keyboard_note_microphone))
+        }
         return accepted
     }
     /** Android checks while-in-use permission separately from a background-start exemption. If the direct

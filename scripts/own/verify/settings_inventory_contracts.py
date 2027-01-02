@@ -23,7 +23,7 @@ def extract(apk, out):
 
 def check(inventory, guide):
     actual = json.loads(inventory.read_text()); document = guide.read_text()
-    written = {}; preset = []; expected_dynamic = {'look.theme', 'dictation.model'}
+    written = {}; preset = []; expected_dynamic = {'look.theme', 'dictation.model', 'dictation.backup_model'}
     for line in document.splitlines():
         if not line.startswith('| `'): continue
         path, accepts, default, note = (item.strip() for item in line.strip('|').split('|', 3))
@@ -62,6 +62,7 @@ def check(inventory, guide):
             if conditional: default = conditional[2] if key.endswith('.'+conditional[3]) else conditional[1]
             assert default == r['usual'], f'{key}: {default} != {r["usual"]}'
         assert all(m not in r.get('choices',[]) for m in r.get('manual',[])), key
+    backup=rows['dictation.backup_model'];assert backup['choices']==['none','automatic']+rows['dictation.model']['choices'][1:] and backup['usual']=='"none"', 'Exact backup choices/default'
     for old, new in actual['retired'].items():
         assert old not in rows and new in rows and f'`{old}` is now part of `{new}`' in document, old
     for what, why in actual['manual']:
@@ -69,7 +70,7 @@ def check(inventory, guide):
     assert 'supported model is not necessarily installed or downloaded' in document
     assert 'one unknown path or invalid value rejects the entire file' in document
     assert 'explicit settings override the preset irrespective of file order' in document
-    print(f'{len(rows)} exact compiled concrete settings, matching independent written paths, types, choices/ranges/defaults; {len(actual["retired"])} retired mappings and {len(actual["manual"])} manual exclusions; {len(rows["look.theme"]["choices"])} theme and {len(rows["dictation.model"]["choices"])} speech selector choices including Automatic (supported, not downloaded).')
+    print(f'{len(rows)} exact compiled concrete settings, matching independent written paths, types, choices/ranges/defaults; {len(actual["retired"])} retired mappings and {len(actual["manual"])} manual exclusions; {len(rows["look.theme"]["choices"])} theme and {len(rows["dictation.model"]["choices"])} speech selector choices including Automatic and {len(rows["dictation.backup_model"]["choices"])} backup choices including None (supported, not downloaded).')
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)

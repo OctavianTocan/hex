@@ -1,2 +1,2 @@
-after: 29981599
-- Better: Hold a suggestion to lift it into a clean, themed drag view. Release on the round Suggest less often target to see that optional word less frequently, or release outside to cancel. Ordinary taps still choose the original suggestion. Undo or restore the preference in the dictionary; existing Never suggest choices and actual autocorrection stay separate.
+after: 29981617
+- New: Choose an optional backup dictation model in Models. None keeps the original primary-only behavior. If your primary fails, H4X can use your chosen ready backup on the same captured audio and report which model was used. No recording again or automatic change to your primary preference.

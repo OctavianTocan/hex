@@ -70,6 +70,7 @@ def takes(text):
     if (m := re.match(r'(?:named|numbered)<(\w+)>\(\)$', text)): return None, names(m[1])
     if (m := re.match(r'options\((.*)\)$', text)): return None, [t.strip('"') for t in split(m[1])]
     if 'Themes.plain' in text: return 'a theme’s id. The guide shared from the app lists them', None
+    if 'Models.AUTOMATIC_BACKUP' in text: return '`"none"`, `"automatic"` or a speech model’s id. The guide shared from the app lists them', None
     if 'Models.all' in text: return '`"automatic"` or a speech model’s id. The guide shared from the app lists them', None
     if 'TwoLanguages.all' in text:
         return None, ['automatic', 'none'] + re.findall(r'"(\w+)"', re.search(r'val all = listOf\((.*?)\)', files[code / 'own/keyboard/TwoLanguages.kt'])[1])
@@ -127,7 +128,7 @@ for call in calls:
     else: path = path.strip('"')
     said, options = takes(what)
     said = said or ', '.join(f'`"{o}"`' for o in options)
-    rows.append((path, said, '' if dynamic else usual(value, options), note))
+    rows.append((path, said, '"none"' if path == 'dictation.backup_model' else '' if dynamic else usual(value, options), note))
 
 presets = re.findall(r'^    \w+\("(\w+)", R\.string\.press_\w+, R', files[code / 'own/motion/PressPreset.kt'], re.M)
 rows.insert(next(i for i, r in enumerate(rows) if r[0].startswith('press.')), ('press.preset', ', '.join(f'`"{p}"`' for p in presets), '',

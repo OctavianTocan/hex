@@ -93,6 +93,7 @@ internal fun ModelPage(languageSettings: () -> Unit) {
         }
     }
     LeanSpeechReadiness()
+    BackupModelPicker(speech,chosen,all)
     // Group by what the model can actually write. A compatible pin can
     // narrow Automatic, but that does not make it multilingual.
     fun covers(model: Model) = among.all(model::writes) && model.forSpeech(options)?.languages?.containsAll(among) == true

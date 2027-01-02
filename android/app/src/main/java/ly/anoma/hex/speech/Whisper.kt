@@ -61,6 +61,17 @@ internal class LocalSpeech(private val app: Context) : Recognizer {
         ly.anoma.hex.own.NativeFeatures.speechProblem(app,options)?.let{throw ly.anoma.hex.own.SpeechUnavailable(it)}
         return SpeechModel.prepareOwn(app,options,retry=failure,current=current)
     }
+    /** A backup explicit pin gets one actual preparation attempt. Hold the model worker's lock
+     * across the final backup's parts so another take can't retire its exact handle between them. */
+    fun prepareBackup(options:SpeechOptions,current:()->Boolean):Boolean{
+        if(!current())return false
+        ly.anoma.hex.own.NativeFeatures.speechProblem(app,options)?.let{throw ly.anoma.hex.own.SpeechUnavailable(it)}
+        if(options.modelId.isEmpty())return SpeechModel.prepare(app,engineFor(options),options.measurement?.memoryConsent(),current)
+        return SpeechModel.prepareOwn(app,options,allowAllocationRetry=false,current=current)
+    }
+    fun <T> exclusiveBackup(options:SpeechOptions,current:()->Boolean,decode:()->T):T?=SpeechModel.exclusive{
+        if(!current())null else {prepareBackup(options,current);if(current())decode()else null}
+    }
     override fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Heard =
         decode(pcm,count,options,job,false)
     fun decodeHeld(pcm:ShortArray,count:Int,options:SpeechOptions,job:Long)=decode(pcm,count,options,job,true)
@@ -96,6 +107,7 @@ internal object SpeechModel {
     private const val KEEP_MS = 120_000L
     private val timer = Executors.newSingleThreadScheduledExecutor { Thread(it, "Hex speech model").apply { isDaemon = true } }
     private val captures=ModelWork()
+    val captureInUse get()=captures.hasUsers()
     private val retirement=SpeechRetirement()
     fun protectCapture():AutoCloseable {
         val lease=captures.enter()
@@ -248,7 +260,9 @@ internal object SpeechModel {
         Models.pinned(app,options) ?: throw ly.anoma.hex.own.SpeechUnavailable(
             app.getString(ly.anoma.hex.R.string.voice_missing_choice))
 
-    @Synchronized fun prepareOwn(app: Context, options: SpeechOptions,retry:PinnedMemoryRetry.Failure?=null,current:()->Boolean={true}): Boolean {
+    @Synchronized fun <T> exclusive(work:()->T):T=work()
+    @Synchronized fun prepareOwn(app: Context, options: SpeechOptions,retry:PinnedMemoryRetry.Failure?=null,
+                                 allowAllocationRetry:Boolean=true,current:()->Boolean={true}): Boolean {
         if(!current())return false
         val model = requireModel(app,options)
         check(retry==null||retry.model==model.id)
@@ -269,7 +283,7 @@ internal object SpeechModel {
             OwnSpeech.requireRoom(app,model)
             fun loadExact()=OwnSpeech.open(app,model,threads)
             val loaded=try{loadExact()}catch(error:ly.anoma.hex.own.SpeechUnavailable){
-                if(retry!=null||!error.canRetryMemory||!ModelMemory.room(app,ModelMemory.Kind.Speech,required,force=true,current=current,consent=consent,settleOwn=true))throw error
+                if(retry!=null||!allowAllocationRetry||!error.canRetryMemory||!ModelMemory.room(app,ModelMemory.Kind.Speech,required,force=true,current=current,consent=consent,settleOwn=true))throw error
                 if(!current())return false
                 OwnSpeech.requireRoom(app,model)
                 loadExact()

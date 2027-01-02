@@ -206,6 +206,7 @@ internal object SettingsFile {
     /** What holds a copy of a preference reads it again, as after a template. The keyboard listens for the rest by itself. */
     fun refresh(context: Context) {
         Models.choose(context, Models.selection(context))
+        Models.chooseBackup(context,Models.backupSelection(context))
         Habits.refresh(context)
         Tonette.resetPlayers()
         Themes.redress(context)

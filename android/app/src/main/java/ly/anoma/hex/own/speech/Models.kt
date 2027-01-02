@@ -64,7 +64,10 @@ internal object Models {
     /** How many seconds a model hears well at once. */
     fun seconds(id: String) = if (listOf("Cohere", "Canary", "Moonshine", "SenseVoice", "Miskal").any(id::startsWith)) 35 else 55
     private const val CHOSEN = "model"
+    private const val BACKUP = "backupModel"
+    const val AUTOMATIC_BACKUP="@automatic"
     private var shown by mutableStateOf<String?>(null)
+    private var shownBackup by mutableStateOf<String?>(null)
 
     fun all(context: Context) = SpeechCatalog.all(context)
     fun advice(context: Context, language: DictationLanguage?) = SpeechCatalog.advice(context, language)
@@ -75,6 +78,14 @@ internal object Models {
     fun selection(context: Context) = kept(context).getString(CHOSEN, "").orEmpty()
     fun chosen(context: Context) = shown ?: selection(context).also { shown = it }
     fun choose(context: Context, id: String) { kept(context).edit().putString(CHOSEN, id).apply(); shown = id }
+    fun backupSelection(context:Context)=kept(context).getString(BACKUP,"").orEmpty()
+    fun backupChosen(context:Context)=shownBackup?:backupSelection(context).also{shownBackup=it}
+    fun chooseBackup(context:Context,id:String){kept(context).edit().putString(BACKUP,id).apply();shownBackup=id}
+    /** None is distinct from a deliberate choice of the app's original Automatic route. */
+    fun backupModelId(choice:String):String?=when(choice){""->null;AUTOMATIC_BACKUP->"";else->choice}
+    fun nameFor(context:Context,id:String)=if(id.isEmpty())context.getString(R.string.models_auto)else all(context).firstOrNull{it.id==id}?.name?:id
+    fun backupOptions(original:SpeechOptions):SpeechOptions?=backupModelId(original.backupModelId)
+        ?.takeIf{it!=original.modelId}?.let{original.copy(modelId=it,backupModelId="")}
 
     fun name(context: Context) = chosen(context).let { id -> all(context).firstOrNull { it.id == id }?.name } ?: context.getString(R.string.app_name)
 

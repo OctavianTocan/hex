@@ -65,7 +65,7 @@ internal class CaptureDecoder(
     }
 
     private fun format(ticket: CaptureTicket, heard: Heard): PreparedSpeech {
-        val options = heard.spoken?.let(ticket.options::writtenIn) ?: ticket.options
+        val options = heard.spoken?.let(ticket.activeOptions::writtenIn) ?: ticket.activeOptions
         return PreparedSpeech(heard, options, heard.text?.let { SpokenText.format(it, options) })
     }
 
@@ -122,7 +122,7 @@ internal class CaptureDecoder(
                 if (obsolete()) {ticket.measurement?.note(SpeechMeasurement.Work.PreviewObsolete);return@execute}
                 ticket.measurement?.note(SpeechMeasurement.Work.PreviewStarted)
                 val began = SystemClock.elapsedRealtime()
-                val heard = recognizer.decode(part, part.size, ticket.recognitionOptions, job)
+                val heard = read(ticket,part,part.size,job)
                 val took = SystemClock.elapsedRealtime() - began
                 ticket.measurement?.note(SpeechMeasurement.Work.PreviewComputeMs,took)
                 ticket.early = ticket.early ?: heard.note
@@ -191,16 +191,18 @@ internal class CaptureDecoder(
     }
     fun stopLooking(ticket: CaptureTicket) { ticket.glance.takeIf { it != 0L }?.let(recognizer::abort) }
 
+    private fun read(ticket:CaptureTicket,pcm:ShortArray,count:Int,job:Long):Heard=
+        if((ticket.memoryRetry.recovered||ticket.backup.used)&&ticket.activeOptions.modelId.isNotEmpty()&&recognizer is LocalSpeech)
+            recognizer.decodeHeld(pcm,count,ticket.recognitionOptions,job)
+        else recognizer.decode(pcm,count,ticket.recognitionOptions,job)
+
     /** A long dictation is read a minute or less at a time, parted where it was quietest, so it needs no more memory than a
      * short one and no word is cut. */
     private fun decode(ticket: CaptureTicket, pcm: ShortArray, count: Int): Heard {
         // The recovered take has already spent its single final model-load attempt.
         // Decode all parts using that exact held handle; no second reload or pin substitution.
-        fun read(audio:ShortArray,size:Int)=if(ticket.memoryRetry.recovered&&recognizer is LocalSpeech)
-            recognizer.decodeHeld(audio,size,ticket.recognitionOptions,ticket.job)
-            else recognizer.decode(audio,size,ticket.recognitionOptions,ticket.job)
         val limit = ticket.partLimit
-        if (count <= limit) return read(pcm,count)
+        if (count <= limit) return read(ticket,pcm,count,ticket.job)
         val texts = ArrayList<String>()
         var first: Heard? = null; var from = 0
         while (from < count && !ticket.cancelled) {
@@ -208,13 +210,13 @@ internal class CaptureDecoder(
             if (count - from > limit) to = quietest(pcm, from + limit * 2 / 3, minOf(from + limit,count - SHORTEST))
             // The rest may be too short to be read alone: silence fills it up.
             val part = pcm.copyOfRange(from, to).let { if (it.size < SHORTEST) it.copyOf(SHORTEST) else it }
-            val heard = read(part,part.size)
+            val heard = read(ticket,part,part.size,ticket.job)
             // Do not publish a prefix as a complete recording on a failed part.
             val text = heard.text ?: return heard
             if (first == null) first = heard
             text.trim().takeIf { it.isNotEmpty() }?.let(texts::add)
             from = to
-            if (from < count && ticket.live && ticket.command == null) {
+            if (from < count && ticket.live && ticket.command == null&&!ticket.backup.used) {
                 val recent = texts.lastOrNull() ?: continue
                 val through = (ticket.finalWindow?.end ?: count) - count + from
                 main.post {
@@ -229,9 +231,9 @@ internal class CaptureDecoder(
             }
         }
         // A long pause gives no words and costs only itself; a chosen model without a single one has failed.
-        if (ticket.options.modelId.isNotEmpty() && texts.isEmpty() && !ticket.cancelled)
+        if (ticket.activeOptions.modelId.isNotEmpty() && texts.isEmpty() && !ticket.cancelled)
             throw ly.anoma.hex.own.SpeechUnavailable(context.getString(ly.anoma.hex.R.string.voice_decode_error,
-                ly.anoma.hex.own.Models.pinned(context,ticket.options)?.name ?: ticket.options.modelId))
+                ly.anoma.hex.own.Models.pinned(context,ticket.activeOptions)?.name ?: ticket.activeOptions.modelId))
         return Heard(texts.joinToString(" "), first?.note, first?.spoken)
     }
 }
