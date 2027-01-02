@@ -22,12 +22,12 @@
     <string name="kept_latest">%1$d events kept, the latest from %2$s</string>
     <string name="kept_first">First event from %1$s</string>
     <string name="share_analytics">Share local analytics</string>
-    <string name="share_analytics_note">Choose an app or save a copy. You see what is included first.</string>
+    <string name="share_analytics_note">Review and share the saved diagnostics and enabled local statistics in one ZIP.</string>
     <string name="share_file">%1$s · %2$d events</string>
-    <string name="share_contents">You’re sharing everything saved on this page, plus your h4x and Android versions.\n\nIncluded: times, results, kinds of mistakes, keyboard languages, typing settings and model names.\n\nNot included: words you typed or said, audio, where you tapped or which apps you used. Crash reports are shared from their own page.\n\nh4x can’t take a copy back once you share it.</string>
+    <string name="share_contents">Performance and corrections remain text-free. The optional typing files reflect the switches above.\n\nNot included: full field text, audio, tap positions, app names or profile names. Crash reports are separate.\n\nH4X can’t take a copy back once you share it.</string>
     <string name="share_choose">Choose an app…</string>
     <string name="share_save">Save a copy…</string>
-    <string name="share_failed">Couldn’t make the copy. Check free space and try again.</string>
+    <string name="share_failed">Couldn’t create the complete copy. Check free space and try again.</string>
     <string name="share_nothing">There is nothing to share yet.</string>
     <string name="advanced_group">App and support</string>
     <string name="hint_appearance">Sample appearance</string>
@@ -51,5 +51,13 @@
     <string name="stop_suggestion">Stop suggesting</string>
     <string name="history_older">Show older events</string>
     <string name="history_deleted">Local history deleted</string>
-    <string name="review_again">The review closed before saving. Review the history again to export it.</string>
+    <string name="review_again">The reviewed history or its switches changed. Review the export again.</string>
+    <string name="share_preparing">Preparing the local ZIP…</string>
+    <string name="share_stats_choices">Local stats: %1$s · Word counts: %2$s · Exact correction history: %3$s</string>
+    <string name="share_stats_file">%1$s · %2$d aggregate rows (up to 365 days)</string>
+    <string name="share_words_file">%1$s · %2$d retained word and spelling-change counts</string>
+    <string name="share_exact_file">%1$s · %2$d exact-history events, %3$d exact word counts (up to 30 days, 8,000 events)</string>
+    <string name="share_word_warning">This copy contains actual words you allowed H4X to keep. Anyone with the ZIP can read them.</string>
+    <string name="share_no_words">This copy contains no actual word strings.</string>
+    <string name="share_incomplete">The copy could not be completed or removed at the chosen destination. An incomplete file may remain there; delete it and try again.</string>
 </resources>

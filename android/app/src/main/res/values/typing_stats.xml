@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stats_title">Your typing stats</string>
-    <string name="stats_intro">A little recap of how you use H4X, how it helps, and where it can improve. All stats stay on this device unless you explicitly save an export.</string>
+    <string name="stats_intro">A little recap of how you use H4X, how it helps, and where it can improve. All stats stay on this device unless you explicitly save or share an export.</string>
     <string name="stats_enable">Collect local stats</string>
     <string name="stats_enable_note">Off by default. Keep daily counts and hourly activity buckets for up to 365 days. No app names, messages, audio, or typed words. Private, protected and no-personalized-learning fields are excluded.</string>
     <string name="stats_day">Day</string><string name="stats_week">Week</string><string name="stats_month">Month</string><string name="stats_year">Year</string>
@@ -39,7 +39,7 @@
     <string name="stats_words_note">Separate opt-in, off by default. Count single completed words and changed spellings in eligible typing fields. No sentences, app identities, exact times, or surrounding editor contents. Turning it off stops new word counts and detail history; delete saved words below.</string>
     <string name="stats_top_words">Most-used words</string><string name="stats_words_empty">No local word counts for this range.</string>
     <string name="stats_changed_spelling">Common changed spellings</string><string name="stats_spelling_empty">No local spelling pairs observed for this range.</string>
-    <string name="stats_word_note">The bounded local list shows your most frequently observed entries, not a complete word history. Changes are suggestions you used, not guaranteed true misspellings. Only the separate exact-history export below may include words; aggregate stats and diagnostics never include them.</string>
+    <string name="stats_word_note">The bounded local list shows your most frequently observed entries, not a complete word history. Changes are suggestions you used, not guaranteed true misspellings. Share local analytics includes word counts only while enabled; the individual aggregate export and ordinary diagnostic files remain text-free.</string>
     <string name="stats_clear_words">Delete word counts and exact history</string>
     <string name="stats_export">Save aggregate stats</string><string name="stats_export_note">Save only numbers and fixed categories for this range. Never includes word strings.</string>
     <string name="stats_exported">Aggregate stats saved.</string><string name="stats_clear_all">Reset all local stats</string>
@@ -51,7 +51,7 @@
     <string name="stats_exact_show_note">See the most recent 12 events in the selected range.</string>
     <string name="stats_exact_empty">No detailed decisions in this range. Enable exact history to collect new ones.</string>
     <string name="stats_exact_export">Save exact correction history</string>
-    <string name="stats_exact_export_note">Separate export with words and candidates, limited to the last 30 days. The normal stats export excludes them.</string>
+    <string name="stats_exact_export_note">Separate export with words and candidates, limited to the last 30 days. Share local analytics also includes exact history while it is enabled. The individual aggregate stats export excludes it.</string>
     <string name="stats_exact_export_warning">This separate file contains the exact words and suggested corrections you allowed H4X to retain. Anyone with the file can read them. Choose where to save it.</string>
     <string name="stats_exact_exported">Exact correction history saved.</string>
     <string name="stats_exact_candidates">Shown: %1$s</string>

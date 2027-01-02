@@ -33,13 +33,13 @@
     <string name="recording_since">Activado desde %1$s</string>
     <string name="recording_unsaved">No se pudo guardar este cambio, así que se perderá al reiniciar el teclado. Comprueba el espacio disponible y vuelve a intentarlo.</string>
     <string name="refresh_log">Actualizar</string>
-    <string name="review_again">La revisión se cerró antes de guardarse. Vuelve a revisar el historial para exportarlo.</string>
+    <string name="review_again">El historial revisado o sus ajustes han cambiado. Revisa de nuevo la exportación.</string>
     <string name="sentence_offers">Sugerir comienzos de frases</string>
     <string name="share_analytics">Compartir análisis locales</string>
-    <string name="share_analytics_note">Elige una aplicación o guarda una copia. Primero verás qué se incluye.</string>
+    <string name="share_analytics_note">Revisa y comparte los diagnósticos guardados y las estadísticas locales activadas en un solo ZIP.</string>
     <string name="share_choose">Elegir una aplicación…</string>
-    <string name="share_contents">Vas a compartir todo lo guardado en esta página, además de tus versiones de H4X y Android.\n\nIncluye: tiempos, resultados, tipos de errores, idiomas del teclado, ajustes de escritura y nombres de modelos.\n\nNo incluye: palabras que escribiste o dijiste, audio, dónde pulsaste ni qué aplicaciones usaste. Los informes de errores se comparten desde su propia página.\n\nH4X no puede recuperar una copia una vez compartida.</string>
-    <string name="share_failed">No se pudo crear la copia. Comprueba el espacio disponible y vuelve a intentarlo.</string>
+    <string name="share_contents">Los archivos de rendimiento y correcciones no contienen palabras. Los archivos de escritura opcionales reflejan los ajustes indicados arriba.\n\nNo incluye: texto completo de campos, audio, posiciones de pulsación, nombres de apps ni perfiles. Los informes de errores se comparten por separado.\n\nH4X no puede recuperar una copia una vez compartida.</string>
+    <string name="share_failed">No se pudo crear la copia completa. Comprueba el espacio disponible y vuelve a intentarlo.</string>
     <string name="share_file">%1$s · %2$d eventos</string>
     <string name="share_nothing">Todavía no hay nada que compartir.</string>
     <string name="share_save">Guardar una copia…</string>
@@ -52,4 +52,12 @@
     <string name="update_corner_note">Toca el punto de la barra superior para instalar. Puedes seguir escribiendo hasta que elijas Actualizar.</string>
     <string name="update_recap">%1$s · %2$s</string>
     <string name="update_while_installing">Instalando…</string>
+    <string name="share_preparing">Preparando el ZIP local…</string>
+    <string name="share_stats_choices">Estadísticas locales: %1$s · Recuentos de palabras: %2$s · Historial exacto: %3$s</string>
+    <string name="share_stats_file">%1$s · %2$d filas agregadas (hasta 365 días)</string>
+    <string name="share_words_file">%1$s · %2$d recuentos de palabras y cambios ortográficos guardados</string>
+    <string name="share_exact_file">%1$s · %2$d eventos de historial exacto, %3$d recuentos de palabras exactas (hasta 30 días y 8.000 eventos)</string>
+    <string name="share_word_warning">Esta copia contiene palabras reales que has permitido guardar a H4X. Cualquiera que tenga el ZIP puede leerlas.</string>
+    <string name="share_no_words">Esta copia no contiene palabras reales.</string>
+    <string name="share_incomplete">No se pudo completar o eliminar la copia en el destino elegido. Es posible que quede un archivo incompleto allí; elimínalo y vuelve a intentarlo.</string>
 </resources>

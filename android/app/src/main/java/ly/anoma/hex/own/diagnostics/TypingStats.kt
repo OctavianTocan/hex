@@ -103,6 +103,7 @@ internal object TypingStats {
     @Volatile var consent:Consent?=null;private set
     @Volatile var words=false;private set
     @Volatile var failed=false;private set
+    private var shareRevision=0L
     val enabled get()=consent!=null
     private const val DAYS=365L
     private const val LIMIT=4096
@@ -129,6 +130,7 @@ internal object TypingStats {
         if(!preferences.edit().putBoolean("enabled",on).apply { if(!on){putBoolean("words",false);putBoolean("correctionDetails",false)} }.commit())return false
         consent=if(on)Consent()else null
         if(!on){words=false;detailConsent=null}
+        shareRevision++
         return true
     }
     @Synchronized fun configureWords(on:Boolean):Boolean {
@@ -136,12 +138,14 @@ internal object TypingStats {
         if(!preferences.edit().putBoolean("words",on).apply{if(!on)putBoolean("correctionDetails",false)}.commit())return false
         words=on
         if(!on)detailConsent=null
+        shareRevision++
         return true
     }
     @Synchronized fun configureDetails(on:Boolean):Boolean {
         if(!::preferences.isInitialized||on&&(!enabled||!words))return false
         if(!preferences.edit().putBoolean("correctionDetails",on).commit())return false
         detailConsent=if(on)DetailConsent()else null
+        shareRevision++
         return true
     }
     private fun database():SQLiteDatabase {
@@ -365,39 +369,112 @@ internal object TypingStats {
         store.execSQL("DELETE FROM daily WHERE kind='exact_word' AND day<?",arrayOf(day()-DETAIL_DAYS+1))
         store.execSQL("DELETE FROM correction_detail WHERE seq < COALESCE((SELECT seq FROM correction_detail ORDER BY seq DESC LIMIT 1 OFFSET ?),0)",arrayOf(DETAIL_LIMIT-1))
     }
-    /** Explicit separate export only; ordinary analytics and aggregate export never read this table. */
+    /** The individual exact export and opt-in Share All read the same bounded retained rows. */
+    private fun readDetails(store:SQLiteDatabase,from:Long,through:Long,limit:Int):List<Detail> {
+        val result=ArrayList<Detail>()
+        store.rawQuery("SELECT day,reason,payload FROM correction_detail WHERE day BETWEEN ? AND ? ORDER BY seq DESC LIMIT ?",arrayOf(from.toString(),through.toString(),limit.coerceIn(1,DETAIL_LIMIT).toString())).use{c->
+            while(c.moveToNext())result+=Detail(c.getLong(0),c.getString(1),c.getString(2))
+        };return result
+    }
     suspend fun detailSnapshot(period:Period,previewLimit:Int=DETAIL_LIMIT):List<Detail> = withContext(io) {
         flush();val through=day();val from=through-minOf(period.days.toLong(),DETAIL_DAYS)+1
         if(!::file.isInitialized||!file.exists())emptyList()else try {
-            val store=database();pruneDetails(store)
-            val result=ArrayList<Detail>()
-            store.rawQuery("SELECT day,reason,payload FROM correction_detail WHERE day BETWEEN ? AND ? ORDER BY seq DESC LIMIT ?",arrayOf(from.toString(),through.toString(),previewLimit.coerceIn(1,DETAIL_LIMIT).toString())).use{c->
-                while(c.moveToNext())result+=Detail(c.getLong(0),c.getString(1),c.getString(2))
-            };result
+            val store=database();pruneDetails(store);readDetails(store,from,through,previewLimit)
         }catch(_:Exception){failed=true;emptyList()}
     }
     data class ExactSnapshot(val events:List<Detail>,val words:List<Pair<String,Long>>)
+    private fun readExactWords(store:SQLiteDatabase,from:Long,through:Long):List<Pair<String,Long>> {
+        val result=ArrayList<Pair<String,Long>>()
+        store.rawQuery("SELECT name,SUM(total) AS n FROM daily WHERE day BETWEEN ? AND ? AND kind='exact_word' GROUP BY name ORDER BY n DESC,name LIMIT 1200",arrayOf(from.toString(),through.toString())).use{c->
+            while(c.moveToNext())result+=c.getString(0) to c.getLong(1)
+        };return result
+    }
     suspend fun exactExportSnapshot(period:Period):ExactSnapshot=withContext(io) {
         flush();val through=day();val from=through-minOf(period.days.toLong(),DETAIL_DAYS)+1
         val events=detailSnapshot(period)
         if(failed||!::file.isInitialized||!file.exists())ExactSnapshot(events,emptyList())else try {
-            val result=ArrayList<Pair<String,Long>>()
-            database().rawQuery("SELECT name,SUM(total) AS n FROM daily WHERE day BETWEEN ? AND ? AND kind='exact_word' GROUP BY name ORDER BY n DESC,name LIMIT 1200",arrayOf(from.toString(),through.toString())).use{c->
-                while(c.moveToNext())result+=c.getString(0) to c.getLong(1)
-            };ExactSnapshot(events,result)
+            ExactSnapshot(events,readExactWords(database(),from,through))
         }catch(_:Exception){failed=true;ExactSnapshot(events,emptyList())}
     }
     fun exportDetails(snapshot:ExactSnapshot):String=JSONObject().put("format",1).put("includesExactWords",true).put("events",JSONArray().apply{
         snapshot.events.asReversed().forEach{put(JSONObject(it.payload).put("day",it.day).put("reason",it.reason))}
     }).put("exactWordCounts",JSONArray().apply{snapshot.words.forEach{(word,count)->put(JSONObject().put("word",word).put("count",count))}}).put("note","Observed correction decisions, not measured truth; no full field text or editor identities.").toString(2)
+    /** Deliberately separate from the stats page's own historical viewing/export policy. The three
+     * independent choices and generation belong to this explicit combined export only. */
+    data class ShareChoice(val stats:Boolean,val words:Boolean,val details:Boolean,val revision:Long)
+    @Synchronized fun shareChoice()=ShareChoice(enabled,enabled&&words,enabled&&words&&detailsEnabled,shareRevision)
+    @Synchronized fun matchesShare(choice:ShareChoice)=choice==shareChoice()
+    enum class ShareKind(val filename:String){ Stats("typing-stats.json"),Words("typing-word-counts.json"),Exact("correction-details.json") }
+    data class ShareSection(val kind:ShareKind,val rows:Long,val exactWords:Long=0,val containsWords:Boolean=false) {
+        val hasData get()=rows>0||exactWords>0
+    }
+    data class ShareSnapshot(val choice:ShareChoice,val sections:List<ShareSection>){
+        val containsWords get()=sections.any{it.containsWords}
+        val hasData get()=sections.any{it.hasData}
+    }
+    private fun aggregateRows(store:SQLiteDatabase,from:Long,through:Long)=ArrayList<Tally>().apply {
+        store.rawQuery("SELECT day,kind,name,total FROM daily WHERE day BETWEEN ? AND ? AND kind NOT IN ('word','changed_spelling','exact_word') ORDER BY day",arrayOf(from.toString(),through.toString())).use{c->
+            while(c.moveToNext())add(Tally(c.getLong(0),c.getString(1),c.getString(2),c.getLong(3)))
+        }
+    }
+    /** Stream all retained normalized words and spelling changes rather than the UI's top 40.
+     * Their existing per-day retention bounds and explicit opt-in still apply. */
+    fun exportWordCounts(destination:File,from:Long,through:Long,read:((String,String,Long)->Unit)->Unit):Long {
+        var count=0L
+        destination.bufferedWriter(Charsets.UTF_8).use{out->
+            out.write("{\"format\":1,\"fromDay\":$from,\"throughDay\":$through,\"rows\":[")
+            read{kind,text,total->
+                if(count++>0)out.write(",")
+                out.write(JSONObject().put("metric",kind).put("text",text).put("count",total).toString())
+            }
+            out.write("],\"includesWords\":${count>0},\"note\":\"Retained normalized word counts and observed spelling changes, not a complete field history or measured spelling accuracy.\"}")
+        }
+        return count
+    }
+    private fun writeWordCounts(store:SQLiteDatabase?,from:Long,through:Long,destination:File)=
+        exportWordCounts(destination,from,through){put->
+            store?.rawQuery("SELECT kind,name,SUM(total) AS n FROM daily WHERE day BETWEEN ? AND ? AND kind IN ('word','changed_spelling') GROUP BY kind,name ORDER BY kind,n DESC,name",arrayOf(from.toString(),through.toString()))?.use{c->
+                while(c.moveToNext())put(c.getString(0),c.getString(1),c.getLong(2))
+            }
+        }
+    /** Called only by the explicit Share All review. Freeze one local snapshot
+     * onto private staging files; no word queries at all if their choice is off.
+     * The caller deletes these files once the single ZIP has been completed. */
+    suspend fun shareSnapshot(directory:File):ShareSnapshot?=withContext(io) {
+        val choice=shareChoice()
+        if(!choice.stats)return@withContext ShareSnapshot(choice,emptyList())
+        try {
+            flush();check(!failed&&matchesShare(choice))
+            val through=day();val from=through-DAYS+1
+            val store=if(::file.isInitialized&&file.exists())database()else null
+            store?.let{pruneDetails(it);it.execSQL("DELETE FROM daily WHERE day<?",arrayOf(from))}
+            val sections=ArrayList<ShareSection>(3)
+            val snapshot=Snapshot(from,through,store?.let{aggregateRows(it,from,through)}?:emptyList())
+            File(directory,ShareKind.Stats.filename).writeText(snapshot.export(),Charsets.UTF_8)
+            sections+=ShareSection(ShareKind.Stats,snapshot.rows.size.toLong())
+            if(choice.words){
+                val rows=writeWordCounts(store,from,through,File(directory,ShareKind.Words.filename))
+                sections+=ShareSection(ShareKind.Words,rows,containsWords=rows>0)
+            }
+            if(choice.details){
+                val exactFrom=through-DETAIL_DAYS+1
+                val exact=if(store==null)ExactSnapshot(emptyList(),emptyList())else
+                    ExactSnapshot(readDetails(store,exactFrom,through,DETAIL_LIMIT),readExactWords(store,exactFrom,through))
+                val hasWords=exact.words.isNotEmpty()||exact.events.any{event->
+                    val row=JSONObject(event.payload)
+                    row.has("typed")||row.has("candidate")||(row.optJSONArray("shown")?.length()?:0)>0
+                }
+                File(directory,ShareKind.Exact.filename).writeText(exportDetails(exact),Charsets.UTF_8)
+                sections+=ShareSection(ShareKind.Exact,exact.events.size.toLong(),exact.words.size.toLong(),hasWords)
+            }
+            ShareSnapshot(choice,sections).takeIf{matchesShare(choice)}
+        }catch(_:Exception){null}
+    }
     suspend fun snapshot(period:Period):Snapshot=withContext(io) {
         flush();val through=day();val from=through-period.days+1
         val values=if(!::file.isInitialized||!file.exists())emptyList()else try {
-            val list=ArrayList<Tally>()
             val store=database();pruneDetails(store);store.execSQL("DELETE FROM daily WHERE day<?",arrayOf(through-DAYS+1))
-            store.rawQuery("SELECT day,kind,name,total FROM daily WHERE day BETWEEN ? AND ? AND kind NOT IN ('word','changed_spelling','exact_word') ORDER BY day",arrayOf(from.toString(),through.toString())).use{c->
-                while(c.moveToNext())list+=Tally(c.getLong(0),c.getString(1),c.getString(2),c.getLong(3))
-            }
+            val list=aggregateRows(store,from,through)
             for(kind in listOf("word","changed_spelling","exact_word"))store.rawQuery("SELECT name,SUM(total) AS n FROM daily WHERE day BETWEEN ? AND ? AND kind=? GROUP BY name ORDER BY n DESC,name LIMIT 40",arrayOf(from.toString(),through.toString(),kind)).use{c->
                 while(c.moveToNext())list+=Tally(from,kind,c.getString(0),c.getLong(1))
             };list
@@ -406,7 +483,7 @@ internal object TypingStats {
     }
     /** Delete exact history independently of the older normalized word totals. */
     suspend fun clearDetails():Boolean=withContext(io) {
-        synchronized(this){detailPending.clear();pending.keys.removeAll{it.kind=="exact_word"};detailConsent=if(detailsEnabled)DetailConsent()else null}
+        synchronized(this){detailPending.clear();pending.keys.removeAll{it.kind=="exact_word"};detailConsent=if(detailsEnabled)DetailConsent()else null;shareRevision++}
         try {
             if(::file.isInitialized&&file.exists()){
                 val store=database();store.beginTransaction()
@@ -418,7 +495,7 @@ internal object TypingStats {
     /** Reset retires asynchronous capture/typing tokens; old work cannot recreate cleared counters. */
     suspend fun clear(onlyWords:Boolean):Boolean=withContext(io) {
         synchronized(this) {
-            detailPending.clear();detailConsent=if(detailsEnabled)DetailConsent()else null
+            detailPending.clear();detailConsent=if(detailsEnabled)DetailConsent()else null;shareRevision++
             if(onlyWords)pending.keys.removeAll{wordKind(it.kind)}else {pending.clear();consent=if(enabled)Consent()else null}
         }
         try {

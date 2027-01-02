@@ -29,7 +29,7 @@
     <string name="stats_export">Guardar estadísticas agregadas</string>
     <string name="stats_export_note">Guarda solo números y categorías fijas de este periodo. Nunca incluye cadenas de palabras.</string>
     <string name="stats_exported">Estadísticas agregadas guardadas.</string>
-    <string name="stats_intro">Un resumen de cómo utilizas H4X, cómo te ayuda y dónde puede mejorar. Todas las estadísticas permanecen en este dispositivo salvo que guardes expresamente una exportación.</string>
+    <string name="stats_intro">Un resumen de cómo utilizas H4X, cómo te ayuda y dónde puede mejorar. Todas las estadísticas permanecen en este dispositivo salvo que guardes o compartas expresamente una exportación.</string>
     <string name="stats_languages">Idiomas de escritura</string>
     <string name="stats_learning">Aprendizaje e indicadores del modelo</string>
     <string name="stats_learning_note">Resultados de aprendizaje observados y últimos recuentos del almacén. El registrador opcional de rendimiento de análisis locales aporta otras señales de predicción y tiempos. Son recuentos de eventos, no de todas las palabras conservadas.</string>
@@ -58,7 +58,7 @@
     <string name="stats_undo">Deshechas</string>
     <string name="stats_week">Semana</string>
     <string name="stats_word_actions">Acciones de palabras completadas</string>
-    <string name="stats_word_note">La lista local limitada muestra las entradas observadas con más frecuencia, no un historial completo de palabras. Los cambios son sugerencias que usaste, no faltas de ortografía necesariamente reales. Solo la exportación independiente del historial exacto puede incluir palabras; las estadísticas agregadas y los diagnósticos nunca las incluyen.</string>
+    <string name="stats_word_note">La lista local limitada muestra las entradas observadas con más frecuencia, no un historial completo de palabras. Los cambios son sugerencias que usaste, no faltas de ortografía necesariamente reales. Compartir análisis locales incluye los recuentos de palabras solo mientras están activados; las estadísticas agregadas individuales y los diagnósticos no contienen palabras.</string>
     <string name="stats_words">Guardar recuentos locales de palabras</string>
     <string name="stats_words_empty">No hay recuentos locales de palabras para este periodo.</string>
     <string name="stats_words_note">Opción independiente, desactivada de forma predeterminada. Cuenta palabras individuales completadas y correcciones ortográficas en campos de escritura aptos. Sin frases, identidades de aplicaciones, horas exactas ni contenido circundante. Al desactivarla, deja de contar palabras y registrar detalles; puedes borrar los guardados abajo.</string>
@@ -69,7 +69,7 @@
     <string name="stats_exact_show_note">Consulta los últimos 12 eventos del periodo seleccionado.</string>
     <string name="stats_exact_empty">No hay decisiones detalladas en este periodo. Activa el historial exacto para registrar otras nuevas.</string>
     <string name="stats_exact_export">Guardar historial exacto de correcciones</string>
-    <string name="stats_exact_export_note">Exportación independiente con palabras y candidatos, limitada a los últimos 30 días. La exportación normal de estadísticas los excluye.</string>
+    <string name="stats_exact_export_note">Exportación independiente con palabras y candidatos, limitada a los últimos 30 días. Compartir análisis locales también incluye el historial exacto mientras está activado. La exportación individual de estadísticas agregadas lo excluye.</string>
     <string name="stats_exact_export_warning">Este archivo independiente contiene las palabras exactas y las correcciones sugeridas que has permitido guardar a H4X. Cualquiera que tenga el archivo puede leerlas. Elige dónde guardarlo.</string>
     <string name="stats_exact_exported">Historial exacto de correcciones guardado.</string>
     <string name="stats_exact_candidates">Mostradas: %1$s</string>
