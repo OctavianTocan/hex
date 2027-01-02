@@ -408,4 +408,14 @@
     <string name="strip_shrink_required">Elige un modo que reduzca el tamaño del texto para usar este ajuste.</string>
     <string name="strip_narrow_required">Elige un modo que estreche las letras para usar este ajuste.</string>
     <string name="strip_typography_preview">Vista previa del texto: %1$s</string>
+    <string name="cohere_full_family">Cohere Transcribe 2</string>
+    <string name="cohere_full_family_detail">Modelo completo de 2,15 mil millones · 14 idiomas · 5 cuantizaciones</string>
+    <string name="cohere_variant_current">Seleccionado: %1$s</string>
+    <string name="cohere_variant_pending">Descargando %1$s; el modelo anterior se seguirá usando hasta que esté listo.</string>
+    <string name="cohere_quant_comparison">WER en inglés: Q4, Q5, Q6 y Q8 usan la misma prueba CUDA de 2620 clips. La mixta usa otra de 200 clips; no compares directamente. No son mediciones de Android. La precisión y los tiempos en español pueden variar.</string>
+    <string name="cohere_quant_admission">Necesita %1$s MiB libres para cargarse (estimación de H4X, no garantía).</string>
+    <string name="cohere_quant_small">El archivo más pequeño del modelo completo; menor presión de memoria.</string>
+    <string name="cohere_quant_mixed">Capas de avance del codificador en Q4, resto en Q8; cabezales de alineación en F32.</string>
+    <string name="cohere_quant_original">Variante original de H4X (mayor precisión; las selecciones existentes no cambian).</string>
+    <string name="cohere_remove_shared">Este archivo también lo utiliza un modelo de respaldo seleccionado o pendiente. Si lo borras, esa opción puede dejar de funcionar; se conservan ambas preferencias.</string>
 </resources>

@@ -54,6 +54,7 @@ def artifact(row):
  out={'id':ident,'sha':hash,'revision':revision or (path.split('/resolve/',1)[-1].split('/',1)[0] if '/resolve/' in path else ''),'filename':filename,'format':('TZF.GZ' if filename.endswith('.tzf.gz')else filename.rsplit('.',1)[-1].upper()),'bytes':int(size)}
  quant=re.search(r'(?i)(?:^|[-.])(q\d+_[a-z0-9]+(?:_[a-z0-9]+)?)(?:\.|$)',filename)
  if quant:out['quant']=quant[1].lower()
+ if ident=='CohereTranscribe2Mixed' and hash=='9b35f7df94743346619d7af2b80ef3475e0b446ba600a197f3c3ec48564a59b3' and revision=='6116912e38eeb11eca8382fa44f57417b4bddfa2':out['quant']='q8_0-ffn-q4_k'
  if not repo:
   if ident=='Kirinki110M':
    source=repo_facts('FeanorLabs/Kirinki-110M')
@@ -107,13 +108,37 @@ def artifact(row):
   if speeds:out['reportedRtf']=speeds[:12]
   for flag in ('streaming','translate','lang_detect'):
    if isinstance(tc.get(flag),bool):out[flag]=tc[flag]
+ # Haki0x's pinned card reports a distinct 200-clip CUDA evaluation. Never
+ # put that subset in handy-computer's full 2620-utterance comparison group.
+ if ident=='CohereTranscribe2Mixed' and out.get('quant')=='q8_0-ffn-q4_k' and out.get('pinVerified'):
+  out['benchmarks']=[{'language':'en','dataset':'LibriSpeech test-clean (200 clips; Haki0x)','metric':'WER','percent':1.32,'key':'haki0x_librispeech_test_clean_200'}]
  return out
 
+cohere_only="--cohere-variants-only" in sys.argv
 automatic_only="--automatic-only" in sys.argv
-if automatic_only:
+if automatic_only or cohere_only:
  existing=json.loads((ASSETS/'catalog-metadata.json').read_text());repositories=existing['repos'];models=existing['speech'];voices=existing['voices']
 else:repositories={};models={};voices={}
 rows=[line.split('\t')for line in (ASSETS/'own.txt').read_text().splitlines()if line.strip()]
+if cohere_only:
+ # Preserve every existing fact/date. Add only the four explicitly pinned
+ # files; current repository-wide counts aren't falsely refreshed for all rows.
+ before=dict(repositories)
+ wanted={'CohereTranscribe2Q4KM','CohereTranscribe2Q5KM','CohereTranscribe2Q6K','CohereTranscribe2Mixed'}
+ for row in rows:
+  if row[0] in wanted:
+   value=artifact(row)
+   assert value.get('pinVerified') and value.get('architecture')=='cohere_v2' and value.get('params')==2147302279 and value.get('license')=='apache-2.0'
+   value['verifiedAt']=SNAPSHOT;models[row[0]]=value
+ assert wanted<=set(models)
+ for repo in repositories.keys()-before.keys():repositories[repo]['asOf']=SNAPSHOT
+ repositories.update(before)
+ assert set(models)=={row[0]for row in rows}
+ encoded=json.dumps(existing,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n'
+ assert len(encoded.encode())<262144
+ (ASSETS/'catalog-metadata.json').write_text(encoded)
+ print(json.dumps({'targetedCohereVariants':len(wanted),'requests':request_count,'responsesBytes':response_bytes,'missing':missing,'rateLimited':rate_limited}))
+ sys.exit(0)
 if not automatic_only:
  for row in rows:
   models[row[0]]=artifact(row)
