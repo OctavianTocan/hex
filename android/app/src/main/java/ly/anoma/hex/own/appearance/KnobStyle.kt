@@ -54,6 +54,18 @@ internal class KnobColors(cap:Int,modifier:Int,accent:Int,ink:Int,modifierInk:In
     }
 }
 
+/** Reflect only the controls that the mechanical finish actually masks.
+ * The legacy inferred font can still depend on action rounding; the separate
+ * editing keyboard retains its saved corner radius. */
+internal data class KnobAvailability(val active:Boolean,val phone:PhoneControlAvailability){
+    val capStyle get()=!active&&phone.capStyle
+    val finish get()=!active&&phone.finish
+    val actionRounding get()=if(active)phone.legacyFont&&phone.savedIcons==Icons.Google else phone.actionRounding
+    val customPhoneFinish get()=!active&&phone.uniform
+    val sceneThrough get()=!active
+}
+internal fun knobSceneInk(colors:KnobColors?,ordinary:Int)=colors?.rail?.ink?:ordinary
+
 internal data class KnobBox(val left:Float,val top:Float,val right:Float,val bottom:Float) {
     val width get()=right-left;val height get()=bottom-top
     val cx get()=(left+right)*.5f;val cy get()=(top+bottom)*.5f

@@ -146,6 +146,7 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
     val phone = remember(revision) { PhoneSample.from(look) }
     val knob=remember(revision){look.knobPalette}
     val phoneControls = remember(revision) { PhoneControlAvailability.from(look) }
+    val knobControls=KnobAvailability(knob!=KnobPalette.Off,phoneControls)
     val rails=remember(revision){RailSample.from(activity,typing,look)}
     val now = appearanceSample(activity,typing,look).copy(letters=letters,corners=corners,detail=detail,intensity=intensity,
         gradient=gradient,veil=veil,scene=scene,sceneSpeed=sceneSpeed,sceneStrength=sceneStrength,scenePaused=scenePaused,
@@ -330,7 +331,9 @@ internal fun AppearancePage(typing: TypingPreferences, revision: Int, part: Look
                     }
                     Rule(); ly.anoma.hex.Available(sceneStrength>0,stringResource(R.string.scene_strength_required)) {
                         Toggle(stringResource(R.string.scene_paused), stringResource(R.string.scene_paused_help), scenePaused, default = false) {scenePaused=it;look.scenePaused=it}
-                        Rule(); Toggle(stringResource(R.string.scene_through_keys), stringResource(R.string.scene_through_help), sceneThrough, default = true) {sceneThrough=it;look.sceneThroughKeys=it}
+                        Rule(); ly.anoma.hex.Available(knobControls.sceneThrough,stringResource(R.string.knob_saved_finish)){
+                            Toggle(stringResource(R.string.scene_through_keys),stringResource(R.string.scene_through_help),sceneThrough,default=true){sceneThrough=it;look.sceneThroughKeys=it}
+                        }
                     }
                 }
 
@@ -348,9 +351,10 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, knob:Bool
                         depth: Depth, detail: Int, intensity: Int, setCorners: (Int) -> Unit, setDetail: (Int) -> Unit,
                         setIntensity: (Int) -> Unit, saveCorners: () -> Unit, saveDetail: () -> Unit,
                         saveIntensity: () -> Unit) {
+    val availability=KnobAvailability(knob,phone)
     val capReason=stringResource(if(knob)R.string.knob_saved_finish else R.string.phone_uniform_shape_locked)
     ly.anoma.hex.Available(!look.honeycomb,stringResource(R.string.need_standard_keys)) {
-        ly.anoma.hex.Available(!knob&&phone.capStyle,capReason) {
+        ly.anoma.hex.Available(availability.capStyle,capReason) {
             ly.anoma.hex.Needs(borders,R.string.own_borders) {
                 SettingTitle(R.string.own_shape, silhouette, Silhouette.Classic) { look.silhouette = it }
                 Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -376,7 +380,7 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, knob:Bool
             }
         }
         Card {
-            ly.anoma.hex.Available(!knob&&phone.capStyle, stringResource(if(knob)R.string.knob_saved_finish else R.string.phone_uniform_borders_locked)) {
+            ly.anoma.hex.Available(availability.capStyle, stringResource(if(knob)R.string.knob_saved_finish else R.string.phone_uniform_borders_locked)) {
                 Toggle(stringResource(R.string.own_borders), stringResource(R.string.settings_borders_note), borders, default = true) { look.borders = it }
             }
             // The default uniform caps still fix corners. The opt-in custom finish
@@ -384,12 +388,12 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, knob:Bool
             val cornerReason=if(phone.uniform)stringResource(R.string.phone_uniform_corners_unavailable)else stringResource(R.string.settings_need_classic)
             ly.anoma.hex.Available(phone.customFinish||(borders && silhouette == Silhouette.Classic),cornerReason) {
                 Rule()
-                if(phone.uniform&&!phone.customFinish)Label(stringResource(R.string.phone_uniform_corners_editing),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=16.dp,vertical=8.dp))
+                if(knob||phone.uniform&&!phone.customFinish)Label(stringResource(R.string.phone_uniform_corners_editing),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=16.dp,vertical=8.dp))
                 Percent(R.string.own_corners, corners, KeyLook.SHARES, setCorners, default = KeyLook.CORNERS, done = saveCorners)
             }
             Rule()
-            ly.anoma.hex.Available(phone.actionRounding, stringResource(R.string.phone_uniform_round_locked)) {
-                val roundNote = if (phone.uniform && phone.actionRounding) stringResource(R.string.phone_uniform_round_legacy)
+            ly.anoma.hex.Available(availability.actionRounding, stringResource(if(knob)R.string.knob_saved_finish else R.string.phone_uniform_round_locked)) {
+                val roundNote = if ((knob||phone.uniform)&&availability.actionRounding) stringResource(R.string.phone_uniform_round_legacy)
                 else stringResource(R.string.settings_round_note)
                 Toggle(stringResource(R.string.own_round), roundNote, round, default = true) { look.round = it }
             }
@@ -405,7 +409,7 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, knob:Bool
                     Silhouette.Hexagon -> R.string.own_shape_hex_side
                     else -> R.string.own_style_size
                 }
-                ly.anoma.hex.Available(!knob&&phone.capStyle,capReason) {
+                ly.anoma.hex.Available(availability.capStyle,capReason) {
                     key(silhouette) {
                         Percent(name, detail, KeyLook.SHARES, setDetail, default = if (silhouette == Silhouette.Capsule) 100 else 50, done = saveDetail)
                     }
@@ -413,7 +417,7 @@ private fun KeyControls(look: KeyLook, phone:PhoneControlAvailability, knob:Bool
             }
         }
     }
-    ly.anoma.hex.Available(!knob&&phone.finish,stringResource(if(knob)R.string.knob_saved_finish else R.string.phone_uniform_depth_locked)) {
+    ly.anoma.hex.Available(availability.finish,stringResource(if(knob)R.string.knob_saved_finish else R.string.phone_uniform_depth_locked)) {
         ly.anoma.hex.Fold(R.string.own_depth, stringResource(depth.title)) {
             ly.anoma.hex.Needs(borders||phone.customFinish,R.string.own_borders) {
                 Choice(Depth.entries.map { it.title }, depth.ordinal) { look.depth = Depth.entries[it] }

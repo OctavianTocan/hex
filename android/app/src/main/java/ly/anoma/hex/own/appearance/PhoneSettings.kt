@@ -15,6 +15,8 @@ import ly.anoma.hex.Toggle
 
 /** Each part is independent, so selecting a palette doesn't reset an existing H4X theme, font or layout. */
 @Composable internal fun PhoneSettings(look:KeyLook, sample:PhoneSample) {
+    val mechanical=look.knobPalette!=KnobPalette.Off
+    val available=KnobAvailability(mechanical,PhoneControlAvailability.from(look))
     Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Label(stringResource(R.string.phone_style_note),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
         ly.anoma.hex.SettingsSection(stringResource(R.string.phone_palette))
@@ -24,11 +26,13 @@ import ly.anoma.hex.Toggle
         Card {
             Toggle(stringResource(R.string.phone_uniform_caps),stringResource(R.string.phone_uniform_caps_note),sample.uniform,default=false) { look.phoneUniformCaps=it }
             Rule()
-            Toggle(stringResource(R.string.phone_custom_finish),stringResource(R.string.phone_custom_finish_note),sample.customFinish,
-                enabled=sample.uniform,default=false) { look.phoneCustomFinish=it }
+            ly.anoma.hex.Available(!mechanical,stringResource(R.string.knob_saved_finish)){
+                Toggle(stringResource(R.string.phone_custom_finish),stringResource(R.string.phone_custom_finish_note),sample.customFinish,
+                    enabled=available.customPhoneFinish,default=false){look.phoneCustomFinish=it}
+            }
             Rule();Toggle(stringResource(R.string.phone_icons),stringResource(R.string.phone_icons_note),sample.icons,default=false) { look.phoneIcons=it }
         }
-        if(sample.uniform)Label(stringResource(if(sample.customFinish)R.string.phone_custom_finish_active else R.string.phone_uniform_saved_note),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
+        if(sample.uniform)Label(stringResource(if(mechanical)R.string.knob_saved_finish else if(sample.customFinish)R.string.phone_custom_finish_active else R.string.phone_uniform_saved_note),size=14,muted=true,lines=Int.MAX_VALUE,mod=Modifier.padding(horizontal=8.dp))
         ly.anoma.hex.SettingsSection(stringResource(R.string.settings_group_bar_look))
         Card {
             Toggle(stringResource(R.string.phone_compact_row),stringResource(R.string.phone_compact_row_note),sample.compactRow,default=false) { look.phoneCompactRow=it }
