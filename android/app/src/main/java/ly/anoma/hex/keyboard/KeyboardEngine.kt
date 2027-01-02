@@ -162,7 +162,7 @@ internal class KeyboardEngine(
         hintTally.reset(); hintConsent = null; forgetNextKey()
         word?.retainContext = false
         word?.twin?.retainContext = false
-        tracker.discard()
+        tracker.discard();outcomes.discard();main?.removeCallbacks(checkOutcome)
         main?.removeCallbacks(checkDictation)
         surface?.clearEditFeedback()
         ly.anoma.hex.own.Nearby.forget()
@@ -368,6 +368,16 @@ internal class KeyboardEngine(
     // Labs › Learn from my fixes: the dictation just inserted, followed by anchors until it settles (60 s, a new
     // dictation, or leaving the field). It holds text only in memory and reports only what it saw in place.
     private val tracker = DictationTracker(target, clock) { learned?.invoke(it) }
+    private val outcomes=DictationOutcomeTracker(target,clock,::measureField)
+    private val checkOutcome=object:Runnable{
+        override fun run(){
+            outcomes.observe(selStart,selEnd)
+            if(outcomes.watching)main?.postDelayed(this,DictationOutcomeTracker.CHECK_MS)
+        }
+    }
+    private fun stopOutcome(){
+        outcomes.finish();main?.removeCallbacks(checkOutcome)
+    }
     private val checkDictation = object : Runnable {
         override fun run() {
             tracker.observe()
@@ -538,7 +548,7 @@ internal class KeyboardEngine(
         invalidateChoices()
         showStrip(emptyList())
         kanaEdits.clear()
-        tracker.finish()
+        tracker.finish();stopOutcome()
         edited()
         // The previous field's word, composing region and all, is gone with it.
         composing = false; composingStart = -1; hangul.reset();telex.reset();telexOwner=null
@@ -598,6 +608,7 @@ internal class KeyboardEngine(
         if (marked && (newSelStart != selStart || newSelEnd != selEnd)) unmark()
         selectionSeq++
         selStart = newSelStart; selEnd = newSelEnd; passedCarets.clear()
+        outcomes.observe(selStart,selEnd)
         resumeIfEmpty()
         dictated?.let { if (!undoable(it)) offerUndo(null) }
         if (!relocated && oldSelStart == newSelStart && oldSelEnd == newSelEnd && newSelStart == newSelEnd &&
@@ -2991,7 +3002,7 @@ internal class KeyboardEngine(
         endComposing()
         if (!matches(range) || !target.replaceOwned(range.connection,range.caret,text,"")) return
         if (range.connection !== target.connectionToken) return
-        tracker.keyboardRemoved()
+        tracker.keyboardRemoved();outcomes.deleteRequested()
         edited()
         adaptive?.forget()
         resetTyping()
@@ -3029,7 +3040,7 @@ internal class KeyboardEngine(
         endComposing()
         keyIn(); kept.drop()
         // Hex's own Delete is the person removing text, so a field that then empties was cleared by them.
-        tracker.keyboardRemoved()
+        tracker.keyboardRemoved();outcomes.deleteRequested()
         // A TYPE_NULL field's text can't be read back, and its editor takes no surrounding-text delete: a
         // delete is the key press itself, one per call, and a held key repeats the call as Gboard's does.
         if (keyEventEditor) {
@@ -3103,7 +3114,7 @@ internal class KeyboardEngine(
     /** Text went in through the editor's own paste (the strip's Paste tool): the word in progress is not
      * what is before the cursor any more. */
     /** A model is about to change the text: the dictation in it is judged by what the person did, and followed no further. */
-    fun settleDictation() = tracker.settle()
+    fun settleDictation() {tracker.settle();outcomes.observe(selStart,selEnd)}
     fun pasted() { edited(); typedTail = ""; adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList()); revisitSoon() }
 
     fun enter() {
@@ -3128,7 +3139,7 @@ internal class KeyboardEngine(
         // Only a multi-line field takes "\n" as text; a one-line field without an action gets the Enter key (#2864).
         when (EnterPress.run(target, info?.inputType ?: (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE),
             info?.imeOptions ?: 0, info?.actionLabel, info?.actionId ?: 0)) {
-            EnterPress.Action -> tracker.sent()
+            EnterPress.Action -> {tracker.sent();stopOutcome()}
             EnterPress.LineBreak -> {
                 val broken = commitToTarget("\n")
                 if (broken) { lineAt = clock(); lineEdits = edits }
@@ -3181,7 +3192,7 @@ internal class KeyboardEngine(
             // own restore-to-anchor selection report. A stale report alone neither grants nor denies a wipe.
             if (!eligible() || edits != rev || target.connectionToken !== owner) false
             else target.clearAt(owner, caret, draft, 16_384).also { cleared ->
-                if (cleared) { tracker.keyboardRemoved(); edited(); adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList()); refreshCaps() }
+                if (cleared) { tracker.keyboardRemoved();outcomes.deleteRequested();outcomes.observe(0,0,explicitDelete=true); edited(); adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList()); refreshCaps() }
             }
         }
     }
@@ -3199,7 +3210,7 @@ internal class KeyboardEngine(
         val before = target.before(2000) ?: return -1
         val length = DeleteSlide.lastWordLength(before)
         if (length == 0) return 0
-        tracker.keyboardRemoved(); dropWord(before)
+        tracker.keyboardRemoved();outcomes.deleteRequested(); dropWord(before)
         edited(); adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList())
         if (!deleteBeforeTarget(length)) return -1
         capsAfter(before.dropLast(length).takeLast(96))
@@ -3208,7 +3219,7 @@ internal class KeyboardEngine(
     /** The delete slide lifted with words selected: they go. */
     private fun deleteSelection(): Boolean {
         if (emojiQuery != null || !target.connected) return false
-        tracker.keyboardRemoved()
+        tracker.keyboardRemoved();outcomes.deleteRequested()
         edited(); adaptive?.forget()
         val deleted = commitToTarget(""); resetTyping(); showStrip(emptyList())
         return deleted
@@ -3222,7 +3233,7 @@ internal class KeyboardEngine(
      * one stand alone, so its continuation is kept. The dictation before is judged now, before this one's text
      * reaches the field. */
     fun clearForDictation() {
-        tracker.settle(); scheduleDictationCheck()
+        tracker.settle();scheduleDictationCheck()
         offerUndo(null); adaptive?.forget(); resetTyping(); clearSpaces(); showStrip(emptyList())
     }
 
@@ -3237,7 +3248,7 @@ internal class KeyboardEngine(
         honeyRemoved = null
         kanaEdits.clear()
         invalidateChoices()
-        tracker.finish(); main?.removeCallbacks(checkDictation)
+        tracker.finish();stopOutcome();main?.removeCallbacks(checkDictation)
         adaptive?.forget(); adaptive?.save()
         shift.reset()
         edited(); resetTyping(); clearSpaces(); word = null; forgetFieldWords(); showStrip(emptyList())
@@ -3312,8 +3323,19 @@ internal class KeyboardEngine(
                 it.isNotEmpty() && (selStart < 0 || selEnd < 0 || it.length == kotlin.math.abs(selEnd - selStart))
             }
         }
-        val observed:((Boolean)->Unit)?=measurement?.takeIf{measureField()}?.let{seen->{verified->seen.event(if(verified)"editor readback verified" else "editor dispatch only")}}
+        outcomes.observe(selStart,selEnd);stopOutcome()
+        val outcome=measurement?.outcome
+        if(!measureField())outcome?.finish(ly.anoma.hex.speech.DictationOutcome.End.Protected)
+        var verified=false
+        val observed:((Boolean)->Unit)?=measurement?.takeIf{measureField()}?.let{seen->{confirmed->verified=confirmed;seen.event(if(confirmed)"editor readback verified" else "editor dispatch only")}}
+        val outcomeOwner=target.connectionToken
         if (result.isNotEmpty() && replaceSpoken(displaced, result, remember = true,observed=observed)) {
+            if(outcome!=null&&measureField()){
+                if(verified)outcomes.inserted(outcome,result,heard,selStart,outcomeOwner,signature)
+                else outcome.finish(ly.anoma.hex.speech.DictationOutcome.End.DispatchOnly)
+                main?.removeCallbacks(checkOutcome)
+                if(outcomes.watching)main?.postDelayed(checkOutcome,DictationOutcomeTracker.CHECK_MS)
+            }
             adaptive?.forget()
             continuation.record(if (signature) result else null)
             typedTail = ""
@@ -3428,8 +3450,10 @@ internal class KeyboardEngine(
     fun undoDictation() {
         val d = dictated ?: return
         offerUndo(null)
-        if (undoable(d) && replaceSpoken(d.text, d.original)) {
+        var verified=false
+        if (undoable(d) && replaceSpoken(d.text, d.original,observed={verified=it})) {
             tracker.undone()
+            if(verified)outcomes.undone()
             resetTyping(); clearSpaces()
             before().let { showPredictions(it); capsAfter(it) }
         }

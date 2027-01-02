@@ -45,6 +45,7 @@ internal class MicCapture(
     private val speaking: () -> Unit = {},
     private val mayMeasure: () -> Boolean = { false },
     private val mayLogHistory: () -> Boolean = { false },
+    private val measureDetached: () -> Boolean = { false },
     /** What was understood so far, while a recording started with `live` goes on. Only the finished text counts. */
     partly: (String, Int) -> Unit = { _, _ -> },
 ) {
@@ -90,19 +91,29 @@ internal class MicCapture(
               command: ((String, Int) -> Unit)? = null):Boolean {
         if (active != null) return false
         modelUnavailable = false
+        val eligibleKeyboard=place==DictationPlace.Keyboard&&options.mayLearn&&command==null&&mayLogHistory()
+        val eligibleDetached=place==DictationPlace.QuickSettings&&command==null&&measureDetached()
+        val outcome=when{
+            eligibleKeyboard->DictationOutcome.start(options.outcomeRoute)
+            eligibleDetached->DictationOutcome.start(DictationOutcome.Route.Detached)
+            else->null
+        }
         val resolved = try { ly.anoma.hex.own.Models.resolve(context,options) }
         catch (error: ly.anoma.hex.own.SpeechUnavailable) {
+            outcome?.finish(DictationOutcome.End.Failed,mapOf("stop_ModelUnavailable" to 1L))
             modelUnavailable = true
             publish(current(),error.reason)
             return false
         }
         val ticket = CaptureTicket(resolved, field, end, audio, live && command == null, command)
-        if (place == DictationPlace.Keyboard && options.mayLearn && command == null &&
-            mayMeasure() && mayLogHistory()) {
-            ticket.measure = ly.anoma.hex.own.KeyboardStats.consent
-            ticket.stats = ly.anoma.hex.own.TypingStats.consent
-            ticket.measurement=ticket.measure?.let{SpeechMeasurement(it)}
-            ticket.eventId=ticket.measurement?.id?:0L
+        if(eligibleKeyboard&&mayMeasure()){
+            ticket.measure=ly.anoma.hex.own.KeyboardStats.consent
+            ticket.stats=ly.anoma.hex.own.TypingStats.consent
+        }
+        if(ticket.measure!=null||outcome!=null){
+            val id=outcome?.id?:ly.anoma.hex.own.KeyboardStats.id()
+            ticket.measurement=SpeechMeasurement(ticket.measure,id,outcome,keyboard=eligibleKeyboard)
+            ticket.eventId=id
             ticket.measurement?.event("capture request")
         }
         DictationSounds.prepare(context)?.let { ticket.sounds = true; ticket.guardMs = it; ticket.startPending = true }
@@ -185,6 +196,9 @@ internal class MicCapture(
         panel.invalidate()
     }
 
+    /** Privacy changed while this explicit recording was active. Do not retain analytics for the take. */
+    fun retireOutcome() { (listOfNotNull(active)+queue).forEach{it.measurement?.outcome?.finish(DictationOutcome.End.Protected)} }
+
     /** Cancel the newest take only, including after the microphone has closed.
      * Earlier accepted takes still arrive in order. */
     fun cancelLatest() {
@@ -266,6 +280,18 @@ internal class MicCapture(
                 modelUnavailable = next.unavailable != null
             }
             val editorAt = System.nanoTime()
+            val outcome=next.measurement?.outcome
+            outcome?.model(next.spent?.modelUsed.orEmpty(),(next.written?:next.options).spoken.code)
+            if(ly.anoma.hex.own.PrivateTyping.on(context))outcome?.finish(DictationOutcome.End.Protected)
+            next.measurement?.outcomeStop(mapOf("recordedMs" to next.recorded.toLong()/16L,"keptMs" to next.kept.toLong()/16L,
+                "hadCapture" to if(next.listeningBegan)1L else 0L))
+            if(outcome?.active==true)next.text?.let{text->
+                val raw=next.heard?:text
+                outcome.stage(DictationOutcome.Stage.Decoded,mapOf("recognizedWords" to OutcomeWords.count(raw),
+                    "formattedWords" to OutcomeWords.count(text),"recordedMs" to next.recorded.toLong()/16L,
+                    "decodeMs" to (next.spent?.let{(it.endedAt-it.startedAt)/1_000_000L}?:-1L))+
+                    OutcomeWords.compare(raw,text)?.fields("format").orEmpty())
+            }
             next.text?.let { text ->
                 // A spoken instruction belongs only to its own recording. Never type it
                 // as a transcript, including after its original editor has gone away.

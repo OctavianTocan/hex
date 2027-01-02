@@ -30,12 +30,16 @@ class AnywhereDictationService:Service(){
     private var window:AnywhereSpeechWindow?=null;private var running=false;private var closing=false
     private var phase=SpeechPhase.Idle;private var detaching=false
     private lateinit var capture:MicCapture
-    private val result by lazy{AnywhereSpeechResult(this,main,::retire)}
+    private var outcome:DictationOutcome?=null
+    private val result by lazy{AnywhereSpeechResult(this,main,::retire,copiedWords={words->
+        if(!PrivateTyping.on(this))outcome?.finish(DictationOutcome.End.Copied,mapOf("copiedWords" to words))
+    })}
     private val review by lazy{DictationReview(this,main,::reviewChanged)}
     private val guard=object:Runnable{override fun run(){
         if(!running)return
         val locked=getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true
         val protected=AnywhereLink.focused?.anywhereProtected()==true
+        if(protected||PrivateTyping.on(this)){outcome?.finish(DictationOutcome.End.Protected);outcome=null;capture.retireOutcome()}
         if(phase==SpeechPhase.Opening||phase==SpeechPhase.Listening){
             if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||!visible(this@AnywhereDictationService)||protected){fail(R.string.anywhere_dictation_stopped);return}
             // Losing the overlay or closing the launcher ends the microphone, but a completed take
@@ -71,6 +75,7 @@ class AnywhereDictationService:Service(){
         window=dock;dock.view.status(SpeechPhase.Opening,false)
         if(!dock.open()){fail(R.string.anywhere_window_failed);return}
         capture=MicCapture(applicationContext,LocalSpeech(applicationContext),DictationPlace.QuickSettings,
+            measureDetached={ !PrivateTyping.on(this)&&AnywhereLink.focused?.anywhereProtected()!=true },
             update=::phaseChanged,meter={window?.view?.level(it)},insert=::received,partly={words,_->window?.view?.heard(words)})
         val base=SpeechPreferences(this).options(null).copy(mayLearn=false,learnFixes=false,nearby={emptyList()})
         val options=base.copy(postPlan=if(!PrivateTyping.on(this)&&base.style!=Style.Verbatim)DictationProcess(this).plan(null)else null)
@@ -90,6 +95,9 @@ class AnywhereDictationService:Service(){
     }
     private fun received(text:String,raw:String,options:SpeechOptions,field:Int){
         if(!running||closing)return
+        outcome=options.measurement?.outcome
+        if(PrivateTyping.on(this)||AnywhereLink.focused?.anywhereProtected()==true){outcome?.finish(DictationOutcome.End.Protected);outcome=null}
+        outcome?.stage(DictationOutcome.Stage.Recovery,mapOf("detachedResultWords" to OutcomeWords.count(text)))
         val plan=options.postPlan?.takeIf{!PrivateTyping.on(this)&&it.accepts(text)}
         window?.close();window=null
         if(!result.offer(text,raw,plan!=null)){Toast.makeText(this,R.string.anywhere_dictation_notification,Toast.LENGTH_SHORT).show()}
@@ -97,7 +105,9 @@ class AnywhereDictationService:Service(){
             if(review.offer(take))review.begin(take)else result.processed(null,R.string.post_failed)}
     }
     private fun reviewChanged(){val take=review.current?:return
-        when(take.state){DictationReview.State.Ready->result.processed(take.result)
+        when(take.state){DictationReview.State.Ready->{take.result?.let{chosen->outcome?.stage(DictationOutcome.Stage.Review,
+            mapOf("reviewWords" to OutcomeWords.count(chosen))+OutcomeWords.compare(take.original,chosen)?.fields("review").orEmpty())}
+            result.processed(take.result)}
             DictationReview.State.Failed->result.processed(null,R.string.post_failed)
             DictationReview.State.Stopped->result.processed(null,R.string.post_stopped)
             else->Unit}
@@ -105,6 +115,7 @@ class AnywhereDictationService:Service(){
     private fun fail(reason:Int){Toast.makeText(this,reason,Toast.LENGTH_LONG).show();retire()}
     private fun retire(){
         if(closing)return;closing=true;running=false;main.removeCallbacksAndMessages(null)
+        outcome?.finish(if(PrivateTyping.on(this))DictationOutcome.End.Protected else DictationOutcome.End.Closed);outcome=null
         window?.close();window=null;result.retire();review.retire()
         if(::capture.isInitialized)capture.close();lease?.close();lease=null;if(detaching){detaching=false;AnywhereLink.detached(false)}
         stopForeground(STOP_FOREGROUND_REMOVE);getSystemService(NotificationManager::class.java).cancel(NOTE);stopSelf()

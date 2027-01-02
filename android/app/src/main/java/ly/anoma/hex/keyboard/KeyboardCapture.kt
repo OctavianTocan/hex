@@ -186,13 +186,14 @@ internal class KeyboardCapture(ime:HexKeyboard){
     }
     private fun level(value:Float){lastLevel=value;if(shown&&valid(latest()))owner.get()?.speechLevel(value);service?.level(value)}
     private fun delivered(text:String,raw:String,options:SpeechOptions,field:Int){
-        val take=takes[options.keyboardTakeId]?:run{options.measurement?.event("delivery original unavailable");return}
+        val take=takes[options.keyboardTakeId]?:run{options.measurement?.event("delivery original unavailable");options.measurement?.outcome?.finish(DictationOutcome.End.RecoveryUnavailable);return}
         val ime=owner.get()
         // Valid hidden field may receive the explicit Finish, but an optional rewrite must be reviewed visibly.
         if(valid(take,ime)&&(shown&&ime?.isInputViewShown==true||options.postPlan==null))ime?.speechDelivered(text,raw,options,field)
         else {
             val kept=service?.keep(text,raw,options.copy(mayLearn=false,learnFixes=false,measurement=null))==true
             options.measurement?.event(if(kept)"retained for explicit recovery" else "recovery unavailable")
+            options.measurement?.outcome?.finish(if(kept)DictationOutcome.End.RecoveryRetained else DictationOutcome.End.RecoveryUnavailable)
         }
         takes.remove(take.id)
     }

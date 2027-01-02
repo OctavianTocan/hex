@@ -46,7 +46,7 @@ internal object KeyboardStats {
             val row = JSONObject().put("v", 1).put("time", time).put("task", type)
                 .put("model", model).put("result", result)
             if (settings != null) row.put("settings", settings.summary).put("v", 2)
-            if(type=="Dictation lineage"||type=="Phrase lineage"||type=="Grammar lineage"||type=="Vocabulary prefix"||type=="Vocabulary strip"||type=="Next word"&&id>0||type=="Next-word strip"&&id>0||type=="Typing habits"&&"revision" in details||type=="Typing dictionary"&&"dictionaryQueueMs" in details||type=="Next key cue"&&details.keys.any{it.startsWith("terminal")})row.put("v",3)
+            if(type=="Dictation outcome"||type=="Dictation lineage"||type=="Phrase lineage"||type=="Grammar lineage"||type=="Vocabulary prefix"||type=="Vocabulary strip"||type=="Next word"&&id>0||type=="Next-word strip"&&id>0||type=="Typing habits"&&"revision" in details||type=="Typing dictionary"&&"dictionaryQueueMs" in details||type=="Next key cue"&&details.keys.any{it.startsWith("terminal")})row.put("v",3)
             episode(id)?.let { row.put("episode",it) }
             if (ms >= 0) row.put("ms", ms)
             if (language.isNotEmpty()) row.put("language", language)
@@ -130,6 +130,14 @@ internal object KeyboardStats {
             val terminals=dictation.filter{it.optString("result").startsWith("capture terminal ")}
             "Dictation lineage · ${count("capture request")} eligible starts · ${terminals.size} capture terminals · ${terminals.count{it.optString("result")=="capture terminal decoded"}} decoded · ${count("editor readback verified")} verified editor writes · ${count("editor dispatch only")} dispatch-only · ${count("retained for explicit recovery")} retained recovery events. ${terminals.sumOf{it.optLong("modelPreparedAtStop")}} models ready at Stop · ${terminals.sumOf{it.optLong("exactPreviewReadyAtStop")}} exact previews prepared at Stop · ${terminals.sumOf{it.optLong("reusedPreview")}} reused preview. Decoded text does not guarantee delivery or transcription accuracy."
         }
+        val outcomes=records.filter{it.optString("task")=="Dictation outcome"}
+        val outcomeSummary=if(outcomes.isEmpty())"" else outcomes.groupBy{row->row.keys().asSequence().firstOrNull{it.startsWith("route_")}?.removePrefix("route_")?:"unknown"}.map{(route,rows)->
+            val commits=rows.filter{it.optString("result")=="stage Commit"}
+            val observed=rows.filter{it.optString("result") in setOf("terminal Observed","terminal Partial")&&it.has("afterRetainedWords")}
+            val terminals=rows.count{it.optString("result").startsWith("terminal ")}
+            val requests=rows.count{it.optString("result")=="stage Request"}
+            "$route · $requests requests · $terminals terminals · ${commits.sumOf{it.optLong("committedWords")}} verified committed words · ${observed.size} editor observations (${observed.sumOf{it.optLong("fullWindow")}} near-full windows) · ${observed.sumOf{it.optLong("afterRemovedWords")}} removed · ${observed.sumOf{it.optLong("afterReplacedWords")}} replaced. Non-editor captures have no subsequent editor-edit observation; partial windows and unlinked requests are not accuracy."
+        }.joinToString("\n")
         val learningTasks=setOf("Typing habits","Typing dictionary","Typing learning eligibility","typing-learning")
         val learningFields=listOf("words","pairs","pending","fixes","providerEntries","packCandidates","javaHeapMiB","revision","persistedRevision","dirtyRevisionDelta","parseRejected","writeVerified")
         val learning=records.filter{it.optString("task") in learningTasks}
@@ -137,6 +145,6 @@ internal object KeyboardStats {
             val fields=learningFields.filter{row.has(it)}
             if(fields.isEmpty())null else row.optString("language")+" · "+row.optString("task")+" · "+fields.joinToString(" · "){"$it ${row.optLong(it)}"}
         }.joinToString("\n")
-        return listOf(packSummary,predictionSummary,phraseSummary,hintSummary,grammarSummary,dictationSummary,counts,report,key).filter(String::isNotBlank).joinToString("\n\n")
+        return listOf(packSummary,predictionSummary,phraseSummary,hintSummary,grammarSummary,dictationSummary,outcomeSummary,counts,report,key).filter(String::isNotBlank).joinToString("\n\n")
     }
 }

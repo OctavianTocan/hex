@@ -35,7 +35,7 @@ internal object MeetingStart {
         }
         if(live!=null){if(live.stopping||!ime.showMeeting())openLibrary(ime);return}
         // First actual participant disclosure and missing native permissions use the compact launcher.
-        if(!MeetingStore(ime).told||!allowed(ime)||runCatching{ime.startForegroundService(Intent(ime,MeetingService::class.java).setAction(MeetingService.START))}.isFailure)
+        if(!MeetingStore(ime).told||!allowed(ime)||runCatching{ime.startForegroundService(RecordingOutcomes.offer(ime,Intent(ime,MeetingService::class.java).setAction(MeetingService.START)))}.isFailure)
             return RecorderLauncher.open(ime,RecorderLauncher.Kind.Meeting)
         val asked=SystemClock.elapsedRealtime()
         if(!android.provider.Settings.canDrawOverlays(ime)&&!ime.showMeeting())Toast.makeText(ime,R.string.meeting_bar_tell,Toast.LENGTH_LONG).show()

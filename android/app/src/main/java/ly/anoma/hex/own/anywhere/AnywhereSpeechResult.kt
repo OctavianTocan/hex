@@ -9,7 +9,7 @@ import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.hexClip
 
 /** An in-memory result owned by the explicit dock, not a text editor. Copy is always a separate user action. */
-internal class AnywhereSpeechResult(private val context:Context,private val main:Handler,private val close:()->Unit,private val useAnywhereAnchor:Boolean=true,private val allowed:()->Boolean={AnywhereLink.enabled}){
+internal class AnywhereSpeechResult(private val context:Context,private val main:Handler,private val close:()->Unit,private val useAnywhereAnchor:Boolean=true,private val allowed:()->Boolean={AnywhereLink.enabled},private val copiedWords:((Long)->Unit)?=null){
     private var original="";private var raw="";private var processed:String?=null;private var choice=0
     private var pending=false;private var painted:Triple<String,String,Boolean>?=null
     private val expire=Runnable{close()}
@@ -39,7 +39,7 @@ internal class AnywhereSpeechResult(private val context:Context,private val main
         if(!active||locked()||AnywhereLink.focused?.anywhereProtected()==true)return
         val text=selections()[choice.coerceIn(selections().indices)].second
         val copied=runCatching{context.getSystemService(ClipboardManager::class.java).setPrimaryClip(hexClip(context.getString(R.string.anywhere_dictation_result),text))}.isSuccess
-        if(copied){Toast.makeText(context,R.string.quick_copied,Toast.LENGTH_SHORT).show();close()}
+        if(copied){copiedWords?.invoke(ly.anoma.hex.speech.OutcomeWords.count(text));Toast.makeText(context,R.string.quick_copied,Toast.LENGTH_SHORT).show();close()}
         else Toast.makeText(context,R.string.anywhere_launch_failed,Toast.LENGTH_LONG).show()
     }
     fun hide(){window?.close();window=null;painted=null}

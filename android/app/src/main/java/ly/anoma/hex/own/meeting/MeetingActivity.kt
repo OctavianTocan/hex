@@ -71,7 +71,7 @@ class MeetingActivity : ComponentActivity() {
     private fun ask() = RecorderLauncher.open(this,RecorderLauncher.Kind.Meeting)
 
     private fun finishWords(id: String) {
-        runCatching { startForegroundService(Intent(this, MeetingService::class.java).setAction(MeetingService.FINISH).putExtra(MeetingService.ID, id)) }
+        runCatching { startForegroundService(RecordingOutcomes.offer(this,Intent(this, MeetingService::class.java).setAction(MeetingService.FINISH).putExtra(MeetingService.ID,id))) }
     }
 
     @Composable private fun Screen() {
@@ -364,6 +364,7 @@ class MeetingActivity : ComponentActivity() {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri(null, uri)
         startActivity(Intent.createChooser(send, null))
+        RecordingOutcomes.shared(this,ly.anoma.hex.speech.DictationOutcome.Route.Meeting,mapOf((if(words)"shareWords" else "shareAudio") to 1L))
     }
 
     companion object {

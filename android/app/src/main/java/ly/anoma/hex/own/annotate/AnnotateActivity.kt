@@ -223,6 +223,7 @@ class AnnotateActivity : ComponentActivity() {
             send.clipData = ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
         }
         startActivity(Intent.createChooser(send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+        RecordingOutcomes.shared(this,ly.anoma.hex.speech.DictationOutcome.Route.Annotate,mapOf((if(send.type=="application/zip")"shareZip" else "shareStills") to 1L))
     }
 
     companion object {
