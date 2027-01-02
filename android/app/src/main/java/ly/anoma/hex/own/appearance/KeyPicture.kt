@@ -147,8 +147,9 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         photoBounds?.let{PhotoContrast.resolve(photoBase,it,Backdrop.photoInks(photoBase,colours.ink,colours.quiet,filledInk.toArgb(),photoQuiet),veil*255/100)}
     }
     val photoCaps=remember(photoDecision,filledInk,photoQuiet){mutableMapOf<Int,Int>()}
-    val backgroundPainter = remember(sample.scene, sample.sceneStrength, colours, borders, ink) {
-        BackgroundPainter(sample.scene,if(borders)colours.keyboard else colours.bare,ink.toArgb(),colours.accent,sample.sceneStrength,!borders,vivid=borders)
+    val sceneInk=knobSceneInk(knob,ink.toArgb())
+    val backgroundPainter = remember(sample.scene, sample.sceneStrength, colours, borders, sceneInk) {
+        BackgroundPainter(sample.scene,if(borders)colours.keyboard else colours.bare,sceneInk,colours.accent,sample.sceneStrength,!borders,vivid=borders)
     }
     val sceneTime=scenePreviewTime(sample.scene,sample.scenePaused||sample.sceneStrength==0,sample.sceneSpeed)
     val motion=remember(sample.scene){BackgroundTouch()}
@@ -214,8 +215,19 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     Canvas(Modifier.fillMaxWidth().semantics {
         contentDescription = description
         onClick { edit(LookPart.Keys); true }
-    }.pointerInput(rows,hand,motion,railBand) {
-        detectTapGestures(onPress={point->motion.pulse(point.x/size.width.coerceAtLeast(1),point.y/size.height.coerceAtLeast(1),android.os.SystemClock.uptimeMillis());tryAwaitRelease()},onTap={point->
+    }.pointerInput(rows,hand,motion,railBand,knob!=null) {
+        detectTapGestures(onPress={point->
+            val now=android.os.SystemClock.uptimeMillis()
+            if(knob==null)motion.pulse(point.x/size.width.coerceAtLeast(1),point.y/size.height.coerceAtLeast(1),now)
+            else{
+                val top=size.height*railBand/pictureHeight
+                val left=if(hand==Hand.Right)size.width*FREE else 0f
+                val width=size.width*(if(hand==Hand.Both)1f else 1f-FREE)
+                val height=(size.height-top).coerceAtLeast(1f)
+                if(point.x>=left&&point.x<=left+width&&point.y>=top)motion.pulse((point.x-left)/width.coerceAtLeast(1f),(point.y-top)/height,now)
+            }
+            tryAwaitRelease()
+        },onTap={point->
             val share = if (hand == Hand.Both) 1f else 1f - FREE
             val start = .02f + if (hand == Hand.Right) .96f * FREE else 0f
             val x = (point.x / size.width - start) / (.96f * share)
@@ -237,7 +249,6 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
                 drawRect(base, alpha = if (photo == null) 1f else photoDecision?.let{it.alpha/255f}?:veil/100f)
             }
         }
-        drawIntoCanvas { backgroundPainter.draw(it.nativeCanvas,0f,0f,size.width,size.height,sceneTime.floatValue,motion.takeIf{BackgroundFrames.moving(context,sample.scene,sample.scenePaused)},android.os.SystemClock.uptimeMillis()) }
         val whole = size.width / 100f
         // One-handed, the keys leave the same share free as on the real keyboard.
         val share = if (hand == Hand.Both) 1f else 1f - FREE
@@ -249,6 +260,13 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         val keysTop=(2.5f+railBand)*whole
         val honeyHigh = (rows * high - digitHigh) / 4f
         val gap = 0.6f * whole
+        drawIntoCanvas{canvas->
+            val sceneX=if(knob!=null&&hand==Hand.Right)size.width*FREE else 0f
+            val sceneTop=if(knob!=null)keysTop-2.5f*whole else 0f
+            val sceneWide=if(knob!=null)size.width*share else size.width
+            backgroundPainter.draw(canvas.nativeCanvas,sceneX,sceneTop,sceneWide,size.height-sceneTop,sceneTime.floatValue,
+                motion.takeIf{BackgroundFrames.moving(context,sample.scene,sample.scenePaused)},android.os.SystemClock.uptimeMillis())
+        }
         if(knob!=null)drawIntoCanvas{knobPainter.panel(it.nativeCanvas,KnobBox(0f,0f,size.width,size.height),knob,units*whole)}
         val capFrames=mutableMapOf<Pair<Offset,Size>,Pair<KnobFrame,Float>>()
         fun mechanicalFrame(at:Offset,box:Size,down:Boolean):Pair<KnobFrame,Float>{

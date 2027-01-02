@@ -86,8 +86,9 @@ internal fun ThemePage(typing: TypingPreferences, revision: Int, customize: () -
         val previewWidth = minOf(maxWidth,maxHeight * .52f)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if(!compact) ThemePreview(activity,typing,look,sample,previewWidth,appearance)
-            if(look.phonePalette!=PhonePalette.Off)
-                Label(stringResource(R.string.phone_palette_overrides_theme),size=13,muted=true,mod=Modifier.padding(horizontal=7.dp))
+            if(look.knobPalette!=KnobPalette.Off||look.phonePalette!=PhonePalette.Off)
+                Label(stringResource(if(look.knobPalette!=KnobPalette.Off)R.string.knob_saved_colors else R.string.phone_palette_overrides_theme),
+                    size=13,muted=true,mod=Modifier.padding(horizontal=7.dp))
             ThemeSearch(sought) { sought = it }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 LazyColumn(Modifier.fillMaxSize().selectableGroup(), state=list,contentPadding=PaddingValues(bottom=24.dp)) {

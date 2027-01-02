@@ -59,7 +59,7 @@ internal object Backdrop {
             } ?: ColorDrawable(colour)
         }
         if (look.backgroundScene == BackgroundScene.Off || look.sceneStrength == 0) return frame(still)
-        val ink = ly.anoma.hex.keyboard.legibleOnKeyboard(colour,tone(R.color.ink))
+        val ink = knobSceneInk(knob,ly.anoma.hex.keyboard.legibleOnKeyboard(colour,tone(R.color.ink)))
         return frame(Living(still, look.backgroundScene, colour, ink, accent, look.sceneStrength,!(look.borders||look.phoneUniformCaps||knob!=null),look.sceneSpeed,motion,clock,measure))
     }
 

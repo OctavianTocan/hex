@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -47,7 +49,9 @@ internal fun SuggestionTypographySettings(typing:TypingPreferences,revision:Int)
     val fontRevision=if(font.download!=null)FontAvailability.revision.collectAsState().value else 0
     val side=remember(font,weight,fontRevision){font.typeface(context,font.nearest(450+weight-KeyLook.REGULAR))}
     val center=remember(font,weight,fontRevision){font.typeface(context,font.nearest(700+weight-KeyLook.REGULAR))}
-    val ink=Color(PhoneLook.color(context,R.color.ink));val rule=Color(PhoneLook.color(context,R.color.rule))
+    val knob=look.knobPalette.colors
+    val knobPainter=remember{KnobPainter()}
+    val ink=Color(PhoneLook.keyboardColor(context,R.color.ink));val rule=Color(PhoneLook.keyboardColor(context,R.color.rule))
     val language=sampleLanguage(context,typing)
     val examples=when(language.layoutCode){
         "en"->listOf("a","keyboard","extraordinarily")
@@ -62,6 +66,7 @@ internal fun SuggestionTypographySettings(typing:TypingPreferences,revision:Int)
         Label(stringResource(R.string.strip_typography_note),size=13,muted=true,lines=Int.MAX_VALUE,
             mod=Modifier.padding(horizontal=16.dp,vertical=8.dp))
         Canvas(Modifier.fillMaxWidth().padding(horizontal=14.dp).height(stripHeight.dp).semantics{contentDescription=description}){
+            if(knob!=null)drawIntoCanvas{knobPainter.display(it.nativeCanvas,KnobBox(0f,0f,this.size.width,this.size.height),knob,density)}
             drawSuggestionWords(examples,Offset.Zero,this.size,density,style,look.phoneEqualSlots,side,center,ink,rule,preview)
         }
         Rule()
