@@ -2,6 +2,9 @@ package ly.anoma.hex.verify
 
 import android.os.Build
 import ly.anoma.hex.keyboard.KeyboardLetters
+import ly.anoma.hex.keyboard.KeyboardPage
+import ly.anoma.hex.keyboard.EnterKey
+import ly.anoma.hex.keyboard.ExpandedArabic
 import ly.anoma.hex.keyboard.LetterFeedback
 import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.LetterCase
@@ -21,8 +24,9 @@ internal object ExpandedLanguageCheck {
             "id" to "abcdefghijklmnopqrstuvwxyz", "ms" to "abcdefghijklmnopqrstuvwxyz", "fil" to "ñáéíóú",
             "uk" to "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя", "bg" to "абвгдежзийклмнопрстуфхцчшщъьюяѝ",
             "mk" to "абвгдѓежзѕијклљмнњопрстќуфхцчџшѐѝ", "sr" to "абвгдђежзијклљмнњопрстћуфхцчџш",
-            "he" to "אבגדהוזחטיךכלםמןנסעףפץצקרשת")
-        val samples=mapOf("nl" to "geëerd", "pl" to "zażółć", "ro" to "știință", "ca" to "col·laboració", "cs" to "příliš", "sk" to "ľúbiť", "hr" to "đak", "sl" to "šola", "lt" to "ąžuolų", "lv" to "ķēde", "da" to "rødgrød", "fi" to "ääni", "is" to "þjóð", "id" to "bahasa", "ms" to "bahasa", "fil" to "niño", "uk" to "їжак", "bg" to "щъркел", "mk" to "ѓеврек", "sr" to "ђак", "he" to "ג׳ורג׳")
+            "he" to "אבגדהוזחטיךכלםמןנסעףפץצקרשת",
+            "fa" to "ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی", "ur" to "اآبپتٹثجچحخدڈذرڑزژسشصضطظعغفقکگلمنںوہھءیئے")
+        val samples=mapOf("nl" to "geëerd", "pl" to "zażółć", "ro" to "știință", "ca" to "col·laboració", "cs" to "příliš", "sk" to "ľúbiť", "hr" to "đak", "sl" to "šola", "lt" to "ąžuolų", "lv" to "ķēde", "da" to "rødgrød", "fi" to "ääni", "is" to "þjóð", "id" to "bahasa", "ms" to "bahasa", "fil" to "niño", "uk" to "їжак", "bg" to "щъркел", "mk" to "ѓеврек", "sr" to "ђак", "he" to "ג׳ורג׳", "fa" to "می\u200cروم", "ur" to "آڑو")
         for((code,letters)in expected){
             val layout=checkNotNull(Spoken.matching(code));check(!layout.hasModel&&layout in Spoken.available())
             check(typingLayout(layout,DictationLanguage.English)==null)
@@ -34,6 +38,12 @@ internal object ExpandedLanguageCheck {
             for(ch in wanted){check(ch.toString() in possible){"$code missing $ch"};check(LetterCase.upper(ch,code).toString() in upper){"$code missing shifted $ch"}}
             if(code=="ca")check("l·l" in possible&&"L·L" in upper)
             if(code=="he")check("ג׳" in possible&&"ח׳" in possible&&"ץ׳" in possible)
+            if(ExpandedArabic.applies(code)){
+                check(ExpandedArabic.HALF_SPACE in possible&&ExpandedArabic.display(ExpandedArabic.HALF_SPACE)=="␣")
+                val page=KeyboardPage(layout,false,false,false,false,EnterKey(null,EnterKey.RETURN),numberRow=true)
+                check(page.digits==ExpandedArabic.DIGITS&&page.commaText=="،"&&page.periodText==if(code=="ur") "۔" else ".")
+                check(page.copy(symbols=true).lines.first()==ExpandedArabic.DIGITS)
+            }
             val r=typing.Run(Typing.Way("literal-$code",true,false,36,null,emptyList(),code),"",0){autocorrect=true;swipe=true;autoCapitalize=false;localCurrency=false}
             // Actual editor route for a deliberate held alternate or a literal native key.
             val sample=samples.getValue(code)
@@ -48,8 +58,8 @@ internal object ExpandedLanguageCheck {
             println("$code actual row/hold/shift coverage ${wanted.length}; literal editor PASS")
         }
         check(Spoken.available().count{it.hasModel}==7)
-        check(Spoken.available().count{!it.hasModel}>=26)
+        check(Spoken.available().count{!it.hasModel}>=28)
         check(DictationLanguage.Dutch.layout==null&&DictationLanguage.Polish.layout==null&&DictationLanguage.Indonesian.layout==null&&DictationLanguage.Hebrew.layout==null)
-        println("21 additional explicit literal layouts (16 Latin, 4 Cyrillic, Hebrew), seven existing typing-model languages unchanged, automatic legacy layout unchanged")
+        println("23 additional explicit literal layouts (16 Latin, 4 Cyrillic, Hebrew, Persian, Urdu), seven existing typing-model languages unchanged, automatic legacy layout unchanged")
     }
 }

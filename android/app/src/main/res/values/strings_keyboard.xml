@@ -147,4 +147,6 @@
     <string name="settings_auto_capitalisation">Auto-capitalisation</string>
     <string name="settings_auto_capitalisation_detail">Capitalises the start of sentences</string>
     <string name="middle_insert">Insert %1$s before the next word</string>
+    <string name="keyboard_half_space">Half-space (non-joining space)</string>
+    <string name="keyboard_half_space_options">More characters and half-space</string>
 </resources>

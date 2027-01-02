@@ -107,7 +107,8 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
         }
         for (line in rows.asReversed()) bar.addView(LinearLayout(context).apply {
             for (s in line) addView(TextView(context).apply {
-                text = s; gravity = Gravity.CENTER; setTextColor(paints.ink)
+                text = ExpandedArabic.display(s); gravity = Gravity.CENTER; setTextColor(paints.ink)
+                if(s==ExpandedArabic.HALF_SPACE)contentDescription=context.getString(R.string.keyboard_half_space)
                 useInter(500); textSize = if (hold) 21f else 26f * scale; includeFontPadding = false
             }, LinearLayout.LayoutParams(cell, -1))
         }, LinearLayout.LayoutParams(-1, if (hold) rowHeight else h - 2 * pad))
@@ -177,6 +178,7 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
             // Arabic keyboard holds them (iPhone Hex's Arabic, #2433). Arabic has no capitals, and لا is a form of
             // its own rather than two letters.
             if (language == "ar") return arabicHolds[lower].orEmpty()
+            if(ExpandedArabic.applies(language))return ExpandedArabic.options(language,lower)
             // Hebrew geresh is a *single explicit alternate* with its consonant,
             // never two separately offered character fragments.
             if(language=="he")return when(lower){

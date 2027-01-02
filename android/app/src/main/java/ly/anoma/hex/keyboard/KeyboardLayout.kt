@@ -72,9 +72,8 @@ internal data class KeyboardPage(
         else -> KeyboardLetters.numbers(currency, digitSet, arabic)
     }
 
-    /** Whether the layout is Arabic's (Labs › Keyboard › Arabic layout): its Eastern Arabic digits, ، ؛ ؟ and
-     * its comma key's own mark. */
-    val arabic: Boolean get() = letterLayout == "ar"
+    /** Arabic-script layouts use their native digits and ، ؛ ؟ punctuation. */
+    val arabic: Boolean get() = letterLayout == "ar" || ExpandedArabic.applies(letterLayout)
 
     /** The digits the keys type: the layout's own set, Arabic's ١ to ٠ for العربية. */
     val digitSet: String get() = KeyboardLetters.digits(letterLayout)
@@ -95,7 +94,7 @@ internal data class KeyboardPage(
     }
 
     /** What the bottom row's period key types: . on the letters and ?123, and =<'s >. */
-    val periodText: String get() = if (symbols && more && !swiftKey) ">" else "."
+    val periodText: String get() = if (symbols && more && !swiftKey) ">" else if(letterLayout=="ur") "۔" else "."
 
     /** The ten digits above the letter rows while the number row shows; ?123 and the pads keep their own. */
     val digits: String? get() = if (numberRow && !symbols && pad == null) digitSet else null

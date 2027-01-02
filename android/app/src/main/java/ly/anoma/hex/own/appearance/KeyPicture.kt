@@ -311,7 +311,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             target(c,place)
             val tone = ink
             val glyph = if(page.shifted)ly.anoma.hex.speech.LetterCase.upper(c,page.letterLayout) else c
-            val hint = digit ?: page.symbolHint(c, letterRow, sample.hints)
+            val hint = digit ?: page.symbolHint(c, letterRow, sample.hints) ?: ly.anoma.hex.keyboard.ExpandedArabic.halfSpaceHint(page.letterLayout,c)
             if (hint != null) {
                 val (at, bounds) = place
                 val inset = if (borders) silhouette.hintInset(sample.detail) * bounds.width else 0f
@@ -382,7 +382,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         }
         val compact = phone.compactRow && !page.swiftKey && !useHoney && voice == VoiceKey.None && sideKey in listOf(SideKey.Comma,SideKey.Emoji)
         if (compact) {
-            written("123",cap(row,0f,1.25f,plain,special=true),3.1f,filledSoft)
+            written(if(ly.anoma.hex.keyboard.ExpandedArabic.applies(page.letterLayout))page.digitSet.take(3)else "123",cap(row,0f,1.25f,plain,special=true),3.1f,filledSoft)
             drawn(side,cap(row,1.25f,1.1f,keyFill))
             val bar=cap(row,2.35f,5.15f,if(pressed==' ')pushed else if(borders)keyFill else ink.toArgb() and 0xffffff or 0x1a000000,space=true)
             target(' ',bar,ly.anoma.hex.keyboard.KeyShape.Space);spaceLabel(bar)
@@ -390,7 +390,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
             drawCompanionRail()
             return@Canvas
         }
-        written(if (page.swiftKey) "123" else "?123", cap(row, 0f, 1.5f, plain, special = true), 3.1f, filledSoft)
+        written(if(ly.anoma.hex.keyboard.ExpandedArabic.applies(page.letterLayout))page.digitSet.take(3)else if (page.swiftKey) "123" else "?123", cap(row, 0f, 1.5f, plain, special = true), 3.1f, filledSoft)
         val combined = sideKey == SideKey.Comma && !page.swiftKey && voice != VoiceKey.HoldComma
         val beside = sideKey != SideKey.None && !combined
         val first = beside && page.swiftKey
