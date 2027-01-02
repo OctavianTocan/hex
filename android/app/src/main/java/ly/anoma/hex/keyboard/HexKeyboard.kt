@@ -188,6 +188,7 @@ class HexKeyboard : InputMethodService() {
         if (key == TypingPreferences.ARABIC_LAYOUT || key == TypingPreferences.KOREAN_LAYOUT) engine.configureTyping()
         if (key == TypingPreferences.LOCAL_CURRENCY) engine.localCurrencyChanged()
         if (key == TypingPreferences.EMOJI_SUGGESTIONS) engine.emojiSuggestionsChanged()
+        if (key == TypingPreferences.EXPANDED_SUGGESTIONS) engine.expandedSuggestionsChanged()
         if (key == TypingPreferences.KEYBOARD_TOOLS) { engine.keyboardToolsChanged(); watchClipboard() }
         if (key == TypingPreferences.TOOLS_BETWEEN_WORDS) engine.keyboardToolsChanged()
         if (key == TypingPreferences.VOICE_ONLY) { if (feedback.voiceBarOnSwitch) switcherChanged(); modeChanged() }

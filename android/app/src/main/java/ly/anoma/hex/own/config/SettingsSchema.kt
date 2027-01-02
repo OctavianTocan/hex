@@ -217,6 +217,7 @@ internal object SettingsSchema {
         flag("learning.how_you_write", OWN, "habits", true)
         flag("learning.new_words", TYPING, TypingPreferences.LEARN_WORDS, true)
         flag("suggestions.swear_words", TYPING, TypingPreferences.SUGGEST_SWEAR_WORDS, false)
+        flag("suggestions.expanded_chooser", TYPING, TypingPreferences.EXPANDED_SUGGESTIONS, false)
         flag("suggestions.emoji", TYPING, TypingPreferences.EMOJI_SUGGESTIONS, true)
         flag("suggestions.emoji_search", TYPING, TypingPreferences.EMOJI_SEARCH, true)
         flag("suggestions.emoji_favourites", TYPING, TypingPreferences.EMOJI_FAVOURITES, false)

@@ -371,4 +371,8 @@
     <string name="layout_basic_telex">Local Telex composition and native held letters. No ranked vocabulary or glide model.</string>
     <string name="own_photo_contrast">Keep photo text readable</string>
     <string name="own_photo_contrast_help">Uses only the selected local photo. Adds as little extra theme fade and key opacity as needed to preserve contrast; your saved fade remains the minimum.</string>
+    <string name="expanded_suggestions">More suggestions</string>
+    <string name="expanded_suggestions_detail">Show a dedicated arrow beside the strip to choose from more ranked words. The normal three suggestions stay the same.</string>
+    <string name="expanded_suggestions_empty">No more suggestions</string>
+    <string name="expanded_suggestions_back">Back to keys</string>
 </resources>

@@ -118,6 +118,7 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | Setting | Takes | Usual | Notes |
 |---|---|---|---|
 | `suggestions.swear_words` | `true` or `false` | `false` |  |
+| `suggestions.expanded_chooser` | `true` or `false` | `false` |  |
 | `suggestions.emoji` | `true` or `false` | `true` |  |
 | `suggestions.emoji_search` | `true` or `false` | `true` |  |
 | `suggestions.emoji_favourites` | `true` or `false` | `false` |  |

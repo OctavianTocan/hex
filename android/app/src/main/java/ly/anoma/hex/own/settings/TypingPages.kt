@@ -148,6 +148,8 @@ internal fun SuggestionsPage(typing: TypingPreferences, revision: Int, phrases: 
         Rule(); Toggle(stringResource(R.string.next_key), stringResource(R.string.next_key_detail),
             remember(revision) { typing.nextKey }, noteLines = Int.MAX_VALUE) { typing.nextKey = it }
         Rule(); Entry(stringResource(R.string.next_key_look), stringResource(R.string.next_key_look_note), action = hintLook)
+        Rule(); Switch(R.string.expanded_suggestions, R.string.expanded_suggestions_detail,
+            remember(revision) { typing.expandedSuggestions }) { typing.expandedSuggestions = it }
     }
     Heading(R.string.suggestions_emoji)
     Card {

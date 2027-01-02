@@ -1,2 +1,2 @@
-after: 29981521
-- Better: As you start typing a suggested next word, h4x can keep that word available for the letters you actually type instead of letting it disappear immediately. A real prefix completion can also keep a spare ordinary suggestion slot when alternatives would otherwise crowd it out. Existing correction, personal-word and vocabulary-pack priority, editor ownership, and privacy choices remain in force.
+after: 29981547
+- New: An optional More suggestions arrow opens a bounded list of additional ranked words over the keys. Choose it in Settings › Suggestions. The normal three-word strip remains as before. The chooser uses the current local dictionaries and editor, and closes without applying a stale choice when the text or selection changes.
