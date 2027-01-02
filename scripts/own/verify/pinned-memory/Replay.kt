@@ -11,9 +11,12 @@ import java.util.concurrent.Executor
  * no host microphone, native Cohere allocation or Android platform claim. */
 object PinnedMemoryReplay {
     @JvmStatic fun main(args:Array<String>){
-        val need=250_000_000L+2_352_361_856L*11/10
+        val assets=File(args.single())
+        val row=assets.resolve("models/own.txt").readLines().single{it.startsWith("CohereTranscribe2\t")}.split('\t')
+        val model=Model(row[0],row[1],row[2].toLong(),row[3],"https://huggingface.co/"+row[4],row[5].split(' '),null,true)
+        val need=OwnSpeech.needs(model)
         val mib=1_048_576L
-        check(need==2_837_598_041L&&need/mib+1==2707L)
+        check(model.engine==ly.anoma.hex.own.Engine.Transcribe&&model.bytes==2_352_361_856L&&need==2_837_598_041L&&need/mib+1==2707L)
         var checks=1
         fun witness(value:Boolean){check(value);checks++}
         fun memory(n:Long,pressure:Boolean=false,total:Long=8192)=ModelMemory.Snapshot(n*mib,total*mib,pressure)
@@ -42,6 +45,17 @@ object PinnedMemoryReplay {
         retire.released();witness(!retire.deferred)
         val annotation=true;witness(!retire.request(annotation||work.hasUsers()))
         witness(retire.request(work.hasUsers())&&!retire.deferred)
+        // Real SpeechModel serial timer and capture leases with no native handle loaded.
+        // Reflection only observes the existing worker/state; it does not replace them.
+        val timer=SpeechModel::class.java.getDeclaredField("timer").apply{isAccessible=true}.get(null) as java.util.concurrent.ScheduledExecutorService
+        val realRetire=SpeechModel::class.java.getDeclaredField("retirement").apply{isAccessible=true}.get(null) as SpeechRetirement
+        fun drained(){timer.submit{}.get(2,java.util.concurrent.TimeUnit.SECONDS)}
+        val one=SpeechModel.protectCapture();val two=SpeechModel.protectCapture()
+        SpeechModel.releaseSoon();drained();witness(realRetire.deferred)
+        SpeechModel.releaseNow();witness(realRetire.deferred)
+        witness(SpeechModel.requestIdleReclaim(System.nanoTime()+1_000_000_000L){true}==null)
+        one.close();one.close();drained();witness(realRetire.deferred)
+        two.close();drained();witness(!realRetire.deferred)
         val pressure=SpeechUnavailable("synthetic memory refusal",pressure=true)
         val allocation=SpeechUnavailable("synthetic allocator refusal",allocation=true)
         val pin="CohereTranscribe2"
@@ -73,15 +87,15 @@ object PinnedMemoryReplay {
         val audio=ShortArray(48_000){(it*31%2000-1000).toShort()}
         val window=FinishWindow(2300,42_999)
         val expected=window.audio(audio);var decodes=0
-        val recognizer=object:Recognizer{override fun decode(pcm:ShortArray,count:Int,options:SpeechOptions,job:Long):Heard{
+        val recognizer=object:Recognizer{override fun decode(pcm:ShortArray,count:Int,options:SpeechOptions,job:Long):ly.anoma.hex.speech.Heard{
             witness(options.modelId==pin&&count==expected.size&&pcm.contentEquals(expected));decodes++
-            return Heard("first second third")
+            return ly.anoma.hex.speech.Heard("first second third")
         }}
         val ticket=CaptureTicket(options,7,null,null,true,null)
         val leases=ModelWork();ticket.memoryLease=leases.enter()
         witness(ticket.memoryRetry.defer(f));ticket.unavailable=pressure.reason
         val jobs=ArrayDeque<Runnable>();val main=Later()
-        val decoder=CaptureDecoder(Phone(File(args.single())),recognizer,Executor{jobs+=it},main,{true},{true},{_,_->error("unexpected preview")})
+        val decoder=CaptureDecoder(Phone(assets),recognizer,Executor{jobs+=it},main,{true},{true},{_,_->error("unexpected preview")})
         decoder.considerPreview(ticket,audio,audio.size,SpeechEdges(),10000,16000)
         witness(jobs.isEmpty()&&!ticket.looking&&decodes==0&&leases.hasUsers())
         ticket.signal.stop();ticket.finalWindow=window
