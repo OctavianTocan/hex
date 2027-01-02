@@ -17,7 +17,7 @@ checks=[
  'if(!measureField()||item==null||lastShown.getOrNull(position-1)!=item)return null' in e,
  'packStrip?.discard();packStrip=null;selectingPack?.owner?.discard()' in e and 'retirePack("field hidden")' in e and 'retirePack("field changed")' in e,
  'now-packSettingsAt in 0L..1000L' in e and 'settingsSampleAgeMs' in m,
- 'val changed=lastShown!=next' in e and 'PackStripMeasurement.Source(it.kind.name,it.pack,packSources(it),packGroups(it))' in e,
+ 'val changed=lastShown!=next' in e and '?.publish(changed){' in e and 'next.map{item->item?.let(::packAttribution)}' in e and 'if(!eligible()||current.isNotEmpty()&&!changed)return' in m and 'current=sources().take(3)' in m and 'groupsForSources(one)' in e and 'groupsForSources(two)' in e and 'groupsForSources(ids)' in w,
  'this@StripView.context' in strip and 'override fun dispatchDraw(canvas:Canvas)' in strip and 'super.dispatchDraw(canvas)' in strip and 'getGlobalVisibleRect(impressionBounds)' in strip and 'action.drawn()' in strip,
  'override fun onDraw(canvas:Canvas)' in pill and 'super.onDraw(canvas)' in pill and 'getGlobalVisibleRect(impressionBounds)' in pill and 'action.drawn()' in pill,
  'ime.engine.bindSuggestion(it, i + 1,shown[i])' in strip and 'ime.engine.bindSuggestion(it.text, i + 1,it)' in pill,
