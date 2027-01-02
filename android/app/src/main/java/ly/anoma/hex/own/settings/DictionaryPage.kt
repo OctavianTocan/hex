@@ -101,6 +101,7 @@ internal fun DictionaryPage() {
     /** The entry deleted last, to bring back. */
     var gone by remember { mutableStateOf<OwnWord?>(null) }
     var refused by remember { mutableStateOf(Unwanted.all(context)) }
+    var lessOften by remember { mutableStateOf(LessOften.all(context)) }
     LaunchedEffect(version) { words = withContext(Dispatchers.IO) { OwnWords.all(context) }; read = true }
     fun edit(entry: OwnWord?, start: String = "") {
         open = entry?.id ?: 0L; word = entry?.word ?: start; shortcut = entry?.shortcut.orEmpty(); locale = entry?.locale; failed = false
@@ -181,6 +182,16 @@ internal fun DictionaryPage() {
         mod = Modifier.padding(horizontal = 16.dp))
     if (read && found.isEmpty()) Label(stringResource(if (looked.isBlank()) R.string.own_dictionary_empty else R.string.own_dictionary_none),
         muted = true, size = 14, lines = Int.MAX_VALUE, mod = Modifier.padding(horizontal = 16.dp))
+    if(lessOften.isNotEmpty()){
+        Label(stringResource(R.string.suggestion_feedback_section),muted=true,size=14,mod=Modifier.padding(horizontal=16.dp).semantics{heading()})
+        Card{lessOften.sorted().forEachIndexed{i,one->
+            if(i>0)Rule()
+            Row(Modifier.fillMaxWidth().heightIn(min=52.dp).padding(start=16.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
+                Label(one,lines=2,mod=Modifier.weight(1f))
+                Action(stringResource(R.string.suggestion_feedback_restore)){LessOften.change(context,one,false);lessOften=LessOften.all(context)}
+            }
+        }}
+    }
     if (refused.isNotEmpty()) {
         Label(stringResource(R.string.own_unwanted), muted = true, size = 14, mod = Modifier.padding(horizontal = 16.dp).semantics { heading() })
         Card {

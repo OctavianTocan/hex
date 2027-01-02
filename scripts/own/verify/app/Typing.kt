@@ -78,7 +78,7 @@ internal class Typing(private val assets: File) {
     }
 
     inner class Run(private val way: Way, start: String, caret: Int, kind: Int = SENTENCES,
-                    private val options:Int=0,private val learning:(String,String)->Unit={_,_->},private val measured:()->Unit={},set: TypingPreferences.() -> Unit = {}) {
+                    private val options:Int=0,private val learning:(String,String)->Unit={_,_->},private val measured:()->Unit={},lessOftenWords:()->Set<String> = {emptySet()},set: TypingPreferences.() -> Unit = {}) {
         val field = Field(start, caret)
         private val ime = Ime(field)
         private val later = Later()
@@ -91,7 +91,7 @@ internal class Typing(private val assets: File) {
         private val selectedLayout=Spoken.matching(way.primary) ?: Spoken.English
         val engine = KeyboardEngine(InputConnectionTarget(ime), prefs, { selectedLayout }, { selectedLayout.takeIf{it.hasModel}?.layoutCode }, ::decoder, clock = { later.now }, main = later,
             secondLanguage = { way.second }, wholeSentence = { !way.plain }, learnWord=learning,
-            predictionSettings = { measured();error("Nothing is measured here") })
+            predictionSettings = { measured();error("Nothing is measured here") },lessOftenWords=lessOftenWords)
         /** Every text the field had so far, split at the cursor: what an undo may bring back. */
         private val had = arrayListOf(field.left to field.right)
         /** What the last key changed of a word that was there, as the text before that key. */

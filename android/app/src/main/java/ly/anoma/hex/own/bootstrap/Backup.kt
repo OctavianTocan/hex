@@ -108,7 +108,7 @@ internal object Backup {
         }
         android.os.Handler(android.os.Looper.getMainLooper()).post { Tonette.resetPlayers() }
         Models.choose(context, context.getSharedPreferences("own", Context.MODE_PRIVATE).getString("model", "").orEmpty())
-        Unwanted.reread()
+        Unwanted.reread(); LessOften.reread()
         all.optJSONObject("habits")?.let { habits ->
             Habits.replace(context, habits.keys().asSequence().filter(HABITS::matches).associateWith(habits::getString))
         }

@@ -75,6 +75,19 @@ internal class KeyboardDictionary(
         view()?.let { show(it, note) }
     }
 
+    /** An explicit reversible display preference, separate from the existing permanent blacklist. */
+    internal fun suggestLessOften(word:String){
+        if(!ime.engine.mayReduceSuggestions())return
+        val already=SuggestionFeedback.key(word) in ly.anoma.hex.own.LessOften.all(ime)
+        if(!ly.anoma.hex.own.LessOften.change(ime,word,true)){
+            android.widget.Toast.makeText(ime,R.string.suggestion_feedback_full,android.widget.Toast.LENGTH_SHORT).show();return
+        }
+        ime.engine.lessOftenChanged(word)
+        val note=StripNotice(ime.getString(if(already)R.string.suggestion_feedback_already else R.string.suggestion_feedback_done,word),ime.getString(R.string.keyboard_note_dismiss),
+            tap={ly.anoma.hex.own.LessOften.change(ime,word,false);ime.engine.lessOftenChanged(word)},dismiss={})
+        view()?.let{show(it,note)}
+    }
+
     /** The person asked for [word] in Android's personal dictionary, whatever Learn new words is set to. */
     internal fun addWord(word: String, language: String) = words.execute {
         if (!PersonalDictionary.add(ime, word, language)) main.post {
