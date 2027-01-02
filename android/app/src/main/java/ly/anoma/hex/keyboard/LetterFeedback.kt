@@ -209,6 +209,9 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
                 }
                 // ЙЦУКЕН's two letters without keys of their own, held as on iPhone Hex.
                 "ru" -> when (lower) { 'е' -> "её"; 'ь' -> "ьъ"; else -> null }
+                "uk" -> when(lower){ 'і' -> "ії"; 'г' -> "гґ"; else -> null }
+                "bg" -> if(lower=='и') "иѝ" else null
+                "mk", "sr" -> when(lower){ 'е' -> "еѐ"; 'и' -> "иѝ"; else -> null }
                 // iPhone Hex's Hungarian holds (KeyboardLanguage.swift), the same on QWERTZ and QWERTY: its own
                 // accent right after the base (ó ö ő on o, ú ü ű on u), then the neighbouring Latin ones. Its
                 // consonants hold nothing.

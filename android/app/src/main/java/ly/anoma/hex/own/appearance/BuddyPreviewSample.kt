@@ -36,6 +36,10 @@ internal object BuddyPreviewSample {
         Spoken.Indonesian -> listOf("Halo","sini","ya")
         Spoken.Malay -> listOf("Hai","sini","ya")
         Spoken.Filipino -> listOf("Kumusta","dito","oo")
+        Spoken.Ukrainian -> listOf("Привіт","тут","так")
+        Spoken.Bulgarian -> listOf("Здравей","тук","да")
+        Spoken.Macedonian -> listOf("Здраво","тука","да")
+        Spoken.Serbian -> listOf("Здраво","овде","да")
     }
     fun keys(language:Spoken,actualRows:List<String>):String {
         val sample=when(language){

@@ -1,0 +1,5 @@
+# Additional literal Cyrillic layouts (independent 1-key gap)
+
+Source facts: AOSP LatinIME primary `rows_east_slavic` and `rows_south_slavic`/`rows_bulgarian` resource definitions plus generated [KeyboardTextsTable.java](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/+/refs/heads/main/java/src/com/android/inputmethod/keyboard/internal/KeyboardTextsTable.java) exact blob `7dfb5328c3d45e81417f9095b8a377f76150bcdd` (Apache-2.0). H4X's own native rows, popup/editor/geometry and settings machinery are used. No GPL source/input data, external dictionary model, or automatic default change.
+
+Ukrainian 31 visible letters + ї/ґ holds = 33; Bulgarian 30 visible + rare ѝ hold; Macedonian 31 visible + stress-mark holds; Serbian 30 visible with ћ/ђ/џ and no Macedonian-only ѕ. These are native-literal typing layouts, not new correction/dictation models. Existing automatic language path still follows the prior pinned/available dictation mapping; the new options are explicit. Real case/held/native editor fixtures and ordinary package verification remain before any release.
