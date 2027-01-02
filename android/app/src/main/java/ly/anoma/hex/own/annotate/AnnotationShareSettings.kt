@@ -2,12 +2,14 @@ package ly.anoma.hex.own
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,13 +44,14 @@ import ly.anoma.hex.Toggle
             if(enrolled==false||showInvite){
                 OutlinedTextField(value=invite,onValueChange={invite=it.trim();failed=false},
                     label={Label(stringResource(R.string.annotate_invitation))},singleLine=true,
-                    visualTransformation=PasswordVisualTransformation(),enabled=!enrolling,
+                    visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password,autoCorrectEnabled=false),enabled=!enrolling,
                     modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp))
                 if(enrolling)Entry(stringResource(R.string.annotate_enrolling),value="")
                 else if(invite.matches(Regex("[A-Za-z0-9_-]{43}")))Action(stringResource(R.string.annotate_enroll)){
                     scope.launch{
                         enrolling=true
-                        val ok=withContext(Dispatchers.IO){runCatching{AnnotationCredential.enroll(context,invite)}.getOrDefault(false)}
+                        val code=invite
+                        val ok=withContext(Dispatchers.IO){runCatching{AnnotationCredential.enroll(context,code)}.getOrDefault(false)}
                         enrolled=withContext(Dispatchers.IO){AnnotationCredential.enrolled(context)}
                         enrolling=false;failed=!ok
                         if(ok){invite="";showInvite=false}

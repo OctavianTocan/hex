@@ -47,7 +47,7 @@ checks=[
     'AnnotationCredential.enrolled(app)' in share and 'AnnotationChunkUpload.upload(archive,exact,bearer,::wanted' in share,
     'AndroidKeyStore' in credential and 'context.noBackupFilesDir' in credential and 'AES/GCM/NoPadding' in credential,
     'write(context,local)' in credential and 'copy(enrolled=true)' in credential,
-    'PasswordVisualTransformation()' in settings and 'rememberSaveable' not in settings,
+    'PasswordVisualTransformation()' in settings and 'KeyboardType.Password,autoCorrectEnabled=false' in settings and 'rememberSaveable' not in settings,
     'await actualPart(bucket,key,length,digest)' in worker and 'etagMatches:before.etag' in worker,
     'expiresAt:at+DAY' in worker and 'pointer.row.expiresAt<=clock()' in worker and 'clock()>=s.expiresAt' in worker,
     'await bucket.head(stateKey(id))' in worker and 'maintenance/orphan-cursor' in worker,
