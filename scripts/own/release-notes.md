@@ -1,2 +1,2 @@
-after: 29980893
-- New: explicit Japanese basic romaji → kana keyboard with its visible conversion key, ABC mode, katakana/voicing, and the existing small built-in kanji list. Corrects common double-n, trailing-n, apostrophe and small-kana inputs; no ranked Japanese dictionary or glide model yet.
+after: 29980909
+- New: optional photo readability in Appearance → Background. Keeps the selected photo and saved fade, automatically adds only the required theme veil/key opacity for readable text, with the same live keyboard and preview behavior. Local once-per-photo analysis; no new photo permission or network.
