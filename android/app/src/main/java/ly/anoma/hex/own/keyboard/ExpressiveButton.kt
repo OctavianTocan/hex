@@ -76,7 +76,7 @@ internal fun expressiveButton(context: Context, words: String, main: Boolean, ic
         val normal=dp(16)
         val room=if(View.MeasureSpec.getMode(widthMeasureSpec)==View.MeasureSpec.UNSPECIFIED)Int.MAX_VALUE else View.MeasureSpec.getSize(widthMeasureSpec)
         fun pad(high:Int){
-            val spacing=ConcentricPill.labeled((high-2*inset).coerceAtLeast(0),mark,normal,room,
+            val spacing=ConcentricPill.labeled((high-2*inset).coerceIn(0,room),mark,normal,room,
                 compoundDrawablePadding+minOf(paint.measureText(text.toString()).roundToInt(),room/2))
             if(paddingStart!=spacing.leading||paddingEnd!=spacing.trailing)setPaddingRelative(spacing.leading,dp(4),spacing.trailing,dp(4))
         }

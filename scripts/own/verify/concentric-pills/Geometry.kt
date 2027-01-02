@@ -61,8 +61,8 @@ fun main(args:Array<String>){
                 val text=if(trailing)limited.leading else limited.trailing
                 check(icon>=0&&text>=0&&icon+mark+text<=w)
                 check(text<=ConcentricPill.textPx(h,px(12)))
-                if(w>=mark+ConcentricPill.markPx(h,mark))check(icon==ConcentricPill.markPx(h,mark))
-                if(w>=mark+icon+room)check(text+icon+mark+room<=w)
+                if(w>=mark+room+ConcentricPill.markPx(h,mark))check(icon==ConcentricPill.markPx(h,mark))
+                if(w>=mark+room)check(text+icon+mark+room<=w)
                 constrained++
             }
         }

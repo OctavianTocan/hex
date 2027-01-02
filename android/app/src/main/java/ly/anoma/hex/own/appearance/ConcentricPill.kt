@@ -21,13 +21,16 @@ internal object ConcentricPill {
 
     /** Logical leading/trailing spacing; call with the direction-aware layout
      * API. A tight fixed-width cell sacrifices optional optical *text* cushion
-     * first; a cell narrower than the glyph plus that inset cannot keep
-     * its centre, but must not add padding beyond the available bounds. */
+     * first; if a narrow or enlarged-text cell cannot fit the mark, its
+     * ideal inset and the caller's minimum text room, also let the mark
+     * approach the edge. Never squeeze the label just to satisfy an
+     * impossible horizontal capsule or allow padding to exceed the cell. */
     data class Insets(val leading: Int, val trailing: Int)
     fun labeled(height: Int, mark: Int, normal: Int, room: Int = Int.MAX_VALUE, textRoom: Int = 0,
                 trailingMark: Boolean = false): Insets {
-        val icon = minOf(markPx(height, mark), (room - mark).coerceAtLeast(0))
-        val spare = (room.toLong() - mark - textRoom - icon).coerceAtLeast(0L)
+        val available = (room.toLong() - mark - textRoom).coerceAtLeast(0L)
+        val icon = minOf(markPx(height, mark).toLong(), available).toInt()
+        val spare = (available - icon).coerceAtLeast(0L)
         val text = minOf(textPx(height, normal).toLong(), spare).toInt()
         return if (trailingMark) Insets(text, icon) else Insets(icon, text)
     }
