@@ -148,17 +148,8 @@ internal class Sentence(private val context: Context, private val net: SentenceN
         return best(now, SHOWN, (range ushr 32).toInt() until minOf(range.toInt(), now.size)) { model.length(it) > prefix }
     }
 
-    private inline fun best(chances: FloatArray, most: Int, among: IntRange, fits: (Int) -> Boolean = { true }): List<Int> {
-        val best = ArrayList<Int>(most + 1)
-        for (word in among) {
-            val chance = chances[word]
-            if (chance == 0f || best.size == most && chance <= chances[best.last()] || !fits(word)) continue
-            val at = best.indexOfFirst { chances[it] < chance }
-            best.add(if (at < 0) best.size else at, word)
-            if (best.size > most) best.removeAt(most)
-        }
-        return best
-    }
+    private inline fun best(chances: FloatArray, most: Int, among: IntRange, fits: (Int) -> Boolean = { true }): List<Int> =
+        SentencePreparation.best(chances,most,among,fits)
 
     /** [text] now stands before the cursor and [previous] is its last word. [ready] is called, on another thread, once what
      * comes next is known, unless it already was or the text went on meanwhile. */
@@ -256,10 +247,8 @@ internal class Sentence(private val context: Context, private val net: SentenceN
 
     /** How likely each of the typing model's words is by the net, from the words of the sentence so far. */
     private fun quick(net: SentenceNet, text: String): FloatArray? {
-        val said = WORD.findAll(text.substring(text.indexOfLast { it in ".!?\n" } + 1)).map { it.value.replace('’', '\'') }
-            .toList().takeLast(SentenceNet.REACH)
-        if (said.isEmpty()) return null
-        val chances = net.next(IntArray(said.size) { numbers[said[it]] ?: numbers[said[it].lowercase()] ?: -1 })
+        val said = SentencePreparation.lastIds(text,numbers,WORD.toPattern()) ?: return null
+        val chances = net.next(said)
         val byWord = FloatArray(model.words)
         for (i in chances.indices) if (known[i] >= 0) byWord[known[i]] += chances[i]
         return byWord
