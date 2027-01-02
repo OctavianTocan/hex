@@ -39,7 +39,7 @@ class AnywhereDictationService:Service(){
         if(!running)return
         val locked=getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true
         val protected=AnywhereLink.focused?.anywhereProtected()==true
-        if(protected||PrivateTyping.on(this)){outcome?.finish(DictationOutcome.End.Protected);outcome=null;capture.retireOutcome()}
+        if(protected||PrivateTyping.on(this@AnywhereDictationService)){outcome?.finish(DictationOutcome.End.Protected);outcome=null;capture.retireOutcome()}
         if(phase==SpeechPhase.Opening||phase==SpeechPhase.Listening){
             if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||!visible(this@AnywhereDictationService)||protected){fail(R.string.anywhere_dictation_stopped);return}
             // Losing the overlay or closing the launcher ends the microphone, but a completed take

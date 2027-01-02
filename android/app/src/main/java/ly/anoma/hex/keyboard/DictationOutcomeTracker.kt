@@ -71,11 +71,17 @@ internal class DictationOutcomeTracker(private val target: KeyboardTextTarget,pr
         }
         val delta=OutcomeWords.compare(t.text,candidates)
         if(delta==null){t.missed++;return}
+        // With neither anchor, replacing the whole visible draft between samples is indistinguishable
+        // from the host sending/reusing it. Do not invent a full-word edit when the original has no witness.
+        if(t.left.isEmpty()&&t.right.isEmpty()&&candidates.isNotEmpty()&&delta.retained==0L&&
+            OutcomeWords.count(t.text)>0L&&delta.removed+delta.replaced>0L){
+            t.missed++;finish(DictationOutcome.End.Partial);return
+        }
         t.emptied=candidates.isEmpty()
         if(delta.textChanged>0&&t.firstChange<0)t.firstChange=elapsed
         t.maxChanged=maxOf(t.maxChanged,delta.removed+delta.replaced)
         t.last=delta;t.lastAt=elapsed
-        if(elapsed>=WINDOW_MS)finish(if(t.missed==0L)DictationOutcome.End.Observed else DictationOutcome.End.Partial)
+        if(t.emptied||elapsed>=WINDOW_MS)finish(if(t.missed==0L)DictationOutcome.End.Observed else DictationOutcome.End.Partial)
     }
     /** A delete request is not counted. Only a subsequent actual readback can report removed words. */
     fun deleteRequested(){take?.let{it.deleteRequestAt=(now()-it.at).coerceAtLeast(0)}}
