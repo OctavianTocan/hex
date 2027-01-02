@@ -9,7 +9,7 @@ internal class DictationOutcomeTracker(private val target: KeyboardTextTarget,pr
     private val eligible:()->Boolean) {
     companion object { const val WINDOW_MS=20_000L;const val CHECK_MS=1_000L;private const val ANCHOR=32 }
     private data class Take(val event:SpeechOutcomeMetrics,val owner:Any,val text:String,val left:String,val right:String,val at:Long,val reach:Int,
-        var last:OutcomeWords.Change?=null,var lastAt:Long=0,var checks:Long=0,var missed:Long=0,var emptied:Boolean=false,
+        var last:OutcomeWords.Change?=null,var lastAt:Long=0,var lastAttempt:Long=0,var checks:Long=0,var missed:Long=0,var emptied:Boolean=false,
         var firstChange:Long=-1,var maxChanged:Long=0,var deleteRequestAt:Long=-1,var verifiedUndo:Boolean=false)
     private var take:Take?=null
     val watching get()=take!=null
@@ -55,8 +55,9 @@ internal class DictationOutcomeTracker(private val target: KeyboardTextTarget,pr
         if(t.owner!==target.connectionToken){finish(SpeechOutcomeMetrics.End.Partial);return}
         if(elapsed>WINDOW_MS){finish(if(t.lastAt>=WINDOW_MS-CHECK_MS&&t.missed==0L)SpeechOutcomeMetrics.End.Observed else SpeechOutcomeMetrics.End.Partial);return}
         if(caret<0||caret!=end){t.missed++;return}
-        // Probe at most one sample per ~100ms, not every rapid key/touch callback.
-        if(elapsed<t.lastAt+250&&!explicitDelete)return
+        // Bound even failed read attempts: do not make a synchronous editor call on each fast key.
+        if(elapsed<t.lastAttempt+250&&!explicitDelete)return
+        t.lastAttempt=elapsed
         val view=target.dictationOutcomeWindow(t.owner,caret,t.reach)
         if(t.owner!==target.connectionToken||!eligible()){discard();return}
         t.checks++

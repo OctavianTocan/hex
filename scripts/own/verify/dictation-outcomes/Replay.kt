@@ -54,7 +54,7 @@ object DictationOutcomeReplay {
         var cases=0
         reset();Draft().run{
             start();change("uno cuatro",1000);end()
-            check(events("terminal Observed")==1L)
+            check(events("terminal Observed")==1L){"SDK $sdk numeric trace: ${rows()}"}
             check(count("Commit_committedWords")==3L&&count("Observed_afterRemovedWords")==1L&&count("Observed_afterReplacedWords")==1L&&count("Observed_afterRetainedWords")==1L)
             check(count("Observed_fullWindow")==1L)
         };cases++
