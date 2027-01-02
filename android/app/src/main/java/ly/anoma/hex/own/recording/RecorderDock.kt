@@ -118,7 +118,13 @@ internal class RecorderDock(context: Context, private val title: Int, private va
             else->natural
         }
         val visibleHeight=(high-(if(expanded)0 else 2*dp(7))).coerceAtLeast(0)
-        val inset=ConcentricPill.markPx(visibleHeight,dot.layoutParams.width)
+        // The existing timer can be wider with system font scaling or a
+        // translated pause status. Give its available text room priority over
+        // an ideal marker inset in a small user-selected dock.
+        val room=if(View.MeasureSpec.getMode(widthMeasureSpec)==View.MeasureSpec.UNSPECIFIED)Int.MAX_VALUE else
+            (View.MeasureSpec.getSize(widthMeasureSpec)-(if(expanded)3 else 1)*dp(48)-dp(4)).coerceAtLeast(0)
+        val timeRoom=kotlin.math.ceil(time.paint.measureText(time.text.toString()).toDouble()).toInt()+dp(6)
+        val inset=ConcentricPill.labeled(visibleHeight,dot.layoutParams.width,0,room,timeRoom).leading
         if(paddingStart!=inset)setPaddingRelative(inset,dp(3),dp(4),dp(3))
         super.onMeasure(widthMeasureSpec,heightMeasureSpec)
     }
