@@ -1,3 +1,2 @@
-after: 29980937
-- Better: dictionary refresh avoids filtering public names through the same language model twice, preserving your private dictionary and spell-check results.
-- New: dictionary loading in local analytics and Stats now separates worker wait, personal/import/name setup, vocabulary index retrieval and final bookkeeping. Reports actual pack index reuse by language without recording any dictionary entries.
+after: 29980953
+- Better: built-in next-word context preparation retains only the words the existing model needs, and ranked shortlists use bounded scratch. Exact prediction scores, ordering and existing model choices stay the same.
