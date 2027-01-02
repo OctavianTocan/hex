@@ -114,7 +114,7 @@ object DictationOutcomeReplay {
         for(sdk in listOf(29,36))for(protected in listOf(false,true)){
             Build.VERSION.SDK_INT=sdk;reset(false)
             val field=Field("",0);val ime=Ime(field);val time=Later()
-            val engine=KeyboardEngine(InputConnectionTarget(ime),TypingPreferences(Memory()).also{it.autocorrect=false},
+            val engine=KeyboardEngine(InputConnectionTarget(ime),TypingPreferences(Memory()).also{it.autocorrect=false;it.autoCapitalize=false},
                 {Spoken.Spanish},{"es"},{decoder},clock={time.now},main=time,
                 predictionSettings={error("The fixture does not request prediction settings.")})
             engine.startInput(EditorInfo().apply{inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -154,7 +154,7 @@ object DictationOutcomeReplay {
             val exported=TypingStats.Snapshot(day,day,data).export()
             for(text in listOf(phrase,"Antes","Después","unrelated field","Other field","synthetic.editor"))check(!exported.contains(text))
             println("Production compiled InputConnectionTarget + outcome tracker: $tests actual readback/ambiguity/timeout/consent cases, API29 and API36 host adapters")
-            println("Production KeyboardEngine + editor exchange: $engine eligible/protected actual insert and verified undo cases, existing ES model")
+            println("Production KeyboardEngine + editor exchange: $engine eligible/protected actual insert and verified undo cases, existing ES model; auto-capitalization disabled only in host fixture")
             println("Actual stats-only aggregate stage/terminal fields, fixed numeric export, no duplicated terminal, no editor or word content. Recording-segment event serializer only; Android services/IPC/audio/SQLite not executed.")
         }catch(failure:Throwable){failure.printStackTrace();kotlin.system.exitProcess(1)}finally{Build.VERSION.SDK_INT=original}
         kotlin.system.exitProcess(0)
