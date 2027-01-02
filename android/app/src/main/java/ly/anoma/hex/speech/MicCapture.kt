@@ -128,10 +128,20 @@ internal class MicCapture(
                     ticket.measurement?.event("model prepare complete",mapOf("prepareQueueMs" to (ticket.prepareStartedAt-ticket.prepareQueuedAt)/1_000_000L,
                         "prepareWorkMs" to (ticket.preparedAt-ticket.prepareStartedAt)/1_000_000L,"ready" to if(ticket.prepareLoaded)1L else 0L)) }
             } catch (error: ly.anoma.hex.own.SpeechUnavailable) {
+                if(ticket.cancelled)return@execute
+                val failure=(recognizer as? LocalSpeech)?.memoryFailure(error,ticket.recognitionOptions)
+                val retry=failure!=null&&ticket.memoryRetry.defer(failure)
                 ticket.unavailable = error.reason
-                ticket.measurement?.stopped(SpeechMeasurement.Stop.ModelUnavailable)
                 ticket.measurement?.event("model prepare failed")
-                ticket.signal.stop()
+                if(retry){
+                    // Keep the original user-started recording. The same serial worker
+                    // may retry this exact pin once after Stop, not while the user speaks.
+                    main.post{if(active===ticket&&!ticket.cancelled&&!ticket.finish)
+                        publish(current(),context.getString(ly.anoma.hex.R.string.voice_memory_retry_on_finish))}
+                }else{
+                    ticket.measurement?.stopped(SpeechMeasurement.Stop.ModelUnavailable)
+                    ticket.signal.stop()
+                }
             } catch (_: Throwable) {
                 if (ticket.options.modelId.isNotEmpty()) {
                     val model = ly.anoma.hex.own.Models.pinned(context,ticket.options)
@@ -268,6 +278,7 @@ internal class MicCapture(
     /** A dictation ends: recording stopped with nothing to transcribe, or its text is ready. */
     private fun complete(ticket: CaptureTicket, note: String? = null, text: String? = null, heard: String? = null,
                          written: SpeechOptions? = null, failed: Boolean = false) = main.post {
+        ticket.memoryRetry.close()
         ticket.releaseMemoryLease()
         if (active === ticket) active = null
         if (ticket.cancelled || ticket.done) return@post
@@ -379,11 +390,18 @@ internal class MicCapture(
             ticket.workerAt = System.nanoTime()
             try {
                 if (ticket.cancelled) return@execute
-                // Stop can beat a slow model load. This worker is ordered after
-                // prepare, so a failed pin must not be retried or silently lost.
-                ticket.unavailable?.let {
-                    complete(ticket,it,failed = true)
-                    return@execute
+                // Stop may beat preload. Only a proven memory failure of the original
+                // pin can keep this exact PCM for one final, worker-owned attempt.
+                ticket.unavailable?.let {reason->
+                    val local=recognizer as? LocalSpeech
+                    val recovered=local!=null&&ticket.memoryRetry.resume(ticket.options.modelId,{!ticket.cancelled}){failure->
+                        local.prepareAfterPressure(ticket.recognitionOptions,failure){!ticket.cancelled}
+                    }
+                    if(!recovered){
+                        if(!ticket.cancelled)complete(ticket,reason,failed = true)
+                        return@execute
+                    }
+                    ticket.unavailable=null
                 }
                 val ready = decoder.finalResult(ticket, pcm, window) ?: return@execute
                 deliver(ticket, ready, note)
@@ -548,7 +566,7 @@ internal class MicCapture(
             ticket.stoppedAt = System.nanoTime()
             ticket.measurement?.event("microphone closed",mapOf("recordedMs" to count.toLong()/16L))
             if (ticket.cancelled) return
-            ticket.unavailable?.let { complete(ticket,it,failed = true); return }
+            ticket.unavailable?.let { if(!ticket.memoryRetry.pending){complete(ticket,it,failed = true); return} }
             val edges = monitor.edges
             val window = FinishWindow.final(edges.first, edges.last, count)
             ticket.finalWindow = window

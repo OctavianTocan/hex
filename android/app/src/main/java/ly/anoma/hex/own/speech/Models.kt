@@ -105,4 +105,5 @@ internal object Models {
     }
 }
 
-internal class SpeechUnavailable(val reason: String,val allocation:Boolean=false,val pressure:Boolean=false) : IllegalStateException(reason)
+internal class SpeechUnavailable(val reason: String,val allocation:Boolean=false,val pressure:Boolean=false,
+                                 val canRetryMemory:Boolean=allocation||pressure) : IllegalStateException(reason)

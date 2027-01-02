@@ -17,6 +17,7 @@ internal class CaptureDecoder(
 ) {
     /** Called on the recording thread only when no final decode is in progress. */
     fun considerPreview(ticket: CaptureTicket, pcm: ShortArray, count: Int, edges: SpeechEdges, now: Long, rate: Int) {
+        if(ticket.unavailable!=null)return
         val ready = if (now >= ticket.nextPreparation && ticket.command == null)
             FinishWindow.prepare(edges.first, edges.last, count, ticket.attemptedEnd) else null
         if (ready != null) {
@@ -193,8 +194,13 @@ internal class CaptureDecoder(
     /** A long dictation is read a minute or less at a time, parted where it was quietest, so it needs no more memory than a
      * short one and no word is cut. */
     private fun decode(ticket: CaptureTicket, pcm: ShortArray, count: Int): Heard {
+        // The recovered take has already spent its single final model-load attempt.
+        // Decode all parts using that exact held handle; no second reload or pin substitution.
+        fun read(audio:ShortArray,size:Int)=if(ticket.memoryRetry.recovered&&recognizer is LocalSpeech)
+            recognizer.decodeHeld(audio,size,ticket.recognitionOptions,ticket.job)
+            else recognizer.decode(audio,size,ticket.recognitionOptions,ticket.job)
         val limit = ticket.partLimit
-        if (count <= limit) return recognizer.decode(pcm, count, ticket.recognitionOptions, ticket.job)
+        if (count <= limit) return read(pcm,count)
         val texts = ArrayList<String>()
         var first: Heard? = null; var from = 0
         while (from < count && !ticket.cancelled) {
@@ -202,7 +208,7 @@ internal class CaptureDecoder(
             if (count - from > limit) to = quietest(pcm, from + limit * 2 / 3, minOf(from + limit,count - SHORTEST))
             // The rest may be too short to be read alone: silence fills it up.
             val part = pcm.copyOfRange(from, to).let { if (it.size < SHORTEST) it.copyOf(SHORTEST) else it }
-            val heard = recognizer.decode(part, part.size, ticket.recognitionOptions, ticket.job)
+            val heard = read(part,part.size)
             // Do not publish a prefix as a complete recording on a failed part.
             val text = heard.text ?: return heard
             if (first == null) first = heard

@@ -47,11 +47,26 @@ internal class LocalSpeech(private val app: Context) : Recognizer {
     fun prepare(options:SpeechOptions,current:()->Boolean):Boolean {
         if(!current())return false
         ly.anoma.hex.own.NativeFeatures.speechProblem(app,options)?.let{throw ly.anoma.hex.own.SpeechUnavailable(it)}
-        return if (options.modelId.isEmpty()) SpeechModel.prepare(app,engineFor(options),options.measurement?.memoryConsent(),current) else SpeechModel.prepareOwn(app,options,current)
+        return if (options.modelId.isEmpty()) SpeechModel.prepare(app,engineFor(options),options.measurement?.memoryConsent(),current) else SpeechModel.prepareOwn(app,options,current=current)
     }
-    override fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Heard {
+    fun memoryFailure(error:ly.anoma.hex.own.SpeechUnavailable,options:SpeechOptions):PinnedMemoryRetry.Failure? {
+        if(!error.canRetryMemory||options.modelId.isEmpty())return null
+        val model=Models.pinned(app,options)?:return null
+        val observed=ModelMemory.snapshot(app)
+        if(observed.total<=OwnSpeech.needs(model))return null
+        return PinnedMemoryRetry.Failure(options.modelId,error,observed.available)
+    }
+    fun prepareAfterPressure(options:SpeechOptions,failure:PinnedMemoryRetry.Failure,current:()->Boolean):Boolean {
+        check(options.modelId.isNotEmpty()&&options.modelId==failure.model)
         ly.anoma.hex.own.NativeFeatures.speechProblem(app,options)?.let{throw ly.anoma.hex.own.SpeechUnavailable(it)}
-        val decoded = SpeechModel.decode(app, pcm, count, options, job)
+        return SpeechModel.prepareOwn(app,options,retry=failure,current=current)
+    }
+    override fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Heard =
+        decode(pcm,count,options,job,false)
+    fun decodeHeld(pcm:ShortArray,count:Int,options:SpeechOptions,job:Long)=decode(pcm,count,options,job,true)
+    private fun decode(pcm:ShortArray,count:Int,options:SpeechOptions,job:Long,mustHoldPin:Boolean):Heard {
+        ly.anoma.hex.own.NativeFeatures.speechProblem(app,options)?.let{throw ly.anoma.hex.own.SpeechUnavailable(it)}
+        val decoded = SpeechModel.decode(app, pcm, count, options, job,mustHoldPin)
         return Heard(decoded.text, if (decoded.lowMemory && lowMemoryNoteDue()) LOW_MEMORY_NOTE else null,
             decoded.choice?.takeIf { it.candidates.size > 1 }?.language
                 // The other models write several languages but don't say which they heard: the words do.
@@ -81,7 +96,15 @@ internal object SpeechModel {
     private const val KEEP_MS = 120_000L
     private val timer = Executors.newSingleThreadScheduledExecutor { Thread(it, "Hex speech model").apply { isDaemon = true } }
     private val captures=ModelWork()
-    fun protectCapture()=captures.enter()
+    private val retirement=SpeechRetirement()
+    fun protectCapture():AutoCloseable {
+        val lease=captures.enter()
+        val ended=java.util.concurrent.atomic.AtomicBoolean(false)
+        return AutoCloseable{if(ended.compareAndSet(false,true)){
+            lease.close()
+            if(retirement.deferred&&!captures.hasUsers())timer.execute(::drainDeferred)
+        }}
+    }
     fun requestIdleReclaim(deadline:Long,wanted:()->Boolean)=if(AnnotateLink.memoryCaptureActive)null else captures.request(timer,deadline,wanted=wanted){
         synchronized(this){
             // A different worker could have held this monitor until the deadline.
@@ -92,6 +115,7 @@ internal object SpeechModel {
         }
     }
     private var pending: ScheduledFuture<*>? = null
+    private var idleEpoch=0L
     private var handle = 0L
     /** The loaded model: the downloaded file's path, "" for the bundled one, null for none. */
     private var loaded: String? = null
@@ -188,12 +212,12 @@ internal object SpeechModel {
     /** The last decodes stopped by [abort], the keyboard's and the speech service's: their empty results say nothing about the model. */
     private val abandoned = ConcurrentLinkedDeque<Long>()
 
-    @Synchronized fun decode(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Decoded {
+    @Synchronized fun decode(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long,mustHoldPin:Boolean=false): Decoded {
         val before = opened
         decodeAt = 0L; decodeCpu = -1L; whisperRan = false; bloodLanguage = null; modelUsed = ""
         // Only Automatic can retry through a different engine. A pin stays
         // fixed even if the user changes Settings while this take queues.
-        val decoded = if (options.modelId.isNotEmpty()) decodeOwn(app,pcm,count,options,job)
+        val decoded = if (options.modelId.isNotEmpty()) decodeOwn(app,pcm,count,options,job,mustHoldPin)
             else transcribe(engineFor(options), pcm, count, { job in abandoned },
             english = { audio, n -> openEnglish(app,options.measurement?.memoryConsent()){job !in abandoned} ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
             standard = { audio, n -> decodeOnBlood(app, audio, n, options, job) ?: if (job in abandoned) null else
@@ -224,20 +248,30 @@ internal object SpeechModel {
         Models.pinned(app,options) ?: throw ly.anoma.hex.own.SpeechUnavailable(
             app.getString(ly.anoma.hex.R.string.voice_missing_choice))
 
-    @Synchronized fun prepareOwn(app: Context, options: SpeechOptions,current:()->Boolean={true}): Boolean {
+    @Synchronized fun prepareOwn(app: Context, options: SpeechOptions,retry:PinnedMemoryRetry.Failure?=null,current:()->Boolean={true}): Boolean {
         if(!current())return false
         val model = requireModel(app,options)
+        check(retry==null||retry.model==model.id)
         val loads = !OwnSpeech.holds(model)
         if (loads) {
-            release()
+            val freedOwn=release()
             val required=OwnSpeech.needs(model)
             val consent=options.measurement?.memoryConsent()
-            if(!ModelMemory.room(app,ModelMemory.Kind.Speech,required,current=current,consent=consent)){if(!current())return false;OwnSpeech.requireRoom(app,model)}
+            // A final attempt after an explicit allocator refusal needs real evidence, not
+            // merely the same nominal headroom that previously failed.
+            val force=retry?.needsImprovement(ModelMemory.snapshot(app),required)==true
+            if(!ModelMemory.room(app,ModelMemory.Kind.Speech,required,force=force,current=current,consent=consent,settleOwn=freedOwn||force)){
+                if(!current())return false
+                if(force)throw checkNotNull(retry).error
+                OwnSpeech.requireRoom(app,model)
+            }
             if(!current())return false
+            OwnSpeech.requireRoom(app,model)
             fun loadExact()=OwnSpeech.open(app,model,threads)
             val loaded=try{loadExact()}catch(error:ly.anoma.hex.own.SpeechUnavailable){
-                if((!error.allocation&&!error.pressure)||!ModelMemory.room(app,ModelMemory.Kind.Speech,required,force=true,current=current,consent=consent))throw error
+                if(retry!=null||!error.canRetryMemory||!ModelMemory.room(app,ModelMemory.Kind.Speech,required,force=true,current=current,consent=consent,settleOwn=true))throw error
                 if(!current())return false
+                OwnSpeech.requireRoom(app,model)
                 loadExact()
             }
             if(!loaded)throw ly.anoma.hex.own.SpeechUnavailable(app.getString(ly.anoma.hex.R.string.voice_load_error,model.name))
@@ -247,15 +281,18 @@ internal object SpeechModel {
         return loads
     }
 
-    private fun decodeOwn(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Decoded {
+    private fun decodeOwn(app: Context, pcm: ShortArray, count: Int, options: SpeechOptions, job: Long,mustHoldPin:Boolean): Decoded {
         val model = requireModel(app,options)
-        prepareOwn(app,options){job !in abandoned}
+        if(mustHoldPin){
+            if(!OwnSpeech.holds(model)&&job !in abandoned)throw ly.anoma.hex.own.SpeechUnavailable(
+                app.getString(ly.anoma.hex.R.string.voice_load_error,model.name))
+        }else prepareOwn(app,options){job !in abandoned}
         if (job in abandoned) return Decoded(null)
         decodeStarts()
         fun heard() = OwnSpeech.decode(app,pcm,count,model.language(options),model.among(options),options.recognitionHints,job)
         modelUsed = OwnSpeech.name(app,model)
         var text = heard()
-        if(text==null&&job !in abandoned&&OwnSpeech.otherwise(app,model)){prepareOwn(app,options){job !in abandoned};if(job in abandoned)return Decoded(null);modelUsed=OwnSpeech.name(app,model);text=heard()}
+        if(!mustHoldPin&&text==null&&job !in abandoned&&OwnSpeech.otherwise(app,model)){prepareOwn(app,options){job !in abandoned};if(job in abandoned)return Decoded(null);modelUsed=OwnSpeech.name(app,model);text=heard()}
         if (text == null && job !in abandoned) throw ly.anoma.hex.own.SpeechUnavailable(
             app.getString(ly.anoma.hex.R.string.voice_decode_error,model.name))
         bloodLanguage = text?.language
@@ -396,17 +433,31 @@ internal object SpeechModel {
     fun abort(job: Long) { abandoned.add(job); if (abandoned.size > 16) abandoned.poll(); if (whisperUsed) Whisper.abort(job); OwnSpeech.abort(job); if (bloodUsed) Ears.abort(job); if (englishUsed) Parakeet.abort(job) }
 
     /** Frees the model off the caller's thread (it may wait for a dictation in progress). */
-    fun releaseSoon() { timer.execute(::release) }
-    /** The same, done when this returns: a language model needs the memory (own/writing/Rewriter.kt). */
-    fun releaseNow() = release()
+    fun releaseSoon() { timer.execute(::releaseIdle) }
+    /** Explicit handoff by the recording worker. An annotation may release its own failed
+     * session, but not another active or queued dictation's session. */
+    @Synchronized fun releaseNow() {
+        if(retirement.request(captures.hasUsers()))release()else recheckIdle()
+    }
+    @Synchronized private fun releaseIdle(){
+        if(retirement.request(captures.hasUsers()||AnnotateLink.memoryCaptureActive))release()else recheckIdle()
+    }
+    @Synchronized private fun drainDeferred(){if(retirement.deferred)releaseIdle()}
+    private fun scheduleIdle(delay:Long){
+        pending?.cancel(false)
+        val epoch=++idleEpoch
+        pending=timer.schedule({synchronized(this){if(epoch==idleEpoch)releaseIdle()}},delay,TimeUnit.MILLISECONDS)
+    }
+    private fun recheckIdle()=scheduleIdle(5_000L)
 
     /** @cc: After the idle timer or an explicit handoff, drop the model first; return free native
      * pages to Android once. No purge on individual decodes or no-op release notifications. */
-    @Synchronized private fun release() {
-        pending?.cancel(false); pending = null
+    @Synchronized private fun release():Boolean {
+        pending?.cancel(false); pending = null;idleEpoch++;retirement.released()
         val hadModel = handle != 0L || english != 0L || blood != 0L || OwnSpeech.isLoaded
         unload(); freeEnglish()
         if (hadModel) purgeUnusedPages()
+        return hadModel
     }
 
     private fun purgeUnusedPages() {
@@ -538,8 +589,7 @@ internal object SpeechModel {
     }
 
     private fun keep() {
-        pending?.cancel(false)
-        pending = timer.schedule(::release, KEEP_MS, TimeUnit.MILLISECONDS)
+        scheduleIdle(if(retirement.deferred)5_000L else KEEP_MS)
     }
 }
 
