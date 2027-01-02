@@ -119,6 +119,11 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 |---|---|---|---|
 | `suggestions.swear_words` | `true` or `false` | `false` |  |
 | `suggestions.expanded_chooser` | `true` or `false` | `false` |  |
+| `suggestions.text_size` | 80 to 160 percent | `100` | Height is capped to the existing strip |
+| `suggestions.text_spacing` | 4 to 16 dp | `10` | Padding on each side |
+| `suggestions.long_words` | `"shrink"`, `"narrow_then_shrink"`, `"shrink_then_narrow"`, `"narrow"`, `"cut_off"` | `"shrink"` |  |
+| `suggestions.smallest_text` | 50 to 100 percent | `75` | Used by modes that shrink text |
+| `suggestions.narrowest_letters` | 50 to 100 percent | `70` | Used by modes that narrow text |
 | `suggestions.emoji` | `true` or `false` | `true` |  |
 | `suggestions.emoji_search` | `true` or `false` | `true` |  |
 | `suggestions.emoji_favourites` | `true` or `false` | `false` |  |

@@ -375,4 +375,19 @@
     <string name="expanded_suggestions_detail">Muestra una flecha junto a las sugerencias para elegir entre más palabras. Las tres sugerencias habituales no cambian.</string>
     <string name="expanded_suggestions_empty">No hay más sugerencias</string>
     <string name="expanded_suggestions_back">Volver al teclado</string>
+    <string name="strip_typography">Texto de las sugerencias</string>
+    <string name="strip_typography_note">Elige el tamaño del texto, el espacio alrededor de cada palabra y cómo se ajustan las palabras largas. Los tamaños mayores respetan la altura de la barra. La vista previa usa la fuente de tu teclado.</string>
+    <string name="strip_text_size">Tamaño del texto</string>
+    <string name="strip_text_spacing">Espacio a cada lado</string>
+    <string name="strip_long_words">Palabras largas</string>
+    <string name="strip_fit_shrink">Reducir tamaño</string>
+    <string name="strip_fit_narrow_shrink">Estrechar y luego reducir</string>
+    <string name="strip_fit_shrink_narrow">Reducir y luego estrechar</string>
+    <string name="strip_fit_narrow">Solo estrechar</string>
+    <string name="strip_fit_cutoff">Truncar</string>
+    <string name="strip_smallest_text">Tamaño mínimo del texto</string>
+    <string name="strip_narrowest_letters">Anchura mínima de las letras</string>
+    <string name="strip_shrink_required">Elige un modo que reduzca el tamaño del texto para usar este ajuste.</string>
+    <string name="strip_narrow_required">Elige un modo que estreche las letras para usar este ajuste.</string>
+    <string name="strip_typography_preview">Vista previa del texto: %1$s</string>
 </resources>

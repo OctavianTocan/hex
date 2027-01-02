@@ -106,6 +106,9 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
     val fontRevision = if (keyFont.download != null) FontAvailability.revision.collectAsState().value else 0
     val font = remember(keyFont, sample.weight, fontRevision) { keyFont.family(context, sample.weight) }
     val hintFont = remember(keyFont, sample.weight, fontRevision) { keyFont.family(context, 500 + sample.weight - KeyLook.REGULAR) }
+    val suggestionSide=remember(keyFont,sample.weight,fontRevision){keyFont.typeface(context,keyFont.nearest(450+sample.weight-KeyLook.REGULAR))}
+    val suggestionCenter=remember(keyFont,sample.weight,fontRevision){keyFont.typeface(context,keyFont.nearest(700+sample.weight-KeyLook.REGULAR))}
+    val suggestionPreview=remember{SuggestionWordsPreview()}
     val shift = painterResource(symbol(if(page.shifted)R.drawable.ic_shift_on else R.drawable.ic_shift))
     val delete = painterResource(symbol(R.drawable.ic_delete))
     val enter = painterResource(symbol(R.drawable.ic_enter))
@@ -295,7 +298,7 @@ internal fun KeyPicture(look: KeyLook, chosenSample: KeySample, sideKey: SideKey
         fun drawCompanionRail(){
             val geometry=previewRails(rails,editor.rail(rails,layout),colours,painters,measurer,
                 units*whole,editingBand*whole,stripBand*whole,icons==Icons.Google,Themes.gboard(context),phone.icons,landscape,
-                sample.buddy!=TypingBuddy.Off&&!buddyMic,layout,hint,buddyMic=buddyMic,sampleWords=editor.words(layout))
+                sample.buddy!=TypingBuddy.Off&&!buddyMic,layout,hint,buddyMic=buddyMic,sampleWords=editor.words(layout),sideFont=suggestionSide,centerFont=suggestionCenter,wordsPreview=suggestionPreview)
             if(buddyMic)drawIntoCanvas{canvas->
                 val elapsed=buddyTime.longValue-buddyPressedAt
                 val duration=sample.buddy.artwork?.let(BuddyMicArt::typingMillis)?:260L

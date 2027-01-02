@@ -109,6 +109,25 @@ internal class KeyLook(private val context: Context) {
     val effectiveIcons get()=if(phoneUniformCaps)Icons.Hex else icons
     var phoneCompactRow by setting("phoneCompactRow", false)
     var phoneEqualSlots by setting("phoneEqualSlots", false)
+    /** Suggestion typography is independent of the keycap font size and
+     * shape. Each preference keeps its saved value if another mode ignores it. */
+    var suggestionSize:Int
+        get()=saved.getInt("suggestionSize",ly.anoma.hex.keyboard.StripText.DEFAULT_SIZE).coerceIn(ly.anoma.hex.keyboard.StripText.SIZES)
+        set(value)=change{putInt("suggestionSize",value.coerceIn(ly.anoma.hex.keyboard.StripText.SIZES))}
+    var suggestionPadding:Int
+        get()=saved.getInt("suggestionPadding",ly.anoma.hex.keyboard.StripText.PADDING).coerceIn(ly.anoma.hex.keyboard.StripText.GAPS)
+        set(value)=change{putInt("suggestionPadding",value.coerceIn(ly.anoma.hex.keyboard.StripText.GAPS))}
+    var suggestionFit:ly.anoma.hex.keyboard.StripFit
+        get()=ly.anoma.hex.keyboard.StripFit.entries.firstOrNull{it.name==saved.getString("suggestionFit",null)}?:ly.anoma.hex.keyboard.StripFit.Shrink
+        set(value)=change{putString("suggestionFit",value.name)}
+    var suggestionSmallest:Int
+        get()=saved.getInt("suggestionSmallest",ly.anoma.hex.keyboard.StripText.DEFAULT_SMALLEST).coerceIn(ly.anoma.hex.keyboard.StripText.SMALLEST)
+        set(value)=change{putInt("suggestionSmallest",value.coerceIn(ly.anoma.hex.keyboard.StripText.SMALLEST))}
+    var suggestionNarrowest:Int
+        get()=saved.getInt("suggestionNarrowest",ly.anoma.hex.keyboard.StripText.DEFAULT_NARROWEST).coerceIn(ly.anoma.hex.keyboard.StripText.NARROWEST)
+        set(value)=change{putInt("suggestionNarrowest",value.coerceIn(ly.anoma.hex.keyboard.StripText.NARROWEST))}
+    val suggestionTypography get()=ly.anoma.hex.keyboard.StripTypography(suggestionSize,suggestionPadding,suggestionFit,suggestionSmallest,suggestionNarrowest)
+
     var phoneCornerLanguage by setting("phoneCornerLanguage", false)
     var phoneRoundedTop by setting("phoneRoundedTop", false)
     var phoneEmojiSearchFirst by setting("phoneEmojiSearchFirst", false)
