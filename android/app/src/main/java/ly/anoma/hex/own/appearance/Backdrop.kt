@@ -16,6 +16,8 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
+import android.system.Os
+import ly.anoma.hex.typing.TypingPreferences
 import androidx.core.graphics.ColorUtils
 import ly.anoma.hex.R
 import java.io.File
@@ -30,7 +32,9 @@ internal object Backdrop {
     /** As large as the widest phone screens need, so that a camera's picture takes no more memory than it must. */
     private const val LONGEST = 1600
     const val CAP = 0xD0
-    private var held: Pair<Long, Bitmap>? = null
+    private var held: Pair<String, Bitmap>? = null
+    private val photoAnalysisLock=Any()
+    private const val PHOTO_BOUNDS="own.photo-contrast"
 
     fun of(context: Context, motion: BackgroundTouch? = null, clock: BackgroundFrameClock = BackgroundFrameClock(),
            measure: () -> Boolean = { false }): Drawable {
@@ -43,7 +47,13 @@ internal object Backdrop {
                 intArrayOf(colour,ColorUtils.blendARGB(colour,PhoneLook.color(context,R.color.sheet),.48f),colour)) else ColorDrawable(colour)
             Ground.Gradient -> GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(colour, ColorUtils.blendARGB(colour, accent, look.gradient / 100f)))
-            Ground.Photo -> photo(context)?.let { Picture(it, ColorUtils.setAlphaComponent(colour, look.veil * 255 / 100)) } ?: ColorDrawable(colour)
+            Ground.Photo -> photo(context)?.let { bitmap ->
+                val decision=if(look.photoContrast){
+                    val keys=TypingPreferences(context).drawnKeyColor.keys
+                    photoDecision(context,look,colour,keys?.ink?:PhoneLook.color(context,R.color.ink),keys?.quiet?:PhoneLook.color(context,R.color.quiet))
+                }else null
+                Picture(bitmap,ColorUtils.setAlphaComponent(colour,decision?.alpha?:look.veil*255/100))
+            } ?: ColorDrawable(colour)
         }
         if (look.backgroundScene == BackgroundScene.Off || look.sceneStrength == 0) return still
         val ink = ly.anoma.hex.keyboard.legibleOnKeyboard(colour, PhoneLook.color(context,R.color.ink))
@@ -58,10 +68,53 @@ internal object Backdrop {
     }
 
     /** The keycaps let a little of a photo through. */
-    fun cap(look: KeyLook, colour: Int, ink: Int, quiet: Int): Int {
-        val alpha = SceneContrast.capFor(look.backgroundScene,look.sceneStrength,look.sceneThroughKeys,look.ground==Ground.Photo,colour,ink,quiet)
-        return ColorUtils.setAlphaComponent(colour, minOf(Color.alpha(colour), alpha))
+    fun cap(look: KeyLook, colour: Int, ink: Int, quiet: Int, photoBacking:PhotoContrast.Bounds?=null): Int {
+        val alpha=capAlpha(look.backgroundScene,look.sceneStrength,look.sceneThroughKeys,look.ground==Ground.Photo,colour,ink,quiet,photoBacking)
+        return ColorUtils.setAlphaComponent(colour,minOf(Color.alpha(colour),alpha))
     }
+    fun capAlpha(scene:BackgroundScene,strength:Int,through:Boolean,photo:Boolean,colour:Int,ink:Int,quiet:Int,backing:PhotoContrast.Bounds?):Int {
+        return if(photo&&backing!=null&&(scene==BackgroundScene.Off||strength==0)&&(colour ushr 24)==255)
+            PhotoContrast.resolve(colour,backing,intArrayOf(ink,quiet),CAP).alpha
+        else SceneContrast.capFor(scene,strength,through,photo,colour,ink,quiet)
+    }
+
+    /** The same actual ink colours and their bare-key fallback, used by the
+     * live photo surface and settings picture. No private editor inputs. */
+    fun photoInks(base:Int,themeInk:Int,themeQuiet:Int,ink:Int,quiet:Int):IntArray {
+        fun readable(c:Int)=ly.anoma.hex.keyboard.legibleOnKeyboard(base,c)
+        return intArrayOf(themeInk,themeQuiet,readable(themeInk),readable(themeQuiet),readable(ink),readable(quiet)).distinct().toIntArray()
+    }
+    fun photoDecision(context:Context,look:KeyLook,base:Int,ink:Int,quiet:Int):PhotoContrast.Decision? {
+        if(!look.photoContrast||look.ground!=Ground.Photo||!file(context).isFile)return null
+        val backing=photoBounds(context)?:PhotoContrast.Bounds.All
+        return PhotoContrast.resolve(base,backing,photoInks(base,PhoneLook.color(context,R.color.ink),PhoneLook.color(context,R.color.quiet),ink,quiet),look.veil*255/100)
+    }
+    /** A private immutable photo's inode/size/time identity. Analysis stores
+     * only six channel extrema and this local identity, no photo pixels or text. */
+    private fun photoIdentity(file:File):String?=runCatching {
+        val s=Os.stat(file.path)
+        "${s.st_dev}:${s.st_ino}:${s.st_size}:${s.st_mtim.tv_sec}:${s.st_mtim.tv_nsec}:${s.st_ctim.tv_sec}:${s.st_ctim.tv_nsec}".takeIf{s.st_size>0}
+    }.getOrNull()
+    fun photoBounds(context:Context):PhotoContrast.Bounds? {
+        val id=photoIdentity(file(context))?:return null
+        val saved=context.getSharedPreferences(PHOTO_BOUNDS,Context.MODE_PRIVATE)
+        if(saved.getString("identity",null)!=id||!saved.contains("low")||!saved.contains("high"))return null
+        return runCatching{PhotoContrast.Bounds(saved.getInt("low",0),saved.getInt("high",0))}.getOrNull()
+    }
+    /** Call on the background image-selection/settings worker only. Return true
+     * only for a newly persisted analysis; a matching result never scans again. */
+    fun preparePhotoContrast(context:Context):Boolean=synchronized(photoAnalysisLock){runCatching {
+        val selected=file(context);val id=photoIdentity(selected)?:return@runCatching false
+        if(photoBounds(context)!=null)return@runCatching false
+        val size=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+        BitmapFactory.decodeFile(selected.path,size)
+        if(size.outWidth !in 1..LONGEST||size.outHeight !in 1..LONGEST)return@runCatching false
+        val bitmap=BitmapFactory.decodeFile(selected.path,BitmapFactory.Options().apply{inPreferredConfig=Bitmap.Config.ARGB_8888})?:return@runCatching false
+        val bounds=try{PhotoContrast.scan(bitmap.width,bitmap.height){y,row->bitmap.getPixels(row,0,row.size,0,y,bitmap.width,1)}}finally{bitmap.recycle()}
+        if(photoIdentity(selected)!=id)return@runCatching false
+        context.getSharedPreferences(PHOTO_BOUNDS,Context.MODE_PRIVATE).edit().putString("identity",id)
+            .putInt("low",bounds.low).putInt("high",bounds.high).commit()
+    }.getOrDefault(false)}
 
     private class Living(private val still: Drawable, scene: BackgroundScene, base: Int, ink: Int, accent: Int,
                          strength: Int, bare: Boolean, private val speed: Int, private val motion: BackgroundTouch?,
@@ -123,12 +176,17 @@ internal object Backdrop {
         private companion object { const val MAX_SCENE_LAYER_PIXELS = 2_500_000L }
     }
 
+    private fun photoCacheKey(file:File)=photoIdentity(file)?:file.lastModified().takeIf{it>0L}?.let{"legacy:$it:${file.length()}"}
     fun photo(context: Context): Bitmap? {
         val file = file(context)
-        val made = file.lastModified()
-        if (made == 0L) return null
-        held?.takeIf { it.first == made }?.let { return it.second }
-        return BitmapFactory.decodeFile(file.path)?.also { held = made to it }
+        val made=photoCacheKey(file)?:return null
+        held?.takeIf{it.first==made}?.let{return it.second}
+        val bitmap=BitmapFactory.decodeFile(file.path)?:return null
+        // The selected photo may have been replaced while decoding. Never
+        // pair stale pixels with another file's readability analysis.
+        if(photoCacheKey(file)!=made){bitmap.recycle();return null}
+        held=made to bitmap
+        return bitmap
     }
 
     /** Copies the picture into the app, small enough, so that it stays when the original goes. Off the main thread. */
@@ -140,7 +198,9 @@ internal object Backdrop {
         }
         val next = File(context.filesDir, "own-background.new")
         next.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        next.renameTo(file(context))
+        val kept=next.renameTo(file(context))
+        if(kept&&KeyLook(context).photoContrast)preparePhotoContrast(context)
+        kept
     }.getOrDefault(false)
 
     private fun file(context: Context) = File(context.filesDir, "own-background.jpg")

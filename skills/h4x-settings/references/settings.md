@@ -236,7 +236,8 @@ Theme and dictation model ids depend on the exact build. The in-app shared guide
 | `look.scene_paused` | `true` or `false` | `false` |  |
 | `look.scene_through_keys` | `true` or `false` | `true` |  |
 | `look.gradient` | 0 to 65 percent | `32` |  |
-| `look.photo_fade` | 20 to 90 percent | `45` | For a photo chosen by hand |
+| `look.photo_fade` | 20 to 90 percent | `45` | For a photo chosen by hand; minimum effective fade when photo contrast is on |
+| `look.photo_contrast` | `true` or `false` | `false` | Only for a selected photo; locally improves readability without changing the saved fade |
 | `look.color_action_key` | `true` or `false` | `false` |  |
 | `look.key_color` | `"automatic"`, `"black"`, `"white"`, `"navy"`, `"forest"`, `"ember"`, `"burgundy"` | `"automatic"` | Needs color_action_key |
 | `look.shape_detail.*` | 0 to 100 percent | 50 (100 for `capsule`) | For * write one of `classic`, `capsule`, `bevel`, `pixel`, `slash`, `leaf`, `shield`, `hexagon`, `point`, `ticket`, `arch`, `kite`, `rune`, `badge`, `drop`, `notch` |

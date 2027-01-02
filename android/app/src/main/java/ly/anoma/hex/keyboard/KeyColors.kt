@@ -98,13 +98,14 @@ internal class KeyPaints(private val context: Context, val color: KeyColor) {
     private fun tone(id: Int) = PhoneLook.color(context,id)
     val ink = set?.ink ?: tone(R.color.ink)
     val quiet = set?.quiet ?: tone(R.color.quiet)
-    val key = Backdrop.cap(look, set?.keyFill ?: tone(R.color.key), ink, quiet)
+    private val base = tone(R.color.keyboard)
+    private val photoBacking=Backdrop.photoDecision(context,look,base,ink,quiet)?.backing
+    val key = Backdrop.cap(look, set?.keyFill ?: tone(R.color.key), ink, quiet,photoBacking)
     /** Shift, delete, ?123, enter and the other special keys: one colour with the letters under a theme, as on iPhone. */
-    val modifier = Backdrop.cap(look, set?.keyFill ?: tone(if (uniform) R.color.key else R.color.modifier), ink, quiet)
+    val modifier = Backdrop.cap(look, set?.keyFill ?: tone(if (uniform) R.color.key else R.color.modifier), ink, quiet,photoBacking)
     val pressed = set?.keyPressedFill ?: tone(R.color.pressed)
     /** What stands on a special key: Gboard draws it softer than its letters. */
     val modifierInk = if (gboard && modifier != key) quiet else ink
-    private val base = tone(R.color.keyboard)
     val letterInk = if (borders) ink else legibleOnKeyboard(base, ink)
     val hintInk = if (borders) quiet else legibleOnKeyboard(base, quiet)
     val plainModifierInk = if (borders) modifierInk else legibleOnKeyboard(base, modifierInk)

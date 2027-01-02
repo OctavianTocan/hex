@@ -17,7 +17,7 @@ internal fun appearanceSample(context: Context, typing: TypingPreferences, look:
     look.ground, look.veil, look.borders, look.round, look.font, look.letters, look.corners, look.depth, look.icons,
     look.silhouette, look.spaceName, look.detail, look.intensity, look.gradient, typing.letterSymbols, look.honeycomb, look.weight,
     look.backgroundScene, look.sceneSpeed, look.sceneStrength, look.scenePaused, look.sceneThroughKeys, look.typingBuddy,
-    PhoneSample.from(look), RailSample.from(context,typing,look),look.buddyMicrophone,look.buddyTypingEffects,look.buddyMicrophoneMotion)
+    PhoneSample.from(look), RailSample.from(context,typing,look),look.buddyMicrophone,look.buddyTypingEffects,look.buddyMicrophoneMotion,look.photoContrast)
 
 internal fun sampleLanguage(context: Context, typing: TypingPreferences): Spoken =
     typing.pinnedLayout ?: SpeechPreferences(context).spoken.layout ?: Spoken.English
