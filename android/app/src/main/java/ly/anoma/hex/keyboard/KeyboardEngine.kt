@@ -429,12 +429,22 @@ internal class KeyboardEngine(
     private fun packSources(item:Suggestion):List<String> {
         if(!item.pack)return emptyList()
         val w=word
-        return listOfNotNull(w,w?.twin).flatMap{it.decoder.packTerms?.sourcePacks(item.text).orEmpty()}.distinct().take(12)
+        val one=w?.decoder?.packTerms?.sourcePacks(item.text).orEmpty()
+        val two=w?.twin?.decoder?.packTerms?.sourcePacks(item.text).orEmpty()
+        return ly.anoma.hex.speech.VocabularyPacks.mergeSources(one,two)
     }
-    private fun packGroups(item:Suggestion):List<String> {
-        if(!item.pack)return emptyList()
+    private fun packAttribution(item:Suggestion):PackStripMeasurement.Source {
+        if(!item.pack)return PackStripMeasurement.Source(item.kind.name,false,emptyList(),emptyList())
         val w=word
-        return listOfNotNull(w,w?.twin).flatMap{it.decoder.packTerms?.sourceGroups(item.text).orEmpty()}.distinct().take(12)
+        val primary=w?.decoder?.packTerms
+        val twin=w?.twin?.decoder?.packTerms
+        val one=primary?.sourcePacks(item.text).orEmpty()
+        val two=twin?.sourcePacks(item.text).orEmpty()
+        // Resolve groups before the cross-language cap; a secondary group can
+        // still be visible even when its ID falls outside the first twelve.
+        return PackStripMeasurement.Source(item.kind.name,true,
+            ly.anoma.hex.speech.VocabularyPacks.mergeSources(one,two),
+            ly.anoma.hex.speech.VocabularyPacks.mergeSources(primary?.groupsForSources(one).orEmpty(),twin?.groupsForSources(two).orEmpty()))
     }
     private fun diagnosticShown() = if(lastShown.isNotEmpty())lastShown else diagnosticStrip
     private fun shownForDetail():List<TypingStats.Offered> = diagnosticShown().mapIndexedNotNull{index,item->
@@ -1158,9 +1168,9 @@ internal class KeyboardEngine(
         val next=steady.arrange(token,slots,typed,early)
         val changed=lastShown!=next
         lastShown=next
-        packStrip?.takeIf{it.revision==edits&&it.session===KeyboardStats.consent&&measureField()}?.publish(next.map{item->
-            item?.let{PackStripMeasurement.Source(it.kind.name,it.pack,packSources(it),packGroups(it))}
-        },changed)
+        packStrip?.takeIf{it.revision==edits&&it.session===KeyboardStats.consent&&measureField()}?.publish(changed){
+            next.map{item->item?.let(::packAttribution)}
+        }
         diagnosticStrip=emptyList()
         lastProposal=if(TypingStats.detailsEnabled&&measureField())slots else emptyList()
         surface?.shown(lastShown,token)

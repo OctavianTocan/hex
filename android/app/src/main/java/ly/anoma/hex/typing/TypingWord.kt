@@ -409,11 +409,11 @@ internal class TypingWord(val decoder: SpatialDecoder, val spatial: Boolean) {
         fun measured(name:String,n:Long=1){if(evidence!=null)evidence[name]=(evidence[name]?:0)+n}
         val packIndex=decoder.packTerms
         fun packStage(text:String,stage:String){
-            if(evidence!=null)packIndex?.sourcePacks(text)?.forEach{ id->
-                // All production IDs are from the immutable, built-in pack asset.
-                if(PACK_ID.matches(id))measured("pack_${id}_$stage")
-            }
-            if(evidence!=null)packIndex?.sourceGroups(text)?.forEach{group->measured("group_${group}_$stage")}
+            if(evidence==null||packIndex==null)return
+            val ids=packIndex.sourcePacks(text)
+            // All production IDs are from the immutable, built-in pack asset.
+            for(id in ids)if(PACK_ID.matches(id))measured("pack_${id}_$stage")
+            for(group in packIndex.groupsForSources(ids))measured("group_${group}_$stage")
         }
         if(standIn||literalOnly)measured(if(standIn)"standIn" else "literalOnly")
         else if(packIndex==null)measured("indexUnavailable")

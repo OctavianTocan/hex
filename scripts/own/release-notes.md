@@ -1,2 +1,2 @@
-after: 29980909
-- New: optional photo readability in Appearance → Background. Keeps the selected photo and saved fade, automatically adds only the required theme veil/key opacity for readable text, with the same live keyboard and preview behavior. Local once-per-photo analysis; no new photo permission or network.
+after: 29980923
+- Better: local vocabulary-pack analytics are less costly during typing, especially when an unchanged suggestion strip is republished. Preserves existing pack rankings, exact diagnostic event counts, source/group attribution and privacy controls.

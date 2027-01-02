@@ -59,6 +59,21 @@ internal object VocabularyPacks {
         typing.edit().putInt(TypingPreferences.IMPORTED_WORDS, typing.getInt(TypingPreferences.IMPORTED_WORDS, 0) + 1).apply()
     }
 
+    /** Merge already-distinct per-index attribution, preserving primary order
+     * and the original twelve-ID/group boundary. No word text is retained. */
+    fun mergeSources(primary:List<String>,secondary:List<String>):List<String> {
+        if(secondary.isEmpty()||primary.size>=12)return primary
+        if(primary.isEmpty())return secondary
+        var combined:ArrayList<String>?=null
+        for(id in secondary){
+            if(id in (combined?:primary))continue
+            val out=combined?:ArrayList<String>(12).also{it.addAll(primary);combined=it}
+            out.add(id)
+            if(out.size==12)break
+        }
+        return combined?:primary
+    }
+
     /** A separate, language-specific suggestion index, never the trusted personal dictionary. A multi-word technical
      * term does not make every one of its fragments a protected spelling. Build on the dictionary worker. */
     private var typingChoice:Set<String> = emptySet()
@@ -106,14 +121,38 @@ internal object VocabularyPacks {
         }
         val size get()=entries.size
         private val safeTag=Regex("[a-z0-9_]{1,48}")
-        fun sourceGroups(term:String):List<String> = sourcePacks(term).mapNotNull{shippedIds[it]}.filter(safeTag::matches).distinct()
+        fun sourceGroups(term:String):List<String> = groupsForSources(sourcePacks(term))
+        /** Reuse already resolved per-index membership. Group attribution must
+         * still be based on that index's first twelve distinct source IDs. */
+        fun groupsForSources(ids:List<String>):List<String> {
+            if(ids.isEmpty())return emptyList()
+            var groups:ArrayList<String>?=null
+            for(id in ids){
+                val group=shippedIds[id]?:continue
+                if(!safeTag.matches(group))continue
+                val out=groups?:ArrayList<String>(ids.size).also{groups=it}
+                if(group !in out)out.add(group)
+            }
+            return groups?:emptyList()
+        }
         fun indexEvidence():Map<String,Long> = buildMap {
             put("compatiblePacks",shippedIds.size.toLong());put("indexedPacks",indexedPacks.size.toLong())
             for((id,count)in indexedPacks)if(safeTag.matches(id))put("pack_${id}_indexed",count.toLong())
         }
         /** Fixed pack IDs for an actually displayed pack term. Multiple packs can contain it;
          * attribution is membership, never a guess at which subject caused a correction. */
-        fun sourcePacks(term:String):List<String> = entries[key(term)].orEmpty().filter{it.text.equals(term,true)}.map{it.packId}.distinct().take(12)
+        fun sourcePacks(term:String):List<String> {
+            val matching=entries[key(term)]?:return emptyList()
+            var sources:ArrayList<String>?=null
+            for(entry in matching){
+                if(!entry.text.equals(term,true))continue
+                val out=sources?:ArrayList<String>(minOf(12,matching.size)).also{sources=it}
+                if(entry.packId in out)continue
+                out.add(entry.packId)
+                if(out.size==12)break
+            }
+            return sources?:emptyList()
+        }
         private fun around(context:String):Set<String>{
             // Same normalized words, without making a joined string only to
             // split it apart again. Preserve the empty-key case of split.
