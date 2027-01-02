@@ -43,6 +43,7 @@ internal object ExpandedLanguageCheck {
                 val page=KeyboardPage(layout,false,false,false,false,EnterKey(null,EnterKey.RETURN),numberRow=true)
                 check(page.digits==ExpandedArabic.DIGITS&&page.commaText=="،"&&page.periodText==if(code=="ur") "۔" else ".")
                 check(page.copy(symbols=true).lines.first()==ExpandedArabic.DIGITS)
+                check(page.copy(symbols=true,swiftKey=true).lines.first()==ExpandedArabic.DIGITS)
             }
             val r=typing.Run(Typing.Way("literal-$code",true,false,36,null,emptyList(),code),"",0){autocorrect=true;swipe=true;autoCapitalize=false;localCurrency=false}
             // Actual editor route for a deliberate held alternate or a literal native key.

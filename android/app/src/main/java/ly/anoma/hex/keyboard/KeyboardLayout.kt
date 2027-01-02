@@ -67,7 +67,7 @@ internal data class KeyboardPage(
     val lines: List<String> get() = when {
         !symbols -> KeyboardLetters.rows(letterLayout)
         swiftKey && more -> KeyboardLetters.swiftKeySymbols(currency)
-        swiftKey -> KeyboardLetters.swiftKeyNumbers(currency)
+        swiftKey -> KeyboardLetters.swiftKeyNumbers(currency).let{if(ExpandedArabic.applies(letterLayout))listOf(digitSet)+it.drop(1)else it}
         more -> KeyboardLetters.symbols(currency)
         else -> KeyboardLetters.numbers(currency, digitSet, arabic)
     }
