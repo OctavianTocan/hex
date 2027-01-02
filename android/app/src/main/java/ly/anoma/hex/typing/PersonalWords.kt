@@ -31,11 +31,14 @@ internal class PersonalWords(private val model: TypingModel, words: Collection<S
         val byCodes = LinkedHashMap<String, Entry>()
         for (word in words) {
             val lower = word.lowercase()
-            if (lower.length !in 2..TypingWord.MAX_LENGTH || lower.any { !it.isLetter() && it != '\'' }) continue
+            // The first valid spelling owns this exact lowercase key.
+            // A later identical key cannot encode differently in the same model.
+            if (lower.length !in 2..TypingWord.MAX_LENGTH || lower in byCodes ||
+                lower.any { !it.isLetter() && it != '\'' }) continue
             val encoded = ByteArray(lower.length)
             var ok = true
             for ((i, c) in lower.withIndex()) { val code = model.code(c); if (code == 0) { ok = false; break }; encoded[i] = code.toByte() }
-            if (ok) byCodes.putIfAbsent(lower, Entry(encoded, word, lower))
+            if (ok) byCodes[lower] = Entry(encoded, word, lower)
         }
         val sorted = byCodes.values.sortedWith { a, b -> compare(a.codes, b.codes) }
         codes = Array(sorted.size) { sorted[it].codes }
