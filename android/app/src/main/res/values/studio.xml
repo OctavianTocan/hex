@@ -367,4 +367,6 @@
     <string name="trace_summary">Most common in the last %1$d events</string>
     <string name="trace_saved">Report saved. Delete local history below if you no longer need it.</string>
     <string name="trace_legend">A kind of mistake compares what was typed with what replaced it. It doesn’t prove which one you meant. Hold reserves a gap for the next word. Pad adds a space. Advance crosses an existing separator. Unverified means the editor did not confirm the expected result immediately. Save only to a private location.</string>
+    <string name="layout_basic_kana">Basic local romaji to kana, with a small built-in kanji conversion list. No ranked Japanese dictionary or glide.</string>
+    <string name="layout_basic_telex">Local Telex composition and native held letters. No ranked vocabulary or glide model.</string>
 </resources>

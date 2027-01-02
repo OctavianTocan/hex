@@ -367,4 +367,6 @@
     <string name="voice_standard">Estándar</string>
     <string name="voice_standard_detail">Muestra la animación en la barra encima de las teclas. Mantén pulsado ✓ para cambiar el texto por voz en lugar de añadirle contenido.</string>
     <string name="voice_system_pressure">Android indica memoria insuficiente. Vuelve a intentar %1$s más tarde.</string>
+    <string name="layout_basic_kana">Conversión local básica de romaji a kana, con una pequeña lista de kanji. Sin diccionario japonés ordenado ni escritura por deslizamiento.</string>
+    <string name="layout_basic_telex">Composición Telex local y letras nativas manteniendo pulsado. Sin vocabulario ordenado ni modelo de deslizamiento.</string>
 </resources>

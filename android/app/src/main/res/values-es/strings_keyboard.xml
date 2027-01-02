@@ -110,4 +110,7 @@
     <string name="voice_only_unavailable">El dictado no puede iniciarse aquí</string>
     <string name="keyboard_half_space">Semiespacio (sin unión)</string>
     <string name="keyboard_half_space_options">Más caracteres y semiespacio</string>
+    <string name="keyboard_kana_return">Volver al japonés</string>
+    <string name="keyboard_kana_convert">Convertir · izquierda para sonorizar, arriba para katakana, derecha para kanji, abajo para ABC</string>
+    <string name="keyboard_basic_kana_convert">Conversión básica de kana. Toca para buscar un kanji de la lista integrada, arriba para katakana, izquierda para sonorizar, abajo para ABC.</string>
 </resources>

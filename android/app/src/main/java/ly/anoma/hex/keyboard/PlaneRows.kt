@@ -53,17 +53,18 @@ internal fun KeyPlaneView.buildRows(page: KeyboardPage, personal: ThumbFit?, let
             flickRow(row,index,requireNotNull(personal),swapped)
             continue
         }
-        val conversion = index == 1 && personal != null && (personal.mode == 3 || literalABC)
+        val explicitKana = index==1&&!symbols&&page.letterLayout=="ja"&&ime.engine.explicitKanaAvailable
+        val conversion = explicitKana || index == 1 && personal != null && (personal.mode == 3 || literalABC)
         val margin = when {
             index == 2 -> sideWidth
-            conversion -> 1.15f
+            conversion -> KeyboardMetrics.KANA_CONVERSION
             else -> personal?.margin(index) ?: 0f
         }
         val edges = personal?.edges(index,margin,if (conversion) columns else columns-margin)
         val spans = ArrayList<SplitKeys.Span>()
         // Rows 1 and 2 centre their letters; row 3's share what shift and delete leave.
-        var at = if (index < 2) (columns - line.length) / 2f else 0f
-        val width = if (index < 2) 1f else (columns - 2 * sideWidth) / line.length
+        var at = if(explicitKana)margin else if (index < 2) (columns - line.length) / 2f else 0f
+        val width = if(explicitKana)(columns-margin)/line.length else if (index < 2) 1f else (columns - 2 * sideWidth) / line.length
         if (index == 2) {
             // Gboard labels the page switch =< going out and ?123 coming back.
             // SwiftKey layout's are {&= and 123.
@@ -200,10 +201,9 @@ internal fun KeyPlaneView.buildRows(page: KeyboardPage, personal: ThumbFit?, let
         if (index == 2) deleteKey = deletePress.newDeleteKey().also { key ->
             place(row, columns, if (swapped) 0f else columns - sideWidth, sideWidth, spans, twin = false) { key }
         }
+        if(explicitKana)place(row,columns,0f,margin,spans,twin=false){conversionKey()}
         SplitKeys.middle(spans)?.let { row.add(SplitKeys.middleView(context), it.start, it.width) }
-        if (conversion) {
-            row.add(conversionKey(),0f,margin)
-        }
+        if (conversion&&!explicitKana) row.add(conversionKey(),0f,margin)
     }
     if (look.honeycomb) arrangeHoneycomb(page, bands.sumOf { it.pitch })
     (emojiKey.face.getChildAt(0)).visibility = if (symbols) GONE else VISIBLE

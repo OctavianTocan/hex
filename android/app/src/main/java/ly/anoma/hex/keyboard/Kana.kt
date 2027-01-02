@@ -12,6 +12,12 @@ internal object Kana {
         }
         put("shi","し"); put("chi","ち"); put("tsu","つ"); put("fu","ふ"); put("ji","じ")
         put("nn","ん"); put("xtsu","っ"); put("ltsu","っ"); put("vu","ゔ")
+        // Common alternate spellings and small kana. These are local phonetic
+        // spelling facts, not an added kanji dictionary or ranking model.
+        put("xtu","っ");put("ltu","っ")
+        "aiueo".forEachIndexed{i,v->put("l$v","ぁぃぅぇぉ"[i].toString())}
+        "auo".forEachIndexed{i,v->val small="ゃゅょ"[i];put("ly$v",small.toString());put("tch$v","っち$small")}
+        for((raw,kana) in listOf("fa" to "ふぁ","fi" to "ふぃ","fe" to "ふぇ","fo" to "ふぉ","va" to "ゔぁ","vi" to "ゔぃ","ve" to "ゔぇ","vo" to "ゔぉ","she" to "しぇ","che" to "ちぇ","je" to "じぇ"))put(raw,kana)
         for ((stem,base) in listOf("ky" to "き","sh" to "し","sy" to "し","ch" to "ち","ty" to "ち",
             "ny" to "に","hy" to "ひ","my" to "み","ry" to "り","gy" to "ぎ","j" to "じ","by" to "び","py" to "ぴ","xy" to ""))
             "auo".forEachIndexed { i,v -> put(stem+v,base+"ゃゅょ"[i]) }

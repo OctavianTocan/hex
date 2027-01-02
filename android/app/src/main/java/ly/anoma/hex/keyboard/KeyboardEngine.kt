@@ -15,6 +15,7 @@ import ly.anoma.hex.own.Crashes.guard
 import ly.anoma.hex.speech.DictationEdit
 import ly.anoma.hex.speech.DictationEdits
 import ly.anoma.hex.speech.DictationText
+import ly.anoma.hex.speech.LetterCase
 import ly.anoma.hex.speech.Spoken
 import ly.anoma.hex.speech.SpokenText
 import ly.anoma.hex.typing.AdaptiveTouch
@@ -732,10 +733,11 @@ internal class KeyboardEngine(
     internal val editRevision get() = edits
     /** Whether the field asks for a capital here (with Auto-capitalisation on), or caps lock is on: what shift would show.
      * [known] is the text before the cursor where it was just read. */
+    private fun hasAutomaticCase()=LetterCase.hasAutomaticCase(layoutLanguage().layoutCode)
     private fun capsWanted(known: String? = null): Boolean {
         if (shift.locked) return true
         // Korean has no capitals: its shift doubles a consonant, so it never comes on by itself.
-        if (!feedback.autoCapitalize || layoutLanguage() == Spoken.Korean || ExpandedIndic.applies(layoutLanguage().layoutCode)) return false
+        if (!feedback.autoCapitalize || !hasAutomaticCase()) return false
         val mask = capsMask()
         if (emojiQuery != null || secure || mask == 0) return false
         // Right after Enter an app may still answer for the line before. What was just typed is known better here.
@@ -1782,7 +1784,7 @@ internal class KeyboardEngine(
         if (was != shift.uppercase) showPlane()
     }
     private fun opensHere(now: String): Boolean {
-        if (!feedback.autoCapitalize || layoutLanguage() == Spoken.Korean || ExpandedIndic.applies(layoutLanguage().layoutCode) || emojiQuery != null || secure) return false
+        if (!feedback.autoCapitalize || !hasAutomaticCase() || emojiQuery != null || secure) return false
         val mask = capsMask()
         // As the app itself will say, which also looks past an opening quote. A text cut off at its start isn't one that begins there.
         val text = if (now.length < 96) now else "x$now"
@@ -2145,8 +2147,11 @@ internal class KeyboardEngine(
                             comparison: ly.anoma.hex.typing.TapComparison?, calibrated: Boolean) {
         if (searched(text)) return
         if (!target.connected) return
-        if (!explicit&&vietnameseLetter(text))return
+        if (!explicit&&(vietnameseLetter(text)||japaneseRomajiLetter(text)))return
         if (hangulKey(text) && composeHangul(text[0])) return
+        // A held punctuation key also ends an owned pending Japanese n; do
+        // this before the ordinary key route clears the editing ownership.
+        if(text.length==1&&text[0] in "。、.,!?！？")finishJapaneseBoundary()
         endComposing()
         val speed = keyIn()
         if (text.length == 1 && text[0].isLetter()) {
@@ -2323,6 +2328,23 @@ internal class KeyboardEngine(
         kanaEdits.flickUndo = ""
         cursorSlide().moveTo(1)
     }
+    /** This explicit layout uses the existing local kana route only in ordinary
+     * text. Literal/held keys and protected address/password/terminal editors
+     * never disappear into the roman conversion path. */
+    internal val explicitKanaAvailable get()=layoutLanguage()==Spoken.Japanese&&!secure&&!keyEventEditor&&!exactField&&plainTextField()
+    internal fun japaneseRomajiLetter(text:String):Boolean {
+        if(!explicitKanaAvailable||!japanese||symbols||emojiQuery!=null||!target.connected)return false
+        val c=text.singleOrNull()?:return false
+        if(c=='\''){
+            if(kanaEdits.romanCaret!=selStart||kanaEdits.ownedConnection!==target.connectionToken||!kanaEdits.romanTail.endsWith('n')||!endsWith("n"))return false
+        }else if(c.lowercaseChar() !in 'a'..'z')return false
+        romaji(text.lowercase(java.util.Locale.ROOT));return true
+    }
+    private fun finishJapaneseBoundary(){
+        if(!explicitKanaAvailable||!japanese||!kanaEdits.romanTail.endsWith('n'))return
+        val options=kanaChoices()
+        if(options.isNotEmpty()&&options.first()!=options.last())convertKana(options.first(),options.last())
+    }
     fun romaji(letter: String) {
         if (!japanese || secure || !target.connected) return
         val connection = target.connectionToken ?: return
@@ -2330,18 +2352,26 @@ internal class KeyboardEngine(
         if (hasSelection() || keyEventEditor || selStart < 0) { type(letter); return }
         val owned = kanaEdits.romanTail.takeIf { kanaEdits.romanCaret == selStart }.orEmpty()
         val tail = owned.takeLastWhile { it in 'a'..'z' }.takeLast(3)
-        val text = if (letter.singleOrNull()?.isLowerCase() == true) Kana.roman(tail+letter) else tail+letter
-        val prefix = owned.dropLast(tail.length)
+        // nn has already put ん in the editor. Its second n may be the onset
+        // of the following vowel/y syllable (konnichiha), without deleting ん.
+        val explicitKana=layoutLanguage()==Spoken.Japanese
+        val carry=explicitKana&&kanaEdits.romanCarryN&&owned.endsWith('ん')&&endsWith("ん")&&(letter.singleOrNull()?.let{it in "aiueoy"}==true)
+        val prior=if(carry) "" else tail
+        val spokenTail=if(carry) "n" else tail
+        val text=if(explicitKana&&spokenTail=="n"&&letter=="'")"ん" else if(letter.singleOrNull()?.isLowerCase()==true)Kana.roman(spokenTail+letter)else spokenTail+letter
+        val nextCarry=explicitKana&&tail=="n"&&letter=="n"
+        val prefix = owned.dropLast(prior.length)
         val at = selStart
-        val append = text.startsWith(tail)
-        val old = if (append) "" else tail
-        val put = if (append) text.drop(tail.length) else text
+        val append = text.startsWith(prior)
+        val old = if (append) "" else prior
+        val put = if (append) text.drop(prior.length) else text
         val inserted = if (old.isEmpty()) replace("",put) else exchangeOwned(old,put)
         if (inserted) {
             pasted()
             if (connection === target.connectionToken && selStart == at-old.length+put.length && selStart == selEnd) {
                 kanaEdits.record(connection, at, selStart)
                 kanaEdits.romanTail = (prefix+text).takeLast(32)
+                kanaEdits.romanCarryN = nextCarry
                 kanaEdits.romanCaret = selStart
             }
         }
@@ -2627,6 +2657,7 @@ internal class KeyboardEngine(
         if (searched(" ")) return
         if (!target.connected) return
         if (japanese && !secure && !keyEventEditor && !hasSelection()) {
+            finishJapaneseBoundary()
             if (replace(""," ")) pasted()
             return
         }
@@ -2796,6 +2827,7 @@ internal class KeyboardEngine(
         if (searched(value)) return
         if (!target.connected) return
         if (value == " ") { space(); return }
+        if(value.length==1&&value[0] in "。、.,!?！？")finishJapaneseBoundary()
         if (symbols && !physical && value.isNotBlank()) symbolTyped = true
         keyIn()
         edited()
@@ -3056,6 +3088,7 @@ internal class KeyboardEngine(
 
     fun enter() {
         emojiQuery?.let { it.enter(); return }
+        finishJapaneseBoundary()
         edited()
         endComposing()
         val b = if (keyEventEditor) "" else before()
@@ -3403,7 +3436,7 @@ internal class KeyboardEngine(
         invalidateChoices()
         instead = null
         honeyRemoved = null
-        kanaEdits.romanTail = ""; kanaEdits.flickUndo = ""
+        kanaEdits.romanTail = ""; kanaEdits.romanCarryN = false; kanaEdits.flickUndo = ""
         surface?.clearEditFeedback()
         afterRead = false
         edits++

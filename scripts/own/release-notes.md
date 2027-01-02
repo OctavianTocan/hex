@@ -1,2 +1,2 @@
-after: 29980884
-- New: native Bangla, Gujarati, Punjabi (Gurmukhi), Tamil, Telugu, Kannada and Malayalam keyboard layouts. Type actual native letters and combining vowel signs, use the manual alternate layer and native digits; modern Malayalam chillu and common script-specific held forms are included. No correction or phonetic model is implied.
+after: 29980893
+- New: explicit Japanese basic romaji → kana keyboard with its visible conversion key, ABC mode, katakana/voicing, and the existing small built-in kanji list. Corrects common double-n, trailing-n, apostrophe and small-kana inputs; no ranked Japanese dictionary or glide model yet.

@@ -54,6 +54,7 @@ internal object BuddyPreviewSample {
         Spoken.Telugu -> listOf("నమస్తే","ఇక్కడ","అవును")
         Spoken.Kannada -> listOf("ನಮಸ್ಕಾರ","ಇಲ್ಲಿ","ಹೌದು")
         Spoken.Malayalam -> listOf("നമസ്കാരം","ഇവിടെ","അതെ")
+        Spoken.Japanese -> listOf("こんにちは","ここ","はい")
     }
     fun keys(language:Spoken,actualRows:List<String>):String {
         val sample=when(language){
@@ -62,6 +63,7 @@ internal object BuddyPreviewSample {
             Spoken.Russian -> "привет"
             Spoken.Arabic -> "مرحبا"
             Spoken.Korean -> "ㅇㅏㄴㄴㅕㅇ"
+            Spoken.Japanese -> "konnichiha"
             Spoken.Greek -> "γεια"
             else -> words(language).first().lowercase(java.util.Locale.ROOT)
         }

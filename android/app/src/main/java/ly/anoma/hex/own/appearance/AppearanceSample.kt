@@ -26,7 +26,7 @@ internal fun sampleLanguage(context: Context, typing: TypingPreferences): Spoken
  * decision as KeyboardEngine. The preview is never a separate stored toolbar
  * mode or a prediction benchmark. It uses representative words for visuals. */
 internal data class PreviewEditor(val text: String = "") {
-    fun shifted(typing: TypingPreferences, language: Spoken): Boolean = typing.autoCapitalize && language != Spoken.Korean && TypingWord.startsSentence(text)
+    fun shifted(typing: TypingPreferences, language: Spoken): Boolean = typing.autoCapitalize && LetterCase.hasAutomaticCase(language.layoutCode) && TypingWord.startsSentence(text)
     fun key(c: Char, typing: TypingPreferences,language: Spoken) = PreviewEditor(if (c == '\b') text.dropLast(1) else
         (text + if(shifted(typing,language)) LetterCase.upper(c,language.layoutCode) else c).take(100))
     fun rail(rails: RailSample, language: Spoken): RailState {
