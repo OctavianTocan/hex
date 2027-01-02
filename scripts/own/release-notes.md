@@ -1,4 +1,3 @@
-after: 29980825
-- Better: Each microphone Buddy is the recognizable creature itself, with a matching mic silhouette and stable Finish target.
-- New: Independently switch microphone Buddy motion on or off; typing effects remain their own setting.
-- Fixed: Coral's elastic tentacles fit through the actual toolbar doorway and travel continuously over the keys and their gaps.
+after: 29980838
+- New: Type with native Ukrainian, Bulgarian, Macedonian, Serbian Cyrillic and Hebrew layouts, including their own letters and held alternatives. These layouts type literally; existing correction models are unchanged.
+- New: Optional Look up selected word action in the editing toolbar opens the Android search-app chooser for one selected word only.

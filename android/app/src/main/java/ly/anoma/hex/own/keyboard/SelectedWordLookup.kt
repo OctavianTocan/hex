@@ -10,11 +10,11 @@ import ly.anoma.hex.keyboard.HexKeyboard
  * history, telemetry, automatic provider, clipboard, or adjacent editor reads. */
 internal object SelectedWordLookup {
     private const val LIMIT = 80
-    private val lexical = Regex("[\\p{L}\\p{M}]+(?:['’\\-·][\\p{L}\\p{M}]+)*")
+    private val lexical = Regex("\\p{L}[\\p{L}\\p{M}]*(?:['’׳\\-·־][\\p{L}\\p{M}]+)*׳?")
     fun word(value:CharSequence?):String? {
         if(value==null||value.length !in 1..LIMIT)return null
         val clean=value.toString().trim()
-        return clean.takeIf{it.any(Char::isLetter)&&lexical.matches(it)}
+        return clean.takeIf(lexical::matches)
     }
     fun available(ime:HexKeyboard):Boolean {
         if(!ime.engine.selectedWordLookupField())return false
