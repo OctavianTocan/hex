@@ -107,7 +107,7 @@ internal class VoiceBarView(context: Context, private val tap: () -> Unit, priva
         orientation = HORIZONTAL
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         gravity = Gravity.CENTER_VERTICAL
-        background = Backdrop.of(context,clock=sceneClock)
+        background = Backdrop.of(context,clock=sceneClock,mechanical=false)
         setPadding(dp(8), dp(5), dp(8), dp(5))
         // The system's back and switcher buttons and gesture handle sit at the bottom of the IME window.
         setOnApplyWindowInsetsListener { _, insets ->

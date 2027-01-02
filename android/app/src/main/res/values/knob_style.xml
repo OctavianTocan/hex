@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="knob_style">Mechanical keys</string>
+    <string name="knob_off">Off · original style</string>
+    <string name="knob_stone">Stone</string>
+    <string name="knob_ink">Ink</string>
+    <string name="knob_ember">Ember</string>
+    <string name="knob_moss">Moss</string>
+    <string name="knob_frost">Frost</string>
+    <string name="knob_note">Sculpted keys with a recessed face, tactile travel and an inset tool and suggestion row. Choose one of five palettes. Your layout, letters, icons, sound and haptics stay yours.</string>
+    <string name="knob_saved_finish">Mechanical keys use their own solid caps, shape and finish. Your usual key colours and finish are kept and return when you turn this off. Your background can still show between the keys.</string>
+    <string name="knob_saved_colors">The mechanical palette overrides these colours on the keyboard only. Your choices are kept.</string>
+</resources>

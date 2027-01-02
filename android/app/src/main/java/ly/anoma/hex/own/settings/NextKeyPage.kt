@@ -120,7 +120,7 @@ private fun NextKeySample(typing: TypingPreferences, look: HintLook, replay: Int
     val paints = remember(context, revision) { KeyPaints(context, typing.drawnKeyColor) }
     val keyLook=remember(revision){KeyLook(context)}
     val rails=remember(revision){RailSample.from(context,typing,keyLook)}
-    val palette=keyLook.phonePalette.colors(context)?:Themes.all(context).firstOrNull{it.id==Themes.chosen(context)}?.let{if(context.hexLightBars())it.day else it.night}?:return
+    val palette=paints.knob?.rail?:keyLook.phonePalette.colors(context)?:Themes.all(context).firstOrNull{it.id==Themes.chosen(context)}?.let{if(context.hexLightBars())it.day else it.night}?:return
     val painters=railPainters(keyLook,rails,keyLook.effectiveIcons,keyLook.phoneIcons)
     val words=rememberTextMeasurer(16)
     val suggestionPreview=remember{SuggestionWordsPreview()}
@@ -154,7 +154,7 @@ private fun NextKeySample(typing: TypingPreferences, look: HintLook, replay: Int
         .background(Color(palette.keyboard)).semantics { contentDescription = description }) {
         val edit=editDp.dp.toPx();val strip=stripDp.dp.toPx()
         previewRails(rails,RailState.Suggestions,palette,painters,words,density,edit,strip,paints.google,Themes.gboard(context),keyLook.phoneIcons,landscape,false,example,hint,
-            sideFont=sideFont,centerFont=centerFont,wordsPreview=suggestionPreview)
+            sideFont=sideFont,centerFont=centerFont,wordsPreview=suggestionPreview,knob=paints.knob)
         val bars=edit+strip
         val gap = 5.dp.toPx(); val width = (size.width - 6 * gap) / 5; val height = minOf(62.dp.toPx(), size.height - bars - 2 * gap)
         val top = bars+(size.height - bars-height) / 2f
@@ -165,7 +165,7 @@ private fun NextKeySample(typing: TypingPreferences, look: HintLook, replay: Int
             "QWERT".forEachIndexed { index, label ->
                 val left = gap + index * (width + gap)
                 keyFaces[index].setBounds(left.toInt(), top.toInt(), (left + width).toInt(), (top + height).toInt()); keyFaces[index].draw(canvas)
-                canvas.drawText(label.toString(), left + width / 2, top + height / 2 - (labels.ascent() + labels.descent()) / 2, labels)
+                canvas.drawText(label.toString(), left + width / 2, top + height / 2 + ((keyFaces[index] as? ly.anoma.hex.own.KnobFace)?.labelShift()?:0f) - (labels.ascent() + labels.descent()) / 2, labels)
                 if (index == 2) {
                     bounds.set(left, top, left + width, top + height)
                     renderer.draw(canvas, bounds, density, if (paints.borders) paints.silhouette else Silhouette.Classic, paints.detail,

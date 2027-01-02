@@ -34,7 +34,12 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         set(value) { if (field != value) { field = value; requestLayout() } }
     /** The keycap height, in dp, this screen's keys are drawn for ([KeyRows.labelBase]). */
     var labelBase = KeyLabels.REF_HEIGHT
-    val face = FrameLayout(context)
+    val face = object:FrameLayout(context){
+        override fun dispatchDraw(canvas:android.graphics.Canvas){
+            val shift=(background as? ly.anoma.hex.own.KnobFace)?.labelShift()?:0f
+            if(shift==0f)super.dispatchDraw(canvas)else{canvas.save();canvas.translate(0f,shift);super.dispatchDraw(canvas);canvas.restore()}
+        }
+    }
     /** The system's key click this key plays as it goes down, when the system's Touch sounds are on. */
     var sound = AudioManager.FX_KEYPRESS_STANDARD
     private var hint: TextView? = null
@@ -173,9 +178,14 @@ internal class KeyCap(context: Context, fill: Int, private val paints: KeyPaints
         if (width <= 0 || height <= 0) return
         val label = label
         val shown = hint?.takeIf { it.visibility == VISIBLE }
-        val inset = if (paints.borders) paints.silhouette.hintInset(paints.detail) * minOf(width, height) else 0f
-        val sizes = KeyLabels.sizes(width.toFloat(), height.toFloat(), resources.displayMetrics.density, labelBase, labelSize * paints.letters,
+        val mechanical=paints.knob?.let{ly.anoma.hex.own.KnobGeometry.frame(ly.anoma.hex.own.KnobBox(0f,0f,width.toFloat(),height.toFloat()))}
+        val inset = if (mechanical!=null)0f else if (paints.borders) paints.silhouette.hintInset(paints.detail) * minOf(width, height) else 0f
+        val measured = KeyLabels.sizes(mechanical?.face?.width?:width.toFloat(),mechanical?.face?.height?:height.toFloat(),
+            resources.displayMetrics.density, labelBase, labelSize * paints.letters,
             label?.let { shape(it, it.text?.toString().orEmpty()) }, shown?.let { shape(it, it.text?.toString().orEmpty()) }, inset)
+        val sizes=if(mechanical==null)measured else measured.copy(
+            hintTop=measured.hintTop+mechanical.face.top-mechanical.labelShift,
+            hintEnd=measured.hintEnd+width-mechanical.face.right)
         val labelPixels = if (shape == KeyShape.Honey && label?.maxLines == 2)
             minOf(sizes.label,height*.32f) else sizes.label
         if (label != null && label.textSize != labelPixels) label.setTextSize(TypedValue.COMPLEX_UNIT_PX, labelPixels)
@@ -246,7 +256,7 @@ internal class KeyCaps(private val context: Context, val paints: KeyPaints, priv
     val ink = paints.letterInk
     val key = paints.key
     val modifier = paints.modifier
-    private fun on(fill: Int) = if (fill == modifier) paints.plainModifierInk else ink
+    private fun on(fill: Int) = if (paints.knob!=null&&fill==paints.delete)paints.deleteInk else if (fill == modifier) paints.plainModifierInk else ink
 
     /** Letters are Gboard's size (19.4 dp capitals) on its Pixel 8 keycap; labels such as ?123 are smaller. [size]
      * is in dp at that keycap: the drawn size follows each key's own ([KeyLabels]). */

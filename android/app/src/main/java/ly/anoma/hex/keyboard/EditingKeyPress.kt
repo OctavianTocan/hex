@@ -266,7 +266,7 @@ internal class DeletePress(private val plane: KeyPlaneView) {
     }
 
     /** Delete: a lifted press deletes once; held still it repeats, slid left/up it previews the corresponding deletion. */
-    fun newDeleteKey(): KeyCap = plane.caps.icon(R.drawable.ic_delete, plane.context.getString(R.string.keyboard_delete), plane.modifier, plane.ime.engine::delete, size = 28).also { k ->
+    fun newDeleteKey(): KeyCap = plane.caps.icon(R.drawable.ic_delete, plane.context.getString(R.string.keyboard_delete), plane.caps.paints.delete, plane.ime.engine::delete, tint = plane.caps.paints.deleteInk, size = 28).also { k ->
         k.sound = AudioManager.FX_KEYPRESS_DELETE
         var deletePointer = MotionEvent.INVALID_POINTER_ID
         fun lift(typing: Boolean) {

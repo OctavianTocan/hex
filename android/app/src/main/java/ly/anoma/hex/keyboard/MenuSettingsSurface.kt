@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
 internal class MenuSettingsSurface(private val context: Context, private val body: LinearLayout) {
     private val density = context.resources.displayMetrics.density
     private fun dp(value: Int) = (value*density).roundToInt()
-    private fun color(id: Int) = PhoneLook.color(context,id)
+    private fun color(id: Int) = PhoneLook.keyboardColor(context,id)
     private fun text(id: Int) = context.getString(id)
 
     private fun label(value: String, size: Float, weight: Int, tint: Int = R.color.ink) =

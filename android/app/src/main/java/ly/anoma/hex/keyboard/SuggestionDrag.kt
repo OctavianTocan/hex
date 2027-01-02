@@ -29,7 +29,7 @@ internal class SuggestionDrag(private val host:KeyboardView,private val source:V
     private val context=host.context
     private val density=host.resources.displayMetrics.density
     private fun dp(n:Int)=(n*density).roundToInt().coerceAtLeast(1)
-    private fun color(id:Int)=ly.anoma.hex.own.PhoneLook.color(context,id)
+    private fun color(id:Int)=ly.anoma.hex.own.PhoneLook.keyboardColor(context,id)
     private val ink=color(R.color.ink);private val key=color(R.color.key);private val accent=color(R.color.accent)
     private val glyph=context.getDrawable(host.paints.icon(R.drawable.ic_model_bin))?.mutate()
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)

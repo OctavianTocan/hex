@@ -181,6 +181,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                 for (id in labels(dest).distinct()) {
                     val part = if (dest != Page.Appearance) LookPart.Start else when (id) {
                         R.string.own_font -> LookPart.Fonts
+                        R.string.knob_style -> LookPart.Knob
                         R.string.own_font_weight, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons, R.string.own_space_name -> LookPart.Letters
                         R.string.own_background, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_background_plain,
                         R.string.own_background_gradient, R.string.own_background_photo, R.string.scene_gallery, R.string.scene_speed,
@@ -208,6 +209,7 @@ internal fun SettingsIndex(query: String, expanded: Set<Int>, toggle: (Int) -> U
                         ly.anoma.hex.own.KeyFont.entries.mapNotNull { it.title }.forEach { addLabel(it, LookPart.Fonts) }
                         addLabel(context.getString(R.string.phone_fonts_title),LookPart.Fonts)
                         ly.anoma.hex.own.TypingBuddy.entries.drop(1).forEach { addLabel(context.getString(it.title), LookPart.Buddies) }
+                        ly.anoma.hex.own.KnobPalette.entries.drop(1).forEach { addLabel(context.getString(it.title),LookPart.Knob) }
                     }
                     Page.KeyArrangement -> addLabel(context.getString(R.string.own_caps_hint) + " · " + context.getString(R.string.letter_symbols))
                     Page.Fit -> addLabel(context.getString(R.string.fit_page) + " · " + context.getString(R.string.fit_off))
@@ -275,7 +277,7 @@ private fun labels(dest: Page) = when (dest) {
     Page.Appearance -> ly.anoma.hex.own.Silhouette.entries.map { it.title } + ly.anoma.hex.own.Depth.entries.map { it.title } +
         listOf(R.string.own_corners, R.string.own_round, R.string.own_space_name, R.string.own_background_plain,
         R.string.own_background_gradient, R.string.own_background_photo, R.string.own_background_fade, R.string.own_gradient_amount, R.string.own_letter_size, R.string.own_lettering, R.string.own_icons,
-        R.string.own_font, R.string.own_font_weight, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.key_strength, R.string.own_background,
+        R.string.own_font, R.string.own_font_weight, R.string.knob_style, R.string.own_key_style, R.string.own_shape, R.string.own_borders, R.string.key_strength, R.string.own_background,
             R.string.scene_gallery, R.string.scene_speed, R.string.scene_strength, R.string.scene_paused, R.string.scene_through_keys, R.string.typing_buddies, R.string.buddy_microphone, R.string.buddy_microphone_motion, R.string.buddy_typing_effects, R.string.phone_style, R.string.phone_palette, R.string.phone_icons, R.string.phone_style_off,
             R.string.phone_style_frost, R.string.phone_style_porcelain, R.string.phone_style_mist, R.string.phone_uniform_caps, R.string.phone_custom_finish,
             R.string.phone_compact_row, R.string.phone_equal_slots, R.string.phone_corner_language, R.string.phone_rounded_top, R.string.phone_emoji_search_first)

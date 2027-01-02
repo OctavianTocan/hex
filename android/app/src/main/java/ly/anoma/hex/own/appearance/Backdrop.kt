@@ -37,34 +37,40 @@ internal object Backdrop {
     private const val PHOTO_BOUNDS="own.photo-contrast"
 
     fun of(context: Context, motion: BackgroundTouch? = null, clock: BackgroundFrameClock = BackgroundFrameClock(),
-           measure: () -> Boolean = { false }): Drawable {
-        val colour = PhoneLook.color(context,R.color.keyboard)
+           measure: () -> Boolean = { false }, mechanical:Boolean=true): Drawable {
+        fun tone(id:Int)=if(mechanical)PhoneLook.keyboardColor(context,id)else PhoneLook.color(context,id)
+        val colour = tone(R.color.keyboard)
         val look = KeyLook(context)
-        val accent = PhoneLook.color(context,R.color.accent)
+        val accent = tone(R.color.accent)
+        val knob=look.knobPalette.colors.takeIf{mechanical}
+        fun frame(drawable:Drawable)=knob?.let{KnobPanel(drawable,it,context.resources.displayMetrics.density)}?:drawable
         if (look.ground != Ground.Photo) held = null
         val still = when (look.ground) {
-            Ground.Plain -> if (look.phonePalette == PhonePalette.Frost) GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(colour,ColorUtils.blendARGB(colour,PhoneLook.color(context,R.color.sheet),.48f),colour)) else ColorDrawable(colour)
+            Ground.Plain -> if (knob==null&&look.phonePalette == PhonePalette.Frost) GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(colour,ColorUtils.blendARGB(colour,tone(R.color.sheet),.48f),colour)) else ColorDrawable(colour)
             Ground.Gradient -> GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(colour, ColorUtils.blendARGB(colour, accent, look.gradient / 100f)))
             Ground.Photo -> photo(context)?.let { bitmap ->
                 val decision=if(look.photoContrast){
                     val keys=TypingPreferences(context).drawnKeyColor.keys
-                    photoDecision(context,look,colour,keys?.ink?:PhoneLook.color(context,R.color.ink),keys?.quiet?:PhoneLook.color(context,R.color.quiet))
+                    photoDecision(context,look,colour,knob?.ink?:keys?.ink?:tone(R.color.ink),knob?.quiet?:keys?.quiet?:tone(R.color.quiet),mechanical)
                 }else null
                 Picture(bitmap,ColorUtils.setAlphaComponent(colour,decision?.alpha?:look.veil*255/100))
             } ?: ColorDrawable(colour)
         }
-        if (look.backgroundScene == BackgroundScene.Off || look.sceneStrength == 0) return still
-        val ink = ly.anoma.hex.keyboard.legibleOnKeyboard(colour, PhoneLook.color(context,R.color.ink))
-        return Living(still, look.backgroundScene, colour, ink, accent, look.sceneStrength,!(look.borders||look.phoneUniformCaps),look.sceneSpeed,motion,clock,measure)
+        if (look.backgroundScene == BackgroundScene.Off || look.sceneStrength == 0) return frame(still)
+        val ink = ly.anoma.hex.keyboard.legibleOnKeyboard(colour,tone(R.color.ink))
+        return frame(Living(still, look.backgroundScene, colour, ink, accent, look.sceneStrength,!(look.borders||look.phoneUniformCaps||knob!=null),look.sceneSpeed,motion,clock,measure))
     }
 
     /** Beneath Android's own buttons. From Android 15 the keyboard itself reaches there; before, the bar is a strip of one colour. */
-    fun bar(context: Context): Int = when {
-        KeyLook(context).ground == Ground.Plain && (KeyLook(context).backgroundScene == BackgroundScene.Off || KeyLook(context).sceneStrength == 0) -> PhoneLook.color(context,R.color.keyboard)
+    fun bar(context: Context,mechanical:Boolean=true): Int {
+        fun colour()=if(mechanical)PhoneLook.keyboardColor(context,R.color.keyboard)else PhoneLook.color(context,R.color.keyboard)
+        return when {
+        KeyLook(context).ground == Ground.Plain && (KeyLook(context).backgroundScene == BackgroundScene.Off || KeyLook(context).sceneStrength == 0) -> colour()
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM -> Color.TRANSPARENT
-        else -> PhoneLook.color(context,R.color.keyboard)
+        else -> colour()
+        }
     }
 
     /** The keycaps let a little of a photo through. */
@@ -84,10 +90,11 @@ internal object Backdrop {
         fun readable(c:Int)=ly.anoma.hex.keyboard.legibleOnKeyboard(base,c)
         return intArrayOf(themeInk,themeQuiet,readable(themeInk),readable(themeQuiet),readable(ink),readable(quiet)).distinct().toIntArray()
     }
-    fun photoDecision(context:Context,look:KeyLook,base:Int,ink:Int,quiet:Int):PhotoContrast.Decision? {
+    fun photoDecision(context:Context,look:KeyLook,base:Int,ink:Int,quiet:Int,mechanical:Boolean=true):PhotoContrast.Decision? {
+        fun tone(id:Int)=if(mechanical)PhoneLook.keyboardColor(context,id)else PhoneLook.color(context,id)
         if(!look.photoContrast||look.ground!=Ground.Photo||!file(context).isFile)return null
         val backing=photoBounds(context)?:PhotoContrast.Bounds.All
-        return PhotoContrast.resolve(base,backing,photoInks(base,PhoneLook.color(context,R.color.ink),PhoneLook.color(context,R.color.quiet),ink,quiet),look.veil*255/100)
+        return PhotoContrast.resolve(base,backing,photoInks(base,tone(R.color.ink),tone(R.color.quiet),ink,quiet),look.veil*255/100)
     }
     /** A private immutable photo's inode/size/time identity. Analysis stores
      * only six channel extrema and this local identity, no photo pixels or text. */

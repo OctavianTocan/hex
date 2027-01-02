@@ -300,7 +300,7 @@ class HexKeyboard : InputMethodService() {
     private fun matchNavigationBar() {
         val w = window?.window ?: return
         @Suppress("DEPRECATION") // Still the colour Android draws under the IME's back and switcher buttons.
-        w.navigationBarColor = if (barKind() == true) android.graphics.Color.TRANSPARENT else Backdrop.bar(this)
+        w.navigationBarColor = if (barKind() == true) android.graphics.Color.TRANSPARENT else Backdrop.bar(this,mechanical=barKind()==null)
         w.isNavigationBarContrastEnforced = false
         clearWindow(barKind() == true)
         // Android draws its own hide and switch buttons under a keyboard. The small bar has no room for them: Back hides
@@ -308,12 +308,12 @@ class HexKeyboard : InputMethodService() {
         if (Build.VERSION.SDK_INT >= 36) w.insetsController?.run {
             if (barKind() == true) hide(android.view.WindowInsets.Type.captionBar()) else show(android.view.WindowInsets.Type.captionBar())
         }
-        androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightNavigationBars = hexLightBars()
+        androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightNavigationBars = hexLightBars() && !(barKind()==null&&ly.anoma.hex.own.KeyLook(this).knobPalette.colors!=null&&w.navigationBarColor!=android.graphics.Color.TRANSPARENT)
     }
     /** The small bar floats: around it the app shows, not the keyboard's colour, which the window has in every other mode. */
     private fun clearWindow(clear: Boolean) {
         val rounded = barKind() == null && ly.anoma.hex.own.KeyLook(this).phoneRoundedTop
-        val ground = android.graphics.drawable.ColorDrawable(if (clear || rounded) android.graphics.Color.TRANSPARENT else ly.anoma.hex.own.PhoneLook.color(this,R.color.keyboard))
+        val ground = android.graphics.drawable.ColorDrawable(if (clear || rounded) android.graphics.Color.TRANSPARENT else if(barKind()==null)ly.anoma.hex.own.PhoneLook.keyboardColor(this,R.color.keyboard)else ly.anoma.hex.own.PhoneLook.color(this,R.color.keyboard))
         // Behind the round corners the app shows too. The voice subtype's bar has none.
         val rise = if (barKind() == null) ly.anoma.hex.own.Shoulders.rise(this) else 0
         window?.window?.setBackgroundDrawable(if (rise == 0) ground else ly.anoma.hex.own.Shoulders(ground, rise))
