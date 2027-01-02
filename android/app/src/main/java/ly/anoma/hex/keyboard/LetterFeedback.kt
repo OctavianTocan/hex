@@ -177,6 +177,14 @@ internal class LetterFeedback(private val host: ViewGroup, private val paints: K
             // Arabic keyboard holds them (iPhone Hex's Arabic, #2433). Arabic has no capitals, and لا is a form of
             // its own rather than two letters.
             if (language == "ar") return arabicHolds[lower].orEmpty()
+            // Hebrew geresh is a *single explicit alternate* with its consonant,
+            // never two separately offered character fragments.
+            if(language=="he")return when(lower){
+                'ג','ח','ז','צ','ת','ץ' -> listOf(lower.toString(),"${lower}׳")
+                '\'' -> listOf("'","׳","״","\"")
+                '-' -> listOf("-","־","_")
+                else -> emptyList()
+            }
             val raw = when (language) {
                 "es" -> when (lower) {
                     'a' -> "aáàäâãåąæāª"; 'e' -> "eéèëêęėē"; 'i' -> "iíïìîįī"; 'o' -> "oóòöôõøœōº"; 'u' -> "uúüùûū"; else -> accents[lower]
