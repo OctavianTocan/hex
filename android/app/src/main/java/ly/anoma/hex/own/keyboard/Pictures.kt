@@ -242,8 +242,9 @@ internal class PictureChip(context: Context, private val use: (Picture) -> Unit)
     }
     private val pill = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(4), 0, dp(14), 0)
-        val shape = GradientDrawable().apply { cornerRadius = dp(17).toFloat(); setColor(context.hexColor(R.color.key)) }
+        val spacing = ConcentricPill.labeled(dp(34), dp(26), dp(10))
+        setPaddingRelative(spacing.leading, 0, spacing.trailing, 0)
+        val shape = GradientDrawable().apply { cornerRadius = dp(34)/2f; setColor(context.hexColor(R.color.key)) }
         background = RippleDrawable(ColorStateList.valueOf(context.hexColor(R.color.pressed)), shape, null)
         addView(image, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(10) })
         addView(title)

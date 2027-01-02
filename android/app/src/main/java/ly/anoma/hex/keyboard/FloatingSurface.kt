@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import ly.anoma.hex.R
+import ly.anoma.hex.own.ConcentricPill
 import ly.anoma.hex.own.VoiceShape
 import ly.anoma.hex.own.VoiceFace
 import ly.anoma.hex.own.PhoneLook
@@ -300,7 +301,11 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
             railHeight=height;railShape=form
             rail.layoutParams=LayoutParams(-1,dp(height),Gravity.CENTER_VERTICAL)
             label.layoutParams=LayoutParams(-1,dp(height),Gravity.CENTER_VERTICAL)
-            val radius=dp(when(form){FloatingRailShape.Capsule->height/2;FloatingRailShape.Soft->12;FloatingRailShape.Rounded->7}).toFloat()
+            val radius=when(form){
+                FloatingRailShape.Capsule->ConcentricPill.radius(dp(height).toFloat())
+                FloatingRailShape.Soft->dp(12).toFloat()
+                FloatingRailShape.Rounded->dp(7).toFloat()
+            }
             (rail.background as GradientDrawable).cornerRadius=radius; scope.corner=radius
             for ((key,id) in listOf(cancel to R.drawable.ic_cancel,collapse to R.drawable.ic_own_collapse,done to R.drawable.ic_check)) {
                 val face=key as ViewGroup;val reference=if(key===collapse)VoiceFace.ROUND else VoiceFace.FACE
@@ -312,6 +317,12 @@ internal class FloatingSurface(context: Context, private val actions: Actions? =
                 val glyph=(minOf(look.voiceIcon(id),faceDp-8f)*resources.displayMetrics.density).roundToInt()
                 face.getChildAt(1).layoutParams=LayoutParams(glyph,glyph,Gravity.CENTER)
                 if(key===done)finishBuddy.layoutParams=LayoutParams(side,side,Gravity.CENTER)
+                // Circle centres of the painted outer rail, without shifting
+                // the 48dp touch targets or the intentional middle action.
+                // All drawn faces still fit inside those targets (6dp rail margin).
+                val offset=if(form==FloatingRailShape.Capsule)ConcentricPill.radius((dp(48)-dp(height)).toFloat()) else 0f
+                val shift=when(key){cancel->-offset;done->offset;else->0f}
+                for(i in 0 until face.childCount)face.getChildAt(i).translationX=shift
             }
         }
         if(textSize!=railText||wordsLook!=words||recolored) {

@@ -15,6 +15,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import ly.anoma.hex.R
+import ly.anoma.hex.own.ConcentricPill
 import ly.anoma.hex.own.FinishIcon
 import ly.anoma.hex.own.KeyLook
 import ly.anoma.hex.own.VoiceFace
@@ -68,10 +69,10 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
     private var canUndo = false
 
     init {
-        background = GradientDrawable().apply { setColor(context.hexColor(R.color.sheet)); cornerRadius = HEIGHT / 2f * density }
+        background = GradientDrawable().apply { setColor(context.hexColor(R.color.sheet)); cornerRadius = ConcentricPill.radius(dp(HEIGHT).toFloat()) }
         clipToOutline = true
         elevation = 3f * density
-        scope.corner = HEIGHT / 2f * density
+        scope.corner = ConcentricPill.radius(dp(HEIGHT).toFloat())
         scope.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         light.addView(scope, LayoutParams(-1, -1))
         addView(light, LayoutParams(-1, -1))
@@ -88,11 +89,13 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
             useInter(500); setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
             gravity = Gravity.CENTER; includeFontPadding = false; isFocusable = true
             val chip = android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
-                setColor(context.hexColor(R.color.modifier)); cornerRadius = 18f * density
+                setColor(context.hexColor(R.color.modifier)); cornerRadius = (dp(46)-2*dp(5))/2f
             }, 0, dp(5), 0, dp(5))
             background = android.graphics.drawable.RippleDrawable(
                 ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, (255 * VoiceFace.SOFT).toInt())), chip, null)
-            setPadding(dp(14), 0, dp(16), 0); compoundDrawablePadding = dp(6)
+            val spacing = ConcentricPill.labeled(dp(46)-2*dp(5), dp(18), dp(12))
+            setPaddingRelative(spacing.leading, 0, spacing.trailing, 0); compoundDrawablePadding = dp(6)
+            minimumWidth = dp(48)
             setCompoundDrawablesRelative(context.getDrawable(look.icon(R.drawable.ic_undo))?.mutate()?.apply {
                 setTint(ink); setBounds(0, 0, dp(18), dp(18))
             }, null, null, null)
@@ -101,7 +104,9 @@ internal class VoicePill(context: Context, tap: () -> Unit, private val expand: 
         if (middle == null) rest.addView(undoChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(46), Gravity.CENTER))
         else {
             // Beside the tools or words there is room for its arrow only.
-            undoChip.text = ""; undoChip.compoundDrawablePadding = 0; undoChip.setPadding(dp(11), 0, dp(11), 0)
+            undoChip.text = ""; undoChip.compoundDrawablePadding = 0; undoChip.minimumWidth = 0
+            val inset = (dp(UNDO)-dp(18))/2
+            undoChip.setPaddingRelative(inset, 0, inset, 0)
             rest.addView(undoChip, LayoutParams(dp(UNDO), dp(46), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(SIDE) })
         }
         addView(keyboardKey, LayoutParams(dp(SIDE), -1, Gravity.START))
